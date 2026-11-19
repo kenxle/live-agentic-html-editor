@@ -66,5 +66,11 @@ authoring it. In the clone, that catalog lives at
   means the change is on the reader's page now. Write replies with
   `lahe reply`; never edit `review.json`, `events.jsonl` or another
   agent's replies. Existing `data-lahe-id` stamps and handled edits survive.
+- **Land the human's edits to a repo file.** Serving a file a git repo tracks
+  puts their edits in that checkout's working tree, and they are yours to
+  land. When they say they are done, and before your session ends, commit and
+  push them to the repo's main, or open a pull request where the repo requires
+  one. If you cannot, say so and name the file. Edits left uncommitted in a
+  shared checkout stop it from updating.
 - **Take over only when the human asks.** Another session owning a file is not
   permission. Follow the sessions or Library runbook for the handoff.
