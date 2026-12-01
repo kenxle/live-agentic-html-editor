@@ -1375,7 +1375,7 @@
     // Ken's copy, on the card the reviewer just took back.
     var TOOK_BACK_NOTICE = "You took this back. The agent is asked to remove it from the source.";
 
-    editing.onChange(function (item) {
+    editing.onChange(function (item, event) {
       // The reviewer just changed a block, so the reading this page compares
       // against has to include it. Without this their own edit looks like a
       // block the page changed by itself, it lands in the exclusion set, and
@@ -1413,7 +1413,12 @@
       // button goes with it and the Done row is left on a card with no controls
       // at all. Done's own refresh drops the row for a record that is no longer
       // there, which is the whole repair.
-      done.refresh();
+      //
+      // Not on a keystroke: typing changes the words of an open record, never
+      // which records are done, and Done's refresh repaints every card it
+      // holds. Run per key on a review with dozens of done cards, it made
+      // typing lag seconds behind (test/browser/typing_cost.spec.js).
+      if (event !== "typed") done.refresh();
     });
 
     // MARK AS DONE (docs/features/20261012.01_rail_cleanup). The reviewer

@@ -132,6 +132,13 @@
       return Object.assign({}, LAHE.replay.counters);
     },
 
+    // The rail and the Done tab themselves, so a spec can count how often a
+    // keystroke makes them repaint. Counting only: nothing here repaints.
+    rail: rail,
+    doneTab: function () {
+      return handle.doneTab();
+    },
+
     // --- what the rail holds -------------------------------------------------
 
     currentTab: function () {
