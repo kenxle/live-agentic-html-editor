@@ -486,7 +486,14 @@
     // The list, in place
     // -------------------------------------------------------------------------
 
+    // A refresh touches every card it holds, so the rail's own repaints (tab
+    // counts, every Send button) wait for its end and run once
+    // (overlay.batchCards; docs/ongoing/PERFORMANCE.md).
     function refresh() {
+      return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
+    }
+
+    function refreshNow() {
       if (!mounted || !doc || !host) return api;
       var items = handEdits();
       var seen = Object.create(null);

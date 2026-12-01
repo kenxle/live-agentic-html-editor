@@ -1,0 +1,320 @@
+/*
+read-when: Changing anything that runs on a keystroke, a commit or a rail refresh, or when this spec fails. The rule it holds is docs/ongoing/PERFORMANCE.md.
+*/
+
+// The standing large-review test.
+//
+// Real reviews grow: a long-running document collects hundreds of comments,
+// and pages carry thousands of elements. Work that is fine on a six-card
+// fixture can freeze the page at that size, so this spec runs on a page of
+// about 10,000 elements (test/fixtures/large-review.html) holding 362 records:
+// 320 done, 42 still open.
+//
+// It counts work rather than timing it wherever it can, so it does not flake
+// on a busy machine: how many cards a keystroke repaints, whether it runs the
+// Done tab's full refresh, how many times a refresh repaints the rail-wide
+// Send buttons. One timing check stays, at twice the budget, because a count
+// cannot see work nobody thought to count.
+//
+// A new hot path (docs/ongoing/PERFORMANCE.md) gets a case here.
+
+"use strict";
+
+const path = require("node:path");
+const { test, expect, startStaticServer, pollPage, placeCaret } = require("../helpers");
+
+const REPO_ROOT = path.join(__dirname, "..", "..");
+const FIXTURE = "test/fixtures/large-review.html";
+const DONE_COMMENTS = 280;
+const DONE_EDITS = 40;
+// Open comments, made by the real gesture: what a review being worked on holds.
+const OPEN_COMMENTS = 40;
+const TYPED = "abcdefghij";
+// The budget is 50 ms per task (PERFORMANCE.md). The spec fails at twice that
+// so a loaded machine does not fail it, while a regression like the one that
+// cost about 300 ms a keystroke still does.
+const LONG_TASK_LIMIT_MS = 100;
+// Backstops for the two paths still over budget (PERFORMANCE.md, open items).
+const COMMIT_LIMIT_MS = 500;
+const LOAD_LIMIT_MS = 1200;
+
+function url(pages, review) {
+  return pages.urlFor(FIXTURE) + "?review=" + review;
+}
+
+async function booted(page) {
+  await pollPage(page, () => !!window.__lahe && !!window.__laheEdits, undefined, {
+    message: "the real boot on the large page",
+    timeout: 60000
+  });
+}
+
+async function openEdit(page, blockId) {
+  await placeCaret(page, { selector: "#" + blockId, offset: 0 });
+  await page.keyboard.press("ControlOrMeta+Shift+KeyE");
+  await pollPage(
+    page,
+    (id) => {
+      const state = window.__lahe.editState();
+      return state.open && state.blockId === id;
+    },
+    blockId,
+    { message: "Cmd-Shift-E to put #" + blockId + " into edit state" }
+  );
+  const length = await page.evaluate((id) => document.getElementById(id).textContent.length, blockId);
+  await placeCaret(page, { selector: "#" + blockId, offset: length });
+}
+
+async function commitEdit(page) {
+  await page.keyboard.press("Escape");
+  await pollPage(page, () => window.__laheEdits.isEditing() === false, undefined, {
+    message: "Esc to commit the edit"
+  });
+}
+
+// One real comment and one real hand edit, then clones of them marked done
+// with an agent's reply, written straight to the store. The real boot reads
+// them on the reload.
+async function seedLargeReview(page, review, pages) {
+  await page.goto(url(pages, review));
+  await booted(page);
+
+  const commentId = await page.evaluate(() =>
+    window.__laheEdits.commentOn("s0p0", "about the plan", "Template comment for the large review.")
+  );
+  expect(commentId, "a real comment to clone").toBeTruthy();
+  await openEdit(page, "s0p1");
+  await page.keyboard.type(" Template edit.", { delay: 5 });
+  await commitEdit(page);
+  const open = await page.evaluate((count) => {
+    let made = 0;
+    for (let i = 0; i < count; i += 1) {
+      const block = "s" + (20 + i * 10) + "p2";
+      if (window.__laheEdits.commentOn(block, "about the plan", "Open comment " + i + ".")) made += 1;
+    }
+    return made;
+  }, OPEN_COMMENTS);
+  expect(open, "every open comment made through the real comment surface").toBe(OPEN_COMMENTS);
+
+  const total = await page.evaluate(
+    ({ commentId, doneComments, doneEdits }) => {
+      const items = window.__laheEdits.items();
+      const comment = items.find((i) => i.id === commentId);
+      const edit = items.find((i) => i.kind === "edit");
+      const at = new Date().toISOString();
+      const hex = (n) => n.toString(16).padStart(24, "0");
+      const done = (template, n, words) => {
+        const item = JSON.parse(JSON.stringify(template));
+        item.id = "itm_" + hex(n + 1);
+        item.state = "handled";
+        item.reply = {
+          status: "handled",
+          agent: "claude",
+          reason: null,
+          text: "Done. " + words,
+          files: ["large.md"],
+          at: at
+        };
+        return item;
+      };
+      const clones = [];
+      for (let i = 0; i < doneComments; i += 1) {
+        const c = done(comment, i, "Comment " + i + " handled.");
+        c.note = "Comment " + i + " on section " + (i % 500) + ".";
+        clones.push(c);
+      }
+      for (let i = 0; i < doneEdits; i += 1) {
+        clones.push(done(edit, doneComments + i, "Edit " + i + " placed."));
+      }
+      return window.__laheEdits.seed(clones);
+    },
+    { commentId, doneComments: DONE_COMMENTS, doneEdits: DONE_EDITS }
+  );
+  expect(total, "every seeded record in the store").toBe(DONE_COMMENTS + DONE_EDITS + OPEN_COMMENTS + 2);
+
+  await page.reload();
+  await booted(page);
+  await pollPage(
+    page,
+    (want) => window.__laheEdits.countFor("done") >= want,
+    DONE_COMMENTS + DONE_EDITS,
+    { message: "the Done tab to hold every done record after the reload", timeout: 60000 }
+  );
+  // The boot repaints every highlight once the settling window closes. Wait for
+  // it, so a typing case measures typing and the load case measures the load.
+  await pollPage(page, () => window.__lahe.settled() === true, undefined, {
+    message: "the boot's settling repaint to run",
+    timeout: 60000
+  });
+}
+
+// Two animation frames: enough for the browser to deliver the observer
+// entries for tasks that already ran.
+function twoFrames() {
+  return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+// Every long task since the page started, from the browser's buffer.
+async function longTasksSinceLoad(page) {
+  return page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const seen = [];
+        const observer = new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) seen.push(Math.round(entry.duration));
+        });
+        observer.observe({ type: "longtask", buffered: true });
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            observer.disconnect();
+            resolve(seen);
+          })
+        );
+      })
+  );
+}
+
+// Wrap what the spec counts. Each wrapper calls the real function; nothing is
+// skipped. Long tasks are read from the browser's own observer.
+async function startCounting(page) {
+  await page.evaluate(() => {
+    const counts = { upsert: 0, doneRefresh: 0, sendPaints: 0, longTasks: [] };
+    window.__largeCounts = counts;
+    const rail = window.__laheEdits.rail;
+    const upsert = rail.upsertCard;
+    rail.upsertCard = function () {
+      counts.upsert += 1;
+      return upsert.apply(this, arguments);
+    };
+    const done = window.__laheEdits.doneTab();
+    const refresh = done.refresh;
+    done.refresh = function () {
+      counts.doneRefresh += 1;
+      return refresh.apply(this, arguments);
+    };
+    const highlight = window.LAHE.highlight;
+    const paint = highlight.paintSendButtons;
+    highlight.paintSendButtons = function () {
+      counts.sendPaints += 1;
+      return paint.apply(this, arguments);
+    };
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) counts.longTasks.push(Math.round(entry.duration));
+    }).observe({ type: "longtask" });
+  });
+}
+
+async function resetCounts(page) {
+  await page.evaluate(() => {
+    const c = window.__largeCounts;
+    c.upsert = 0;
+    c.doneRefresh = 0;
+    c.sendPaints = 0;
+    c.longTasks.length = 0;
+  });
+}
+
+async function readCounts(page) {
+  // The quiet replay pass that typing in a block arms runs once the typing
+  // stops; it counts as part of the typing. Then let the long task reports land.
+  await pollPage(page, () => window.LAHE.replay.quietPassPending() === false, undefined, {
+    message: "the quiet replay pass after typing to run"
+  });
+  await page.evaluate(`(${twoFrames.toString()})()`);
+  return page.evaluate(() => JSON.parse(JSON.stringify(window.__largeCounts)));
+}
+
+test.describe("a large review stays responsive", () => {
+  test.describe.configure({ mode: "serial", timeout: 180000 });
+
+  let pages;
+
+  test.beforeAll(async () => {
+    pages = await startStaticServer({ root: REPO_ROOT, label: "large-review" });
+  });
+
+  test.afterAll(async () => {
+    await pages.close();
+  });
+
+  test("the fixture is the size the budget is stated for", async ({ page }) => {
+    await page.goto(url(pages, "large-size"));
+    await booted(page);
+    const elements = await page.evaluate(() => document.getElementById("doc").getElementsByTagName("*").length);
+    expect(elements, "elements in the reviewed document").toBeGreaterThanOrEqual(10000);
+  });
+
+  test("loading a large review has no task near the old freeze", async ({ page }) => {
+    await seedLargeReview(page, "large-load", pages);
+    const tasks = await longTasksSinceLoad(page);
+    // Over the 50 ms budget still: the boot draws every card and finds every
+    // open record once. Before the shared text memo and the batched rail it
+    // froze 1.4 to 2.5 s four times; it is about 0.7 s once now. This is a
+    // backstop against sliding back, and the gap is an open item in
+    // docs/ongoing/PERFORMANCE.md.
+    expect(Math.max(0, ...tasks), "the longest task while the large review loads, ms").toBeLessThan(LOAD_LIMIT_MS);
+  });
+
+  test("typing in an edit repaints one card, never the Done tab, with no long task", async ({ page }) => {
+    await seedLargeReview(page, "large-edit", pages);
+    await startCounting(page);
+
+    await openEdit(page, "s7p2");
+    // The first keystroke makes the record and draws its card.
+    await page.keyboard.type(" ", { delay: 10 });
+    await resetCounts(page);
+
+    await page.keyboard.type(TYPED, { delay: 10 });
+    await pollPage(page, (want) => document.getElementById("s7p2").textContent.includes(want), TYPED, {
+      message: "every typed character on the page"
+    });
+    const counts = await readCounts(page);
+
+    expect(counts.doneRefresh, "Done refreshes while typing").toBe(0);
+    expect(counts.upsert, "card repaints for " + TYPED.length + " keystrokes").toBeLessThanOrEqual(TYPED.length * 2);
+    expect(Math.max(0, ...counts.longTasks), "the longest task while typing, ms").toBeLessThan(LONG_TASK_LIMIT_MS);
+  });
+
+  test("typing in a comment box repaints one card, never the Done tab, with no long task", async ({ page }) => {
+    await seedLargeReview(page, "large-comment", pages);
+    await startCounting(page);
+
+    const opened = await page.evaluate(() => window.__laheEdits.openCommentBox("s9p1", "about the plan"));
+    expect(opened, "a comment box open on s9p1").toBe(true);
+    await page.keyboard.type("x", { delay: 10 });
+    await resetCounts(page);
+
+    await page.keyboard.type(TYPED, { delay: 10 });
+    const counts = await readCounts(page);
+    const typed = await page.evaluate(
+      (want) => window.__laheEdits.items().some((i) => String(i.note || "").endsWith(want)),
+      TYPED
+    );
+    expect(typed, "the comment's record holds every typed character").toBe(true);
+
+    expect(counts.doneRefresh, "Done refreshes while typing").toBe(0);
+    expect(counts.upsert, "card repaints for " + TYPED.length + " keystrokes").toBeLessThanOrEqual(TYPED.length * 2);
+    expect(Math.max(0, ...counts.longTasks), "the longest task while typing, ms").toBeLessThan(LONG_TASK_LIMIT_MS);
+  });
+
+  test("a commit refreshes the rail once per tab, not once per card", async ({ page }) => {
+    await seedLargeReview(page, "large-commit", pages);
+    await startCounting(page);
+
+    await openEdit(page, "s11p3");
+    await page.keyboard.type(" Committed words.", { delay: 5 });
+    await resetCounts(page);
+    await commitEdit(page);
+    const counts = await readCounts(page);
+
+    // Each refresh repaints every card it holds, which is expected. The
+    // rail-wide repaints (every Send button, the tab counts) happen once per
+    // refresh, not once per card: three tabs, two roots each.
+    expect(counts.upsert, "a commit does refresh the cards").toBeGreaterThan(0);
+    expect(counts.sendPaints, "rail-wide Send button repaints for one commit").toBeLessThanOrEqual(12);
+    // Over the 50 ms budget still: the Done tab repaints all 320 of its cards
+    // on a commit. It took 2.1 s before; about 0.2 s now. A backstop, and an
+    // open item in docs/ongoing/PERFORMANCE.md.
+    expect(Math.max(0, ...counts.longTasks), "the longest task in the commit, ms").toBeLessThan(COMMIT_LIMIT_MS);
+  });
+});

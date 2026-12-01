@@ -366,20 +366,28 @@
     return press.answer;
   }
 
+  // Built once and reused. Building an Intl.DateTimeFormat is the expensive
+  // part, and every card paint asks for several labels: per call, it was most
+  // of a Done-tab refresh on a review with 300 done cards
+  // (docs/ongoing/PERFORMANCE.md).
+  var dateFormats = Object.create(null);
+
+  function formatWith(name, options, date, fallback) {
+    try {
+      if (!dateFormats[name]) dateFormats[name] = new Intl.DateTimeFormat(undefined, options);
+      return dateFormats[name].format(date);
+    } catch (err) {
+      return fallback();
+    }
+  }
+
   function timestampLabel(value) {
     if (!value) return "";
     var date = new Date(value);
     if (!Number.isFinite(date.getTime())) return "";
-    try {
-      return new Intl.DateTimeFormat(undefined, {
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit"
-      }).format(date);
-    } catch (err) {
+    return formatWith("stamp", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }, date, function () {
       return date.toLocaleString();
-    }
+    });
   }
 
   /**
@@ -401,11 +409,9 @@
       date.getMonth() === today.getMonth() &&
       date.getDate() === today.getDate();
     if (!sameDay) return timestampLabel(value);
-    try {
-      return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date);
-    } catch (err) {
+    return formatWith("time", { hour: "numeric", minute: "2-digit" }, date, function () {
       return date.toLocaleTimeString();
-    }
+    });
   }
 
   // Each file tip gets its own id, so the name that shows it can point at it
@@ -3995,11 +4001,57 @@
         placeCard(cards[id]);
       }
       paintCard(cards[id]);
-      renderTabs();
       // See repaintHoldChrome: the queued count has to move the instant a new
       // item lands, not on the next poll-driven renderStatus.
-      repaintHoldChrome();
+      railChanged(true);
       return handleFor(id);
+    }
+
+    // -------------------------------------------------------------------------
+    // Rail-wide repaints, once per batch
+    // -------------------------------------------------------------------------
+    //
+    // The tab counts and the Hold chrome (every Send button, the pill) are drawn
+    // from every card. A tab's refresh touches every card it holds, so drawing
+    // them after each card was work in the square of the card count: about
+    // 300 ms a refresh on a review with 67 cards (docs/ongoing/PERFORMANCE.md).
+    // Inside batchCards they are drawn once, when the outermost batch ends,
+    // still synchronously, so a caller reading the rail after a refresh sees it
+    // current. Outside a batch nothing changes: every call draws at once.
+    var batchDepth = 0;
+    var batchTabs = false;
+    var batchHold = false;
+
+    function railChanged(hold) {
+      if (batchDepth > 0) {
+        batchTabs = true;
+        if (hold) batchHold = true;
+        return;
+      }
+      renderTabs();
+      if (hold) repaintHoldChrome();
+    }
+
+    /**
+     * Run `fn` with the rail-wide repaints held until it returns.
+     *
+     * @param {function(): *} fn
+     * @returns {*} what fn returned
+     */
+    function batchCards(fn) {
+      batchDepth += 1;
+      try {
+        return fn();
+      } finally {
+        batchDepth -= 1;
+        if (batchDepth === 0 && (batchTabs || batchHold)) {
+          var hold = batchHold;
+          batchTabs = false;
+          batchHold = false;
+          renderTabs();
+          if (hold) repaintHoldChrome();
+        }
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -4799,7 +4851,7 @@
       }
       delete cards[id];
       delete pendingPlacement[id];
-      renderTabs();
+      railChanged(false);
       return true;
     }
 
@@ -4864,7 +4916,7 @@
       cards[id].pane = paneForItem(cards[id].item);
       placeCard(cards[id]);
       paintCard(cards[id]);
-      renderTabs();
+      railChanged(false);
       return handleFor(id);
     }
 
@@ -8701,6 +8753,7 @@
       pillNewCount: pillNewCount,
       tabBody: tabBody,
       upsertCard: upsertCard,
+      batchCards: batchCards,
       paneForItem: paneForItem,
       getCard: getCard,
       cardNode: cardNode,

@@ -1361,12 +1361,17 @@
      * the passage the reviewer is looking at right now.
      */
     function repaintHighlights(merged) {
-      merged.forEach(function (item) {
-        if (PAINTED_KINDS.indexOf(item[record.FIELD.KIND]) === -1) return;
-        if (item[record.FIELD.STATE] === record.STATE.HANDLED) return;
-        var id = item[record.FIELD.ID];
-        if (comments.boxFor(id)) return;
-        comments.repaint(id);
+      // Every open highlight is found again against the same page, so they
+      // share one reading of its text (anchor.withSharedTextMemo).
+      ns.anchor.withSharedTextMemo(doc, function (pageMayHaveChanged) {
+        merged.forEach(function (item) {
+          if (PAINTED_KINDS.indexOf(item[record.FIELD.KIND]) === -1) return;
+          if (item[record.FIELD.STATE] === record.STATE.HANDLED) return;
+          var id = item[record.FIELD.ID];
+          if (comments.boxFor(id)) return;
+          comments.repaint(id);
+          pageMayHaveChanged();
+        });
       });
     }
 
@@ -1382,7 +1387,12 @@
       // whatever occupies that position after the rebuild is silently not
       // painted: the agent's new paragraph, most often, which is the one thing
       // they most need to see.
-      ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
+      //
+      // Not per keystroke: this reads the text of every block on the page, and
+      // on a large page that was a long task per key (docs/ongoing/PERFORMANCE.md).
+      // While they type, their block is protected and the change painter skips
+      // it (blockIsBusy), and the commit that ends the edit takes the reading.
+      if (event !== "typed") ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
       // No sync call here: editing posts through the sync it was handed, on the
       // same act that wrote the record, and posts the delete on the act that
       // removes one (its unpersist, reached from undo and retire). And NO replay pass here either. The pass
@@ -2270,6 +2280,10 @@
       },
       /** How long ago that was, so a spec can see the guard is actually armed. */
       sinceInteraction: sinceInteraction,
+      /** Has the boot's settling window closed and its repaint run? A spec waits on it rather than on a clock. */
+      settled: function () {
+        return settledOnce;
+      },
       // The change marks, as the library sees them: the keys wearing one right
       // now, and a way to run the comparison at a known moment.
       changedBlocks: function () {
@@ -2441,6 +2455,7 @@
       // last touched anything.
       interactionBusy: handle.interactionBusy,
       sinceInteraction: handle.sinceInteraction,
+      settled: handle.settled,
       status: function () {
         return handle.rail.getStatusLine();
       },

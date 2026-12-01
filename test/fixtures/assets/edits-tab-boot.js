@@ -139,6 +139,23 @@
       return handle.doneTab();
     },
 
+    // A comment box opened on some words and left open, so a spec can type
+    // into it with real keys.
+    openCommentBox: function (blockId, words) {
+      if (!selectWordIn(blockId, words)) return false;
+      return !!comments.commentOnSelection();
+    },
+
+    // Records written straight into this browser's store, for a spec that
+    // needs a review of realistic size. The records are clones of ones the
+    // real gestures made; the spec reloads the page so the real boot reads them.
+    seed: function (items) {
+      items.forEach(function (item) {
+        handle.store.write(reviewId, item);
+      });
+      return handle.store.read(reviewId).length;
+    },
+
     // --- what the rail holds -------------------------------------------------
 
     currentTab: function () {
