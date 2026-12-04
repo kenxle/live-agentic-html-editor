@@ -1,0 +1,112 @@
+---
+read-when: Changing anything that runs on a keystroke, a page change, a poll, a hover or a rail refresh; reviewing such a change; or when the page lags.
+---
+
+# Responsiveness
+
+The review layer must never freeze the page. A reviewer uses it all day, on
+long documents, and a review collects comments for weeks. A layer that lags
+while they type is a layer they stop using.
+
+## The size to build for
+
+- **Pages:** 10,000 elements and more. Real documents and running apps reach
+  that, and earlier performance work was measured on pages that size.
+- **Records:** several hundred on one page. Real reviews pass 200 comments, and
+  a long-running document reuses its review, so the count keeps growing. Most
+  of them are done; dozens may be open at once.
+
+Work that looks free on a test fixture with six cards can be seconds at this
+size. Judge a change at this size, not at the fixture's.
+
+## The budget
+
+**No task on the main thread of 50 ms or more** from anything the reviewer does
+or anything that runs while they work: a keystroke, a click, a hover, a page
+change, a poll tick, a rail refresh. 50 ms is where the browser itself starts
+calling a task long, and where typing starts to feel behind.
+
+## The rules
+
+1. **Work on a hot path is proportional to what changed, never to the size of
+   the review or the page.** A keystroke changes one record, so it repaints
+   one card and reads one block. It never refreshes a whole tab, re-reads every
+   record, or reads the text of the whole page.
+2. **Know which paths are hot.** These run constantly:
+   - every keystroke in an edit or a comment box (`editing` and `comments`
+     emit `typed`; `index.js`, `tab_active.js`, `tab_edits.js` and
+     `tab_done.js` listen);
+   - every page change the observer sees (`replay.noteMutations`);
+   - every poll tick (`sync.js`);
+   - mouse movement and hover.
+3. **A loop over cards does not call something that loops over cards.** That is
+   work in the square of the review's size. The rail draws its tab counts and
+   its Hold chrome (every Send button) once per refresh, through
+   `rail.batchCards`; a refresh that touches every card runs inside it.
+4. **Do not write the DOM when nothing changed.** A write the browser has to
+   restyle costs the same whether or not the value moved. Compare first
+   (`setTextIfChanged`, `paintSendButton`).
+5. **Resolves against one page share one reading of it.** Finding a record's
+   place reads the text of every element. Several resolves in a row (a replay
+   pass, a highlight repaint) run inside `anchor.withSharedTextMemo`, which
+   drops the reading the moment the page changes.
+6. **The reviewer's own typing is not a page change replay must answer at
+   once.** Their block is protected while they type, so a change inside it
+   waits for the quiet pass, the same as a chart redrawing
+   (`replay.isInertMutation`).
+7. **Build expensive helpers once.** An `Intl.DateTimeFormat`, a compiled
+   regular expression, a parsed record: make it once and reuse it, not per
+   card.
+
+## How it is held
+
+- **`test/browser/large_review.spec.js`** runs on a page of about 10,000
+  elements holding 362 records (320 done, 42 open). It counts the work per
+  keystroke in an edit and in a comment box (cards repainted, Done refreshes),
+  the rail-wide repaints per commit, and the long tasks in each, plus the
+  load. A new hot path gets a case here.
+- **Count work, not just milliseconds.** A count does not flake on a busy
+  machine, and it names what grew. Timing checks stay as a backstop for work
+  nobody thought to count.
+- **`test/browser/live_chart_observer.spec.js`** holds the hover path: a chart
+  redrawing on every hover runs one quiet replay pass, not one per frame.
+- **Review question.** Every reviewer asks of a change: does this add work to a
+  hot path, and does that work grow with the number of records or elements?
+
+## Measured on the large-review page
+
+Chromium on Ken's Mac, `test/browser/large_review.spec.js`.
+
+| Path | Before | After |
+| --- | --- | --- |
+| Typing 10 characters in an edit | 20 long tasks of 0.6 to 2.2 s | none while typing; one quiet pass of about 60 ms after |
+| Typing 10 characters in a comment box | 430 card repaints | 20 card repaints, no long task |
+| Committing one edit | 2.1 s | about 0.2 s |
+| Loading the review | four tasks of 1.4 to 2.5 s | one of about 0.7 s |
+
+## Open items
+
+Still over budget at this size, each a row on the [board](../BULLETIN.md):
+
+- **A commit repaints every Done card** (about 0.2 s with 320 done). The Done
+  tab's refresh repaints each card it holds; it could skip a card whose record
+  has not changed since it was drawn.
+- **The load** (about 0.7 s): the boot draws every card and finds every open
+  record once.
+- **The quiet replay pass after typing** (about 60 ms with 42 open records):
+  each resolve still walks the page's elements once, with a memo lookup per
+  element.
+
+## History
+
+Where the rules came from, for the reasoning behind them:
+
+- [The memory audit](../features/20260916.05_memory_audit/MEMORY_AUDIT_20260916.md):
+  what each keystroke writes to storage and posts to the helper, and the
+  outbox that grew one entry per key ([OUTBOX_COALESCING.md](OUTBOX_COALESCING.md)).
+- [The live chart observer](../features/20261107.02_observer_perf/01_spec_observer_perf.md):
+  a chart redrawing on hover ran a replay pass per frame.
+- The rail repaint: every keystroke in an edit refreshed every card, and every
+  card refresh rewrote every Send button, so typing on a review with 67 cards
+  lagged seconds behind. Fixed with rules 1, 3, 4 and 6, and found how far it
+  reached with the large-review spec.

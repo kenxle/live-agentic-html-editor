@@ -231,6 +231,8 @@ The rest of the contract:
 
 **Principles.** A rebuild done well comes out better and usually smaller than what it replaces, because the principles say how. Every spec and builder contract names, as leaves to read in full, Laziness Protocol, Subtract Before You Add, Minimize Reader Load and Migrate Callers Then Delete Legacy APIs (specs also Redesign From First Principles), alongside Type System Discipline and Test Behavior Not Implementation. The hand-back says where each one changed the code, and reports code lines old and new, comments excluded. The spec's behavior statements are fixed; its module design is the starting shape, and a builder takes a simpler one when a principle shows it.
 
+**Responsiveness.** Every spec and builder contract also names [docs/ongoing/PERFORMANCE.md](../../ongoing/PERFORMANCE.md) as a leaf to read in full, beside the principles. A slice that rebuilds anything on a hot path (the rail and its tabs, editing, comments, replay, the anchor engine, sync) keeps every case in `test/browser/large_review.spec.js` as a fixed behavior pin and adds one for any new hot path. A smaller rebuild that brings back a refresh of every card per keystroke, or a page-wide read per keystroke, is a regression, not a simplification. The hand-back reports the spec's counts and long tasks before and after.
+
 ### Each slice, from branch to main
 
 1. The builder returns green in its worktree.

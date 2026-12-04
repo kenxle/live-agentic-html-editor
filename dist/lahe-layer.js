@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+f9714cb5fe05
+ * version 0.4.0+148657f0e3fd
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+f9714cb5fe05";
+  g.LAHE.version = "0.4.0+148657f0e3fd";
 })();
 (() => {
   var __create = Object.create;
@@ -5189,6 +5189,31 @@
             textMemo = outer;
           }
         }
+        function withSharedTextMemo(root, run) {
+          var top = root && root.nodeType === 9 ? root.documentElement : root;
+          var view = top && top.ownerDocument ? top.ownerDocument.defaultView : null;
+          var watch = null;
+          if (view && typeof view.MutationObserver === "function") {
+            watch = new view.MutationObserver(function() {
+            });
+            watch.observe(top, {
+              childList: true,
+              characterData: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: [markers.STAMP_ATTR]
+            });
+          }
+          try {
+            return withTextMemo(function() {
+              return run(function() {
+                if (!watch || watch.takeRecords().length) textMemo = typeof WeakMap === "function" ? /* @__PURE__ */ new WeakMap() : null;
+              });
+            });
+          } finally {
+            if (watch) watch.disconnect();
+          }
+        }
         function textOf3(node) {
           if (!node) return "";
           if (textMemo && textMemo.has(node)) return textMemo.get(node);
@@ -5675,6 +5700,7 @@
           return null;
         }
         function findMatches(node, probe, out) {
+          if (isElement(node) && !matchKind(textOf3(node), probe)) return false;
           var matchedBelow = false;
           var kids = elementChildren(node);
           for (var i = 0; i < kids.length; i += 1) {
@@ -5683,11 +5709,8 @@
           }
           if (matchedBelow) return true;
           if (!isElement(node)) return false;
-          if (matchKind(textOf3(node), probe)) {
-            out.push(node);
-            return true;
-          }
-          return false;
+          out.push(node);
+          return true;
         }
         function findSignatureMatches(node, probe, out, legacy) {
           var matchedBelow = false;
@@ -5744,13 +5767,30 @@
           return id;
         }
         function findByStamp(scope, stamp) {
-          var out = [];
-          if (!stamp) return out;
-          if (isElement(scope) && attrOf(scope, markers.STAMP_ATTR) === stamp) out.push(scope);
-          eachElement(scope, function(node) {
-            if (attrOf(node, markers.STAMP_ATTR) === stamp) out.push(node);
-          });
-          return out;
+          if (!stamp) return [];
+          var index = stampIndexFor(scope);
+          return Object.prototype.hasOwnProperty.call(index, stamp) ? index[stamp].slice() : [];
+        }
+        var stampMemoOwner = null;
+        var stampMemo = null;
+        function stampIndexFor(scope) {
+          if (textMemo && typeof WeakMap === "function") {
+            if (stampMemoOwner !== textMemo) {
+              stampMemoOwner = textMemo;
+              stampMemo = /* @__PURE__ */ new WeakMap();
+            }
+            if (stampMemo.has(scope)) return stampMemo.get(scope);
+          }
+          var index = /* @__PURE__ */ Object.create(null);
+          var add = function(node) {
+            var value = attrOf(node, markers.STAMP_ATTR);
+            if (!value) return;
+            (index[value] || (index[value] = [])).push(node);
+          };
+          if (isElement(scope)) add(scope);
+          eachElement(scope, add);
+          if (textMemo && stampMemoOwner === textMemo) stampMemo.set(scope, index);
+          return index;
         }
         var STAMP_REASON = {
           // S1. A copy-paste in somebody's source duplicated the attribute with the
@@ -6282,6 +6322,7 @@
           // The text memo alone, as mint uses it. Exported so a test can time and
           // compare the walk with its text reads cached and nothing else.
           withTextMemo,
+          withSharedTextMemo,
           // Read by src/layer/pointing.js, which asks the same questions of a node
           // that this file does and must not grow its own second answer to any of
           // them. Exported as readers, never as decisions: nothing here returns a
@@ -7887,23 +7928,22 @@
           if (typeof words === "string" && words) sendTip = words;
           return sendTip;
         }
+        function setIfChanged(button, name, value) {
+          if (button.getAttribute(name) !== value) button.setAttribute(name, value);
+        }
         function paintSendButton(button, held, label) {
           if (!button) return;
-          if (label) button.setAttribute("data-lahe-label", label);
+          if (label) setIfChanged(button, "data-lahe-label", label);
           var own = button.getAttribute("data-lahe-label") || SEND_WORDS.LABEL;
-          button.setAttribute(SEND_ATTR, "");
-          button.title = "";
-          if (held) {
-            button.setAttribute("data-lahe-held", "true");
-            button.setAttribute("data-lahe-tip", SEND_WORDS.HELD_TIP);
-            button.setAttribute("aria-description", SEND_WORDS.HELD_TIP);
-            button.textContent = SEND_WORDS.HELD_LABEL;
-          } else {
-            button.removeAttribute("data-lahe-held");
-            button.setAttribute("data-lahe-tip", sendTip);
-            button.setAttribute("aria-description", sendTip);
-            button.textContent = own;
-          }
+          setIfChanged(button, SEND_ATTR, "");
+          if (button.title !== "") button.title = "";
+          var tip = held ? SEND_WORDS.HELD_TIP : sendTip;
+          var text = held ? SEND_WORDS.HELD_LABEL : own;
+          if (held) setIfChanged(button, "data-lahe-held", "true");
+          else if (button.getAttribute("data-lahe-held") !== null) button.removeAttribute("data-lahe-held");
+          setIfChanged(button, "data-lahe-tip", tip);
+          setIfChanged(button, "aria-description", tip);
+          if (button.textContent !== text) button.textContent = text;
         }
         function paintSendButtons(root, held) {
           if (!root || typeof root.querySelectorAll !== "function") return 0;
@@ -8839,20 +8879,22 @@
           }
           return press.answer;
         }
+        var dateFormats = /* @__PURE__ */ Object.create(null);
+        function formatWith(name, options, date, fallback) {
+          try {
+            if (!dateFormats[name]) dateFormats[name] = new Intl.DateTimeFormat(void 0, options);
+            return dateFormats[name].format(date);
+          } catch (err) {
+            return fallback();
+          }
+        }
         function timestampLabel(value) {
           if (!value) return "";
           var date = new Date(value);
           if (!Number.isFinite(date.getTime())) return "";
-          try {
-            return new Intl.DateTimeFormat(void 0, {
-              month: "short",
-              day: "numeric",
-              hour: "numeric",
-              minute: "2-digit"
-            }).format(date);
-          } catch (err) {
+          return formatWith("stamp", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }, date, function() {
             return date.toLocaleString();
-          }
+          });
         }
         function captionTimeLabel(value, now) {
           if (!value) return "";
@@ -8861,11 +8903,9 @@
           var today = now instanceof Date ? now : /* @__PURE__ */ new Date();
           var sameDay = date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
           if (!sameDay) return timestampLabel(value);
-          try {
-            return new Intl.DateTimeFormat(void 0, { hour: "numeric", minute: "2-digit" }).format(date);
-          } catch (err) {
+          return formatWith("time", { hour: "numeric", minute: "2-digit" }, date, function() {
             return date.toLocaleTimeString();
-          }
+          });
         }
         var turnFilesSeq = 0;
         function fillTurn(host, make, opts) {
@@ -11372,9 +11412,35 @@
               placeCard(cards[id]);
             }
             paintCard(cards[id]);
-            renderTabs();
-            repaintHoldChrome();
+            railChanged(true);
             return handleFor(id);
+          }
+          var batchDepth = 0;
+          var batchTabs = false;
+          var batchHold = false;
+          function railChanged(hold) {
+            if (batchDepth > 0) {
+              batchTabs = true;
+              if (hold) batchHold = true;
+              return;
+            }
+            renderTabs();
+            if (hold) repaintHoldChrome();
+          }
+          function batchCards(fn) {
+            batchDepth += 1;
+            try {
+              return fn();
+            } finally {
+              batchDepth -= 1;
+              if (batchDepth === 0 && (batchTabs || batchHold)) {
+                var hold = batchHold;
+                batchTabs = false;
+                batchHold = false;
+                renderTabs();
+                if (hold) repaintHoldChrome();
+              }
+            }
           }
           var CLICK_SKIP_TAGS = {
             button: 1,
@@ -11973,7 +12039,7 @@
             }
             delete cards[id];
             delete pendingPlacement[id];
-            renderTabs();
+            railChanged(false);
             return true;
           }
           function releaseCard(id, tab) {
@@ -11998,7 +12064,7 @@
             cards[id].pane = paneForItem(cards[id].item);
             placeCard(cards[id]);
             paintCard(cards[id]);
-            renderTabs();
+            railChanged(false);
             return handleFor(id);
           }
           function refusalOf(id) {
@@ -14643,6 +14709,7 @@
             pillNewCount,
             tabBody,
             upsertCard,
+            batchCards,
             paneForItem,
             getCard,
             cardNode,
@@ -15239,32 +15306,27 @@
               refreshCount();
               return;
             }
+            if (event === "typed") {
+              if (noteHandle && item && item[record.FIELD.ID] === noteHandle.id && record.isDraft(item)) return;
+              if (refreshOne(item)) return;
+            }
             if (noteHandle && item[record.FIELD.ID] === noteHandle.id && event === "ready") {
               openNoteBox();
             }
             refresh();
           }
           function refresh() {
+            return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
+          }
+          function refreshNow() {
             if (!mounted && !listEl) return handle();
             if (!listEl && !hosted) return handle();
             ensureHostedStyle(footEl);
-            var items = comments.outstanding().filter(function(item) {
-              var kind = item[record.FIELD.KIND];
-              if (kind !== record.KIND.COMMENT && kind !== record.KIND.NOTE && kind !== record.KIND.CHOICE) return false;
-              return !noteHandle || item[record.FIELD.ID] !== noteHandle.id || !record.isDraft(item);
-            });
+            var items = comments.outstanding().filter(drawnHere);
             var seen = /* @__PURE__ */ Object.create(null);
             items.forEach(function(item) {
-              var id = item[record.FIELD.ID];
-              seen[id] = true;
-              rail.upsertCard(item);
-              rail.setCardState(id, item[record.FIELD.STATE]);
-              if (!rows[id]) {
-                rows[id] = buildRow(item);
-                if (hosted) rail.attachCardNode(id, rows[id]);
-                else listEl.insertBefore(rows[id], listEl.firstChild);
-              }
-              updateRow(rows[id], item);
+              seen[item[record.FIELD.ID]] = true;
+              paintRow(item);
             });
             Object.keys(rows).forEach(function(id) {
               if (!seen[id]) dropRow(id);
@@ -15275,6 +15337,28 @@
             }
             refreshCount();
             return handle();
+          }
+          function drawnHere(item) {
+            var kind = item[record.FIELD.KIND];
+            if (kind !== record.KIND.COMMENT && kind !== record.KIND.NOTE && kind !== record.KIND.CHOICE) return false;
+            return !noteHandle || item[record.FIELD.ID] !== noteHandle.id || !record.isDraft(item);
+          }
+          function paintRow(item) {
+            var id = item[record.FIELD.ID];
+            rail.upsertCard(item);
+            rail.setCardState(id, item[record.FIELD.STATE]);
+            if (!rows[id]) {
+              rows[id] = buildRow(item);
+              if (hosted) rail.attachCardNode(id, rows[id]);
+              else listEl.insertBefore(rows[id], listEl.firstChild);
+            }
+            updateRow(rows[id], item);
+          }
+          function refreshOne(item) {
+            if (!mounted || !item || !rows[item[record.FIELD.ID]]) return false;
+            if (!drawnHere(item) || item[record.FIELD.STATE] === record.STATE.HANDLED) return false;
+            paintRow(item);
+            return true;
           }
           function refreshCount() {
             if (!countEl) return;
@@ -16289,6 +16373,9 @@
             return typeof rail.isCollapsed === "function" ? rail.isCollapsed() !== true : true;
           }
           function refresh() {
+            return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
+          }
+          function refreshNow() {
             if (!mounted) return api;
             forgetGoneItems();
             if (!doc) {
@@ -17598,6 +17685,7 @@
             addStyle();
             if (editing && typeof editing.onChange === "function") {
               unsubscribe = editing.onChange(function(item, event) {
+                if (event === "typed" && refreshOne(item)) return;
                 refresh();
                 if (event === "committed" && item) washCommitted(item);
               });
@@ -17614,6 +17702,9 @@
             host.insertBefore(style, host.firstChild);
           }
           function refresh() {
+            return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
+          }
+          function refreshNow() {
             if (!mounted || !doc || !host) return api;
             var items = handEdits();
             var seen = /* @__PURE__ */ Object.create(null);
@@ -17633,6 +17724,15 @@
               if (!seen[id]) dropRow(id);
             });
             return api;
+          }
+          function refreshOne(item) {
+            if (!mounted || !doc || !host || !item || !isHandEdit(item)) return false;
+            var id = item[record.FIELD.ID];
+            var row2 = rows[id];
+            if (!row2 || row2.parentNode === null) return false;
+            rail.upsertCard(item);
+            updateRow(row2, item);
+            return true;
           }
           function buildRow(item) {
             var row2 = el("div", ROW_CLASS);
@@ -28364,13 +28464,21 @@
           }
           return false;
         }
-        function isInertMutation(rec) {
-          return !!rec && !!rec.target && insideSkippedTag(rec.target);
+        function isInertMutation(rec, ctx) {
+          if (!rec || !rec.target) return false;
+          return insideSkippedTag(rec.target) || insideReviewerEdit(rec.target, ctx);
         }
-        function isInertBatch(records) {
+        function insideReviewerEdit(node, ctx) {
+          var protect = ctx && ctx.protect;
+          if (!protect || typeof protect.isProtected !== "function") return false;
+          var el = node.nodeType === 1 ? node : node.parentNode;
+          if (!el || el.nodeType !== 1) return false;
+          return protect.isProtected(el) === true;
+        }
+        function isInertBatch(records, ctx) {
           if (!records || !records.length) return false;
           for (var i = 0; i < records.length; i += 1) {
-            if (!isInertMutation(records[i])) return false;
+            if (!isInertMutation(records[i], ctx)) return false;
           }
           return true;
         }
@@ -28398,8 +28506,9 @@
             since = 0;
             run();
           }
+          var inert = o.isInertBatch || isInertBatch;
           function note(records) {
-            if (!isInertBatch(records)) return run();
+            if (!inert(records)) return run();
             var at = now();
             if (timer === null) since = at;
             else clearT(timer);
@@ -28419,10 +28528,19 @@
         var mutationGate = createMutationGate({
           schedule: function() {
             return schedule(REASON.MUTATION);
+          },
+          isInertBatch: function(records) {
+            return isInertBatch(records, { protect: context.protect || protectModule });
           }
         });
         function noteMutations(records) {
           return mutationGate.note(records);
+        }
+        function sharedTextMemo(ctx, run) {
+          var engine = ctx.anchor;
+          if (!engine || typeof engine.withSharedTextMemo !== "function") return run(function() {
+          });
+          return engine.withSharedTextMemo(ctx.root, run);
         }
         function runPass(reason, override) {
           counters.passes += 1;
@@ -28447,14 +28565,17 @@
             }
             if (step === "apply_records") {
               var items = itemsIn(ctx);
-              for (var j = 0; j < items.length; j += 1) {
-                var outcome = applyRecord(items[j], ctx);
-                summary.results.push(outcome);
-                if (outcome.wrote) summary.wrote += 1;
-                else summary.skipped += 1;
-                if (outcome.branch === BRANCH.CONTENT_CHANGED) summary.conflicts += 1;
-                if (outcome.lost) summary.lost += 1;
-              }
+              sharedTextMemo(ctx, function(pageMayHaveChanged) {
+                for (var j = 0; j < items.length; j += 1) {
+                  var outcome = applyRecord(items[j], ctx);
+                  pageMayHaveChanged();
+                  summary.results.push(outcome);
+                  if (outcome.wrote) summary.wrote += 1;
+                  else summary.skipped += 1;
+                  if (outcome.branch === BRANCH.CONTENT_CHANGED) summary.conflicts += 1;
+                  if (outcome.lost) summary.lost += 1;
+                }
+              });
               summary.steps.push({ step, ran: true, records: items.length });
               continue;
             }
@@ -30875,7 +30996,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+f9714cb5fe05";
+        var VERSION = "0.4.0+148657f0e3fd";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -31558,18 +31679,21 @@
           }
           var PAINTED_KINDS = [record.KIND.COMMENT, record.KIND.NOTE];
           function repaintHighlights(merged) {
-            merged.forEach(function(item) {
-              if (PAINTED_KINDS.indexOf(item[record.FIELD.KIND]) === -1) return;
-              if (item[record.FIELD.STATE] === record.STATE.HANDLED) return;
-              var id = item[record.FIELD.ID];
-              if (comments.boxFor(id)) return;
-              comments.repaint(id);
+            ns.anchor.withSharedTextMemo(doc, function(pageMayHaveChanged) {
+              merged.forEach(function(item) {
+                if (PAINTED_KINDS.indexOf(item[record.FIELD.KIND]) === -1) return;
+                if (item[record.FIELD.STATE] === record.STATE.HANDLED) return;
+                var id = item[record.FIELD.ID];
+                if (comments.boxFor(id)) return;
+                comments.repaint(id);
+                pageMayHaveChanged();
+              });
             });
           }
           merge();
           var TOOK_BACK_NOTICE = "You took this back. The agent is asked to remove it from the source.";
-          editing.onChange(function(item) {
-            ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
+          editing.onChange(function(item, event) {
+            if (event !== "typed") ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
             refreshItems();
             var id = item[record.FIELD.ID];
             var still = scopedStore.readItem(reviewId, id);
@@ -31578,7 +31702,7 @@
             if (record.isRevert(item)) {
               rail.setCardNotice(item[record.FIELD.REVERTS], TOOK_BACK_NOTICE);
             }
-            done.refresh();
+            if (event !== "typed") done.refresh();
           });
           rail.onCardClose(function(id, action) {
             if (action !== ns.overlay.MARK_DONE.ACTION) return;
@@ -32062,6 +32186,10 @@
             },
             /** How long ago that was, so a spec can see the guard is actually armed. */
             sinceInteraction,
+            /** Has the boot's settling window closed and its repaint run? A spec waits on it rather than on a clock. */
+            settled: function() {
+              return settledOnce;
+            },
             // The change marks, as the library sees them: the keys wearing one right
             // now, and a way to run the comparison at a known moment.
             changedBlocks: function() {
@@ -32208,6 +32336,7 @@
             // last touched anything.
             interactionBusy: handle.interactionBusy,
             sinceInteraction: handle.sinceInteraction,
+            settled: handle.settled,
             status: function() {
               return handle.rail.getStatusLine();
             },
