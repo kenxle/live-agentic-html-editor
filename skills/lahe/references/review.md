@@ -144,7 +144,11 @@ you hand it over. If they live above the page, move them under it or move the pa
 
 ## Hand over the URL
 
-Give them the `open` line exactly as printed. One link.
+Open the `open` URL in their browser yourself: `open "<url>"` on macOS,
+`xdg-open "<url>"` on Linux, `start "" "<url>"` on Windows. `lahe review` never
+opens a browser, and "I opened the page" means the page is on their screen, not
+that a session exists. Then give them the `open` line exactly as printed. One
+link, never a file path.
 
 Then say which session and which review the page landed on. The output says
 whether it minted a new review, reused one, or matched one by path. Say it before
