@@ -92,7 +92,12 @@ function setup(options) {
     startedAt: "2026-10-20T08:00:00.000Z",
     alwaysOn: true,
     libraryUrl: () => "http://library.lahe.localhost:1483/catalog",
-    foldReplies: o.foldReplies
+    foldReplies: o.foldReplies,
+    // Unbounded unless a test is about the budget: these tests ask what the
+    // answer says, not how the work is sliced.
+    budgetMs: o.budgetMs === undefined ? Infinity : o.budgetMs,
+    workClock: o.workClock,
+    schedule: o.schedule
   });
   // The helper's own wiring: its event log tells the summary what it wrote.
   state.listen(summary.touched);
@@ -904,4 +909,127 @@ test("an open session nobody watched shows connected on the next beat after its 
   assert.deepEqual(connected(), ["s_quiet"], "the heartbeat moved its folder");
   clock.ms += 10 * MINUTE;
   assert.deepEqual(connected(), [], "a heartbeat ten minutes old is nobody listening");
+});
+
+// ---------------------------------------------------------------------------
+// The first look at every review is sliced (summary.js, budgetMs)
+// ---------------------------------------------------------------------------
+
+/** A work clock where every look costs `stepMs`. */
+function steppingClock(stepMs) {
+  let at = 0;
+  return () => { at += stepMs; return at; };
+}
+
+function manyReviews(state, count) {
+  const ids = [];
+  for (let n = 0; n < count; n += 1) {
+    const id = "r_" + String(n).padStart(3, "0");
+    state.review(id, { session: "s_one", title: id });
+    const it = state.item(id, { page_title: id });
+    if (n % 5 === 0) state.reply(id, it, { status: "question", ts: new Date().toISOString() });
+    ids.push(id);
+  }
+  return ids;
+}
+
+test("the first read looks at a budget's worth of reviews, and later reads finish the rest with the same answer", () => {
+  const whole = setup();
+  manyReviews(whole.state, 40);
+  const expected = whole.summary.read();
+
+  const sliced = setup({ budgetMs: 30, workClock: steppingClock(10) });
+  manyReviews(sliced.state, 40);
+  const reads = [];
+  let answer = sliced.summary.read();
+  reads.push(sliced.summary.lastRebuilt().length);
+  assert.ok(reads[0] < 40, "the first read stops at its budget: " + reads[0]);
+  assert.ok(sliced.summary.pendingCount() > 0);
+  while (sliced.summary.pendingCount() > 0 && reads.length < 100) {
+    sliced.clock.ms += 1000;
+    answer = sliced.summary.read();
+    reads.push(sliced.summary.lastRebuilt().length);
+  }
+  assert.equal(sliced.summary.pendingCount(), 0);
+  reads.forEach((n) => assert.ok(n <= 4, "no read looks at more than its budget allows: " + n));
+  assert.deepEqual(waitingIds(answer), waitingIds(expected));
+  assert.equal(answer.waiting_on_you.count, expected.waiting_on_you.count);
+});
+
+test("warm() looks at every review a slice at a time before the first read, which then rebuilds nothing", async () => {
+  const steps = [];
+  const { state, summary, reader } = setup({ budgetMs: 30, workClock: steppingClock(10), schedule: (fn) => steps.push(fn) });
+  manyReviews(state, 25);
+  // Closed, so its look is kept until its turn (an active one is read again
+  // on every beat, which is right).
+  for (let n = 0; n < 80; n += 1) {
+    const sid = "s_c" + String(n).padStart(2, "0");
+    state.sessions.create({ id: sid });
+    state.sessions.close(sid);
+  }
+  let sessionReads = 0;
+  const sessionAt = reader.sessionAt;
+  reader.sessionAt = function () { sessionReads += 1; return sessionAt.apply(reader, arguments); };
+  const done = summary.warm();
+  let ran = 0;
+  while (steps.length) {
+    const before = summary.pendingCount();
+    steps.shift()();
+    ran += 1;
+    assert.ok(before - summary.pendingCount() <= 4, "one slice looks at a budget's worth");
+  }
+  assert.equal(await done, true);
+  assert.ok(sessionReads >= 80, "warm() read every session: " + sessionReads);
+  sessionReads = 0;
+  assert.ok(ran > 3, "the work was spread over slices: " + ran);
+  const answer = summary.read();
+  assert.deepEqual(summary.lastRebuilt(), [], "the first read finds every review already built");
+  assert.ok(sessionReads <= Math.ceil(80 / summary.FULL_PASS_BEATS), "the first read reads only its beat's slice of the closed sessions again: " + sessionReads);
+  assert.equal(waitingIds(answer).length, 5);
+});
+
+test("warm() does nothing before the app has ever asked, and stop() ends it", async () => {
+  const unseeded = setup({ seed: false, schedule: () => assert.fail("nothing is scheduled") });
+  manyReviews(unseeded.state, 3);
+  assert.equal(await unseeded.summary.warm(), false);
+  assert.equal(fs.existsSync(path.join(unseeded.state.dir, summaryModule.SUMMARY_FILE)), false, "warm() never writes the cutoff");
+
+  const steps = [];
+  const { state, summary } = setup({ budgetMs: 30, workClock: steppingClock(10), schedule: (fn) => steps.push(fn) });
+  manyReviews(state, 20);
+  const done = summary.warm();
+  steps.shift()();
+  summary.stop();
+  while (steps.length) steps.shift()();
+  assert.equal(await done, false);
+  assert.ok(summary.pendingCount() > 0, "stopped part way");
+});
+
+test("reply folds keep to the read's budget, one always allowed; the rest fold on the next poll", () => {
+  const folds = [];
+  const { state, summary, clock } = setup({ budgetMs: 30, workClock: steppingClock(40), foldReplies: (id) => folds.push(id) });
+  const files = ["r_a", "r_b", "r_c"].map((id) => {
+    state.review(id, { session: "s_one", title: id });
+    state.item(id, { page_title: id });
+    settle(state, id);
+    const file = path.join(stateDir.reviewDir(state.dir, id), "replies-claude.jsonl");
+    fs.writeFileSync(file, "");
+    return file;
+  });
+  // Every review built and every first-look fold done.
+  for (let n = 0; n < 6; n += 1) {
+    clock.ms += 5 * SECOND;
+    summary.read();
+  }
+  folds.length = 0;
+  files.forEach((file) => fs.appendFileSync(file, "{\"item\":\"x\"}\n"));
+  const perPoll = [];
+  for (let n = 0; n < 3; n += 1) {
+    clock.ms += 5 * SECOND;
+    const before = folds.length;
+    summary.read();
+    perPoll.push(folds.length - before);
+  }
+  assert.deepEqual(perPoll, [1, 1, 1], "one fold a poll when each costs more than the budget");
+  assert.deepEqual(folds.slice().sort(), ["r_a", "r_b", "r_c"]);
 });
