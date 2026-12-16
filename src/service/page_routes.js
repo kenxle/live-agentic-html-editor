@@ -656,8 +656,17 @@ function filesUnderMounts(html, urlDir, mounts, options) {
 
 var active = Object.create(null);
 
+// A state folder's real path, kept once it resolves. activeFor runs on
+// every request, often many times, and a realpath is a system call per folder
+// on the way (on macOS about a quarter of a millisecond).
+var dirKeys = Object.create(null);
+
 function dirKey(dir) {
-  return realOrNull(dir) || path.resolve(dir);
+  var held = dirKeys[dir];
+  if (held) return held;
+  var real = realOrNull(dir);
+  if (real) dirKeys[dir] = real;
+  return real || path.resolve(dir);
 }
 
 /** @param {{sites: object, pagesPort: number, laheNames?: function(): boolean}} entry */
@@ -1832,17 +1841,39 @@ function spellingsFor(dir, siteName, pagePath, file, match) {
   return out;
 }
 
-/** {old origin: site origin} for every active site, for review.json grouping. */
+/**
+ * The old origins of each root that has any, {root: [origin]}, built once per
+ * registry entry: the old records never change while a helper runs.
+ */
+function aliasesByRoot(dir, entry) {
+  if (entry.aliasesByRoot) return entry.aliasesByRoot;
+  var byRoot = Object.create(null);
+  oldServerRecords(dir).forEach(function (rec) {
+    if (typeof rec.root === "string" && !byRoot[rec.root]) byRoot[rec.root] = originsOfRoots(dir, [rec.root]);
+  });
+  entry.aliasesByRoot = byRoot;
+  return byRoot;
+}
+
+/**
+ * {old origin: site origin} for every active site, for review.json grouping.
+ * It runs on every review.read, and a state folder holds thousands of sites
+ * (4,554 on Ken's Mac in December 2026) while only the few from before stable
+ * addresses have old origins: so a site with none costs one lookup.
+ */
 function aliasMap(dir) {
   var entry = activeFor(dir);
   var out = {};
   if (!entry) return out;
+  var byRoot = aliasesByRoot(dir, entry);
   entry.sites.list().forEach(function (item) {
+    var aliases = item.site ? byRoot[item.site.root] : null;
+    if (!aliases || !aliases.length) return;
     // The printed spelling, so a group review.json shows reads like the
     // address the reviewer has. Any spelling is the same page (record.samePage).
     var port = typeof entry.printedPort === "function" ? entry.printedPort() : entry.pagesPort;
     var origin = protocol.siteOrigin(item.name, typeof port === "number" ? port : entry.pagesPort);
-    aliasesFor(dir, item.site).forEach(function (alias) {
+    aliases.forEach(function (alias) {
       if (!Object.prototype.hasOwnProperty.call(out, alias)) out[alias] = origin;
     });
   });
