@@ -144,3 +144,43 @@ test("the helper's timer runs this sweep too", async (t) => {
   assert.ok(agentSessions.createStore({ dir }).read("s_lib").closed_at, "closed by the timer's run");
   assert.ok(fs.existsSync(stateDir.readyPath(dir)), "the helper itself stays up");
 });
+
+// The sweep runs every 15 seconds: it reads a session.json or a meta.json
+// again only when that file moved (docs/ongoing/PERFORMANCE.md, "The helper").
+
+function countReads(fn) {
+  const reads = [];
+  const real = fs.readFileSync;
+  fs.readFileSync = function (file) { reads.push(String(file)); return real.apply(fs, arguments); };
+  return Promise.resolve().then(fn).finally(() => { fs.readFileSync = real; }).then(() => reads);
+}
+
+test("a second sweep with nothing changed reads no session or review file", async () => {
+  const w = world();
+  librarySession(w, "s_lib");
+  w.store.create({ id: "s_plain" });
+  const reviews = reviewsModule.createReviews({ dir: w.dir, log: logModule.createEventLog({ dir: w.dir }) });
+  reviews.create({ id: "r_doc", agent_session_id: "s_plain" });
+  const first = await countReads(() => w.actions.sweepLibrarySessions(T0 + C.LIBRARY_SESSION_IDLE_MS - 1));
+  assert.ok(first.some((f) => f.endsWith("session.json")), "the first sweep reads the sessions");
+  assert.ok(first.some((f) => f.endsWith("meta.json")), "and, with a Library session open, the reviews' owners");
+  const second = await countReads(() => w.actions.sweepLibrarySessions(T0 + C.LIBRARY_SESSION_IDLE_MS - 1));
+  assert.deepEqual(second.filter((f) => f.endsWith("session.json") || f.endsWith("meta.json")), []);
+});
+
+test("a review made for the session between sweeps still keeps it open", async () => {
+  const w = world();
+  librarySession(w, "s_lib");
+  assert.deepEqual((await w.actions.sweepLibrarySessions(T0 + C.LIBRARY_SESSION_IDLE_MS - 1)).closed, []);
+  reviewsModule.createReviews({ dir: w.dir, log: logModule.createEventLog({ dir: w.dir }) })
+    .create({ id: "r_doc", agent_session_id: "s_lib" });
+  assert.deepEqual((await w.actions.sweepLibrarySessions(T0 + 2 * C.LIBRARY_SESSION_IDLE_MS)).closed, []);
+});
+
+test("a takeover between sweeps is seen by the next sweep", async () => {
+  const w = world();
+  librarySession(w, "s_lib");
+  assert.deepEqual((await w.actions.sweepLibrarySessions(T0 + C.LIBRARY_SESSION_IDLE_MS - 1)).closed, []);
+  w.store.takeover("s_lib");
+  assert.deepEqual((await w.actions.sweepLibrarySessions(T0 + 2 * C.LIBRARY_SESSION_IDLE_MS)).closed, []);
+});
