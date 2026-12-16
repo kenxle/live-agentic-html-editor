@@ -1846,12 +1846,16 @@ function spellingsFor(dir, siteName, pagePath, file, match) {
  * registry entry: the old records never change while a helper runs.
  */
 function aliasesByRoot(dir, entry) {
-  if (entry.aliasesByRoot) return entry.aliasesByRoot;
+  // Keyed on the records it was built from: they are read once, on the first
+  // question that needs them, and this index follows whatever that read kept.
+  var records = oldServerRecords(dir);
+  if (entry.aliasesByRoot && entry.aliasesFrom === records) return entry.aliasesByRoot;
   var byRoot = Object.create(null);
-  oldServerRecords(dir).forEach(function (rec) {
+  records.forEach(function (rec) {
     if (typeof rec.root === "string" && !byRoot[rec.root]) byRoot[rec.root] = originsOfRoots(dir, [rec.root]);
   });
   entry.aliasesByRoot = byRoot;
+  entry.aliasesFrom = records;
   return byRoot;
 }
 
@@ -1865,8 +1869,12 @@ function aliasMap(dir) {
   var entry = activeFor(dir);
   var out = {};
   if (!entry) return out;
+  var sites = entry.sites.list();
+  // No site, no question for the old records: they are read when the first
+  // site appears, as they always were, so a record written before then counts.
+  if (!sites.length) return out;
   var byRoot = aliasesByRoot(dir, entry);
-  entry.sites.list().forEach(function (item) {
+  sites.forEach(function (item) {
     var aliases = item.site ? byRoot[item.site.root] : null;
     if (!aliases || !aliases.length) return;
     // The printed spelling, so a group review.json shows reads like the
