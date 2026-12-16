@@ -42,6 +42,7 @@
 
 var fs = require("node:fs");
 var path = require("node:path");
+var perfHooks = require("node:perf_hooks");
 
 var protocol = require("../shared/protocol.js");
 var stateDir = require("./state_dir.js");
@@ -109,6 +110,19 @@ function createSummary(options) {
   var now = typeof opts.now === "function" ? opts.now : function () { return Date.now(); };
   var libraryUrl = opts.libraryUrl;
   var log = typeof opts.log === "function" ? opts.log : function () {};
+  // THE HELPER NEVER STOPS ANSWERING TO BUILD THIS (docs/ongoing/PERFORMANCE.md).
+  // Building one review's part costs a few milliseconds, and a state folder
+  // holds thousands of reviews: on 2026-12-14 the first read after a restart
+  // walked 5,047 of them in one go, the helper answered nothing for about
+  // thirty seconds, and every open rail said the helper was not reachable. So
+  // the first look at every review is a queue (pending, below), worked off in
+  // slices of at most budgetMs: by warm() between other work from the moment
+  // the helper starts, and by each read() for whatever is left. Until it is
+  // empty an answer counts only the reviews looked at so far. Folding replies
+  // keeps to the same budget per read, one fold always allowed.
+  var budgetMs = typeof opts.budgetMs === "number" ? opts.budgetMs : 30;
+  var workClock = typeof opts.workClock === "function" ? opts.workClock : function () { return perfHooks.performance.now(); };
+  var schedule = typeof opts.schedule === "function" ? opts.schedule : setImmediate;
   // review id -> true while it cannot be read, so the log says so once.
   var unreadable = Object.create(null);
 
@@ -143,6 +157,20 @@ function createSummary(options) {
   // -------------------------------------------------------------------------
   // One review, cached
   // -------------------------------------------------------------------------
+
+  /**
+   * `seeded_at` in ms when summary.json already holds it, else null. Read
+   * only, for warm(): the cutoff is written by the first summary.read alone.
+   */
+  function heldSeed() {
+    try {
+      var held = JSON.parse(fs.readFileSync(path.join(dir, SUMMARY_FILE), "utf8"));
+      var ms = held && held.version === SUMMARY_VERSION && typeof held.seeded_at === "string" ? Date.parse(held.seeded_at) : NaN;
+      return Number.isNaN(ms) ? null : ms;
+    } catch (err) {
+      return null;
+    }
+  }
 
   // review id -> the three files its key stats. Resolved once: resolving
   // checks every folder on the way for a symlink, three lstat calls a file,
@@ -380,6 +408,94 @@ function createSummary(options) {
   // the way, and the reply check runs on every poll.
   var folderOf = Object.create(null);
   var foldReplies = typeof opts.foldReplies === "function" ? opts.foldReplies : null;
+  // The reviews not yet looked at once, in order, and how far along it is.
+  var pending = [];
+  var pendingAt = 0;
+  // A part warm() built since the last read: the rows are folded again.
+  var warmedSinceRead = false;
+  var warming = null;
+  var stopped = false;
+
+  /**
+   * Look at queued reviews until the work clock passes `deadline`; at least
+   * one, so a read always moves the queue. A review some other look already
+   * built is passed over without a stat.
+   */
+  function lookAtPending(deadline, rebuilt) {
+    var first = true;
+    while (pendingAt < pending.length && (first || workClock() < deadline)) {
+      var id = pending[pendingAt];
+      pendingAt += 1;
+      if (cache[id] !== undefined || unreadable[id]) continue;
+      first = false;
+      partOf(id, sinceMs, rebuilt);
+    }
+    if (pendingAt >= pending.length) {
+      pending = [];
+      pendingAt = 0;
+    }
+  }
+
+  /**
+   * While the first look is still going, a review the helper wrote to that
+   * has never been built joins the queue rather than jumping it: at a busy
+   * start that can be most of them. The rest are rebuilt now.
+   */
+  function queueUnbuilt(list) {
+    if (!pending.length) return list;
+    return list.filter(function (id) {
+      if (cache[id] !== undefined) return true;
+      pending.push(id);
+      return false;
+    });
+  }
+
+  /**
+   * Build every review's part in the background, a slice at a time, from
+   * helper start: by the app's first poll most of the queue is done, and the
+   * helper answers pages between slices. Nothing happens before the app has
+   * ever asked (no summary.json): no app, no reader of the answer.
+   *
+   * @returns {Promise<boolean>} true once the queue is empty, false when
+   *   there was nothing to warm or stop() ended it
+   */
+  function warm() {
+    if (warming) return warming;
+    if (rows !== null || stopped) return Promise.resolve(false);
+    var since = heldSeed();
+    if (since === null) return Promise.resolve(false);
+    sinceMs = since;
+    sessionIdList = reader.sessionIds();
+    var sessionQueue = sessionIdList.slice();
+    ids = reader.reviewIds();
+    pending = ids.slice();
+    pendingAt = 0;
+    warming = new Promise(function (resolve) {
+      function step() {
+        if (stopped) return resolve(false);
+        var built = [];
+        var deadline = workClock() + budgetMs;
+        try {
+          // Sessions first, under the same budget: a slice is sessions or
+          // reviews, never a full pass of either.
+          while (sessionQueue.length && rows === null && workClock() < deadline) {
+            var sid = sessionQueue.shift();
+            if (!sessionEntries[sid]) sessionEntries[sid] = reader.sessionAt(sid, now());
+          }
+          if (sessionQueue.length && rows === null) return schedule(step);
+          lookAtPending(deadline, built);
+        } catch (err) {
+          log("summary: the background look at reviews stopped: " + err.message);
+          return resolve(false);
+        }
+        if (built.length) warmedSinceRead = true;
+        if (pending.length) schedule(step);
+        else resolve(true);
+      }
+      schedule(step);
+    });
+    return warming;
+  }
 
   function noteSets(reviewId, part) {
     if (part.unread.count > 0) waitingIds[reviewId] = true;
@@ -438,15 +554,20 @@ function createSummary(options) {
    * time, and folding a reply the log already holds changes nothing. After
    * that, when their signature moves.
    */
-  function foldWaitingReplies() {
+  function foldWaitingReplies(deadline) {
     if (!foldReplies) return;
+    var folded = false;
     Object.keys(readyIds).forEach(function (id) {
+      // Past the budget, a review is left as it was: its signature is not
+      // taken, so the next poll still finds its reply due.
+      if (folded && workClock() >= deadline) return;
       var held = replyState[id];
       var sig = replySignature(id, held);
       replyState[id] = sig;
       if (!sig.key) return;
       var due = held === undefined ? sig.newestMs >= statMtime(stateDir.eventsPath(dir, id)) : held.key !== sig.key;
       if (!due) return;
+      folded = true;
       try {
         foldReplies(id);
         // Its reply.folded events come back through touched too; marked here
@@ -516,10 +637,12 @@ function createSummary(options) {
     });
     sessionIdList.forEach(function (id) {
       var held = sessionEntries[id];
-      // A closed session waits for its turn. An open one nobody watches stays
+      // One warm() already read is kept like any other: the first read does
+      // not read every session again in one go. A closed session waits for
+      // its turn. An open one nobody watches stays
       // as it was until something is written into its folder: only a
       // heartbeat or a command makes an agent listening or working.
-      if (!first && held && !slice[id] && (held.closed || (held.settled && reader.sessionKey(id) === held.key))) return;
+      if (held && !slice[id] && (held.closed || (held.settled && reader.sessionKey(id) === held.key))) return;
       sessionEntries[id] = reader.sessionAt(id, nowMs);
     });
   }
@@ -541,6 +664,7 @@ function createSummary(options) {
    * @returns {object}
    */
   function read() {
+    var deadline = workClock() + budgetMs;
     var nowMs = now();
     var rebuilt = [];
     var first = rows === null;
@@ -556,12 +680,17 @@ function createSummary(options) {
       lookAtReviewList(first);
       lookAtSessions(first, nowMs);
       lastFullMs = nowMs;
-      // Every review on the first poll; then this turn's slice, every review
-      // with an unread reply, and the ones the helper wrote to.
-      looking = first ? ids : written.concat(sliceOf(ids), Object.keys(waitingIds));
+      // Every review, once, through the queue (see budgetMs); then this
+      // turn's slice, every review with an unread reply, and the ones the
+      // helper wrote to.
+      if (first) {
+        pending = ids.slice();
+        pendingAt = 0;
+      }
+      looking = queueUnbuilt(written).concat(first ? [] : sliceOf(ids), Object.keys(waitingIds));
       turn = (turn + 1) % FULL_PASS_BEATS;
     } else {
-      looking = written;
+      looking = queueUnbuilt(written);
     }
     var known = Object.create(null);
     ids.forEach(function (id) { known[id] = true; });
@@ -586,12 +715,16 @@ function createSummary(options) {
     // Every poll: the reply files of reviews an agent can still answer.
     // Folding writes reply.folded events, which come back through touched;
     // those reviews are rebuilt here, in this same poll.
-    foldWaitingReplies();
+    // The queue before the folds: a review is only known to have an item an
+    // agent can answer once its part is built.
+    if (pending.length) lookAtPending(deadline, rebuilt);
+    foldWaitingReplies(deadline);
     Object.keys(touchedIds).forEach(function (id) {
       partOf(id, sinceMs, rebuilt);
     });
     touchedIds = Object.create(null);
-    if (rebuilt.length) changed = true;
+    if (rebuilt.length || warmedSinceRead) changed = true;
+    warmedSinceRead = false;
     lastRebuilt = rebuilt;
 
     var catalogNow = statKey(catalogFile);
@@ -746,6 +879,11 @@ function createSummary(options) {
   return {
     read: read,
     touched: touched,
+    warm: warm,
+    /** End warm() at its next slice: the helper is closing. */
+    stop: function () { stopped = true; },
+    /** Reviews still waiting for their first look. */
+    pendingCount: function () { return pending.length - pendingAt; },
     /** Beats until every review's own files have been looked at again. */
     FULL_PASS_BEATS: FULL_PASS_BEATS,
     /** The reviews the last read had to rebuild. */

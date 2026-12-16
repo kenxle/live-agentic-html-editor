@@ -26,7 +26,21 @@ or anything that runs while they work: a keystroke, a click, a hover, a page
 change, a poll tick, a rail refresh. 50 ms is where the browser itself starts
 calling a task long, and where typing starts to feel behind.
 
-## The rules
+## The helper
+
+The helper answers every open page, the menu bar and every agent from one
+process. While it runs one long task, every rail waits on it, and after two
+seconds the rail says the helper is not reachable. So the same budget holds
+there: **no task of 50 ms or more**, at the size of a long-used state folder,
+which is thousands of reviews and hundreds of agent sessions (5,047 reviews and
+624 sessions on Ken's Mac in December 2026).
+
+Work over every review or every session never runs as one task. It is a queue
+worked off in slices with a time budget, yielding between slices so requests
+are answered in between. The menu bar's summary (`src/service/summary.js`) is
+the model: `warm()` looks at every review once from helper start, about 30 ms
+at a time, and each `read()` finishes what is left under the same budget.
+
 
 1. **Work on a hot path is proportional to what changed, never to the size of
    the review or the page.** A keystroke changes one record, so it repaints
@@ -84,9 +98,20 @@ Chromium on Ken's Mac, `test/browser/large_review.spec.js`.
 | Committing one edit | 2.1 s | about 0.2 s |
 | Loading the review | four tasks of 1.4 to 2.5 s | one of about 0.7 s |
 
+In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
+
+| Path | Before | After |
+| --- | --- | --- |
+| The menu bar's first summary after a restart | one task of 11 to 18 s, about 30 s in the live helper with its reply folds | `warm()` in slices over about 10 s; the longest stall about 100 ms; a read during it about 35 ms |
+
 ## Open items
 
 Still over budget at this size, each a row on the [board](../BULLETIN.md):
+
+- **One slow review or reply fold in the helper.** A slice stops at its budget
+  but cannot split one review: the slowest of 5,047 takes about 80 ms to read,
+  and folding one review's replies, when its handled check re-renders a
+  Markdown page, about 0.4 s.
 
 - **A commit repaints every Done card** (about 0.2 s with 320 done). The Done
   tab's refresh repaints each card it holds; it could skip a card whose record
