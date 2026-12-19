@@ -991,10 +991,12 @@ comes back with no command run by anyone.
 
 `target_mtime` is null while a changed Markdown page's new render is not ready, so the page reloads
 once, onto the finished render. The poll waits up to half a second for it first. A page loaded in that
-time is the last good render and carries `<meta name="lahe-drawn-from">` with the time of the version
-it shows; the layer starts its reload check from that value instead of from its first poll.
+time is the last good render. Every rendered page carries `<meta name="lahe-drawn-from">` with the time
+of the version it shows, and the layer starts its reload check from that value instead of from its first
+poll. A tab that gets the same version back after reloading away from it starts from the poll, so it
+never reloads in a loop.
 
-`window.claim` body is `{review, window_id, session_secret?, takeover?, quiet?}` (D5's one-session-per-review).
+`window.claim` body is `{review, window_id, session_secret?, takeover?, quiet?, claim_nonce?}` (D5's one-session-per-review).
 A grant returns `{granted:true, since, heartbeat_seconds, quiet_heartbeat_seconds, took_over, session_secret}`; the
 `session_secret` is minted server-side and handed to the holder only. A refusal returns
 `{granted:false, since, heartbeat_seconds, quiet_heartbeat_seconds, reason}` and discloses **neither the holder's window id nor
@@ -1003,6 +1005,17 @@ knowing a window id is not being that window. `takeover:true` is a same-token-tr
 window bearing the review token may depose the current holder, automatically once it goes stale or on
 the reviewer's explicit "Review here instead"); a fresh secret is minted on every takeover, so a
 deposed holder cannot re-assert with its old one.
+
+**A grant nobody has shown back yet.** Every page sends `claim_nonce` on every claim: a random tag it
+makes at load and keeps only in its own memory. A fresh grant is held as `unconfirmed`, with the nonce of
+the claim it answered, until a claim carries its secret. While it is, a claim with that same nonce and no
+matching secret gets the same grant again (the same secret, `took_over:false`) instead of a refusal, and
+it does not refresh `last_seen`. That is the page whose request timed out (`REQUEST_TIMEOUT_MS`)
+while a stalled helper was still going to grant it: the grant went to nobody, and the page's next ask was
+refused as a second window by its own lost grant. The window id cannot do this job, because the cross-tab
+lock writes it to localStorage where every tab of the origin can read it. Any other claim is refused as
+before, and once the secret has come back the nonce is forgotten. `windows.json` stores both fields; a
+table without them restores holders as proven.
 
 **How long a holder keeps the review when it goes quiet** (spec 20260928.01, quiet tab polling). A
 focused holder beats every `heartbeat_seconds` (10) and is stale after `STALE_AFTER_MS` (30s) of silence.

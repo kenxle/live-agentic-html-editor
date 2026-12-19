@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+d73151b10233
+ * version 0.4.0+3c3c73c409ea
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+d73151b10233";
+  g.LAHE.version = "0.4.0+3c3c73c409ea";
 })();
 (() => {
   var __create = Object.create;
@@ -16985,6 +16985,7 @@
           }
           var claimSeq = 0;
           var appliedClaimSeq = 0;
+          var claimNonce = record.randomId("claim");
           function rememberSecret(secret, seq) {
             if (typeof seq === "number") {
               if (seq < appliedClaimSeq) return sessionSecret;
@@ -17056,6 +17057,7 @@
             var seq = claimSeq;
             var quiet = attention !== ATTENTION.FOCUSED && quietHeartbeatMs !== null;
             body.quiet = quiet;
+            body.claim_nonce = claimNonce;
             return request("window.claim", { method: "POST", body: JSON.stringify(body) }).then(parseClaim).then(function(parsed) {
               parsed.seq = seq;
               if (parsed.granted || parsed.refused) {
@@ -27832,7 +27834,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+d73151b10233";
+        var VERSION = "0.4.0+3c3c73c409ea";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;

@@ -1304,7 +1304,9 @@ function createReviews(options) {
         since_ms: holder.since_ms,
         last_seen: holder.last_seen,
         quiet: holder.quiet === true,
-        deposed_secret: holder.deposed_secret || null
+        deposed_secret: holder.deposed_secret || null,
+        unconfirmed: holder.unconfirmed === true,
+        claim_nonce: holder.unconfirmed === true && holder.claim_nonce ? holder.claim_nonce : null
       };
     });
     try {
@@ -1356,7 +1358,10 @@ function createReviews(options) {
         since_ms: typeof holder.since_ms === "number" ? holder.since_ms : holder.last_seen,
         last_seen: holder.last_seen,
         quiet: holder.quiet === true,
-        deposed_secret: typeof holder.deposed_secret === "string" ? holder.deposed_secret : null
+        deposed_secret: typeof holder.deposed_secret === "string" ? holder.deposed_secret : null,
+        // Only a table that says so: a holder from an older table is proven.
+        unconfirmed: holder.unconfirmed === true,
+        claim_nonce: typeof holder.claim_nonce === "string" ? holder.claim_nonce : null
       };
       restored += 1;
     });
@@ -1432,7 +1437,8 @@ function createReviews(options) {
    * takeover (holder stale, or takeover:true asked explicitly).
    *
    * @param {string} reviewId
-   * @param {{window_id: string, session_secret?: string, takeover?: boolean}} request
+   * @param {{window_id: string, session_secret?: string, takeover?: boolean, quiet?: boolean,
+   *          claim_nonce?: string}} request
    * @returns {{granted: boolean, since: string, heartbeat_seconds: number,
    *            reason: string|null, took_over: boolean, session_secret?: string}}
    *   The `session_secret` is present on a grant only, and is the holder's to
@@ -1449,6 +1455,7 @@ function createReviews(options) {
     // Only ever a boolean. The page says whether nobody is looking; how long
     // that buys is the helper's number (QUIET_STALE_AFTER_MS).
     var quiet = req.quiet === true;
+    var claimNonce = typeof req.claim_nonce === "string" && req.claim_nonce.length <= 128 ? req.claim_nonce : null;
 
     if (holder && secretsMatch(holder.session_secret, req.session_secret)) {
       // The holder proving it is still there, with the secret only it was given.
@@ -1456,7 +1463,29 @@ function createReviews(options) {
       holder.last_seen = at;
       holder.window_id = windowId;
       holder.quiet = quiet;
+      // The secret came back, so the grant that carried it arrived.
+      holder.unconfirmed = false;
+      holder.claim_nonce = null;
       saveSessions();
+      return granted(holder, false, null);
+    }
+
+    if (holder && holder.unconfirmed === true && !holderIsStale(holder) && secretsMatch(holder.claim_nonce, claimNonce)) {
+      // THE GRANT THAT NEVER ARRIVED. This page was granted the review and has
+      // never come back with the secret, and here it is asking again without
+      // one. That is what a page does when it gave up waiting on the grant: a
+      // stalled helper answers late, after the page's request timed out, and
+      // the page asks again with nothing. Refusing it here told the reviewer
+      // their review was open in another window, and the other window was
+      // their own page (2026-12-19). It is given the same grant instead.
+      //
+      // WHAT PROVES IT IS THE SAME PAGE is claim_nonce: a random tag the page
+      // makes when it loads, keeps only in its own memory, and sends on every
+      // claim. Not the window id, which the cross-tab lock writes to
+      // localStorage where any tab of the origin can read it (finding 3).
+      // Once the secret comes back the tag is forgotten, so a proven holder is
+      // never handed out again on anything but its secret. last_seen is left
+      // alone: asking again does not keep alive a grant nobody has received.
       return granted(holder, false, null);
     }
 
@@ -1472,7 +1501,10 @@ function createReviews(options) {
         since_ms: at,
         last_seen: at,
         quiet: quiet,
-        deposed_secret: null
+        deposed_secret: null,
+        // It presented the secret, so it has it.
+        unconfirmed: false,
+        claim_nonce: null
       };
       saveSessions();
       return granted(sessions[reviewId], false, null);
@@ -1542,7 +1574,11 @@ function createReviews(options) {
       // Only an EXPLICIT takeover records this. A holder that simply went quiet
       // was not deposed by anyone, and its page, if it comes back, should be
       // told the ordinary ambiguous refusal and given time to sort itself out.
-      deposed_secret: tookOver && wantsTakeover && !holderIsStale(holder) ? holder.session_secret : null
+      deposed_secret: tookOver && wantsTakeover && !holderIsStale(holder) ? holder.session_secret : null,
+      // A fresh secret nobody has shown back yet, and the tag of the page it
+      // went to. See the branch for the grant that never arrived.
+      unconfirmed: true,
+      claim_nonce: claimNonce
     };
     saveSessions();
     return granted(sessions[reviewId], tookOver, null);

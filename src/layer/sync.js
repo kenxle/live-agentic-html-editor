@@ -3159,6 +3159,16 @@
     var claimSeq = 0;
     var appliedClaimSeq = 0;
 
+    // THIS PAGE'S OWN TAG, on every claim it sends. Made here, kept only in this
+    // document's memory, never in storage: a tag in localStorage could be read
+    // by every tab of the origin, which is why the window id cannot do this job.
+    // When a stalled helper grants a claim after this page gave up waiting on
+    // it, the page never learns the secret, and its next claims carry none. The
+    // tag is how the helper knows those claims are the page it granted, and
+    // hands the same grant back instead of refusing this page as a second
+    // window (test/unit/window_lost_first_answer.test.js).
+    var claimNonce = record.randomId("claim");
+
     function rememberSecret(secret, seq) {
       if (typeof seq === "number") {
         if (seq < appliedClaimSeq) return sessionSecret;
@@ -3288,6 +3298,7 @@
       // (toldQuiet). Never true against a helper that did not offer it.
       var quiet = attention !== ATTENTION.FOCUSED && quietHeartbeatMs !== null;
       body.quiet = quiet;
+      body.claim_nonce = claimNonce;
       return request("window.claim", { method: "POST", body: JSON.stringify(body) })
         .then(parseClaim)
         .then(function (parsed) {
