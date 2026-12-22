@@ -43,6 +43,7 @@
 "use strict";
 
 var fs = require("node:fs");
+var path = require("node:path");
 
 var protocol = require("../shared/protocol.js");
 var stateDir = require("./state_dir.js");
@@ -520,29 +521,90 @@ function createCatalogActions(options) {
   // The Library's own idle sessions
   // -------------------------------------------------------------------------
 
-  /** The reviews a session owns, read off their meta.json files. */
-  function reviewsOf(sessionId) {
-    var root;
+  // THE SWEEP RUNS EVERY 15 SECONDS, so it reads only what moved
+  // (docs/ongoing/PERFORMANCE.md, "The helper"). Each session.json and each
+  // review's meta.json is kept with its size, modified time and inode, and
+  // read again only when one of those moves. Reading all of them on every
+  // tick cost about 85 ms for 624 sessions, and about 0.6 s more for 5,047
+  // reviews whenever a Library session was open.
+  var sessionsSeen = Object.create(null);
+  var metasSeen = Object.create(null);
+
+  function fileKey(file) {
+    var stat = fs.lstatSync(file, { throwIfNoEntry: false });
+    // A link or anything else that is not a plain file is read through the
+    // checked path below every time, which refuses it.
+    if (!stat || !stat.isFile()) return null;
+    return stat.size + ":" + stat.mtimeMs + ":" + stat.ino;
+  }
+
+  /** Every session, as sessions.read gives it, read again only when its file moved. */
+  function sessionsNow() {
+    var root = stateDir.agentSessionsRoot(dir);
+    var entries;
     try {
-      root = stateDir.reviewsRoot(dir);
+      entries = fs.readdirSync(root, { withFileTypes: true });
     } catch (err) {
       return [];
     }
+    var out = [];
+    var listed = Object.create(null);
+    entries.forEach(function (entry) {
+      if (!entry.isDirectory() || !protocol.isSafeId(entry.name)) return;
+      var id = entry.name;
+      listed[id] = true;
+      var key = fileKey(path.join(root, id, "session.json"));
+      var held = sessionsSeen[id];
+      if (!key || !held || held.key !== key) {
+        var session = null;
+        try {
+          session = sessions.read(id);
+        } catch (err) {
+          session = null;
+        }
+        held = sessionsSeen[id] = { key: key, session: session };
+      }
+      if (held.session) out.push(held.session);
+    });
+    Object.keys(sessionsSeen).forEach(function (id) {
+      if (!listed[id]) delete sessionsSeen[id];
+    });
+    return out.sort(function (a, b) { return a.id.localeCompare(b.id); });
+  }
+
+  /** The sessions that own at least one review, off the reviews' meta.json files. */
+  function owners() {
+    var root;
     var names;
     try {
+      root = stateDir.reviewsRoot(dir);
       names = fs.readdirSync(root);
     } catch (err) {
-      return [];
+      return Object.create(null);
     }
-    return names.filter(function (reviewId) {
-      if (!protocol.isSafeId(reviewId)) return false;
-      try {
-        var meta = JSON.parse(fs.readFileSync(stateDir.metaPath(dir, reviewId), "utf8"));
-        return meta && meta.agent_session_id === sessionId;
-      } catch (err) {
-        return false;
+    var out = Object.create(null);
+    var listed = Object.create(null);
+    names.forEach(function (reviewId) {
+      if (!protocol.isSafeId(reviewId)) return;
+      listed[reviewId] = true;
+      var key = fileKey(path.join(root, reviewId, "meta.json"));
+      var held = metasSeen[reviewId];
+      if (!key || !held || held.key !== key) {
+        var owner = null;
+        try {
+          var meta = JSON.parse(fs.readFileSync(stateDir.metaPath(dir, reviewId), "utf8"));
+          owner = meta && typeof meta.agent_session_id === "string" ? meta.agent_session_id : null;
+        } catch (err) {
+          owner = null;
+        }
+        held = metasSeen[reviewId] = { key: key, owner: owner };
       }
+      if (held.owner) out[held.owner] = true;
     });
+    Object.keys(metasSeen).forEach(function (id) {
+      if (!listed[id]) delete metasSeen[id];
+    });
+    return out;
   }
 
   function monitorLive(sessionId, session, nowMs) {
@@ -570,15 +632,19 @@ function createCatalogActions(options) {
     var out = { closed: [], kept: [] };
     var all;
     try {
-      all = sessions.list();
+      all = sessionsNow();
     } catch (err) {
       return out;
     }
+    // Asked only when a Library session is a candidate, and once per sweep.
+    var owning = null;
     for (var i = 0; i < all.length; i += 1) {
       var session = all[i];
       if (!session || session.closed_at || session.created_by !== C.CREATED_BY_LIBRARY) continue;
       var sessionId = session.id;
-      if (agentSessions.handoffRev(session) > 0 || reviewsOf(sessionId).length > 0) continue;
+      if (agentSessions.handoffRev(session) > 0) continue;
+      if (owning === null) owning = owners();
+      if (owning[sessionId]) continue;
       if (monitorLive(sessionId, session, nowMs)) {
         out.kept.push(sessionId);
         continue;
