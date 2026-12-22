@@ -183,7 +183,7 @@ test("a reply that named the revision this browser has already moved past is ref
   // The reviewer rewords with the helper down: rev 2 lives in this browser and
   // nowhere else. The fold that comes back on reconnect named rev 1, and it
   // looked current to the helper at the moment it folded.
-  const reworded = store.writeRevision(REVIEW, item, { after: "b, and say when" });
+  const reworded = store.write(REVIEW, record.bumpRev(item, { after: "b, and say when" }));
   assert.equal(reworded.rev, 2);
 
   const applied = done.applyReplies([foldEvent(item, { payload: { accepted: true, state: record.STATE.HANDLED, file: "replies.jsonl", reply: { status: "handled", agent: "claude" } } })]);

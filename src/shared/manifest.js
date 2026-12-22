@@ -198,9 +198,10 @@ var LAYER_FILES = [
     why: "the leaf walk, the insert point, the editing host, a record's run, and building or retagging a block, in two modules registered as one name. Needs markers and normalize; loads before anchor.js, so callers pass the anchor in"
   },
   {
-    path: "src/layer/store.js",
-    owner: "1B",
-    why: "browser storage, synchronous on every keystroke, keyed by review id"
+    path: "src/browser/review-layer/storage/store.ts",
+    owner: "TypeScript B2",
+    registers: ["store"],
+    why: "browser storage, synchronous on every keystroke, keyed by review id: records, outbox, delivery marks, preferences, chips, follow-up drafts and the one-window claim, in twelve modules of storage/. Needs protocol, record, failures and elapsed, which it imports"
   },
   {
     path: "src/layer/anchor.js",
@@ -474,6 +475,11 @@ var FORWARDERS = [
     path: "src/layer/conflict_toast.js",
     owner: "TypeScript B1",
     why: "forwards to src/browser/review-layer/rail/conflict-toast.ts, for the layer's Node branches"
+  },
+  {
+    path: "src/layer/store.js",
+    owner: "TypeScript B2",
+    why: "forwards to src/browser/review-layer/storage/store.ts, for the layer's Node branches, the scripts and tests"
   },
   {
     path: "src/layer/export.js",
