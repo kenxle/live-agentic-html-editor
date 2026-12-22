@@ -4,15 +4,49 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 # Progress: TypeScript migration
 
-**Resumed by Ken on 2026-12-22.** 7 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and C1, C2, C3 and C4 of Wave 1. Checkpoint 0 passed. C5, the last slice of the shared core, is building on `ts/c5-rules`.
+**Resumed by Ken on 2026-12-22.** 7 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and C1, C2, C3 and C4 of Wave 1. Checkpoint 0 passed. C5, the last slice of the shared core, is up as PR #117.
 
 **Next:** checkpoint 1 (the full three-browser suite and the review set, over C1 to C5). After that the server chain starts from `slices/SV1-spec.md` (which includes the `lahe install` launchd fix) and the browser chain from `slices/B1-spec.md`.
 
 ## Attention needed
 
-- **One open server branch should land before the server chain rebuilds its files.** `fix/lost-first-claim` waits on Ken. Its first commit stops a false "open in another window"; its second duplicates PR #114 and should be dropped.
-- **What the server chain must carry over from PR #114** (merged): `aliasMap` resolves no path on its second call, and a second Library sweep reads no unchanged session or meta file.
-- **What the CLI slice must carry over from PR #115** (merged): a failed request never makes a command stop the helper. See [the false alarms spec](../20261222.01_false_alarms/01_spec_false_alarms.md).
+Three answers from Ken. None of them holds up the rewrite.
+
+### The new messages in the beige box
+
+Each message is now one or two plain sentences, with the technical part folded under "Details". The box also stays quiet for the first 10 seconds of a connection gap, so a quick restart shows nothing. The demo pages are open in your browser.
+
+<div class="choice" data-choice="page-messages">
+  <p class="choice-q">Merge the new messages?</p>
+  <button type="button" value="merge" data-recommended>Merge them</button>
+  <button type="button" value="hold">Hold, I have changes</button>
+</div>
+
+### A false "open in another window"
+
+If a page's first request to open a review times out, but Lahe grants it a moment later, the page is then told that another window has the review. That other window is the page itself. The fix is built on `fix/lost-first-claim`. A second change on the same branch is already on main by another route, so it would be left out.
+
+<div class="choice" data-choice="lost-first-claim">
+  <p class="choice-q">Ship the fix for the false "another window" message?</p>
+  <button type="button" value="ship" data-recommended>Ship it</button>
+  <button type="button" value="hold">Hold</button>
+</div>
+
+### Automated run reports
+
+About 5,700 of the 7,200 reviews on your Mac are run reports made automatically by one of your other projects. Every restart since December 21 came from that project's session. The restarts are fixed, but each report still adds a review for Lahe to carry. The change would be in that project: make the Lahe page only when someone opens the report.
+
+<div class="choice" data-choice="run-report-pages">
+  <p class="choice-q">When should a run report get a Lahe page?</p>
+  <button type="button" value="on-open" data-recommended>When someone opens it</button>
+  <button type="button" value="every-run">Every run, as now</button>
+</div>
+
+## Carried into later slices
+
+- **The server chain, from PR #114:** `aliasMap` resolves no path on its second call, and a second Library sweep reads no unchanged session or meta file.
+- **The CLI slice, from PR #115:** a failed request never makes a command stop the helper. See [the false alarms spec](../20261222.01_false_alarms/01_spec_false_alarms.md).
+- **`fix/lost-first-claim`** should land before the server chain rebuilds its files, if Ken ships it.
 
 ## Documents
 
@@ -35,7 +69,7 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 | C2 Normalizer | Sonnet builder | merged | PR #108; gate:unit 3486 tests, 0 failed; 27 browser specs 332 passed; 103 old cases carried, 10 dropped; fuzz and 81-mutation runs | none |
 | C4 Protocol | Sonnet builder | merged | PR #109; gate:unit 3595 tests, 0 failed, with C1 and C2; 16 browser specs 78 passed; 94,481-input old-against-new run | none |
 | C3 Record | Sonnet builders | merged | PR #116; gate:unit 3870 tests, 0 failed, with PR #115; 42 browser specs 409 passed; about 290,000-call old-against-new run for each of 3 seeds; 94 old cases carried, 0 dropped | none |
-| C5 Rules | Sonnet builder | building | branch `ts/c5-rules`, cut from C3 | builder returns green |
+| C5 Rules | Sonnet builder | in review | PR #117; gate:unit 3917 tests, 0 failed; 18 browser specs 130 passed; 184,016-call old-against-new run for each of 4 seeds; 62 old cases moved, 2 dropped | merge, then checkpoint 1 |
 
 ## Decisions and events
 
