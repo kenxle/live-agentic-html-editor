@@ -1044,9 +1044,11 @@ function createReviews(options) {
     // runs first, so the artifact an older address reads stays current too.
     // STAT ONLY: a site's page gets its script line in the response.
     var siteFile = pageRoutesModule.fileForPage(dir, pageOrigin, pagePath);
+    // A RENDER THAT IS NOT READY SAYS NOTHING (null), here and for a linked
+    // page: the page reloads once, onto the new render, and not onto a wait.
     if (siteFile && !reviewFormatModule.isLinkedPage(pagePath)) {
       try {
-        rebuilder.refresh(review);
+        if (rebuildModule.waitsFor(rebuilder.refresh(review), siteFile) || pageRoutesModule.stillDrawing(siteFile)) return null;
       } catch (error) {
         log.helperLog("review " + review.id + ": the re-render trigger threw and was ignored: " + error.message);
       }
@@ -1067,7 +1069,7 @@ function createReviews(options) {
       } catch (error) {
         linkedFile = null;
       }
-      return linkedFile ? healer.consider({ path: linkedFile }) : null;
+      return linkedFile && !pageRoutesModule.stillDrawing(linkedFile) ? healer.consider({ path: linkedFile }) : null;
     }
     var paths = targetPathsOf(review);
     if (paths.length === 0) return null;

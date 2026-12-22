@@ -18,6 +18,7 @@ export const OVERLAY_ROOT_ID = "lahe-surface-root";
 export const TURBO_PERMANENT_ATTR = "data-turbo-permanent";
 export const AUTHOR_REGION_ATTR = "data-review-region";
 export const RENDER_NOTE_NAME = "lahe-render-note";
+export const DRAWN_FROM_NAME = "lahe-drawn-from";
 
 export type ToolRole = typeof ROLE_CHROME | typeof ROLE_WRAP;
 

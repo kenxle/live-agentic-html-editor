@@ -546,7 +546,8 @@ review folder four times per second. A file shorter than its recorded offset was
 or rewritten rather than appended to, so the offset **resets to zero and the file is re-folded**,
 which is safe because folding is idempotent (`protocol.nextReadOffset`). A final line with no
 trailing newline is **held until it completes**, so a torn write is never half-parsed
-(`protocol.splitCompleteLines`).
+(`protocol.splitCompleteLines`). A handled line whose page is still being drawn is held too, with the
+lines after it in that file, and folds as soon as the render is ready.
 
 **The agent segment of `replies-<agent>.jsonl` is a path component** and is constrained to the same
 safe character set as review ids (`protocol.SAFE_ID`). Files whose agent segment fails the filter are
@@ -976,6 +977,11 @@ not healed at all (its line goes into the response, so writing one would put a r
 into the reviewer's working tree for nothing), and the post-write mtime becomes the new baseline so the
 helper never re-examines its own write. That single mtime bump is what the page reloads on, so the rail
 comes back with no command run by anyone.
+
+`target_mtime` is null while a changed Markdown page's new render is not ready, so the page reloads
+once, onto the finished render. The poll waits up to half a second for it first. A page loaded in that
+time is the last good render and carries `<meta name="lahe-drawn-from">` with the time of the version
+it shows; the layer starts its reload check from that value instead of from its first poll.
 
 `window.claim` body is `{review, window_id, session_secret?, takeover?, quiet?}` (D5's one-session-per-review).
 A grant returns `{granted:true, since, heartbeat_seconds, quiet_heartbeat_seconds, took_over, session_secret}`; the

@@ -645,19 +645,34 @@ function createHandledCheck(options) {
   /**
    * Does the reviewer's page show this item's change?
    *
+   * A page pandoc has not drawn yet is not evidence, so the pending error goes
+   * to the caller, which asks again once it is ready (replies.js). One that ran
+   * out of time is "cannot tell", so a document pandoc never finishes does not
+   * hold a reply for good.
+   *
    * @returns {boolean|null} true when the words are there, false when the page
    *   was read and they are not, null when nothing could be read. A caller
    *   treats null as true: see the note at the top of this file.
    */
   function pageShows(reviewId, item) {
+    try {
+      return judgePage(reviewId, item);
+    } catch (error) {
+      if (error.pending && error.stalled) return null;
+      throw error;
+    }
+  }
+
+  function judgePage(reviewId, item) {
     if (!checkable(item)) return null;
     var meta = rebuildModule.readMeta(dir, reviewId);
     if (!meta) return null;
     if (typeof meta.id !== "string") meta = Object.assign({}, meta, { id: reviewId });
 
     // The page has to be current before it can be read as evidence.
+    var refreshed = null;
     try {
-      rebuild.refresh(meta);
+      refreshed = rebuild.refresh(meta);
     } catch (error) {
       if (log && typeof log.helperLog === "function") {
         log.helperLog("review " + reviewId + ": the page could not be refreshed before a handled check: " + error.message);
@@ -678,6 +693,7 @@ function createHandledCheck(options) {
     // the page exactly once).
     var pages = [];
     pageFilesFor(meta, item, dir).forEach(function (file) {
+      if (rebuildModule.waitsFor(refreshed, file)) throw refreshed.pending;
       // A Markdown page on a site is read as the render the reviewer was
       // shown, from the same cache the server answers from. With no site
       // render, the review's state-folder render is the next best witness.
@@ -696,6 +712,8 @@ function createHandledCheck(options) {
         // An unreadable file is not evidence either way.
       }
     });
+    // Nothing to read because this review's page has never been drawn at all.
+    if (!pages.length && refreshed && refreshed.pending) throw refreshed.pending;
     return verdictFor(pages, item, !touchedSince(meta, item, dir));
   }
 
@@ -736,9 +754,10 @@ function createHandledCheck(options) {
       // the way the server renders it. A throwaway registry: nothing is
       // mounted or recorded by a check.
       html = markdown.isMarkdown(file)
-        ? markdown.render(file, { links: markdownLinks.createRegistry({}) })
+        ? markdown.render(file, { links: markdownLinks.createRegistry({}), background: true })
         : fs.readFileSync(file, "utf8");
     } catch (error) {
+      if (error.pending) throw error;
       return null;
     }
     return verdictFor([html], item, nothingWritten);
