@@ -254,9 +254,10 @@ var LAYER_FILES = [
     why: "when a replay collision is news, the one toast that says so, and where pressing it goes. Needs nothing; handed the rail and replay"
   },
   {
-    path: "src/layer/export.js",
-    owner: "3C",
-    why: "copy and export, calling 0A-wire's frozen human-readable formatter"
+    path: "src/browser/review-layer/review/export.ts",
+    owner: "TypeScript B1",
+    registers: ["exporter", "export"],
+    why: "copy and export, calling the one human-readable formatter"
   },
   {
     path: "src/layer/sync.js",
@@ -473,6 +474,11 @@ var FORWARDERS = [
     path: "src/layer/conflict_toast.js",
     owner: "TypeScript B1",
     why: "forwards to src/browser/review-layer/rail/conflict-toast.ts, for the layer's Node branches"
+  },
+  {
+    path: "src/layer/export.js",
+    owner: "3C",
+    why: "forwards to src/browser/review-layer/review/export.ts, for the layer's Node branches and tests"
   },
   {
     path: "src/shared/lifecycle.js",
