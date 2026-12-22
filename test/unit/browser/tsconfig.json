@@ -1,0 +1,34 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "es2024",
+      "dom"
+    ],
+    "types": [
+      "node"
+    ],
+    "outDir": "../../../.tsbuild/test/unit/browser"
+  },
+  "files": [],
+  "include": [
+    "**/*.ts"
+  ],
+  "references": [
+    {
+      "path": "../../../src/contract"
+    },
+    {
+      "path": "../../../src/domain"
+    },
+    {
+      "path": "../../../src/browser/review-layer"
+    },
+    {
+      "path": "../../support"
+    },
+    {
+      "path": "../"
+    }
+  ]
+}

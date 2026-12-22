@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/browser/review-layer/anchoring/`: finding the words a record is about
 
-Today this folder holds `regions.ts` and `uniqueness.ts`. The anchor engine joins them in a later slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md). The old paths, `src/shared/regions.js` and `src/shared/uniqueness.js`, forward here until the migration's finishing slice.
+Today this folder holds `regions.ts`, `uniqueness.ts`, `selection.ts`, `blocks.ts` and `block-build.ts`. The anchor engine joins them in a later slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md). The old paths, `src/shared/regions.js` and `src/shared/uniqueness.js`, forward here until the migration's finishing slice.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -20,3 +20,43 @@ A failed mint is stamped lost at the moment it fails, here rather than in each c
 ## `uniqueness.ts`: whether a match is safe to write to
 
 A write needs a unique candidate, not a high score. A confidence that replay thresholds gets tuned into meaninglessness, and fails on the case that matters: two identical list items that swapped places match exactly, have symmetric context and score high on any scalar, so each record binds confidently to the other's node. The dangerous errors are high-confidence ambiguous. So this is a predicate with no number in it: candidates found only by structure are not eligible; none eligible, no bind; exactly one, bind; more than one, keep those whose prefix and suffix both match and bind only if exactly one survives. A tie of two perfect matches fails closed. Corroboration is recorded and never changes the verdict; a caller reading it to decide whether to write has reintroduced the score. Context is compared normalized and one-sided-tolerant, because a repaint can shorten the text either side of a region without the region moving; an empty stored context (the region was first or last) matches anything, so it can never be what eliminates a rival. A stored reference comes back from storage as it was written, and the check at the server's door does not look inside it, so context that is not a string is read as missing instead of throwing; it eliminates no rival, which fails closed. The anchor engine and replay both call this one predicate and map a refusal to the same failure code, so they cannot disagree about what the reviewer is told.
+
+## `selection.ts`: where the caret is
+
+One accessor, because editing and protection both ask "where is the caret", and two implementations give two answers on the same page. Protection has to know whether the caret is inside a region before anything writes there, so the check is cheap and exact. Editing and protection both read it and neither owns it; check both when changing it.
+
+`caretNode()` returns the text node itself, not its parent, because protection's check that the caret survives typing compares that node by identity. `selectedRange()` returns a clone so a caller cannot move the reviewer's selection by accident; `currentRange()` is the live range, for the offsets protection reads. `placeCaretAtStart` is the one place the layer moves the caret for the reviewer, and only the per-record undo calls it.
+
+The selection snapshot and restore are not here. They are protection's third layer and live in `protection/protect.ts`.
+
+With no page (Node, where the unconverted callers' unit tests run) every read gives its empty answer instead of throwing.
+
+`blockFor` is "this paragraph", the element Cmd-Shift-E makes editable. `BLOCK_TAGS` is uppercase because it compares `tagName` in HTML documents; the sync client builds its block selector from the same list, so the layer has one notion of a block.
+
+Its signatures name DOM types, so its unit test lives in the browser test project (`test/unit/browser/`), over a fake `window` and `document`. The editing, protection and undo browser specs check it against a real page.
+
+## `blocks.ts`: the page's blocks, read live
+
+Each function is the live-DOM twin of a string rule in `src/domain/`, and the two must agree: `leafWalk` reads leaves the way `run-match.ts` reads them from a string, `runElementsFor` uses `matchRun`, `runClashFor` uses `runClash`. `blocks_kernel.spec.js` runs both readers over every page under `test/fixtures` and the malformed corpus and requires the same answer.
+
+It loads before the anchor engine, so a caller resolves a record's anchor itself and passes the element in.
+
+A chrome wrapper is the sheet-head shape: an `h2` beside a "Section N" label in one wrapper. A new block after that `h2` goes after the wrapper, not inside it. `body`, `main` and `html` are never wrappers. Leading chrome at a container's start is the marked file title, or a wrapper holding only it (the hero of an empty notes page); a run placed at the start of the container goes after it.
+
+A run is never offered in a table cell, a caption or a definition term, or under a table, list or definition-list host; Enter keeps its plain break there.
+
+A take-back never clashes: it only removes blocks it found one to one.
+
+Replay counts its own direct page walks, and `replay_run_fix_round.spec.js` holds a 250-block run to two per pass by replacing `leafWalk` on the registered object. `runElementsFor` walks the page inside this module, so that count does not see it.
+
+The interfaces are generic over the node and element types, so the real DOM gets its own `Node` and `Element` back and a test passes a small fake, with no cast either way.
+
+The node type is inferred from the document's range, not from the sibling links: the DOM types those links more narrowly than `Node` (`ParentNode`, `ChildNode`), so they are wrapped in `NoInfer`, and each exported function takes its element as `E & BlockElement<N, E>`. Without both, a caller passing an `Element` gets a type error. `blocks.test.ts` compiles the calls against the real DOM types.
+
+## `block-build.ts`: building a block
+
+Nothing from a record ever names an element. The markup goes through `cleanBlock` first, then the element is built piece by piece from constants (`strong`, `em`, `br`, `li` and the two formatting resets) and text nodes. Any other tag refuses the whole block. No markup string is assigned and no attribute is set.
+
+`swapTag` changes an element's tag in place: every attribute, the `data-lahe-id` stamp included, and every child move to the new element. Only the six writable tags are allowed.
+
+The caller passes the document; there is no global fallback.
