@@ -309,7 +309,8 @@ async function serve(options) {
         state_id: stateId
       }, null, null);
       return true;
-    }
+    },
+    arriving: function (req) { startReading(req); }
   });
 
   // HOST DISPATCH COMES FIRST, on every listener, before the preflight and
@@ -325,14 +326,57 @@ async function serve(options) {
     };
   }
 
-  function route(listener, req, res) {
-    var host = req.headers[protocol.HEADER.HOST];
-    var family = protocol.classifyHost(host, {
+  function familyOf(req) {
+    return protocol.classifyHost(req.headers[protocol.HEADER.HOST], {
       pagesPort: boundPagesPort,
       laheNames: !!addresses && addresses.laheNamesVerified()
     });
-    if (family.family === protocol.HOST_FAMILY.API ||
-        (family.family === protocol.HOST_FAMILY.LIBRARY && routes.isCatalogPath(req.url))) {
+  }
+
+  /** Do the API's routes answer this Host, for this path? */
+  function isForTheApi(family, req) {
+    return family.family === protocol.HOST_FAMILY.API ||
+      (family.family === protocol.HOST_FAMILY.LIBRARY && routes.isCatalogPath(req.url));
+  }
+
+  // How many summary bodies were read: a test's proof that a refused post is
+  // turned away before its body is.
+  var summaryCounters = { bodiesRead: 0 };
+
+  // A POST's body, being read since the request arrived: request -> a promise.
+  // It waits in memory until the request's turn, under the cap its route has.
+  var bodies = new WeakMap();
+
+  /**
+   * Read the body of a request now, if its route will want it. A Host nothing
+   * answers, a path with no route, and a menu bar post its headers alone refuse
+   * are not read.
+   */
+  function startReading(req) {
+    if (req.method !== "POST" || !isForTheApi(familyOf(req), req)) return;
+    var pathname;
+    try { pathname = new URL(req.url, "http://" + protocol.DEFAULT_HOST).pathname; } catch (err) { return; }
+    var summaryRoute = routes.matchSummaryRoute(req.method, pathname);
+    if (!summaryRoute && !routes.matchSiteRoute(req.method, pathname) && !routes.matchCatalogRoute(req.method, req.url) &&
+        !routes.matchRoute(req.method, pathname)) return;
+    if (summaryRoute && !authModule.checkProofRequest({ routeName: summaryRoute.name, headers: req.headers, headersOnly: true }).ok) return;
+    var body = summaryRoute ? readCappedBody(req, SUMMARY_BODY_MAX_BYTES) : readBody(req, MAX_BODY_BYTES);
+    // A body that breaks off is answered on its turn, by whoever asks for it.
+    body.catch(function () {});
+    bodies.set(req, body);
+  }
+
+  /** The body startReading began, or begins now for a Host it could not place when the request came. */
+  function bodyOf(req) {
+    if (!bodies.has(req) && req.destroyed) return Promise.reject(new Error("the connection closed before the body was read"));
+    if (!bodies.has(req)) startReading(req);
+    return bodies.get(req);
+  }
+
+  function route(listener, req, res) {
+    var host = req.headers[protocol.HEADER.HOST];
+    var family = familyOf(req);
+    if (isForTheApi(family, req)) {
       handle(req, res).catch(function (err) {
         log.helperLog("unhandled error serving " + req.method + " " + req.url + ": " + err.message);
         respond(res, 500, protocol.errorBody("PROTO_BAD_REQUEST", err.message, null, null), null);
@@ -603,9 +647,6 @@ async function serve(options) {
   // The menu bar's summary (docs/features/20261012.01_menu_bar_app): the same
   // reader the Library lists with, this helper's window holders, and the
   // Library's printed address.
-  // How many summary bodies were read: a test's proof that a refused post is
-  // turned away before its body is.
-  var summaryCounters = { bodiesRead: 0 };
   summary = summaryModule.createSummary({
     log: function (line) { log.helperLog(line); },
     // Reply lines on a document no page has open are folded by nothing else.
@@ -831,7 +872,7 @@ async function serve(options) {
     var rawBody = "";
     if (req.method === "POST") {
       try {
-        rawBody = await readBody(req, MAX_BODY_BYTES);
+        rawBody = await bodyOf(req);
       } catch (err) {
         auth.refuse({ routeName: route.name, requestId: requestId }, "PROTO_BAD_REQUEST", err.message);
         respond(res, 400, protocol.errorBody("PROTO_BAD_REQUEST", err.message, requestId, null), null, requestId);
@@ -944,7 +985,7 @@ async function serve(options) {
   async function handleSite(req, res, route, url, requestId) {
     var body = null;
     try {
-      var rawBody = await readBody(req, MAX_BODY_BYTES);
+      var rawBody = await bodyOf(req);
       body = rawBody ? JSON.parse(rawBody) : null;
     } catch (err) {
       body = null;
@@ -1063,7 +1104,7 @@ async function serve(options) {
     if (req.method === "POST") {
       var read;
       try {
-        read = await readCappedBody(req, SUMMARY_BODY_MAX_BYTES);
+        read = await bodyOf(req);
       } catch (err) {
         return failed(err);
       }
@@ -1110,7 +1151,7 @@ async function serve(options) {
     if (req.method === "POST") {
       var rawBody;
       try {
-        rawBody = await readBody(req, MAX_BODY_BYTES);
+        rawBody = await bodyOf(req);
       } catch (err) {
         auth.refuse({ routeName: route.name, requestId: requestId }, "PROTO_BAD_REQUEST", err.message);
         respondCatalogJson(res, 400, protocol.errorBody("PROTO_BAD_REQUEST", err.message, requestId, null), requestId);

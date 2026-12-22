@@ -9,12 +9,16 @@
 // "not registered", a second window), so a request waits here until open().
 // The one answer given at once is the caller's `whileStarting`.
 //
-// ONE REQUEST A TURN, AND NONE FOR A CALLER WHO LEFT. A command gives up after
-// 4 seconds and asks again, and so does the menu bar. After a stall the requests
-// of callers who left are still queued in front of the live ones, and doing
-// each in full makes the next stall. Node reads a caller's goodbye on the turn
-// after it reads the request, so a request waits that one turn, and is dropped
-// if the goodbye was there.
+// ONE REQUEST A TURN, AND NO READ FOR A CALLER WHO LEFT. A command gives up
+// after 4 seconds and asks again, and so does the menu bar. After a stall the
+// requests of callers who left are still queued in front of the live ones, and
+// doing each in full makes the next stall. Node reads a caller's goodbye on the
+// turn after it reads the request, so a request waits that one turn, and a GET
+// or HEAD is dropped if the goodbye was there.
+//
+// Every other method is carried out, caller or no caller: a page posts the
+// reviewer's last words as its tab closes. Node throws away a body nobody was
+// reading when its connection closes, so `arriving` starts reading at once.
 //
 // Node-only.
 
@@ -25,7 +29,17 @@ function callerLeft(req, res) {
   return res.destroyed || req.aborted === true || !req.socket || req.socket.destroyed;
 }
 
-/** @param {{whileStarting: function(object, object): boolean}} options answers a request now and returns true, or returns false to have it wait */
+/** Does this request change nothing, so that dropping it loses nothing? */
+function onlyReads(req) {
+  return req.method === "GET" || req.method === "HEAD";
+}
+
+/**
+ * @param {{whileStarting: function(object, object): boolean, arriving?: function(object)}} options
+ *   `whileStarting` answers a request now and returns true, or returns false to
+ *   have it wait. `arriving` is told of each request that will be carried out
+ *   whatever happens to its caller.
+ */
 function createDoor(options) {
   var waiting = [];
   var isOpen = false;
@@ -37,7 +51,7 @@ function createDoor(options) {
     turn += 1;
     while (waiting.length && waiting[0].turn < turn) {
       var next = waiting.shift();
-      if (callerLeft(next.req, next.res)) {
+      if (onlyReads(next.req) && callerLeft(next.req, next.res)) {
         dropped += 1;
         continue;
       }
@@ -58,6 +72,7 @@ function createDoor(options) {
     /** Handle a request with `run`, in its turn. */
     admit: function (req, res, run) {
       if (!isOpen && options.whileStarting(req, res)) return;
+      if (!onlyReads(req) && options.arriving) options.arriving(req);
       waiting.push({ req: req, res: res, run: run, turn: turn + 1 });
       start();
     },

@@ -941,7 +941,9 @@ registered" are never said by a helper that has not looked yet. While it says `s
 still names the last helper: a caller that reads `service.json` next asks `health` again until the
 field is gone (`probeHealth` and `findHelper` do). A ready helper leaves the field out.
 
-A request whose caller has closed the connection before its turn is not carried out.
+A GET or HEAD whose caller has closed the connection before its turn is not carried out. Every other
+request is, in its turn, if it had arrived whole: a page posts the reviewer's last words as its tab
+closes.
 
 Asked with `?review=<id>` by a page (a request with an `Origin` header), `health` also answers
 `address_known`: whether that origin is good for that review, by the same rule the origin check applies.

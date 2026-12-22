@@ -16,11 +16,13 @@ const path = require("node:path");
 
 const { tempRoot, writeFile, raw } = require("../helpers/sites_world.js");
 const { countFsCalls } = require("../helpers/fs_calls.js");
+const { pollUntil } = require("../helpers/poll.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
 const askHelper = require("../../src/cli/ask_helper.js");
 const protocol = require("../../src/shared/protocol.js");
 const requestDoor = require("../../src/service/request_door.js");
 const service = require("../../src/service/index.js");
+const record = require("../../src/shared/record.js");
 const sitesModule = require("../../src/service/sites.js");
 
 const PAGE = "<!doctype html><html><head><title>p</title></head><body><p>x</p></body></html>";
@@ -163,6 +165,66 @@ test("a start that fails while reading frees its ports", async (t) => {
   });
 });
 
+// A wait that never ends is a failure, not a stuck run.
+const until = (what) => pollUntil(what, { timeoutMs: 60000 });
+
+/** One item.ready event on `review`, the way a page posts it as its tab closes. */
+function lastWords(review) {
+  const item = record.newItem({
+    id: "itm_last", kind: record.KIND.COMMENT, state: record.STATE.READY, note: "one more thing",
+    page_origin: "http://localhost:3000", page_path: "/", page_title: "p", page_seq: 1
+  });
+  return protocol.newEvent({
+    event: protocol.EVENT.ITEM_READY, event_id: "ev_last", review, item: item.id, rev: item.rev,
+    page_path: "/", page_title: "p", page_seq: 1, payload: { draft: false, record: item }
+  });
+}
+
+/** Another process sends each request and leaves, all while this one is stalled in one call. */
+function askAndLeave(requests) {
+  const { spawnSync } = require("node:child_process");
+  const asked = spawnSync(process.execPath, ["-e", `
+    const http = require("node:http");
+    const requests = JSON.parse(process.argv[1]);
+    let left = requests.length;
+    requests.forEach((one) => {
+      const req = http.request(Object.assign({ host: "127.0.0.1", agent: false }, one));
+      req.on("error", () => {});
+      // The request, then the goodbye after its last byte.
+      req.on("finish", () => req.socket.end(() => { left -= 1; if (!left) process.exit(0); }));
+      req.end(one.body);
+    });
+  `, JSON.stringify(requests)], { timeout: 60000 });
+  assert.equal(asked.status, 0, String(asked.stderr));
+}
+
+const fromPage = (port, i) => ({
+  host: "127.0.0.1:" + port, origin: "http://localhost:3000", "x-lahe-client": "layer", "x-lahe-token": "t" + i, "content-type": "application/json"
+});
+
+test("a post whose page closed before its turn is saved, and a read is not done", async (t) => {
+  const { port, helper } = await starting(t, builtWorld(2));
+  const { log, reviews } = await helper;
+  askAndLeave([
+    { port, path: path1("replies.poll") + "?since=0&review=r00001", headers: fromPage(port, 1) },
+    { port, path: path1("events.append"), method: "POST", headers: fromPage(port, 0), body: JSON.stringify({ review: "r00000", events: [lastWords("r00000")] }) }
+  ]);
+  await until(() => log.read("r00000").length > 0);
+  assert.equal(log.read("r00000")[0].event_id, "ev_last");
+  assert.equal(reviews.lastSeenAt("r00001"), null, "the read whose page left was dropped");
+});
+
+test("a post whose page closed while the helper was starting is saved once it is ready", async (t) => {
+  const { port, helper } = await starting(t, builtWorld(600));
+  let ready = false;
+  helper.then(() => { ready = true; });
+  await firstHealth(port);
+  askAndLeave([{ port, path: path1("events.append"), method: "POST", headers: fromPage(port, 0), body: JSON.stringify({ review: "r00000", events: [lastWords("r00000")] }) }]);
+  assert.equal(ready, false, "it was posted during the start");
+  const { log } = await helper;
+  await until(() => log.read("r00000").length > 0);
+});
+
 /** A server behind a door, with a list of what was handled. */
 async function doorServer(t) {
   const handled = [];
@@ -180,11 +242,7 @@ async function doorServer(t) {
   return { door, handled, arrived, server, port: server.address().port };
 }
 
-// A wait that never ends is a failure, not a stuck run.
-const LIMIT = { timeout: 120000 };
-const until = async (what) => { while (!what()) await new Promise((resolve) => setImmediate(resolve)); };
-
-test("a request whose caller left while it waited is not done, and the rest go in order", LIMIT, async (t) => {
+test("a read whose caller left while it waited is not done, and the rest go in order", async (t) => {
   const { door, handled, arrived, port } = await doorServer(t);
   const left = http.get({ host: "127.0.0.1", port, path: "/left", agent: false });
   left.on("error", () => {});
@@ -205,23 +263,11 @@ test("a request whose caller left while it waited is not done, and the rest go i
   assert.equal(door.dropped(), 1);
 });
 
-test("callers who gave up during a stall cost nothing when it ends", LIMIT, async (t) => {
+test("callers who gave up during a stall cost nothing when it ends", async (t) => {
   const { door, handled, port } = await doorServer(t);
   door.open();
-  const { spawnSync } = require("node:child_process");
-  // Another process asks nine times and leaves, all while this one is stalled
-  // in one call: what the menu bar does when the helper does not answer.
-  const asked = spawnSync(process.execPath, ["-e", `
-    const http = require("node:http");
-    let left = 9;
-    for (let i = 0; i < 9; i += 1) {
-      const req = http.get({ host: "127.0.0.1", port: ${port}, path: "/gone" + i, agent: false });
-      req.on("error", () => {});
-      // The request, then the goodbye after its last byte.
-      req.on("finish", () => req.socket.end(() => { left -= 1; if (!left) process.exit(0); }));
-    }
-  `], { timeout: 60000 });
-  assert.equal(asked.status, 0, String(asked.stderr));
+  // What the menu bar does when the helper does not answer.
+  askAndLeave(Array.from({ length: 9 }, (_, i) => ({ port, path: "/gone" + i })));
   const res = await raw(port, { path: "/live", headers: { host: "x" } });
   assert.equal(res.text, "ok");
   await until(() => handled.length + door.dropped() === 10);
