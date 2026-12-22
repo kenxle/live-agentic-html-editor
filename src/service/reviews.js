@@ -54,12 +54,16 @@ var fs = require("node:fs");
 var path = require("node:path");
 
 var protocol = require("../shared/protocol.js");
+var manifest = require("../shared/manifest.js");
 var elapsed = require("../shared/elapsed.js");
 var stateDir = require("./state_dir.js");
 var healModule = require("./heal.js");
 var rebuildModule = require("./rebuild.js");
 var pageRoutesModule = require("./page_routes.js");
 var reviewFormatModule = require("../shared/review_format.js");
+
+// The built layer the healer copies beside a healed page.
+var BUNDLE_PATH = path.join(__dirname, "..", "..", manifest.BUNDLE_OUTPUT);
 
 // The owner of a review from before agent sessions existed.
 var LEGACY_OWNER = "legacy";
@@ -928,8 +932,8 @@ function createReviews(options) {
   // The same stat, extended: when the file it looked at came back from a build
   // without this review's script line, the healer puts the line back before the
   // mtime is reported, so the reload the page is about to do lands on a page
-  // that carries the library again. See src/service/heal.js for the rules.
-  var healer = healModule.createHealer({ log: log, now: clock });
+  // that carries the library again. See src/server/sites/heal.ts for the rules.
+  var healer = healModule.createHealer({ log: log, bundle: BUNDLE_PATH, now: clock });
 
   // And the same stat, extended again: a review whose page LAHE renders from
   // Markdown has its page re-rendered here, before the mtime is read, whenever
@@ -1052,7 +1056,7 @@ function createReviews(options) {
       } catch (error) {
         log.helperLog("review " + review.id + ": the re-render trigger threw and was ignored: " + error.message);
       }
-      return healer.consider({ path: siteFile });
+      return healModule.fileMtimeIso(siteFile);
     }
     // A LINKED DOCUMENT RELOADS ON ITS OWN FILE (spec 20260922.02, requirement
     // 7). A page under a /.lahe-source/ mount rides the review of the page that
@@ -1069,7 +1073,7 @@ function createReviews(options) {
       } catch (error) {
         linkedFile = null;
       }
-      return linkedFile && !pageRoutesModule.stillDrawing(linkedFile) ? healer.consider({ path: linkedFile }) : null;
+      return linkedFile && !pageRoutesModule.stillDrawing(linkedFile) ? healModule.fileMtimeIso(linkedFile) : null;
     }
     var paths = targetPathsOf(review);
     if (paths.length === 0) return null;
@@ -1106,9 +1110,8 @@ function createReviews(options) {
         // disk to repair: it goes into the response, put there by the server
         // that serves the folder. Writing one here would put a review id and a
         // live token into the reviewer's own working tree, in a file they never
-        // asked to enroll. Passing no review or token is what keeps heal.js to
-        // the stat (see its consider()).
-        at = healer.consider({ path: folderPage });
+        // asked to enroll.
+        at = healModule.fileMtimeIso(folderPage);
       } else {
         at = healer.consider({
           path: target,

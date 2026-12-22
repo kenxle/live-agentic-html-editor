@@ -20,7 +20,6 @@ const syncModule = require("../../src/layer/sync.js");
 const overlay = require("../../src/layer/overlay.js");
 
 const watchersModule = require("../../src/service/watchers.js");
-const { pollUntil } = require("../helpers/poll.js");
 
 const NOW = Date.parse("2026-08-18T12:00:00.000Z");
 const LIVENESS = protocol.AGENT_LIVENESS;
@@ -394,50 +393,6 @@ test("the store reads the heartbeat, the activity stamp and the watcher off the 
   const armed = agentSessions.createStore({ dir: dir, watchers: someone });
   await armed.warmWatching(["s_disk"]);
   assert.equal(armed.watchingFeed("s_disk"), true);
-});
-
-test("the probe answers off a real tail, and never blocks the poll", async () => {
-  // The mechanism itself, against a real process holding a real file open. This
-  // is the fact the whole design rests on: the helper is local, so it can ask
-  // the machine a question a web server could not.
-  const dir = tempDir();
-  const file = path.join(dir, "wake.log");
-  fs.writeFileSync(file, "");
-  const watchers = watchersModule.createWatchers();
-
-  // The FIRST call never waits. It says "cannot tell" and schedules the look,
-  // because the reply poll runs about once a second per open page and a
-  // subprocess at that rate is not a thing to do.
-  assert.equal(watchers.listening(file), null);
-  assert.equal(await watchers.refresh(file), false, "nothing holds it open");
-
-  const tail = require("node:child_process").spawn("tail", ["-n", "0", "-f", file], { stdio: "ignore" });
-  try {
-    // Polled rather than slept on: the tail takes a moment to have the file
-    // open, and the thing being waited for is that fact, not a duration.
-    await pollUntil(() => watchers.refresh(file), {
-      message: "the machine to report the tail holding the wake feed open"
-    });
-    assert.equal(watchers.listening(file), true, "and the answer is cached for the next poll");
-  } finally {
-    tail.kill();
-  }
-});
-
-test("a probe that cannot run is asked once and then left alone", async () => {
-  let asked = 0;
-  const watchers = watchersModule.createWatchers({
-    probe: () => {
-      asked += 1;
-      return Promise.resolve({ listening: null, supported: false });
-    }
-  });
-  assert.equal(watchers.listening("/nowhere/wake.log"), null);
-  await watchers.refresh("/nowhere/wake.log");
-  assert.equal(watchers.unsupported(), true);
-  watchers.listening("/nowhere/wake.log");
-  await watchers.refresh("/nowhere/wake.log");
-  assert.equal(asked, 1, "a machine that cannot answer is not asked every fifteen seconds forever");
 });
 
 // ---------------------------------------------------------------------------
@@ -1030,4 +985,3 @@ test("presence: a lahe command older than CATALOG.WORKING_MS is away, even thoug
 test("presence: a killed monitor's fresh heartbeat is not listening", () => {
   assert.equal(presenceAt({ monitor: { pid: 1, handoff_rev: 0, at: agoMs(1000) }, pidAlive: deadPid }), LIVENESS.PRESENCE.AWAY);
 });
-

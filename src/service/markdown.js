@@ -629,7 +629,7 @@ function renderPage(source, options) {
     "<html lang=\"en\"><head><meta charset=\"utf-8\">",
     "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">",
     "<title>" + escapeHtml(title) + "</title>",
-    tabIcon.LINK,
+    tabIcon.TAB_ICON_LINK,
     "<style " + DOC_STYLE_ATTR + ">",
     styleSheet(),
     "</style>" + styleLink + (noted ? RENDER_NOTE_META : "") + "</head><body><main data-container=\"Markdown document\">",

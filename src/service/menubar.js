@@ -314,13 +314,14 @@ function appendLog(stateDir, line) {
 }
 
 /**
- * Is the plist at the fixed path exactly what this state folder writes? The
+ * Is the plist at the fixed path what this state folder writes, now or in an
+ * earlier version? The
  * label and path are shared by every state folder, so a copy of the folder
  * would otherwise unload, start or restart the icon another folder installed.
  */
 function ownsItem(item) {
   try {
-    return fs.readFileSync(item.path, "utf8") === item.contents;
+    return loginItem.isInstalledText(item, fs.readFileSync(item.path, "utf8"));
   } catch (err) {
     return false;
   }

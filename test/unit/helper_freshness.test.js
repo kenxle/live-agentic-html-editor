@@ -18,6 +18,7 @@
 // The signal these tests pin is the filesystem: the helper's own start instant
 // against the newest mtime of the code it loaded.
 //
+// The check itself is tested in test/unit/server/system/source-stamp.test.ts.
 // Three things are pinned here, and the third is not a nicety:
 //
 //   1. A helper older than the code is detected and replaced.
@@ -141,92 +142,6 @@ async function stopHelper(stateDir) {
     { message: "the helper to stop answering" }
   );
 }
-
-// ---------------------------------------------------------------------------
-// The check itself
-// ---------------------------------------------------------------------------
-
-test("a helper that started after the last source change is not stale", () => {
-  const source = scratchSource();
-  const startedMs = Date.now();
-  setMtime(source.file, startedMs - 60000);
-
-  const verdict = sourceStamp.helperPredatesSource(new Date(startedMs).toISOString(), {
-    roots: [source.dir]
-  });
-  assert.equal(verdict.stale, false, "the code has not moved since the helper booted");
-  assert.equal(verdict.source_mtime_ms < verdict.helper_started_ms, true);
-});
-
-test("a source file changed after the helper started makes it stale", () => {
-  const source = scratchSource();
-  const startedMs = Date.now();
-  setMtime(source.file, startedMs + 1000);
-
-  const verdict = sourceStamp.helperPredatesSource(new Date(startedMs).toISOString(), {
-    roots: [source.dir]
-  });
-  assert.equal(verdict.stale, true, "the process is running code this clone no longer has");
-});
-
-test("a file in a nested directory counts: the helper loads the whole tree", () => {
-  const source = scratchSource();
-  const startedMs = Date.now();
-  setMtime(source.file, startedMs - 60000);
-  const nested = path.join(source.dir, "shared", "deeper", "review_format.js");
-  fs.mkdirSync(path.dirname(nested), { recursive: true });
-  fs.writeFileSync(nested, "// the contract text lives in a file like this\n");
-  setMtime(nested, startedMs + 1000);
-
-  assert.equal(
-    sourceStamp.helperPredatesSource(new Date(startedMs).toISOString(), { roots: [source.dir] }).stale,
-    true
-  );
-});
-
-test("a check that cannot tell never bounces a helper other sessions are using", () => {
-  const source = scratchSource();
-  setMtime(source.file, Date.now() + 60000);
-
-  ["", "not an instant", undefined, null, 17].forEach(function (startedAt) {
-    assert.equal(
-      sourceStamp.helperPredatesSource(startedAt, { roots: [source.dir] }).stale,
-      false,
-      "an unreadable start instant is not evidence of anything: " + JSON.stringify(startedAt)
-    );
-  });
-
-  const missing = path.join(tempDir("lahe-source-missing-"), "nothing-here");
-  assert.equal(
-    sourceStamp.helperPredatesSource(new Date(0).toISOString(), { roots: [missing] }).stale,
-    false,
-    "and neither is a source tree that is not there"
-  );
-});
-
-test("the roots are this clone's own code, and LAHE_SOURCE_DIR replaces them", () => {
-  const defaults = sourceStamp.roots();
-  assert.deepEqual(
-    defaults,
-    [path.join(REPO_ROOT, "src"), path.join(REPO_ROOT, "vendor")],
-    "src/ plus the vendored packages the helper requires at boot"
-  );
-  assert.equal(
-    defaults.indexOf(path.join(REPO_ROOT, "dist")),
-    -1,
-    "and NOT dist/: the helper re-reads the built bundle from disk, so a rebuild must not force a restart"
-  );
-
-  const previous = process.env.LAHE_SOURCE_DIR;
-  const scratch = tempDir("lahe-source-env-");
-  process.env.LAHE_SOURCE_DIR = scratch;
-  try {
-    assert.deepEqual(sourceStamp.roots(), [scratch]);
-  } finally {
-    if (previous === undefined) delete process.env.LAHE_SOURCE_DIR;
-    else process.env.LAHE_SOURCE_DIR = previous;
-  }
-});
 
 // ---------------------------------------------------------------------------
 // The command
