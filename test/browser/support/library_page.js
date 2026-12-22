@@ -78,4 +78,22 @@ async function gotoLibrary(page, url, waitUntil = "load") {
   await catchUp(page, url, waitUntil);
 }
 
-module.exports = { gotoLibrary, libraryOpened };
+/**
+ * Wait for the first heading of a tab the Library opened to read `text`.
+ *
+ * The tab leaves the Library's process on its way to the document, and the same
+ * driver can lose hold of it there: a locator then never answers, not even at
+ * its own time limit, while page.evaluate still does.
+ */
+function openedTabHeading(tab, text) {
+  const heading = () => {
+    const first = document.querySelector("h1");
+    return first ? first.textContent.trim() : null;
+  };
+  return pollUntil(async () => (await tab.evaluate(heading).catch(() => null)) === text, {
+    message: "the opened tab's heading to read " + JSON.stringify(text),
+    describe: () => tab.evaluate(heading)
+  });
+}
+
+module.exports = { gotoLibrary, libraryOpened, openedTabHeading };

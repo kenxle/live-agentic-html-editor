@@ -28,7 +28,7 @@ const { test, expect } = require("@playwright/test");
 const service = require("../../src/service/index.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
 const markdown = require("../../src/service/markdown.js");
-const { gotoLibrary, libraryOpened } = require("./support/library_page");
+const { gotoLibrary, libraryOpened, openedTabHeading } = require("./support/library_page");
 
 const SHOT_DIR = process.env.LAHE_SCREENSHOT_DIR || null;
 const PAGE_HTML = (title) =>
@@ -167,7 +167,7 @@ test("V39: Open on an old row binds its site, opens the stable address in a new 
   const bound = world.helper.sites.byRoot(fs.realpathSync(path.dirname(s.md)), "folder");
   expect(bound, "Open named the site").toBeTruthy();
   expect(popup.url()).toBe("http://" + bound.name + ".lahe.localhost:" + world.helper.pagesPort + "/LIBRARY.md");
-  await expect(popup.locator("h1")).toHaveText("The Library");
+  await openedTabHeading(popup, "The Library");
   await expect
     .poll(() => popup.evaluate(() => !!(window.__lahe && window.__lahe.booted)), { message: "the layer to boot on the opened page" })
     .toBe(true);
