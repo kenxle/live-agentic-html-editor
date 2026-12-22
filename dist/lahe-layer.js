@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+6c825800686e
+ * version 0.4.0+fdd68b92dd93
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+6c825800686e";
+  g.LAHE.version = "0.4.0+fdd68b92dd93";
 })();
 (() => {
   var __create = Object.create;
@@ -8004,9 +8004,16 @@
           // broken choice groups) keeps its lines; a one-line detail is unchanged.
           ".chip__remedy{display:block;color:var(--ink-soft);font-size:11.5px;margin-top:2px;",
           "overflow-wrap:anywhere;word-break:break-word;white-space:pre-line}",
-          ".chip__copy{margin-top:4px;padding:2px 8px;border-radius:6px;font-size:11.5px;",
+          // DETAILS. The technical half of a problem (addresses, ids, the browser's
+          // error), closed until asked for, so the sentence above it stays short.
+          ".details{margin-top:5px;font-size:11.5px;color:var(--ink-soft)}",
+          ".details__label{cursor:pointer;width:fit-content}",
+          ".details__label:hover{color:var(--ink)}",
+          ".details__line{margin-top:3px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}",
+          ".refusal .details{margin-top:0}",
+          ".chip__copy{display:block;margin-top:5px;padding:2px 8px;border-radius:6px;font-size:11.5px;",
           "background:var(--ink);color:var(--paper,#fff);cursor:pointer}",
-          ".chip__action{margin-top:6px;padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;",
+          ".chip__action{display:block;margin-top:6px;padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;",
           "background:var(--accent);color:var(--paper,#fff);cursor:pointer}",
           ".chip__action[disabled]{opacity:.6;cursor:default}",
           ".chip__x{width:20px;height:20px;border-radius:5px;color:var(--ink-soft);flex:none;",
@@ -8059,8 +8066,8 @@
           ".refusal{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:var(--radius-sm);",
           "background:var(--warn-wash);border:1px solid rgba(180,120,30,.28);margin-bottom:2px}",
           ".refusal[data-shown='true']{display:flex}",
-          ".refusal__title{font-size:12px;font-weight:700;color:var(--warn);letter-spacing:.02em;",
-          "display:flex;align-items:center;justify-content:space-between;gap:8px}",
+          ".refusal__title{font-size:12px;font-weight:700;color:var(--warn);line-height:1.4;",
+          "display:flex;align-items:flex-start;justify-content:space-between;gap:8px}",
           ".refusal__x{border:0;background:transparent;color:var(--ink-soft);font-size:14px;line-height:1;",
           "cursor:pointer;padding:0 2px}",
           ".refusal__x:hover{color:var(--ink)}",
@@ -8575,6 +8582,13 @@
           var refusalSource = null;
           var chips = [];
           var dismissed = /* @__PURE__ */ Object.create(null);
+          var detailsOpen = /* @__PURE__ */ Object.create(null);
+          var pageRefused = null;
+          function setPageRefused(next) {
+            if (next === pageRefused) return;
+            pageRefused = next;
+            renderStatus();
+          }
           var status = null;
           var activeTab = TAB.ACTIVE;
           var tabNewCounts = /* @__PURE__ */ Object.create(null);
@@ -9041,8 +9055,11 @@
             footMain.appendChild(chipList);
             var refusal2 = el("div", "refusal");
             refusal2.setAttribute("role", "note");
-            var refusalTitle = el("div", "refusal__title", "This review is open in another window");
+            var refusalTitle = el("div", "refusal__title");
+            var refusalWords = el("span");
+            refusalTitle.appendChild(refusalWords);
             var refusalReason = el("div", "refusal__reason", "");
+            var refusalMore = detailsBlock();
             var refusalBtn = el("button", "refusal__btn", "Review here instead");
             refusalBtn.setAttribute("type", "button");
             refusalBtn.addEventListener("click", function() {
@@ -9058,6 +9075,7 @@
             refusal2.appendChild(refusalTitle);
             refusal2.appendChild(refusalReason);
             refusal2.appendChild(refusalBtn);
+            refusal2.appendChild(refusalMore);
             footMain.appendChild(refusal2);
             var statusLineWrap = el("div", "statusline");
             var statusRow = el("div", "status");
@@ -9284,7 +9302,9 @@
               endGo,
               endNo,
               refusal: refusal2,
+              refusalWords,
               refusalReason,
+              refusalMore,
               refusalBtn,
               menuBtn,
               menuList,
@@ -9639,6 +9659,7 @@
             return next;
           }
           function setReview(id) {
+            if (id !== reviewId) chips = [];
             reviewId = id;
             preferredCollapsed = readCollapsedPreference();
             pillSpot = readPillPreference();
@@ -10584,7 +10605,11 @@
           function loadChips() {
             if (!store || !reviewId || typeof store.readChips !== "function") return;
             var got = store.readChips(reviewId);
-            chips = got.chips || [];
+            chips = chips.filter(function(chip) {
+              return failuresModule.isStanding(chip.code);
+            }).concat((got.chips || []).filter(function(chip) {
+              return !failuresModule.isStanding(chip.code);
+            }));
             dismissed = /* @__PURE__ */ Object.create(null);
             (got.dismissed || []).forEach(function(code) {
               dismissed[code] = true;
@@ -10596,6 +10621,20 @@
               store.writeChips(reviewId, { chips, dismissed: Object.keys(dismissed) });
             });
           }
+          function detailsBlock() {
+            var block = el("details", "details");
+            block.appendChild(el("summary", "details__label", "Details"));
+            return block;
+          }
+          function fillDetails(block, lines) {
+            while (block.children.length > 1) block.removeChild(block.lastChild);
+            var said = lines.filter(Boolean);
+            said.forEach(function(line) {
+              block.appendChild(el("div", "details__line", line));
+            });
+            block.hidden = said.length === 0;
+            return block;
+          }
           function renderChips() {
             if (!dom) return;
             dom.chipList.textContent = "";
@@ -10603,8 +10642,17 @@
               var row2 = el("div", "chip");
               var text = el("div", "chip__text");
               text.appendChild(el("span", null, chip.message || chip.code));
-              if (chip.remedy) text.appendChild(el("span", "chip__remedy", chip.remedy));
-              if (chip.detail) text.appendChild(el("span", "chip__remedy", chip.detail));
+              var more = null;
+              if (failuresModule.isFolded(chip.code)) {
+                more = fillDetails(detailsBlock(), [chip.remedy, chip.detail]);
+                more.open = detailsOpen[chip.code] === true;
+                more.addEventListener("toggle", function() {
+                  detailsOpen[chip.code] = more.open;
+                });
+              } else {
+                if (chip.remedy) text.appendChild(el("span", "chip__remedy", chip.remedy));
+                if (chip.detail) text.appendChild(el("span", "chip__remedy", chip.detail));
+              }
               var action = failuresModule.chipAction(chip.code);
               if (action) {
                 var actionBtn = el("button", "chip__action", action.label);
@@ -10634,12 +10682,14 @@
                       copy.textContent = "Copied";
                     },
                     function() {
-                      copy.textContent = "Select the line above";
+                      if (more) more.open = true;
+                      copy.textContent = more ? "Select the text below" : "Select the line above";
                     }
                   );
                 });
                 text.appendChild(copy);
               }
+              if (more) text.appendChild(more);
               row2.appendChild(text);
               if (chip.count > 1) row2.appendChild(el("span", "chip__count", "\xD7" + chip.count));
               var x = el("button", "chip__x", "\xD7");
@@ -10661,18 +10711,40 @@
               for (var b = 0; b < found.length; b += 1) {
                 if (found[b].className !== "chip__x") buttons.push(found[b].textContent);
               }
-              out.push({ code: chips[i] ? chips[i].code : null, buttons });
+              out.push({
+                code: chips[i] ? chips[i].code : null,
+                buttons,
+                shown: Array.prototype.filter.call(rows[i].querySelectorAll(".chip__text > span"), function(line) {
+                  return line.checkVisibility();
+                }).map(function(line) {
+                  return line.textContent;
+                }).join("\n"),
+                details: detailsReading(rows[i].querySelector("details"))
+              });
             }
             return out;
+          }
+          function detailsReading(block) {
+            if (!block || block.hidden) return null;
+            var label = block.firstChild.getBoundingClientRect();
+            return {
+              open: block.open,
+              text: Array.prototype.slice.call(block.children, 1).map(function(line) {
+                return line.textContent;
+              }).join("\n"),
+              rect: { x: label.x, y: label.y, width: label.width, height: label.height }
+            };
           }
           var failuresApi = {
             add: function(failure2) {
               if (!failure2 || !failure2.code) throw new TypeError("failures.add expects a failure object");
+              if (failuresModule.isFolded(failure2.code) && failuresModule.isCopyable(failure2.code)) setPageRefused(failure2);
               if (dismissed[failure2.code]) return null;
               var existing = chips.filter(function(f) {
                 return f.code === failure2.code;
               })[0];
               if (existing) {
+                if (failure2.standing && existing.detail === failure2.detail) return existing;
                 if (!failure2.standing && !existing.standing) {
                   existing.count = (existing.count || 1) + 1;
                 }
@@ -10716,9 +10788,11 @@
             // confirmation, and a click straddling a rebuild landed on a detached
             // node (review, 2026-08-17).
             clear: function(code) {
+              var every = code === void 0 || code === null;
+              if (pageRefused && (every || pageRefused.code === code)) setPageRefused(null);
               var n = chips.length;
               chips = chips.filter(function(f) {
-                return code === void 0 || code === null ? false : f.code !== code;
+                return every ? false : f.code !== code;
               });
               if (chips.length === n) return false;
               saveChips();
@@ -10842,7 +10916,9 @@
             return String(template).replace("{age}", ageLabel(ms));
           }
           function dotHeadline(line) {
-            if (line && line.status === STATUS2.KEPT_LOCALLY) return DOT_WORDS.helper_down;
+            if (line && line.status === STATUS2.KEPT_LOCALLY) {
+              return pageRefused ? pageRefused.message + " " + DOT_COPY_HINT : DOT_WORDS.helper_down;
+            }
             var words = line && line.agentState ? DOT_WORDS[line.agentState] : null;
             if (!words) return line ? line.text : "";
             return words.indexOf("{age}") === -1 ? words : fillAge(words, line.agedMs || 0);
@@ -10855,7 +10931,7 @@
           var dotCopyNote = null;
           function copyFromDot() {
             if (!dom || dom.statusDotWrap.getAttribute("data-lahe-copy") !== "true") return null;
-            var copying = status === STATUS2.KEPT_LOCALLY ? copyText(HELPER_RESTART_MESSAGE) : copyHandoff();
+            var copying = status === STATUS2.KEPT_LOCALLY ? copyText(pageRefused && pageRefused.detail || HELPER_RESTART_MESSAGE) : copyHandoff();
             return copying.then(function(result) {
               dotCopyNote = result.ok ? copiedNote(result.text) : AGENT_PROMINENT.COPY_FAILED;
               if (dom) dom.statusDotWrap.setAttribute("data-lahe-tip", dotCopyNote);
@@ -11192,10 +11268,15 @@
             var i = info || {};
             refusalInfo = { reason: i.reason || null, refusedBy: i.refusedBy || null };
             if (!dom) return false;
-            dom.refusalReason.textContent = i.reason || "This review is already open in another window.";
+            var older = refusalInfo.refusedBy === "contract";
+            dom.refusalWords.textContent = older ? "This page is read-only" : failuresModule.describe("SECOND_WINDOW_REFUSED").message;
+            dom.refusalReason.textContent = older ? i.reason || "" : "";
+            dom.refusalReason.hidden = !older;
+            fillDetails(dom.refusalMore, older ? [] : [i.reason]);
+            if (i.tried) dom.refusalMore.open = true;
             dom.refusalBtn.disabled = false;
             dom.refusalBtn.textContent = "Review here instead";
-            dom.refusalBtn.hidden = refusalInfo.refusedBy === "contract";
+            dom.refusalBtn.hidden = older;
             dom.refusal.setAttribute("data-shown", "true");
             setCollapsed(false, false);
             return true;
@@ -11240,6 +11321,7 @@
             dismissedRefusal = null;
             if (!dom) return false;
             dom.refusal.removeAttribute("data-shown");
+            dom.refusalMore.open = false;
             dom.refusalBtn.disabled = false;
             dom.refusalBtn.hidden = false;
             dom.refusalBtn.textContent = "Review here instead";
@@ -11262,6 +11344,14 @@
               present: true,
               text: dom.renderNote.textContent,
               visible: !dom.renderNote.hidden && rect.width > 0 && rect.height > 0
+            };
+          }
+          function refusalWordsInfo() {
+            if (!dom || !refusalShown()) return null;
+            return {
+              title: dom.refusalWords.textContent,
+              reason: dom.refusalReason.hidden ? "" : dom.refusalReason.textContent,
+              details: detailsReading(dom.refusalMore)
             };
           }
           function refusalButtonInfo() {
@@ -11406,7 +11496,8 @@
               dot.setAttribute("data-loud", line.loud ? "true" : "");
             });
             var headline = dotHeadline(line);
-            if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", line.title ? headline + "\n\n" + line.title : headline);
+            var under = pageRefused && line.status === STATUS2.KEPT_LOCALLY ? "" : line.title;
+            if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", under ? headline + "\n\n" + under : headline);
             dom.statusDotWrap.setAttribute(
               "data-lahe-copy",
               DOT_COPIES[line.agentState] || line.status === STATUS2.KEPT_LOCALLY ? "true" : "false"
@@ -11418,7 +11509,7 @@
               paintCardHeld(cards[id]);
               paintCardWait(cards[id], agentState);
             });
-            var showLimit = !status || status === STATUS2.KEPT_LOCALLY || status === STATUS2.KEPT_UNCONFIRMED;
+            var showLimit = status === STATUS2.KEPT_LOCALLY;
             dom.limit.textContent = showLimit && limitText ? limitText : "";
           }
           function renderTabs() {
@@ -13187,6 +13278,7 @@
             markRefusalPending,
             refusalShown,
             refusalButtonInfo,
+            refusalWordsInfo,
             dismissRefusal,
             nudgeRefusal,
             // Self-report for the closed root: is the panel mid-nudge right now?
@@ -17030,7 +17122,8 @@
         var DRAIN_ATTEMPTS = 3;
         var CLAIM_MISSES_BEFORE_READ_ONLY = 3;
         var CLAIM_RETRY_MS = 1200;
-        var RESTART_GRACE_MS = 6e3;
+        var OUTAGE_GRACE_MS = 1e4;
+        var ADDRESS_CONFIRM_MS = 5e3;
         var POLL_INTERVAL_MS = 1e3;
         var VISIBLE_POLL_INTERVAL_MS = 3e4;
         var ATTENTION = { FOCUSED: "focused", VISIBLE: "visible", HIDDEN: "hidden" };
@@ -17698,8 +17791,8 @@
           var f = facts || {};
           if (f.cspRefused) return "CSP_REFUSED";
           if (f.status === 401) return "SYNC_UNAUTHORIZED";
-          if (f.status === 403) return "SYNC_ORIGIN_NOT_ALLOWED";
-          if (f.healthAnswered === true) return "SYNC_ORIGIN_NOT_ALLOWED";
+          if (f.status === 403 || f.addressKnown === false) return "SYNC_ORIGIN_NOT_ALLOWED";
+          if (f.turnedAway) return f.addressKnown === true ? "SYNC_UNAUTHORIZED" : "SYNC_ORIGIN_NOT_ALLOWED";
           return "HELPER_UNREACHABLE";
         }
         function createSync(options) {
@@ -17751,7 +17844,9 @@
           var sessionSecret = null;
           var claimMisses = 0;
           var claimRetryTimer = null;
-          var lastAnsweredAt = 0;
+          var gap = null;
+          var standing = null;
+          var postFailingSince = null;
           var heartbeatTimer = null;
           var livenessTimer = null;
           var heartbeatMs = 1e4;
@@ -17810,28 +17905,45 @@
           }
           function raise(failure2) {
             lastFailure = failure2;
-            var code = failures.canonical(failure2.code);
-            if (code === "HELPER_UNREACHABLE") helperReachable = false;
-            if (code === "SYNC_ORIGIN_NOT_ALLOWED" || code === "SYNC_UNAUTHORIZED") {
-              onRecovered("HELPER_UNREACHABLE");
-              if (accessRefused === code) return failure2;
-              accessRefused = code;
-            }
             onFailure(failure2);
             return failure2;
           }
-          function markReachable() {
-            var was = helperReachable;
-            helperReachable = true;
-            lastFailure = null;
-            lastAnsweredAt = nowMs();
-            if (was !== true) onRecovered("HELPER_UNREACHABLE");
-            if (accessRefused) {
-              accessRefused = null;
-              onRecovered("SYNC_ORIGIN_NOT_ALLOWED");
-              onRecovered("SYNC_UNAUTHORIZED");
+          function raiseConnection(code, detail) {
+            var failure2 = failures.failure(code, detail);
+            lastFailure = failure2;
+            helperReachable = code === "HELPER_UNREACHABLE" ? false : helperReachable;
+            if (standing !== code) {
+              if (standing) onRecovered(standing);
+              standing = code;
+              onFailure(failure2);
             }
-            originDiagnosed = false;
+            recomputeStatus();
+            return failure2;
+          }
+          function endGap() {
+            if (gap && gap.timer) clearTimeout(gap.timer);
+            gap = null;
+          }
+          function markReachable() {
+            var wasSilent = !!(gap && gap.silent);
+            endGap();
+            helperReachable = true;
+            if (wasSilent) {
+              backoffIndex = 0;
+              if (retryTimer) {
+                clearTimeout(retryTimer);
+                retryTimer = null;
+                scheduleFlush(0);
+              }
+            }
+            if (!postsStuck()) {
+              lastFailure = null;
+              if (standing && standing !== "CSP_REFUSED") {
+                var ended = standing;
+                standing = null;
+                onRecovered(ended);
+              }
+            }
             recomputeStatus();
             return helperReachable;
           }
@@ -18175,6 +18287,7 @@
                 }
                 deliveredOnce = true;
                 counters.acknowledged += accepted.length;
+                postFailingSince = null;
                 markReachable();
                 backoffIndex = 0;
                 state = STATE2.IDLE;
@@ -18203,8 +18316,8 @@
               }
               counters.postsFailed += 1;
               state = STATE2.RETRYING;
-              raise(classify(result.error, { status: result.status, detail: describe2(result) }));
-              if (result.status === void 0) diagnoseUnreachable();
+              if (postFailingSince === null) postFailingSince = now;
+              noteFailedRequest(result, now);
               recomputeStatus();
               if (!leaving) scheduleRetry();
               return { sent: 0, remaining: pendingCount(), failed: true };
@@ -18307,6 +18420,7 @@
           }
           function poll() {
             counters.polls += 1;
+            var askedAt = nowMs();
             var query = { review: requireReview(), since: cursor };
             var pagePath = win && win.location && typeof win.location.pathname === "string" ? win.location.pathname : doc && doc.location && typeof doc.location.pathname === "string" ? doc.location.pathname : null;
             if (pagePath) query.page_path = pagePath;
@@ -18314,15 +18428,10 @@
               function(result) {
                 if (!result.ok) {
                   if (abortedByTeardown(result)) return { events: [] };
-                  raise(classify(result.error, { status: result.status, detail: describe2(result) }));
-                  if (result.status === void 0) {
-                    return diagnoseUnreachable().then(function() {
-                      recomputeStatus();
-                      return { events: [] };
-                    });
-                  }
-                  recomputeStatus();
-                  return { events: [] };
+                  return noteFailedRequest(result, askedAt).then(function() {
+                    recomputeStatus();
+                    return { events: [] };
+                  });
                 }
                 markReachable();
                 var events = result.body && result.body.events || [];
@@ -18480,6 +18589,7 @@
             }
           }
           function goHidden() {
+            if (!standing) endGap();
             if (pollTimer) clearTimeout(pollTimer);
             pollTimer = null;
             if (livenessTimer) clearTimeout(livenessTimer);
@@ -18488,50 +18598,105 @@
           function onReturnEvent() {
             if (attention !== ATTENTION.FOCUSED) onAttention(null);
           }
-          function classify(error, hints) {
-            var h = hints || {};
-            var answered = h.healthAnswered;
-            if (answered === void 0 && originDiagnosed) answered = true;
-            var code = decideFailureCode({ cspRefused, status: h.status, healthAnswered: answered });
-            if (code === "SYNC_ORIGIN_NOT_ALLOWED") return failures.failure(code, originRemedy());
-            return failures.failure(code, h.detail || error && error.message || null);
+          function pageHref() {
+            var where = win && win.location || doc && doc.location || null;
+            return where && where.href ? String(where.href) : "this page";
           }
-          var originDiagnosed = false;
-          var accessRefused = null;
           function pageOrigin() {
-            if (win && win.location && win.location.origin) return String(win.location.origin);
-            if (doc && doc.location && doc.location.origin) return String(doc.location.origin);
-            return "this page's origin";
+            var where = win && win.location || doc && doc.location || null;
+            return where && where.origin ? String(where.origin) : "this page's origin";
           }
-          function originRemedy() {
-            var href = win && win.location && win.location.href ? String(win.location.href) : doc && doc.location && doc.location.href ? String(doc.location.href) : "this page";
-            return "My lahe review page " + href + " says its address is not registered. Register the origin " + pageOrigin() + " for review " + (review || "(unknown)") + ", then tell me to reload.";
-          }
-          function probeHealth() {
-            if (!fetchImpl) return Promise.resolve(null);
-            return fetchImpl(helperOrigin + protocol.route("health").path, { method: "GET" }).then(function(response) {
-              return !!(response && response.ok);
-            }).catch(function() {
-              return false;
-            });
-          }
-          function diagnoseUnreachable() {
-            if (cspRefused) return Promise.resolve(null);
-            if (lastAnsweredAt && nowMs() - lastAnsweredAt < RESTART_GRACE_MS) {
-              return Promise.resolve(null);
+          function connectionDetail(code, said) {
+            var id = review || "(unknown)";
+            if (code === "SYNC_ORIGIN_NOT_ALLOWED") {
+              return "My Lahe review page " + pageHref() + " says its address is not registered. Register the origin " + pageOrigin() + " for review " + id + ", then tell me to reload.";
             }
-            return probeHealth().then(function(healthAnswered) {
-              if (cspRefused) return null;
-              if (healthAnswered !== true) {
-                if (!originDiagnosed) return null;
-                originDiagnosed = false;
-                accessRefused = null;
-                onRecovered("SYNC_ORIGIN_NOT_ALLOWED");
-                return raise(failures.failure("HELPER_UNREACHABLE", "health stopped answering after an origin refusal"));
-              }
-              originDiagnosed = true;
-              return raise(failures.failure("SYNC_ORIGIN_NOT_ALLOWED", originRemedy()));
+            if (code === "SYNC_UNAUTHORIZED") {
+              return "My Lahe review page " + pageHref() + " is refused by Lahe at " + helperOrigin + ": the token on this copy of the page is not the one for review " + id + ". Run lahe review on the document again, then tell me to reload.";
+            }
+            if (code === "CSP_REFUSED") {
+              return "My Lahe review page " + pageHref() + " cannot reach Lahe, because the page's content security policy blocks it. Add " + helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + id + ".";
+            }
+            return "No answer from " + helperOrigin + " for review " + id + (said ? ": " + said : "") + ".";
+          }
+          function postsStuck() {
+            if (postFailingSince === null || nowMs() - postFailingSince < OUTAGE_GRACE_MS) return false;
+            if (readOnly || pendingCount() === 0) return false;
+            return !(store && typeof store.isHeld === "function" && store.isHeld(requireReview()));
+          }
+          var healthAsk = null;
+          function askHealth() {
+            if (healthAsk) return healthAsk;
+            var none = { answered: false, addressKnown: void 0 };
+            if (!fetchImpl) return Promise.resolve(none);
+            var controller = typeof AbortController === "function" ? new AbortController() : null;
+            var timer = controller ? setTimeout(function() {
+              controller.abort();
+            }, REQUEST_TIMEOUT_MS) : null;
+            var init = { method: "GET" };
+            if (controller) init.signal = controller.signal;
+            healthAsk = fetchImpl(url("health", { review: requireReview() }), init).then(function(response) {
+              if (!response || !response.ok) return none;
+              return response.json().then(function(body) {
+                var said = body ? body[protocol.HEALTH_FIELD.ADDRESS_KNOWN] : void 0;
+                return { answered: true, addressKnown: typeof said === "boolean" ? said : void 0 };
+              });
+            }).catch(function() {
+              return none;
+            }).then(function(health) {
+              if (timer) clearTimeout(timer);
+              healthAsk = null;
+              return health;
             });
+            return healthAsk;
+          }
+          function armGapTimer() {
+            if (gap.timer) clearTimeout(gap.timer);
+            gap.timer = setTimeout(function() {
+              if (!gap) return;
+              gap.timer = null;
+              askHealth().then(function(health) {
+                if (!gap || cspRefused) return;
+                if (health.answered && health.addressKnown !== false) pollNow();
+                else judgeGap(health);
+              });
+            }, Math.max(0, gap.since + OUTAGE_GRACE_MS - nowMs()));
+          }
+          function noteFailedRequest(result, askedAt) {
+            if (cspRefused || unloading) return Promise.resolve(null);
+            if (result.status === 401 || result.status === 403) {
+              var code = decideFailureCode({ status: result.status });
+              return Promise.resolve(raiseConnection(code, connectionDetail(code)));
+            }
+            if (!gap) {
+              gap = { since: askedAt, timer: null, last: null, wasUp: false, silent: false, unknownSince: null };
+              armGapTimer();
+            }
+            gap.last = result;
+            return askHealth().then(function(health) {
+              return gap && !cspRefused ? judgeGap(health) : null;
+            });
+          }
+          function judgeGap(health) {
+            var now = nowMs();
+            if (!health.answered) {
+              gap.silent = true;
+              if (gap.wasUp && standing && standing !== "HELPER_UNREACHABLE") {
+                gap.since = now;
+                armGapTimer();
+              }
+            }
+            var turnedAway = health.answered && gap.wasUp && !gap.last.timedOut && gap.last.status === void 0;
+            gap.wasUp = health.answered;
+            if (health.addressKnown === false) {
+              if (gap.unknownSince === null) gap.unknownSince = now;
+              if (now - gap.unknownSince < ADDRESS_CONFIRM_MS) return null;
+            } else {
+              gap.unknownSince = null;
+              if (now - gap.since < OUTAGE_GRACE_MS && !postsStuck()) return null;
+            }
+            var code = decideFailureCode({ addressKnown: health.addressKnown, turnedAway });
+            return raiseConnection(code, connectionDetail(code, describe2(gap.last)));
           }
           function onPolicyViolation(event) {
             var directive = String(event.effectiveDirective || event.violatedDirective || "");
@@ -18540,11 +18705,9 @@
             if (blocked && helperOrigin && blocked.indexOf(helperOrigin) !== 0) return;
             cspRefused = true;
             state = STATE2.REFUSED;
+            endGap();
             if (helperReachable === false) helperReachable = null;
-            if (lastFailure && failures.canonical(lastFailure.code) === "HELPER_UNREACHABLE") lastFailure = null;
-            onRecovered("HELPER_UNREACHABLE");
-            raise(failures.failure("CSP_REFUSED", "connect-src blocked " + (blocked || helperOrigin)));
-            recomputeStatus();
+            raiseConnection("CSP_REFUSED", connectionDetail("CSP_REFUSED"));
           }
           function loadPersistedSecret() {
             if (store && typeof store.sessionSecretFor === "function") {
@@ -18653,16 +18816,13 @@
             var code = body.error && body.error.code;
             var refused = body.granted === false || code === "PROTO_SECOND_WINDOW";
             if (refused) {
-              if (helperReachable !== true) {
-                helperReachable = true;
-                onRecovered("HELPER_UNREACHABLE");
+              endGap();
+              helperReachable = true;
+              if (standing && standing !== "CSP_REFUSED") {
+                var ended = standing;
+                standing = null;
+                onRecovered(ended);
               }
-              if (accessRefused) {
-                accessRefused = null;
-                onRecovered("SYNC_ORIGIN_NOT_ALLOWED");
-                onRecovered("SYNC_UNAUTHORIZED");
-              }
-              originDiagnosed = false;
             }
             return {
               granted: false,
@@ -18939,6 +19099,7 @@
             firstPollTimer = null;
             if (reloadTimer) clearTimeout(reloadTimer);
             reloadTimer = null;
+            endGap();
             stopHeartbeat();
             stopLiveness();
             debounceTimer = null;
@@ -19030,7 +19191,6 @@
             agentLiveness: function() {
               return agentLiveness;
             },
-            classify,
             repliesSeen: function() {
               return repliesSeen.slice();
             },
@@ -19044,6 +19204,7 @@
           STATE: STATE2,
           BACKOFF_MS,
           REQUEST_TIMEOUT_MS,
+          OUTAGE_GRACE_MS,
           POLL_INTERVAL_MS,
           RETURN_EVENTS,
           VISIBLE_POLL_INTERVAL_MS,
@@ -29278,7 +29439,7 @@
             });
             historyPatched = null;
           }
-          function watchForCspRefusal(onRefusal, watchOptions) {
+          function watchForCspRefusal(watchOptions) {
             var o = watchOptions || {};
             var helperOrigin = o.helperOrigin || null;
             var handler = function(event) {
@@ -29287,7 +29448,6 @@
               var blocked = String(event && event.blockedURI || "");
               if (blocked && helperOrigin && blocked.indexOf(helperOrigin) !== 0) return;
               counters.cspRefusals += 1;
-              (onRefusal || noop)(cspFailure("connect-src blocked " + (blocked || helperOrigin || "the helper")));
             };
             registry.on(doc, "securitypolicyviolation", handler, false, listeners.GROUP.NETWORK);
             return { watching: true, handler };
@@ -29333,9 +29493,6 @@
           };
           return api;
         }
-        function cspFailure(detail) {
-          return failures.failure("CSP_REFUSED", detail || null);
-        }
         return {
           REMOUNT_TRIGGERS,
           MORPH_EVENTS,
@@ -29344,7 +29501,6 @@
           CLEARED_GROUPS,
           OVERLAY_ROOT_ID: markers.OVERLAY_ROOT_ID,
           install,
-          cspFailure,
           replayReason: replay.REASON.REMOUNT
         };
       });
@@ -29386,7 +29542,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+6c825800686e";
+        var VERSION = "0.4.0+fdd68b92dd93";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -29829,7 +29985,7 @@
               return sync.takeover().then(function(result) {
                 if (result && result.ok) return result;
                 var reason = result && result.reason || claimed && claimed.acquired === false && claimed.reason || "The review is still open in another window.";
-                if (readOnlyActive) rail.showRefusal({ reason });
+                if (readOnlyActive) rail.showRefusal({ reason, tried: true });
                 else rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
                 return result;
               });
@@ -30447,9 +30603,7 @@
             onRemount: opts.onRemount || null
           });
           injector.start();
-          injector.watchForCspRefusal(function(failure2) {
-            rail.failures.add(failure2);
-          }, { helperOrigin: config.helper });
+          injector.watchForCspRefusal({ helperOrigin: config.helper });
           if (opts.startSync !== false) {
             var started = sync.start();
             if (started && typeof started.then === "function" && typeof editing.recoverWithdrawn === "function") {
@@ -32232,6 +32386,8 @@
     failure: () => failure,
     isCopyable: () => isCopyable,
     isFailureName: () => isFailureName,
+    isFolded: () => isFolded,
+    isStanding: () => isStanding,
     isStorageQuota: () => isStorageQuota,
     tolerateStorageQuota: () => tolerateStorageQuota
   });
@@ -32307,6 +32463,7 @@
       message,
       remedy,
       standing: options.standing === true,
+      folded: options.folded === true,
       offer: options.offer ?? NO_OFFER
     };
   }
@@ -32315,33 +32472,33 @@
       SEVERITY.WARNING,
       true,
       SURFACE.FAILURES_LIST,
-      "The local helper is not reachable. Your feedback is safe in this browser and goes to the helper when it comes back.",
-      "Start the helper, or use Copy or Export to get everything out now.",
-      { standing: true }
+      "Lahe isn't answering. Your work is kept in this browser and will send when it's back.",
+      "If this stays up, ask your agent to run lahe serve.",
+      { standing: true, folded: true }
     ),
     CSP_REFUSED: row(
       SEVERITY.BLOCKING,
       true,
       SURFACE.FAILURES_LIST,
-      "This page's content security policy refused the connection to the local helper. This is not the helper being down.",
-      "Add the helper's origin to connect-src in this app's development CSP.",
-      { offer: COPY_OFFER }
+      "This page's security settings block Lahe, so nothing can be sent from here yet. Your work is kept in this browser.",
+      "Your agent can fix this in the app's development settings.",
+      { standing: true, folded: true, offer: COPY_OFFER }
     ),
     SYNC_UNAUTHORIZED: row(
       SEVERITY.BLOCKING,
       true,
       SURFACE.FAILURES_LIST,
-      "The local helper refused this page's token.",
-      "Run the add step again for this review, then reload the page.",
-      { offer: COPY_OFFER }
+      "Lahe won't accept work from this copy of the page. Your work is kept in this browser, so reload the page to try again.",
+      "If this comes back after a reload, your agent can fix it.",
+      { standing: true, folded: true, offer: COPY_OFFER }
     ),
     SYNC_ORIGIN_NOT_ALLOWED: row(
       SEVERITY.BLOCKING,
       true,
       SURFACE.FAILURES_LIST,
-      "This page's address is not registered for this review. The helper is fine; it refuses addresses it does not know.",
-      "Have your agent re-run the add step with this page's address, then reload.",
-      { offer: COPY_OFFER }
+      "Lahe doesn't know this page's address, so nothing can be sent from here yet. Your work is kept in this browser.",
+      "Your agent can fix this by registering the address.",
+      { standing: true, folded: true, offer: COPY_OFFER }
     ),
     STORAGE_QUOTA: row(
       SEVERITY.BLOCKING,
@@ -32354,9 +32511,9 @@
       SEVERITY.BLOCKING,
       true,
       SURFACE.FAILURES_LIST,
-      "Another window is already reviewing this page. This one is read-only so the two cannot overwrite each other.",
-      "Use Review here instead to move the review to this window.",
-      { standing: true, offer: TAKEOVER_OFFER }
+      "This review is open in another window, so this one is read-only.",
+      "Review here moves the review to this window.",
+      { standing: true, folded: true, offer: TAKEOVER_OFFER }
     ),
     ANCHOR_NO_TEXT_MATCH: row(
       SEVERITY.WARNING,
@@ -32440,7 +32597,8 @@
       true,
       SURFACE.FAILURES_LIST,
       "The local helper is an older version than this page, so nothing you write here is sent to it. Your work is safe in this browser.",
-      "Ask your agent to restart the helper (lahe session list restarts an old one), then reload this page."
+      "Ask your agent to restart the helper (lahe session list restarts an old one), then reload this page.",
+      { standing: true }
     ),
     RUN_EVENT_REFUSED: row(
       SEVERITY.BLOCKING,
@@ -32709,6 +32867,12 @@
   }
   function isCopyable(code) {
     return isFailureName(code) && CODES[canonical(code)].offer.kind === "copy";
+  }
+  function isFolded(code) {
+    return isFailureName(code) && CODES[canonical(code)].folded;
+  }
+  function isStanding(code) {
+    return isFailureName(code) && CODES[canonical(code)].standing;
   }
   function isStorageQuota(err) {
     if (typeof err !== "object" || err === null || !("failure" in err)) return false;
@@ -35133,6 +35297,7 @@
     monitorCommand: () => monitorCommand,
     newEvent: () => newEvent,
     nextReadOffset: () => nextReadOffset,
+    originRegistered: () => originRegistered,
     parseEventLine: () => parseEventLine,
     parseReplyLine: () => parseReplyLine,
     route: () => route,
@@ -35379,7 +35544,7 @@
     return found;
   }
   var CATALOG_TOKEN_META = "lahe-catalog-token";
-  var HEALTH_FIELD = { CATALOG_SEEN_AT: "catalog_seen_at" };
+  var HEALTH_FIELD = { CATALOG_SEEN_AT: "catalog_seen_at", ADDRESS_KNOWN: "address_known" };
 
   // src/contract/request-checks.ts
   var CHECK = {
@@ -35431,6 +35596,13 @@
     const origins = entry["origins"];
     return { id: review, token: typeof token === "string" ? token : "", origins: Array.isArray(origins) ? origins : [] };
   }
+  function holdsOrigin(registered, origin) {
+    return registered.origins.some((allowed) => allowed === origin);
+  }
+  function originRegistered(config, review, origin) {
+    const registered = registeredReview(config, review);
+    return registered !== null && holdsOrigin(registered, origin);
+  }
   function tokensEqual(presented, registered) {
     const longest = Math.max(presented.length, registered.length);
     let difference = presented.length === registered.length ? 0 : 1;
@@ -35467,7 +35639,7 @@
       return refuse4(CHECK.TOKEN, null);
     }
     const effective = origin === null || origin === "" ? "null" : origin;
-    if (!registered.origins.some((allowed) => allowed === effective)) return refuse4(CHECK.ORIGIN, effective);
+    if (!holdsOrigin(registered, effective)) return refuse4(CHECK.ORIGIN, effective);
     return { ok: true, review: registered.id, origin: effective };
   }
 
