@@ -5,13 +5,13 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/sites/`: serving the pages a site publishes
 
-This folder holds the server code that serves a site's pages and keeps the lahe script line in them. Today it holds one file, `script-line.ts`. The rest of the folder arrives with the server slices of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md): `heal`, `name-server`, `addresses`, `static-servers`, `sites`, `page-routes` and `rebuild`.
+This folder holds the server code that serves a site's pages and keeps the lahe script line in them. It holds `script-line.ts`, `heal.ts` and `name-server.ts`. The rest of the folder arrives with the server slices of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md): `addresses`, `static-servers`, `sites`, `page-routes` and `rebuild`.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
 ## `script-line.ts`: the script line in an HTML file
 
-The script line is the `<script>` tag that loads the review layer into a static page. Two programs write it: `lahe add` (`src/cli/commands/add.js`), and the server when it heals a page that a rebuild stripped the line out of (`src/service/heal.js`). They must write the same line in the same place, so the placement logic lives in this one module and both call it. It used to live inside `add.js`, where nothing else could reach it. The tag's own text is `protocol.scriptTag`'s, and is not restated here.
+The script line is the `<script>` tag that loads the review layer into a static page. Two programs write it: `lahe add` (`src/cli/commands/add.js`), and the server when it heals a page that a rebuild stripped the line out of (`heal.ts`). They must write the same line in the same place, so the placement logic lives in this one module and both call it. It used to live inside `add.js`, where nothing else could reach it. The tag's own text is `protocol.scriptTag`'s, and is not restated here.
 
 Only Node runs it. It is not in the browser bundle, because only the server and the CLI edit files.
 
@@ -49,3 +49,29 @@ Remove matches with the same pattern, so the only tag it can take out is one Lah
 
 - A tag inside an HTML comment is still found by `EXISTING_TAG`, so `lahe add --remove` would take out a commented-out line.
 - Placing a line at the end of a file that does not end in a newline adds one. Removing the line later leaves that newline, so that one case is not a byte-for-byte round trip.
+
+## `heal.ts`: putting a stripped script line back
+
+A rebuild regenerates a page's HTML, and the lahe script line goes with it, so the reviewer's page comes back with no rail. Telling agents to rerun `lahe add` after every rebuild did not hold: they forgot. A rule an agent has to remember is not a mechanism. The helper already stats each review's target about once a second for the reload trigger, so it is the thing that can notice the line is gone and put it back, and the page's own reload then lands on the healed file.
+
+Five rules keep it from doing harm:
+
+1. **Stable first, and never an empty file.** A build writes a file in pieces. Reading it mid-write would find no line in a half-written page and "heal" a file the build is about to overwrite. So a new mtime is looked at only after it has stood still for one poll interval (500 ms; the library polls once a second and the mtime read behind it is cached for 500 ms). An empty file is a build that has started and not written yet, however long it takes, so it is reported as no time at all and the open page stays put. The rename is what makes haste harmful: the build still holds the old file, and whatever it writes after the heal goes to a file nobody can see. For the same reason the file is looked at once more just before the write.
+2. **Atomic write.** A temp file beside the target, then a rename, so no reader sees half a page and a crash leaves the original whole.
+3. **Another review's line is not ours.** A file carrying a different review's line was re-attached on purpose (`lahe add --new`, or a second review). It is logged and left alone.
+4. **No loop.** The heal's own write bumps the mtime once, and that bump is the reload the page is waiting for, so it is not suppressed. What is suppressed is looking at it again: the post-write mtime becomes the baseline.
+5. **A served page is never healed.** When a site serves the page, its script line goes into the HTTP response, so writing it into the file would put a review id and a per-review token into the reviewer's working tree. That tree is usually a git checkout; `git add -A` commits both, and a deployed copy then loads the review rail for every visitor. The question is asked before the file is read, because a served page never needs reading.
+
+Everything fails soft. This runs under a route the reviewer's page depends on, and a page that cannot poll is worse than a page missing its rail. A write that fails is reported once and not retried until the file changes again, so a file nothing can write does not fill the log once a second.
+
+Only `.html` and `.htm` files are healed: the pages `lahe add` writes a line into. A dev-server review records a folder, never a file, and a printed-snippet review records a template in the application's code, which `add` refuses to edit and so does this. `fileMtimeIso` answers only for a regular file for the same reason: a folder's mtime moves on every `npm install`, checkout and stray `.DS_Store`, and stays still when the page itself is edited, so the reload fired on churn and never on the change it exists for.
+
+The fallback copy of the built layer beside the page is refreshed exactly as `add` refreshes it, because that is what the line's `onerror` loads. A missing bundle is not a reason to leave the page without its line, so the copy is best effort. The healer is handed the bundle's path rather than knowing where the repo keeps it; `manifest.BUNDLE_OUTPUT` is the one spelling until the manifest goes.
+
+## `name-server.ts`: answering `.lahe` names
+
+`lahe install --lahe-names` writes `/etc/resolver/lahe`, which sends every `.lahe` lookup on the Mac to 127.0.0.1 at the port `install.json` records, and this module answers them.
+
+It answers as little as it can. A name under `.lahe` gets 127.0.0.1 or ::1, marked authoritative; another record type gets no error and no answer; anything else, the bare `lahe` included, gets REFUSED; a packet that is not one well-formed standard query gets nothing at all. It only has to make `<name>.lahe` reach this computer. The helper still checks every Host against its registry, and refuses `.lahe` Hosts until it has proved this server is what answers `.lahe` lookups here (`addresses`). That proof is why the server reports each name it is asked.
+
+It binds 127.0.0.1 only, never another interface. A compression pointer in a query's name is refused rather than followed: a query never needs one, and following one is how a parser is made to loop.

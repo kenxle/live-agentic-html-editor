@@ -266,8 +266,9 @@ reply named a revision that no longer exists.
 
 `mergeLists(browserItems, storeItems, isAcknowledged)` keeps the browser's order, then what only the
 store has, so the rail never reshuffles under a focused card. `isAcknowledged(browserItem)` says
-whether the helper has confirmed that item's current revision; the store answers it from its side
-table.
+whether the helper has confirmed that item's current revision. It is the caller's argument:
+nothing in the browser answers it today. The store keeps the confirmed revisions in a side table
+(`storage/delivery-marks.ts`).
 
 ---
 
@@ -389,7 +390,7 @@ Each is real in signature and in state; the DOM work belongs to the owner.
 | `browser/review-layer/anchoring/anchor.ts` and `mint-reference.ts` | 1C | `mint` and `resolve` signatures; `resolve` defers to `browser/review-layer/anchoring/uniqueness.ts`, which is where the decision already lives |
 | `layer/overlay.js` | 1B | The rail chrome: tabs, the status line states, the dismissible chips, and the card API (`upsertCard`, `setCardState`, `setCardBadge`, `setAgentMessage`, `setCardNotice`) |
 | `layer/protect.js` | 2B | `mark`, `veto`, `snapshot`, `restore`, `release`, and the **counters** including `restores`, which layer three's assertion reads |
-| `layer/store.js` | 1B | **Real**: synchronous writes keyed by review id, drafts, revisions, deletion, and the merge. `acquireWindowLock` is 1B's |
+| `browser/review-layer/storage/store.ts` | 1B, TypeScript B2 | **Real**: synchronous writes keyed by review id, the outbox, delivery marks, preferences, and the one-window claim (`claimWindow`). `layer/store.js` forwards to it |
 | `layer/comments.js` | 1D | **Real**: a minimal focused comment box that writes a draft on every keystroke and marks ready on Cmd-Enter |
 | `test/support/data/record-fixtures.ts` | 0A-kernel | Realistic records for 2B and 2C, including the **twice-reworded** edit branch three needs |
 
@@ -975,10 +976,11 @@ judges them. A drain leaves an item out while its current revision is in that li
 if the finished page does not show the change. All four are for `lahe status`, and all are in memory only, because a number that survived a
 restart would be a stale claim about a session nobody is in any more.
 
-**Healing a rebuilt page** (`src/service/heal.js`). `replies.poll` identifies the requesting browser
+**Healing a rebuilt page** (`src/server/sites/heal.ts`). `replies.poll` identifies the requesting browser
 page with its `location.pathname` and reports only that retained target's `target_mtime`; a rebuild of
 page A therefore never reloads page B in the same review. It still stats every recorded target for
-repair, and those stats are where healing happens: when a file changed and no longer
+repair (an empty file is a page still being written, so its `target_mtime` is null), and those stats
+are where healing happens: when a file changed and no longer
 carries this review's script line, the helper writes the line back (`protocol.scriptTag`, placed by
 `src/shared/script_line.js`, the same module `lahe add` writes with) and refreshes the sibling
 `lahe-layer.js` fallback copy. The rules: a new mtime is examined only after it has stood still for one

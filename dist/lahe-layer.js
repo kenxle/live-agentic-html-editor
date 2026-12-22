@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+746bf0f7cb5b
+ * version 0.4.0+93788edb0f4e
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+746bf0f7cb5b";
+  g.LAHE.version = "0.4.0+93788edb0f4e";
 })();
 (() => {
   var __create = Object.create;
@@ -53,1003 +53,6 @@
     isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
     mod
   ));
-
-  // src/layer/store.js
-  var require_store = __commonJS({
-    "src/layer/store.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.store = factory(
-            root.LAHE.record,
-            root.LAHE.merge,
-            root.LAHE.failures,
-            root.LAHE.elapsed,
-            root.LAHE.protocol
-          );
-        } else {
-          module.exports = factory(
-            __require("../shared/record.js"),
-            __require("../shared/merge.js"),
-            __require("../shared/failures.js"),
-            __require("../shared/elapsed.js"),
-            __require("../shared/protocol.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(record, merge, failures, elapsed, protocol) {
-        "use strict";
-        var KEY_PREFIX = "lahe.items.v1:";
-        var ITEM_PREFIX = "lahe.item.v2:";
-        var INDEX_PREFIX = "lahe.index.v2:";
-        var OUTBOX_PREFIX = "lahe.outbox.v1:";
-        var GEN_PREFIX = "lahe.gen.v1:";
-        var CHIPS_PREFIX = "lahe.chips.v1:";
-        var ACKED_PREFIX = "lahe.acked.v1:";
-        var REFUSED_PREFIX = "lahe.refused.v1:";
-        var HOLDER_PREFIX = "lahe.holder.v1:";
-        var LOCK_PREFIX = "lahe.window.v1:";
-        var UI_PREFIX = "lahe.ui.v1:";
-        var SEND_KEY_KEY = "lahe.sendkey.v1";
-        var SEND_KEY_MOD = "mod_enter";
-        var SEND_KEY_DEFAULT = "enter";
-        var HELD_PREFIX = "lahe.held.v1:";
-        var FOLLOWUP_PREFIX = "lahe.followups.v1:";
-        var SEEN_REPLIES_PREFIX = "lahe.seenreplies.v1:";
-        var WINDOW_ID_KEY = "lahe.window.id.v1";
-        var CONTENT_EVENT = protocol.EVENT.ITEM_CONTENT;
-        var READ_ATTEMPTS = 3;
-        var RECLAIM_DEADLINE_MS = 1500;
-        var SESSION_SECRET_PREFIX = "lahe.session.v1:";
-        function keyFor2(reviewId) {
-          if (typeof reviewId !== "string" || !reviewId) {
-            throw new TypeError("store.keyFor: reviewId must be a non-empty string");
-          }
-          return KEY_PREFIX + reviewId;
-        }
-        function defaultBacking() {
-          if (typeof localStorage !== "undefined" && localStorage) return localStorage;
-          var mem = /* @__PURE__ */ Object.create(null);
-          return {
-            getItem: function(k) {
-              return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null;
-            },
-            setItem: function(k, v) {
-              mem[k] = String(v);
-            },
-            removeItem: function(k) {
-              delete mem[k];
-            },
-            key: function(i) {
-              return Object.keys(mem)[i] === void 0 ? null : Object.keys(mem)[i];
-            },
-            get length() {
-              return Object.keys(mem).length;
-            }
-          };
-        }
-        function memBacking() {
-          var mem = /* @__PURE__ */ Object.create(null);
-          return {
-            getItem: function(k) {
-              return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null;
-            },
-            setItem: function(k, v) {
-              mem[k] = String(v);
-            },
-            removeItem: function(k) {
-              delete mem[k];
-            }
-          };
-        }
-        function stableWindowId(sessionBacking) {
-          try {
-            var existing = sessionBacking.getItem(WINDOW_ID_KEY);
-            if (existing) return existing;
-          } catch (err) {
-            return record.randomId("win");
-          }
-          var minted = record.randomId("win");
-          try {
-            sessionBacking.setItem(WINDOW_ID_KEY, minted);
-          } catch (err) {
-          }
-          return minted;
-        }
-        function createStore(options) {
-          var opts = options || {};
-          var backing = opts.backing || defaultBacking();
-          var sessionBacking = opts.sessionBacking || (typeof sessionStorage !== "undefined" && sessionStorage ? sessionStorage : memBacking());
-          var windowId = opts.windowId || stableWindowId(sessionBacking);
-          var locks = opts.locks || (typeof navigator !== "undefined" && navigator ? navigator.locks : null);
-          var reclaimMs = typeof opts.reclaimMs === "number" ? opts.reclaimMs : RECLAIM_DEADLINE_MS;
-          var releaseHeldLock = null;
-          function readJson(key, fallback) {
-            var raw = backing.getItem(key);
-            if (!raw) return fallback;
-            try {
-              return JSON.parse(raw);
-            } catch (err) {
-              throw new Error("store: " + key + " is not readable JSON (" + err.message + ")");
-            }
-          }
-          function writeJson(key, value) {
-            writeRaw(key, JSON.stringify(value));
-            return value;
-          }
-          function writeRaw(key, text) {
-            try {
-              backing.setItem(key, text);
-            } catch (err) {
-              var f = failures.failure("STORAGE_QUOTA", err && err.message);
-              var loud = new Error("store: " + f.message + " (key " + key + ")");
-              loud.failure = f;
-              throw loud;
-            }
-            return text;
-          }
-          var cacheSalt = record.randomId("gen");
-          var cacheTicks = 0;
-          var listCache = /* @__PURE__ */ Object.create(null);
-          function genKeyFor(key) {
-            return GEN_PREFIX + key;
-          }
-          function readList(key, prepare) {
-            var stamp2 = backing.getItem(genKeyFor(key));
-            var held = listCache[key];
-            if (held && held.stamp === stamp2) return held.value;
-            var value = [];
-            for (var tries = 0; tries < READ_ATTEMPTS; tries += 1) {
-              var parsed = readJson(key, []);
-              value = Array.isArray(parsed) ? parsed : [];
-              if (prepare) value = prepare(value);
-              var after = backing.getItem(genKeyFor(key));
-              if (after === stamp2) {
-                listCache[key] = { stamp: stamp2, value };
-                return value;
-              }
-              stamp2 = after;
-            }
-            delete listCache[key];
-            return value;
-          }
-          function writeList(key, value) {
-            cacheTicks += 1;
-            var stamp2 = cacheSalt + ":" + cacheTicks;
-            delete listCache[key];
-            writeJson(key, value);
-            try {
-              writeRaw(genKeyFor(key), stamp2);
-            } catch (err) {
-              try {
-                backing.removeItem(genKeyFor(key));
-              } catch (ignored) {
-                void ignored;
-              }
-              throw err;
-            }
-            listCache[key] = { stamp: stamp2, value };
-            return value;
-          }
-          function detach(item) {
-            return Object.assign({}, item);
-          }
-          function collapseAll(items) {
-            return items.map(function(item) {
-              return record.collapsePageCheckNote(item);
-            });
-          }
-          var reviewCache = /* @__PURE__ */ Object.create(null);
-          var holding = /* @__PURE__ */ Object.create(null);
-          var scanned = /* @__PURE__ */ Object.create(null);
-          function itemKeyFor(reviewId, id) {
-            keyFor2(reviewId);
-            return ITEM_PREFIX + reviewId + ":" + id;
-          }
-          function indexKeyFor(reviewId) {
-            keyFor2(reviewId);
-            return INDEX_PREFIX + reviewId;
-          }
-          function reviewStampKey(reviewId) {
-            return genKeyFor(indexKeyFor(reviewId));
-          }
-          function legacyStampKey(reviewId) {
-            return genKeyFor(keyFor2(reviewId));
-          }
-          function readIndex(reviewId) {
-            var got = readJson(indexKeyFor(reviewId), null);
-            var ids = got && Array.isArray(got.ids) ? got.ids : [];
-            var removed = got && Array.isArray(got.removed) ? got.removed : [];
-            return {
-              ids: ids.filter(isId),
-              removed: removed.filter(isId)
-            };
-          }
-          function isId(value) {
-            return typeof value === "string" && value.length > 0;
-          }
-          function asSet(list) {
-            var out = /* @__PURE__ */ Object.create(null);
-            list.forEach(function(id) {
-              out[id] = true;
-            });
-            return out;
-          }
-          function newerThan(candidate, held) {
-            var a = candidate[record.FIELD.REV] || 0;
-            var b = held[record.FIELD.REV] || 0;
-            if (a !== b) return a > b;
-            return String(candidate[record.FIELD.UPDATED_AT] || "") > String(held[record.FIELD.UPDATED_AT] || "");
-          }
-          function parseReview(reviewId) {
-            var index = readIndex(reviewId);
-            var removed = asSet(index.removed);
-            var ids = [];
-            var byId = /* @__PURE__ */ Object.create(null);
-            var indexed = /* @__PURE__ */ Object.create(null);
-            index.ids.forEach(function(id) {
-              if (removed[id] || byId[id]) return;
-              var got = readJson(itemKeyFor(reviewId, id), null);
-              if (!got || typeof got !== "object") return;
-              byId[id] = record.collapsePageCheckNote(got);
-              indexed[id] = true;
-              ids.push(id);
-            });
-            var unlisted = [];
-            if (!scanned[reviewId] && typeof backing.key === "function") {
-              var prefix = ITEM_PREFIX + reviewId + ":";
-              var keys = [];
-              for (var k = 0; k < backing.length; k += 1) {
-                var name = backing.key(k);
-                if (name && name.indexOf(prefix) === 0) keys.push(name);
-              }
-              keys.forEach(function(name2) {
-                var id = name2.slice(prefix.length);
-                if (!isId(id) || removed[id] || byId[id]) return;
-                var got = readJson(name2, null);
-                if (got && typeof got === "object" && got[record.FIELD.ID] === id) unlisted.push(record.collapsePageCheckNote(got));
-              });
-              unlisted.sort(function(x, y) {
-                var a = String(x[record.FIELD.CREATED_AT] || "");
-                var b = String(y[record.FIELD.CREATED_AT] || "");
-                return a < b ? -1 : a > b ? 1 : 0;
-              });
-              unlisted.forEach(function(item) {
-                byId[item[record.FIELD.ID]] = item;
-                ids.push(item[record.FIELD.ID]);
-              });
-            }
-            var legacy = readJson(keyFor2(reviewId), []);
-            var legacyIds = /* @__PURE__ */ Object.create(null);
-            var pending = [];
-            (Array.isArray(legacy) ? legacy : []).forEach(function(raw) {
-              if (!raw || typeof raw !== "object" || !isId(raw[record.FIELD.ID])) return;
-              var id = raw[record.FIELD.ID];
-              legacyIds[id] = true;
-              if (removed[id]) return;
-              var old = record.collapsePageCheckNote(raw);
-              if (!byId[id]) {
-                ids.push(id);
-                byId[id] = old;
-                pending.push(id);
-              } else if (newerThan(old, byId[id])) {
-                byId[id] = old;
-                pending.push(id);
-              }
-            });
-            return {
-              ids,
-              byId,
-              indexed,
-              removed: index.removed,
-              legacyIds,
-              pending
-            };
-          }
-          function loadReview(reviewId) {
-            var stampKey = reviewStampKey(reviewId);
-            var oldStampKey = legacyStampKey(reviewId);
-            var stamp2 = backing.getItem(stampKey);
-            var oldStamp = backing.getItem(oldStampKey);
-            var held = reviewCache[reviewId];
-            if (held && held.stamp === stamp2 && held.oldStamp === oldStamp) return held;
-            var state = null;
-            for (var tries = 0; tries < READ_ATTEMPTS; tries += 1) {
-              state = parseReview(reviewId);
-              var after = backing.getItem(stampKey);
-              var oldAfter = backing.getItem(oldStampKey);
-              if (after === stamp2 && oldAfter === oldStamp) {
-                state.stamp = stamp2;
-                state.oldStamp = oldStamp;
-                break;
-              }
-              stamp2 = after;
-              oldStamp = oldAfter;
-              state.stamp = void 0;
-            }
-            scanned[reviewId] = true;
-            if (state.stamp !== void 0) reviewCache[reviewId] = state;
-            else delete reviewCache[reviewId];
-            if (holding[reviewId]) adoptLegacy(reviewId, state);
-            return state;
-          }
-          function adoptLegacy(reviewId, state) {
-            var unindexed = state.ids.some(function(id) {
-              return !state.indexed[id];
-            });
-            if (!state.pending.length && !unindexed) return;
-            try {
-              delete reviewCache[reviewId];
-              state.pending.forEach(function(id) {
-                writeJson(itemKeyFor(reviewId, id), state.byId[id]);
-              });
-              writeIndex(reviewId, state);
-              state.pending = [];
-              state.ids.forEach(function(id) {
-                state.indexed[id] = true;
-              });
-              stampReview(reviewId, state);
-            } catch (err) {
-              void err;
-            }
-          }
-          function writeIndex(reviewId, state) {
-            var removed = state.removed.filter(function(id) {
-              return !!state.legacyIds[id];
-            });
-            writeJson(indexKeyFor(reviewId), { ids: state.ids.slice(), removed });
-          }
-          function stampReview(reviewId, state) {
-            cacheTicks += 1;
-            var stamp2 = cacheSalt + ":" + cacheTicks;
-            try {
-              writeRaw(reviewStampKey(reviewId), stamp2);
-            } catch (err) {
-              delete reviewCache[reviewId];
-              try {
-                backing.removeItem(reviewStampKey(reviewId));
-              } catch (ignored) {
-                void ignored;
-              }
-              throw err;
-            }
-            state.stamp = stamp2;
-            state.oldStamp = backing.getItem(legacyStampKey(reviewId));
-            reviewCache[reviewId] = state;
-          }
-          function readAll(reviewId) {
-            var state = loadReview(reviewId);
-            return state.ids.map(function(id) {
-              return detach(state.byId[id]);
-            });
-          }
-          function writeAll(reviewId, items) {
-            var state = loadReview(reviewId);
-            var next = items.map(function(item) {
-              return detach(record.collapsePageCheckNote(item));
-            });
-            var keep = asSet(
-              next.map(function(item) {
-                return item[record.FIELD.ID];
-              })
-            );
-            delete reviewCache[reviewId];
-            var indexChanged = false;
-            next.forEach(function(item) {
-              var id = item[record.FIELD.ID];
-              var held = state.byId[id];
-              if (!held || !state.indexed[id] || JSON.stringify(held) !== JSON.stringify(item)) {
-                writeJson(itemKeyFor(reviewId, id), item);
-              }
-              if (!state.indexed[id]) indexChanged = true;
-            });
-            var gone = state.ids.filter(function(id) {
-              return !keep[id];
-            });
-            var nextIds = next.map(function(item) {
-              return item[record.FIELD.ID];
-            });
-            if (gone.length || nextIds.join("\n") !== state.ids.join("\n")) indexChanged = true;
-            var removed = state.removed.slice();
-            gone.forEach(function(id) {
-              if (state.legacyIds[id] && removed.indexOf(id) === -1) removed.push(id);
-            });
-            var fresh = {
-              ids: nextIds,
-              byId: /* @__PURE__ */ Object.create(null),
-              indexed: /* @__PURE__ */ Object.create(null),
-              removed,
-              legacyIds: state.legacyIds,
-              pending: []
-            };
-            next.forEach(function(item) {
-              fresh.byId[item[record.FIELD.ID]] = item;
-              fresh.indexed[item[record.FIELD.ID]] = true;
-            });
-            if (indexChanged) writeIndex(reviewId, fresh);
-            gone.forEach(function(id) {
-              backing.removeItem(itemKeyFor(reviewId, id));
-            });
-            stampReview(reviewId, fresh);
-            return items;
-          }
-          function read(reviewId) {
-            return readAll(reviewId);
-          }
-          function write2(reviewId, item) {
-            record.validateItem(item);
-            var id = item[record.FIELD.ID];
-            clearAcknowledged(reviewId, id);
-            var state = loadReview(reviewId);
-            var stored = detach(record.collapsePageCheckNote(item));
-            delete reviewCache[reviewId];
-            writeJson(itemKeyFor(reviewId, id), stored);
-            if (!state.byId[id]) state.ids.push(id);
-            state.byId[id] = stored;
-            var pendingAt = state.pending.indexOf(id);
-            if (pendingAt !== -1) state.pending.splice(pendingAt, 1);
-            var removedAt = state.removed.indexOf(id);
-            var revived = removedAt !== -1;
-            if (revived) state.removed.splice(removedAt, 1);
-            if (!state.indexed[id] || revived) {
-              writeIndex(reviewId, state);
-              state.indexed[id] = true;
-            }
-            stampReview(reviewId, state);
-            return item;
-          }
-          function writeDraft(reviewId, item) {
-            if (!record.isDraft(item)) {
-              throw new Error("store.writeDraft: item " + item[record.FIELD.ID] + " is not a draft");
-            }
-            return write2(reviewId, item);
-          }
-          function writeRevision(reviewId, item, changes) {
-            var next = record.bumpRev(item, changes || {});
-            write2(reviewId, next);
-            return next;
-          }
-          function ackedKey(reviewId) {
-            return ACKED_PREFIX + reviewId;
-          }
-          function readAcked(reviewId) {
-            var got = readJson(ackedKey(reviewId), null);
-            return got && typeof got === "object" ? got : {};
-          }
-          function markAcknowledged(reviewId, id, rev) {
-            var item = readItem(reviewId, id);
-            if (!item) return false;
-            if (typeof rev === "number" && item[record.FIELD.REV] !== rev) return false;
-            var acked = readAcked(reviewId);
-            if (acked[id] === item[record.FIELD.REV]) return true;
-            acked[id] = item[record.FIELD.REV];
-            writeJson(ackedKey(reviewId), acked);
-            return true;
-          }
-          function clearAcknowledged(reviewId, id) {
-            var acked = readAcked(reviewId);
-            if (!Object.prototype.hasOwnProperty.call(acked, id)) return false;
-            delete acked[id];
-            writeJson(ackedKey(reviewId), acked);
-            return true;
-          }
-          function markRefused(reviewId, id, failure2) {
-            var all = readJson(REFUSED_PREFIX + reviewId, null) || {};
-            all[id] = failure2;
-            writeJson(REFUSED_PREFIX + reviewId, all);
-            return true;
-          }
-          function clearRefused(reviewId, id) {
-            var all = readJson(REFUSED_PREFIX + reviewId, null) || {};
-            if (!Object.prototype.hasOwnProperty.call(all, id)) return false;
-            delete all[id];
-            writeJson(REFUSED_PREFIX + reviewId, all);
-            return true;
-          }
-          function refusedFor(reviewId, id) {
-            var all = readJson(REFUSED_PREFIX + reviewId, null) || {};
-            return Object.prototype.hasOwnProperty.call(all, id) ? all[id] : null;
-          }
-          function acknowledgedRev(reviewId, id) {
-            var acked = readAcked(reviewId);
-            return Object.prototype.hasOwnProperty.call(acked, id) ? acked[id] : null;
-          }
-          function readItem(reviewId, id) {
-            var state = loadReview(reviewId);
-            return state.byId[id] ? detach(state.byId[id]) : null;
-          }
-          var removedHere = /* @__PURE__ */ Object.create(null);
-          function remove(reviewId, id) {
-            var state = loadReview(reviewId);
-            if (!state.byId[id]) return false;
-            removedHere[reviewId + "/" + id] = true;
-            delete reviewCache[reviewId];
-            state.ids = state.ids.filter(function(each) {
-              return each !== id;
-            });
-            delete state.byId[id];
-            delete state.indexed[id];
-            var pendingAt = state.pending.indexOf(id);
-            if (pendingAt !== -1) state.pending.splice(pendingAt, 1);
-            if (state.legacyIds[id] && state.removed.indexOf(id) === -1) state.removed.push(id);
-            writeIndex(reviewId, state);
-            backing.removeItem(itemKeyFor(reviewId, id));
-            stampReview(reviewId, state);
-            return true;
-          }
-          function reviews() {
-            var out = [];
-            var seen = /* @__PURE__ */ Object.create(null);
-            for (var i = 0; i < backing.length; i += 1) {
-              var k = backing.key(i);
-              var id = null;
-              if (k && k.indexOf(KEY_PREFIX) === 0) id = k.slice(KEY_PREFIX.length);
-              else if (k && k.indexOf(INDEX_PREFIX) === 0) id = k.slice(INDEX_PREFIX.length);
-              if (id && !seen[id]) {
-                seen[id] = true;
-                out.push(id);
-              }
-            }
-            return out;
-          }
-          function mergeWithHelper(reviewId, helperItems) {
-            var acked = readAcked(reviewId);
-            var got = merge.mergeLists(readAll(reviewId), helperItems || [], function(item) {
-              return acked[item[record.FIELD.ID]] === item[record.FIELD.REV];
-            });
-            writeAll(reviewId, got.items);
-            return { items: got.items, reasons: got.reasons };
-          }
-          function adopt(reviewId, helperItems) {
-            var held = asSet(readAll(reviewId).map(function(item) {
-              return item[record.FIELD.ID];
-            }));
-            var pending = asSet(pendingEvents(reviewId).map(function(event) {
-              return event && event[protocol.EVENT_FIELD.ITEM];
-            }).filter(Boolean));
-            var seen = /* @__PURE__ */ Object.create(null);
-            var incoming = (helperItems || []).filter(function(item) {
-              if (!item || typeof item !== "object") return false;
-              var id = item[record.FIELD.ID];
-              if (typeof id !== "string" || !id || held[id] || pending[id] || seen[id]) return false;
-              if (removedHere[reviewId + "/" + id]) return false;
-              if (record.isDraft(item)) return false;
-              seen[id] = true;
-              return true;
-            });
-            if (!incoming.length) return [];
-            var got = merge.mergeLists([], incoming, function() {
-              return false;
-            });
-            got.items.forEach(function(item) {
-              write2(reviewId, item);
-              markAcknowledged(reviewId, item[record.FIELD.ID], item[record.FIELD.REV]);
-            });
-            return got.items;
-          }
-          function outboxKey(reviewId) {
-            return OUTBOX_PREFIX + reviewId;
-          }
-          function pendingEvents(reviewId) {
-            return readList(outboxKey(reviewId)).slice();
-          }
-          function pendingCount(reviewId) {
-            return readList(outboxKey(reviewId)).length;
-          }
-          function queueEvent(reviewId, event) {
-            if (!event || typeof event.event_id !== "string" || !event.event_id) {
-              throw new TypeError("store.queueEvent: an event needs an event_id; idempotence is by event_id");
-            }
-            var queued = detachEvent(event);
-            var queue = readList(outboxKey(reviewId)).slice();
-            for (var i = 0; i < queue.length; i += 1) {
-              if (queue[i].event_id === queued.event_id) {
-                queue[i] = queued;
-                return writeList(outboxKey(reviewId), queue);
-              }
-            }
-            if (supersedes(queued)) {
-              queue = queue.filter(function(held) {
-                return !supersedes(held) || !sameContentSlot(held, queued);
-              });
-            }
-            queue.push(queued);
-            return writeList(outboxKey(reviewId), queue);
-          }
-          function detachEvent(event) {
-            var copy = Object.assign({}, event);
-            if (copy.record && typeof copy.record === "object") copy.record = Object.assign({}, copy.record);
-            return copy;
-          }
-          function supersedes(event) {
-            return !!event && event.event === CONTENT_EVENT;
-          }
-          function sameContentSlot(queued, event) {
-            return queued.item === event.item && queued.rev === event.rev;
-          }
-          function acknowledge(reviewId, eventIds) {
-            var accepted = /* @__PURE__ */ Object.create(null);
-            (eventIds || []).forEach(function(id) {
-              accepted[id] = true;
-            });
-            var queue = readList(outboxKey(reviewId)).filter(function(event) {
-              return !accepted[event.event_id];
-            });
-            return writeList(outboxKey(reviewId), queue);
-          }
-          function readChips(reviewId) {
-            var got = readJson(CHIPS_PREFIX + reviewId, null);
-            if (!got || typeof got !== "object") return { chips: [], dismissed: [] };
-            return {
-              chips: Array.isArray(got.chips) ? got.chips : [],
-              dismissed: Array.isArray(got.dismissed) ? got.dismissed : []
-            };
-          }
-          function writeChips(reviewId, value) {
-            return writeJson(CHIPS_PREFIX + reviewId, {
-              chips: value && value.chips || [],
-              dismissed: value && value.dismissed || []
-            });
-          }
-          function heldKey(reviewId) {
-            keyFor2(reviewId);
-            return HELD_PREFIX + reviewId;
-          }
-          function isHeld(reviewId) {
-            try {
-              return backing.getItem(heldKey(reviewId)) === "1";
-            } catch (err) {
-              return false;
-            }
-          }
-          function setHeld(reviewId, value) {
-            var next = !!value;
-            try {
-              if (next) backing.setItem(heldKey(reviewId), "1");
-              else backing.removeItem(heldKey(reviewId));
-            } catch (err) {
-            }
-            return next;
-          }
-          function uiKey(reviewId) {
-            keyFor2(reviewId);
-            return UI_PREFIX + reviewId;
-          }
-          function readPillSpot(got) {
-            var spot = got && typeof got === "object" ? got.pill : null;
-            if (!spot || typeof spot !== "object") return null;
-            var h = spot.h === "left" ? "left" : spot.h === "right" ? "right" : null;
-            var v = spot.v === "top" ? "top" : spot.v === "bottom" ? "bottom" : null;
-            if (!h || !v) return null;
-            var x = Number(spot.x);
-            var y = Number(spot.y);
-            if (!isFinite(x) || !isFinite(y) || x < 0 || y < 0) return null;
-            return { h, x, v, y };
-          }
-          function readRailWidth(got) {
-            var width = got && typeof got === "object" ? Number(got.width) : NaN;
-            if (!isFinite(width) || width <= 0) return null;
-            return width;
-          }
-          function readCardStates(got) {
-            var map = got && typeof got === "object" ? got.cards : null;
-            if (!map || typeof map !== "object" || Array.isArray(map)) return {};
-            var out = {};
-            Object.keys(map).forEach(function(id) {
-              if (map[id] === true) out[id] = true;
-            });
-            return out;
-          }
-          function readActiveFilter(got) {
-            var value = got && typeof got === "object" ? got.filter : null;
-            return value === "comments" || value === "edits" ? value : "all";
-          }
-          function emptyUiPreferences() {
-            return { collapsed: false, pill: null, width: null, present: false, cards: {}, filter: "all" };
-          }
-          var sendKeyInMemory = null;
-          function normalizeSendKey2(value) {
-            return value === SEND_KEY_MOD ? SEND_KEY_MOD : SEND_KEY_DEFAULT;
-          }
-          function readSendKey() {
-            try {
-              var raw = backing.getItem(SEND_KEY_KEY);
-              if (raw !== null && raw !== void 0) return normalizeSendKey2(raw);
-            } catch (err) {
-            }
-            return normalizeSendKey2(sendKeyInMemory);
-          }
-          function writeSendKey(value) {
-            var next = normalizeSendKey2(value);
-            sendKeyInMemory = next;
-            try {
-              backing.setItem(SEND_KEY_KEY, next);
-            } catch (err) {
-            }
-            return next;
-          }
-          function readUiPreferences(reviewId) {
-            try {
-              var raw = backing.getItem(uiKey(reviewId));
-              if (!raw) return emptyUiPreferences();
-              var got = JSON.parse(raw);
-              if (!got || typeof got !== "object") return emptyUiPreferences();
-              return {
-                collapsed: got.collapsed === true,
-                pill: readPillSpot(got),
-                width: readRailWidth(got),
-                // Present mode: the reviewer chose to hide the whole library, and a
-                // reload in the middle of a talk has to keep it hidden.
-                present: got.present === true,
-                // Which cards are folded to one line. Per review, per card id.
-                cards: readCardStates(got),
-                // The Active pane's filter. Per review.
-                filter: readActiveFilter(got)
-              };
-            } catch (err) {
-              return emptyUiPreferences();
-            }
-          }
-          function writeUiPreferences(reviewId, value) {
-            var next = {
-              collapsed: !!(value && value.collapsed),
-              pill: readPillSpot(value),
-              width: readRailWidth(value),
-              present: !!(value && value.present),
-              cards: readCardStates(value),
-              filter: readActiveFilter(value)
-            };
-            try {
-              backing.setItem(uiKey(reviewId), JSON.stringify(next));
-            } catch (err) {
-            }
-            return next;
-          }
-          function seenRepliesKey(reviewId) {
-            keyFor2(reviewId);
-            return SEEN_REPLIES_PREFIX + reviewId;
-          }
-          function readSeenReplies(reviewId) {
-            try {
-              var raw = backing.getItem(seenRepliesKey(reviewId));
-              if (!raw) return {};
-              var got = JSON.parse(raw);
-              if (!got || typeof got !== "object" || Array.isArray(got)) return {};
-              var clean = {};
-              Object.keys(got).forEach(function(id) {
-                if (typeof got[id] === "string") clean[id] = got[id];
-              });
-              return clean;
-            } catch (err) {
-              return {};
-            }
-          }
-          function writeSeenReplies(reviewId, marks) {
-            var next = {};
-            if (marks && typeof marks === "object") {
-              Object.keys(marks).forEach(function(id) {
-                if (typeof marks[id] === "string") next[id] = marks[id];
-              });
-            }
-            try {
-              backing.setItem(seenRepliesKey(reviewId), JSON.stringify(next));
-            } catch (err) {
-            }
-            return next;
-          }
-          function followupKey(reviewId) {
-            keyFor2(reviewId);
-            return FOLLOWUP_PREFIX + reviewId;
-          }
-          function readFollowupDrafts(reviewId) {
-            var got = readJson(followupKey(reviewId), {});
-            return got && typeof got === "object" && !Array.isArray(got) ? got : {};
-          }
-          function readFollowupDraft(reviewId, itemId) {
-            var drafts = readFollowupDrafts(reviewId);
-            return typeof drafts[itemId] === "string" ? drafts[itemId] : "";
-          }
-          function writeFollowupDraft(reviewId, itemId, text) {
-            var drafts = readFollowupDrafts(reviewId);
-            drafts[itemId] = String(text || "");
-            writeJson(followupKey(reviewId), drafts);
-            return drafts[itemId];
-          }
-          function clearFollowupDraft(reviewId, itemId) {
-            var drafts = readFollowupDrafts(reviewId);
-            if (!Object.prototype.hasOwnProperty.call(drafts, itemId)) return false;
-            delete drafts[itemId];
-            writeJson(followupKey(reviewId), drafts);
-            return true;
-          }
-          function holderKey(reviewId) {
-            return HOLDER_PREFIX + reviewId;
-          }
-          function readHolder(reviewId) {
-            return readJson(holderKey(reviewId), null);
-          }
-          function describeHolder(holder) {
-            if (!holder) return "another window";
-            var name = holder.path ? record.shortPath(holder.path) : null;
-            var where = name ? " on " + name : "";
-            var when = holder.since ? ", open " + elapsed.elapsedPhrase(holder.since) : "";
-            return "the window" + where + when;
-          }
-          function refusedBy(holder) {
-            return {
-              acquired: false,
-              holder,
-              windowId,
-              failure: failures.failure("SECOND_WINDOW_REFUSED", describeHolder(holder)),
-              reason: "This review is already open in " + describeHolder(holder) + "."
-            };
-          }
-          function reclaimThroughLock(reviewId, self, holder, settle) {
-            var decided = false;
-            var deadline = setTimeout(function() {
-              if (decided) return;
-              decided = true;
-              settle(refusedBy(holder));
-            }, reclaimMs);
-            locks.request(LOCK_PREFIX + reviewId, function() {
-              if (decided) {
-                return Promise.resolve();
-              }
-              decided = true;
-              clearTimeout(deadline);
-              writeJson(holderKey(reviewId), self);
-              nowHolding(reviewId);
-              settle({ acquired: true, holder: self, windowId, failure: null, reason: null, reclaimed: true });
-              return new Promise(function(resolve) {
-                releaseHeldLock = resolve;
-              });
-            });
-            return null;
-          }
-          function claimWindow(reviewId, meta) {
-            var self = {
-              window_id: windowId,
-              since: (/* @__PURE__ */ new Date()).toISOString(),
-              path: meta && meta.path || (typeof location !== "undefined" ? location.pathname : null)
-            };
-            if (!locks || typeof locks.request !== "function") {
-              writeJson(holderKey(reviewId), self);
-              nowHolding(reviewId);
-              return Promise.resolve({
-                acquired: true,
-                holder: self,
-                windowId,
-                failure: null,
-                reason: null,
-                unchecked: true
-              });
-            }
-            var settle;
-            var answered = new Promise(function(resolve) {
-              settle = resolve;
-            });
-            locks.request(LOCK_PREFIX + reviewId, { ifAvailable: true }, function(lock) {
-              if (!lock) {
-                var holder = readHolder(reviewId);
-                if (holder && holder.window_id === windowId) {
-                  reclaimThroughLock(reviewId, self, holder, settle);
-                  return null;
-                }
-                settle(refusedBy(holder));
-                return null;
-              }
-              writeJson(holderKey(reviewId), self);
-              nowHolding(reviewId);
-              settle({ acquired: true, holder: self, windowId, failure: null, reason: null });
-              return new Promise(function(resolve) {
-                releaseHeldLock = resolve;
-              });
-            });
-            return answered;
-          }
-          function nowHolding(reviewId) {
-            holding[reviewId] = true;
-            delete reviewCache[reviewId];
-            delete scanned[reviewId];
-          }
-          function releaseWindow(reviewId) {
-            if (reviewId) holding[reviewId] = false;
-            if (typeof releaseHeldLock === "function") {
-              releaseHeldLock();
-              releaseHeldLock = null;
-            }
-            if (reviewId) {
-              var holder = readHolder(reviewId);
-              if (holder && holder.window_id === windowId) backing.removeItem(holderKey(reviewId));
-            }
-            return true;
-          }
-          function refusalFailure(detail) {
-            return failures.failure("SECOND_WINDOW_REFUSED", detail || null);
-          }
-          function sessionSecretKey(reviewId) {
-            return SESSION_SECRET_PREFIX + reviewId;
-          }
-          function sessionSecretFor(reviewId) {
-            try {
-              return sessionBacking.getItem(sessionSecretKey(reviewId)) || null;
-            } catch (err) {
-              return null;
-            }
-          }
-          function rememberSessionSecret(reviewId, secret) {
-            try {
-              if (secret) sessionBacking.setItem(sessionSecretKey(reviewId), secret);
-              else sessionBacking.removeItem(sessionSecretKey(reviewId));
-            } catch (err) {
-            }
-            return secret || null;
-          }
-          return {
-            windowId,
-            keyFor: keyFor2,
-            read,
-            write: write2,
-            writeDraft,
-            writeRevision,
-            readItem,
-            markAcknowledged,
-            acknowledgedRev,
-            markRefused,
-            clearRefused,
-            refusedFor,
-            remove,
-            reviews,
-            mergeWithHelper,
-            adopt,
-            pendingEvents,
-            pendingCount,
-            queueEvent,
-            acknowledge,
-            isHeld,
-            setHeld,
-            readChips,
-            writeChips,
-            readUiPreferences,
-            readSendKey,
-            writeSendKey,
-            writeUiPreferences,
-            readSeenReplies,
-            writeSeenReplies,
-            readFollowupDraft,
-            writeFollowupDraft,
-            clearFollowupDraft,
-            readHolder,
-            describeHolder,
-            claimWindow,
-            releaseWindow,
-            refusalFailure,
-            sessionSecretFor,
-            rememberSessionSecret
-          };
-        }
-        var shared2 = createStore();
-        return {
-          KEY_PREFIX,
-          ITEM_PREFIX,
-          INDEX_PREFIX,
-          OUTBOX_PREFIX,
-          GEN_PREFIX,
-          CHIPS_PREFIX,
-          HOLDER_PREFIX,
-          LOCK_PREFIX,
-          UI_PREFIX,
-          HELD_PREFIX,
-          FOLLOWUP_PREFIX,
-          SEEN_REPLIES_PREFIX,
-          keyFor: keyFor2,
-          createStore,
-          shared: shared2
-        };
-      });
-    }
-  });
 
   // src/layer/anchor.js
   var require_anchor = __commonJS({
@@ -2491,12 +1494,12 @@
           var stored = Array.isArray(storedList) ? storedList : [];
           var found = Array.isArray(foundList) ? foundList : [];
           if (!stored.length || !found.length) return 0;
-          var shared2 = 0;
+          var shared3 = 0;
           for (var i = 0; i < stored.length; i += 1) {
-            if (found.indexOf(stored[i]) !== -1) shared2 += 1;
+            if (found.indexOf(stored[i]) !== -1) shared3 += 1;
           }
-          var union2 = stored.length + found.length - shared2;
-          return union2 > 0 ? shared2 / union2 : 0;
+          var union2 = stored.length + found.length - shared3;
+          return union2 > 0 ? shared3 / union2 : 0;
         }
         function chainAgreement(storedChain, foundChain) {
           var stored = Array.isArray(storedChain) ? storedChain : [];
@@ -3997,7 +3000,7 @@
             teardown
           };
         }
-        var shared2 = createHighlights();
+        var shared3 = createHighlights();
         var SEND_ATTR = "data-lahe-send";
         var SEND_WORDS = {
           LABEL: "Send",
@@ -4119,672 +3122,7 @@
           schemeForPage,
           fenceTypingKeys,
           createHighlights,
-          shared: shared2
-        };
-      });
-    }
-  });
-
-  // src/layer/style_switch.js
-  var require_style_switch = __commonJS({
-    "src/layer/style_switch.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.styleSwitch = factory(root.LAHE.markers, root.LAHE.record, root.LAHE.styleRules);
-        } else {
-          module.exports = factory(
-            __require("../shared/markers.js"),
-            __require("../shared/record.js"),
-            __require("../shared/style_rules.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, record, rules) {
-        "use strict";
-        var HOUSE_ID = rules.RESERVED_ID;
-        var HOUSE_NAME = rules.RESERVED_NAME;
-        var PALETTE_MAX2 = rules.PALETTE_MAX;
-        var HOUSE_PALETTE = [
-          "#f7f7f5",
-          // --paper
-          "#1f1e1a",
-          // --ink
-          "#46188c",
-          // --purple
-          "#0760c7",
-          // --cobalt
-          "#8fb5a0",
-          // --sage-fill
-          "#8a5100"
-          // --amber
-        ];
-        var HOUSE_SHEET_TAIL = /(?:^|\/)\.lahe-doc-style\.css(?:[?#].*)?$/;
-        var HOUSE_ATTR = "data-lahe-doc-style";
-        var STYLE_HREF_TAIL = /(?:^|\/)\.lahe-styles\/([^/?#]+)\/style\.css(?:[?#].*)?$/;
-        var LIST_URL = "./.lahe-styles/index.json";
-        var PREVIEW_ATTR = "data-lahe-style-preview";
-        var STORAGE_PREFIX = "lahe.style.v1:";
-        var MARKER_PATTERN = /lahe-style:[ \t]*([a-z0-9][a-z0-9-]*)/;
-        var WORDS = {
-          TITLE: "Document style",
-          IN_DOCUMENT: "in the document",
-          BACK: "Back to the document's style",
-          CLOSE: "Close",
-          ADD_COMMAND: "lahe style add <folder>",
-          // Where the paid styles are. A reviewer with International alone is shown
-          // the way to more, as a link (Ken, 2026-10-12).
-          MORE_URL: "https://www.stclair.ai/lahe-styles.html",
-          MORE: "Get more styles",
-          previewing: function(name, documentName) {
-            return "Previewing " + name + ". The document uses " + documentName + ".";
-          },
-          // The style button's hover line while a preview is on.
-          indicator: function(name) {
-            return "Previewing " + name;
-          },
-          uses: function(documentName) {
-            return "The document uses " + documentName + ".";
-          },
-          ask: function(name) {
-            return "Ask the agent to use " + name;
-          },
-          waiting: function(name) {
-            return "Sent to the agent. Waiting for it to add " + name + " to this page.";
-          },
-          // Going back is the agent removing a line, not adding a style.
-          waitingBack: function(name) {
-            return "Sent to the agent. Waiting for it to return this page to " + name + ".";
-          },
-          removed: function(name) {
-            return name + " is no longer installed, so the page is back to its own style.";
-          }
-        };
-        var isStyleId2 = rules.isStyleId;
-        var isHexColour2 = rules.isHexColour;
-        var isStyleName2 = rules.isStyleName;
-        function sanitizeList(json) {
-          var list = json && Array.isArray(json.styles) ? json.styles : [];
-          var seen = /* @__PURE__ */ Object.create(null);
-          var out = [];
-          list.forEach(function(entry) {
-            if (!entry || typeof entry !== "object") return;
-            if (!isStyleId2(entry.id) || entry.id === HOUSE_ID || seen[entry.id]) return;
-            if (!isStyleName2(entry.name)) return;
-            seen[entry.id] = true;
-            var palette = Array.isArray(entry.palette) ? entry.palette.filter(isHexColour2).slice(0, PALETTE_MAX2) : [];
-            out.push({
-              id: entry.id,
-              name: entry.name,
-              description: typeof entry.description === "string" ? entry.description.slice(0, rules.DESCRIPTION_MAX) : "",
-              palette
-            });
-          });
-          out.sort(function(a, b) {
-            var byName = a.name.localeCompare(b.name);
-            return byName !== 0 ? byName : a.id < b.id ? -1 : 1;
-          });
-          return out;
-        }
-        function noteWords(id, name) {
-          if (id === HOUSE_ID) return "Use the International Style for this page (lahe-style: international).";
-          if (!isStyleId2(id) || !isStyleName2(name)) return null;
-          return "Use the " + name + " style for this page (lahe-style: " + id + ").";
-        }
-        function markerIdOf(text) {
-          if (typeof text !== "string") return null;
-          var match = MARKER_PATTERN.exec(text);
-          return match && isStyleId2(match[1]) ? match[1] : null;
-        }
-        function isWaiting(items, id) {
-          if (!Array.isArray(items) || !isStyleId2(id)) return false;
-          return items.some(function(item) {
-            if (!item || item[record.FIELD.KIND] !== record.KIND.NOTE) return false;
-            if (!record.isUnansweredReady(item)) return false;
-            return markerIdOf(item[record.FIELD.NOTE]) === id;
-          });
-        }
-        function encodeStored(id, name) {
-          return JSON.stringify({ id, name: isStyleName2(name) ? name : null });
-        }
-        function decodeStored(value) {
-          if (typeof value !== "string") return null;
-          if (isStyleId2(value)) return { id: value, name: null };
-          var parsed = null;
-          try {
-            parsed = JSON.parse(value);
-          } catch (err) {
-            return null;
-          }
-          if (!parsed || !isStyleId2(parsed.id)) return null;
-          return { id: parsed.id, name: isStyleName2(parsed.name) ? parsed.name : null };
-        }
-        function storageKey(reviewId, pagePath) {
-          return STORAGE_PREFIX + String(reviewId) + ":" + String(pagePath);
-        }
-        function styleIdFromHref(href) {
-          if (typeof href !== "string") return null;
-          var match = STYLE_HREF_TAIL.exec(href);
-          return match && isStyleId2(match[1]) ? match[1] : null;
-        }
-        function isHouseSheetHref(href) {
-          return typeof href === "string" && HOUSE_SHEET_TAIL.test(href);
-        }
-        function noteText(parts) {
-          return (parts || []).map(function(part) {
-            return part.text || part.code || part.kbd || "";
-          }).join("");
-        }
-        function panelView(state) {
-          var s = state || {};
-          var list = Array.isArray(s.list) ? s.list : [];
-          var byId = /* @__PURE__ */ Object.create(null);
-          list.forEach(function(entry) {
-            byId[entry.id] = entry;
-          });
-          var documentId = isStyleId2(s.documentId) ? s.documentId : HOUSE_ID;
-          var shown = isStyleId2(s.shown) ? s.shown : documentId;
-          var knownNames = s.knownNames || {};
-          var removedState = s.removed || null;
-          if (shown !== documentId && shown !== HOUSE_ID && s.listLoaded && !byId[shown]) {
-            removedState = removedState || { id: shown, name: knownNames[shown] || null };
-            shown = documentId;
-          }
-          var previewing = shown !== documentId;
-          function nameKnown(id) {
-            return id === HOUSE_ID || !!byId[id] || isStyleName2(knownNames[id]);
-          }
-          function nameOf(id) {
-            if (id === HOUSE_ID) return HOUSE_NAME;
-            if (byId[id]) return byId[id].name;
-            return isStyleName2(knownNames[id]) ? knownNames[id] : id;
-          }
-          var documentMissing = documentId !== HOUSE_ID && !!s.listLoaded && !byId[documentId];
-          var checked = previewing ? shown : documentMissing ? HOUSE_ID : documentId;
-          var rows = [{ id: HOUSE_ID, name: HOUSE_NAME, palette: HOUSE_PALETTE.slice(), description: "" }].concat(list);
-          if (checked !== HOUSE_ID && !byId[checked]) {
-            rows.push({ id: checked, name: nameOf(checked), palette: [], description: "" });
-          }
-          rows = rows.map(function(entry) {
-            return {
-              id: entry.id,
-              name: entry.name,
-              description: entry.description || "",
-              palette: entry.palette || [],
-              inDocument: entry.id === documentId,
-              checked: entry.id === checked
-            };
-          });
-          var waiting = previewing && s.waiting === true;
-          var status;
-          if (waiting) status = shown === HOUSE_ID ? WORDS.waitingBack(HOUSE_NAME) : WORDS.waiting(nameOf(shown));
-          else if (previewing) status = WORDS.previewing(nameOf(shown), nameOf(documentId));
-          else if (documentMissing) status = "";
-          else status = WORDS.uses(nameOf(documentId));
-          var notes = [];
-          var removed = removedState && isStyleId2(removedState.id) ? removedState : null;
-          var removedName = !removed ? null : [removed.name, byId[removed.id] && byId[removed.id].name, knownNames[removed.id]].filter(isStyleName2)[0] || null;
-          var removedText = removed ? WORDS.removed(removedName || removed.id) : null;
-          if (removed) {
-            notes.push(
-              removedName ? [{ text: removedText }] : [{ code: removed.id }, { text: removedText.slice(removed.id.length) }]
-            );
-          }
-          if (documentMissing && !previewing) {
-            notes.push([
-              { text: "This document asks for " },
-              { code: documentId },
-              { text: ", which is not installed here. Showing " + HOUSE_NAME + "." }
-            ]);
-          }
-          if (s.listLoaded && list.length === 0) {
-            notes.push([{ link: WORDS.MORE_URL, text: WORDS.MORE }, { text: ". Add one with " }, { kbd: WORDS.ADD_COMMAND }, { text: ", or ask your agent to." }]);
-          }
-          var indicator = null;
-          if (previewing && waiting) indicator = { state: "waiting", text: status };
-          else if (previewing) {
-            indicator = { state: "preview", text: !s.listLoaded && !nameKnown(shown) ? null : WORDS.indicator(nameOf(shown)) };
-          } else if (removedText) indicator = { state: "removed", text: removedText };
-          return {
-            status,
-            indicator,
-            ask: previewing && !waiting ? WORDS.ask(nameOf(shown)) : null,
-            askId: previewing && !waiting ? shown : null,
-            back: previewing,
-            rows,
-            notes
-          };
-        }
-        function createStyleSwitch(options) {
-          var opts = options || {};
-          var doc = opts.document || null;
-          var win = opts.window || doc && doc.defaultView || null;
-          var reviewId = opts.reviewId || null;
-          var pagePath = typeof opts.pagePath === "function" ? opts.pagePath : function() {
-            return win && win.location ? win.location.pathname : "";
-          };
-          var seq = 0;
-          var settledSeq = 0;
-          var previewId = null;
-          var previewName = null;
-          var removed = null;
-          var listeners = { settled: [], change: [] };
-          if (typeof opts.onSettled === "function") listeners.settled.push(opts.onSettled);
-          if (typeof opts.onChange === "function") listeners.change.push(opts.onChange);
-          function tell(kind, info2) {
-            listeners[kind].forEach(function(fn) {
-              try {
-                fn(info2 || {});
-              } catch (err) {
-              }
-            });
-          }
-          function storage() {
-            try {
-              return opts.storage || win && win.localStorage || null;
-            } catch (err) {
-              return null;
-            }
-          }
-          function key() {
-            return storageKey(reviewId, pagePath());
-          }
-          function readStored() {
-            var s = storage();
-            if (!s || !reviewId) return null;
-            try {
-              var value = s.getItem(key());
-              if (value === null) return null;
-              return decodeStored(value) || "";
-            } catch (err) {
-              return null;
-            }
-          }
-          function readKey() {
-            var stored = readStored();
-            return stored ? stored.id : stored;
-          }
-          function writeKey(id, name) {
-            var s = storage();
-            if (!s || !reviewId) return false;
-            try {
-              s.setItem(key(), encodeStored(id, name));
-              return true;
-            } catch (err) {
-              return false;
-            }
-          }
-          function clearKey() {
-            var s = storage();
-            if (!s || !reviewId) return false;
-            try {
-              s.removeItem(key());
-              return true;
-            } catch (err) {
-              return false;
-            }
-          }
-          function stylesheetLinks() {
-            if (!doc || typeof doc.querySelectorAll !== "function") return [];
-            return Array.prototype.slice.call(doc.querySelectorAll("link[rel~='stylesheet' i]"));
-          }
-          function isPreviewLink(el) {
-            return !!el && typeof el.hasAttribute === "function" && el.hasAttribute(PREVIEW_ATTR);
-          }
-          function houseElement() {
-            if (!doc || typeof doc.querySelector !== "function") return null;
-            var inlined = doc.querySelector("style[" + HOUSE_ATTR + "]");
-            var links = stylesheetLinks().filter(function(link) {
-              return !isPreviewLink(link) && isHouseSheetHref(link.getAttribute("href"));
-            });
-            var linked = links.length ? links[links.length - 1] : null;
-            if (inlined && linked) {
-              var follows = inlined.compareDocumentPosition(linked) & 4;
-              return follows ? linked : inlined;
-            }
-            return linked || inlined || null;
-          }
-          function usesHouseStyle() {
-            return !!houseElement();
-          }
-          function documentLinks() {
-            return stylesheetLinks().filter(function(link) {
-              return !isPreviewLink(link) && styleIdFromHref(link.getAttribute("href")) !== null;
-            });
-          }
-          function documentStyle() {
-            var links = documentLinks();
-            if (!links.length) return HOUSE_ID;
-            return styleIdFromHref(links[links.length - 1].getAttribute("href")) || HOUSE_ID;
-          }
-          function shown() {
-            return previewId || documentStyle();
-          }
-          function candidates() {
-            if (typeof opts.blocks === "function") {
-              try {
-                return (opts.blocks() || []).map(function(entry) {
-                  return entry && entry.el ? entry.el : entry;
-                });
-              } catch (err) {
-                return [];
-              }
-            }
-            if (!doc || !doc.body) return [];
-            return Array.prototype.slice.call(doc.body.querySelectorAll("p,li,h1,h2,h3,h4,h5,h6,pre,blockquote,td,th,figcaption,dt,dd")).filter(function(el) {
-              return !markers.isInsideOverlay(el);
-            });
-          }
-          var FINE_BLOCKS = "tr,li,p,h1,h2,h3,h4,h5,h6,dt,dd,pre,blockquote,figcaption,figure,img";
-          var PROBE_YS = [2, 12, 24, 40, 64, 96, 140, 200];
-          var PROBE_XS = [0.25, 0.4, 0.15];
-          function isPinned(el) {
-            if (!win || typeof win.getComputedStyle !== "function") return false;
-            for (var node = el; node && node.nodeType === 1 && node !== doc.body; node = node.parentElement) {
-              var position = win.getComputedStyle(node).position;
-              if (position === "sticky" || position === "fixed") return true;
-            }
-            return false;
-          }
-          function usableAnchor(el) {
-            if (!el || typeof el.getBoundingClientRect !== "function" || markers.isInsideOverlay(el)) return null;
-            var rect = el.getBoundingClientRect();
-            if (!rect || rect.width === 0 && rect.height === 0) return null;
-            if (rect.bottom <= 0 || rect.top >= win.innerHeight) return null;
-            if (isPinned(el)) return null;
-            return { el, offset: rect.top };
-          }
-          function probeTop() {
-            if (!doc || typeof doc.elementsFromPoint !== "function" || typeof win.innerWidth !== "number") return null;
-            for (var yi = 0; yi < PROBE_YS.length; yi += 1) {
-              for (var xi = 0; xi < PROBE_XS.length; xi += 1) {
-                var hits = doc.elementsFromPoint(Math.round(win.innerWidth * PROBE_XS[xi]), PROBE_YS[yi]) || [];
-                for (var h = 0; h < hits.length; h += 1) {
-                  var block = typeof hits[h].closest === "function" ? hits[h].closest(FINE_BLOCKS) : null;
-                  var anchor = usableAnchor(block);
-                  if (anchor) return anchor;
-                }
-              }
-            }
-            return null;
-          }
-          function capturePosition() {
-            if (!win || typeof win.innerHeight !== "number") return null;
-            var probed = probeTop();
-            if (probed) return probed;
-            var blocks = candidates();
-            for (var i = 0; i < blocks.length; i += 1) {
-              var anchor = usableAnchor(blocks[i]);
-              if (anchor) return anchor;
-            }
-            return null;
-          }
-          function restorePosition(position) {
-            if (!position || !position.el || !position.el.isConnected || !win || typeof win.scrollTo !== "function") return false;
-            var rect = position.el.getBoundingClientRect();
-            var delta = rect.top - position.offset;
-            if (!Number.isFinite(delta) || Math.abs(delta) < 1) return true;
-            win.scrollTo({ left: win.scrollX, top: Math.max(0, Math.round(win.scrollY + delta)), behavior: "instant" });
-            return true;
-          }
-          var pending = null;
-          var landedLink = null;
-          var landedId = null;
-          var landedName = null;
-          function dropLink(link) {
-            if (link && link.parentNode) link.parentNode.removeChild(link);
-          }
-          function cancelPending() {
-            if (!pending) return;
-            var was = pending;
-            pending = null;
-            dropLink(was.link);
-            was.resolve({ ok: false, superseded: true });
-          }
-          function setDocumentLinksDisabled(disabled) {
-            documentLinks().forEach(function(link) {
-              link.disabled = disabled;
-            });
-          }
-          function dropOtherPreviewLinks(keep) {
-            stylesheetLinks().forEach(function(link) {
-              if (isPreviewLink(link) && link !== keep) dropLink(link);
-            });
-          }
-          function swapIn(link, id, name) {
-            setDocumentLinksDisabled(true);
-            dropOtherPreviewLinks(link);
-            landedLink = link;
-            landedId = id;
-            landedName = name || null;
-          }
-          function insertionPoint() {
-            var after = houseElement();
-            var candidates2 = documentLinks();
-            if (landedLink && landedLink.isConnected) candidates2.push(landedLink);
-            candidates2.forEach(function(el) {
-              if (after && after.compareDocumentPosition(el) & 4) after = el;
-            });
-            return after;
-          }
-          function fontsReady() {
-            var fonts = doc && doc.fonts;
-            if (fonts && fonts.ready && typeof fonts.ready.then === "function") {
-              return fonts.ready.then(
-                function() {
-                },
-                function() {
-                }
-              );
-            }
-            return Promise.resolve();
-          }
-          function settle(mine, position) {
-            return fontsReady().then(function() {
-              if (mine !== seq) return { ok: false, superseded: true };
-              settledSeq = mine;
-              restorePosition(position);
-              var info2 = { shown: shown(), documentId: documentStyle(), previewing: !!previewId };
-              tell("settled", info2);
-              tell("change", info2);
-              return Object.assign({ ok: true }, info2);
-            });
-          }
-          function preview(id, how) {
-            var h = how || {};
-            if (!usesHouseStyle() || !isStyleId2(id)) return Promise.resolve({ ok: false, reason: "not-available" });
-            if (id === documentStyle()) return back();
-            var position = h.keepPosition === false ? null : capturePosition();
-            cancelPending();
-            seq += 1;
-            var mine = seq;
-            removed = null;
-            previewId = id;
-            previewName = isStyleName2(h.name) ? h.name : null;
-            writeKey(id, previewName);
-            if (id === HOUSE_ID) {
-              swapIn(null, HOUSE_ID, HOUSE_NAME);
-              tell("change", { shown: id, pending: true });
-              return settle(mine, position);
-            }
-            var link = doc.createElement("link");
-            markers.markChrome(link);
-            link.setAttribute(PREVIEW_ATTR, id);
-            link.rel = "stylesheet";
-            link.href = "./.lahe-styles/" + id + "/style.css";
-            var done = new Promise(function(resolve) {
-              pending = { link, resolve };
-              link.addEventListener("load", function() {
-                if (!pending || pending.link !== link) {
-                  dropLink(link);
-                  return;
-                }
-                pending = null;
-                swapIn(link, id, previewName);
-                resolve(settle(mine, position));
-              });
-              link.addEventListener("error", function() {
-                dropLink(link);
-                if (!pending || pending.link !== link) return;
-                pending = null;
-                resolve(failed(mine, id, position));
-              });
-            });
-            var at = insertionPoint();
-            at.parentNode.insertBefore(link, at.nextSibling);
-            tell("change", { shown: id, pending: true });
-            return done;
-          }
-          function failed(mine, id, position) {
-            if (mine !== seq) return Promise.resolve({ ok: false, superseded: true });
-            if (landedId) {
-              previewId = landedId;
-              previewName = landedName;
-              writeKey(landedId, landedName);
-              settledSeq = mine;
-              var info2 = { shown: shown(), documentId: documentStyle(), previewing: true };
-              tell("change", info2);
-              return Promise.resolve(Object.assign({ ok: false, failed: id }, info2));
-            }
-            removed = { id, name: typeof opts.nameOf === "function" ? opts.nameOf(id) : null };
-            return clear(position).then(function(result) {
-              return Object.assign({}, result, { ok: false, removed: id });
-            });
-          }
-          function clear(position) {
-            cancelPending();
-            seq += 1;
-            var mine = seq;
-            dropOtherPreviewLinks(null);
-            landedLink = null;
-            landedId = null;
-            landedName = null;
-            setDocumentLinksDisabled(false);
-            previewId = null;
-            previewName = null;
-            clearKey();
-            return settle(mine, position);
-          }
-          function back() {
-            removed = null;
-            return clear(capturePosition());
-          }
-          function dropMissing(name) {
-            if (!previewId || previewId === HOUSE_ID) return Promise.resolve({ ok: false, reason: "nothing-to-drop" });
-            removed = { id: previewId, name: isStyleName2(name) ? name : null };
-            return clear(capturePosition()).then(function(result) {
-              return Object.assign({}, result, { ok: false, removed: removed.id });
-            });
-          }
-          function restore() {
-            if (!usesHouseStyle()) return { restored: null, cleared: false };
-            var stored = readStored();
-            if (stored === null) return { restored: null, cleared: false };
-            if (!stored || stored.id === documentStyle()) {
-              clearKey();
-              return { restored: null, cleared: true };
-            }
-            var landed = preview(stored.id, { keepPosition: false, name: stored.name });
-            return { restored: stored.id, name: stored.name, cleared: false, landed };
-          }
-          function dismissRemoved() {
-            removed = null;
-            tell("change", { shown: shown() });
-          }
-          function fetchList() {
-            if (!win || typeof win.fetch !== "function") return Promise.resolve({ ok: false, styles: [] });
-            var url;
-            try {
-              url = new win.URL(LIST_URL, doc.baseURI).href;
-            } catch (err) {
-              return Promise.resolve({ ok: false, styles: [] });
-            }
-            return win.fetch(url, { cache: "no-store", credentials: "same-origin" }).then(function(response) {
-              if (!response || !response.ok) return { ok: false, styles: [] };
-              return response.json().then(
-                function(json) {
-                  return { ok: true, styles: sanitizeList(json) };
-                },
-                function() {
-                  return { ok: false, styles: [] };
-                }
-              );
-            }).catch(function() {
-              return { ok: false, styles: [] };
-            });
-          }
-          function info() {
-            return {
-              usesHouseStyle: usesHouseStyle(),
-              documentId: documentStyle(),
-              shown: shown(),
-              previewing: !!previewId,
-              previewId,
-              // False while a stylesheet is still on its way.
-              settled: settledSeq === seq,
-              stored: readKey(),
-              removed,
-              previewLinks: stylesheetLinks().filter(isPreviewLink).length,
-              disabledDocumentLinks: documentLinks().filter(function(link) {
-                return link.disabled;
-              }).length,
-              key: reviewId ? key() : null
-            };
-          }
-          return {
-            usesHouseStyle,
-            documentStyle,
-            shown,
-            isPreviewing: function() {
-              return !!previewId;
-            },
-            removed: function() {
-              return removed;
-            },
-            preview,
-            back,
-            restore,
-            dismissRemoved,
-            dropMissing,
-            // The name the current preview came with, or null.
-            previewName: function() {
-              return previewId ? previewName : null;
-            },
-            fetchList,
-            onSettled: function(fn) {
-              listeners.settled.push(fn);
-            },
-            onChange: function(fn) {
-              listeners.change.push(fn);
-            },
-            info
-          };
-        }
-        return {
-          HOUSE_ID,
-          HOUSE_NAME,
-          HOUSE_PALETTE,
-          PALETTE_MAX: PALETTE_MAX2,
-          PREVIEW_ATTR,
-          STORAGE_PREFIX,
-          LIST_URL,
-          WORDS,
-          isStyleId: isStyleId2,
-          isHexColour: isHexColour2,
-          isStyleName: isStyleName2,
-          sanitizeList,
-          noteWords,
-          markerIdOf,
-          isWaiting,
-          storageKey,
-          encodeStored,
-          decodeStored,
-          styleIdFromHref,
-          isHouseSheetHref,
-          noteText,
-          panelView,
-          createStyleSwitch
+          shared: shared3
         };
       });
     }
@@ -10976,7 +9314,7 @@
             setLimitNote
           };
         }
-        var shared2 = createRail();
+        var shared3 = createRail();
         return {
           PRESENT,
           PDF,
@@ -11054,7 +9392,7 @@
           setTurnTime,
           paneForItem,
           createRail,
-          shared: shared2,
+          shared: shared3,
           OVERLAY_ROOT_ID: markers.OVERLAY_ROOT_ID,
           failureFor: failuresModule.failure
         };
@@ -13650,8 +11988,8 @@
           var tail = "";
           var cutBack = 0;
           if (end > FOCUS_MIN_CUT) {
-            var shared2 = a.slice(a.length - end);
-            var parts = shared2.split(/(\s+)/);
+            var shared3 = a.slice(a.length - end);
+            var parts = shared3.split(/(\s+)/);
             var keep = parts.slice(0, FOCUS_KEEP_WORDS * 2).join("");
             cutBack = end - keep.length;
             if (cutBack > 0) tail = "...";
@@ -15492,7 +13830,7 @@
             var error = result.error;
             return !!error && error.name === "AbortError";
           }
-          function describe2(result) {
+          function describe3(result) {
             if (result.timedOut) return "the helper accepted the connection and did not answer within " + (result.waitedMs || REQUEST_TIMEOUT_MS) + "ms";
             if (result.error) return result.error.message || String(result.error);
             if (result.body && result.body.error) return result.body.error.message || result.body.error.code;
@@ -15534,9 +13872,9 @@
           var owedRecords = null;
           function readRecords() {
             if (owedRecords) return owedRecords.promise;
-            var pagePath = pagePathNow();
-            if (!pagePath) return Promise.resolve({ records: [], others: [] });
-            var owed = { promise: null, resolve: null, pagePath, asking: false, tries: 0, dueAt: 0 };
+            var pagePath2 = pagePathNow();
+            if (!pagePath2) return Promise.resolve({ records: [], others: [] });
+            var owed = { promise: null, resolve: null, pagePath: pagePath2, asking: false, tries: 0, dueAt: 0 };
             owed.promise = new Promise(function(resolve) {
               owed.resolve = resolve;
             });
@@ -15570,8 +13908,8 @@
             counters.polls += 1;
             var askedAt = nowMs();
             var query = { review: requireReview2(), since: cursor };
-            var pagePath = pagePathNow();
-            if (pagePath) query.page_path = pagePath;
+            var pagePath2 = pagePathNow();
+            if (pagePath2) query.page_path = pagePath2;
             return request("replies.poll", { method: "GET", query }, noteStillWaiting).then(
               function(result) {
                 if (!result.ok) {
@@ -15862,7 +14200,7 @@
               if (justBack || now - gap.since < OUTAGE_GRACE_MS && !postsStuck()) return null;
             }
             var code = decideFailureCode({ addressKnown: health.addressKnown, turnedAway });
-            return raiseConnection(code, connectionDetail(code, describe2(gap.last)));
+            return raiseConnection(code, connectionDetail(code, describe3(gap.last)));
           }
           function onPolicyViolation(event) {
             var directive = String(event.effectiveDirective || event.violatedDirective || "");
@@ -16099,7 +14437,7 @@
             return drainOutbox().then(function(drained) {
               var unsent = drained && drained.remaining || 0;
               if (drained && drained.timedOut) {
-                return { ok: false, endedAt: null, outstandingKept: null, unsent, reason: describe2(drained) };
+                return { ok: false, endedAt: null, outstandingKept: null, unsent, reason: describe3(drained) };
               }
               return request("review.end", { method: "POST", body: JSON.stringify({ review: requireReview2() }) }).then(
                 function(result) {
@@ -16122,7 +14460,7 @@
                     endedAt: null,
                     outstandingKept: null,
                     unsent,
-                    reason: describe2(result) || "the helper could not be reached"
+                    reason: describe3(result) || "the helper could not be reached"
                   };
                 }
               );
@@ -18368,7 +16706,7 @@
               setNoteEditable(entry, false);
             });
           }
-          function describe2(event) {
+          function describe3(event) {
             var selection = win && win.getSelection ? win.getSelection() : null;
             return {
               type: event.type,
@@ -18409,7 +16747,7 @@
           function onKeydown(event) {
             if (markers.isInsideOverlay(event.target)) return;
             if (event.key === "Escape") hidePopover();
-            var got = gestures.gestureFor(describe2(event));
+            var got = gestures.gestureFor(describe3(event));
             if (got.gesture === gestures.GESTURE.COMMENT_ON_SELECTION) {
               if (got.preventDefault) event.preventDefault();
               commentOnSelection({});
@@ -18435,7 +16773,7 @@
           }
           function onClick(event) {
             if (markers.isInsideOverlay(event.target)) return;
-            var got = gestures.gestureFor(describe2(event));
+            var got = gestures.gestureFor(describe3(event));
             if (got.gesture !== gestures.GESTURE.PICK_ELEMENT) return;
             if (got.preventDefault) event.preventDefault();
             event.stopPropagation();
@@ -21168,8 +19506,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted21 = convertResets(command, authors);
-            if (converted21) return true;
+            var converted23 = convertResets(command, authors);
+            if (converted23) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -21179,7 +19517,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted21 = 0;
+            var converted23 = 0;
             var last = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -21194,11 +19532,11 @@
               } else {
                 marker.appendChild(el);
               }
-              converted21 += 1;
+              converted23 += 1;
               last = marker;
             }
             if (last) selectContents(last);
-            return converted21;
+            return converted23;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -22475,7 +20813,7 @@
               boxHeight: rect.height
             });
           }
-          function describe2(event) {
+          function describe3(event) {
             return {
               type: event.type,
               // Which mouse button, and whether the press was on a scrollbar. Both
@@ -22508,7 +20846,7 @@
             lastPageCaret = range.cloneRange();
           }
           function chordFromRail(event) {
-            var got = gestures.gestureFor(describe2(event));
+            var got = gestures.gestureFor(describe3(event));
             if (got.gesture !== gestures.GESTURE.EDIT_BLOCK && got.gesture !== gestures.GESTURE.ENTER_EDIT_STATE) return false;
             if (railTextFocus && railTextFocus()) return false;
             if (typeof event.preventDefault === "function") event.preventDefault();
@@ -22545,7 +20883,7 @@
             if (session) session.lastKey = { key: event.key, shiftKey: event.shiftKey === true };
             if (session && !event.metaKey && !event.ctrlKey && !event.altKey) askReveal();
             if (isRun() && onRunKeydown(event)) return;
-            var got = gestures.gestureFor(describe2(event));
+            var got = gestures.gestureFor(describe3(event));
             if (got.gesture === gestures.GESTURE.EDIT_BLOCK) {
               if (got.preventDefault) event.preventDefault();
               leaveEditState();
@@ -22569,7 +20907,7 @@
               return;
             }
             if (onOwnFrame(event)) return;
-            var got = gestures.gestureFor(describe2(event));
+            var got = gestures.gestureFor(describe3(event));
             if (got.gesture !== gestures.GESTURE.COMMIT_EDIT) return;
             commit({ reason: "pointer outside" });
           }
@@ -22631,7 +20969,7 @@
               }
               return;
             }
-            var got = gestures.gestureFor(describe2(event));
+            var got = gestures.gestureFor(describe3(event));
             if (got.gesture !== gestures.GESTURE.COMMIT_EDIT) return;
             commit({ reason: "click outside" });
           }
@@ -22815,7 +21153,7 @@
         var BUTTON_SIZE = 30;
         var BUTTON_INSET = 8;
         var HIDE_DELAY_MS = 250;
-        var WORDS = {
+        var WORDS2 = {
           OPEN: "Zoom: open a full-screen view",
           DIALOG: "Zoomed view",
           TOOLBAR: "Zoom controls",
@@ -23037,8 +21375,8 @@
             shadow.appendChild(style);
             var button = el("button", "zbtn");
             button.type = "button";
-            button.setAttribute("aria-label", WORDS.OPEN);
-            button.title = WORDS.OPEN;
+            button.setAttribute("aria-label", WORDS2.OPEN);
+            button.title = WORDS2.OPEN;
             button.innerHTML = MAGNIFIER_ICON;
             shadow.appendChild(button);
             var viewer = el("div", "zv");
@@ -23046,12 +21384,12 @@
             viewer.tabIndex = -1;
             viewer.setAttribute("role", "dialog");
             viewer.setAttribute("aria-modal", "true");
-            viewer.setAttribute("aria-label", WORDS.DIALOG);
+            viewer.setAttribute("aria-label", WORDS2.DIALOG);
             var content = el("div", "zv__content");
             viewer.appendChild(content);
             var bar = el("div", "zv__bar");
             bar.setAttribute("role", "toolbar");
-            bar.setAttribute("aria-label", WORDS.TOOLBAR);
+            bar.setAttribute("aria-label", WORDS2.TOOLBAR);
             var controls = {};
             function control(name, label, text) {
               var b = el("button", "zv__btn", text);
@@ -23063,14 +21401,14 @@
             }
             var pct = el("span", "zv__pct", "100%");
             pct.setAttribute("aria-live", "polite");
-            bar.appendChild(control("out", WORDS.ZOOM_OUT, "\u2212"));
+            bar.appendChild(control("out", WORDS2.ZOOM_OUT, "\u2212"));
             bar.appendChild(pct);
-            bar.appendChild(control("in", WORDS.ZOOM_IN, "+"));
+            bar.appendChild(control("in", WORDS2.ZOOM_IN, "+"));
             bar.appendChild(el("span", "zv__sep"));
-            bar.appendChild(control("fit", WORDS.FIT, "Fit"));
-            bar.appendChild(control("actual", WORDS.ACTUAL, "100%"));
+            bar.appendChild(control("fit", WORDS2.FIT, "Fit"));
+            bar.appendChild(control("actual", WORDS2.ACTUAL, "100%"));
             bar.appendChild(el("span", "zv__sep"));
-            bar.appendChild(control("close", WORDS.CLOSE, "\xD7"));
+            bar.appendChild(control("close", WORDS2.CLOSE, "\xD7"));
             viewer.appendChild(bar);
             shadow.appendChild(viewer);
             surfaceRoot.appendChild(host);
@@ -23283,7 +21621,7 @@
             view = { scale: view.scale, x: view.x + dx, y: view.y + dy };
             paint();
           }
-          function copyOf(source) {
+          function copyOf2(source) {
             if (tagOf2(source) === "img") {
               var img = doc.createElement("img");
               img.src = source.currentSrc || source.src;
@@ -23308,7 +21646,7 @@
           }
           function open(source) {
             if (!source || openOn || blocked() || !ensureDom()) return false;
-            var copy = copyOf(source);
+            var copy = copyOf2(source);
             if (!(copy.width > 0) || !(copy.height > 0)) return false;
             returnFocus = dom.shadow.activeElement === dom.button ? { button: true, target: source, origin: focusOrigin } : { node: doc.activeElement };
             hideNow();
@@ -23565,7 +21903,7 @@
           KEY_ZOOM,
           PAN_STEP,
           HIDE_DELAY_MS,
-          WORDS,
+          WORDS: WORDS2,
           svgQualifies,
           svgOwnSize,
           imgQualifies,
@@ -24661,10 +22999,10 @@
         }
         function highlightsIn(ctx) {
           if (ctx && ctx.highlights) return ctx.highlights;
-          var shared2 = highlightModule && highlightModule.shared;
-          if (!shared2 || typeof shared2.paint !== "function") return null;
-          if (typeof shared2.supported === "function" && !shared2.supported()) return null;
-          return shared2;
+          var shared3 = highlightModule && highlightModule.shared;
+          if (!shared3 || typeof shared3.paint !== "function") return null;
+          if (typeof shared3.supported === "function" && !shared3.supported()) return null;
+          return shared3;
         }
         function rangeOver(ctx, element) {
           var doc = ctx.document || (typeof document !== "undefined" ? document : null);
@@ -25493,7 +23831,7 @@
         function sameBlockWords(el, block) {
           return leafWords(el) === normalize.blockWords(block.html);
         }
-        var FOLLOWING = 4;
+        var FOLLOWING2 = 4;
         function pageLeafIndex(doc) {
           var leaves = null;
           var words = null;
@@ -25530,7 +23868,7 @@
               if (!leaves) return;
               var at = leaves.length;
               for (var i = 0; i < leaves.length; i += 1) {
-                if (el.compareDocumentPosition(leaves[i]) & FOLLOWING) {
+                if (el.compareDocumentPosition(leaves[i]) & FOLLOWING2) {
                   at = i;
                   break;
                 }
@@ -26367,7 +24705,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+746bf0f7cb5b";
+        var VERSION = "0.4.0+93788edb0f4e";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -27132,7 +25470,8 @@
                 documentId: styleSwitch.documentStyle(),
                 list: styleList.styles,
                 listLoaded: styleList.loaded,
-                waiting: ns.styleSwitch.isWaiting(scopedStore.read(reviewId), shown),
+                // Only a preview can be waiting, and reading the records copies all of them.
+                waiting: styleSwitch.isPreviewing() && ns.styleSwitch.isWaiting(scopedStore.read(reviewId), shown),
                 removed: styleSwitch.removed(),
                 knownNames: knownStyleNames
               })
@@ -27140,6 +25479,7 @@
           }
           function loadStyleList() {
             return styleSwitch.fetchList().then(function(got) {
+              if (got.answer === "unanswered") return got;
               styleList = { loaded: true, styles: got.styles };
               got.styles.forEach(function(entry) {
                 knownStyleNames[entry.id] = entry.name;
@@ -27169,7 +25509,7 @@
           });
           styleSwitch.onChange(refreshStylePanel);
           comments.onChange(function() {
-            refreshStylePanel();
+            if (styleSwitch.isPreviewing()) refreshStylePanel();
           });
           rail.onStylePanel({
             open: loadStyleList,
@@ -30193,6 +28533,7 @@
   // src/contract/item-check.ts
   var item_check_exports = {};
   __export(item_check_exports, {
+    isValidItem: () => isValidItem,
     validateItem: () => validateItem
   });
   function isReplyStatus2(value) {
@@ -30256,6 +28597,14 @@
     if (choice !== null) problems.push(choice.reason);
     if (problems.length > 0) throw new Error("invalid item " + String(value[FIELD.ID]) + ": " + problems.join("; "));
   }
+  function isValidItem(value) {
+    try {
+      validateItem(value);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   // src/domain/mint.ts
   var mint_exports = {};
@@ -30308,8 +28657,8 @@
     if (parts.length === 0) return raw;
     return parts.slice(Math.max(0, parts.length - 2)).join("/");
   }
-  function pageFrom(location2, options = {}) {
-    const where = location2 ?? {};
+  function pageFrom(location, options = {}) {
+    const where = location ?? {};
     let origin = where.origin ?? null;
     let path = where.pathname ?? null;
     if (origin === null || origin === "" || origin === "null" || /^file:/i.test(where.href ?? "")) {
@@ -34216,13 +32565,1336 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.blocks = converted17;
 
+  // src/browser/review-layer/storage/store.ts
+  var store_exports = {};
+  __export(store_exports, {
+    createStore: () => createStore,
+    shared: () => shared2
+  });
+
+  // src/browser/review-layer/storage/browser-storage.ts
+  function memoryStorage() {
+    const held = /* @__PURE__ */ new Map();
+    return {
+      getItem: (key) => held.get(key) ?? null,
+      setItem: (key, value) => {
+        held.set(key, value);
+      },
+      removeItem: (key) => {
+        held.delete(key);
+      },
+      get length() {
+        return held.size;
+      },
+      key: (index) => [...held.keys()][index] ?? null
+    };
+  }
+  function isStorage(value) {
+    return typeof value === "object" && value !== null && "getItem" in value && typeof value.getItem === "function" && "setItem" in value && typeof value.setItem === "function" && "removeItem" in value && typeof value.removeItem === "function";
+  }
+  function pageStorage(name) {
+    try {
+      const own = Reflect.get(globalThis, name);
+      if (isStorage(own)) return own;
+    } catch {
+      return memoryStorage();
+    }
+    return memoryStorage();
+  }
+
+  // src/browser/review-layer/storage/stored-json.ts
+  function messageOf(err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+  var StorageRefused = class extends Error {
+    failure;
+    constructor(key, refusal2) {
+      const why = failure("STORAGE_QUOTA", messageOf(refusal2));
+      super("store: " + why.message + " (key " + key + ")");
+      this.failure = why;
+    }
+  };
+  function requireReviewId(reviewId) {
+    if (typeof reviewId !== "string" || reviewId === "") {
+      throw new TypeError("store: a review id is needed, a non-empty string");
+    }
+  }
+  function readJson(storage, key) {
+    const raw = storage.getItem(key);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed;
+    } catch (err) {
+      throw new Error("store: " + key + " is not readable JSON (" + messageOf(err) + ")");
+    }
+  }
+  function writeText(storage, key, text) {
+    try {
+      storage.setItem(key, text);
+    } catch (err) {
+      throw new StorageRefused(key, err);
+    }
+  }
+  function writeJson(storage, key, value) {
+    writeText(storage, key, JSON.stringify(value));
+  }
+
+  // src/browser/review-layer/storage/chips.ts
+  var CHIPS_PREFIX = "lahe.chips.v1:";
+  function createChipStore(storage) {
+    function stored(reviewId) {
+      requireReviewId(reviewId);
+      try {
+        const value = readJson(storage, CHIPS_PREFIX + reviewId);
+        return isJsonObject(value) ? value : {};
+      } catch {
+        return {};
+      }
+    }
+    return {
+      readChips: (reviewId) => {
+        const value = stored(reviewId);
+        const chips = value["chips"];
+        const dismissed = value["dismissed"];
+        return {
+          chips: Array.isArray(chips) ? chips.filter(isJsonObject) : [],
+          dismissed: Array.isArray(dismissed) ? dismissed.filter((code) => typeof code === "string") : []
+        };
+      },
+      writeChips: (reviewId, value) => {
+        requireReviewId(reviewId);
+        writeJson(storage, CHIPS_PREFIX + reviewId, { chips: value.chips, dismissed: value.dismissed });
+      }
+    };
+  }
+
+  // src/browser/review-layer/storage/delivery-marks.ts
+  var CONFIRMED_PREFIX = "lahe.acked.v1:";
+  var REFUSED_PREFIX = "lahe.refused.v1:";
+  function isFailure(value) {
+    return isJsonObject(value) && typeof value["code"] === "string" && typeof value["message"] === "string";
+  }
+  function createDeliveryMarks(storage) {
+    function table(prefix, reviewId) {
+      requireReviewId(reviewId);
+      const stored = readJson(storage, prefix + reviewId);
+      return isJsonObject(stored) ? stored : {};
+    }
+    const entry = (held, id) => Object.hasOwn(held, id) ? held[id] : void 0;
+    return {
+      confirm: (reviewId, records) => {
+        const held = table(CONFIRMED_PREFIX, reviewId);
+        const fresh = records.filter((record) => entry(held, record.id) !== record.rev);
+        if (fresh.length === 0) return;
+        const marks = Object.fromEntries(fresh.map((record) => [record.id, record.rev]));
+        writeJson(storage, CONFIRMED_PREFIX + reviewId, { ...held, ...marks });
+      },
+      confirmedRev: (reviewId, id) => {
+        const rev = entry(table(CONFIRMED_PREFIX, reviewId), id);
+        return typeof rev === "number" ? rev : null;
+      },
+      refuse: (reviewId, id, refusal2) => {
+        writeJson(storage, REFUSED_PREFIX + reviewId, { ...table(REFUSED_PREFIX, reviewId), [id]: refusal2 });
+      },
+      clearRefusal: (reviewId, id) => {
+        const held = table(REFUSED_PREFIX, reviewId);
+        if (!Object.hasOwn(held, id)) return;
+        writeJson(storage, REFUSED_PREFIX + reviewId, Object.fromEntries(Object.entries(held).filter(([at]) => at !== id)));
+      },
+      refusalFor: (reviewId, id) => {
+        const refusal2 = entry(table(REFUSED_PREFIX, reviewId), id);
+        return isFailure(refusal2) ? refusal2 : null;
+      }
+    };
+  }
+
+  // src/browser/review-layer/storage/followup-drafts.ts
+  var DRAFTS_PREFIX = "lahe.followups.v1:";
+  function createFollowupDrafts(storage) {
+    function drafts(reviewId) {
+      requireReviewId(reviewId);
+      const stored = readJson(storage, DRAFTS_PREFIX + reviewId);
+      return isJsonObject(stored) ? stored : {};
+    }
+    return {
+      readFollowupDraft: (reviewId, itemId) => {
+        const text = drafts(reviewId)[itemId];
+        return typeof text === "string" ? text : "";
+      },
+      writeFollowupDraft: (reviewId, itemId, text) => {
+        writeJson(storage, DRAFTS_PREFIX + reviewId, { ...drafts(reviewId), [itemId]: text });
+      },
+      clearFollowupDraft: (reviewId, itemId) => {
+        const held = drafts(reviewId);
+        if (!Object.hasOwn(held, itemId)) return;
+        const kept = Object.entries(held).filter(([id]) => id !== itemId);
+        writeJson(storage, DRAFTS_PREFIX + reviewId, Object.fromEntries(kept));
+      }
+    };
+  }
+
+  // src/browser/review-layer/storage/item-store.ts
+  var ITEM_PREFIX = "lahe.item.v2:";
+  var INDEX_PREFIX = "lahe.index.v2:";
+  var OLD_LIST_PREFIX = "lahe.items.v1:";
+  var itemKey = (reviewId, id) => ITEM_PREFIX + reviewId + ":" + id;
+  var indexKey = (reviewId) => INDEX_PREFIX + reviewId;
+  var oldListKey = (reviewId) => OLD_LIST_PREFIX + reviewId;
+  var isId = (value) => typeof value === "string" && value !== "";
+  function isStoredItem(value, id) {
+    return isJsonObject(value) && value["id"] === id;
+  }
+  function idsIn(value) {
+    return Array.isArray(value) ? value.filter(isId) : [];
+  }
+  function revOf(item) {
+    return typeof item.rev === "number" ? item.rev : 0;
+  }
+  function timeOf2(value) {
+    return typeof value === "string" ? value : "";
+  }
+  function isNewer(candidate, held) {
+    if (revOf(candidate) !== revOf(held)) return revOf(candidate) > revOf(held);
+    return timeOf2(candidate.updated_at) > timeOf2(held.updated_at);
+  }
+  function byCreation(first, second) {
+    const a = timeOf2(first.created_at);
+    const b = timeOf2(second.created_at);
+    if (a === b) return 0;
+    return a < b ? -1 : 1;
+  }
+  function createItemStore(storage, stamps) {
+    const cache = /* @__PURE__ */ new Map();
+    const holding = /* @__PURE__ */ new Set();
+    const scanned = /* @__PURE__ */ new Set();
+    function writeIndex(reviewId, ids, removed) {
+      writeJson(storage, indexKey(reviewId), { ids, removed });
+    }
+    function unlisted(reviewId, known, removed) {
+      if (scanned.has(reviewId) || typeof storage.key !== "function") return [];
+      const prefix = itemKey(reviewId, "");
+      const ids = [];
+      for (let at = 0; at < (storage.length ?? 0); at += 1) {
+        const name = storage.key(at);
+        if (name?.startsWith(prefix)) ids.push(name.slice(prefix.length));
+      }
+      const found = [];
+      for (const id of ids) {
+        if (!isId(id) || removed.has(id) || known.has(id)) continue;
+        const got = readJson(storage, itemKey(reviewId, id));
+        if (isStoredItem(got, id)) found.push(collapsePageCheckNote(got));
+      }
+      return found.sort(byCreation);
+    }
+    function parse(reviewId, stamp2, legacyStamp) {
+      const index = readJson(storage, indexKey(reviewId));
+      const fields = isJsonObject(index) ? index : {};
+      const removedList = idsIn(fields["removed"]);
+      const removed = new Set(removedList);
+      const items = /* @__PURE__ */ new Map();
+      for (const id of idsIn(fields["ids"])) {
+        if (removed.has(id) || items.has(id)) continue;
+        const got = readJson(storage, itemKey(reviewId, id));
+        if (isStoredItem(got, id)) items.set(id, collapsePageCheckNote(got));
+      }
+      const listed = new Set(items.keys());
+      for (const item of unlisted(reviewId, items, removed)) items.set(item.id, item);
+      const legacy = /* @__PURE__ */ new Set();
+      const pending = /* @__PURE__ */ new Set();
+      const old = readJson(storage, oldListKey(reviewId));
+      const entries = Array.isArray(old) ? old : [];
+      for (const entry of entries) {
+        const id = isJsonObject(entry) ? entry["id"] : void 0;
+        if (!isId(id) || !isStoredItem(entry, id)) continue;
+        legacy.add(id);
+        if (removed.has(id)) continue;
+        const theirs = collapsePageCheckNote(entry);
+        const ours = items.get(id);
+        if (ours && !isNewer(theirs, ours)) continue;
+        items.set(id, theirs);
+        pending.add(id);
+      }
+      return { items, legacy, pending, listed, removed: removedList, stamp: stamp2, legacyStamp };
+    }
+    function writeDownOldList(reviewId, held) {
+      const ids = [...held.items.keys()];
+      if (held.pending.size === 0 && ids.every((id) => held.listed.has(id))) return;
+      try {
+        for (const id of held.pending) writeJson(storage, itemKey(reviewId, id), held.items.get(id));
+        const removed = held.removed.filter((id) => held.legacy.has(id));
+        writeIndex(reviewId, ids, removed);
+        held.pending.clear();
+        held.listed = new Set(ids);
+        held.removed = removed;
+        held.stamp = stamps.move(indexKey(reviewId));
+      } catch {
+        return;
+      }
+    }
+    function load(reviewId) {
+      requireReviewId(reviewId);
+      const stamp2 = stamps.current(indexKey(reviewId));
+      const legacyStamp = stamps.current(oldListKey(reviewId));
+      const cached = cache.get(reviewId);
+      if (cached && cached.stamp === stamp2 && cached.legacyStamp === legacyStamp) return cached;
+      const held = parse(reviewId, stamp2, legacyStamp);
+      scanned.add(reviewId);
+      cache.set(reviewId, held);
+      if (holding.has(reviewId)) writeDownOldList(reviewId, held);
+      return held;
+    }
+    function put(reviewId, items) {
+      for (const item of items) validateItem(item);
+      const held = load(reviewId);
+      const stored = items.map((item) => ({ ...collapsePageCheckNote(item) }));
+      let landed = false;
+      try {
+        for (const item of stored) {
+          writeJson(storage, itemKey(reviewId, item.id), item);
+          landed = true;
+        }
+        const written = new Set(stored.map((item) => item.id));
+        const revived = held.removed.some((id) => written.has(id));
+        if (revived || stored.some((item) => !held.listed.has(item.id))) {
+          const ids = [.../* @__PURE__ */ new Set([...held.items.keys(), ...written])];
+          const removed = held.removed.filter((id) => !written.has(id) && held.legacy.has(id));
+          writeIndex(reviewId, ids, removed);
+          held.listed = new Set(ids);
+          held.removed = removed;
+        }
+        for (const item of stored) {
+          held.items.set(item.id, item);
+          held.pending.delete(item.id);
+        }
+        held.stamp = stamps.move(indexKey(reviewId));
+      } catch (refused) {
+        if (landed) {
+          cache.delete(reviewId);
+          scanned.delete(reviewId);
+        }
+        throw refused;
+      }
+    }
+    return {
+      put,
+      read: (reviewId) => [...load(reviewId).items.values()].map((item) => ({ ...item })),
+      readItem: (reviewId, id) => {
+        const item = load(reviewId).items.get(id);
+        return item ? { ...item } : null;
+      },
+      remove: (reviewId, id) => {
+        const held = load(reviewId);
+        if (!held.items.has(id)) return false;
+        const ids = [...held.items.keys()].filter((each) => each !== id);
+        const removed = [...new Set(held.legacy.has(id) ? [...held.removed, id] : held.removed)].filter(
+          (each) => held.legacy.has(each)
+        );
+        writeIndex(reviewId, ids, removed);
+        held.items.delete(id);
+        held.pending.delete(id);
+        held.listed = new Set(ids);
+        held.removed = removed;
+        storage.removeItem(itemKey(reviewId, id));
+        held.stamp = stamps.move(indexKey(reviewId));
+        return true;
+      },
+      holdReview: (reviewId) => {
+        holding.add(reviewId);
+        cache.delete(reviewId);
+        scanned.delete(reviewId);
+      },
+      releaseReview: (reviewId) => {
+        holding.delete(reviewId);
+      }
+    };
+  }
+
+  // src/browser/review-layer/storage/outbox.ts
+  var OUTBOX_PREFIX = "lahe.outbox.v1:";
+  function isQueuedEvent(value) {
+    if (!isJsonObject(value)) return false;
+    const id = value["event_id"];
+    return typeof id === "string" && id !== "";
+  }
+  function copyOf(event) {
+    const record = event["record"];
+    return isJsonObject(record) ? { ...event, record: { ...record } } : { ...event };
+  }
+  function isContent(event) {
+    return event["event"] === EVENT.ITEM_CONTENT;
+  }
+  function createOutbox(storage, stamps) {
+    const cache = /* @__PURE__ */ new Map();
+    function load(reviewId) {
+      requireReviewId(reviewId);
+      const key = OUTBOX_PREFIX + reviewId;
+      const stamp2 = stamps.current(key);
+      const cached = cache.get(reviewId);
+      if (cached?.stamp === stamp2) return cached.events;
+      const stored = readJson(storage, key);
+      const events = Array.isArray(stored) ? stored.filter(isQueuedEvent) : [];
+      cache.set(reviewId, { stamp: stamp2, events });
+      return events;
+    }
+    function save(reviewId, events) {
+      const key = OUTBOX_PREFIX + reviewId;
+      writeJson(storage, key, events);
+      cache.delete(reviewId);
+      cache.set(reviewId, { stamp: stamps.move(key), events });
+    }
+    function replaced(queue, event) {
+      const at = queue.findIndex((queued) => queued.event_id === event.event_id);
+      if (at !== -1) return queue.with(at, event);
+      const kept = isContent(event) ? queue.filter((queued) => !isContent(queued) || queued["item"] !== event["item"] || queued["rev"] !== event["rev"]) : queue;
+      return [...kept, event];
+    }
+    return {
+      events: (reviewId) => [...load(reviewId)],
+      count: (reviewId) => load(reviewId).length,
+      queue: (reviewId, event) => {
+        requireReviewId(reviewId);
+        if (!isQueuedEvent(event)) throw new TypeError("store.queueEvent: an event needs an event_id");
+        save(reviewId, replaced(load(reviewId), copyOf(event)));
+      },
+      acknowledge: (reviewId, eventIds) => {
+        const accepted = new Set(eventIds);
+        const queue = load(reviewId);
+        const kept = queue.filter((event) => !accepted.has(event.event_id));
+        if (kept.length !== queue.length) save(reviewId, kept);
+      }
+    };
+  }
+
+  // src/browser/review-layer/storage/preferences.ts
+  var ACTIVE_FILTER = { ALL: "all", COMMENTS: "comments", EDITS: "edits" };
+  var SEND_KEY2 = { ENTER: "enter", MOD_ENTER: "mod_enter" };
+  var UI_PREFIX = "lahe.ui.v1:";
+  var HELD_PREFIX = "lahe.held.v1:";
+  var SEEN_PREFIX = "lahe.seenreplies.v1:";
+  var SEND_KEY_KEY = "lahe.sendkey.v1";
+  function offsetOf2(value) {
+    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+  }
+  function pillOf(value) {
+    if (!isJsonObject(value)) return null;
+    const h = value["h"];
+    const v = value["v"];
+    const x = offsetOf2(value["x"]);
+    const y = offsetOf2(value["y"]);
+    if (h !== "left" && h !== "right" || v !== "top" && v !== "bottom" || x === null || y === null) return null;
+    return { h, x, v, y };
+  }
+  function cardsOf(value) {
+    const folded = isJsonObject(value) ? Object.keys(value).filter((id) => value[id] === true) : [];
+    return Object.fromEntries(folded.map((id) => [id, true]));
+  }
+  function filterOf(value) {
+    return value === ACTIVE_FILTER.COMMENTS || value === ACTIVE_FILTER.EDITS ? value : ACTIVE_FILTER.ALL;
+  }
+  function railPreferences(value) {
+    const held = isJsonObject(value) ? value : {};
+    const width = offsetOf2(held["width"]);
+    return {
+      collapsed: held["collapsed"] === true,
+      pill: pillOf(held["pill"]),
+      width: width === 0 ? null : width,
+      present: held["present"] === true,
+      cards: cardsOf(held["cards"]),
+      filter: filterOf(held["filter"])
+    };
+  }
+  function sendKeyOf(value) {
+    return value === SEND_KEY2.MOD_ENTER ? SEND_KEY2.MOD_ENTER : SEND_KEY2.ENTER;
+  }
+  function stringsIn(value) {
+    if (!isJsonObject(value)) return {};
+    const strings = [];
+    for (const [id, mark] of Object.entries(value)) if (typeof mark === "string") strings.push([id, mark]);
+    return Object.fromEntries(strings);
+  }
+  function createPreferences(storage) {
+    let chosenSendKey = SEND_KEY2.ENTER;
+    function keyFor2(prefix, reviewId) {
+      requireReviewId(reviewId);
+      return prefix + reviewId;
+    }
+    function quietly(run, otherwise) {
+      try {
+        return run();
+      } catch {
+        return otherwise();
+      }
+    }
+    function readQuietly(prefix, reviewId) {
+      return quietly(
+        () => {
+          const raw = storage.getItem(keyFor2(prefix, reviewId));
+          const parsed = raw ? JSON.parse(raw) : null;
+          return parsed;
+        },
+        () => null
+      );
+    }
+    function writeQuietly(run) {
+      quietly(run, () => void 0);
+    }
+    return {
+      isHeld: (reviewId) => quietly(
+        () => storage.getItem(keyFor2(HELD_PREFIX, reviewId)) === "1",
+        () => false
+      ),
+      setHeld: (reviewId, held) => {
+        writeQuietly(() => {
+          if (held) storage.setItem(keyFor2(HELD_PREFIX, reviewId), "1");
+          else storage.removeItem(keyFor2(HELD_PREFIX, reviewId));
+        });
+      },
+      readUiPreferences: (reviewId) => railPreferences(readQuietly(UI_PREFIX, reviewId)),
+      writeUiPreferences: (reviewId, value) => {
+        writeQuietly(() => {
+          storage.setItem(keyFor2(UI_PREFIX, reviewId), JSON.stringify(railPreferences(value)));
+        });
+      },
+      readSendKey: () => quietly(
+        () => sendKeyOf(storage.getItem(SEND_KEY_KEY) ?? chosenSendKey),
+        () => chosenSendKey
+      ),
+      writeSendKey: (value) => {
+        chosenSendKey = sendKeyOf(value);
+        writeQuietly(() => {
+          storage.setItem(SEND_KEY_KEY, chosenSendKey);
+        });
+      },
+      readSeenReplies: (reviewId) => stringsIn(readQuietly(SEEN_PREFIX, reviewId)),
+      writeSeenReplies: (reviewId, marks) => {
+        writeQuietly(() => {
+          storage.setItem(keyFor2(SEEN_PREFIX, reviewId), JSON.stringify(stringsIn(marks)));
+        });
+      }
+    };
+  }
+
+  // src/browser/review-layer/storage/stamps.ts
+  var STAMP_PREFIX = "lahe.gen.v1:";
+  function createStamps(storage) {
+    const writer = randomId("gen");
+    let moves = 0;
+    return {
+      current: (key) => storage.getItem(STAMP_PREFIX + key),
+      move: (key) => {
+        moves += 1;
+        const stamp2 = writer + ":" + String(moves);
+        try {
+          writeText(storage, STAMP_PREFIX + key, stamp2);
+        } catch (refused) {
+          try {
+            storage.removeItem(STAMP_PREFIX + key);
+          } catch {
+            throw refused;
+          }
+          throw refused;
+        }
+        return stamp2;
+      }
+    };
+  }
+
+  // src/browser/review-layer/storage/window-claim.ts
+  var RELOAD_WAIT_MS = 5e3;
+  var HOLDER_PREFIX = "lahe.holder.v1:";
+  var LOCK_PREFIX = "lahe.window.v1:";
+  function textOrNull2(value) {
+    return typeof value === "string" && value !== "" ? value : null;
+  }
+  function pagePath() {
+    const location = Reflect.get(globalThis, "location");
+    return typeof location === "object" && location !== null && "pathname" in location ? textOrNull2(location.pathname) : null;
+  }
+  function describe2(holder) {
+    if (!holder) return "another window";
+    const name = holder.path === null ? "" : shortPath(holder.path);
+    const where = name === "" ? "" : " on " + name;
+    const when = holder.since === null ? "" : ", open " + elapsedPhrase(holder.since);
+    return "the window" + where + when;
+  }
+  function refusedBy(holder) {
+    const where = describe2(holder);
+    return {
+      acquired: false,
+      holder,
+      failure: failure("SECOND_WINDOW_REFUSED", where),
+      reason: "This review is already open in " + where + ".",
+      unchecked: false
+    };
+  }
+  function createWindowClaims(ports) {
+    const { storage, locks, windowId, onTaken } = ports;
+    const releases = /* @__PURE__ */ new Map();
+    const asked = /* @__PURE__ */ new Set();
+    function readHolder(reviewId) {
+      try {
+        const stored = readJson(storage, HOLDER_PREFIX + reviewId);
+        if (!isJsonObject(stored)) return null;
+        return {
+          window_id: textOrNull2(stored["window_id"]) ?? "",
+          since: textOrNull2(stored["since"]),
+          path: textOrNull2(stored["path"])
+        };
+      } catch {
+        return null;
+      }
+    }
+    function take(reviewId, unchecked) {
+      const holder = { window_id: windowId, since: nowIso(), path: pagePath() };
+      try {
+        writeJson(storage, HOLDER_PREFIX + reviewId, holder);
+      } catch {
+        onTaken(reviewId);
+        return { acquired: true, holder, failure: null, reason: null, unchecked };
+      }
+      onTaken(reviewId);
+      return { acquired: true, holder, failure: null, reason: null, unchecked };
+    }
+    function ask(webLocks, reviewId, first, answer) {
+      const name = LOCK_PREFIX + reviewId;
+      let answered = false;
+      let deadline;
+      function settle(claim) {
+        answered = true;
+        clearTimeout(deadline);
+        answer(claim);
+      }
+      function keep() {
+        const kept = new Promise((release) => {
+          releases.set(reviewId, release);
+        });
+        settle(take(reviewId, false));
+        return kept;
+      }
+      function request(options, granted) {
+        const unchecked = () => {
+          if (!answered) settle(take(reviewId, true));
+        };
+        try {
+          Promise.resolve(webLocks.request(name, options, granted)).catch(unchecked);
+        } catch {
+          unchecked();
+        }
+      }
+      request({ ifAvailable: true }, (lock) => {
+        if (lock) return keep();
+        const holder = readHolder(reviewId);
+        if (!first || holder?.window_id !== windowId) {
+          settle(refusedBy(holder));
+          return null;
+        }
+        deadline = setTimeout(() => {
+          settle(refusedBy(holder));
+        }, RELOAD_WAIT_MS);
+        request({}, () => answered ? null : keep());
+        return null;
+      });
+    }
+    return {
+      claimWindow: (reviewId) => {
+        const first = !asked.has(reviewId);
+        asked.add(reviewId);
+        if (!locks) return Promise.resolve(take(reviewId, true));
+        if (releases.has(reviewId)) return Promise.resolve(take(reviewId, false));
+        return new Promise((resolve) => {
+          ask(locks, reviewId, first, resolve);
+        });
+      },
+      releaseWindow: (reviewId) => {
+        releases.get(reviewId)?.();
+        releases.delete(reviewId);
+        if (readHolder(reviewId)?.window_id !== windowId) return;
+        try {
+          storage.removeItem(HOLDER_PREFIX + reviewId);
+        } catch {
+          return;
+        }
+      }
+    };
+  }
+
+  // src/browser/review-layer/storage/window-session.ts
+  var WINDOW_ID_KEY = "lahe.window.id.v1";
+  var SECRET_PREFIX = "lahe.session.v1:";
+  function stableWindowId(storage) {
+    const minted = randomId("win");
+    try {
+      const existing = storage.getItem(WINDOW_ID_KEY);
+      if (existing) return existing;
+      storage.setItem(WINDOW_ID_KEY, minted);
+    } catch {
+      return minted;
+    }
+    return minted;
+  }
+  function createWindowSession(storage) {
+    return {
+      windowId: stableWindowId(storage),
+      sessionSecretFor: (reviewId) => {
+        try {
+          return storage.getItem(SECRET_PREFIX + reviewId) || null;
+        } catch {
+          return null;
+        }
+      },
+      rememberSessionSecret: (reviewId, secret) => {
+        try {
+          if (secret) storage.setItem(SECRET_PREFIX + reviewId, secret);
+          else storage.removeItem(SECRET_PREFIX + reviewId);
+        } catch {
+          return;
+        }
+      }
+    };
+  }
+
+  // src/browser/review-layer/storage/store.ts
+  function isLockPort(value) {
+    return typeof value === "object" && value !== null && "request" in value && typeof value.request === "function";
+  }
+  function pageLocks() {
+    const navigator2 = Reflect.get(globalThis, "navigator");
+    if (typeof navigator2 !== "object" || navigator2 === null || !("locks" in navigator2)) return null;
+    return isLockPort(navigator2.locks) ? navigator2.locks : null;
+  }
+  function createStore(options = {}) {
+    const backing = options.backing ?? pageStorage("localStorage");
+    const stamps = createStamps(backing);
+    const items = createItemStore(backing, stamps);
+    const outbox = createOutbox(backing, stamps);
+    const marks = createDeliveryMarks(backing);
+    const session = createWindowSession(options.sessionBacking ?? pageStorage("sessionStorage"));
+    const claims = createWindowClaims({
+      storage: backing,
+      locks: options.locks === void 0 ? pageLocks() : options.locks,
+      windowId: session.windowId,
+      onTaken: items.holdReview
+    });
+    const removedHere = /* @__PURE__ */ new Set();
+    const removal = (reviewId, id) => JSON.stringify([reviewId, id]);
+    function adopt(reviewId, records) {
+      const held = new Set(items.read(reviewId).map((item) => item.id));
+      const queued = new Set(outbox.events(reviewId).map((event) => event["item"]));
+      const taken2 = [];
+      for (const record of records) {
+        if (!isValidItem(record) || isDraft(record)) continue;
+        if (held.has(record.id) || queued.has(record.id) || removedHere.has(removal(reviewId, record.id))) continue;
+        held.add(record.id);
+        taken2.push({ ...record });
+      }
+      if (taken2.length === 0) return [];
+      marks.confirm(reviewId, taken2);
+      items.put(reviewId, taken2);
+      return taken2;
+    }
+    return {
+      ...createPreferences(backing),
+      ...createChipStore(backing),
+      ...createFollowupDrafts(backing),
+      ...session,
+      claimWindow: claims.claimWindow,
+      releaseWindow: (reviewId) => {
+        items.releaseReview(reviewId);
+        claims.releaseWindow(reviewId);
+      },
+      read: items.read,
+      readItem: items.readItem,
+      write: (reviewId, item) => {
+        items.put(reviewId, [item]);
+        return item;
+      },
+      remove: (reviewId, id) => {
+        const removed = items.remove(reviewId, id);
+        if (removed) removedHere.add(removal(reviewId, id));
+        return removed;
+      },
+      adopt,
+      pendingEvents: outbox.events,
+      pendingCount: outbox.count,
+      queueEvent: outbox.queue,
+      acknowledge: outbox.acknowledge,
+      markAcknowledged: (reviewId, id, rev) => {
+        const item = items.readItem(reviewId, id);
+        if (item && item.rev === rev) marks.confirm(reviewId, [item]);
+      },
+      acknowledgedRev: marks.confirmedRev,
+      markRefused: marks.refuse,
+      clearRefused: marks.clearRefusal,
+      refusedFor: marks.refusalFor
+    };
+  }
+  var shared2 = createStore();
+
+  // lahe-register:src/browser/review-layer/storage/store.ts
+  var converted18 = Object.assign({}, store_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.store = converted18;
+
   // lahe-entry.js
-  var import_store = __toESM(require_store());
   var import_anchor = __toESM(require_anchor());
   var import_pointing = __toESM(require_pointing());
   var import_protect = __toESM(require_protect());
   var import_highlight = __toESM(require_highlight());
-  var import_style_switch = __toESM(require_style_switch());
+
+  // src/browser/review-layer/rail/style-switch.ts
+  var style_switch_exports = {};
+  __export(style_switch_exports, {
+    HOUSE_ID: () => RESERVED_ID,
+    HOUSE_NAME: () => RESERVED_NAME,
+    createStyleSwitch: () => createStyleSwitch,
+    isHexColour: () => isHexColour
+  });
+
+  // src/browser/review-layer/rail/installed-styles.ts
+  var HOUSE_PALETTE = ["#f7f7f5", "#1f1e1a", "#46188c", "#0760c7", "#8fb5a0", "#8a5100"];
+  var HOUSE_SHEET_TAIL = /(?:^|\/)\.lahe-doc-style\.css(?:[?#].*)?$/;
+  var STYLE_HREF_TAIL = /(?:^|\/)\.lahe-styles\/([^/?#]+)\/style\.css(?:[?#].*)?$/;
+  var LIST_ADDRESS = "./.lahe-styles/index.json";
+  var SERVER_ERROR = 500;
+  var NONE = { answer: "none", styles: [] };
+  var UNANSWERED = { answer: "unanswered", styles: [] };
+  function styleIdFromHref(href) {
+    const id = href === null ? void 0 : STYLE_HREF_TAIL.exec(href)?.[1];
+    return isStyleId(id) ? id : null;
+  }
+  function isHouseSheetHref(href) {
+    return href !== null && HOUSE_SHEET_TAIL.test(href);
+  }
+  function byNameThenId(first, second) {
+    const byName = first.name.localeCompare(second.name);
+    if (byName !== 0) return byName;
+    return first.id < second.id ? -1 : 1;
+  }
+  function installedStylesFrom(json) {
+    const listed = isJsonObject(json) ? json["styles"] : void 0;
+    const entries = Array.isArray(listed) ? listed : [];
+    const styles = /* @__PURE__ */ new Map();
+    for (const entry of entries) {
+      if (!isJsonObject(entry)) continue;
+      const { id, name, description, palette } = entry;
+      if (!isStyleId(id) || id === RESERVED_ID || styles.has(id) || !isStyleName(name)) continue;
+      styles.set(id, {
+        id,
+        name,
+        description: typeof description === "string" ? description.slice(0, DESCRIPTION_MAX) : "",
+        palette: Array.isArray(palette) ? palette.filter(isHexColour).slice(0, PALETTE_MAX) : []
+      });
+    }
+    return [...styles.values()].sort(byNameThenId);
+  }
+  function createStyleList(ports) {
+    let inFlight = null;
+    function listAddress() {
+      try {
+        const base = ports.baseAddress();
+        return base.startsWith("file:") ? null : new URL(LIST_ADDRESS, base).href;
+      } catch {
+        return null;
+      }
+    }
+    async function ask() {
+      const address = listAddress();
+      if (address === null) return NONE;
+      let response;
+      try {
+        response = await ports.fetch(address, { cache: "no-store", credentials: "same-origin" });
+      } catch {
+        return UNANSWERED;
+      }
+      if (!response.ok) return response.status >= SERVER_ERROR ? UNANSWERED : NONE;
+      try {
+        const json = await response.json();
+        return isJsonObject(json) && Array.isArray(json["styles"]) ? { answer: "list", styles: installedStylesFrom(json) } : NONE;
+      } catch {
+        return NONE;
+      }
+    }
+    return () => {
+      inFlight ??= ask().finally(() => {
+        inFlight = null;
+      });
+      return inFlight;
+    };
+  }
+
+  // src/browser/review-layer/rail/kept-style.ts
+  var KEPT_PREFIX = "lahe.style.v1:";
+  var NOTHING = { state: "none" };
+  var UNREADABLE = { state: "unreadable" };
+  function decode(value) {
+    if (isStyleId(value)) return { state: "kept", id: value, name: null };
+    let parsed;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return UNREADABLE;
+    }
+    if (!isJsonObject(parsed)) return UNREADABLE;
+    const { id, name } = parsed;
+    if (!isStyleId(id)) return UNREADABLE;
+    return { state: "kept", id, name: isStyleName(name) ? name : null };
+  }
+  function createKeptStyle(storage, reviewId, pagePath2) {
+    function onStorage(run) {
+      try {
+        const held = storage();
+        if (held && reviewId !== "") run(held, KEPT_PREFIX + reviewId + ":" + pagePath2());
+      } catch {
+        return;
+      }
+    }
+    return {
+      read: () => {
+        let reading = NOTHING;
+        onStorage((held, key) => {
+          const value = held.getItem(key);
+          if (value !== null) reading = decode(value);
+        });
+        return reading;
+      },
+      write: (id, name) => {
+        onStorage((held, key) => {
+          held.setItem(key, JSON.stringify({ id, name }));
+        });
+      },
+      clear: () => {
+        onStorage((held, key) => {
+          held.removeItem(key);
+        });
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/page-styles.ts
+  var HOUSE_ATTR = "data-lahe-doc-style";
+  var PREVIEW_ATTR = "data-lahe-style-preview";
+  var FOLLOWING = 4;
+  var isPreviewLink = (link) => link.hasAttribute(PREVIEW_ATTR);
+  function laterOf2(first, second) {
+    return (first.compareDocumentPosition(second) & FOLLOWING) === 0 ? first : second;
+  }
+  function createPageStyles(doc) {
+    const links = doc.getElementsByTagName("link");
+    const styles = doc.getElementsByTagName("style");
+    const linkOf = /* @__PURE__ */ new WeakMap();
+    const sheetLinks = () => Array.from(links).filter((link) => link.rel.toLowerCase().split(/\s+/).includes("stylesheet"));
+    const previewLinks = () => sheetLinks().filter(isPreviewLink);
+    const documentLinks = () => sheetLinks().filter((link) => !isPreviewLink(link) && styleIdFromHref(link.getAttribute("href")) !== null);
+    function houseElement() {
+      const inlined = Array.from(styles).find((style) => style.hasAttribute(HOUSE_ATTR)) ?? null;
+      const linked = sheetLinks().filter((link) => !isPreviewLink(link) && isHouseSheetHref(link.getAttribute("href"))).at(-1);
+      if (inlined && linked) return laterOf2(inlined, linked);
+      return linked ?? inlined;
+    }
+    function documentStyle() {
+      const last = documentLinks().at(-1);
+      return (last ? styleIdFromHref(last.getAttribute("href")) : null) ?? RESERVED_ID;
+    }
+    function setDocumentLinksDisabled(disabled) {
+      for (const link of documentLinks()) link.disabled = disabled;
+    }
+    function dropPreviewLinks(keep) {
+      for (const link of previewLinks()) if (link !== keep) link.remove();
+    }
+    function load(id, answered) {
+      const link = doc.createElement("link");
+      markChrome(link);
+      link.setAttribute(PREVIEW_ATTR, id);
+      link.rel = "stylesheet";
+      link.href = "./.lahe-styles/" + id + "/style.css";
+      let dropped = false;
+      const sheet = {
+        id,
+        drop: () => {
+          dropped = true;
+          link.remove();
+        }
+      };
+      link.addEventListener("load", () => {
+        if (dropped) link.remove();
+        else answered(true);
+      });
+      link.addEventListener("error", () => {
+        link.remove();
+        if (!dropped) answered(false);
+      });
+      let after = houseElement();
+      for (const other of [...documentLinks(), ...previewLinks()]) if (after) after = laterOf2(after, other);
+      after?.after(link);
+      linkOf.set(sheet, link);
+      return sheet;
+    }
+    return {
+      usesHouseStyle: () => houseElement() !== null,
+      documentStyle,
+      load,
+      show: (sheet) => {
+        setDocumentLinksDisabled(true);
+        dropPreviewLinks(sheet ? linkOf.get(sheet) ?? null : null);
+      },
+      showDocument: () => {
+        dropPreviewLinks(null);
+        setDocumentLinksDisabled(false);
+      },
+      fontsReady: async () => {
+        try {
+          await doc.fonts.ready;
+        } catch {
+          return;
+        }
+      },
+      marks: () => ({
+        previewLinks: previewLinks().length,
+        disabledDocumentLinks: documentLinks().filter((link) => link.disabled).length
+      })
+    };
+  }
+
+  // src/browser/review-layer/rail/reading-position.ts
+  var FINE_BLOCKS = "tr,li,p,h1,h2,h3,h4,h5,h6,dt,dd,pre,blockquote,figcaption,figure,img";
+  var PROBE_YS = [2, 12, 24, 40, 64, 96, 140, 200];
+  var PROBE_XS = [0.25, 0.4, 0.15];
+  function createReadingPositions(win, blocks) {
+    const doc = win.document;
+    function isPinned(el) {
+      for (let node = el; node && node !== doc.body; node = node.parentElement) {
+        const { position } = win.getComputedStyle(node);
+        if (position === "sticky" || position === "fixed") return true;
+      }
+      return false;
+    }
+    function anchorAt(el) {
+      if (!el || isInsideOverlay(el)) return null;
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return null;
+      if (rect.bottom <= 0 || rect.top >= win.innerHeight || isPinned(el)) return null;
+      return { el, offset: rect.top };
+    }
+    function probeTop() {
+      for (const y of PROBE_YS) {
+        for (const x of PROBE_XS) {
+          for (const hit of doc.elementsFromPoint(Math.round(win.innerWidth * x), y)) {
+            const anchor = anchorAt(hit.closest(FINE_BLOCKS));
+            if (anchor) return anchor;
+          }
+        }
+      }
+      return null;
+    }
+    return {
+      capture: () => {
+        const probed = probeTop();
+        if (probed) return probed;
+        for (const block of blocks()) {
+          const anchor = anchorAt(block);
+          if (anchor) return anchor;
+        }
+        return null;
+      },
+      restore: (position) => {
+        if (!position?.el.isConnected) return;
+        const delta = position.el.getBoundingClientRect().top - position.offset;
+        if (!Number.isFinite(delta) || Math.abs(delta) < 1) return;
+        win.scrollTo({ left: win.scrollX, top: Math.max(0, Math.round(win.scrollY + delta)), behavior: "instant" });
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/style-preview.ts
+  var SUPERSEDED = { ok: false, superseded: true };
+  var NOT_AVAILABLE = { ok: false, reason: "not-available" };
+  var nameOrNull = (name) => isStyleName(name) ? name : null;
+  function createStylePreview(ports) {
+    const { page, positions, kept } = ports;
+    let latest = 0;
+    let settled = 0;
+    let picked = null;
+    let onScreen = null;
+    let loading = null;
+    let removed = null;
+    const settledListeners = [];
+    const changeListeners = [];
+    function tell(listeners) {
+      for (const listener of listeners) {
+        try {
+          listener();
+        } catch {
+          continue;
+        }
+      }
+    }
+    const shown = () => picked?.id ?? page.documentStyle();
+    function cancelLoading() {
+      const was = loading;
+      if (!was) return;
+      loading = null;
+      was.sheet.drop();
+      was.resolve(SUPERSEDED);
+    }
+    async function settle(mine, position) {
+      await page.fontsReady();
+      if (mine !== latest) return SUPERSEDED;
+      settled = mine;
+      positions.restore(position);
+      const result = { ok: true, shown: shown(), documentId: page.documentStyle(), previewing: picked !== null };
+      tell(settledListeners);
+      tell(changeListeners);
+      return result;
+    }
+    function clear(position) {
+      cancelLoading();
+      latest += 1;
+      page.showDocument();
+      onScreen = null;
+      picked = null;
+      kept.clear();
+      return settle(latest, position);
+    }
+    function back() {
+      removed = null;
+      return clear(positions.capture());
+    }
+    async function failed(mine, id, position) {
+      if (mine !== latest) return SUPERSEDED;
+      if (onScreen) {
+        picked = onScreen;
+        kept.write(onScreen.id, onScreen.name);
+        settled = mine;
+        tell(changeListeners);
+        return { ok: false, failed: id };
+      }
+      removed = { id, name: nameOrNull(ports.nameOf(id)) };
+      await clear(position);
+      return { ok: false, removed: id };
+    }
+    function preview(id, how = {}) {
+      if (!page.usesHouseStyle() || !isStyleId(id)) return Promise.resolve(NOT_AVAILABLE);
+      if (id === page.documentStyle()) return back();
+      const position = how.keepPosition === false ? null : positions.capture();
+      cancelLoading();
+      latest += 1;
+      const mine = latest;
+      const pick = { id, name: nameOrNull(how.name) };
+      removed = null;
+      picked = pick;
+      kept.write(id, pick.name);
+      if (id === RESERVED_ID) {
+        page.show(null);
+        onScreen = { id, name: nameOrNull(RESERVED_NAME) };
+        tell(changeListeners);
+        return settle(mine, position);
+      }
+      const result = new Promise((resolve) => {
+        const sheet = page.load(id, (loaded) => {
+          if (loading?.sheet !== sheet) return;
+          loading = null;
+          if (loaded) {
+            page.show(sheet);
+            onScreen = pick;
+            resolve(settle(mine, position));
+          } else {
+            sheet.drop();
+            resolve(failed(mine, id, position));
+          }
+        });
+        loading = { sheet, resolve };
+      });
+      tell(changeListeners);
+      return result;
+    }
+    return {
+      usesHouseStyle: () => page.usesHouseStyle(),
+      documentStyle: () => page.documentStyle(),
+      shown,
+      isPreviewing: () => picked !== null,
+      previewName: () => picked?.name ?? null,
+      removed: () => removed,
+      preview,
+      back,
+      restore: () => {
+        if (!page.usesHouseStyle()) return { landed: null };
+        const reading = kept.read();
+        if (reading.state !== "kept" || reading.id === page.documentStyle()) {
+          if (reading.state !== "none") kept.clear();
+          return { landed: null };
+        }
+        return { landed: preview(reading.id, { keepPosition: false, name: reading.name }) };
+      },
+      dropMissing: (name) => {
+        if (!picked || picked.id === RESERVED_ID) return;
+        removed = { id: picked.id, name: nameOrNull(name) };
+        void clear(positions.capture());
+      },
+      dismissRemoved: () => {
+        removed = null;
+        tell(changeListeners);
+      },
+      onSettled: (listener) => {
+        settledListeners.push(listener);
+      },
+      onChange: (listener) => {
+        changeListeners.push(listener);
+      },
+      info: () => {
+        const reading = kept.read();
+        return {
+          usesHouseStyle: page.usesHouseStyle(),
+          documentId: page.documentStyle(),
+          shown: shown(),
+          previewing: picked !== null,
+          settled: settled === latest,
+          stored: reading.state === "kept" ? reading.id : null,
+          removed,
+          ...page.marks()
+        };
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/style-switch.ts
+  function createStyleSwitch(options) {
+    const { document: doc, window: win, reviewId, pagePath: pagePath2, blocks, nameOf } = options;
+    const preview = createStylePreview({
+      page: createPageStyles(doc),
+      positions: createReadingPositions(win, () => blocks().map((block) => block.el)),
+      kept: createKeptStyle(() => win.localStorage, reviewId, pagePath2),
+      nameOf
+    });
+    const fetchList = createStyleList({
+      baseAddress: () => doc.baseURI,
+      fetch: (address, request) => win.fetch(address, request)
+    });
+    return { ...preview, fetchList };
+  }
+
+  // src/browser/review-layer/rail/style-panel.ts
+  var style_panel_exports = {};
+  __export(style_panel_exports, {
+    WORDS: () => WORDS,
+    panelView: () => panelView
+  });
+  var WORDS = {
+    TITLE: "Document style",
+    IN_DOCUMENT: "in the document",
+    BACK: "Back to the document's style",
+    CLOSE: "Close",
+    ADD_COMMAND: "lahe style add <folder>",
+    MORE_URL: "https://www.stclair.ai/lahe-styles.html",
+    MORE: "Get more styles",
+    previewing: (name, documentName) => "Previewing " + name + ". The document uses " + documentName + ".",
+    indicator: (name) => "Previewing " + name,
+    uses: (documentName) => "The document uses " + documentName + ".",
+    ask: (name) => "Ask the agent to use " + name,
+    waiting: (name) => "Sent to the agent. Waiting for it to add " + name + " to this page.",
+    waitingBack: (name) => "Sent to the agent. Waiting for it to return this page to " + name + ".",
+    removed: (name) => name + " is no longer installed, so the page is back to its own style."
+  };
+  function panelView(state) {
+    const { documentId, list, listLoaded, knownNames } = state;
+    const installed = new Map(list.map((style) => [style.id, style]));
+    const known = (id) => Object.hasOwn(knownNames, id) ? knownNames[id] ?? null : null;
+    let shown = state.shown;
+    let removed = state.removed;
+    if (shown !== documentId && shown !== RESERVED_ID && listLoaded && !installed.has(shown)) {
+      removed ??= { id: shown, name: known(shown) };
+      shown = documentId;
+    }
+    const previewing = shown !== documentId;
+    const nameOf = (id) => id === RESERVED_ID ? RESERVED_NAME : installed.get(id)?.name ?? known(id) ?? id;
+    const documentMissing = documentId !== RESERVED_ID && listLoaded && !installed.has(documentId);
+    const own = documentMissing ? RESERVED_ID : documentId;
+    const checked = previewing ? shown : own;
+    const entries = [{ id: RESERVED_ID, name: RESERVED_NAME, description: "", palette: [...HOUSE_PALETTE] }, ...list];
+    if (checked !== RESERVED_ID && !installed.has(checked)) {
+      entries.push({ id: checked, name: nameOf(checked), description: "", palette: [] });
+    }
+    const rows = entries.map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      description: entry.description,
+      palette: entry.palette,
+      inDocument: entry.id === documentId,
+      checked: entry.id === checked
+    }));
+    const waiting = previewing && state.waiting;
+    function statusLine() {
+      if (waiting) return shown === RESERVED_ID ? WORDS.waitingBack(RESERVED_NAME) : WORDS.waiting(nameOf(shown));
+      if (previewing) return WORDS.previewing(nameOf(shown), nameOf(documentId));
+      return documentMissing ? "" : WORDS.uses(nameOf(documentId));
+    }
+    const status = statusLine();
+    const notes = [];
+    let removedText = null;
+    if (removed) {
+      const name = removed.name ?? installed.get(removed.id)?.name ?? known(removed.id);
+      removedText = WORDS.removed(name ?? removed.id);
+      notes.push(name ? [{ text: removedText }] : [{ code: removed.id }, { text: removedText.slice(removed.id.length) }]);
+    }
+    if (documentMissing && !previewing) {
+      notes.push([
+        { text: "This document asks for " },
+        { code: documentId },
+        { text: ", which is not installed here. Showing " + RESERVED_NAME + "." }
+      ]);
+    }
+    if (listLoaded && list.length === 0) {
+      notes.push([
+        { link: WORDS.MORE_URL, text: WORDS.MORE },
+        { text: ". Add one with " },
+        { kbd: WORDS.ADD_COMMAND },
+        { text: ", or ask your agent to." }
+      ]);
+    }
+    function mark() {
+      if (waiting) return { state: "waiting", text: status };
+      if (previewing) {
+        const named = listLoaded || shown === RESERVED_ID || installed.has(shown) || known(shown) !== null;
+        return { state: "preview", text: named ? WORDS.indicator(nameOf(shown)) : null };
+      }
+      return removedText === null ? null : { state: "removed", text: removedText };
+    }
+    const askId = previewing && !waiting ? shown : null;
+    return {
+      status,
+      indicator: mark(),
+      ask: askId === null ? null : WORDS.ask(nameOf(askId)),
+      askId,
+      back: previewing,
+      rows,
+      notes
+    };
+  }
+
+  // src/browser/review-layer/rail/style-request.ts
+  var style_request_exports = {};
+  __export(style_request_exports, {
+    isWaiting: () => isWaiting,
+    noteWords: () => noteWords
+  });
+  var MARKER = /lahe-style:[ \t]*([a-z0-9][a-z0-9-]*)/;
+  function noteWords(id, name) {
+    if (id === RESERVED_ID) return "Use the " + RESERVED_NAME + " for this page (lahe-style: " + RESERVED_ID + ").";
+    if (!isStyleId(id) || !isStyleName(name)) return null;
+    return "Use the " + name + " style for this page (lahe-style: " + id + ").";
+  }
+  function isWaiting(items, id) {
+    return items.some(
+      (item) => item.kind === KIND.NOTE && isUnansweredReady(item) && MARKER.exec(item.note ?? "")?.[1] === id
+    );
+  }
+
+  // lahe-register:src/browser/review-layer/rail/style-switch.ts
+  var converted19 = Object.assign({}, style_switch_exports, style_panel_exports, style_request_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.styleSwitch = converted19;
+
+  // lahe-entry.js
   var import_overlay = __toESM(require_overlay());
   var import_tab_active = __toESM(require_tab_active());
   var import_tab_done = __toESM(require_tab_done());
@@ -34231,12 +33903,12 @@
   // src/browser/review-layer/rail/conflict-toast.ts
   var conflict_toast_exports = {};
   __export(conflict_toast_exports, {
-    SEEN_PREFIX: () => SEEN_PREFIX,
+    SEEN_PREFIX: () => SEEN_PREFIX2,
     bodyFor: () => bodyFor,
     createConflictToasts: () => createConflictToasts,
     titleFor: () => titleFor
   });
-  var SEEN_PREFIX = "lahe:conflict-notices:";
+  var SEEN_PREFIX2 = "lahe:conflict-notices:";
   var SEEN_MAX = 50;
   var LABEL = "Conflict";
   var TITLE_ONE = "Your edit clashed with a change to the page";
@@ -34254,7 +33926,7 @@
   function recordIdOf(key) {
     return key.slice(0, key.lastIndexOf(":"));
   }
-  function stringsIn(value) {
+  function stringsIn2(value) {
     return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
   }
   function parseNotices(text) {
@@ -34266,8 +33938,8 @@
     }
     if (typeof parsed !== "object" || parsed === null) return { raised: [], dealt: [] };
     return {
-      raised: "raised" in parsed ? stringsIn(parsed.raised) : [],
-      dealt: "dealt" in parsed ? stringsIn(parsed.dealt) : []
+      raised: "raised" in parsed ? stringsIn2(parsed.raised) : [],
+      dealt: "dealt" in parsed ? stringsIn2(parsed.dealt) : []
     };
   }
   function union(first, second) {
@@ -34275,7 +33947,7 @@
   }
   function createConflictToasts(options) {
     const { rail, storage } = options;
-    const storageKey = SEEN_PREFIX + options.reviewId;
+    const storageKey = SEEN_PREFIX2 + options.reviewId;
     let memory = { raised: [], dealt: [] };
     let standing = null;
     let lastOpen = [];
@@ -34399,9 +34071,9 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/conflict-toast.ts
-  var converted18 = Object.assign({}, conflict_toast_exports);
+  var converted20 = Object.assign({}, conflict_toast_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.conflictToast = converted18;
+  globalThis.LAHE.conflictToast = converted20;
 
   // src/browser/review-layer/review/export.ts
   var export_exports = {};
@@ -34437,7 +34109,7 @@
   function canMakeUrls(urls) {
     return (typeof urls === "object" || typeof urls === "function") && urls !== null && "createObjectURL" in urls && typeof urls.createObjectURL === "function";
   }
-  function messageOf(error) {
+  function messageOf2(error) {
     if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
       if (error.message !== "") return error.message;
     }
@@ -34472,16 +34144,8 @@
     const mark = input.scope === SCOPE.SLICE ? SLICE_FILE_MARK : "";
     return FILE_PREFIX + titlePart(input.title ?? "") + id + label + "-" + stamp(input.at ?? /* @__PURE__ */ new Date()) + mark + FILE_SUFFIX;
   }
-  function isRecord(value) {
-    try {
-      validateItem(value);
-      return true;
-    } catch {
-      return false;
-    }
-  }
   function isRecordList(value) {
-    return Array.isArray(value) && value.length > 0 && value.every(isRecord);
+    return Array.isArray(value) && value.length > 0 && value.every(isValidItem);
   }
   function recordsFromBody(body) {
     if (typeof body !== "object" || body === null) return null;
@@ -34586,7 +34250,7 @@
         return { reachable: false, via: "helper", reason, status, body };
       } catch (error) {
         disarm();
-        const reason = controller.signal.aborted ? "the helper did not answer in time" : messageOf(error);
+        const reason = controller.signal.aborted ? "the helper did not answer in time" : messageOf2(error);
         return { reachable: false, via: "helper", reason, status: null, body: null };
       }
     }
@@ -34611,7 +34275,7 @@
       else throw new Error("export: there is no page here to download from");
     }
     function raise(code, error) {
-      const message = messageOf(error);
+      const message = messageOf2(error);
       options.rail?.failures.add(failure(code, message));
       return message;
     }
@@ -34688,10 +34352,10 @@
   }
 
   // lahe-register:src/browser/review-layer/review/export.ts
-  var converted19 = Object.assign({}, export_exports);
+  var converted21 = Object.assign({}, export_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.exporter = converted19;
-  globalThis.LAHE.export = converted19;
+  globalThis.LAHE.exporter = converted21;
+  globalThis.LAHE.export = converted21;
 
   // lahe-entry.js
   var import_sync = __toESM(require_sync());
@@ -34932,9 +34596,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/choices.ts
-  var converted20 = Object.assign({}, choices_exports);
+  var converted22 = Object.assign({}, choices_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.choices = converted20;
+  globalThis.LAHE.choices = converted22;
 
   // lahe-entry.js
   var import_comments = __toESM(require_comments());

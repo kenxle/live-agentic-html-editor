@@ -81,8 +81,10 @@ at a time, and each `read()` finishes what is left under the same budget.
   keystroke in an edit and in a comment box (cards repainted, Done refreshes),
   the rail-wide repaints per commit, and the long tasks in each, plus the
   load. It also resolves every stored reference inside one reading and counts
-  the attributes read: at most twelve for each element of the page. A new hot
-  path gets a case here.
+  the attributes read: at most twelve for each element of the page. And it pins
+  that a comment keystroke with no style preview runs no stylesheet selector,
+  reads no delivery marks and writes only its one record and the outbox. A new
+  hot path gets a case here.
 - **Count work, not just milliseconds.** A count does not flake on a busy
   machine, and it names what grew. Timing checks stay as a backstop for work
   nobody thought to count.

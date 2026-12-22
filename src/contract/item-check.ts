@@ -73,3 +73,12 @@ export function validateItem(value: unknown): asserts value is Item {
   if (choice !== null) problems.push(choice.reason);
   if (problems.length > 0) throw new Error("invalid item " + String(value[FIELD.ID]) + ": " + problems.join("; "));
 }
+
+export function isValidItem(value: unknown): value is Item {
+  try {
+    validateItem(value);
+    return true;
+  } catch {
+    return false;
+  }
+}

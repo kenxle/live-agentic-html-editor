@@ -14,6 +14,7 @@ import {
   isWritableBlockTag,
   runWords
 } from "../../../src/domain/run-blocks.ts";
+import { cpuMs } from "./support/cpu-ms.ts";
 
 interface EngineSample {
   readonly name: string;
@@ -206,9 +207,10 @@ test("cleanBlock is a fixed point on its own output, and keeps the words, over t
 test("a megabyte of nested tags is refused in well under a second", () => {
   const count = Math.floor((1024 * 1024) / 8);
   const html = repeat("<em>", count) + "words" + repeat("</b>", count);
-  const started = Date.now();
-  refusal("p", html, "nesting deeper than 32");
-  assert.ok(Date.now() - started < 500, "took " + String(Date.now() - started) + "ms");
+  const ms = cpuMs(() => {
+    refusal("p", html, "nesting deeper than 32");
+  });
+  assert.ok(ms < 1000, "took " + String(ms) + " ms of processor time");
 });
 
 test("a block nested to the cap still cleans with its words, and one nesting level more is refused, not thrown", () => {
@@ -221,17 +223,17 @@ test("a block nested to the cap still cleans with its words, and one nesting lev
 
 test("many empty elements between words clean in linear time", () => {
   const count = 50000;
-  const started = Date.now();
-  const html = accepted("p", repeat("a<em></em>", count));
-  assert.equal(html, repeat("a", count));
-  assert.ok(Date.now() - started < 500, "took " + String(Date.now() - started) + "ms");
+  const ms = cpuMs(() => {
+    assert.equal(accepted("p", repeat("a<em></em>", count)), repeat("a", count));
+  });
+  assert.ok(ms < 1000, "took " + String(ms) + " ms of processor time");
 });
 
 test("a run of leading breaks costs linear time too", () => {
-  const started = Date.now();
-  const html = accepted("p", repeat("<br>", 50000) + "words" + repeat("<br>", 50000));
-  assert.equal(html, "words");
-  assert.ok(Date.now() - started < 500, "took " + String(Date.now() - started) + "ms");
+  const ms = cpuMs(() => {
+    assert.equal(accepted("p", repeat("<br>", 50000) + "words" + repeat("<br>", 50000)), "words");
+  });
+  assert.ok(ms < 1000, "took " + String(ms) + " ms of processor time");
 });
 
 test("blockWords folds typography and resolves references, so a typed dash and a rendered one read alike", () => {

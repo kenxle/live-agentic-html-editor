@@ -299,8 +299,8 @@
       box.input.value = box.input.value + args.character;
       box.input.dispatchEvent(new Event("input", { bubbles: true }));
       // The item's own key: one key per item since spec 20260922.01.
-      var raw = localStorage.getItem(LAHE.store.ITEM_PREFIX + reviewId + ":" + args.id);
-      var outbox = localStorage.getItem(LAHE.store.OUTBOX_PREFIX + reviewId);
+      var raw = localStorage.getItem("lahe.item.v2:" + reviewId + ":" + args.id);
+      var outbox = localStorage.getItem("lahe.outbox.v1:" + reviewId);
       return {
         raw: raw,
         durable: raw !== null && raw.indexOf(box.input.value) !== -1,

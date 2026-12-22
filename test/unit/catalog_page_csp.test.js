@@ -48,8 +48,8 @@ test("the Library page has its own tab icon: an inline SVG the content policy's 
   const html = catalogPage.renderPage("tok_test");
   const m = /<link rel="icon" href="(data:image\/svg\+xml,[^"]+)">/.exec(html);
   assert.ok(m, "the page head carries an icon link");
-  assert.equal(html.indexOf(tabIcon.LIBRARY_LINK) !== -1, true, "the Library's own icon, spelled in tab_icon.js");
-  assert.notEqual(tabIcon.LIBRARY_LINK, tabIcon.LINK, "not the reviewed-page fallback: a different drawing");
+  assert.equal(html.indexOf(tabIcon.LIBRARY_LINK) !== -1, true, "the Library's own icon, spelled in tab-icon.ts");
+  assert.notEqual(tabIcon.LIBRARY_LINK, tabIcon.TAB_ICON_LINK, "not the reviewed-page fallback: a different drawing");
   const csp = catalogPage.securityHeaders()["Content-Security-Policy"];
   assert.match(csp, /img-src 'self' data:/);
   assert.ok(html.indexOf(m[0]) < html.indexOf("</head>"));

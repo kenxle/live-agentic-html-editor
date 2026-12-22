@@ -97,6 +97,18 @@ test("V23: the app's login item restarts it only on a crash, so Hide (a clean ex
   assert.match(helper.contents, /<key>KeepAlive<\/key>\s*<true\/>/);
 });
 
+test("an icon installed before the process type was written is still this folder's, and another folder's is not", (t) => {
+  const w = world(t);
+  const spec = { home: w.home, uid: 501, label: LABEL, stateDir: w.dir };
+  const item = menubar.describeApp(spec);
+  const earlier = item.contents.replace(/ {2}<key>ProcessType<\/key>\n.*\n/, "");
+  assert.notEqual(earlier, item.contents);
+  fs.mkdirSync(path.dirname(item.path), { recursive: true });
+  fs.writeFileSync(item.path, earlier);
+  assert.equal(menubar.ownsItem(item), true);
+  assert.equal(menubar.ownsItem(menubar.describeApp(Object.assign({}, spec, { stateDir: w.dir + "-copy" }))), false);
+});
+
 test("V21: the build copies the fixed file list into a fresh folder in the state folder, compiles the copy with pinned flags, and leaves no build folder", async (t) => {
   const w = world(t);
   const mac = fakeMac();
