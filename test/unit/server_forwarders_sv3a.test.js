@@ -11,6 +11,13 @@ const FORWARDERS = {
     "../../src/server/http/catalog-check.ts",
     "../../src/server/http/site-check.ts",
     "../../src/server/http/proof.ts"
+  ],
+  "../../src/service/agent_sessions.js": [
+    "../../src/server/sessions/agent-sessions.ts",
+    "../../src/server/sessions/session-names.ts",
+    "../../src/server/sessions/monitor-files.ts",
+    "../../src/server/sessions/liveness.ts",
+    "../../src/server/sessions/command-block.ts"
   ]
 };
 

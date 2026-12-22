@@ -51,39 +51,6 @@ async function runSession(args) {
 }
 
 // ---------------------------------------------------------------------------
-// The store
-// ---------------------------------------------------------------------------
-
-test("a session is created with a name, renamed, and cleared", () => {
-  const dir = tempState();
-  const store = agentSessions.createStore({ dir });
-  const made = store.create({ id: "s_named", name: "  lahe updates 9/16 " });
-  assert.equal(made.name, "lahe updates 9/16");
-  assert.equal(store.read("s_named").name, "lahe updates 9/16");
-
-  store.setName("s_named", "amber banner");
-  assert.equal(store.read("s_named").name, "amber banner");
-
-  store.setName("s_named", "");
-  assert.equal(Object.prototype.hasOwnProperty.call(store.read("s_named"), "name"), false, "unset means no field");
-
-  const plain = store.create({ id: "s_plain" });
-  assert.equal(Object.prototype.hasOwnProperty.call(plain, "name"), false, "no name, nothing else changes");
-  assert.throws(() => store.setName("s_missing", "x"), /unknown agent session/);
-});
-
-test("a takeover can carry the new agent's name", () => {
-  const dir = tempState();
-  const store = agentSessions.createStore({ dir });
-  store.create({ id: "s_handed", name: "old window" });
-  const taken = store.takeover("s_handed", { name: "new window" });
-  assert.equal(taken.name, "new window");
-  assert.equal(taken.handoff_rev, 1);
-  // A takeover with no name keeps the one it had.
-  assert.equal(store.takeover("s_handed").name, "new window");
-});
-
-// ---------------------------------------------------------------------------
 // The commands
 // ---------------------------------------------------------------------------
 

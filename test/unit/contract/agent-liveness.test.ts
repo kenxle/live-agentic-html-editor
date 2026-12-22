@@ -57,7 +57,7 @@ test("the hover text is exactly these sentences", () => {
     helper_down: "The helper is not answering right now, so your work is being kept in this browser until it is.",
     agent_connected: "An agent has this review open.",
     agent_absent: "No agent has this review open.",
-    agent_unknown: "Whether an agent has this review open cannot be checked on this computer.",
+    agent_unknown: "Lahe cannot tell whether an agent has this review open.",
     agent_named: "The agent on this review is named {name}.",
     replied: "The agent last replied {reply} ago.",
     never_replied: "The agent has not replied on this review yet.",
