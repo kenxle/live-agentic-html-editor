@@ -784,7 +784,7 @@
 
     // The acknowledged side-table: itemId -> the rev the helper has confirmed.
     // Kept apart from the items so the ack is never serialized as content. merge
-    // reads it via the transient decoration in mergeWithHelper (finding 10).
+    // reads it through the predicate mergeWithHelper hands it (finding 10).
     function ackedKey(reviewId) {
       return ACKED_PREFIX + reviewId;
     }
@@ -901,26 +901,14 @@
     // written back synchronously, so a reload after a merge shows the merged
     // truth rather than re-running the merge from stale halves.
     function mergeWithHelper(reviewId, helperItems) {
-      // Decorate the browser items with a TRANSIENT acknowledged flag from the
-      // side-table, so merge.js can reach SAME_REV_ACKED (finding 10), then strip
-      // the flag from the results so nothing durable ever carries it.
+      // The merge asks which browser copies the helper has confirmed at their
+      // current revision (finding 10); the side-table answers.
       var acked = readAcked(reviewId);
-      var local = readAll(reviewId).map(function (item) {
-        if (acked[item[record.FIELD.ID]] === item[record.FIELD.REV]) {
-          return Object.assign({}, item, { acknowledged: true });
-        }
-        return item;
+      var got = merge.mergeLists(readAll(reviewId), helperItems || [], function (item) {
+        return acked[item[record.FIELD.ID]] === item[record.FIELD.REV];
       });
-      var got = merge.mergeLists(local, helperItems || []);
-      var cleaned = got.items.map(function (item) {
-        if (item && item.acknowledged !== undefined) {
-          item = Object.assign({}, item);
-          delete item.acknowledged;
-        }
-        return item;
-      });
-      writeAll(reviewId, cleaned);
-      return { items: cleaned, reasons: got.reasons };
+      writeAll(reviewId, got.items);
+      return { items: got.items, reasons: got.reasons };
     }
 
     /**
@@ -957,7 +945,9 @@
         return true;
       });
       if (!incoming.length) return [];
-      var got = merge.mergeLists([], incoming);
+      var got = merge.mergeLists([], incoming, function () {
+        return false;
+      });
       got.items.forEach(function (item) {
         write(reviewId, item);
         markAcknowledged(reviewId, item[record.FIELD.ID], item[record.FIELD.REV]);

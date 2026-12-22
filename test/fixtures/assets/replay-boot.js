@@ -79,10 +79,48 @@
   // The records
   // ---------------------------------------------------------------------------
 
-  var fixtures = LAHE.record_fixtures.createFixtures({
-    seed: "2c-browser",
-    page: { origin: location.origin, path: location.pathname, title: document.title, seq: 1 }
-  });
+  // The record fixtures are not in the bundle, so this page builds the records it
+  // needs from the record shape itself, with the same ids and the same words.
+  var FIXED_AT = "2026-08-12T00:00:00.000Z";
+  var made = 0;
+
+  function builtOn(kind, fields) {
+    made += 1;
+    return record.newItem(
+      Object.assign(
+        {
+          id: "itm_2c-browser_" + kind + "_" + made,
+          state: record.STATE.READY,
+          created_at: FIXED_AT,
+          updated_at: FIXED_AT,
+          page_origin: location.origin,
+          page_path: location.pathname,
+          page_title: document.title,
+          page_seq: 1,
+          source_hint: null,
+          region: Object.assign(record.emptyRegion(), { ref: { id: "ref_" + kind, probe: null }, label: "Fixture region" })
+        },
+        fields,
+        { kind: kind }
+      )
+    );
+  }
+
+  var fixtures = {
+    edit: function (fields) {
+      return builtOn(record.KIND.EDIT, Object.assign({ change: "every -> each" }, fields));
+    },
+    editRewordedTwice: function (fields) {
+      var once = record.bumpRev(fixtures.edit(fields), { after: "The trainer writes a plan each week." });
+      return record.bumpRev(once, { after: "The trainer writes one plan a week." });
+    },
+    formatOnly: function (fields) {
+      return builtOn(record.KIND.FORMAT_ONLY, Object.assign({ change: "emphasized 'matters'" }, fields));
+    },
+    deletion: function (fields) {
+      return builtOn(record.KIND.DELETE, Object.assign({ after: null, change: "deleted the paragraph" }, fields));
+    }
+  };
 
   var items = [];
   var byRegion = Object.create(null);

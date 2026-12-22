@@ -40,6 +40,7 @@ read-when: Changing how the library coexists with the page's own controls and re
 const { test: base, expect, pollPage } = require("../helpers");
 const { startAppServer } = require("../fixtures/app/server");
 const { withLayer } = require("./support/with_layer");
+const { createFixtures } = require("../../src/shared/record_fixtures.js");
 
 const REVIEW = "living-review";
 const TOKEN = "living-token";
@@ -86,13 +87,12 @@ async function commentOnSelection(page, selector, text) {
 
 /** An outstanding edit, minted by the kernel's fixture generator. */
 async function outstandingEdit(page) {
-  return page.evaluate(function () {
-    const fixtures = window.LAHE.record_fixtures.createFixtures({ page: window.__lahe.page() });
-    const item = fixtures.edit({});
+  const made = createFixtures({ page: await page.evaluate(() => window.__lahe.page()) }).edit({});
+  return page.evaluate(function (item) {
     window.__lahe.store().write(window.__lahe.review, item);
     window.__lahe.merge();
     return item;
-  });
+  }, made);
 }
 
 test.describe("ranked test 4: the page's own controls keep working", () => {

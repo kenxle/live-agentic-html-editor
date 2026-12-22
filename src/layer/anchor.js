@@ -752,7 +752,7 @@
 
   // A candidate's context, cut to the same reach the stored context has.
   //
-  // The comparison itself is uniqueness.contextMatches, which is normalized and
+  // The comparison itself is the context match inside uniqueness.selectUnique, which is normalized and
   // containment-tolerant in both directions, so a shorter found context (a
   // neighbour was deleted) still matches. Cutting the found context to the
   // stored context's length is what keeps the comparison ADJACENT: without it,
@@ -1299,7 +1299,7 @@
     var kids = elementChildren(node);
     for (var i = 0; i < kids.length; i += 1) {
       if (isSkipped(kids[i])) continue;
-      if (attrOf(kids[i], regions.AUTHOR_ATTR) === value) out.push(kids[i]);
+      if (attrOf(kids[i], markers.AUTHOR_REGION_ATTR) === value) out.push(kids[i]);
       findByAuthorAttr(kids[i], value, out);
     }
     return out;
@@ -1629,7 +1629,7 @@
     var ref = emptyRef();
     ref.id = "ref_" + Math.random().toString(16).slice(2, 14);
     ref.minted_at = new Date().toISOString();
-    ref.attr = attrOf(element, regions.AUTHOR_ATTR);
+    ref.attr = attrOf(element, markers.AUTHOR_REGION_ATTR);
     ref.ok = false;
     ref.failure = null;
 
@@ -1961,7 +1961,7 @@
   // is what keeps jsdom out of this repo.
   var COMMON_ATTRS = [
     "id", "class", "src", "srcset", "alt", "href", "title", "value", "type",
-    "name", "role", "width", "height", "aria-label", regions.AUTHOR_ATTR
+    "name", "role", "width", "height", "aria-label", markers.AUTHOR_REGION_ATTR
   ];
 
   function attrPairsOf(node) {
@@ -2131,7 +2131,7 @@
     if (!isElement(element)) throw new TypeError("descriptorFor expects an element");
     var scope = scopeOf(root, element);
     return {
-      authorName: attrOf(element, regions.AUTHOR_ATTR),
+      authorName: attrOf(element, markers.AUTHOR_REGION_ATTR),
       id: attrOf(element, "id"),
       ariaLabel: attrOf(element, "aria-label"),
       name: contentNameOf(element),
@@ -2241,7 +2241,7 @@
     // that this file does and must not grow its own second answer to any of
     // them. Exported as readers, never as decisions: nothing here returns a
     // verdict, and the write path does not call any of it.
-    AUTHOR_ATTR: regions.AUTHOR_ATTR,
+    AUTHOR_ATTR: markers.AUTHOR_REGION_ATTR,
     attrOf: attrOf,
     scopeOf: scopeOf,
     fingerprintOf: fingerprintOf,

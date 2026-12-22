@@ -117,23 +117,27 @@ var LAYER_FILES = [
     why: "the record: its shape, the field classes, the run limits, the choice grammar and the rules every surface runs on a record, in twenty-two modules registered as one name. Needs normalize"
   },
   {
-    path: "src/shared/lifecycle.js",
-    owner: "0A-kernel",
-    why: "the four states and the actor column. Needs record"
+    path: "src/domain/lifecycle.ts",
+    owner: "TypeScript C5",
+    registers: ["lifecycle"],
+    why: "the four states, who may move an item between them, and what one reply does to one. Needs record"
   },
   {
-    path: "src/shared/merge.js",
-    owner: "0A-kernel",
+    path: "src/browser/review-layer/storage/merge.ts",
+    owner: "TypeScript C5",
+    registers: ["merge"],
     why: "D5's merge rule: browser wins on content, store wins on lifecycle per rev. Needs record"
   },
   {
-    path: "src/shared/regions.js",
-    owner: "0A-kernel",
-    why: "region label rules. Needs markers and normalize"
+    path: "src/browser/review-layer/anchoring/regions.ts",
+    owner: "TypeScript C5",
+    registers: ["regions"],
+    why: "region label rules, and the lost state a failed mint leaves. Needs normalize"
   },
   {
-    path: "src/shared/uniqueness.js",
-    owner: "0A-kernel",
+    path: "src/browser/review-layer/anchoring/uniqueness.ts",
+    owner: "TypeScript C5",
+    registers: ["uniqueness"],
     why: "D9's predicate, no tunable number. Needs normalize"
   },
   {
@@ -161,14 +165,16 @@ var LAYER_FILES = [
     why: "routes, headers, the per-review token, error shapes, the event and reply lines, the script tag and the agent commands, from seventeen modules in src/contract. Its error body takes the failure table from failures.ts"
   },
   {
-    path: "src/shared/review_format.js",
-    owner: "0A-wire, FROZEN at CP0",
-    why: "in the bundle because copy and export must produce the same text with no helper (R10). Needs record, normalize and gestures"
-  },
-  {
-    path: "src/shared/record_fixtures.js",
-    owner: "0A-kernel",
-    why: "realistic records for 2B and 2C to build against before 2A produces real ones. Needs record"
+    path: "src/domain/review-json.ts",
+    owner: "TypeScript C5",
+    registers: ["review_format"],
+    modules: [
+      "src/domain/review-json.ts",
+      "src/domain/review-text.ts",
+      "src/domain/review-bounds.ts",
+      "src/domain/review-pages.ts"
+    ],
+    why: "the review.json projection and the copy and export text, in four modules registered as one name. In the bundle because copy and export must produce the same text with no helper (R10). Needs record, normalize and gestures"
   },
 
   // --- the library ---------------------------------------------------------
@@ -441,6 +447,36 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/shared/lifecycle.js",
+    owner: "TypeScript C5",
+    why: "forwards to src/domain/lifecycle.ts, for the service and tests"
+  },
+  {
+    path: "src/shared/merge.js",
+    owner: "TypeScript C5",
+    why: "forwards to src/browser/review-layer/storage/merge.ts, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/shared/regions.js",
+    owner: "TypeScript C5",
+    why: "forwards to src/browser/review-layer/anchoring/regions.ts, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/shared/uniqueness.js",
+    owner: "TypeScript C5",
+    why: "forwards to src/browser/review-layer/anchoring/uniqueness.ts, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/shared/review_format.js",
+    owner: "TypeScript C5",
+    why: "forwards to the four src/domain/review-*.ts modules, for the service, the CLI, the layer's Node branches and tests"
+  },
+  {
+    path: "src/shared/record_fixtures.js",
+    owner: "TypeScript C5",
+    why: "forwards to test/support/data/record-fixtures.ts, for tests that are still JavaScript. Not in the bundle"
+  },
   {
     path: "src/shared/protocol.js",
     owner: "TypeScript C4",
