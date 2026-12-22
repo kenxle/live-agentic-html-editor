@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MATCH, REASON, REASON_FAILURE_CODE, selectUnique } from "../../../../../src/browser/review-layer/anchoring/uniqueness.ts";
 import type { Candidate, ContextReference } from "../../../../../src/browser/review-layer/anchoring/uniqueness.ts";
+import { callUntyped } from "../../../contract/support/untyped.ts";
 import { CASES, REFERENCE, candidatesFromBlocks } from "../../../../support/data/uniqueness-corpus.ts";
 import type { CorpusCase } from "../../../../support/data/uniqueness-corpus.ts";
 
@@ -117,6 +118,13 @@ test("an empty stored context never eliminates a rival, and a stored one does no
     "b",
     "context_eliminated_rivals"
   ]);
+});
+
+test("a stored context that is not text eliminates no rival and never throws", () => {
+  const rivals = [exact("a", "7", null), exact("b", "else", null)];
+  const got = callUntyped(selectUnique, rivals, { prefix: 7, suffix: {} });
+  assert.ok(typeof got === "object" && got !== null && "reason" in got && "survivors" in got);
+  assert.deepEqual([got.reason, got.survivors], ["ambiguous", 2]);
 });
 
 test("the predicate exposes no tunable number", () => {

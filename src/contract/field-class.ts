@@ -6,7 +6,6 @@ import type { FieldName } from "./record.ts";
 
 export const CLASS_INSTRUCTION = "instruction";
 export const CLASS_DATA = "data";
-export type FieldClass = typeof CLASS_INSTRUCTION | typeof CLASS_DATA;
 
 export const INTENT_FIELDS: readonly ["note", "change"] = ["note", "change"];
 export type IntentField = (typeof INTENT_FIELDS)[number];
@@ -56,7 +55,3 @@ export const FIELD_CLASS: {
   created_at: CLASS_DATA,
   updated_at: CLASS_DATA
 };
-
-export function fieldClass(path: string): FieldClass {
-  return INSTRUCTION_PATHS.some((instruction) => instruction === path) ? CLASS_INSTRUCTION : CLASS_DATA;
-}
