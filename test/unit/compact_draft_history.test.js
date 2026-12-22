@@ -442,7 +442,7 @@ test("a torn final line and an unreadable line are kept byte for byte", () => {
   const result = compact.compactBuffer(Buffer.from(text), REVIEW);
   const out = result.compacted.toString("utf8");
   assert.ok(out.includes("this is not json\n"));
-  assert.ok(out.endsWith("{\"event\":\"item.con"), "the torn tail is left for the helper's own repair");
+  assert.ok(out.endsWith("{\"event\":\"item.con"), "the torn tail is left as it is");
   assert.equal(compact.proveSame(Buffer.from(text), result.compacted, REVIEW).same, true);
 });
 

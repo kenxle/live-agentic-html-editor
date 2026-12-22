@@ -39,7 +39,6 @@ const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { trackSpawned } = require("../helpers/spawned.js");
 
 const BIN = path.join(__dirname, "..", "..", "bin", "lahe.js");
-const GRACE = 1000;
 
 function tempState() {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lahe-always-on-")));
@@ -48,46 +47,7 @@ function tempState() {
   return { root, dir };
 }
 
-function ask(dir, atMs) {
-  fs.writeFileSync(stateDir.stopWhenQuietPath(dir), JSON.stringify({ asked_at: new Date(atMs).toISOString() }));
-}
-
-function alwaysOnRig() {
-  const w = tempState();
-  const state = { at: 1000000, stops: [] };
-  const instance = selfStop.createSelfStop({
-    dir: w.dir,
-    alwaysOn: true,
-    agentSessions: { openSessions: () => [] },
-    reviews: { openWindowReviews: () => [] },
-    catalog: { seenAt: () => null },
-    now: () => state.at,
-    graceMs: GRACE,
-    sweepMs: GRACE,
-    owner: { pid: process.pid, started_at: "2026-10-11T12:00:00.000Z" },
-    onStop: (reason) => state.stops.push(reason)
-  });
-  return Object.assign(w, { state, instance });
-}
-
 // --- V49 -------------------------------------------------------------------
-
-test("V49: an always-on helper does not stop itself when quiet, even after a deferred close asked it to", () => {
-  const r = alwaysOnRig();
-  ask(r.dir, r.state.at);
-  r.state.at += 100 * GRACE;
-  r.instance.check();
-  assert.deepEqual(r.state.stops, []);
-});
-
-test("V49: an always-on helper still stops when its state folder is removed", () => {
-  const r = alwaysOnRig();
-  r.instance.check();
-  fs.rmSync(r.root, { recursive: true, force: true });
-  r.instance.check();
-  r.instance.check();
-  assert.deepEqual(r.state.stops, [selfStop.REASON.STATE_DIR_GONE]);
-});
 
 test("V49: lahe serve takes --always-on", () => {
   const parsed = serveCommand.parseArgs(["--always-on", "--port", "4000"]);

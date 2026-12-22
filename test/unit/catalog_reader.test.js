@@ -344,7 +344,7 @@ test("openable is yes exactly when an old page server's record covers the file, 
     const covered = staticServers
       .allRecords(installed.dir)
       .filter((entry) => entry.meta.session_id === r.session_id)
-      .some((entry) => staticServers.coveragePath(entry.meta, meta.target_path) !== null);
+      .some((entry) => staticServers.coveragePath(entry.meta, staticServers.spellingsOf(meta.target_path)) !== null);
     assert.equal(r.openable === "yes", covered, r.id + ": openable " + r.openable + ", covered " + covered);
     compared += 1;
   });

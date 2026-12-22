@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/domain/`: logic the server and the browser both run
 
-This folder holds the code that the server and the review layer both run and must agree on. It holds `elapsed.ts`, `gestures.ts`, the ten modules that replace the old normalizer (`text.ts`, `html-syntax.ts`, `formatting.ts`, `clean-markup.ts`, `embedded-value.ts`, `block-text.ts`, `comparison.ts`, `run-blocks.ts`, `run-match.ts` and `target-slug.ts`), the record's rules (from `mint.ts` to `choice-state.ts` below; the record's shape is in [contract.md](contract.md)), the readers of stored values (`values.ts`), the item states (`lifecycle.ts`), and what an agent reads (`review-bounds.ts`, `review-pages.ts`, `review-json.ts` and `review-text.ts`).
+This folder holds the code that the server and the review layer both run and must agree on. It holds `elapsed.ts`, `gestures.ts`, the nine modules that replace the old normalizer (`text.ts`, `html-syntax.ts`, `formatting.ts`, `clean-markup.ts`, `embedded-value.ts`, `block-text.ts`, `comparison.ts`, `run-blocks.ts` and `run-match.ts`), the record's rules (from `mint.ts` to `choice-state.ts` below; the record's shape is in [contract.md](contract.md)), the readers of stored values (`values.ts`), the item states (`lifecycle.ts`), and what an agent reads (`review-bounds.ts`, `review-pages.ts`, `review-json.ts` and `review-text.ts`).
 
 A file here imports only `src/contract/`, and nothing that needs Node or a DOM. The compiler enforces it: this project has neither Node's types nor the DOM's.
 
@@ -182,10 +182,6 @@ The file-name title is skipped by the walk but still counts as a block for the l
 `matchRun` decides which of a run's blocks the page already shows. A block is present whole, joined with the blocks after it in one leaf, or split over consecutive leaves; tag and markup never decide. Leaves that match nothing are skipped only before the first match, because after one the run should continue right there. The walk reads at most the run's length plus two leaves. Its result type cannot hold a missing block with leaves or a found block with none, so `runClash` reads a found block's leaves with no check.
 
 `runClash` finds a block whose words the page shows inside a leaf that also holds words the reviewer never typed (the agent added a sentence). "Joined" is exact, so this is not presence; it is not missing either, since inserting the block would show the reviewer's words twice. Replay writes nothing until the reviewer answers. Only the leaf where the missing block would sit is read, so a short block ("Notes") never clashes with a paragraph further down that uses the word. With nothing matched yet, that leaf is usually the page's own next paragraph, and a block under five words ("Next", "Yes") sits inside such a paragraph for other reasons, so it clashes only after an earlier block matched. Words match as whole words in any script: "Beta" is not inside "Betamax".
-
-## `target-slug.ts`
-
-A readable, filesystem-safe fragment of a review's file name. It is never a path component on its own: the review file writer pairs it with a hash of the canonical target, because a path component is never derived from untrusted text. Only the server uses it, so it moves into the server's folder with the review file writer.
 
 ## `mint.ts`: ids and timestamps
 

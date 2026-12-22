@@ -67,10 +67,9 @@ var LAYER_FILES = [
       "src/domain/block-text.ts",
       "src/domain/comparison.ts",
       "src/domain/run-blocks.ts",
-      "src/domain/run-match.ts",
-      "src/domain/target-slug.ts"
+      "src/domain/run-match.ts"
     ],
-    why: "the one normalizer, both comparison modes, in ten modules registered as one name. Needs markers for cleanMarkup"
+    why: "the one normalizer, both comparison modes, in nine modules registered as one name. Needs markers for cleanMarkup"
   },
   {
     path: "src/contract/failures.ts",
@@ -338,25 +337,19 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
   { path: "src/service/auth.js", owner: "1A", why: "the per-request check block, and the named refusal reason in the log" },
-  { path: "src/service/log.js", owner: "1A", why: "the events.jsonl appender" },
   { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
   { path: "src/service/agent_sessions.js", owner: "1A", why: "durable top-level agent-session routing and lifecycle, plus the monitor heartbeat and liveness rule" },
-  { path: "src/service/wake_feed.js", owner: "1A", why: "the per-session append-only wake feed a host tails" },
-  { path: "src/service/static_servers.js", owner: "1A", why: "read the records of the retired page servers: old origins, the Library, and stopping leftovers on start" },
   { path: "src/service/sites.js", owner: "stable-addresses", why: "the name registry: one name per served folder or notes page, single writer, rebuilt from its log" },
   { path: "src/service/site_index.js", owner: "stable-addresses", why: "the registry's sites by path, so no lookup walks every site" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
   { path: "src/service/review_files.js", owner: "1A", why: "every review's meta.json, read once and kept, with how a change by another process is seen" },
   { path: "src/service/real_paths.js", owner: "stable-addresses", why: "where a recorded path leads, remembered, so a page load does not resolve every review's paths" },
   { path: "src/service/page_routes.js", owner: "stable-addresses", why: "serve a site's pages from the helper: path safety, the page rule, injection, Markdown, mounts, unknown and gone pages" },
-  { path: "src/service/self_stop.js", owner: "1A", why: "the helper stops itself after a deferred last close once nothing needs it, or when its state dir is gone" },
-  { path: "src/service/addresses.js", owner: "stable-addresses lahe-names", why: "proves the port 80 forward and .lahe before either is used: the printed port and whether .lahe Hosts answer" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/service/markdown.js", owner: "1A", why: "deterministic Markdown review artifacts" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
   { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
-  { path: "src/service/review_writer.js", owner: "3A", why: "the single writer of review.json, and the path-safety rules" },
   { path: "src/service/replies.js", owner: "3A", why: "reply file discovery, byte-offset reading, folding, the conflict rule" },
   { path: "src/service/rebuild.js", owner: "3A", why: "re-renders a Markdown review's page when the source moves, so no agent has to remember to" },
   { path: "src/service/handled_check.js", owner: "3A", why: "is a handled claim true on the built page; the one thing that stops an item retiring on a claim" },
@@ -449,6 +442,36 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/service/addresses.js",
+    owner: "TypeScript SV2",
+    why: "forwards to src/server/sites/addresses.ts for the helper"
+  },
+  {
+    path: "src/service/static_servers.js",
+    owner: "TypeScript SV2",
+    why: "forwards to the static-servers and folder-pages modules of src/server/sites/"
+  },
+  {
+    path: "src/service/self_stop.js",
+    owner: "TypeScript SV2",
+    why: "forwards to the state-id and self-stop modules of src/server/system/"
+  },
+  {
+    path: "src/service/review_writer.js",
+    owner: "TypeScript SV2",
+    why: "forwards to src/server/store/review-writer.ts for the projection"
+  },
+  {
+    path: "src/service/wake_feed.js",
+    owner: "TypeScript SV2",
+    why: "forwards to src/server/sessions/wake-feed.ts for agent_sessions, routes and the commands"
+  },
+  {
+    path: "src/service/log.js",
+    owner: "TypeScript SV2",
+    why: "forwards to the helper-log and event-log modules of src/server/store/"
+  },
   {
     path: "src/layer/catalog/view_model.js",
     owner: "TypeScript B13",
@@ -567,7 +590,7 @@ var FORWARDERS = [
   {
     path: "src/shared/normalize.js",
     owner: "TypeScript C2",
-    why: "forwards to the ten modules of src/domain/ that replace it, for the service, the CLI, record, regions, uniqueness and contracts"
+    why: "forwards to the nine modules of src/domain/ that replace it, for the service, the CLI, record, regions, uniqueness and contracts"
   },
   {
     path: "src/shared/record.js",

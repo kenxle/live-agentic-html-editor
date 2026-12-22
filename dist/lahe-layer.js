@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+6a442a78bfa2
+ * version 0.4.0+e89869d57147
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+6a442a78bfa2";
+  g.LAHE.version = "0.4.0+e89869d57147";
 })();
 (() => {
   var __create = Object.create;
@@ -22379,7 +22379,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+6a442a78bfa2";
+        var VERSION = "0.4.0+e89869d57147";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -25490,27 +25490,8 @@
     return null;
   }
 
-  // src/domain/target-slug.ts
-  var target_slug_exports = {};
-  __export(target_slug_exports, {
-    SLUG_MAX: () => SLUG_MAX,
-    targetSlug: () => targetSlug
-  });
-  var SLUG_MAX = 40;
-  var FALLBACK = "target";
-  function trimDashes(text) {
-    return text.replace(/^-+|-+$/g, "");
-  }
-  function targetSlug(canonical2) {
-    const query = canonical2.indexOf("?");
-    const path = query === -1 ? canonical2 : canonical2.slice(0, query);
-    const tail = path.split("/").filter((segment) => segment !== "").pop();
-    const slug = trimDashes(trimDashes((tail ?? FALLBACK).toLowerCase().replace(/[^a-z0-9]+/g, "-")).slice(0, SLUG_MAX));
-    return slug === "" ? FALLBACK : slug;
-  }
-
   // lahe-register:src/domain/text.ts
-  var converted2 = Object.assign({}, text_exports, html_syntax_exports, formatting_exports, clean_markup_exports, embedded_value_exports, block_text_exports, comparison_exports, run_blocks_exports, run_match_exports, target_slug_exports);
+  var converted2 = Object.assign({}, text_exports, html_syntax_exports, formatting_exports, clean_markup_exports, embedded_value_exports, block_text_exports, comparison_exports, run_blocks_exports, run_match_exports);
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.normalize = converted2;
 

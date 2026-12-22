@@ -1,15 +1,8 @@
 // read-when: Changing how the helper proves a page address works before using it (src/service/addresses.js), or when its tests fail.
 
-// The helper proves each address option works before it is used
-// (src/service/addresses.js).
-//
-//   V55  The name server starts only when install.json records the resolver.
-//   V57  `.lahe` counts as working only once our own name server saw a fresh
-//        random query that the test sent through "the system resolver".
-//   V58  Another program answering `.lahe` fails that proof.
-//   V76  Addresses print with the pages port until the helper sees its own
-//        random request arrive through the forward, and again once the forward
-//        is gone.
+// The helper proves each address option works before it is used. These run a
+// whole helper in this process; the checks' own rules are tested in
+// test/unit/server/sites/addresses.test.ts.
 //
 // The system resolver is a stub the test passes in, and "port 80" is a free
 // port with a small TCP relay standing in for the pf forward. Nothing here
@@ -24,8 +17,6 @@ const dgram = require("node:dgram");
 const http = require("node:http");
 const net = require("node:net");
 
-const addressesModule = require("../../src/service/addresses.js");
-const nameServer = require("../../src/service/name_server.js");
 const { freePort } = require("../helpers/free_port.js");
 
 function freeUdpPort() {
@@ -66,13 +57,6 @@ function installed(extra) {
   return Object.assign({ system: "macos", label: "lahe-test", port: 1, lahe_names: false, port_80: false }, extra || {});
 }
 
-async function pagesServer(t) {
-  const server = http.createServer((req, res) => { res.writeHead(404); res.end(); });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
-  return server;
-}
-
 /** A TCP relay from a free port to the pages port: the pf forward, played by the test. */
 async function relay(t, toPort) {
   const sockets = new Set();
@@ -93,178 +77,6 @@ async function relay(t, toPort) {
   t.after(close);
   return { port: server.address().port, close };
 }
-
-// --- V55 -------------------------------------------------------------------
-
-test("V55: with no resolver recorded, no name server starts and .lahe is off", async (t) => {
-  const udp = await freeUdpPort();
-  const a = addressesModule.createAddresses({ installed: installed({ name_server_port: udp }), pagesPort: 1483, pagesServers: [] });
-  t.after(() => a.close());
-  await a.start();
-  assert.equal(a.nameServerPort(), null);
-  assert.deepEqual(a.report().lahe_names, { on: false, verified: false, reason: "not set up" });
-
-  const none = addressesModule.createAddresses({ installed: null, pagesPort: 1483, pagesServers: [] });
-  t.after(() => none.close());
-  await none.start();
-  assert.equal(none.nameServerPort(), null);
-});
-
-test("V55: with the resolver recorded, the name server answers on the recorded port", async (t) => {
-  const udp = await freeUdpPort();
-  const a = addressesModule.createAddresses({
-    installed: installed({ lahe_names: true, resolver: "/etc/resolver/lahe", name_server_port: udp }),
-    pagesPort: 1483,
-    pagesServers: [],
-    lookup: resolverTo(udp)
-  });
-  t.after(() => a.close());
-  await a.start();
-  assert.equal(a.nameServerPort(), udp);
-});
-
-// --- V57, V58 ----------------------------------------------------------------
-
-test("V57: .lahe is refused until our own name server sees the fresh random query", async (t) => {
-  const udp = await freeUdpPort();
-  const asked = [];
-  const lookup = (name) => { asked.push(name); return resolverTo(udp)(name); };
-  const a = addressesModule.createAddresses({
-    installed: installed({ lahe_names: true, resolver: "/etc/resolver/lahe", name_server_port: udp }),
-    pagesPort: 1483,
-    pagesServers: [],
-    lookup,
-    intervalMs: 0
-  });
-  t.after(() => a.close());
-  assert.equal(a.laheNamesVerified(), false, "before any proof");
-  await a.start();
-  assert.equal(a.laheNamesVerified(), true);
-  assert.deepEqual(a.report().lahe_names, { on: true, verified: true, reason: null });
-  await a.verifyNow();
-  assert.equal(asked.length, 2);
-  assert.notEqual(asked[0], asked[1], "each proof asks a fresh name");
-  assert.ok(asked.every((name) => nameServer.isLaheName(name)));
-});
-
-test("V57: a query for some other name does not count as the proof", async (t) => {
-  const udp = await freeUdpPort();
-  const a = addressesModule.createAddresses({
-    installed: installed({ lahe_names: true, resolver: "/etc/resolver/lahe", name_server_port: udp }),
-    pagesPort: 1483,
-    pagesServers: [],
-    lookup: resolverTo(udp, () => "someone-else.lahe")
-  });
-  t.after(() => a.close());
-  await a.start();
-  assert.equal(a.laheNamesVerified(), false);
-});
-
-test("V58: another program answering .lahe fails the proof, and the reason says so", async (t) => {
-  const udp = await freeUdpPort();
-  const a = addressesModule.createAddresses({
-    installed: installed({ lahe_names: true, resolver: "/etc/resolver/lahe", name_server_port: udp }),
-    pagesPort: 1483,
-    pagesServers: [],
-    lookup: async () => ({ address: "127.0.0.1", family: 4 })
-  });
-  t.after(() => a.close());
-  await a.start();
-  assert.equal(a.laheNamesVerified(), false);
-  assert.match(a.report().lahe_names.reason, /another program answers \.lahe lookups/);
-});
-
-test("V58: when the system does not send .lahe to Lahe, the reason says that instead", async (t) => {
-  const udp = await freeUdpPort();
-  const a = addressesModule.createAddresses({
-    installed: installed({ lahe_names: true, resolver: "/etc/resolver/lahe", name_server_port: udp }),
-    pagesPort: 1483,
-    pagesServers: [],
-    lookup: async () => { const e = new Error("getaddrinfo ENOTFOUND"); e.code = "ENOTFOUND"; throw e; }
-  });
-  t.after(() => a.close());
-  await a.start();
-  assert.equal(a.laheNamesVerified(), false);
-  assert.match(a.report().lahe_names.reason, /this computer does not send \.lahe lookups to Lahe/);
-});
-
-test("V58: a name server port another program holds turns .lahe off with a reason", async (t) => {
-  const squatter = dgram.createSocket("udp4");
-  await new Promise((resolve) => squatter.bind(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => squatter.close(resolve)));
-  const udp = squatter.address().port;
-  const a = addressesModule.createAddresses({
-    installed: installed({ lahe_names: true, resolver: "/etc/resolver/lahe", name_server_port: udp }),
-    pagesPort: 1483,
-    pagesServers: [],
-    lookup: resolverTo(udp)
-  });
-  t.after(() => a.close());
-  await a.start();
-  assert.equal(a.laheNamesVerified(), false);
-  assert.match(a.report().lahe_names.reason, new RegExp("could not answer on port " + udp));
-});
-
-// --- V76 -------------------------------------------------------------------
-
-test("V76: addresses print with the pages port until the forward is proved, and again once it is gone", async (t) => {
-  const pages = await pagesServer(t);
-  const pagesPort = pages.address().port;
-  const forward = await relay(t, pagesPort);
-  const changes = [];
-  const a = addressesModule.createAddresses({
-    installed: installed({ port_80: true, forward_rule: "/etc/pf.anchors/lahe" }),
-    pagesPort,
-    pagesServers: [pages],
-    forwardPort: forward.port,
-    onChange: (report) => changes.push(report.port_free.verified)
-  });
-  t.after(() => a.close());
-  assert.equal(a.printedPort(), pagesPort, "nothing proved yet");
-  await a.start();
-  assert.equal(a.report().port_free.verified, true);
-  assert.equal(a.printedPort(), 80);
-
-  await forward.close();
-  await a.verifyNow();
-  assert.equal(a.report().port_free.verified, false);
-  assert.equal(a.printedPort(), pagesPort);
-  assert.match(a.report().port_free.reason, /port 80 does not reach/);
-  assert.deepEqual(changes, [true, false]);
-});
-
-test("V76: another server answering on port 80 is not the forward", async (t) => {
-  const pages = await pagesServer(t);
-  const squatter = await pagesServer(t);
-  const a = addressesModule.createAddresses({
-    installed: installed({ port_80: true, forward_rule: "/etc/pf.anchors/lahe" }),
-    pagesPort: pages.address().port,
-    pagesServers: [pages],
-    forwardPort: squatter.address().port
-  });
-  t.after(() => a.close());
-  await a.start();
-  assert.equal(a.report().port_free.verified, false);
-  assert.equal(a.printedPort(), pages.address().port);
-});
-
-test("V76: with the forward not installed, nothing is tried and the reason install gave is kept", async (t) => {
-  const pages = await pagesServer(t);
-  const a = addressesModule.createAddresses({
-    installed: installed({ port_80: false, port_80_reason: "port 80 is held by httpd (pid 412)" }),
-    pagesPort: pages.address().port,
-    pagesServers: [pages],
-    forwardPort: await freePort()
-  });
-  t.after(() => a.close());
-  await a.start();
-  assert.deepEqual(a.report().port_free, { on: false, verified: false, reason: "port 80 is held by httpd (pid 412)" });
-});
-
-test("printedOrigin: port-free only when proved; the ending is always .lahe.localhost", () => {
-  assert.equal(addressesModule.printedOrigin("docs.ongoing", 1483, { port_free: { verified: false } }), "http://docs.ongoing.lahe.localhost:1483");
-  assert.equal(addressesModule.printedOrigin("docs.ongoing", 1483, { port_free: { verified: true } }), "http://docs.ongoing.lahe.localhost");
-});
 
 // --- in the helper -------------------------------------------------------------
 
@@ -294,7 +106,7 @@ test("V55, V57 in the helper: the name server starts from install.json, and serv
   const udp = await freeUdpPort();
   loginItem.writeInstall(dir, installed({ port, lahe_names: true, resolver: "/etc/resolver/lahe", name_server_port: udp }));
   const helper = await service.serve({
-    port, stateDir: dir, quiet: true, alwaysOn: true, pages: protocol.PAGES.SWITCH_ON, pagesPort: 0,
+    port, stateDir: dir, quiet: true, alwaysOn: true, pagesPort: 0,
     addresses: { lookup: resolverTo(udp), intervalMs: 0 }
   });
   t.after(() => helper.close());
@@ -313,7 +125,7 @@ test("V76 in the helper: service.json prints port 80 once the forward is proved,
   const forward = await relay(t, pagesPort);
   loginItem.writeInstall(dir, installed({ port, port_80: true, forward_rule: "/etc/pf.anchors/lahe" }));
   const helper = await service.serve({
-    port, stateDir: dir, quiet: true, alwaysOn: true, pages: protocol.PAGES.SWITCH_ON, pagesPort,
+    port, stateDir: dir, quiet: true, alwaysOn: true, pagesPort,
     addresses: { forwardPort: forward.port, intervalMs: 0 }
   });
   t.after(() => helper.close());
@@ -328,7 +140,7 @@ test("V76 in the helper: service.json prints port 80 once the forward is proved,
 test("a helper with no install prints the pages port and has both options off", async (t) => {
   const dir = tempState();
   const port = await freePort();
-  const helper = await service.serve({ port, stateDir: dir, quiet: true, pages: protocol.PAGES.SWITCH_ON, pagesPort: 0 });
+  const helper = await service.serve({ port, stateDir: dir, quiet: true, pagesPort: 0 });
   t.after(() => helper.close());
   const pages = pagesBlock(dir);
   assert.equal(pages.printed_port, helper.pagesPort);
@@ -351,7 +163,7 @@ test("service.json is written as soon as the helper answers, before a slow .lahe
   // The system resolver, slow: it answers only when the test lets it.
   const lookup = (name) => held.then(() => resolverTo(udp)(name));
   const starting = service.serve({
-    port, stateDir: dir, quiet: true, alwaysOn: true, pages: protocol.PAGES.SWITCH_ON, pagesPort: 0,
+    port, stateDir: dir, quiet: true, alwaysOn: true, pagesPort: 0,
     addresses: { lookup, intervalMs: 0 }
   });
   t.after(async () => { release(); (await starting).close(); });
@@ -369,70 +181,3 @@ test("service.json is written as soon as the helper answers, before a slow .lahe
   });
 });
 
-test("the test seams take only a port, and a name server on 127.0.0.1", async (t) => {
-  const tmp = tempState();
-  assert.deepEqual(addressesModule.envSeams({}, tmp), { ignored: [] });
-  assert.equal(addressesModule.envSeams({ LAHE_FORWARD_CHECK_PORT: "5123" }, tmp).forwardPort, 5123);
-  assert.equal(addressesModule.envSeams({ LAHE_FORWARD_CHECK_PORT: "80; rm" }, tmp).forwardPort, undefined);
-  assert.equal(addressesModule.envSeams({ LAHE_NAME_CHECK_SERVER: "8.8.8.8:53" }, tmp).lookup, undefined);
-  // The direct lookup reaches a name server the test owns.
-  const seen = [];
-  const server = nameServer.createNameServer({ port: 0, onQuery: (name) => seen.push(name) });
-  await server.start();
-  t.after(() => server.close());
-  const { lookup } = addressesModule.envSeams({ LAHE_NAME_CHECK_SERVER: "127.0.0.1:" + server.port() }, tmp);
-  assert.deepEqual(await lookup("check-1.lahe"), { address: "127.0.0.1", family: 4 });
-  assert.deepEqual(seen, ["check-1.lahe"]);
-});
-
-// Review finding 3: the arrival listeners stored every check-shaped request
-// and query they saw, so anyone able to reach the pages port or the name
-// server could grow the always-on helper's memory without end.
-test("a flood of check-shaped requests and queries holds nothing, and a stale one never counts as proof", async (t) => {
-  const pages = await pagesServer(t);
-  const pagesPort = pages.address().port;
-  const udp = await freeUdpPort();
-  const a = addressesModule.createAddresses({
-    installed: installed({ lahe_names: true, resolver: "/etc/resolver/lahe", name_server_port: udp }),
-    pagesPort,
-    pagesServers: [pages],
-    lookup: async () => ({ address: "127.0.0.1", family: 4 }),
-    intervalMs: 0
-  });
-  t.after(() => a.close());
-  await a.start();
-  for (let i = 0; i < 200; i += 1) {
-    await new Promise((resolve) => {
-      http.get({ host: "127.0.0.1", port: pagesPort, path: addressesModule.FORWARD_PATH + "flood" + i }, (res) => { res.resume(); res.on("end", resolve); })
-        .on("error", resolve);
-    });
-    await resolverTo(udp)("flood" + i + ".lahe");
-  }
-  assert.equal(a.heldCount(), 0, "nothing an outsider sends is kept");
-  await a.verifyNow();
-  assert.equal(a.laheNamesVerified(), false, "queries sent before the check do not prove it");
-});
-
-// Security review S6: a seam that makes the .lahe check pass without the
-// system routing .lahe to Lahe would reopen DNS rebinding. The seams count
-// only for a helper whose state folder is under the temp folder, as every
-// test's is; a real helper ignores them and says so in its log.
-test("S6: the check seams are ignored, with a log line, for a state folder outside the temp folder", async (t) => {
-  const env = { LAHE_FORWARD_CHECK_PORT: "5123", LAHE_NAME_CHECK_SERVER: "127.0.0.1:5353" };
-  const real = path.join(os.homedir(), ".local", "state", "lahe");
-  const seams = addressesModule.envSeams(env, real);
-  assert.equal(seams.forwardPort, undefined);
-  assert.equal(seams.lookup, undefined);
-  assert.deepEqual(seams.ignored, ["LAHE_FORWARD_CHECK_PORT", "LAHE_NAME_CHECK_SERVER"]);
-
-  const saved = { f: process.env.LAHE_FORWARD_CHECK_PORT, n: process.env.LAHE_NAME_CHECK_SERVER };
-  Object.assign(process.env, env);
-  t.after(() => {
-    if (saved.f === undefined) delete process.env.LAHE_FORWARD_CHECK_PORT; else process.env.LAHE_FORWARD_CHECK_PORT = saved.f;
-    if (saved.n === undefined) delete process.env.LAHE_NAME_CHECK_SERVER; else process.env.LAHE_NAME_CHECK_SERVER = saved.n;
-  });
-  const lines = [];
-  const a = addressesModule.createAddresses({ installed: null, pagesPort: 1483, pagesServers: [], stateDir: real, log: (l) => lines.push(l) });
-  t.after(() => a.close());
-  assert.ok(lines.some((l) => /ignoring LAHE_FORWARD_CHECK_PORT and LAHE_NAME_CHECK_SERVER/.test(l)), lines.join("\n"));
-});
