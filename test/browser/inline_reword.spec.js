@@ -266,6 +266,61 @@ test.describe("the note is the input: rewording without a button", () => {
     }
   });
 
+  // A reworded comment belongs on top of the pane, and it waits for focus to
+  // leave before it goes there. Pressing Send is what takes the focus away, so
+  // the card used to leave from under the pointer between the press and the
+  // release. No browser sends a click then, and the comment stayed a draft.
+  test("Send on a reworded older comment sends it, though its card is due to move to the top", async ({ page }) => {
+    const { app, helper, token } = await startBoth();
+    try {
+      await bootedPage(page, app, helper, token);
+      const older = await commentOnSelection(page, "p.lede", FIRST);
+      await commentOnSelection(page, "section.focus p", "a newer comment");
+      const topCard = () =>
+        page.evaluate(() => {
+          const ids = window.__lahe.items().map((item) => item.id);
+          const nodes = ids.map((id) => ({ id: id, node: window.__lahe.rail.cardNode(id) }));
+          nodes.sort((a, b) => (a.node.compareDocumentPosition(b.node) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+          return { count: nodes.length, id: nodes[0].id };
+        });
+      const before = await topCard();
+      expect(before.count, "two cards in the pane").toBe(2);
+      expect(before.id, "the older comment is not on top").not.toBe(older.id);
+
+      await editNote(page, older.id);
+      await page.keyboard.type(REWORDED, { delay: 10 });
+      const send = await page.evaluate((id) => {
+        const buttons = Array.from(window.__lahe.rail.cardNode(id).querySelectorAll("button"));
+        const button = buttons.find((one) => one.textContent === "Send" && one.getBoundingClientRect().width > 0);
+        const rect = button.getBoundingClientRect();
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      }, older.id);
+
+      // A press as long as a hand makes it: the page draws while it is down.
+      await page.mouse.move(send.x, send.y);
+      await page.mouse.down();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect((await topCard()).id, "the card stays put under the press").not.toBe(older.id);
+      await page.mouse.up();
+
+      await pollPage(page, (id) => window.__lahe.itemById(id).state === "ready", older.id, {
+        message: "the press on Send to send the rewording"
+      });
+      const sent = await itemById(page, older.id);
+      expect(sent.note).toBe(REWORDED);
+      expect(sent.rev, "one rewording, one bump").toBe(older.rev + 1);
+
+      // The move was held, not dropped: it lands once the focus is elsewhere.
+      await page.mouse.click(5, 5);
+      await pollUntil(async () => (await topCard()).id === older.id, {
+        message: "the reworded card to reach the top of the pane"
+      });
+    } finally {
+      await helper.kill9();
+      await app.close();
+    }
+  });
+
   test("the agent's file loses the item while it is being reworded and gets it back at the committed revision", async ({
     page
   }) => {
