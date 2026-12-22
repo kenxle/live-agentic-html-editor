@@ -278,3 +278,31 @@ test("a review is a notes review only when its meta says notes: true", (t) => {
   }
   assert.equal(stateDir.isNotesReview(dir, "../x"), false);
 });
+
+test("an unfinished last line is ended with one newline, and nothing else is written", (t) => {
+  const dir = tempDir(t);
+  const file = path.join(dir, "log.jsonl");
+  assert.equal(stateDir.finishLastLine(file), false);
+  assert.equal(fs.existsSync(file), false);
+  for (const [before, finished] of [
+    ["", false],
+    ["one\n", false],
+    ["one\ntwo", true]
+  ] as const) {
+    fs.writeFileSync(file, before);
+    assert.equal(stateDir.finishLastLine(file), finished, JSON.stringify(before));
+    assert.equal(fs.readFileSync(file, "utf8"), finished ? before + "\n" : before);
+  }
+});
+
+test("finishing a last line refuses a symlink, finished or not", (t) => {
+  const dir = tempDir(t);
+  const outside = path.join(dir, "outside");
+  const link = path.join(dir, "log.jsonl");
+  fs.symlinkSync(outside, link);
+  for (const content of ["half", "whole\n"]) {
+    fs.writeFileSync(outside, content);
+    assert.throws(() => stateDir.finishLastLine(link), /refusing to follow a symlink/);
+    assert.equal(fs.readFileSync(outside, "utf8"), content);
+  }
+});

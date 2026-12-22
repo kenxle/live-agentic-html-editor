@@ -8,15 +8,12 @@ import path from "node:path";
 import { route } from "../../contract/routes.ts";
 import type { SafeId } from "../../contract/safe-id.ts";
 import { scriptTag } from "../../contract/script-tag.ts";
+import type { HelperLog } from "../store/helper-log.ts";
 import { placeScriptLine, reviewAlreadyInFile } from "./script-line.ts";
 
 export const STABLE_MS = 500;
 
 const STATIC_EXTENSIONS: readonly string[] = [".html", ".htm"];
-
-export interface HelperLog {
-  helperLog(line: string): void;
-}
 
 export interface HealerOptions {
   readonly log: HelperLog;

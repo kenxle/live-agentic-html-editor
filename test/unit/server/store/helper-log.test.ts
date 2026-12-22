@@ -1,49 +1,99 @@
-// read-when: Changing helperLog's handling of control characters and line length, or when a value from a page could forge a log line.
+/*
+ * read-when: Changing what helper.log holds or how one note is repeated, or when one of these tests fails.
+ */
 
-// Finding 8: helper.log is what AC8 ("outside cannot get in") rests on, so an
-// attacker-controlled value that reaches it must not be able to forge a line.
-// A review id with a newline wrote forged refusal lines (confirmed live). The
-// defense is at the one chokepoint every caller passes through: helperLog
-// neutralizes control characters and caps the length before the line is
-// written, the same discipline encodeEventLine uses for events.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import type { TestContext } from "node:test";
+import { LOG_NOTE_CAP, createHelperLog, createNoteOnce } from "../../../../src/server/store/helper-log.ts";
 
-"use strict";
-
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
-
-const logModule = require("../../src/service/log.js");
-const stateDir = require("../../src/service/state_dir.js");
-
-function tempDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-loginj-"));
+function tempDir(t: TestContext): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-helper-log-"));
+  t.after(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  return dir;
 }
 
-test("a newline in a logged value cannot forge a second log line (finding 8)", () => {
-  const dir = tempDir();
-  const log = logModule.createEventLog({ dir: dir });
+function logged(dir: string): string {
+  return fs.readFileSync(path.join(dir, "helper.log"), "utf8");
+}
 
-  // The exact shape of the exploit: a review id an attacker controls, carrying a
-  // newline and a forged refusal line after it.
-  const evil = "rev%0A\n2026-01-01T00:00:00.000Z FORGED refused check=token [outside got in]";
-  log.helperLog("review " + evil + " created");
+function collecting(): { lines: string[]; helperLog: (line: string) => void } {
+  const lines: string[] = [];
+  return { lines, helperLog: (line) => lines.push(line) };
+}
 
-  const contents = fs.readFileSync(stateDir.helperLogPath(dir), "utf8");
-  const physicalLines = contents.split("\n").filter((l) => l.length > 0);
-  assert.equal(physicalLines.length, 1, "one helperLog call is one physical line, whatever the value contains");
-  assert.equal(/\n/.test(physicalLines[0]), false, "no raw newline survived into the written line");
-  // The forged text is still recorded (nothing is hidden), just neutralized onto
-  // the one line rather than promoted to its own.
-  assert.match(physicalLines[0], /FORGED/);
+test("one call writes one owner-only line, stamped, returned and passed on", (t) => {
+  const dir = path.join(tempDir(t), "state");
+  const heard: string[] = [];
+  const write = createHelperLog({ dir, onLine: (line) => heard.push(line) });
+  const line = write("serving", Date.UTC(2026, 0, 2, 3, 4, 5));
+  assert.equal(line, "2026-01-02T03:04:05.000Z serving\n");
+  assert.equal(logged(dir), line);
+  assert.deepEqual(heard, [line]);
+  assert.equal(fs.statSync(path.join(dir, "helper.log")).mode & 0o777, 0o600);
+  assert.match(write("later", NaN), /^\d{4}-\d\d-\d\dT[\d:.]+Z later\n$/);
 });
 
-test("an over-long logged value is capped rather than flooding the log", () => {
-  const dir = tempDir();
-  const log = logModule.createEventLog({ dir: dir });
-  log.helperLog("x".repeat(50000));
-  const line = fs.readFileSync(stateDir.helperLogPath(dir), "utf8");
-  assert.equal(line.length < 50000, true, "the line is capped");
+test("a symlinked helper.log is refused", (t) => {
+  const dir = tempDir(t);
+  const outside = path.join(dir, "outside");
+  fs.writeFileSync(outside, "");
+  fs.symlinkSync(outside, path.join(dir, "helper.log"));
+  assert.throws(() => createHelperLog({ dir })("x"), /refusing to follow a symlink/);
+  assert.equal(fs.readFileSync(outside, "utf8"), "");
+});
+
+test("a newline in a logged value cannot forge a second log line", (t) => {
+  const dir = tempDir(t);
+  const evil = "rev\n2026-01-01T00:00:00.000Z FORGED refused check=token\r\u0000\u007f\u0085\u009f";
+  createHelperLog({ dir })("review " + evil + " created");
+  const lines = logged(dir).split("\n");
+  assert.equal(lines.length, 2);
+  assert.ok(lines[0]?.endsWith("review rev\\x0a2026-01-01T00:00:00.000Z FORGED refused check=token\\x0d\\x00\\x7f\\x85\\x9f created"));
+});
+
+test("an over-long logged value is capped at 4000 characters, counted after escaping", (t) => {
+  const dir = tempDir(t);
+  const line = createHelperLog({ dir })("\n".repeat(2000), 0);
+  assert.equal(line, "1970-01-01T00:00:00.000Z " + "\\x0a".repeat(1000) + " [log line truncated]\n");
+});
+
+test("a note is said once per key, or as many times as asked", () => {
+  for (const [repeats, times] of [
+    [undefined, 1],
+    [0, 1],
+    [1.5, 1],
+    [3, 3]
+  ] as const) {
+    const log = collecting();
+    const note = createNoteOnce(log, "full", { repeats });
+    for (let i = 0; i < 5; i += 1) note.say("key", "line");
+    assert.equal(log.lines.length, times, String(repeats));
+  }
+});
+
+test("past the cap one line says so and nothing more is written, not even a known key's repeats", () => {
+  const log = collecting();
+  const note = createNoteOnce(log, "the log is full", { repeats: 2 });
+  for (let i = 0; i < LOG_NOTE_CAP; i += 1) note.say("key " + String(i), "line");
+  note.say("one too many", "line");
+  note.say("key 0", "line");
+  note.say("another", "line");
+  assert.equal(log.lines.length, LOG_NOTE_CAP + 1);
+  assert.equal(log.lines.at(-1), "the log is full");
+});
+
+test("with no log, or one that throws, a note does nothing", () => {
+  createNoteOnce(null, "full").say("key", "line");
+  const broken = {
+    helperLog: () => {
+      throw new Error("disk full");
+    }
+  };
+  createNoteOnce(broken, "full").say("key", "line");
 });
