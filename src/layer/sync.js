@@ -89,11 +89,13 @@
   // returns.
   var BACKOFF_MS = [250, 500, 1000, 2000, 5000, 10000, 30000];
 
-  // Every request carries this deadline. It is the difference between a dead
-  // helper and a suspended one: a dead helper refuses the connection at once, a
-  // suspended one accepts it and answers nothing, and only a deadline turns the
-  // second into a status line the reviewer can read.
-  var REQUEST_TIMEOUT_MS = 2000;
+  // A SLOW ANSWER IS STILL THE ANSWER. The page lets a request finish and uses
+  // what comes back; this limit is only so that one nobody will ever answer
+  // does not hold its place for good. It used to be 2 seconds, which a busy
+  // machine passes with a healthy helper: the helper did the work, the page
+  // threw it away and asked again. It is not how an outage is noticed: that is
+  // OUTAGE_GRACE_MS, and it does not wait for a request to be given up on.
+  var REQUEST_TIMEOUT_MS = 30000;
 
   // How many times drainOutbox re-posts before it answers anyway. Each pass
   // sends everything the store holds at that moment, so a second pass only
@@ -126,6 +128,11 @@
   // rides both out, so the reviewer is told nothing until a gap outlasts this.
   // The same on a page that has just opened as on one that was working.
   var OUTAGE_GRACE_MS = 10000;
+
+  // When the grace runs out just after the page asked something, the question
+  // gets this long before no answer counts as silence. A helper that has only
+  // just come back, on a busy machine, takes a few seconds to say so.
+  var SLOW_ANSWER_MS = 5000;
 
   // How long the helper has to go on saying it does not know this page's address
   // before the page believes it. It looks on disk for a given review at most
@@ -1464,9 +1471,14 @@
     // a gap until one is raised: see "What a failed request means" below.
     var gap = null;
     var standing = null;
-    // When posting the outbox began to fail, apart from the gap: a helper can
-    // go on answering polls while it takes none of the reviewer's words.
+    // When the first post the helper has not taken was sent, whether it failed
+    // or is still waiting. Apart from the gap: a helper can go on answering
+    // polls while it takes none of the reviewer's words.
     var postFailingSince = null;
+    // Every request now in flight, oldest first, and when the helper last
+    // accepted one: what the outage clock reads.
+    var waiting = [];
+    var lastAcceptedAt = 0;
     var heartbeatTimer = null;
     var livenessTimer = null;
     var heartbeatMs = 10000;
@@ -1485,6 +1497,9 @@
     var lastPollAt = 0;
     var firstPollTimer = null;
     var flushing = false;
+    // Event id -> true while a post carrying it is in flight. An event is in one
+    // post at a time, whoever asks for the next one.
+    var sending = Object.create(null);
     // The post that is in flight right now, so a caller who has to know the
     // outbox is EMPTY (End review) can wait on it instead of being told `busy`
     // and posting anyway. Resolved promises are harmless to hold.
@@ -1649,6 +1664,7 @@
     function markReachable() {
       var wasSilent = !!(gap && gap.silent);
       endGap();
+      lastAcceptedAt = nowMs();
       helperReachable = true;
       // The answer that ends a real gap sends what was typed during it now. The
       // retry on its own could be up to 30 seconds away.
@@ -2064,33 +2080,47 @@
       return out;
     }
 
-    // One request, with a deadline. Resolves to {ok, status, body} or
-    // {ok:false, error}. It never throws: a transport problem is a state the
-    // rail reports, not an exception the typing path has to catch.
-    function request(routeName, init) {
+    /**
+     * One request, let finish. Resolves to {ok, status, body} or {ok:false,
+     * error}. It never throws: a transport problem is a state the rail reports,
+     * not an exception the typing path has to catch.
+     *
+     * @param {function(number)} [onStillWaiting] called once, with when the
+     *   request was sent, if it is still unanswered at OUTAGE_GRACE_MS. The
+     *   request goes on waiting.
+     */
+    function send(target, config, onStillWaiting) {
       if (!fetchImpl) return Promise.resolve({ ok: false, error: new Error("no fetch in this environment") });
       var controller = typeof AbortController === "function" ? new AbortController() : null;
       var timedOut = false;
-      var timer = null;
-      if (controller) {
-        // harness-allow-timer: the request deadline. A suspended helper accepts
-        // the socket and answers nothing, so without this the reviewer's page
-        // waits forever on a helper that is never coming back this second.
-        timer = setTimeout(function () {
-          timedOut = true;
-          counters.timeouts += 1;
-          controller.abort();
-        }, REQUEST_TIMEOUT_MS);
+      var ask = { at: nowMs(), mark: null };
+      waiting.push(ask);
+      if (onStillWaiting) {
+        // harness-allow-timer: the outage clock for a request nobody answers. A
+        // stalled helper takes the connection and says nothing.
+        ask.mark = setTimeout(function () {
+          ask.mark = null;
+          onStillWaiting(ask.at);
+        }, OUTAGE_GRACE_MS);
       }
-      var config = Object.assign({}, init, { headers: headersFor(routeName) });
+      // harness-allow-timer: the limit on a request that will never be answered.
+      var limit = !controller ? null : setTimeout(function () {
+        timedOut = true;
+        counters.timeouts += 1;
+        controller.abort();
+      }, REQUEST_TIMEOUT_MS);
       if (controller) config.signal = controller.signal;
 
-      return fetchImpl(url(routeName, init && init.query), config)
+      // The fetch is made in this task, never a later one: an unloading page
+      // has no later one.
+      return new Promise(function (resolve) {
+        resolve(fetchImpl(target, config));
+      })
         .then(function (response) {
-          if (timer) clearTimeout(timer);
           return response
             .json()
-            .catch(function () {
+            .catch(function (error) {
+              if (timedOut) throw error;
               return null;
             })
             .then(function (body) {
@@ -2098,9 +2128,19 @@
             });
         })
         .catch(function (error) {
-          if (timer) clearTimeout(timer);
           return { ok: false, error: error, timedOut: timedOut };
+        })
+        .then(function (result) {
+          if (ask.mark) clearTimeout(ask.mark);
+          if (limit) clearTimeout(limit);
+          waiting.splice(waiting.indexOf(ask), 1);
+          return result;
         });
+    }
+
+    function request(routeName, init, onStillWaiting) {
+      var config = Object.assign({}, init, { headers: headersFor(routeName) });
+      return send(url(routeName, init && init.query), config, onStillWaiting);
     }
 
     /**
@@ -2110,7 +2150,9 @@
      */
     function flush(flushOptions) {
       var fo = flushOptions || {};
-      if (flushing) {
+      // The page is going and will not be here to follow up, so what the post
+      // in flight does not carry goes now, beside it.
+      if (flushing && !fo.unload) {
         // Remembered, not dropped. See `rerun`.
         rerun = {
           urgent: !!(fo.urgent || (rerun && rerun.urgent)),
@@ -2152,7 +2194,10 @@
       // path's rules.
       var leaving = !!fo.unload || unloading;
 
-      var queued = store.pendingEvents(requireReview());
+      var queued = store.pendingEvents(requireReview()).filter(function (event) {
+        return !sending[event.event_id];
+      });
+      if (flushing && !queued.length) return Promise.resolve({ sent: 0, remaining: pendingCount(), busy: true });
       if (held) {
         queued = queued.filter(function (event) {
           return event[protocol.EVENT_FIELD.EVENT] === protocol.EVENT.REPLY_SEEN;
@@ -2187,6 +2232,9 @@
       }
 
       flushing = true;
+      events.forEach(function (event) {
+        sending[event.event_id] = true;
+      });
       state = STATE.IN_FLIGHT;
       counters.posts += 1;
       // The held presses are going out, so the hold ends here. A press made
@@ -2210,8 +2258,13 @@
       // page otherwise.
       if (leaving) init.keepalive = true;
 
-      var posted = request("events.append", init).then(function (result) {
+      var firstUntaken = postFailingSince === null;
+      if (firstUntaken) postFailingSince = now;
+      var posted = request("events.append", init, noteStillWaiting).then(function (result) {
         flushing = false;
+        events.forEach(function (event) {
+          delete sending[event.event_id];
+        });
         if (result.ok) {
           var accepted = (result.body && result.body.accepted) || [];
           var refusedIds = refuseRunEvents(events, (result.body && result.body.rejected) || [], accepted);
@@ -2285,6 +2338,7 @@
         // lost, so nothing is said: the events are in browser storage and the
         // next load posts them.
         if (abortedByTeardown(result)) {
+          if (firstUntaken) postFailingSince = null;
           state = STATE.IDLE;
           recomputeStatus();
           return { sent: 0, remaining: pendingCount(), aborted: true };
@@ -2292,11 +2346,10 @@
 
         counters.postsFailed += 1;
         state = STATE.RETRYING;
-        if (postFailingSince === null) postFailingSince = now;
         noteFailedRequest(result, now);
         recomputeStatus();
         if (!leaving) scheduleRetry();
-        return { sent: 0, remaining: pendingCount(), failed: true };
+        return { sent: 0, remaining: pendingCount(), failed: true, timedOut: result.timedOut === true };
       });
       flushInFlight = posted;
       return posted;
@@ -2351,7 +2404,10 @@
       }
       var settled = flushing && flushInFlight ? flushInFlight : Promise.resolve(null);
       return settled
-        .then(function () {
+        .then(function (last) {
+          // The post already out waited its whole limit for nothing. Another
+          // would only keep the person who is ending the review waiting again.
+          if (last && last.timedOut) return last;
           // force: true, because ending a review force-flushes anything still
           // held (R6). Ending a review discards nothing, held or not.
           return flush({ force: true });
@@ -2383,7 +2439,7 @@
     }
 
     function describe(result) {
-      if (result.timedOut) return "the helper accepted the connection and did not answer within " + REQUEST_TIMEOUT_MS + "ms";
+      if (result.timedOut) return "the helper accepted the connection and did not answer within " + (result.waitedMs || REQUEST_TIMEOUT_MS) + "ms";
       if (result.error) return result.error.message || String(result.error);
       if (result.body && result.body.error) return result.body.error.message || result.body.error.code;
       return result.status ? "HTTP " + result.status : null;
@@ -2456,47 +2512,69 @@
     /**
      * V31: the records the helper holds for this page, whole, so the boot can
      * take in comments made at this page's old address. One GET, behind the
-     * same token and Origin checks as every review route. Never throws:
-     * anything but a good answer is an empty list, and the rail stays what
-     * browser storage made it.
+     * same token and Origin checks as every review route.
+     *
+     * RESOLVES ONLY WITH A GOOD ANSWER. An empty list in place of a failure
+     * read as "the helper holds nothing", and the page stayed without comments
+     * it should have shown. A read that fails is owed, and the poll chain asks
+     * again (askOwedRecords).
      *
      * @returns {Promise<{records: Object[], others: Object[]}>}
      */
+    var owedRecords = null;
     function readRecords() {
-      var pagePath =
-        win && win.location && typeof win.location.pathname === "string"
-          ? win.location.pathname
-          : doc && doc.location && typeof doc.location.pathname === "string"
-            ? doc.location.pathname
-            : null;
+      if (owedRecords) return owedRecords.promise;
+      var pagePath = pagePathNow();
       if (!pagePath) return Promise.resolve({ records: [], others: [] });
-      return request("records.read", { method: "GET", query: { review: requireReview(), page_path: pagePath } }).then(
+      var owed = { promise: null, resolve: null, pagePath: pagePath, asking: false, tries: 0, dueAt: 0 };
+      owed.promise = new Promise(function (resolve) {
+        owed.resolve = resolve;
+      });
+      owedRecords = owed;
+      askOwedRecords();
+      return owed.promise;
+    }
+
+    /**
+     * Ask for the records still owed, when they are due. After the first try
+     * this runs only behind a poll the helper just answered, so it adds nothing
+     * to a helper that is away and nothing to a page nobody is looking at.
+     */
+    function askOwedRecords() {
+      var owed = owedRecords;
+      if (!owed || owed.asking || nowMs() < owed.dueAt) return;
+      owed.asking = true;
+      request("records.read", { method: "GET", query: { review: requireReview(), page_path: owed.pagePath } }).then(
         function (result) {
-          var body = result && result.ok && result.body ? result.body : {};
+          owed.asking = false;
+          var body = result.ok ? result.body : null;
+          if (!body || !Array.isArray(body.records)) {
+            owed.dueAt = nowMs() + BACKOFF_MS[Math.min(owed.tries, BACKOFF_MS.length - 1)];
+            owed.tries += 1;
+            return;
+          }
+          owedRecords = null;
           counters.recordsRead += 1;
-          return {
-            records: Array.isArray(body.records) ? body.records : [],
-            others: Array.isArray(body.others) ? body.others : []
-          };
-        },
-        function () {
-          return { records: [], others: [] };
+          owed.resolve({ records: body.records, others: Array.isArray(body.others) ? body.others : [] });
         }
       );
+    }
+
+    function pagePathNow() {
+      return win && win.location && typeof win.location.pathname === "string"
+        ? win.location.pathname
+        : doc && doc.location && typeof doc.location.pathname === "string"
+          ? doc.location.pathname
+          : null;
     }
 
     function poll() {
       counters.polls += 1;
       var askedAt = nowMs();
       var query = { review: requireReview(), since: cursor };
-      var pagePath =
-        win && win.location && typeof win.location.pathname === "string"
-          ? win.location.pathname
-          : doc && doc.location && typeof doc.location.pathname === "string"
-            ? doc.location.pathname
-            : null;
+      var pagePath = pagePathNow();
       if (pagePath) query.page_path = pagePath;
-      return request("replies.poll", { method: "GET", query: query }).then(
+      return request("replies.poll", { method: "GET", query: query }, noteStillWaiting).then(
         function (result) {
           if (!result.ok) {
             // A poll the navigation cancelled says nothing about the helper.
@@ -2511,6 +2589,7 @@
           // The helper answered. That is proof it is there, and it is the ONLY
           // proof a page with an empty outbox can have: it never posts.
           markReachable();
+          askOwedRecords();
           var events = (result.body && result.body.events) || [];
           if (typeof (result.body && result.body.seq) === "number") cursor = result.body.seq;
           noteTargetMtime(result.body && result.body.target_mtime);
@@ -2821,14 +2900,18 @@
     //   the helper says it does not know the address, for ADDRESS_CONFIRM_MS
     //       the address chip
     //   nothing accepted for OUTAGE_GRACE_MS, and the helper is silent, or
-    //   requests are timing out
+    //   requests go unanswered
     //       the "isn't answering" chip
     //   nothing accepted for OUTAGE_GRACE_MS, and the helper is up and turning
     //   requests away at once
     //       the refused-page chip (the token)
     //
     // Until then nothing changes on screen, the status line and its dot
-    // included. A timeout is never read as a refusal.
+    // included. No answer is never read as a refusal.
+    //
+    // A slow helper opens no gap: its answers come. A request still waiting at
+    // OUTAGE_GRACE_MS does (noteStillWaiting), and it goes on waiting, so the
+    // answer that ends the outage is used like any other.
 
     function pageHref() {
       var where = (win && win.location) || (doc && doc.location) || null;
@@ -2883,54 +2966,76 @@
      * helper does not say.
      *
      * No custom headers, deliberately: a simple request is not preflighted, so
-     * it reaches the helper even from an address no review registered. It has
-     * the same deadline as any other request, because a stalled helper takes
-     * the connection and answers nothing.
+     * it reaches the helper even from an address no review registered.
      */
     var healthAsk = null;
+    var NO_ANSWER = { answered: false, addressKnown: undefined };
     function askHealth() {
       if (healthAsk) return healthAsk;
-      var none = { answered: false, addressKnown: undefined };
-      if (!fetchImpl) return Promise.resolve(none);
-      var controller = typeof AbortController === "function" ? new AbortController() : null;
-      // harness-allow-timer: the same request deadline as request() above.
-      var timer = controller ? setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS) : null;
-      var init = { method: "GET" };
-      if (controller) init.signal = controller.signal;
-      healthAsk = fetchImpl(url("health", { review: requireReview() }), init)
-        .then(function (response) {
-          if (!response || !response.ok) return none;
-          return response.json().then(function (body) {
-            var said = body ? body[protocol.HEALTH_FIELD.ADDRESS_KNOWN] : undefined;
-            return { answered: true, addressKnown: typeof said === "boolean" ? said : undefined };
-          });
-        })
-        .catch(function () {
-          return none;
-        })
-        .then(function (health) {
-          if (timer) clearTimeout(timer);
-          healthAsk = null;
-          return health;
-        });
+      healthAsk = send(url("health", { review: requireReview() }), { method: "GET" }).then(function (result) {
+        healthAsk = null;
+        if (!result.ok || !result.body) return NO_ANSWER;
+        var said = result.body[protocol.HEALTH_FIELD.ADDRESS_KNOWN];
+        return { answered: true, addressKnown: typeof said === "boolean" ? said : undefined };
+      });
       return healthAsk;
     }
 
-    function armGapTimer() {
+    function armGapTimer(at) {
       if (gap.timer) clearTimeout(gap.timer);
-      // harness-allow-timer: the end of the outage grace. A page nobody is
-      // looking at polls every 30 seconds, so it is asked again here instead of
-      // judging a gap by one missed poll.
-      gap.timer = setTimeout(function () {
-        if (!gap) return;
+      // harness-allow-timer: the end of the outage grace.
+      gap.timer = setTimeout(checkGap, Math.max(0, at - nowMs()));
+    }
+
+    /**
+     * The grace has run out with nothing accepted. Say so if a question has
+     * gone unanswered; a page with none out (one nobody is looking at polls
+     * every 30 seconds) asks first instead of judging a gap by one missed poll.
+     */
+    function checkGap() {
+      if (!gap || cspRefused || standing === "HELPER_UNREACHABLE") return;
+      gap.timer = null;
+      var now = nowMs();
+      var oldest = waiting.length ? waiting[0].at : null;
+      var due = Math.max(gap.since + OUTAGE_GRACE_MS, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
+      if (now < due) {
+        armGapTimer(due);
+        return;
+      }
+      if (oldest !== null) {
+        noAnswerSince(oldest);
+        return;
+      }
+      askHealth().then(function (health) {
+        if (!gap || cspRefused) return;
+        if (gap.timer) clearTimeout(gap.timer);
         gap.timer = null;
-        askHealth().then(function (health) {
-          if (!gap || cspRefused) return;
-          // Up again, or up all along: let a real request say which.
-          if (health.answered && health.addressKnown !== false) pollNow();
-          else judgeGap(health);
-        });
-      }, Math.max(0, gap.since + OUTAGE_GRACE_MS - nowMs()));
+        // Up again, or up all along: let a real request say which.
+        if (health.answered && health.addressKnown !== false) pollNow();
+        else judgeGap(health);
+      });
+      armGapTimer(now + SLOW_ANSWER_MS);
+    }
+
+    function noAnswerSince(askedAt) {
+      gap.last = { timedOut: true, waitedMs: Math.round((nowMs() - askedAt) / 1000) * 1000 };
+      judgeGap(NO_ANSWER);
+    }
+
+    function openGap(askedAt) {
+      if (gap) return;
+      // From when the request was sent, or from the last thing accepted since.
+      gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { timedOut: true }, wasUp: false, silent: false, unknownSince: null };
+      armGapTimer(gap.since + OUTAGE_GRACE_MS);
+    }
+
+    /** A poll or a post has gone OUTAGE_GRACE_MS without an answer. */
+    function noteStillWaiting(askedAt) {
+      if (cspRefused || unloading) return;
+      openGap(askedAt);
+      // Polls may be answered all this time while a post is not.
+      if (postsStuck()) noAnswerSince(askedAt);
+      else checkGap();
     }
 
     /**
@@ -2938,8 +3043,7 @@
      * has gone on long enough, or is clear enough, to say something.
      *
      * @param {object} result what request() resolved to
-     * @param {number} askedAt when the request was sent: a stall began then,
-     *   not when the deadline gave up on it
+     * @param {number} askedAt when the request was sent
      */
     function noteFailedRequest(result, askedAt) {
       if (cspRefused || unloading) return Promise.resolve(null);
@@ -2948,10 +3052,7 @@
         var code = decideFailureCode({ status: result.status });
         return Promise.resolve(raiseConnection(code, connectionDetail(code)));
       }
-      if (!gap) {
-        gap = { since: askedAt, timer: null, last: null, wasUp: false, silent: false, unknownSince: null };
-        armGapTimer();
-      }
+      openGap(askedAt);
       gap.last = result;
       return askHealth().then(function (health) {
         return gap && !cspRefused ? judgeGap(health) : null;
@@ -2965,13 +3066,16 @@
         // It was up and refusing, and now it is silent: a gap of its own, with
         // its own grace, so a restart does not swap one chip for another.
         if (gap.wasUp && standing && standing !== "HELPER_UNREACHABLE") {
-          gap.since = now;
-          armGapTimer();
+          gap.since = waiting.length ? Math.max(waiting[0].at, lastAcceptedAt) : now;
+          armGapTimer(gap.since + OUTAGE_GRACE_MS);
         }
       }
-      // Up when last asked and up now, with a failure in between that did not
-      // time out: the helper turned the request away.
-      var turnedAway = health.answered && gap.wasUp && !gap.last.timedOut && gap.last.status === undefined;
+      // Up when last asked and up now, with a request in between that failed
+      // at once: the helper turned it away. Not up when last asked: it has come
+      // back, and the next real request says what it makes of this page.
+      var failedAtOnce = !gap.last.timedOut && gap.last.status === undefined;
+      var turnedAway = health.answered && gap.wasUp && failedAtOnce;
+      var justBack = health.answered && !gap.wasUp && failedAtOnce;
       gap.wasUp = health.answered;
 
       if (health.addressKnown === false) {
@@ -2979,7 +3083,7 @@
         if (now - gap.unknownSince < ADDRESS_CONFIRM_MS) return null;
       } else {
         gap.unknownSince = null;
-        if (now - gap.since < OUTAGE_GRACE_MS && !postsStuck()) return null;
+        if (justBack || (now - gap.since < OUTAGE_GRACE_MS && !postsStuck())) return null;
       }
       var code = decideFailureCode({ addressKnown: health.addressKnown, turnedAway: turnedAway });
       return raiseConnection(code, connectionDetail(code, describe(gap.last)));
@@ -3227,6 +3331,7 @@
       // mistake pointed the other way.
       if (refused) {
         endGap();
+        lastAcceptedAt = nowMs();
         helperReachable = true;
         if (standing && standing !== "CSP_REFUSED") {
           var ended = standing;
@@ -3304,24 +3409,13 @@
     var contractRefused = null;
 
     function checkHelperContract() {
-      if (!fetchImpl) return Promise.resolve(false);
-      return Promise.resolve()
-        .then(function () {
-          return fetchImpl(helperOrigin + protocol.route("health").path, { method: "GET" });
-        })
-        .then(function (response) {
-          if (!response || !response.ok || typeof response.json !== "function") return null;
-          return response.json();
-        })
-        .catch(function () {
-          return null;
-        })
-        .then(function (health) {
-          if (!health || !Number.isInteger(health.service_contract)) return false;
-          if (protocol.helperContractVerdict(health) !== protocol.CONTRACT_VERDICT.OLDER) return false;
-          refuseOlderHelper(health.service_contract);
-          return true;
-        });
+      return send(helperOrigin + protocol.route("health").path, { method: "GET" }).then(function (result) {
+        var health = result.ok ? result.body : null;
+        if (!health || !Number.isInteger(health.service_contract)) return false;
+        if (protocol.helperContractVerdict(health) !== protocol.CONTRACT_VERDICT.OLDER) return false;
+        refuseOlderHelper(health.service_contract);
+        return true;
+      });
     }
 
     function refuseOlderHelper(live) {
@@ -3415,6 +3509,9 @@
     function endReview() {
       return drainOutbox().then(function (drained) {
         var unsent = (drained && drained.remaining) || 0;
+        if (drained && drained.timedOut) {
+          return { ok: false, endedAt: null, outstandingKept: null, unsent: unsent, reason: describe(drained) };
+        }
         return request("review.end", { method: "POST", body: JSON.stringify({ review: requireReview() }) }).then(
           function (result) {
             if (result.ok) {
@@ -3532,7 +3629,20 @@
       return claimRetryTimer;
     }
 
+    // One beat at a time. The retry and the return of focus can both ask while a
+    // slow answer to the last one is still on its way, and it answers for them.
+    var beatInFlight = null;
     function postHeartbeat() {
+      if (beatInFlight) return beatInFlight;
+      var done = function () {
+        beatInFlight = null;
+      };
+      beatInFlight = beat();
+      beatInFlight.then(done, done);
+      return beatInFlight;
+    }
+
+    function beat() {
       return claimRequest({
         review: requireReview(),
         window_id: store.windowId,
@@ -3608,8 +3718,12 @@
       livenessTimer = null;
     }
 
+    var livenessInFlight = false;
     function pollLiveness() {
+      if (livenessInFlight) return;
+      livenessInFlight = true;
       claimRequest({ review: requireReview(), window_id: store.windowId, takeover: false }).then(function (parsed) {
+        livenessInFlight = false;
         if (parsed.granted) becomeHolder(parsed);
       });
     }
@@ -3706,6 +3820,10 @@
       if (reloadTimer) clearTimeout(reloadTimer);
       reloadTimer = null;
       endGap();
+      waiting.forEach(function (ask) {
+        if (ask.mark) clearTimeout(ask.mark);
+        ask.mark = null;
+      });
       stopHeartbeat();
       stopLiveness();
       debounceTimer = null;

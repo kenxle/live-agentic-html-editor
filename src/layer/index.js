@@ -2088,11 +2088,12 @@
     // origin, so a comment made at 127.0.0.1:<old port> is in that origin's
     // storage and never in this one's. The helper holds it. On a stable address
     // whose tag names old origins, the boot asks the helper for this page's
-    // records once (sync.readRecords), and store.adopt takes in the ones this
-    // browser does not hold: as acknowledged, never into the outbox, through
-    // merge.js unchanged. The first merge above drew what browser storage
-    // held; this one draws what came over, and replay anchors it. A read-only
-    // window takes nothing in: it writes nothing.
+    // records (sync.readRecords, which goes on until it has them), and
+    // store.adopt takes in the ones this browser does not hold: as
+    // acknowledged, never into the outbox, through merge.js unchanged. The first
+    // merge above drew what browser storage held; this one draws what came over,
+    // and replay anchors it. A read-only window takes nothing in: it writes
+    // nothing.
     //
     // EACH PAGE CARRIES ITS OWN COMMENTS. The same read runs on every page at a
     // stable address: it also brings this page's comments made under its other

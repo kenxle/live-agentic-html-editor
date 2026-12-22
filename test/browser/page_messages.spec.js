@@ -1,5 +1,5 @@
 /*
-read-when: Changing what the page says when it cannot reach Lahe, or when a connection chip shows too soon, too late or for the wrong cause.
+read-when: Changing what the page says when it cannot reach Lahe, or what it does while Lahe is slow, or when a connection chip shows too soon, too late or for the wrong cause.
 */
 
 // The connection messages against a real helper and a real browser: a short gap
@@ -14,6 +14,7 @@ read-when: Changing what the page says when it cannot reach Lahe, or when a conn
 "use strict";
 
 const fs = require("node:fs");
+const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 
@@ -24,20 +25,78 @@ const protocol = require("../../src/shared/protocol.js");
 const REVIEW = "page-messages";
 const LONG = 30000; // the ten-second grace, and room for a loaded machine
 
+/** How long something in the scenario takes, not a wait for the page to settle. */
+function takes(ms) {
+  const from = Date.now();
+  return pollUntil(() => Date.now() - from >= ms, { timeoutMs: ms + 10000, message: ms + "ms to pass" });
+}
+
+/**
+ * A busy machine: the real helper, with every answer (preflights included)
+ * held back for `delayMs`. The helper does its work at once and is asked
+ * whatever the page asks, so `posts` is every post the page made, answered or
+ * abandoned.
+ */
+async function slowDown(helper, delayMs) {
+  const posts = [];
+  const atOnce = { now: Object.create(null), most: 0 };
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on("data", (chunk) => chunks.push(chunk));
+    req.on("end", () => {
+      const kind = req.method + " " + req.url.split("?")[0];
+      const body = Buffer.concat(chunks);
+      if (kind === "POST " + protocol.route("events.append").path) posts.push(...JSON.parse(body).events);
+      atOnce.now[kind] = (atOnce.now[kind] || 0) + 1;
+      atOnce.most = Math.max(atOnce.most, atOnce.now[kind]);
+      const onward = http.request(
+        helper.url + req.url,
+        { method: req.method, headers: Object.assign({}, req.headers, { host: new URL(helper.url).host }) },
+        (answer) => {
+          const parts = [];
+          answer.on("data", (part) => parts.push(part));
+          answer.on("end", async () => {
+            await takes(delayMs);
+            atOnce.now[kind] -= 1;
+            res.writeHead(answer.statusCode, answer.headers);
+            res.end(Buffer.concat(parts));
+          });
+        }
+      );
+      onward.on("error", () => res.destroy());
+      onward.end(body);
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return {
+    url: "http://127.0.0.1:" + server.address().port,
+    posts,
+    mostAtOnce: () => atOnce.most,
+    close: () =>
+      new Promise((resolve) => {
+        server.close(resolve);
+        server.closeAllConnections();
+      })
+  };
+}
+
 test.describe("what the page says when it cannot reach Lahe", () => {
   let dir;
   let site;
   let helper;
   let token;
+  let slow;
 
   test.beforeEach(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-page-messages-"));
     fs.writeFileSync(path.join(dir, "lahe-layer.js"), await layerBundle());
     site = await startStaticServer({ root: dir, label: "page-messages" });
     helper = null;
+    slow = null;
   });
 
   test.afterEach(async () => {
+    if (slow) await slow.close();
     if (helper && helper.alive()) await helper.kill9();
     if (site) await site.close();
   });
@@ -60,12 +119,12 @@ test.describe("what the page says when it cannot reach Lahe", () => {
 
   // The library comes from beside the page, so the page can open while the
   // helper is stalled.
-  function writePage(pageToken) {
+  function writePage(pageToken, helperUrl) {
     fs.writeFileSync(
       path.join(dir, "page.html"),
       '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>Plan</title></head><body>\n' +
         '<p id="body">Four easy miles on Tuesday, and rest on Wednesday.</p>\n' +
-        protocol.scriptTag({ src: "lahe-layer.js", review: REVIEW, token: pageToken, helper: helper.url }) +
+        protocol.scriptTag({ src: "lahe-layer.js", review: REVIEW, token: pageToken, helper: helperUrl || helper.url }) +
         "\n</body></html>\n"
     );
   }
@@ -148,12 +207,58 @@ test.describe("what the page says when it cannot reach Lahe", () => {
     await start([site.origin]);
     await helper.suspend();
     await open(page);
-    // Two polls sent means the first one timed out.
-    await morePolls(page, 0, 2);
+    await morePolls(page, 0, 1);
+    await takes(4000);
     await helper.resume();
     await reads(page, "stored");
     expect((await shown(page)).chips).toEqual([]);
     expect((await shown(page)).statuses).not.toContain("kept_locally");
+  });
+
+  test("a helper that takes three and a half seconds over every answer: no chip, the reply arrives, and nothing is posted twice", async ({ page }) => {
+    test.setTimeout(120000);
+    await start([site.origin]);
+    slow = await slowDown(helper, 3500);
+    writePage(token, slow.url);
+    await open(page);
+    await reads(page, "stored", LONG);
+    await comment(page, "Said to a slow helper.");
+    await logged("Said to a slow helper.");
+    const item = await page.evaluate(() => window.__lahe.items()[0]);
+    fs.appendFileSync(
+      path.join(helper.stateDir, "reviews", REVIEW, "replies-claude.jsonl"),
+      JSON.stringify({ item: item.id, rev: item.rev, status: "handled", agent: "claude" }) + "\n"
+    );
+    await pollPage(page, () => window.__lahe.items()[0].state === "handled", undefined, {
+      timeoutMs: LONG,
+      message: "the reply to reach the card"
+    });
+    // Three beats of the claim, which is how long a lost first claim takes to
+    // be mistaken for a second window.
+    await takes(30000);
+    expect(await shown(page)).toEqual({ chips: [], statuses: expect.not.arrayContaining(["kept_locally"]) });
+    const ids = slow.posts.map((event) => event.event_id);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size, "each event was posted once").toBe(ids.length);
+    expect(slow.mostAtOnce(), "never two of one kind at once").toBe(1);
+  });
+
+  test("a stall past ten seconds gets the chip, and the answers it held back clear it", async ({ page }) => {
+    await start([site.origin]);
+    await open(page);
+    await reads(page, "stored");
+
+    await helper.suspend();
+    await comment(page, "Typed into the silence.");
+    await reads(page, "kept_locally", LONG);
+    expect((await chips(page)).map((chip) => chip.code)).toEqual(["HELPER_UNREACHABLE"]);
+
+    await helper.resume();
+    await reads(page, "stored");
+    expect(await chips(page)).toEqual([]);
+    await logged("Typed into the silence.");
+    const counters = await page.evaluate(() => window.__lahe.handle.sync.status().counters);
+    expect(counters.timeouts, "no request was given up on").toBe(0);
   });
 
   test("a restart says nothing, and words typed during it reach Lahe afterwards", async ({ page }) => {
