@@ -24,20 +24,19 @@ const UNKNOWN_SOURCE =
   "Source unknown. Nobody has told this tool what generates this page. Do not assume the file you are " +
   "reading about is the source. Find the generator, or ask the reviewer, before editing anything.";
 
+const BREAK_BEFORE_TEXT = /(\r\n|[\n\v\f\r\u0085\u2028\u2029])(?=[^\n\v\f\r\u0085\u2028\u2029])/g;
+
 function sourceSentence(hint: ReviewInput["source_hint"]): string {
   if (typeof hint !== "object" || hint === null || !knownHint(hint)) return UNKNOWN_SOURCE;
   return (
     "Edit this source: " +
-    String(boundData(hint.path, CONTEXT_MAX)) +
+    wrapped(bounded(hint.path, CONTEXT_MAX)) +
     ". This page is generated from it. A change made only to the generated file is erased by the next build."
   );
 }
 
 function wrapped(value: unknown): string {
-  return String(value)
-    .split("\n")
-    .map((line, at) => (at === 0 || !line ? line : "    " + line))
-    .join("\n");
+  return String(value).replace(BREAK_BEFORE_TEXT, "$1    ");
 }
 
 function bounded(value: unknown, max: number = BEFORE_MAX): string {
@@ -57,7 +56,7 @@ function said(reply: Stored<ArchivedReply>): string {
 }
 
 function typeName(tag: string): string {
-  return blockTypeLabel(tag) || tag;
+  return blockTypeLabel(tag) || wrapped(tag);
 }
 
 function blockLine(block: RunBlock): string {
@@ -96,7 +95,7 @@ function itemText(item: Item): string {
   const context: Stored<Context> = stored.context || {};
   const lines = [item.kind + " " + item.id + " rev " + String(item.rev) + " (" + item.state + ")"];
   const label = stored.region?.label;
-  if (label) lines.push("  Where: " + bounded(label, CONTEXT_MAX));
+  if (label) lines.push("  Where: " + wrapped(bounded(label, CONTEXT_MAX)));
   const changed = stored.updated_at || stored.created_at;
   if (changed) {
     lines.push("  Reviewer last changed these words: " + changed + " (their current wording)");
@@ -108,22 +107,22 @@ function itemText(item: Item): string {
   for (const round of chronologicalThread(item)) lines.push(...roundLines(round));
   if (stored.note) lines.push("  Note (the reviewer's words)" + stamped(stored.updated_at) + ": " + stored.note);
   if (stored.change) lines.push("  Change (the reviewer's words)" + stamped(stored.updated_at) + ": " + stored.change);
-  if (context.subject?.html) lines.push("  The element (page markup): " + bounded(subjectHtmlOf(context.subject)));
+  if (context.subject?.html) lines.push("  The element (page markup): " + wrapped(bounded(subjectHtmlOf(context.subject))));
   const slide = slideContext(context.slide);
   if (slide) {
     lines.push(
       "  Slide when this note began (page data): " +
         (slide.uncounted ? "uncounted" : String(slide.index) + " of " + String(slide.total)) +
-        (slide.heading ? ", " + slide.heading : "") +
-        (slide.id ? " [" + slide.id + "]" : "")
+        (slide.heading ? ", " + wrapped(slide.heading) : "") +
+        (slide.id ? " [" + wrapped(slide.id) + "]" : "")
     );
-    if (slide.text) lines.push("  Slide text (page data): " + slide.text);
+    if (slide.text) lines.push("  Slide text (page data): " + wrapped(slide.text));
   }
   if (isChoice(item)) {
     const press: Stored<NonNullable<Item["choice"]>> = stored.choice || {};
     if (context.quote) lines.push("  Question (page text): " + wrapped(bounded(context.quote)));
-    if (context.heading) lines.push("  Under the heading (page text): " + bounded(context.heading, CONTEXT_MAX));
-    lines.push("  Answer (the reviewer's press): " + String(press.answer) + ", in the group " + String(press.group));
+    if (context.heading) lines.push("  Under the heading (page text): " + wrapped(bounded(context.heading, CONTEXT_MAX)));
+    lines.push("  Answer (the reviewer's press): " + wrapped(press.answer) + ", in the group " + wrapped(press.group));
   } else if (context.quote) {
     lines.push("  Quoted from the page: " + wrapped(bounded(context.quote)));
   }
@@ -139,14 +138,14 @@ export function renderText(review: TextReviewInput): string {
   const counts = countItems(review);
   const title = typeof review.title === "string" ? review.title.trim() : "";
   const out = [
-    title ? "Review of \"" + title + "\" (" + review.id + ")" : "Review " + review.id,
+    title ? "Review of \"" + wrapped(title) + "\" (" + review.id + ")" : "Review " + review.id,
     String(counts.total) + " item" + (counts.total === 1 ? "" : "s") + ", " + String(counts.ready) + " ready, " +
       String(counts.draft) + " still draft, " + String(counts.handled) + " handled, " + String(counts.not_handled) +
       " not handled.",
     ""
   ];
   for (const group of pageGroups(review.items, review.origin_aliases)) {
-    out.push("Page: " + (group.title ? group.title + " " : "") + group.path + " (" + group.origin + ")");
+    out.push("Page: " + wrapped((group.title ? group.title + " " : "") + group.path + " (" + group.origin + ")"));
     out.push(sourceSentence(movedHint(review, group.hint)), "");
     for (const item of group.items) out.push(itemText(item), "");
   }
