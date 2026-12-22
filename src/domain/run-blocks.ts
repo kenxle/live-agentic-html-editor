@@ -25,9 +25,6 @@ export interface BlockRefusal {
   readonly reason: string;
 }
 
-declare const blockWordsBrand: unique symbol;
-export type BlockWords = string & { readonly [blockWordsBrand]: true };
-
 export interface RunWordsBlock {
   readonly html: string;
   readonly from_anchor?: boolean;
@@ -270,17 +267,11 @@ export function cleanBlock(tag: unknown, html: unknown): CleanedBlock | BlockRef
   return items === "" ? refuse("a list block with no words") : { html: items };
 }
 
-function asBlockWords(value: unknown): asserts value is BlockWords {
-  if (typeof value !== "string") throw new TypeError("block words are a string");
+export function blockWords(html: string | null | undefined): string {
+  return html === null || html === undefined ? "" : foldTypography(decodeEntities(textOf(html)));
 }
 
-export function blockWords(html: string | null | undefined): BlockWords {
-  const words = html === null || html === undefined ? "" : foldTypography(decodeEntities(textOf(html)));
-  asBlockWords(words);
-  return words;
-}
-
-export function runWords(blocks: readonly RunWordsBlock[] | undefined): number {
+export function runWords(blocks: readonly RunWordsBlock[] | null | undefined): number {
   let total = 0;
   for (const block of blocks ?? []) {
     if (block.from_anchor === true) continue;

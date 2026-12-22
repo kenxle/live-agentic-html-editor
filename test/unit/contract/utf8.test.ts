@@ -49,6 +49,12 @@ test("the length agrees with TextEncoder at every boundary and over a mixed corp
   for (const text of CORPUS) assert.equal(utf8ByteLength(text), encoder.encode(text).length, JSON.stringify(text));
 });
 
+test("measuring makes no string per character, so a long record costs one pass", (t) => {
+  const codePointAt = t.mock.method(String.prototype, "codePointAt");
+  assert.equal(utf8ByteLength("a\u00e9\u20ac\u{1F600}".repeat(1000)), 10000);
+  assert.equal(codePointAt.mock.callCount(), 0);
+});
+
 test("the keepalive limit measures with the same count", () => {
   const threes = Math.floor(FLUSH.KEEPALIVE_MAX_BYTES / 3);
   assert.equal(fitsKeepalive("x".repeat(FLUSH.KEEPALIVE_MAX_BYTES)), true);

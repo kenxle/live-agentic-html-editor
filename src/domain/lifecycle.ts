@@ -10,13 +10,11 @@ import { isClosedByReviewer, isDraft } from "./item-status.ts";
 import { nowIso } from "./mint.ts";
 import { threadOf } from "./thread.ts";
 
-export const ACTOR = { REVIEWER: "reviewer", AGENT: "agent", HELPER: "helper" } as const;
+export const ACTOR = { REVIEWER: "reviewer", AGENT: "agent" } as const;
 export type Actor = (typeof ACTOR)[keyof typeof ACTOR];
 
-type Mover = typeof ACTOR.REVIEWER | typeof ACTOR.AGENT;
-
 interface StateRule {
-  readonly moves: { readonly [M in Mover]: readonly ItemState[] };
+  readonly moves: { readonly [A in Actor]: readonly ItemState[] };
   readonly deletable: boolean;
 }
 
@@ -45,8 +43,7 @@ export type ReplyDecision =
   | { readonly accepted: true; readonly state: ItemState; readonly refusal: null; readonly not_on_page: true };
 
 export function canTransition(from: ItemState, to: ItemState, actor: Actor): boolean {
-  if (!isItemState(from) || (actor !== ACTOR.REVIEWER && actor !== ACTOR.AGENT)) return false;
-  return RULES[from].moves[actor].includes(to);
+  return isItemState(from) && Object.hasOwn(RULES[from].moves, actor) && RULES[from].moves[actor].includes(to);
 }
 
 export function assertTransition(from: ItemState, to: ItemState, actor: Actor): ItemState {

@@ -250,7 +250,7 @@ export function isChoice(item: Pick<Item, "kind"> | null | undefined): boolean {
 export function isRevert(item: Pick<Item, "reverts"> | null | undefined): boolean {
   return typeof item?.reverts === "string" && item.reverts !== "";
 }
-export function isRunRecord(item: Pick<Item, "new_blocks"> | null | undefined): boolean {
+export function isRunRecord(item: { readonly new_blocks?: readonly RunBlock[] | null | undefined } | null | undefined): boolean {
   return Array.isArray(item?.new_blocks) && item.new_blocks.length > 0;
 }
 export function hasRunFields(item: object | null | undefined): boolean {

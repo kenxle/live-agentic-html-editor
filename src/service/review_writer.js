@@ -127,7 +127,7 @@ function pathRefused(message) {
 // is an error rather than something to overwrite.
 function writeAtomic(destPath, contents) {
   var dir = path.dirname(destPath);
-  var tmp = path.join(dir, "." + path.basename(destPath) + "." + randomHex(12) + ".tmp");
+  var tmp = path.join(dir, "." + path.basename(destPath) + "." + randomHex(12) + reviewFormat.TEMP_SUFFIX);
   var fd = fs.openSync(tmp, "wx", 0o600);
   try {
     fs.writeFileSync(fd, contents, "utf8");

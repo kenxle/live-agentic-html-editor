@@ -146,7 +146,7 @@ test("a same-revision repost that changes no words keeps the first stamp, so the
 });
 
 test("waiting_since is a data field, never an instruction", () => {
-  assert.equal(record.fieldClass("received_at"), record.CLASS_DATA);
+  assert.equal(record.FIELD_CLASS.received_at, record.CLASS_DATA);
   assert.equal(reviewFormat.DATA_FIELDS.includes("waiting_since"), false, "it is not page text either; it sits with the other times");
 });
 
