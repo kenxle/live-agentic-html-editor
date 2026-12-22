@@ -72,8 +72,9 @@ export function createSurface(doc: Document | null, win: (Window & typeof global
           "pass the same highlights instance around (highlight.shared), or call teardown() first."
       );
     }
-    const host = markChrome(page.createElement("div"));
+    const host = page.createElement("div");
     host.id = SURFACE_ID;
+    markChrome(host);
     host.setAttribute("style", HOST_INLINE_STYLE);
     const root = host.attachShadow({ mode: "closed" });
     (page.querySelector("body") ?? page.documentElement).append(host);

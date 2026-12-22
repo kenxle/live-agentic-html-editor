@@ -58,9 +58,10 @@ export function createPageStylesheet(doc: Document | null): PageStylesheet {
       node = existing;
       return node;
     }
-    const made = markChrome(doc.createElement("style"));
+    const made = doc.createElement("style");
     made.id = STYLE_ID;
     made.setAttribute(STYLE_ATTR, "");
+    markChrome(made);
     made.textContent = PAGE_STYLE_TEXT;
     (doc.querySelector("head") ?? doc.documentElement).append(made);
     node = made;
