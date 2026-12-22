@@ -114,7 +114,11 @@ A site is a folder or one notes page, and its name is the browser's origin for i
 
 **One writer.** Only the server writes the two files. `lahe status` reads them and repairs nothing.
 
-**Never started empty.** `sites.json` is a copy of what `sites.log` says. A registry started empty by mistake would give an old bookmark's name to whatever folder asked next, so when neither file can be read no name is made. An empty log beside a broken `sites.json` is that case too.
+**Never started empty.** `sites.json` is a copy of what `sites.log` says. A registry started empty by mistake would give an old bookmark's name to whatever folder asked next, so when neither file can be read no name is made. An empty log beside a broken `sites.json` is that case too. So is a log that is there and cannot be read beside a good `sites.json`: the log may hold a name `sites.json` does not have yet. `bind` reads both files again before it refuses, so one failed read does not last until a restart.
+
+**A name is taken as long as any line tells of it.** A damaged log can hold a name's list lines and not its whole line. The folder is then unknown, but the name is not free: the next folder would get the old bookmark, and the first folder's linked files with it.
+
+**The log is made whole again at the start.** A name that `sites.json` has and the log lost gets a `restore` line, with both lists, all in one append. Without it, losing `sites.json` later would lose the name.
 
 **Log first.** A crash between the two writes leaves the log ahead, and the next start catches up. The change shows in memory only once its line is written: a name kept in memory with no line was answered as a known site and gone at the next start. A line torn by a crash or a full disk is ended before the next is added, so the next name is not glued to it.
 

@@ -25,7 +25,7 @@ function readRealFile(file: string): string {
   if (!fs.constants.O_NOFOLLOW && fs.lstatSync(file).isSymbolicLink()) throw symlinkRefusal(file, "");
   let fd: number;
   try {
-    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ELOOP") throw symlinkRefusal(file, " (ELOOP)");
     throw error;

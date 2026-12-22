@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { isSafeId } from "../../contract/safe-id.ts";
-import { appendLogLine, jsonPath, readRegistry, writeRegistry } from "./registry-files.ts";
+import { appendLogLine, appendLogLines, jsonPath, readRegistry, writeRegistry } from "./registry-files.ts";
 import type { LogLine, SiteTable } from "./registry-files.ts";
 import { cleanLinked, cleanMountFiles, cleanMounts, MODE, rootProblem } from "./site-entry.ts";
 import type { NamedSite, SiteEntry, SiteMode } from "./site-entry.ts";
@@ -94,14 +94,30 @@ export function createSites(options: SitesOptions): Sites {
   const knownFiles = new WeakMap<readonly string[], ReadonlySet<string>>();
   const knownLinks = new WeakMap<SiteEntry["linked_files"], ReadonlyMap<string, ReadonlySet<string>>>();
   let table: SiteTable = new Map();
+  let lost: ReadonlySet<string> = new Set();
   let readOnly = reader;
   let loaded = false;
   let held: SiteIndex | null = null;
+
+  function restoreToLog(names: readonly string[]): void {
+    if (names.length === 0) return;
+    try {
+      const lines = names.flatMap((name): LogLine[] => {
+        const site = table.get(name);
+        return site === undefined ? [] : [{ event: "restore", name, site }];
+      });
+      appendLogLines(dir, lines, now());
+      say("sites: " + String(names.length) + " name(s) in sites.json were missing from sites.log and are written there again");
+    } catch (error) {
+      say("sites: sites.log is missing names that sites.json has, and could not be written: " + String(error));
+    }
+  }
 
   function load(): void {
     loaded = true;
     held = null;
     table = new Map();
+    lost = new Set();
     readOnly = reader;
     const reading = readRegistry(dir);
     switch (reading.state) {
@@ -113,7 +129,15 @@ export function createSites(options: SitesOptions): Sites {
         return;
       case "read": {
         table = reading.table;
-        if (reader || (reading.from === "json" && reading.caughtUp === 0)) return;
+        lost = reading.lost;
+        if (reader) return;
+        if (!reading.logReads) {
+          readOnly = true;
+          say("sites: sites.log cannot be read; no new name will be made until it can");
+          return;
+        }
+        restoreToLog(reading.unlogged);
+        if (reading.from === "json" && reading.caughtUp === 0) return;
         say(
           reading.from === "log"
             ? "sites: rebuilt sites.json from sites.log (" + String(table.size) + " names)"
@@ -184,7 +208,7 @@ export function createSites(options: SitesOptions): Sites {
 
   function grant(request: BindRequest): BoundSite {
     const { root, mode } = request;
-    const name = freshName(root, { home: options.home, mode }, (one) => table.has(one));
+    const name = freshName(root, { home: options.home, mode }, (one) => table.has(one) || lost.has(one));
     const where = worktreeOf(root);
     const site: SiteEntry = {
       root,
@@ -207,7 +231,7 @@ export function createSites(options: SitesOptions): Sites {
   }
 
   function bind(request: BindRequest): BoundSite {
-    ensureLoaded();
+    if (!loaded || (readOnly && !reader)) load();
     const { root, mode, entry } = request;
     const problem = rootProblem(root, mode, dir);
     if (problem !== null) throw new Error(problem);
