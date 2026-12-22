@@ -12,12 +12,14 @@ import {
   insertPointAfter,
   isContainerAnchor,
   leafWalk,
+  leavesAfter,
   runClashFor,
   runElementsFor,
   startPointIn
 } from "../../../../../src/browser/review-layer/anchoring/blocks.ts";
 import { FakeDocument } from "../support/fake-page.ts";
 import type { FakeElement, FakeNode } from "../support/fake-page.ts";
+import { compareLeaves } from "../support/leaves-comparison.ts";
 
 const LONG = "We stopped measuring motion and started measuring outcomes.";
 
@@ -28,6 +30,8 @@ function words(found: readonly FakeElement[]): string[] {
 export function domTypesFit(root: Element, doc: Document): void {
   const found: Element[] = leafWalk(root, insertPointAfter(root));
   const host: Node | null = hostFor(root);
+  const near: readonly Element[] = leavesAfter(root, insertPointAfter(root), 1);
+  isContainerAnchor(near[0] ?? null);
   startPointIn(root);
   canHoldRun(root);
   runClashFor(null, doc, root);
@@ -81,6 +85,50 @@ test("from a point, only the leaves that start after it", () => {
   assert.deepEqual(words(leafWalk(doc.body, { parent: inner, before: null })), ["p: three"]);
   assert.deepEqual(words(leafWalk(doc.body, { parent: inner, before: three })), ["p: three"]);
   assert.deepEqual(words(leafWalk(doc.body, { parent: null, before: two })), ["p: one", "p: two", "p: three"]);
+});
+
+test("the first leaves after a point are the front of the whole walk, on any page and from any point", () => {
+  let compared = 0;
+  let found = 0;
+  for (let seed = 1; seed <= 100; seed += 1) {
+    const run = compareLeaves(seed, 60);
+    assert.deepEqual(run.different.slice(0, 5), []);
+    compared += run.compared;
+    found += run.found;
+  }
+  assert.equal(compared, 6000);
+  assert.ok(found > 3000, String(found));
+});
+
+test("the leaf comparison can fail: a walk that starts one node late shows", () => {
+  let different = 0;
+  for (let seed = 1; seed <= 20; seed += 1) {
+    const late = compareLeaves(seed, 60, ({ parent, before }) => ({ parent, before: before?.nextSibling ?? null }));
+    different += late.different.length;
+  }
+  assert.ok(different > 0);
+});
+
+test("a point outside the root, or no root, gives no leaves, and a point with no parent gives the first of the root", () => {
+  const doc = new FakeDocument();
+  const inside = doc.element("main", {}, doc.element("p", {}, "one"), doc.element("p", {}, "two"));
+  doc.body.append(inside, doc.element("p", {}, "outside"));
+  assert.deepEqual(leavesAfter(inside, { parent: doc.body, before: inside }, 5), []);
+  assert.deepEqual(leavesAfter<FakeNode, FakeElement>(null, { parent: null, before: null }, 5), []);
+  assert.deepEqual(words([...leavesAfter(inside, { parent: null, before: null }, 1)]), ["p: one"]);
+});
+
+test("a run is matched by reading its own blocks and two more, however long the page is", () => {
+  const callsOnPage = (count: number): number => {
+    const { doc, anchor } = article();
+    for (let i = 0; i < count; i += 1) doc.body.append(doc.element("p", {}, "paragraph " + String(i)));
+    const record = { new_blocks: [{ tag: "p", html: LONG }] };
+    return doc.pageCalls(() => {
+      runElementsFor(record, doc, anchor);
+      runClashFor(record, doc, anchor);
+    });
+  };
+  assert.equal(callsOnPage(400), callsOnPage(4));
 });
 
 test("the insert point is after the anchor, or after a wrapper holding only it and inline chrome", () => {
