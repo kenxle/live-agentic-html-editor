@@ -1407,7 +1407,8 @@
     var store = opts.store || null;
     var doc = opts.document || (typeof document !== "undefined" ? document : null);
     var win = opts.window || (typeof window !== "undefined" ? window : null);
-    var fetchImpl = opts.fetch || (typeof fetch === "function" ? fetch.bind(typeof globalThis !== "undefined" ? globalThis : null) : null);
+    // null is "no network", which a test asks for; only a missing one is the browser's.
+    var fetchImpl = opts.fetch !== undefined ? opts.fetch : (typeof fetch === "function" ? fetch.bind(typeof globalThis !== "undefined" ? globalThis : null) : null);
     var onStatus = opts.onStatus || function () {};
     // The helper's answer to "is an agent listening?", raised on the poll that
     // brought it. It rides the SAME channel target_mtime does (replies.poll),
