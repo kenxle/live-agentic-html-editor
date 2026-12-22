@@ -1974,3 +1974,15 @@ The spec is written as if every recommendation were accepted.
 **Proved by running:** the counts, the false sentences marked so, focus and scroll through a refresh and a replaced body, the placing rule against the old one, and that the signatures compile.
 
 **Only read:** most statements, the older server's path through `sync.js`, the slow pandoc case, and everything about Firefox and WebKit. Milliseconds are single runs. No module body was written, and `content-visibility` was tried on one page only.
+
+## 15. The orchestrator's decisions
+
+These win over anything above that says otherwise.
+
+1. **Accepted as recommended:** open questions 1, 2, 4, 5 and 6, the cut into B6a, B6b and B6c, and who builds each.
+2. **Question 3, the words of D2,** goes to the owner with both sentences side by side. Nothing in B6a or B6b depends on it. B6c builds D2 as its last code commit, alone, so it can be left out. D1 and D8 do not wait: they remove a false statement.
+3. **R4 changes: a card never moves in the middle of a press.** Focus leaves a field between the press and the release. Today the held card moves at that moment, so the button under the pointer can leave before the release, and the click is lost. WebKit does not focus a pressed button, so there it can also happen inside the card itself. New rule: while a pointer that went down inside the rail's root is still down, a move that waits goes on waiting. It lands after the click was delivered, or at `pointercancel`. When focus leaves with no press in progress, the card moves at once, as before. No timer decides it. This is **D18**, and a person would notice it only as a click that works.
+4. **D18 is proved before it is fixed.** In B6c, first write a case in `rail_focus`: type in the box of a card that stands low in the pane, so that its activity is the newest, then press with a real mouse, in two steps with a frame between them, (a) a button in the same card and (b) a button in another card that the move would shift. Run it on the old bundle in Chromium and WebKit and write down what happened. It must pass on the new one in both. If the old one passes too, say so in the report and keep the case.
+5. **Section 9 gains the press.** Presses in the random steps are made of a press, a frame and a release, and the listeners' calls are compared except where D18 changes them.
+6. **What a person notices ships with pictures.** B6b puts before and after pictures of D5 and D6, and B6c of the status sentences (D1, D2, D4, D8), light and dark, in `docs/features/20261112.01_typescript_migration/shots/`, named `b6b-*.png` and `b6c-*.png`. They come from the made-up test pages.
+7. **B7, B8 and B9 start from B6a's merge.** B6b tells the orchestrator before it touches `rail-types.ts`.
