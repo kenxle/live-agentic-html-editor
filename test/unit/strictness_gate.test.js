@@ -99,7 +99,8 @@ const PROJECTS = {
   "src/cli": { lib: ["es2024"], types: ["node"], references: ["src/contract", "src/domain", "src/server"] },
   "src/browser/review-layer": { lib: ["es2024", "dom"], types: [], references: ["src/contract", "src/domain"] },
   "src/browser/library-page": { lib: ["es2024", "dom"], types: [], references: ["src/contract", "src/domain"] },
-  "test/unit": { lib: ["es2024"], types: ["node"], references: ALL_SRC },
+  "test/support": { lib: ["es2024"], types: [], references: ["src/contract", "src/domain", "src/browser/review-layer"] },
+  "test/unit": { lib: ["es2024"], types: ["node"], references: ALL_SRC.concat("test/support") },
   scripts: { lib: ["es2024"], types: ["node"], references: [], include: ["*.mts", "eslint-rules/**/*.ts"] }
 };
 
@@ -209,6 +210,7 @@ const LINT_AREAS = {
     notFolders(["server", "cli", "review-layer"])
   ]),
   "test/unit/probe.test.ts": TEST_RULES,
+  "test/support/data/probe.ts": Object.assign({}, TEST_RULES, restrictedImports([NO_PACKAGES, NO_NODE, notFolders(["server", "cli", "library-page"])])),
   "scripts/probe.mts": {},
   "scripts/eslint-rules/probe.ts": {}
 };

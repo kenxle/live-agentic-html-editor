@@ -21,7 +21,8 @@ const REPO_ROOT = path.join(__dirname, "..", "..");
 const FILES = [
   "skills/lahe/SKILL.md",
   ...require("../../scripts/install-skills.js").REFERENCES.map((ref) => path.relative(REPO_ROOT, ref.from)),
-  "src/shared/review_format.js",
+  "src/domain/review-json.ts",
+  "src/domain/review-text.ts",
   "test/unit/review_format.test.js",
   "docs/CONTRACTS.md",
   "docs/CLI.md",

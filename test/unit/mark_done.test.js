@@ -11,14 +11,13 @@
 //
 // What these tests pin, half by half:
 //
-//   lifecycle   the reviewer may close ready and not_handled, at the current
-//               revision; nothing else; and no agent reply moves a closed item
-//   merge       a close survives a reload and beats the store's older answer
-//               at the same revision; a store ahead of it wins
 //   projection  item.closed is an explicit act at one revision: applied when
 //               current, dropped when stale, never claimed by a carried record
 //   folding     a reply after the close is refused, and the page check never
 //               runs for it
+//
+// The lifecycle and merge halves are in test/unit/domain/lifecycle.test.ts and
+// test/unit/browser/review-layer/storage/merge.test.ts.
 //
 // Real log, real reply files, real folder, as reply_folding.test.js does.
 
@@ -35,7 +34,6 @@ const stateDir = require("../../src/service/state_dir.js");
 const protocol = require("../../src/shared/protocol.js");
 const record = require("../../src/shared/record.js");
 const lifecycle = require("../../src/shared/lifecycle.js");
-const merge = require("../../src/shared/merge.js");
 const replies = require("../../src/service/replies.js");
 const projection = require("../../src/service/projection.js");
 const reviewFormat = require("../../src/shared/review_format.js");
@@ -148,98 +146,6 @@ function projectedItem(log, id) {
   }
   return null;
 }
-
-// ---------------------------------------------------------------------------
-// lifecycle
-// ---------------------------------------------------------------------------
-
-test("the reviewer may move ready and not_handled to handled, and the table says so", () => {
-  const R = lifecycle.ACTOR.REVIEWER;
-  assert.ok(lifecycle.canTransition(record.STATE.READY, record.STATE.HANDLED, R));
-  assert.ok(lifecycle.canTransition(record.STATE.NOT_HANDLED, record.STATE.HANDLED, R));
-  assert.match(lifecycle.findTransition(record.STATE.READY, record.STATE.HANDLED, R).why, /MARK AS DONE/);
-  // The agent's own arrow is unchanged and still distinct.
-  assert.ok(lifecycle.canTransition(record.STATE.READY, record.STATE.HANDLED, lifecycle.ACTOR.AGENT));
-  assert.ok(!lifecycle.canTransition(record.STATE.NOT_HANDLED, record.STATE.HANDLED, lifecycle.ACTOR.AGENT));
-  assert.ok(!lifecycle.canTransition(record.STATE.DRAFT, record.STATE.HANDLED, R), "a draft is never closed");
-});
-
-test("closeItem keeps the revision and the reply, names the reviewer, and clears a held claim", () => {
-  const held = Object.assign(handEdit(), {
-    reply: { status: "handled", agent: "claude", text: "done", at: "2026-10-12T10:00:00.000Z" },
-    handled_not_on_page: true
-  });
-  assert.ok(lifecycle.canClose(held));
-  const closed = lifecycle.closeItem(held, "2026-10-12T12:00:00.000Z");
-  assert.equal(closed.state, record.STATE.HANDLED);
-  assert.equal(closed.rev, held.rev);
-  assert.equal(closed.closed_by, "reviewer");
-  assert.equal(closed.closed_at, "2026-10-12T12:00:00.000Z");
-  assert.equal(closed.handled_not_on_page, false);
-  assert.deepEqual(closed.reply, held.reply, "the agent's last answer stays as history");
-  assert.equal(held.state, record.STATE.READY, "the input is untouched");
-  assert.ok(record.isClosedByReviewer(closed));
-  assert.ok(!record.isOutstanding(closed));
-  assert.ok(!record.isReplayable(closed), "the page shows the file");
-  assert.ok(!record.isUnansweredReady(closed), "off the drain");
-});
-
-test("closing a draft or a handled item throws", () => {
-  assert.equal(lifecycle.canClose(comment({ state: record.STATE.DRAFT })), false);
-  assert.throws(() => lifecycle.closeItem(comment({ state: record.STATE.DRAFT })), /illegal lifecycle transition/);
-  const done = Object.assign(comment(), { state: record.STATE.HANDLED });
-  assert.equal(lifecycle.canClose(done), false);
-  assert.throws(() => lifecycle.closeItem(done), /illegal lifecycle transition/);
-});
-
-test("no reply moves a closed item, whatever it says", () => {
-  const closed = lifecycle.closeItem(comment());
-  for (const status of ["handled", "not_handled", "question"]) {
-    const got = lifecycle.applyReply(closed, { rev: closed.rev, status: status, agent: "claude" });
-    assert.equal(got.accepted, false, status + " is refused");
-    assert.equal(got.state, record.STATE.HANDLED);
-    assert.match(got.refusal, /marked this item done/);
-  }
-});
-
-test("a new revision drops the close mark", () => {
-  const closed = lifecycle.closeItem(comment());
-  const reopened = Object.assign(record.bumpRev(closed, { note: "one more thing" }), { state: record.STATE.READY });
-  assert.equal(reopened.state, record.STATE.READY);
-  assert.equal(reopened.closed_by, undefined);
-  assert.equal(reopened.closed_at, undefined);
-});
-
-// ---------------------------------------------------------------------------
-// merge
-// ---------------------------------------------------------------------------
-
-test("merge: a close at the same revision beats the store's older not_handled", () => {
-  const answered = Object.assign(comment(), {
-    state: record.STATE.NOT_HANDLED,
-    reply: { status: "not_handled", agent: "claude", reason: "unclear", at: "2026-10-12T10:00:00.000Z" }
-  });
-  const browser = Object.assign(lifecycle.closeItem(answered), { acknowledged: true });
-  const got = merge.mergeItem(browser, answered);
-  assert.equal(got.item.state, record.STATE.HANDLED);
-  assert.equal(got.item.closed_by, "reviewer");
-  assert.deepEqual(got.item.reply, answered.reply);
-});
-
-test("merge: a close survives a reload when both sides hold it", () => {
-  const closed = lifecycle.closeItem(comment());
-  const got = merge.mergeItem(Object.assign({}, closed, { acknowledged: true }), closed);
-  assert.ok(record.isClosedByReviewer(got.item));
-});
-
-test("merge: a store ahead of the close wins, because the close named an older wording", () => {
-  const closed = lifecycle.closeItem(comment());
-  const reworded = record.bumpRev(comment(), { note: "actually, cut it" });
-  const got = merge.mergeItem(closed, reworded);
-  assert.equal(got.reason, merge.REASON.STORE_NEWER_REV);
-  assert.equal(got.item.state, record.STATE.READY);
-  assert.ok(!record.isClosedByReviewer(got.item));
-});
 
 // ---------------------------------------------------------------------------
 // projection

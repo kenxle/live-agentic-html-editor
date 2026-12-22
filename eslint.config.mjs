@@ -38,7 +38,8 @@ const BOUNDARIES = [
   {
     files: ["src/browser/library-page/**/*.ts"],
     patterns: [NO_PACKAGES, NO_NODE, notFolders(["server", "cli", "review-layer"])]
-  }
+  },
+  { files: ["test/support/**/*.ts"], patterns: [NO_PACKAGES, NO_NODE, notFolders(["server", "cli", "library-page"])] }
 ];
 
 export default defineConfig(

@@ -55,7 +55,14 @@
     // modules so the pure parts (reading a script tag's config, the shape boot
     // returns) are unit-testable without a browser.
     module.exports = factory(
-      Object.assign({}, require("../shared/contracts.js"), {
+      Object.assign({
+        markers: require("../shared/markers.js"),
+        failures: require("../shared/failures.js"),
+        gestures: require("../shared/gestures.js"),
+        lifecycle: require("../shared/lifecycle.js"),
+        protocol: require("../shared/protocol.js"),
+        record: require("../shared/record.js")
+      }, {
         listeners: require("./listeners.js"),
         replay: require("./replay.js"),
         inject: require("./inject.js"),
