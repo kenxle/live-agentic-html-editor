@@ -11,6 +11,8 @@ import { classesOf, tagOf } from "./page-element.ts";
 import type { PageElement } from "./page-element.ts";
 import { createHeadings } from "./page-headings.ts";
 import { isDrawing, isSkipped } from "./page-tree.ts";
+import { signatureOfElement } from "./signature.ts";
+import type { SignatureSpelling } from "./signature.ts";
 
 export interface Siblings {
   readonly list: readonly PageElement[];
@@ -24,6 +26,7 @@ export interface Sides {
 export interface PageReading {
   readonly scope: PageElement;
   words(element: PageElement): string;
+  signature(element: PageElement, spelling: SignatureSpelling): string;
   children(element: PageElement): readonly PageElement[];
   siblings(element: PageElement): Siblings;
   tagOrdinal(element: PageElement): number;
@@ -107,6 +110,7 @@ export function readPage(scope: PageElement): PageReading {
   const families = new Map<PageElement, Family>();
   const lines = new Map<PageElement, Line>();
   const wordsRead = new Map<PageElement, string>();
+  const signatures: Readonly<Record<SignatureSpelling, Map<PageElement, string>>> = { embedded: new Map(), raw: new Map() };
   let reached: readonly PageElement[] | null = null;
   let byTag: ReadonlyMap<string, readonly PageElement[]> | null = null;
   let byStamp: ReadonlyMap<string, readonly PageElement[]> | null = null;
@@ -202,6 +206,7 @@ export function readPage(scope: PageElement): PageReading {
   return {
     scope,
     words,
+    signature: (element, spelling) => cached(signatures[spelling], element, () => signatureOfElement(element, spelling)),
     children,
     siblings,
     rings,
