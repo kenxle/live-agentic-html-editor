@@ -9,6 +9,12 @@ const FORWARDERS = {
   "../../src/service/markdown_links.js": [
     "../../src/server/sites/home-boundary.ts",
     "../../src/server/rendering/markdown-links.ts"
+  ],
+  "../../src/service/styles.js": [
+    "../../src/server/rendering/style-check.ts",
+    "../../src/server/rendering/style-files.ts",
+    "../../src/server/rendering/style-install.ts",
+    "../../src/server/rendering/styles.ts"
   ]
 };
 

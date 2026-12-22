@@ -323,7 +323,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/service/menubar.js", owner: "menu-bar install", why: "macOS only: the one build recipe for the menu bar app, its login item, and the rebuild-on-change tick" },
   { path: "src/service/markdown.js", owner: "1A", why: "deterministic Markdown review artifacts" },
-  { path: "src/service/styles.js", owner: "Style switcher 1.1", why: "installed document styles: the store, the checks, and serving their files" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
   { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
@@ -587,6 +586,11 @@ var FORWARDERS = [
     path: "src/service/markdown_links.js",
     owner: "TypeScript SV2",
     why: "forwards to src/server/sites/home-boundary.ts and src/server/rendering/markdown-links.ts, for the service and tests"
+  },
+  {
+    path: "src/service/styles.js",
+    owner: "TypeScript SV2",
+    why: "forwards to the four src/server/rendering/style*.ts modules, for the service, the CLI and tests"
   }
 ];
 

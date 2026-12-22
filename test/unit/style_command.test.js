@@ -154,10 +154,14 @@ test("V4: a failure between the two renames leaves the old install in place", as
   assert.equal((await run(["style", "add", copyFixture("sample"), "--state-dir", state])).code, 0);
   const before = fs.readFileSync(path.join(stateDirModule.stylesRoot(state), "sample", "metadata.json"), "utf8");
 
-  styles._hooks.betweenRenames = function () { throw new Error("disk full"); };
-  t.after(() => { styles._hooks.betweenRenames = null; });
   const changed = copyFixture("sample");
   fs.writeFileSync(path.join(changed, "metadata.json"), JSON.stringify({ name: "Sample Two" }));
+  const rename = fs.renameSync;
+  const newFolder = /\.sample\.new-/;
+  t.mock.method(fs, "renameSync", (from, to) => {
+    if (newFolder.test(String(from))) throw new Error("disk full");
+    return rename(from, to);
+  });
   const result = await run(["style", "add", changed, "--state-dir", state]);
   assert.equal(result.code, 1);
   assert.match(result.stderr, /earlier install is kept/);
@@ -168,7 +172,7 @@ test("V4: a failure between the two renames leaves the old install in place", as
 test("V4: a second add of the same id while one holds the lock is refused", async () => {
   const state = tempState();
   stateDirModule.ensureStylesRoot(state);
-  fs.writeFileSync(styles._lockPath(state, "sample"), "12345\n");
+  fs.writeFileSync(path.join(stateDirModule.stylesRoot(state), ".sample.lock"), "12345\n");
   const result = await run(["style", "add", copyFixture("sample"), "--state-dir", state]);
   assert.equal(result.code, 1);
   assert.match(result.stderr, /another lahe style add of sample is running/);
@@ -178,7 +182,7 @@ test("V4: a second add of the same id while one holds the lock is refused", asyn
 test("a lock left by an add that died is taken over", async () => {
   const state = tempState();
   stateDirModule.ensureStylesRoot(state);
-  const lock = styles._lockPath(state, "sample");
+  const lock = path.join(stateDirModule.stylesRoot(state), ".sample.lock");
   fs.writeFileSync(lock, "12345\n");
   const old = new Date(Date.now() - 5 * 60 * 1000);
   fs.utimesSync(lock, old, old);
