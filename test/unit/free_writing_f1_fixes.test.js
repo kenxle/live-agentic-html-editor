@@ -122,7 +122,10 @@ test("the F1 layer files read placement names and block tags from src/shared, no
     "anchor", "mint-reference", "describe", "element-readers", "page-tree", "reading-session", "reference",
     "page-element", "page-reading", "page-headings", "element-markup", "signature", "identity", "candidates"
   ].map((name) => "../browser/review-layer/anchoring/" + name + ".ts");
-  for (const f of [...engine, "editing.js", "protect.js"]) {
+  const protection = [
+    "protect", "page-guard", "morph-frameworks", "region-key", "caret-offset", "block-snapshot", "run-snapshot"
+  ].map((name) => "../browser/review-layer/protection/" + name + ".ts");
+  for (const f of [...engine, ...protection, "editing.js"]) {
     const code = read(f)
       .split("\n")
       .filter((line) => !/^\s*(\/\/|\*)/.test(line))

@@ -4277,6 +4277,20 @@
     }
   }
 
+  // An edit was released: its commit pass runs now. See `schedule` for `commit`.
+  protectModule.onRelease(function (released) {
+    var said = released.pageSaid;
+    schedule(REASON.COMMIT, {
+      immediate: true,
+      commit: {
+        item: released.item,
+        element: released.element,
+        observed: said ? said.text : null,
+        observedHtml: said ? said.html : null
+      }
+    });
+  });
+
   return {
     configure: configure,
     context: context,

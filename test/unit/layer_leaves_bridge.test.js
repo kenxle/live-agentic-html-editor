@@ -1,4 +1,4 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, highlight, conflict toast, choices, export, store or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, highlight, conflict toast, choices, export, store or style switch modules, or when one of these tests fails.
 
 "use strict";
 
@@ -20,6 +20,13 @@ const EXPORTS = {
     "signatureOf", "subjectFor", "withPageReading", "wordsOf"
   ],
   pointing: ["bestGuess"],
+  protect: [
+    "BEFORE_MORPH_EVENTS", "FRAMEWORKS", "LAYER", "MINTED_REGION_ATTRIBUTE", "MORPH_EVENTS", "PROTECTED_ATTRIBUTE",
+    "SKIP_ATTRIBUTES", "counters", "displacedChange", "findRegion", "install", "isProtected", "mark", "noteCaret",
+    "onRelease", "openEditTest", "protectedBlocks", "protectedElement", "protectedItemId", "rebindTo", "regionKeyFor",
+    "release", "repairOpenEdit", "resetCounters", "snapshot", "snapshotAfterTyping", "touches", "uninstall", "useLayers",
+    "veto"
+  ],
   highlight: [
     "CHANGED_MS", "NAME", "RAIL_ALLOWANCE_PROP", "SCHEME_ATTR", "SEND_TIP_CSS", "SURFACE_ID", "createHighlights",
     "createPassingMarks", "fenceTypingKeys", "isLocked", "isTypingKey", "paintSendButton", "paintSendButtons",
@@ -47,6 +54,7 @@ const EXPORTS = {
 const FORWARDED = {
   anchor: "anchor",
   pointing: "pointing",
+  protect: "protect",
   highlight: "highlight",
   listeners: "listeners",
   selection: "selection",
