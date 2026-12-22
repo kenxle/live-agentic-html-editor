@@ -27,6 +27,7 @@ const { test, expect } = require("@playwright/test");
 
 const service = require("../../src/service/index.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
+const { libraryOpened } = require("./support/library_page");
 
 const SHOT_DIR = process.env.LAHE_SCREENSHOT_DIR || null;
 // A 2x2 opaque PNG, so naturalWidth proves the image really loaded.
@@ -220,6 +221,7 @@ test("Open the Library on the unknown-name and file-gone pages opens the Library
     expect(["same-site", "cross-site"], "Sec-Fetch-Site on the click").toContain(sent["sec-fetch-site"]);
     expect(sent["sec-fetch-mode"]).toBe("navigate");
     expect(sent["sec-fetch-dest"]).toBe("document");
+    await libraryOpened(page, library.url());
     await expect(page.locator("#lahe-catalog-main .lib-section").first()).toBeVisible();
     await expect(page.locator('meta[name="lahe-catalog-token"]')).toHaveCount(1);
   }

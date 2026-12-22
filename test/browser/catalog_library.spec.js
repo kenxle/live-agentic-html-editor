@@ -35,6 +35,7 @@ const { spawn } = require("node:child_process");
 const { test, expect } = require("@playwright/test");
 const { pollUntil, pollPage } = require("../helpers/poll");
 const { buildWorld, REPO_ROOT, CLI } = require("./support/catalog_world");
+const { gotoLibrary } = require("./support/library_page");
 
 const protocol = require("../../src/shared/protocol.js");
 
@@ -83,7 +84,7 @@ function shotsWanted(browserName) {
 }
 
 async function openLibrary(page) {
-  await page.goto(world.libraryUrl);
+  await gotoLibrary(page, world.libraryUrl);
   await pollPage(page, () => !!document.querySelector("#lahe-catalog-main .lib-section"), undefined, {
     message: "the Library to render its first list from the real helper"
   });
