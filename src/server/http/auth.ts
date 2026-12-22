@@ -19,7 +19,6 @@ import { checkSiteRequest } from "./site-check.ts";
 
 const FIELD_MAX = 200;
 const REFUSALS_FULL = "further refusals are not logged until the helper restarts";
-const REFUSED_BODIES_FULL = "further refused bodies are not logged until the helper restarts";
 
 export interface AuthRequest {
   readonly routeName: RouteName;
@@ -83,10 +82,6 @@ function originOf(headers: RequestHeaders): string {
   return origin === null || origin === "" ? "none" : origin;
 }
 
-function hashed(parts: readonly string[]): string {
-  return crypto.createHash("sha256").update(parts.join("\u0000")).digest("hex");
-}
-
 function headerKey(headers: RequestHeaders): string {
   return Object.keys(headers)
     .sort()
@@ -102,13 +97,13 @@ export function createAuth(options: AuthOptions): Auth {
   const proofNonces = createNonceCache();
   const proofNotBefore = now();
   const refusals = createNoteOnce(log, REFUSALS_FULL, { repeats: REFUSAL_REPEATS });
-  const refusedBodies = createNoteOnce(log, REFUSED_BODIES_FULL, { repeats: REFUSAL_REPEATS });
 
   function refused(request: AuthRequest, result: CheckRefusal): AuthRefusal {
     const what = field((request.method || "-") + " " + (request.path || request.routeName));
     const from = field(originOf(request.headers));
+    const same = [result.log, what, from, headerKey(request.headers)].join("\u0000");
     refusals.say(
-      hashed([result.log, what, from, headerKey(request.headers)]),
+      crypto.createHash("sha256").update(same).digest("hex"),
       result.log + " [request " + field(request.requestId) + ", " + what + ", origin " + from + "]"
     );
     return { ok: false, check: result.check, code: result.code, log: result.log, status: statusFor(result.code) };
@@ -155,10 +150,7 @@ export function createAuth(options: AuthOptions): Auth {
     refuse(request, code, detail) {
       const who = field(request.routeName || request.path || "-");
       const why = detail === undefined || detail === "" ? "" : " (" + field(detail) + ")";
-      refusedBodies.say(
-        hashed([request.routeName || request.path || "-", code, detail ?? ""]),
-        "refused " + who + ": " + code + why + " [request " + field(request.requestId) + "]"
-      );
+      log.helperLog("refused " + who + ": " + code + why + " [request " + field(request.requestId) + "]");
       return { ok: false, check: null, code, status: statusFor(code), log: null };
     }
   };
