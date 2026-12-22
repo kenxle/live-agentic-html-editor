@@ -121,13 +121,17 @@
   var CLAIM_MISSES_BEFORE_READ_ONLY = 3;
   var CLAIM_RETRY_MS = 1200;
 
-  // How long after the last answered request a failing page is given the benefit
-  // of the doubt about WHY it is failing. Inside this window a failure reads as
-  // the helper being down, which during a restart it is; past it the origin
-  // diagnosis runs as before. A page that has never had an answer is not in any
-  // window and is diagnosed on its first failure, which is the page whose origin
-  // really was never registered.
-  var RESTART_GRACE_MS = 6000;
+  // How long the helper has to be out of reach before the page says so. Restarts
+  // take a couple of seconds and a busy helper can stall for a few; the outbox
+  // rides both out, so the reviewer is told nothing until a gap outlasts this.
+  // The same on a page that has just opened as on one that was working.
+  var OUTAGE_GRACE_MS = 10000;
+
+  // How long the helper has to go on saying it does not know this page's address
+  // before the page believes it. It looks on disk for a given review at most
+  // once every 3 seconds, so a page opened the moment its review was made can
+  // hear "no" for that long.
+  var ADDRESS_CONFIRM_MS = 5000;
 
   // The library's own poll of the helper (spec 20260928.01, quiet tab polling).
   // The cursor is protocol.REPLY_CURSOR_FIELD, a seq, never a timestamp.
@@ -1367,23 +1371,24 @@
    * Which failure a refused or failed request really is.
    *
    * Pure, and separate from the client, so the decision can be tested without a
-   * browser: it is the difference between a chip that says "start the helper"
-   * and one that says "register this origin", and getting it wrong sends a
+   * browser: the chips point at different fixes, and the wrong one sends a
    * reviewer after the wrong fix for the whole session.
    *
-   * @param {{cspRefused?: boolean, status?: number, healthAnswered?: boolean}} facts
-   *   `healthAnswered` is the second question the client asks after a
-   *   network-level failure: the helper's health route is unauthenticated and
-   *   unpreflighted, so an origin no review registered can still reach it. True
-   *   means the helper is up and the origin is what is being refused.
+   * @param {{cspRefused?: boolean, status?: number, addressKnown?: boolean, turnedAway?: boolean}} facts
+   *   `addressKnown` is what the helper's health answer said about this page's
+   *   address, or undefined when it said nothing. `turnedAway` means requests
+   *   keep failing at once, not by timing out, with the helper up on both sides
+   *   of them: that is a refusal the browser will not let the page read.
    * @returns {string} a failure code from src/shared/failures.js
    */
   function decideFailureCode(facts) {
     var f = facts || {};
     if (f.cspRefused) return "CSP_REFUSED";
     if (f.status === 401) return "SYNC_UNAUTHORIZED";
-    if (f.status === 403) return "SYNC_ORIGIN_NOT_ALLOWED";
-    if (f.healthAnswered === true) return "SYNC_ORIGIN_NOT_ALLOWED";
+    if (f.status === 403 || f.addressKnown === false) return "SYNC_ORIGIN_NOT_ALLOWED";
+    // With the address known, the token is the one check left that turns every
+    // request away. A helper too old to say is read as it always was.
+    if (f.turnedAway) return f.addressKnown === true ? "SYNC_UNAUTHORIZED" : "SYNC_ORIGIN_NOT_ALLOWED";
     return "HELPER_UNREACHABLE";
   }
 
@@ -1453,9 +1458,15 @@
     // answer; read only by the heartbeat path (see CLAIM_MISSES_BEFORE_READ_ONLY).
     var claimMisses = 0;
     var claimRetryTimer = null;
-    // When the helper last accepted an authenticated request from this page. 0
-    // means it never has, which is a different situation from having lost it.
-    var lastAnsweredAt = 0;
+    // THE CONNECTION. `gap` is the run of failed requests since the helper last
+    // accepted one, or null while all is well; `standing` is the connection
+    // chip now up, as a canonical code, or null. Nothing on screen changes for
+    // a gap until one is raised: see "What a failed request means" below.
+    var gap = null;
+    var standing = null;
+    // When posting the outbox began to fail, apart from the gap: a helper can
+    // go on answering polls while it takes none of the reviewer's words.
+    var postFailingSince = null;
     var heartbeatTimer = null;
     var livenessTimer = null;
     var heartbeatMs = 10000;
@@ -1597,54 +1608,68 @@
 
     function raise(failure) {
       lastFailure = failure;
-      var code = failures.canonical(failure.code);
-      if (code === "HELPER_UNREACHABLE") helperReachable = false;
-      if (code === "SYNC_ORIGIN_NOT_ALLOWED" || code === "SYNC_UNAUTHORIZED") {
-        // The helper ANSWERED and refused us, so it is not unreachable. Clear
-        // that chip here rather than at one call site, or the page wears both
-        // and the wrong one last (review, 2026-08-17).
-        onRecovered("HELPER_UNREACHABLE");
-        // These two are standing conditions, not occurrences. Re-raising the
-        // one already standing would grow a ×N counter that counts our own
-        // retries, so a repeat is dropped and the chip stays as it is.
-        if (accessRefused === code) return failure;
-        accessRefused = code;
-      }
       onFailure(failure);
       return failure;
     }
 
     /**
+     * Put up the one connection chip. One at a time: they are rival answers to
+     * the same question, so a new one replaces the old. A repeat of the one
+     * standing is dropped, since it would only be counting our own retries.
+     */
+    function raiseConnection(code, detail) {
+      var failure = failures.failure(code, detail);
+      lastFailure = failure;
+      helperReachable = code === "HELPER_UNREACHABLE" ? false : helperReachable;
+      if (standing !== code) {
+        if (standing) onRecovered(standing);
+        standing = code;
+        onFailure(failure);
+      }
+      recomputeStatus();
+      return failure;
+    }
+
+    /** The gap is over, or no longer worth judging. The chip is not touched. */
+    function endGap() {
+      if (gap && gap.timer) clearTimeout(gap.timer);
+      gap = null;
+    }
+
+    /**
      * The helper answered something. Any acknowledged exchange counts: a reply
-     * poll, a granted claim, a heartbeat. It feeds the status line and it ENDS
-     * the standing unreachable chip, which is a condition rather than an
-     * occurrence and so has to be cleared by the thing that ended it.
+     * poll, a granted claim, a heartbeat. Every call site is an AUTHENTICATED
+     * exchange the helper accepted (the health probe never calls it), so it ends
+     * the gap and whichever connection chip is standing.
+     *
+     * A healthy page polls every second, so with nothing standing this clears
+     * nothing: a clear writes browser storage and rebuilds the chip list, which
+     * takes other chips' buttons out from under a click.
      */
     function markReachable() {
-      var was = helperReachable;
+      var wasSilent = !!(gap && gap.silent);
+      endGap();
       helperReachable = true;
-      lastFailure = null;
-      lastAnsweredAt = nowMs();
-      if (was !== true) onRecovered("HELPER_UNREACHABLE");
-      // Every call site of markReachable is an AUTHENTICATED exchange the
-      // helper accepted (an append, a reply poll, a claim); the health probe
-      // never calls it. So an unregistered origin and a refused token are both
-      // over the moment this runs, and their standing chips end here too.
-      // Without this, registering the origin fixed the review while the chip
-      // kept saying it was broken (Ken, live, 2026-08-17).
-      //
-      // Only on the STATE CHANGE, though. A healthy page polls every second,
-      // and clearing a chip that was never raised still wrote browser storage
-      // and rebuilt the whole chip list, which destroyed and recreated any
-      // other standing chip's buttons once a second: the "Copy for your agent"
-      // button lost its "Copied" confirmation, and a click that straddled a
-      // rebuild landed on a detached node (review, 2026-08-17).
-      if (accessRefused) {
-        accessRefused = null;
-        onRecovered("SYNC_ORIGIN_NOT_ALLOWED");
-        onRecovered("SYNC_UNAUTHORIZED");
+      // The answer that ends a real gap sends what was typed during it now. The
+      // retry on its own could be up to 30 seconds away.
+      if (wasSilent) {
+        backoffIndex = 0;
+        if (retryTimer) {
+          clearTimeout(retryTimer);
+          retryTimer = null;
+          scheduleFlush(0);
+        }
       }
-      originDiagnosed = false;
+      // A helper that answers polls and takes none of the reviewer's words has
+      // not recovered. The chip stays until a post lands.
+      if (!postsStuck()) {
+        lastFailure = null;
+        if (standing && standing !== "CSP_REFUSED") {
+          var ended = standing;
+          standing = null;
+          onRecovered(ended);
+        }
+      }
       recomputeStatus();
       return helperReachable;
     }
@@ -2221,6 +2246,7 @@
           }
           deliveredOnce = true;
           counters.acknowledged += accepted.length;
+          postFailingSince = null;
           markReachable();
           backoffIndex = 0;
           state = STATE.IDLE;
@@ -2266,10 +2292,8 @@
 
         counters.postsFailed += 1;
         state = STATE.RETRYING;
-        raise(classify(result.error, { status: result.status, detail: describe(result) }));
-        // A failure with no status at all is a network-level one, which is what
-        // a refused preflight looks like. Ask the second question.
-        if (result.status === undefined) diagnoseUnreachable();
+        if (postFailingSince === null) postFailingSince = now;
+        noteFailedRequest(result, now);
         recomputeStatus();
         if (!leaving) scheduleRetry();
         return { sent: 0, remaining: pendingCount(), failed: true };
@@ -2463,6 +2487,7 @@
 
     function poll() {
       counters.polls += 1;
+      var askedAt = nowMs();
       var query = { review: requireReview(), since: cursor };
       var pagePath =
         win && win.location && typeof win.location.pathname === "string"
@@ -2476,17 +2501,12 @@
           if (!result.ok) {
             // A poll the navigation cancelled says nothing about the helper.
             if (abortedByTeardown(result)) return { events: [] };
-            raise(classify(result.error, { status: result.status, detail: describe(result) }));
-            if (result.status === undefined) {
-              // Returned rather than fired and forgotten, so one awaited poll
-              // is one settled diagnosis and a test can assert the chips.
-              return diagnoseUnreachable().then(function () {
-                recomputeStatus();
-                return { events: [] };
-              });
-            }
-            recomputeStatus();
-            return { events: [] };
+            // Returned rather than fired and forgotten, so one awaited poll is
+            // one settled reading and a test can assert the chips.
+            return noteFailedRequest(result, askedAt).then(function () {
+              recomputeStatus();
+              return { events: [] };
+            });
           }
           // The helper answered. That is proof it is there, and it is the ONLY
           // proof a page with an empty outbox can have: it never posts.
@@ -2763,6 +2783,9 @@
     }
 
     function goHidden() {
+      // Nobody is looking and the polls stop, so there is nothing to judge a
+      // gap by. The page asks afresh when it is shown again.
+      if (!standing) endGap();
       if (pollTimer) clearTimeout(pollTimer);
       pollTimer = null;
       if (livenessTimer) clearTimeout(livenessTimer);
@@ -2782,129 +2805,184 @@
     }
 
     // -------------------------------------------------------------------------
-    // Telling a CSP refusal from a helper that is down
+    // What a failed request means
     // -------------------------------------------------------------------------
+    //
+    // A failed fetch says almost nothing. A helper that is restarting, one that
+    // is busy, and one that refuses this page's address or token all reach the
+    // page as the same network error: every route carries the custom header D11
+    // requires, so the browser preflights, and it hides a refused preflight and
+    // a refusal with no CORS header alike.
+    //
+    // So a failure opens a GAP and the page asks `health`, which needs no token
+    // and no preflight, and which says whether it knows this page's address for
+    // this review (address_known). What goes on screen, and when:
+    //
+    //   the helper says it does not know the address, for ADDRESS_CONFIRM_MS
+    //       the address chip
+    //   nothing accepted for OUTAGE_GRACE_MS, and the helper is silent, or
+    //   requests are timing out
+    //       the "isn't answering" chip
+    //   nothing accepted for OUTAGE_GRACE_MS, and the helper is up and turning
+    //   requests away at once
+    //       the refused-page chip (the token)
+    //
+    // Until then nothing changes on screen, the status line and its dot
+    // included. A timeout is never read as a refusal.
 
-    function classify(error, hints) {
-      var h = hints || {};
-      // A diagnosis already made still holds. classify has no memory of the
-      // health probe, so without this every later failing poll re-raised
-      // HELPER_UNREACHABLE on a page whose real problem was its origin, and the
-      // reviewer wore both chips with the wrong one last (review, 2026-08-17).
-      var answered = h.healthAnswered;
-      if (answered === undefined && originDiagnosed) answered = true;
-      var code = decideFailureCode({ cspRefused: cspRefused, status: h.status, healthAnswered: answered });
-      if (code === "SYNC_ORIGIN_NOT_ALLOWED") return failures.failure(code, originRemedy());
-      return failures.failure(code, h.detail || (error && error.message) || null);
+    function pageHref() {
+      var where = (win && win.location) || (doc && doc.location) || null;
+      return where && where.href ? String(where.href) : "this page";
     }
-
-    // -------------------------------------------------------------------------
-    // Telling an unregistered origin from a helper that is down
-    // -------------------------------------------------------------------------
-    //
-    // THE ORIGIN TRAP. A page added as a static file registers the origin "null"
-    // and nothing else. Serve that same page over http and the browser sends the
-    // server's origin, which no review registered, so the helper refuses every
-    // request. The reviewer's page then said "the local helper is not reachable",
-    // which blames the one thing that is working, and the fix it suggests
-    // (start the helper) does nothing.
-    //
-    // The refusal is invisible to fetch: every route carries the custom header
-    // D11 requires, so the browser preflights, and a refused preflight surfaces
-    // as a plain network error rather than a 403 with a code in it. So the page
-    // ASKS A SECOND QUESTION when a request fails at the network level: health
-    // is unauthenticated, needs no custom header, and therefore no preflight. If
-    // health answers, the helper is up and the origin is the problem.
-    var originDiagnosed = false;
-    // The access refusal currently STANDING, as a canonical code, or null.
-    // It is what tells a re-raise from a first raise and a real recovery from a
-    // healthy page's every-second poll.
-    var accessRefused = null;
 
     function pageOrigin() {
-      if (win && win.location && win.location.origin) return String(win.location.origin);
-      if (doc && doc.location && doc.location.origin) return String(doc.location.origin);
-      return "this page's origin";
-    }
-
-    function originRemedy() {
-      // A sentence the reviewer can hand to any agent verbatim, so it carries
-      // everything the agent needs: the page URL, the origin to register, and
-      // the review id. The chip renders it with a "Copy for your agent" button.
-      var href =
-        win && win.location && win.location.href
-          ? String(win.location.href)
-          : doc && doc.location && doc.location.href
-            ? String(doc.location.href)
-            : "this page";
-      return (
-        "My lahe review page " +
-        href +
-        " says its address is not registered. Register the origin " +
-        pageOrigin() +
-        " for review " +
-        (review || "(unknown)") +
-        ", then tell me to reload."
-      );
+      var where = (win && win.location) || (doc && doc.location) || null;
+      return where && where.origin ? String(where.origin) : "this page's origin";
     }
 
     /**
-     * Is the helper actually up, asked in the one way an unregistered origin can
-     * still ask? Answers null when the question could not be put at all.
+     * What a chip keeps behind Details. For a failure an agent fixes, it is a
+     * message the reviewer can hand over as it stands, so it carries the page,
+     * the review and the fix: "Copy for your agent" copies exactly this.
      */
-    function probeHealth() {
-      if (!fetchImpl) return Promise.resolve(null);
-      // No custom headers, deliberately: a simple request is not preflighted, so
-      // it reaches the handler even from an origin no review registered.
-      return fetchImpl(helperOrigin + protocol.route("health").path, { method: "GET" })
+    function connectionDetail(code, said) {
+      var id = review || "(unknown)";
+      if (code === "SYNC_ORIGIN_NOT_ALLOWED") {
+        return (
+          "My Lahe review page " + pageHref() + " says its address is not registered. Register the origin " +
+          pageOrigin() + " for review " + id + ", then tell me to reload."
+        );
+      }
+      if (code === "SYNC_UNAUTHORIZED") {
+        return (
+          "My Lahe review page " + pageHref() + " is refused by Lahe at " + helperOrigin +
+          ": the token on this copy of the page is not the one for review " + id +
+          ". Run lahe review on the document again, then tell me to reload."
+        );
+      }
+      if (code === "CSP_REFUSED") {
+        return (
+          "My Lahe review page " + pageHref() + " cannot reach Lahe, because the page's content security policy blocks it. Add " +
+          helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + id + "."
+        );
+      }
+      return "No answer from " + helperOrigin + " for review " + id + (said ? ": " + said : "") + ".";
+    }
+
+    /** Has posting failed for long enough that the reviewer should know? */
+    function postsStuck() {
+      if (postFailingSince === null || nowMs() - postFailingSince < OUTAGE_GRACE_MS) return false;
+      if (readOnly || pendingCount() === 0) return false;
+      // Held work is not being posted at all, so nothing is failing.
+      return !(store && typeof store.isHeld === "function" && store.isHeld(requireReview()));
+    }
+
+    /**
+     * Ask health, once at a time: is the helper up, and does it know this
+     * page's address for this review? `addressKnown` is undefined when the
+     * helper does not say.
+     *
+     * No custom headers, deliberately: a simple request is not preflighted, so
+     * it reaches the helper even from an address no review registered. It has
+     * the same deadline as any other request, because a stalled helper takes
+     * the connection and answers nothing.
+     */
+    var healthAsk = null;
+    function askHealth() {
+      if (healthAsk) return healthAsk;
+      var none = { answered: false, addressKnown: undefined };
+      if (!fetchImpl) return Promise.resolve(none);
+      var controller = typeof AbortController === "function" ? new AbortController() : null;
+      // harness-allow-timer: the same request deadline as request() above.
+      var timer = controller ? setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS) : null;
+      var init = { method: "GET" };
+      if (controller) init.signal = controller.signal;
+      healthAsk = fetchImpl(url("health", { review: requireReview() }), init)
         .then(function (response) {
-          return !!(response && response.ok);
+          if (!response || !response.ok) return none;
+          return response.json().then(function (body) {
+            var said = body ? body[protocol.HEALTH_FIELD.ADDRESS_KNOWN] : undefined;
+            return { answered: true, addressKnown: typeof said === "boolean" ? said : undefined };
+          });
         })
         .catch(function () {
-          return false;
+          return none;
+        })
+        .then(function (health) {
+          if (timer) clearTimeout(timer);
+          healthAsk = null;
+          return health;
         });
+      return healthAsk;
+    }
+
+    function armGapTimer() {
+      if (gap.timer) clearTimeout(gap.timer);
+      // harness-allow-timer: the end of the outage grace. A page nobody is
+      // looking at polls every 30 seconds, so it is asked again here instead of
+      // judging a gap by one missed poll.
+      gap.timer = setTimeout(function () {
+        if (!gap) return;
+        gap.timer = null;
+        askHealth().then(function (health) {
+          if (!gap || cspRefused) return;
+          // Up again, or up all along: let a real request say which.
+          if (health.answered && health.addressKnown !== false) pollNow();
+          else judgeGap(health);
+        });
+      }, Math.max(0, gap.since + OUTAGE_GRACE_MS - nowMs()));
     }
 
     /**
-     * After a network-level failure, work out whether this is really the helper
-     * being down or this page's origin being unregistered, and say so once.
+     * A request failed. Open the gap if this is the first, and see whether it
+     * has gone on long enough, or is clear enough, to say something.
      *
-     * The probe RE-RUNS on every failing poll rather than stopping at the first
-     * diagnosis. A diagnosis is a claim about right now, and a helper that dies
-     * an hour after the origin was refused has to surface as unreachable rather
-     * than leave the page insisting on an origin problem forever. Re-running
-     * costs one unauthenticated local request per failing poll, and a page whose
-     * polls are all succeeding never gets here at all.
+     * @param {object} result what request() resolved to
+     * @param {number} askedAt when the request was sent: a stall began then,
+     *   not when the deadline gave up on it
      */
-    function diagnoseUnreachable() {
-      if (cspRefused) return Promise.resolve(null);
-      // A HELPER BEING REPLACED ANSWERS HEALTH AND REFUSES EVERYTHING ELSE, for
-      // a moment, which is indistinguishable from an unregistered origin unless
-      // you know the page was working a second ago. So a page that HAS been
-      // answered recently keeps the "helper is down" reading, which during a
-      // restart is the true one, until the grace runs out. A page that has never
-      // been answered has no such history and is diagnosed at once, which is the
-      // page whose origin genuinely was never registered.
-      if (lastAnsweredAt && nowMs() - lastAnsweredAt < RESTART_GRACE_MS) {
-        return Promise.resolve(null);
+    function noteFailedRequest(result, askedAt) {
+      if (cspRefused || unloading) return Promise.resolve(null);
+      if (result.status === 401 || result.status === 403) {
+        // A refusal the page can read. Nothing to work out.
+        var code = decideFailureCode({ status: result.status });
+        return Promise.resolve(raiseConnection(code, connectionDetail(code)));
       }
-      return probeHealth().then(function (healthAnswered) {
-        // A CSP refusal that landed while the probe was out is the answer.
-        if (cspRefused) return null;
-        if (healthAnswered !== true) {
-          if (!originDiagnosed) return null;
-          // Health stopped answering. The origin diagnosis is over, and this is
-          // now a helper that is genuinely down.
-          originDiagnosed = false;
-          accessRefused = null;
-          onRecovered("SYNC_ORIGIN_NOT_ALLOWED");
-          return raise(failures.failure("HELPER_UNREACHABLE", "health stopped answering after an origin refusal"));
-        }
-        originDiagnosed = true;
-        // The helper answers, so it is not unreachable. raise clears that chip
-        // before this one lands, and it drops the repeat while it stands.
-        return raise(failures.failure("SYNC_ORIGIN_NOT_ALLOWED", originRemedy()));
+      if (!gap) {
+        gap = { since: askedAt, timer: null, last: null, wasUp: false, silent: false, unknownSince: null };
+        armGapTimer();
+      }
+      gap.last = result;
+      return askHealth().then(function (health) {
+        return gap && !cspRefused ? judgeGap(health) : null;
       });
+    }
+
+    function judgeGap(health) {
+      var now = nowMs();
+      if (!health.answered) {
+        gap.silent = true;
+        // It was up and refusing, and now it is silent: a gap of its own, with
+        // its own grace, so a restart does not swap one chip for another.
+        if (gap.wasUp && standing && standing !== "HELPER_UNREACHABLE") {
+          gap.since = now;
+          armGapTimer();
+        }
+      }
+      // Up when last asked and up now, with a failure in between that did not
+      // time out: the helper turned the request away.
+      var turnedAway = health.answered && gap.wasUp && !gap.last.timedOut && gap.last.status === undefined;
+      gap.wasUp = health.answered;
+
+      if (health.addressKnown === false) {
+        if (gap.unknownSince === null) gap.unknownSince = now;
+        if (now - gap.unknownSince < ADDRESS_CONFIRM_MS) return null;
+      } else {
+        gap.unknownSince = null;
+        if (now - gap.since < OUTAGE_GRACE_MS && !postsStuck()) return null;
+      }
+      var code = decideFailureCode({ addressKnown: health.addressKnown, turnedAway: turnedAway });
+      return raiseConnection(code, connectionDetail(code, describe(gap.last)));
     }
 
     function onPolicyViolation(event) {
@@ -2914,17 +2992,12 @@
       if (blocked && helperOrigin && blocked.indexOf(helperOrigin) !== 0) return;
       cspRefused = true;
       state = STATE.REFUSED;
-      // THE REFUSAL CAN ARRIVE AFTER THE FAILURE IT EXPLAINS. The browser
-      // rejects the blocked fetch first and dispatches this event after, so a
-      // request sent at load (the poll every page makes at once, spec
-      // 20260928.01) was already classified as the helper being down. With
-      // connect-src closed the helper's state is unknowable, so that reading is
-      // withdrawn here and this one stands alone.
+      // With connect-src closed the helper's state is unknowable, so whatever
+      // the blocked requests were taken to mean is withdrawn and this stands
+      // alone. The browser can reject the fetch before it sends this event.
+      endGap();
       if (helperReachable === false) helperReachable = null;
-      if (lastFailure && failures.canonical(lastFailure.code) === "HELPER_UNREACHABLE") lastFailure = null;
-      onRecovered("HELPER_UNREACHABLE");
-      raise(failures.failure("CSP_REFUSED", "connect-src blocked " + (blocked || helperOrigin)));
-      recomputeStatus();
+      raiseConnection("CSP_REFUSED", connectionDetail("CSP_REFUSED"));
     }
 
     // -------------------------------------------------------------------------
@@ -3153,16 +3226,13 @@
       // origin is those chips being right, and clearing them would be the same
       // mistake pointed the other way.
       if (refused) {
-        if (helperReachable !== true) {
-          helperReachable = true;
-          onRecovered("HELPER_UNREACHABLE");
+        endGap();
+        helperReachable = true;
+        if (standing && standing !== "CSP_REFUSED") {
+          var ended = standing;
+          standing = null;
+          onRecovered(ended);
         }
-        if (accessRefused) {
-          accessRefused = null;
-          onRecovered("SYNC_ORIGIN_NOT_ALLOWED");
-          onRecovered("SYNC_UNAUTHORIZED");
-        }
-        originDiagnosed = false;
       }
       return {
         granted: false,
@@ -3225,7 +3295,7 @@
     // -------------------------------------------------------------------------
     //
     // The architecture's "a new layer or CLI refuses an old helper": health is
-    // read once at start, unauthenticated like probeHealth. A helper that
+    // read once at start, unauthenticated like askHealth. A helper that
     // reports an older service_contract is refused, and the page goes
     // read-only for good with HELPER_CONTRACT_OLDER on the rail. A newer helper
     // is fine (this page is the one behind), and a health answer with no
@@ -3635,6 +3705,7 @@
       firstPollTimer = null;
       if (reloadTimer) clearTimeout(reloadTimer);
       reloadTimer = null;
+      endGap();
       stopHeartbeat();
       stopLiveness();
       debounceTimer = null;
@@ -3726,7 +3797,6 @@
       noteTargetMtime: noteTargetMtime,
       noteAgentLiveness: noteAgentLiveness,
       agentLiveness: function () { return agentLiveness; },
-      classify: classify,
       repliesSeen: function () {
         return repliesSeen.slice();
       },
@@ -3741,6 +3811,7 @@
     STATE: STATE,
     BACKOFF_MS: BACKOFF_MS,
     REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS,
+    OUTAGE_GRACE_MS: OUTAGE_GRACE_MS,
     POLL_INTERVAL_MS: POLL_INTERVAL_MS,
     RETURN_EVENTS: RETURN_EVENTS,
     VISIBLE_POLL_INTERVAL_MS: VISIBLE_POLL_INTERVAL_MS,

@@ -889,7 +889,7 @@
             (result && result.reason) ||
             (claimed && claimed.acquired === false && claimed.reason) ||
             "The review is still open in another window.";
-          if (readOnlyActive) rail.showRefusal({ reason: reason });
+          if (readOnlyActive) rail.showRefusal({ reason: reason, tried: true });
           else rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
           return result;
         });
@@ -2061,12 +2061,9 @@
     });
     injector.start();
 
-    // A CSP that refuses the helper's origin looks exactly like a helper that is
-    // down, and the two need opposite fixes. sync.js reads the same event for
-    // its own state; this one names it on the rail.
-    injector.watchForCspRefusal(function (failure) {
-      rail.failures.add(failure);
-    }, { helperOrigin: config.helper });
+    // Counted here for the page's own status. The chip is sync's to raise: it
+    // reads the same event, and the connection chips are one at a time.
+    injector.watchForCspRefusal({ helperOrigin: config.helper });
 
     if (opts.startSync !== false) {
       var started = sync.start();

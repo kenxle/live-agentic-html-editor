@@ -1279,6 +1279,13 @@
     // broken choice groups) keeps its lines; a one-line detail is unchanged.
     ".chip__remedy{display:block;color:var(--ink-soft);font-size:11.5px;margin-top:2px;",
     "overflow-wrap:anywhere;word-break:break-word;white-space:pre-line}",
+    // DETAILS. The technical half of a problem (addresses, ids, the browser's
+    // error), closed until asked for, so the sentence above it stays short.
+    ".details{margin-top:5px;font-size:11.5px;color:var(--ink-soft)}",
+    ".details__label{cursor:pointer;width:fit-content}",
+    ".details__label:hover{color:var(--ink)}",
+    ".details__line{margin-top:3px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}",
+    ".refusal .details{margin-top:0}",
     ".chip__copy{margin-top:4px;padding:2px 8px;border-radius:6px;font-size:11.5px;",
     "background:var(--ink);color:var(--paper,#fff);cursor:pointer}",
     ".chip__action{margin-top:6px;padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;",
@@ -1338,8 +1345,8 @@
     ".refusal{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:var(--radius-sm);",
     "background:var(--warn-wash);border:1px solid rgba(180,120,30,.28);margin-bottom:2px}",
     ".refusal[data-shown='true']{display:flex}",
-    ".refusal__title{font-size:12px;font-weight:700;color:var(--warn);letter-spacing:.02em;",
-    "display:flex;align-items:center;justify-content:space-between;gap:8px}",
+    ".refusal__title{font-size:12px;font-weight:700;color:var(--warn);line-height:1.4;",
+    "display:flex;align-items:flex-start;justify-content:space-between;gap:8px}",
     ".refusal__x{border:0;background:transparent;color:var(--ink-soft);font-size:14px;line-height:1;",
     "cursor:pointer;padding:0 2px}",
     ".refusal__x:hover{color:var(--ink)}",
@@ -2211,6 +2218,9 @@
     var refusalSource = null;
     var chips = [];
     var dismissed = Object.create(null);
+    // Code -> true for each chip whose Details the reviewer opened. The list is
+    // rebuilt whenever any chip comes or goes, and that must not close them.
+    var detailsOpen = Object.create(null);
     var status = null;
     var activeTab = TAB.ACTIVE;
     // tab -> how many things in it the reviewer has not looked at yet. Held as
@@ -2876,8 +2886,11 @@
       // its button re-claims the review with a takeover.
       var refusal = el("div", "refusal");
       refusal.setAttribute("role", "note");
-      var refusalTitle = el("div", "refusal__title", "This review is open in another window");
+      var refusalTitle = el("div", "refusal__title");
+      var refusalWords = el("span");
+      refusalTitle.appendChild(refusalWords);
       var refusalReason = el("div", "refusal__reason", "");
+      var refusalMore = detailsBlock();
       var refusalBtn = el("button", "refusal__btn", "Review here instead");
       refusalBtn.setAttribute("type", "button");
       refusalBtn.addEventListener("click", function () {
@@ -2897,6 +2910,7 @@
       refusal.appendChild(refusalTitle);
       refusal.appendChild(refusalReason);
       refusal.appendChild(refusalBtn);
+      refusal.appendChild(refusalMore);
       footMain.appendChild(refusal);
 
       // ONE ROW. There used to be a second one under it with its own claim about
@@ -3190,7 +3204,9 @@
         endGo: endGo,
         endNo: endNo,
         refusal: refusal,
+        refusalWords: refusalWords,
         refusalReason: refusalReason,
+        refusalMore: refusalMore,
         refusalBtn: refusalBtn,
         menuBtn: menuBtn,
         menuList: menuList,
@@ -3723,6 +3739,7 @@
     }
 
     function setReview(id) {
+      if (id !== reviewId) chips = [];
       reviewId = id;
       preferredCollapsed = readCollapsedPreference();
       pillSpot = readPillPreference();
@@ -5080,11 +5097,19 @@
     // time the same thing fails, because a chip that reappears every poll is
     // the reviewer's own dismissal not working. The underlying state is still
     // on the status line, so dismissing hides the chip and never the truth.
+    //
+    // A STANDING CHIP IS NOT READ BACK. It says how things are now ("Lahe isn't
+    // answering"), and what storage holds is how they were on some other page
+    // load. Whoever raised it raises it again if it is still true. One left
+    // from last week used to greet the reviewer on a page that was working.
+    // One this rail already holds stays: that is a remount inside one page.
 
     function loadChips() {
       if (!store || !reviewId || typeof store.readChips !== "function") return;
       var got = store.readChips(reviewId);
-      chips = got.chips || [];
+      chips = chips
+        .filter(function (chip) { return failuresModule.isStanding(chip.code); })
+        .concat((got.chips || []).filter(function (chip) { return !failuresModule.isStanding(chip.code); }));
       dismissed = Object.create(null);
       (got.dismissed || []).forEach(function (code) {
         dismissed[code] = true;
@@ -5113,6 +5138,23 @@
     // definitions, so a new code cannot be added without being asked what its
     // chip may offer: failuresModule.chipAction and failuresModule.isCopyable.
 
+    /** A closed "Details" the reviewer can open. Its lines are set by fillDetails. */
+    function detailsBlock() {
+      var block = el("details", "details");
+      block.appendChild(el("summary", "details__label", "Details"));
+      return block;
+    }
+
+    function fillDetails(block, lines) {
+      while (block.children.length > 1) block.removeChild(block.lastChild);
+      var said = lines.filter(Boolean);
+      said.forEach(function (line) {
+        block.appendChild(el("div", "details__line", line));
+      });
+      block.hidden = said.length === 0;
+      return block;
+    }
+
     function renderChips() {
       if (!dom) return;
       dom.chipList.textContent = "";
@@ -5120,12 +5162,20 @@
         var row = el("div", "chip");
         var text = el("div", "chip__text");
         text.appendChild(el("span", null, chip.message || chip.code));
-        if (chip.remedy) text.appendChild(el("span", "chip__remedy", chip.remedy));
-        // The detail is the specific fact (this page's actual origin, the exact
-        // command) and it is worth showing, so it gets its own line. Without
-        // this the interpolated line was stored and never shown, and the
-        // reviewer only ever saw the generic remedy.
-        if (chip.detail) text.appendChild(el("span", "chip__remedy", chip.detail));
+        // A FOLDED code's sentence says all a reviewer needs, so its remedy and
+        // its detail (addresses, ids, the error) wait behind Details. Every
+        // other chip shows both on their own lines.
+        var more = null;
+        if (failuresModule.isFolded(chip.code)) {
+          more = fillDetails(detailsBlock(), [chip.remedy, chip.detail]);
+          more.open = detailsOpen[chip.code] === true;
+          more.addEventListener("toggle", function () {
+            detailsOpen[chip.code] = more.open;
+          });
+        } else {
+          if (chip.remedy) text.appendChild(el("span", "chip__remedy", chip.remedy));
+          if (chip.detail) text.appendChild(el("span", "chip__remedy", chip.detail));
+        }
         // The chip's OWN action, for the failures the reviewer fixes here rather
         // than by asking an agent. A second window is the one that matters: the
         // fix is one button, so the chip carries it.
@@ -5173,13 +5223,15 @@
                 copy.textContent = "Copied";
               },
               function () {
-                // No clipboard access: the text is already on screen to select.
-                copy.textContent = "Select the line above";
+                // No clipboard access: put the text on screen to select.
+                if (more) more.open = true;
+                copy.textContent = more ? "Select the text below" : "Select the line above";
               }
             );
           });
           text.appendChild(copy);
         }
+        if (more) text.appendChild(more);
         row.appendChild(text);
         if (chip.count > 1) row.appendChild(el("span", "chip__count", "×" + chip.count));
         var x = el("button", "chip__x", "×");
@@ -5193,14 +5245,16 @@
     }
 
     /**
-     * What each chip is OFFERING the reviewer right now: its code, and the label
-     * on every button it drew (its own action, the copy button, or neither).
+     * What each chip is OFFERING the reviewer right now: its code, the label on
+     * every button it drew (its own action, the copy button, or neither), the
+     * words on show, and its Details: open or not, the words in it, and where
+     * its label is on screen to be clicked. `details` is null without one.
      *
      * The chips live in a closed shadow root, so a spec cannot reach them with a
      * selector, and "the second-window chip has a Review here button and no Copy
      * button" is exactly the claim that broke live. This is how it is asserted.
      *
-     * @returns {Array<{code: string, buttons: Array<string>}>}
+     * @returns {Array<{code: string, buttons: Array<string>, shown: string, details: object|null}>}
      */
     function chipControls() {
       if (!dom) return [];
@@ -5213,9 +5267,27 @@
           // The dismiss × is chrome on every chip, never an offer.
           if (found[b].className !== "chip__x") buttons.push(found[b].textContent);
         }
-        out.push({ code: chips[i] ? chips[i].code : null, buttons: buttons });
+        out.push({
+          code: chips[i] ? chips[i].code : null,
+          buttons: buttons,
+          shown: Array.prototype.filter
+            .call(rows[i].querySelectorAll(".chip__text > span"), function (line) { return line.checkVisibility(); })
+            .map(function (line) { return line.textContent; })
+            .join("\n"),
+          details: detailsReading(rows[i].querySelector("details"))
+        });
       }
       return out;
+    }
+
+    function detailsReading(block) {
+      if (!block || block.hidden) return null;
+      var label = block.firstChild.getBoundingClientRect();
+      return {
+        open: block.open,
+        text: Array.prototype.slice.call(block.children, 1).map(function (line) { return line.textContent; }).join("\n"),
+        rect: { x: label.x, y: label.y, width: label.width, height: label.height }
+      };
     }
 
     var failuresApi = {
@@ -5228,6 +5300,9 @@
         if (existing) {
           // A standing failure re-raised means "still true", never "again":
           // its chip updates in place and never counts (failures.js STANDING).
+          // With nothing new to say it is left alone: a save and a rebuild of
+          // the list once a poll would be work for no change on screen.
+          if (failure.standing && existing.detail === failure.detail) return existing;
           if (!failure.standing && !existing.standing) {
             existing.count = (existing.count || 1) + 1;
           }
@@ -5997,13 +6072,24 @@
       // before mount (or between remounts) is re-applied by mount, not lost.
       refusalInfo = { reason: i.reason || null, refusedBy: i.refusedBy || null };
       if (!dom) return false;
-      dom.refusalReason.textContent = i.reason || "This review is already open in another window.";
+      // Two refusals, two sentences. An older helper is not another window, and
+      // its reason is the whole message, so that one stays on show.
+      var older = refusalInfo.refusedBy === "contract";
+      dom.refusalWords.textContent = older
+        ? "This page is read-only"
+        : failuresModule.describe("SECOND_WINDOW_REFUSED").message;
+      dom.refusalReason.textContent = older ? i.reason || "" : "";
+      dom.refusalReason.hidden = !older;
+      fillDetails(dom.refusalMore, older ? [] : [i.reason]);
+      // Opened for the reviewer only when they pressed the button and it did
+      // not work: then the reason is the answer to what they just did.
+      if (i.tried) dom.refusalMore.open = true;
       dom.refusalBtn.disabled = false;
       dom.refusalBtn.textContent = "Review here instead";
       // Taking the review over cannot fix an older helper: the refusal is about
       // the helper's version, not another window holding the review. The button
       // would only promise something it cannot do.
-      dom.refusalBtn.hidden = refusalInfo.refusedBy === "contract";
+      dom.refusalBtn.hidden = older;
       dom.refusal.setAttribute("data-shown", "true");
       // A refusal behind the collapsed pill is invisible, and a reviewer who
       // cannot type and is told nothing reads it as "broken" (Ken hit exactly
@@ -6072,6 +6158,7 @@
       dismissedRefusal = null;
       if (!dom) return false;
       dom.refusal.removeAttribute("data-shown");
+      dom.refusalMore.open = false;
       // Reset the button out of its "Moving the review here…" pending state,
       // so the next refusal (or a probe) never meets a stuck disabled button.
       dom.refusalBtn.disabled = false;
@@ -6114,6 +6201,16 @@
     // missing was a real failure mode (a chip told the reviewer to press a
     // button that did not exist), so tests and probes ask for the geometry,
     // not just the flag.
+    /** Self-report for the closed root: the refusal panel's words, and its Details. */
+    function refusalWordsInfo() {
+      if (!dom || !refusalShown()) return null;
+      return {
+        title: dom.refusalWords.textContent,
+        reason: dom.refusalReason.hidden ? "" : dom.refusalReason.textContent,
+        details: detailsReading(dom.refusalMore)
+      };
+    }
+
     function refusalButtonInfo() {
       if (!dom || !dom.refusalBtn) return { present: false };
       var rect = dom.refusalBtn.getBoundingClientRect();
@@ -6321,10 +6418,11 @@
       });
       // ONLY IN THE STATE IT DESCRIBES. The limit is about there being no helper
       // to see across two storage buckets, so it is on screen exactly while the
-      // rail is saying nothing reached a helper. Under "Stored" it was a
-      // permanent sentence contradicting the line above it, and a caveat that is
-      // always on screen is a caveat nobody reads.
-      var showLimit = !status || status === STATUS.KEPT_LOCALLY || status === STATUS.KEPT_UNCONFIRMED;
+      // rail is saying nothing reaches one. Under "Stored" it was a permanent
+      // sentence contradicting the line above it, and a caveat that is always
+      // on screen is a caveat nobody reads. Nor while a new page is waiting for
+      // its first answer: a short gap says nothing anywhere on the rail.
+      var showLimit = status === STATUS.KEPT_LOCALLY;
       dom.limit.textContent = showLimit && limitText ? limitText : "";
     }
 
@@ -8832,6 +8930,7 @@
       markRefusalPending: markRefusalPending,
       refusalShown: refusalShown,
       refusalButtonInfo: refusalButtonInfo,
+      refusalWordsInfo: refusalWordsInfo,
       dismissRefusal: dismissRefusal,
       nudgeRefusal: nudgeRefusal,
       // Self-report for the closed root: is the panel mid-nudge right now?
