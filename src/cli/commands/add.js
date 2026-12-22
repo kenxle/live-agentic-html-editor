@@ -26,8 +26,9 @@
 //     what keeps a rebuilt page (which loses its script line, and with it the
 //     only copy of its identity) on the review it has always had. `--new`
 //     overrides all three and mints a fresh review.
-//  3. The helper is made to know about it, AND NOTHING EVER RESTARTS IT WHILE
-//     IT IS UP. A restart disconnects every open review page. So:
+//  3. The helper is made to know about it, AND NOTHING EVER RESTARTS IT FOR
+//     THAT. A restart disconnects every open review page. Only an older service
+//     contract, or code newer than the helper, replaces it. So:
 //       - no helper answering: `add` writes to disk itself and starts one.
 //         `serve` is idempotent, which is what makes the install one command.
 //       - a helper is up and does NOT hold this review: `add` writes the review
@@ -40,10 +41,9 @@
 //         the single writer of that log, applies it. This is the design
 //         constraint stated as code: writes to a held review serialize through
 //         the helper rather than racing its file handles.
-//     A restart is the fallback of last resort, when a running helper will not
-//     take either path, and the reason is printed. Nothing is lost by it: the
-//     log is append-only, tokens persist, and the library re-posts anything
-//     unacknowledged.
+//     A request that fails is asked again (ask_helper.js). When the helper still
+//     does not confirm, it is LEFT RUNNING, and this command says so or fails:
+//     one lost answer must not cost every open page its helper.
 //  4. Only then is the script line written, so a page loaded the instant after
 //     `add` prints has a helper that will accept it.
 //
@@ -93,6 +93,7 @@ var service = require("../../service/index.js");
 var catalogRequests = require("../../service/catalog_requests.js");
 var loginItem = require("../../service/login_item.js");
 var selfStop = require("../../service/self_stop.js");
+var askHelper = require("../ask_helper.js");
 var sessionCommand = require("./session.js");
 
 var REPO_ROOT = path.join(__dirname, "..", "..", "..");
@@ -537,42 +538,6 @@ function reviewMatchingPath(dir, target, agentSessionId) {
   return best ? best.id : null;
 }
 
-/**
- * Hand the running helper the writes for a review IT ALREADY HOLDS.
- *
- * This is the whole no-restart-for-a-held-review path. The helper is the single
- * writer of that review's events.jsonl, so `add` does not touch it: it posts
- * what needs writing and the helper applies it. Stopping the helper instead
- * would disconnect every review page using that helper mid-session.
- *
- * The origin presented here is one the review has ALREADY REGISTERED, read from
- * service.json, not one this run wants to add. The helper checks the header
- * against the review's allowlist, so presenting a brand-new `--origin` (or the
- * two defaults a bare re-run falls back to) got a 403 and forced exactly the
- * restart this route exists to avoid. The new
- * origins still travel in the body, which is what registers them.
- *
- * @param {string[]} registeredOrigins the origins the helper already holds for
- *        this review
- * @returns {Promise<boolean>} true when the helper applied the writes
- */
-async function helperAppliedWrites(host, port, review, registeredOrigins, writes) {
-  var target = "http://" + host + ":" + port + protocol.route("review.write").path;
-  var headers = {};
-  headers[protocol.HEADER.CLIENT] = protocol.CLIENT_CLI;
-  headers[protocol.HEADER.TOKEN] = review.token;
-  headers[protocol.HEADER.CONTENT_TYPE] = protocol.JSON_CONTENT_TYPE;
-  var registered = Array.isArray(registeredOrigins) ? registeredOrigins : [];
-  if (registered.length > 0) headers[protocol.HEADER.ORIGIN] = registered[0];
-  var body = Object.assign({ review: review.id }, writes);
-  try {
-    var res = await fetch(target, { method: "POST", headers: headers, body: JSON.stringify(body) });
-    return res.status === 200;
-  } catch (err) {
-    return false;
-  }
-}
-
 /** The token a review was minted with, straight off disk, or null. */
 function readTokenOnDisk(dir, reviewId) {
   var metaPath;
@@ -632,50 +597,6 @@ async function pollFor(check, timeoutMs, what) {
   }
 }
 
-async function stopHelper(ready, host, port, live) {
-  // Finding 23: signal a pid ONLY when we have confirmed it is the helper
-  // service.json describes. A lahe helper writes its pid AND its start instant
-  // into service.json when it binds, and returns that same instant on /health.
-  // If the helper answering now was started at a different instant than
-  // service.json records, service.json is stale and its pid may since have been
-  // reused by an unrelated process, so we refuse to kill it.
-  if (!ready || typeof ready.pid !== "number") {
-    throw new Error(
-      "cannot stop the helper on " + host + ":" + port + ": " + stateDirModule.readyPath(ready && ready.dir ? ready.dir : "") +
-        " names no pid. Stop it yourself, then run add again."
-    );
-  }
-  if (live && live.started_at && ready.started_at && live.started_at !== ready.started_at) {
-    throw new Error(
-      "refusing to signal pid " +
-        ready.pid +
-        ": the server answering on " +
-        host +
-        ":" +
-        port +
-        " reports it started at " +
-        live.started_at +
-        " but service.json records " +
-        ready.started_at +
-        ". service.json is stale and its pid may now belong to another process. " +
-        "Stop whatever holds the port yourself, then run add again."
-    );
-  }
-  try {
-    process.kill(ready.pid, "SIGTERM");
-  } catch (err) {
-    if (err.code !== "ESRCH") throw err;
-  }
-  await pollFor(
-    async function () {
-      var up = await service.probeHealth(host, port);
-      return up ? null : true;
-    },
-    10000,
-    "the running helper on " + host + ":" + port + " to stop answering"
-  );
-}
-
 /**
  * Start the helper, or, when `lahe install` set up a login item for this port,
  * ask the login item to and never spawn one beside it.
@@ -720,34 +641,6 @@ async function startHelper(host, port, dir, options) {
  * helper. This is best effort, not a boundary: a same-user process that can read
  * service.json can still echo the value, which is the stated residual in D11.
  */
-/**
- * Ask the running helper for a review that was just written to disk.
- *
- * This is the whole no-restart path. There is no create-review route (on
- * purpose), so the helper learns a new review by finding it on disk when it is
- * asked about one it does not hold. A 200 here is that having happened: the
- * helper answered for the review, with this review's token, which it could only
- * do by reading the meta.json `add` wrote a moment ago. Anything else means it
- * did not learn the review, and the caller falls back to a restart and says so.
- *
- * A command-line process has no origin of its own, so it presents one this
- * review just registered.
- */
-async function helperLearnedReview(host, port, review, origins) {
-  var target =
-    "http://" + host + ":" + port + protocol.route("review.read").path + "?review=" + encodeURIComponent(review.id);
-  var headers = {};
-  headers[protocol.HEADER.CLIENT] = protocol.CLIENT_CLI;
-  headers[protocol.HEADER.TOKEN] = review.token;
-  if (origins.length > 0) headers[protocol.HEADER.ORIGIN] = origins[0];
-  try {
-    var res = await fetch(target, { method: "GET", headers: headers });
-    return res.status === 200;
-  } catch (err) {
-    return false;
-  }
-}
-
 async function confirmOurHelper(host, port, dir, what) {
   return pollFor(
     async function () {
@@ -775,17 +668,19 @@ function tokenWarning(where) {
 
 /**
  * What happened to the helper this run, in the words that go on the `helper`
- * line. A restart because the helper predated this clone's code reads
- * differently from a restart to teach it a review, and the reviewer whose page
- * just blinked is owed the real reason.
+ * line. The reviewer whose page just blinked is owed the real reason for a
+ * restart.
  *
- * @param {{started: boolean, keptForReviewer: boolean, staleRestart: boolean, restarted: boolean, learned: boolean, handedToHelper: boolean}} state
+ * @param {{started: boolean, unconfirmed: string|null, keptForReviewer: boolean, staleRestart: boolean, restarted: boolean, learned: boolean, handedToHelper: boolean}} state
  */
 function helperNote(state) {
   if (state.started) return "  (started just now)";
+  if (state.unconfirmed) {
+    return "  (already running, and left alone: it did not confirm this review (" + state.unconfirmed + "), and finds it on disk when next asked)";
+  }
   if (state.keptForReviewer) return "  (already running, and left alone: a reviewer has a page open on it)";
   if (state.staleRestart) return "  (restarted: " + sourceStamp.REASON + ")";
-  if (state.restarted) return "  (restarted, so it knows this review)";
+  if (state.restarted) return "  (restarted: it used an older service contract)";
   if (state.learned) return "  (already running, and it picked this review up without a restart)";
   if (state.handedToHelper) {
     return "  (already running and holding this review, so it did the writing itself: no bounce)";
@@ -1125,8 +1020,18 @@ async function run(argv, used) {
     }
   }
 
-  var ready = readReadyFile(dir);
-  var alive = await service.probeHealth(host, port);
+  var found = await askHelper.findHelper(dir, port);
+  if (found.silent) {
+    // Something took the connection and gave no answer. If it is the helper, it
+    // may hold this review, and writing to disk beside it is not safe.
+    if (used) used.unanswered = true;
+    process.stderr.write(
+      "lahe add: " + helperOrigin + " is in use and did not answer (" + found.silent + "). If that is the helper, it is busy. " +
+        "It was left running and nothing was written, so run the same command again.\n"
+    );
+    return EXIT.FAILED;
+  }
+  var alive = found.live;
   if (selfStop.stateFolderMismatch(dir, alive)) {
     process.stderr.write("lahe add: " + selfStop.differentFolderSentence(host, port, dir) + ".\n");
     return EXIT.FAILED;
@@ -1142,6 +1047,8 @@ async function run(argv, used) {
   var restarted = false;
   var started = false;
   var learned = false;
+  // Why the running helper never confirmed this review, when it did not.
+  var unconfirmed = null;
   var handedToHelper = false;
   var restartReason = null;
   var staleRestart = false;
@@ -1211,7 +1118,9 @@ async function run(argv, used) {
     if (restartReason) {
       try {
         loginItem.refuseWhileStopped(dir);
-        await stopHelper(Object.assign({ dir: dir }, ready || {}), host, port, alive);
+        if (!(await sessionCommand.stopVerifiedHelper(dir, restartReason, agentSessionId))) {
+          throw new Error("refusing to replace an older helper whose process identity cannot be verified");
+        }
         restarted = true;
         await startHelper(host, port, dir);
         alive = await confirmOurHelper(
@@ -1220,7 +1129,6 @@ async function run(argv, used) {
           dir,
           "the compatible helper on " + host + ":" + port + " to identify itself"
         );
-        ready = readReadyFile(dir);
       } catch (err) {
         process.stderr.write("lahe add: " + err.message + "\n");
         return EXIT.FAILED;
@@ -1277,6 +1185,55 @@ async function run(argv, used) {
     return review;
   }
 
+  /**
+   * Ask the running helper about this review, starting one only when nothing is
+   * listening on the port any more. A helper that is there is never stopped here.
+   */
+  async function askAboutReview(spec) {
+    var full = Object.assign({ dir: dir, port: port, session: agentSessionId }, spec);
+    var asked = await askHelper.ask(full);
+    if (!asked.gone) return asked;
+    await startHelper(host, port, dir);
+    await confirmOurHelper(
+      host,
+      port,
+      dir,
+      "the server on " + host + ":" + port + " to identify itself as the helper this run started"
+    );
+    started = true;
+    asked = await askHelper.ask(full);
+    if (asked.gone) throw new Error("the helper stopped again right after this run started it; run `lahe serve` yourself to see why");
+    return asked;
+  }
+
+  function reviewHeaders(origin) {
+    var headers = {};
+    headers[protocol.HEADER.TOKEN] = review.token;
+    if (origin) headers[protocol.HEADER.ORIGIN] = origin;
+    return headers;
+  }
+
+  // The helper registers origins on this computer only (docs/CONTRACTS.md).
+  // Another origin goes in when a review is made, which `add` does on disk.
+  function newReviewHint() {
+    if (origins.every(protocol.isRegisterableOrigin)) return "";
+    return " A review takes an origin that is not on this computer only when it is made: lahe add <page> --new --origin <origin> starts one.";
+  }
+
+  /** The helper is up and did not do what was asked: say why, and leave it up. */
+  function notDone(what, asked) {
+    if (used && asked.unanswered) used.unanswered = true;
+    process.stderr.write(
+      "lahe add: the helper " +
+        (asked.refusal ? "refused " + what + ": " + asked.refusal + ". It was left running." + newReviewHint() : "did not confirm " + what + " (" + asked.why + "). It was left running, so run the same command again.") +
+        " This run put nothing into the page.\n"
+    );
+    return EXIT.FAILED;
+  }
+
+  // Read now, not earlier: the helper may have learned this review from disk
+  // while the checks above waited, and then its log is the helper's to write.
+  var ready = readReadyFile(dir);
   var heldByHelper = !!(alive && reuseId && ready && ready.reviews && ready.reviews[reuseId]);
   var heldToken = heldByHelper ? ready.reviews[reuseId].token : null;
 
@@ -1307,51 +1264,41 @@ async function run(argv, used) {
     // log, so it applies the writes and `add` never stops it. Stopping it here
     // is what used to disconnect the live review page.
     review = { id: reuseId, token: heldToken };
-    // What the helper already has registered for this review, straight off its
-    // own service.json, is what the request may present as its origin.
+    // The request presents an origin the helper ALREADY HOLDS for this review,
+    // straight off its own service.json: it checks the header against the
+    // review's allowlist, so a brand-new --origin there is refused. The new
+    // origins travel in the body, which is what registers them. Asking twice is
+    // safe: everything on this route is idempotent (docs/CONTRACTS.md).
     var heldOrigins = (ready.reviews[reuseId] && ready.reviews[reuseId].origins) || [];
-    handedToHelper = await helperAppliedWrites(host, port, review, heldOrigins, {
-      origins: origins,
-      target_path: pathWrites.target_path,
-      source_path: pathWrites.source_path,
-      source_hint: options.source || null,
-      page_path: kind === "static" ? path.basename(target) : String(options.target),
-      // Only ever sent as true. The route refuses the other direction on
-      // purpose (src/shared/protocol.js), so there is nothing to send for a run
-      // without the flag.
-      only_recorded_pages: options.only ? true : undefined,
-      // A Library pick-up of a review from before sessions: the helper takes
-      // it into this session, and only for a pick-up pending for it.
-      adopt_session: adoptNow ? agentSessionId : undefined,
-      notes: options.notes ? true : undefined
-    });
-    if (!handedToHelper) {
-      // The helper is up and would not take the writes. Only now is a restart
-      // on the table, and the reason travels to the output rather than a helper
-      // bouncing for no stated cause.
-      restartReason = "the running helper did not accept the writes for this review over " + protocol.route("review.write").path;
-      try {
-        loginItem.refuseWhileStopped(dir);
-        await stopHelper(Object.assign({ dir: dir }, ready), host, port, alive);
-      } catch (err) {
-        process.stderr.write("lahe add: " + err.message + "\n");
-        return EXIT.FAILED;
-      }
-      restarted = true;
-      writeToDisk();
-      try {
-        await startHelper(host, port, dir);
-        await confirmOurHelper(
-          host,
-          port,
-          dir,
-          "the server on " + host + ":" + port + " to identify itself as the helper this run started"
-        );
-      } catch (err) {
-        process.stderr.write("lahe add: " + err.message + "\n");
-        return EXIT.FAILED;
-      }
+    var applied;
+    try {
+      applied = await askAboutReview({
+        route: "review.write",
+        about: "review.write, review " + review.id,
+        headers: reviewHeaders(heldOrigins[0]),
+        body: {
+          review: review.id,
+          origins: origins,
+          target_path: pathWrites.target_path,
+          source_path: pathWrites.source_path,
+          source_hint: options.source || null,
+          page_path: kind === "static" ? path.basename(target) : String(options.target),
+          // Only ever sent as true. The route refuses the other direction on
+          // purpose (src/shared/protocol.js), so there is nothing to send for a run
+          // without the flag.
+          only_recorded_pages: options.only ? true : undefined,
+          // A Library pick-up of a review from before sessions: the helper takes
+          // it into this session, and only for a pick-up pending for it.
+          adopt_session: adoptNow ? agentSessionId : undefined,
+          notes: options.notes ? true : undefined
+        }
+      });
+    } catch (err) {
+      process.stderr.write("lahe add: " + err.message + "\n");
+      return EXIT.FAILED;
     }
+    if (!applied.ok) return notDone("the changes to review " + review.id, applied);
+    handedToHelper = true;
   } else {
     if (alive && !ready) {
       process.stderr.write(
@@ -1370,32 +1317,35 @@ async function run(argv, used) {
     // beside a running helper cannot collide on a seq, and the helper finds it
     // on disk the first time it is asked about it. A review the helper DOES hold
     // never reaches this branch: it went through review.write above.
-    var tryWithoutRestart = !!alive;
-
     writeToDisk();
 
-    if (tryWithoutRestart) {
-      learned = await helperLearnedReview(host, port, review, origins);
+    if (alive) {
+      // THE HELPER HAS THE REVIEW THE MOMENT IT ANSWERS FOR IT: with this
+      // review's token, it can only do that by reading the meta.json just
+      // written. It looks on disk whenever it is asked about a review it does
+      // not hold, so an answer that never came does not mean a review it will
+      // never have.
+      var asked;
+      try {
+        asked = await askAboutReview({
+          route: "review.read",
+          query: "?review=" + encodeURIComponent(review.id),
+          about: "review.read, review " + review.id,
+          headers: reviewHeaders(origins[0])
+        });
+      } catch (err) {
+        process.stderr.write("lahe add: " + err.message + "\n");
+        return EXIT.FAILED;
+      }
+      learned = asked.ok;
       if (!learned) {
-        // The helper is up and did not pick the review up. Restarting is the
-        // fallback, not the plan, so the reason is carried through to the
-        // output rather than a restart happening for no stated cause.
-        restartReason = "the helper that was already running did not pick this review up from disk";
-        try {
-          loginItem.refuseWhileStopped(dir);
-          await stopHelper(Object.assign({ dir: dir }, ready), host, port, alive);
-          restarted = true;
-          await startHelper(host, port, dir);
-          await confirmOurHelper(
-            host,
-            port,
-            dir,
-            "the server on " + host + ":" + port + " to identify itself as the helper this run started"
-          );
-        } catch (err) {
-          process.stderr.write("lahe add: " + err.message + "\n");
-          return EXIT.FAILED;
-        }
+        // `lahe review` asks the helper for this review's address next, which it
+        // can only give by finding the review, so that request settles it.
+        // Nothing else comes after a plain `add`: the line would go into the
+        // page for a helper that has not shown it will take it.
+        if (asked.refusal || !options.servedByHelper) return notDone("review " + review.id, asked);
+        unconfirmed = asked.why;
+        if (used) used.unanswered = true;
       }
     } else {
       try {
@@ -1467,6 +1417,7 @@ async function run(argv, used) {
       helperOrigin +
       helperNote({
         started: started,
+        unconfirmed: unconfirmed,
         keptForReviewer: !!keptForReviewer,
         staleRestart: staleRestart,
         restarted: restarted,
@@ -1598,8 +1549,7 @@ async function run(argv, used) {
       say("  " + sourceStamp.reasonSentence(", so it was stopped and started again."));
       say("  Any review page open right now goes unreachable for a moment and reconnects on its own.");
     } else {
-      if (restartReason) say("  " + restartReason.charAt(0).toUpperCase() + restartReason.slice(1) + ", so it was started again.");
-      say("  The helper was already running and was started again so it holds this review.");
+      say("  " + restartReason.charAt(0).toUpperCase() + restartReason.slice(1) + ", so it was started again.");
     }
     say("  Nothing was lost: the log is append-only, tokens survive a restart, and any page still");
     say("  open re-posts what it was holding as soon as it reconnects.");

@@ -52,6 +52,7 @@ var service = require("../../service/index.js");
 var loginItem = require("../../service/login_item.js");
 var menubar = require("../../service/menubar.js");
 var selfStop = require("../../service/self_stop.js");
+var askHelper = require("../ask_helper.js");
 var sessionCommand = require("./session.js");
 
 var CLONE = path.join(__dirname, "..", "..", "..");
@@ -260,12 +261,16 @@ function describeItem(env, label) {
   });
 }
 
+// Why the helper stops here, for the helper log.
+var INSTALLING = "a person ran install, and the login item starts a new one";
+var UNINSTALLING = "a person ran uninstall";
+
 /** Stop the helper on the port if it is this folder's; false when it is not ours. */
-async function stopOurHelper(env) {
+async function stopOurHelper(env, why) {
   var live = await service.probeHealth(protocol.DEFAULT_HOST, env.port);
   if (!live) return true;
   if (selfStop.stateFolderMismatch(env.dir, live)) return false;
-  return sessionCommand.stopVerifiedHelper(env.dir);
+  return sessionCommand.stopVerifiedHelper(env.dir, why);
 }
 
 function readyNames(dir, live) {
@@ -294,7 +299,9 @@ function removeFile(file) {
 }
 
 /** Unload the login item and remove its file. Failures to unload are said, not fatal. */
-async function removeItem(env, item) {
+async function removeItem(env, item, why) {
+  // Before the unload: the service manager stops the helper this item runs.
+  askHelper.note(env.dir, "unloading the login item, which stops the helper it runs: " + askHelper.caller() + " asked, because " + why);
   var unloaded = await loginItem.runCommands(item.unload, env.runner);
   removeFile(item.path);
   if (env.system === "linux") await loginItem.runCommands([["systemctl", "--user", "daemon-reload"]], env.runner);
@@ -586,9 +593,9 @@ async function run(argv, deps) {
   }
 
   // Again on purpose: replace the item rather than add a second one.
-  if (env.record || fs.existsSync(item.path)) await removeItem(env, item);
+  if (env.record || fs.existsSync(item.path)) await removeItem(env, item, INSTALLING);
   try {
-    if (!(await stopOurHelper(env))) {
+    if (!(await stopOurHelper(env, INSTALLING))) {
       env.err(
         "lahe install: something on " + protocol.DEFAULT_HOST + ":" + env.port +
           " is not this state folder's helper. Stop it, or install with --port <n>.\n"
@@ -703,10 +710,10 @@ async function runUninstall(argv, deps) {
     if (!iconRemoved) env.out("lahe uninstall: nothing to uninstall for " + env.dir + ".\n");
     return protocol.CLI_EXIT.OK;
   }
-  var unloaded = await removeItem(env, item);
+  var unloaded = await removeItem(env, item, UNINSTALLING);
   try {
     // Ending the task need not end node on Windows; stop it by its verified pid.
-    await stopOurHelper(env);
+    await stopOurHelper(env, UNINSTALLING);
   } catch (error) {
     env.err("lahe uninstall: " + error.message + "\n");
   }

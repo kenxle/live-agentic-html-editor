@@ -127,6 +127,8 @@ test("lahe add replaces a helper one contract behind, and says why", async () =>
     const old = protocol.SERVICE_CONTRACT - 1;
     assert.match(again.stdout, new RegExp("older service contract " + old + "; this clone requires " + protocol.SERVICE_CONTRACT));
     assert.match(again.stdout, /started again/);
+    const log = fs.readFileSync(path.join(w.stateDir, "helper.log"), "utf8");
+    assert.match(log, new RegExp("stopping the helper \\(pid " + before + "\\): `lahe add` .*older service contract " + old), "the helper log says who asked and why");
     assert.notEqual(helperPid(w.stateDir), before, "a new helper process replaced the old one");
     const health = await service.probeHealth("127.0.0.1", w.port);
     assert.equal(health.service_contract, protocol.SERVICE_CONTRACT, "and it is on this clone's contract");
