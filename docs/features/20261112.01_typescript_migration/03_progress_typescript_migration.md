@@ -6,7 +6,7 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 **Resumed by Ken on 2026-12-22.** 10 of 37 slices are merged: Wave 0 (S0a, S0b, S0c), the whole shared core (C1 to C5), and the first files of the page (B1) and the server (SV1).
 
-**Now:** the running helper is answering slowly on Ken's Mac, so that comes first. Two fixes are under way (see Decisions and events, 2026-12-22 13:18). Two slices are being built, B2 and B3, and two specs are being written, SV2 and B13. The full three-browser suite still has to run once, alone, on main. That closes checkpoint 1.
+**Now:** the running helper is answering slowly on Ken's Mac, so that comes first. Two fixes are under way (see Decisions and events, 2026-12-22 13:18). Two slices are being built, B2 and B3. The specs for SV2 and B13 are done; their builders start when the Mac is less busy. The full three-browser suite still has to run once, alone, on main. That closes checkpoint 1.
 
 ## Attention needed
 
@@ -21,6 +21,9 @@ Nothing needs an answer now. Your three answers from this morning:
 
 - **SV4:** a document drawn plain because pandoc was too slow three times is drawn again once its half hour is up. Today the page keeps the plain copy until the file changes or the helper restarts.
 - **The server chain, from PR #114:** `aliasMap` resolves no path on its second call, and a second Library sweep reads no unchanged session or meta file.
+- **SV6, from B13:** the Library's list is about 4.4 MB at 7,200 reviews, and one working agent makes the server send all of it every 15 seconds. Send only the sessions that changed, and keep the text the same when nothing did.
+- **SV7, from B13:** stamp "Library seen" when the answer has gone, not only when the request arrives.
+- **SV4, from SV2:** a stored ready event with no wake line yet gets one (board row LAHE-wake-line-lost-on-full-disk).
 - **The CLI slice, from PR #115:** a failed request never makes a command stop the helper. See [the false alarms spec](../20261222.01_false_alarms/01_spec_false_alarms.md).
 - **The server chain, from `fix/slow-render` and `fix/monitor-cost`** (merged): a render never blocks other requests, and a quiet monitor poll does not grow with the number of reviews.
 
@@ -51,8 +54,8 @@ Nothing needs an answer now. Your three answers from this morning:
 | B1 Browser leaves | Sonnet builder | merged | PR #125; gate:unit 4,129 tests, 0 failed; browser specs 263 passed, 1 failed (a click that missed; then 9 of 9); 0 old cases dropped | none |
 | B2 Page storage and the style button | Sonnet builder | building | branch `ts/b2-storage`; [spec](slices/B2-spec.md) | review when it reports |
 | B3 Finding a comment's place | Sonnet builder | building | branch `ts/b3-anchor` | review when it reports |
-| SV2 Server, second layer | Opus spec writer | spec being written | branch `ts/sv2-second-layer` | review the spec |
-| B13 Library page | Opus spec writer | spec being written | branch `ts/b13-library-page` | review the spec |
+| SV2 Server, second layer | two Sonnet builders | spec approved | branch `ts/sv2-second-layer` | start the builders when the load falls |
+| B13 Library page | Sonnet builder | spec approved | branch `ts/b13-library-page` | start the builder when the load falls |
 | Helper's share of the processor | orchestrator | gate running | branch `fix/helper-priority` | merge, then Ken runs `lahe install` |
 | Helper stalls with many reviews | Opus builder | building | branch `fix/start-cost` | review when it reports |
 
@@ -94,3 +97,4 @@ Nothing needs an answer now. Your three answers from this morning:
 - **2026-12-22 11:59.** The fix round is merged. PR #122 (the helper on a slow Mac), PR #123 (the shared core: gate:unit 3,972 tests, 0 failed; 188 Chromium tests passed) and PR #124 (new messages, slow answers and the window fix: gate:unit 4,025 tests, 0 failed; 109 Chromium tests passed). One browser run on the way had three tests freeze for 82 seconds. The same tests passed 12 of 12 alone and in a full rerun. The cause is not proven, and what the recordings show is on the board (LAHE-list-edit-reload-page-check). SV1 and B1 started.
 - **2026-12-22 13:06.** SV1 merged as PR #126. What a person will notice: `lahe install` over an existing install waits and retries instead of failing; it waits up to two minutes for the helper and says so after 15 seconds; an install that is undone starts the helper again; a command waits up to 40 seconds for a login item. Review found two problems. Pandoc could be judged unusable on a busy Mac, because its answer to a version question was thrown away when it exited before reading an empty input. And the first `.ts` server files stopped every browser spec from loading, which the unit gate could not see. Both are fixed, and the unit gate now loads every browser spec.
 - **2026-12-22 13:18.** The live helper took 6 to 35 seconds to answer small requests, and commands timed out. Two causes. First, macOS gives a login item that does not say what kind of program it is much less processor time: with the Mac at a load of 105, a test loop got 0.6 seconds in 12, against 8.4 for the same loop marked interactive. The fix marks the helper interactive, and it takes effect at the next `lahe install`. Second, some of the helper's own work seems to grow with the number of reviews and sites on the machine. That one is being measured now. The last restart left about 40 seconds with no helper.
+- **2026-12-22 13:30.** The SV2 spec writer found that the priority fix would have made every installed menu bar icon look like another folder's, so it would never be rebuilt, shown or removed. The unit gate had passed without noticing. Fixed with a test that failed first. The gate is running again on the final commit.
