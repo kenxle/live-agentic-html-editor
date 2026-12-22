@@ -404,7 +404,7 @@
      * again while it waits for the agent).
      */
     function nextRecord(group, name, answer) {
-      var current = record.latestChoiceByGroup(recordsFor(name))[name] || null;
+      var current = record.latestChoiceByGroup(recordsFor(name)).get(name) || null;
       if (!current || current[F.STATE] === record.STATE.HANDLED) return { item: freshPress(group, name, answer), fresh: true };
       var same = current[F.CHOICE] && current[F.CHOICE].answer === answer;
       var reply = current[F.REPLY];
