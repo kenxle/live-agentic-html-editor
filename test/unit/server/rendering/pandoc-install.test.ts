@@ -4,7 +4,6 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import {
@@ -75,6 +74,14 @@ test("without LAHE_PANDOC it is the first one on PATH, and relative entries are 
   assert.equal(locate().path, fake.script);
 });
 
+test("of two on PATH the earlier one is taken", { skip: SKIP }, () => {
+  const first = standInPandoc();
+  const second = standInPandoc();
+  delete process.env["LAHE_PANDOC"];
+  process.env["PATH"] = [second.root, first.root, "/bin", "/usr/bin"].join(path.delimiter);
+  assert.equal(locate().path, second.script);
+});
+
 test("a pandoc that does not say its version is unreadable", { skip: SKIP }, () => {
   const fake = standInPandoc({ version: "" });
   use(fake.script);
@@ -98,13 +105,10 @@ test("a missing pandoc is looked for again after a minute, and not before", { sk
   fs.renameSync(fake.script, hidden);
   delete process.env["LAHE_PANDOC"];
   process.env["PATH"] = [fake.root, "/bin", "/usr/bin"].join(path.delimiter);
-  const empty = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-no-pandoc-"));
   use("none");
   assert.equal(locate().path, null);
   delete process.env["LAHE_PANDOC"];
-  process.env["PATH"] = empty;
   fs.renameSync(hidden, fake.script);
-  process.env["PATH"] = [fake.root, "/bin", "/usr/bin"].join(path.delimiter);
   t.mock.timers.tick(59999);
   assert.equal(locate().path, null);
   t.mock.timers.tick(1);

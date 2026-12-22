@@ -80,6 +80,11 @@ test("a pandoc the system killed is slow, not failed", { skip: SKIP }, async (t)
   }
 });
 
+test("a kill while a large text is still being written is slow, not a broken pipe", { skip: SKIP }, async (t) => {
+  const big = "x ".repeat(2 * 1024 * 1024);
+  assert.deepEqual(await bothWays(script(t, ["kill -KILL $$"]), { input: big }), { end: "slow", started: true });
+});
+
 test("a pandoc past its limit is killed and is slow", { skip: SKIP }, async (t) => {
   const root = folder(t);
   const pids = path.join(root, "pids");

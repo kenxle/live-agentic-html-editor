@@ -35,8 +35,14 @@ export interface StandIn {
   readonly openProbe: () => void;
 }
 
+const roots: string[] = [];
+process.on("exit", () => {
+  for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+});
+
 export function standInPandoc(options: StandInOptions = {}): StandIn {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-stand-in-pandoc-"));
+  roots.push(root);
   const at = (name: string): string => path.join(root, name);
   const quoted = (name: string): string => JSON.stringify(at(name));
   const waitFor = (name: string): string =>
