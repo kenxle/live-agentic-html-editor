@@ -333,7 +333,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/review_files.js", owner: "1A", why: "every review's meta.json, read once and kept, with how a change by another process is seen" },
   { path: "src/service/real_paths.js", owner: "stable-addresses", why: "where a recorded path leads, remembered, so a page load does not resolve every review's paths" },
   { path: "src/service/page_routes.js", owner: "stable-addresses", why: "serve a site's pages from the helper: path safety, the page rule, injection, Markdown, mounts, unknown and gone pages" },
-  { path: "src/service/addresses.js", owner: "stable-addresses lahe-names", why: "proves the port 80 forward and .lahe before either is used: the printed port and whether .lahe Hosts answer" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/service/markdown.js", owner: "1A", why: "deterministic Markdown review artifacts" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
@@ -431,6 +430,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/service/addresses.js",
+    owner: "TypeScript SV2",
+    why: "forwards to src/server/sites/addresses.ts for the helper"
+  },
   {
     path: "src/service/static_servers.js",
     owner: "TypeScript SV2",

@@ -16,7 +16,8 @@ const FORWARDERS = {
   "../../src/service/static_servers.js": [
     "../../src/server/sites/static-servers.ts",
     "../../src/server/sites/folder-pages.ts"
-  ]
+  ],
+  "../../src/service/addresses.js": ["../../src/server/sites/addresses.ts"]
 };
 
 for (const [old, modules] of Object.entries(FORWARDERS)) {
