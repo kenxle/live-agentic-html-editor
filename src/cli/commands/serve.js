@@ -150,7 +150,7 @@ async function replaceRunningHelper(options) {
     process.stdout.write("lahe serve: " + reviewsModule.liveReviewerSentence(holders, { forced: true }) + "\n");
   }
   try {
-    var replaced = await sessionCommand.stopVerifiedHelper(dir);
+    var replaced = await sessionCommand.stopVerifiedHelper(dir, "a person ran it with --restart");
     if (!replaced) {
       process.stderr.write(
         "lahe serve: something is answering on " + protocol.DEFAULT_HOST + ":" + port +

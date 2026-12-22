@@ -19,10 +19,17 @@ const path = require("node:path");
 
 const protocol = require(path.join(__dirname, "..", "..", "src", "shared", "protocol.js"));
 const service = require(path.join(__dirname, "..", "..", "src", "service", "index.js"));
+const askHelper = require(path.join(__dirname, "..", "..", "src", "cli", "ask_helper.js"));
 const skew = Number(process.env.LAHE_TEST_HELPER_CONTRACT_SKEW || 0);
-const real = service.probeHealth;
+const probeHealth = service.probeHealth;
+const findHelper = askHelper.findHelper;
 
-service.probeHealth = async function (host, port, options) {
-  const health = await real(host, port, options);
+function skewed(health) {
   return health ? Object.assign({}, health, { service_contract: protocol.SERVICE_CONTRACT + skew }) : health;
+}
+
+service.probeHealth = async (host, port, options) => skewed(await probeHealth(host, port, options));
+askHelper.findHelper = async (dir, port, options) => {
+  const found = await findHelper(dir, port, options);
+  return Object.assign({}, found, { live: skewed(found.live) });
 };

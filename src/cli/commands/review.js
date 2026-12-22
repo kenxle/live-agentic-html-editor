@@ -15,6 +15,7 @@ var sessions = require("../../service/agent_sessions.js");
 var markdown = require("../../service/markdown.js");
 var sitesModule = require("../../service/sites.js");
 var service = require("../../service/index.js");
+var askHelper = require("../ask_helper.js");
 var add = require("./add.js");
 var pageRoutes = require("../../service/page_routes.js");
 
@@ -353,7 +354,7 @@ async function run(argv, mode) {
   // The helper serves the page itself. When no helper is up yet, the pages
   // port is checked first, so a taken port is said plainly, naming it, rather
   // than as a helper that never came up.
-  var taken = await pagesPortTaken(opts.port);
+  var taken = await pagesPortTaken(dir, opts.port);
   if (taken) {
     if (createdSession) store.close(sessionId);
     process.stderr.write(
@@ -392,7 +393,7 @@ async function run(argv, mode) {
       // page can pick one that is not the session's newest.
       var owner = used.review || recordedReviewFor(dir, sessionId, target);
       if (!owner) throw new Error("the review add just made is not on disk");
-      bound = await bindSite(dir, opts.port, owner, site);
+      bound = await bindSite(dir, opts.port, owner, site, sessionId, used);
     } catch (err) {
       process.stderr.write("lahe review: " + err.message + "\n");
       code = 1;
@@ -406,8 +407,14 @@ async function run(argv, mode) {
       // Library is still using.
       try {
         var sessionCommand = require("./session.js");
-        var wanted = await sessionCommand.helperStillWanted(dir, Date.now());
-        if (!wanted.keep) await sessionCommand.stopVerifiedHelper(dir);
+        if (used.unanswered) {
+          // A helper that did not answer is not stopped for it. It stops
+          // itself once nothing needs it, unless it is always on.
+          sessionCommand.askStopWhenQuiet(dir, Date.now(), "a request to it was not answered");
+        } else {
+          var wanted = await sessionCommand.helperStillWanted(dir, Date.now());
+          if (!wanted.keep) await sessionCommand.stopVerifiedHelper(dir, "the review failed and no agent session is open", sessionId);
+        }
       } catch (err) { /* the original add failure remains primary */ }
     }
   }
@@ -449,11 +456,13 @@ async function run(argv, mode) {
 
 /**
  * The pages port, when no helper is answering and something else holds it;
- * else null. A running helper already holds the pages port itself.
+ * else null. A running helper already holds the pages port itself, and so may
+ * one that is too busy to answer.
  */
-async function pagesPortTaken(port) {
+async function pagesPortTaken(dir, port) {
   var helperPort = typeof port === "number" ? port : protocol.DEFAULT_PORT;
-  if (await service.probeHealth(protocol.DEFAULT_HOST, helperPort)) return null;
+  var found = await askHelper.findHelper(dir, helperPort, { totalMs: askHelper.TRY_MS });
+  if (found.live || found.silent) return null;
   var fromEnv = process.env[protocol.PAGES.PORT_ENV];
   var pagesPort = fromEnv !== undefined && fromEnv !== "" ? Number(fromEnv) : protocol.PAGES.PORT;
   if (!Number.isInteger(pagesPort) || pagesPort <= 0) return null;
@@ -592,15 +601,18 @@ function markNotes(dir, sessionId, rendered, list) {
  * Ask the helper to bind `reviewId` to its site. The helper is the registry's
  * only writer; this sends the CLI secret it wrote into the state folder.
  *
+ * Asked again when a try fails (ask_helper.js): binding the same root to the
+ * same review twice gives the same site.
+ *
+ * @param {string} [session] the agent session that asked, for the helper log
+ * @param {{unanswered?: boolean}} [used] marked when the helper never answered
  * @returns {Promise<{name: string, url: string, origin: string}>}
  */
-async function bindSite(dir, port, reviewId, site) {
+async function bindSite(dir, port, reviewId, site, session, used) {
   var secret = sitesModule.readCliSecret(dir);
   if (!secret) throw new Error("the helper has not written its CLI secret into " + dir + "; is it running from this clone?");
   var helperPort = typeof port === "number" ? port : protocol.DEFAULT_PORT;
   var headers = {};
-  headers[protocol.HEADER.CLIENT] = protocol.CLIENT_CLI;
-  headers[protocol.HEADER.CONTENT_TYPE] = protocol.JSON_CONTENT_TYPE;
   headers[protocol.HEADER.CLI_SECRET] = secret;
   var body = {
     review: reviewId,
@@ -614,18 +626,24 @@ async function bindSite(dir, port, reviewId, site) {
     // Opening another session's review never re-stamps it.
     stamp: site.stamp !== false
   };
-  var res = await fetch("http://" + protocol.DEFAULT_HOST + ":" + helperPort + protocol.route("site.bind").path, {
-    method: "POST",
+  var asked = await askHelper.ask({
+    dir: dir,
+    port: helperPort,
+    route: "site.bind",
+    about: "site.bind, review " + reviewId,
     headers: headers,
-    body: JSON.stringify(body)
+    body: body,
+    session: session
   });
-  var answer = null;
-  try { answer = await res.json(); } catch (err) { answer = null; }
-  if (res.status !== 200 || !answer || typeof answer.url !== "string") {
-    var why = answer && answer.error ? (answer.error.detail || answer.error.message) : "status " + res.status;
-    throw new Error("the helper did not give this page an address: " + why);
-  }
-  return answer;
+  if (asked.ok && asked.body && typeof asked.body.url === "string") return asked.body;
+  if (used && asked.unanswered) used.unanswered = true;
+  throw new Error(
+    "the helper did not give this page an address" +
+      (asked.refusal ? ": " + asked.refusal
+        : asked.gone ? ": it is not running"
+          : asked.ok ? ": its answer named none"
+            : " (" + asked.why + "). It was left running and the review is on disk, so run the same command again")
+  );
 }
 
 /** What the printed address covers: the root folder and the rail's reach, or one notes page. */
