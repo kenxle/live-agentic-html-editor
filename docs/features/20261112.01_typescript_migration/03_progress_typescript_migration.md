@@ -10,7 +10,7 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 ## Attention needed
 
-Three answers from Ken. None of them holds up the rewrite. The first also releases the fix that lets pages use slow answers, because it is built on the new messages.
+Two answers from Ken are still open, and neither holds up the rewrite. The first question below is answered: the new messages and the fix that lets pages use slow answers merge next, right after the shared core's fixes.
 
 ### The new messages in the beige box
 
@@ -18,7 +18,7 @@ Each message is now one or two plain sentences, with the technical part folded u
 
 <div class="choice" data-choice="page-messages">
   <p class="choice-q">Merge the new messages?</p>
-  <button type="button" value="merge" data-recommended>Merge them</button>
+  <button type="button" value="merge" data-recommended data-chosen>Merge them</button>
   <button type="button" value="hold">Hold, I have changes</button>
 </div>
 
