@@ -331,7 +331,7 @@ export interface ReviewJson {
   readonly pages: readonly ProjectedPage[];
 }
 
-type Stored<T> = { readonly [Key in keyof T]?: T[Key] | null | undefined };
+export type Stored<T> = { readonly [Key in keyof T]?: T[Key] | null | undefined };
 
 interface LocatedRef extends Stored<Pick<RegionRef, "stamp">> {
   readonly where?: unknown;
@@ -371,8 +371,9 @@ export function countItems(review: Pick<ReviewInput, "items">): ItemCounts {
 }
 
 function projectBlocks(list: readonly RunBlock[] | null | undefined): ProjectedBlock[] | null {
-  if (listOf(list).length === 0) return null;
-  return listOf(list).map((block) => ({
+  const blocks = listOf(list);
+  if (blocks.length === 0) return null;
+  return blocks.map((block) => ({
     tag: block.tag,
     html: block.html,
     text: decodeEntities(blockText(typeof block.html === "string" ? block.html : "")),

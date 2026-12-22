@@ -8,14 +8,13 @@ import { blockText } from "./block-text.ts";
 import { blockTypeLabel } from "./gestures.ts";
 import { BEFORE_MAX, CONTEXT_MAX, boundData } from "./review-bounds.ts";
 import { countItems, slideContext } from "./review-json.ts";
+import type { Stored } from "./review-json.ts";
 import { knownHint, movedHint, pageGroups, requireReview } from "./review-pages.ts";
 import type { ReviewInput } from "./review-pages.ts";
 import { subjectHtmlOf } from "./subject.ts";
 import { chronologicalThread } from "./thread.ts";
 
 export type TextReviewInput = Pick<ReviewInput, "id" | "items" | "title" | "origin_aliases" | "moved_hints">;
-
-type Stored<T> = { readonly [Key in keyof T]?: T[Key] | null | undefined };
 
 const LOST_NOTE =
   "The subject of this item is no longer on the page. The quoted text below may not be in the source any more. " +
