@@ -1286,9 +1286,9 @@
     ".details__label:hover{color:var(--ink)}",
     ".details__line{margin-top:3px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}",
     ".refusal .details{margin-top:0}",
-    ".chip__copy{margin-top:4px;padding:2px 8px;border-radius:6px;font-size:11.5px;",
+    ".chip__copy{display:block;margin-top:5px;padding:2px 8px;border-radius:6px;font-size:11.5px;",
     "background:var(--ink);color:var(--paper,#fff);cursor:pointer}",
-    ".chip__action{margin-top:6px;padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;",
+    ".chip__action{display:block;margin-top:6px;padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;",
     "background:var(--accent);color:var(--paper,#fff);cursor:pointer}",
     ".chip__action[disabled]{opacity:.6;cursor:default}",
     ".chip__x{width:20px;height:20px;border-radius:5px;color:var(--ink-soft);flex:none;",
@@ -2221,6 +2221,15 @@
     // Code -> true for each chip whose Details the reviewer opened. The list is
     // rebuilt whenever any chip comes or goes, and that must not close them.
     var detailsOpen = Object.create(null);
+    // The refusal that is standing (address, token or content policy), or null.
+    // The status dot reads it, so it and the chip give one answer. Kept apart
+    // from the chips because a dismissed chip leaves the refusal standing.
+    var pageRefused = null;
+    function setPageRefused(next) {
+      if (next === pageRefused) return;
+      pageRefused = next;
+      renderStatus();
+    }
     var status = null;
     var activeTab = TAB.ACTIVE;
     // tab -> how many things in it the reviewer has not looked at yet. Held as
@@ -5293,6 +5302,7 @@
     var failuresApi = {
       add: function (failure) {
         if (!failure || !failure.code) throw new TypeError("failures.add expects a failure object");
+        if (failuresModule.isFolded(failure.code) && failuresModule.isCopyable(failure.code)) setPageRefused(failure);
         if (dismissed[failure.code]) return null;
         var existing = chips.filter(function (f) {
           return f.code === failure.code;
@@ -5346,9 +5356,11 @@
       // confirmation, and a click straddling a rebuild landed on a detached
       // node (review, 2026-08-17).
       clear: function (code) {
+        var every = code === undefined || code === null;
+        if (pageRefused && (every || pageRefused.code === code)) setPageRefused(null);
         var n = chips.length;
         chips = chips.filter(function (f) {
-          return code === undefined || code === null ? false : f.code !== code;
+          return every ? false : f.code !== code;
         });
         if (chips.length === n) return false;
         saveChips();
@@ -5552,7 +5564,9 @@
 
     /** The dot's first line: DOT_WORDS for the agent state, else the storage word. */
     function dotHeadline(line) {
-      if (line && line.status === STATUS.KEPT_LOCALLY) return DOT_WORDS.helper_down;
+      if (line && line.status === STATUS.KEPT_LOCALLY) {
+        return pageRefused ? pageRefused.message + " " + DOT_COPY_HINT : DOT_WORDS.helper_down;
+      }
       var words = line && line.agentState ? DOT_WORDS[line.agentState] : null;
       if (!words) return line ? line.text : "";
       return words.indexOf("{age}") === -1 ? words : fillAge(words, line.agedMs || 0);
@@ -5571,7 +5585,10 @@
     var dotCopyNote = null;
     function copyFromDot() {
       if (!dom || dom.statusDotWrap.getAttribute("data-lahe-copy") !== "true") return null;
-      var copying = status === STATUS.KEPT_LOCALLY ? copyText(HELPER_RESTART_MESSAGE) : copyHandoff();
+      var copying =
+        status === STATUS.KEPT_LOCALLY
+          ? copyText((pageRefused && pageRefused.detail) || HELPER_RESTART_MESSAGE)
+          : copyHandoff();
       return copying.then(function (result) {
         dotCopyNote = result.ok ? copiedNote(result.text) : AGENT_PROMINENT.COPY_FAILED;
         if (dom) dom.statusDotWrap.setAttribute("data-lahe-tip", dotCopyNote);
@@ -6402,7 +6419,10 @@
         dot.setAttribute("data-loud", line.loud ? "true" : "");
       });
       var headline = dotHeadline(line);
-      if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", line.title ? headline + "\n\n" + line.title : headline);
+      // A refused page's own sentence is the whole of it: the storage line under
+      // it would say the work goes "when the helper is back".
+      var under = pageRefused && line.status === STATUS.KEPT_LOCALLY ? "" : line.title;
+      if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", under ? headline + "\n\n" + under : headline);
       dom.statusDotWrap.setAttribute(
         "data-lahe-copy",
         DOT_COPIES[line.agentState] || line.status === STATUS.KEPT_LOCALLY ? "true" : "false"

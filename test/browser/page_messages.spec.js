@@ -88,6 +88,21 @@ test.describe("what the page says when it cannot reach Lahe", () => {
   const polls = (page) => page.evaluate(() => window.__lahe.handle.sync.status().counters.polls);
   const chips = (page) => page.evaluate(() => window.__lahe.rail.chipControls());
 
+  /** The status dot's hover words, and what a click on it copies. */
+  async function dot(page) {
+    await page.evaluate(() => {
+      window.__copied = null;
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: (text) => { window.__copied = text; return Promise.resolve(); } }
+      });
+    });
+    const line = await page.evaluate(() => window.__lahe.rail.statusLineInfo());
+    await page.mouse.click(line.dotRect.x + line.dotRect.width / 2, line.dotRect.y + line.dotRect.height / 2);
+    await pollPage(page, () => typeof window.__copied === "string", undefined, { message: "the dot to copy" });
+    return { tip: line.dotTip, copied: await page.evaluate(() => window.__copied) };
+  }
+
   function reads(page, status, timeoutMs) {
     return pollPage(page, (want) => window.__lahe.status() === want, status, {
       timeoutMs: timeoutMs || 15000,
@@ -188,6 +203,12 @@ test.describe("what the page says when it cannot reach Lahe", () => {
     );
     expect(chip.buttons).toEqual(["Copy for your agent"]);
     for (const part of [site.urlFor("page.html"), "origin " + site.origin, REVIEW]) expect(chip.details.text).toContain(part);
+
+    // The dot changes with the chip, so it says the same thing.
+    const status = await dot(page);
+    expect(status.tip).toContain("Lahe doesn't know this page's address");
+    expect(status.tip).not.toMatch(/is down|is back/);
+    expect(status.copied).toContain("Register the origin " + site.origin);
 
     await helper.kill9();
     await restart([site.origin]);
