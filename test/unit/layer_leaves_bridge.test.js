@@ -1,4 +1,4 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, conflict toast, choices, export or store modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, conflict toast, choices, export, store or style switch modules, or when one of these tests fails.
 
 "use strict";
 
@@ -25,6 +25,7 @@ const EXPORTS = {
   conflictToast: ["SEEN_PREFIX", "bodyFor", "createConflictToasts", "titleFor"],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
   store: ["createStore", "shared"],
+  styleSwitch: ["HOUSE_ID", "HOUSE_NAME", "WORDS", "createStyleSwitch", "isHexColour", "isWaiting", "noteWords", "panelView"],
   exporter: [
     "SCOPE", "SLICE_LABEL", "configure", "createExport", "exportRecords", "filenameFor", "recordsFromBody",
     "renderReviewText", "unionById"
@@ -37,6 +38,7 @@ const FORWARDED = {
   blocks: "blocks",
   conflictToast: "conflict_toast",
   store: "store",
+  styleSwitch: "style_switch",
   exporter: "export"
 };
 
