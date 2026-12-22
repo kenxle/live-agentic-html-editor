@@ -304,6 +304,22 @@ test("a load that fails says so, with the wait", async (t) => {
   assert.deepEqual(fake.calls, [KICKSTART, BOOTOUT, PRINT, "launchctl bootstrap gui/501 " + item.path]);
 });
 
+test("an unloaded item from before the process type was written still loads", async (t) => {
+  const w = world(t);
+  const item = writeTheRightPlist(w);
+  fs.writeFileSync(item.path, item.contents.replace(/ {2}<key>ProcessType<\/key>\n.*\n/, ""));
+  assert.doesNotMatch(fs.readFileSync(item.path, "utf8"), /ProcessType/);
+  const launchd = unloadedLaunchd();
+  await startThroughItem(w.record, launchd.isUp, {
+    runner: launchd.runner,
+    wait: () => Promise.resolve(),
+    home: w.home,
+    uid: 501,
+    waitMs: 1000
+  });
+  assert.ok(launchd.calls.includes("launchctl bootstrap gui/501 " + item.path));
+});
+
 test("a plist that differs from what install writes is refused, and is not loaded", async (t) => {
   const w = world(t);
   const item = writeTheRightPlist(w);
