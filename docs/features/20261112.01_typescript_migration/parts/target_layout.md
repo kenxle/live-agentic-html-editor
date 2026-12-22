@@ -66,8 +66,9 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `wake_feed.js` | `server/sessions/wake-feed.ts` | SV2 |
 | `agent_sessions.js` | `server/sessions/`: `agent-sessions.ts`, `session-names.ts`, `monitor-files.ts`, `liveness.ts`, `command-block.ts` | SV3 |
 | `auth.js` | `server/http/`: `auth.ts`, `check-parts.ts`, `catalog-check.ts`, `site-check.ts`, `proof.ts` | SV3 |
-| `markdown.js` | `server/rendering/markdown.ts` | SV3 |
-| `sites.js` | `server/sites/sites.ts` | SV3 |
+| `markdown.js` | `server/rendering/markdown.ts`, `markdown-source.ts`, `frontmatter.ts`, `marked-body.ts`, `pandoc-body.ts`, `link-html.ts`, `heading-ids.ts`, `entities.ts`, `doc-style.ts`, `artifact.ts`, `place-beside.ts` | SV3 |
+| `sites.js` | `server/sites/sites.ts`, `site-entry.ts`, `site-names.ts`, `registry-files.ts`, `worktree.ts`, `cli-secret.ts` | SV3 |
+| `site_index.js` | `server/sites/site-index.ts` | SV3 |
 | `replies.js` | `server/store/replies.ts` | SV4 (import cycle, converted together) |
 | `projection.js` | `server/store/projection.ts` | SV4 |
 | `page_routes.js` | `server/sites/page-routes.ts` | SV4 |

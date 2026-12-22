@@ -344,14 +344,11 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
   { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
-  { path: "src/service/sites.js", owner: "stable-addresses", why: "the name registry: one name per served folder or notes page, single writer, rebuilt from its log" },
-  { path: "src/service/site_index.js", owner: "stable-addresses", why: "the registry's sites by path, so no lookup walks every site" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
   { path: "src/service/review_files.js", owner: "1A", why: "every review's meta.json, read once and kept, with how a change by another process is seen" },
   { path: "src/service/real_paths.js", owner: "stable-addresses", why: "where a recorded path leads, remembered, so a page load does not resolve every review's paths" },
   { path: "src/service/page_routes.js", owner: "stable-addresses", why: "serve a site's pages from the helper: path safety, the page rule, injection, Markdown, mounts, unknown and gone pages" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
-  { path: "src/service/markdown.js", owner: "1A", why: "deterministic Markdown review artifacts" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
   { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
@@ -666,6 +663,21 @@ var FORWARDERS = [
     path: "src/service/styles.js",
     owner: "TypeScript SV2",
     why: "forwards to the four src/server/rendering/style*.ts modules, for the service, the CLI and tests"
+  },
+  {
+    path: "src/service/sites.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the site registry modules of src/server/sites/, for the service, the CLI, scripts and tests"
+  },
+  {
+    path: "src/service/site_index.js",
+    owner: "TypeScript SV3",
+    why: "forwards to src/server/sites/site-index.ts, for the service and tests"
+  },
+  {
+    path: "src/service/markdown.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the Markdown page modules of src/server/rendering/, for the service, the CLI, scripts and tests"
   },
   {
     path: "src/service/menubar.js",

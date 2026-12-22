@@ -39,7 +39,7 @@ rule puts it in the 1080px column with the gutter, and the hero and the sections
 inside it sit in that column. Two stylesheets each deciding the column is the
 drift the style rebuild ended.
 
-The renderer supplies the other half. `render()` in `src/service/markdown.js`
+The renderer supplies the other half. `render()` in `src/server/rendering/markdown.ts`
 reproduces the page shape that `personal/lib/scripts/build_styled_doc.py`
 builds: the first H1 becomes a `<div class="hero">` title, everything up to the
 first H2 is the lede inside it, and every H2 opens a numbered `section.sheet`.
@@ -91,8 +91,8 @@ of each latin block and copy the files over these. Update the versions above.
    fallback it already has for the Mermaid script. Fonts resolve the same way
    at `.lahe-fonts/<file>.woff2`.
 
-`src/service/markdown.js` builds the bundle and names the served basenames;
-`src/service/static_servers.js` holds the fallback.
+`src/server/rendering/doc-style.ts` builds the bundle and names the served basenames;
+`src/service/page_routes.js` holds the fallback.
 
 ## Paid styles attach after this base
 

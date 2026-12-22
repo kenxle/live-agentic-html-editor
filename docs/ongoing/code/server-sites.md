@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/sites/`: serving the pages a site publishes
 
-This folder holds the server code that serves a site's pages and keeps the lahe script line in them. It holds `script-line.ts`, `heal.ts`, `name-server.ts`, `home-boundary.ts`, `addresses.ts`, `static-servers.ts` and `folder-pages.ts`. The rest of the folder arrives with the server slices of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md): `sites`, `page-routes` and `rebuild`.
+This folder holds the server code that names a site, serves its pages and keeps the lahe script line in them. It holds `sites.ts`, `site-entry.ts`, `site-names.ts`, `registry-files.ts`, `worktree.ts`, `cli-secret.ts`, `site-index.ts`, `script-line.ts`, `heal.ts`, `name-server.ts`, `home-boundary.ts`, `addresses.ts`, `static-servers.ts` and `folder-pages.ts`. The rest of the folder arrives with a later server slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md): `page-routes` and `rebuild`.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -107,3 +107,37 @@ One coverage rule, one place: a file is covered when it, or its real path, is a 
 ## `folder-pages.ts`: the page a folder opens at
 
 Only the folder's own pages. A page three folders down would be served at an address nobody would guess, and a project with a built page somewhere inside would stop being opened as an app. `lahe review` and the Library's Open must agree, so both ask here.
+
+## `sites.ts` and `registry-files.ts`: one name per folder
+
+A site is a folder or one notes page, and its name is the browser's origin for it. The original design is in `20261011.02_stable_addresses`.
+
+**One writer.** Only the server writes the two files. `lahe status` reads them and repairs nothing.
+
+**Never started empty.** `sites.json` is a copy of what `sites.log` says. A registry started empty by mistake would give an old bookmark's name to whatever folder asked next, so when neither file can be read no name is made. An empty log beside a broken `sites.json` is that case too.
+
+**Log first.** A crash between the two writes leaves the log ahead, and the next start catches up. The change shows in memory only once its line is written: a name kept in memory with no line was answered as a known site and gone at the next start. A line torn by a crash or a full disk is ended before the next is added, so the next name is not glued to it.
+
+**The two lists are logged as they grow.** A site's mount files and links can be thousands. Writing the whole entry for each new link made 1,000 links cost 35 MB. Each change logs its new paths, and a reader joins them with what every earlier line and `sites.json` hold, so both lists only ever grow.
+
+**Going back to an older Lahe drops links.** An older Lahe takes a whole line as the whole entry. The shorter lines carry no `linked_files`, so on its first start it writes `sites.json` without the site's links, also when `sites.json` was good. A linked file answers 404 until the page that links it is opened again. Mount files are not affected.
+
+**An entry is one object.** Page serving keeps it, and `listed` and the index are kept against its properties. Replace a property; never the entry.
+
+**The order is `sites.json`'s.** The table is a `Map`, and `list()` answers in the order the written object has, which puts a name made only of digits first.
+
+**Same file, same address.** A file reviewed on its own goes into the deepest folder site that holds it, so a file under a reviewed folder never gets a second address.
+
+**What a record may hold.** A field of the wrong type in a file changed by hand is read as empty and never passed on.
+
+## `worktree.ts`
+
+A worktree's `.git` is a file anyone can write. Without git's own back-link, a folder could name any path as its main checkout, and the read-only fallback would serve files from there. The main checkout and the admin folder are kept because a review follows its document out of a removed worktree, and "removed" is judged by that admin folder.
+
+## `cli-secret.ts`
+
+Only a process that can read the state folder can name a folder to serve. The server reads the file again when it changes, which is how the menu bar app recovers from a new secret.
+
+## `site-index.ts`
+
+A computer holds thousands of sites, and these questions run many times for one request, so none walks the list. The rules (deepest root, the page's own site first) stay with the callers, which apply them to the few sites named. A path is cut from the text as given, not by `path.dirname`, so one that is not normalized gets the answer the comparison would.

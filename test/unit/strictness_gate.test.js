@@ -264,6 +264,7 @@ const REFUSALS = [
   { file: "src/server/imports-js.ts", eslint: ["lahe/no-js-imports"] },
   { file: "src/server/export-from-js.ts", eslint: ["lahe/no-js-imports"] },
   { file: "src/server/export-star-js.ts", eslint: ["lahe/no-js-imports"] },
+  { file: "src/server/imports-vendored-js.ts", eslint: ["lahe/no-js-imports"] },
   { file: "src/server/default-export.ts", eslint: ["no-restricted-syntax"] },
   { file: "src/server/default-export-specifier.ts", eslint: ["no-restricted-syntax"] },
   { file: "src/domain/exports-let.ts", eslint: ["no-restricted-syntax"] },
