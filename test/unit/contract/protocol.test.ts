@@ -56,11 +56,11 @@ const NAMES = [
   "SAFE_ID", "SCRIPT_ATTR", "SCRIPT_FALLBACK_ONERROR", "SCRIPT_SELECTOR", "SERVICE_CONTRACT", "SITE_ROUTES",
   "START_HIDDEN", "SUGGESTIONS_MAX", "SUGGESTION_TEXT_MAX", "SUMMARY_ROUTES", "SUMMARY_VERSION", "WAKE",
   "acceptsNotesFlag", "agentFromFilename", "catalogLogLine", "checkRequest", "classifyHost", "drainCommand",
-  "encodeEventLine", "errorBody", "fitsKeepalive", "handoffMessage", "helperContractVerdict", "hostAllowed",
+  "encodeEventLine", "errorBody", "fitsKeepalive", "handoffMessage", "headerValue", "helperContractVerdict", "hostAllowed",
   "isJsonObject", "isLoopbackPortOrigin", "isPathAlias", "isRegisterableOrigin", "isSafeId", "isSiteLabel",
   "isSiteName", "isSpelling", "isSpellingOrigin", "legacyPickupNote", "livenessOverdue", "monitorCommand",
-  "newEvent", "nextReadOffset", "originRegistered", "parseEventLine", "parseReplyLine", "route", "scriptTag", "siteNameFromOrigin",
-  "siteOrigin", "splitCompleteLines", "stateDirFlag", "statusFor", "takeoverCommand"
+  "newEvent", "nextReadOffset", "originRegistered", "parseEventLine", "parseReplyLine", "refusal", "route", "scriptTag", "siteNameFromOrigin",
+  "siteOrigin", "splitCompleteLines", "stateDirFlag", "statusFor", "takeoverCommand", "textOf"
 ];
 
 const GONE = [

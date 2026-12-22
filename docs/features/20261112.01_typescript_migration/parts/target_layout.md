@@ -64,8 +64,8 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `static_servers.js` | `server/sites/static-servers.ts` | SV2 |
 | `styles.js` | `server/rendering/styles.ts` | SV2 |
 | `wake_feed.js` | `server/sessions/wake-feed.ts` | SV2 |
-| `agent_sessions.js` | `server/sessions/agent-sessions.ts` | SV3 |
-| `auth.js` | `server/http/auth.ts` | SV3 |
+| `agent_sessions.js` | `server/sessions/`: `agent-sessions.ts`, `session-names.ts`, `monitor-files.ts`, `liveness.ts`, `command-block.ts` | SV3 |
+| `auth.js` | `server/http/`: `auth.ts`, `check-parts.ts`, `catalog-check.ts`, `site-check.ts`, `proof.ts` | SV3 |
 | `markdown.js` | `server/rendering/markdown.ts` | SV3 |
 | `sites.js` | `server/sites/sites.ts` | SV3 |
 | `replies.js` | `server/store/replies.ts` | SV4 (import cycle, converted together) |

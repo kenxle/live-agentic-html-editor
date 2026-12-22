@@ -145,11 +145,3 @@ test("--from-review cuts a long title at a word boundary with an ellipsis, withi
   assert.ok(title.charAt(kept.length) === " ", "cut where a word ends: " + name);
   assert.equal(/[\s,:;]$/.test(kept), false, "no dangling space or punctuation before the ellipsis: " + name);
 });
-
-test("a title that fits is kept whole, with no ellipsis", () => {
-  assert.equal(agentSessions.fitName("Short Title"), "Short Title");
-  const one = "x".repeat(agentSessions.NAME_MAX + 10);
-  const cut = agentSessions.fitName(one);
-  assert.equal(Array.from(cut).length, agentSessions.NAME_MAX, "one long word is cut hard, ellipsis included");
-  assert.ok(cut.endsWith("…"));
-});

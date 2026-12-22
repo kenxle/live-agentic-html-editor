@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+79d4f55cb0af
+ * version 0.4.0+7a8d7ed3f0ee
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+79d4f55cb0af";
+  g.LAHE.version = "0.4.0+7a8d7ed3f0ee";
 })();
 (() => {
   var __create = Object.create;
@@ -21643,7 +21643,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+79d4f55cb0af";
+        var VERSION = "0.4.0+7a8d7ed3f0ee";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -27687,6 +27687,7 @@
     errorBody: () => errorBody,
     fitsKeepalive: () => fitsKeepalive,
     handoffMessage: () => handoffMessage,
+    headerValue: () => headerValue,
     helperContractVerdict: () => helperContractVerdict,
     hostAllowed: () => hostAllowed,
     isJsonObject: () => isJsonObject,
@@ -27706,6 +27707,7 @@
     originRegistered: () => originRegistered,
     parseEventLine: () => parseEventLine,
     parseReplyLine: () => parseReplyLine,
+    refusal: () => refusal,
     route: () => route,
     scriptTag: () => scriptTag,
     siteNameFromOrigin: () => siteNameFromOrigin,
@@ -27713,7 +27715,8 @@
     splitCompleteLines: () => splitCompleteLines,
     stateDirFlag: () => stateDirFlag,
     statusFor: () => statusFor,
-    takeoverCommand: () => takeoverCommand
+    takeoverCommand: () => takeoverCommand,
+    textOf: () => textOf2
   });
 
   // src/contract/service-contract.ts
@@ -28388,7 +28391,7 @@
       helper_down: "The helper is not answering right now, so your work is being kept in this browser until it is.",
       agent_connected: "An agent has this review open.",
       agent_absent: "No agent has this review open.",
-      agent_unknown: "Whether an agent has this review open cannot be checked on this computer.",
+      agent_unknown: "Lahe cannot tell whether an agent has this review open.",
       agent_named: "The agent on this review is named {name}.",
       replied: "The agent last replied {reply} ago.",
       never_replied: "The agent has not replied on this review yet.",

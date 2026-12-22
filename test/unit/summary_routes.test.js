@@ -46,52 +46,6 @@ const OPEN = protocol.route("summary.open");
 const PAGE_HTML = "<!doctype html><html><head><title>A page</title></head><body><p>words</p></body></html>";
 
 // ---------------------------------------------------------------------------
-// The vectors
-// ---------------------------------------------------------------------------
-
-test("V14: auth.js matches every request in proof_vectors.json", () => {
-  VECTORS.requests.forEach((v) => {
-    assert.equal(auth.sha256Hex(Buffer.from(v.body, "utf8")), v.body_sha256, v.name + ": body hash");
-    const signed = auth.proofSignedString(v.method, v.path, v.ts, v.nonce, v.body_sha256);
-    assert.equal(signed, v.signed_string, v.name + ": signed string");
-    assert.equal(auth.hmacHex(VECTORS.secret, signed), v.proof, v.name + ": proof");
-    assert.deepEqual(v.headers, {
-      [protocol.HEADER.PROOF_TS]: v.ts,
-      [protocol.HEADER.PROOF_NONCE]: v.nonce,
-      [protocol.HEADER.PROOF]: v.proof
-    }, v.name + ": header names");
-  });
-});
-
-test("V14: auth.js matches every answer in proof_vectors.json", () => {
-  VECTORS.replies.forEach((v) => {
-    assert.equal(auth.sha256Hex(Buffer.from(v.body, "utf8")), v.body_sha256, v.name + ": body hash");
-    assert.equal(auth.replySignedString(v.nonce, v.status, v.body_sha256), v.signed_string, v.name + ": signed string");
-    assert.equal(auth.replyProof(VECTORS.secret, v.nonce, v.status, Buffer.from(v.body, "utf8")), v.proof, v.name + ": proof");
-    assert.deepEqual(Object.keys(v.headers), [protocol.HEADER.PROOF_REPLY]);
-  });
-});
-
-test("V14: the check block accepts a vector inside the window and refuses it once used or outside it", () => {
-  const v = VECTORS.requests[1];
-  const nonces = auth.createNonceCache();
-  const request = {
-    routeName: "summary.open",
-    method: v.method,
-    target: v.path,
-    body: Buffer.from(v.body, "utf8"),
-    headers: Object.assign({ host: "127.0.0.1:7817", "content-type": "application/json" }, v.headers)
-  };
-  const at = Number(v.ts);
-  assert.equal(auth.checkProofRequest(request, VECTORS.secret, at + 29999, nonces).ok, true);
-  const again = auth.checkProofRequest(request, VECTORS.secret, at + 29999, nonces);
-  assert.equal(again.ok, false, "a nonce is used once");
-  assert.equal(again.check, protocol.CHECK.PROOF);
-  assert.equal(auth.checkProofRequest(request, VECTORS.secret, at + 30001, auth.createNonceCache()).ok, false, "past the window");
-  assert.equal(auth.checkProofRequest(request, VECTORS.secret, at - 30001, auth.createNonceCache()).ok, false, "before it too");
-});
-
-// ---------------------------------------------------------------------------
 // A live helper
 // ---------------------------------------------------------------------------
 

@@ -356,9 +356,7 @@ var NON_BUNDLE_FILES = [
 
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
-  { path: "src/service/auth.js", owner: "1A", why: "the per-request check block, and the named refusal reason in the log" },
   { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
-  { path: "src/service/agent_sessions.js", owner: "1A", why: "durable top-level agent-session routing and lifecycle, plus the monitor heartbeat and liveness rule" },
   { path: "src/service/sites.js", owner: "stable-addresses", why: "the name registry: one name per served folder or notes page, single writer, rebuilt from its log" },
   { path: "src/service/site_index.js", owner: "stable-addresses", why: "the registry's sites by path, so no lookup walks every site" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
@@ -691,6 +689,16 @@ var FORWARDERS = [
     path: "src/service/menubar.js",
     owner: "TypeScript SV2",
     why: "forwards to the three src/server/menu-bar/ modules, for the service, the CLI, the gate script and tests"
+  },
+  {
+    path: "src/service/auth.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the auth, catalog-check, site-check and proof modules of src/server/http/, for the service and tests"
+  },
+  {
+    path: "src/service/agent_sessions.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the five session modules of src/server/sessions/, for the service, the CLI and tests"
   }
 ];
 
