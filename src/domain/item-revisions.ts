@@ -2,50 +2,30 @@
  * read-when: Changing what a new record holds, how a rewording bumps the revision, or what replay's history compares against.
  */
 
-import type { ChoicePress } from "../contract/choice.ts";
 import { isJsonObject } from "../contract/json-object.ts";
 import { RUN_HISTORY_KEEP } from "../contract/run-limits.ts";
 import { FIELD, KIND, KINDS, STATE, emptyContext, emptyRegion, hasRunFields, isKind, isRunRecord } from "../contract/record.ts";
-import type { Context, FoldedReply, HistoryEntry, Item, ItemState, Kind, Placement, Region, RunBlock, SourceHint, ThreadRound } from "../contract/record.ts";
+import type { Context, HistoryEntry, Item, Region, RunBlock, ThreadRound } from "../contract/record.ts";
 import { modeFor } from "./comparison.ts";
 import type { ComparisonMode } from "./comparison.ts";
 import { nowIso, randomId } from "./mint.ts";
 import type { PageView } from "./page-identity.ts";
 import { isList, listOf, stringOrNull } from "./values.ts";
 
-export interface NewItemInput {
-  readonly kind: Kind;
-  readonly id?: string;
-  readonly rev?: number;
-  readonly state?: ItemState;
-  readonly note?: string | null;
-  readonly change?: string | null;
-  readonly before?: string | null;
-  readonly after?: string | null;
-  readonly before_html?: string | null;
-  readonly after_html?: string | null;
-  readonly after_history?: readonly HistoryEntry[];
-  readonly region?: Region | null;
-  readonly context?: Context | null;
-  readonly page?: Partial<Pick<PageView, "origin" | "path" | "title" | "seq" | "source_hint">>;
-  readonly page_origin?: string;
-  readonly page_path?: string;
-  readonly page_title?: string | null;
-  readonly page_seq?: number | null;
-  readonly source_hint?: SourceHint | null;
-  readonly reverts?: string | null;
-  readonly reply?: FoldedReply | null;
-  readonly handled_not_on_page?: boolean;
-  readonly thread?: readonly ThreadRound[];
-  readonly created_at?: string;
-  readonly updated_at?: string;
-  readonly new_blocks?: readonly RunBlock[];
-  readonly anchor_after_html?: string | null;
-  readonly anchor_tag_after?: string | null;
-  readonly placement?: Placement;
-  readonly remove_blocks?: readonly RunBlock[];
-  readonly choice?: ChoicePress;
-}
+type Listed = "after_history" | "thread" | "new_blocks" | "remove_blocks";
+type HelperOnly = "closed_by" | "closed_at" | "received_at" | "reply_seen";
+type Given = Partial<Omit<Item, "kind" | "region" | "context" | Listed | HelperOnly>>;
+
+export type NewItemInput = Readonly<Given> &
+  Pick<Item, "kind"> &
+  Readonly<Partial<Pick<HistoryEntry, "new_blocks">>> & {
+    readonly region?: Region | null;
+    readonly context?: Context | null;
+    readonly page?: Partial<Pick<PageView, "origin" | "path" | "title" | "seq" | "source_hint">>;
+    readonly after_history?: readonly HistoryEntry[];
+    readonly thread?: readonly ThreadRound[];
+    readonly remove_blocks?: readonly RunBlock[];
+  };
 
 export type ItemChanges = Partial<Omit<Item, "rev" | "updated_at">>;
 export type ComparedField = typeof FIELD.AFTER | typeof FIELD.AFTER_HTML;

@@ -167,17 +167,9 @@ export interface ArchivedReply {
   readonly suggestions?: readonly Suggestion[];
   readonly previous?: readonly ArchivedReply[];
 }
-export interface FoldedReply {
+export interface FoldedReply extends ArchivedReply {
   readonly status: ReplyStatus;
-  readonly agent: string | null;
-  readonly reason: string | null;
-  readonly text: string | null;
-  readonly files: readonly unknown[];
-  readonly at: string | null;
   readonly user_needs_to_see_reply?: boolean;
-  readonly proofread?: true;
-  readonly suggestions?: readonly Suggestion[];
-  readonly previous?: readonly ArchivedReply[];
 }
 export interface ThreadRound {
   readonly rev: number;
