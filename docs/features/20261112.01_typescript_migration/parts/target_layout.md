@@ -108,7 +108,8 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `tab_edits.js` | `browser/review-layer/rail/tabs/edits.ts` | B7 |
 | `tab_done.js` | `browser/review-layer/rail/tabs/done.ts` | B8 |
 | `sync.js` | `browser/review-layer/review/sync.ts` | B9 |
-| `comments.js` | `browser/review-layer/review/comments.ts` | B10 |
+| `comments.js`, the words and places | `browser/review-layer/review/`: `comment-records.ts`, `comment-session.ts`, `comment-target.ts`, `selection-region.ts`, `slide-context.ts`, `quote-text.ts`, `repaint-range.ts` | B10a |
+| `comments.js`, the rest | `browser/review-layer/review/comments.ts` | B10b |
 | `editing.js` | `browser/review-layer/editing/editing.ts` | B11 |
 | `inject.js` | `browser/review-layer/boot/inject.ts` | B11 |
 | `index.js` | `browser/review-layer/main.ts` | B12 |
