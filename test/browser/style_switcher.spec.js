@@ -922,6 +922,34 @@ test.describe("fix round 1: removal without a reload, one paint per pick, the la
     });
   });
 
+  test("a style list that goes unanswered keeps the preview, its stored choice and the list on screen", async ({ page }) => {
+    world = await openWorld(page, { styles: ["sample"] });
+    await openPanel(page);
+    await clickRow(page, "sample");
+    await showing(page, "sample");
+    await clickControl(page, "close");
+    await pollPage(page, () => window.__lahe.stylePanel().mode === "closed", undefined, { message: "the dropdown to close" });
+
+    let failed = 0;
+    await page.route("**/.lahe-styles/index.json", (route) => {
+      failed += 1;
+      return route.abort("connectionfailed");
+    });
+    await clickStyleButton(page);
+    await pollUntil(() => failed > 0, { message: "the list to be asked for again" });
+    // Two frames after the failure, so whatever it was going to redraw is drawn.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+    const got = await styleInfo(page);
+    expect(got.shown).toBe("sample");
+    expect(got.previewing).toBe(true);
+    expect(got.stored).toBe("sample");
+    expect(got.removed).toBe(null);
+    const after = await panel(page);
+    expect(after.rows.map((r) => r.id)).toEqual(["international", "sample"]);
+    expect(after.notes).toEqual([]);
+  });
+
   test("the latest pick wins: a held first stylesheet released late changes nothing, and its promise settles", async ({ page }) => {
     world = await openWorld(page, { styles: ["sample", "sample-dark"] });
     const held = await holdSheet(page, "sample");

@@ -63,8 +63,9 @@ at a time, and each `read()` finishes what is left under the same budget.
    (`setTextIfChanged`, `paintSendButton`).
 5. **Resolves against one page share one reading of it.** Finding a record's
    place reads the text of every element. Several resolves in a row (a replay
-   pass, a highlight repaint) run inside `anchor.withSharedTextMemo`, which
-   drops the reading the moment the page changes.
+   pass, a highlight repaint) run inside `anchor.withPageReading`. The engine
+   notices a change to the page itself and starts the reading again, so a
+   caller never has to say the page moved.
 6. **The reviewer's own typing is not a page change replay must answer at
    once.** Their block is protected while they type, so a change inside it
    waits for the quiet pass, the same as a chart redrawing
@@ -79,7 +80,11 @@ at a time, and each `read()` finishes what is left under the same budget.
   elements holding 362 records (320 done, 42 open). It counts the work per
   keystroke in an edit and in a comment box (cards repainted, Done refreshes),
   the rail-wide repaints per commit, and the long tasks in each, plus the
-  load. A new hot path gets a case here.
+  load. It also resolves every stored reference inside one reading and counts
+  the attributes read: at most twelve for each element of the page. And it pins
+  that a comment keystroke with no style preview runs no stylesheet selector,
+  reads no delivery marks and writes only its one record and the outbox. A new
+  hot path gets a case here.
 - **Count work, not just milliseconds.** A count does not flake on a busy
   machine, and it names what grew. Timing checks stay as a backstop for work
   nobody thought to count.

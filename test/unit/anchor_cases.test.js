@@ -1,5 +1,5 @@
 // read-when: Changing how a comment finds its place again after the page is edited, or when an anchor case here fails.
-// not-for: The anchor engine's own mechanics; see test/unit/anchor_engine.test.js.
+// not-for: The anchor engine's own mechanics; see test/unit/browser/review-layer/anchoring/anchor.test.ts.
 
 // THE CASES A COMMENT HAS TO SURVIVE. This is the list, and it is the test.
 //
@@ -33,6 +33,9 @@
 //
 //   A POINT may take the best guess it has (pointing.js), because the cost of
 //   being wrong is a mark in the wrong place rather than a destroyed passage.
+//
+// The cases that ask only the anchor engine are in
+// test/unit/browser/review-layer/anchoring/; the ones here ask pointing.js.
 //
 // Node-only, over the simulated DOM the anchor tests use.
 
@@ -109,19 +112,6 @@ const WORDS = [
 // EDIT 1: a plain text edit
 // ---------------------------------------------------------------------------
 
-test("case 1: the passage is still there and still says the same thing", () => {
-  const page = article(WORDS);
-  const ref = anchor.mint({ element: page.paragraphs[2], root: page.body });
-  assert.equal(ref.ok, true);
-
-  const again = article(WORDS);
-  assert.equal(
-    anchor.resolve(ref, again.body).element,
-    again.paragraphs[2],
-    "the ordinary case, and it must never need a guess"
-  );
-});
-
 test("case 1b: the passage was reworded, so the write refuses and the point does not", () => {
   const page = article(WORDS);
   const ref = anchor.mint({ element: page.paragraphs[2], root: page.body });
@@ -187,69 +177,8 @@ test("case 2c: the whole block goes, and there is no gap to show either", () => 
 });
 
 // ---------------------------------------------------------------------------
-// EDIT 3 and 4: several edits queued, and the first one removes something
-// ---------------------------------------------------------------------------
-
-test("case 3: four comments queued against one page all still resolve", () => {
-  const page = article(WORDS);
-  const refs = page.paragraphs.map((p) => anchor.mint({ element: p, root: page.body }));
-  refs.forEach((ref, i) => assert.equal(ref.ok, true, "ref " + i + " minted"));
-
-  const again = article(WORDS);
-  refs.forEach((ref, i) => {
-    assert.equal(anchor.resolve(ref, again.body).element, again.paragraphs[i], "ref " + i + " lands");
-  });
-});
-
-test("case 4: the first edit removes a paragraph, and the queued ones behind it still land", () => {
-  // THE CASE KEN NAMED: "you've got three or four things that are queued and the
-  // one at the top removes or swaps elements." The queued references were minted
-  // against the page BEFORE the removal, so their stored context mentions a
-  // neighbour that is now gone.
-  const page = article(WORDS);
-  const refs = page.paragraphs.map((p) => anchor.mint({ element: p, root: page.body }));
-
-  // Paragraph 1 is deleted by the first edit in the queue.
-  const after = article([WORDS[0], WORDS[2], WORDS[3]]);
-
-  assert.equal(anchor.resolve(refs[0], after.body).element, after.paragraphs[0], "the one before it");
-  assert.equal(
-    anchor.resolve(refs[1], after.body).element,
-    null,
-    "the deleted one is honestly lost, not silently moved onto its neighbour"
-  );
-  assert.equal(
-    anchor.resolve(refs[2], after.body).element,
-    after.paragraphs[1],
-    "the one after it still lands on its own words, though its neighbour changed"
-  );
-  assert.equal(anchor.resolve(refs[3], after.body).element, after.paragraphs[2], "and the last one");
-});
-
-// ---------------------------------------------------------------------------
 // EDIT 5: the first edit SWAPS two elements
 // ---------------------------------------------------------------------------
-
-test("case 5: two paragraphs swap places, and each comment follows its own words", () => {
-  // Swapping is only hard when the things are INDISTINGUISHABLE. When they have
-  // their own words, text does the whole job and position never gets a vote,
-  // which is exactly why text is what places a write.
-  const page = article(WORDS);
-  const refs = page.paragraphs.map((p) => anchor.mint({ element: p, root: page.body }));
-
-  const swapped = article([WORDS[0], WORDS[2], WORDS[1], WORDS[3]]);
-
-  assert.equal(
-    anchor.resolve(refs[1], swapped.body).element.textContent,
-    WORDS[1],
-    "the comment on the second paragraph followed the paragraph, not the slot"
-  );
-  assert.equal(
-    anchor.resolve(refs[2], swapped.body).element.textContent,
-    WORDS[2],
-    "and so did the other one"
-  );
-});
 
 test(
   "case 5b: two INDISTINGUISHABLE rows swap, and only the write path is safe from it",
@@ -295,29 +224,6 @@ test("case 6: clicking a card whose words changed jumps to the element, not to n
 });
 
 // ---------------------------------------------------------------------------
-// UNDO 7
-// ---------------------------------------------------------------------------
-
-test("case 7: an edit taken back leaves the original words, and the anchor lands on them again", () => {
-  // Ken: "I wonder if the undo stuff is just solved by committing constantly."
-  // For the anchor it already is. An undo restores the words the reference was
-  // minted from, so the reference resolves exactly as it did before the edit;
-  // there is no separate undo path through this engine at all.
-  const page = article(WORDS);
-  const ref = anchor.mint({ element: page.paragraphs[2], root: page.body });
-
-  const edited = article([WORDS[0], WORDS[1], "A change nobody wanted.", WORDS[3]]);
-  assert.equal(anchor.resolve(ref, edited.body).element, null);
-
-  const undone = article(WORDS);
-  assert.equal(
-    anchor.resolve(ref, undone.body).element,
-    undone.paragraphs[2],
-    "back to a clean bind, with nothing to repair"
-  );
-});
-
-// ---------------------------------------------------------------------------
 // Not yet covered, and said out loud rather than left to be discovered
 // ---------------------------------------------------------------------------
 
@@ -328,66 +234,6 @@ test("case 6b: the rail actually uses bestGuess when a card is clicked", { todo:
 // ---------------------------------------------------------------------------
 // The cases the list implies but does not name
 // ---------------------------------------------------------------------------
-
-test("case 8: a wrapper appears around the region, and it is a non-event", () => {
-  // Rule 2: every ancestor of a match also contains the text, so the INNERMOST
-  // one wins. This is what makes a framework adding a div around everything cost
-  // nothing at all, and it needs no guess to work.
-  const page = article(WORDS);
-  const ref = anchor.mint({ element: page.paragraphs[2], root: page.body });
-
-  const wrapped = article(WORDS);
-  const target = wrapped.paragraphs[2];
-  const section = target.parentElement;
-  const wrapper = el("div", { attrs: { class: "framework-wrapper" } });
-  wrapper.children.push(target);
-  target.parentElement = wrapper;
-  section.children = [wrapper];
-  wrapper.parentElement = section;
-
-  assert.equal(anchor.resolve(ref, wrapped.body).element, target, "the region wins over its new wrapper");
-});
-
-test("case 9: the region moves to a different part of the page, words intact", () => {
-  // Text is identity, so a section that moved is still the same section. Nothing
-  // about the position surviving is required for this to work, which is the
-  // whole argument for text placing the write.
-  const page = article(WORDS);
-  const ref = anchor.mint({ element: page.paragraphs[2], root: page.body });
-
-  const moved = article([WORDS[2], WORDS[0], WORDS[1], WORDS[3]]);
-  assert.equal(
-    anchor.resolve(ref, moved.body).element.textContent,
-    WORDS[2],
-    "it followed the words to the top of the page"
-  );
-});
-
-test("case 10: a copy of the region is pasted in, and the write refuses rather than picking one", () => {
-  // The page gained a duplicate, which mint's own comment calls the ordinary
-  // case rather than the exotic one. Two identical passages with identical
-  // surroundings is the shape that must never resolve to "probably that one".
-  const page = article(WORDS);
-  const ref = anchor.mint({ element: page.paragraphs[2], root: page.body });
-
-  // A copy with DIFFERENT neighbours is not ambiguous, and the first version of
-  // this test got that wrong: context eliminates the rival and the engine binds,
-  // correctly. Ambiguity needs the surroundings to repeat too, which is what a
-  // duplicated block actually looks like.
-  const nearCopy = article([WORDS[0], WORDS[2], WORDS[1], WORDS[2], WORDS[3]]);
-  assert.equal(
-    anchor.resolve(ref, nearCopy.body).element.textContent,
-    WORDS[2],
-    "a copy standing somewhere else does not make the original unfindable"
-  );
-
-  // The whole block repeated: same words, same neighbours on both sides.
-  const twice = article([WORDS[1], WORDS[2], WORDS[3], WORDS[1], WORDS[2], WORDS[3]]);
-  const refInBlock = anchor.mint({ element: article([WORDS[1], WORDS[2], WORDS[3]]).paragraphs[1], root: article([WORDS[1], WORDS[2], WORDS[3]]).body });
-  const verdict = anchor.resolve(refInBlock, twice.body);
-  assert.equal(verdict.element, null, "two candidates with identical surroundings, no write");
-  assert.equal(verdict.failureCode, "ANCHOR_AMBIGUOUS", "and it says which kind of no");
-});
 
 test("case 11: a comment carried to a completely different page finds nothing", () => {
   const page = article(WORDS);
@@ -417,63 +263,6 @@ test("case 11: a comment carried to a completely different page finds nothing", 
   const sameTemplate = article(["Nothing here.", "Nor here.", "Nor here either.", "Nor this."]);
   const guess = pointing.bestGuess(ref, sameTemplate.body);
   assert.equal(guess.via, "position", "it says how it got there rather than claiming to recognise it");
-});
-
-test("case 12: two comments on the SAME element both survive an edit to it", () => {
-  // Queued edits are not always on different elements. Two references minted
-  // from one element are the same reference twice, and an edit that moves the
-  // element has to move both or neither.
-  const page = article(WORDS);
-  const one = anchor.mint({ element: page.paragraphs[1], root: page.body });
-  const two = anchor.mint({ element: page.paragraphs[1], root: page.body });
-
-  const shifted = article([WORDS[0], WORDS[1], "A new paragraph in between.", WORDS[2], WORDS[3]]);
-  assert.equal(anchor.resolve(one, shifted.body).element, shifted.paragraphs[1]);
-  assert.equal(anchor.resolve(two, shifted.body).element, shifted.paragraphs[1], "and the second agrees");
-});
-
-test("case 13: an image is identified by what it IS, not by words it does not have", () => {
-  // R17. A region with no text anchors on a signature built from the attributes
-  // that say what the element is, and it goes through the same predicate.
-  const shot = (src, alt) => el("img", { attrs: { src: src, alt: alt } });
-  const gallery = (srcs) =>
-    el("body", {
-      children: [el("main", { children: srcs.map((s) => el("figure", { children: [shot(s, s + " alt")] })) })]
-    });
-
-  const before = gallery(["one.png", "two.png", "three.png"]);
-  const target = before.children[0].children[1].children[0];
-  const ref = anchor.mint({ element: target, root: before });
-  assert.equal(ref.ok, true, "an image mints");
-  assert.equal(ref.probe_kind, "element", "on its signature rather than on text");
-
-  // The gallery is reordered. The image follows its own src.
-  const after = gallery(["three.png", "two.png", "one.png"]);
-  assert.equal(
-    anchor.resolve(ref, after).element,
-    after.children[0].children[1].children[0],
-    "two.png is two.png wherever it sits"
-  );
-});
-
-test("case 14: two images sharing one src are ambiguous exactly as two identical rows are", () => {
-  const shot = (src) => el("img", { attrs: { src: src, alt: "" } });
-  const page = el("body", {
-    children: [el("main", { children: [el("figure", { children: [shot("logo.png")] })] })]
-  });
-  const ref = anchor.mint({ element: page.children[0].children[0].children[0], root: page });
-
-  const twice = el("body", {
-    children: [
-      el("main", {
-        children: [
-          el("figure", { children: [shot("logo.png")] }),
-          el("figure", { children: [shot("logo.png")] })
-        ]
-      })
-    ]
-  });
-  assert.equal(anchor.resolve(ref, twice).element, null, "no write into either of two identical images");
 });
 
 test("case 15: a straight apostrophe becomes a curly one, which nothing currently survives", () => {
@@ -690,107 +479,11 @@ test("case 23: a snapshot is only taken from something that really bound", () =>
 function stamped(texts, stamps) {
   const nodes = texts.map((text, i) => {
     const attrs = { class: "para__body" };
-    if (stamps[i]) attrs[anchor.STAMP_ATTR] = stamps[i];
+    if (stamps[i]) attrs["data-lahe-id"] = stamps[i];
     return el("p", { attrs: attrs, text: text });
   });
   return { body: el("body", { children: [el("main", { children: nodes })] }), paragraphs: nodes };
 }
-
-test("S1: two elements carry the same id, so nothing is written", () => {
-  // A copy-paste in somebody's source duplicated the attribute along with the
-  // markup around it. One id on two elements is ambiguous in exactly the way
-  // two identical list items are, and it fails the same way.
-  const page = stamped([WORDS[0], WORDS[1], WORDS[1]], [null, "e-twin", "e-twin"]);
-  const ref = anchor.mint({ element: page.paragraphs[1], root: page.body });
-  ref.stamp = "e-twin";
-
-  const verdict = anchor.resolve(ref, page.body);
-  assert.equal(verdict.bound, false, "two elements carrying one id is not an answer");
-  assert.equal(verdict.element, null, "and nothing is written");
-  assert.equal(verdict.failureCode, "ANCHOR_AMBIGUOUS");
-  assert.equal(verdict.reason, anchor.STAMP_REASON.DUPLICATED);
-  assert.equal(verdict.reason, "two elements carry this id", "in words the reviewer can read");
-});
-
-test("S2: the id is on an element whose words are not the reviewer's, so nothing is written", () => {
-  // The agent stamped the wrong twin, or the passage under the id was
-  // rewritten. Identity is certain and the target is not, and a write may not
-  // land on a maybe.
-  const page = stamped([WORDS[0], WORDS[1]], [null, "e-moved"]);
-  const ref = anchor.mint({ element: page.paragraphs[0], root: page.body });
-  ref.stamp = "e-moved";
-
-  const verdict = anchor.resolve(ref, page.body);
-  assert.equal(verdict.bound, false, "the id points at different words");
-  assert.equal(verdict.element, null);
-  assert.equal(verdict.failureCode, "ANCHOR_NO_TEXT_MATCH");
-  assert.equal(verdict.reason, anchor.STAMP_REASON.TEXT_MOVED);
-  assert.equal(verdict.reason, "the stamp points at different words");
-
-  // A caller that already knows what it wrote there is a different story: the
-  // words under the id are the words that caller put there, and the region is
-  // still the region.
-  const knowing = anchor.resolve(ref, page.body, { accept: [WORDS[1]] });
-  assert.equal(knowing.bound, true, "an edit that landed is not a stamp that lied");
-  assert.equal(knowing.element, page.paragraphs[1]);
-});
-
-test("S1/S2 negative: a unique id over the right words writes, as it always did", () => {
-  const page = stamped([WORDS[0], WORDS[1]], [null, "e-good"]);
-  const ref = anchor.mint({ element: page.paragraphs[1], root: page.body });
-  ref.stamp = "e-good";
-
-  const verdict = anchor.resolve(ref, page.body);
-  assert.equal(verdict.bound, true);
-  assert.equal(verdict.element, page.paragraphs[1]);
-  assert.equal(verdict.via, "stamp", "and it says how it got there");
-});
-
-test("S1/S2 negative: a stamp on the scope itself (a page with no wrapper) is found", () => {
-  // A whole-page selection on a page whose blocks sit straight in <body> has
-  // <body> as its region, and its stamp on <body>. The search has to include
-  // the scope, or the comment goes lost after any edit.
-  const paragraphs = [el("p", { text: WORDS[0] }), el("p", { text: WORDS[1] })];
-  const attrs = {};
-  attrs[anchor.STAMP_ATTR] = "e-body";
-  const body = el("body", { attrs: attrs, children: paragraphs });
-  assert.deepEqual(anchor.findByStamp(body, "e-body"), [body], "the body carries the stamp");
-
-  const ref = anchor.mint({ element: body, root: body });
-  ref.stamp = "e-body";
-  const verdict = anchor.resolve(ref, body);
-  assert.equal(verdict.bound, true);
-  assert.equal(verdict.element, body);
-  assert.equal(verdict.via, "stamp");
-});
-
-test("S3: an id the page no longer has falls through to the words, not to a refusal", () => {
-  // A rebuild that did not carry the attribute into the source. The stamp says
-  // nothing, and the words decide, exactly as they did before stamps existed.
-  const page = stamped([WORDS[0], WORDS[1]], [null, null]);
-  const ref = anchor.mint({ element: page.paragraphs[1], root: page.body });
-  ref.stamp = "e-gone";
-
-  const verdict = anchor.resolve(ref, page.body);
-  assert.equal(verdict.bound, true, "the words are still unique on the page");
-  assert.equal(verdict.element, page.paragraphs[1]);
-});
-
-test("S4: no id on the page and the words twice over refuses, exactly as before", () => {
-  // Symmetric all the way out: the same neighbour on each side of each copy, so
-  // widening cannot separate them and only position could.
-  const page = stamped(
-    ["A lead-in line.", WORDS[1], "A trailing line.", "A lead-in line.", WORDS[1], "A trailing line."],
-    [null, null, null, null, null, null]
-  );
-  const ref = anchor.mint({ element: page.paragraphs[1], root: page.body });
-  ref.stamp = "e-gone";
-
-  const verdict = anchor.resolve(ref, page.body);
-  assert.equal(verdict.bound, false, "position could pick one; D9 says it never does");
-  assert.equal(verdict.element, null);
-  assert.equal(verdict.failureCode, "ANCHOR_AMBIGUOUS");
-});
 
 // ---------------------------------------------------------------------------
 // WHAT THE AGENT IS TOLD ABOUT WHERE IT IS
@@ -800,106 +493,18 @@ test("S4: no id on the page and the words twice over refuses, exactly as before"
 // the FIRST edit of one of N identical elements happens with no stamp in the
 // source at all. These two fields are how the agent picks the right one then.
 
-test("where: the ancestor chain, innermost last, with the ids the author wrote", () => {
-  const wrap = el("div", { attrs: { class: "wrap" }, text: WORDS[1] });
-  const body = el("body", {
-    children: [
-      el("main", {
-        children: [
-          el("section", {
-            attrs: { id: "t6", class: "tcase" },
-            children: [el("div", { attrs: { class: "state" }, children: [wrap] })]
-          })
-        ]
-      })
-    ]
-  });
-
-  const ref = anchor.mint({ element: wrap, root: body });
-  assert.equal(ref.where, "main > section#t6.tcase > div.state > div.wrap");
-});
-
-test("ordinal: which of N identical siblings, in the order the source has them", () => {
-  const rows = [WORDS[1], WORDS[1], WORDS[0], WORDS[1]].map((text) =>
-    el("p", { attrs: { class: "row" }, text: text })
-  );
-  const body = el("body", { children: [el("main", { children: rows })] });
-
-  // Three of the four say the same thing. The third of those is the fourth row.
-  assert.deepEqual(anchor.mint({ element: rows[0], root: body }).ordinal, { index: 1, of: 3 });
-  assert.deepEqual(anchor.mint({ element: rows[3], root: body }).ordinal, { index: 3, of: 3 });
-
-  // The odd one out is one of one, which is what unique means here.
-  assert.deepEqual(anchor.mint({ element: rows[2], root: body }).ordinal, { index: 1, of: 1 });
-});
-
-test("the fingerprint chain keeps ancestor ids, not only their classes", () => {
-  const target = el("p", { attrs: { class: "body" }, text: WORDS[2] });
-  const body = el("body", {
-    children: [
-      el("section", { attrs: { id: "second", class: "card" }, children: [target] })
-    ]
-  });
-  const print = anchor.fingerprintOf(target, body);
-  assert.equal(print.chain[0].tag, "section");
-  assert.equal(print.chain[0].id, "second", "two sections of one template are not the same section");
-  assert.deepEqual(print.chain[0].classes, ["card"]);
-});
-
-test("the agent's ordinal counts matching paths across separate icon wrappers", () => {
-  const icons = [el("svg"), el("svg"), el("svg")];
-  const panels = icons.map((icon, i) => el("div", {
-    attrs: { class: "panel" },
-    children: [el("div", { attrs: { class: "ic" }, children: [icon] }), el("h4", { text: "Panel " + i })]
-  }));
-  const body = el("body", { children: panels });
-  const ref = anchor.mint({ element: icons[1], root: body });
-  assert.equal(ref.where, "div.panel > div.ic > svg");
-  assert.deepEqual(ref.ordinal, { index: 2, of: 3 });
-});
-
 // ---------------------------------------------------------------------------
 // S5: the tie-breakers disagree, and they are still only tie-breakers
 // ---------------------------------------------------------------------------
 //
 // D9, in one sentence: a write needs a unique candidate, and structure and
-// heading corroborate it, never place it. Both halves are asserted here,
-// because each one alone would be a different tool. Corroboration that could
-// overrule would let a moved region be written over; corroboration that could
-// veto would refuse every framework that renames a wrapper class.
-
-test("S5: the words moved to a different tag under a different parent, and the write still lands", () => {
-  // Nothing the reference remembers about the SHAPE of the region survived the
-  // rebuild: it was a p.para__body inside a section.para and it is now an h3
-  // inside an aside. The words are on the page once, which is the only
-  // question a write is allowed to ask.
-  const page = article(WORDS);
-  const ref = anchor.mint({ element: page.paragraphs[2], root: page.body });
-
-  const moved = el("body", {
-    children: [
-      el("main", {
-        children: [
-          el("section", { attrs: { class: "para" }, children: [el("p", { attrs: { class: "para__body" }, text: WORDS[0] })] }),
-          el("aside", { attrs: { class: "pull" }, children: [el("h3", { attrs: { class: "pull__line" }, text: WORDS[2] })] }),
-          el("section", { attrs: { class: "para" }, children: [el("p", { attrs: { class: "para__body" }, text: WORDS[3] })] })
-        ]
-      })
-    ]
-  });
-  const target = moved.children[0].children[1].children[0];
-
-  const verdict = anchor.resolve(ref, moved.body || moved);
-  assert.equal(verdict.bound, true, "unique text is the whole test");
-  assert.equal(verdict.element, target);
-  assert.equal(verdict.corroboration.structure, false, "and it landed with neither tie-breaker agreeing");
-  assert.equal(verdict.corroboration.heading, false);
-});
+// heading never place it. A tie-breaker that could overrule would let a moved
+// region be written over.
 
 test("S5: the words twice over refuse, however loudly the tie-breakers point at one of them", () => {
   // The second copy is the symmetric one: same neighbour above, same neighbour
   // below. What separates them is exactly and only that the FIRST one is
-  // standing where the reference was minted, which is the corroboration that
+  // standing where the reference was minted, which is the thing that
   // is not allowed to decide.
   const one = article(["A lead-in line.", WORDS[1], "A trailing line."]);
   const ref = anchor.mint({ element: one.paragraphs[1], root: one.body });
@@ -917,7 +522,7 @@ test("S5: the words twice over refuse, however loudly the tie-breakers point at 
   assert.equal(pointing.placeOf(twice.paragraphs[1], twice.body), ref.path, "the path points at the first copy");
 
   const verdict = anchor.resolve(ref, twice.body);
-  assert.equal(verdict.bound, false, "corroborate, never overrule");
+  assert.equal(verdict.bound, false, "position never decides a write");
   assert.equal(verdict.element, null, "and nothing is written");
   assert.equal(verdict.failureCode, "ANCHOR_AMBIGUOUS");
 
@@ -991,40 +596,4 @@ test("S8: a guess is not shaped like a verdict, so no caller can read one as the
   // The refusals name themselves too, and none of them borrows a guess's word.
   const refused = anchor.resolve(ref, reworded.body);
   assert.equal(GUESS_VIAS.indexOf(refused.via), -1);
-});
-
-// ---------------------------------------------------------------------------
-// Free writing: the tag tie-breaker accepts either tag (plan Task 2.2)
-// ---------------------------------------------------------------------------
-//
-// A block whose words sit in one inline wrapper binds that wrapper first, and
-// the tie-breaker climbs to the tag the reference was minted on. When the
-// reviewer changed the block's type (anchor_tag_after), the climb has to stop
-// at the new tag too, or the write lands inside the <em>.
-
-function wrappedBlock(tag, text) {
-  const inner = el("em", { text: text });
-  const block = el(tag, { children: [inner] });
-  const body = el("body", { children: [el("main", { children: [el("p", { text: WORDS[0] }), block] })] });
-  return { body: body, block: block, inner: inner };
-}
-
-test("free writing: the ladder finds a block by its saved tag", () => {
-  const page = wrappedBlock("p", WORDS[2]);
-  const ref = anchor.mint({ element: page.block, root: page.body });
-  const again = wrappedBlock("p", WORDS[2]);
-  assert.equal(anchor.resolve(ref, again.body).element, again.block);
-  assert.equal(anchor.resolve(ref, again.body, { tagAfter: "h2" }).element, again.block, "the saved tag still counts");
-});
-
-test("free writing: the ladder finds a retagged block by anchor_tag_after", () => {
-  const page = wrappedBlock("p", WORDS[2]);
-  const ref = anchor.mint({ element: page.block, root: page.body });
-  const retagged = wrappedBlock("h2", WORDS[2]);
-  assert.equal(
-    anchor.resolve(ref, retagged.body).element,
-    retagged.inner,
-    "without the new tag the climb never stops at the h2"
-  );
-  assert.equal(anchor.resolve(ref, retagged.body, { tagAfter: "h2" }).element, retagged.block);
 });

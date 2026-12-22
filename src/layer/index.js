@@ -1369,15 +1369,14 @@
      */
     function repaintHighlights(merged) {
       // Every open highlight is found again against the same page, so they
-      // share one reading of its text (anchor.withSharedTextMemo).
-      ns.anchor.withSharedTextMemo(doc, function (pageMayHaveChanged) {
+      // share one reading of its text (anchor.withPageReading).
+      ns.anchor.withPageReading(doc, function () {
         merged.forEach(function (item) {
           if (PAINTED_KINDS.indexOf(item[record.FIELD.KIND]) === -1) return;
           if (item[record.FIELD.STATE] === record.STATE.HANDLED) return;
           var id = item[record.FIELD.ID];
           if (comments.boxFor(id)) return;
           comments.repaint(id);
-          pageMayHaveChanged();
         });
       });
     }
@@ -1519,7 +1518,7 @@
     // The Document style panel (docs/features/20260930.01_style_switcher)
     // -------------------------------------------------------------------------
     //
-    // style_switch.js does the page work and owns the words, overlay.js draws
+    // The style switch (rail/style-*.ts) does the page work and owns the words, overlay.js draws
     // the panel, comments.js mints the keep request. This is where they meet.
     // The list is fetched each time the panel opens, never on boot, except to
     // name a preview that came back with the page.
@@ -1549,7 +1548,8 @@
           documentId: styleSwitch.documentStyle(),
           list: styleList.styles,
           listLoaded: styleList.loaded,
-          waiting: ns.styleSwitch.isWaiting(scopedStore.read(reviewId), shown),
+          // Only a preview can be waiting, and reading the records copies all of them.
+          waiting: styleSwitch.isPreviewing() && ns.styleSwitch.isWaiting(scopedStore.read(reviewId), shown),
           removed: styleSwitch.removed(),
           knownNames: knownStyleNames
         })
@@ -1558,6 +1558,9 @@
 
     function loadStyleList() {
       return styleSwitch.fetchList().then(function (got) {
+        // A helper that is restarting has not removed any style, so the list on
+        // screen, the preview and its stored choice all stay.
+        if (got.answer === "unanswered") return got;
         styleList = { loaded: true, styles: got.styles };
         got.styles.forEach(function (entry) {
           knownStyleNames[entry.id] = entry.name;
@@ -1601,8 +1604,10 @@
     styleSwitch.onChange(refreshStylePanel);
     // A note reworded or deleted, or a reply folded in (onReplies, below), can
     // end the waiting line.
+    // This runs on every keystroke in a comment box, so it does nothing while
+    // there is no preview for a note to be waiting on.
     comments.onChange(function () {
-      refreshStylePanel();
+      if (styleSwitch.isPreviewing()) refreshStylePanel();
     });
     rail.onStylePanel({
       open: loadStyleList,

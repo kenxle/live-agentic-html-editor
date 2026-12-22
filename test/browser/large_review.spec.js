@@ -246,6 +246,33 @@ test.describe("a large review stays responsive", () => {
     expect(elements, "elements in the reviewed document").toBeGreaterThanOrEqual(10000);
   });
 
+  test("finding every record again reads the page once, not once per record", async ({ page }) => {
+    await seedLargeReview(page, "large-resolve", pages);
+    const counted = await page.evaluate(() => {
+      const anchor = window.LAHE.anchor;
+      const refs = window.__laheEdits
+        .items()
+        .map((item) => item.region && item.region.ref)
+        .filter(Boolean);
+      const getAttribute = Element.prototype.getAttribute;
+      let calls = 0;
+      let bound = 0;
+      Element.prototype.getAttribute = function (name) {
+        calls += 1;
+        return getAttribute.call(this, name);
+      };
+      // The body, not the document: the root a replay pass works from.
+      anchor.withPageReading(document.body, () => {
+        for (const ref of refs) if (anchor.resolve(ref, document.body).bound) bound += 1;
+      });
+      Element.prototype.getAttribute = getAttribute;
+      return { calls, bound, records: refs.length, elements: document.getElementsByTagName("*").length };
+    });
+    expect(counted.records, "stored references").toBeGreaterThan(DONE_COMMENTS);
+    expect(counted.bound, "references found again").toBeGreaterThan(DONE_COMMENTS);
+    expect(counted.calls, "attributes read").toBeLessThanOrEqual(counted.elements * 12);
+  });
+
   test("loading a large review has no task near the old freeze", async ({ page }) => {
     await seedLargeReview(page, "large-load", pages);
     const tasks = await longTasksSinceLoad(page);
@@ -297,6 +324,59 @@ test.describe("a large review stays responsive", () => {
     expect(counts.doneRefresh, "Done refreshes while typing").toBe(0);
     expect(counts.upsert, "card repaints for " + TYPED.length + " keystrokes").toBeLessThanOrEqual(TYPED.length * 2);
     expect(Math.max(0, ...counts.longTasks), "the longest task while typing, ms").toBeLessThan(LONG_TASK_LIMIT_MS);
+  });
+
+  test("a comment keystroke runs no stylesheet selector, reads no delivery marks and writes only the one record", async ({ page }) => {
+    await seedLargeReview(page, "large-style", pages);
+    // The style panel only does work on a page wearing the house style.
+    await page.evaluate(() => {
+      const style = document.createElement("style");
+      style.setAttribute("data-lahe-doc-style", "");
+      document.head.appendChild(style);
+    });
+    const opened = await page.evaluate(() => window.__laheEdits.openCommentBox("s9p1", "about the plan"));
+    expect(opened, "a comment box open on s9p1").toBe(true);
+    await page.keyboard.type("x", { delay: 10 });
+    await page.evaluate(() => {
+      const seen = { selectors: [], markReads: 0, writes: [] };
+      window.__keystrokeSeen = seen;
+      const read = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key) {
+        if (String(key).indexOf("lahe.acked.v1:") === 0) seen.markReads += 1;
+        return read.call(this, key);
+      };
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        seen.writes.push(String(key));
+        return write.call(this, key, value);
+      };
+      for (const name of ["querySelector", "querySelectorAll"]) {
+        const query = Document.prototype[name];
+        Document.prototype[name] = function (selector) {
+          if (/stylesheet|data-lahe-doc-style/.test(String(selector))) seen.selectors.push(String(selector));
+          return query.call(this, selector);
+        };
+      }
+    });
+
+    await page.keyboard.type(TYPED, { delay: 10 });
+    await page.evaluate(`(${twoFrames.toString()})()`);
+    const seen = await page.evaluate(() => window.__keystrokeSeen);
+    const id = await page.evaluate(
+      (want) => window.__laheEdits.items().find((i) => String(i.note || "").endsWith(want)).id,
+      TYPED
+    );
+
+    expect(seen.selectors, "stylesheet selectors run while typing").toEqual([]);
+    expect(seen.markReads, "delivery marks read while typing").toBe(0);
+    const unexpected = seen.writes.filter(
+      (key) =>
+        !(key.indexOf("lahe.item.v2:large-style:") === 0 && key.endsWith(id)) &&
+        !/^lahe\.gen\.v1:/.test(key) &&
+        key !== "lahe.outbox.v1:large-style"
+    );
+    expect(unexpected, "keys written besides the record, the outbox and their stamps").toEqual([]);
+    expect(seen.writes.filter((key) => key.indexOf("lahe.item.v2:") === 0).length).toBeGreaterThanOrEqual(TYPED.length);
   });
 
   test("a long free-written run is measured at a block change, not at a keystroke, and never one character at a time", async ({ page }) => {
