@@ -21,6 +21,7 @@ var catalogReader = require("../../service/catalog_reader.js");
 var loginItem = require("../../service/login_item.js");
 var selfStop = require("../../service/self_stop.js");
 
+var askHelper = require("../ask_helper.js");
 var statusCommand = require("./status.js");
 var projection = require("../../service/projection.js");
 var eventLog = require("../../service/log.js");
@@ -116,14 +117,29 @@ function readReady(dir) {
   try { return JSON.parse(fs.readFileSync(stateDir.readyPath(dir), "utf8")); } catch (err) { return null; }
 }
 
-async function stopVerifiedHelper(dir) {
+/**
+ * Stop the helper this state folder names. The one place a command does it.
+ *
+ * It signals the pid only when the helper answering on the recorded port
+ * reports the start time service.json records. If the two differ, service.json
+ * is stale and its pid may belong to another program by now.
+ *
+ * Every stop drops every open page, so the helper log says who asked and why.
+ *
+ * @param {string} dir the state folder
+ * @param {string} why the reason, for the helper log
+ * @param {string} [session] the agent session that asked, when there is one
+ * @returns {Promise<boolean>} false when there is no helper here to stop
+ */
+async function stopVerifiedHelper(dir, why, session) {
   var ready = readReady(dir);
   if (!ready || typeof ready.pid !== "number" || typeof ready.port !== "number") return false;
-  var live = await service.probeHealth(protocol.DEFAULT_HOST, ready.port);
+  var live = (await askHelper.findHelper(dir, ready.port)).live;
   if (!live) return false;
   if (live.started_at !== ready.started_at) {
     throw new Error("refusing to stop an unverified pid from service.json");
   }
+  askHelper.note(dir, "stopping the helper (pid " + ready.pid + "): " + askHelper.caller(session) + " asked, because " + (why || "it gave no reason"));
   try { process.kill(ready.pid, "SIGTERM"); } catch (err) { if (err.code !== "ESRCH") throw err; }
   var stopped = await waitFor(async function () {
     return !(await service.probeHealth(protocol.DEFAULT_HOST, ready.port));
@@ -143,7 +159,9 @@ async function stopVerifiedHelper(dir) {
  *   - the Library page polled it within LIBRARY_SEEN_MS (health's
  *     catalog_seen_at, which only an authenticated list moves), or
  *   - any document window is still held (the same windows.json read the CLI
- *     already makes before replacing a helper).
+ *     already makes before replacing a helper), or
+ *   - it is there and did not answer, so nobody knows whether it is always on
+ *     or who is using it.
  *
  * When it keeps the helper, the close leaves stop-when-quiet.json behind
  * (askStopWhenQuiet), and the helper stops itself once there is no open
@@ -157,7 +175,8 @@ async function stopVerifiedHelper(dir) {
 async function helperStillWanted(dir, nowMs) {
   var ready = readReady(dir);
   if (ready && typeof ready.port === "number") {
-    var live = await service.probeHealth(protocol.DEFAULT_HOST, ready.port);
+    var found = await askHelper.findHelper(dir, ready.port);
+    var live = found.live;
     // AN ALWAYS-ON HELPER STAYS UP THROUGH EVERY CLOSE. It serves every page
     // at its stable address, so stopping it would take every page down until
     // the login item restarted it. Said by the helper itself, or by the
@@ -165,6 +184,7 @@ async function helperStillWanted(dir, nowMs) {
     if ((live && live.always_on === true) || loginItem.installedFor(dir, ready.port)) {
       return { keep: true, why: "it is always on", always: true };
     }
+    if (found.silent) return { keep: true, why: "it did not answer (" + found.silent + "), so it was not stopped" };
     var seen = live ? Date.parse(live[protocol.HEALTH_FIELD.CATALOG_SEEN_AT]) : NaN;
     if (!Number.isNaN(seen) && nowMs - seen < protocol.CATALOG.LIBRARY_SEEN_MS) {
       return {
@@ -267,8 +287,9 @@ async function staleDecision(dir, live, installed, options) {
  *
  * @param {string} dir the resolved state directory
  * @param {number} port
- * @param {{force?: boolean, now?: number}} [options] `force` replaces the helper
- *   even with a reviewer on it, which is what `lahe serve --restart` asks for
+ * @param {{force?: boolean, now?: number, session?: string}} [options] `force`
+ *   replaces the helper even with a reviewer on it, which is what `lahe serve
+ *   --restart` asks for. `session` is who asked, for the helper log
  * @returns {Promise<{started: boolean, stale: boolean, keptForReviewer: string|null}>}
  *   `started` is true when this call put a new process there, whether or not it
  *   replaced one.
@@ -281,6 +302,7 @@ async function startHelper(dir, port, options) {
   // runs, and lets an open window wait only for a quiet moment.
   var installed = loginItem.installedFor(dir, port);
   var live = await service.probeHealth(protocol.DEFAULT_HOST, port);
+  var why = null;
   if (live) {
     if (selfStop.stateFolderMismatch(dir, live)) {
       throw new Error(selfStop.differentFolderSentence(protocol.DEFAULT_HOST, port, dir));
@@ -301,11 +323,14 @@ async function startHelper(dir, port, options) {
       stale = decision.stale;
       if (!stale) return { started: false, stale: false, keptForReviewer: null };
       if (decision.keep) return { started: false, stale: true, keptForReviewer: decision.keep };
+      why = sourceStamp.REASON;
+    } else {
+      why = "it uses older service contract " + liveContract + " and this clone requires " + protocol.SERVICE_CONTRACT;
     }
     // A replacement is a start: while the menu's Stop holds, refuse before
     // stopping anything.
     loginItem.refuseWhileStopped(dir);
-    if (!(await stopVerifiedHelper(dir))) {
+    if (!(await stopVerifiedHelper(dir, why, opts.session))) {
       throw new Error("refusing to replace an older helper whose process identity cannot be verified");
     }
   }
@@ -605,7 +630,7 @@ async function run(argv, options) {
           // An always-on helper is never asked to stop once quiet either.
           if (!wanted.always) askStopWhenQuiet(dir, typeof opts.now === "number" ? opts.now : Date.now(), wanted.why);
         } else {
-          stopped = await stopVerifiedHelper(dir);
+          stopped = await stopVerifiedHelper(dir, "the last open agent session closed", args.id);
         }
       }
       out(
@@ -636,7 +661,7 @@ async function run(argv, options) {
         : store.reopen(args.id);
       var prior = readReady(dir);
       var port = args.port || (prior && prior.port) || protocol.DEFAULT_PORT;
-      var helperRun = await startHelper(dir, port);
+      var helperRun = await startHelper(dir, port, { session: args.id });
       var helperNote = "; shared helper already running";
       if (helperRun.started) helperNote = helperRun.stale ? "; shared helper restarted" : "; shared helper started";
       // The helper line below says why: an open review page, or a busy helper.
@@ -682,6 +707,7 @@ module.exports = {
   watcherText: watcherText,
   stopVerifiedHelper: stopVerifiedHelper,
   helperStillWanted: helperStillWanted,
+  askStopWhenQuiet: askStopWhenQuiet,
   startHelper: startHelper,
   HELPER_START_WAIT_MS: HELPER_START_WAIT_MS,
   staleDecision: staleDecision,

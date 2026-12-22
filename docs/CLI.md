@@ -60,6 +60,16 @@ lahe skill; after that a plain sentence works:
 
 **Stop holds.** The menu bar's Stop writes `<state>/stopped.json` and unloads the helper's login item. While that file stands, every `lahe` command that needs the helper exits `1` with one line saying who stopped Lahe, when, and that Start in the Lahe menu or `lahe install` brings it back; nothing it does starts the helper. `lahe install` removes the file, and so does the helper on its own start, which ends the hold at the next login. Without the file, a command that finds the helper's login item unloaded checks that its plist is exactly what `lahe install` writes for the recorded install, loads it, and starts it; a plist that differs is refused with a message to run `lahe install`.
 
+**When the helper does not answer.** The helper is shared by every open page and every agent, so no command stops it because a request to it failed. A command replaces a running helper only when it uses an older service contract or is older than the code on disk, or when a person runs `lahe serve --restart`, `lahe install` or `lahe uninstall`; closing the last agent session can stop it too.
+
+- `lahe review`, `write` and `add` ask again when a request about a review gets no answer: a new connection each time, 4 seconds a try, 12 seconds in all.
+- `lahe review` needs the helper to give the page an address. If it does, the command succeeds, even when an earlier request went unanswered. If it does not, the command exits `1`.
+- `lahe add` exits `1` when the helper never confirms the review, and puts no script line into the page.
+- A review made before a failure is on disk. Running the same command again uses it. Without `--session`, `lahe review` closes the new session it made when it fails, and the second run prints how to take that session over.
+- A review the helper holds is changed by the helper only. When it refuses a change, the command prints the reason. One such refusal is an `--origin` that is not on this computer: only a new review can take that, with `lahe add <page> --new --origin <origin>`.
+
+`helper.log` in the state folder has one line for each failed try, with its reason (`ECONNRESET`, `TIMEOUT`, `status 503`), and one line before any command stops the helper, with the command, its process id, the agent session and why. The menu bar's Stop and a signal from the system are not in it.
+
 Takeover is designed for token exhaustion, crashes, and switching agent clients
 mid-review. Its catch-up command lists every unanswered item, so work the old
 agent read but never finished reappears. Completed items do not reappear, every

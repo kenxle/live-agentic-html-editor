@@ -238,7 +238,7 @@ async function runLibrary(args, opts, out, err) {
   var sessionCommand = require("./session.js");
   var started;
   try {
-    started = await sessionCommand.startHelper(dir, port);
+    started = await sessionCommand.startHelper(dir, port, { session: sessionId });
   } catch (error) {
     // A session this call made and never handed out is closed again.
     if (created) store.close(sessionId);
