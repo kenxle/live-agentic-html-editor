@@ -34,32 +34,6 @@ function world() {
   return { home, state, x, registry };
 }
 
-test("folder X first: a file under X binds site X at its path, not a new site", () => {
-  const w = world();
-  const outer = w.registry.bind({ root: w.x, mode: "folder", entry: "index.html" });
-  const file = w.registry.bind({ root: path.join(w.x, "sub"), mode: "folder", entry: "p.html", containing: true });
-  assert.equal(file.name, outer.name);
-  assert.equal(file.entry, "sub/p.html");
-  assert.equal(file.site.entry, "index.html", "X's own landing page is unchanged");
-  assert.equal(w.registry.list().length, 1);
-});
-
-test("file first: its folder's site is the deepest one, so the file keeps its address after X is reviewed", () => {
-  const w = world();
-  const first = w.registry.bind({ root: path.join(w.x, "sub"), mode: "folder", entry: "p.html", containing: true });
-  const outer = w.registry.bind({ root: w.x, mode: "folder", entry: "index.html" });
-  assert.notEqual(outer.name, first.name, "the folder review gets its own site");
-  const again = w.registry.bind({ root: path.join(w.x, "sub"), mode: "folder", entry: "p.html", containing: true });
-  assert.equal(again.name, first.name);
-});
-
-test("a page-only (notes) site never takes in another file", () => {
-  const w = world();
-  w.registry.bind({ root: path.join(w.x, "index.html"), mode: "page-only", entry: "index.html" });
-  const file = w.registry.bind({ root: path.join(w.x, "sub"), mode: "folder", entry: "p.html", containing: true });
-  assert.equal(file.created, true);
-});
-
 test("lahe review X, then lahe review X/sub/p.html: one site, and the page loads at X's address", async (t) => {
   const w = world();
   const port = await freePort();

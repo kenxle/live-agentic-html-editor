@@ -307,7 +307,7 @@ Agents learn these from the lahe skill's document runbook, which matches content
 - **Keep to the classes in COMPONENTS.md.** A class that is not listed is not in the stylesheet.
 - **Images:** give every `img` an `alt`, `width` and `height`, and put the file beside the page. A screenshot of a white page needs the hairline frame; the image treatments draw it from `--image-frame`.
 - **Use library icons.** The page does not load Lucide's script. Inline an SVG from a free icon library such as Lucide when an icon helps the reader.
-- **Mermaid keeps the house palette under every style.** Its colors are hex values in `src/service/markdown.js`, each named for the token it copies, because the library reads them before any stylesheet exists.
+- **Mermaid keeps the house palette under every style.** Its colors are hex values in `src/server/rendering/doc-style.ts`, each named for the token it copies, because the library reads them before any stylesheet exists.
 
 ### The Library page
 

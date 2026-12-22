@@ -6,13 +6,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { isStyleId, RESERVED_ID } from "../../contract/style-rules.ts";
 import type { StyleId } from "../../contract/style-rules.ts";
-import { assertNotSymlink, ensureDir, stylesRoot, writeAtomic } from "../store/state-dir.ts";
+import { assertNotSymlink, ensureDir, stylesRoot } from "../store/state-dir.ts";
+import { placeBeside } from "./place-beside.ts";
 import { checkMetadata, checkStylesheetBytes, clean, FONT_NAME, LIMITS, refuse } from "./style-check.ts";
 import type { Refusal, StyleMetadata, Verdict } from "./style-check.ts";
 import { checkFolder, readOnce, sortedNames } from "./style-files.ts";
 import type { KeptFile } from "./style-files.ts";
-
-export { isStyleId, RESERVED_ID } from "../../contract/style-rules.ts";
 
 export const SEGMENT = ".lahe-styles";
 
@@ -36,6 +35,7 @@ interface Kept<Result> {
 }
 
 type Checked<Value> = ({ readonly ok: true; readonly bytes: Buffer } & Value) | Refusal;
+type FromDisk<Value> = ({ readonly ok: true; readonly bytes: Buffer; readonly stat: fs.Stats } & Value) | Refusal;
 
 const keptSheets = new Map<string, Kept<Checked<object>>>();
 const keptFonts = new Map<string, Kept<Checked<object>>>();
@@ -53,7 +53,7 @@ function readKept<Value>(
   kept: Map<string, Kept<Checked<Value>>>,
   served: Served,
   check: (bytes: Buffer) => Checked<Value>
-): Checked<Value> {
+): FromDisk<Value> {
   const prior = kept.get(served.file);
   const usable = prior?.extraKey === served.extraKey ? prior : undefined;
   const read = readOnce(served.file, served.limit, served.label, { servedFrom: served.root, kept: usable?.file });
@@ -61,16 +61,19 @@ function readKept<Value>(
     kept.delete(served.file);
     return read;
   }
-  if (read.unchanged && usable !== undefined) return usable.result;
-  const result = check(read.file.bytes);
-  kept.set(served.file, { file: read.file, extraKey: served.extraKey, result });
-  return result;
+  let result = usable?.result;
+  if (!read.unchanged || result === undefined) {
+    result = check(read.file.bytes);
+    kept.set(served.file, { file: read.file, extraKey: served.extraKey, result });
+  }
+  return result.ok ? { ...result, stat: read.file.stat } : result;
 }
 
 interface Style {
   readonly ok: true;
   readonly metadata: StyleMetadata;
   readonly sheet: Buffer;
+  readonly sheetStat: fs.Stats;
   readonly fonts: readonly string[];
   readonly folder: string;
   readonly root: string;
@@ -152,10 +155,18 @@ function inspect(dir: string, id: string): Style | Refusal {
   );
   if (!sheet.ok) return sheet.missing === true ? refuse("the folder has no style.css") : sheet;
 
-  return { ok: true, metadata: meta.metadata, sheet: sheet.bytes, fonts, folder, root: root.real };
+  return {
+    ok: true,
+    metadata: meta.metadata,
+    sheet: sheet.bytes,
+    sheetStat: sheet.stat,
+    fonts,
+    folder,
+    root: root.real
+  };
 }
 
-function readFont(style: Style, name: string): Checked<object> {
+function readFont(style: Style, name: string): FromDisk<object> {
   if (!style.fonts.includes(name)) return absent("no such font");
   const file = path.join(style.folder, "fonts", name);
   return readKept(
@@ -258,12 +269,12 @@ export function copyBeside(
   if (!style.ok) return { copied: false, reason: style.reason };
   const reserved = ensurePlainDir(path.join(targetDir, SEGMENT));
   const folder = ensurePlainDir(path.join(reserved, id));
-  writeAtomic(path.join(folder, "style.css"), style.sheet);
+  placeBeside(path.join(folder, "style.css"), { stat: style.sheetStat, read: () => style.sheet });
   if (style.fonts.length > 0) {
     const fontsDir = ensurePlainDir(path.join(folder, "fonts"));
     for (const name of style.fonts) {
       const font = readFont(style, name);
-      if (font.ok) writeAtomic(path.join(fontsDir, name), font.bytes);
+      if (font.ok) placeBeside(path.join(fontsDir, name), { stat: font.stat, read: () => font.bytes });
     }
   }
   return { copied: true };
