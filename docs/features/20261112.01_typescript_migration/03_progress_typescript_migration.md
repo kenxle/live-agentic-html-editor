@@ -4,11 +4,13 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 # Progress: TypeScript migration
 
-**Resumed by Ken on 2026-12-22.** 8 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and the whole shared core (C1 to C5). Checkpoint 0 passed.
+**Resumed by Ken on 2026-12-22.** 10 of 37 slices are merged: Wave 0 (S0a, S0b, S0c), the whole shared core (C1 to C5), and the first files of the page (B1) and the server (SV1).
 
-**Next:** two slices are being built at the same time, SV1 (the server's first files, with the fix for `lahe install` over an existing install) and B1 (the page's first files). When both are merged, the full three-browser suite runs once, alone, on main. That closes checkpoint 1.
+**Now:** the running helper is answering slowly on Ken's Mac, so that comes first. Two fixes are under way (see Decisions and events, 2026-12-22 13:18). Two slices are being built, B2 and B3. The specs for SV2 and B13 are done; their builders start when the Mac is less busy. The full three-browser suite still has to run once, alone, on main. That closes checkpoint 1.
 
 ## Attention needed
+
+**One command for Ken, ready now:** run `lahe install` once in your own terminal. It gives the helper its normal share of the processor, and nothing changes on your Mac until you do. It restarts the helper, which took about 40 seconds last time. It is also the first real run of the rewritten install code, which has only been tested against a stand-in for macOS's service manager, so please say what it prints if it fails.
 
 Nothing needs an answer now. Your three answers from this morning:
 
@@ -19,6 +21,9 @@ Nothing needs an answer now. Your three answers from this morning:
 
 - **SV4:** a document drawn plain because pandoc was too slow three times is drawn again once its half hour is up. Today the page keeps the plain copy until the file changes or the helper restarts.
 - **The server chain, from PR #114:** `aliasMap` resolves no path on its second call, and a second Library sweep reads no unchanged session or meta file.
+- **SV6, from B13:** the Library's list is about 4.4 MB at 7,200 reviews, and one working agent makes the server send all of it every 15 seconds. Send only the sessions that changed, and keep the text the same when nothing did.
+- **SV7, from B13:** stamp "Library seen" when the answer has gone, not only when the request arrives.
+- **SV4, from SV2:** a stored ready event with no wake line yet gets one (board row LAHE-wake-line-lost-on-full-disk).
 - **The CLI slice, from PR #115:** a failed request never makes a command stop the helper. See [the false alarms spec](../20261222.01_false_alarms/01_spec_false_alarms.md).
 - **The server chain, from `fix/slow-render` and `fix/monitor-cost`** (merged): a render never blocks other requests, and a quiet monitor poll does not grow with the number of reviews.
 
@@ -44,9 +49,15 @@ Nothing needs an answer now. Your three answers from this morning:
 | C4 Protocol | Sonnet builder | merged | PR #109; gate:unit 3595 tests, 0 failed, with C1 and C2; 16 browser specs 78 passed; 94,481-input old-against-new run | none |
 | C3 Record | Sonnet builders | merged | PR #116; gate:unit 3870 tests, 0 failed, with PR #115; 42 browser specs 409 passed; about 290,000-call old-against-new run for each of 3 seeds; 94 old cases carried, 0 dropped | none |
 | C5 Rules | Sonnet builder | merged | PR #117; gate:unit 3917 tests, 0 failed; 18 browser specs 130 passed; 184,016-call old-against-new run for each of 4 seeds; 62 old cases moved, 2 dropped | none |
-| Checkpoint 1 | orchestrator | fixes merged | PRs #121 to #124; every branch gate:unit with 0 failed and CI pass | gate:all alone on main after SV1 and B1 |
-| SV1 Server leaves | Sonnet builder | building | branch `ts/sv1-leaves` | review when it reports |
-| B1 Browser leaves | Sonnet builder | building | branch `ts/b1-leaves` | review when it reports |
+| Checkpoint 1 | orchestrator | fixes merged | PRs #121 to #124; every branch gate:unit with 0 failed and CI pass | gate:all alone on main, when no builder is running |
+| SV1 Server leaves | Sonnet builder | merged | PR #126; gate:unit 4,224 tests, 0 failed; 94 Chromium tests passed, 0 failed; CI pass; the real macOS service manager not tested | Ken runs `lahe install` once |
+| B1 Browser leaves | Sonnet builder | merged | PR #125; gate:unit 4,129 tests, 0 failed; browser specs 263 passed, 1 failed (a click that missed; then 9 of 9); 0 old cases dropped | none |
+| B2 Page storage and the style button | Sonnet builder | building | branch `ts/b2-storage`; [spec](slices/B2-spec.md) | review when it reports |
+| B3 Finding a comment's place | Sonnet builder | building | branch `ts/b3-anchor` | review when it reports |
+| SV2 Server, second layer | two Sonnet builders | spec approved | branch `ts/sv2-second-layer` | start the builders when the load falls |
+| B13 Library page | Sonnet builder | spec approved | branch `ts/b13-library-page` | start the builder when the load falls |
+| Helper's share of the processor | orchestrator | merged | PR #127; gate:unit 4,229 tests, 0 failed; CI pass; not yet tried on the real login item | Ken runs `lahe install` |
+| Helper stalls with many reviews | Opus builder | building | branch `fix/start-cost` | review when it reports |
 
 ## Decisions and events
 
@@ -84,3 +95,7 @@ Nothing needs an answer now. Your three answers from this morning:
 - **2026-12-22 11:22.** Checkpoint 1. gate:all alone on `fix/slow-answers`: 2,857 passed, 5 failed, 19 not run. All five pass alone (28 of 28 runs). One was a real fault in the slow-answers change, a poll from a hidden tab, now fixed there. Two are the page-check timeout already on the board, cause not found. The other two look like load. The affected spec files then passed whole: 30 across three browsers, 48 in Chromium.
 - **2026-12-22 11:22.** The review set found one blocker, in PR #120 and not in the rewrite: an edit the agent had just answered was handed back while its page was still being drawn. Fixed in PR #121 (gate:unit 3947 tests, 0 failed; CI pass). The fix round for the rest is on three branches: `fix/checkpoint1-core` (the shared core), `fix/load-followups` (the helper), and `fix/slow-answers` (the page, waiting with the new messages).
 - **2026-12-22 11:59.** The fix round is merged. PR #122 (the helper on a slow Mac), PR #123 (the shared core: gate:unit 3,972 tests, 0 failed; 188 Chromium tests passed) and PR #124 (new messages, slow answers and the window fix: gate:unit 4,025 tests, 0 failed; 109 Chromium tests passed). One browser run on the way had three tests freeze for 82 seconds. The same tests passed 12 of 12 alone and in a full rerun. The cause is not proven, and what the recordings show is on the board (LAHE-list-edit-reload-page-check). SV1 and B1 started.
+- **2026-12-22 13:06.** SV1 merged as PR #126. What a person will notice: `lahe install` over an existing install waits and retries instead of failing; it waits up to two minutes for the helper and says so after 15 seconds; an install that is undone starts the helper again; a command waits up to 40 seconds for a login item. Review found two problems. Pandoc could be judged unusable on a busy Mac, because its answer to a version question was thrown away when it exited before reading an empty input. And the first `.ts` server files stopped every browser spec from loading, which the unit gate could not see. Both are fixed, and the unit gate now loads every browser spec.
+- **2026-12-22 13:18.** The live helper took 6 to 35 seconds to answer small requests, and commands timed out. Two causes. First, macOS gives a login item that does not say what kind of program it is much less processor time: with the Mac at a load of 105, a test loop got 0.6 seconds in 12, against 8.4 for the same loop marked interactive. The fix marks the helper interactive, and it takes effect at the next `lahe install`. Second, some of the helper's own work seems to grow with the number of reviews and sites on the machine. That one is being measured now. The last restart left about 40 seconds with no helper.
+- **2026-12-22 13:30.** The SV2 spec writer found that the priority fix would have made every installed menu bar icon look like another folder's, so it would never be rebuilt, shown or removed. The unit gate had passed without noticing. Fixed with a test that failed first. The gate is running again on the final commit.
+- **2026-12-22 13:40.** The priority fix merged as PR #127. It takes effect when Ken runs `lahe install`.
