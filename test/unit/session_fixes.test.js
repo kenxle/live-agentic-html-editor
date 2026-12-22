@@ -27,18 +27,21 @@ const installSkills = require("../../scripts/install-skills.js");
 // The origin trap, told apart from a helper that is down
 // ---------------------------------------------------------------------------
 
-test("a 403 and a live helper both mean the origin, not the helper", () => {
+test("which chip the evidence points at", () => {
   const decide = syncModule.decideFailureCode;
   // The direct refusal, when the request itself got through.
   assert.equal(decide({ status: 403 }), "SYNC_ORIGIN_NOT_ALLOWED");
-  // The ordinary shape: the preflight was refused, so fetch failed with no
-  // status at all, and health (unauthenticated, unpreflighted) still answered.
-  assert.equal(decide({ healthAnswered: true }), "SYNC_ORIGIN_NOT_ALLOWED");
-  // Nothing answered: the helper really is down.
-  assert.equal(decide({ healthAnswered: false }), "HELPER_UNREACHABLE");
+  // The ordinary shape: the browser hides the refusal, and health says it.
+  assert.equal(decide({ addressKnown: false }), "SYNC_ORIGIN_NOT_ALLOWED");
+  // The address is fine and everything is turned away: that leaves the token.
+  assert.equal(decide({ addressKnown: true, turnedAway: true }), "SYNC_UNAUTHORIZED");
+  // A helper from before health said anything about the address.
+  assert.equal(decide({ turnedAway: true }), "SYNC_ORIGIN_NOT_ALLOWED");
+  // Health answering proves nothing on its own: the request may have timed out.
+  assert.equal(decide({ addressKnown: true }), "HELPER_UNREACHABLE");
   assert.equal(decide({}), "HELPER_UNREACHABLE");
-  // The two that outrank it, unchanged.
-  assert.equal(decide({ cspRefused: true, healthAnswered: true }), "CSP_REFUSED");
+  // The two that outrank it.
+  assert.equal(decide({ cspRefused: true, addressKnown: false }), "CSP_REFUSED");
   assert.equal(decide({ status: 401 }), "SYNC_UNAUTHORIZED");
 });
 

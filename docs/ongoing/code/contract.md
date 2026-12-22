@@ -69,6 +69,10 @@ Codes worth knowing the reason for:
 
 **Standing codes** describe a state rather than an occurrence. Raising one again means "still true", so its chip must not grow a x N counter. A reviewer whose window was refused across four Turbo navigations read "x4" as four other windows, and an unreachable server's "x7" counted the page's own retries. `CHOICE_GROUP_INERT` is re-raised on every arming pass while a broken group is on the page.
 
+A standing chip is about this page load. The rail keeps chips in browser storage, and drops the standing ones when it reads them back (`isStanding`): "not registered" from last week used to greet the reviewer on a page that was working, with nothing to clear it. Whoever raised it raises it again if it is still true.
+
+**Folded codes** are the five connection problems: `HELPER_UNREACHABLE`, `CSP_REFUSED`, `SYNC_UNAUTHORIZED`, `SYNC_ORIGIN_NOT_ALLOWED` and `SECOND_WINDOW_REFUSED`. Their message is one or two sentences with no address, id or technical word in it: what happened, where the work is, and what to do if there is something to do. The remedy and the detail go behind a closed "Details" (`isFolded`). Copy still copies the whole detail.
+
 **What a chip may offer** lives in the code's own row, so adding a code is the same edit as deciding its controls. These choices used to live in the rail, three files away, and a new failure could quietly get neither.
 
 - An *action*: the reviewer fixes it right there, with a button. The click goes through the rail's `runAction`, so boot still owns what the button does. Only `SECOND_WINDOW_REFUSED` has one ("Review here").
@@ -168,7 +172,7 @@ Two routes need no credential, visibly, through `AUTH.NONE`: `health`, which car
 
 | Route | Request | Answer |
 | --- | --- | --- |
-| `health` | | `{ok, version, api, service_contract, started_at, catalog_seen_at}` |
+| `health` | `?review=<id>` (optional) | `{ok, version, api, service_contract, started_at, catalog_seen_at}`, and `address_known` when a page names a review |
 | `events.append` | `{review, events: [event...]}` | `{accepted: [event_id...], seq}` |
 | `library.get` | | the built library, as `application/javascript` |
 | `review.write` | `{review, origins: [origin...], target_path?, source_path?, source_hint?, page_path?, only_recorded_pages?: true, notes?: true}` | `{origins, recorded_source, recorded_paths, only_recorded_pages, seq}` |
@@ -202,6 +206,8 @@ Notes on single routes:
 
 `HEALTH_FIELD.CATALOG_SEEN_AT` is the time of the last authenticated `catalog.list`. `lahe session close` reads it to decide whether the Library keeps the helper up.
 
+`HEALTH_FIELD.ADDRESS_KNOWN` answers a page that names its review: is this page's address good for it? It is asked per review because a preflight passes when any review knows the origin. The page needs it because the browser hides every refusal, so a refused address and a stalled server look the same to it.
+
 ## `request-checks.ts`: the per-request checks
 
 Loopback is not a boundary, so a page proves itself on every request. The checks run in a fixed order, each with a name and a failure code, and the helper logs the name of the one that failed, so "outside cannot get in" can be checked from the log rather than claimed:
@@ -219,6 +225,8 @@ Loopback is not a boundary, so a page proves itself on every request. The checks
 | proof | Summary routes only: signed with the CLI secret, inside the window, with an unseen nonce, compared in constant time. The raw secret header is refused |
 
 `checkRequest` runs the first six, for review routes, in that order, one `if` after another, so the order is the order of the lines. A refusal names the first check that failed. The Library, site and summary checks live in the server (`auth.js`), which dispatches on the route's `auth` before calling it.
+
+`originRegistered` is the origin check's own rule for one review, for health's `address_known` answer, so what a page is told and what the check does cannot differ.
 
 The token comparison is constant time in plain code, because this folder cannot use `node:crypto` and the same code runs in the browser. Length is not hidden: tokens are fixed-length mints.
 

@@ -934,6 +934,15 @@ is the time of the last authenticated `catalog.list` (the Library page's poll), 
 only, and `lahe session close` reads it to decide whether the Library keeps the helper up. It is a time,
 never the Library token.
 
+Asked with `?review=<id>` by a page (a request with an `Origin` header), `health` also answers
+`address_known`: whether that origin is good for that review, by the same rule the origin check applies.
+It is true or false. An unknown review and an unknown address both answer false, so from its own address
+another website learns nothing beyond being refused. One that already knows a review's id can ask with
+the origin `null`, which most reviews accept for pages opened from disk, and learn that this computer has
+that review. It gets no content and no access, and the ids are 48 random bits. With no `Origin` or no review the field is left
+out. `SERVICE_CONTRACT` did not move for it: the page reads a missing field as "this helper does not
+say" and goes on.
+
 `library.get` is the built library, served as `application/javascript`, read from `dist/` once at serve
 start (a missing build is a loud startup failure, never a 404 a reviewer meets). It needs no credential
 because it carries no review data and no token: it is the same public bytes as the file in the repo.
@@ -982,10 +991,12 @@ comes back with no command run by anyone.
 
 `target_mtime` is null while a changed Markdown page's new render is not ready, so the page reloads
 once, onto the finished render. The poll waits up to half a second for it first. A page loaded in that
-time is the last good render and carries `<meta name="lahe-drawn-from">` with the time of the version
-it shows; the layer starts its reload check from that value instead of from its first poll.
+time is the last good render. Every rendered page carries `<meta name="lahe-drawn-from">` with the time
+of the version it shows, and the layer starts its reload check from that value instead of from its first
+poll. A tab that gets the same version back after reloading away from it starts from the poll, so it
+never reloads in a loop.
 
-`window.claim` body is `{review, window_id, session_secret?, takeover?, quiet?}` (D5's one-session-per-review).
+`window.claim` body is `{review, window_id, session_secret?, takeover?, quiet?, claim_nonce?}` (D5's one-session-per-review).
 A grant returns `{granted:true, since, heartbeat_seconds, quiet_heartbeat_seconds, took_over, session_secret}`; the
 `session_secret` is minted server-side and handed to the holder only. A refusal returns
 `{granted:false, since, heartbeat_seconds, quiet_heartbeat_seconds, reason}` and discloses **neither the holder's window id nor
@@ -994,6 +1005,17 @@ knowing a window id is not being that window. `takeover:true` is a same-token-tr
 window bearing the review token may depose the current holder, automatically once it goes stale or on
 the reviewer's explicit "Review here instead"); a fresh secret is minted on every takeover, so a
 deposed holder cannot re-assert with its old one.
+
+**A grant nobody has shown back yet.** Every page sends `claim_nonce` on every claim: a random tag it
+makes at load and keeps only in its own memory. A fresh grant is held as `unconfirmed`, with the nonce of
+the claim it answered, until a claim carries its secret. While it is, a claim with that same nonce and no
+matching secret gets the same grant again (the same secret, `took_over:false`) instead of a refusal, and
+it does not refresh `last_seen`. That is the page whose request timed out (`REQUEST_TIMEOUT_MS`)
+while a stalled helper was still going to grant it: the grant went to nobody, and the page's next ask was
+refused as a second window by its own lost grant. The window id cannot do this job, because the cross-tab
+lock writes it to localStorage where every tab of the origin can read it. Any other claim is refused as
+before, and once the secret has come back the nonce is forgotten. `windows.json` stores both fields; a
+table without them restores holders as proven.
 
 **How long a holder keeps the review when it goes quiet** (spec 20260928.01, quiet tab polling). A
 focused holder beats every `heartbeat_seconds` (10) and is stale after `STALE_AFTER_MS` (30s) of silence.
@@ -1081,10 +1103,37 @@ it, and `lahe install` warns when the computer has more than one interactive use
 Serve that same page over http and the browser sends the server's origin, which no review registered,
 so every request is refused. The refusal is invisible to `fetch`: every route carries the custom header
 D11 requires, so the browser preflights, and a refused preflight surfaces as a plain network error with
-no status. So after a network-level failure the library asks `health`, which is unauthenticated and
-therefore unpreflighted: if health answers, the helper is up and the ORIGIN is what is being refused,
-and the chip says so and names this page's origin (`sync.decideFailureCode`). `add` also warns before
-it happens, whenever a static file registers `"null"` alone.
+no status. So after a failed request the library asks `health` about its review. Health is
+unauthenticated and so never preflighted, and its `address_known` says whether the origin is the
+problem. A failed request beside a healthy `health` proves nothing by itself: a stalled helper looks
+the same. `add` also warns before it happens, whenever a static file registers `"null"` alone.
+
+**When a failed request becomes a message** (`src/layer/sync.js`, "What a failed request means"). Until
+one of these holds, the chips, the status line and the dot stay as they were:
+
+| What the page has seen | Chip |
+| --- | --- |
+| `address_known: false`, still false 5 seconds later (the helper looks on disk for a review at most every 3 seconds) | `SYNC_ORIGIN_NOT_ALLOWED` |
+| Nothing accepted for 10 seconds (`OUTAGE_GRACE_MS`), and the helper is silent or requests go unanswered | `HELPER_UNREACHABLE` |
+| Nothing accepted for 10 seconds, the helper is up, knows the address, and turns requests away at once | `SYNC_UNAUTHORIZED` |
+| The same, from a helper too old to send `address_known` | `SYNC_ORIGIN_NOT_ALLOWED` |
+| The browser reports a content policy violation | `CSP_REFUSED`, at once |
+
+**A slow answer is not a missing one.** The page lets every request finish and uses the answer, up to
+`REQUEST_TIMEOUT_MS` (30 seconds), which exists only so that a request nobody will answer does not hang
+for ever. A poll or a post still waiting 10 seconds after it was sent counts as no answer yet; it goes on
+waiting, and its late answer clears the chip. When the 10 seconds run out just after the page asked
+something, that question gets 5 seconds (`SLOW_ANSWER_MS`) before it counts as silence.
+
+**One of a kind at a time.** A poll, a post, a claim beat, a read-only window's re-ask and a health check
+each wait for the last of their kind. An event is in one post at a time. The one exception: a page being
+left sends the events the post in flight does not carry beside it. `records.read` is asked again, behind
+an answered poll and with the backoff, until it succeeds. Copy and Export wait 4 seconds
+(`PROBE_TIMEOUT_MS`), then give this page's items and say so in the first line.
+
+One of these chips shows at a time. The next request the helper accepts clears it, and sends at once
+whatever was typed meanwhile. A page that is visible without focus polls every 30 seconds, so its chip
+can take that long to clear.
 
 ### The summary routes and the signed-request wire (menu bar)
 
@@ -1944,6 +1993,11 @@ this chip, before anything is posted. `RUN_EVENT_REFUSED` is kept in browser sto
 **`CSP_REFUSED` and `HELPER_UNREACHABLE` are two codes on purpose.** They look identical to a `fetch`
 and they need opposite fixes: one is "start the helper", the other is "this page's own policy refuses
 the connection".
+
+**The connection codes are folded.** `HELPER_UNREACHABLE`, `SYNC_ORIGIN_NOT_ALLOWED`,
+`SYNC_UNAUTHORIZED`, `CSP_REFUSED` and `SECOND_WINDOW_REFUSED` show one or two plain sentences, and
+their remedy and detail wait behind "Details" (`failures.isFolded`). They are standing codes, so the
+rail does not bring them back from browser storage on the next page load (`failures.isStanding`).
 
 A few old spellings survive as **aliases** (`failures.ALIASES`) because files other tasks own still
 type them; each resolves to its canonical code and keeps its own spelling in the failure it returns.

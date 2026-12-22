@@ -41,3 +41,7 @@ test("a helper that exits before it answers is reported at once, with its exit s
 test("the helper start waits as long as add.js does", () => {
   assert.equal(sessionCommand.HELPER_START_WAIT_MS, 15000);
 });
+
+test("a helper that is slow to exit gets at least a minute before a command gives up on it", () => {
+  assert.ok(sessionCommand.HELPER_STOP_WAIT_MS >= 60000);
+});

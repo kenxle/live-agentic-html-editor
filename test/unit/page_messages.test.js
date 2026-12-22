@@ -1,0 +1,720 @@
+// read-when: Changing when a page says Lahe is not answering or does not know its address, or what it does while Lahe is slow (src/layer/sync.js), or when one of these tests fails.
+
+// When a page says it cannot reach Lahe, and which reason it gives.
+//
+// The spec is docs/features/20261222.01_false_alarms/02_spec_page_messages.md.
+// The sync client runs here on a mocked clock against a fake helper, with a
+// real rail holding the chips, so what each test reads is what the reviewer
+// would see. The same behavior against a real helper in a real browser is in
+// test/browser/page_messages.spec.js.
+
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const failuresModule = require("../../src/shared/failures.js");
+const overlay = require("../../src/layer/overlay.js");
+const record = require("../../src/shared/record.js");
+const storeModule = require("../../src/layer/store.js");
+const syncModule = require("../../src/layer/sync.js");
+
+const REVIEW = "review-1";
+const HELPER = "http://127.0.0.1:7817";
+const PAGE = "http://127.0.0.1:4000";
+
+function memoryStorage() {
+  const values = Object.create(null);
+  return {
+    getItem: (k) => (k in values ? values[k] : null),
+    setItem: (k, v) => {
+      values[k] = String(v);
+    },
+    removeItem: (k) => {
+      delete values[k];
+    },
+    key: (i) => Object.keys(values)[i] || null,
+    get length() {
+      return Object.keys(values).length;
+    }
+  };
+}
+
+function eventTarget() {
+  const handlers = Object.create(null);
+  return {
+    addEventListener: (name, fn) => {
+      (handlers[name] = handlers[name] || []).push(fn);
+    },
+    removeEventListener: (name, fn) => {
+      handlers[name] = (handlers[name] || []).filter((each) => each !== fn);
+    },
+    fire: (name, event) => (handlers[name] || []).slice().forEach((fn) => fn(Object.assign({ type: name }, event)))
+  };
+}
+
+/**
+ * A running page over a fake helper.
+ *
+ * `helper.mode` is how the helper behaves right now:
+ *   up       answers everything
+ *   down     nothing listens on the port: every request fails at once
+ *   stalled  takes the connection and says nothing until it is up again, when
+ *            it answers what it was holding, as a paused process does
+ *   refusing answers health, and turns every other request away at once, which
+ *            is what a refused preflight looks like to a page
+ * `helper.known` is what health says about the page's address; undefined is a
+ * helper from before it said anything. `helper.delayMs` is how long it takes
+ * over every answer. It does the work even when the page has given up waiting,
+ * as a real one does, so `helper.working` counts what the page has piled on it.
+ */
+function rig(t, options) {
+  const o = options || {};
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1000000 });
+  const helper = {
+    mode: o.mode || "up",
+    known: "known" in o ? o.known : true,
+    delayMs: o.delayMs || 0,
+    stalledRoute: null,
+    appendStatus: 200,
+    recordsStatus: 200,
+    records: [],
+    replies: [],
+    stored: [],
+    received: [],
+    ended: 0,
+    asked: Object.create(null),
+    working: Object.create(null),
+    mostAtOnce: 1
+  };
+  const healthUrls = [];
+  let focused = true;
+  const doc = Object.assign(eventTarget(), { hidden: false, location: { pathname: "/plan" }, hasFocus: () => focused });
+  const win = Object.assign(eventTarget(), { location: { pathname: "/plan", origin: PAGE, href: PAGE + "/plan" } });
+  const answer = (status, body) => ({ ok: status < 300, status, json: async () => body });
+
+  const kindOf = (url) => ["/health", "/events", "/window", "/records", "/replies", "/end"].find((k) => url.includes(k)) || url;
+
+  /** What the helper does with one request, and says to it. */
+  function serve(url, config) {
+    const kind = kindOf(url);
+    if (kind === "/health") {
+      const body = { ok: true };
+      if (helper.known !== undefined) body.address_known = helper.known;
+      return answer(200, body);
+    }
+    if (kind === "/events") {
+      if (helper.appendStatus !== 200) return answer(helper.appendStatus, { error: { code: "X", message: "no" } });
+      const events = JSON.parse(config.body).events;
+      events.forEach((e) => {
+        helper.received.push(e.event_id);
+        helper.stored.push(e.record && e.record.note);
+      });
+      return answer(200, { accepted: events.map((e) => e.event_id), seq: 1 });
+    }
+    if (kind === "/window") {
+      // One holder, known by the secret its first claim was answered with.
+      const secret = JSON.parse(config.body).session_secret;
+      if (helper.secret && secret !== helper.secret) return answer(409, { granted: false, reason: "open in another window" });
+      helper.secret = "s";
+      return answer(200, { granted: true, session_secret: "s", heartbeat_seconds: 10, quiet_heartbeat_seconds: 300 });
+    }
+    if (kind === "/records") return answer(helper.recordsStatus, { records: helper.records, others: [], seq: 1 });
+    if (kind === "/end") {
+      helper.ended += 1;
+      return answer(200, { ended_at: "now", outstanding_kept: 0 });
+    }
+    return answer(200, { events: helper.replies.splice(0), seq: 1 });
+  }
+
+  let held = [];
+  const isStalled = (job) => helper.mode === "stalled" || helper.stalledRoute === job.kind;
+  function work() {
+    const now = Date.now();
+    const ready = held.filter((job) => helper.mode === "down" || (!isStalled(job) && now >= job.doneAt));
+    held = held.filter((job) => !ready.includes(job));
+    ready.forEach((job) => {
+      helper.working[job.kind] -= 1;
+      if (helper.mode === "down" || (helper.mode === "refusing" && job.kind !== "/health")) {
+        job.reject(new TypeError("Failed to fetch"));
+      } else {
+        job.resolve(serve(job.url, job.config));
+      }
+    });
+  }
+
+  const fetchImpl = (target, config) => {
+    const url = String(target);
+    const kind = kindOf(url);
+    if (kind === "/health") healthUrls.push(url);
+    helper.asked[kind] = (helper.asked[kind] || 0) + 1;
+    helper.working[kind] = (helper.working[kind] || 0) + 1;
+    helper.mostAtOnce = Math.max(helper.mostAtOnce, helper.working[kind]);
+    return new Promise((resolve, reject) => {
+      held.push({ url, kind, config, doneAt: Date.now() + helper.delayMs, resolve, reject });
+      const signal = config && config.signal;
+      if (signal) signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
+      work();
+    });
+  };
+
+  const store = storeModule.createStore({ locks: null, backing: o.backing || memoryStorage() });
+  const rail = overlay.createRail({ document: null, store, reviewId: REVIEW });
+  rail.mount();
+  const statuses = [];
+  const seen = [];
+  const replies = [];
+  const sync = syncModule.createSync({
+    review: REVIEW,
+    token: "t",
+    helperOrigin: HELPER,
+    store,
+    document: doc,
+    window: win,
+    fetch: fetchImpl,
+    onStatus: (state) => statuses.push(state),
+    onFailure: (failure) => {
+      rail.failures.add(failure);
+      seen.push(failure.code);
+    },
+    onRecovered: (code) => rail.failures.clear(code),
+    onReplies: (events) => replies.push(...events)
+  });
+  t.after(() => {
+    sync.stop();
+    t.mock.timers.reset();
+  });
+  const drain = async () => {
+    for (let i = 0; i < 50; i += 1) await Promise.resolve();
+  };
+  return {
+    helper,
+    healthUrls,
+    store,
+    rail,
+    sync,
+    doc,
+    statuses,
+    seen,
+    replies,
+    chips: () => rail.failures.list().map((c) => c.code),
+    detail: () => (rail.failures.list()[0] || {}).detail,
+    async start() {
+      sync.start();
+      await drain();
+    },
+    async advance(ms) {
+      for (let done = 0; done < ms; done += 100) {
+        t.mock.timers.tick(100);
+        work();
+        await drain();
+      }
+    },
+    leave() {
+      win.fire("beforeunload");
+      win.fire("pagehide");
+    },
+    blur() {
+      focused = false;
+      win.fire("blur");
+    },
+    hide(hidden) {
+      doc.hidden = hidden;
+      doc.fire("visibilitychange");
+    },
+    write(note) {
+      const item = record.newItem({
+        kind: record.KIND.COMMENT,
+        state: record.STATE.READY,
+        note,
+        page_origin: PAGE,
+        page_path: "/plan"
+      });
+      store.write(REVIEW, item);
+      sync.recordItem(item, { immediate: "ready" });
+    }
+  };
+}
+
+const DOWN = "HELPER_UNREACHABLE";
+const ADDRESS = "SYNC_ORIGIN_NOT_ALLOWED";
+const TOKEN = "SYNC_UNAUTHORIZED";
+
+// ---------------------------------------------------------------------------
+// A short gap is quiet
+// ---------------------------------------------------------------------------
+
+for (const mode of ["stalled", "down"]) {
+  test("a new page whose first requests meet a helper that is " + mode + " for 8 seconds shows nothing, and recovers", async (t) => {
+    const r = rig(t, { mode });
+    await r.start();
+    await r.advance(8000);
+    assert.deepEqual(r.chips(), []);
+    assert.ok(!r.statuses.includes(overlay.STATUS.KEPT_LOCALLY), "the status dot says nothing either");
+    r.helper.mode = "up";
+    await r.advance(4000);
+    assert.deepEqual(r.seen, [], "no chip was ever raised");
+    assert.equal(r.sync.status().status, overlay.STATUS.STORED);
+  });
+
+  test("a working page shows nothing while its helper is " + mode + " for 8 seconds", async (t) => {
+    const r = rig(t);
+    await r.start();
+    await r.advance(3000);
+    assert.equal(r.sync.status().status, overlay.STATUS.STORED);
+    r.helper.mode = mode;
+    await r.advance(8000);
+    r.helper.mode = "up";
+    await r.advance(4000);
+    assert.deepEqual(r.seen, []);
+    assert.ok(!r.statuses.includes(overlay.STATUS.KEPT_LOCALLY));
+  });
+
+  test("a helper that is " + mode + " past the grace gets the one chip, with the status line, and both clear on recovery", async (t) => {
+    const r = rig(t);
+    await r.start();
+    await r.advance(3000);
+    r.helper.mode = mode;
+    await r.advance(9000);
+    assert.deepEqual(r.chips(), []);
+    await r.advance(5000);
+    assert.deepEqual(r.chips(), [DOWN]);
+    assert.equal(r.sync.status().status, overlay.STATUS.KEPT_LOCALLY, "the dot changes at the same moment as the chip");
+    await r.advance(20000);
+    assert.deepEqual(r.seen, [DOWN], "raised once, however long it lasts");
+    r.helper.mode = "up";
+    await r.advance(4000);
+    assert.deepEqual(r.chips(), []);
+    assert.equal(r.sync.status().status, overlay.STATUS.STORED);
+  });
+}
+
+test("several short gaps in a row never add up to a chip", async (t) => {
+  const r = rig(t);
+  await r.start();
+  for (let i = 0; i < 5; i += 1) {
+    r.helper.mode = "down";
+    await r.advance(6000);
+    r.helper.mode = "up";
+    await r.advance(3000);
+  }
+  assert.deepEqual(r.seen, []);
+});
+
+test("a page nobody is looking at asks again before it says anything, and says it at the same moment", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.blur();
+  r.helper.mode = "down";
+  // Unfocused, the page polls every 30 seconds, so one unlucky poll is all it
+  // has to go on until the grace runs out.
+  await r.advance(33000);
+  r.helper.mode = "up";
+  await r.advance(5000);
+  assert.deepEqual(r.seen, [], "one missed poll is not an outage");
+  r.helper.mode = "down";
+  await r.advance(45000);
+  assert.deepEqual(r.chips(), [DOWN]);
+});
+
+test("words typed during a gap reach the helper within two seconds of it coming back", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.mode = "down";
+  await r.advance(1000);
+  r.write("typed while it was away");
+  // Long enough for the retry backoff to have grown to its 30 second cap.
+  await r.advance(60000);
+  assert.equal(r.store.pendingCount(REVIEW), 1, "kept in this browser meanwhile");
+  r.helper.mode = "up";
+  await r.advance(2000);
+  assert.deepEqual(r.helper.stored, ["typed while it was away"], "and stored exactly once");
+  assert.equal(r.store.pendingCount(REVIEW), 0);
+});
+
+test("a helper that answers polls but will not take the reviewer's words is not a quiet gap", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.appendStatus = 500;
+  r.write("never taken");
+  await r.advance(60000);
+  assert.deepEqual(r.chips(), [DOWN], "the chip stands; the healthy polls in between do not blink it away");
+  assert.equal(r.sync.status().status, overlay.STATUS.KEPT_LOCALLY, "and it never claims the words are stored");
+  assert.deepEqual(r.seen, [DOWN]);
+  r.helper.appendStatus = 200;
+  await r.advance(31000);
+  assert.deepEqual(r.helper.stored, ["never taken"]);
+  assert.deepEqual(r.chips(), []);
+});
+
+// ---------------------------------------------------------------------------
+// A slow helper is not an absent one
+// ---------------------------------------------------------------------------
+
+/** Every request the helper has been sent, health included. */
+const askedInAll = (r) => Object.values(r.helper.asked).reduce((sum, n) => sum + n, 0);
+
+for (const delayMs of [4000, 8000]) {
+  test("a helper that takes " + delayMs / 1000 + " seconds over every answer: no chip, replies arrive, each word is posted once", async (t) => {
+    const r = rig(t, { delayMs });
+    await r.start();
+    await r.advance(20000);
+    r.write("one");
+    await r.advance(1000);
+    r.write("two, while one is on its way");
+    r.helper.replies.push({ item: "it_1", text: "done" });
+    await r.advance(60000);
+    assert.deepEqual(r.seen, [], "no chip, a second window among them");
+    assert.ok(!r.statuses.includes(overlay.STATUS.KEPT_LOCALLY));
+    assert.equal(r.sync.status().status, overlay.STATUS.STORED);
+    assert.equal(r.sync.isReadOnly(), false);
+    assert.deepEqual(r.replies, [{ item: "it_1", text: "done" }]);
+    assert.deepEqual(r.helper.stored, ["one", "two, while one is on its way"]);
+    assert.equal(new Set(r.helper.received).size, r.helper.received.length, "nothing was posted again");
+  });
+}
+
+test("a first claim answered late still holds the review: no second-window message", async (t) => {
+  const r = rig(t, { delayMs: 4000 });
+  await r.start();
+  // The version check and then the claim, four seconds each.
+  await r.advance(8500);
+  r.helper.delayMs = 0;
+  await r.advance(30000);
+  assert.deepEqual(r.seen, []);
+  assert.equal(r.sync.isReadOnly(), false);
+});
+
+test("leaving the page while a slow post is on its way sends the words it did not carry, and only those", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.mode = "stalled";
+  r.write("on its way");
+  await r.advance(500);
+  r.write("typed just before leaving");
+  assert.equal(r.helper.asked["/events"], 1);
+  r.leave();
+  assert.equal(r.helper.asked["/events"], 2, "sent as the page goes, once for both of its goodbyes");
+  r.helper.mode = "up";
+  await r.advance(1000);
+  assert.deepEqual(r.helper.stored, ["on its way", "typed just before leaving"]);
+});
+
+test("the slower the helper, the less it is asked, and never two of a kind at once", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(5000);
+  const before = askedInAll(r);
+  await r.advance(60000);
+  const healthy = askedInAll(r) - before;
+  r.helper.delayMs = 4000;
+  r.write("typed meanwhile");
+  const slowFrom = askedInAll(r);
+  await r.advance(60000);
+  const slow = askedInAll(r) - slowFrom;
+  assert.ok(healthy >= 60, "the count sees the ordinary poll: " + healthy);
+  assert.ok(slow <= 20, "a poll every five seconds, a beat every fourteen, one post: " + slow);
+  assert.equal(r.helper.mostAtOnce, 1);
+});
+
+test("a helper that stops answering is asked nothing twice while the page waits", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.mode = "stalled";
+  r.write("typed into the silence");
+  const from = askedInAll(r);
+  await r.advance(29000);
+  assert.ok(askedInAll(r) - from <= 4, "a poll, a post, a beat and the question: " + (askedInAll(r) - from));
+  assert.equal(r.helper.mostAtOnce, 1);
+  r.helper.mode = "up";
+  await r.advance(2000);
+  assert.deepEqual(r.helper.stored, ["typed into the silence"], "the post that waited is the one that lands");
+  assert.equal(r.store.pendingCount(REVIEW), 0);
+});
+
+test("the outage chip comes ten seconds after the unanswered request was sent, and that request's late answer clears it", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.mode = "stalled";
+  const from = r.sync.status().counters.polls;
+  await r.advance(1000);
+  assert.equal(r.sync.status().counters.polls, from + 1, "one poll went into the silence");
+  await r.advance(8900);
+  assert.deepEqual(r.chips(), []);
+  await r.advance(1200);
+  assert.deepEqual(r.chips(), [DOWN]);
+  assert.equal(r.sync.status().counters.timeouts, 0, "nothing was given up on to find that out");
+  r.helper.mode = "up";
+  await r.advance(200);
+  assert.equal(r.sync.status().counters.polls, from + 1);
+  assert.deepEqual(r.chips(), []);
+  assert.equal(r.sync.status().status, overlay.STATUS.STORED);
+});
+
+test("a request nobody ever answers is let go in the end, and the page asks again", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.mode = "stalled";
+  await r.advance(1000);
+  const from = r.sync.status().counters.polls;
+  await r.advance(65000);
+  assert.ok(r.sync.status().counters.polls > from);
+  assert.deepEqual(r.seen, [DOWN]);
+});
+
+test("a few seconds away and then slow to answer is still a short gap", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.mode = "down";
+  await r.advance(7000);
+  r.helper.mode = "up";
+  r.helper.delayMs = 4000;
+  await r.advance(30000);
+  assert.deepEqual(r.seen, []);
+});
+
+test("a page nobody is looking at gives a slow helper time to answer before it says anything", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.blur();
+  r.helper.mode = "down";
+  await r.advance(33000);
+  r.helper.mode = "up";
+  r.helper.delayMs = 4000;
+  await r.advance(40000);
+  assert.deepEqual(r.seen, []);
+});
+
+test("a tab hidden while a request waits asks nothing about it, and says so ten seconds after it is shown again", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.stalledRoute = "/replies";
+  await r.advance(2000);
+  assert.equal(r.helper.working["/replies"], 1, "a poll is waiting when the tab is hidden");
+  r.hide(true);
+  const polls = r.helper.asked["/replies"];
+  const health = r.healthUrls.length;
+  await r.advance(20000);
+  assert.equal(r.helper.asked["/replies"], polls, "no poll from a hidden tab");
+  assert.equal(r.healthUrls.length, health, "and no other question");
+  assert.deepEqual(r.seen, []);
+
+  r.helper.mode = "stalled";
+  r.hide(false);
+  await r.advance(9000);
+  assert.deepEqual(r.seen, [], "the ten seconds start when somebody is looking");
+  await r.advance(2000);
+  assert.deepEqual(r.chips(), [DOWN]);
+});
+
+test("one post left hanging while polls are answered still gets the chip after ten seconds, until it lands", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.stalledRoute = "/events";
+  r.write("held up");
+  await r.advance(9500);
+  assert.deepEqual(r.chips(), []);
+  await r.advance(1000);
+  assert.deepEqual(r.chips(), [DOWN]);
+  await r.advance(5000);
+  assert.deepEqual(r.chips(), [DOWN], "answered polls do not clear it");
+  r.helper.stalledRoute = null;
+  await r.advance(1000);
+  assert.deepEqual(r.helper.stored, ["held up"]);
+  assert.deepEqual(r.chips(), []);
+});
+
+test("ending a review with a slow helper reports the ending it got", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.delayMs = 4000;
+  r.write("last words");
+  let result = null;
+  r.sync.endReview().then((got) => {
+    result = got;
+  });
+  await r.advance(20000);
+  assert.equal(result && result.ok, true);
+  assert.equal(result.unsent, 0);
+  assert.equal(r.helper.ended, 1);
+  assert.deepEqual(r.helper.stored, ["last words"]);
+});
+
+test("ending a review nobody answers says so after one wait, and ends nothing", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.mode = "stalled";
+  r.write("last words");
+  let result = null;
+  r.sync.endReview().then((got) => {
+    result = got;
+  });
+  await r.advance(31000);
+  assert.equal(result && result.ok, false);
+  assert.equal(result.unsent, 1);
+  assert.equal(r.helper.asked["/end"], undefined);
+});
+
+// ---------------------------------------------------------------------------
+// The comments the helper holds for this page
+// ---------------------------------------------------------------------------
+
+for (const [how, fail, mend] of [
+  ["is refused with an error", (h) => { h.recordsStatus = 500; }, (h) => { h.recordsStatus = 200; }],
+  ["finds nothing listening", (h) => { h.mode = "down"; }, (h) => { h.mode = "up"; }],
+  ["is never answered", (h) => { h.stalledRoute = "/records"; }, (h) => { h.stalledRoute = null; }]
+]) {
+  test("reading the comments Lahe holds: a read that " + how + " is made again until it works", async (t) => {
+    const r = rig(t);
+    r.helper.records = [{ id: "it_held" }];
+    fail(r.helper);
+    await r.start();
+    let got = null;
+    r.sync.readRecords().then((answer) => {
+      got = answer;
+    });
+    await r.advance(120000);
+    assert.equal(got, null, "a failure is never passed off as an empty list");
+    assert.ok(r.helper.asked["/records"] <= 11, "it backs off: " + r.helper.asked["/records"]);
+    mend(r.helper);
+    await r.advance(40000);
+    assert.deepEqual(got && got.records, [{ id: "it_held" }]);
+    const settled = r.helper.asked["/records"];
+    await r.advance(60000);
+    assert.equal(r.helper.asked["/records"], settled, "and then it stops asking");
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The address chip needs evidence
+// ---------------------------------------------------------------------------
+
+test("a page whose address Lahe does not know gets the address chip within ten seconds, and never the other one", async (t) => {
+  const r = rig(t, { mode: "refusing", known: false });
+  await r.start();
+  await r.advance(10000);
+  assert.deepEqual(r.chips(), [ADDRESS]);
+  await r.advance(20000);
+  assert.deepEqual(r.seen, [ADDRESS]);
+  assert.ok(r.healthUrls.some((u) => u.endsWith("/health?review=" + REVIEW)), "it asked about its own review");
+  for (const part of [PAGE + "/plan", "origin " + PAGE, REVIEW]) assert.ok(r.detail().includes(part), part);
+});
+
+test("the address is registered: the chip clears by itself", async (t) => {
+  const r = rig(t, { mode: "refusing", known: false });
+  await r.start();
+  await r.advance(12000);
+  assert.deepEqual(r.chips(), [ADDRESS]);
+  r.helper.mode = "up";
+  r.helper.known = true;
+  await r.advance(2000);
+  assert.deepEqual(r.chips(), []);
+});
+
+test("a review the helper reads off disk a few seconds late is not called unknown", async (t) => {
+  // The helper looks on disk for a given review at most once every 3 seconds,
+  // so a page opened the moment its review was made can hear "no" that long.
+  const r = rig(t, { mode: "refusing", known: false });
+  await r.start();
+  await r.advance(4000);
+  r.helper.mode = "up";
+  r.helper.known = true;
+  await r.advance(12000);
+  assert.deepEqual(r.seen, []);
+});
+
+test("a timeout is never read as an address problem, even while health answers", async (t) => {
+  const r = rig(t, { known: undefined });
+  await r.start();
+  await r.advance(2000);
+  r.helper.mode = "stalled";
+  await r.advance(30000);
+  assert.deepEqual(r.seen, [DOWN]);
+});
+
+test("an address chip gives way to the outage chip only after a real outage", async (t) => {
+  const r = rig(t, { mode: "refusing", known: false });
+  await r.start();
+  await r.advance(12000);
+  r.helper.mode = "down";
+  await r.advance(8000);
+  assert.deepEqual(r.chips(), [ADDRESS], "a restart does not swap the chip");
+  await r.advance(6000);
+  assert.deepEqual(r.chips(), [DOWN]);
+  r.helper.mode = "refusing";
+  await r.advance(8000);
+  assert.deepEqual(r.chips(), [ADDRESS]);
+});
+
+test("Lahe knows the address and still turns every request away: the page's copy is refused, not its address", async (t) => {
+  const r = rig(t, { mode: "refusing", known: true });
+  await r.start();
+  await r.advance(9000);
+  assert.deepEqual(r.chips(), []);
+  await r.advance(5000);
+  assert.deepEqual(r.seen, [TOKEN]);
+});
+
+test("a helper from before address_known: repeated refusals with health answering are read as the address", async (t) => {
+  const r = rig(t, { mode: "refusing", known: undefined });
+  await r.start();
+  await r.advance(9000);
+  assert.deepEqual(r.chips(), []);
+  await r.advance(5000);
+  assert.deepEqual(r.seen, [ADDRESS]);
+});
+
+// ---------------------------------------------------------------------------
+// A content policy, and chips left over from another page load
+// ---------------------------------------------------------------------------
+
+test("a blocked connection is named at once, alone, with everything an agent needs", async (t) => {
+  const r = rig(t, { mode: "down" });
+  await r.start();
+  await r.advance(1500);
+  r.doc.fire("securitypolicyviolation", { effectiveDirective: "connect-src", blockedURI: HELPER });
+  await r.advance(30000);
+  assert.deepEqual(r.seen, ["CSP_REFUSED"], "never the outage chip as well, and never a running count");
+  for (const part of [PAGE + "/plan", "connect-src", HELPER, REVIEW]) assert.ok(r.detail().includes(part), part);
+});
+
+test("a chip about a connection is about this page load: one left in storage is not shown again", async (t) => {
+  const backing = memoryStorage();
+  const old = overlay.createRail({
+    document: null,
+    store: storeModule.createStore({ locks: null, backing }),
+    reviewId: REVIEW
+  });
+  for (const code of [DOWN, ADDRESS, TOKEN, "CSP_REFUSED", "SECOND_WINDOW_REFUSED", "COPY_FAILED"]) {
+    old.failures.add(failuresModule.failure(code, "old"));
+  }
+  const r = rig(t, { backing });
+  assert.deepEqual(r.chips(), ["COPY_FAILED"], "a failure that happened is kept until dismissed");
+  await r.start();
+  await r.advance(5000);
+  assert.deepEqual(r.chips(), ["COPY_FAILED"]);
+});
+
+test("the rail being rebuilt inside one page keeps the chip that is standing", async (t) => {
+  const r = rig(t, { mode: "down" });
+  await r.start();
+  await r.advance(14000);
+  assert.deepEqual(r.chips(), [DOWN]);
+  r.rail.unmount();
+  r.rail.mount();
+  await r.advance(3000);
+  assert.deepEqual(r.chips(), [DOWN]);
+});

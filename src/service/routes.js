@@ -488,7 +488,10 @@ var HANDLERS = {
       takeover: body.takeover === true,
       // Nobody is looking at this window, so its heartbeat is about to slow
       // down. A boolean and nothing else; the registry owns what it buys.
-      quiet: body.quiet === true
+      quiet: body.quiet === true,
+      // The page's own tag, so a page whose grant was lost in a stall is given
+      // that grant again rather than refused by it. The registry checks it.
+      claim_nonce: typeof body.claim_nonce === "string" ? body.claim_nonce : undefined
     });
     return {
       status: outcome.granted ? 200 : protocol.statusFor("PROTO_SECOND_WINDOW"),

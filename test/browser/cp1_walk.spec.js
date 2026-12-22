@@ -223,7 +223,7 @@ test.describe("CP1: the four branches as one library", () => {
       expect(whileDown.pending, "and its backlog is queued in browser storage").toBeGreaterThan(0);
 
       await pollPage(page, () => window.__laheCp1.status() === "kept_locally", undefined, {
-        timeoutMs: 20000,
+        timeoutMs: 30000,
         message: "the status line to say the typing is kept in this browser"
       });
 

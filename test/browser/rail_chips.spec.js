@@ -41,8 +41,8 @@ test.describe("failure chips", () => {
   test("a chip survives a remount, a navigation and a repaint, and stays gone once dismissed", async ({ page }) => {
     await page.goto(railUrl(pages));
 
-    const added = await page.evaluate(() => window.__laheRail.addChip("HELPER_UNREACHABLE"));
-    expect(added).toBe("HELPER_UNREACHABLE");
+    const added = await page.evaluate(() => window.__laheRail.addChip("COPY_FAILED"));
+    expect(added).toBe("COPY_FAILED");
     expect(await page.evaluate(() => window.__laheRail.chips())).toHaveLength(1);
 
     // A remount: the rail's own root is thrown away and rebuilt, which is what
@@ -51,7 +51,7 @@ test.describe("failure chips", () => {
     expect(
       await page.evaluate(() => window.__laheRail.chips().map((chip) => chip.code)),
       "the chip survives the rail being rebuilt"
-    ).toEqual(["HELPER_UNREACHABLE"]);
+    ).toEqual(["COPY_FAILED"]);
 
     // A replay pass, standing in as twenty repaints of the page underneath.
     await forceRepaints(page, 3, { target: '[data-repaint-target="live"]' });
@@ -62,14 +62,13 @@ test.describe("failure chips", () => {
     expect(
       await page.evaluate(() => window.__laheRail.chips().map((chip) => chip.code)),
       "and it survives the page being navigated"
-    ).toEqual(["HELPER_UNREACHABLE"]);
+    ).toEqual(["COPY_FAILED"]);
 
-    await page.evaluate(() => window.__laheRail.dismissChip("HELPER_UNREACHABLE"));
+    await page.evaluate(() => window.__laheRail.dismissChip("COPY_FAILED"));
     expect(await page.evaluate(() => window.__laheRail.chips())).toHaveLength(0);
 
-    // The same failure happens again, which is the ordinary case: a helper that
-    // is down stays down and every poll fails.
-    await page.evaluate(() => window.__laheRail.addChip("HELPER_UNREACHABLE"));
+    // The same failure happens again.
+    await page.evaluate(() => window.__laheRail.addChip("COPY_FAILED"));
     expect(
       await page.evaluate(() => window.__laheRail.chips()),
       "a dismissed code does not come back on the next failure"
@@ -98,6 +97,51 @@ test.describe("failure chips", () => {
     const chips = await page.evaluate(() => window.__laheRail.chips());
     expect(chips).toHaveLength(1);
     expect(chips[0].count).toBe(3);
+  });
+
+  // A standing chip says how things are now. One left in storage by an earlier
+  // load used to greet the reviewer on a page that was working.
+  test("a connection chip survives a remount, and is not brought back by the next page load", async ({ page }) => {
+    await page.goto(railUrl(pages));
+    await page.evaluate(() => window.__laheRail.addChip("SYNC_ORIGIN_NOT_ALLOWED", "Register the origin."));
+    await page.evaluate(() => window.__laheRail.remount());
+    expect(await page.evaluate(() => window.__laheRail.chips().map((chip) => chip.code))).toEqual([
+      "SYNC_ORIGIN_NOT_ALLOWED"
+    ]);
+    await page.goto(railUrl(pages));
+    expect(await page.evaluate(() => window.__laheRail.chips())).toEqual([]);
+  });
+
+  test("a connection chip shows its sentence, and Details holds the rest until it is clicked", async ({ page }) => {
+    await page.goto(railUrl(pages));
+    const LINE = "Register the origin http://127.0.0.1:8000 for review review-1.";
+    await page.evaluate((line) => {
+      window.__copied = null;
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: (text) => { window.__copied = text; return Promise.resolve(); } }
+      });
+      window.__laheRail.addChip("SYNC_ORIGIN_NOT_ALLOWED", line);
+      window.__laheRail.addChip("COPY_FAILED", "the clipboard refused");
+    }, LINE);
+    const read = () => page.evaluate(() => window.__laheRail.chipControls());
+
+    const [address, copy] = await read();
+    expect(address.shown).toBe(
+      "Lahe doesn't know this page's address, so nothing can be sent from here yet. Your work is kept in this browser."
+    );
+    expect(address.details.open, "closed until asked for").toBe(false);
+    expect(copy.details, "a chip about anything else keeps its lines on show").toBe(null);
+    expect(copy.shown).toContain("the clipboard refused");
+
+    const at = address.details.rect;
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await expect.poll(async () => (await read())[0].details.open, { message: "a click opens it" }).toBe(true);
+    expect((await read())[0].details.text).toContain(LINE);
+
+    // Any other chip coming or going rebuilds the list.
+    await page.evaluate(() => window.__laheRail.dismissChip("COPY_FAILED"));
+    expect((await read())[0].details.open, "and it stays open when the list is rebuilt").toBe(true);
   });
 
   // Copy-for-your-agent went on EVERY chip that had a detail, which put it on

@@ -148,10 +148,15 @@ test.describe("a second window is refused with a reason", () => {
       await contexts.second.page.evaluate(() => window.__laheRail.remount());
       const afterRemount = await contexts.second.page.evaluate(() => ({
         refusalShown: window.__laheRail.refusalShown(),
+        words: window.__laheRail.refusalWords(),
         collapsed: window.__laheRail.isCollapsed()
       }));
       expect(afterRemount.refusalShown, "the refusal panel is back after a remount").toBe(true);
       expect(afterRemount.collapsed, "and still expanded").toBe(false);
+      expect(afterRemount.words.title).toBe("This review is open in another window, so this one is read-only.");
+      expect(afterRemount.words.reason, "which window it is waits behind Details").toBe("");
+      expect(afterRemount.words.details.open).toBe(false);
+      expect(afterRemount.words.details.text).toContain("already open in another window");
 
       // Positive control again, on the window that was there first.
       const opened = await contexts.first.page.evaluate(() => window.__laheRail.openCard());

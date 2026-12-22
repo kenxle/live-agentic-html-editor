@@ -153,7 +153,7 @@ test.describe("R10: the work survives a helper that is not running", () => {
 
       // --- and it says the true thing about the helper -------------------------
       await pollPage(page, () => window.__lahe.status() === "kept_locally", undefined, {
-        timeoutMs: 20000,
+        timeoutMs: 30000,
         message: "the status line to say the work is kept in this browser"
       });
       const chips = await page.evaluate(() => window.__lahe.failures().map((chip) => chip.code));

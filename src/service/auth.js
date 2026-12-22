@@ -130,6 +130,17 @@ function createAuth(options) {
     return refused(req, result);
   }
 
+  /**
+   * Would the origin check pass for a page at this origin, on this review?
+   * What health tells a page about its own address (address_known), by the
+   * same two rules check() applies. A review nobody registered, and one whose
+   * list does not hold the origin, answer the same.
+   */
+  function addressKnown(review, origin) {
+    if (protocol.originRegistered(reviews.config(), review, origin)) return true;
+    return typeof opts.siteOriginAllowed === "function" && opts.siteOriginAllowed(review, origin) === true;
+  }
+
   function refused(req, result) {
     // THE NAMED REFUSAL. protocol.checkRequest builds the sentence, because the
     // check names belong to the wire and not to the helper; this adds who asked.
@@ -193,7 +204,7 @@ function createAuth(options) {
     return { ok: false, check: null, code: code, status: protocol.statusFor(code), log: null };
   }
 
-  return { check: check, refuse: refuse };
+  return { check: check, addressKnown: addressKnown, refuse: refuse };
 }
 
 // ---------------------------------------------------------------------------

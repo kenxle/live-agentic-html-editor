@@ -10,7 +10,7 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 ## Attention needed
 
-Three answers from Ken. None of them holds up the rewrite. The first also releases the fix that lets pages use slow answers, because it is built on the new messages.
+Nothing needs an answer now. Ken answered all three questions on 2026-12-22. The first two merge together in one pull request, right after the shared core's fixes. The third is a change in another project, and its agent has been told.
 
 ### The new messages in the beige box
 
@@ -18,7 +18,7 @@ Each message is now one or two plain sentences, with the technical part folded u
 
 <div class="choice" data-choice="page-messages">
   <p class="choice-q">Merge the new messages?</p>
-  <button type="button" value="merge" data-recommended>Merge them</button>
+  <button type="button" value="merge" data-recommended data-chosen>Merge them</button>
   <button type="button" value="hold">Hold, I have changes</button>
 </div>
 
@@ -28,7 +28,7 @@ If a page's first request to open a review times out, but Lahe grants it a momen
 
 <div class="choice" data-choice="lost-first-claim">
   <p class="choice-q">Ship the fix for the false "another window" message?</p>
-  <button type="button" value="ship" data-recommended>Ship it</button>
+  <button type="button" value="ship" data-recommended data-chosen>Ship it</button>
   <button type="button" value="hold">Hold</button>
 </div>
 
@@ -38,12 +38,13 @@ About 5,700 of the 7,200 reviews on your Mac are run reports made automatically 
 
 <div class="choice" data-choice="run-report-pages">
   <p class="choice-q">When should a run report get a Lahe page?</p>
-  <button type="button" value="on-open" data-recommended>When someone opens it</button>
+  <button type="button" value="on-open" data-recommended data-chosen>When someone opens it</button>
   <button type="button" value="every-run">Every run, as now</button>
 </div>
 
 ## Carried into later slices
 
+- **SV4:** a document drawn plain because pandoc was too slow three times is drawn again once its half hour is up. Today the page keeps the plain copy until the file changes or the helper restarts.
 - **The server chain, from PR #114:** `aliasMap` resolves no path on its second call, and a second Library sweep reads no unchanged session or meta file.
 - **The CLI slice, from PR #115:** a failed request never makes a command stop the helper. See [the false alarms spec](../20261222.01_false_alarms/01_spec_false_alarms.md).
 - **The server chain, from `fix/slow-render` and `fix/monitor-cost`** (merged): a render never blocks other requests, and a quiet monitor poll does not grow with the number of reviews.

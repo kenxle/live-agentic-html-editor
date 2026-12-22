@@ -818,6 +818,10 @@ async function serve(options) {
       // /health answers any page, and a permanent random value every website
       // can read is a tracking ID (security review S1).
       if (origin === undefined) outcome.body.state_id = stateId;
+      // A page that names its review is told whether its own address is good
+      // for it. The browser hides every refusal from a page, so this is the
+      // one place it can find out (sync.js, "What a failed request means").
+      else if (reviewId) outcome.body[protocol.HEALTH_FIELD.ADDRESS_KNOWN] = auth.addressKnown(reviewId, origin);
     }
 
     if (outcome && outcome.raw) {
