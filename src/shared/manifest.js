@@ -334,7 +334,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/review_files.js", owner: "1A", why: "every review's meta.json, read once and kept, with how a change by another process is seen" },
   { path: "src/service/real_paths.js", owner: "stable-addresses", why: "where a recorded path leads, remembered, so a page load does not resolve every review's paths" },
   { path: "src/service/page_routes.js", owner: "stable-addresses", why: "serve a site's pages from the helper: path safety, the page rule, injection, Markdown, mounts, unknown and gone pages" },
-  { path: "src/service/self_stop.js", owner: "1A", why: "the helper stops itself after a deferred last close once nothing needs it, or when its state dir is gone" },
   { path: "src/service/addresses.js", owner: "stable-addresses lahe-names", why: "proves the port 80 forward and .lahe before either is used: the printed port and whether .lahe Hosts answer" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/service/markdown.js", owner: "1A", why: "deterministic Markdown review artifacts" },
@@ -433,6 +432,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/service/self_stop.js",
+    owner: "TypeScript SV2",
+    why: "forwards to the state-id and self-stop modules of src/server/system/"
+  },
   {
     path: "src/service/review_writer.js",
     owner: "TypeScript SV2",
