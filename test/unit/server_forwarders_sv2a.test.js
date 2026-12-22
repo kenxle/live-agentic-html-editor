@@ -12,7 +12,11 @@ const FORWARDERS = {
   ],
   "../../src/service/wake_feed.js": ["../../src/server/sessions/wake-feed.ts"],
   "../../src/service/review_writer.js": ["../../src/server/store/review-writer.ts"],
-  "../../src/service/self_stop.js": ["../../src/server/system/state-id.ts", "../../src/server/system/self-stop.ts"]
+  "../../src/service/self_stop.js": ["../../src/server/system/state-id.ts", "../../src/server/system/self-stop.ts"],
+  "../../src/service/static_servers.js": [
+    "../../src/server/sites/static-servers.ts",
+    "../../src/server/sites/folder-pages.ts"
+  ]
 };
 
 for (const [old, modules] of Object.entries(FORWARDERS)) {
