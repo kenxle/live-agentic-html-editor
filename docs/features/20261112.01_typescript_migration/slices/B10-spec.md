@@ -1123,3 +1123,12 @@ Each has a recommendation, and the spec is written as if it were accepted.
 - The signatures, under the repository's compiler settings and lint.
 
 **Only read.** D9; what the rail does with a card whose words are not saved yet; the second spec list in section 8; Firefox and WebKit. Times come from one idle Linux machine. No box, pill or gesture module was built.
+
+## 13. The orchestrator's decisions
+
+These win over anything above that says otherwise.
+
+1. **All five open questions are settled as recommended,** and so are the thirteen differences. Question 3 (comments opened and left empty) is a board row. Question 4 (`mint` on a big page) is a small slice after B5b.
+2. **B10a starts now** and merges as soon as it is green, before B5b and B6. B10b starts from its merge.
+3. **The pictures of D6** go in `docs/features/20261112.01_typescript_migration/shots/` as `b10a-*.png`: the note box before and after Escape, light and dark, from a made-up test page.
+4. **W7 and `closeAll` with a full storage were never tried in a browser.** `comment_words_kept` covers both: a refused key and then a save that lands, and Present mode while storage refuses.
