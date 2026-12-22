@@ -29,8 +29,8 @@ calling a task long, and where typing starts to feel behind.
 ## The helper
 
 The helper answers every open page, the menu bar and every agent from one
-process. While it runs one long task, every rail waits on it, and after two
-seconds the rail says the helper is not reachable. So the same budget holds
+process. While it runs one long task, every rail waits on it, requests time out
+after two seconds, and after ten the rail says Lahe isn't answering. So the same budget holds
 there: **no task of 50 ms or more**, at the size of a long-used state folder,
 which is thousands of reviews and hundreds of agent sessions (5,047 reviews and
 624 sessions on Ken's Mac in December 2026).

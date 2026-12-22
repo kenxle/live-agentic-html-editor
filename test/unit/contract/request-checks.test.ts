@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CHECK, CHECKS, checkRequest } from "../../../src/contract/request-checks.ts";
+import { CHECK, CHECKS, checkRequest, originRegistered } from "../../../src/contract/request-checks.ts";
 import type { CheckCode, CheckName, CheckResult, RequestHeaders, ReviewAuthConfig } from "../../../src/contract/request-checks.ts";
 import { ROUTES } from "../../../src/contract/routes.ts";
 import type { ReviewRouteName } from "../../../src/contract/routes.ts";
@@ -231,6 +231,17 @@ test("the origin is read from the header, never from the request's body", () => 
   assert.deepEqual(forged, refused("events.append", "origin", "PROTO_FORBIDDEN_ORIGIN", "https://attacker.example"));
   const absent = callUntyped(checkRequest, { routeName: "events.append", review: "rev_a", origin: "http://localhost:3000", headers: headers({ origin: undefined }) }, CONFIG);
   assert.deepEqual(absent, refused("events.append", "origin", "PROTO_FORBIDDEN_ORIGIN", "null"));
+});
+
+test("an origin is registered only for the review that lists it, exactly as spelled", () => {
+  assert.equal(originRegistered(CONFIG, "rev_a", "http://localhost:3000"), true);
+  assert.equal(originRegistered(CONFIG, "rev_f", "null"), true);
+  assert.equal(originRegistered(CONFIG, "rev_a", "http://localhost:3001"), false);
+  assert.equal(originRegistered(CONFIG, "rev_none", "http://localhost:3000"), false);
+  for (const review of ["rev_missing", "constructor", "__proto__", null, 7]) {
+    assert.equal(originRegistered(CONFIG, review, "http://localhost:3000"), false, String(review));
+  }
+  assert.equal(originRegistered(null, "rev_a", "http://localhost:3000"), false);
 });
 
 test("header names match in any letter case", () => {

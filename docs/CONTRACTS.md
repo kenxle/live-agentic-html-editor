@@ -912,6 +912,13 @@ is the time of the last authenticated `catalog.list` (the Library page's poll), 
 only, and `lahe session close` reads it to decide whether the Library keeps the helper up. It is a time,
 never the Library token.
 
+Asked with `?review=<id>` by a page (a request with an `Origin` header), `health` also answers
+`address_known`: whether that origin is good for that review, by the same rule the origin check applies.
+It is true or false. An unknown review and an unknown address both answer false, so another website
+learns nothing beyond its own address being refused. With no `Origin` or no review the field is left
+out. `SERVICE_CONTRACT` did not move for it: the page reads a missing field as "this helper does not
+say" and goes on.
+
 `library.get` is the built library, served as `application/javascript`, read from `dist/` once at serve
 start (a missing build is a loud startup failure, never a 404 a reviewer meets). It needs no credential
 because it carries no review data and no token: it is the same public bytes as the file in the repo.
@@ -1052,10 +1059,25 @@ it, and `lahe install` warns when the computer has more than one interactive use
 Serve that same page over http and the browser sends the server's origin, which no review registered,
 so every request is refused. The refusal is invisible to `fetch`: every route carries the custom header
 D11 requires, so the browser preflights, and a refused preflight surfaces as a plain network error with
-no status. So after a network-level failure the library asks `health`, which is unauthenticated and
-therefore unpreflighted: if health answers, the helper is up and the ORIGIN is what is being refused,
-and the chip says so and names this page's origin (`sync.decideFailureCode`). `add` also warns before
-it happens, whenever a static file registers `"null"` alone.
+no status. So after a failed request the library asks `health` about its review. Health is
+unauthenticated and so never preflighted, and its `address_known` says whether the origin is the
+problem. A failed request beside a healthy `health` proves nothing by itself: a stalled helper looks
+the same. `add` also warns before it happens, whenever a static file registers `"null"` alone.
+
+**When a failed request becomes a message** (`src/layer/sync.js`, "What a failed request means"). Until
+one of these holds, the chips, the status line and the dot stay as they were:
+
+| What the page has seen | Chip |
+| --- | --- |
+| `address_known: false`, still false 5 seconds later (the helper looks on disk for a review at most every 3 seconds) | `SYNC_ORIGIN_NOT_ALLOWED` |
+| Nothing accepted for 10 seconds (`OUTAGE_GRACE_MS`), and the helper is silent or requests time out | `HELPER_UNREACHABLE` |
+| Nothing accepted for 10 seconds, the helper is up, knows the address, and turns requests away at once | `SYNC_UNAUTHORIZED` |
+| The same, from a helper too old to send `address_known` | `SYNC_ORIGIN_NOT_ALLOWED` |
+| The browser reports a content policy violation | `CSP_REFUSED`, at once |
+
+One of these chips shows at a time. The next request the helper accepts clears it, and sends at once
+whatever was typed meanwhile. A page that is visible without focus polls every 30 seconds, so its chip
+can take that long to clear.
 
 ### The summary routes and the signed-request wire (menu bar)
 
@@ -1915,6 +1937,11 @@ this chip, before anything is posted. `RUN_EVENT_REFUSED` is kept in browser sto
 **`CSP_REFUSED` and `HELPER_UNREACHABLE` are two codes on purpose.** They look identical to a `fetch`
 and they need opposite fixes: one is "start the helper", the other is "this page's own policy refuses
 the connection".
+
+**The connection codes are folded.** `HELPER_UNREACHABLE`, `SYNC_ORIGIN_NOT_ALLOWED`,
+`SYNC_UNAUTHORIZED`, `CSP_REFUSED` and `SECOND_WINDOW_REFUSED` show one or two plain sentences, and
+their remedy and detail wait behind "Details" (`failures.isFolded`). They are standing codes, so the
+rail does not bring them back from browser storage on the next page load (`failures.isStanding`).
 
 A few old spellings survive as **aliases** (`failures.ALIASES`) because files other tasks own still
 type them; each resolves to its canonical code and keeps its own spelling in the failure it returns.
