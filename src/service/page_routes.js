@@ -34,6 +34,8 @@ var scriptLine = require("../shared/script_line.js");
 var stateDir = require("./state_dir.js");
 var markdown = require("./markdown.js");
 var markdownLinks = require("./markdown_links.js");
+var realPaths = require("./real_paths.js");
+var reviewFiles = require("./review_files.js");
 var siteIndex = require("./site_index.js");
 var styles = require("./styles.js");
 var tabIcon = require("./tab_icon.js");
@@ -252,9 +254,45 @@ function recordsFile(files, filePaths, realFile) {
     if (filePaths.indexOf(file) !== -1) return true;
     // A target is recorded with path.resolve, never a realpath, so a symlinked
     // folder (the macOS temp dir) spells it differently. Only same-named files
-    // are resolved, so the cost stays one realpath per likely match.
-    return !!realFile && path.basename(file) === base && realOrNull(file) === realFile;
+    // are resolved, and only one that likely leads there asks the disk.
+    return !!realFile && path.basename(file) === base && mayBe(file, realFile) && realOrNull(file) === realFile;
   });
+}
+
+/**
+ * Could a recorded path name `real`? No disk: real_paths.js remembers where
+ * each path leads. A yes is checked on disk by the caller.
+ */
+function mayBe(file, real) {
+  if (typeof file !== "string" || !file) return false;
+  var resolved = path.resolve(file);
+  return resolved === real || realPaths.likely(resolved) === real;
+}
+
+/** Does a recorded path name the file `real`, by its real path, or as spelled when it is gone? */
+function isFile(file, real) {
+  return mayBe(file, real) && (realOrNull(file) || path.resolve(file)) === real;
+}
+
+/**
+ * Could this review be served out of a folder that passes `test`? The folders
+ * servedRootsOf can name: a source's own folder, a target, or a target's own
+ * folder. No disk; a yes is checked with servedRootsOf.
+ */
+function mayServeFrom(meta, test) {
+  var sources = markdownSourcesOf(meta);
+  if (sources.length) {
+    return sources.some(function (one) { return test(realPaths.likely(path.dirname(path.resolve(one)))); });
+  }
+  return targetsOf(meta).some(function (one) {
+    if (typeof one !== "string" || !one) return false;
+    var resolved = path.resolve(one);
+    return test(realPaths.likely(resolved)) || test(realPaths.likely(path.dirname(resolved)));
+  });
+}
+
+function servesFrom(meta, root) {
+  return mayServeFrom(meta, function (folder) { return folder === root; }) && servedRootsOf(meta).indexOf(root) !== -1;
 }
 
 /** The folder a review's pages are served out of, as a real path, or null. */
@@ -267,42 +305,6 @@ function servedRootsOf(meta) {
     var from = servedFrom(target);
     return from ? realOrNull(from) : null;
   }).filter(Boolean);
-}
-
-// Parsed meta.json files, per state folder, by review id, with the file's
-// time and size when it was read. A page load stats each file and reads only
-// one that changed. Not the helper's in-memory reviews: `lahe add` writes
-// meta.json from its own process (a reused review gains a page there), so the
-// helper's copy can be behind, and the file is the answer.
-var metaCache = new Map();
-
-function readReviews(dir) {
-  var root;
-  try { root = stateDir.reviewsRoot(dir); } catch (err) { return []; }
-  var entries;
-  try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch (err) { return []; }
-  var key = dirKey(dir);
-  var before = metaCache.get(key) || new Map();
-  var kept = new Map();
-  var out = [];
-  entries.forEach(function (entry) {
-    if (!entry.isDirectory() || !protocol.isSafeId(entry.name)) return;
-    var file = stateDir.metaPath(dir, entry.name);
-    var stat;
-    try { stat = fs.statSync(file); } catch (err) { return; }
-    var held = before.get(entry.name);
-    var meta;
-    if (held && held.mtimeMs === stat.mtimeMs && held.size === stat.size && held.ino === stat.ino) {
-      meta = held.meta;
-    } else {
-      meta = readJson(file);
-    }
-    kept.set(entry.name, { mtimeMs: stat.mtimeMs, size: stat.size, ino: stat.ino, meta: meta });
-    if (!meta || typeof meta.token !== "string") return;
-    out.push({ id: entry.name, meta: meta });
-  });
-  metaCache.set(key, kept);
-  return out;
 }
 
 /**
@@ -344,7 +346,7 @@ function pickReview(dir, site, request) {
     registry = activeFor(dir) || registryEntry(dir);
     moves = underATwin(registry, realFile);
   }
-  readReviews(dir).forEach(function (entry) {
+  reviewFiles.read(dir).forEach(function (entry) {
     var meta = entry.meta;
     // A retired review answers on no page.
     if (typeof meta.retired_at === "string") return;
@@ -366,7 +368,7 @@ function pickReview(dir, site, request) {
       return;
     }
     if (only) return;
-    if (!request.mounted && site.mode === "folder" && servedRootsOf(meta).indexOf(site.root) !== -1) {
+    if (!request.mounted && site.mode === "folder" && servesFrom(meta, site.root)) {
       if (newer(candidate, backing)) backing = candidate;
       return;
     }
@@ -438,7 +440,8 @@ function reviewAnswersOnSite(site, review, movesFn) {
     return site.mode === "page-only" ? real === root : within(real, root);
   }
   var recordedHere = files.some(function (file) {
-    return here(realOrNull(file) || path.resolve(file));
+    var resolved = path.resolve(file);
+    return (here(resolved) || here(realPaths.likely(resolved))) && here(realOrNull(file) || resolved);
   });
   if (recordedHere) return true;
   // A recorded file whose worktree is gone answers at its main copy (spec
@@ -451,7 +454,7 @@ function reviewAnswersOnSite(site, review, movesFn) {
     })) return true;
   }
   if (site.mode !== "folder" || review.only_recorded_pages === true) return false;
-  if (servedRootsOf(review).indexOf(root) !== -1) return true;
+  if (servesFrom(review, root)) return true;
   var linked = site.linked_files || {};
   return Object.keys(linked).some(function (file) {
     return Array.isArray(linked[file]) && linked[file].indexOf(review.id) !== -1;
@@ -1136,7 +1139,8 @@ function namesPath(one, file) {
   if (typeof one !== "string" || !one) return false;
   var resolved = path.resolve(one);
   if (resolved === file) return true;
-  if (path.basename(resolved) !== path.basename(file)) return false;
+  var base = path.basename(resolved);
+  if (base !== path.basename(file) || path.join(realPaths.likely(path.dirname(resolved)), base) !== file) return false;
   var folder = realOrNull(path.dirname(resolved));
   return !!folder && path.join(folder, path.basename(resolved)) === file;
 }
@@ -1276,7 +1280,7 @@ function pairsInto(entry, review, target) {
   return [targetsOf(review), sourceOrderOf(review)].some(function (list) {
     var at = -1;
     list.some(function (one, i) {
-      if ((realOrNull(one) || path.resolve(one)) !== target) return false;
+      if (!isFile(one, target)) return false;
       at = i;
       return true;
     });
@@ -1415,9 +1419,7 @@ function tierOneOf(dir, entry, target, metas) {
   var movedIds = [];
   var list = [];
   metas.forEach(function (each) {
-    var isDirect = recordedFiles(each.meta).some(function (one) {
-      return (realOrNull(one) || path.resolve(one)) === target;
-    });
+    var isDirect = recordedFiles(each.meta).some(function (one) { return isFile(one, target); });
     var isMoved = moves && recordedThroughMove(entry, each.meta, target);
     if (!isDirect && !isMoved) return;
     if (isDirect) direct.push(each.id);
@@ -1449,9 +1451,7 @@ function hasTierOne(entry, target, metas) {
   var moves = null;
   for (var i = 0; i < metas.length; i += 1) {
     var meta = metas[i].meta;
-    var direct = recordedFiles(meta).some(function (one) {
-      return (realOrNull(one) || path.resolve(one)) === target;
-    });
+    var direct = recordedFiles(meta).some(function (one) { return isFile(one, target); });
     if (direct) return true;
     if (moves === null) moves = underATwin(entry, target);
     if (moves && recordedThroughMove(entry, meta, target)) return true;
@@ -1480,7 +1480,7 @@ function hasTierOne(entry, target, metas) {
 function holderOfFile(dir, file) {
   var target = realOrNull(file) || path.resolve(file);
   var entry = registryEntry(dir);
-  var metas = readReviews(dir).filter(function (each) { return typeof each.meta.retired_at !== "string"; });
+  var metas = reviewFiles.read(dir).filter(function (each) { return typeof each.meta.retired_at !== "string"; });
   // The same rule as tier 1 (newer): newest wins and the id breaks a tie, so
   // two reviews stamped in one millisecond do not go to whichever the folder
   // listing names first, which differs by OS (LAHE-holder-tie-same-millisecond).
@@ -1498,7 +1498,8 @@ function holderOfFile(dir, file) {
   function asReview(each) { return Object.assign({ id: each.id }, each.meta); }
   var tier2 = metas.filter(function (each) {
     if (each.meta.only_recorded_pages === true) return false;
-    var holds = servedRootsOf(each.meta).some(function (root) { return within(target, root) && target !== root; });
+    function above(root) { return within(target, root) && target !== root; }
+    var holds = mayServeFrom(each.meta, above) && servedRootsOf(each.meta).some(above);
     return holds && holdsRecordOn(dir, entry, asReview(each), target);
   });
   if (tier2.length) return newestOf(tier2, 2);
@@ -1844,7 +1845,7 @@ function pageRecords(dir, review, origin, pagePath, items) {
   var store = null;
   var others = [];
   function movesAsked() { return entry; }
-  readReviews(dir).forEach(function (each) {
+  reviewFiles.read(dir).forEach(function (each) {
     if (each.id === review.id || typeof each.meta.retired_at === "string") return;
     var other = Object.assign({ id: each.id }, each.meta);
     if (!reviewAnswersOnSite(site, other, movesAsked) && linking[each.id] !== true) return;
@@ -2303,7 +2304,7 @@ function createPageRoutes(options) {
    * it out of a worktree counts too (spec 20261015.01 R6).
    */
   function ownReviewOf(real) {
-    var metas = readReviews(dir).filter(function (each) { return typeof each.meta.retired_at !== "string"; });
+    var metas = reviewFiles.read(dir).filter(function (each) { return typeof each.meta.retired_at !== "string"; });
     return hasTierOne(activeFor(dir) || registryEntry(dir), real, metas);
   }
 
@@ -2341,12 +2342,7 @@ function createPageRoutes(options) {
    * file, or it holds a committed record made at this very address.
    */
   function holdsGoneFile(match, gone, ctx) {
-    var meta = null;
-    readReviews(dir).some(function (each) {
-      if (each.id !== match.review) return false;
-      meta = each.meta;
-      return true;
-    });
+    var meta = reviewFiles.metaOf(dir, match.review);
     if (!meta) return false;
     if (recordedFiles(meta).some(function (one) { return path.resolve(one) === gone; })) return true;
     var registry = activeFor(dir) || registryEntry(dir);
@@ -2359,13 +2355,8 @@ function createPageRoutes(options) {
 
   /** A review's title for a note: its name, else the file's name. Page text, escaped by the caller. */
   function titleOfReview(reviewId, file) {
-    var title = null;
-    readReviews(dir).some(function (each) {
-      if (each.id !== reviewId) return false;
-      title = typeof each.meta.name === "string" && each.meta.name ? each.meta.name : null;
-      return true;
-    });
-    return title || path.basename(file);
+    var meta = reviewFiles.metaOf(dir, reviewId);
+    return meta && typeof meta.name === "string" && meta.name ? meta.name : path.basename(file);
   }
 
   function redirectTo(res, location) {
@@ -2403,7 +2394,7 @@ function createPageRoutes(options) {
   function pairedAddressOf(gone) {
     var entry = activeFor(dir) || registryEntry(dir);
     var found = null;
-    readReviews(dir).some(function (each) {
+    reviewFiles.read(dir).some(function (each) {
       if (typeof each.meta.retired_at === "string") return false;
       var paired = pairOf(entry, Object.assign({ id: each.id }, each.meta), gone);
       if (!paired || !isPage(paired) || inStateDir(paired)) return false;

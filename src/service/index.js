@@ -45,6 +45,7 @@ var manifest = require("../shared/manifest.js");
 var stateDirModule = require("./state_dir.js");
 var logModule = require("./log.js");
 var reviewsModule = require("./reviews.js");
+var reviewFiles = require("./review_files.js");
 var authModule = require("./auth.js");
 var routes = require("./routes.js");
 var projection = require("./projection.js");
@@ -255,6 +256,7 @@ async function serve(options) {
     }
   });
   var reviews = reviewsModule.createReviews({ dir: dir, log: log });
+  reviewFiles.hold(dir);
   reviews.loadFromDisk();
 
   // STABLE ADDRESSES (docs/features/20261011.02_stable_addresses). The helper
@@ -642,11 +644,7 @@ async function serve(options) {
   /** Every origin any review has registered, for the preflight answer. */
   function anyReviewRegistered(origin) {
     if (!origin) return false;
-    if (siteOriginKnown(origin)) return true;
-    var config = reviews.config();
-    return Object.keys(config.reviews).some(function (id) {
-      return config.reviews[id].origins.indexOf(origin) !== -1;
-    });
+    return siteOriginKnown(origin) || reviews.originHeld(origin);
   }
 
   async function handle(req, res) {
@@ -1289,6 +1287,7 @@ async function serve(options) {
       selfStop.stop();
       summary.stop();
       pageRoutesModule.deactivate(dir);
+      reviewFiles.release(dir);
       closing = Promise.all([closeListeners(), addresses ? addresses.close() : null]).then(function () {});
       return closing;
     },

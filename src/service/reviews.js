@@ -60,6 +60,7 @@ var stateDir = require("./state_dir.js");
 var healModule = require("./heal.js");
 var rebuildModule = require("./rebuild.js");
 var pageRoutesModule = require("./page_routes.js");
+var reviewFiles = require("./review_files.js");
 var reviewFormatModule = require("../shared/review_format.js");
 
 // The built layer the healer copies beside a healed page.
@@ -241,6 +242,7 @@ function createReviews(options) {
   function persist(review) {
     stateDir.ensureReviewDir(dir, review.id);
     stateDir.writeAtomic(metaFor(review.id), JSON.stringify(review, null, 2) + "\n");
+    reviewFiles.wrote(dir, review.id);
     return review;
   }
 
@@ -1203,17 +1205,23 @@ function createReviews(options) {
   }
 
   /**
-   * The config protocol.checkRequest reads.
+   * The config protocol.checkRequest reads, holding the one review a request
+   * names: a copy of every review's origins for each request grew with the
+   * machine's reviews.
    *
    * One shape, built here, so the check block never grows a second idea of what
    * a registered review looks like.
    */
-  function config() {
+  function configOf(reviewId) {
+    var review = get(reviewId);
     var out = { reviews: {} };
-    Object.keys(reviews).forEach(function (id) {
-      out.reviews[id] = { token: reviews[id].token, origins: reviews[id].origins.slice() };
-    });
+    if (review) out.reviews[reviewId] = { token: review.token, origins: review.origins.slice() };
     return out;
+  }
+
+  /** Has any review registered this origin? */
+  function originHeld(origin) {
+    return Object.keys(reviews).some(function (id) { return reviews[id].origins.indexOf(origin) !== -1; });
   }
 
   /**
@@ -1722,7 +1730,8 @@ function createReviews(options) {
     targetMtime: targetMtime,
     sourcePath: sourcePath,
     lastHealAt: lastHealAt,
-    config: config,
+    configOf: configOf,
+    originHeld: originHeld,
     writeReadyFile: writeReadyFile,
     claimWindow: claimWindow,
     releaseWindow: releaseWindow,

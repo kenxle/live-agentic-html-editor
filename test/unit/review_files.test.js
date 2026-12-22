@@ -1,0 +1,149 @@
+/*
+ * read-when: Changing how the helper reads every review's meta.json, or how a recorded path is compared with a page's file, or when its tests fail.
+ */
+
+// A page load used to look at every review's meta.json and resolve every
+// recorded path. Now the helper keeps both. These tests hold it to two things:
+// a load's file system calls do not grow with the reviews or the sites on the
+// machine, and a change made by anyone who writes a meta.json is seen on the
+// very next load.
+
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const { sitesWorld, writeFile, getPage, raw, siteHost } = require("../helpers/sites_world.js");
+const childProcess = require("node:child_process");
+const protocol = require("../../src/shared/protocol.js");
+const reviewFiles = require("../../src/service/review_files.js");
+const agentSessions = require("../../src/service/agent_sessions.js");
+const siteIndex = require("../../src/service/site_index.js");
+
+const PAGE = "<!doctype html><html><head><title>p</title></head><body><p>x</p></body></html>";
+const CALLS = ["readFileSync", "statSync", "lstatSync", "existsSync", "readdirSync", "openSync", "readSync", "readlinkSync"];
+
+/** Count every synchronous file system call while `work` runs. */
+async function calls(work) {
+  let count = 0;
+  const kept = {};
+  CALLS.forEach((name) => {
+    kept[name] = fs[name];
+    fs[name] = function () { count += 1; return kept[name].apply(fs, arguments); };
+  });
+  const native = fs.realpathSync.native;
+  fs.realpathSync.native = function () { count += 1; return native.apply(this, arguments); };
+  try {
+    await work();
+  } finally {
+    CALLS.forEach((name) => { fs[name] = kept[name]; });
+    fs.realpathSync.native = native;
+  }
+  return count;
+}
+
+const answers = (page) => (/data-lahe-review="([^"]*)"/.exec(page.text) || [])[1] || null;
+
+/** A helper over `count` reviews of files that all have one name, each on its own site. */
+async function manyWorld(t, count) {
+  const w = await sitesWorld(t);
+  const session = agentSessions.createStore({ dir: w.state }).create({ name: "t" }).id;
+  // The disk is written the way another process leaves it, before the first ask.
+  for (let i = 0; i < count; i += 1) {
+    const file = writeFile(path.join(w.home, "runs", "run-" + i), "report.html", PAGE);
+    const id = "r" + String(i).padStart(6, "0");
+    fs.mkdirSync(path.join(w.state, "reviews", id), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(path.join(w.state, "reviews", id, "meta.json"), JSON.stringify({
+      id, token: "t" + i, origins: [], target_path: file, target_paths: [file], agent_session_id: session,
+      created_at: "2026-10-01T00:00:00.000Z"
+    }));
+  }
+  return { ...w, session };
+}
+
+async function costs(t, count) {
+  const w = await manyWorld(t, count);
+  const real = (i) => fs.realpathSync(path.join(w.home, "runs", "run-" + i));
+  const bound = w.helper.sites.bind({ root: real(3), mode: "folder", entry: "report.html" });
+  const list = w.helper.sites.list();
+  for (let i = 0; i < count; i += 1) list.push({ name: "s" + i, site: { root: "/h/run-" + i, mode: "folder", mounts: {}, linked_files: {} } });
+  const index = siteIndex.createSiteIndex(list);
+  w.helper.sites.index = () => index;
+  w.helper.sites.list = () => { throw new Error("a request walked every site"); };
+  const first = await getPage(w, bound.name, "/report.html");
+  assert.equal(answers(first), "r000003");
+  // Past the settling time of the reviews folder, or each ask lists it again.
+  const older = new Date(Date.now() - 60000);
+  fs.utimesSync(path.join(w.state, "reviews"), older, older);
+  await getPage(w, bound.name, "/report.html");
+  const page = await calls(async () => {
+    assert.equal(answers(await getPage(w, bound.name, "/report.html")), "r000003");
+  });
+  const origin = "http://" + siteHost(w, bound.name);
+  const headers = { host: "127.0.0.1:" + w.helper.port, origin, "x-lahe-client": "layer", "x-lahe-token": "t3" };
+  const records = await calls(async () => {
+    const res = await raw(w.helper.port, { path: protocol.route("records.read").path + "?review=r000003&page_path=%2Freport.html", headers });
+    assert.equal(res.status, 200, res.text);
+  });
+  return { page, records };
+}
+
+test("a page load and a records read make as many file system calls with 1,500 reviews as with 100", async (t) => {
+  const few = await costs(t, 100);
+  const many = await costs(t, 1500);
+  assert.deepEqual(many, few);
+});
+
+test("a review another process writes answers on the next load, with more reviews than one ask rechecks", async (t) => {
+  const w = await manyWorld(t, reviewFiles.RECHECK * 5);
+  const folder = path.join(w.home, "docs");
+  const file = writeFile(folder, "fresh.html", PAGE);
+  const bound = w.helper.sites.bind({ root: fs.realpathSync(folder), mode: "folder", entry: "fresh.html" });
+  assert.equal(answers(await getPage(w, bound.name, "/fresh.html")), null);
+  const inAnotherProcess = (body) => {
+    childProcess.execFileSync(process.execPath, ["-e",
+      "const s=require(process.argv[1]+'/src/service/reviews.js');const l=require(process.argv[1]+'/src/service/log.js');" +
+      "const dir=process.argv[2];const r=s.createReviews({dir,log:l.createEventLog({dir})});r.loadFromDisk();r.create(JSON.parse(process.argv[3]));",
+      path.join(__dirname, "..", ".."), w.state, JSON.stringify(body)]);
+  };
+  inAnotherProcess({ id: "rmade", target_path: file, agent_session_id: w.session, origins: ["null"] });
+  assert.equal(answers(await getPage(w, bound.name, "/fresh.html")), "rmade", "a review made elsewhere");
+  const second = writeFile(folder, "second.html", PAGE);
+  inAnotherProcess({ id: "r000009", target_path: second, agent_session_id: w.session, origins: ["null"] });
+  assert.equal(answers(await getPage(w, bound.name, "/second.html")), "r000009", "a page added to an old review elsewhere");
+});
+
+test("a review recorded through a folder link follows the link to the newest run", async (t) => {
+  const w = await sitesWorld(t);
+  const runs = path.join(w.home, "runs");
+  ["one", "two"].forEach((run) => writeFile(path.join(runs, run), "report.html", PAGE));
+  const link = path.join(runs, "current");
+  fs.symlinkSync("one", link);
+  const session = agentSessions.createStore({ dir: w.state }).create({ name: "t" }).id;
+  const made = w.helper.reviews.create({ target_path: path.join(link, "report.html"), agent_session_id: session, origins: ["null"] });
+  const site = (run) => w.helper.sites.bind({ root: fs.realpathSync(path.join(runs, run)), mode: "folder", entry: "report.html" }).name;
+  const one = site("one");
+  const two = site("two");
+  assert.equal(answers(await getPage(w, one, "/report.html")), made.id);
+  assert.equal(answers(await getPage(w, two, "/report.html")), null);
+  fs.renameSync(link, path.join(runs, "previous"));
+  fs.symlinkSync("two", link);
+  assert.equal(answers(await getPage(w, two, "/report.html")), made.id, "the run the link names now");
+  assert.equal(answers(await getPage(w, one, "/report.html")), null, "and not the run it named before");
+});
+
+test("a recorded file that was missing at first answers once it is there", async (t) => {
+  const w = await sitesWorld(t);
+  const real = path.join(w.home, "real");
+  fs.mkdirSync(real);
+  fs.symlinkSync(real, path.join(w.home, "spelled"));
+  const session = agentSessions.createStore({ dir: w.state }).create({ name: "t" }).id;
+  const made = w.helper.reviews.create({ target_path: path.join(w.home, "spelled", "later.html"), agent_session_id: session, origins: ["null"] });
+  const bound = w.helper.sites.bind({ root: fs.realpathSync(real), mode: "folder", entry: "later.html" });
+  writeFile(real, "other.html", PAGE);
+  await getPage(w, bound.name, "/other.html");
+  writeFile(real, "later.html", PAGE);
+  assert.equal(answers(await getPage(w, bound.name, "/later.html")), made.id);
+});
