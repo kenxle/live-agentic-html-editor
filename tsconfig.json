@@ -26,6 +26,9 @@
       "path": "test/unit"
     },
     {
+      "path": "test/unit/browser"
+    },
+    {
       "path": "scripts"
     }
   ]

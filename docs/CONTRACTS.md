@@ -364,7 +364,7 @@ a block edge, refused at the session's own edge), and `historyIntentFor` (Cmd-Z 
 the session's own history). `BLOCK_TYPES` holds each type's menu label, chords and shortcut.
 
 **Choice buttons** (docs/features/20261013.01_choice_buttons) add the one click in browse the
-library takes: `PRESS_CHOICE`, a click on a `button` inside a `.choice` group `choices.js` armed, on a
+library takes: `PRESS_CHOICE`, a click on a `button` inside a `.choice` group `choices.ts` armed, on a
 page whose tag carries `data-lahe-document`. `gestureFor` decides it from opt-in descriptor fields
 (`inArmedChoice`, `documentPage`, `mayWrite`) and refuses it in element-pick mode, with a block open
 or edit state on (`editing`, `editState`), in a read-only window, and while presenting
