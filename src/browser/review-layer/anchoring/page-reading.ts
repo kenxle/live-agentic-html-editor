@@ -3,7 +3,7 @@
  */
 
 import { CHOICE_MARKUP } from "../../../contract/choice.ts";
-import { STAMP_ATTR } from "../../../contract/markers.ts";
+import { AUTHOR_REGION_ATTR, STAMP_ATTR } from "../../../contract/markers.ts";
 import { blockTextFromNode } from "../../../domain/block-text.ts";
 import type { TextSourceNode } from "../../../domain/block-text.ts";
 import { normalizeText } from "../../../domain/text.ts";
@@ -27,7 +27,7 @@ export interface PageReading {
   readonly scope: PageElement;
   words(element: PageElement): string;
   signature(element: PageElement, spelling: SignatureSpelling): string;
-  children(element: PageElement): readonly PageElement[];
+  inner(element: PageElement): readonly PageElement[];
   siblings(element: PageElement): Siblings;
   tagOrdinal(element: PageElement): number;
   heading(element: PageElement): string | null;
@@ -36,6 +36,7 @@ export interface PageReading {
   elements(): readonly PageElement[];
   withTag(tag: string): readonly PageElement[];
   withStamp(stamp: string): readonly PageElement[];
+  withAuthorName(name: string): readonly PageElement[];
   choiceGroups(name: string): readonly PageElement[];
 }
 
@@ -107,6 +108,7 @@ export function readPage(scope: PageElement): PageReading {
   const skippedNodes = new Map<TextSourceNode, boolean>();
   const drawings = new Map<PageElement, boolean>();
   const childLists = new Map<PageElement, readonly PageElement[]>();
+  const innerLists = new Map<PageElement, readonly PageElement[]>();
   const families = new Map<PageElement, Family>();
   const lines = new Map<PageElement, Line>();
   const wordsRead = new Map<PageElement, string>();
@@ -115,6 +117,7 @@ export function readPage(scope: PageElement): PageReading {
   let byTag: ReadonlyMap<string, readonly PageElement[]> | null = null;
   let byStamp: ReadonlyMap<string, readonly PageElement[]> | null = null;
   let byChoice: ReadonlyMap<string, readonly PageElement[]> | null = null;
+  let byAuthor: ReadonlyMap<string, readonly PageElement[]> | null = null;
 
   const skipped = (node: TextSourceNode): boolean => cached(skippedNodes, node, () => isSkipped(node));
   const drawing = (element: PageElement): boolean => cached(drawings, element, () => isDrawing(element));
@@ -126,6 +129,9 @@ export function readPage(scope: PageElement): PageReading {
 
   const children = (element: PageElement): readonly PageElement[] =>
     cached(childLists, element, () => Array.from(element.children));
+
+  const inner = (element: PageElement): readonly PageElement[] =>
+    cached(innerLists, element, () => children(element).filter((child) => !skipped(child)));
 
   const family = (parent: PageElement): Family =>
     cached(families, parent, () => {
@@ -196,18 +202,13 @@ export function readPage(scope: PageElement): PageReading {
   const everything = (): readonly PageElement[] => [scope, ...elements()];
   const named = (map: ReadonlyMap<string, readonly PageElement[]>, key: string): readonly PageElement[] => map.get(key) ?? [];
 
-  const headings = createHeadings({
-    scope,
-    words,
-    siblings,
-    inner: (element) => children(element).filter((child) => !skipped(child))
-  });
+  const headings = createHeadings({ scope, words, siblings, inner });
 
   return {
     scope,
     words,
     signature: (element, spelling) => cached(signatures[spelling], element, () => signatureOfElement(element, spelling)),
-    children,
+    inner,
     siblings,
     rings,
     sides,
@@ -227,6 +228,13 @@ export function readPage(scope: PageElement): PageReading {
         return value ? [value] : [];
       });
       return named(byStamp, stamp);
+    },
+    withAuthorName: (name) => {
+      byAuthor ??= index(elements(), (element) => {
+        const value = skipped(element) ? null : element.getAttribute(AUTHOR_REGION_ATTR);
+        return value === null ? [] : [value];
+      });
+      return named(byAuthor, name);
     },
     choiceGroups: (name) => {
       byChoice ??= index(everything(), (element) => {

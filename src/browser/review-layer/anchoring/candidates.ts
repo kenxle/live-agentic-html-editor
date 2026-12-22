@@ -5,7 +5,6 @@
 import { tagOf } from "./page-element.ts";
 import type { PageElement } from "./page-element.ts";
 import type { PageReading, Sides } from "./page-reading.ts";
-import { isSkipped } from "./page-tree.ts";
 import type { SavedProbe } from "./reference.ts";
 import { MATCH } from "./uniqueness.ts";
 import type { Candidate, ContextReference } from "./uniqueness.ts";
@@ -34,8 +33,7 @@ export function holdsProbe(reading: PageReading, element: PageElement, probe: Sa
 function innermostByWords(reading: PageReading, element: PageElement, probe: SavedProbe, found: PageElement[]): boolean {
   if (!holdsProbe(reading, element, probe)) return false;
   let below = false;
-  for (const child of reading.children(element)) {
-    if (isSkipped(child)) continue;
+  for (const child of reading.inner(element)) {
     if (innermostByWords(reading, child, probe, found)) below = true;
   }
   if (!below) found.push(element);
