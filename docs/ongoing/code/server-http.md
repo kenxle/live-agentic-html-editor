@@ -13,6 +13,8 @@ This folder holds the checks every request passes before a handler sees it. Sour
 
 **The log names the check.** Whether outsiders are kept out has to be something a person can read in a file. The values a request brings are quoted and cut before they join a line, because an attacker chooses them. A page can send refusals without end, so a line is written eight times and there are 256 different ones. Eight and not one: a page's `fetch` and its beacon are the same request, and the cross-site test counts one line for each. The key that says two refusals are the same is a hash, so no token is held in memory by it.
 
+A body over the size limit, or one that breaks off, is refused by no wire check, and any web page can send one, so `refuse`'s lines have the same limit. They are counted apart, so a flood of refused bodies cannot hide a refused request.
+
 **A missing setting refuses.** A review nobody registered has no token to compare, so it is refused, not let through. A server with no CLI secret or no Library token refuses those routes.
 
 ## `auth.ts`
