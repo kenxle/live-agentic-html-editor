@@ -3,7 +3,7 @@
  */
 
 import { CHOICE_MARKUP } from "../../../contract/choice.ts";
-import { AUTHOR_REGION_ATTR, STAMP_ATTR } from "../../../contract/markers.ts";
+import { AUTHOR_REGION_ATTR, STAMP_ATTR, TOOL_ATTR, isToolAttrName } from "../../../contract/markers.ts";
 import { rawTextOf } from "../../../domain/block-text.ts";
 import type { TextSourceNode } from "../../../domain/block-text.ts";
 import { isBlockTag, isDroppedSubtreeTag } from "../../../domain/html-syntax.ts";
@@ -50,6 +50,12 @@ export interface PageReading {
   withAuthorName(name: string): readonly PageElement[];
   choiceGroups(name: string): readonly PageElement[];
   renew(changes: readonly PageChange[]): PageReading | null;
+}
+
+export function countsAsChange(change: Pick<PageChange, "type" | "attributeName">): boolean {
+  if (change.type !== "attributes" || change.attributeName === null) return true;
+  const name = change.attributeName;
+  return !isToolAttrName(name) || name === STAMP_ATTR || name === TOOL_ATTR;
 }
 
 interface Place {

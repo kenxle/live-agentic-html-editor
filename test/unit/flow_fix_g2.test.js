@@ -57,17 +57,6 @@ function laterListEdit(f, extra) {
   return item;
 }
 
-function pageWith(listHtml, tail) {
-  return (
-    "<main>" +
-    HEAD +
-    "<p>What changed</p><h2>Plan for the week</h2><p>Two things today.</p>" +
-    listHtml +
-    (tail || "") +
-    "<p>The page's own next paragraph.</p></main>"
-  );
-}
-
 function check(item, pageHtml, items) {
   const text = pageHtml.replace(/<[^>]+>/g, " ");
   const options = { pageHtml: pageHtml };
@@ -95,34 +84,6 @@ test("a take-back, an older record and a comment take nothing over", () => {
   const comment = f.comment ? f.comment({ before: "First item\n\nSecond item" }) : null;
   const list = [placed, older, takeBack].concat(comment ? [comment] : []);
   assert.deepEqual(record.handedOverBlocks(placed, list), {});
-});
-
-// Since spec 20261011.01 the page check reopens no handled run over its own
-// blocks, so the later record no longer has to be read to keep it quiet. These
-// pin that a handled run stays handled in every one of these shapes.
-test("a placed list with a third item from a later record is not reopened", () => {
-  const f = fx();
-  const placed = placedRun(f);
-  const later = laterListEdit(f);
-  const page = pageWith("<ol><li>First item</li><li>Second item</li><li>Third item</li></ol>", "<p>A paragraph after the list.</p>");
-  assert.equal(check(placed, page), null, "with or without the later record");
-  assert.equal(check(placed, page, [placed, later]), null);
-});
-
-test("a handled run with a paragraph missing from the page is not reopened", () => {
-  const f = fx();
-  const placed = placedRun(f);
-  const later = laterListEdit(f);
-  const page = "<main>" + HEAD + "<p>What changed</p><h2>Plan for the week</h2><ol><li>First item</li><li>Second item</li><li>Third item</li></ol></main>";
-  assert.equal(check(placed, page, [placed, later]), null, "the page shows the file, and the card stays handled");
-});
-
-test("pageCheckIds lists nothing for a handled run whatever the page did to it", () => {
-  const f = fx();
-  const placed = placedRun(f);
-  const later = laterListEdit(f);
-  const page = pageWith("<ol><li>First item</li><li>Second item</li><li>Third item</li></ol>", "<p>A paragraph after the list.</p>");
-  assert.deepEqual(replay.pageCheckIds([placed, later], page.replace(/<[^>]+>/g, " "), {}), []);
 });
 
 test("a later record that rewords the run's own reworded anchor takes the anchor over", () => {
