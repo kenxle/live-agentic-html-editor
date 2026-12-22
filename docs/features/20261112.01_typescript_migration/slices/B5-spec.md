@@ -1466,3 +1466,12 @@ Each has a recommendation, and the spec is written as if it were accepted.
 3. **The words for a whole-section guess (D3):** `probable: somewhere in this section, words changed`. It keeps the word "probable" first, like every other guess. Recommended: accept.
 4. **Rest four times the last pass, at most 2 seconds (D5)?** Recommended: yes. It shows only where a pass takes longer than a frame or two.
 5. **A displaced conflict is forgotten at a reload.** That is today's behavior: the page then holds what the file says, and the ordinary compare decides. Recommended: leave it. Saving it would be a new field on the record.
+
+## 13. Orchestrator decisions
+
+All five recommendations in section 12 are accepted, and so is the cut into B5a and B5b, one Opus builder after the other.
+
+- **Question 1.** After B5b, the orchestrator measures a replay pass in a real browser on the 10,000-element page. If an unchanged page costs 50 ms or more, keeping the reading between passes becomes a slice of its own before checkpoint 3.
+- **Question 2.** The new limit of 10 seconds is a limit on waiting, not on work: when it is reached, the record is called lost and is still looked for on every later pass.
+- **R24.** A record that failed is tried again on the next pass like any other. Its error is logged once for each different message, not once a pass.
+- **Carried to B12:** `index.js` `persist` refreshes the whole list for each saved record.
