@@ -84,8 +84,15 @@ function fakeManager(w, port) {
   const calls = [];
   const startWords = ["bootstrap", "kickstart", "enable", "start", "/Run"];
   const stopWords = ["bootout", "disable", "/End"];
+  // launchd's memory: `print` answers 113 for a label it has no record of.
+  const loaded = new Set();
   const runner = async (command, args) => {
     calls.push([command].concat(args));
+    if (command === "launchctl") {
+      if (args[0] === "print") return { status: loaded.has(args[1]) ? 0 : 113, output: "" };
+      if (args[0] === "bootstrap") loaded.add(args[1] + "/" + path.basename(args[2], ".plist"));
+      if (args[0] === "bootout") loaded.delete(args[1]);
+    }
     if (args.some((a) => stopWords.indexOf(a) !== -1)) {
       const pid = readyPid(w.dir);
       if (pid) {
@@ -123,6 +130,8 @@ function deps(w, overrides) {
     menubarLabel: MENUBAR_LABEL,
     arch: "arm64",
     nameServerPort: w.udp,
+    // launchd's pauses, taken at once.
+    wait: () => Promise.resolve(),
     // Never the real /etc files or the real port 80.
     portHolder: () => null,
     rootPaths: {
@@ -770,4 +779,116 @@ test("V27: lahe install removes stopped.json, so the hold ends", async (t) => {
   assert.equal(fs.existsSync(path.join(w.dir, loginItem.STOP_FILE)), false);
   assert.equal((await service.probeHealth(protocol.DEFAULT_HOST, port)).always_on, true);
   assert.ok(loginItem.readInstall(w.dir).menubar);
+});
+
+// --- loading over an item launchd still holds, and a rolled-back install -------
+
+/** A launchd that loads nothing that ever answers. */
+const NOTHING_STARTS = (command, args) => ({ status: args[0] === "print" ? 113 : 0, output: "" });
+
+/** A helper started the way `lahe review` does with no login item. */
+async function onDemandHelper(w, port) {
+  w.spawned.spawn([BIN, "serve", "--port", String(port), "--state-dir", w.dir], w.helperEnv);
+  await pollUntil(async () => !!readyPid(w.dir) && !!(await service.probeHealth(protocol.DEFAULT_HOST, port)), {
+    timeoutMs: 60000,
+    message: "the on-demand helper"
+  });
+  return readyPid(w.dir);
+}
+
+/** The rollback starts its helper from this process's environment. */
+function useHelperEnv(t, w) {
+  const before = {};
+  for (const [name, value] of Object.entries(w.helperEnv)) {
+    before[name] = process.env[name];
+    process.env[name] = value;
+  }
+  t.after(() => {
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+}
+
+test("installing again when launchd is still busy with the old job tries again, and succeeds", async (t) => {
+  const w = await world(t);
+  const port = await freePort();
+  const manager = fakeManager(w, port);
+  const args = ["--state-dir", w.dir, "--port", String(port)];
+  assert.equal(await installCommand.run(args, deps(w, { runner: manager.runner })), 0);
+  let refusals = 0;
+  const waits = [];
+  const runner = (command, words) => {
+    if (words[0] === "bootstrap" && refusals === 0) {
+      refusals += 1;
+      return { status: 5, output: "Bootstrap failed: 5: Input/output error" };
+    }
+    return manager.runner(command, words);
+  };
+  const d = deps(w, { runner, wait: (ms) => { waits.push(ms); return Promise.resolve(); } });
+  assert.equal(await installCommand.run(args, d), 0, d.err());
+  assert.equal(refusals, 1);
+  assert.deepEqual(waits, [1000]);
+});
+
+test("a rolled-back install starts the helper on demand again when one was running", async (t) => {
+  const w = await world(t);
+  const port = await freePort();
+  useHelperEnv(t, w);
+  const before = await onDemandHelper(w, port);
+  const d = deps(w, { runner: NOTHING_STARTS, waitMs: 0 });
+  assert.equal(await installCommand.run(["--state-dir", w.dir, "--port", String(port)], d), 1);
+  assert.match(
+    d.err(),
+    /lahe install: nothing is left installed\.\nlahe install: the helper is running on demand again, as it does without a login item\.\n$/
+  );
+  const health = await service.probeHealth(protocol.DEFAULT_HOST, port);
+  assert.ok(health, "a helper answers on the same port");
+  assert.notEqual(health.always_on, true);
+  assert.notEqual(readyPid(w.dir), before);
+  assert.equal(fs.existsSync(loginItem.installPath(w.dir)), false);
+  assert.match(
+    fs.readFileSync(stateDir.helperLogPath(w.dir), "utf8"),
+    /asked, because the login item did not start the helper, so the install was undone/
+  );
+});
+
+test("a rolled-back install with no helper running before starts none", async (t) => {
+  const w = await world(t);
+  const port = await freePort();
+  const d = deps(w, { runner: NOTHING_STARTS, waitMs: 0 });
+  assert.equal(await installCommand.run(["--state-dir", w.dir, "--port", String(port)], d), 1);
+  assert.match(d.err(), /lahe install: nothing is left installed\. `lahe review` starts the helper on demand, as before\.\n$/);
+  assert.equal(await service.probeHealth(protocol.DEFAULT_HOST, port), null);
+});
+
+test("a rolled-back install that cannot start the helper on demand says so, and still exits 1", async (t) => {
+  const w = await world(t);
+  const port = await freePort();
+  useHelperEnv(t, w);
+  await onDemandHelper(w, port);
+  // Another program takes the port as the login item loads.
+  const taker = net.createServer((socket) => socket.destroy());
+  t.after(() => new Promise((resolve) => taker.close(() => resolve())));
+  const runner = async (command, args) => {
+    if (args[0] === "bootstrap") await new Promise((resolve) => taker.listen(port, "127.0.0.1", resolve));
+    return NOTHING_STARTS(command, args);
+  };
+  const d = deps(w, { runner, waitMs: 0 });
+  assert.equal(await installCommand.run(["--state-dir", w.dir, "--port", String(port)], d), 1);
+  assert.match(
+    d.err(),
+    /nothing is left installed\.\nlahe install: the helper could not be started on demand \(.+\)\. `lahe review` starts it when it is next needed\.\n$/
+  );
+});
+
+test("install says once that it is still waiting, and waits two minutes before it gives up", async (t) => {
+  assert.equal(installCommand.INSTALL_WAIT_MS, 120000);
+  const w = await world(t);
+  const port = await freePort();
+  const d = deps(w, { runner: NOTHING_STARTS, waitMs: 300, noticeMs: 0 });
+  assert.equal(await installCommand.run(["--state-dir", w.dir, "--port", String(port)], d), 1);
+  const line = "lahe install: still waiting for the helper to start. A busy computer can take a minute or two.\n";
+  assert.equal(d.out().split(line).length - 1, 1);
 });
