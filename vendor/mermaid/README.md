@@ -9,5 +9,5 @@ mermaid block.
 It lives here because this tool has zero runtime dependencies: a `git clone` has
 to run with no install step. To update, copy a newer `dist/mermaid.tiny.js` and
 its `LICENSE` over these files, change the version above, and change
-`MERMAID_ASSET` in `src/service/markdown.js` to match the new version. Never add
+`MERMAID_ASSET` in `src/server/rendering/doc-style.ts` to match the new version. Never add
 the package to `dependencies` in `package.json`.
