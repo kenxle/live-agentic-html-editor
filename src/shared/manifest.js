@@ -326,7 +326,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
   { path: "src/service/auth.js", owner: "1A", why: "the per-request check block, and the named refusal reason in the log" },
-  { path: "src/service/log.js", owner: "1A", why: "the events.jsonl appender" },
   { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
   { path: "src/service/agent_sessions.js", owner: "1A", why: "durable top-level agent-session routing and lifecycle, plus the monitor heartbeat and liveness rule" },
   { path: "src/service/wake_feed.js", owner: "1A", why: "the per-session append-only wake feed a host tails" },
@@ -437,6 +436,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/service/log.js",
+    owner: "TypeScript SV2",
+    why: "forwards to the helper-log and event-log modules of src/server/store/"
+  },
   {
     path: "src/layer/catalog/view_model.js",
     owner: "TypeScript B13",
