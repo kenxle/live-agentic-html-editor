@@ -44,6 +44,7 @@ About 5,700 of the 7,200 reviews on your Mac are run reports made automatically 
 
 ## Carried into later slices
 
+- **SV4:** a document drawn plain because pandoc was too slow three times is drawn again once its half hour is up. Today the page keeps the plain copy until the file changes or the helper restarts.
 - **The server chain, from PR #114:** `aliasMap` resolves no path on its second call, and a second Library sweep reads no unchanged session or meta file.
 - **The CLI slice, from PR #115:** a failed request never makes a command stop the helper. See [the false alarms spec](../20261222.01_false_alarms/01_spec_false_alarms.md).
 - **The server chain, from `fix/slow-render` and `fix/monitor-cost`** (merged): a render never blocks other requests, and a quiet monitor poll does not grow with the number of reviews.
