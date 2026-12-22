@@ -53,6 +53,13 @@ test("a copy this process never saw is left alone when its bytes are the origina
   assert.equal(written(), 0);
 });
 
+test("a copy this process never saw, of the right name and size and other bytes, is written over", () => {
+  const w = world();
+  fs.writeFileSync(w.target, "the font bytez");
+  assert.equal(placeFile(w.target, w.source), "written");
+  assert.equal(copyOf(w), "the font bytes");
+});
+
 test("a byte changed with the size and the times put back is caught", () => {
   const w = world();
   placeFile(w.target, w.source);
