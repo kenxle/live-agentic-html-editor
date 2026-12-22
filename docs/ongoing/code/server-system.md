@@ -72,3 +72,7 @@ Its module sits three folders below the clone root (`src/server/system/`), not t
 ## Undoing an install
 
 This part lives in `src/cli/commands/install.js`. Install waits two minutes for the helper the item starts, and says after fifteen seconds that it is still waiting, because undoing throws away admin steps a person typed a password for. A rollback leaves the server as the install found it: if a helper of this state folder was running, or was there and never answered, one is started on demand again.
+
+## `process-alive.ts`: whether the owner is still there
+
+A style lock and a menu bar build folder each name the process that left them. Only "no such process" counts as gone: a process another account owns refuses the signal and is still running.

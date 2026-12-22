@@ -4,7 +4,7 @@ read-when: Changing installed styles, the style route or the style line on a pag
 
 # Installed styles
 
-Read this before touching `src/service/styles.js`, `src/cli/commands/style.js`, the `.lahe-styles` route in `src/service/page_routes.js`, or the style line in `src/service/markdown.js`. The feature folder (`docs/features/20260930.01_style_switcher/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
+Read this before touching `src/server/rendering/style*.ts`, `src/cli/commands/style.js`, the `.lahe-styles` route in `src/service/page_routes.js`, or the style line in `src/service/markdown.js`. The feature folder (`docs/features/20260930.01_style_switcher/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
 
 This page covers the installed half of the style switcher: installing a style, serving it, and carrying it on a page. The rail's side is summed up in "The style button in the rail" below. Read `src/layer/style_switch.js` (the rules, the words and the page work) and the Document style section of `src/layer/overlay.js` (the drawing) before changing it.
 
@@ -42,14 +42,14 @@ Real style folders also carry `html/`, `screenshots/`, `scripts/` and `direction
 
 ## How `lahe style add` installs
 
-The command parses and prints. Every rule is in `src/service/styles.js`.
+The command parses and prints. Every rule is in the four `style*.ts` modules in `src/server/rendering/`.
 
 - It takes one or more folders. A refused folder does not stop the others. The exit code is `1` if any folder was refused.
 - It reads each file once. A file must not be a symlink, is opened without following one, and is checked as a regular file on that same handle. The bytes that were checked are the bytes written.
 - It checks the metadata, the font names and sizes, and the stylesheet rule below.
 - It copies the files into `<state dir>/styles/<id>/`. The state folder is owner-only.
 - Installing the same id again replaces it. A per-id lock and a rename-aside keep the old install in place if the new one fails.
-- The lock holds a random value. A lock older than a minute is taken over only if it still holds what was read, and an add releases the lock only while it still holds its own value. Every failure inside an install is a refusal with a reason, never a stack trace, and leaves no `.new-` or `.old-` folder behind.
+- The lock holds the adding process's id and a random value. While that process runs, the lock is its own for up to ten minutes; a dead one's is taken at once, and a lock with no id (from an older Lahe) after a minute. A lock is taken over only if it still holds what was read, and an add releases the lock only while it still holds its own value. Every failure inside an install is a refusal with a reason, never a stack trace, and leaves no `.new-` or `.old-` folder behind.
 - Two folder names can make the same id ("Field Guide" and "field_guide"). The second replaces the first, as a reinstall does.
 - `lahe style list` prints each installed style's id, name and version. It also prints any hand-copied folder that breaks the rules, with the reason. There is no remove command: delete the folder under `<state dir>/styles/`.
 
@@ -78,7 +78,7 @@ A backslash inside a string is allowed, so `content: "\00A7"` and a custom prope
 
 ## How the `.lahe-styles` path is served
 
-The helper's pages, a folder site and a notes page alike, answer any path that has a `.lahe-styles` segment from `styles.js`. They never answer it from the disk under the site's root. So a copy of a style in a reviewed folder, or beside an artifact, is never served.
+The helper's pages, a folder site and a notes page alike, answer any path that has a `.lahe-styles` segment from `styles.ts`. They never answer it from the disk under the site's root. So a copy of a style in a reviewed folder, or beside an artifact, is never served.
 
 What follows the last `.lahe-styles` segment must be exactly one of:
 
@@ -138,7 +138,7 @@ These are recorded, not defended against.
 
 ## Tests
 
-- `test/unit/styles.test.js`: the id, metadata and stylesheet rules, install and its lock.
+- `test/unit/server/rendering/style*.test.ts`: the id, metadata and stylesheet rules, install and its lock, and serving.
 - `test/unit/style_command.test.js`: `lahe style add` and `lahe style list`.
 - `test/unit/static_styles.test.js`: the served shapes and the 404s.
 - `test/unit/markdown_style.test.js`: the frontmatter line, the link, and the copy beside a written file.
