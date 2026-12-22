@@ -62,41 +62,44 @@
     root.LAHE = root.LAHE || {};
     root.LAHE.comments = factory(
       root.LAHE.markers,
-      root.LAHE.normalize,
       root.LAHE.record,
-      root.LAHE.regions,
       root.LAHE.store,
       root.LAHE.gestures,
       root.LAHE.anchor,
       root.LAHE.highlight,
       root.LAHE.listeners,
-      root.LAHE.failures
+      root.LAHE.commentWords
     );
   } else {
     module.exports = factory(
       require("../shared/markers.js"),
-      require("../shared/normalize.js"),
       require("../shared/record.js"),
-      require("../shared/regions.js"),
       require("./store.js"),
       require("../shared/gestures.js"),
       require("./anchor.js"),
       require("./highlight.js"),
       require("./listeners.js"),
-      require("../shared/failures.js")
+      Object.assign(
+        {},
+        require("../browser/review-layer/review/comment-records.ts"),
+        require("../browser/review-layer/review/comment-session.ts"),
+        require("../browser/review-layer/review/comment-target.ts"),
+        require("../browser/review-layer/review/selection-region.ts"),
+        require("../browser/review-layer/review/slide-context.ts"),
+        require("../browser/review-layer/review/quote-text.ts"),
+        require("../browser/review-layer/review/repaint-range.ts")
+      )
     );
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, function (
   markers,
-  normalize,
   record,
-  regions,
   storeModule,
   gestures,
   anchor,
   highlightModule,
   listeners,
-  failuresModule
+  commentWords
 ) {
   "use strict";
 
@@ -194,355 +197,6 @@
       }
     }
     return out;
-  }
-
-  // ---------------------------------------------------------------------------
-  // What a repaint is allowed to cover
-  // ---------------------------------------------------------------------------
-  //
-  // Reported by Ken on 2026-08-23: "sometimes the page will refresh and
-  // everything is highlighted. it usually goes away after a bit."
-  //
-  // Both halves were the same bug. A repaint resolved the record's reference and
-  // painted the WHOLE resolved element, and the anchor engine is allowed to
-  // bind to an element that merely CONTAINS the region's text. That tolerance is
-  // right and R16 depends on it: an agent that rewraps a paragraph must not cost
-  // the reviewer their comment. It also means that on a page which has not
-  // finished drawing itself, the innermost element holding the passage can be a
-  // container holding the whole document, because the passage's own block does
-  // not exist yet. One container, every record bound to it, every character on
-  // the page washed. Two seconds later the settle-window repaint found the real
-  // blocks and it cleared, which is the "goes away after a bit".
-  //
-  // So the binding rule and the PAINTING rule are not the same rule. Binding a
-  // little too wide is recoverable: replay still writes the right characters and
-  // the next pass corrects the record. Painting a little too wide is not: the
-  // wash is the reviewer's map of what they have already looked at, and a map
-  // that covers everything is worse than no map. The cost of declining to paint
-  // is that a highlight arrives a moment later, which is a cost worth paying
-  // every time.
-  //
-  // uniqueness.isEligible and the engine's matchKind are UNTOUCHED. Narrowing
-  // those to fix a paint would break rewrapped-region binding, which is R16.
-  //
-  // The rule, in priority order:
-  //
-  //   1. A region with no text (an image, an SVG, a chart: R17) paints its whole
-  //      element. Its probe is a content signature built from the element's own
-  //      attributes, so an ancestor practically never matches it, and there is
-  //      no text to narrow to anyway.
-  //   2. Otherwise, if the reviewer's own words are found EXACTLY ONCE inside the
-  //      resolved element, paint exactly those characters. This is two fixes in
-  //      one: it is the proof that the bind landed on the reviewed passage, and
-  //      it is why commenting on three words in a long paragraph no longer comes
-  //      back after a reload as the whole paragraph tinted. Exactly once, not the
-  //      first of several, for the same reason uniqueness.selectUnique fails
-  //      closed on a tie: two places match and we cannot tell which is the one.
-  //   3. Otherwise the words moved or were reworded, so fall back to the whole
-  //      element, but only while that element is not much bigger than the region
-  //      the reference was minted from.
-  //   4. Otherwise paint nothing. The record, the card, and the agent's copy are
-  //      all untouched; only the wash waits.
-
-  // How much bigger than the minted region a whole-element paint may be.
-  //
-  // Why 2, and what it costs. A legitimate CONTAINS bind is INCREMENTAL: the
-  // agent added a sentence to the paragraph, or a footnote marker rode along, so
-  // the element grew by some words. The failure this refuses is CATEGORICAL: an
-  // unrendered container holds the whole document, which is not twice a passage
-  // but twenty or two hundred times it. Any threshold between the two fixes the
-  // bug, so the number is chosen to be the least clever one that cannot fail a
-  // region nobody edited (an untouched region matches EXACTLY, at a ratio of 1)
-  // and needs no retuning as documents get longer. When 2 is too tight, the
-  // passage simply goes unpainted on this pass and the settle-window repaint
-  // tries again; the worst case is a missing wash, never a wrong one.
-  var PAINT_MAX_TEXT_RATIO = 2;
-
-  // Zero-width characters that carry no position for a reader. JS \s already
-  // covers the unicode spaces and the BOM, so these are what is left.
-  var PAINT_INVISIBLES = "\u200b\u200c\u200d\u2060";
-
-  /**
-   * The one collapsing rule, applied to BOTH sides of every comparison here: the
-   * reviewer's stored quote and the text under the resolved element. Two
-   * spellings of "the same words" is how a quote stops matching the page it was
-   * taken from.
-   *
-   * Deliberately NOT normalize.normalizeText: that runs an NFC pass, and NFC can
-   * change a string's LENGTH. Every character kept here has to keep pointing at a
-   * place in the document, because the painted range is built from those places.
-   *
-   * @param {string} input
-   * @param {number} [stopAt] when given, stop the moment the collapsed character
-   *   at that index has been emitted, and report where in `input` it came from
-   * @returns {{text: string, at: number}} `at` is -1 when stopAt was not reached
-   */
-  function collapseWalk(input, stopAt) {
-    var raw = input === null || input === undefined ? "" : String(input);
-    var want = typeof stopAt === "number" ? stopAt : -1;
-    var text = "";
-    var lastWasSpace = true;
-    for (var i = 0; i < raw.length; i += 1) {
-      var ch = raw.charAt(i);
-      if (PAINT_INVISIBLES.indexOf(ch) !== -1) continue;
-      if (/\s/.test(ch)) {
-        if (lastWasSpace) continue;
-        lastWasSpace = true;
-        text += " ";
-      } else {
-        lastWasSpace = false;
-        text += ch;
-      }
-      if (want >= 0 && text.length - 1 === want) return { text: text, at: i };
-    }
-    // A leading space is never emitted and a trailing one is dropped, so the
-    // result is trimmed without a second rule saying so.
-    if (text.slice(-1) === " ") text = text.slice(0, -1);
-    return { text: text, at: -1 };
-  }
-
-  /** The collapsed text alone. */
-  function collapseForMatch(input) {
-    return collapseWalk(input, -1).text;
-  }
-
-  /**
-   * Where in `raw` the collapsed character at `index` came from.
-   *
-   * This is what lets a paint be narrowed to the reviewer's own words without
-   * keeping a position for every character of the page in memory: the collapsed
-   * text is searched, and only the two characters at the ends of the match are
-   * ever mapped back. `index` must come from a search of collapseForMatch(raw),
-   * which is the only thing that guarantees it names a character that exists.
-   *
-   * @returns {number} the index in `raw`, or -1
-   */
-  function rawIndexOfCollapsed(raw, index) {
-    if (typeof index !== "number" || index < 0) return -1;
-    return collapseWalk(raw, index).at;
-  }
-
-  /**
-   * Where `needle` sits in `haystack`, but only when it sits in exactly one
-   * place. Two matches is not a near miss, it is an unanswerable question.
-   *
-   * @returns {number} the index, or -1 for none and for more than one
-   */
-  function soleIndexOf(haystack, needle) {
-    if (!haystack || !needle) return -1;
-    var first = haystack.indexOf(needle);
-    if (first === -1) return -1;
-    if (haystack.indexOf(needle, first + 1) !== -1) return -1;
-    return first;
-  }
-
-  /**
-   * May a whole-element paint cover this much? See PAINT_MAX_TEXT_RATIO.
-   *
-   * @param {string} probe the reference's minted text
-   * @param {string} elementText the text under the element it resolved to
-   * @returns {boolean}
-   */
-  function paintableSize(probe, elementText) {
-    var want = collapseForMatch(probe);
-    var have = collapseForMatch(elementText);
-    if (!want || !have) return false;
-    return have.length <= want.length * PAINT_MAX_TEXT_RATIO;
-  }
-
-
-  // ---------------------------------------------------------------------------
-  // The element a selection is about
-  // ---------------------------------------------------------------------------
-  //
-  // A selection's region is the smallest element holding the words the
-  // reviewer selected. It used to be the element around both ENDS of the
-  // range, and those are not the same thing: a triple-click selects a
-  // paragraph with a range that ends at the very start of the NEXT block, so
-  // the element around both ends was their shared parent. On a flat page that
-  // is <main> or <body>. The record then carried the whole page as its
-  // region, its stamp went on the whole page, and any change anywhere could
-  // wash every character (docs/features/20260928.03_oversized_records,
-  // cause 3). Ends that select no visible character are not part of the
-  // selection, so they do not get a say.
-
-  /**
-   * The first and last text nodes the range selects at least one visible
-   * character of, or null when it selects none.
-   */
-  function selectedTextEnds(range) {
-    var within = range && range.commonAncestorContainer;
-    if (!within) return null;
-    var doc = within.ownerDocument || (within.nodeType === 9 ? within : null);
-    if (!doc || typeof doc.createTreeWalker !== "function") return null;
-    var walker = doc.createTreeWalker(within, 4 /* NodeFilter.SHOW_TEXT */);
-    var first = null;
-    var last = null;
-    var node = within.nodeType === 3 ? within : walker.nextNode();
-    while (node) {
-      if (typeof range.intersectsNode !== "function" || range.intersectsNode(node)) {
-        var data = String(node.data || "");
-        var from = node === range.startContainer ? range.startOffset : 0;
-        var to = node === range.endContainer ? range.endOffset : data.length;
-        if (/\S/.test(data.slice(from, to))) {
-          if (!first) first = node;
-          last = node;
-        }
-      }
-      node = within.nodeType === 3 ? null : walker.nextNode();
-    }
-    return first ? { first: first, last: last } : null;
-  }
-
-  /** The innermost block element (normalize.isBlockTag) holding a node. */
-  function innermostBlockOf(node) {
-    var el = node;
-    while (el && el.nodeType !== 1) el = el.parentNode;
-    while (el && el.nodeType === 1) {
-      var tag = String(el.tagName || "").toLowerCase();
-      if (normalize.isBlockTag(tag)) return el;
-      el = el.parentElement;
-    }
-    return null;
-  }
-
-  /**
-   * The element a selection is about: the smallest element holding every
-   * character it selects. Falls back to the element around the range's ends
-   * when it selects no visible character at all.
-   *
-   * A SELECTION OVER SEVERAL BLOCKS is anchored on its FIRST block. The
-   * smallest element holding a heading and the paragraph under it is their
-   * parent, which on a flat page is the whole page, and its text became the
-   * record's signature: the largest oversized cause left by bytes (code
-   * review, 2026-09-28). The region is only how the tool finds the spot again,
-   * so it is the block the selection starts in. The reviewer's quote is theirs
-   * and is kept whole, and the repaint covers all of it (see paintRangeFor).
-   *
-   * EXCEPT A SELECTION OF A WHOLE ELEMENT. When the reviewer selected nearly
-   * all the words of the smallest element holding the selection (a whole
-   * <main>, a whole page), that element is what they chose, and it is the
-   * region. Ken: "if *I* highlighted the entire page, then that's the
-   * highlight." Anchored on its first block, such a comment shrank to that
-   * block the moment the agent changed any word in it, because the quote could
-   * no longer be found. The bar is WHOLE_SELECTION_SHARE, measured against
-   * that element and not the page, so a site's nav and footer do not count
-   * against a selection of all of <main>, and three of five paragraphs is
-   * never "the whole page". A triple-click (one block) never reaches it.
-   *
-   * @param {Range} range
-   * @returns {Element|null}
-   */
-  function selectionElementOf(range) {
-    if (!range) return null;
-    var ends = selectedTextEnds(range);
-    var node = range.commonAncestorContainer;
-    if (ends) {
-      var doc = ends.first.ownerDocument;
-      var tight = doc.createRange();
-      tight.setStart(ends.first, 0);
-      tight.setEnd(ends.last, 0);
-      var holder = tight.commonAncestorContainer;
-      while (holder && holder.nodeType !== 1) holder = holder.parentNode;
-      var firstBlock = innermostBlockOf(ends.first);
-      var lastBlock = innermostBlockOf(ends.last);
-      if (firstBlock && lastBlock && firstBlock !== lastBlock && firstBlock.contains && !firstBlock.contains(lastBlock)) {
-        return selectsNearlyAllOf(range, holder) ? holder : firstBlock;
-      }
-      node = holder;
-    }
-    while (node && node.nodeType !== 1) node = node.parentNode;
-    return node && node.nodeType === 1 ? node : null;
-  }
-
-  // How much of an element's words a selection must cover to be a selection
-  // of the element. Near whole, not "most": the rule is the reviewer's own
-  // choice of the whole thing, and a drag that stops a word or two short of the
-  // end, or skips a caption, is still that choice.
-  var WHOLE_SELECTION_SHARE = 0.9;
-
-  /**
-   * Does the selection cover nearly all the words of this element? Both sides
-   * are counted by one walk, the same way: visible characters in text nodes,
-   * skipping what the anchor engine skips (<script>, <style>, the library's own
-   * chrome). A count that read <script> text on one side and not the other
-   * made a selection look bigger than it was.
-   */
-  function selectsNearlyAllOf(range, holder) {
-    if (!range || !holder) return false;
-    var whole = visibleCharsIn(holder, null);
-    if (!whole) return false;
-    return visibleCharsIn(holder, range) >= whole * WHOLE_SELECTION_SHARE;
-  }
-
-  /** Non-space characters of text under `holder`, within `range` when given. */
-  function visibleCharsIn(holder, range) {
-    var doc = holder.ownerDocument;
-    if (!doc || typeof doc.createTreeWalker !== "function") return 0;
-    var walker = doc.createTreeWalker(holder, 4 /* NodeFilter.SHOW_TEXT */);
-    var count = 0;
-    var node = walker.nextNode();
-    while (node) {
-      if (!skippedBelow(node, holder) && (!range || range.intersectsNode(node))) {
-        var data = String(node.data || "");
-        var from = range && node === range.startContainer ? range.startOffset : 0;
-        var to = range && node === range.endContainer ? range.endOffset : data.length;
-        count += data.slice(from, to).replace(/\s+/g, "").length;
-      }
-      node = walker.nextNode();
-    }
-    return count;
-  }
-
-  /** Is this text node inside something the anchor engine does not read? */
-  function skippedBelow(node, holder) {
-    var skip = (anchor && anchor.SKIP_TAGS) || {};
-    var el = node.parentNode;
-    while (el && el !== holder && el.nodeType === 1) {
-      var tag = String(el.tagName || "").toLowerCase();
-      if (Object.prototype.hasOwnProperty.call(skip, tag)) return true;
-      if (markers && typeof markers.isToolNode === "function" && markers.isToolNode(el)) return true;
-      el = el.parentNode;
-    }
-    return false;
-  }
-
-  function headingTextFor(element, doc) {
-    return element ? anchor.headingOf(element, anchor.scopeOf(doc, element)) : null;
-  }
-
-  function slideContextFor(doc) {
-    if (!doc || typeof doc.querySelectorAll !== "function") return null;
-    var decks = doc.querySelectorAll(".reveal .slides");
-    var snapshot = null;
-    for (var d = 0; d < decks.length; d += 1) {
-      var leaves = Array.prototype.slice.call(decks[d].querySelectorAll("section:not(.stack)"));
-      var slides = leaves.filter(function (slide) { return slide.getAttribute("data-visibility") !== "uncounted"; });
-      var present = leaves.filter(function (slide) { return slide.classList.contains("present"); });
-      if (present.length !== 1) continue;
-      if (snapshot) return null;
-      var current = present[0];
-      snapshot = record.emptySlideContext();
-      snapshot.uncounted = current.getAttribute("data-visibility") === "uncounted";
-      snapshot.index = snapshot.uncounted ? null : slides.indexOf(current) + 1;
-      snapshot.total = slides.length;
-      snapshot.id = current.getAttribute("id");
-      var headings = current.querySelectorAll("h1,h2,h3,h4,h5,h6");
-      for (var h = 0; h < headings.length; h += 1) {
-        if (headings[h].closest("aside.notes") || markers.isToolNode(headings[h])) continue;
-        snapshot.heading = anchor.wordsOf(headings[h]).slice(0, anchor.NEAR_MAX) || null;
-        if (snapshot.heading) break;
-      }
-      snapshot.text = normalize.normalizeText(normalize.blockTextFromNode(current, {
-        skip: function (node) {
-          if (node === current || node.nodeType !== 1) return false;
-          var tag = String(node.tagName || "").toLowerCase();
-          return markers.isToolNode(node) || Object.prototype.hasOwnProperty.call(anchor.SKIP_TAGS, tag) ||
-            (tag === "aside" && node.classList.contains("notes"));
-        }
-      })).slice(0, anchor.NEAR_MAX) || null;
-    }
-    return snapshot;
   }
 
   // ---------------------------------------------------------------------------
@@ -1030,6 +684,12 @@
     // gets a no-op, so the write paths below never have to ask whether it is
     // there.
     var onFailure = typeof opts.onFailure === "function" ? opts.onFailure : null;
+    // Every save, send and delete goes through this one place.
+    var records = commentWords.createCommentRecords({
+      store: store,
+      reviewId: reviewId || "",
+      onFailure: onFailure
+    });
     // The reviewer left a comment box: its input lost focus, or the box closed.
     // Boot hands this sync.flushNow("blur"), because leaving the box is one of
     // the moments an unsent draft goes to the helper past its 10 second floor
@@ -1044,7 +704,6 @@
     // id -> handle
     var open = Object.create(null);
     var listenerHandles = [];
-    var listenersState = [];
     var pick = { active: false, element: null };
     // How much room the rail takes on the right, when nothing has said.
     //
@@ -1079,81 +738,6 @@
     function requireReview() {
       if (!reviewId) throw new Error("comments: a reviewId is required before a comment can be stored");
       return reviewId;
-    }
-
-    function setReview(id) {
-      reviewId = id;
-      return reviewId;
-    }
-
-    function setPage(page) {
-      defaultPage = page;
-      return defaultPage;
-    }
-
-    function onChange(fn) {
-      listenersState.push(fn);
-      return function () {
-        listenersState = listenersState.filter(function (f) {
-          return f !== fn;
-        });
-      };
-    }
-
-    // The node each item was CREATED on, while this session holds it. Emitted
-    // as the listener's third argument so boot can hand it to replay as the
-    // item's first binding: an element-picked comment (a chart, an image) has
-    // no unique text for the anchor to re-find, and without this seed the
-    // settle recheck marked it lost while it sat on screen (AC1's Copy/Export
-    // divergence, 2026-08-18). comments loads BEFORE replay in the manifest,
-    // so the bridge lives in index.js rather than here.
-    var createdOn = Object.create(null);
-
-    // EACH LISTENER IS GUARDED ON ITS OWN. index.js's listener is the one that
-    // posts the record, into the same browser storage everything else here
-    // writes to, and a quota failure swallowed around the whole loop would skip
-    // every listener registered after it (the Active tab's, among others). One
-    // listener that cannot write is not the rest of the rail going quiet.
-    function emit(item, event, meta) {
-      var el = createdOn[item && item[record.FIELD.ID]] || null;
-      for (var i = 0; i < listenersState.length; i += 1) {
-        (function (listener) {
-          durably(function () {
-            listener(item, event || "changed", el, meta);
-          });
-        })(listenersState[i]);
-      }
-    }
-
-    /**
-     * A durable write on the typing path.
-     *
-     * Storage is full is the ONE failure that does not come back out of here.
-     * The reviewer keeps typing, the words stay in the box and in the record
-     * this surface is holding, and the rail says what could not be saved. See
-     * failures.js tolerateStorageQuota, and docs/ongoing/OUTBOX_COALESCING.md
-     * for why a full storage is reachable at all.
-     *
-     * @returns {null|Object} the failure, when there was one
-     */
-    function durably(run) {
-      return failuresModule.tolerateStorageQuota(run, onFailure);
-    }
-
-    // The one write path. Synchronous to storage before anything else happens.
-    function persist(item, event) {
-      var refused = durably(function () {
-        store.write(requireReview(), item);
-      });
-      // NOTHING IS EMITTED FOR A RECORD THE DISK DOES NOT HAVE. index.js posts
-      // from inside this listener chain, and posting a record that was not saved
-      // is how the helper comes to acknowledge a wording the browser will not
-      // have on the next load: sync stamps the item acknowledged at that
-      // revision and merge.js's SAME_REV_ACKED rule then lets the stale record
-      // win. The rail also stays in step with what is actually stored. The next
-      // keystroke that lands carries the newest wording anyway.
-      if (!refused) emit(item, event);
-      return item;
     }
 
     // ------------------------------------------------------------------------
@@ -1220,16 +804,22 @@
     // Opening a box
     // ------------------------------------------------------------------------
 
+    /** The element a range sits in: what a box opened on a bare range is made on. */
+    function elementOfRange(range) {
+      var node = range && range.commonAncestorContainer;
+      if (node && node.nodeType !== 1) node = node.parentElement;
+      return node || null;
+    }
+
     /**
      * Opens a comment box and mints its record.
      *
      * @param {Object} input
      *   page       {origin, path, title, seq, source_hint} from record.pageFrom
-     *   quote      the passage the reviewer selected, or null for a note
-     *   kind       record.KIND.COMMENT (default) or record.KIND.NOTE
-     *   region     the anchor reference, when one has been minted
+     *   quote      the passage the reviewer selected, when there is no target
+     *   target     the region and context of the passage (comment-target.ts)
+     *   kind       record.KIND.NOTE for a note tied to nothing
      *   range      a live Range to paint and to position the box against
-     *   element    the element the comment is about, for an element pick
      *   host       a node inside the surface to append the box to
      *   placement  "anchored" (default) or "inline" (in the rail's thread)
      * @returns {Object} a handle: {id, item, node, input, focus, type,
@@ -1238,43 +828,19 @@
     function openBox(input) {
       var src = input || {};
       var page = src.page || defaultPage || {};
-      var kind = src.kind || record.KIND.COMMENT;
-      var context = record.emptyContext();
-      if (src.quote) context.quote = src.quote;
-      if (src.element && src.element.tagName) context.element = src.element.tagName;
-      if (src.heading) context.heading = src.heading;
-      // The two fields every reader assumed were already filled and never were:
-      // null in every item of every review on this machine. They are the
-      // anchor's own context ring, which is what a reader would guess they are.
-      var mintedRef = src.region && src.region.ref;
-      if (mintedRef) {
-        if (typeof mintedRef.prefix === "string") context.prefix = mintedRef.prefix;
-        if (typeof mintedRef.suffix === "string") context.suffix = mintedRef.suffix;
-      }
-      // What the element IS, when the reviewer pointed at a whole one.
-      if (src.element && src.element.nodeType === 1) {
-        context.subject = anchor.subjectFor(src.element, doc);
-      }
-
-      var item = record.newItem({
-        kind: kind,
-        state: record.STATE.DRAFT,
-        note: "",
-        page_origin: page.origin,
-        page_path: page.path,
-        page_title: page.title,
-        page_seq: page.seq,
-        source_hint: page.source_hint,
-        region: src.region || record.emptyRegion(),
-        context: context
-      });
-
-      if (src.element && src.element.nodeType === 1) {
-        createdOn[item[record.FIELD.ID]] = src.element;
-      } else if (src.range) {
-        var creationNode = src.range.commonAncestorContainer;
-        if (creationNode && creationNode.nodeType !== 1) creationNode = creationNode.parentElement;
-        if (creationNode) createdOn[item[record.FIELD.ID]] = creationNode;
+      requireReview();
+      var item;
+      if (src.kind === record.KIND.NOTE) {
+        item = records.mintNote(page);
+      } else {
+        item = records.mint(
+          src.target || {
+            region: record.emptyRegion(),
+            context: Object.assign(record.emptyContext(), { quote: src.quote || null }),
+            element: elementOfRange(src.range)
+          },
+          page
+        );
       }
 
       // A draft exists the moment the box does. An empty box the reviewer
@@ -1288,7 +854,7 @@
       // in the rail, in review.json, and in the agent's queue on every page
       // load. It mints on its first keystroke instead, still synchronously, and
       // still before anything else happens.
-      if (!src.deferred) persist(item, "opened");
+      if (!src.deferred) records.save(item, "opened");
 
       // A box is open, so the offer to open one is stale.
       hidePopover();
@@ -1312,7 +878,7 @@
     function reopen(id, options) {
       var where = options || {};
       if (open[id]) return open[id];
-      var item = store.readItem(requireReview(), id);
+      var item = records.current(id);
       if (!item) throw new Error("comments.reopen: no item " + String(id) + " in review " + requireReview());
       var handle = buildHandle(item, {
         quote: item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null,
@@ -1326,7 +892,12 @@
 
     function buildHandle(item, src) {
       var id = item[record.FIELD.ID];
-      var noteSlide;
+      // One stretch of typing: what is saved, reworded and sent (comment-session.ts).
+      var session = commentWords.createCommentSession({
+        item: item,
+        records: records,
+        slide: src && src.captureSlide ? function () { return commentWords.slideContextOf(doc); } : null
+      });
       var node = null;
       var inputEl = null;
       var gripEl = null;
@@ -1472,19 +1043,6 @@
         });
         return button;
       }
-
-      // The note this box last COMMITTED. A rewording is measured against it, so
-      // typing a word and taking it back again is not a revision.
-      var committedNote = String(item[record.FIELD.NOTE] || "");
-      // Has this item ever been committed at all? A draft has not: it starts at
-      // rev 1 and reaches the agent when it is marked ready, so nothing it does
-      // before that is a revision. Read ONCE, at the start of the session,
-      // because the session itself drops a ready item to draft while the
-      // reviewer is mid-sentence and that transient draft is not a new record.
-      var committed = !record.isDraft(item);
-      // ...and was it on the agent's desk? That is the state the reviewer takes
-      // it back from when they start typing in it.
-      var wasReady = record.isReady(item);
 
       // The words in the session's input, whichever kind of node that is.
       function readInput() {
@@ -1683,10 +1241,13 @@
 
       /** Send: the send key's path, called by the key and by the button alike. */
       function commitFromControl() {
-        var next = markReady();
+        var next = session.send();
+        // Words that could not be saved keep their box.
+        if (!next) return null;
         // A box has done its job and goes. A session in a card's own note stays
-        // where it is with the reviewer still in it.
-        if (!inNote) close();
+        // only while the reviewer's caret is still in it: a Send pressed on the
+        // card would otherwise leave the page counted as busy for good.
+        if (!inNote || !isFocused(inputEl)) close();
         return next;
       }
 
@@ -1700,8 +1261,7 @@
        * simply closes.
        */
       function discardDraft() {
-        var existing = store.readItem(requireReview(), id);
-        if (existing) return remove(id);
+        if (records.current(id) || session.item()[record.FIELD.NOTE]) return remove(id);
         writeInput("");
         close();
         return false;
@@ -1754,6 +1314,9 @@
           // draft kept.
           if (pick.active) exitPickMode();
           else if (inNote) leaveNote();
+          // The note box standing at the foot of the rail stays, with its
+          // words; only the focus leaves it.
+          else if (src && src.standing) inputEl.blur();
           else close();
         } else if (got.gesture === gestures.GESTURE.ENTER_ELEMENT_PICK) {
           // Starting the next comment without leaving the box first. The
@@ -1771,164 +1334,72 @@
        *
        * It COMMITS, never discards (closing a box has always kept the words).
        * An item that was on the agent's desk when the session started goes back
-       * onto it, because leaving it silently amber would take a comment off the
-       * agent's queue as a side effect of pressing Esc. A draft stays a draft:
-       * nothing here ever readies a comment the reviewer never readied.
+       * onto it with its new words, because leaving it silently amber would take
+       * a comment off the agent's queue as a side effect of pressing Esc. A
+       * draft stays a draft: nothing here ever readies a comment the reviewer
+       * never readied.
        */
       function leaveNote() {
-        if (wasReady) markReady();
-        close();
+        if (!session.leave()) return null;
+        drop();
         if (inputEl && typeof inputEl.blur === "function") inputEl.blur();
         return handleItem();
       }
 
-      // Every keystroke. Synchronous, before anything else.
+      // Every keystroke. Saved by the session before anything else happens.
       function type(text) {
-        var current = handleItem();
-        // NEITHER A DRAFT NOR A REWORDING IN PROGRESS BUMPS rev.
-        //
-        // A draft does not, because drafts flow to the helper and the log
-        // legitimately holds many events at one revision (idempotence is by
-        // event id, never by item and rev).
-        //
-        // A rewording in progress does not, for the same reason plus a sharper
-        // one. rev is what an agent's reply names, and a reply naming an older
-        // rev is refused as stale (R21). Bumping per keystroke made every reply
-        // stale the moment the reviewer touched the box, so the protection
-        // became reply-blocking noise: one sentence reworded took rev 1 to 29 on
-        // the 2026-08-14 walk. The keystrokes are still durable at once; they are
-        // CONTENT. The revision moves once, at the commit, in flushReword.
-        // Read before this keystroke's state is decided: this is the one
-        // keystroke that can be the withdrawal, and `next`'s state below
-        // always reads draft or ready, never which it just came from.
-        var wasReadyBeforeThisKeystroke = current[record.FIELD.STATE] === record.STATE.READY;
-        var next = Object.assign({}, current);
-        next[record.FIELD.NOTE] = String(text);
-        if (src && src.captureSlide) {
-          if (noteSlide === undefined && String(text).trim()) noteSlide = slideContextFor(doc);
-          if (noteSlide) next[record.FIELD.CONTEXT] = Object.assign({}, current[record.FIELD.CONTEXT], { slide: noteSlide });
-        }
-        next[record.FIELD.UPDATED_AT] = record.nowIso();
-        // EDITING A READY COMMENT TAKES IT BACK OFF THE AGENT'S DESK.
-        //
-        // This is the whole of Ken's "the color would go from green to yellow
-        // and that was how we knew": a comment being rewritten is not something
-        // an agent should act on, and draft is already the state that is not in
-        // review.json (R7). The wash follows the state through the rail's own
-        // setCardState, so the colour cannot drift from what the file says.
-        //
-        // Typing the words back exactly as they were puts it back: nothing about
-        // what the agent would read has changed, so nothing has been withdrawn.
-        if (wasReady) {
-          next[record.FIELD.STATE] =
-            String(text) === committedNote ? record.STATE.READY : record.STATE.DRAFT;
-        }
-        // THE KEYSTROKE PATH. A full browser storage used to throw from here,
-        // straight out of the textarea's input handler, and the box stopped
-        // taking keystrokes with nothing on screen to say why.
-        var refused = durably(function () {
-          store.write(requireReview(), next);
-        });
-        writeInput(next[record.FIELD.NOTE]);
+        var words = String(text);
+        writeInput(words);
+        var next = session.type(words);
         // The box fits itself to the words on every keystroke, whether the
         // keystroke came from a keyboard or from a caller driving this handle.
         paintSendable();
         grow();
-        // Same rule as persist: a keystroke the disk refused posts nothing, so
-        // the helper never acknowledges a wording this browser will not have on
-        // the next load. The box keeps the words either way.
-        var withdrawnFromReady = wasReadyBeforeThisKeystroke && next[record.FIELD.STATE] === record.STATE.DRAFT;
-        if (!refused) emit(next, "typed", withdrawnFromReady ? { withdrawnFromReady: true } : undefined);
-        return next;
-      }
-
-      /**
-       * The end of a rewording session: ONE bump, carrying the committed words.
-       *
-       * Called by both ways a session ends, Cmd-Enter and closing the box, and
-       * it is idempotent between them: whichever gets there first moves the
-       * revision, and the second sees nothing left to commit.
-       *
-       * A draft has nothing to bump; it starts at rev 1 and reaches the agent
-       * when it is marked ready. That is read from the state the session
-       * STARTED in, not from the state right now: a comment the reviewer is
-       * rewriting is a draft this second, and reading it here would mean a
-       * rewording never moved the revision at all.
-       */
-      function flushReword() {
-        var current = handleItem();
-        var note = String(current[record.FIELD.NOTE] || "");
-        if (!committed) {
-          committedNote = note;
-          return current;
-        }
-        if (note === committedNote) return current;
-        // bumpRev carries the record as it stands, so the applied-after history
-        // records the committed version and not the keystrokes on the way to it
-        // (it appends only when the compared after moved).
-        var next = record.bumpRev(current, {});
-        committedNote = String(next[record.FIELD.NOTE] || "");
-        store.write(requireReview(), next);
-        emit(next, "reworded");
-        return next;
-      }
-
-      function markReady() {
-        var current = flushReword();
-        var next = Object.assign({}, current);
-        next[record.FIELD.STATE] = record.STATE.READY;
-        next[record.FIELD.UPDATED_AT] = record.nowIso();
-        record.validateItem(next);
-        store.write(requireReview(), next);
-        committedNote = String(next[record.FIELD.NOTE] || "");
-        // The item is on the agent's desk now, so the next keystroke in this
-        // same session is a new rewording and takes it back off again.
-        committed = true;
-        wasReady = true;
-        emit(next, "ready");
         return next;
       }
 
       /**
        * Take the box down WITHOUT committing anything.
        *
-       * The one caller is remove(): the record is about to be deleted, and
-       * close()'s ordinary reword flush would write the deleted words straight
-       * back into storage, which is a draft that resurrects itself.
+       * The one caller beside drop() is remove(): the record is about to be
+       * deleted, and close()'s ordinary reword flush would write the deleted
+       * words straight back into storage, which is a draft that resurrects
+       * itself.
        */
       function discard() {
         sessionOff.forEach(function (off) {
           off();
         });
         sessionOff = [];
+        // A session in a card's own note LEAVES THE NODE: those words are the
+        // card, and removing them would be the rail rebuilding a row, which is
+        // the one thing it must never do.
         if (!inNote && node && node.parentNode) node.parentNode.removeChild(node);
         delete open[id];
         if (highlights) highlights.setActive(id, false);
         return true;
       }
 
-      function close() {
-        // Closing ends a rewording session as surely as Cmd-Enter does, so the
-        // words the reviewer leaves behind are committed at one revision here
-        // too. Without this, a reword ended with Esc would change what the
-        // agent reads while the number the agent checks against stayed put.
-        flushReword();
-        // The draft is kept. Closing a box is not discarding work; only the
-        // reviewer's own delete removes an item.
-        //
-        // A session in a card's own note takes its listeners off and LEAVES THE
-        // NODE: those words are the card, and removing them would be the rail
-        // rebuilding a row, which is the one thing it must never do.
-        sessionOff.forEach(function (off) {
-          off();
-        });
-        sessionOff = [];
-        if (!inNote && node && node.parentNode) node.parentNode.removeChild(node);
-        delete open[id];
-        if (highlights) highlights.setActive(id, false);
-        emit(handleItem(), "closed");
+      // The draft is kept. Closing a box is not discarding work; only the
+      // reviewer's own delete removes an item.
+      function drop() {
+        discard();
+        records.tell(handleItem(), "closed");
         left();
         return handleItem();
+      }
+
+      /** Close, unless the words could not be saved: then the box stays. */
+      function close() {
+        // Closing ends a rewording session as surely as Cmd-Enter does, so the
+        // words the reviewer leaves behind are committed at one revision here.
+        return session.settle() ? drop() : null;
+      }
+
+      /** Close even when the words could not be saved. The records keep them. */
+      function takeDown() {
+        session.settle();
+        return drop();
       }
 
       function focus() {
@@ -1941,7 +1412,7 @@
       }
 
       function handleItem() {
-        return store.readItem(requireReview(), id) || item;
+        return session.item();
       }
 
       return {
@@ -1956,7 +1427,7 @@
         placement: placement,
         focus: focus,
         type: type,
-        markReady: markReady,
+        markReady: session.send,
         // What the box measures to right now, for a caller that cannot reach
         // into the closed root: the specs' way in.
         size: function () {
@@ -1982,8 +1453,9 @@
         // Ending a rewording session without closing the box. Cmd-Enter and
         // close both go through it; this is the same seam for a caller that has
         // neither.
-        commitReword: flushReword,
+        commitReword: session.settle,
         close: close,
+        takeDown: takeDown,
         // Put an anchored box back beside its passage. A box is placed only
         // when it opens, so anything that moves the page's text under it (a
         // document style switch, style_switch.js) asks for this. A box the
@@ -2091,19 +1563,9 @@
     function commentOnSelection(input) {
       var src = input || {};
       var selection = src.selection || (win && win.getSelection ? win.getSelection() : null);
-      if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
-      var range = selection.getRangeAt(0).cloneRange();
-      var quote = String(selection.toString()).trim();
-      if (!quote) return null;
-      var element = selectionElementOf(range);
-      var handle = openBox({
-        page: src.page,
-        quote: quote,
-        range: range,
-        element: null,
-        region: regionFor(element, range),
-        heading: headingFor(element)
-      });
+      var target = commentWords.targetOfSelection(selection, doc);
+      if (!target) return null;
+      var handle = openBox({ page: src.page, range: target.range, target: target });
       // The reviewer's selection has done its job; leaving it painted under the
       // highlight reads as two overlapping colors.
       if (selection.removeAllRanges) selection.removeAllRanges();
@@ -2141,16 +1603,8 @@
     function commentOnElement(element, input) {
       var src = input || {};
       if (!element) return null;
-      var range = doc.createRange();
-      range.selectNodeContents(element);
-      var handle = openBox({
-        page: src.page,
-        quote: String(element.textContent || "").trim(),
-        range: range,
-        element: element,
-        region: regionFor(element, range),
-        heading: headingFor(element)
-      });
+      var target = commentWords.targetOfElement(element, doc);
+      var handle = openBox({ page: src.page, range: target.range, target: target });
       handle.focus();
       return handle;
     }
@@ -2163,69 +1617,13 @@
         page: src.page,
         kind: record.KIND.NOTE,
         captureSlide: true,
+        standing: !!src.host,
         host: src.host,
         placement: src.host ? "inline" : "anchored",
         deferred: src.deferred !== false
       });
       if (src.focus !== false) handle.focus();
       return handle;
-    }
-
-    // ------------------------------------------------------------------------
-    // Anchoring and labels
-    // ------------------------------------------------------------------------
-
-    function blockOf(node) {
-      var el = node;
-      while (el && el.nodeType !== 1) el = el.parentNode;
-      return el && el.nodeType === 1 ? el : null;
-    }
-
-    // What pick mode is really pointing at. A click inside an <svg> lands on a
-    // <path> or a <g>, and the region the reviewer means is the whole graphic,
-    // which is also the element the anchor engine can find again by its
-    // signature. Without this the pick recorded an inner node the engine never
-    // reaches, which looked like it worked and was not.
-    function elementForPick(node) {
-      var el = blockOf(node);
-      if (!el) return null;
-      var current = el;
-      var outermostSvg = null;
-      while (current && current.nodeType === 1) {
-        if (String(current.tagName || "").toLowerCase() === "svg") outermostSvg = current;
-        current = current.parentElement;
-      }
-      return outermostSvg || el;
-    }
-
-    // The walk itself is module level (and exported), so the unit suite can hold
-    // it without a browser. This is the closure's binding of it to the reviewed
-    // document.
-    function headingFor(element) {
-      return headingTextFor(element, doc);
-    }
-
-    // Mints the durable reference through 1C's engine and pins a display label
-    // once. The label is display only; identity is the reference.
-    //
-    // A MINT THAT FAILED IS STAMPED LOST HERE. It used to be stored as though
-    // it had worked: `ref.ok` was false, `lost` was null, and review.json told
-    // the agent the item was healthy while its anchor pointed at nothing. An
-    // item whose anchor never bound must never read as healthy.
-    function regionFor(element, range) {
-      var region = record.emptyRegion();
-      if (!element) return region;
-      region.ref = anchor.mint({ element: element, range: range, root: doc });
-      region.lost = regions.lostFromMint(region.ref);
-      try {
-        regions.pinLabel(region, anchor.descriptorFor(element, doc));
-      } catch (err) {
-        // A label is a display convenience. A region with a reference and no
-        // label is still a usable record, so this is the one place a failure is
-        // recorded rather than thrown.
-        region.label = null;
-      }
-      return region;
     }
 
     // ------------------------------------------------------------------------
@@ -2681,7 +2079,7 @@
       node.setAttribute("spellcheck", "false");
       entry.off.push(
         listenOn(node, "focus", function () {
-          var current = store.readItem(requireReview(), id);
+          var current = records.current(id);
           // Once an agent has answered, these words are an immutable completed
           // turn. Continuation happens in the blank follow-up composer.
           if (current && current[record.FIELD.REPLY]) return;
@@ -2704,7 +2102,7 @@
     function detachNoteEditor(id) {
       var entry = noteEditors[id];
       if (!entry) return false;
-      if (open[id] && open[id].placement === "in-note") open[id].close();
+      if (open[id] && open[id].placement === "in-note") open[id].takeDown();
       entry.off.forEach(function (off) {
         off();
       });
@@ -2741,7 +2139,7 @@
       var target = node || (noteEditors[id] ? noteEditors[id].node : null);
       if (!target || !gesturesBound) return null;
       if (open[id]) return open[id];
-      var item = store.readItem(requireReview(), id);
+      var item = records.current(id);
       if (!item) throw new Error("comments.editInPlace: no item " + String(id) + " in review " + requireReview());
       // The reviewer is in the rail now, so an offer about a page selection is
       // stale.
@@ -2783,7 +2181,7 @@
      *
      * THE AGENT DOES SEE IT, and that was the condition. This commits as an
      * ordinary revision, so the chain is the same one a rewording already runs:
-     * bumpRev, then persist, then index.js hands it to sync.recordItem, which
+     * bumpRev, then a save, then index.js hands it to sync.recordItem, which
      * types a READY item as item.ready, which routes.js counts as a wake event
      * and dedupes by (review, item, rev). The bumped rev is a key nobody has
      * seen, so a wake line is appended and the agent drains the new words. An
@@ -2797,23 +2195,13 @@
     function appendToNote(id, text) {
       var addition = String(text == null ? "" : text).trim();
       if (!addition) return null;
-      var review = requireReview();
-      var current = store.readItem(review, id);
-      if (!current) return null;
-      if (current[record.FIELD.REPLY]) return null;
+      var current = records.current(id);
+      if (!current || current[record.FIELD.REPLY]) return null;
       // A rewording session open on this note flushes the words it holds when it
-      // closes, and that flush would land on top of the append. Close it first,
-      // then re-read, so the append builds on whatever it committed.
-      if (open[id]) {
-        open[id].close();
-        current = store.readItem(review, id);
-        if (!current || current[record.FIELD.REPLY]) return null;
-      }
-      var existing = String(current[record.FIELD.NOTE] || "").trim();
-      var combined = existing ? existing + "\n\n" + addition : addition;
-      var next = record.bumpRev(current, { note: combined });
-      record.validateItem(next);
-      return persist(next, "reworded");
+      // closes, and that flush would land on top of the append. Close it first;
+      // the append then builds on whatever it committed.
+      if (open[id] && !open[id].close()) return null;
+      return records.append(id, addition);
     }
 
     function remove(id) {
@@ -2821,20 +2209,9 @@
       // rewording session by writing the words back, so closing after the
       // delete put the record straight back into storage and the draft came
       // back on the next reload.
-      var doomed = store.readItem(requireReview(), id);
       if (open[id]) open[id].discard();
-      var removed = store.remove(requireReview(), id);
-      if (highlights) highlights.clear(id);
-      // The whole record, not just its id: the helper's log needs the revision
-      // and the page the deleted item belonged to, and the rail reads the id
-      // off it either way.
-      if (removed) emit(doomed || { id: id }, "removed");
-      // AFTER the emit, which reads it: the listener is told which node the item
-      // was made on, and this is the last time anyone can be. The node is the
-      // item's, and an item nobody can reach again must not go on holding one: a
-      // creation node the page has since rebuilt keeps its whole old document
-      // tree alive behind it (the 2026-09-16 memory audit).
-      delete createdOn[id];
+      var removed = records.remove(id);
+      if (removed && highlights) highlights.clear(id);
       return removed;
     }
 
@@ -2874,193 +2251,17 @@
      */
     function repaint(id) {
       if (!highlights || !doc) return false;
-      var item = store.readItem(requireReview(), id);
-      if (!item) return false;
-      var region = item[record.FIELD.REGION];
-      var ref = region && region.ref;
-      if (!ref) return false;
-      var verdict = anchor.resolve(ref, doc);
-      if (!verdict || !verdict.element) return false;
-      var range = paintRangeFor(verdict.element, ref, item);
-      if (!range) return false;
-      // What the highlighter did, not what was asked: a refused paint is false.
-      return !!highlights.paint(id, range, highlightModule.NAME.COMMENT, record.paintQuoteOf(item));
-    }
-
-    /** The element's contents, end to end: what every repaint used to paint. */
-    function wholeContentsOf(element) {
-      var range = doc.createRange();
-      range.selectNodeContents(element);
-      return range;
-    }
-
-    /**
-     * The reviewed text under an element, kept so that any character of it can be
-     * pointed back at the place in the document it came from.
-     *
-     * The walk skips what the anchor engine's text walk skips (script, style,
-     * svg, and the library's own chrome), so the text measured here is the text
-     * the reference was matched against rather than a second opinion about it.
-     *
-     * One entry per TEXT NODE, not per character: on a page that has not drawn
-     * itself yet this runs over a container holding the whole document, and a
-     * position for every character of that is a lot of memory to build and throw
-     * away on every boot.
-     *
-     * Nothing is inserted between two text nodes, not even for a block boundary.
-     * A quote that runs across one is then unfindable and falls back to the
-     * whole element, which is the honest answer: painting across a boundary that
-     * may not be where it was is exactly the guess this file stopped making.
-     *
-     * @returns {{raw: string, text: string, segments: Array}}
-     */
-    function textScanOf(element) {
-      var raw = "";
-      var segments = [];
-      collect(element);
-      return { raw: raw, text: collapseForMatch(raw), segments: segments };
-
-      function collect(node) {
-        var kids = node.childNodes || [];
-        for (var i = 0; i < kids.length; i += 1) {
-          var kid = kids[i];
-          if (kid.nodeType === 3) {
-            var data = String(kid.nodeValue || "");
-            if (!data) continue;
-            segments.push({ node: kid, start: raw.length, length: data.length });
-            raw += data;
-          } else if (kid.nodeType === 1 && !isPaintSkipped(kid)) {
-            collect(kid);
-          }
-        }
-      }
-    }
-
-    /** A node the paint walk reads past: no reviewable prose in it, or it is ours. */
-    function isPaintSkipped(node) {
-      if (!node || node.nodeType !== 1) return true;
-      var tag = String(node.tagName || "").toLowerCase();
-      if (Object.prototype.hasOwnProperty.call(anchor.SKIP_TAGS, tag)) return true;
-      return !!(markers && typeof markers.isToolNode === "function" && markers.isToolNode(node));
-    }
-
-    /**
-     * The text node and offset a raw index names, or null.
-     *
-     * NOT called positionAt: that name is the box placer above, and two
-     * function declarations in one scope means the later one wins. From
-     * 58157dc (2026-08-23) to the style switcher this one did, so every
-     * anchored box was "placed" by a function that only reads segments and
-     * stayed in the corner its CSS gave it.
-     */
-    function segmentAt(segments, rawIndex) {
-      for (var i = 0; i < segments.length; i += 1) {
-        var segment = segments[i];
-        if (rawIndex >= segment.start && rawIndex < segment.start + segment.length) {
-          return { node: segment.node, offset: rawIndex - segment.start };
-        }
-      }
-      return null;
-    }
-
-    /**
-     * The range this item's paint may cover inside the element it resolved to,
-     * or null when nothing may be painted yet.
-     *
-     * The four rules are stated once, at the top of this file. This is them.
-     */
-    function paintRangeFor(element, ref, item) {
-      // 1. A region with no text: its whole element, as before.
-      if (ref.probe_kind === anchor.PROBE.ELEMENT) return wholeContentsOf(element);
-
-      var scan = textScanOf(element);
-      var context = item[record.FIELD.CONTEXT];
-      var quote = collapseForMatch(context && context.quote ? context.quote : "");
-
-      // 2. The reviewer's own words, in exactly one place.
-      if (quote) {
-        var at = soleIndexOf(scan.text, quote);
-        if (at !== -1) {
-          var narrowed = rangeOver(scan, at, quote.length);
-          if (narrowed) return narrowed;
-        }
-        // 2b. Words that run on past the region: a selection over several
-        //     blocks is anchored on the block it starts in (selectionElementOf),
-        //     so its quote is found from an ancestor, and only when it is there
-        //     once and starts inside the region.
-        var spanning = quoteRunningOnFrom(element, quote);
-        if (spanning) return spanning;
-      }
-
-      // 3. The words are not findable, so the whole element, while it is close
-      //    enough in size to the region the reference was minted from.
-      if (!paintableSize(ref.probe, scan.text)) return null;
-      return wholeContentsOf(element);
-    }
-
-    /**
-     * A range over the quote, found by climbing from the region's parent, when
-     * the quote is in that ancestor exactly once and starts inside the region.
-     * Stops at the first ancestor that holds the quote at all: two places is an
-     * unanswerable question, and a match that starts elsewhere is not this
-     * record's. Never climbs past the review scope (the anchor engine's
-     * scopeOf), which is the page the record was made on.
-     */
-    function quoteRunningOnFrom(element, quote) {
-      var scope = anchor.scopeOf(doc, element);
-      var node = element.parentElement;
-      while (node) {
-        var scan = textScanOf(node);
-        var first = scan.text.indexOf(quote);
-        if (first !== -1) {
-          if (scan.text.indexOf(quote, first + 1) !== -1) return null;
-          var range = rangeOver(scan, first, quote.length);
-          if (!range || !element.contains(range.startContainer)) return null;
-          return range;
-        }
-        if (node === scope) break;
-        node = node.parentElement;
-      }
-      return null;
-    }
-
-    /** A live range over `length` characters of a scan, starting at `start`. */
-    function rangeOver(scan, start, length) {
-      var first = segmentAt(scan.segments, rawIndexOfCollapsed(scan.raw, start));
-      var last = segmentAt(scan.segments, rawIndexOfCollapsed(scan.raw, start + length - 1));
-      if (!first || !last) return null;
-      var range = doc.createRange();
-      try {
-        range.setStart(first.node, first.offset);
-        range.setEnd(last.node, last.offset + 1);
-      } catch (err) {
-        // The document moved under the walk. Nothing is painted, and the settle
-        // window's repaint asks again.
-        return null;
-      }
-      return range;
-    }
-
-    function items() {
-      return store.read(requireReview());
-    }
-
-    // Outstanding work, newest first: what the Active tab shows.
-    //
-    // The reverse comes first, and it is not decoration. Two comments made in
-    // the same millisecond carry the same created_at, and a sort alone would
-    // then fall back to storage order, which is oldest first: the exact
-    // opposite of what the rail promises. Reversing first, then sorting with a
-    // stable sort, makes the tie break the right way.
-    function outstanding() {
-      var list = items().filter(function (item) {
-        return item[record.FIELD.STATE] !== record.STATE.HANDLED;
-      });
-      list.reverse();
-      return list.sort(function (a, b) {
-        var at = a[record.FIELD.UPDATED_AT] || a[record.FIELD.CREATED_AT] || "";
-        var bt = b[record.FIELD.UPDATED_AT] || b[record.FIELD.CREATED_AT] || "";
-        return String(bt).localeCompare(String(at));
+      // One reading of the page for every record repainted together.
+      return anchor.withPageReading(doc, function () {
+        var item = records.current(id);
+        var ref = item && item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
+        if (!ref) return false;
+        var verdict = anchor.resolve(ref, doc);
+        if (!verdict || !verdict.element) return false;
+        var range = commentWords.repaintRange(verdict.element, item, doc);
+        if (!range) return false;
+        // What the highlighter did, not what was asked: a refused paint is false.
+        return !!highlights.paint(id, range, highlightModule.NAME.COMMENT, record.paintQuoteOf(item));
       });
     }
 
@@ -3072,7 +2273,7 @@
 
     function closeAll() {
       openBoxes().forEach(function (handle) {
-        handle.close();
+        handle.takeDown();
       });
     }
 
@@ -3098,32 +2299,17 @@
      *
      * The keep request of the style switcher (architecture, The request to the
      * agent): an ordinary note the reviewer asked for with one button, not
-     * typed. It goes through the one write path, and "ready" is the same event
-     * markReady emits, so boot's listener posts it and draws its card exactly
-     * as it does for a note the reviewer sent by hand.
+     * typed. "ready" is the same event a Send tells, so boot's listener posts it
+     * and draws its card exactly as it does for a note the reviewer sent by hand.
      *
      * @param {string} words
      * @param {Object} [page]  {origin, path, title, seq, source_hint}; the
      *   surface's page when absent
-     * @returns {Object} the item
+     * @returns {Object|null} the item, or null when it could not be saved
      */
     function mintReadyNote(words, page) {
-      if (typeof words !== "string" || !words.trim()) throw new Error("comments.mintReadyNote: words are required");
-      var p = page || defaultPage || {};
-      var item = record.newItem({
-        kind: record.KIND.NOTE,
-        state: record.STATE.READY,
-        note: words,
-        page_origin: p.origin,
-        page_path: p.path,
-        page_title: p.title,
-        page_seq: p.seq,
-        source_hint: p.source_hint,
-        region: record.emptyRegion(),
-        context: record.emptyContext()
-      });
-      record.validateItem(item);
-      return persist(item, "ready");
+      requireReview();
+      return records.mintReadyNote(words, page || defaultPage || {});
     }
 
     // Reopening an id that is already open returns the SAME node.
@@ -3146,13 +2332,18 @@
      * unfocused box is furniture, not work in progress.
      */
     function busyBoxes() {
-      return openBoxes().filter(function (handle) {
+      var busy = openBoxes().filter(function (handle) {
         if (!handle.node || !handle.input) return false;
         if (isFocused(handle.input)) return true;
         var text =
           typeof handle.input.value === "string" ? handle.input.value : handle.input.textContent || "";
         return text.trim().length > 0;
       });
+      // Words a full storage refused are lost by a reload, box or no box.
+      records.unsaved().forEach(function (id) {
+        if (!busy.some(function (handle) { return handle.id === id; })) busy.push(open[id] || { id: id });
+      });
+      return busy;
     }
 
     function isFocused(el) {
@@ -3171,7 +2362,7 @@
       var src = input || {};
       var target = src.document || doc;
       if (!target) return { bound: false, reason: "no document" };
-      if (src.page) setPage(src.page);
+      if (src.page) defaultPage = src.page;
       // releaseListeners, NOT unbind. unbind ALSO turns every card note
       // read-only, and a browser throws the caret out of an element that stops
       // being editable. bind() begins by clearing what it is about to
@@ -3331,7 +2522,7 @@
 
     function onMouseMove(event) {
       if (!pick.active) return;
-      var el = elementForPick(event.target);
+      var el = commentWords.elementForPick(event.target);
       if (!el || markers.isInsideOverlay(el)) return;
       if (el === doc.documentElement || el === doc.body) {
         pick.element = null;
@@ -3350,7 +2541,7 @@
       // deliberately by a keystroke one moment earlier.
       if (got.preventDefault) event.preventDefault();
       event.stopPropagation();
-      var element = pick.element || elementForPick(event.target);
+      var element = pick.element || commentWords.elementForPick(event.target);
       exitPickMode();
       if (element) commentOnElement(element, {});
     }
@@ -3373,15 +2564,7 @@
       POPOVER_KEYS: POPOVER_KEYS,
       hintReady: hintReady,
       refreshSendKeyLabels: refreshSendKeyLabels,
-      setReview: setReview,
-      setPage: setPage,
-      onChange: onChange,
-      // Which items this surface is still holding a creation node for.
-      // Read-only, and for the retention tests: the map is private and "it let
-      // go of that one" is otherwise unobservable from outside.
-      createdOnIds: function () {
-        return Object.keys(createdOn);
-      },
+      onChange: records.onChange,
       openBox: openBox,
       openNote: openNote,
       reopen: reopen,
@@ -3394,8 +2577,7 @@
       remove: remove,
       unpaint: unpaint,
       repaint: repaint,
-      items: items,
-      outstanding: outstanding,
+      outstanding: records.outstanding,
       boxFor: boxFor,
       openBoxes: openBoxes,
       busyBoxes: busyBoxes,
@@ -3438,17 +2620,7 @@
     SHRINK_BAND: SHRINK_BAND,
     growthFor: growthFor,
     dragTo: dragTo,
-    // The paint rule's pure half. Exported so test/unit/comments_surface.test.js
-    // can hold its boundary without a browser: the DOM half is
-    // test/browser/late_render_highlights.spec.js.
-    PAINT_MAX_TEXT_RATIO: PAINT_MAX_TEXT_RATIO,
-    collapseForMatch: collapseForMatch,
-    rawIndexOfCollapsed: rawIndexOfCollapsed,
-    soleIndexOf: soleIndexOf,
-    paintableSize: paintableSize,
-    // The heading walk's pure half, exported for test/unit/comments_surface.test.js.
-    headingTextFor: headingTextFor,
-    selectionElementOf: selectionElementOf,
+    headingTextFor: commentWords.headingTextFor,
     createComments: createComments
   };
 });
