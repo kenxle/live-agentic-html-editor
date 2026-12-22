@@ -166,13 +166,23 @@ async function ask(spec) {
  *   /health. `silent` is set when something is there and never answered.
  */
 async function findHelper(dir, port, options) {
-  var asked = await ask({
-    dir: dir,
-    port: port,
-    route: "health",
-    about: "health",
-    totalMs: options && options.totalMs
-  });
+  var totalMs = (options && options.totalMs) || TOTAL_MS;
+  var deadline = Date.now() + totalMs;
+  var asked;
+  for (;;) {
+    asked = await ask({
+      dir: dir,
+      port: port,
+      route: "health",
+      about: "health",
+      totalMs: Math.max(1, deadline - Date.now())
+    });
+    // A helper that is still reading its reviews has not written service.json,
+    // which every caller reads next.
+    if (!asked.ok || !asked.body || asked.body.starting !== true) break;
+    if (Date.now() + FIRST_PAUSE_MS >= deadline) return { live: null, silent: "it is still starting" };
+    await new Promise(function (resolve) { setTimeout(resolve, FIRST_PAUSE_MS); });
+  }
   return {
     live: asked.ok && asked.body && asked.body.ok ? asked.body : null,
     silent: asked.unanswered ? asked.why : null

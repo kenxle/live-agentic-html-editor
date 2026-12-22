@@ -935,6 +935,17 @@ is the time of the last authenticated `catalog.list` (the Library page's poll), 
 only, and `lahe session close` reads it to decide whether the Library keeps the helper up. It is a time,
 never the Library token.
 
+**A helper that is starting** listens before it has read its reviews and sites. Until then a plain
+`health` (no query, no `Origin`) answers at once with `starting: true` and the same fields, and every
+other request waits and is answered in full once the helper is ready. So "unknown review" and "not
+registered" are never said by a helper that has not looked yet. While it says `starting`, `service.json`
+still names the last helper: a caller that reads `service.json` next asks `health` again until the
+field is gone (`probeHealth` and `findHelper` do). A ready helper leaves the field out.
+
+A GET or HEAD whose caller has closed the connection before its turn is not carried out. Every other
+request is, in its turn, if it had arrived whole: a page posts the reviewer's last words as its tab
+closes.
+
 Asked with `?review=<id>` by a page (a request with an `Origin` header), `health` also answers
 `address_known`: whether that origin is good for that review, by the same rule the origin check applies.
 It is true or false. An unknown review and an unknown address both answer false, so from its own address
@@ -975,6 +986,11 @@ the LIBRARY (never the CLI) made an authenticated request for this review; `draf
 judges them. A drain leaves an item out while its current revision is in that list, and lists it again
 if the finished page does not show the change. All four are for `lahe status`, and all are in memory only, because a number that survived a
 restart would be a stale claim about a session nobody is in any more.
+
+A read puts the review on the timer that folds its reply files, for an hour after the last ask, and
+longer while a page has it open or an agent listens to its session. `once=1` in the query asks for the
+same answer, waiting replies folded, without joining the timer. A plain `lahe status` sends it, because
+it reads every review on the machine.
 
 **Healing a rebuilt page** (`src/server/sites/heal.ts`). `replies.poll` identifies the requesting browser
 page with its `location.pathname` and reports only that retained target's `target_mtime`; a rebuild of

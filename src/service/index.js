@@ -45,6 +45,8 @@ var manifest = require("../shared/manifest.js");
 var stateDirModule = require("./state_dir.js");
 var logModule = require("./log.js");
 var reviewsModule = require("./reviews.js");
+var reviewFiles = require("./review_files.js");
+var requestDoor = require("./request_door.js");
 var authModule = require("./auth.js");
 var routes = require("./routes.js");
 var projection = require("./projection.js");
@@ -195,6 +197,20 @@ function pagesPortFrom(opts) {
   return protocol.PAGES.PORT;
 }
 
+// How many reviews are read before other work gets a turn.
+var LOAD_SLICE = 50;
+// The log names each review a helper holds, up to this many.
+var REVIEWS_NAMED = 20;
+
+function nextTurn() {
+  return new Promise(function (resolve) { setImmediate(resolve); });
+}
+
+function reviewsHeld(ids) {
+  if (ids.length > REVIEWS_NAMED) return ids.length + " held";
+  return ids.join(", ") || "none";
+}
+
 /**
  * Start the helper.
  *
@@ -255,7 +271,8 @@ async function serve(options) {
     }
   });
   var reviews = reviewsModule.createReviews({ dir: dir, log: log });
-  reviews.loadFromDisk();
+  // Filled in once the pages listener is bound.
+  var boundPagesPort = null;
 
   // STABLE ADDRESSES (docs/features/20261011.02_stable_addresses). The helper
   // serves every page Lahe serves, at <name>.lahe.localhost:<pages port>, from
@@ -266,16 +283,248 @@ async function serve(options) {
     home: opts.sitesHome,
     log: function (line) { log.helperLog(line); }
   });
-  sites.load();
-  sitesModule.ensureCliSecret(dir);
+
+  // IT LISTENS BEFORE IT READS (docs/ongoing/PERFORMANCE.md). Reading every
+  // review and site takes seconds on a machine with thousands, and a helper
+  // that is not on its port for that long looks dead: commands start another,
+  // and every open page says it is not reachable. So the listeners are bound
+  // first, a command asking `health` hears `starting`, and every other request
+  // waits at the door until everything an answer needs has been read.
+  //
+  // A port that is taken is also found out before anything is touched.
+  var door = requestDoor.createDoor({
+    whileStarting: function (req, res) {
+      var health = protocol.route("health");
+      var plain = req.method === health.method && req.url === health.path && req.headers[protocol.HEADER.ORIGIN] === undefined;
+      if (!plain || protocol.classifyHost(req.headers[protocol.HEADER.HOST], { pagesPort: boundPagesPort, laheNames: false }).family !== protocol.HOST_FAMILY.API) return false;
+      respond(res, 200, {
+        ok: true,
+        starting: true,
+        version: VERSION,
+        api: protocol.API_VERSION,
+        service_contract: protocol.SERVICE_CONTRACT,
+        started_at: startedAt,
+        catalog_seen_at: null,
+        always_on: alwaysOn,
+        state_id: stateId
+      }, null, null);
+      return true;
+    },
+    arriving: function (req) { startReading(req); }
+  });
+
+  // HOST DISPATCH COMES FIRST, on every listener, before the preflight and
+  // before any route is matched. Each family answers a closed set of Hosts:
+  //
+  //   api      loopback names, on either port: today's handling, unchanged
+  //   library  library.lahe.localhost: the Library's routes only
+  //   page     a registered name, on the pages port only
+  //   anything else is a 400, and a page name on the API port is too
+  function dispatch(listener) {
+    return function (req, res) {
+      door.admit(req, res, function () { route(listener, req, res); });
+    };
+  }
+
+  function familyOf(req) {
+    return protocol.classifyHost(req.headers[protocol.HEADER.HOST], {
+      pagesPort: boundPagesPort,
+      laheNames: !!addresses && addresses.laheNamesVerified()
+    });
+  }
+
+  /** Do the API's routes answer this Host, for this path? */
+  function isForTheApi(family, req) {
+    return family.family === protocol.HOST_FAMILY.API ||
+      (family.family === protocol.HOST_FAMILY.LIBRARY && routes.isCatalogPath(req.url));
+  }
+
+  // How many summary bodies were read: a test's proof that a refused post is
+  // turned away before its body is.
+  var summaryCounters = { bodiesRead: 0 };
+
+  // A POST's body, being read since the request arrived: request -> a promise.
+  // It waits in memory until the request's turn, under the cap its route has.
+  var bodies = new WeakMap();
+
+  /**
+   * Read the body of a request now, if its route will want it. A Host nothing
+   * answers, a path with no route, and a menu bar post its headers alone refuse
+   * are not read.
+   */
+  function startReading(req) {
+    if (req.method !== "POST" || !isForTheApi(familyOf(req), req)) return;
+    var pathname;
+    try { pathname = new URL(req.url, "http://" + protocol.DEFAULT_HOST).pathname; } catch (err) { return; }
+    var summaryRoute = routes.matchSummaryRoute(req.method, pathname);
+    if (!summaryRoute && !routes.matchSiteRoute(req.method, pathname) && !routes.matchCatalogRoute(req.method, req.url) &&
+        !routes.matchRoute(req.method, pathname)) return;
+    if (summaryRoute && !authModule.checkProofRequest({ routeName: summaryRoute.name, headers: req.headers, headersOnly: true }).ok) return;
+    var body = summaryRoute ? readCappedBody(req, SUMMARY_BODY_MAX_BYTES) : readBody(req, MAX_BODY_BYTES);
+    // A body that breaks off is answered on its turn, by whoever asks for it.
+    body.catch(function () {});
+    bodies.set(req, body);
+  }
+
+  /** The body startReading began, or begins now for a Host it could not place when the request came. */
+  function bodyOf(req) {
+    if (!bodies.has(req) && req.destroyed) return Promise.reject(new Error("the connection closed before the body was read"));
+    if (!bodies.has(req)) startReading(req);
+    return bodies.get(req);
+  }
+
+  function route(listener, req, res) {
+    var host = req.headers[protocol.HEADER.HOST];
+    var family = familyOf(req);
+    if (isForTheApi(family, req)) {
+      handle(req, res).catch(function (err) {
+        log.helperLog("unhandled error serving " + req.method + " " + req.url + ": " + err.message);
+        respond(res, 500, protocol.errorBody("PROTO_BAD_REQUEST", err.message, null, null), null);
+      });
+      return;
+    }
+    if (family.family === protocol.HOST_FAMILY.PAGE && listener === "pages") {
+      try {
+        pageRoutes.handle(req, res, family.name);
+      } catch (err) {
+        log.helperLog("unhandled error serving a page of " + family.name + ": " + err.message);
+        if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
+        res.end("could not serve this page\n");
+      }
+      return;
+    }
+    refuseHost(req, res, host, listener);
+  }
+
+  // One line per refusal, naming the Host and the port it came in on and
+  // nothing about the page asked for.
+  // One line per distinct Host, capped: any web page can send random Hosts.
+  var refusedHosts = logModule.createNoteOnce(log, "further refused Hosts are not logged until the helper restarts");
+
+  var listeners = [];
+
+  // A ::1 twin that fails for one of these reasons means the machine has no
+  // IPv6 loopback: the helper serves on 127.0.0.1 alone. Any other failure,
+  // EADDRINUSE above all, means another program holds [::1] at this port, and
+  // a browser that tries ::1 first would load that program at a Lahe address.
+  var NO_IPV6 = ["EADDRNOTAVAIL", "EAFNOSUPPORT"];
+  // "::1". In-process tests name an address this machine does not have, to
+  // see the no-IPv6 path; nothing outside serve()'s options sets it.
+  var ipv6Loopback = typeof opts.ipv6Loopback === "string" ? opts.ipv6Loopback : "::1";
+
+  /**
+   * One listener. `required` listeners reject on failure. The ::1 twins log
+   * and resolve null when the machine has no IPv6 loopback, and reject on any
+   * other failure.
+   */
+  function listenOn(kind, listenPort, listenHost, required) {
+    var created = http.createServer(dispatch(kind));
+    return new Promise(function (resolve, reject) {
+      created.once("error", function (err) {
+        if (required) return reject(err);
+        if (NO_IPV6.indexOf(err && err.code) === -1) {
+          var taken = new Error(
+            "[" + listenHost + "]:" + listenPort + " (the " + kind + " port on IPv6) is taken by another program" +
+              (err && err.code && err.code !== "EADDRINUSE" ? " (" + err.code + ")" : "") +
+              ", so the helper did not start: a browser that tries ::1 first would reach that program"
+          );
+          taken.code = "LAHE_IPV6_TAKEN";
+          if (kind === "pages") taken.pagesPort = listenPort;
+          return reject(taken);
+        }
+        log.helperLog(
+          "could not listen on " + (listenHost.indexOf(":") !== -1 ? "[" + listenHost + "]" : listenHost) + ":" +
+            listenPort + " for the " + kind + " port (" + (err && err.code ? err.code : String(err)) + "); still serving on 127.0.0.1"
+        );
+        resolve(null);
+      });
+      created.listen(listenPort, listenHost, function () {
+        listeners.push({ kind: kind, server: created });
+        resolve(created);
+      });
+    });
+  }
+
+  function closeListeners() {
+    return Promise.all(listeners.map(function (entry) {
+      return new Promise(function (resolve) {
+        entry.server.close(function () { resolve(); });
+        // server.close() stops accepting and then waits for every open
+        // connection to end on its own. The library polls on keep-alive
+        // connections, so a page left open holds the socket and close() never
+        // calls back: SIGTERM hung, `add`'s restart fallback timed out after ten
+        // seconds, and the unit suite flaked on teardown. closeAllConnections()
+        // is the one API that ends them.
+        if (typeof entry.server.closeAllConnections === "function") entry.server.closeAllConnections();
+      });
+    })).then(function () {});
+  }
+
+  // LISTENERS. The API on 127.0.0.1 (or the host asked for) and, for the
+  // default host, on ::1 at the same port: a browser tries ::1 first for a
+  // .localhost name. No IPv6 loopback is a log line; a ::1 that another
+  // program holds stops the start (listenOn).
+  var server = await listenOn("api", port, host, true);
+  var boundPort = server.address().port;
+  if (host === protocol.DEFAULT_HOST) {
+    try {
+      await listenOn("api", boundPort, ipv6Loopback, false);
+    } catch (err) {
+      await closeListeners();
+      log.helperLog(err.message);
+      throw err;
+    }
+  }
+  var pagesServer;
+  try {
+    pagesServer = await listenOn("pages", pagesPortWanted, protocol.DEFAULT_HOST, true);
+  } catch (err) {
+    await closeListeners();
+    var why = err && err.code === "EADDRINUSE"
+      ? "the pages port " + pagesPortWanted + " is taken by another program, so the helper did not start"
+      : "could not listen for pages on port " + pagesPortWanted + ": " + (err && err.message);
+    log.helperLog(why);
+    throw Object.assign(new Error(why), { code: err && err.code, pagesPort: pagesPortWanted });
+  }
+  boundPagesPort = pagesServer.address().port;
+  try {
+    await listenOn("pages", boundPagesPort, ipv6Loopback, false);
+  } catch (err) {
+    await closeListeners();
+    log.helperLog(err.message);
+    throw err;
+  }
+
+  // Everything an answer can depend on, a slice at a time so `health` is
+  // answered in between: the reviews, the old page servers' records, the
+  // sites, and the window each page holds.
+  try {
+    reviewFiles.hold(dir);
+    var loading = reviews.loading(LOAD_SLICE);
+    while (!loading.next().done) await nextTurn();
+    var oldServers = [];
+    var oldServersHeld = new Map();
+    var recording = staticServers.recordsInto(oldServers, dir, LOAD_SLICE, oldServersHeld);
+    while (!recording.next().done) await nextTurn();
+    sites.load();
+    await nextTurn();
+    sitesModule.ensureCliSecret(dir);
+    // The window sessions the LAST helper was holding. A helper is replaced
+    // whenever the code on disk is newer than the running process, and without
+    // this every replacement threw the reviewer's open page out of its own review
+    // (see the session table note in reviews.js).
+    reviews.loadSessions();
+  } catch (err) {
+    reviewFiles.release(dir);
+    await closeListeners();
+    throw err;
+  }
   var pageRoutes = pageRoutesModule.createPageRoutes({
     dir: dir,
     sites: sites,
     log: log,
     printedPort: function () { return addresses ? addresses.printedPort() : boundPagesPort; }
   });
-  // Filled in once the pages listener is bound.
-  var boundPagesPort = null;
 
   /** A page's request to the API: is its site origin good for this review? */
   function siteOriginAllowed(reviewId, origin) {
@@ -295,15 +544,11 @@ async function serve(options) {
     var name = protocol.siteNameFromOrigin(origin, boundPagesPort, !!addresses && addresses.laheNamesVerified());
     return !!name && !!sites.get(name);
   }
-  // The window sessions the LAST helper was holding. A helper is replaced
-  // whenever the code on disk is newer than the running process, and without
-  // this every replacement threw the reviewer's open page out of its own review
-  // (see the session table note in reviews.js).
-  reviews.loadSessions();
   // The Library token (the D11 amendment), minted in memory for this helper's
-  // life only. Its port is filled in once the listener is bound, and until then
-  // every catalog request fails the Host check.
+  // life only. library.lahe.localhost answers at the pages port.
   var catalog = authModule.createCatalogState();
+  catalog.port = boundPort;
+  catalog.pagesPort = boundPagesPort;
   // The clock every Library action, the sweep and the CLI proof's window read.
   var now = typeof opts.now === "function" ? opts.now : function () { return Date.now(); };
   // The CLI secret, read again only when its file moved. The menu bar signs
@@ -402,9 +647,6 @@ async function serve(options) {
   // The menu bar's summary (docs/features/20261012.01_menu_bar_app): the same
   // reader the Library lists with, this helper's window holders, and the
   // Library's printed address.
-  // How many summary bodies were read: a test's proof that a refused post is
-  // turned away before its body is.
-  var summaryCounters = { bodiesRead: 0 };
   summary = summaryModule.createSummary({
     log: function (line) { log.helperLog(line); },
     // Reply lines on a document no page has open are folded by nothing else.
@@ -456,47 +698,6 @@ async function serve(options) {
   // than only while a page happens to be asking something.
   projection.startWatching(deps);
 
-  // HOST DISPATCH COMES FIRST, on every listener, before the preflight and
-  // before any route is matched. Each family answers a closed set of Hosts:
-  //
-  //   api      loopback names, on either port: today's handling, unchanged
-  //   library  library.lahe.localhost: the Library's routes only
-  //   page     a registered name, on the pages port only
-  //   anything else is a 400, and a page name on the API port is too
-  function dispatch(listener) {
-    return function (req, res) {
-      var host = req.headers[protocol.HEADER.HOST];
-      var family = protocol.classifyHost(host, {
-        pagesPort: boundPagesPort,
-        laheNames: !!addresses && addresses.laheNamesVerified()
-      });
-      if (family.family === protocol.HOST_FAMILY.API ||
-          (family.family === protocol.HOST_FAMILY.LIBRARY && routes.isCatalogPath(req.url))) {
-        handle(req, res).catch(function (err) {
-          log.helperLog("unhandled error serving " + req.method + " " + req.url + ": " + err.message);
-          respond(res, 500, protocol.errorBody("PROTO_BAD_REQUEST", err.message, null, null), null);
-        });
-        return;
-      }
-      if (family.family === protocol.HOST_FAMILY.PAGE && listener === "pages") {
-        try {
-          pageRoutes.handle(req, res, family.name);
-        } catch (err) {
-          log.helperLog("unhandled error serving a page of " + family.name + ": " + err.message);
-          if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
-          res.end("could not serve this page\n");
-        }
-        return;
-      }
-      refuseHost(req, res, host, listener);
-    };
-  }
-
-  // One line per refusal, naming the Host and the port it came in on and
-  // nothing about the page asked for.
-  // One line per distinct Host, capped: any web page can send random Hosts.
-  var refusedHosts = logModule.createNoteOnce(log, "further refused Hosts are not logged until the helper restarts");
-
   function refuseHost(req, res, host, listener) {
     var requestId = crypto.randomBytes(8).toString("hex");
     var shown = JSON.stringify(String(host === undefined ? "none" : host).slice(0, 200));
@@ -509,65 +710,6 @@ async function serve(options) {
       return;
     }
     respond(res, protocol.statusFor("PROTO_BAD_HOST"), body, null, requestId);
-  }
-
-  var listeners = [];
-
-  // A ::1 twin that fails for one of these reasons means the machine has no
-  // IPv6 loopback: the helper serves on 127.0.0.1 alone. Any other failure,
-  // EADDRINUSE above all, means another program holds [::1] at this port, and
-  // a browser that tries ::1 first would load that program at a Lahe address.
-  var NO_IPV6 = ["EADDRNOTAVAIL", "EAFNOSUPPORT"];
-  // "::1". In-process tests name an address this machine does not have, to
-  // see the no-IPv6 path; nothing outside serve()'s options sets it.
-  var ipv6Loopback = typeof opts.ipv6Loopback === "string" ? opts.ipv6Loopback : "::1";
-
-  /**
-   * One listener. `required` listeners reject on failure. The ::1 twins log
-   * and resolve null when the machine has no IPv6 loopback, and reject on any
-   * other failure.
-   */
-  function listenOn(kind, listenPort, listenHost, required) {
-    var created = http.createServer(dispatch(kind));
-    return new Promise(function (resolve, reject) {
-      created.once("error", function (err) {
-        if (required) return reject(err);
-        if (NO_IPV6.indexOf(err && err.code) === -1) {
-          var taken = new Error(
-            "[" + listenHost + "]:" + listenPort + " (the " + kind + " port on IPv6) is taken by another program" +
-              (err && err.code && err.code !== "EADDRINUSE" ? " (" + err.code + ")" : "") +
-              ", so the helper did not start: a browser that tries ::1 first would reach that program"
-          );
-          taken.code = "LAHE_IPV6_TAKEN";
-          if (kind === "pages") taken.pagesPort = listenPort;
-          return reject(taken);
-        }
-        log.helperLog(
-          "could not listen on " + (listenHost.indexOf(":") !== -1 ? "[" + listenHost + "]" : listenHost) + ":" +
-            listenPort + " for the " + kind + " port (" + (err && err.code ? err.code : String(err)) + "); still serving on 127.0.0.1"
-        );
-        resolve(null);
-      });
-      created.listen(listenPort, listenHost, function () {
-        listeners.push({ kind: kind, server: created });
-        resolve(created);
-      });
-    });
-  }
-
-  function closeListeners() {
-    return Promise.all(listeners.map(function (entry) {
-      return new Promise(function (resolve) {
-        entry.server.close(function () { resolve(); });
-        // server.close() stops accepting and then waits for every open
-        // connection to end on its own. The library polls on keep-alive
-        // connections, so a page left open holds the socket and close() never
-        // calls back: SIGTERM hung, `add`'s restart fallback timed out after ten
-        // seconds, and the unit suite flaked on teardown. closeAllConnections()
-        // is the one API that ends them.
-        if (typeof entry.server.closeAllConnections === "function") entry.server.closeAllConnections();
-      });
-    })).then(function () {});
   }
 
   /** What service.json says about pages, for the CLI to follow. */
@@ -642,11 +784,7 @@ async function serve(options) {
   /** Every origin any review has registered, for the preflight answer. */
   function anyReviewRegistered(origin) {
     if (!origin) return false;
-    if (siteOriginKnown(origin)) return true;
-    var config = reviews.config();
-    return Object.keys(config.reviews).some(function (id) {
-      return config.reviews[id].origins.indexOf(origin) !== -1;
-    });
+    return siteOriginKnown(origin) || reviews.originHeld(origin);
   }
 
   async function handle(req, res) {
@@ -734,7 +872,7 @@ async function serve(options) {
     var rawBody = "";
     if (req.method === "POST") {
       try {
-        rawBody = await readBody(req, MAX_BODY_BYTES);
+        rawBody = await bodyOf(req);
       } catch (err) {
         auth.refuse({ routeName: route.name, requestId: requestId }, "PROTO_BAD_REQUEST", err.message);
         respond(res, 400, protocol.errorBody("PROTO_BAD_REQUEST", err.message, requestId, null), null, requestId);
@@ -847,7 +985,7 @@ async function serve(options) {
   async function handleSite(req, res, route, url, requestId) {
     var body = null;
     try {
-      var rawBody = await readBody(req, MAX_BODY_BYTES);
+      var rawBody = await bodyOf(req);
       body = rawBody ? JSON.parse(rawBody) : null;
     } catch (err) {
       body = null;
@@ -966,7 +1104,7 @@ async function serve(options) {
     if (req.method === "POST") {
       var read;
       try {
-        read = await readCappedBody(req, SUMMARY_BODY_MAX_BYTES);
+        read = await bodyOf(req);
       } catch (err) {
         return failed(err);
       }
@@ -1013,7 +1151,7 @@ async function serve(options) {
     if (req.method === "POST") {
       var rawBody;
       try {
-        rawBody = await readBody(req, MAX_BODY_BYTES);
+        rawBody = await bodyOf(req);
       } catch (err) {
         auth.refuse({ routeName: route.name, requestId: requestId }, "PROTO_BAD_REQUEST", err.message);
         respondCatalogJson(res, 400, protocol.errorBody("PROTO_BAD_REQUEST", err.message, requestId, null), requestId);
@@ -1068,43 +1206,6 @@ async function serve(options) {
     respondCatalogJson(res, (outcome && outcome.status) || 200, outcome ? outcome.body : null, requestId);
   }
 
-  // LISTENERS. The API on 127.0.0.1 (or the host asked for) and, for the
-  // default host, on ::1 at the same port: a browser tries ::1 first for a
-  // .localhost name. No IPv6 loopback is a log line; a ::1 that another
-  // program holds stops the start (listenOn).
-  var server = await listenOn("api", port, host, true);
-  var boundPort = server.address().port;
-  catalog.port = boundPort;
-  if (host === protocol.DEFAULT_HOST) {
-    try {
-      await listenOn("api", boundPort, ipv6Loopback, false);
-    } catch (err) {
-      await closeListeners();
-      log.helperLog(err.message);
-      throw err;
-    }
-  }
-  var pagesServer;
-  try {
-    pagesServer = await listenOn("pages", pagesPortWanted, protocol.DEFAULT_HOST, true);
-  } catch (err) {
-    await closeListeners();
-    var why = err && err.code === "EADDRINUSE"
-      ? "the pages port " + pagesPortWanted + " is taken by another program, so the helper did not start"
-      : "could not listen for pages on port " + pagesPortWanted + ": " + (err && err.message);
-    log.helperLog(why);
-    throw Object.assign(new Error(why), { code: err && err.code, pagesPort: pagesPortWanted });
-  }
-  boundPagesPort = pagesServer.address().port;
-  // library.lahe.localhost answers at this port.
-  catalog.pagesPort = boundPagesPort;
-  try {
-    await listenOn("pages", boundPagesPort, ipv6Loopback, false);
-  } catch (err) {
-    await closeListeners();
-    log.helperLog(err.message);
-    throw err;
-  }
   // The two optional checks: the port-80 forward and the .lahe names
   // (src/service/addresses.js). Each one proves itself before it is used.
   addresses = addressesModule.createAddresses(Object.assign({
@@ -1131,6 +1232,7 @@ async function serve(options) {
     pagesPort: boundPagesPort,
     printedPort: function () { return addresses ? addresses.printedPort() : boundPagesPort; },
     laheNames: function () { return !!addresses && addresses.laheNamesVerified(); },
+    oldServers: oldServersHeld,
     // A review's records off the projector's kept fold, for "which file was
     // this record made on" (page_routes.fileOfItem) without reading the log.
     items: function (reviewId) { return projection.currentItems(deps, reviewId); }
@@ -1140,7 +1242,7 @@ async function serve(options) {
   // start, each only after its own health probe proves it is the recorded
   // process (static_servers.stopLeftovers). Not awaited: the helper serves
   // while they go.
-  staticServers.stopLeftovers(dir).then(function (stopped) {
+  staticServers.stopLeftovers(dir, { records: oldServers }).then(function (stopped) {
     if (stopped > 0) log.helperLog("stopped " + stopped + " page server" + (stopped === 1 ? "" : "s") + " left over from before stable addresses");
   }).catch(function (err) {
     log.helperLog("could not check for leftover page servers: " + err.message);
@@ -1170,6 +1272,7 @@ async function serve(options) {
       .catch(function (err) {
         log.helperLog("Library sweep failed: " + err.message);
       })
+      .then(function () { return reviewFiles.tick(dir); })
       .then(function () {
         // The menu bar app's rebuild-on-change check rides the same beat. It
         // does nothing off macOS, without the icon installed, or while a
@@ -1186,8 +1289,9 @@ async function serve(options) {
   }, protocol.CATALOG.POLL_MS);
   if (sweepTimer && typeof sweepTimer.unref === "function") sweepTimer.unref();
 
-  // The readiness file goes out AFTER the listener is bound. A readiness file
-  // that arrives before the socket is a lie, and the durability tests race it.
+  // The readiness file goes out once the helper is ready. Until then the last
+  // helper's stays: it names a process that is gone, and a command that reads
+  // it asks this port and hears `starting`.
   function readyDetails() {
     return {
       port: boundPort,
@@ -1205,8 +1309,9 @@ async function serve(options) {
   // end it. Every other start refused above while the marker stood, and the
   // menu's Start and `lahe install` remove it themselves.
   if (atLogin) loginItemModule.clearStopMarker(dir);
+  door.open();
   log.helperLog(
-    "serving on http://" + host + ":" + boundPort + ", state directory " + dir + ", reviews " + (reviews.list().join(", ") || "none")
+    "serving on http://" + host + ":" + boundPort + ", state directory " + dir + ", reviews " + reviewsHeld(reviews.list())
   );
   // What `lahe status` reports, said once at start for the log (V71): the
   // port, the ending printed and why, and whether addresses carry the port.
@@ -1289,6 +1394,7 @@ async function serve(options) {
       selfStop.stop();
       summary.stop();
       pageRoutesModule.deactivate(dir);
+      reviewFiles.release(dir);
       closing = Promise.all([closeListeners(), addresses ? addresses.close() : null]).then(function () {});
       return closing;
     },
@@ -1314,19 +1420,28 @@ async function serve(options) {
 // and a helper that is merely busy must not be read that way (add.js writes
 // the log itself when no helper holds the review).
 var HEALTH_PROBE_TIMEOUT_MS = 5000;
+// Between two asks of a helper that says it is starting.
+var STARTING_PAUSE_MS = 100;
 
 async function probeHealth(host, port, options) {
   var timeoutMs = options && options.timeoutMs;
-  try {
-    var res = await fetch("http://" + host + ":" + port + protocol.BASE + "/health", {
-      headers: { host: host + ":" + port },
-      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined
-    });
-    if (!res.ok) return null;
-    var body = await res.json();
-    return body && body.ok ? body : null;
-  } catch (err) {
-    return null;
+  var signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
+  for (;;) {
+    try {
+      var res = await fetch("http://" + host + ":" + port + protocol.BASE + "/health", {
+        headers: { host: host + ":" + port },
+        signal: signal
+      });
+      if (!res.ok) return null;
+      var body = await res.json();
+      if (!body || !body.ok) return null;
+      // Still reading its reviews: there is a helper, and its service.json is
+      // not written yet. Every caller goes on to use both, so wait for it.
+      if (body.starting !== true) return body;
+    } catch (err) {
+      return null;
+    }
+    await new Promise(function (resolve) { setTimeout(resolve, STARTING_PAUSE_MS); });
   }
 }
 

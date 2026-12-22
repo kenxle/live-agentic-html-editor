@@ -56,6 +56,7 @@
 
 "use strict";
 
+var crypto = require("node:crypto");
 var fs = require("node:fs");
 var path = require("node:path");
 var protocol = require("../shared/protocol.js");
@@ -67,6 +68,7 @@ var reviewWriter = require("./review_writer.js");
 var stateDir = require("./state_dir.js");
 var replies = require("./replies.js");
 var handledCheck = require("./handled_check.js");
+var agentSessions = require("./agent_sessions.js");
 
 var EVENT = protocol.EVENT;
 var F = record.FIELD;
@@ -679,6 +681,11 @@ function continuesFold(fold, events) {
   return true;
 }
 
+// How long a review stays on the timer after the last ask about it. A page
+// nobody looks at speaks every five minutes and a loaded machine makes that
+// later, so this is far past both: leaving is for what nobody has open.
+var WATCH_KEEP_MS = 60 * 60 * 1000;
+
 function createProjector(options) {
   var opts = options || {};
   if (!opts.dir) throw new Error("createProjector: dir is required");
@@ -709,11 +716,21 @@ function createProjector(options) {
       }
     });
 
-  // review id -> {fold, seq}. `fold` is the kept fold state and `seq` is the
+  // The clock and the "is it still open" question, for leaving the watch list.
+  var nowMs = typeof opts.now === "function" ? opts.now : Date.now;
+  var wanted = typeof opts.wanted === "function" ? opts.wanted : function () { return false; };
+
+  // review id -> {fold, seq}, least recently asked about first. A review here is
+  // watched, unless it is only `passing` (foldOnce) and leaves with that look.
+  // `fold` is the kept fold state and `seq` is the
   // log's high-water mark at the last write, which is the "has anything moved"
   // check. They are not the same number: `fold.seq` is the highest seq folded,
   // and `seq` is what the log said the last time this review was written.
-  var watched = Object.create(null);
+  var watched = new Map();
+  // review id -> a hash of the bytes this process last wrote to its review.json.
+  // It outlives the watch, so looking at a review again does not rewrite a file
+  // that already says the same.
+  var written = new Map();
   var timer = null;
   var counters = { ticks: 0, folds: 0, writes: 0, skips: 0, dropped: 0 };
   // event_id of every malformed item event already reported, so a drop is logged
@@ -777,10 +794,40 @@ function createProjector(options) {
 
   /** The kept fold for a review, minted the first time it is asked for. */
   function entryFor(reviewId) {
-    if (!Object.prototype.hasOwnProperty.call(watched, reviewId)) {
-      watched[reviewId] = { fold: createFold(), wroteAt: -1, started: false, epoch: -1, lastBytes: null };
+    var entry = watched.get(reviewId);
+    if (!entry) {
+      entry = { fold: createFold(), wroteAt: -1, started: false, epoch: -1, askedAt: nowMs(), passing: false };
+      watched.set(reviewId, entry);
     }
-    return watched[reviewId];
+    return entry;
+  }
+
+  /** Somebody asked about this review: it is watched for WATCH_KEEP_MS from now. */
+  function asked(reviewId) {
+    var entry = entryFor(reviewId);
+    entry.askedAt = nowMs();
+    entry.passing = false;
+    watched.delete(reviewId);
+    watched.set(reviewId, entry);
+  }
+
+  /**
+   * Drop what nobody has asked about for WATCH_KEEP_MS and nobody has open, with
+   * its kept fold. The next ask folds it from the log again, replies written in
+   * between included. The map is in the order of the asks, so this looks at the
+   * reviews that leave and one more, however many there are.
+   */
+  function letGo() {
+    var now = nowMs();
+    var due = [];
+    for (var each of watched) {
+      if (now - each[1].askedAt < WATCH_KEEP_MS) break;
+      due.push(each[0]);
+    }
+    due.forEach(function (reviewId) {
+      if (!watched.get(reviewId).passing && wanted(reviewId, now)) asked(reviewId);
+      else watched.delete(reviewId);
+    });
   }
 
   /**
@@ -792,6 +839,7 @@ function createProjector(options) {
    * write the file, or the file an agent opens never appears.
    */
   function watch(reviewId) {
+    asked(reviewId);
     var entry = entryFor(reviewId);
     if (entry.wroteAt !== -1) return entry.wroteAt;
     tickReview(reviewId);
@@ -897,14 +945,15 @@ function createProjector(options) {
     // someone removed is written again.
     var projected = projectFold(reviewId, entry.fold, projectOptions(reviewId));
     var comparable = comparableBytes(projected);
-    if (entry.lastBytes === comparable && fileExists(reviewId)) {
+    var hash = crypto.createHash("sha256").update(comparable).digest("base64");
+    if (written.get(reviewId) === hash && fileExists(reviewId)) {
       entry.wroteAt = entry.fold.seq;
       counters.skips += 1;
       return { wrote: false, seq: seq, summary: summary };
     }
 
     reviewWriter.writeReviewJson(projected, { dir: dir, review: reviewId });
-    entry.lastBytes = comparable;
+    written.set(reviewId, hash);
     entry.wroteAt = entry.fold.seq;
     counters.writes += 1;
     return { wrote: true, seq: seq, summary: summary };
@@ -932,7 +981,11 @@ function createProjector(options) {
     };
   }
 
-  /** The items this review's kept fold holds now, drafts included, in first-seen order. */
+  /**
+   * The items this review's kept fold holds now, drafts included, in first-seen
+   * order. Not an ask: page lookups call this about other reviews, from the
+   * timer too, and a tick that renewed what it ticks would never let go.
+   */
   function currentItems(reviewId) {
     return itemsOf(catchUp(reviewId).fold);
   }
@@ -940,24 +993,28 @@ function createProjector(options) {
   /**
    * Fold one review's reply files now, once, without joining the watch list.
    *
-   * The menu bar's summary counts replies on documents no page has open, and
-   * nothing else folds those: the watch list is only what somebody asked
-   * about. Joining it would tick the review every interval for the rest of
-   * the helper's life, so a review that was not watched before is not
-   * watched after. The reply folder keeps its read offsets either way.
+   * For a caller that looks at every review: the menu bar's summary, which
+   * counts replies on documents no page has open, and a plain `lahe status`.
+   * Joining would tick each of them every interval. A review that was not
+   * watched before is not watched after. The reply folder keeps its read
+   * offsets either way. `answer` is asked for while the fold is still held.
    */
-  function foldOnce(reviewId) {
-    var wasWatched = Object.prototype.hasOwnProperty.call(watched, reviewId);
-    var result = tickReview(reviewId);
-    if (!wasWatched) delete watched[reviewId];
-    return result;
+  function foldOnce(reviewId, answer) {
+    var entry = watched.get(reviewId);
+    if (!entry) entryFor(reviewId).passing = true;
+    try {
+      var result = tickReview(reviewId);
+      return answer ? answer(reviewId) : result;
+    } finally {
+      entry = watched.get(reviewId);
+      if (entry && entry.passing) watched.delete(reviewId);
+    }
   }
 
   function tick() {
     counters.ticks += 1;
-    return Object.keys(watched).map(function (reviewId) {
-      return tickReview(reviewId);
-    });
+    letGo();
+    return Array.from(watched.keys()).map(tickReview);
   }
 
   function start(reviewIds) {
@@ -977,7 +1034,10 @@ function createProjector(options) {
   return {
     watch: watch,
     tick: tick,
-    tickReview: tickReview,
+    tickReview: function (reviewId) {
+      asked(reviewId);
+      return tickReview(reviewId);
+    },
     currentProjection: currentProjection,
     currentItems: currentItems,
     foldOnce: foldOnce,
@@ -986,7 +1046,7 @@ function createProjector(options) {
     stop: stop,
     counters: counters,
     watching: function () {
-      return Object.keys(watched);
+      return Array.from(watched.keys());
     }
   };
 }
@@ -1017,9 +1077,29 @@ var projectors = Object.create(null);
 function attach(deps) {
   if (!deps || !deps.log || !deps.log.dir) return null;
   if (!projectors[deps.log.dir]) {
-    projectors[deps.log.dir] = createProjector({ dir: deps.log.dir, log: deps.log });
+    projectors[deps.log.dir] = createProjector({
+      dir: deps.log.dir,
+      log: deps.log,
+      now: deps.now,
+      wanted: function (reviewId, now) { return stillOpen(deps, reviewId, now); }
+    });
   }
   return projectors[deps.log.dir];
+}
+
+/**
+ * Does somebody still have this review open: a page that has spoken to the
+ * helper within WATCH_KEEP_MS (one nobody looks at still beats, slowly), or an
+ * agent listening to its session? A monitor reads files and asks the helper
+ * nothing, so only this keeps its reviews on the timer.
+ */
+function stillOpen(deps, reviewId, now) {
+  if (!deps.reviews) return false;
+  var seen = Date.parse(deps.reviews.lastSeenAt(reviewId) || "");
+  if (now - seen < WATCH_KEEP_MS) return true;
+  var review = deps.reviews.get(reviewId);
+  return !!review && !!review.agent_session_id && !!deps.agentSessions &&
+    agentSessions.isListening(deps.agentSessions, review.agent_session_id, now);
 }
 
 function startWatching(deps, reviewIds) {
@@ -1062,6 +1142,13 @@ function foldOnce(deps, reviewId) {
   return projector.foldOnce(reviewId);
 }
 
+/** currentProjection for a caller looking at every review: replies folded, nothing watched after. */
+function readOnce(deps, reviewId) {
+  var projector = attach(deps);
+  if (!projector) return null;
+  return projector.foldOnce(reviewId, projector.currentProjection);
+}
+
 /** Answers waiting for a page to be drawn (replies.js held), or none with no projector. */
 function heldReplies(deps, reviewId) {
   var projector = attach(deps);
@@ -1072,6 +1159,9 @@ module.exports = {
   heldReplies: heldReplies,
   currentItems: currentItems,
   foldOnce: foldOnce,
+  readOnce: readOnce,
+  stillOpen: stillOpen,
+  WATCH_KEEP_MS: WATCH_KEEP_MS,
   createFold: createFold,
   foldEvents: foldEvents,
   continuesFold: continuesFold,

@@ -25,7 +25,7 @@ function fakeLog() {
 
 const fakeReviews = {
   ensureKnown() {},
-  config() { return { reviews: {} }; }
+  configOf() { return { reviews: {} }; }
 };
 
 function badRequest(pathName) {
