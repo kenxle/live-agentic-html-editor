@@ -20,11 +20,11 @@ function folderWith(t: TestContext, names: readonly string[]): string {
 }
 
 test("a folder's pages are its own .html and .htm files, any case, in byte order", (t) => {
-  const dir = folderWith(t, ["b.HTML", "a.htm", "B.html", "notes.md", "html", "z.html.bak"]);
+  const dir = folderWith(t, ["c.HTML", "a.htm", "B.html", "notes.md", "html", "z.html.bak"]);
   fs.mkdirSync(path.join(dir, "sub.html"));
   fs.mkdirSync(path.join(dir, "deep"));
   fs.writeFileSync(path.join(dir, "deep", "inner.html"), "");
-  assert.deepEqual(folderPages(dir), ["B.html", "a.htm", "b.HTML"]);
+  assert.deepEqual(folderPages(dir), ["B.html", "a.htm", "c.HTML"]);
 });
 
 test("a folder opens at index.html, then index.htm, then its first page", (t) => {

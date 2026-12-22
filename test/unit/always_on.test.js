@@ -23,6 +23,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const childProcess = require("node:child_process");
 const fs = require("node:fs");
+const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 
@@ -167,6 +168,47 @@ test("V52: a CLI with a different state folder is told so, not refused on the po
   assert.equal(selfStop.stateFolderMismatch(a.dir, live), false);
   assert.equal(selfStop.stateFolderMismatch(b.dir, live), true);
   assert.equal(selfStop.stateFolderMismatch(b.dir, { ok: true }), false, "an older helper with no id is not judged");
+});
+
+/**
+ * A helper for another state folder that takes the port just after a command
+ * looked and found nobody: the first ask gets no usable answer, the rest do.
+ */
+async function portTakenAfterTheFirstAsk(t) {
+  const other = tempState();
+  let asked = 0;
+  const server = http.createServer((req, res) => {
+    asked += 1;
+    res.writeHead(asked === 1 ? 503 : 200, { "content-type": "application/json", connection: "close" });
+    res.end(JSON.stringify({
+      ok: true, api: protocol.API_VERSION, service_contract: protocol.SERVICE_CONTRACT,
+      started_at: new Date().toISOString(), state_id: selfStop.stateToken(other.dir)
+    }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); }));
+  return server.address().port;
+}
+
+test("V52: a start is not done when the helper that answers uses a different state folder", { timeout: 40000 }, async (t) => {
+  const w = tempState();
+  const port = await portTakenAfterTheFirstAsk(t);
+  t.after(() => stopTempHelpers(w.dir));
+  await assert.rejects(sessionCommand.startHelper(w.dir, port), /uses a different state folder than /);
+  assert.equal(fs.existsSync(stateDir.readyPath(w.dir)), false, "no helper was left running for this folder");
+});
+
+test("V52: lahe serve --restart does not report another folder's helper as its own", { timeout: 40000 }, async (t) => {
+  const w = tempState();
+  const port = await portTakenAfterTheFirstAsk(t);
+  t.after(() => stopTempHelpers(w.dir));
+  const ran = await new Promise((resolve) => {
+    childProcess.execFile(process.execPath, [BIN, "serve", "--restart", "--port", String(port), "--state-dir", w.dir],
+      (err, stdout, stderr) => resolve({ code: err ? err.code : 0, stdout, stderr }));
+  });
+  assert.equal(ran.code, 1, ran.stdout);
+  assert.match(ran.stderr, /uses a different state folder than /);
+  assert.doesNotMatch(ran.stdout, /restarted the helper/);
 });
 
 // --- stale replacement at a quiet moment --------------------------------------
@@ -321,7 +363,6 @@ test("installed: lahe serve by hand does not start a second helper beside the lo
 // from. A CLI from another clone that finds the helper's contract older must
 // not restart it: the restart runs that same older clone, every open page
 // drops for up to 20 seconds, and nothing gets newer.
-const http = require("node:http");
 
 /** A stand-in helper that answers /health with an older service contract. */
 async function olderHelper(t) {

@@ -8,7 +8,7 @@ import type { Item, Placement, RunBlock } from "../../../contract/record.ts";
 import { cleanMarkup } from "../../../domain/clean-markup.ts";
 import { isBlockTag, isDroppedSubtreeTag } from "../../../domain/html-syntax.ts";
 import { blockWords } from "../../../domain/run-blocks.ts";
-import { matchRun, runClash } from "../../../domain/run-match.ts";
+import { RUN_WALK_SLACK, matchRun, runClash } from "../../../domain/run-match.ts";
 import type { MatchStatus } from "../../../domain/run-match.ts";
 
 export interface BlockNode<N extends BlockNode<N>> {
@@ -120,26 +120,61 @@ export function isContainerAnchor(anchor: { readonly tagName?: string } | null):
   return CONTAINER_NAMES.has(anchor?.tagName?.toLowerCase() ?? "");
 }
 
+function isPassedOver<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(el: E): boolean {
+  return isNotContent<N, E>(el) || isFileTitle(el);
+}
+
+function takeLeaves<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(first: E | null, limit: number, out: E[]): void {
+  for (let el = first; el !== null && out.length < limit; el = el.nextElementSibling) {
+    if (isPassedOver<N, E>(el)) continue;
+    if (!isLeaf<N, E>(el)) takeLeaves<N, E>(el.firstElementChild, limit, out);
+    else if (wordsOf(el) !== "") out.push(el);
+  }
+}
+
+function elementFrom<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(node: N | null): E | null {
+  for (let at = node; at !== null; at = at.nextSibling) if (isElement<N, E>(at)) return at;
+  return null;
+}
+
 export function leafWalk<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(
   root: (E & BlockElement<N, E>) | null,
   from?: InsertPoint<N> | null
 ): E[] {
   const out: E[] = [];
   if (root === null) return out;
-  function walk(el: E): void {
-    for (let child = el.firstElementChild; child !== null; child = child.nextElementSibling) {
-      if (isNotContent<N, E>(child) || isFileTitle(child)) continue;
-      if (!isLeaf<N, E>(child)) walk(child);
-      else if (wordsOf(child) !== "") out.push(child);
-    }
-  }
-  walk(root);
+  takeLeaves<N, E>(root.firstElementChild, Infinity, out);
   const parent = from?.parent ?? null;
   if (!from || parent === null) return out;
   const range = root.ownerDocument.createRange();
   range.setStart(parent, offsetOf(parent, from.before));
   range.collapse(true);
   return out.filter((el) => range.comparePoint(el, 0) === AFTER_POINT);
+}
+
+export function leavesAfter<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(
+  root: (E & BlockElement<N, E>) | null,
+  from: InsertPoint<N>,
+  limit: number
+): readonly E[] {
+  const out: E[] = [];
+  if (root === null) return out;
+  if (from.parent === null) {
+    takeLeaves<N, E>(root.firstElementChild, limit, out);
+    return out;
+  }
+  const top: N = root;
+  const levels: (N | null)[] = [];
+  let next = from.before?.parentNode === from.parent ? from.before : null;
+  for (let parent: N | null = from.parent; ; parent = parent.parentNode) {
+    if (parent === null) return out;
+    levels.push(next);
+    if (parent === top) break;
+    if (isElement<N, E>(parent) && (isPassedOver<N, E>(parent) || isLeaf<N, E>(parent))) levels.length = 0;
+    next = parent.nextSibling;
+  }
+  for (const level of levels) takeLeaves<N, E>(elementFrom<N, E>(level), limit, out);
+  return out;
 }
 
 function kindBesideAnchor<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(node: N): SiblingKind {
@@ -224,9 +259,10 @@ function runWalk<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(
 ) {
   const start =
     record?.placement === PLACEMENT.START_OF_CONTAINER ? startPointIn<N, E>(anchor) : insertPointAfter<N, E>(anchor);
-  const leaves = leafWalk<N, E>(doc?.body ?? anchor.ownerDocument.body, start);
+  const list = blockList(record);
+  const leaves = leavesAfter<N, E>(doc?.body ?? anchor.ownerDocument.body, start, list.length + RUN_WALK_SLACK);
   const described = leaves.map((el) => ({ tag: tagOf(el), html: cleanMarkup(el.innerHTML), words: wordsOf(el) }));
-  return { list: blockList(record), start, leaves, described };
+  return { list, start, leaves, described };
 }
 
 export function runElementsFor<N extends BlockNode<N>, E extends N & BlockElement<N, E>>(

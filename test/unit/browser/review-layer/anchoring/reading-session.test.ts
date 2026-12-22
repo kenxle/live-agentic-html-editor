@@ -79,6 +79,17 @@ test("a session on an element, as a replay pass opens on body, shares one readin
   });
 });
 
+test("a write inside a session keeps what the reading already knows of the rest of the page", () => {
+  const { doc, p, other } = page(true);
+  withPageReading(doc, () => {
+    pageReadingOf(doc.body).words(doc.body);
+    p.setText("after");
+    const calls = doc.pageCalls(() => { assert.equal(pageReadingOf(doc.body).words(other), "other"); });
+    assert.equal(calls, 0);
+    assert.equal(pageReadingOf(doc.body).words(doc.body), "after other");
+  });
+});
+
 test("Lahe's own other attributes are not a change", () => {
   const { doc, p } = page(true);
   withPageReading(doc, () => {

@@ -360,15 +360,23 @@ async function startHelper(dir, port, options) {
   var exited = null;
   child.on("exit", function (code, signal) { exited = signal || code; });
   child.unref();
+  // The port can go to a helper for another state folder between the look above
+  // and this child's bind. That helper answers, and it is not this start. The
+  // child is stopped, or it would bind later, when nobody is waiting for it.
+  function isOurs(answer) {
+    if (!answer || !selfStop.stateFolderMismatch(dir, answer)) return !!answer;
+    child.kill("SIGTERM");
+    throw new Error(selfStop.differentFolderSentence(protocol.DEFAULT_HOST, port, dir));
+  }
   var started = await waitFor(async function () {
     if (exited !== null) {
-      if (await isUp()) return true;
+      if (isOurs(await isUp())) return true;
       throw new Error(
         "the helper exited (" + exited + ") before it answered on " + protocol.DEFAULT_HOST + ":" + port +
           ". Run `lahe serve --port " + port + "` yourself to see why"
       );
     }
-    return isUp();
+    return isOurs(await isUp());
   }, HELPER_START_WAIT_MS);
   if (!started) throw new Error("the helper did not start within " + HELPER_START_WAIT_MS / 1000 + " seconds");
   return { started: true, stale: stale, keptForReviewer: null };

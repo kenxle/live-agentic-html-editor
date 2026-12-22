@@ -19,6 +19,9 @@ export interface PageCalls {
 export interface FakeChange {
   readonly type: string;
   readonly attributeName: string | null;
+  readonly target: FakeNode;
+  readonly addedNodes: readonly FakeNode[];
+  readonly removedNodes: readonly FakeNode[];
 }
 
 export class FakeObserver {
@@ -139,15 +142,23 @@ export class FakeElement extends FakeNode {
   }
 
   setText(text: string): void {
-    this.childNodes.splice(0).forEach((child) => {
-      child.parentNode = null;
-    });
+    const gone = this.childNodes.splice(0);
+    for (const child of gone) child.parentNode = null;
+    this.childListChanged([], gone);
     this.append(text);
+  }
+
+  private childListChanged(addedNodes: readonly FakeNode[], removedNodes: readonly FakeNode[]): void {
+    this.ownerDocument.changed({ type: "childList", attributeName: null, target: this, addedNodes, removedNodes });
+  }
+
+  private attributeChanged(attributeName: string): void {
+    this.ownerDocument.changed({ type: "attributes", attributeName, target: this, addedNodes: [], removedNodes: [] });
   }
 
   writeText(node: FakeNode, text: string): void {
     node.data = text;
-    this.ownerDocument.changed({ type: "characterData", attributeName: null });
+    this.ownerDocument.changed({ type: "characterData", attributeName: null, target: node, addedNodes: [], removedNodes: [] });
   }
 
   hasAttribute(name: string): boolean {
@@ -156,12 +167,12 @@ export class FakeElement extends FakeNode {
 
   setAttribute(name: string, value: string): void {
     this.attributeMap.set(name, value);
-    this.ownerDocument.changed({ type: "attributes", attributeName: name });
+    this.attributeChanged(name);
   }
 
   removeAttribute(name: string): void {
     this.attributeMap.delete(name);
-    this.ownerDocument.changed({ type: "attributes", attributeName: name });
+    this.attributeChanged(name);
   }
 
   get elements(): FakeElement[] {
@@ -195,7 +206,7 @@ export class FakeElement extends FakeNode {
       node.parentNode?.remove(node);
       node.parentNode = this;
       this.childNodes.push(node);
-      this.ownerDocument.changed({ type: "childList", attributeName: null });
+      this.childListChanged([node], []);
     }
   }
 
@@ -204,14 +215,14 @@ export class FakeElement extends FakeNode {
     child.parentNode = this;
     const before = this.elements[at];
     this.childNodes.splice(before === undefined ? this.childNodes.length : this.childNodes.indexOf(before), 0, child);
-    this.ownerDocument.changed({ type: "childList", attributeName: null });
+    this.childListChanged([child], []);
   }
 
   remove(child: FakeNode): void {
     const at = this.childNodes.indexOf(child);
     if (at !== -1) this.childNodes.splice(at, 1);
     child.parentNode = null;
-    this.ownerDocument.changed({ type: "childList", attributeName: null });
+    this.childListChanged([], [child]);
   }
 
   matches(selector: string): boolean {

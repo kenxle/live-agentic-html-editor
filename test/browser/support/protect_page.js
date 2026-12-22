@@ -180,7 +180,7 @@ async function loadRealLayer(page, options = {}) {
 
     ns.protectHandle = handle;
     ns.real = L;
-    return { layers: handle.layers, frameworks: handle.frameworks };
+    return { layers: handle.layers };
   }, { layers: options.layers || null });
 }
 

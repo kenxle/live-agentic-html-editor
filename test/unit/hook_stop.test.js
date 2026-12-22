@@ -141,7 +141,15 @@ test("after sleep, a stale heartbeat at this rev from a live pid still counts as
   // second monitor beside the one that is about to wake.
   const w = world();
   w.store.writeMonitor(OURS, { pid: process.pid, handoff_rev: 0, at: new Date(Date.now() - 2 * 60 * 1000).toISOString() });
-  assert.equal((await runHook(w, input(w))).stdout, "");
+  assert.equal((await runHook(w, input(w), { bootedAtMs: 0 })).stdout, "");
+});
+
+test("a heartbeat from before the computer started does not count as watching", async () => {
+  const w = world();
+  const at = Date.now() - 2 * 60 * 1000;
+  w.store.writeMonitor(OURS, { pid: process.pid, handoff_rev: 0, at: new Date(at).toISOString() });
+  const result = await runHook(w, input(w), { bootedAtMs: at + 1 });
+  assert.equal(JSON.parse(result.stdout).decision, "block");
 });
 
 test("lahe library --json's started-for-this-agent output proves ownership", async () => {
