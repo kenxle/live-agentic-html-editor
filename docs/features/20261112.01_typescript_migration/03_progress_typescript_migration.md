@@ -6,7 +6,7 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 **Resumed by Ken on 2026-12-22.** 8 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and the whole shared core (C1 to C5). Checkpoint 0 passed.
 
-**Next:** three fixes for a slow Mac are being built first (board row LAHE-limits-under-load), because they cause most of the odd states Ken sees. Then checkpoint 1 (the full three-browser suite and the review set, over C1 to C5). After that the server chain starts from `slices/SV1-spec.md` (which includes the `lahe install` launchd fix) and the browser chain from `slices/B1-spec.md`.
+**Next:** three fixes for a slow Mac are being built first (board row LAHE-limits-under-load), because they can cause the odd states Ken sees. Then checkpoint 1 (the full three-browser suite and the review set, over C1 to C5). After that the server chain starts from `slices/SV1-spec.md` (which includes the `lahe install` launchd fix) and the browser chain from `slices/B1-spec.md`.
 
 ## Attention needed
 
