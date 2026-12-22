@@ -420,9 +420,10 @@ var CATALOG_PAGE = [
     why: "a pure module, no DOM: a list response and the page's state into sections, rows and button states"
   },
   {
-    path: "src/layer/copy_text.js",
+    path: "src/browser/library-page/copy-text.ts",
+    registers: ["copyText"],
     owner: "stable addresses 4.2",
-    why: "the one copy function: the clipboard API, else a hidden field and the browser's copy command. Loaded raw by the Library page; the rail can call it once it joins the bundle list"
+    why: "the one copy function: the clipboard API, else a hidden field and the browser's copy command; the rail can call it once it joins the bundle list"
   },
   {
     path: "src/layer/catalog/page.js",

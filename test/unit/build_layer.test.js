@@ -149,6 +149,6 @@ test("the repo builds two files: the review layer and the Library page", async (
 test("the Library page bundle holds the protocol, the view model, the copy function and the page script, in that order", () => {
   assert.deepEqual(
     manifest.libraryFiles().map((entry) => entry.path),
-    ["src/contract/protocol.ts", "src/layer/catalog/view_model.js", "src/layer/copy_text.js", "src/layer/catalog/page.js"]
+    ["src/contract/protocol.ts", "src/layer/catalog/view_model.js", "src/browser/library-page/copy-text.ts", "src/layer/catalog/page.js"]
   );
 });

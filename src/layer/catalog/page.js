@@ -40,7 +40,7 @@
 
   var protocol = window.LAHE && window.LAHE.protocol;
   var VM = window.LAHE && window.LAHE.catalogViewModel;
-  var copyText = window.LAHE && window.LAHE.copyText;
+  var copyText = window.LAHE && window.LAHE.copyText && window.LAHE.copyText.copyText;
   var statusLine = document.getElementById("lahe-catalog-status");
   if (!protocol || !VM || !copyText) {
     if (statusLine) statusLine.textContent = "The Library could not load its scripts. Reload this page.";
@@ -294,7 +294,7 @@
     // The shared copy function: the clipboard API when the page has one, else
     // a hidden field and the browser's copy command (a page at an address the
     // browser does not call secure has no clipboard API).
-    copyText(message).then(function (ok) {
+    copyText(message, { clipboard: navigator.clipboard, document: document }).then(function (ok) {
       update(VM.withCopied(state, reviewId, ok));
     });
   }

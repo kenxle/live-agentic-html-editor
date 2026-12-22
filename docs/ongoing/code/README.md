@@ -35,7 +35,7 @@ Each folder is its own TypeScript project, and a project can import only the pro
 | `src/browser/library-page` | es2024, dom | none | contract, domain |
 | `test/support` | es2024 | none | contract, domain, review-layer |
 | `test/unit` (without `browser/`) | es2024 | node | every `src` project, support |
-| `test/unit/browser` | es2024, dom | node | contract, domain, review-layer, support, `test/unit` |
+| `test/unit/browser` | es2024, dom | node | contract, domain, review-layer, library-page, support, `test/unit` |
 | `scripts` | es2024 | node | nothing (its `.mts` files and `eslint-rules/`) |
 
 Every project's `tsconfig.json` extends `tsconfig.base.json` and sets only `lib`, `types` and `outDir`. The root `tsconfig.json` lists every project. `test/unit/strictness_gate.test.js` holds this table too, with every flag of the base, and fails when what tsc resolves for any project differs from it, so a flag turned off for one folder, a `lib` or `types` added, or a reference added fails the gate. A deliberate change edits that test's table in the same commit.
