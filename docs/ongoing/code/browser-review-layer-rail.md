@@ -27,3 +27,21 @@ The module keeps its own copy of the state, so a storage that is missing, unread
 Pressing opens the rail on the first conflict card still standing, the way a reply toast opens its card: it reveals the card first, because the Active filter may be hiding it and a jump to a hidden card is a jump to nothing, then scrolls to the conflict choice and focuses the card.
 
 [replay_branches.md](../../diagrams/replay_branches.md) shows where branch four raises it.
+
+## The style switch: trying a document style with no reload
+
+`STYLES.md` says what the button does. A page carries the house style as a link or, in rendered Markdown, a `<style>`; a kept style is one more link after it. A preview turns the document's own links off by property, so the page's markup is unchanged, and adds one link marked as Lahe's, which anchoring and replay skip. Nothing in the body changes, so an open box, an edit in progress and a highlight survive.
+
+**One paint per restyle (`style-preview.ts`, `page-styles.ts`).** A new sheet goes in beside whatever is showing and changes nothing until it has loaded. The swap runs in the load event's own task, before the browser paints. An `await` between the two would show a frame of both styles, or of neither. So holding an arrow key through the list ends on the last style, and a pick that was overtaken settles at once instead of waiting on a link that will never fire.
+
+**A load that fails** leaves the preview that was showing. With none, the page goes back to its own style and says the style is no longer installed. A browser says only that the sheet did not load, so a helper that is restarting at that moment reads the same way. A list request that goes unanswered is told apart, and changes nothing.
+
+**The reader stays put (`reading-position.ts`).** What is kept is the finest block near the top of the window, a table's row and not the table, and never one pinned to the window: a sticky column head is at the top wherever the page is scrolled, so holding it holds nothing. The position is put back once the fonts are in. After a reload, sync restores the position, so `restore()` does not.
+
+**What comes from outside is checked (`installed-styles.ts`, `kept-style.ts`).** A link in the page, the list, a stored preview and a note's words can say anything. A colour reaches an inline style and a name reaches the note to the agent only after the contract's checks, so neither can carry markup or an instruction. The house strip's six colours are the tokens in `vendor/stclair-doc-style/system-tokens.css`.
+
+**The words (`style-panel.ts`) are data**, so every state is checked without a browser. The rail draws them and decides nothing. `null` hover text means the button's own name is better than showing a raw id for a moment.
+
+**Waiting (`style-request.ts`)** ends with any reply, a rewording or a delete. The marker `lahe-style: <id>` is the only part of the note that is acted on.
+
+`page-styles.ts` keeps two live collections of the page's `link` and `style` elements. The panel asks what is showing on many repaints, and a selector over a long document each time is work that grows with the page.

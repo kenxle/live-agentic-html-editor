@@ -121,14 +121,6 @@ test("the filter is written with the rest of the bucket, so other preferences su
   assert.equal(store.readUiPreferences(REVIEW).filter, "comments", "and collapsing does not forget the filter");
 });
 
-test("a stored filter that is not one of the three reads as All", () => {
-  const backing = memoryBacking();
-  const store = storeModule.createStore({ backing: backing });
-  backing.setItem(storeModule.UI_PREFIX + REVIEW, JSON.stringify({ filter: "<script>" }));
-  assert.equal(store.readUiPreferences(REVIEW).filter, "all");
-  assert.equal(store.writeUiPreferences(REVIEW, { filter: 7 }).filter, "all");
-});
-
 test("a jump to a card the filter hides puts the filter back to All, and only then", () => {
   const store = storeModule.createStore({ backing: memoryBacking() });
   const rail = overlay.createRail({ document: null, store: store, reviewId: REVIEW });

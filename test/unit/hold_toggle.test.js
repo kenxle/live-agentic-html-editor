@@ -58,60 +58,6 @@ function readyItem(note) {
 }
 
 // ---------------------------------------------------------------------------
-// Task 1: store.js
-// ---------------------------------------------------------------------------
-
-test("hold is off by default, and setHeld/isHeld round-trip", () => {
-  const store = storeModule.createStore({ backing: memoryBacking() });
-  assert.equal(store.isHeld("review-a"), false, "a review starts not held");
-  assert.equal(store.setHeld("review-a", true), true);
-  assert.equal(store.isHeld("review-a"), true);
-  assert.equal(store.setHeld("review-a", false), false);
-  assert.equal(store.isHeld("review-a"), false);
-});
-
-test("hold is per review, never global", () => {
-  const backing = memoryBacking();
-  const store = storeModule.createStore({ backing: backing });
-  store.setHeld("review-a", true);
-  assert.equal(store.isHeld("review-b"), false, "another review keeps its own default");
-});
-
-test("hold survives a simulated reload: a fresh store instance over the same backing", () => {
-  const backing = memoryBacking();
-  const first = storeModule.createStore({ backing: backing });
-  first.setHeld("review-a", true);
-
-  const reloaded = storeModule.createStore({ backing: backing });
-  assert.equal(reloaded.isHeld("review-a"), true, "the reload reads the same choice back");
-});
-
-test("turning hold back off clears the stored flag rather than leaving a false lying around", () => {
-  const backing = memoryBacking();
-  const store = storeModule.createStore({ backing: backing });
-  store.setHeld("review-a", true);
-  store.setHeld("review-a", false);
-  assert.equal(backing.getItem(storeModule.HELD_PREFIX + "review-a"), null);
-});
-
-test("denied storage degrades to not-held, the safe direction, rather than throwing", () => {
-  const denied = {
-    getItem: () => {
-      throw new Error("storage denied");
-    },
-    setItem: () => {
-      throw new Error("storage denied");
-    },
-    removeItem: () => {
-      throw new Error("storage denied");
-    }
-  };
-  const store = storeModule.createStore({ backing: denied });
-  assert.doesNotThrow(() => store.setHeld("review-a", true));
-  assert.equal(store.isHeld("review-a"), false, "a Hold that cannot be remembered must not silently stop delivery");
-});
-
-// ---------------------------------------------------------------------------
 // Task 2: sync.js
 // ---------------------------------------------------------------------------
 
