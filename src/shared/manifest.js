@@ -248,8 +248,9 @@ var LAYER_FILES = [
     why: "Hand-edit rows inside rail cards"
   },
   {
-    path: "src/layer/conflict_toast.js",
-    owner: "conflict-toast",
+    path: "src/browser/review-layer/rail/conflict-toast.ts",
+    owner: "TypeScript B1",
+    registers: ["conflictToast"],
     why: "when a replay collision is news, the one toast that says so, and where pressing it goes. Needs nothing; handed the rail and replay"
   },
   {
@@ -466,6 +467,11 @@ var FORWARDERS = [
     path: "src/layer/blocks.js",
     owner: "TypeScript B1",
     why: "forwards to the two src/browser/review-layer/anchoring/block*.ts modules, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/conflict_toast.js",
+    owner: "TypeScript B1",
+    why: "forwards to src/browser/review-layer/rail/conflict-toast.ts, for the layer's Node branches"
   },
   {
     path: "src/shared/lifecycle.js",
