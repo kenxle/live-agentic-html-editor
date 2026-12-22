@@ -317,8 +317,7 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/menubar.js", owner: "menu-bar install", why: "macOS only: the one build recipe for the menu bar app, its login item, and the rebuild-on-change tick" },
   { path: "src/service/markdown.js", owner: "1A", why: "deterministic Markdown review artifacts" },
   { path: "src/service/styles.js", owner: "Style switcher 1.1", why: "installed document styles: the store, the checks, and serving their files" },
-  { path: "src/service/pandoc.js", owner: "1A", why: "runs pandoc, the one system dependency, to render Markdown through lahe_render.lua beside it; marked is the fallback" },
-  { path: "src/service/lahe_render.lua", owner: "1A", why: "the pandoc filter pandoc.js renders through; lint compiles it with luac or pandoc's own Lua" },
+  { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
   { path: "src/service/markdown_links.js", owner: "1A", why: "render-time translation of local Markdown links, and the mount path-safety rules that bound it" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
   { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
@@ -547,6 +546,11 @@ var FORWARDERS = [
     path: "src/service/login_item.js",
     owner: "TypeScript SV1",
     why: "forwards to the six src/server/system/ modules, for the CLI, the helper and tests"
+  },
+  {
+    path: "src/service/pandoc.js",
+    owner: "TypeScript SV1",
+    why: "forwards to the three pandoc modules in src/server/rendering/, for markdown.js and tests"
   }
 ];
 
