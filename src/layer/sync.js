@@ -2809,7 +2809,7 @@
      * in the last second answers for both.
      */
     function pollNow() {
-      if (!started || pollInFlight) return null;
+      if (!started || pollInFlight || attention === ATTENTION.HIDDEN) return null;
       if (lastPollAt && nowMs() - lastPollAt < POLL_INTERVAL_MS) return null;
       if (pollTimer) clearTimeout(pollTimer);
       pollTimer = null;
@@ -2850,6 +2850,8 @@
         return;
       }
       var wake = next === ATTENTION.FOCUSED || was === ATTENTION.HIDDEN;
+      // A request still waiting from before gets its ten seconds from now.
+      if (was === ATTENTION.HIDDEN && waiting.length) openGap(nowMs());
       if (wake) pollNow();
       if (!pollInFlight) schedulePoll();
       if (next === ATTENTION.FOCUSED && heartbeatTimer && toldQuiet) {
@@ -3036,7 +3038,7 @@
 
     /** A poll or a post has gone OUTAGE_GRACE_MS without an answer. */
     function noteStillWaiting(askedAt) {
-      if (cspRefused || unloading) return;
+      if (cspRefused || unloading || attention === ATTENTION.HIDDEN) return;
       openGap(askedAt);
       // Polls may be answered all this time while a post is not.
       if (postsStuck()) noAnswerSince(askedAt);

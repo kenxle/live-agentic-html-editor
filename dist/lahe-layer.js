@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+9a869570eb0a
+ * version 0.4.0+52ea0954be4d
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+9a869570eb0a";
+  g.LAHE.version = "0.4.0+52ea0954be4d";
 })();
 (() => {
   var __create = Object.create;
@@ -16787,7 +16787,7 @@
             return schedulePoll();
           }
           function pollNow() {
-            if (!started || pollInFlight) return null;
+            if (!started || pollInFlight || attention === ATTENTION.HIDDEN) return null;
             if (lastPollAt && nowMs() - lastPollAt < POLL_INTERVAL_MS) return null;
             if (pollTimer) clearTimeout(pollTimer);
             pollTimer = null;
@@ -16806,6 +16806,7 @@
               return;
             }
             var wake = next === ATTENTION.FOCUSED || was === ATTENTION.HIDDEN;
+            if (was === ATTENTION.HIDDEN && waiting.length) openGap(nowMs());
             if (wake) pollNow();
             if (!pollInFlight) schedulePoll();
             if (next === ATTENTION.FOCUSED && heartbeatTimer && toldQuiet) {
@@ -16904,7 +16905,7 @@
             armGapTimer(gap.since + OUTAGE_GRACE_MS);
           }
           function noteStillWaiting(askedAt) {
-            if (cspRefused || unloading) return;
+            if (cspRefused || unloading || attention === ATTENTION.HIDDEN) return;
             openGap(askedAt);
             if (postsStuck()) noAnswerSince(askedAt);
             else checkGap();
@@ -27810,7 +27811,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+9a869570eb0a";
+        var VERSION = "0.4.0+52ea0954be4d";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;

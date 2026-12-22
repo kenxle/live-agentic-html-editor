@@ -218,6 +218,10 @@ function rig(t, options) {
       focused = false;
       win.fire("blur");
     },
+    hide(hidden) {
+      doc.hidden = hidden;
+      doc.fire("visibilitychange");
+    },
     write(note) {
       const item = record.newItem({
         kind: record.KIND.COMMENT,
@@ -488,6 +492,29 @@ test("a page nobody is looking at gives a slow helper time to answer before it s
   r.helper.delayMs = 4000;
   await r.advance(40000);
   assert.deepEqual(r.seen, []);
+});
+
+test("a tab hidden while a request waits asks nothing about it, and says so ten seconds after it is shown again", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.stalledRoute = "/replies";
+  await r.advance(2000);
+  assert.equal(r.helper.working["/replies"], 1, "a poll is waiting when the tab is hidden");
+  r.hide(true);
+  const polls = r.helper.asked["/replies"];
+  const health = r.healthUrls.length;
+  await r.advance(20000);
+  assert.equal(r.helper.asked["/replies"], polls, "no poll from a hidden tab");
+  assert.equal(r.healthUrls.length, health, "and no other question");
+  assert.deepEqual(r.seen, []);
+
+  r.helper.mode = "stalled";
+  r.hide(false);
+  await r.advance(9000);
+  assert.deepEqual(r.seen, [], "the ten seconds start when somebody is looking");
+  await r.advance(2000);
+  assert.deepEqual(r.chips(), [DOWN]);
 });
 
 test("one post left hanging while polls are answered still gets the chip after ten seconds, until it lands", async (t) => {
