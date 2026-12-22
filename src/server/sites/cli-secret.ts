@@ -14,28 +14,18 @@ export function secretPath(dir: string): string {
   return path.join(dir, SECRET_FILE);
 }
 
-type Found = { readonly kind: "secret"; readonly secret: string } | { readonly kind: "none" | "unreadable" };
-
-function find(dir: string): Found {
-  let value: string;
-  try {
-    value = fs.readFileSync(secretPath(dir), "utf8").trim();
-  } catch (error) {
-    const missing = error instanceof Error && "code" in error && error.code === "ENOENT";
-    return { kind: missing ? "none" : "unreadable" };
-  }
-  return SECRET.test(value) ? { kind: "secret", secret: value } : { kind: "none" };
-}
-
 export function readCliSecret(dir: string): string | null {
-  const found = find(dir);
-  return found.kind === "secret" ? found.secret : null;
+  try {
+    const value = fs.readFileSync(secretPath(dir), "utf8").trim();
+    return SECRET.test(value) ? value : null;
+  } catch {
+    return null;
+  }
 }
 
-export function ensureCliSecret(dir: string): string | null {
-  const found = find(dir);
-  if (found.kind === "secret") return found.secret;
-  if (found.kind === "unreadable") return null;
+export function ensureCliSecret(dir: string): string {
+  const existing = readCliSecret(dir);
+  if (existing !== null) return existing;
   const secret = crypto.randomBytes(32).toString("hex");
   ensureDir(dir);
   writeAtomic(secretPath(dir), secret + "\n");
