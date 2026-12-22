@@ -322,11 +322,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/lahe_render.lua", owner: "1A", why: "the pandoc filter pandoc.js renders through; lint compiles it with luac or pandoc's own Lua" },
   { path: "src/service/markdown_links.js", owner: "1A", why: "render-time translation of local Markdown links, and the mount path-safety rules that bound it" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
-  {
-    path: "src/service/source_stamp.js",
-    owner: "1A",
-    why: "whether the helper that is running predates the code on disk. The shared long-lived helper holds its modules in memory, so this is the one check that catches a helper older than this clone"
-  },
   { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
   { path: "src/service/review_writer.js", owner: "3A", why: "the single writer of review.json, and the path-safety rules" },
   { path: "src/service/replies.js", owner: "3A", why: "reply file discovery, byte-offset reading, folding, the conflict rule" },
@@ -543,6 +538,11 @@ var FORWARDERS = [
     path: "src/service/heal.js",
     owner: "TypeScript SV1",
     why: "forwards to src/server/sites/heal.ts, for reviews, page_routes, markdown_links and status"
+  },
+  {
+    path: "src/service/source_stamp.js",
+    owner: "TypeScript SV1",
+    why: "forwards to src/server/system/source-stamp.ts, for the CLI and tests"
   }
 ];
 

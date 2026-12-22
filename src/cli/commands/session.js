@@ -258,7 +258,7 @@ function otherCloneSentence(installed) {
  */
 async function staleDecision(dir, live, installed, options) {
   var opts = options || {};
-  var roots = installed && installed.clone ? { roots: loginItem.sourceRoots(installed) } : undefined;
+  var roots = installed && installed.clone ? { roots: sourceStamp.sourceRootsOf(installed.clone) } : undefined;
   if (!sourceStamp.helperPredatesSource(live.started_at, roots).stale) return { stale: false, keep: null };
   if (opts.force) return { stale: true, keep: null };
   if (installed) {
