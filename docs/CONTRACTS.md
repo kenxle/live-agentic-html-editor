@@ -958,10 +958,12 @@ BODY on this route, so without the filter a script on a page the review already 
 token off the script tag and widen the allowlist to any origin, which leaves the token as the only
 factor. `add` writing meta.json itself stays wider, because that path is a person typing `--origin`.
 
-`review.read`'s response carries three fields beyond the projection: `page_last_seen_at`, the last time
-the LIBRARY (never the CLI) made an authenticated request for this review; `draft_count`; and
-`last_heal_at`, when the helper last put a stripped script line back into this review's page. All three
-are what `lahe status` reports, and all three are in memory only, because a number that survived a
+`review.read`'s response carries four fields beyond the projection: `page_last_seen_at`, the last time
+the LIBRARY (never the CLI) made an authenticated request for this review; `draft_count`;
+`last_heal_at`, when the helper last put a stripped script line back into this review's page; and
+`replies_waiting`, the answers as `{item, rev}` that wait for their page to be drawn before the helper
+judges them. A drain leaves an item out while its current revision is in that list, and lists it again
+if the finished page does not show the change. All four are for `lahe status`, and all are in memory only, because a number that survived a
 restart would be a stale claim about a session nobody is in any more.
 
 **Healing a rebuilt page** (`src/service/heal.js`). `replies.poll` identifies the requesting browser
