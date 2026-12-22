@@ -4,13 +4,15 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 # Progress: TypeScript migration
 
-**Resumed by Ken on 2026-12-22.** 6 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and C1, C2 and C4 of Wave 1. Checkpoint 0 passed. C3 (the record) is building on `ts/c3-record`, with main merged in.
+**Resumed by Ken on 2026-12-22.** 7 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and C1, C2, C3 and C4 of Wave 1. Checkpoint 0 passed. C5, the last slice of the shared core, is building on `ts/c5-rules`.
 
-**Next:** C5 from `slices/C5-spec.md`, then checkpoint 1. After that the server chain starts from `slices/SV1-spec.md` (which includes the `lahe install` launchd fix) and the browser chain from `slices/B1-spec.md`.
+**Next:** checkpoint 1 (the full three-browser suite and the review set, over C1 to C5). After that the server chain starts from `slices/SV1-spec.md` (which includes the `lahe install` launchd fix) and the browser chain from `slices/B1-spec.md`.
 
 ## Attention needed
 
-- **Two open server branches should land before the server chain rebuilds their files.** PR #114 (`fix/helper-hot-paths`) is finished and waits on Ken's merge. `fix/lost-first-claim` is half done and waits on Ken; its second commit fixes the same slow spot as #114. The rebuild of `page_routes` and `catalog_actions` must carry over what #114 pins: `aliasMap` resolves no path on its second call, and a second Library sweep reads no unchanged session or meta file.
+- **One open server branch should land before the server chain rebuilds its files.** `fix/lost-first-claim` waits on Ken. Its first commit stops a false "open in another window"; its second duplicates PR #114 and should be dropped.
+- **What the server chain must carry over from PR #114** (merged): `aliasMap` resolves no path on its second call, and a second Library sweep reads no unchanged session or meta file.
+- **What the CLI slice must carry over from PR #115** (merged): a failed request never makes a command stop the helper. See [the false alarms spec](../20261222.01_false_alarms/01_spec_false_alarms.md).
 
 ## Documents
 
@@ -32,7 +34,8 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 | C1 Constants | Sonnet builder | merged | PR #107; gate:unit 3408 tests, 0 failed; 19 browser specs 211 passed; comment lines 706 to 15; 83 old cases carried, 1 dropped | none |
 | C2 Normalizer | Sonnet builder | merged | PR #108; gate:unit 3486 tests, 0 failed; 27 browser specs 332 passed; 103 old cases carried, 10 dropped; fuzz and 81-mutation runs | none |
 | C4 Protocol | Sonnet builder | merged | PR #109; gate:unit 3595 tests, 0 failed, with C1 and C2; 16 browser specs 78 passed; 94,481-input old-against-new run | none |
-| C3 Record | Sonnet builder | building | branch `ts/c3-record`, main merged in as `13dbe77b`; `tsc -b` clean there, gate not run yet | builder finishes the caller switch and the refactor pass |
+| C3 Record | Sonnet builders | merged | PR #116; gate:unit 3870 tests, 0 failed, with PR #115; 42 browser specs 409 passed; about 290,000-call old-against-new run for each of 3 seeds; 94 old cases carried, 0 dropped | none |
+| C5 Rules | Sonnet builder | building | branch `ts/c5-rules`, cut from C3 | builder returns green |
 
 ## Decisions and events
 
@@ -64,3 +67,4 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 - **2026-11-12 17:03.** Ken paused the build to spend tokens on another one. The C3 builder was stopped; its work is saved on `ts/c3-record` with the unfinished caller switch as a labelled WIP commit.
 - **2026-12-01 15:30.** Ken: responsiveness is a hard rule (CLAUDE.md, docs/ongoing/PERFORMANCE.md). Typing in an edit lagged seconds behind on a review with 67 cards, from a refresh of every card per keystroke that had grown in the JavaScript. Every spec and builder contract from B2 on names PERFORMANCE.md, and slices that rebuild a hot path keep `test/browser/large_review.spec.js` as a fixed pin (plan, Responsiveness). B1 is already specced; its builder contract adds the leaf.
 - **2026-12-22 09:01.** Ken resumed the build, to finish the rewrite and to clean up odd states the tool gets into. Main merged into `ts/c3-record` with no conflicts, and the C3 builder started.
+- **2026-12-22 09:36.** C3 merged as PR #116. Its code lines grew from 1,535 to 1,689, mostly exported types and imports. The old-against-new run found crashes on stored records that the unit suite had passed, so C5 repeats that kind of run. Beside the migration, PR #114 (cheaper alias map) and PR #115 (a failed request no longer restarts the helper) merged, and the page's connection messages are being fixed on `fix/false-messages`.
