@@ -48,7 +48,7 @@ function hopName(element: PageElement): string {
 
 export function whereIn(reading: PageReading, element: PageElement): string {
   const hops = [hopName(element)];
-  let hop = element === reading.scope ? null : element.parentElement;
+  let hop = element.parentElement;
   while (hop && hop !== reading.scope && hops.length < WHERE_DEPTH) {
     hops.push(hopName(hop));
     hop = hop.parentElement;
