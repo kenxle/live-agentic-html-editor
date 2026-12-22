@@ -797,3 +797,14 @@ Each has a recommendation. The spec is written as if 2 and 4 were accepted, and 
 2. **Start the clock of the two passing marks at the first frame (D2)?** Recommended: yes. It is what makes a loaded Mac show the mark at all.
 3. **Fix the container check for guesses in `replay.js`, now or in B5?** `quoteFor` (2223) reads `ctx.items` only when it is a list, and `index.js` 1687 passes a function. So in the product the quote is always missing, and a guess that lands on a whole section is washed end to end, faintly. The unit tests pass a list and do not see it. The fix is one line, `itemsIn(ctx)`. It has a consequence to decide: such a guess would then have the word "probable" on the card and no mark on the page. Recommended: B5, which owns the file, with the card saying the guess is a whole section.
 4. **Drop the "removed, with where" half of the point ladder (D10)?** It was designed and tested and never connected to a card. Recommended: drop it. If it is wanted, it is a feature with its own words on the card, and the old code stays in git.
+
+## 13. Orchestrator decisions
+
+These settle section 12, and win where an earlier section reads otherwise.
+
+1. **`send-button.ts` and `locked-controls.ts` go in `rail/`**, with their tests under `test/unit/browser/review-layer/rail/`. They stay in `highlight`'s `modules` list, so `LAHE.highlight` keeps its 19 names. No module in `protection/` imports them. If lint refuses a bridge that lists modules from two folders, keep both in `protection/` and say so in `B4.md`; do not change the rule. Their folder notes go in `rail/`'s doc, and `parts/target_layout.md` names the new place.
+2. **The two passing marks start at the first frame** (D2).
+3. **The container check for guesses is B5's.** `replay.js` is not touched here. The orchestrator carries it on the progress page: such a guess gets no wash, and the card says the guess is a whole section.
+4. **The "removed, with where" half goes** (D10). It stays in git.
+
+Also carried to B5: a lost record is guessed again on every pass, even when the page has not changed.
