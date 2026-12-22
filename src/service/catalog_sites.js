@@ -37,6 +37,7 @@ var path = require("node:path");
 var protocol = require("../shared/protocol.js");
 var markdown = require("./markdown.js");
 var pageRoutes = require("./page_routes.js");
+var siteIndex = require("./site_index.js");
 var sitesModule = require("./sites.js");
 
 var MODE = sitesModule.MODE;
@@ -90,11 +91,6 @@ function createCatalogSites(options) {
   // The move lookup (spec 20261015.01) reads THIS registry, built once: never
   // sites.json again per row.
   var moveEntry = pageRoutes.entryOver(dir, sites);
-
-  /** Every site whose worktree is gone, for one scan: one root check per worktree site. */
-  function moves() {
-    return pageRoutes.movesIn(moveEntry);
-  }
   var log = typeof opts.log === "function" ? opts.log : function () {};
 
   /**
@@ -106,8 +102,8 @@ function createCatalogSites(options) {
   function vouched(plan, evidence) {
     if (plan.mode === MODE.PAGE_ONLY) {
       if (sites.byRoot(plan.root, MODE.PAGE_ONLY)) return true;
-    } else if (sites.list().some(function (entry) {
-      return entry.site.mode === MODE.FOLDER && within(plan.root, entry.site.root);
+    } else if (siteIndex.indexOf(sites).containing(plan.root).some(function (entry) {
+      return entry.site.mode === MODE.FOLDER;
     })) {
       return true;
     }
@@ -198,17 +194,15 @@ function createCatalogSites(options) {
    *
    * @returns {{name: string, urlPath: string}|null}
    */
-  function worktreeSiteFor(docPath, scanMoves) {
+  function worktreeSiteFor(docPath) {
     if (typeof docPath !== "string" || !path.isAbsolute(docPath)) return null;
-    var listed = scanMoves || moves();
-    var all = sites.list();
+    var all = siteIndex.indexOf(sites).containing(docPath);
     for (var i = 0; i < all.length; i += 1) {
       var site = all[i].site;
       if (!site.worktree_root || !site.main_checkout) continue;
-      if (!within(docPath, site.root)) continue;
       var file = docPath === site.root && site.mode === MODE.FOLDER ? path.join(site.root, site.entry || "") : docPath;
       // The one rule (page_routes.js, spec 20261015.01 R4).
-      var place = pageRoutes.movedPlaceIn(moveEntry, listed, file);
+      var place = pageRoutes.movedPlaceIn(moveEntry, file);
       var real = place ? place.copy : null;
       if (!real || !isPageFile(real)) continue;
       var urlPath = site.mode === MODE.PAGE_ONLY ? "/" + encodeURIComponent(path.basename(site.root)) : urlPathUnder(site.root, file);
@@ -227,9 +221,9 @@ function createCatalogSites(options) {
    *
    * @returns {{mode: string, root: string, file: string, contained: boolean, moved: true, twin: string}|null}
    */
-  function movedPlanOf(docPath, scanMoves) {
+  function movedPlanOf(docPath) {
     if (typeof docPath !== "string" || !path.isAbsolute(docPath)) return null;
-    var place = pageRoutes.movedPlaceIn(moveEntry, scanMoves || moves(), docPath);
+    var place = pageRoutes.movedPlaceIn(moveEntry, docPath);
     if (!place || !isPageFile(place.copy)) return null;
     if (place.mode === MODE.PAGE_ONLY) {
       return { mode: MODE.PAGE_ONLY, root: place.copy, file: place.copy, contained: false, moved: true, twin: place.twin };
@@ -309,7 +303,6 @@ function createCatalogSites(options) {
     addressOf: addressOf,
     worktreeSiteFor: worktreeSiteFor,
     movedPlanOf: movedPlanOf,
-    moves: moves,
     recordMoved: recordMoved,
     holderOf: holderOf,
     pathUnder: pathUnder,
