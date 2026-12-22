@@ -934,6 +934,15 @@ is the time of the last authenticated `catalog.list` (the Library page's poll), 
 only, and `lahe session close` reads it to decide whether the Library keeps the helper up. It is a time,
 never the Library token.
 
+**A helper that is starting** listens before it has read its reviews and sites. Until then a plain
+`health` (no query, no `Origin`) answers at once with `starting: true` and the same fields, and every
+other request waits and is answered in full once the helper is ready. So "unknown review" and "not
+registered" are never said by a helper that has not looked yet. While it says `starting`, `service.json`
+still names the last helper: a caller that reads `service.json` next asks `health` again until the
+field is gone (`probeHealth` and `findHelper` do). A ready helper leaves the field out.
+
+A request whose caller has closed the connection before its turn is not carried out.
+
 Asked with `?review=<id>` by a page (a request with an `Origin` header), `health` also answers
 `address_known`: whether that origin is good for that review, by the same rule the origin check applies.
 It is true or false. An unknown review and an unknown address both answer false, so from its own address

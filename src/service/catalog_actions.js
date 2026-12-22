@@ -51,6 +51,7 @@ var agentSessions = require("./agent_sessions.js");
 var catalogRequests = require("./catalog_requests.js");
 var catalogSites = require("./catalog_sites.js");
 var catalogLaunch = require("./catalog_launch.js");
+var reviewFiles = require("./review_files.js");
 var reviewOwnersModule = require("./review_owners.js");
 
 var C = protocol.CATALOG;
@@ -528,12 +529,16 @@ function createCatalogActions(options) {
   // read again only when that moves. Reading all of them on every
   // tick cost about 85 ms for 624 sessions, and about 0.6 s more for 5,047
   // reviews whenever a Library session was open.
+  var SWEEP_SLICE = 50;
   var sessionsSeen = Object.create(null);
   var reviewOwners = reviewOwnersModule.createReviewOwners();
   var fileKey = reviewOwnersModule.fileKey;
 
-  /** Every session, as sessions.read gives it, read again only when its file moved. */
-  function sessionsNow() {
+  /**
+   * Every session, as sessions.read gives it, read again only when its file
+   * moved. Other requests are let in after each SWEEP_SLICE of them.
+   */
+  async function sessionsNow() {
     var root = stateDir.agentSessionsRoot(dir);
     var entries;
     try {
@@ -543,8 +548,10 @@ function createCatalogActions(options) {
     }
     var out = [];
     var listed = Object.create(null);
-    entries.forEach(function (entry) {
-      if (!entry.isDirectory() || !protocol.isSafeId(entry.name)) return;
+    for (var i = 0; i < entries.length; i += 1) {
+      if ((i + 1) % SWEEP_SLICE === 0) await new Promise(function (resolve) { setImmediate(resolve); });
+      var entry = entries[i];
+      if (!entry.isDirectory() || !protocol.isSafeId(entry.name)) continue;
       var id = entry.name;
       listed[id] = true;
       var key = fileKey(path.join(root, id, "session.json"));
@@ -559,7 +566,7 @@ function createCatalogActions(options) {
         held = sessionsSeen[id] = { key: key, session: session };
       }
       if (held.session) out.push(held.session);
-    });
+    }
     Object.keys(sessionsSeen).forEach(function (id) {
       if (!listed[id]) delete sessionsSeen[id];
     });
@@ -568,6 +575,14 @@ function createCatalogActions(options) {
 
   /** The sessions that own at least one review, off the reviews' meta.json files. */
   function owners() {
+    // The helper holds them all, and knows at once of one it just made.
+    if (reviewFiles.isHeld(dir)) {
+      var held = Object.create(null);
+      reviewFiles.read(dir).forEach(function (one) {
+        if (typeof one.meta.agent_session_id === "string") held[one.meta.agent_session_id] = true;
+      });
+      return held;
+    }
     var names;
     try {
       names = fs.readdirSync(stateDir.reviewsRoot(dir));
@@ -602,7 +617,7 @@ function createCatalogActions(options) {
     var out = { closed: [], kept: [] };
     var all;
     try {
-      all = sessionsNow();
+      all = await sessionsNow();
     } catch (err) {
       return out;
     }
@@ -634,6 +649,9 @@ function createCatalogActions(options) {
         continue;
       }
       try {
+        // The sweep let other requests in since it read this one.
+        var latest = sessions.read(sessionId);
+        if (!latest || latest.closed_at || agentSessions.handoffRev(latest) > 0) continue;
         sessions.close(sessionId);
       } catch (err) {
         log("Library sweep could not close idle Library session " + sessionId + ": " + err.message, nowMs);

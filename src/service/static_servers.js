@@ -78,24 +78,55 @@ async function isExactServer(meta) {
  * Every page-server record in the state folder, as [{file, meta}], skipping
  * any that do not parse. Read-only.
  */
-function allRecords(dir) {
+function allRecords(dir, held) {
   var out = [];
+  var step = recordsInto(out, dir, Infinity, held);
+  while (!step.next().done) { /* all of them, now */ }
+  return out;
+}
+
+/**
+ * Add every record to `out`, stopping after each `count` sessions. With `held`,
+ * a Map the caller keeps, a session whose folder has not moved since the last
+ * call costs one stat.
+ */
+function* recordsInto(out, dir, count, held) {
   var sessionsRoot;
-  try { sessionsRoot = stateDir.agentSessionsRoot(dir); } catch (err) { return out; }
+  try { sessionsRoot = stateDir.agentSessionsRoot(dir); } catch (err) { return; }
   var sessions;
-  try { sessions = fs.readdirSync(sessionsRoot); } catch (err) { return out; }
-  sessions.forEach(function (session) {
-    if (!protocol.isSafeId(session)) return;
-    var folder;
-    try { folder = stateDir.staticServersRoot(dir, session); } catch (err) { return; }
-    var names;
-    try { names = fs.readdirSync(folder); } catch (err) { return; }
-    names.forEach(function (name) {
-      if (!/^ss_[A-Za-z0-9_-]+\.json$/.test(name)) return;
-      var file = path.join(folder, name);
-      var meta = readJson(file);
-      if (meta && meta.schema === SCHEMA && typeof meta.root === "string") out.push({ file: file, meta: meta });
-    });
+  try { sessions = fs.readdirSync(sessionsRoot); } catch (err) { return; }
+  for (var i = 0; i < sessions.length; i += 1) {
+    out.push.apply(out, recordsOf(dir, sessionsRoot, sessions[i], held));
+    if ((i + 1) % count === 0) yield;
+  }
+}
+
+function recordsOf(dir, sessionsRoot, session, held) {
+  if (!protocol.isSafeId(session)) return [];
+  var key = null;
+  if (held) {
+    var stat = fs.lstatSync(path.join(sessionsRoot, session, stateDir.STATIC_SERVERS_DIR), { throwIfNoEntry: false });
+    if (!stat) return [];
+    key = stat.mtimeMs + ":" + stat.ino;
+    var before = held.get(session);
+    if (before && before.key === key) return before.records;
+  }
+  var records = readRecordsOf(dir, session);
+  if (held) held.set(session, { key: key, records: records });
+  return records;
+}
+
+function readRecordsOf(dir, session) {
+  var out = [];
+  var folder;
+  try { folder = stateDir.staticServersRoot(dir, session); } catch (err) { return out; }
+  var names;
+  try { names = fs.readdirSync(folder); } catch (err) { return out; }
+  names.forEach(function (name) {
+    if (!/^ss_[A-Za-z0-9_-]+\.json$/.test(name)) return;
+    var file = path.join(folder, name);
+    var meta = readJson(file);
+    if (meta && meta.schema === SCHEMA && typeof meta.root === "string") out.push({ file: file, meta: meta });
   });
   return out;
 }
@@ -112,7 +143,8 @@ function stillRunning(pid) {
  * is just marked stopped.
  *
  * @param {string} dir the state folder
- * @param {{probe?: function(object): Promise<boolean>, waitMs?: number}} [options]
+ * @param {{probe?: function(object): Promise<boolean>, waitMs?: number, records?: object[]}} [options]
+ *   `records` is allRecords' answer when the caller already has it
  * @returns {Promise<number>} how many processes were stopped
  */
 async function stopLeftovers(dir, options) {
@@ -120,8 +152,9 @@ async function stopLeftovers(dir, options) {
   var probe = typeof opts.probe === "function" ? opts.probe : isExactServer;
   var waitMs = typeof opts.waitMs === "number" ? opts.waitMs : 5000;
   var stopped = 0;
-  var records = allRecords(dir).filter(function (entry) { return !entry.meta.stopped_at; });
+  var records = (opts.records || allRecords(dir)).filter(function (entry) { return !entry.meta.stopped_at; });
   for (var i = 0; i < records.length; i += 1) {
+    await new Promise(function (resolve) { setImmediate(resolve); });
     var meta = records[i].meta;
     if (typeof meta.pid === "number" && await probe(meta)) {
       try { process.kill(meta.pid, "SIGTERM"); } catch (err) { /* already gone */ }
@@ -245,6 +278,7 @@ module.exports = {
   RETIRED_REASON: RETIRED_REASON,
   isExactServer: isExactServer,
   allRecords: allRecords,
+  recordsInto: recordsInto,
   stopLeftovers: stopLeftovers,
   coveragePath: coveragePath,
   folderPages: folderPages,

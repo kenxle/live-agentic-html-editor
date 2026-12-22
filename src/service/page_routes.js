@@ -1766,12 +1766,16 @@ function validPort(value) {
 function oldServerRecords(dir) {
   var entry = activeFor(dir);
   if (!entry) return readOldServerRecords(dir);
-  if (!entry.oldRecords) entry.oldRecords = readOldServerRecords(dir);
+  if (!entry.oldRecords) entry.oldRecords = oldRecordsFrom(staticServers.allRecords(dir, entry.oldServers));
   return entry.oldRecords;
 }
 
 function readOldServerRecords(dir) {
-  return staticServers.allRecords(dir).map(function (entry) {
+  return oldRecordsFrom(staticServers.allRecords(dir));
+}
+
+function oldRecordsFrom(records) {
+  return records.map(function (entry) {
     var meta = entry.meta;
     var ports = (Array.isArray(meta.ports) ? meta.ports : []).concat([meta.port]).filter(validPort);
     return { root: realOrNull(meta.root) || meta.root, ports: ports, at: String(meta.started_at || "") };

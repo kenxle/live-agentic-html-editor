@@ -59,7 +59,8 @@ function pathsIn(meta) {
   return out;
 }
 
-function createWorld(dir) {
+/** `serving`: page loads will be answered from this, so its paths are resolved as it is filled. */
+function createWorld(dir, serving) {
   // id -> {key, meta}, in the folder listing's order. A review with no readable
   // meta.json is held with meta null, so it is looked at in turn like any other.
   var held = new Map();
@@ -158,6 +159,7 @@ function createWorld(dir) {
     var ids = list();
     for (var i = 0; i < ids.length; i += 1) {
       look(ids[i]);
+      if (serving) pathsIn(held.get(ids[i]).meta).forEach(realPaths.likely);
       if ((i + 1) % count === 0) yield;
     }
     filled = true;
@@ -210,7 +212,11 @@ function createWorld(dir) {
  */
 function hold(dir) {
   var key = path.resolve(dir);
-  if (!worlds.has(key)) worlds.set(key, createWorld(dir));
+  if (!worlds.has(key)) worlds.set(key, createWorld(dir, true));
+}
+
+function isHeld(dir) {
+  return worlds.has(path.resolve(dir));
 }
 
 function release(dir) {
@@ -218,7 +224,7 @@ function release(dir) {
 }
 
 function worldOf(dir) {
-  return worlds.get(path.resolve(dir)) || createWorld(dir);
+  return worlds.get(path.resolve(dir)) || createWorld(dir, false);
 }
 
 /** Every review with a readable meta.json, {id, meta}, in the folder listing's order. */
@@ -238,4 +244,4 @@ function wrote(dir, id) {
   stateDir.appendLine(path.join(dir, WRITES_FILE), id + "\n");
 }
 
-module.exports = { WRITES_FILE: WRITES_FILE, RECHECK: RECHECK, hold: hold, release: release, worldOf: worldOf, read: read, metaOf: metaOf, wrote: wrote };
+module.exports = { WRITES_FILE: WRITES_FILE, RECHECK: RECHECK, hold: hold, isHeld: isHeld, release: release, worldOf: worldOf, read: read, metaOf: metaOf, wrote: wrote };

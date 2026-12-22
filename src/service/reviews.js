@@ -248,68 +248,94 @@ function createReviews(options) {
 
   /** Read every review already on disk, so tokens survive a restart. */
   function loadFromDisk() {
-    var root = stateDir.reviewsRoot(dir);
-    if (!fs.existsSync(root)) return reviews;
-    fs.readdirSync(root, { withFileTypes: true }).forEach(function (entry) {
-      if (!entry.isDirectory()) return;
-      if (!protocol.isSafeId(entry.name)) {
-        log.helperLog("ignoring a review directory whose name is not a safe id: " + JSON.stringify(entry.name));
-        return;
-      }
-      var metaPath;
-      try {
-        metaPath = metaFor(entry.name);
-      } catch (err) {
-        log.helperLog("ignoring a review directory the path rules refuse: " + err.message);
-        return;
-      }
-      if (!fs.existsSync(metaPath)) {
-        // No meta at all, but a directory named like a review. Its log may still
-        // hold everything needed to bring it back. Fail loud, then recover.
-        recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " is missing");
-        return;
-      }
-      var parsed = null;
-      try {
-        parsed = JSON.parse(fs.readFileSync(metaPath, "utf8"));
-      } catch (err) {
-        // NEW-3: an unreadable meta.json used to silently de-register the whole
-        // review, leaving its edits unreachable in events.jsonl. That is exactly
-        // the silent loss this tool exists to remove. Fail LOUD (the operator
-        // sees it) and recover the token and origins from the append-only log.
-        loud("review " + entry.name + " has an unreadable " + stateDir.FILES.meta + " (" + err.message + ")");
-        recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " is corrupt");
-        return;
-      }
-      if (parsed && typeof parsed.token === "string" && parsed.token) {
-        reviews[entry.name] = {
-          id: entry.name,
-          token: parsed.token,
-          origins: Array.isArray(parsed.origins) ? parsed.origins.slice() : [],
-          // Absent in every meta.json written before path-matching existed, and
-          // null is the right answer there: an old review never matches by path.
-          target_path: typeof parsed.target_path === "string" ? parsed.target_path : null,
-          // Every page ever added to this review, so path-matching keeps finding
-          // all of them and the reload watcher does not follow only the last.
-          target_paths: Array.isArray(parsed.target_paths) ? parsed.target_paths.slice() : [],
-          source_path: typeof parsed.source_path === "string" ? parsed.source_path : null,
-          source_paths: Array.isArray(parsed.source_paths) ? parsed.source_paths.slice() : undefined,
-          agent_session_id: typeof parsed.agent_session_id === "string" ? parsed.agent_session_id : "legacy",
-          only_recorded_pages: parsed.only_recorded_pages === true,
-          notes: parsed.notes === true,
-          created_at: parsed.created_at || new Date().toISOString(),
-          // When site.bind last stamped it: "newest" for the page rule is the
-          // later of this and created_at (src/service/page_routes.js).
-          served_at: typeof parsed.served_at === "string" ? parsed.served_at : null,
-          // `lahe review retire`: the review answers on no page and takes no events.
-          retired_at: typeof parsed.retired_at === "string" ? parsed.retired_at : undefined
-        };
-      } else {
-        loud("review " + entry.name + " has a " + stateDir.FILES.meta + " with no usable token");
-        recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " carries no token");
-      }
-    });
+    var step = loading(Infinity);
+    while (!step.next().done) { /* all of it, now */ }
     return reviews;
+  }
+
+  /**
+   * The same, stopping after each `count` reviews: the helper answers between
+   * two of them while it starts. The files are read once, by review_files.js,
+   * which the helper goes on to answer page loads from.
+   */
+  function* loading(count) {
+    var root = stateDir.reviewsRoot(dir);
+    if (!fs.existsSync(root)) return;
+    var files = reviewFiles.worldOf(dir);
+    yield* files.filling(count);
+    var entries = fs.readdirSync(root, { withFileTypes: true });
+    for (var i = 0; i < entries.length; i += 1) {
+      loadEntry(entries[i], files);
+      if ((i + 1) % count === 0) yield;
+    }
+  }
+
+  function loadEntry(entry, files) {
+    if (!entry.isDirectory()) return;
+    if (!protocol.isSafeId(entry.name)) {
+      log.helperLog("ignoring a review directory whose name is not a safe id: " + JSON.stringify(entry.name));
+      return;
+    }
+    var known = files.held(entry.name);
+    if (known && known.token) return hold(entry.name, known);
+    // Nothing usable was read: find out why, and recover what can be.
+    var metaPath;
+    try {
+      metaPath = metaFor(entry.name);
+    } catch (err) {
+      log.helperLog("ignoring a review directory the path rules refuse: " + err.message);
+      return;
+    }
+    if (!fs.existsSync(metaPath)) {
+      // No meta at all, but a directory named like a review. Its log may still
+      // hold everything needed to bring it back. Fail loud, then recover.
+      recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " is missing");
+      return;
+    }
+    var parsed = null;
+    try {
+      parsed = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+    } catch (err) {
+      // NEW-3: an unreadable meta.json used to silently de-register the whole
+      // review, leaving its edits unreachable in events.jsonl. That is exactly
+      // the silent loss this tool exists to remove. Fail LOUD (the operator
+      // sees it) and recover the token and origins from the append-only log.
+      loud("review " + entry.name + " has an unreadable " + stateDir.FILES.meta + " (" + err.message + ")");
+      recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " is corrupt");
+      return;
+    }
+    if (parsed && typeof parsed.token === "string" && parsed.token) {
+      hold(entry.name, parsed);
+    } else {
+      loud("review " + entry.name + " has a " + stateDir.FILES.meta + " with no usable token");
+      recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " carries no token");
+    }
+  }
+
+  /** What the registry holds of a meta.json. */
+  function hold(id, parsed) {
+    reviews[id] = {
+      id: id,
+      token: parsed.token,
+      origins: Array.isArray(parsed.origins) ? parsed.origins.slice() : [],
+      // Absent in every meta.json written before path-matching existed, and
+      // null is the right answer there: an old review never matches by path.
+      target_path: typeof parsed.target_path === "string" ? parsed.target_path : null,
+      // Every page ever added to this review, so path-matching keeps finding
+      // all of them and the reload watcher does not follow only the last.
+      target_paths: Array.isArray(parsed.target_paths) ? parsed.target_paths.slice() : [],
+      source_path: typeof parsed.source_path === "string" ? parsed.source_path : null,
+      source_paths: Array.isArray(parsed.source_paths) ? parsed.source_paths.slice() : undefined,
+      agent_session_id: typeof parsed.agent_session_id === "string" ? parsed.agent_session_id : "legacy",
+      only_recorded_pages: parsed.only_recorded_pages === true,
+      notes: parsed.notes === true,
+      created_at: parsed.created_at || new Date().toISOString(),
+      // When site.bind last stamped it: "newest" for the page rule is the
+      // later of this and created_at (src/service/page_routes.js).
+      served_at: typeof parsed.served_at === "string" ? parsed.served_at : null,
+      // `lahe review retire`: the review answers on no page and takes no events.
+      retired_at: typeof parsed.retired_at === "string" ? parsed.retired_at : undefined
+    };
   }
 
   // A startup problem the operator must see, not a quiet diagnostic line. It goes
@@ -1710,6 +1736,7 @@ function createReviews(options) {
     RESCAN_INTERVAL_MS: RESCAN_INTERVAL_MS,
     RESCAN_TRACKED_MAX: RESCAN_TRACKED_MAX,
     loadFromDisk: loadFromDisk,
+    loading: loading,
     create: create,
     adopt: adopt,
     get: get,

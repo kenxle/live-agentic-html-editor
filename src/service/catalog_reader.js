@@ -820,10 +820,12 @@ function createReader(options) {
    */
   function unreadOf(reviewId, sinceMs) {
     var out = { count: 0, questions: 0, newest_at: null };
-    var file = stateDir.eventsPath(dir, reviewId);
+    var file = filesOf(reviewId)[0];
     var stat = statOrNull(file);
     var cutoff = typeof sinceMs === "number" ? sinceMs : null;
     if (!stat || (cutoff !== null && stat.mtimeMs < cutoff)) return out;
+    // The folders are checked for a symlink again before the log is read.
+    file = stateDir.eventsPath(dir, reviewId);
     var items;
     try {
       items = projection.itemsOf(keptFold(file, stat).fold);
@@ -1336,13 +1338,17 @@ function createReader(options) {
     return stat ? stat.mtimeMs + ":" + stat.size + ":" + stat.ino : "-";
   }
 
-  function stateKeyOf(reviewId) {
-    var files = stateFiles[reviewId];
-    if (!files) {
+  /** The review's log, review.json and meta.json, resolved once: for a stat, never a read. */
+  function filesOf(reviewId) {
+    if (!stateFiles[reviewId]) {
       var events = stateDir.eventsPath(dir, reviewId);
-      files = stateFiles[reviewId] = [events, path.join(path.dirname(events), stateDir.FILES.review), path.join(path.dirname(events), stateDir.FILES.meta)];
+      stateFiles[reviewId] = [events, path.join(path.dirname(events), stateDir.FILES.review), path.join(path.dirname(events), stateDir.FILES.meta)];
     }
-    return files.map(function (file) { return statKey(statOrNull(file)); }).join("|");
+    return stateFiles[reviewId];
+  }
+
+  function stateKeyOf(reviewId) {
+    return filesOf(reviewId).map(function (file) { return statKey(statOrNull(file)); }).join("|");
   }
 
   /** The document's files as they are now, or null when they do not say everything. */
