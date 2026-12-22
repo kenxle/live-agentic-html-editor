@@ -344,14 +344,16 @@ test("a try that starts before the time is up gets its full time to be answered"
   const totalMs = 2000;
   const began = Date.now();
   let tries = 0;
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     tries += 1;
-    if (tries === 1) return req.socket.resetAndDestroy();
+    if (tries === 1) {
+      req.socket.resetAndDestroy();
+      return;
+    }
     // Answered only once the total has passed, as a busy helper would.
-    return setTimeout(() => {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ ok: true }));
-    }, Math.max(0, began + totalMs + 200 - Date.now()));
+    await pollUntil(() => Date.now() > began + totalMs, { timeoutMs: 10000, message: "the total to pass" });
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
   });
   await new Promise((resolve) => { server.listen(0, "127.0.0.1", resolve); });
   t.after(() => new Promise((resolve) => {
