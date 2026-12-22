@@ -264,9 +264,10 @@ var LAYER_FILES = [
     why: "post per record, re-post unacknowledged, and the reply poll loop"
   },
   {
-    path: "src/layer/choices.js",
-    owner: "choice-buttons layer",
-    why: "arm choice groups on a document page, mint a press, raise the refusal chip. Needs gestures, record, store, anchor, overlay, sync"
+    path: "src/browser/review-layer/review/choices.ts",
+    owner: "TypeScript B1",
+    registers: ["choices"],
+    why: "arm choice groups on a document page, mint a press, raise the refusal chip. Needs gestures, record, store, overlay, sync"
   },
   {
     path: "src/layer/comments.js",
