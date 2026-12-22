@@ -501,3 +501,30 @@ test("V70: a record's odd root or port never becomes an alias", async (t) => {
   assert.deepEqual(pageRoutes.aliasesFor(w.dir, site).sort(), ["http://127.0.0.1:51001", "http://localhost:51001"]);
 });
 
+
+test("aliasMap, asked on every review.read, resolves no path once its index is built, however many sites there are", async (t) => {
+  const w = world(t, "on");
+  const first = fs.realpathSync(path.dirname(writeFile(path.join(w.home, "ws", "site0"), "page.html", PAGE)));
+  oldRecord(w.dir, "s_one", first, [51001]);
+  const origin = await w.serve(first, "page.html");
+  for (let n = 1; n < 300; n += 1) {
+    await w.serve(path.dirname(writeFile(path.join(w.home, "ws", "site" + n), "page.html", PAGE)), "page.html");
+  }
+  const before = pageRoutes.aliasMap(w.dir);
+  assert.equal(before["http://127.0.0.1:51001"], origin);
+  const calls = [];
+  const real = { realpathSync: fs.realpathSync, native: fs.realpathSync.native, lstatSync: fs.lstatSync, readdirSync: fs.readdirSync };
+  const wrapped = function () { calls.push("realpath"); return real.realpathSync.apply(fs, arguments); };
+  wrapped.native = function () { calls.push("realpath"); return real.native.apply(fs, arguments); };
+  fs.realpathSync = wrapped;
+  fs.lstatSync = function () { calls.push("lstat"); return real.lstatSync.apply(fs, arguments); };
+  fs.readdirSync = function () { calls.push("readdir"); return real.readdirSync.apply(fs, arguments); };
+  let after;
+  try {
+    after = pageRoutes.aliasMap(w.dir);
+  } finally {
+    Object.assign(fs, { realpathSync: real.realpathSync, lstatSync: real.lstatSync, readdirSync: real.readdirSync });
+  }
+  assert.deepEqual(after, before);
+  assert.deepEqual(calls, [], "no file system call for 300 sites");
+});
