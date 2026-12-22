@@ -312,37 +312,21 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
   { path: "src/service/auth.js", owner: "1A", why: "the per-request check block, and the named refusal reason in the log" },
   { path: "src/service/log.js", owner: "1A", why: "the events.jsonl appender" },
-  { path: "src/service/state_dir.js", owner: "1A", why: "reviews/<id>/ layout, owner-only, the safe-id rule" },
   { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
   { path: "src/service/agent_sessions.js", owner: "1A", why: "durable top-level agent-session routing and lifecycle, plus the monitor heartbeat and liveness rule" },
   { path: "src/service/wake_feed.js", owner: "1A", why: "the per-session append-only wake feed a host tails" },
-  { path: "src/service/watchers.js", owner: "1A", why: "asks the machine whether anything holds a session's wake feed open" },
   { path: "src/service/static_servers.js", owner: "1A", why: "read the records of the retired page servers: old origins, the Library, and stopping leftovers on start" },
   { path: "src/service/sites.js", owner: "stable-addresses", why: "the name registry: one name per served folder or notes page, single writer, rebuilt from its log" },
   { path: "src/service/page_routes.js", owner: "stable-addresses", why: "serve a site's pages from the helper: path safety, the page rule, injection, Markdown, mounts, unknown and gone pages" },
   { path: "src/service/self_stop.js", owner: "1A", why: "the helper stops itself after a deferred last close once nothing needs it, or when its state dir is gone" },
   { path: "src/service/addresses.js", owner: "stable-addresses lahe-names", why: "proves the port 80 forward and .lahe before either is used: the printed port and whether .lahe Hosts answer" },
-  { path: "src/service/name_server.js", owner: "stable-addresses lahe-names", why: "the .lahe name server: loopback answers for names under .lahe, REFUSED for the rest, malformed packets dropped" },
-  { path: "src/service/login_item.js", owner: "stable-addresses install", why: "the login item per system (launchd, systemd --user, Task Scheduler) and install.json" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/service/menubar.js", owner: "menu-bar install", why: "macOS only: the one build recipe for the menu bar app, its login item, and the rebuild-on-change tick" },
   { path: "src/service/markdown.js", owner: "1A", why: "deterministic Markdown review artifacts" },
   { path: "src/service/styles.js", owner: "Style switcher 1.1", why: "installed document styles: the store, the checks, and serving their files" },
-  { path: "src/service/tab_icon.js", owner: "1A", why: "the fallback tab icon, and the rule that a page declaring its own keeps it. The Markdown renderer and the static server both need it, so it is spelled once" },
-  { path: "src/service/pandoc.js", owner: "1A", why: "runs pandoc, the one system dependency, to render Markdown through lahe_render.lua beside it; marked is the fallback" },
-  { path: "src/service/lahe_render.lua", owner: "1A", why: "the pandoc filter pandoc.js renders through; lint compiles it with luac or pandoc's own Lua" },
+  { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
   { path: "src/service/markdown_links.js", owner: "1A", why: "render-time translation of local Markdown links, and the mount path-safety rules that bound it" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
-  {
-    path: "src/service/heal.js",
-    owner: "1A",
-    why: "putting the script line back into a page a rebuild stripped it out of, on the same stat the reload trigger already does"
-  },
-  {
-    path: "src/service/source_stamp.js",
-    owner: "1A",
-    why: "whether the helper that is running predates the code on disk. The shared long-lived helper holds its modules in memory, so this is the one check that catches a helper older than this clone"
-  },
   { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
   { path: "src/service/review_writer.js", owner: "3A", why: "the single writer of review.json, and the path-safety rules" },
   { path: "src/service/replies.js", owner: "3A", why: "reply file discovery, byte-offset reading, folding, the conflict rule" },
@@ -559,6 +543,46 @@ var FORWARDERS = [
     path: "src/shared/gestures.js",
     owner: "TypeScript C1",
     why: "forwards to src/domain/gestures.ts for review_format and contracts"
+  },
+  {
+    path: "src/service/state_dir.js",
+    owner: "TypeScript SV1",
+    why: "forwards to src/server/store/state-dir.ts, for the service, the CLI, scripts and tests"
+  },
+  {
+    path: "src/service/tab_icon.js",
+    owner: "TypeScript SV1",
+    why: "forwards to src/server/rendering/tab-icon.ts, for page_routes, markdown, catalog_page and tests"
+  },
+  {
+    path: "src/service/watchers.js",
+    owner: "TypeScript SV1",
+    why: "forwards to src/server/sessions/watchers.ts, for agent_sessions and tests"
+  },
+  {
+    path: "src/service/name_server.js",
+    owner: "TypeScript SV1",
+    why: "forwards to src/server/sites/name-server.ts, for addresses and tests"
+  },
+  {
+    path: "src/service/heal.js",
+    owner: "TypeScript SV1",
+    why: "forwards to src/server/sites/heal.ts, for reviews, page_routes, markdown_links and status"
+  },
+  {
+    path: "src/service/source_stamp.js",
+    owner: "TypeScript SV1",
+    why: "forwards to src/server/system/source-stamp.ts, for the CLI and tests"
+  },
+  {
+    path: "src/service/login_item.js",
+    owner: "TypeScript SV1",
+    why: "forwards to the six src/server/system/ modules, for the CLI, the helper and tests"
+  },
+  {
+    path: "src/service/pandoc.js",
+    owner: "TypeScript SV1",
+    why: "forwards to the three pandoc modules in src/server/rendering/, for markdown.js and tests"
   }
 ];
 

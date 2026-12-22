@@ -68,136 +68,29 @@ function literalFenceLines(html) {
 
 // --- the runner -------------------------------------------------------------
 
-test("parseVersion reads pandoc's first line", () => {
-  assert.deepEqual(pandoc.parseVersion("pandoc 3.9.0.2\nFeatures: +server +lua"), { major: 3, minor: 9, text: "3.9.0" });
-  assert.equal(pandoc.parseVersion("pandoc.exe 2.19.2").major, 2);
-  assert.equal(pandoc.parseVersion("something else"), null);
-});
-
-test("LAHE_MARKDOWN_ENGINE=marked forces marked and says nothing", () => {
-  withEnv({ LAHE_MARKDOWN_ENGINE: "marked" }, () => {
-    assert.deepEqual(pandoc.render("# x"), { html: null, reason: "forced", note: null });
-  });
-});
-
-test("LAHE_PANDOC=none acts as a machine with no pandoc, with a log line", () => {
-  withEnv({ LAHE_MARKDOWN_ENGINE: undefined, LAHE_PANDOC: "none" }, () => {
-    const out = pandoc.render("# x");
-    assert.equal(out.html, null);
-    assert.equal(out.reason, "missing");
-    assert.match(out.note, /pandoc is not installed/);
-  });
-});
-
-test("pandoc's data folder does not exist, so no init.lua can run inside LAHE", () => {
-  assert.equal(fs.existsSync(pandoc.NO_DATA_DIR), false);
-});
-
-test("the filter touches nothing outside the document: no io, os, pipe or mediabag", () => {
-  const code = fs.readFileSync(pandoc.FILTER, "utf8").split("\n").filter((line) => !/^\s*--/.test(line)).join("\n");
-  assert.doesNotMatch(code, /\bio\.|\bos\.|pandoc\.pipe|mediabag|pandoc\.read|require\s*\(/);
-});
-
-test("the extensions LAHE names are spelled into one --from value", () => {
-  assert.equal(pandoc.FROM, "gfm+fenced_divs-gfm_auto_identifiers-yaml_metadata_block-tex_math_dollars-tex_math_gfm");
-});
-
-// A stand-in pandoc: answers --version and --list-extensions like pandoc 3.9,
-// and on a real call does what `mode` says, appending one line per call to a
-// counter file so a test can see whether it ran again.
-function fakePandoc(mode) {
-  const root = folder();
-  const counter = path.join(root, "calls");
-  const script = path.join(root, "pandoc");
-  const action = mode === "fail" ? "echo boom >&2; exit 3" : mode === "slow" ? "sleep 3; exit 0" : "exit 0";
+// A stand-in pandoc 3.9 whose every render fails.
+function failingPandoc() {
+  const script = path.join(folder(), "pandoc");
   fs.writeFileSync(script, [
     "#!/bin/sh",
     "case \"$1\" in",
     "  --version) echo 'pandoc 3.9.0.2'; exit 0 ;;",
     "  --list-extensions=gfm) printf '%s\\n' +fenced_divs +gfm_auto_identifiers +yaml_metadata_block +tex_math_dollars +tex_math_gfm; exit 0 ;;",
     "esac",
-    "echo call >> " + JSON.stringify(counter),
-    action
+    "echo boom >&2; exit 3"
   ].join("\n") + "\n");
   fs.chmodSync(script, 0o755);
-  return { script, calls: () => (fs.existsSync(counter) ? fs.readFileSync(counter, "utf8").split("\n").filter(Boolean).length : 0) };
+  return script;
 }
 
 const POSIX = process.platform === "win32" ? "the stand-in pandoc is a shell script" : false;
 
-test("a pandoc that exits nonzero falls back, says why, and is not run again for the same text", { skip: POSIX }, () => {
-  const fake = fakePandoc("fail");
-  withEnv({ LAHE_MARKDOWN_ENGINE: undefined, LAHE_PANDOC: fake.script }, () => {
-    const first = pandoc.render("::: callout-req\nx\n:::\n");
-    assert.equal(first.html, null);
-    assert.equal(first.reason, "failed");
-    assert.match(first.note, /boom/);
-    const second = pandoc.render("::: callout-req\nx\n:::\n");
-    assert.equal(second.reason, "failed");
-    assert.equal(fake.calls(), 1, "the failure was cached");
-  });
-});
-
-test("a pandoc that exits before reading its input says its own reason, not EPIPE", { skip: POSIX }, () => {
-  const fake = fakePandoc("fail");
-  withEnv({ LAHE_MARKDOWN_ENGINE: undefined, LAHE_PANDOC: fake.script }, () => {
-    // Far past a pipe's buffer, so the write is still going when the child exits.
-    const big = "::: callout-req\n" + "x ".repeat(2 * 1024 * 1024) + "\n:::\n";
-    const result = pandoc.render(big);
-    assert.equal(result.reason, "failed");
-    assert.match(result.note, /boom/);
-  });
-});
-
-test("a pandoc that runs past the timeout is killed, and the caller is told so, never given a marked page", { skip: POSIX }, () => {
-  const fake = fakePandoc("slow");
-  withEnv({ LAHE_MARKDOWN_ENGINE: undefined, LAHE_PANDOC: fake.script }, () => {
-    const started = Date.now();
-    assert.throws(() => pandoc.render("slow text", { timeoutMs: 300 }), /did not finish in time/);
-    assert.ok(Date.now() - started < 2500, "killed at the timeout, not after the sleep");
-  });
-});
-
 test("a page whose pandoc fails still renders, with marked", { skip: POSIX }, () => {
-  const fake = fakePandoc("fail");
-  withEnv({ LAHE_MARKDOWN_ENGINE: undefined, LAHE_PANDOC: fake.script }, () => {
+  withEnv({ LAHE_MARKDOWN_ENGINE: undefined, LAHE_PANDOC: failingPandoc() }, () => {
     const page = renderWith("# T\n\n::: callout-req\nR1\n:::\n", { engine: undefined });
     assert.equal(page.engine, "marked");
     assert.match(page.note, /could not render/);
     assert.match(page.html, /<h1 id="t">T<\/h1>/);
-  });
-});
-
-test("a pandoc uninstalled after it was found is forgotten, and the note says not installed", { skip: POSIX }, () => {
-  const fake = fakePandoc("ok");
-  withEnv({ LAHE_MARKDOWN_ENGINE: undefined, LAHE_PANDOC: fake.script }, () => {
-    assert.ok(pandoc.locate().path, "found the stand-in");
-    fs.renameSync(fake.script, fake.script + ".gone");
-    const out = pandoc.render("after uninstall");
-    assert.equal(out.reason, "missing");
-    assert.match(out.note, /not installed/);
-  });
-});
-
-test("input over the cap is refused before pandoc starts", { skip: POSIX }, () => {
-  const fake = fakePandoc("ok");
-  withEnv({ LAHE_MARKDOWN_ENGINE: undefined, LAHE_PANDOC: fake.script }, () => {
-    const out = pandoc.render("x".repeat(8 * 1024 * 1024 + 1));
-    assert.equal(out.reason, "failed");
-    assert.match(out.note, /larger than/);
-    assert.equal(fake.calls(), 0);
-  });
-});
-
-test("a pandoc that lacks a named extension counts as too old", { skip: POSIX }, () => {
-  const root = folder();
-  const script = path.join(root, "pandoc");
-  fs.writeFileSync(script, "#!/bin/sh\ncase \"$1\" in --version) echo 'pandoc 3.0'; exit 0 ;; --list-extensions=gfm) echo +fenced_divs; exit 0 ;; esac\nexit 0\n");
-  fs.chmodSync(script, 0o755);
-  withEnv({ LAHE_MARKDOWN_ENGINE: undefined, LAHE_PANDOC: script }, () => {
-    const where = pandoc.locate();
-    assert.equal(where.path, null);
-    assert.equal(where.reason, "too-old");
   });
 });
 

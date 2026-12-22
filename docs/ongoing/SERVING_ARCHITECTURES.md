@@ -206,7 +206,7 @@ edit disappearing on every refresh.
 
 pandoc runs beside the helper, never inside a request, because one helper
 serves every open page and every agent and pandoc can take many seconds on a
-loaded machine (`src/service/pandoc.js`). While a changed document is being
+loaded machine (`src/server/rendering/pandoc.ts`). While a changed document is being
 drawn:
 
 - a page load gets the last good render after a second, and that page moves to
@@ -219,7 +219,9 @@ drawn:
 
 Slow is not failed: running out of time (two minutes, to stop a runaway) is
 never remembered as the answer and never draws the page with marked. pandoc
-exiting with an error is remembered, and that page is drawn with marked.
+exiting with an error is remembered, and that page is drawn with marked. The one
+exception: a text that has run out of time three times is drawn with marked so it
+can be read, and pandoc tries it again half an hour later.
 
 Two limits on that, both deliberate: only a Markdown review, and only LAHE's
 own artifact. A review pointed at the reviewer's build output is never

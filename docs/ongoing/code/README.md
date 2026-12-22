@@ -59,6 +59,8 @@ The root `package.json` has no `"type"` until the finishing slice, so every `.js
 
 CommonJS code can `require` a converted module on Node 24 with no warning, as long as the module has no top-level `await` (lint bans it).
 
+Playwright translates TypeScript its own way, into CommonJS, which has no `import.meta`. So `playwright.config.js` names `src/` under `build.external`, and a browser spec runs the source as Node does. `test/unit/browser_specs_load.test.js` loads every spec, so a module Playwright cannot take fails the unit gate.
+
 ## Moving a file
 
 When a `.js` file becomes a `.ts` file somewhere else, its old path keeps a one-line CommonJS forwarder, so callers that are still JavaScript keep working:

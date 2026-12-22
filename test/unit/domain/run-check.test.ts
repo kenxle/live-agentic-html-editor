@@ -13,6 +13,7 @@ import { validateRun } from "../../../src/domain/run-check.ts";
 import { recordBytes } from "../../../src/domain/run-record.ts";
 import { AT, anItem } from "./support/items.ts";
 import { WORKED_BLOCKS, anchorRegion, handled, runItem, worked } from "./support/runs.ts";
+import { cpuMs } from "./support/cpu-ms.ts";
 
 function refusal(code: string, reason: string): unknown {
   return { code, reason };
@@ -134,11 +135,10 @@ test("a 1 MiB nested block is refused on size, fast, before it is parsed", () =>
   const depth = (1024 * 1024) / 16;
   const html = "<em>".repeat(depth) + "x" + "</b>".repeat(depth);
   const item = { ...runItem({ new_blocks: [{ tag: "p", html }] }), after_html: "x", after: "x" };
-  const started = process.hrtime.bigint();
-  const got = validateRun(item);
-  const ms = Number(process.hrtime.bigint() - started) / 1e6;
-  assert.equal(got?.code, "RUN_OVER_CEILING");
-  assert.ok(ms < 1000, "took " + String(ms) + " ms");
+  const ms = cpuMs(() => {
+    assert.equal(validateRun(item)?.code, "RUN_OVER_CEILING");
+  });
+  assert.ok(ms < 1000, "took " + String(ms) + " ms of processor time");
 });
 
 test("a block that is not an object, or whose from_anchor is not a boolean, is refused by its index", () => {

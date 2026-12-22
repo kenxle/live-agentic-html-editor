@@ -1,4 +1,4 @@
-// read-when: Changing how the helper puts the lahe script line back after a rebuild removes it (src/service/heal.js), or when its tests fail.
+// read-when: Changing how the helper puts the lahe script line back after a rebuild removes it (src/server/sites/heal.ts), or when its tests fail.
 
 // The helper putting the script line back after a rebuild stripped it out.
 //
@@ -26,7 +26,6 @@ const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const protocol = require("../../src/shared/protocol.js");
 const scriptLine = require("../../src/shared/script_line.js");
-const heal = require("../../src/service/heal.js");
 const staticServers = require("../../src/service/static_servers.js");
 
 function tempDir() {
@@ -80,14 +79,14 @@ test("a rebuild that dropped the line gets it back, identical to the one add wri
     review: "r1",
     token: f.review.token,
     helper: "http://" + protocol.DEFAULT_HOST + ":" + protocol.DEFAULT_PORT,
-    fallback: heal.BUNDLE_BASENAME
+    fallback: "lahe-layer.js"
   });
   assert.ok(healed.indexOf(expected.split("\n")[0]) !== -1, "the src line is the pinned one");
   assert.match(healed, /<\/body>/, "the page itself is untouched around it");
   assert.ok(healed.indexOf("<h1>rebuilt</h1>") !== -1, "the build's own content is kept");
 
   // The fallback copy beside the page is refreshed, exactly as `add` does it.
-  assert.ok(fs.existsSync(path.join(f.dir, heal.BUNDLE_BASENAME)), "the sibling fallback copy is there");
+  assert.ok(fs.existsSync(path.join(f.dir, "lahe-layer.js")), "the sibling fallback copy is there");
 
   // The heal's own write is the reload trigger the page is waiting for.
   assert.equal(mtime, fs.statSync(f.page).mtime.toISOString());
