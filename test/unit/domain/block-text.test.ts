@@ -5,8 +5,9 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blockText, blockTextFromNode, textOf, topLevelBlocks } from "../../../src/domain/block-text.ts";
+import { blockText, blockTextFromNode, rawTextOf, textOf, topLevelBlocks } from "../../../src/domain/block-text.ts";
 import type { TextSourceNode } from "../../../src/domain/block-text.ts";
+import { normalizeBlockText } from "../../../src/domain/text.ts";
 
 const ELEMENT = 1;
 const TEXT = 3;
@@ -187,4 +188,15 @@ test("topLevelBlocks answers null when a piece holds markup but no words, and an
   assert.deepEqual(topLevelBlocks("<br><br>"), []);
   assert.deepEqual(topLevelBlocks(""), []);
   assert.deepEqual(topLevelBlocks("  <p> </p> "), []);
+});
+
+test("rawTextOf is the node's text before it is normalized, with preformatted spaces as they are", () => {
+  const nothing = (): boolean => false;
+  assert.equal(rawTextOf(text("  a \n b"), nothing), " a b");
+  assert.equal(rawTextOf(el("em", "e\u200B", el("br"), "\u0301"), nothing), "e\u200B\n\u0301");
+  assert.equal(rawTextOf(el("pre", "a  b\n\tc"), nothing), "\n\na  b\n\tc\n\n");
+  assert.equal(rawTextOf(el("span", "a", chrome("b", "chip"), "c"), (node) => node.tagName === "b"), "ac");
+  assert.equal(rawTextOf(el("script", "code"), nothing), "");
+  const mixed = el("p", "one ", el("em", "two"), el("div", "three"), "four");
+  assert.equal(normalizeBlockText(rawTextOf(mixed, nothing)), blockTextFromNode(mixed));
 });

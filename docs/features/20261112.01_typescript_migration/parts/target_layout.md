@@ -64,8 +64,8 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `static_servers.js` | `server/sites/static-servers.ts` | SV2 |
 | `styles.js` | `server/rendering/styles.ts` | SV2 |
 | `wake_feed.js` | `server/sessions/wake-feed.ts` | SV2 |
-| `agent_sessions.js` | `server/sessions/agent-sessions.ts` | SV3 |
-| `auth.js` | `server/http/auth.ts` | SV3 |
+| `agent_sessions.js` | `server/sessions/`: `agent-sessions.ts`, `session-names.ts`, `monitor-files.ts`, `liveness.ts`, `command-block.ts` | SV3 |
+| `auth.js` | `server/http/`: `auth.ts`, `check-parts.ts`, `catalog-check.ts`, `site-check.ts`, `proof.ts` | SV3 |
 | `markdown.js` | `server/rendering/markdown.ts` | SV3 |
 | `sites.js` | `server/sites/sites.ts` | SV3 |
 | `replies.js` | `server/store/replies.ts` | SV4 (import cycle, converted together) |
@@ -100,7 +100,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `anchor.js` | `browser/review-layer/anchoring/`: `anchor.ts`, `mint-reference.ts`, `describe.ts`, `element-readers.ts`, `page-tree.ts`, `reading-session.ts`, `reference.ts`, `page-element.ts`, `page-reading.ts`, `page-headings.ts`, `element-markup.ts`, `signature.ts`, `identity.ts`, `candidates.ts` | B3 |
 | `pointing.js` | `browser/review-layer/anchoring/`: `pointing.ts`, `likeness.ts`, `saved-identity.ts` | B4 |
 | `highlight.js` | `browser/review-layer/protection/`: `highlight.ts`, `highlight-names.ts`, `surface-names.ts`, `whole-paint.ts`, `passing-marks.ts`, `typing-fence.ts`, `painted-ranges.ts`, `page-stylesheet.ts`, `surface.ts`, `page-scheme.ts`; `browser/review-layer/rail/`: `send-button.ts`, `locked-controls.ts` | B4 |
-| `protect.js` | `browser/review-layer/protection/protect.ts` | B5 (two-way dependency, converted together) |
+| `protect.js` | `browser/review-layer/protection/`: `protect.ts`, `page-guard.ts`, `morph-frameworks.ts`, `region-key.ts`, `caret-offset.ts`, `block-snapshot.ts`, `run-snapshot.ts` | B5a |
 | `replay.js` | `browser/review-layer/review/replay.ts` | B5 |
 | `overlay.js` | `browser/review-layer/rail/overlay.ts` | B6 |
 | `zoom.js` | `browser/review-layer/rail/zoom.ts` | B7 |

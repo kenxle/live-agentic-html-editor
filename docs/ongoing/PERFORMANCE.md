@@ -104,13 +104,20 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 5. **Resolves against one page share one reading of it.** Finding a record's
    place reads the text of every element. Several resolves in a row (a replay
    pass, a highlight repaint) run inside `anchor.withPageReading`. The engine
-   notices a change to the page itself and starts the reading again, so a
-   caller never has to say the page moved.
+   notices a change to the page itself and renews the reading, so a caller
+   never has to say the page moved. After a write it reads the changed block
+   again, not the page.
 6. **The reviewer's own typing is not a page change replay must answer at
    once.** Their block is protected while they type, so a change inside it
    waits for the quiet pass, the same as a chart redrawing
    (`replay.isInertMutation`).
-7. **Build expensive helpers once.** An `Intl.DateTimeFormat`, a compiled
+7. **A key reads the block it was typed in.** An open edit can hold hundreds of
+   blocks. Protection reads only the ones the browser's own list of changes
+   names (`page-guard.ts`).
+8. **A run reads its own blocks and two more.** Finding a reviewer's new blocks
+   starts at their anchor and stops there, never at the end of the page
+   (`leavesAfter`).
+9. **Build expensive helpers once.** An `Intl.DateTimeFormat`, a compiled
    regular expression, a parsed record: make it once and reuse it, not per
    card.
 
@@ -128,7 +135,8 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   attributes read for each element, and paints 300 comments with one add to the
   highlight registry each. It repaints 300 comments whose words changed, at
   most ten child nodes read for each, and makes one comment over three sections,
-  at most two attribute reads an element. A new hot path gets a case here.
+  at most two attribute reads an element. A key in an edit of forty blocks reads
+  the markup of one. A new hot path gets a case here.
 - **Painting one mark touches one range.** Rebuilding a whole highlight name for
   each paint made the work grow with the square of the marks.
 - **The Library page** has its own two size tests,

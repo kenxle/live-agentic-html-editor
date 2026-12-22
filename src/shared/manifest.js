@@ -222,9 +222,16 @@ var LAYER_FILES = [
     why: "where a comment points when its words are gone. Never reachable from a write"
   },
   {
-    path: "src/layer/protect.js",
-    owner: "2B",
-    why: "the three protection layers: cooperative skip, pre-morph veto, snapshot and restore"
+    path: "src/browser/review-layer/protection/protect.ts",
+    owner: "TypeScript B5",
+    registers: ["protect"],
+    modules: [
+      "src/browser/review-layer/protection/protect.ts",
+      "src/browser/review-layer/protection/page-guard.ts",
+      "src/browser/review-layer/protection/morph-frameworks.ts",
+      "src/browser/review-layer/protection/region-key.ts"
+    ],
+    why: "the three protection layers for the one open edit: cooperative skip, pre-morph veto, snapshot and restore, in four modules registered as one name. Replay subscribes to its releases"
   },
   {
     path: "src/browser/review-layer/protection/highlight.ts",
@@ -351,9 +358,7 @@ var NON_BUNDLE_FILES = [
 
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
-  { path: "src/service/auth.js", owner: "1A", why: "the per-request check block, and the named refusal reason in the log" },
   { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
-  { path: "src/service/agent_sessions.js", owner: "1A", why: "durable top-level agent-session routing and lifecycle, plus the monitor heartbeat and liveness rule" },
   { path: "src/service/sites.js", owner: "stable-addresses", why: "the name registry: one name per served folder or notes page, single writer, rebuilt from its log" },
   { path: "src/service/site_index.js", owner: "stable-addresses", why: "the registry's sites by path, so no lookup walks every site" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
@@ -511,6 +516,11 @@ var FORWARDERS = [
     path: "src/layer/pointing.js",
     owner: "TypeScript B4",
     why: "forwards to src/browser/review-layer/anchoring/pointing.ts, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/protect.js",
+    owner: "TypeScript B5",
+    why: "forwards to the four registered modules of protection/, for the layer's Node branches and tests; loads replay too, which listens for a released edit"
   },
   {
     path: "src/layer/highlight.js",
@@ -676,6 +686,16 @@ var FORWARDERS = [
     path: "src/service/menubar.js",
     owner: "TypeScript SV2",
     why: "forwards to the three src/server/menu-bar/ modules, for the service, the CLI, the gate script and tests"
+  },
+  {
+    path: "src/service/auth.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the auth, catalog-check, site-check and proof modules of src/server/http/, for the service and tests"
+  },
+  {
+    path: "src/service/agent_sessions.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the five session modules of src/server/sessions/, for the service, the CLI and tests"
   }
 ];
 
