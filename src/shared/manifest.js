@@ -191,9 +191,11 @@ var LAYER_FILES = [
     why: "reading the live page's caret and selection, and the one caret move"
   },
   {
-    path: "src/layer/blocks.js",
-    owner: "free-writing kernel",
-    why: "the DOM block rules in one copy: the leaf walk, the insert point, the editing host, the tag swap, and the one way to find a record's run. Needs markers and normalize; loads before anchor.js, so callers pass the anchor in"
+    path: "src/browser/review-layer/anchoring/blocks.ts",
+    owner: "TypeScript B1",
+    registers: ["blocks"],
+    modules: ["src/browser/review-layer/anchoring/blocks.ts", "src/browser/review-layer/anchoring/block-build.ts"],
+    why: "the leaf walk, the insert point, the editing host, a record's run, and building or retagging a block, in two modules registered as one name. Needs markers and normalize; loads before anchor.js, so callers pass the anchor in"
   },
   {
     path: "src/layer/store.js",
@@ -459,6 +461,11 @@ var FORWARDERS = [
     path: "src/layer/selection.js",
     owner: "TypeScript B1",
     why: "forwards to src/browser/review-layer/anchoring/selection.ts, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/blocks.js",
+    owner: "TypeScript B1",
+    why: "forwards to the two src/browser/review-layer/anchoring/block*.ts modules, for the layer's Node branches and tests"
   },
   {
     path: "src/shared/lifecycle.js",
