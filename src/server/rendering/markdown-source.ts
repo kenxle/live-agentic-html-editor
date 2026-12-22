@@ -51,6 +51,19 @@ export function assetPrefix(source: string): string {
   return mountPrefix(path.dirname(path.resolve(source)));
 }
 
+export function sourceFolder(source: string): string {
+  const resolved = path.resolve(source);
+  try {
+    return path.dirname(fs.realpathSync(resolved));
+  } catch {
+    return path.dirname(resolved);
+  }
+}
+
+export function ownMounts(prefix: string, folder: string): Record<string, string> {
+  return { [prefix]: folder, [mountPrefix(folder)]: folder };
+}
+
 export function artifactPath(dir: string, sessionId: string, source: string): string {
   const resolved = path.resolve(source);
   const hash = crypto.createHash("sha256").update(resolved).digest("hex").slice(0, 16);

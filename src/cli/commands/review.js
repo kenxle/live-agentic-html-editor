@@ -13,6 +13,7 @@ var protocol = require("../../shared/protocol.js");
 var stateDir = require("../../service/state_dir.js");
 var sessions = require("../../service/agent_sessions.js");
 var markdown = require("../../service/markdown.js");
+var markdownLinks = require("../../service/markdown_links.js");
 var sitesModule = require("../../service/sites.js");
 var service = require("../../service/index.js");
 var askHelper = require("../ask_helper.js");
@@ -438,7 +439,7 @@ async function run(argv, mode) {
           : "") +
         (rendered.linkFilesPast && !notesMode
           ? "  links     " + rendered.linkFilesPast + " local link" +
-            (rendered.linkFilesPast === 1 ? "" : "s") + " past the " + markdown.FILE_LIMIT +
+            (rendered.linkFilesPast === 1 ? "" : "s") + " past the " + markdownLinks.FILE_LIMIT +
             "-file limit render as inert text\n"
           : "")
       );

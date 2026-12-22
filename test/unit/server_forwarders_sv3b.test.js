@@ -14,7 +14,15 @@ const FORWARDERS = {
     "../../src/server/sites/worktree.ts",
     "../../src/server/sites/cli-secret.ts"
   ],
-  "../../src/service/site_index.js": ["../../src/server/sites/site-index.ts"]
+  "../../src/service/site_index.js": ["../../src/server/sites/site-index.ts"],
+  "../../src/service/markdown.js": [
+    "../../src/server/rendering/markdown.ts",
+    "../../src/server/rendering/markdown-source.ts",
+    "../../src/server/rendering/frontmatter.ts",
+    "../../src/server/rendering/entities.ts",
+    "../../src/server/rendering/doc-style.ts",
+    "../../src/server/rendering/artifact.ts"
+  ]
 };
 
 for (const [old, modules] of Object.entries(FORWARDERS)) {
