@@ -305,7 +305,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
   { path: "src/service/auth.js", owner: "1A", why: "the per-request check block, and the named refusal reason in the log" },
   { path: "src/service/log.js", owner: "1A", why: "the events.jsonl appender" },
-  { path: "src/service/state_dir.js", owner: "1A", why: "reviews/<id>/ layout, owner-only, the safe-id rule" },
   { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
   { path: "src/service/agent_sessions.js", owner: "1A", why: "durable top-level agent-session routing and lifecycle, plus the monitor heartbeat and liveness rule" },
   { path: "src/service/wake_feed.js", owner: "1A", why: "the per-session append-only wake feed a host tails" },
@@ -527,6 +526,11 @@ var FORWARDERS = [
     path: "src/shared/gestures.js",
     owner: "TypeScript C1",
     why: "forwards to src/domain/gestures.ts for review_format and contracts"
+  },
+  {
+    path: "src/service/state_dir.js",
+    owner: "TypeScript SV1",
+    why: "forwards to src/server/store/state-dir.ts, for the service, the CLI, scripts and tests"
   }
 ];
 
