@@ -6,11 +6,11 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 **Resumed by Ken on 2026-12-22.** 8 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and the whole shared core (C1 to C5). Checkpoint 0 passed.
 
-**Next:** three fixes for a slow Mac are being built first (board row LAHE-limits-under-load), because they can cause the odd states Ken sees. Then checkpoint 1 (the full three-browser suite and the review set, over C1 to C5). After that the server chain starts from `slices/SV1-spec.md` (which includes the `lahe install` launchd fix) and the browser chain from `slices/B1-spec.md`.
+**Next:** checkpoint 1 is running on `fix/slow-answers`, which holds everything below (the full three-browser suite and the review set, over C1 to C5). After that the server chain starts from `slices/SV1-spec.md` (which includes the `lahe install` launchd fix) and the browser chain from `slices/B1-spec.md`.
 
 ## Attention needed
 
-Three answers from Ken. None of them holds up the rewrite.
+Three answers from Ken. None of them holds up the rewrite. The first also releases the fix that lets pages use slow answers, because it is built on the new messages.
 
 ### The new messages in the beige box
 
@@ -46,7 +46,7 @@ About 5,700 of the 7,200 reviews on your Mac are run reports made automatically 
 
 - **The server chain, from PR #114:** `aliasMap` resolves no path on its second call, and a second Library sweep reads no unchanged session or meta file.
 - **The CLI slice, from PR #115:** a failed request never makes a command stop the helper. See [the false alarms spec](../20261222.01_false_alarms/01_spec_false_alarms.md).
-- **The server chain, from `fix/slow-render` and `fix/monitor-cost`** (building): a render never blocks other requests, and a quiet monitor poll does not grow with the number of reviews.
+- **The server chain, from `fix/slow-render` and `fix/monitor-cost`** (merged): a render never blocks other requests, and a quiet monitor poll does not grow with the number of reviews.
 - **`fix/lost-first-claim`** should land before the server chain rebuilds its files, if Ken ships it.
 
 ## Documents
@@ -104,3 +104,4 @@ About 5,700 of the 7,200 reviews on your Mac are run reports made automatically 
 - **2026-12-22 09:01.** Ken resumed the build, to finish the rewrite and to clean up odd states the tool gets into. Main merged into `ts/c3-record` with no conflicts, and the C3 builder started.
 - **2026-12-22 09:36.** C3 merged as PR #116. Its code lines grew from 1,535 to 1,689, mostly exported types and imports. The old-against-new run found crashes on stored records that the unit suite had passed, so C5 repeats that kind of run. Beside the migration, PR #114 (cheaper alias map) and PR #115 (a failed request no longer restarts the helper) merged, and the page's connection messages are being fixed on `fix/false-messages`.
 - **2026-12-22 10:09.** C5 merged as PR #117, which completes the shared core. Ken: short time limits on a Mac under heavy load cause thrash. A read of every limit found that a Markdown render froze the whole helper for up to 5 seconds, 56 times in the live log. The three worst cases are being fixed before checkpoint 1.
+- **2026-12-22 10:29.** Fixes for a slow Mac: a command's retries (PR #118), monitor polls (PR #119) and Markdown rendering (PR #120) are merged. Letting pages use slow answers is built on `fix/slow-answers` and waits with the new messages. Checkpoint 1 started on that branch: gate:unit 3981 tests, 0 failed, and 37 named Chromium tests passed first.
