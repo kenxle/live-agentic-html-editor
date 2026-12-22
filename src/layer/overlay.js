@@ -6220,6 +6220,12 @@
       refusalInfo = null;
       dismissedRefusal = null;
       if (!dom) return false;
+      // The button that was just pressed still has focus, and a browser takes
+      // focus off a hidden control only at its next drawing. Until then every
+      // key counts as the rail's own, so Cmd-Shift-C on words the reviewer had
+      // selected was dropped.
+      var active = dom.shadow.activeElement;
+      if (active && dom.refusal.contains(active)) active.blur();
       dom.refusal.removeAttribute("data-shown");
       dom.refusalMore.open = false;
       // Reset the button out of its "Moving the review here…" pending state,
