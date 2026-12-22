@@ -76,6 +76,12 @@ test("structure and heading corroborate and never change the verdict", () => {
   assert.deepEqual(bound.corroboration, { structure: true, heading: true });
 });
 
+test("a single contains candidate binds, and two are ambiguous", () => {
+  const contains = (key: string): Candidate<string> => ({ ...exact(key, null, null), match: MATCH.CONTAINS });
+  assert.deepEqual(reasonFor([contains("only")], {}), ["only", "unique"]);
+  assert.deepEqual(reasonFor([contains("a"), contains("b")], {}), [null, "ambiguous"]);
+});
+
 test("a single candidate binds even when its context has changed entirely", () => {
   const got = selectUnique([exact("only", "something else", null)], { prefix: "the old neighbour", suffix: "the old suffix" });
   assert.deepEqual(got, {

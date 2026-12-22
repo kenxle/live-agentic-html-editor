@@ -35,9 +35,16 @@ test("the page check's two sentences are pinned, and its notes are those two", (
 });
 
 test("the page check writes no sentence about a run: its only round is the stamp", () => {
-  for (const name of ["PAGE_CHECK_TAG_NOTE", "PAGE_CHECK_RUN_NOTE", "PAGE_CHECK_TAKEBACK_NOTE"]) {
-    assert.equal(Object.hasOwn(pageCheck, name), false, name);
-  }
+  assert.deepEqual(Object.keys(pageCheck).sort(), [
+    "LEGACY_PAGE_CHECK_NOTE",
+    "PAGE_CHECK_NOTES",
+    "PAGE_CHECK_STAMP_NOTE",
+    "appendNoteOnce",
+    "collapsePageCheckNote",
+    "pageCheckReopenOf",
+    "reviewerNote",
+    "stampPageCheckReopen"
+  ]);
 });
 
 test("appending a sentence to a blank or missing note is the sentence, and a blank sentence changes nothing", () => {
