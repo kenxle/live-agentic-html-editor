@@ -46,7 +46,9 @@ Nothing needs an answer now. Your three answers from this morning:
 | C5 Rules | Sonnet builder | merged | PR #117; gate:unit 3917 tests, 0 failed; 18 browser specs 130 passed; 184,016-call old-against-new run for each of 4 seeds; 62 old cases moved, 2 dropped | none |
 | Checkpoint 1 | orchestrator | fixes merged | PRs #121 to #124; every branch gate:unit with 0 failed and CI pass | gate:all alone on main after SV1 and B1 |
 | SV1 Server leaves | Sonnet builder | building | branch `ts/sv1-leaves` | review when it reports |
-| B1 Browser leaves | Sonnet builder | building | branch `ts/b1-leaves` | review when it reports |
+| B1 Browser leaves | Sonnet builder | merged | PR #125; gate:unit 4,129 tests, 0 failed; browser specs 263 passed, 1 failed (a click that missed; then 9 of 9); 0 old cases dropped | none |
+| B2 Page storage and the style button | Sonnet builder | building | branch `ts/b2-storage`; [spec](slices/B2-spec.md) | review when it reports |
+| B3 Finding a comment's place | Opus spec writer | spec being written | branch `ts/b3-anchor` | review the spec |
 
 ## Decisions and events
 
