@@ -28,7 +28,9 @@ const answers = (page) => (/data-lahe-review="([^"]*)"/.exec(page.text) || [])[1
 
 /** A helper over `count` reviews of files that all have one name, each on its own site. */
 async function manyWorld(t, count) {
-  const w = await sitesWorld(t);
+  // Without the helper's 15-second timer: on a slow machine its look in turn
+  // lands inside a counted request, and its calls are counted as the request's.
+  const w = await sitesWorld(t, { helper: { schedule: () => null } });
   const session = agentSessions.createStore({ dir: w.state }).create({ name: "t" }).id;
   // The disk is written the way another process leaves it, before the first ask.
   for (let i = 0; i < count; i += 1) {

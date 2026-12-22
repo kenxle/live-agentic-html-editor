@@ -93,6 +93,15 @@ Each new test file first failed on the missing module. The event log's tests wer
 - `npm run gate` (`check:layer` needs the rebuilt `dist/`).
 - macOS and Windows. Only a Mac can show the pf forward, the `.lahe` resolver, and a `tail -f` host waking on the feed under BSD `tail`.
 
+## Failures on the Mac and on GitHub, and their causes
+
+| Failure | Cause | Fix |
+| --- | --- | --- |
+| `folder-pages.test.ts` on a Mac | The test wrote `B.html` and `b.HTML`, which are one file there | Different letters |
+| `catalog_kept_rows.test.js`, file system calls | A session folder that moved in the last two seconds is read again, so the count followed how long the setup took | The test sets the folders' times back |
+| `review_files.test.js`, file system calls | The helper's 15-second timer looked at reviews inside the counted request (160 calls a round) | The test runs without the timer |
+| `helper_not_replaced.test.js` on GitHub, no `service.json` | A defect older than this slice: `startHelper` and `lahe serve --restart` took any helper that answered on the port as their own, also one for another state folder. The process they had started stayed behind and took the port later | Both now say the port belongs to another state folder, and stop the process they started. Two tests in `always_on.test.js`, seen red |
+
 ## Follow-ups
 
 - `catalog_requests.js` still has its own copy of `finishLastLine`, until SV5.
