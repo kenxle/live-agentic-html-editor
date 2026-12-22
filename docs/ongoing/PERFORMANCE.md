@@ -110,16 +110,25 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 6. **The reviewer's own typing is not a page change replay must answer at
    once.** Their block is protected while they type, so a change inside it
    waits for the quiet pass, the same as a chart redrawing
-   (`replay.isInertMutation`).
+   (`mutation-gate.ts`).
 7. **A key reads the block it was typed in.** An open edit can hold hundreds of
    blocks. Protection reads only the ones the browser's own list of changes
    names (`page-guard.ts`).
 8. **A run reads its own blocks and two more.** Finding a reviewer's new blocks
    starts at their anchor and stops there, never at the end of the page
    (`leavesAfter`).
-9. **Build expensive helpers once.** An `Intl.DateTimeFormat`, a compiled
-   regular expression, a parsed record: make it once and reuse it, not per
-   card.
+9. **A pass reads the page once, whatever it writes.** Finding, comparing,
+   guessing and painting decisions share one reading, and guesses come after
+   the last write.
+10. **A pass that changes nothing tells the rail nothing.** Replay asks the card
+    what it shows before it sets a badge, and a guess for a lost comment stands
+    until the page changes (`page-changes.ts`).
+11. **Replay rests after a page-change pass,** four times the pass's length and at
+    most two seconds, so a page that never stops changing leaves the reviewer at
+    least four fifths of the time.
+12. **Build expensive helpers once.** An `Intl.DateTimeFormat`, a compiled
+    regular expression, a parsed record: make it once and reuse it, not per
+    card.
 
 ## How it is held
 
@@ -134,7 +143,10 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   also guesses a place for 100 lost records inside one reading, at most sixteen
   attributes read for each element, and paints 300 comments with one add to the
   highlight registry each. A key in an edit of forty blocks reads the markup
-  of one. A new hot path gets a case here.
+  of one. Fifty edits put back onto a rebuilt page read each text at most twice,
+  twenty runs in place read at most ten blocks each, and twenty lost comments on
+  an unchanged page ask for no guess and repaint no card. A new hot path gets a
+  case here.
 - **Painting one mark touches one range.** Rebuilding a whole highlight name for
   each paint made the work grow with the square of the marks.
 - **The Library page** has its own two size tests,
