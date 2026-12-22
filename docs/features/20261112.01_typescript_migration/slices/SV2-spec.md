@@ -1754,3 +1754,18 @@ The machine this runs on most is at a load average of 50 to 70 much of the day. 
 **Sonnet, two builders**, SV2a and SV2b, each with this document. The event log is the part to read twice: a prototype of B15 to B19 and B31 was tried on a copy of `log.js` during this spec, and the 13 test files that use the log most passed with no edit (152 of 153 cases; the one failure read a skill file the copy did not have).
 
 Hand back, besides the usual: the counts from the old-against-new comparison; the browser specs run and their counts; `ps` before and after; which `install_command.test.js` lists changed; and any statement above that turned out wrong.
+
+## Orchestrator decisions
+
+All eight recommendations are accepted.
+
+1. `targetSlug` and `fileBaseFor` go, and the plan's row is corrected.
+2. `review.json` is no longer forced to the disk.
+3. The event log stays unforced, as today.
+4. A board row for SV4: a stored ready event with no wake line yet gets one, whether it was accepted or a duplicate.
+5. `stopLeftovers` stays for this slice. A board row covers its retirement.
+6. `.lahe` addresses stay off after a silent check.
+7. Done on `fix/helper-priority`: `ownsItem` calls `isInstalledText`, with a test that failed before. SV2b carries both over. Merge main in before starting.
+8. `copyBeside` stays as it is.
+
+Two Sonnet builders, SV2a and SV2b, on branches of their own from this one.
