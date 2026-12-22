@@ -217,9 +217,10 @@ test("new refusals stop being logged at the cap, with one line saying so", () =>
 
 test("two refusals of one check that differ in their headers each get a line", () => {
   const { auth, lines } = world();
-  auth.check(badRead("/review"));
+  for (let time = 0; time < 9; time += 1) auth.check(badRead("/review"));
+  assert.equal(lines.length, 8);
   auth.check(badRead("/review", { "x-lahe-token": undefined }));
-  assert.equal(lines.length, 2);
+  assert.equal(lines.length, 9);
 });
 
 test("a refusal that is no wire check is named by route or path, code and detail", () => {

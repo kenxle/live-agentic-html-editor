@@ -17,6 +17,10 @@ read-when: Reviewing or merging half SV3a (agent sessions and request checks, re
 - **D5 is left out** (`git revert d1ebc30b`) until the owner answers. It goes in as a change of its own.
 - **A heartbeat from before the computer last started counts as nobody's.** D1 and D2 trust an old heartbeat while its process number is alive. On a real machine with 254 open sessions, two old heartbeats already pointed at unrelated programs, both from before the last restart, so `lahe session takeover` would have refused both. `monitorAlive` now also compares the heartbeat's time with the computer's start. `lahe hook` had the same gap, and now calls `monitorAlive` instead of its own copy. Two cases in `liveness.test.ts` and one in `hook_stop.test.js` failed first.
 
+- **A security review found nothing that blocks.** About 180,000 random requests, old against new, with arrays, repeated headers, unicode and very long values: the same check, code, status and order. Fixed from it: a process number too big to exist no longer reads as alive, and three guards had no test that could fail (the headers in the refusal key, an empty secret in the proof, the nonce's shape). Each was then broken on purpose and its test failed.
+- **For D5, when it goes in:** after the 8th identical line, nothing says that more are left out. The 8th line should say so.
+- **Left for the CLI slice:** `command-block.ts` prints the wake file's path without quoting it, as before. And a process number reused without a restart still makes a dead monitor look alive until that process ends; the Library can hand such a session over.
+
 ## Outcome
 
 Done. `auth.js` and `agent_sessions.js` are rebuilt as ten strict TypeScript modules: `http/auth`, `check-parts`, `catalog-check`, `site-check`, `proof`, and `sessions/agent-sessions`, `session-names`, `monitor-files`, `liveness`, `command-block`. Each old path is a forwarder listed in the manifest. `headerValue`, `textOf` and `refusal` are exported from the request checks. No check was added, removed or reordered.

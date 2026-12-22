@@ -13,6 +13,8 @@ import { cleanName, NAME_SOURCE_PAGE } from "./session-names.ts";
 import type { Named } from "./session-names.ts";
 import type { WatchAnswer } from "./watchers.ts";
 
+const PID_MAX = 2 ** 31 - 1;
+
 export interface LivenessInput {
   readonly session?: (Named & { readonly handoff_rev?: number | undefined }) | null | undefined;
   readonly monitor?: Heartbeat | null | undefined;
@@ -46,7 +48,7 @@ export interface Liveness {
 }
 
 export function pidAlive(pid: unknown): boolean {
-  return typeof pid === "number" && Number.isInteger(pid) && pid > 0 && processAlive(pid);
+  return typeof pid === "number" && Number.isInteger(pid) && pid > 0 && pid <= PID_MAX && processAlive(pid);
 }
 
 export function handoffRev(session: { readonly handoff_rev?: unknown } | null | undefined): number {

@@ -178,6 +178,20 @@ test("with no time given, a signed request is outside the window", () => {
   assert.equal("log" in result && result.log, "refused summary.open: check proof failed (outside the window)");
 });
 
+test("a signature made with an empty secret never checks, and a nonce must be 32 hex characters", () => {
+  const { request, secret, at } = postOpen();
+  const signedWith = (key: string, nonce: string): string => {
+    const text = proofSignedString(String(request.method), String(request.target), String(at), nonce, sha256Hex(request.body));
+    const headers = { ...request.headers, "x-lahe-proof-nonce": nonce, "x-lahe-proof": hmacHex(key, text) };
+    const result = checkProofRequest({ ...request, headers }, key, at, createNonceCache());
+    return result.ok ? "passed" : result.log.replace("refused summary.open: check ", "");
+  };
+  assert.equal(signedWith(secret, "a".repeat(32)), "passed");
+  assert.equal(signedWith("", "a".repeat(32)), "proof failed (no cli-secret to check against)");
+  assert.equal(signedWith(secret, "a".repeat(31)), "proof failed (no proof)");
+  assert.equal(signedWith(secret, "A".repeat(32)), "proof failed (no proof)");
+});
+
 test("without a nonce list, a request that passed everything else throws", () => {
   const { request, secret, at } = postOpen();
   assert.throws(() => checkProofRequest(request, secret, at), /nonce list/);

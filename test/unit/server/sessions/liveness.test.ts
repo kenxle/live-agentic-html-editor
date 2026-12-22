@@ -192,7 +192,7 @@ test("the answer names the session, its name and where that came from, in one or
 
 test("a process is alive only for a whole number above zero that the system knows", () => {
   assert.equal(pidAlive(process.pid), true);
-  for (const pid of [0, -1, 1.5, "1", null, undefined, Number.NaN]) assert.equal(pidAlive(pid), false, String(pid));
+  for (const pid of [0, -1, 1.5, "1", null, undefined, Number.NaN, 2 ** 31, 2 ** 40]) assert.equal(pidAlive(pid), false, String(pid));
 });
 
 test("a handoff revision is a whole number from zero, else zero", () => {
