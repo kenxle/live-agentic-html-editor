@@ -1083,3 +1083,43 @@ Each has a recommendation, and the spec is written as if it were accepted.
 3. **Drop a comment opened and closed with nothing typed?** Today each leaves an empty draft and a card. Recommended: not here. It is a change of behavior the reviewer would see, and dropping records is the one thing this file must not get wrong. Put it on the board.
 4. **Who brings opening a comment under 50 ms?** Recommended: a small slice on `mint` after B5b, measured in a browser. See section 4.
 5. **Merge part a before B5b and B6?** Recommended: yes. It touches neither, and D1, D2 and the freeze are live today.
+
+## Hand-back
+
+**Size.** 63 statements, 21 modules, 13 deliberate differences. 40 old unit cases: 31 move, 1 stays, 8 dropped. No caller file changes, `overlay.js` included: it and `comments.js` make no direct call to each other, so B6 and B10 merge in either order.
+
+**What someone would notice.**
+
+- Words typed while storage is full are no longer dropped at Send, nor by "Add another message" (D1, D2).
+- Enter works in a box left open across a client-side move (D3).
+- A rewording cut off by a reload is sent at a new revision, so the agent is woken (D4).
+- Escape no longer sends a blank comment, sends an untouched one again, or takes the page note box away (D5, D6, D10).
+- A comment made by triple click is said to be lost when its passage is deleted (D7).
+- The pill stays away during a drag (D8).
+- After Send on a draft's card, the page reloads itself again (D11).
+
+**Work that grew too fast.** Repainting 300 comments whose words had changed read the page 300 times: 11.4 seconds in one task. The new rule took 9 ms. A comment on three sections read 98,618 attributes; reading the page once is about 10,200.
+
+**Still over 50 ms.** Opening a comment on 10,000 elements: one `mint` takes about 75 ms, and the rail then repaints every card. Carried to the anchor engine and B7.
+
+**Limits.** The only time, 150 ms before the pill, stays. A held button now ends only with a release.
+
+**Open questions,** with what I recommend:
+
+1. Send any draft found after a reload at a new revision: yes.
+2. Escape leaves the page note box and its words: yes.
+3. Drop comments opened and left empty: not here; a board row.
+4. Who makes `mint` faster: a small slice after B5b.
+5. Merge the first half before B5b and B6: yes.
+
+**Cut it in two.** B10a: the words, the places, the freeze. B10b: the box, the pill, the gestures. Each merges alone. Sonnet for both, one after the other, reviewed by a stronger model.
+
+**Proved by running.**
+
+- Every difference but D9, on the old code. For D4, the revision; that no agent is woken comes from reading the wake feed.
+- D1 to D8, D10 and D11 in a patched scratch copy of the old file: 36 browser specs, 202 passed, 0 failed.
+- The repaint and selection rules against the old: 30,966 comparisons, no difference.
+- The saving and session rules, as throwaway modules in Node: no word lost in 186,505 checks.
+- The signatures, under the repository's compiler settings and lint.
+
+**Only read.** D9; what the rail does with a card whose words are not saved yet; the second spec list in section 8; Firefox and WebKit. Times come from one idle Linux machine. No box, pill or gesture module was built.
