@@ -205,6 +205,21 @@ onRun("a block taken off the page during a key is noticed, though the key took t
   assert.ok(protect.protectedElement(), "the edit stays open for the next change");
 });
 
+onRun("a block the page changed while the edit was off the page is read again when the edit is back", (page) => {
+  const doc = page.blocks[0].ownerDocument;
+  doc.querySelector = () => null;
+  page.blocks[0].isConnected = false;
+  page.blocks[5].words = "the page's words";
+  page.changed(page.blocks[5]);
+  page.settle();
+  assert.equal(protect.counters.restoreFailures, 1, "there is no anchor to put the run after");
+  page.blocks[0].isConnected = true;
+  page.reset();
+  page.changed(page.host);
+  assert.throws(() => page.settle(), "it is damaged, and a stand-in cannot be rebuilt");
+  assert.ok(page.reads.blocks.has(page.blocks[5]));
+});
+
 onRun("a release inside a write is handed over once, after the write has closed", async (page) => {
   const anchor = page.blocks[0];
   write("test", () => {

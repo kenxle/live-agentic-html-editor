@@ -29,7 +29,7 @@ Typing reads one block. It used to read all of them, four times a key. The brows
 
 Taking the list at a key means the observer is not called for it afterwards. So the guard takes it only when the key was in the open edit, and if a block is off the page at that moment it runs the repair itself, one microtask later.
 
-If the edit is off the page and cannot be found, its copy is kept and each page change tries again. A key typed beside it does not read the lost blocks, so what the page did to them never replaces the reviewer's words.
+If the edit is off the page and cannot be found, its copy is kept and each page change tries again. A key typed beside it does not read the lost blocks, so what the page did to them never replaces the reviewer's words. The changes that came while it was lost are used up, and nothing inside a detached block is observed at all, so an edit whose last check did not end well (`isUnsure`) is read whole at the next one.
 
 ### `region-key.ts`, `caret-offset.ts`
 

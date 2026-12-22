@@ -67,6 +67,7 @@ interface OpenEdit {
   readonly item: Item["id"] | null;
   readonly content: OpenBlock | OpenRun;
   pageSaid: PageVersion | null;
+  isUnsure: boolean;
 }
 
 const NOTHING_TOUCHED: Touched = new Set<Node>();
@@ -111,7 +112,7 @@ export function mark(element: Element, options: MarkOptions = {}): void {
   counters.marked += 1;
   const key = regionKeyFor(element);
   wearMarks(element);
-  open = { element, key, item: options.item ?? null, content: contentFrom(options), pageSaid: null };
+  open = { element, key, item: options.item ?? null, content: contentFrom(options), pageSaid: null, isUnsure: false };
   if (layersInUse.includes(LAYER.SNAPSHOT_RESTORE)) snapshot();
 }
 
@@ -142,6 +143,10 @@ export function onRelease(listener: (released: ReleasedEdit) => void): () => voi
 
 function blocksOf(edit: OpenEdit): readonly Element[] {
   return edit.content.kind === "run" ? edit.content.blocks() : [edit.element];
+}
+
+function isOnPage(edit: OpenEdit): boolean {
+  return blocksOf(edit).every((block) => block.isConnected);
 }
 
 export function isProtected(element: Element | null | undefined): boolean {
@@ -205,6 +210,7 @@ export function snapshot(element?: Element): void {
     if (element && element !== open.element) return;
     content.snapshot = takeBlockSnapshot(open.element);
   }
+  open.isUnsure = !isOnPage(open);
   counters.snapshots += 1;
 }
 
@@ -214,9 +220,8 @@ export function snapshotAfterTyping(target: Node, takeTouched: () => Touched): b
   const surface = content.kind === "run" ? content.host() : element;
   if (!surface?.contains(target)) return true;
   const touched = takeTouched();
-  const blocks = blocksOf(open);
   if (content.kind === "run" && content.snapshot) {
-    content.snapshot = rereadRun(content.snapshot, blocks, touched);
+    content.snapshot = rereadRun(content.snapshot, content.blocks(), touched);
     counters.snapshots += 1;
   } else if (content.kind === "block" && content.snapshot && touched !== "all" && !touched.has(element)) {
     content.snapshot = { ...content.snapshot, caret: liveCaretIn(element) };
@@ -224,11 +229,13 @@ export function snapshotAfterTyping(target: Node, takeTouched: () => Touched): b
   } else {
     snapshot();
   }
-  return blocks.every((block) => block.isConnected);
+  if (isOnPage(open)) return true;
+  open.isUnsure = true;
+  return false;
 }
 
 export function noteCaret(): void {
-  if (!open || restoring) return;
+  if (!open || restoring || open.isUnsure) return;
   const { content, element } = open;
   if (content.kind === "run") {
     const blocks = content.blocks();
@@ -252,9 +259,11 @@ function adoptBlockCaret(content: OpenBlock, element: Element): boolean {
 
 export function repairOpenEdit(touched: Touched, onRestore: (element: Element) => void): boolean {
   if (!open || restoring) return false;
+  const toRead = open.isUnsure ? "all" : touched;
+  open.isUnsure = true;
   return open.content.kind === "run"
-    ? repairRun(open, open.content, touched, onRestore)
-    : repairBlock(open, open.content, touched, onRestore);
+    ? repairRun(open, open.content, toRead, onRestore)
+    : repairBlock(open, open.content, toRead, onRestore);
 }
 
 function restoreDuring<T>(reason: string, run: () => T): T {
@@ -285,7 +294,10 @@ function repairBlock(edit: OpenEdit, content: OpenBlock, touched: Touched, onRes
     return false;
   }
   const isUntouched = isSame && touched !== "all" && !touched.has(element);
-  if ((isUntouched || blockIsWhole(kept, element)) && (adoptBlockCaret(content, element) || !kept.caret)) return false;
+  if ((isUntouched || blockIsWhole(kept, element)) && (adoptBlockCaret(content, element) || !kept.caret)) {
+    edit.isUnsure = !isSame;
+    return false;
+  }
   if (isSame) edit.pageSaid = versionOf(element);
   const placed = restoreDuring("protect_restore", () => {
     const back = putBlockBack(kept, element);
@@ -297,6 +309,7 @@ function repairBlock(edit: OpenEdit, content: OpenBlock, touched: Touched, onRes
   });
   count(placed);
   onRestore(element);
+  edit.isUnsure = !blockIsWhole(kept, element);
   return true;
 }
 
@@ -313,6 +326,7 @@ function repairRun(edit: OpenEdit, content: OpenRun, touched: Touched, onRestore
   if (!kept) return false;
   const blocks = content.blocks();
   if (runIsWhole(kept, blocks, touched)) {
+    edit.isUnsure = false;
     adoptRunCaret(content, blocks);
     return false;
   }
