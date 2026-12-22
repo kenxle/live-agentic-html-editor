@@ -108,6 +108,15 @@ function registeredReview(config: ReviewAuthConfig | null, review: unknown): Reg
   return { id: review, token: typeof token === "string" ? token : "", origins: Array.isArray(origins) ? origins : [] };
 }
 
+function holdsOrigin(registered: Registered, origin: string): boolean {
+  return registered.origins.some((allowed) => allowed === origin);
+}
+
+export function originRegistered(config: ReviewAuthConfig | null, review: unknown, origin: string): boolean {
+  const registered = registeredReview(config, review);
+  return registered !== null && holdsOrigin(registered, origin);
+}
+
 function tokensEqual(presented: string, registered: string): boolean {
   const longest = Math.max(presented.length, registered.length);
   let difference = presented.length === registered.length ? 0 : 1;
@@ -153,7 +162,7 @@ export function checkRequest(request: CheckInput, config: ReviewAuthConfig | nul
   }
 
   const effective = origin === null || origin === "" ? "null" : origin;
-  if (!registered.origins.some((allowed) => allowed === effective)) return refuse(CHECK.ORIGIN, effective);
+  if (!holdsOrigin(registered, effective)) return refuse(CHECK.ORIGIN, effective);
 
   return { ok: true, review: registered.id, origin: effective };
 }
