@@ -52,14 +52,14 @@ const NAMES = [
   "CLI_EXIT", "CONTRACT_VERDICT", "DEFAULT_HELPER_ORIGIN", "DEFAULT_HOST", "DEFAULT_PORT", "DOCUMENT_ON", "EVENT",
   "EVENT_FIELD", "EVENT_TYPES", "FLUSH", "FRAMES_ALLOW", "HEADER", "HEALTH_FIELD", "HOST_FAMILY", "IDEMPOTENCE_KEY",
   "JSON_CONTENT_TYPE", "LOOPBACK_ORIGIN_HOSTS", "MONITOR", "NOTES_ON", "ORIGIN_LIMIT", "PAGES", "PROOF",
-  "REPLY_CURSOR_FIELD", "REPLY_FIELD", "REPLY_FILE", "REPLY_POLL", "REPLY_STATUS", "REPLY_STATUSES", "ROUTES",
+  "REPLY_FIELD", "REPLY_FILE", "REPLY_POLL", "REPLY_STATUS", "REPLY_STATUSES", "ROUTES",
   "SAFE_ID", "SCRIPT_ATTR", "SCRIPT_FALLBACK_ONERROR", "SCRIPT_SELECTOR", "SERVICE_CONTRACT", "SITE_ROUTES",
   "START_HIDDEN", "SUGGESTIONS_MAX", "SUGGESTION_TEXT_MAX", "SUMMARY_ROUTES", "SUMMARY_VERSION", "WAKE",
   "acceptsNotesFlag", "agentFromFilename", "catalogLogLine", "checkRequest", "classifyHost", "drainCommand",
   "encodeEventLine", "errorBody", "fitsKeepalive", "handoffMessage", "helperContractVerdict", "hostAllowed",
   "isJsonObject", "isLoopbackPortOrigin", "isPathAlias", "isRegisterableOrigin", "isSafeId", "isSiteLabel",
   "isSiteName", "isSpelling", "isSpellingOrigin", "legacyPickupNote", "livenessOverdue", "monitorCommand",
-  "newEvent", "nextReadOffset", "parseEventLine", "parseReplyLine", "route", "scriptTag", "siteNameFromOrigin",
+  "newEvent", "nextReadOffset", "originRegistered", "parseEventLine", "parseReplyLine", "route", "scriptTag", "siteNameFromOrigin",
   "siteOrigin", "splitCompleteLines", "stateDirFlag", "statusFor", "takeoverCommand"
 ];
 

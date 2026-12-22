@@ -1634,10 +1634,11 @@ function stillDrawing(file) {
 }
 
 /**
- * A last good render, saying which version of its source it shows. The page's
- * reload check starts from that, so it is behind from its first poll.
+ * A rendered page, saying which version of its source it shows. The page's
+ * reload check starts from that, so a page that is already behind, or falls
+ * behind before it first asks, is reloaded.
  */
-function behindPage(render) {
+function datedPage(render) {
   return render.html.replace("</head>", function (end) {
     return "<meta name=\"" + markers.DRAWN_FROM_NAME + "\" content=\"" + render.drawnFrom + "\">" + end;
   });
@@ -2262,7 +2263,7 @@ function createPageRoutes(options) {
       if (!err.pending) return sendText(req, res, 500, "could not render " + path.basename(candidate) + "\n");
       if (!err.kept && err.stalled) return serveNotDrawn(req, res, candidate);
       if (!err.kept || !(ctx.waited || err.stalled)) return serveLater(req, res, ctx, err);
-      out = Object.assign({}, err.kept, { html: behindPage(err.kept) });
+      out = err.kept;
     }
     if (out.note) sayOnce("render-note\u0000" + out.note, "pages: " + out.note);
     if (out.added.length) {
@@ -2272,7 +2273,7 @@ function createPageRoutes(options) {
     }
     if (out.files.length) sites.addMountFiles(ctx.name, out.files);
     sayOverLimit(candidate, out.over);
-    var html = out.html;
+    var html = datedPage(out);
     if (match) {
       if (out.linked.length) sites.addLinked(ctx.name, match.review, out.linked);
       var spellings = oldSpellings(dir, site, real, match);

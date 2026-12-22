@@ -45,21 +45,21 @@ function comment(overrides: Partial<Item> = {}): Item {
   return { ...anItem({ kind: KIND.COMMENT, note: "tighten this paragraph" }), ...overrides };
 }
 
-test("ACTOR names the three actors", () => {
-  assert.deepEqual(ACTOR, { REVIEWER: "reviewer", AGENT: "agent", HELPER: "helper" });
+test("ACTOR names the two who may move an item", () => {
+  assert.deepEqual(ACTOR, { REVIEWER: "reviewer", AGENT: "agent" });
 });
 
 test("over every pair of states, the reviewer and the agent have exactly their moves and the helper has none", () => {
   const table: readonly { readonly actor: Actor; readonly moves: ReadonlySet<string> }[] = [
     { actor: "reviewer", moves: REVIEWER_MOVES },
-    { actor: "agent", moves: AGENT_MOVES },
-    { actor: "helper", moves: new Set() }
+    { actor: "agent", moves: AGENT_MOVES }
   ];
   for (const { actor, moves } of table) {
     for (const { from, to } of everyPair()) {
       assert.equal(canTransition(from, to, actor), moves.has(from + ">" + to), actor + " " + from + " to " + to);
     }
   }
+  for (const { from, to } of everyPair()) assert.equal(callUntyped(canTransition, from, to, "helper"), false, from + " to " + to);
 });
 
 test("a state or an actor from outside the closed lists has no move", () => {
@@ -81,7 +81,7 @@ test("a handled item cannot be deleted, and only the reviewer deletes anything",
   for (const state of STATES) {
     assert.equal(canDelete(state, ACTOR.REVIEWER), state !== STATE.HANDLED, state);
     assert.equal(canDelete(state, ACTOR.AGENT), false, state);
-    assert.equal(canDelete(state, ACTOR.HELPER), false, state);
+    assert.equal(callUntyped(canDelete, state, "helper"), false, state);
   }
 });
 

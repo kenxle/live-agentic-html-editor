@@ -18,6 +18,8 @@ import {
   failure,
   isCopyable,
   isFailureName,
+  isFolded,
+  isStanding,
   isStorageQuota,
   tolerateStorageQuota
 } from "../../../src/contract/failures.ts";
@@ -88,29 +90,29 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
     severity: "warning",
     persistent: true,
     surface: "failures_list",
-    message: "The local helper is not reachable. Your feedback is safe in this browser and goes to the helper when it comes back.",
-    remedy: "Start the helper, or use Copy or Export to get everything out now."
+    message: "Lahe isn't answering. Your work is kept in this browser and will send when it's back.",
+    remedy: "If this stays up, ask your agent to run lahe serve."
   },
   CSP_REFUSED: {
     severity: "blocking",
     persistent: true,
     surface: "failures_list",
-    message: "This page's content security policy refused the connection to the local helper. This is not the helper being down.",
-    remedy: "Add the helper's origin to connect-src in this app's development CSP."
+    message: "This page's security settings block Lahe, so nothing can be sent from here yet. Your work is kept in this browser.",
+    remedy: "Your agent can fix this in the app's development settings."
   },
   SYNC_UNAUTHORIZED: {
     severity: "blocking",
     persistent: true,
     surface: "failures_list",
-    message: "The local helper refused this page's token.",
-    remedy: "Run the add step again for this review, then reload the page."
+    message: "Lahe won't accept work from this copy of the page. Your work is kept in this browser, so reload the page to try again.",
+    remedy: "If this comes back after a reload, your agent can fix it."
   },
   SYNC_ORIGIN_NOT_ALLOWED: {
     severity: "blocking",
     persistent: true,
     surface: "failures_list",
-    message: "This page's address is not registered for this review. The helper is fine; it refuses addresses it does not know.",
-    remedy: "Have your agent re-run the add step with this page's address, then reload."
+    message: "Lahe doesn't know this page's address, so nothing can be sent from here yet. Your work is kept in this browser.",
+    remedy: "Your agent can fix this by registering the address."
   },
   STORAGE_QUOTA: {
     severity: "blocking",
@@ -123,8 +125,8 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
     severity: "blocking",
     persistent: true,
     surface: "failures_list",
-    message: "Another window is already reviewing this page. This one is read-only so the two cannot overwrite each other.",
-    remedy: "Use Review here instead to move the review to this window."
+    message: "This review is open in another window, so this one is read-only.",
+    remedy: "Review here moves the review to this window."
   },
   ANCHOR_NO_TEXT_MATCH: {
     severity: "warning",
@@ -447,7 +449,15 @@ const ALIAS_NAMES: readonly FailureAlias[] = [
   "ANCHOR_NOT_FOUND"
 ];
 
-const STANDING_CODES: readonly string[] = ["HELPER_UNREACHABLE", "SECOND_WINDOW_REFUSED", "CHOICE_GROUP_INERT"];
+const CONNECTION_CODES: readonly string[] = [
+  "HELPER_UNREACHABLE",
+  "CSP_REFUSED",
+  "SYNC_UNAUTHORIZED",
+  "SYNC_ORIGIN_NOT_ALLOWED",
+  "SECOND_WINDOW_REFUSED"
+];
+
+const STANDING_CODES: readonly string[] = [...CONNECTION_CODES, "HELPER_CONTRACT_OLDER", "CHOICE_GROUP_INERT"];
 
 const COPYABLE_CODES: readonly string[] = [
   "SYNC_ORIGIN_NOT_ALLOWED",
@@ -515,16 +525,14 @@ test("the table has a row for every code and for nothing else", () => {
   assert.deepEqual(Object.keys(CODES).sort(), [...ORDER].sort());
 });
 
-test("every code's words are the old words, byte for byte", () => {
+test("every code's words are exactly these", () => {
   for (const code of CODE_NAMES) {
     assert.deepEqual(wordsOf(code), WORDS[code], code);
   }
 });
 
 test("a CSP refusal and a helper that is down are two codes with two messages", () => {
-  const csp = describe("CSP_REFUSED").message;
-  assert.notEqual(csp, describe("HELPER_UNREACHABLE").message);
-  assert.ok(csp.includes("This is not the helper being down."));
+  assert.notEqual(describe("CSP_REFUSED").message, describe("HELPER_UNREACHABLE").message);
 });
 
 test("the card notes keep their placeholders, and a refused edit keeps its sentence", () => {
@@ -636,13 +644,25 @@ test("building a failure for a name that is not one throws as describe does", ()
   assert.throws(untyped(failure, "NOT_A_CODE"), /NOT_A_CODE.*src\/contract\/failures\.ts/);
 });
 
-test("exactly three codes are standing, and an alias of one stands too", () => {
+test("a connection problem's sentence is plain and short, and what is technical is folded away", () => {
+  for (const name of ALL_NAMES) assert.equal(isFolded(name), CONNECTION_CODES.includes(targetOf(name)), name);
+  assert.equal(isFolded("NOT_A_CODE"), false);
+  for (const code of CODE_NAMES.filter((name) => CONNECTION_CODES.includes(name))) {
+    const said = describe(code).message;
+    assert.ok((said.match(/[.](?= |$)/g) ?? []).length <= 2, code + " is at most two sentences");
+    assert.doesNotMatch(said, /helper|origin|token|regist|http|CSP|connect-src/i, code);
+  }
+});
+
+test("exactly these codes are standing, and an alias of one stands too", () => {
   for (const name of ALL_NAMES) {
     assert.equal(failure(name).standing, STANDING_CODES.includes(targetOf(name)), name);
+    assert.equal(isStanding(name), STANDING_CODES.includes(targetOf(name)), name);
   }
+  assert.equal(isStanding("NOT_A_CODE"), false);
   assert.equal(failure("SYNC_SERVICE_DOWN").standing, true);
   assert.equal(failure("SECOND_TAB_REFUSED").standing, true);
-  assert.equal(failure("CSP_REFUSED").standing, false);
+  assert.equal(failure("COPY_FAILED").standing, false);
 });
 
 test("only a refused second window offers a button, under either spelling", () => {

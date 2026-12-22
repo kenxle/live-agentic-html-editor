@@ -68,7 +68,7 @@ test("a deck note carries bounded slide context as page data", () => {
   const item = anEdit({ kind: record.KIND.NOTE, context: { slide } });
   const projected = rf.projectReview(reviewWith([item], null)).pages[0].items[0];
   assert.deepEqual(projected.context.slide, slide);
-  assert.equal(record.fieldClass("context.slide"), record.CLASS_DATA);
+  assert.equal(rf.PROJECTED_FIELD_CLASS.context, record.CLASS_DATA);
 
   const long = anEdit({ kind: record.KIND.NOTE, context: { slide: Object.assign({}, slide, { heading: "x".repeat(rf.CONTEXT_MAX + 20) }) } });
   const bounded = rf.projectReview(reviewWith([long], null)).pages[0].items[0].context.slide;

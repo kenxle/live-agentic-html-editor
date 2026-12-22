@@ -20,7 +20,6 @@ import {
 } from "./html-syntax.ts";
 import type { BlockTag, TagAttribute } from "./html-syntax.ts";
 import { blockWords } from "./run-blocks.ts";
-import type { BlockWords } from "./run-blocks.ts";
 
 export const SHORT_BLOCK_WORDS = 5;
 export const RUN_WALK_SLACK = 2;
@@ -28,10 +27,10 @@ export const RUN_WALK_SLACK = 2;
 export interface LeafBlock {
   readonly tag: BlockTag;
   readonly html: string;
-  readonly words: BlockWords;
+  readonly words: string;
 }
 
-export type MatchEntry = { readonly words: BlockWords } | { readonly html: string };
+export type MatchEntry = { readonly words: string } | { readonly html: string };
 
 export const MATCH_STATUS: {
   readonly WHOLE: "whole";
@@ -246,7 +245,7 @@ export function leafBlocks(html: string): readonly LeafBlock[] {
   return leaves;
 }
 
-function wordsFor(entry: MatchEntry): BlockWords {
+function wordsFor(entry: MatchEntry): string {
   return "words" in entry ? entry.words : blockWords(entry.html);
 }
 

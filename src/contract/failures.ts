@@ -95,6 +95,7 @@ export interface FailureDefinition {
   readonly message: string;
   readonly remedy: string | null;
   readonly standing: boolean;
+  readonly folded: boolean;
   readonly offer: ChipOffer;
 }
 
@@ -125,6 +126,7 @@ export interface StorageQuotaError {
 
 interface RowOptions {
   readonly standing?: true;
+  readonly folded?: true;
   readonly offer?: ChipOffer;
 }
 
@@ -147,6 +149,7 @@ function row(
     message,
     remedy,
     standing: options.standing === true,
+    folded: options.folded === true,
     offer: options.offer ?? NO_OFFER
   };
 }
@@ -156,33 +159,33 @@ export const CODES: { readonly [Code in FailureCode]: FailureDefinition } = {
     SEVERITY.WARNING,
     true,
     SURFACE.FAILURES_LIST,
-    "The local helper is not reachable. Your feedback is safe in this browser and goes to the helper when it comes back.",
-    "Start the helper, or use Copy or Export to get everything out now.",
-    { standing: true }
+    "Lahe isn't answering. Your work is kept in this browser and will send when it's back.",
+    "If this stays up, ask your agent to run lahe serve.",
+    { standing: true, folded: true }
   ),
   CSP_REFUSED: row(
     SEVERITY.BLOCKING,
     true,
     SURFACE.FAILURES_LIST,
-    "This page's content security policy refused the connection to the local helper. This is not the helper being down.",
-    "Add the helper's origin to connect-src in this app's development CSP.",
-    { offer: COPY_OFFER }
+    "This page's security settings block Lahe, so nothing can be sent from here yet. Your work is kept in this browser.",
+    "Your agent can fix this in the app's development settings.",
+    { standing: true, folded: true, offer: COPY_OFFER }
   ),
   SYNC_UNAUTHORIZED: row(
     SEVERITY.BLOCKING,
     true,
     SURFACE.FAILURES_LIST,
-    "The local helper refused this page's token.",
-    "Run the add step again for this review, then reload the page.",
-    { offer: COPY_OFFER }
+    "Lahe won't accept work from this copy of the page. Your work is kept in this browser, so reload the page to try again.",
+    "If this comes back after a reload, your agent can fix it.",
+    { standing: true, folded: true, offer: COPY_OFFER }
   ),
   SYNC_ORIGIN_NOT_ALLOWED: row(
     SEVERITY.BLOCKING,
     true,
     SURFACE.FAILURES_LIST,
-    "This page's address is not registered for this review. The helper is fine; it refuses addresses it does not know.",
-    "Have your agent re-run the add step with this page's address, then reload.",
-    { offer: COPY_OFFER }
+    "Lahe doesn't know this page's address, so nothing can be sent from here yet. Your work is kept in this browser.",
+    "Your agent can fix this by registering the address.",
+    { standing: true, folded: true, offer: COPY_OFFER }
   ),
   STORAGE_QUOTA: row(
     SEVERITY.BLOCKING,
@@ -195,9 +198,9 @@ export const CODES: { readonly [Code in FailureCode]: FailureDefinition } = {
     SEVERITY.BLOCKING,
     true,
     SURFACE.FAILURES_LIST,
-    "Another window is already reviewing this page. This one is read-only so the two cannot overwrite each other.",
-    "Use Review here instead to move the review to this window.",
-    { standing: true, offer: TAKEOVER_OFFER }
+    "This review is open in another window, so this one is read-only.",
+    "Review here moves the review to this window.",
+    { standing: true, folded: true, offer: TAKEOVER_OFFER }
   ),
   ANCHOR_NO_TEXT_MATCH: row(
     SEVERITY.WARNING,
@@ -281,7 +284,8 @@ export const CODES: { readonly [Code in FailureCode]: FailureDefinition } = {
     true,
     SURFACE.FAILURES_LIST,
     "The local helper is an older version than this page, so nothing you write here is sent to it. Your work is safe in this browser.",
-    "Ask your agent to restart the helper (lahe session list restarts an old one), then reload this page."
+    "Ask your agent to restart the helper (lahe session list restarts an old one), then reload this page.",
+    { standing: true }
   ),
   RUN_EVENT_REFUSED: row(
     SEVERITY.BLOCKING,
@@ -559,6 +563,14 @@ export function chipAction(code: string): ChipAction | null {
 
 export function isCopyable(code: string): boolean {
   return isFailureName(code) && CODES[canonical(code)].offer.kind === "copy";
+}
+
+export function isFolded(code: string): boolean {
+  return isFailureName(code) && CODES[canonical(code)].folded;
+}
+
+export function isStanding(code: string): boolean {
+  return isFailureName(code) && CODES[canonical(code)].standing;
 }
 
 export function isStorageQuota(err: unknown): err is StorageQuotaError {

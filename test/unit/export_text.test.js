@@ -83,6 +83,40 @@ test("with no helper answering, the scope is the slice and the records are this 
   assert.equal(got.probe.reachable, false);
 });
 
+/** A copy over a helper that takes `answersIn` ms, on the test's own clock. */
+async function copyOver(t, answersIn, waitMs) {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000000 });
+  const written = [];
+  let answer = null;
+  const instance = exporter.createExport({
+    review: REVIEW,
+    records: () => someRecords(1),
+    fetch: (url, config) =>
+      new Promise((resolve, reject) => {
+        answer = () => resolve({ status: 200, json: () => Promise.resolve({}) });
+        config.signal.addEventListener("abort", () => reject(new Error("aborted")));
+      }),
+    window: globalThis,
+    clipboard: { writeText: async (text) => written.push(text) }
+  });
+  const copied = instance.copyReview();
+  t.mock.timers.tick(Math.min(answersIn, waitMs));
+  if (answersIn <= waitMs) answer();
+  return { got: await copied, written };
+}
+
+test("a helper that takes three seconds still gives the whole review", async (t) => {
+  const { got, written } = await copyOver(t, 3000, 3000);
+  assert.equal(got.scope, "full");
+  assert.ok(!written[0].includes(exporter.SLICE_LABEL));
+});
+
+test("a helper that does not answer costs the person at the button four seconds, and what they get says it is only this page's items", async (t) => {
+  const { got, written } = await copyOver(t, Infinity, 4000);
+  assert.equal(got.scope, "slice");
+  assert.ok(written[0].startsWith(exporter.SLICE_LABEL));
+});
+
 test("a helper that answers for this review puts the export in full scope", async () => {
   const records = someRecords(2);
   const answers = [

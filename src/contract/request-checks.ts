@@ -99,13 +99,22 @@ function reviewRoute(name: ReviewRouteName): (typeof ROUTES)[number] {
 }
 
 function registeredReview(config: ReviewAuthConfig | null, review: unknown): Registered | null {
-  const reviews: unknown = config === null ? null : Reflect.get(config, "reviews");
+  const reviews: unknown = config?.reviews;
   if (!isJsonObject(reviews) || !isSafeId(review) || !Object.hasOwn(reviews, review)) return null;
   const entry = reviews[review];
   if (!isJsonObject(entry)) return null;
   const token = entry["token"];
   const origins = entry["origins"];
   return { id: review, token: typeof token === "string" ? token : "", origins: Array.isArray(origins) ? origins : [] };
+}
+
+function holdsOrigin(registered: Registered, origin: string): boolean {
+  return registered.origins.some((allowed) => allowed === origin);
+}
+
+export function originRegistered(config: ReviewAuthConfig | null, review: unknown, origin: string): boolean {
+  const registered = registeredReview(config, review);
+  return registered !== null && holdsOrigin(registered, origin);
 }
 
 function tokensEqual(presented: string, registered: string): boolean {
@@ -153,7 +162,7 @@ export function checkRequest(request: CheckInput, config: ReviewAuthConfig | nul
   }
 
   const effective = origin === null || origin === "" ? "null" : origin;
-  if (!registered.origins.some((allowed) => allowed === effective)) return refuse(CHECK.ORIGIN, effective);
+  if (!holdsOrigin(registered, effective)) return refuse(CHECK.ORIGIN, effective);
 
   return { ok: true, review: registered.id, origin: effective };
 }

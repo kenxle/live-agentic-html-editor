@@ -308,11 +308,10 @@
     // "add the helper's origin to connect-src in this app's development CSP".
     // The browser tells us which, once, through securitypolicyviolation.
     //
-    // sync.js watches the same event for its own state machine. This watcher is
-    // the layer-wide one: it names the refusal on the rail even when nothing has
-    // tried to sync yet.
+    // sync.js watches the same event and raises the chip. This one only counts,
+    // for the page's own status.
 
-    function watchForCspRefusal(onRefusal, watchOptions) {
+    function watchForCspRefusal(watchOptions) {
       var o = watchOptions || {};
       var helperOrigin = o.helperOrigin || null;
       var handler = function (event) {
@@ -321,7 +320,6 @@
         var blocked = String((event && event.blockedURI) || "");
         if (blocked && helperOrigin && blocked.indexOf(helperOrigin) !== 0) return;
         counters.cspRefusals += 1;
-        (onRefusal || noop)(cspFailure("connect-src blocked " + (blocked || helperOrigin || "the helper")));
       };
       registry.on(doc, "securitypolicyviolation", handler, false, listeners.GROUP.NETWORK);
       return { watching: true, handler: handler };
@@ -371,10 +369,6 @@
     return api;
   }
 
-  function cspFailure(detail) {
-    return failures.failure("CSP_REFUSED", detail || null);
-  }
-
   return {
     REMOUNT_TRIGGERS: REMOUNT_TRIGGERS,
     MORPH_EVENTS: MORPH_EVENTS,
@@ -383,7 +377,6 @@
     CLEARED_GROUPS: CLEARED_GROUPS,
     OVERLAY_ROOT_ID: markers.OVERLAY_ROOT_ID,
     install: install,
-    cspFailure: cspFailure,
     replayReason: replay.REASON.REMOUNT
   };
 });

@@ -65,19 +65,11 @@ function isEligible(candidate: Candidate<unknown>): boolean {
   }
 }
 
-interface Printable {
-  toString(): string;
-}
-
-function isPrintable(value: unknown): value is Printable {
-  return value !== null && value !== undefined;
-}
-
-function contextMatches(stored: unknown, found: unknown): boolean {
-  if (!isPrintable(stored) || stored === "") return true;
-  if (!isPrintable(found) || found === "") return false;
-  const a = normalizeText(String(stored));
-  const b = normalizeText(String(found));
+function contextMatches(stored: string | null | undefined, found: string | null): boolean {
+  if (typeof stored !== "string") return true;
+  if (typeof found !== "string") return false;
+  const a = normalizeText(stored);
+  const b = normalizeText(found);
   if (!a) return true;
   if (!b) return false;
   return a.includes(b) || b.includes(a);

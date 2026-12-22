@@ -270,6 +270,18 @@ test("store.adopt writes what this browser does not hold, as acknowledged, and q
   assert.equal(store.pendingCount(REVIEW), 0, "nothing is queued to post back");
 });
 
+test("store.adopt never brings back a comment deleted since this page loaded", () => {
+  const store = storeModule.createStore({ backing: memoryBacking(), locks: null });
+  const REVIEW = "r_adopt3";
+  const gone = aComment("deleted while Lahe was not answering");
+  store.write(REVIEW, gone);
+  store.remove(REVIEW, gone.id);
+  // The helper's list was read before the delete reached it, and nothing is
+  // waiting in the outbox by the time the list arrives.
+  assert.deepEqual(store.adopt(REVIEW, [gone]), []);
+  assert.equal(store.read(REVIEW).length, 0);
+});
+
 test("store.adopt leaves out an item this browser has a pending event for, and an item from another review's list", () => {
   const store = storeModule.createStore({ backing: memoryBacking() });
   const REVIEW = "r_adopt2";

@@ -2,6 +2,7 @@
  * read-when: Changing how two texts or two markups are compared for an edit, or how bold and italic runs are listed.
  */
 
+import { KIND } from "../contract/record.ts";
 import { textOf } from "./block-text.ts";
 import { cleanMarkup } from "./clean-markup.ts";
 import { isStructuralTag } from "./formatting.ts";
@@ -25,10 +26,8 @@ interface OpenRun {
   text: string;
 }
 
-const FORMAT_ONLY_KIND = "format_only";
-
 export function modeFor(kind: string): ComparisonMode {
-  return kind === FORMAT_ONLY_KIND ? COMPARISON_MODE.STRUCTURE : COMPARISON_MODE.TEXT;
+  return kind === KIND.FORMAT_ONLY ? COMPARISON_MODE.STRUCTURE : COMPARISON_MODE.TEXT;
 }
 
 export function structureOf(html: string): string {

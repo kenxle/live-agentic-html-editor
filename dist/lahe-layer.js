@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+378d8f997ff1
+ * version 0.4.0+3c3c73c409ea
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+378d8f997ff1";
+  g.LAHE.version = "0.4.0+3c3c73c409ea";
 })();
 (() => {
   var __create = Object.create;
@@ -1058,9 +1058,11 @@
             var state = loadReview(reviewId);
             return state.byId[id] ? detach(state.byId[id]) : null;
           }
+          var removedHere = /* @__PURE__ */ Object.create(null);
           function remove(reviewId, id) {
             var state = loadReview(reviewId);
             if (!state.byId[id]) return false;
+            removedHere[reviewId + "/" + id] = true;
             delete reviewCache[reviewId];
             state.ids = state.ids.filter(function(each) {
               return each !== id;
@@ -1110,6 +1112,7 @@
               if (!item || typeof item !== "object") return false;
               var id = item[record.FIELD.ID];
               if (typeof id !== "string" || !id || held[id] || pending[id] || seen[id]) return false;
+              if (removedHere[reviewId + "/" + id]) return false;
               if (record.isDraft(item)) return false;
               seen[id] = true;
               return true;
@@ -6184,9 +6187,16 @@
           // broken choice groups) keeps its lines; a one-line detail is unchanged.
           ".chip__remedy{display:block;color:var(--ink-soft);font-size:11.5px;margin-top:2px;",
           "overflow-wrap:anywhere;word-break:break-word;white-space:pre-line}",
-          ".chip__copy{margin-top:4px;padding:2px 8px;border-radius:6px;font-size:11.5px;",
+          // DETAILS. The technical half of a problem (addresses, ids, the browser's
+          // error), closed until asked for, so the sentence above it stays short.
+          ".details{margin-top:5px;font-size:11.5px;color:var(--ink-soft)}",
+          ".details__label{cursor:pointer;width:fit-content}",
+          ".details__label:hover{color:var(--ink)}",
+          ".details__line{margin-top:3px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}",
+          ".refusal .details{margin-top:0}",
+          ".chip__copy{display:block;margin-top:5px;padding:2px 8px;border-radius:6px;font-size:11.5px;",
           "background:var(--ink);color:var(--paper,#fff);cursor:pointer}",
-          ".chip__action{margin-top:6px;padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;",
+          ".chip__action{display:block;margin-top:6px;padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;",
           "background:var(--accent);color:var(--paper,#fff);cursor:pointer}",
           ".chip__action[disabled]{opacity:.6;cursor:default}",
           ".chip__x{width:20px;height:20px;border-radius:5px;color:var(--ink-soft);flex:none;",
@@ -6239,8 +6249,8 @@
           ".refusal{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:var(--radius-sm);",
           "background:var(--warn-wash);border:1px solid rgba(180,120,30,.28);margin-bottom:2px}",
           ".refusal[data-shown='true']{display:flex}",
-          ".refusal__title{font-size:12px;font-weight:700;color:var(--warn);letter-spacing:.02em;",
-          "display:flex;align-items:center;justify-content:space-between;gap:8px}",
+          ".refusal__title{font-size:12px;font-weight:700;color:var(--warn);line-height:1.4;",
+          "display:flex;align-items:flex-start;justify-content:space-between;gap:8px}",
           ".refusal__x{border:0;background:transparent;color:var(--ink-soft);font-size:14px;line-height:1;",
           "cursor:pointer;padding:0 2px}",
           ".refusal__x:hover{color:var(--ink)}",
@@ -6755,6 +6765,13 @@
           var refusalSource = null;
           var chips = [];
           var dismissed = /* @__PURE__ */ Object.create(null);
+          var detailsOpen = /* @__PURE__ */ Object.create(null);
+          var pageRefused = null;
+          function setPageRefused(next) {
+            if (next === pageRefused) return;
+            pageRefused = next;
+            renderStatus();
+          }
           var status = null;
           var activeTab = TAB.ACTIVE;
           var tabNewCounts = /* @__PURE__ */ Object.create(null);
@@ -7221,8 +7238,11 @@
             footMain.appendChild(chipList);
             var refusal2 = el("div", "refusal");
             refusal2.setAttribute("role", "note");
-            var refusalTitle = el("div", "refusal__title", "This review is open in another window");
+            var refusalTitle = el("div", "refusal__title");
+            var refusalWords = el("span");
+            refusalTitle.appendChild(refusalWords);
             var refusalReason = el("div", "refusal__reason", "");
+            var refusalMore = detailsBlock();
             var refusalBtn = el("button", "refusal__btn", "Review here instead");
             refusalBtn.setAttribute("type", "button");
             refusalBtn.addEventListener("click", function() {
@@ -7238,6 +7258,7 @@
             refusal2.appendChild(refusalTitle);
             refusal2.appendChild(refusalReason);
             refusal2.appendChild(refusalBtn);
+            refusal2.appendChild(refusalMore);
             footMain.appendChild(refusal2);
             var statusLineWrap = el("div", "statusline");
             var statusRow = el("div", "status");
@@ -7464,7 +7485,9 @@
               endGo,
               endNo,
               refusal: refusal2,
+              refusalWords,
               refusalReason,
+              refusalMore,
               refusalBtn,
               menuBtn,
               menuList,
@@ -7819,6 +7842,7 @@
             return next;
           }
           function setReview(id) {
+            if (id !== reviewId) chips = [];
             reviewId = id;
             preferredCollapsed = readCollapsedPreference();
             pillSpot = readPillPreference();
@@ -8764,7 +8788,11 @@
           function loadChips() {
             if (!store || !reviewId || typeof store.readChips !== "function") return;
             var got = store.readChips(reviewId);
-            chips = got.chips || [];
+            chips = chips.filter(function(chip) {
+              return failuresModule.isStanding(chip.code);
+            }).concat((got.chips || []).filter(function(chip) {
+              return !failuresModule.isStanding(chip.code);
+            }));
             dismissed = /* @__PURE__ */ Object.create(null);
             (got.dismissed || []).forEach(function(code) {
               dismissed[code] = true;
@@ -8776,6 +8804,20 @@
               store.writeChips(reviewId, { chips, dismissed: Object.keys(dismissed) });
             });
           }
+          function detailsBlock() {
+            var block = el("details", "details");
+            block.appendChild(el("summary", "details__label", "Details"));
+            return block;
+          }
+          function fillDetails(block, lines) {
+            while (block.children.length > 1) block.removeChild(block.lastChild);
+            var said2 = lines.filter(Boolean);
+            said2.forEach(function(line) {
+              block.appendChild(el("div", "details__line", line));
+            });
+            block.hidden = said2.length === 0;
+            return block;
+          }
           function renderChips() {
             if (!dom) return;
             dom.chipList.textContent = "";
@@ -8783,8 +8825,17 @@
               var row2 = el("div", "chip");
               var text = el("div", "chip__text");
               text.appendChild(el("span", null, chip.message || chip.code));
-              if (chip.remedy) text.appendChild(el("span", "chip__remedy", chip.remedy));
-              if (chip.detail) text.appendChild(el("span", "chip__remedy", chip.detail));
+              var more = null;
+              if (failuresModule.isFolded(chip.code)) {
+                more = fillDetails(detailsBlock(), [chip.remedy, chip.detail]);
+                more.open = detailsOpen[chip.code] === true;
+                more.addEventListener("toggle", function() {
+                  detailsOpen[chip.code] = more.open;
+                });
+              } else {
+                if (chip.remedy) text.appendChild(el("span", "chip__remedy", chip.remedy));
+                if (chip.detail) text.appendChild(el("span", "chip__remedy", chip.detail));
+              }
               var action = failuresModule.chipAction(chip.code);
               if (action) {
                 var actionBtn = el("button", "chip__action", action.label);
@@ -8814,12 +8865,14 @@
                       copy.textContent = "Copied";
                     },
                     function() {
-                      copy.textContent = "Select the line above";
+                      if (more) more.open = true;
+                      copy.textContent = more ? "Select the text below" : "Select the line above";
                     }
                   );
                 });
                 text.appendChild(copy);
               }
+              if (more) text.appendChild(more);
               row2.appendChild(text);
               if (chip.count > 1) row2.appendChild(el("span", "chip__count", "\xD7" + chip.count));
               var x = el("button", "chip__x", "\xD7");
@@ -8841,18 +8894,40 @@
               for (var b = 0; b < found.length; b += 1) {
                 if (found[b].className !== "chip__x") buttons.push(found[b].textContent);
               }
-              out.push({ code: chips[i] ? chips[i].code : null, buttons });
+              out.push({
+                code: chips[i] ? chips[i].code : null,
+                buttons,
+                shown: Array.prototype.filter.call(rows[i].querySelectorAll(".chip__text > span"), function(line) {
+                  return line.checkVisibility();
+                }).map(function(line) {
+                  return line.textContent;
+                }).join("\n"),
+                details: detailsReading(rows[i].querySelector("details"))
+              });
             }
             return out;
+          }
+          function detailsReading(block) {
+            if (!block || block.hidden) return null;
+            var label = block.firstChild.getBoundingClientRect();
+            return {
+              open: block.open,
+              text: Array.prototype.slice.call(block.children, 1).map(function(line) {
+                return line.textContent;
+              }).join("\n"),
+              rect: { x: label.x, y: label.y, width: label.width, height: label.height }
+            };
           }
           var failuresApi = {
             add: function(failure2) {
               if (!failure2 || !failure2.code) throw new TypeError("failures.add expects a failure object");
+              if (failuresModule.isFolded(failure2.code) && failuresModule.isCopyable(failure2.code)) setPageRefused(failure2);
               if (dismissed[failure2.code]) return null;
               var existing = chips.filter(function(f) {
                 return f.code === failure2.code;
               })[0];
               if (existing) {
+                if (failure2.standing && existing.detail === failure2.detail) return existing;
                 if (!failure2.standing && !existing.standing) {
                   existing.count = (existing.count || 1) + 1;
                 }
@@ -8896,9 +8971,11 @@
             // confirmation, and a click straddling a rebuild landed on a detached
             // node (review, 2026-08-17).
             clear: function(code) {
+              var every = code === void 0 || code === null;
+              if (pageRefused && (every || pageRefused.code === code)) setPageRefused(null);
               var n = chips.length;
               chips = chips.filter(function(f) {
-                return code === void 0 || code === null ? false : f.code !== code;
+                return every ? false : f.code !== code;
               });
               if (chips.length === n) return false;
               saveChips();
@@ -9022,7 +9099,9 @@
             return String(template).replace("{age}", ageLabel(ms));
           }
           function dotHeadline(line) {
-            if (line && line.status === STATUS2.KEPT_LOCALLY) return DOT_WORDS.helper_down;
+            if (line && line.status === STATUS2.KEPT_LOCALLY) {
+              return pageRefused ? pageRefused.message + " " + DOT_COPY_HINT : DOT_WORDS.helper_down;
+            }
             var words = line && line.agentState ? DOT_WORDS[line.agentState] : null;
             if (!words) return line ? line.text : "";
             return words.indexOf("{age}") === -1 ? words : fillAge(words, line.agedMs || 0);
@@ -9035,7 +9114,7 @@
           var dotCopyNote = null;
           function copyFromDot() {
             if (!dom || dom.statusDotWrap.getAttribute("data-lahe-copy") !== "true") return null;
-            var copying = status === STATUS2.KEPT_LOCALLY ? copyText(HELPER_RESTART_MESSAGE) : copyHandoff();
+            var copying = status === STATUS2.KEPT_LOCALLY ? copyText(pageRefused && pageRefused.detail || HELPER_RESTART_MESSAGE) : copyHandoff();
             return copying.then(function(result) {
               dotCopyNote = result.ok ? copiedNote(result.text) : AGENT_PROMINENT.COPY_FAILED;
               if (dom) dom.statusDotWrap.setAttribute("data-lahe-tip", dotCopyNote);
@@ -9372,10 +9451,15 @@
             var i = info || {};
             refusalInfo = { reason: i.reason || null, refusedBy: i.refusedBy || null };
             if (!dom) return false;
-            dom.refusalReason.textContent = i.reason || "This review is already open in another window.";
+            var older = refusalInfo.refusedBy === "contract";
+            dom.refusalWords.textContent = older ? "This page is read-only" : failuresModule.describe("SECOND_WINDOW_REFUSED").message;
+            dom.refusalReason.textContent = older ? i.reason || "" : "";
+            dom.refusalReason.hidden = !older;
+            fillDetails(dom.refusalMore, older ? [] : [i.reason]);
+            if (i.tried) dom.refusalMore.open = true;
             dom.refusalBtn.disabled = false;
             dom.refusalBtn.textContent = "Review here instead";
-            dom.refusalBtn.hidden = refusalInfo.refusedBy === "contract";
+            dom.refusalBtn.hidden = older;
             dom.refusal.setAttribute("data-shown", "true");
             setCollapsed(false, false);
             return true;
@@ -9420,6 +9504,7 @@
             dismissedRefusal = null;
             if (!dom) return false;
             dom.refusal.removeAttribute("data-shown");
+            dom.refusalMore.open = false;
             dom.refusalBtn.disabled = false;
             dom.refusalBtn.hidden = false;
             dom.refusalBtn.textContent = "Review here instead";
@@ -9442,6 +9527,14 @@
               present: true,
               text: dom.renderNote.textContent,
               visible: !dom.renderNote.hidden && rect.width > 0 && rect.height > 0
+            };
+          }
+          function refusalWordsInfo() {
+            if (!dom || !refusalShown()) return null;
+            return {
+              title: dom.refusalWords.textContent,
+              reason: dom.refusalReason.hidden ? "" : dom.refusalReason.textContent,
+              details: detailsReading(dom.refusalMore)
             };
           }
           function refusalButtonInfo() {
@@ -9586,7 +9679,8 @@
               dot.setAttribute("data-loud", line.loud ? "true" : "");
             });
             var headline = dotHeadline(line);
-            if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", line.title ? headline + "\n\n" + line.title : headline);
+            var under = pageRefused && line.status === STATUS2.KEPT_LOCALLY ? "" : line.title;
+            if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", under ? headline + "\n\n" + under : headline);
             dom.statusDotWrap.setAttribute(
               "data-lahe-copy",
               DOT_COPIES[line.agentState] || line.status === STATUS2.KEPT_LOCALLY ? "true" : "false"
@@ -9598,7 +9692,7 @@
               paintCardHeld(cards[id]);
               paintCardWait(cards[id], agentState);
             });
-            var showLimit = !status || status === STATUS2.KEPT_LOCALLY || status === STATUS2.KEPT_UNCONFIRMED;
+            var showLimit = status === STATUS2.KEPT_LOCALLY;
             dom.limit.textContent = showLimit && limitText ? limitText : "";
           }
           function renderTabs() {
@@ -11367,6 +11461,7 @@
             markRefusalPending,
             refusalShown,
             refusalButtonInfo,
+            refusalWordsInfo,
             dismissRefusal,
             nudgeRefusal,
             // Self-report for the closed root: is the panel mid-nudge right now?
@@ -14817,7 +14912,7 @@
         "use strict";
         var SCOPE = { FULL: "full", SLICE: "slice" };
         var SLICE_LABEL = "This is this page's slice of the review: the items this browser is holding. The local helper was not reachable, so anything recorded on another origin, in another browser, or in another profile is not in this file.";
-        var PROBE_TIMEOUT_MS = 2e3;
+        var PROBE_TIMEOUT_MS = 4e3;
         var FILE_PREFIX = "lahe-review-";
         var FILE_SUFFIX = ".txt";
         var SLICE_FILE_MARK = "-this-page-slice";
@@ -15206,11 +15301,13 @@
           // a policy refusal. Stops posting; the queue is kept
         };
         var BACKOFF_MS = [250, 500, 1e3, 2e3, 5e3, 1e4, 3e4];
-        var REQUEST_TIMEOUT_MS = 2e3;
+        var REQUEST_TIMEOUT_MS = 3e4;
         var DRAIN_ATTEMPTS = 3;
         var CLAIM_MISSES_BEFORE_READ_ONLY = 3;
         var CLAIM_RETRY_MS = 1200;
-        var RESTART_GRACE_MS = 6e3;
+        var OUTAGE_GRACE_MS = 1e4;
+        var SLOW_ANSWER_MS = 5e3;
+        var ADDRESS_CONFIRM_MS = 5e3;
         var POLL_INTERVAL_MS = 1e3;
         var VISIBLE_POLL_INTERVAL_MS = 3e4;
         var ATTENTION = { FOCUSED: "focused", VISIBLE: "visible", HIDDEN: "hidden" };
@@ -15722,6 +15819,22 @@
         function lastSteady() {
           return lastSteadyHandle;
         }
+        var RELOADED_FROM_KEY = "lahe:reloaded-from";
+        function reloadedFrom(win) {
+          try {
+            var saved = JSON.parse(win.sessionStorage.getItem(RELOADED_FROM_KEY));
+            return saved && saved.path === win.location.pathname ? saved.version : null;
+          } catch (error) {
+            return null;
+          }
+        }
+        function noteReloadedFrom(win, version) {
+          if (!version) return;
+          try {
+            win.sessionStorage.setItem(RELOADED_FROM_KEY, JSON.stringify({ path: win.location.pathname, version }));
+          } catch (error) {
+          }
+        }
         function saveViewportForReload(win, review) {
           if (!win || !win.location || !review) return false;
           var storage = null;
@@ -15878,8 +15991,8 @@
           var f = facts || {};
           if (f.cspRefused) return "CSP_REFUSED";
           if (f.status === 401) return "SYNC_UNAUTHORIZED";
-          if (f.status === 403) return "SYNC_ORIGIN_NOT_ALLOWED";
-          if (f.healthAnswered === true) return "SYNC_ORIGIN_NOT_ALLOWED";
+          if (f.status === 403 || f.addressKnown === false) return "SYNC_ORIGIN_NOT_ALLOWED";
+          if (f.turnedAway) return f.addressKnown === true ? "SYNC_UNAUTHORIZED" : "SYNC_ORIGIN_NOT_ALLOWED";
           return "HELPER_UNREACHABLE";
         }
         function createSync(options) {
@@ -15890,7 +16003,7 @@
           var store = opts.store || null;
           var doc = opts.document || (typeof document !== "undefined" ? document : null);
           var win = opts.window || (typeof window !== "undefined" ? window : null);
-          var fetchImpl = opts.fetch || (typeof fetch === "function" ? fetch.bind(typeof globalThis !== "undefined" ? globalThis : null) : null);
+          var fetchImpl = opts.fetch !== void 0 ? opts.fetch : typeof fetch === "function" ? fetch.bind(typeof globalThis !== "undefined" ? globalThis : null) : null;
           var onStatus = opts.onStatus || function() {
           };
           var onAgentLiveness = opts.onAgentLiveness || function() {
@@ -15931,7 +16044,11 @@
           var sessionSecret = null;
           var claimMisses = 0;
           var claimRetryTimer = null;
-          var lastAnsweredAt = 0;
+          var gap = null;
+          var standing = null;
+          var postFailingSince = null;
+          var waiting = [];
+          var lastAcceptedAt = 0;
           var heartbeatTimer = null;
           var livenessTimer = null;
           var heartbeatMs = 1e4;
@@ -15942,6 +16059,7 @@
           var lastPollAt = 0;
           var firstPollTimer = null;
           var flushing = false;
+          var sending = /* @__PURE__ */ Object.create(null);
           var flushInFlight = null;
           var draftSentAt = /* @__PURE__ */ Object.create(null);
           var runDraftItems = /* @__PURE__ */ Object.create(null);
@@ -15957,7 +16075,8 @@
           var unloading = false;
           var cursor = 0;
           var drawnFrom = win && win.document && typeof win.document.querySelector === "function" ? win.document.querySelector("meta[name='" + markers.DRAWN_FROM_NAME + "']") : null;
-          var targetMtime = drawnFrom ? drawnFrom.getAttribute("content") : null;
+          drawnFrom = drawnFrom ? drawnFrom.getAttribute("content") : null;
+          var targetMtime = drawnFrom && drawnFrom !== reloadedFrom(win) ? drawnFrom : null;
           var agentLiveness = null;
           var agentLivenessKey = null;
           var stampCarriable = null;
@@ -15991,28 +16110,46 @@
           }
           function raise(failure2) {
             lastFailure = failure2;
-            var code = failures.canonical(failure2.code);
-            if (code === "HELPER_UNREACHABLE") helperReachable = false;
-            if (code === "SYNC_ORIGIN_NOT_ALLOWED" || code === "SYNC_UNAUTHORIZED") {
-              onRecovered("HELPER_UNREACHABLE");
-              if (accessRefused === code) return failure2;
-              accessRefused = code;
-            }
             onFailure(failure2);
             return failure2;
           }
-          function markReachable() {
-            var was = helperReachable;
-            helperReachable = true;
-            lastFailure = null;
-            lastAnsweredAt = nowMs();
-            if (was !== true) onRecovered("HELPER_UNREACHABLE");
-            if (accessRefused) {
-              accessRefused = null;
-              onRecovered("SYNC_ORIGIN_NOT_ALLOWED");
-              onRecovered("SYNC_UNAUTHORIZED");
+          function raiseConnection(code, detail) {
+            var failure2 = failures.failure(code, detail);
+            lastFailure = failure2;
+            helperReachable = code === "HELPER_UNREACHABLE" ? false : helperReachable;
+            if (standing !== code) {
+              if (standing) onRecovered(standing);
+              standing = code;
+              onFailure(failure2);
             }
-            originDiagnosed = false;
+            recomputeStatus();
+            return failure2;
+          }
+          function endGap() {
+            if (gap && gap.timer) clearTimeout(gap.timer);
+            gap = null;
+          }
+          function markReachable() {
+            var wasSilent = !!(gap && gap.silent);
+            endGap();
+            lastAcceptedAt = nowMs();
+            helperReachable = true;
+            if (wasSilent) {
+              backoffIndex = 0;
+              if (retryTimer) {
+                clearTimeout(retryTimer);
+                retryTimer = null;
+                scheduleFlush(0);
+              }
+            }
+            if (!postsStuck()) {
+              lastFailure = null;
+              if (standing && standing !== "CSP_REFUSED") {
+                var ended = standing;
+                standing = null;
+                onRecovered(ended);
+              }
+            }
             recomputeStatus();
             return helperReachable;
           }
@@ -16215,12 +16352,12 @@
               draftsOnly[id] = (draftsOnly[id] === void 0 ? true : draftsOnly[id]) && isDraftEvent;
             });
             var waitUntil = null;
-            var waiting = /* @__PURE__ */ Object.create(null);
+            var waiting2 = /* @__PURE__ */ Object.create(null);
             Object.keys(draftsOnly).forEach(function(id) {
               if (!draftsOnly[id]) return;
               var due = draftDueAt(id);
               if (due > now) {
-                waiting[id] = true;
+                waiting2[id] = true;
                 if (waitUntil === null || due < waitUntil) waitUntil = due;
               }
             });
@@ -16228,14 +16365,14 @@
             if (pressDue > now) {
               events.forEach(function(event) {
                 var id = event[protocol.EVENT_FIELD.ITEM];
-                if (!id || waiting[id] || !isChoiceEvent(event)) return;
-                waiting[id] = true;
+                if (!id || waiting2[id] || !isChoiceEvent(event)) return;
+                waiting2[id] = true;
                 if (waitUntil === null || pressDue < waitUntil) waitUntil = pressDue;
               });
             }
             return {
               send: events.filter(function(event) {
-                return !waiting[event[protocol.EVENT_FIELD.ITEM]];
+                return !waiting2[event[protocol.EVENT_FIELD.ITEM]];
               }),
               waitUntil,
               draftsOnly
@@ -16256,35 +16393,49 @@
             if (protocol.route(routeName).mutating) out[protocol.HEADER.CONTENT_TYPE] = protocol.JSON_CONTENT_TYPE;
             return out;
           }
-          function request(routeName, init) {
+          function send(target, config, onStillWaiting) {
             if (!fetchImpl) return Promise.resolve({ ok: false, error: new Error("no fetch in this environment") });
             var controller = typeof AbortController === "function" ? new AbortController() : null;
             var timedOut = false;
-            var timer = null;
-            if (controller) {
-              timer = setTimeout(function() {
-                timedOut = true;
-                counters.timeouts += 1;
-                controller.abort();
-              }, REQUEST_TIMEOUT_MS);
+            var ask = { at: nowMs(), mark: null };
+            waiting.push(ask);
+            if (onStillWaiting) {
+              ask.mark = setTimeout(function() {
+                ask.mark = null;
+                onStillWaiting(ask.at);
+              }, OUTAGE_GRACE_MS);
             }
-            var config = Object.assign({}, init, { headers: headersFor(routeName) });
+            var limit = !controller ? null : setTimeout(function() {
+              timedOut = true;
+              counters.timeouts += 1;
+              controller.abort();
+            }, REQUEST_TIMEOUT_MS);
             if (controller) config.signal = controller.signal;
-            return fetchImpl(url(routeName, init && init.query), config).then(function(response) {
-              if (timer) clearTimeout(timer);
-              return response.json().catch(function() {
+            return new Promise(function(resolve) {
+              resolve(fetchImpl(target, config));
+            }).then(function(response) {
+              return response.json().catch(function(error) {
+                if (timedOut) throw error;
                 return null;
               }).then(function(body) {
                 return { ok: response.ok, status: response.status, body };
               });
             }).catch(function(error) {
-              if (timer) clearTimeout(timer);
               return { ok: false, error, timedOut };
+            }).then(function(result) {
+              if (ask.mark) clearTimeout(ask.mark);
+              if (limit) clearTimeout(limit);
+              waiting.splice(waiting.indexOf(ask), 1);
+              return result;
             });
+          }
+          function request(routeName, init, onStillWaiting) {
+            var config = Object.assign({}, init, { headers: headersFor(routeName) });
+            return send(url(routeName, init && init.query), config, onStillWaiting);
           }
           function flush(flushOptions) {
             var fo = flushOptions || {};
-            if (flushing) {
+            if (flushing && !fo.unload) {
               rerun = {
                 urgent: !!(fo.urgent || rerun && rerun.urgent),
                 force: !!(fo.force || rerun && rerun.force)
@@ -16294,7 +16445,10 @@
             if (cspRefused) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
             var held = !fo.force && typeof store.isHeld === "function" && store.isHeld(requireReview2());
             var leaving = !!fo.unload || unloading;
-            var queued = store.pendingEvents(requireReview2());
+            var queued = store.pendingEvents(requireReview2()).filter(function(event) {
+              return !sending[event.event_id];
+            });
+            if (flushing && !queued.length) return Promise.resolve({ sent: 0, remaining: pendingCount(), busy: true });
             if (held) {
               queued = queued.filter(function(event) {
                 return event[protocol.EVENT_FIELD.EVENT] === protocol.EVENT.REPLY_SEEN;
@@ -16318,6 +16472,9 @@
               return Promise.resolve({ sent: 0, remaining: events.length, oversize: true });
             }
             flushing = true;
+            events.forEach(function(event) {
+              sending[event.event_id] = true;
+            });
             state = STATE2.IN_FLIGHT;
             counters.posts += 1;
             if (events.some(isChoiceEvent)) pressHold.firstAt = null;
@@ -16330,8 +16487,13 @@
             });
             var init = { method: "POST", body };
             if (leaving) init.keepalive = true;
-            var posted = request("events.append", init).then(function(result) {
+            var firstUntaken = postFailingSince === null;
+            if (firstUntaken) postFailingSince = now;
+            var posted = request("events.append", init, noteStillWaiting).then(function(result) {
               flushing = false;
+              events.forEach(function(event) {
+                delete sending[event.event_id];
+              });
               if (result.ok) {
                 var accepted = result.body && result.body.accepted || [];
                 var refusedIds = refuseRunEvents(events, result.body && result.body.rejected || [], accepted);
@@ -16356,6 +16518,7 @@
                 }
                 deliveredOnce = true;
                 counters.acknowledged += accepted.length;
+                postFailingSince = null;
                 markReachable();
                 backoffIndex = 0;
                 state = STATE2.IDLE;
@@ -16378,17 +16541,17 @@
               restoreFloor(floorBefore);
               rerun = null;
               if (abortedByTeardown(result)) {
+                if (firstUntaken) postFailingSince = null;
                 state = STATE2.IDLE;
                 recomputeStatus();
                 return { sent: 0, remaining: pendingCount(), aborted: true };
               }
               counters.postsFailed += 1;
               state = STATE2.RETRYING;
-              raise(classify(result.error, { status: result.status, detail: describe2(result) }));
-              if (result.status === void 0) diagnoseUnreachable();
+              noteFailedRequest(result, now);
               recomputeStatus();
               if (!leaving) scheduleRetry();
-              return { sent: 0, remaining: pendingCount(), failed: true };
+              return { sent: 0, remaining: pendingCount(), failed: true, timedOut: result.timedOut === true };
             });
             flushInFlight = posted;
             return posted;
@@ -16415,7 +16578,8 @@
               debounceTimer = null;
             }
             var settled = flushing && flushInFlight ? flushInFlight : Promise.resolve(null);
-            return settled.then(function() {
+            return settled.then(function(last) {
+              if (last && last.timedOut) return last;
               return flush({ force: true });
             }).then(function(result) {
               var r = result || {};
@@ -16431,7 +16595,7 @@
             return !!error && error.name === "AbortError";
           }
           function describe2(result) {
-            if (result.timedOut) return "the helper accepted the connection and did not answer within " + REQUEST_TIMEOUT_MS + "ms";
+            if (result.timedOut) return "the helper accepted the connection and did not answer within " + (result.waitedMs || REQUEST_TIMEOUT_MS) + "ms";
             if (result.error) return result.error.message || String(result.error);
             if (result.body && result.body.error) return result.body.error.message || result.body.error.code;
             return result.status ? "HTTP " + result.status : null;
@@ -16469,43 +16633,58 @@
               flush();
             }, wait);
           }
+          var owedRecords = null;
           function readRecords() {
-            var pagePath = win && win.location && typeof win.location.pathname === "string" ? win.location.pathname : doc && doc.location && typeof doc.location.pathname === "string" ? doc.location.pathname : null;
+            if (owedRecords) return owedRecords.promise;
+            var pagePath = pagePathNow();
             if (!pagePath) return Promise.resolve({ records: [], others: [] });
-            return request("records.read", { method: "GET", query: { review: requireReview2(), page_path: pagePath } }).then(
+            var owed = { promise: null, resolve: null, pagePath, asking: false, tries: 0, dueAt: 0 };
+            owed.promise = new Promise(function(resolve) {
+              owed.resolve = resolve;
+            });
+            owedRecords = owed;
+            askOwedRecords();
+            return owed.promise;
+          }
+          function askOwedRecords() {
+            var owed = owedRecords;
+            if (!owed || owed.asking || nowMs() < owed.dueAt) return;
+            owed.asking = true;
+            request("records.read", { method: "GET", query: { review: requireReview2(), page_path: owed.pagePath } }).then(
               function(result) {
-                var body = result && result.ok && result.body ? result.body : {};
+                owed.asking = false;
+                var body = result.ok ? result.body : null;
+                if (!body || !Array.isArray(body.records)) {
+                  owed.dueAt = nowMs() + BACKOFF_MS[Math.min(owed.tries, BACKOFF_MS.length - 1)];
+                  owed.tries += 1;
+                  return;
+                }
+                owedRecords = null;
                 counters.recordsRead += 1;
-                return {
-                  records: Array.isArray(body.records) ? body.records : [],
-                  others: Array.isArray(body.others) ? body.others : []
-                };
-              },
-              function() {
-                return { records: [], others: [] };
+                owed.resolve({ records: body.records, others: Array.isArray(body.others) ? body.others : [] });
               }
             );
           }
+          function pagePathNow() {
+            return win && win.location && typeof win.location.pathname === "string" ? win.location.pathname : doc && doc.location && typeof doc.location.pathname === "string" ? doc.location.pathname : null;
+          }
           function poll() {
             counters.polls += 1;
+            var askedAt = nowMs();
             var query = { review: requireReview2(), since: cursor };
-            var pagePath = win && win.location && typeof win.location.pathname === "string" ? win.location.pathname : doc && doc.location && typeof doc.location.pathname === "string" ? doc.location.pathname : null;
+            var pagePath = pagePathNow();
             if (pagePath) query.page_path = pagePath;
-            return request("replies.poll", { method: "GET", query }).then(
+            return request("replies.poll", { method: "GET", query }, noteStillWaiting).then(
               function(result) {
                 if (!result.ok) {
                   if (abortedByTeardown(result)) return { events: [] };
-                  raise(classify(result.error, { status: result.status, detail: describe2(result) }));
-                  if (result.status === void 0) {
-                    return diagnoseUnreachable().then(function() {
-                      recomputeStatus();
-                      return { events: [] };
-                    });
-                  }
-                  recomputeStatus();
-                  return { events: [] };
+                  return noteFailedRequest(result, askedAt).then(function() {
+                    recomputeStatus();
+                    return { events: [] };
+                  });
                 }
                 markReachable();
+                askOwedRecords();
                 var events = result.body && result.body.events || [];
                 if (typeof (result.body && result.body.seq) === "number") cursor = result.body.seq;
                 noteTargetMtime(result.body && result.body.target_mtime);
@@ -16598,6 +16777,7 @@
                   } catch (error) {
                   }
                 }
+                noteReloadedFrom(win, drawnFrom);
                 win.location.reload();
               }
             }, reloadNoticeMs);
@@ -16628,7 +16808,7 @@
             return schedulePoll();
           }
           function pollNow() {
-            if (!started || pollInFlight) return null;
+            if (!started || pollInFlight || attention === ATTENTION.HIDDEN) return null;
             if (lastPollAt && nowMs() - lastPollAt < POLL_INTERVAL_MS) return null;
             if (pollTimer) clearTimeout(pollTimer);
             pollTimer = null;
@@ -16647,6 +16827,7 @@
               return;
             }
             var wake = next === ATTENTION.FOCUSED || was === ATTENTION.HIDDEN;
+            if (was === ATTENTION.HIDDEN && waiting.length) openGap(nowMs());
             if (wake) pollNow();
             if (!pollInFlight) schedulePoll();
             if (next === ATTENTION.FOCUSED && heartbeatTimer && toldQuiet) {
@@ -16661,6 +16842,7 @@
             }
           }
           function goHidden() {
+            if (!standing) endGap();
             if (pollTimer) clearTimeout(pollTimer);
             pollTimer = null;
             if (livenessTimer) clearTimeout(livenessTimer);
@@ -16669,50 +16851,120 @@
           function onReturnEvent() {
             if (attention !== ATTENTION.FOCUSED) onAttention(null);
           }
-          function classify(error, hints) {
-            var h = hints || {};
-            var answered = h.healthAnswered;
-            if (answered === void 0 && originDiagnosed) answered = true;
-            var code = decideFailureCode({ cspRefused, status: h.status, healthAnswered: answered });
-            if (code === "SYNC_ORIGIN_NOT_ALLOWED") return failures.failure(code, originRemedy());
-            return failures.failure(code, h.detail || error && error.message || null);
+          function pageHref() {
+            var where = win && win.location || doc && doc.location || null;
+            return where && where.href ? String(where.href) : "this page";
           }
-          var originDiagnosed = false;
-          var accessRefused = null;
           function pageOrigin() {
-            if (win && win.location && win.location.origin) return String(win.location.origin);
-            if (doc && doc.location && doc.location.origin) return String(doc.location.origin);
-            return "this page's origin";
+            var where = win && win.location || doc && doc.location || null;
+            return where && where.origin ? String(where.origin) : "this page's origin";
           }
-          function originRemedy() {
-            var href = win && win.location && win.location.href ? String(win.location.href) : doc && doc.location && doc.location.href ? String(doc.location.href) : "this page";
-            return "My lahe review page " + href + " says its address is not registered. Register the origin " + pageOrigin() + " for review " + (review || "(unknown)") + ", then tell me to reload.";
-          }
-          function probeHealth() {
-            if (!fetchImpl) return Promise.resolve(null);
-            return fetchImpl(helperOrigin + protocol.route("health").path, { method: "GET" }).then(function(response) {
-              return !!(response && response.ok);
-            }).catch(function() {
-              return false;
-            });
-          }
-          function diagnoseUnreachable() {
-            if (cspRefused) return Promise.resolve(null);
-            if (lastAnsweredAt && nowMs() - lastAnsweredAt < RESTART_GRACE_MS) {
-              return Promise.resolve(null);
+          function connectionDetail(code, said2) {
+            var id = review || "(unknown)";
+            if (code === "SYNC_ORIGIN_NOT_ALLOWED") {
+              return "My Lahe review page " + pageHref() + " says its address is not registered. Register the origin " + pageOrigin() + " for review " + id + ", then tell me to reload.";
             }
-            return probeHealth().then(function(healthAnswered) {
-              if (cspRefused) return null;
-              if (healthAnswered !== true) {
-                if (!originDiagnosed) return null;
-                originDiagnosed = false;
-                accessRefused = null;
-                onRecovered("SYNC_ORIGIN_NOT_ALLOWED");
-                return raise(failures.failure("HELPER_UNREACHABLE", "health stopped answering after an origin refusal"));
-              }
-              originDiagnosed = true;
-              return raise(failures.failure("SYNC_ORIGIN_NOT_ALLOWED", originRemedy()));
+            if (code === "SYNC_UNAUTHORIZED") {
+              return "My Lahe review page " + pageHref() + " is refused by Lahe at " + helperOrigin + ": the token on this copy of the page is not the one for review " + id + ". Run lahe review on the document again, then tell me to reload.";
+            }
+            if (code === "CSP_REFUSED") {
+              return "My Lahe review page " + pageHref() + " cannot reach Lahe, because the page's content security policy blocks it. Add " + helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + id + ".";
+            }
+            return "No answer from " + helperOrigin + " for review " + id + (said2 ? ": " + said2 : "") + ".";
+          }
+          function postsStuck() {
+            if (postFailingSince === null || nowMs() - postFailingSince < OUTAGE_GRACE_MS) return false;
+            if (readOnly || pendingCount() === 0) return false;
+            return !(store && typeof store.isHeld === "function" && store.isHeld(requireReview2()));
+          }
+          var healthAsk = null;
+          var NO_ANSWER = { answered: false, addressKnown: void 0 };
+          function askHealth() {
+            if (healthAsk) return healthAsk;
+            healthAsk = send(url("health", { review: requireReview2() }), { method: "GET" }).then(function(result) {
+              healthAsk = null;
+              if (!result.ok || !result.body) return NO_ANSWER;
+              var said2 = result.body[protocol.HEALTH_FIELD.ADDRESS_KNOWN];
+              return { answered: true, addressKnown: typeof said2 === "boolean" ? said2 : void 0 };
             });
+            return healthAsk;
+          }
+          function armGapTimer(at) {
+            if (gap.timer) clearTimeout(gap.timer);
+            gap.timer = setTimeout(checkGap, Math.max(0, at - nowMs()));
+          }
+          function checkGap() {
+            if (!gap || cspRefused || standing === "HELPER_UNREACHABLE") return;
+            gap.timer = null;
+            var now = nowMs();
+            var oldest = waiting.length ? waiting[0].at : null;
+            var due = Math.max(gap.since + OUTAGE_GRACE_MS, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
+            if (now < due) {
+              armGapTimer(due);
+              return;
+            }
+            if (oldest !== null) {
+              noAnswerSince(oldest);
+              return;
+            }
+            askHealth().then(function(health) {
+              if (!gap || cspRefused) return;
+              if (gap.timer) clearTimeout(gap.timer);
+              gap.timer = null;
+              if (health.answered && health.addressKnown !== false) pollNow();
+              else judgeGap(health);
+            });
+            armGapTimer(now + SLOW_ANSWER_MS);
+          }
+          function noAnswerSince(askedAt) {
+            gap.last = { timedOut: true, waitedMs: Math.round((nowMs() - askedAt) / 1e3) * 1e3 };
+            judgeGap(NO_ANSWER);
+          }
+          function openGap(askedAt) {
+            if (gap) return;
+            gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { timedOut: true }, wasUp: false, silent: false, unknownSince: null };
+            armGapTimer(gap.since + OUTAGE_GRACE_MS);
+          }
+          function noteStillWaiting(askedAt) {
+            if (cspRefused || unloading || attention === ATTENTION.HIDDEN) return;
+            openGap(askedAt);
+            if (postsStuck()) noAnswerSince(askedAt);
+            else checkGap();
+          }
+          function noteFailedRequest(result, askedAt) {
+            if (cspRefused || unloading) return Promise.resolve(null);
+            if (result.status === 401 || result.status === 403) {
+              var code = decideFailureCode({ status: result.status });
+              return Promise.resolve(raiseConnection(code, connectionDetail(code)));
+            }
+            openGap(askedAt);
+            gap.last = result;
+            return askHealth().then(function(health) {
+              return gap && !cspRefused ? judgeGap(health) : null;
+            });
+          }
+          function judgeGap(health) {
+            var now = nowMs();
+            if (!health.answered) {
+              gap.silent = true;
+              if (gap.wasUp && standing && standing !== "HELPER_UNREACHABLE") {
+                gap.since = waiting.length ? Math.max(waiting[0].at, lastAcceptedAt) : now;
+                armGapTimer(gap.since + OUTAGE_GRACE_MS);
+              }
+            }
+            var failedAtOnce = !gap.last.timedOut && gap.last.status === void 0;
+            var turnedAway = health.answered && gap.wasUp && failedAtOnce;
+            var justBack = health.answered && !gap.wasUp && failedAtOnce;
+            gap.wasUp = health.answered;
+            if (health.addressKnown === false) {
+              if (gap.unknownSince === null) gap.unknownSince = now;
+              if (now - gap.unknownSince < ADDRESS_CONFIRM_MS) return null;
+            } else {
+              gap.unknownSince = null;
+              if (justBack || now - gap.since < OUTAGE_GRACE_MS && !postsStuck()) return null;
+            }
+            var code = decideFailureCode({ addressKnown: health.addressKnown, turnedAway });
+            return raiseConnection(code, connectionDetail(code, describe2(gap.last)));
           }
           function onPolicyViolation(event) {
             var directive = String(event.effectiveDirective || event.violatedDirective || "");
@@ -16721,11 +16973,9 @@
             if (blocked && helperOrigin && blocked.indexOf(helperOrigin) !== 0) return;
             cspRefused = true;
             state = STATE2.REFUSED;
+            endGap();
             if (helperReachable === false) helperReachable = null;
-            if (lastFailure && failures.canonical(lastFailure.code) === "HELPER_UNREACHABLE") lastFailure = null;
-            onRecovered("HELPER_UNREACHABLE");
-            raise(failures.failure("CSP_REFUSED", "connect-src blocked " + (blocked || helperOrigin)));
-            recomputeStatus();
+            raiseConnection("CSP_REFUSED", connectionDetail("CSP_REFUSED"));
           }
           function loadPersistedSecret() {
             if (store && typeof store.sessionSecretFor === "function") {
@@ -16735,6 +16985,7 @@
           }
           var claimSeq = 0;
           var appliedClaimSeq = 0;
+          var claimNonce = record.randomId("claim");
           function rememberSecret(secret, seq) {
             if (typeof seq === "number") {
               if (seq < appliedClaimSeq) return sessionSecret;
@@ -16806,6 +17057,7 @@
             var seq = claimSeq;
             var quiet = attention !== ATTENTION.FOCUSED && quietHeartbeatMs !== null;
             body.quiet = quiet;
+            body.claim_nonce = claimNonce;
             return request("window.claim", { method: "POST", body: JSON.stringify(body) }).then(parseClaim).then(function(parsed) {
               parsed.seq = seq;
               if (parsed.granted || parsed.refused) {
@@ -16834,16 +17086,14 @@
             var code = body.error && body.error.code;
             var refused = body.granted === false || code === "PROTO_SECOND_WINDOW";
             if (refused) {
-              if (helperReachable !== true) {
-                helperReachable = true;
-                onRecovered("HELPER_UNREACHABLE");
+              endGap();
+              lastAcceptedAt = nowMs();
+              helperReachable = true;
+              if (standing && standing !== "CSP_REFUSED") {
+                var ended = standing;
+                standing = null;
+                onRecovered(ended);
               }
-              if (accessRefused) {
-                accessRefused = null;
-                onRecovered("SYNC_ORIGIN_NOT_ALLOWED");
-                onRecovered("SYNC_UNAUTHORIZED");
-              }
-              originDiagnosed = false;
             }
             return {
               granted: false,
@@ -16886,15 +17136,8 @@
           }
           var contractRefused = null;
           function checkHelperContract() {
-            if (!fetchImpl) return Promise.resolve(false);
-            return Promise.resolve().then(function() {
-              return fetchImpl(helperOrigin + protocol.route("health").path, { method: "GET" });
-            }).then(function(response) {
-              if (!response || !response.ok || typeof response.json !== "function") return null;
-              return response.json();
-            }).catch(function() {
-              return null;
-            }).then(function(health) {
+            return send(helperOrigin + protocol.route("health").path, { method: "GET" }).then(function(result) {
+              var health = result.ok ? result.body : null;
               if (!health || !Number.isInteger(health.service_contract)) return false;
               if (protocol.helperContractVerdict(health) !== protocol.CONTRACT_VERDICT.OLDER) return false;
               refuseOlderHelper(health.service_contract);
@@ -16957,6 +17200,9 @@
           function endReview() {
             return drainOutbox().then(function(drained) {
               var unsent = drained && drained.remaining || 0;
+              if (drained && drained.timedOut) {
+                return { ok: false, endedAt: null, outstandingKept: null, unsent, reason: describe2(drained) };
+              }
               return request("review.end", { method: "POST", body: JSON.stringify({ review: requireReview2() }) }).then(
                 function(result) {
                   if (result.ok) {
@@ -17029,7 +17275,17 @@
             }, CLAIM_RETRY_MS);
             return claimRetryTimer;
           }
+          var beatInFlight = null;
           function postHeartbeat() {
+            if (beatInFlight) return beatInFlight;
+            var done = function() {
+              beatInFlight = null;
+            };
+            beatInFlight = beat();
+            beatInFlight.then(done, done);
+            return beatInFlight;
+          }
+          function beat() {
             return claimRequest({
               review: requireReview2(),
               window_id: store.windowId,
@@ -17083,8 +17339,12 @@
             if (livenessTimer) clearTimeout(livenessTimer);
             livenessTimer = null;
           }
+          var livenessInFlight = false;
           function pollLiveness() {
+            if (livenessInFlight) return;
+            livenessInFlight = true;
             claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: false }).then(function(parsed) {
+              livenessInFlight = false;
               if (parsed.granted) becomeHolder(parsed);
             });
           }
@@ -17120,6 +17380,11 @@
             firstPollTimer = null;
             if (reloadTimer) clearTimeout(reloadTimer);
             reloadTimer = null;
+            endGap();
+            waiting.forEach(function(ask) {
+              if (ask.mark) clearTimeout(ask.mark);
+              ask.mark = null;
+            });
             stopHeartbeat();
             stopLiveness();
             debounceTimer = null;
@@ -17211,7 +17476,6 @@
             agentLiveness: function() {
               return agentLiveness;
             },
-            classify,
             repliesSeen: function() {
               return repliesSeen.slice();
             },
@@ -17225,6 +17489,7 @@
           STATE: STATE2,
           BACKOFF_MS,
           REQUEST_TIMEOUT_MS,
+          OUTAGE_GRACE_MS,
           POLL_INTERVAL_MS,
           RETURN_EVENTS,
           VISIBLE_POLL_INTERVAL_MS,
@@ -27459,7 +27724,7 @@
             });
             historyPatched = null;
           }
-          function watchForCspRefusal(onRefusal, watchOptions) {
+          function watchForCspRefusal(watchOptions) {
             var o = watchOptions || {};
             var helperOrigin = o.helperOrigin || null;
             var handler = function(event) {
@@ -27468,7 +27733,6 @@
               var blocked = String(event && event.blockedURI || "");
               if (blocked && helperOrigin && blocked.indexOf(helperOrigin) !== 0) return;
               counters.cspRefusals += 1;
-              (onRefusal || noop)(cspFailure("connect-src blocked " + (blocked || helperOrigin || "the helper")));
             };
             registry.on(doc, "securitypolicyviolation", handler, false, listeners.GROUP.NETWORK);
             return { watching: true, handler };
@@ -27514,9 +27778,6 @@
           };
           return api;
         }
-        function cspFailure(detail) {
-          return failures.failure("CSP_REFUSED", detail || null);
-        }
         return {
           REMOUNT_TRIGGERS,
           MORPH_EVENTS,
@@ -27525,7 +27786,6 @@
           CLEARED_GROUPS,
           OVERLAY_ROOT_ID: markers.OVERLAY_ROOT_ID,
           install,
-          cspFailure,
           replayReason: replay.REASON.REMOUNT
         };
       });
@@ -27574,7 +27834,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+378d8f997ff1";
+        var VERSION = "0.4.0+3c3c73c409ea";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -28017,7 +28277,7 @@
               return sync.takeover().then(function(result) {
                 if (result && result.ok) return result;
                 var reason = result && result.reason || claimed && claimed.acquired === false && claimed.reason || "The review is still open in another window.";
-                if (readOnlyActive) rail.showRefusal({ reason });
+                if (readOnlyActive) rail.showRefusal({ reason, tried: true });
                 else rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
                 return result;
               });
@@ -28635,9 +28895,7 @@
             onRemount: opts.onRemount || null
           });
           injector.start();
-          injector.watchForCspRefusal(function(failure2) {
-            rail.failures.add(failure2);
-          }, { helperOrigin: config.helper });
+          injector.watchForCspRefusal({ helperOrigin: config.helper });
           if (opts.startSync !== false) {
             var started = sync.start();
             if (started && typeof started.then === "function" && typeof editing.recoverWithdrawn === "function") {
@@ -29822,13 +30080,320 @@
     modeFor: () => modeFor,
     structureOf: () => structureOf
   });
+
+  // src/contract/record.ts
+  var record_exports = {};
+  __export(record_exports, {
+    CLOSED_BY_REVIEWER: () => CLOSED_BY_REVIEWER,
+    FIELD: () => FIELD,
+    FILE_ORIGIN: () => FILE_ORIGIN,
+    KIND: () => KIND,
+    KINDS: () => KINDS,
+    PLACEMENT: () => PLACEMENT,
+    PLACEMENTS: () => PLACEMENTS,
+    REPLY_STAMP_MAX: () => REPLY_STAMP_MAX,
+    REPLY_STATUS: () => REPLY_STATUS,
+    REPLY_STATUSES: () => REPLY_STATUSES,
+    RUN_FIELDS: () => RUN_FIELDS,
+    STATE: () => STATE,
+    STATES: () => STATES,
+    SUBJECT_SRC_REF: () => SUBJECT_SRC_REF,
+    TOOL_ROUND: () => TOOL_ROUND,
+    emptyContext: () => emptyContext,
+    emptyRegion: () => emptyRegion,
+    emptySlideContext: () => emptySlideContext,
+    hasRunFields: () => hasRunFields,
+    isChoice: () => isChoice,
+    isHandEdit: () => isHandEdit,
+    isItemState: () => isItemState,
+    isKind: () => isKind,
+    isPlacement: () => isPlacement,
+    isRevert: () => isRevert,
+    isRunRecord: () => isRunRecord,
+    isToolRoundName: () => isToolRoundName
+  });
+
+  // src/contract/json-object.ts
+  function isJsonObject(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+
+  // src/contract/run-limits.ts
+  var run_limits_exports = {};
+  __export(run_limits_exports, {
+    NEW_BLOCKS_MAX: () => NEW_BLOCKS_MAX,
+    NEW_BLOCKS_MAX_BYTES: () => NEW_BLOCKS_MAX_BYTES,
+    RUN_HISTORY_KEEP: () => RUN_HISTORY_KEEP,
+    RUN_RECORD_MAX_BYTES: () => RUN_RECORD_MAX_BYTES
+  });
+  var NEW_BLOCKS_MAX = 400;
+  var NEW_BLOCKS_MAX_BYTES = 2e5;
+  var RUN_RECORD_MAX_BYTES = 4194304;
+  var RUN_HISTORY_KEEP = 3;
+
+  // src/contract/safe-id.ts
+  var SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+  function isSafeId(value) {
+    return typeof value === "string" && SAFE_ID.test(value);
+  }
+
+  // src/contract/replies.ts
+  var REPLY_FIELD = {
+    ITEM: "item",
+    REV: "rev",
+    STATUS: "status",
+    AGENT: "agent",
+    REASON: "reason",
+    TEXT: "text",
+    FILES: "files",
+    NEEDS_SEE: "user_needs_to_see_reply",
+    PROOFREAD: "proofread",
+    SUGGESTIONS: "suggestions"
+  };
+  var REPLY_STATUS = { HANDLED: "handled", NOT_HANDLED: "not_handled", QUESTION: "question" };
+  var REPLY_STATUSES = Object.values(REPLY_STATUS);
+  var SUGGESTIONS_MAX = NEW_BLOCKS_MAX;
+  var SUGGESTION_TEXT_MAX = NEW_BLOCKS_MAX_BYTES;
+  var REQUIRED = {
+    handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS],
+    not_handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.REASON],
+    question: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.TEXT]
+  };
+  function malformed(reason) {
+    return { ok: false, code: "REPLY_LINE_MALFORMED", reason };
+  }
+  function isReplyStatus(value) {
+    return typeof value === "string" && REPLY_STATUSES.some((status) => status === value);
+  }
+  function nonBlankText(value) {
+    return typeof value === "string" && value.trim() !== "" ? value : null;
+  }
+  function parseSuggestions(list) {
+    if (!Array.isArray(list)) return { ok: false, reason: "suggestions must be a list" };
+    if (list.length > SUGGESTIONS_MAX) {
+      return { ok: false, reason: "suggestions holds " + String(list.length) + " fixes, more than " + String(SUGGESTIONS_MAX) };
+    }
+    const suggestions = [];
+    for (const [index, entry] of list.entries()) {
+      const candidate = entry;
+      const label = "suggestion " + String(index);
+      if (!isJsonObject(candidate)) return { ok: false, reason: label + " must be an object" };
+      const { block, from, to } = candidate;
+      if (typeof block !== "number" || !Number.isInteger(block) || block < 0) {
+        return { ok: false, reason: label + " block must be a whole number from 0" };
+      }
+      if (typeof from !== "string" || from === "") return { ok: false, reason: label + " from must be a non-empty string" };
+      if (typeof to !== "string") return { ok: false, reason: label + " to must be a string" };
+      if (from.length > SUGGESTION_TEXT_MAX || to.length > SUGGESTION_TEXT_MAX) {
+        return { ok: false, reason: label + " from or to is over " + String(SUGGESTION_TEXT_MAX) + " characters" };
+      }
+      suggestions.push({ block, from, to });
+    }
+    return { ok: true, suggestions };
+  }
+  function parseReplyLine(line, options) {
+    let parsed;
+    try {
+      parsed = JSON.parse(line);
+    } catch (error) {
+      return malformed("not JSON: " + (error instanceof Error ? error.message : String(error)));
+    }
+    if (!isJsonObject(parsed)) return malformed("a reply line must be a JSON object");
+    const status = parsed[REPLY_FIELD.STATUS];
+    if (!isReplyStatus(status)) {
+      return malformed("status must be one of " + REPLY_STATUSES.join(", ") + ", got " + JSON.stringify(status));
+    }
+    const item = nonBlankText(parsed[REPLY_FIELD.ITEM]);
+    const givenRev = parsed[REPLY_FIELD.REV];
+    const rev = typeof givenRev === "number" ? givenRev : null;
+    const givenReason = parsed[REPLY_FIELD.REASON];
+    const givenText = parsed[REPLY_FIELD.TEXT];
+    const reason = nonBlankText(givenReason);
+    const text = nonBlankText(givenText);
+    const found = { item, rev, status, reason, text };
+    const missing = REQUIRED[status].filter((field) => found[field] === null);
+    const incomplete = () => malformed("status " + status + " needs " + REQUIRED[status].join(", ") + "; missing or wrong type: " + missing.join(", "));
+    if (missing.length > 0 || item === null || rev === null) return incomplete();
+    const marksProofread = parsed[REPLY_FIELD.PROOFREAD] !== void 0 || parsed[REPLY_FIELD.SUGGESTIONS] !== void 0;
+    let proofread = null;
+    if (marksProofread) {
+      if (status !== REPLY_STATUS.QUESTION) return malformed("proofread and suggestions belong on a question reply only");
+      if (parsed[REPLY_FIELD.PROOFREAD] !== true) return malformed("proofread must be true when suggestions are given");
+      const given = parsed[REPLY_FIELD.SUGGESTIONS];
+      const checked = parseSuggestions(given === void 0 ? [] : given);
+      if (!checked.ok) return malformed(checked.reason);
+      proofread = checked.suggestions;
+    }
+    const lineAgent = parsed[REPLY_FIELD.AGENT];
+    const filenameAgent = options?.filenameAgent;
+    const agent = typeof lineAgent === "string" && lineAgent !== "" ? lineAgent : filenameAgent === void 0 || filenameAgent === "" ? null : filenameAgent;
+    const files = parsed[REPLY_FIELD.FILES];
+    const common = {
+      item,
+      rev,
+      status,
+      agent,
+      reason: typeof givenReason === "string" ? givenReason : null,
+      text: typeof givenText === "string" ? givenText : null,
+      files: Array.isArray(files) ? files.slice() : [],
+      user_needs_to_see_reply: parsed[REPLY_FIELD.NEEDS_SEE] === true
+    };
+    switch (status) {
+      case "handled":
+        return { ok: true, reply: { ...common, status: "handled" }, reason: null };
+      case "not_handled":
+        return reason === null ? incomplete() : { ok: true, reply: { ...common, status: "not_handled", reason }, reason: null };
+      case "question":
+        if (text === null) return incomplete();
+        return {
+          ok: true,
+          reply: proofread === null ? { ...common, status: "question", text } : { ...common, status: "question", text, proofread: true, suggestions: proofread },
+          reason: null
+        };
+    }
+  }
+  var REPLY_FILE = {
+    SINGLE: "replies.jsonl",
+    PATTERN: new RegExp("^replies(?:-(" + SAFE_ID.source.slice(1, -1) + "))?\\.jsonl$"),
+    prefix: "replies-",
+    suffix: ".jsonl"
+  };
+  function agentFromFilename(filename) {
+    const match = typeof filename === "string" ? REPLY_FILE.PATTERN.exec(filename) : null;
+    if (match === null) {
+      return { ok: false, agent: null, reason: "reply file name is not replies.jsonl or replies-<agent>.jsonl" };
+    }
+    const agent = match[1];
+    return { ok: true, agent: isSafeId(agent) ? agent : null, reason: null };
+  }
+  var REPLY_POLL = { INTERVAL_MS: 5e3 };
+  function nextReadOffset(recordedOffset, fileSize) {
+    const size = fileSize;
+    if (typeof size !== "number" || !Number.isFinite(size) || size < 0) throw new Error("nextReadOffset: fileSize must be a number");
+    const offset = typeof recordedOffset === "number" && recordedOffset > 0 ? recordedOffset : 0;
+    return size < offset ? { offset: 0, refold: true } : { offset, refold: false };
+  }
+  function splitCompleteLines(chunk) {
+    const lines = chunk.split("\n");
+    const remainder = lines.pop() ?? "";
+    return { lines, remainder };
+  }
+
+  // src/contract/record.ts
+  var FIELD = {
+    ID: "id",
+    REV: "rev",
+    KIND: "kind",
+    STATE: "state",
+    NOTE: "note",
+    CHANGE: "change",
+    BEFORE: "before",
+    AFTER: "after",
+    BEFORE_HTML: "before_html",
+    AFTER_HTML: "after_html",
+    AFTER_HISTORY: "after_history",
+    REGION: "region",
+    CONTEXT: "context",
+    PAGE_ORIGIN: "page_origin",
+    PAGE_PATH: "page_path",
+    PAGE_TITLE: "page_title",
+    PAGE_SEQ: "page_seq",
+    SOURCE_HINT: "source_hint",
+    REVERTS: "reverts",
+    REPLY: "reply",
+    HANDLED_NOT_ON_PAGE: "handled_not_on_page",
+    CLOSED_BY: "closed_by",
+    CLOSED_AT: "closed_at",
+    RECEIVED_AT: "received_at",
+    REPLY_SEEN: "reply_seen",
+    THREAD: "thread",
+    NEW_BLOCKS: "new_blocks",
+    ANCHOR_AFTER_HTML: "anchor_after_html",
+    ANCHOR_TAG_AFTER: "anchor_tag_after",
+    PLACEMENT: "placement",
+    REMOVE_BLOCKS: "remove_blocks",
+    CHOICE: "choice",
+    CREATED_AT: "created_at",
+    UPDATED_AT: "updated_at"
+  };
+  var KIND = {
+    COMMENT: "comment",
+    EDIT: "edit",
+    DELETE: "delete",
+    FORMAT_ONLY: "format_only",
+    NOTE: "note",
+    CHOICE: "choice"
+  };
+  var KINDS = Object.values(KIND);
+  var STATE = { DRAFT: "draft", READY: "ready", HANDLED: "handled", NOT_HANDLED: "not_handled" };
+  var STATES = Object.values(STATE);
+  var FILE_ORIGIN = "file";
+  var CLOSED_BY_REVIEWER = "reviewer";
+  var SUBJECT_SRC_REF = "lahe:subject.src";
+  var REPLY_STAMP_MAX = 64;
+  var TOOL_ROUND = { PAGE_CHECK_STAMP: "page_check_stamp" };
+  var PLACEMENT = { AFTER_ANCHOR: "after_anchor", START_OF_CONTAINER: "start_of_container" };
+  var PLACEMENTS = [
+    PLACEMENT.AFTER_ANCHOR,
+    PLACEMENT.START_OF_CONTAINER
+  ];
+  var RUN_FIELDS = [
+    FIELD.NEW_BLOCKS,
+    FIELD.ANCHOR_AFTER_HTML,
+    FIELD.ANCHOR_TAG_AFTER,
+    FIELD.PLACEMENT,
+    FIELD.REMOVE_BLOCKS
+  ];
+  var TOOL_ROUND_NAMES = Object.values(TOOL_ROUND);
+  var HAND_EDIT_KINDS = [KIND.EDIT, KIND.DELETE, KIND.FORMAT_ONLY];
+  function isKind(value) {
+    return KINDS.some((kind) => kind === value);
+  }
+  function isItemState(value) {
+    return STATES.some((state) => state === value);
+  }
+  function isToolRoundName(value) {
+    return TOOL_ROUND_NAMES.some((name) => name === value);
+  }
+  function isPlacement(value) {
+    return PLACEMENTS.some((placement) => placement === value);
+  }
+  function emptyRegion() {
+    return { ref: null, label: null, lost: null, accepted_page_texts: [], check_reopen: null };
+  }
+  function emptyContext() {
+    return { quote: null, prefix: null, suffix: null, heading: null, element: null, subject: null };
+  }
+  function emptySlideContext() {
+    return { index: null, total: null, uncounted: false, id: null, heading: null, text: null };
+  }
+  function isHandEdit(item) {
+    return item !== null && item !== void 0 && HAND_EDIT_KINDS.some((kind) => kind === item.kind);
+  }
+  function isChoice(item) {
+    return item?.kind === KIND.CHOICE;
+  }
+  function isRevert(item) {
+    return typeof item?.reverts === "string" && item.reverts !== "";
+  }
+  function isRunRecord(item) {
+    return Array.isArray(item?.new_blocks) && item.new_blocks.length > 0;
+  }
+  function hasRunFields(item) {
+    if (!isJsonObject(item)) return false;
+    return RUN_FIELDS.some((field) => {
+      const value = item[field];
+      return value !== void 0 && value !== null && !(Array.isArray(value) && value.length === 0);
+    });
+  }
+
+  // src/domain/comparison.ts
   var COMPARISON_MODE = {
     TEXT: "text",
     STRUCTURE: "structure"
   };
-  var FORMAT_ONLY_KIND = "format_only";
   function modeFor(kind) {
-    return kind === FORMAT_ONLY_KIND ? COMPARISON_MODE.STRUCTURE : COMPARISON_MODE.TEXT;
+    return kind === KIND.FORMAT_ONLY ? COMPARISON_MODE.STRUCTURE : COMPARISON_MODE.TEXT;
   }
   function structureOf(html) {
     const parts = [];
@@ -30084,13 +30649,8 @@
     }
     return items === "" ? refuse("a list block with no words") : { html: items };
   }
-  function asBlockWords(value) {
-    if (typeof value !== "string") throw new TypeError("block words are a string");
-  }
   function blockWords(html) {
-    const words = html === null || html === void 0 ? "" : foldTypography(decodeEntities(textOf(html)));
-    asBlockWords(words);
-    return words;
+    return html === null || html === void 0 ? "" : foldTypography(decodeEntities(textOf(html)));
   }
   function runWords(blocks) {
     let total = 0;
@@ -30422,6 +30982,8 @@
     failure: () => failure,
     isCopyable: () => isCopyable,
     isFailureName: () => isFailureName,
+    isFolded: () => isFolded,
+    isStanding: () => isStanding,
     isStorageQuota: () => isStorageQuota,
     tolerateStorageQuota: () => tolerateStorageQuota
   });
@@ -30497,6 +31059,7 @@
       message,
       remedy,
       standing: options.standing === true,
+      folded: options.folded === true,
       offer: options.offer ?? NO_OFFER
     };
   }
@@ -30505,33 +31068,33 @@
       SEVERITY.WARNING,
       true,
       SURFACE.FAILURES_LIST,
-      "The local helper is not reachable. Your feedback is safe in this browser and goes to the helper when it comes back.",
-      "Start the helper, or use Copy or Export to get everything out now.",
-      { standing: true }
+      "Lahe isn't answering. Your work is kept in this browser and will send when it's back.",
+      "If this stays up, ask your agent to run lahe serve.",
+      { standing: true, folded: true }
     ),
     CSP_REFUSED: row(
       SEVERITY.BLOCKING,
       true,
       SURFACE.FAILURES_LIST,
-      "This page's content security policy refused the connection to the local helper. This is not the helper being down.",
-      "Add the helper's origin to connect-src in this app's development CSP.",
-      { offer: COPY_OFFER }
+      "This page's security settings block Lahe, so nothing can be sent from here yet. Your work is kept in this browser.",
+      "Your agent can fix this in the app's development settings.",
+      { standing: true, folded: true, offer: COPY_OFFER }
     ),
     SYNC_UNAUTHORIZED: row(
       SEVERITY.BLOCKING,
       true,
       SURFACE.FAILURES_LIST,
-      "The local helper refused this page's token.",
-      "Run the add step again for this review, then reload the page.",
-      { offer: COPY_OFFER }
+      "Lahe won't accept work from this copy of the page. Your work is kept in this browser, so reload the page to try again.",
+      "If this comes back after a reload, your agent can fix it.",
+      { standing: true, folded: true, offer: COPY_OFFER }
     ),
     SYNC_ORIGIN_NOT_ALLOWED: row(
       SEVERITY.BLOCKING,
       true,
       SURFACE.FAILURES_LIST,
-      "This page's address is not registered for this review. The helper is fine; it refuses addresses it does not know.",
-      "Have your agent re-run the add step with this page's address, then reload.",
-      { offer: COPY_OFFER }
+      "Lahe doesn't know this page's address, so nothing can be sent from here yet. Your work is kept in this browser.",
+      "Your agent can fix this by registering the address.",
+      { standing: true, folded: true, offer: COPY_OFFER }
     ),
     STORAGE_QUOTA: row(
       SEVERITY.BLOCKING,
@@ -30544,9 +31107,9 @@
       SEVERITY.BLOCKING,
       true,
       SURFACE.FAILURES_LIST,
-      "Another window is already reviewing this page. This one is read-only so the two cannot overwrite each other.",
-      "Use Review here instead to move the review to this window.",
-      { standing: true, offer: TAKEOVER_OFFER }
+      "This review is open in another window, so this one is read-only.",
+      "Review here moves the review to this window.",
+      { standing: true, folded: true, offer: TAKEOVER_OFFER }
     ),
     ANCHOR_NO_TEXT_MATCH: row(
       SEVERITY.WARNING,
@@ -30630,7 +31193,8 @@
       true,
       SURFACE.FAILURES_LIST,
       "The local helper is an older version than this page, so nothing you write here is sent to it. Your work is safe in this browser.",
-      "Ask your agent to restart the helper (lahe session list restarts an old one), then reload this page."
+      "Ask your agent to restart the helper (lahe session list restarts an old one), then reload this page.",
+      { standing: true }
     ),
     RUN_EVENT_REFUSED: row(
       SEVERITY.BLOCKING,
@@ -30900,6 +31464,12 @@
   function isCopyable(code) {
     return isFailureName(code) && CODES[canonical(code)].offer.kind === "copy";
   }
+  function isFolded(code) {
+    return isFailureName(code) && CODES[canonical(code)].folded;
+  }
+  function isStanding(code) {
+    return isFailureName(code) && CODES[canonical(code)].standing;
+  }
   function isStorageQuota(err) {
     if (typeof err !== "object" || err === null || !("failure" in err)) return false;
     const inner = err.failure;
@@ -30963,313 +31533,6 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.styleRules = converted4;
 
-  // src/contract/record.ts
-  var record_exports = {};
-  __export(record_exports, {
-    CLOSED_BY_REVIEWER: () => CLOSED_BY_REVIEWER,
-    FIELD: () => FIELD,
-    FILE_ORIGIN: () => FILE_ORIGIN,
-    KIND: () => KIND,
-    KINDS: () => KINDS,
-    PLACEMENT: () => PLACEMENT,
-    PLACEMENTS: () => PLACEMENTS,
-    REPLY_STAMP_MAX: () => REPLY_STAMP_MAX,
-    REPLY_STATUS: () => REPLY_STATUS,
-    REPLY_STATUSES: () => REPLY_STATUSES,
-    RUN_FIELDS: () => RUN_FIELDS,
-    STATE: () => STATE,
-    STATES: () => STATES,
-    SUBJECT_SRC_REF: () => SUBJECT_SRC_REF,
-    TOOL_ROUND: () => TOOL_ROUND,
-    emptyContext: () => emptyContext,
-    emptyRegion: () => emptyRegion,
-    emptySlideContext: () => emptySlideContext,
-    hasRunFields: () => hasRunFields,
-    isChoice: () => isChoice,
-    isHandEdit: () => isHandEdit,
-    isItemState: () => isItemState,
-    isKind: () => isKind,
-    isPlacement: () => isPlacement,
-    isRevert: () => isRevert,
-    isRunRecord: () => isRunRecord,
-    isToolRoundName: () => isToolRoundName
-  });
-
-  // src/contract/json-object.ts
-  function isJsonObject(value) {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-  }
-
-  // src/contract/run-limits.ts
-  var run_limits_exports = {};
-  __export(run_limits_exports, {
-    NEW_BLOCKS_MAX: () => NEW_BLOCKS_MAX,
-    NEW_BLOCKS_MAX_BYTES: () => NEW_BLOCKS_MAX_BYTES,
-    RUN_HISTORY_KEEP: () => RUN_HISTORY_KEEP,
-    RUN_RECORD_MAX_BYTES: () => RUN_RECORD_MAX_BYTES
-  });
-  var NEW_BLOCKS_MAX = 400;
-  var NEW_BLOCKS_MAX_BYTES = 2e5;
-  var RUN_RECORD_MAX_BYTES = 4194304;
-  var RUN_HISTORY_KEEP = 3;
-
-  // src/contract/safe-id.ts
-  var SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-  function isSafeId(value) {
-    return typeof value === "string" && SAFE_ID.test(value);
-  }
-
-  // src/contract/replies.ts
-  var REPLY_FIELD = {
-    ITEM: "item",
-    REV: "rev",
-    STATUS: "status",
-    AGENT: "agent",
-    REASON: "reason",
-    TEXT: "text",
-    FILES: "files",
-    NEEDS_SEE: "user_needs_to_see_reply",
-    PROOFREAD: "proofread",
-    SUGGESTIONS: "suggestions"
-  };
-  var REPLY_STATUS = { HANDLED: "handled", NOT_HANDLED: "not_handled", QUESTION: "question" };
-  var REPLY_STATUSES = Object.values(REPLY_STATUS);
-  var SUGGESTIONS_MAX = NEW_BLOCKS_MAX;
-  var SUGGESTION_TEXT_MAX = NEW_BLOCKS_MAX_BYTES;
-  var REQUIRED = {
-    handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS],
-    not_handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.REASON],
-    question: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.TEXT]
-  };
-  function malformed(reason) {
-    return { ok: false, code: "REPLY_LINE_MALFORMED", reason };
-  }
-  function isReplyStatus(value) {
-    return typeof value === "string" && REPLY_STATUSES.some((status) => status === value);
-  }
-  function nonBlankText(value) {
-    return typeof value === "string" && value.trim() !== "" ? value : null;
-  }
-  function parseSuggestions(list) {
-    if (!Array.isArray(list)) return { ok: false, reason: "suggestions must be a list" };
-    if (list.length > SUGGESTIONS_MAX) {
-      return { ok: false, reason: "suggestions holds " + String(list.length) + " fixes, more than " + String(SUGGESTIONS_MAX) };
-    }
-    const suggestions = [];
-    for (const [index, entry] of list.entries()) {
-      const candidate = entry;
-      const label = "suggestion " + String(index);
-      if (!isJsonObject(candidate)) return { ok: false, reason: label + " must be an object" };
-      const { block, from, to } = candidate;
-      if (typeof block !== "number" || !Number.isInteger(block) || block < 0) {
-        return { ok: false, reason: label + " block must be a whole number from 0" };
-      }
-      if (typeof from !== "string" || from === "") return { ok: false, reason: label + " from must be a non-empty string" };
-      if (typeof to !== "string") return { ok: false, reason: label + " to must be a string" };
-      if (from.length > SUGGESTION_TEXT_MAX || to.length > SUGGESTION_TEXT_MAX) {
-        return { ok: false, reason: label + " from or to is over " + String(SUGGESTION_TEXT_MAX) + " characters" };
-      }
-      suggestions.push({ block, from, to });
-    }
-    return { ok: true, suggestions };
-  }
-  function parseReplyLine(line, options) {
-    let parsed;
-    try {
-      parsed = JSON.parse(line);
-    } catch (error) {
-      return malformed("not JSON: " + (error instanceof Error ? error.message : String(error)));
-    }
-    if (!isJsonObject(parsed)) return malformed("a reply line must be a JSON object");
-    const status = parsed[REPLY_FIELD.STATUS];
-    if (!isReplyStatus(status)) {
-      return malformed("status must be one of " + REPLY_STATUSES.join(", ") + ", got " + JSON.stringify(status));
-    }
-    const item = nonBlankText(parsed[REPLY_FIELD.ITEM]);
-    const givenRev = parsed[REPLY_FIELD.REV];
-    const rev = typeof givenRev === "number" ? givenRev : null;
-    const givenReason = parsed[REPLY_FIELD.REASON];
-    const givenText = parsed[REPLY_FIELD.TEXT];
-    const reason = nonBlankText(givenReason);
-    const text = nonBlankText(givenText);
-    const found = { item, rev, status, reason, text };
-    const missing = REQUIRED[status].filter((field) => found[field] === null);
-    const incomplete = () => malformed("status " + status + " needs " + REQUIRED[status].join(", ") + "; missing or wrong type: " + missing.join(", "));
-    if (missing.length > 0 || item === null || rev === null) return incomplete();
-    const marksProofread = parsed[REPLY_FIELD.PROOFREAD] !== void 0 || parsed[REPLY_FIELD.SUGGESTIONS] !== void 0;
-    let proofread = null;
-    if (marksProofread) {
-      if (status !== REPLY_STATUS.QUESTION) return malformed("proofread and suggestions belong on a question reply only");
-      if (parsed[REPLY_FIELD.PROOFREAD] !== true) return malformed("proofread must be true when suggestions are given");
-      const given = parsed[REPLY_FIELD.SUGGESTIONS];
-      const checked = parseSuggestions(given === void 0 ? [] : given);
-      if (!checked.ok) return malformed(checked.reason);
-      proofread = checked.suggestions;
-    }
-    const lineAgent = parsed[REPLY_FIELD.AGENT];
-    const filenameAgent = options?.filenameAgent;
-    const agent = typeof lineAgent === "string" && lineAgent !== "" ? lineAgent : filenameAgent === void 0 || filenameAgent === "" ? null : filenameAgent;
-    const files = parsed[REPLY_FIELD.FILES];
-    const common = {
-      item,
-      rev,
-      status,
-      agent,
-      reason: typeof givenReason === "string" ? givenReason : null,
-      text: typeof givenText === "string" ? givenText : null,
-      files: Array.isArray(files) ? files.slice() : [],
-      user_needs_to_see_reply: parsed[REPLY_FIELD.NEEDS_SEE] === true
-    };
-    switch (status) {
-      case "handled":
-        return { ok: true, reply: { ...common, status: "handled" }, reason: null };
-      case "not_handled":
-        return reason === null ? incomplete() : { ok: true, reply: { ...common, status: "not_handled", reason }, reason: null };
-      case "question":
-        if (text === null) return incomplete();
-        return {
-          ok: true,
-          reply: proofread === null ? { ...common, status: "question", text } : { ...common, status: "question", text, proofread: true, suggestions: proofread },
-          reason: null
-        };
-    }
-  }
-  var REPLY_FILE = {
-    SINGLE: "replies.jsonl",
-    PATTERN: new RegExp("^replies(?:-(" + SAFE_ID.source.slice(1, -1) + "))?\\.jsonl$"),
-    prefix: "replies-",
-    suffix: ".jsonl"
-  };
-  function agentFromFilename(filename) {
-    const match = typeof filename === "string" ? REPLY_FILE.PATTERN.exec(filename) : null;
-    if (match === null) {
-      return { ok: false, agent: null, reason: "reply file name is not replies.jsonl or replies-<agent>.jsonl" };
-    }
-    const agent = match[1];
-    return { ok: true, agent: isSafeId(agent) ? agent : null, reason: null };
-  }
-  var REPLY_POLL = { INTERVAL_MS: 5e3 };
-  var REPLY_CURSOR_FIELD = "seq";
-  function nextReadOffset(recordedOffset, fileSize) {
-    const size = fileSize;
-    if (typeof size !== "number" || !Number.isFinite(size) || size < 0) throw new Error("nextReadOffset: fileSize must be a number");
-    const offset = typeof recordedOffset === "number" && recordedOffset > 0 ? recordedOffset : 0;
-    return size < offset ? { offset: 0, refold: true } : { offset, refold: false };
-  }
-  function splitCompleteLines(chunk) {
-    const lines = chunk.split("\n");
-    const remainder = lines.pop() ?? "";
-    return { lines, remainder };
-  }
-
-  // src/contract/record.ts
-  var FIELD = {
-    ID: "id",
-    REV: "rev",
-    KIND: "kind",
-    STATE: "state",
-    NOTE: "note",
-    CHANGE: "change",
-    BEFORE: "before",
-    AFTER: "after",
-    BEFORE_HTML: "before_html",
-    AFTER_HTML: "after_html",
-    AFTER_HISTORY: "after_history",
-    REGION: "region",
-    CONTEXT: "context",
-    PAGE_ORIGIN: "page_origin",
-    PAGE_PATH: "page_path",
-    PAGE_TITLE: "page_title",
-    PAGE_SEQ: "page_seq",
-    SOURCE_HINT: "source_hint",
-    REVERTS: "reverts",
-    REPLY: "reply",
-    HANDLED_NOT_ON_PAGE: "handled_not_on_page",
-    CLOSED_BY: "closed_by",
-    CLOSED_AT: "closed_at",
-    RECEIVED_AT: "received_at",
-    REPLY_SEEN: "reply_seen",
-    THREAD: "thread",
-    NEW_BLOCKS: "new_blocks",
-    ANCHOR_AFTER_HTML: "anchor_after_html",
-    ANCHOR_TAG_AFTER: "anchor_tag_after",
-    PLACEMENT: "placement",
-    REMOVE_BLOCKS: "remove_blocks",
-    CHOICE: "choice",
-    CREATED_AT: "created_at",
-    UPDATED_AT: "updated_at"
-  };
-  var KIND = {
-    COMMENT: "comment",
-    EDIT: "edit",
-    DELETE: "delete",
-    FORMAT_ONLY: "format_only",
-    NOTE: "note",
-    CHOICE: "choice"
-  };
-  var KINDS = Object.values(KIND);
-  var STATE = { DRAFT: "draft", READY: "ready", HANDLED: "handled", NOT_HANDLED: "not_handled" };
-  var STATES = Object.values(STATE);
-  var FILE_ORIGIN = "file";
-  var CLOSED_BY_REVIEWER = "reviewer";
-  var SUBJECT_SRC_REF = "lahe:subject.src";
-  var REPLY_STAMP_MAX = 64;
-  var TOOL_ROUND = { PAGE_CHECK_STAMP: "page_check_stamp" };
-  var PLACEMENT = { AFTER_ANCHOR: "after_anchor", START_OF_CONTAINER: "start_of_container" };
-  var PLACEMENTS = [
-    PLACEMENT.AFTER_ANCHOR,
-    PLACEMENT.START_OF_CONTAINER
-  ];
-  var RUN_FIELDS = [
-    FIELD.NEW_BLOCKS,
-    FIELD.ANCHOR_AFTER_HTML,
-    FIELD.ANCHOR_TAG_AFTER,
-    FIELD.PLACEMENT,
-    FIELD.REMOVE_BLOCKS
-  ];
-  var TOOL_ROUND_NAMES = Object.values(TOOL_ROUND);
-  var HAND_EDIT_KINDS = [KIND.EDIT, KIND.DELETE, KIND.FORMAT_ONLY];
-  function isKind(value) {
-    return KINDS.some((kind) => kind === value);
-  }
-  function isItemState(value) {
-    return STATES.some((state) => state === value);
-  }
-  function isToolRoundName(value) {
-    return TOOL_ROUND_NAMES.some((name) => name === value);
-  }
-  function isPlacement(value) {
-    return PLACEMENTS.some((placement) => placement === value);
-  }
-  function emptyRegion() {
-    return { ref: null, label: null, lost: null, accepted_page_texts: [], check_reopen: null };
-  }
-  function emptyContext() {
-    return { quote: null, prefix: null, suffix: null, heading: null, element: null, subject: null };
-  }
-  function emptySlideContext() {
-    return { index: null, total: null, uncounted: false, id: null, heading: null, text: null };
-  }
-  function isHandEdit(item) {
-    return item !== null && item !== void 0 && HAND_EDIT_KINDS.some((kind) => kind === item.kind);
-  }
-  function isChoice(item) {
-    return item?.kind === KIND.CHOICE;
-  }
-  function isRevert(item) {
-    return typeof item?.reverts === "string" && item.reverts !== "";
-  }
-  function isRunRecord(item) {
-    return Array.isArray(item?.new_blocks) && item.new_blocks.length > 0;
-  }
-  function hasRunFields(item) {
-    if (!isJsonObject(item)) return false;
-    return RUN_FIELDS.some((field) => {
-      const value = item[field];
-      return value !== void 0 && value !== null && !(Array.isArray(value) && value.length === 0);
-    });
-  }
-
   // src/contract/field-class.ts
   var field_class_exports = {};
   __export(field_class_exports, {
@@ -31277,8 +31540,7 @@
     CLASS_INSTRUCTION: () => CLASS_INSTRUCTION,
     FIELD_CLASS: () => FIELD_CLASS,
     INSTRUCTION_PATHS: () => INSTRUCTION_PATHS,
-    INTENT_FIELDS: () => INTENT_FIELDS,
-    fieldClass: () => fieldClass
+    INTENT_FIELDS: () => INTENT_FIELDS
   });
   var CLASS_INSTRUCTION = "instruction";
   var CLASS_DATA = "data";
@@ -31325,9 +31587,6 @@
     created_at: CLASS_DATA,
     updated_at: CLASS_DATA
   };
-  function fieldClass(path) {
-    return INSTRUCTION_PATHS.some((instruction) => instruction === path) ? CLASS_INSTRUCTION : CLASS_DATA;
-  }
 
   // src/contract/choice.ts
   var choice_exports = {};
@@ -32265,11 +32524,15 @@
   });
 
   // src/contract/utf8.ts
+  var isHighSurrogate = (unit) => unit >= 55296 && unit < 56320;
+  var isLowSurrogate = (unit) => unit >= 56320 && unit < 57344;
   function utf8ByteLength(text) {
-    let bytes = 0;
-    for (const character of text) {
-      const code = character.codePointAt(0) ?? 0;
-      bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
+    let bytes = text.length;
+    for (let at = 0; at < text.length; at += 1) {
+      const unit = text.charCodeAt(at);
+      if (unit < 128) continue;
+      bytes += unit < 2048 ? 1 : 2;
+      if (isHighSurrogate(unit) && isLowSurrogate(text.charCodeAt(at + 1))) at += 1;
     }
     return bytes;
   }
@@ -32676,7 +32939,7 @@
     replyApplies: () => replyApplies,
     undoTakesBack: () => undoTakesBack
   });
-  var ACTOR = { REVIEWER: "reviewer", AGENT: "agent", HELPER: "helper" };
+  var ACTOR = { REVIEWER: "reviewer", AGENT: "agent" };
   var RULES = {
     draft: { moves: { reviewer: ["draft", "ready", "not_handled"], agent: [] }, deletable: true },
     ready: { moves: { reviewer: ["ready", "draft", "handled"], agent: ["handled", "not_handled"] }, deletable: true },
@@ -32689,8 +32952,7 @@
     question: null
   };
   function canTransition(from, to, actor) {
-    if (!isItemState(from) || actor !== ACTOR.REVIEWER && actor !== ACTOR.AGENT) return false;
-    return RULES[from].moves[actor].includes(to);
+    return isItemState(from) && Object.hasOwn(RULES[from].moves, actor) && RULES[from].moves[actor].includes(to);
   }
   function assertTransition(from, to, actor) {
     if (!canTransition(from, to, actor)) {
@@ -32793,9 +33055,8 @@
     "placement",
     "choice"
   ];
-  var OPTIONAL = ["new_blocks", "anchor_after_html", "anchor_tag_after", "placement", "choice"];
   function copyField(onto, from, key) {
-    Object.assign(onto, { [key]: from[key] });
+    onto[key] = from[key];
   }
   function mergeItem(browserItem, storeItem, acknowledged) {
     if (!storeItem) {
@@ -32816,10 +33077,12 @@
       merged.handled_not_on_page = false;
     }
     if (acknowledged) return { item: merged, reason: REASON.SAME_REV_ACKED };
-    for (const key of CONTENT_FIELDS) {
-      if (OPTIONAL.includes(key) && browserItem[key] === void 0) Reflect.deleteProperty(merged, key);
-      else copyField(merged, browserItem, key);
-    }
+    for (const key of CONTENT_FIELDS) copyField(merged, browserItem, key);
+    if (browserItem.new_blocks === void 0) delete merged.new_blocks;
+    if (browserItem.anchor_after_html === void 0) delete merged.anchor_after_html;
+    if (browserItem.anchor_tag_after === void 0) delete merged.anchor_tag_after;
+    if (browserItem.placement === void 0) delete merged.placement;
+    if (browserItem.choice === void 0) delete merged.choice;
     return { item: merged, reason: REASON.SAME_REV_UNACKED };
   }
   function mergeLists(browserItems, storeItems, isAcknowledged) {
@@ -32933,14 +33196,11 @@
         return false;
     }
   }
-  function isPrintable(value) {
-    return value !== null && value !== void 0;
-  }
   function contextMatches(stored, found) {
-    if (!isPrintable(stored) || stored === "") return true;
-    if (!isPrintable(found) || found === "") return false;
-    const a = normalizeText(String(stored));
-    const b = normalizeText(String(found));
+    if (typeof stored !== "string") return true;
+    if (typeof found !== "string") return false;
+    const a = normalizeText(stored);
+    const b = normalizeText(found);
     if (!a) return true;
     if (!b) return false;
     return a.includes(b) || b.includes(a);
@@ -33594,7 +33854,6 @@
     ORIGIN_LIMIT: () => ORIGIN_LIMIT,
     PAGES: () => PAGES,
     PROOF: () => PROOF,
-    REPLY_CURSOR_FIELD: () => REPLY_CURSOR_FIELD,
     REPLY_FIELD: () => REPLY_FIELD,
     REPLY_FILE: () => REPLY_FILE,
     REPLY_POLL: () => REPLY_POLL,
@@ -33639,6 +33898,7 @@
     monitorCommand: () => monitorCommand,
     newEvent: () => newEvent,
     nextReadOffset: () => nextReadOffset,
+    originRegistered: () => originRegistered,
     parseEventLine: () => parseEventLine,
     parseReplyLine: () => parseReplyLine,
     route: () => route,
@@ -33885,7 +34145,7 @@
     return found;
   }
   var CATALOG_TOKEN_META = "lahe-catalog-token";
-  var HEALTH_FIELD = { CATALOG_SEEN_AT: "catalog_seen_at" };
+  var HEALTH_FIELD = { CATALOG_SEEN_AT: "catalog_seen_at", ADDRESS_KNOWN: "address_known" };
 
   // src/contract/request-checks.ts
   var CHECK = {
@@ -33929,13 +34189,20 @@
     return found;
   }
   function registeredReview(config, review) {
-    const reviews = config === null ? null : Reflect.get(config, "reviews");
+    const reviews = config?.reviews;
     if (!isJsonObject(reviews) || !isSafeId(review) || !Object.hasOwn(reviews, review)) return null;
     const entry = reviews[review];
     if (!isJsonObject(entry)) return null;
     const token = entry["token"];
     const origins = entry["origins"];
     return { id: review, token: typeof token === "string" ? token : "", origins: Array.isArray(origins) ? origins : [] };
+  }
+  function holdsOrigin(registered, origin) {
+    return registered.origins.some((allowed) => allowed === origin);
+  }
+  function originRegistered(config, review, origin) {
+    const registered = registeredReview(config, review);
+    return registered !== null && holdsOrigin(registered, origin);
   }
   function tokensEqual(presented, registered) {
     const longest = Math.max(presented.length, registered.length);
@@ -33973,7 +34240,7 @@
       return refuse5(CHECK.TOKEN, null);
     }
     const effective = origin === null || origin === "" ? "null" : origin;
-    if (!registered.origins.some((allowed) => allowed === effective)) return refuse5(CHECK.ORIGIN, effective);
+    if (!holdsOrigin(registered, effective)) return refuse5(CHECK.ORIGIN, effective);
     return { ok: true, review: registered.id, origin: effective };
   }
 
@@ -34444,9 +34711,6 @@
   var REPLY_FILES_MAX = 100;
   var AFTER_HISTORY_MAX = 50;
   var TRUNCATION_MARKER = "[... bounded here. {n} more characters of page text.]";
-  function isPrintable2(value) {
-    return value !== null && value !== void 0;
-  }
   function truncationMarker(n) {
     return TRUNCATION_MARKER.replace("{n}", String(n));
   }
@@ -34454,7 +34718,8 @@
     return text.length <= max ? text : text.slice(0, max) + " " + truncationMarker(text.length - max);
   }
   function boundData(value, max = BEFORE_MAX) {
-    return isPrintable2(value) ? cut(String(value), max) : null;
+    const text = String(value);
+    return value === null || value === void 0 ? null : cut(text, max);
   }
   function boundFiles(files) {
     const list = Array.isArray(files) ? files : [];
@@ -34712,9 +34977,8 @@
     return listOf(agent.suggestions);
   }
   function projectRound(round) {
-    const stored = round;
-    const reviewer = stored.reviewer || {};
-    const agent = stored.agent || {};
+    const reviewer = round.reviewer || {};
+    const agent = round.agent || {};
     return {
       rev: round.rev,
       reviewer: { note: reviewer.note ?? null, change: reviewer.change ?? null, at: reviewer.at || null },
@@ -34740,10 +35004,9 @@
     };
   }
   function regionFacts(item, source) {
-    const stored = item;
-    const ref = stored.region?.ref;
+    const ref = item.region?.ref;
     const ordinal = ref?.ordinal;
-    const hint = source?.linked ? source.hint : stored.source_hint || source?.hint || null;
+    const hint = source?.linked ? source.hint : item.source_hint || source?.hint || null;
     return {
       stamp: ref && typeof ref.stamp === "string" && ref.stamp ? ref.stamp : null,
       where: boundData(ref?.where || null, CONTEXT_MAX),
@@ -34753,7 +35016,7 @@
       },
       text_unique: !(ref && ref.text_unique === false),
       stamp_carriable: pageCanCarryStamp({ path: item.page_path, source_hint: hint }),
-      stamp_missing: stored.region?.check_reopen?.tool === TOOL_ROUND.PAGE_CHECK_STAMP || storedRounds(item).some((round) => round?.tool === TOOL_ROUND.PAGE_CHECK_STAMP)
+      stamp_missing: item.region?.check_reopen?.tool === TOOL_ROUND.PAGE_CHECK_STAMP || storedRounds(item).some((round) => round?.tool === TOOL_ROUND.PAGE_CHECK_STAMP)
     };
   }
   function laterOf(a, b) {
@@ -34763,29 +35026,28 @@
     return right > left ? right : left;
   }
   function projectItem(item, source, options) {
-    const stored = item;
-    const context = stored.context || {};
+    const context = item.context || {};
     const subject = context.subject;
     const slide = slideContext(context.slide);
     const run = isRunRecord(item);
     const words = run ? runWords(item.new_blocks) : null;
     const sittingMax = run ? Infinity : BEFORE_MAX;
-    const reply = stored.reply;
-    const lost2 = stored.state !== "handled" ? stored.region?.lost : null;
-    const changed = stored.updated_at || stored.created_at || null;
-    const press = stored.choice || {};
+    const reply = item.reply;
+    const lost2 = item.state !== "handled" ? item.region?.lost : null;
+    const changed = item.updated_at || item.created_at || null;
+    const press = item.choice || {};
     return {
       id: item.id,
       rev: item.rev,
       kind: item.kind,
       state: item.state,
-      reverts: stored.reverts || null,
-      note: stored.note ?? null,
-      change: stored.change ?? null,
+      reverts: item.reverts || null,
+      note: item.note ?? null,
+      change: item.change ?? null,
       thread: chronologicalThread(item).map(projectRound),
       quote: boundData(context.quote),
-      before: boundData(stored.before),
-      after_full: boundData(stored.after, sittingMax),
+      before: boundData(item.before),
+      after_full: boundData(item.after, sittingMax),
       context: {
         prefix: boundData(context.prefix, CONTEXT_MAX),
         suffix: boundData(context.suffix, CONTEXT_MAX),
@@ -34800,21 +35062,21 @@
         html: boundData(subjectHtmlOf(subject)),
         near: boundData(subject.near, CONTEXT_MAX)
       } : null,
-      before_html: boundData(stored.before_html),
-      after_html: boundData(stored.after_html, sittingMax),
-      new_blocks: projectBlocks(stored.new_blocks),
+      before_html: boundData(item.before_html),
+      after_html: boundData(item.after_html, sittingMax),
+      new_blocks: projectBlocks(item.new_blocks),
       anchor_after_html: boundData(
-        typeof stored.anchor_after_html === "string" ? stored.anchor_after_html : null,
+        typeof item.anchor_after_html === "string" ? item.anchor_after_html : null,
         hasRunFields(item) ? Infinity : BEFORE_MAX
       ),
-      remove_blocks: projectBlocks(stored.remove_blocks),
-      anchor_tag_after: typeof stored.anchor_tag_after === "string" ? stored.anchor_tag_after : null,
-      placement: isPlacement(stored.placement) ? stored.placement : null,
+      remove_blocks: projectBlocks(item.remove_blocks),
+      anchor_tag_after: typeof item.anchor_tag_after === "string" ? item.anchor_tag_after : null,
+      placement: isPlacement(item.placement) ? item.placement : null,
       run_words: words,
       proofread: words !== null && words > PROOFREAD_MIN_WORDS && options?.notes !== true && !storedRounds(item).some((round) => round?.agent?.proofread === true),
-      region_label: boundData(stored.region?.label || null, CONTEXT_MAX),
+      region_label: boundData(item.region?.label || null, CONTEXT_MAX),
       region: regionFacts(item, source ?? null),
-      after_history: boundHistory(stored.after_history),
+      after_history: boundHistory(item.after_history),
       ...isChoice(item) ? {
         before: null,
         after_full: null,
@@ -34839,11 +35101,11 @@
         at: reply.at || null,
         user_needs_to_see_reply: reply.user_needs_to_see_reply === true
       } : null,
-      handled_not_on_page: stored.handled_not_on_page === true,
+      handled_not_on_page: item.handled_not_on_page === true,
       closed_by_reviewer: isClosedByReviewer(item),
       reviewer_last_changed_at: changed,
-      card_first_created_at: stored.created_at || null,
-      waiting_since: laterOf(changed, stored.received_at)
+      card_first_created_at: item.created_at || null,
+      waiting_since: laterOf(changed, item.received_at)
     };
   }
   function shownHint(hint) {
@@ -34892,12 +35154,13 @@
   });
   var LOST_NOTE = "The subject of this item is no longer on the page. The quoted text below may not be in the source any more. Do not go looking for it blind; ask the reviewer if you cannot place it.";
   var UNKNOWN_SOURCE = "Source unknown. Nobody has told this tool what generates this page. Do not assume the file you are reading about is the source. Find the generator, or ask the reviewer, before editing anything.";
+  var BREAK_BEFORE_TEXT = /(\r\n|[\n\v\f\r\u0085\u2028\u2029])(?=[^\n\v\f\r\u0085\u2028\u2029])/g;
   function sourceSentence(hint) {
     if (typeof hint !== "object" || hint === null || !knownHint(hint)) return UNKNOWN_SOURCE;
-    return "Edit this source: " + String(boundData(hint.path, CONTEXT_MAX)) + ". This page is generated from it. A change made only to the generated file is erased by the next build.";
+    return "Edit this source: " + wrapped(bounded(hint.path, CONTEXT_MAX)) + ". This page is generated from it. A change made only to the generated file is erased by the next build.";
   }
   function wrapped(value) {
-    return String(value).split("\n").map((line, at) => at === 0 || !line ? line : "    " + line).join("\n");
+    return String(value).replace(BREAK_BEFORE_TEXT, "$1    ");
   }
   function bounded(value, max = BEFORE_MAX) {
     return String(boundData(value, max));
@@ -34909,7 +35172,7 @@
     return (reply.agent || "the agent") + " said" + stamped(reply.at) + ": " + (reply.status || "") + (reply.reason ? " (" + bounded(reply.reason) + ")" : "") + (reply.text ? " " + bounded(reply.text) : "");
   }
   function typeName(tag) {
-    return blockTypeLabel(tag) || tag;
+    return blockTypeLabel(tag) || wrapped(tag);
   }
   function blockLine(block) {
     const { tag } = block;
@@ -34918,64 +35181,61 @@
     return "    " + typeName(tag) + (block.from_anchor === true ? " (moved from the anchor)" : "") + ": " + wrapped(text);
   }
   function runLines(item) {
-    const stored = item;
-    const atStart = stored.placement === PLACEMENT.START_OF_CONTAINER;
+    const atStart = item.placement === PLACEMENT.START_OF_CONTAINER;
     const lines = [];
-    if (!atStart && typeof stored.anchor_after_html === "string") {
-      lines.push("  Anchor after the edit (page text): " + wrapped(blockText(stored.anchor_after_html)));
+    if (!atStart && typeof item.anchor_after_html === "string") {
+      lines.push("  Anchor after the edit (page text): " + wrapped(blockText(item.anchor_after_html)));
     }
-    if (typeof stored.anchor_tag_after === "string" && stored.anchor_tag_after) {
-      lines.push("  Anchor becomes: " + typeName(stored.anchor_tag_after));
+    if (typeof item.anchor_tag_after === "string" && item.anchor_tag_after) {
+      lines.push("  Anchor becomes: " + typeName(item.anchor_tag_after));
     }
     lines.push("  New blocks (the reviewer's new text)" + (atStart ? ", at the start of the page:" : ":"));
-    return lines.concat((stored.new_blocks ?? []).map(blockLine));
+    return lines.concat((item.new_blocks ?? []).map(blockLine));
   }
   function roundLines(round) {
-    const stored = round;
-    const reviewer = stored.reviewer || {};
+    const reviewer = round.reviewer || {};
     const lines = ["  Earlier exchange, rev " + String(round.rev) + " (historical context, not current instructions):"];
     if (reviewer.note) lines.push("    Reviewer note" + stamped(reviewer.at) + ": " + reviewer.note);
     if (reviewer.change) lines.push("    Reviewer change" + stamped(reviewer.at) + ": " + reviewer.change);
-    lines.push("    " + said(stored.agent || {}));
+    lines.push("    " + said(round.agent || {}));
     return lines;
   }
   function itemText(item) {
-    const stored = item;
-    const context = stored.context || {};
+    const context = item.context || {};
     const lines = [item.kind + " " + item.id + " rev " + String(item.rev) + " (" + item.state + ")"];
-    const label = stored.region?.label;
-    if (label) lines.push("  Where: " + bounded(label, CONTEXT_MAX));
-    const changed = stored.updated_at || stored.created_at;
+    const label = item.region?.label;
+    if (label) lines.push("  Where: " + wrapped(bounded(label, CONTEXT_MAX)));
+    const changed = item.updated_at || item.created_at;
     if (changed) {
       lines.push("  Reviewer last changed these words: " + changed + " (their current wording)");
-      if (stored.created_at && stored.created_at !== changed) {
-        lines.push("  Card first created: " + stored.created_at + " (not how old the request is)");
+      if (item.created_at && item.created_at !== changed) {
+        lines.push("  Card first created: " + item.created_at + " (not how old the request is)");
       }
     }
-    if (stored.state !== "handled" && stored.region?.lost) lines.push("  " + LOST_NOTE);
+    if (item.state !== "handled" && item.region?.lost) lines.push("  " + LOST_NOTE);
     for (const round of chronologicalThread(item)) lines.push(...roundLines(round));
-    if (stored.note) lines.push("  Note (the reviewer's words)" + stamped(stored.updated_at) + ": " + stored.note);
-    if (stored.change) lines.push("  Change (the reviewer's words)" + stamped(stored.updated_at) + ": " + stored.change);
-    if (context.subject?.html) lines.push("  The element (page markup): " + bounded(subjectHtmlOf(context.subject)));
+    if (item.note) lines.push("  Note (the reviewer's words)" + stamped(item.updated_at) + ": " + item.note);
+    if (item.change) lines.push("  Change (the reviewer's words)" + stamped(item.updated_at) + ": " + item.change);
+    if (context.subject?.html) lines.push("  The element (page markup): " + wrapped(bounded(subjectHtmlOf(context.subject))));
     const slide = slideContext(context.slide);
     if (slide) {
       lines.push(
-        "  Slide when this note began (page data): " + (slide.uncounted ? "uncounted" : String(slide.index) + " of " + String(slide.total)) + (slide.heading ? ", " + slide.heading : "") + (slide.id ? " [" + slide.id + "]" : "")
+        "  Slide when this note began (page data): " + (slide.uncounted ? "uncounted" : String(slide.index) + " of " + String(slide.total)) + (slide.heading ? ", " + wrapped(slide.heading) : "") + (slide.id ? " [" + wrapped(slide.id) + "]" : "")
       );
-      if (slide.text) lines.push("  Slide text (page data): " + slide.text);
+      if (slide.text) lines.push("  Slide text (page data): " + wrapped(slide.text));
     }
     if (isChoice(item)) {
-      const press = stored.choice || {};
+      const press = item.choice || {};
       if (context.quote) lines.push("  Question (page text): " + wrapped(bounded(context.quote)));
-      if (context.heading) lines.push("  Under the heading (page text): " + bounded(context.heading, CONTEXT_MAX));
-      lines.push("  Answer (the reviewer's press): " + String(press.answer) + ", in the group " + String(press.group));
+      if (context.heading) lines.push("  Under the heading (page text): " + wrapped(bounded(context.heading, CONTEXT_MAX)));
+      lines.push("  Answer (the reviewer's press): " + wrapped(press.answer) + ", in the group " + wrapped(press.group));
     } else if (context.quote) {
       lines.push("  Quoted from the page: " + wrapped(bounded(context.quote)));
     }
-    if (typeof stored.before === "string") lines.push("  Before (page text): " + wrapped(bounded(stored.before)));
+    if (typeof item.before === "string") lines.push("  Before (page text): " + wrapped(bounded(item.before)));
     if (isRunRecord(item)) lines.push(...runLines(item));
-    else if (typeof stored.after === "string") lines.push("  After (page text, with the edit): " + wrapped(bounded(stored.after)));
-    if (stored.reply) lines.push("  " + said(stored.reply));
+    else if (typeof item.after === "string") lines.push("  After (page text, with the edit): " + wrapped(bounded(item.after)));
+    if (item.reply) lines.push("  " + said(item.reply));
     return lines.join("\n");
   }
   function renderText(review) {
@@ -34983,12 +35243,12 @@
     const counts = countItems(review);
     const title = typeof review.title === "string" ? review.title.trim() : "";
     const out = [
-      title ? 'Review of "' + title + '" (' + review.id + ")" : "Review " + review.id,
+      title ? 'Review of "' + wrapped(title) + '" (' + review.id + ")" : "Review " + review.id,
       String(counts.total) + " item" + (counts.total === 1 ? "" : "s") + ", " + String(counts.ready) + " ready, " + String(counts.draft) + " still draft, " + String(counts.handled) + " handled, " + String(counts.not_handled) + " not handled.",
       ""
     ];
     for (const group of pageGroups(review.items, review.origin_aliases)) {
-      out.push("Page: " + (group.title ? group.title + " " : "") + group.path + " (" + group.origin + ")");
+      out.push("Page: " + wrapped((group.title ? group.title + " " : "") + group.path + " (" + group.origin + ")"));
       out.push(sourceSentence(movedHint(review, group.hint)), "");
       for (const item of group.items) out.push(itemText(item), "");
     }

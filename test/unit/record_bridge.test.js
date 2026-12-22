@@ -30,7 +30,7 @@ const NAMES = [
   "anchorView", "answeredPageCheckReopen", "appendNoteOnce", "applySuggestions", "blocksBytes", "buildRunAfter",
   "bumpRev", "changedSpan", "choiceRef", "choiceStateOf", "chronologicalThread", "collapsePageCheckNote",
   "comparisonFields", "comparisonMode", "completedRound", "continueOnto", "continueThread", "displayState",
-  "editChangeText", "emptyContext", "emptyRegion", "emptySlideContext", "fieldClass", "followUp",
+  "editChangeText", "emptyContext", "emptyRegion", "emptySlideContext", "followUp",
   "formattingChangeText", "handedOverBlocks", "hasRunFields", "hasWords", "historyEntry", "identityOrigin",
   "isChoice", "isChoiceToken", "isClosedByReviewer", "isDraft", "isHandEdit", "isItemState", "isKind",
   "isOutstanding", "isPlacement", "isReady", "isReplayable", "isRevert", "isRunRecord", "isToolRound",

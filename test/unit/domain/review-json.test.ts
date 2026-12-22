@@ -121,6 +121,22 @@ test("a proofread round keeps its fixes, and only that round grows the two keys"
   ]);
 });
 
+test("rounds stored out of order come out in time order", () => {
+  const round = (rev: number, at: string) => ({ rev, reviewer: { note: "n", change: null, at }, agent: archived() });
+  const thread = [round(2, "2026-08-18T12:02:00.000Z"), round(1, "2026-08-18T12:01:00.000Z")];
+  assert.deepEqual(projectItem(anItem({ thread })).thread.map((one) => one.rev), [1, 2]);
+});
+
+test("two regions under one heading get the same label and are still two records", () => {
+  const region = { ...emptyRegion(), label: "Introduction, p 2" };
+  const items = [anItem({ id: "itm_a", region, note: "first" }), anItem({ id: "itm_b", region, note: "second" })];
+  const { counts, pages } = projectReview({ id: "r1", items });
+  assert.equal(counts.total, 2);
+  assert.deepEqual(pages.map((page) => page.items.map((item) => [item.id, item.region_label, item.note])), [
+    [["itm_a", "Introduction, p 2", "first"], ["itm_b", "Introduction, p 2", "second"]]
+  ]);
+});
+
 test("the current reply's words are cut at the page-text limit and a round's at the reply limit", () => {
   const long = "r".repeat(2001);
   const round = { rev: 1, reviewer: { note: "n", change: null, at: AT }, agent: archived({ text: long }) };

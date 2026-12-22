@@ -9,10 +9,6 @@ import { CLASS_DATA, CLASS_INSTRUCTION, INTENT_FIELDS } from "../contract/field-
 import type { InstructionPath } from "../contract/field-class.ts";
 import { TOOL_ROUND, hasRunFields, isChoice, isItemState, isPlacement, isRunRecord } from "../contract/record.ts";
 import type {
-  ArchivedReply,
-  Context,
-  FoldedReply,
-  Item,
   ItemState,
   Kind,
   Placement,
@@ -20,8 +16,7 @@ import type {
   ReplyStatus,
   RunBlock,
   SlideContext,
-  SourceHint,
-  ThreadRound
+  SourceHint
 } from "../contract/record.ts";
 import type { Suggestion } from "../contract/replies.ts";
 import { NEW_BLOCKS_MAX_BYTES } from "../contract/run-limits.ts";
@@ -38,6 +33,7 @@ import { pageCanCarryStamp } from "./stamp-source.ts";
 import { subjectHtmlOf } from "./subject.ts";
 import { chronologicalThread, threadOf } from "./thread.ts";
 import { listOf } from "./values.ts";
+import type { Stored, StoredItem, StoredReply, StoredRound } from "./values.ts";
 
 export { INTENT_FIELDS };
 
@@ -331,15 +327,13 @@ export interface ReviewJson {
   readonly pages: readonly ProjectedPage[];
 }
 
-export type Stored<T> = { readonly [Key in keyof T]?: T[Key] | null | undefined };
-
 interface LocatedRef extends Stored<Pick<RegionRef, "stamp">> {
   readonly where?: unknown;
   readonly ordinal?: { readonly index?: unknown; readonly of?: unknown } | null;
   readonly text_unique?: unknown;
 }
 
-function storedRounds(item: Item): readonly (Stored<ThreadRound> | null)[] {
+function storedRounds(item: StoredItem): readonly (StoredRound | null)[] {
   return threadOf(item);
 }
 
@@ -381,14 +375,13 @@ function projectBlocks(list: readonly RunBlock[] | null | undefined): ProjectedB
   }));
 }
 
-function storedFixes(agent: Stored<ArchivedReply>): readonly (Stored<Suggestion> | null)[] {
+function storedFixes(agent: StoredReply): readonly (Stored<Suggestion> | null)[] {
   return listOf(agent.suggestions);
 }
 
-function projectRound(round: ThreadRound): ProjectedThreadRound {
-  const stored: Stored<ThreadRound> = round;
-  const reviewer: Stored<ThreadRound["reviewer"]> = stored.reviewer || {};
-  const agent: Stored<ArchivedReply> = stored.agent || {};
+function projectRound(round: StoredRound): ProjectedThreadRound {
+  const reviewer: NonNullable<StoredRound["reviewer"]> = round.reviewer || {};
+  const agent: StoredReply = round.agent || {};
   return {
     rev: round.rev,
     reviewer: { note: reviewer.note ?? null, change: reviewer.change ?? null, at: reviewer.at || null },
@@ -416,11 +409,10 @@ function projectRound(round: ThreadRound): ProjectedThreadRound {
   };
 }
 
-function regionFacts(item: Item, source: PageSource | null): ProjectedRegion {
-  const stored: Stored<Item> = item;
-  const ref: LocatedRef | null | undefined = stored.region?.ref;
+function regionFacts(item: StoredItem, source: PageSource | null): ProjectedRegion {
+  const ref: LocatedRef | null | undefined = item.region?.ref;
   const ordinal = ref?.ordinal;
-  const hint: SourceHint | null = source?.linked ? source.hint : stored.source_hint || source?.hint || null;
+  const hint: SourceHint | null = source?.linked ? source.hint : item.source_hint || source?.hint || null;
   return {
     stamp: ref && typeof ref.stamp === "string" && ref.stamp ? ref.stamp : null,
     where: boundData(ref?.where || null, CONTEXT_MAX),
@@ -431,7 +423,7 @@ function regionFacts(item: Item, source: PageSource | null): ProjectedRegion {
     text_unique: !(ref && ref.text_unique === false),
     stamp_carriable: pageCanCarryStamp({ path: item.page_path, source_hint: hint }),
     stamp_missing:
-      stored.region?.check_reopen?.tool === TOOL_ROUND.PAGE_CHECK_STAMP ||
+      item.region?.check_reopen?.tool === TOOL_ROUND.PAGE_CHECK_STAMP ||
       storedRounds(item).some((round) => round?.tool === TOOL_ROUND.PAGE_CHECK_STAMP)
   };
 }
@@ -443,30 +435,29 @@ function laterOf(a: unknown, b: unknown): string | null {
   return right > left ? right : left;
 }
 
-export function projectItem(item: Item, source?: PageSource | null, options?: ProjectOptions): ProjectedItem {
-  const stored: Stored<Item> = item;
-  const context: Stored<Context> = stored.context || {};
+export function projectItem(item: StoredItem, source?: PageSource | null, options?: ProjectOptions): ProjectedItem {
+  const context: NonNullable<StoredItem["context"]> = item.context || {};
   const subject = context.subject;
   const slide = slideContext(context.slide);
   const run = isRunRecord(item);
   const words = run ? runWords(item.new_blocks) : null;
   const sittingMax = run ? Infinity : BEFORE_MAX;
-  const reply: Stored<FoldedReply> | null | undefined = stored.reply;
-  const lost = stored.state !== "handled" ? stored.region?.lost : null;
-  const changed = stored.updated_at || stored.created_at || null;
-  const press: Stored<NonNullable<Item["choice"]>> = stored.choice || {};
+  const reply = item.reply;
+  const lost = item.state !== "handled" ? item.region?.lost : null;
+  const changed = item.updated_at || item.created_at || null;
+  const press: NonNullable<StoredItem["choice"]> = item.choice || {};
   return {
     id: item.id,
     rev: item.rev,
     kind: item.kind,
     state: item.state,
-    reverts: stored.reverts || null,
-    note: stored.note ?? null,
-    change: stored.change ?? null,
+    reverts: item.reverts || null,
+    note: item.note ?? null,
+    change: item.change ?? null,
     thread: chronologicalThread(item).map(projectRound),
     quote: boundData(context.quote),
-    before: boundData(stored.before),
-    after_full: boundData(stored.after, sittingMax),
+    before: boundData(item.before),
+    after_full: boundData(item.after, sittingMax),
     context: {
       prefix: boundData(context.prefix, CONTEXT_MAX),
       suffix: boundData(context.suffix, CONTEXT_MAX),
@@ -483,25 +474,25 @@ export function projectItem(item: Item, source?: PageSource | null, options?: Pr
           near: boundData(subject.near, CONTEXT_MAX)
         }
       : null,
-    before_html: boundData(stored.before_html),
-    after_html: boundData(stored.after_html, sittingMax),
-    new_blocks: projectBlocks(stored.new_blocks),
+    before_html: boundData(item.before_html),
+    after_html: boundData(item.after_html, sittingMax),
+    new_blocks: projectBlocks(item.new_blocks),
     anchor_after_html: boundData(
-      typeof stored.anchor_after_html === "string" ? stored.anchor_after_html : null,
+      typeof item.anchor_after_html === "string" ? item.anchor_after_html : null,
       hasRunFields(item) ? Infinity : BEFORE_MAX
     ),
-    remove_blocks: projectBlocks(stored.remove_blocks),
-    anchor_tag_after: typeof stored.anchor_tag_after === "string" ? stored.anchor_tag_after : null,
-    placement: isPlacement(stored.placement) ? stored.placement : null,
+    remove_blocks: projectBlocks(item.remove_blocks),
+    anchor_tag_after: typeof item.anchor_tag_after === "string" ? item.anchor_tag_after : null,
+    placement: isPlacement(item.placement) ? item.placement : null,
     run_words: words,
     proofread:
       words !== null &&
       words > PROOFREAD_MIN_WORDS &&
       options?.notes !== true &&
       !storedRounds(item).some((round) => round?.agent?.proofread === true),
-    region_label: boundData(stored.region?.label || null, CONTEXT_MAX),
+    region_label: boundData(item.region?.label || null, CONTEXT_MAX),
     region: regionFacts(item, source ?? null),
-    after_history: boundHistory(stored.after_history),
+    after_history: boundHistory(item.after_history),
     ...(isChoice(item)
       ? {
           before: null,
@@ -530,11 +521,11 @@ export function projectItem(item: Item, source?: PageSource | null, options?: Pr
           user_needs_to_see_reply: reply.user_needs_to_see_reply === true
         }
       : null,
-    handled_not_on_page: stored.handled_not_on_page === true,
+    handled_not_on_page: item.handled_not_on_page === true,
     closed_by_reviewer: isClosedByReviewer(item),
     reviewer_last_changed_at: changed,
-    card_first_created_at: stored.created_at || null,
-    waiting_since: laterOf(changed, stored.received_at)
+    card_first_created_at: item.created_at || null,
+    waiting_since: laterOf(changed, item.received_at)
   };
 }
 

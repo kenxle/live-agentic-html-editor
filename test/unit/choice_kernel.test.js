@@ -238,7 +238,6 @@ test("a reword keeps the choice record valid at the next revision, and a follow-
 test("the field classes name choice.group and choice.answer as intent, and only on a choice does the key appear", () => {
   assert.equal(reviewFormat.PROJECTED_FIELD_CLASS["choice.group"], record.CLASS_INSTRUCTION);
   assert.equal(reviewFormat.PROJECTED_FIELD_CLASS["choice.answer"], record.CLASS_INSTRUCTION);
-  assert.equal(record.fieldClass("choice.group"), record.CLASS_INSTRUCTION);
   const comment = record.newItem({ kind: "comment", state: "ready", note: "x", page_origin: "o", page_path: "/" });
   assert.equal(Object.prototype.hasOwnProperty.call(reviewFormat.projectItem(comment), "choice"), false);
 });
