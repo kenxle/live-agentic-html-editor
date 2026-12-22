@@ -1,8 +1,8 @@
 /*
-read-when: Changing src/layer/blocks.js, the shared block rules for insert points, hosts and runs, or when the DOM walk and the string reader disagree.
+read-when: Changing src/browser/review-layer/anchoring/blocks.ts or block-build.ts, the shared block rules for insert points, hosts and runs, or when the DOM walk and the string reader disagree.
 */
 
-// src/layer/blocks.js: the DOM block rules in one copy (free-writing plan
+// blocks.ts and block-build.ts: the DOM block rules in one copy (free-writing plan
 // Task 1.3). Editing, replay, undo and protection all find the insert point,
 // the host, and a record's run on the live page through these functions.
 //
@@ -259,13 +259,13 @@ test("writeBlock builds a cleaned block, and refuses script", async ({ page }) =
   await open(page, "free_writing/blog.html");
   const got = await page.evaluate(() => {
     const b = window.LAHE.blocks;
-    const el = b.writeBlock("p", 'Fish &amp; <b onclick="x()">chips</b> &lt;3<br>');
-    const list = b.writeBlock("ul", "<li>One</li><li>Two</li>");
+    const el = b.writeBlock("p", 'Fish &amp; <b onclick="x()">chips</b> &lt;3<br>', document);
+    const list = b.writeBlock("ul", "<li>One</li><li>Two</li>", document);
     return {
       html: el.outerHTML,
       list: list.outerHTML,
-      script: b.writeBlock("script", "alert(1)"),
-      forged: b.writeBlock("p", "<img src=x onerror=alert(1)>")
+      script: b.writeBlock("script", "alert(1)", document),
+      forged: b.writeBlock("p", "<img src=x onerror=alert(1)>", document)
     };
   });
   expect(got).toEqual({

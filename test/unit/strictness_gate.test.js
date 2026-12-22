@@ -100,7 +100,12 @@ const PROJECTS = {
   "src/browser/review-layer": { lib: ["es2024", "dom"], types: [], references: ["src/contract", "src/domain"] },
   "src/browser/library-page": { lib: ["es2024", "dom"], types: [], references: ["src/contract", "src/domain"] },
   "test/support": { lib: ["es2024"], types: [], references: ["src/contract", "src/domain", "src/browser/review-layer"] },
-  "test/unit": { lib: ["es2024"], types: ["node"], references: ALL_SRC.concat("test/support") },
+  "test/unit": { lib: ["es2024"], types: ["node"], references: ALL_SRC.concat("test/support"), exclude: ["test/unit/browser"] },
+  "test/unit/browser": {
+    lib: ["es2024", "dom"],
+    types: ["node"],
+    references: ["src/contract", "src/domain", "src/browser/review-layer", "test/support", "test/unit"]
+  },
   scripts: { lib: ["es2024"], types: ["node"], references: [], include: ["*.mts", "eslint-rules/**/*.ts"] }
 };
 
@@ -210,6 +215,7 @@ const LINT_AREAS = {
     notFolders(["server", "cli", "review-layer"])
   ]),
   "test/unit/probe.test.ts": TEST_RULES,
+  "test/unit/browser/probe.test.ts": TEST_RULES,
   "test/support/data/probe.ts": Object.assign({}, TEST_RULES, restrictedImports([NO_PACKAGES, NO_NODE, notFolders(["server", "cli", "library-page"])])),
   "scripts/probe.mts": {},
   "scripts/eslint-rules/probe.ts": {}
@@ -492,7 +498,7 @@ for (const [project, expected] of Object.entries(PROJECTS)) {
     );
     assert.deepEqual(resolved.references, expected.references, "references");
     assert.deepEqual(resolved.include, expected.include || ["**/*.ts"], "include");
-    assert.deepEqual(resolved.exclude, [outDir], "exclude: only the build output");
+    assert.deepEqual(resolved.exclude, (expected.exclude || []).concat(outDir), "exclude: the build output, and what the row names");
     const raw = JSON.parse(fs.readFileSync(path.join(REPO, project, "tsconfig.json"), "utf8"));
     assert.deepEqual(raw.files, [], "files: [] stays, so a folder with no .ts file yet still builds");
   });
