@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+1cb9d244ade9
+ * version 0.4.0+378d8f997ff1
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+1cb9d244ade9";
+  g.LAHE.version = "0.4.0+378d8f997ff1";
 })();
 (() => {
   var __create = Object.create;
@@ -15956,7 +15956,8 @@
           var deliveredOnce = false;
           var unloading = false;
           var cursor = 0;
-          var targetMtime = null;
+          var drawnFrom = win && win.document && typeof win.document.querySelector === "function" ? win.document.querySelector("meta[name='" + markers.DRAWN_FROM_NAME + "']") : null;
+          var targetMtime = drawnFrom ? drawnFrom.getAttribute("content") : null;
           var agentLiveness = null;
           var agentLivenessKey = null;
           var stampCarriable = null;
@@ -27573,7 +27574,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+1cb9d244ade9";
+        var VERSION = "0.4.0+378d8f997ff1";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -29071,6 +29072,7 @@
   var markers_exports = {};
   __export(markers_exports, {
     AUTHOR_REGION_ATTR: () => AUTHOR_REGION_ATTR,
+    DRAWN_FROM_NAME: () => DRAWN_FROM_NAME,
     EDIT_HOST_ATTR: () => EDIT_HOST_ATTR,
     FILE_TITLE_ATTR: () => FILE_TITLE_ATTR,
     FILE_TITLE_VALUE: () => FILE_TITLE_VALUE,
@@ -29102,6 +29104,7 @@
   var TURBO_PERMANENT_ATTR = "data-turbo-permanent";
   var AUTHOR_REGION_ATTR = "data-review-region";
   var RENDER_NOTE_NAME = "lahe-render-note";
+  var DRAWN_FROM_NAME = "lahe-drawn-from";
   var TOOL_ATTR_PREFIX = "data-lahe";
   var TOOL_CLASS_PREFIX = "lahe-";
   var ELEMENT_NODE = 1;

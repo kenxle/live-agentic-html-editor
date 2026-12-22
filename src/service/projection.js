@@ -846,6 +846,23 @@ function createProjector(options) {
     }
   }
 
+  /**
+   * Fold a review again when the page a reply is judged against is drawn.
+   * Nothing else may ask: a review no page has open is folded once per change
+   * to its reply files (summary.js). Once per wait, however many ticks find it.
+   */
+  var foldingAgain = Object.create(null);
+  function foldAgain(reviewId, ready) {
+    if (foldingAgain[reviewId]) return;
+    foldingAgain[reviewId] = true;
+    ready.then(function () {
+      delete foldingAgain[reviewId];
+      foldOnce(reviewId);
+    }).catch(function (error) {
+      log.helperLog("review " + reviewId + ": could not fold a held reply: " + error.message);
+    });
+  }
+
   function tickReview(reviewId) {
     var entry = entryFor(reviewId);
     // Before the reply fold, so a reply is judged against the item as it stands
@@ -853,6 +870,7 @@ function createProjector(options) {
     // reworded in between is the whole reason the revision rule exists.
     catchUp(reviewId);
     var summary = folder.fold(reviewId);
+    if (summary.pending) foldAgain(reviewId, summary.pending.ready);
     if (summary.accepted.length || summary.rejected.length || summary.refused.length) counters.folds += 1;
     // And again after it, because folding a reply appends reply.folded events
     // that the summary has to carry.

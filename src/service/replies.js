@@ -199,6 +199,10 @@ function rejectEventId(reviewId, file, lineNumber, line) {
  *   true, false, or null for "cannot tell", and only an explicit false stops an
  *   item retiring. Passing nothing skips the check entirely, which is what a
  *   folder built on its own in a test does. See src/service/handled_check.js.
+ *   It throws an error with `pending: true` while the page is still being
+ *   drawn: the line and the ones after it in that file are held, unfolded, and
+ *   the fold's `pending` hands the error to the caller, who folds again once
+ *   its `ready` promise resolves.
  */
 function createReplyFolder(options) {
   var opts = options || {};
@@ -245,7 +249,8 @@ function createReplyFolder(options) {
    * Fold every new line in every reply file of one review.
    *
    * @returns {{accepted: object[], refused: object[], rejected: object[],
-   *            ignoredFiles: object[], refolded: boolean, files: number}}
+   *            ignoredFiles: object[], refolded: boolean, files: number,
+   *            pending: Error|null}}
    */
   function fold(reviewId) {
     stateDir.assertSafeReviewId(reviewId);
@@ -255,6 +260,7 @@ function createReplyFolder(options) {
     var refused = [];
     var rejected = [];
     var refolded = false;
+    var pending = null;
 
     found.ignored.forEach(function (entry) {
       if (seen["!ignored:" + entry.file]) return;
@@ -271,17 +277,32 @@ function createReplyFolder(options) {
       if (read.refolded) seen["!line:" + entry.file] = 0;
       var lineNumber = read.refolded ? 0 : seen["!line:" + entry.file] || 0;
 
-      read.lines.forEach(function (line) {
+      // Lines read on an earlier pass whose page was not drawn yet come first. A
+      // rewritten file is read whole again, so it holds them itself.
+      var lines = (read.refolded ? [] : seen["!waiting:" + entry.file] || []).concat(read.lines);
+      delete seen["!waiting:" + entry.file];
+
+      lines.some(function (line, index) {
         lineNumber += 1;
-        if (!line.trim()) return; // a blank line is not a reply and not a mistake
+        if (!line.trim()) return false; // a blank line is not a reply and not a mistake
         var parsed = protocol.parseReplyLine(line, { filenameAgent: entry.agent });
         if (!parsed.ok) {
           rejected.push(reject(reviewId, entry.file, lineNumber, line, parsed.reason));
-          return;
+          return false;
         }
-        var outcome = foldOne(reviewId, entry.file, line, parsed.reply);
+        var outcome;
+        try {
+          outcome = foldOne(reviewId, entry.file, line, parsed.reply);
+        } catch (error) {
+          if (!error.pending) throw error;
+          pending = error;
+          lineNumber -= 1;
+          seen["!waiting:" + entry.file] = lines.slice(index);
+          return true;
+        }
         if (outcome.accepted) accepted.push(outcome);
         else refused.push(outcome);
+        return false;
       });
 
       seen[entry.file] = read.offset;
@@ -294,7 +315,8 @@ function createReplyFolder(options) {
       rejected: rejected,
       ignoredFiles: found.ignored,
       refolded: refolded,
-      files: found.files.length
+      files: found.files.length,
+      pending: pending
     };
   }
 
@@ -360,6 +382,7 @@ function createReplyFolder(options) {
       try {
         shows = pageShows(reviewId, item);
       } catch (error) {
+        if (error.pending) throw error;
         shows = null;
         log.helperLog(
           "review " + reviewId + ": the handled check threw and was ignored for item " +

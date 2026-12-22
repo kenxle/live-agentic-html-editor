@@ -21,6 +21,19 @@
 // shell, the Markdown on stdin, a timeout and an output cap, and --sandbox so
 // pandoc reads nothing but its own filter. The binary is resolved to an
 // absolute path once per process and its version checked against a floor.
+//
+// TWO WAYS TO WAIT. The CLI runs pandoc and waits for it. The helper is one
+// process every open page and every agent shares, so it never waits: it passes
+// `background`, and a render that is not ready throws an error with
+// `pending: true` and `ready`, a promise that settles when it is worth asking
+// again. The synchronous code between a request and pandoc stays synchronous,
+// and only the few callers that can wait or do without catch the error.
+//
+// SLOW IS NOT FAILED. pandoc takes many seconds on a loaded machine. Running
+// out of time says nothing about the text or the installed pandoc, so it is
+// never an answer: the caller gets the pending error with `stalled: true` and
+// never a marked page. A real failure (a non-zero exit, a document too large)
+// is an answer, and is kept.
 
 "use strict";
 
@@ -50,12 +63,17 @@ var RECHECK_MS = 60000;
 // The helper inherits PATH from whichever agent shell started it, which may
 // not include Homebrew's folder.
 var EXTRA_DIRS = ["/opt/homebrew/bin", "/usr/local/bin"];
-// spawnSync blocks the helper's event loop, so a slow document stalls every
-// session it serves. Five seconds is far past any real document (a 750-line
-// report renders in well under one), and a timeout is remembered: the same
-// text goes straight to marked next time instead of stalling again.
-var TIMEOUT_MS = 5000;
-var VERSION_TIMEOUT_MS = 5000;
+// Only to stop a runaway. A long report renders in well under a second on a
+// quiet machine and has taken many on a loaded one.
+var TIMEOUT_MS = 120000;
+// After a runaway, the helper leaves that text alone this long, so a document
+// pandoc never finishes does not keep a processor busy while its page is open.
+var REST_MS = 60000;
+// How many pandoc processes the helper runs at once. The rest wait their turn,
+// so a burst of changed documents does not add to the load that made it slow.
+var MAX_RUNNING = 2;
+// The machine had no room to start a process. As much about load as a timeout.
+var NO_ROOM = ["ETIMEDOUT", "EAGAIN", "EMFILE", "ENFILE", "ENOMEM"];
 // Node's default spawnSync buffer is 1 MB, which a long report's HTML can pass.
 var MAX_OUTPUT = 32 * 1024 * 1024;
 var MAX_INPUT = 8 * 1024 * 1024;
@@ -85,7 +103,91 @@ function forcedMarked() {
 }
 
 var located = null;   // { path, version } or { path: null, reason, at }
-var cache = new Map();
+var cache = new Map();   // text key -> its outcome, or { restUntil } after a runaway
+
+// The helper's renders in flight.
+var probing = null;          // the version check under way, a promise
+var probeRestUntil = 0;
+var jobs = new Map();        // text key -> promise: one render however many ask
+var jobOf = new Map();       // page -> its promise: a page saved again while it waits asks once more, not once a save
+var running = new Set();     // child processes
+var waiting = [];            // starts that have no place yet
+
+/** "Not yet." See TWO WAYS TO WAIT above. `stalled` when it ran out of time. */
+function notYet(ready, stalled) {
+  return Object.assign(new Error(stalled ? "pandoc did not finish in time, which a heavily loaded machine can cause; try again" : "pandoc is still running"),
+    { pending: true, stalled: stalled === true, ready: ready });
+}
+
+function ranOut(result) {
+  return !!result.error && NO_ROOM.indexOf(result.error.code) !== -1;
+}
+
+/** Resolves when `promise` does or after `ms`, whichever is first. */
+function within(promise, ms) {
+  var timer = null;
+  return Promise.race([
+    promise,
+    new Promise(function (resolve) { timer = setTimeout(resolve, ms); })
+  ]).then(function () { clearTimeout(timer); });
+}
+
+/** Whether the helper has anything running or waiting to run. */
+function busy() {
+  return probing !== null || jobs.size > 0;
+}
+
+/** Resolves when everything asked for so far is done, or after `ms`. */
+function settled(ms) {
+  return within(Promise.all(Array.from(jobs.values()).concat(probing || [])), ms);
+}
+
+function startNext() {
+  while (running.size < MAX_RUNNING && waiting.length) waiting.shift()();
+}
+
+/** spawnSync's result shape, from a process the helper does not wait for. */
+function runLater(file, args, options) {
+  return new Promise(function (resolve) {
+    waiting.push(function () {
+      var stdinError = null;
+      var child;
+      try {
+        child = childProcess.execFile(file, args, options, function (err, stdout, stderr) {
+          running.delete(child);
+          startNext();
+          resolve({
+            error: errorOf(err) || stdinError,
+            status: err ? (typeof err.code === "number" ? err.code : null) : 0,
+            signal: err ? err.signal : null,
+            stdout: stdout,
+            stderr: stderr
+          });
+        });
+      } catch (err) {
+        return resolve({ error: err, status: null });
+      }
+      running.add(child);
+      // The write can fail because pandoc stopped reading; outcomeOf judges it.
+      if (child.stdin) child.stdin.on("error", function (err) { stdinError = err; }).end(options.input || "");
+    });
+    startNext();
+  });
+}
+
+// execFile hands back one error for everything. An exit code is not an error
+// here, and a process it killed with no code of its own ran out of time.
+function errorOf(err) {
+  if (!err || typeof err.code === "number") return null;
+  if (err.code) return err;
+  return err.killed ? { code: "ETIMEDOUT" } : null;
+}
+
+// A helper that exits takes its renders with it: nothing else would ever stop
+// a runaway once the timer that should have is gone.
+process.on("exit", function () {
+  running.forEach(function (child) { child.kill("SIGKILL"); });
+});
 
 function executable(file) {
   try {
@@ -120,16 +222,24 @@ function parseVersion(text) {
   return match ? { major: Number(match[1]), minor: Number(match[2]), text: match[0].replace(/^pandoc(?:\.exe)?\s+/, "") } : null;
 }
 
-function probe(file, args) {
-  return childProcess.spawnSync(file, args, {
-    encoding: "utf8", shell: false, cwd: os.tmpdir(), env: childEnv(),
-    timeout: VERSION_TIMEOUT_MS, killSignal: "SIGKILL", windowsHide: true, maxBuffer: 1024 * 1024
-  });
+var PROBES = [["--version"], ["--list-extensions=gfm"]];
+
+function processOptions(timeoutMs, input) {
+  return {
+    input: input,
+    encoding: "utf8",
+    shell: false,
+    cwd: os.tmpdir(),
+    env: childEnv(),
+    timeout: timeoutMs || TIMEOUT_MS,
+    killSignal: "SIGKILL",
+    maxBuffer: MAX_OUTPUT,
+    windowsHide: true
+  };
 }
 
 /** True when every extension FROM names is one this pandoc knows for gfm. */
-function knowsExtensions(file) {
-  var listed = probe(file, ["--list-extensions=gfm"]);
+function knowsExtensions(listed) {
   if (listed.status !== 0) return false;
   var known = {};
   String(listed.stdout).split(/\r?\n/).forEach(function (line) {
@@ -141,11 +251,15 @@ function knowsExtensions(file) {
 
 /**
  * Where pandoc is and which version. A found pandoc is kept for the process;
- * a missing or unusable one is looked for again after RECHECK_MS.
+ * a missing or unusable one is looked for again after RECHECK_MS. Throws "not
+ * yet" while the helper is still asking it (options.background), and in either
+ * process when it did not answer in time.
  *
+ * @param {{background?: string|null, timeoutMs?: number, restMs?: number}} [options]
  * @returns {{path: string|null, version?: string, reason?: string, detail?: string}}
  */
-function locate() {
+function locate(options) {
+  var opts = options || {};
   if (located && (located.path || Date.now() - located.at < RECHECK_MS)) return located;
   var configured = process.env.LAHE_PANDOC;
   var now = Date.now();
@@ -160,16 +274,34 @@ function locate() {
     located = { path: null, reason: "missing", at: now };
     return located;
   }
-  var answer = probe(file, ["--version"]);
-  var version = answer.status === 0 ? parseVersion(answer.stdout) : null;
-  if (!version) {
-    located = { path: null, reason: "unreadable", detail: file, at: now };
-  } else if (version.major < MIN_MAJOR || !knowsExtensions(file)) {
-    located = { path: null, reason: "too-old", version: version.text, detail: file, at: now };
-  } else {
-    located = { path: file, version: version.text, at: now };
+  if (!opts.background) {
+    var answers = PROBES.map(function (args) { return childProcess.spawnSync(file, args, processOptions(opts.timeoutMs)); });
+    if (answers.some(ranOut)) throw notYet(Promise.resolve(), true);
+    located = judge(file, answers);
+    return located;
   }
-  return located;
+  if (!probing) {
+    if (now < probeRestUntil && opts.restMs !== 0) throw notYet(Promise.resolve(), true);
+    probing = Promise.all(PROBES.map(function (args) {
+      return runLater(file, args, processOptions(opts.timeoutMs));
+    })).then(function (answers) {
+      probing = null;
+      if (answers.some(ranOut)) probeRestUntil = Date.now() + REST_MS;
+      else located = judge(file, answers);
+    });
+  }
+  throw notYet(probing);
+}
+
+/** What the answers to PROBES say about the pandoc at `file`. */
+function judge(file, answers) {
+  var version = answers[0].status === 0 ? parseVersion(answers[0].stdout) : null;
+  var now = Date.now();
+  if (!version) return { path: null, reason: "unreadable", detail: file, at: now };
+  if (version.major < MIN_MAJOR || !knowsExtensions(answers[1])) {
+    return { path: null, reason: "too-old", version: version.text, detail: file, at: now };
+  }
+  return { path: file, version: version.text, at: now };
 }
 
 /**
@@ -201,6 +333,7 @@ function hashOf(markdown, version) {
 function remember(key, outcome) {
   cache.set(key, outcome);
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+  return outcome;
 }
 
 // pandoc gets only what it needs. LUA_PATH, LUA_CPATH and XDG_DATA_HOME would
@@ -219,73 +352,89 @@ function childEnv() {
  * @param {string} markdown the body, frontmatter already removed. Text only:
  *   pandoc is never handed a path, so a notes review's no-follow read is the
  *   only read.
- * @param {{ignoreEnv?: boolean, timeoutMs?: number}} [options] timeoutMs is
- *   for tests; the helper always uses TIMEOUT_MS.
+ * @param {{ignoreEnv?: boolean, background?: string|null, timeoutMs?: number, restMs?: number}} [options]
+ *   background is the helper's way to ask: the page the render is for, so one
+ *   page has one render waiting. timeoutMs and restMs are for tests.
  * @returns {{html: string|null, reason: string|null, note: string|null}}
  *   html null means render with marked; note is the sentence to say once.
+ * @throws an error with `pending: true` when there is no answer yet
  */
 function render(markdown, options) {
+  var opts = options || {};
   // ignoreEnv: a caller that asked for pandoc by name (renderPage's engine
   // option) gets it even when the environment forces marked.
-  if (forcedMarked() && !(options && options.ignoreEnv)) return { html: null, reason: "forced", note: null };
-  var where = locate();
+  if (forcedMarked() && !opts.ignoreEnv) return { html: null, reason: "forced", note: null };
+  var where = locate(opts);
   if (!where.path) return { html: null, reason: where.reason, note: noteFor(where.reason, where.version || where.detail) };
   var text = String(markdown);
   var key = hashOf(text, where.version);
-  if (cache.has(key)) {
-    var hit = cache.get(key);
+  var hit = cache.get(key);
+  if (hit && hit.restUntil) {
+    if (Date.now() < hit.restUntil && opts.restMs !== 0) throw notYet(Promise.resolve(), true);
+    cache.delete(key);
+  } else if (hit) {
     cache.delete(key);
     cache.set(key, hit);
     return hit;
   }
-  var outcome = run(where.path, text, (options && options.timeoutMs) || TIMEOUT_MS);
-  if (outcome.reason === "gone") {
-    // pandoc was found once and has been uninstalled since. Forget it, so the
-    // next render looks again and the notice says "not installed", not
-    // "could not render".
-    located = { path: null, reason: "missing", at: Date.now() };
-    cache.clear();
-    return { html: null, reason: "missing", note: noteFor("missing") };
+  if (Buffer.byteLength(text, "utf8") > MAX_INPUT) return remember(key, failed("larger than " + (MAX_INPUT / 1024 / 1024) + " MB"));
+  if (opts.background) throw notYet(renderLater(key, where.path, text, opts));
+  var result = childProcess.spawnSync(where.path, RENDER_ARGS, processOptions(opts.timeoutMs, text));
+  if (ranOut(result)) throw notYet(Promise.resolve(), true);
+  return keep(key, outcomeOf(result));
+}
+
+/** The promise of the page's render: the one it already waits for, else this text's. */
+function renderLater(key, file, text, opts) {
+  var page = opts.background;
+  if (jobOf.has(page)) return jobOf.get(page);
+  if (!jobs.has(key)) {
+    jobs.set(key, runLater(file, RENDER_ARGS, processOptions(opts.timeoutMs, text)).then(function (result) {
+      jobs.delete(key);
+      if (ranOut(result)) remember(key, { restUntil: Date.now() + REST_MS });
+      else keep(key, outcomeOf(result));
+    }));
   }
-  remember(key, outcome);
-  return outcome;
+  var job = jobs.get(key);
+  jobOf.set(page, job);
+  job.then(function () { jobOf.delete(page); });
+  return job;
+}
+
+/** Keep an outcome and return it, or forget a pandoc that is no longer there. */
+function keep(key, outcome) {
+  if (outcome.reason !== "gone") return remember(key, outcome);
+  // pandoc was found once and has been uninstalled since. Forget it, so the
+  // next render looks again and the notice says "not installed", not
+  // "could not render".
+  located = { path: null, reason: "missing", at: Date.now() };
+  cache.clear();
+  return { html: null, reason: "missing", note: noteFor("missing") };
 }
 
 function failed(detail) {
-  // A failure or a timeout is cached like a success, so a document that
-  // stalls pandoc stalls the helper once, then renders with marked.
   return { html: null, reason: "failed", note: noteFor("failed", detail) };
 }
 
-function run(file, text, timeoutMs) {
-  if (Buffer.byteLength(text, "utf8") > MAX_INPUT) return failed("larger than " + (MAX_INPUT / 1024 / 1024) + " MB");
-  var result = childProcess.spawnSync(file, [
-    "--from", FROM,
-    "--to", "html5",
-    "--wrap=preserve",
-    "--sandbox",
-    "--data-dir", NO_DATA_DIR,
-    "--metadata", "lahe-nonce=" + NONCE,
-    "--lua-filter", FILTER
-  ], {
-    input: text,
-    encoding: "utf8",
-    shell: false,
-    cwd: os.tmpdir(),
-    env: childEnv(),
-    timeout: timeoutMs,
-    killSignal: "SIGKILL",
-    maxBuffer: MAX_OUTPUT,
-    windowsHide: true
-  });
+var RENDER_ARGS = [
+  "--from", FROM,
+  "--to", "html5",
+  "--wrap=preserve",
+  "--sandbox",
+  "--data-dir", NO_DATA_DIR,
+  "--metadata", "lahe-nonce=" + NONCE,
+  "--lua-filter", FILTER
+];
+
+/** What one finished pandoc said. Never asked about one that ran out of time. */
+function outcomeOf(result) {
   // EPIPE only says pandoc stopped reading. When it also exited with a failure,
   // its status and stderr are the reason, and they are below. A clean exit that
   // left input unread rendered part of the page, so it stays a failure.
   var stoppedReading = result.error && result.error.code === "EPIPE" && typeof result.status === "number" && result.status !== 0;
   if (result.error && !stoppedReading) {
     if (result.error.code === "ENOENT") return { html: null, reason: "gone", note: null };
-    var code = result.error.code === "ETIMEDOUT" ? "timed out after " + (timeoutMs / 1000) + "s" : String(result.error.code || result.error.message);
-    return failed(code);
+    return failed(String(result.error.code || result.error.message));
   }
   if (result.status !== 0) {
     var first = String(result.stderr || "").split(/\r?\n/).filter(Boolean)[0] || "exit " + (result.status === null ? result.signal : result.status);
@@ -297,18 +446,19 @@ function run(file, text, timeoutMs) {
 /**
  * What a cached page depends on: which pandoc renders, or none. The page
  * server's render cache keys on it, so a page cached while pandoc was missing
- * renders again once pandoc is found.
+ * renders again once pandoc is found. Takes locate's options, and throws as it does.
  */
-function engineKey() {
+function engineKey(options) {
   if (forcedMarked()) return "marked:forced";
-  var where = locate();
+  var where = locate(options);
   return where.path ? "pandoc:" + where.path + ":" + where.version : "marked:" + where.reason;
 }
 
-/** For tests: forget the located binary, the cache and the filter hash. */
+/** For tests: forget the located binary, the cache and the filter hash. Not for use while a render runs. */
 function reset() {
   located = null;
   filterHash = null;
+  probeRestUntil = 0;
   cache.clear();
 }
 
@@ -325,5 +475,8 @@ module.exports = {
   engineKey: engineKey,
   noteFor: noteFor,
   render: render,
+  within: within,
+  busy: busy,
+  settled: settled,
   reset: reset
 };

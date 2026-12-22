@@ -28,6 +28,7 @@ var stream = require("node:stream");
 var path = require("node:path");
 
 var protocol = require("../shared/protocol.js");
+var markers = require("../shared/markers.js");
 var record = require("../shared/record.js");
 var scriptLine = require("../shared/script_line.js");
 var stateDir = require("./state_dir.js");
@@ -1523,13 +1524,22 @@ function holderOfFile(dir, file) {
 // The Markdown render, cached by file time
 // ---------------------------------------------------------------------------
 //
-// ONE RENDER PER VERSION OF A SOURCE. The page a site serves, the reload
-// check, rebuild and the handled check all read this, so the words an agent is
-// judged against are the words the reviewer was shown. The key is the file's
-// size and modification time plus everything else the render depends on.
+// ONE RENDER PER PAGE, its latest. The page a site serves, the reload check,
+// rebuild and the handled check all read this, so the words an agent is judged
+// against are the words the reviewer was shown. An entry answers while its
+// version does: the file's size and modification time plus everything else the
+// render depends on.
+//
+// A CHANGED SOURCE'S OLD RENDER STAYS until the new one is drawn. pandoc runs
+// beside the helper and can take many seconds on a loaded machine, so a render
+// may not be ready (pandoc.js, "not yet"). Then a page load gets the last good
+// render, the reload check says nothing, and the handled check waits.
 
 var RENDER_CACHE_MAX = 64;
 var renderCache = new Map();
+// How long a page load waits for a new render before it takes the last good
+// one. On a quiet machine pandoc is done well inside it.
+var KEPT_AFTER_MS = 1000;
 
 /**
  * @param {string} file the Markdown source
@@ -1541,42 +1551,96 @@ var renderCache = new Map();
  *   how many more it names than a page may (markdownLinks.FILE_LIMIT). The
  *   cache keeps the page and its links; the files are read off the page again
  *   on every call, since a file it names may appear after the page was cached.
+ * @throws pandoc.js's pending error when the render is not ready, with `kept`
+ *   on it: this page's last good render, or null
  */
 function renderMarkdown(file, options) {
   var stat = fs.statSync(file);
   var mounts = Object.assign({}, options.mounts || {});
   if (options.siteRoot) mounts["/"] = options.siteRoot;
-  var key = [file, stat.mtimeMs, stat.size, options.assetPrefix, options.noFollow ? 1 : 0,
-    options.note === null ? "\u0001readonly" : options.note, JSON.stringify(mounts), markdown.engineKey()].join("\u0000");
+  var key = [file, options.assetPrefix, options.noFollow ? 1 : 0,
+    options.note === null ? "\u0001readonly" : options.note].join("\u0000");
   var hit = renderCache.get(key);
-  if (hit) {
-    renderCache.delete(key);
-    renderCache.set(key, hit);
-  } else {
+  try {
+    var version = [stat.mtimeMs, stat.size, JSON.stringify(mounts), markdown.engineKey({ background: file })].join("\u0000");
+    if (!hit || hit.version !== version) hit = draw();
+  } catch (err) {
+    // A page marked drew is not a good one to hold on to: its pandoc is what
+    // is being waited for.
+    if (err.pending) err.kept = hit && hit.engine === "pandoc" ? withFiles(hit) : null;
+    throw err;
+  }
+  renderCache.delete(key);
+  renderCache.set(key, hit);
+  if (renderCache.size > RENDER_CACHE_MAX) renderCache.delete(renderCache.keys().next().value);
+  return withFiles(hit);
+
+  function draw() {
     var registry = markdownLinks.createRegistry({
       mounts: mounts,
       follow: !options.noFollow,
       inMount: String(options.assetPrefix).indexOf(MOUNT_ROOT) === 0
     });
-    var renderOptions = { assetPrefix: options.assetPrefix, links: registry, noFollow: !!options.noFollow };
+    var renderOptions = { assetPrefix: options.assetPrefix, links: registry, noFollow: !!options.noFollow, background: true };
     if (options.note === null) renderOptions.readOnlyNote = true;
     else renderOptions.note = options.note;
     var page = markdown.renderPage(file, renderOptions);
-    hit = { html: page.html, note: page.note, added: registry.added.slice(), linked: registry.linked.slice(), past: registry.past };
-    renderCache.set(key, hit);
-    if (renderCache.size > RENDER_CACHE_MAX) renderCache.delete(renderCache.keys().next().value);
+    return {
+      version: version, file: file, real: realOrNull(file), mtimeMs: stat.mtimeMs, drawnFrom: stat.mtime.toISOString(),
+      noFollow: !!options.noFollow, engine: page.engine, html: page.html, note: page.note,
+      added: registry.added.slice(), linked: registry.linked.slice(), past: registry.past
+    };
   }
-  var served = Object.assign({}, mounts);
-  hit.added.forEach(function (entry) { served[entry.prefix] = entry.dir; });
-  var named = filesUnderMounts(hit.html, options.assetPrefix, served, { css: true });
-  return {
-    html: hit.html,
-    note: hit.note,
-    added: hit.added,
-    linked: hit.linked,
-    files: named.files,
-    over: hit.past + named.over
-  };
+
+  function withFiles(render) {
+    var served = Object.assign({}, mounts);
+    render.added.forEach(function (entry) { served[entry.prefix] = entry.dir; });
+    var named = filesUnderMounts(render.html, options.assetPrefix, served, { css: true });
+    return {
+      html: render.html,
+      note: render.note,
+      added: render.added,
+      linked: render.linked,
+      files: named.files,
+      over: render.past + named.over,
+      drawnFrom: render.drawnFrom
+    };
+  }
+}
+
+/**
+ * True while a page of `file` is showing an earlier version and the current
+ * one is not drawn yet, so the reload check has nothing to reload it onto.
+ * Asking starts that render. A file whose current version some page already
+ * has, or none has, is answered from the cache alone.
+ */
+function stillDrawing(file) {
+  var stat;
+  try { stat = fs.statSync(file); } catch (err) { return false; }
+  var kept = null;
+  var current = false;
+  renderCache.forEach(function (render) {
+    if (render.engine !== "pandoc" || (render.file !== file && render.real !== file)) return;
+    if (render.mtimeMs === stat.mtimeMs) current = true;
+    else kept = render;
+  });
+  if (current || !kept) return false;
+  try {
+    markdown.prepare(file, { noFollow: kept.noFollow });
+  } catch (err) {
+    return err.pending === true;
+  }
+  return false;
+}
+
+/**
+ * A last good render, saying which version of its source it shows. The page's
+ * reload check starts from that, so it is behind from its first poll.
+ */
+function behindPage(render) {
+  return render.html.replace("</head>", function (end) {
+    return "<meta name=\"" + markers.DRAWN_FROM_NAME + "\" content=\"" + render.drawnFrom + "\">" + end;
+  });
 }
 
 /** The URL folder a file sits in under `base`, served at `prefix`. */
@@ -1610,6 +1674,7 @@ function renderSitePage(sites, name, site, file, base, prefix) {
 /**
  * The page a Markdown source is shown as on its site, or null when no active
  * site serves it under its root. What rebuild and the handled check read.
+ * Never an earlier version: a render that is not ready throws.
  */
 function renderForFile(dir, file) {
   var entry = activeFor(dir);
@@ -1623,6 +1688,7 @@ function renderForFile(dir, file) {
   try {
     return renderSitePage(entry.sites, found.name, site, real, base, "/").html;
   } catch (err) {
+    if (err.pending) throw err;
     return null;
   }
 }
@@ -2150,6 +2216,28 @@ function createPageRoutes(options) {
   }
 
   /**
+   * Answer this request again once pandoc has drawn the page, from the top:
+   * the file, its site or its review may have changed meanwhile. A page with a
+   * last good render waits only KEPT_AFTER_MS for a newer one.
+   */
+  function serveLater(req, res, ctx, pending) {
+    (pending.kept ? markdown.within(pending.ready, KEPT_AFTER_MS) : pending.ready).then(function () {
+      if (!res.destroyed) handle(req, res, ctx.name, !!pending.kept);
+    }).catch(function (err) {
+      if (log) log.helperLog("unhandled error serving a page of " + ctx.name + ": " + err.message);
+      if (res.headersSent) res.end();
+      else sendText(req, res, 500, "could not serve this page\n");
+    });
+  }
+
+  /** pandoc ran out of time and there is no earlier render to show. Never a marked page: slow is not failed. */
+  function serveNotDrawn(req, res, file) {
+    sayOnce("slow\u0000" + file, "pages: pandoc did not finish " + file + " in time; the page asks again by itself");
+    res.setHeader("refresh", "15");
+    sendText(req, res, 503, "Lahe is still drawing " + path.basename(file) + ". This page tries again by itself.\n");
+  }
+
+  /**
    * A Markdown page, rendered from its source through the shared cache.
    * Relative links stay under the page's own folder on this site; links out of
    * it become mounts stored on this site, the way a page server stored them on
@@ -2171,7 +2259,10 @@ function createPageRoutes(options) {
         note: extra && typeof extra.note === "string" ? extra.note : (match ? "" : null)
       });
     } catch (err) {
-      return sendText(req, res, 500, "could not render " + path.basename(candidate) + "\n");
+      if (!err.pending) return sendText(req, res, 500, "could not render " + path.basename(candidate) + "\n");
+      if (!err.kept && err.stalled) return serveNotDrawn(req, res, candidate);
+      if (!err.kept || !(ctx.waited || err.stalled)) return serveLater(req, res, ctx, err);
+      out = Object.assign({}, err.kept, { html: behindPage(err.kept) });
     }
     if (out.note) sayOnce("render-note\u0000" + out.note, "pages: " + out.note);
     if (out.added.length) {
@@ -2382,8 +2473,9 @@ function createPageRoutes(options) {
    * @param {http.IncomingMessage} req
    * @param {http.ServerResponse} res
    * @param {string} name a name the Host grammar accepted
+   * @param {boolean} [waited] the second time round (serveLater): take the last good render
    */
-  function handle(req, res, name) {
+  function handle(req, res, name, waited) {
     var site = sites.get(name);
     var rawPath = String(req.url || "").split("?")[0].split("#")[0];
     var decoded = decodePath(rawPath);
@@ -2403,7 +2495,7 @@ function createPageRoutes(options) {
     if (servePackaged(req, res, decoded)) return;
     var where = locate(site, decoded, rawPath);
     if (!where) return notFound(req, res);
-    var ctx = { name: name, site: site, pagePath: rawPath };
+    var ctx = { name: name, site: site, pagePath: rawPath, waited: waited === true };
     var candidate = where.page ? site.root : candidateOf(where, decoded);
     if (!candidate || inStateDir(candidate)) return notFound(req, res);
     var stat;
@@ -2480,6 +2572,7 @@ module.exports = {
   fileForPage: fileForPage,
   linkedFileForPage: linkedFileForPage,
   renderForFile: renderForFile,
+  stillDrawing: stillDrawing,
   recordLinkedFor: recordLinkedFor,
   aliasesFor: aliasesFor,
   oldSpellings: oldSpellings,

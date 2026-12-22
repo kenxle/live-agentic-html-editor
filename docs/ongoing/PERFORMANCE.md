@@ -130,9 +130,10 @@ A monitor's first poll still reads every review once.
 Still over budget at this size, each a row on the [board](../BULLETIN.md):
 
 - **One slow review or reply fold in the helper.** A slice stops at its budget
-  but cannot split one review: the slowest of 5,047 takes about 80 ms to read,
-  and folding one review's replies, when its handled check re-renders a
-  Markdown page, about 0.4 s.
+  but cannot split one review: the slowest of 5,047 takes about 80 ms to read.
+  Folding one review's replies, when its handled check re-renders a Markdown
+  page, took about 0.4 s with pandoc inside it. pandoc now runs beside the
+  helper; the rest of that fold has not been measured again.
 
 - **A commit repaints every Done card** (about 0.2 s with 320 done). The Done
   tab's refresh repaints each card it holds; it could skip a card whose record

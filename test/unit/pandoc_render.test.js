@@ -149,16 +149,12 @@ test("a pandoc that exits before reading its input says its own reason, not EPIP
   });
 });
 
-test("a pandoc that runs past the timeout is killed, falls back, and is not run again", { skip: POSIX }, () => {
+test("a pandoc that runs past the timeout is killed, and the caller is told so, never given a marked page", { skip: POSIX }, () => {
   const fake = fakePandoc("slow");
   withEnv({ LAHE_MARKDOWN_ENGINE: undefined, LAHE_PANDOC: fake.script }, () => {
     const started = Date.now();
-    const first = pandoc.render("slow text", { timeoutMs: 300 });
+    assert.throws(() => pandoc.render("slow text", { timeoutMs: 300 }), /did not finish in time/);
     assert.ok(Date.now() - started < 2500, "killed at the timeout, not after the sleep");
-    assert.equal(first.reason, "failed");
-    assert.match(first.note, /timed out/);
-    pandoc.render("slow text", { timeoutMs: 300 });
-    assert.equal(fake.calls(), 1, "the timeout was cached");
   });
 });
 

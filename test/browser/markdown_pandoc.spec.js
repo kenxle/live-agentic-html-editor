@@ -20,6 +20,9 @@ const { test, expect, pollPage, startStaticServer, startService } = require("../
 const protocol = require("../../src/shared/protocol.js");
 const markdown = require("../../src/service/markdown.js");
 const pandoc = require("../../src/service/pandoc.js");
+const helperModule = require("../../src/service/index.js");
+const agentSessions = require("../../src/service/agent_sessions.js");
+const { fakePandoc, SKIP } = require("../helpers/fake_pandoc.js");
 
 const REVIEW = "markdown-pandoc";
 const RAIL_TEXT = "Ask your agent to install pandoc to get the correct styles";
@@ -153,4 +156,55 @@ test.describe("the rail says when pandoc is missing", () => {
     expect(info.visible).toBe(false);
     await page.goto("about:blank");
   });
+});
+
+// A slow pandoc. The document changed and its new render is not
+// ready: the reviewer who reloads meanwhile sees the last good page, and that
+// page, though it loaded after the change, still moves to the new one alone.
+test("a page loaded while its new version is being drawn reloads itself onto it", async ({ page }) => {
+  test.skip(!!SKIP, SKIP || "");
+  const fake = fakePandoc();
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lahe-pandoc-slow-")));
+  const docs = path.join(root, "home", "docs");
+  fs.mkdirSync(docs, { recursive: true });
+  const doc = path.join(docs, "doc.md");
+  fs.writeFileSync(doc, "# Doc\n\nThe first words.\n");
+  const saved = { engine: process.env.LAHE_MARKDOWN_ENGINE, file: process.env.LAHE_PANDOC };
+  delete process.env.LAHE_MARKDOWN_ENGINE;
+  process.env.LAHE_PANDOC = fake.script;
+  pandoc.reset();
+  const state = path.join(root, "state");
+  const helper = await helperModule.serve({ port: 0, pagesPort: 0, stateDir: state, quiet: true, sitesHome: path.join(root, "home") });
+  try {
+    const session = agentSessions.createStore({ dir: state }).create({ name: "slow pandoc" }).id;
+    helper.reviews.create({
+      target_path: markdown.artifactPath(state, session, doc), source_path: doc, agent_session_id: session, origins: ["null"]
+    });
+    const site = helper.sites.bind({ root: docs, mode: "folder", entry: "doc.md" });
+    const address = "http://" + site.name + ".lahe.localhost:" + helper.pagesPort + "/doc.md";
+    await page.goto(address);
+    await booted(page);
+    await expect(page.locator("p", { hasText: "The first words." })).toBeVisible();
+
+    const later = new Date(Date.now() + 10000);
+    fs.writeFileSync(doc, "# Doc\n\nHOLD the second words.\n");
+    fs.utimesSync(doc, later, later);
+    await expect.poll(() => fake.starts(), { message: "the new render to start" }).toBe(2);
+    await page.reload();
+    await booted(page);
+    await expect(page.locator("p", { hasText: "The first words." })).toBeVisible();
+
+    // The render finishes before this page has polled even once, or after:
+    // either way it knows which version it shows.
+    fake.open();
+    await expect(page.locator("p", { hasText: "HOLD the second words." })).toBeVisible({ timeout: 30000 });
+    expect(fake.starts()).toBe(2);
+  } finally {
+    fake.open();
+    await helper.close();
+    if (saved.engine !== undefined) process.env.LAHE_MARKDOWN_ENGINE = saved.engine;
+    if (saved.file === undefined) delete process.env.LAHE_PANDOC;
+    else process.env.LAHE_PANDOC = saved.file;
+    pandoc.reset();
+  }
 });
