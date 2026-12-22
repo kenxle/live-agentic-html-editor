@@ -8,17 +8,19 @@ read-when: Changing when the page says it cannot reach Lahe, or looking at what 
 
 The beige box at the foot of the chat bar said "the local helper is not reachable" for gaps of a few seconds, and "this page's address is not registered" on pages whose address was fine. Both were long and technical. There were three causes:
 
-- **One failed request was enough.** Requests time out after 2 seconds, so any restart or stall showed the box.
+- **One failed request was enough.** Requests timed out after 2 seconds, so any restart or stall showed the box.
 - **"Not registered" was a guess.** When a request failed and the helper's health check then answered, the page took that to mean its address was refused. A helper that stalls for 2 seconds and recovers looks exactly the same. So does a page with an old token, which was also told its address was wrong.
 - **An old message came back.** Messages are kept in browser storage. After a reload, "not registered" was shown again and nothing ever cleared it, even on a page that worked.
 
 ## What happens now
 
-**A gap under 10 seconds shows nothing.** That holds for a page that just opened as well as one that was working. The 10 seconds run from when the first failed request was sent. The chip goes by itself on the next request Lahe accepts.
+**A gap under 10 seconds shows nothing.** That holds for a page that just opened as well as one that was working. The 10 seconds run from when the first request that failed, or is still waiting, was sent. The chip goes by itself on the next request Lahe accepts.
 
 **Words typed during a gap are sent as soon as it ends.** The page used to wait for its next retry, which could be 30 seconds away. Now the first accepted request sends them at once.
 
-**"Doesn't know this page's address" needs Lahe to say so.** See the next section. A timeout never counts.
+**"Doesn't know this page's address" needs Lahe to say so.** See the next section. A request with no answer never counts.
+
+**A slow answer is used, however late.** The page used to give up on every request after 2 seconds, throw the answer away and ask again, so on a busy Mac a healthy Lahe looked dead: replies never appeared, every post was sent again, and a first claim lost this way ended in "open in another window". Now a request is let finish, with a limit of 30 seconds, and the page asks nothing of the same kind meanwhile. With Lahe taking 4 seconds over every answer, a page makes 17 requests a minute instead of 57. Copy and Export wait 4 seconds, because a person is waiting; then they give this page's items, which the first line says.
 
 **One connection chip at a time.** They are rival answers to one question, so a new one replaces the old.
 
@@ -122,7 +124,7 @@ Ctrl-C stops everything it started.
 
 - `test/unit/page_messages.test.js`: the timing rules on a mocked clock, for a stalled helper and a stopped one, on new and working pages. It covers gaps under and over 10 seconds, repeated short gaps, a page nobody is looking at, words typed during a gap (stored within 2 seconds of recovery), a late review, timeouts beside a healthy health check, an older helper, and chips left in storage. Against the old code, 18 of its 20 cases failed.
 - `test/unit/health_address.test.js`: `address_known` against a real helper, checked against what the real request gets. It also checks that another website cannot tell a real review from a made-up one.
-- `test/browser/page_messages.spec.js`: a real stall, restart, outage, unregistered address and wrong token in Chromium. Each case checks every chip the page ever showed, not only the last.
+- `test/browser/page_messages.spec.js`: a real stall, restart, outage, unregistered address and wrong token in Chromium. Each case checks every chip the page ever showed, not only the last. One case puts 3.5 seconds on every answer.
 - `test/browser/rail_chips.spec.js`: Details closed by default, opened by a click, and still open after the chip list is redrawn.
 
 ## Limits

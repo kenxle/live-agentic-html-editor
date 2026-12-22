@@ -1070,10 +1070,22 @@ one of these holds, the chips, the status line and the dot stay as they were:
 | What the page has seen | Chip |
 | --- | --- |
 | `address_known: false`, still false 5 seconds later (the helper looks on disk for a review at most every 3 seconds) | `SYNC_ORIGIN_NOT_ALLOWED` |
-| Nothing accepted for 10 seconds (`OUTAGE_GRACE_MS`), and the helper is silent or requests time out | `HELPER_UNREACHABLE` |
+| Nothing accepted for 10 seconds (`OUTAGE_GRACE_MS`), and the helper is silent or requests go unanswered | `HELPER_UNREACHABLE` |
 | Nothing accepted for 10 seconds, the helper is up, knows the address, and turns requests away at once | `SYNC_UNAUTHORIZED` |
 | The same, from a helper too old to send `address_known` | `SYNC_ORIGIN_NOT_ALLOWED` |
 | The browser reports a content policy violation | `CSP_REFUSED`, at once |
+
+**A slow answer is not a missing one.** The page lets every request finish and uses the answer, up to
+`REQUEST_TIMEOUT_MS` (30 seconds), which exists only so that a request nobody will answer does not hang
+for ever. A poll or a post still waiting 10 seconds after it was sent counts as no answer yet; it goes on
+waiting, and its late answer clears the chip. When the 10 seconds run out just after the page asked
+something, that question gets 5 seconds (`SLOW_ANSWER_MS`) before it counts as silence.
+
+**One of a kind at a time.** A poll, a post, a claim beat, a read-only window's re-ask and a health check
+each wait for the last of their kind. An event is in one post at a time. The one exception: a page being
+left sends the events the post in flight does not carry beside it. `records.read` is asked again, behind
+an answered poll and with the backoff, until it succeeds. Copy and Export wait 4 seconds
+(`PROBE_TIMEOUT_MS`), then give this page's items and say so in the first line.
 
 One of these chips shows at a time. The next request the helper accepts clears it, and sends at once
 whatever was typed meanwhile. A page that is visible without focus polls every 30 seconds, so its chip
