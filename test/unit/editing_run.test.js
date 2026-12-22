@@ -1,8 +1,9 @@
 // read-when: Changing the pinned words and numbers for the editing workstream in src/layer/editing.js, or when its tests fail.
 
 // Free writing, editing workstream (plan Tasks 2.1 to 2.4): the words and
-// numbers the plan pins, spelled once in src/layer/editing.js, and the one
-// page-level rule highlight.js adds for the editing host.
+// numbers the plan pins, spelled once in src/layer/editing.js. The one
+// page-level rule for the editing host is tested in
+// test/unit/browser/review-layer/protection/highlight.test.ts.
 //
 // The behaviour itself is proven in real browsers (test/browser/free_writing_*).
 // These hold the spellings, so a copy edit in one place cannot drift from the
@@ -14,9 +15,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const editing = require("../../src/layer/editing.js");
-const highlight = require("../../src/layer/highlight.js");
 const protect = require("../../src/layer/protect.js");
-const markers = require("../../src/shared/markers.js");
 const gestures = require("../../src/shared/gestures.js");
 
 test("the bar says Editing for every edit (PQ2)", () => {
@@ -49,19 +48,6 @@ test("the numbers the plan sets for this file", () => {
   assert.equal(editing.SESSION_HISTORY_MAX, 100);
   assert.equal(editing.TYPING_BURST_IDLE_MS, 1000);
   assert.equal(editing.CEILING_WARN_RATIO, 0.9);
-});
-
-test("the focus-ring rule matches only the attribute the layer sets on the host", () => {
-  const rule = highlight.EDIT_HOST_RULE;
-  assert.ok(rule.indexOf("[" + markers.EDIT_HOST_ATTR + "]:focus") === 0, rule);
-  assert.match(rule, /\{ outline: none; \}$/);
-  // Every selector in it is scoped to the host attribute.
-  rule
-    .slice(0, rule.indexOf("{"))
-    .split(",")
-    .forEach((sel) => assert.ok(sel.trim().indexOf("[" + markers.EDIT_HOST_ATTR + "]") === 0, sel));
-  // And the host attribute is a data-lahe name, so cleanMarkup strips it.
-  assert.equal(markers.EDIT_HOST_ATTR.indexOf("data-lahe"), 0);
 });
 
 test("protection offers the two seams a run session needs", () => {

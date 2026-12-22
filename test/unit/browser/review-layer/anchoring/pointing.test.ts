@@ -65,6 +65,24 @@ test("a reworded passage is pointed at by identity, and the write still refuses"
   assert.equal(guess.element, nth(edited, 2));
 });
 
+test("a comment survives a rewrite of the words it was made of, on the classes the author wrote", () => {
+  const door = (words: string): { doc: FakeDocument; pill: FakeElement } => {
+    const doc = new FakeDocument();
+    const pill = doc.element("span", { class: "door-card__pill" }, words);
+    const card = doc.element("a", { class: "door-card" }, doc.element("span", { class: "door-card__types" }, "(.TXT, .MD)"), pill);
+    doc.body.append(doc.element("main", {}, doc.element("div", { class: "door-grid" }, card)));
+    return { doc, pill };
+  };
+  const before = door("When you have already written it down");
+  const ref = mint({ element: before.pill, root: before.doc });
+  const after = door("Upload what you already wrote");
+  assert.equal(resolve(ref, after.doc).element, null);
+  const guess = bestGuess(ref, after.doc);
+  assert.ok(guess.element && "via" in guess && guess.via === "identity");
+  assert.equal(guess.element, after.pill);
+  assert.ok(guess.reasons.includes("classes"), "on what the author wrote, not on the text");
+});
+
 test("a removed passage is not claimed by the neighbor that moved up into its place", () => {
   const ref = minted(article(WORDS), 2);
   const without = article([WORDS[0], WORDS[1], WORDS[3]]);
