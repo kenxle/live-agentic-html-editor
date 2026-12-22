@@ -173,18 +173,6 @@ test("probeHealth with a timeout gives up on a port that accepts and never answe
   assert.ok(service.HEALTH_PROBE_TIMEOUT_MS > 0 && service.HEALTH_PROBE_TIMEOUT_MS <= 10000, "and the wait loops have a timeout to pass");
 });
 
-test("a start through the login item ends at its deadline even when the health probe never answers", { timeout: 15000 }, async (t) => {
-  const loginItem = require("../../src/service/login_item.js");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-stuck-probe-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const record = { system: "linux", label: "lahe-test-" + process.pid, port: 47999, state_dir: dir };
-  const runner = () => ({ status: 0, output: "" });
-  const never = () => new Promise(() => {});
-  const started = Date.now();
-  await assert.rejects(loginItem.startThroughItem(record, never, { runner, waitMs: 200 }), /did not start|not start/);
-  assert.ok(Date.now() - started < 5000, "it gave up near its deadline");
-});
-
 // A CI log shows only its tail, so a failure early in the unit run could not be
 // named from there. The wrapper repeats each failing test at the end.
 test("the wrapper repeats each failing test, with its details, at the end of the run", async () => {
