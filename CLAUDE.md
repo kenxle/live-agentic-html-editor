@@ -105,7 +105,7 @@ style only as a picture. A builder may read a paid style in place to check it, b
 never copies its CSS, fonts or metadata into the repo.
 
 The icons are copied, not loaded. The rail inlines their path data as
-`EXIT_ICON_PATH`, `STYLE_ICON_PATH` and `PDF_ICON_PATH` in `src/layer/overlay.js`, so the
+`EXIT_ICON_PATH`, `STYLE_ICON_PATH` and `PDF_ICON_PATH` in `src/browser/review-layer/rail/icons.ts`, so the
 vendored files are provenance: they are what the drawings came from, and they
 exist so the next person can diff them against a newer release instead of
 guessing whether an icon was hand-drawn. To take a newer version, copy the new
