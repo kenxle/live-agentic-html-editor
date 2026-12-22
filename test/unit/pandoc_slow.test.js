@@ -342,6 +342,47 @@ test("a render that hits the limit is not remembered as the answer", { skip: SKI
   });
 });
 
+test("a document pandoc never finishes is drawn plain after three tries, and tried again much later", { skip: SKIP }, async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  await withFake(t, {}, async (fake) => {
+    // The version check gets its full time, so only the render runs out of it.
+    await rendered("words");
+    const before = fake.starts();
+    const ask = () => rendered("HOLD on", { timeoutMs: 300 });
+    await assert.rejects(ask(), (err) => err.stalled === true);
+    t.mock.timers.tick(pandoc.REST_MS);
+    await assert.rejects(ask(), (err) => err.stalled === true);
+    t.mock.timers.tick(pandoc.REST_MS);
+    const plain = await ask();
+    assert.equal(plain.html, null, "null means draw it with marked");
+    assert.match(plain.note, /did not finish/);
+
+    t.mock.timers.tick(pandoc.RETRY_MS - 1000);
+    assert.equal((await ask()).html, null);
+    assert.ok(fake.starts() - before <= 3, "no more tries while its page stays open");
+    t.mock.timers.tick(1000);
+    fake.open();
+    assert.match((await rendered("HOLD on")).html, /<p>HOLD on<\/p>/);
+  });
+});
+
+test("a pandoc the system killed says nothing about the document", { skip: SKIP }, async (t) => {
+  await withFake(t, {}, async (fake) => {
+    fs.writeFileSync(fake.script, fs.readFileSync(fake.script, "utf8").replace("body=$(cat)", (line) => line + "\n" +
+      "[ -e " + JSON.stringify(path.join(path.dirname(fake.script), "open")) + " ] || kill -9 $$"));
+    await assert.rejects(rendered("words"), (err) => err.stalled === true);
+    assert.equal(thrownBy(() => pandoc.render("other words")).stalled, true, "the CLI's own call too");
+    fake.open();
+    assert.match((await rendered("words", { restMs: 0 })).html, /<p>words<\/p>/);
+  });
+});
+
+test("a command gives up on a slow pandoc inside the minute its caller allows", () => {
+  // Two version questions and a render, one after another.
+  assert.ok(pandoc.COMMAND_TIMEOUT_MS * 3 <= 50000);
+  assert.ok(pandoc.COMMAND_TIMEOUT_MS >= 10000, "and not before a loaded machine has had a fair try");
+});
+
 test("a version check that hits the limit says nothing about the installed pandoc", { skip: SKIP }, async (t) => {
   await withFake(t, { holdProbe: true }, async (fake) => {
     await assert.rejects(rendered("words", { timeoutMs: 300 }), (err) => err.stalled === true);
