@@ -292,15 +292,7 @@
     var last = history.length ? history[history.length - 1] : null;
     var value = committed[record.FIELD.AFTER];
     if (typeof value === "string" && (!last || last.after !== value)) {
-      history.push(
-        record.historyEntry(
-          committed[record.FIELD.REV],
-          value,
-          committed[record.FIELD.AFTER_HTML],
-          committed[record.FIELD.UPDATED_AT],
-          committed
-        )
-      );
+      history.push(record.historyEntry(committed, committed[record.FIELD.UPDATED_AT]));
     }
     return history;
   }
@@ -4041,7 +4033,7 @@
       // takes back too (design call 5, adversary A1).
       var takesBack = lifecycle.undoTakesBack(item);
       var drops = !takesBack && lifecycle.canDelete(item[record.FIELD.STATE], lifecycle.ACTOR.REVIEWER);
-      if (!drops && record.takenBackIds(store.read(requireReview()))[itemId]) {
+      if (!drops && record.takenBackIds(store.read(requireReview())).has(itemId)) {
         // Undone once already. A second revert record would ask the agent to
         // remove a change that is already on its way out of the file.
         return { reverted: false, kind: item[record.FIELD.KIND], reason: UNDO_ALREADY_TAKEN_BACK, revert: null };

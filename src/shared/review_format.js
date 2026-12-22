@@ -482,7 +482,7 @@
     return list.map(function (b) {
       // text is the words as typed: entities resolved, so it matches what the
       // page shows and what a proofread's from must quote (code lead 7).
-      var out = { tag: b.tag, html: b.html, text: normalize.decodeEntities(record.blockText(b.html)) };
+      var out = { tag: b.tag, html: b.html, text: normalize.decodeEntities(normalize.blockText(typeof b.html === "string" ? b.html : "")) };
       if (b.from_anchor === true) out.from_anchor = true;
       return out;
     });
@@ -1041,7 +1041,7 @@
 
   function blockLine(b) {
     var name = blockTypeName(b.tag);
-    var text = record.blockText(b.html);
+    var text = normalize.blockText(typeof b.html === "string" ? b.html : "");
     if (b.tag === "ul" || b.tag === "ol") text = text.split(/\n{2,}/).join("; ");
     return "    " + name + (b.from_anchor === true ? " (moved from the anchor)" : "") + ": " + wrapped(text);
   }
@@ -1051,7 +1051,7 @@
     var F = record.FIELD;
     var lines = [];
     if (it[F.PLACEMENT] !== record.PLACEMENT.START_OF_CONTAINER && typeof it[F.ANCHOR_AFTER_HTML] === "string") {
-      lines.push("  Anchor after the edit (page text): " + wrapped(record.blockText(it[F.ANCHOR_AFTER_HTML])));
+      lines.push("  Anchor after the edit (page text): " + wrapped(normalize.blockText(it[F.ANCHOR_AFTER_HTML])));
     }
     if (typeof it[F.ANCHOR_TAG_AFTER] === "string" && it[F.ANCHOR_TAG_AFTER]) {
       lines.push("  Anchor becomes: " + blockTypeName(it[F.ANCHOR_TAG_AFTER]));

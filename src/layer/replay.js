@@ -1617,7 +1617,7 @@
     var takenBack = record.takenBackIds(list);
     var out = [];
     for (var i = 0; i < list.length; i += 1) {
-      if (takenBack[list[i][record.FIELD.ID]]) continue;
+      if (takenBack.has(list[i][record.FIELD.ID])) continue;
       if (pageCheckReasonFor(list[i], pageText, options) !== null) out.push(list[i][record.FIELD.ID]);
     }
     return out;
@@ -3052,8 +3052,7 @@
   function choicePaintPlan(ctx) {
     var plan = [];
     var latest = record.latestChoiceByGroup(itemsIn(ctx).filter(record.isChoice));
-    Object.keys(latest).forEach(function (name) {
-      var item = latest[name];
+    latest.forEach(function (item, name) {
       var verdict = ctx.anchor.resolve(record.choiceRef(name), ctx.root);
       if (!verdict.element) return;
       plan.push({
@@ -3437,7 +3436,7 @@
     // The original run of a take-back is never replayed again, even while it
     // is still outstanding.
     var taken = record.takenBackIds(itemsIn(ctx));
-    if (taken[id]) return { wrote: false, branch: null, lost: false, reason: "taken back", item: item, element: null };
+    if (taken.has(id)) return { wrote: false, branch: null, lost: false, reason: "taken back", item: item, element: null };
 
     if (!element && protectedForItem(ctx, id)) return protectedResult(item, lastElement[id]);
 
