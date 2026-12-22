@@ -1006,3 +1006,14 @@ Each has a recommendation; the builder follows it unless the orchestrator says o
 7. **`isValidItem` is added to the contract** and edits `review/export.ts`, B1's file. **Recommend yes:** the alternative is a second copy of a private helper.
 
 **The builder.** Sonnet is enough, as the plan has it. The two places to go slowly are the item store's write order when a write is refused (S17, S18, S19), which has a test that refuses each write in turn, and the preview's timing (S89, S90), which is now a state machine over a fake page. The builder should do `storage/` first, run the old-against-new script, and commit before starting `rail/`.
+
+## Orchestrator decisions (2026-12-22)
+
+1. **Yes, make the two edits in `src/layer/index.js`** (D5, D6), and nothing else there.
+2. **Leave `storage/merge.ts` and its test.** The orchestrator adds the board row.
+3. **Ship D1 as written.** Board row for a line on the rail that says comments will not survive a reload.
+4. **Keep reading the old whole list.**
+5. **The outbox stays one list.** Board row for its own spec.
+6. **Board row** for a stylesheet that fails while the helper restarts.
+7. **Yes, `isValidItem` goes into the contract** and `review/export.ts` uses it.
+8. **D2 is right, and was checked in the code.** `helperHeardOf` in `sync.js` is the only reader of `acknowledgedRev`, and asks only whether the helper ever confirmed the record. Clearing the mark on a keystroke made that answer wrong until the next flush.
