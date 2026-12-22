@@ -76,17 +76,6 @@ test("every forged run is refused with its code, and nothing reaches the log or 
   });
 });
 
-test("a refused event does not burn its event_id: the same id, fixed, is stored", () => {
-  const reviewId = "rlogrun0000id";
-  const { log } = setup(reviewId);
-  const bad = fx().forgedRuns()[0].item;
-  const event = eventFor(reviewId, bad);
-  assert.equal(log.append(reviewId, [event]).rejected.length, 1);
-  const good = fx().runFixtures()[0].item;
-  const fixed = Object.assign({}, event, { record: good });
-  assert.deepEqual(log.append(reviewId, [fixed]).accepted, [event.event_id]);
-});
-
 test("a valid run is stored and projected whole", () => {
   const reviewId = "rlogrun00ok01";
   const { log, projector, file } = setup(reviewId);

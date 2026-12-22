@@ -98,8 +98,8 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `store.js` | `browser/review-layer/storage/store.ts` | B2 |
 | `style_switch.js` | `browser/review-layer/rail/style-switch.ts` | B2 |
 | `anchor.js` | `browser/review-layer/anchoring/`: `anchor.ts`, `mint-reference.ts`, `describe.ts`, `element-readers.ts`, `page-tree.ts`, `reading-session.ts`, `reference.ts`, `page-element.ts`, `page-reading.ts`, `page-headings.ts`, `element-markup.ts`, `signature.ts`, `identity.ts`, `candidates.ts` | B3 |
-| `pointing.js` | `browser/review-layer/anchoring/pointing.ts` | B4 |
-| `highlight.js` | `browser/review-layer/protection/highlight.ts` | B4 |
+| `pointing.js` | `browser/review-layer/anchoring/`: `pointing.ts`, `likeness.ts`, `saved-identity.ts` | B4 |
+| `highlight.js` | `browser/review-layer/protection/`: `highlight.ts`, `highlight-names.ts`, `surface-names.ts`, `whole-paint.ts`, `passing-marks.ts`, `typing-fence.ts`, `painted-ranges.ts`, `page-stylesheet.ts`, `surface.ts`, `page-scheme.ts`; `browser/review-layer/rail/`: `send-button.ts`, `locked-controls.ts` | B4 |
 | `protect.js` | `browser/review-layer/protection/protect.ts` | B5 (two-way dependency, converted together) |
 | `replay.js` | `browser/review-layer/review/replay.ts` | B5 |
 | `overlay.js` | `browser/review-layer/rail/overlay.ts` | B6 |

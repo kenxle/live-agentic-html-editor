@@ -26,7 +26,6 @@ const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const protocol = require("../../src/shared/protocol.js");
 const scriptLine = require("../../src/shared/script_line.js");
-const staticServers = require("../../src/service/static_servers.js");
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-heal-"));

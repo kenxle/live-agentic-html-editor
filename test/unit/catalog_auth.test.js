@@ -190,7 +190,7 @@ async function libraryToken(port) {
 }
 
 function reviewToken(helper) {
-  return helper.reviews.config().reviews[REVIEW].token;
+  return helper.reviews.configOf(REVIEW).reviews[REVIEW].token;
 }
 
 function hasCorsHeader(headers) {

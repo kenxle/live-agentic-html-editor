@@ -509,16 +509,16 @@ test("the writer is atomic, owner-only, and refuses a symlinked destination", ()
   assert.equal(again, written);
   assert.equal(JSON.parse(fs.readFileSync(written, "utf8")).schema, reviewFormat.SCHEMA);
 
-  // The symlink refusal, on a review root of its own.
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-root-"));
-  const elsewhere = path.join(root, "elsewhere.json");
+  // The symlink refusal, in the review's own folder.
+  const elsewhere = path.join(dir, "elsewhere.json");
   fs.writeFileSync(elsewhere, "{}");
-  fs.symlinkSync(elsewhere, path.join(root, reviewFormat.FILE_NAMES.json));
+  fs.unlinkSync(written);
+  fs.symlinkSync(elsewhere, written);
   assert.throws(
-    () => reviewWriter.writeReviewJson(projectOf(log), { reviewRoot: root }),
+    () => reviewWriter.writeReviewJson(projectOf(log), { dir: dir, review: REVIEW }),
     /symlink/
   );
-  assert.equal(fs.readFileSync(elsewhere, "utf8"), "{}", "and it wrote nothing through the link");
+  assert.equal(fs.readFileSync(elsewhere, "utf8"), "{}");
 });
 
 test("the projector regenerates the file whenever the log moves, and not otherwise", () => {

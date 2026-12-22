@@ -342,10 +342,8 @@ flowchart TD
   D -- yes --> P
   D -- "tied" --> E{"is one of them standing<br/>in the remembered place?"}
   E -- "yes, and it is not<br/>the neighbour shifted up" --> F["POINT, marked<br/>'reached by position'"]
-  E -- no --> G{"are the neighbours<br/>still on the page?"}
+  E -- no --> G["NO ANSWER"]
   D -- "nothing scores" --> G
-  G -- yes --> H["REMOVED<br/>show where it was"]
-  G -- no --> I["UNKNOWN"]
 ```
 
 ### Why the margin matters more than the weights
@@ -370,19 +368,19 @@ margin               20     the winner must beat second place by this
 Two candidates at 71 and 70 produce **no answer**. That is the swapped-rows case
 wearing a number, and tuning the weights is not how this is made correct.
 
-Position is scored separately (`path` 20, `minted path` 12, `ordinal` 5) and is
-compared only when identity has already tied.
+Position is not a point. When the best two are closer than the margin, the
+candidates within 20 of the best are asked one question: which of them stands at
+the saved path. It is refused when its text is the saved text before or after,
+because then the passage was removed and its neighbor moved up into its place.
 
 ### Scoring every element is one read of the page
 
-Each score asks for the element's heading, its neighbours' text and its path.
-Asked one element at a time, those re-read the page for every element, and a
-4,000-element page froze for half a minute. `bestGuess` runs the scoring inside
-`anchor.withPageReading`, which answers the same questions from one shared read
-of the page, so the same page takes well under a second. The answers do not
-change, and
-[reading-session.test.ts](../../test/unit/browser/review-layer/anchoring/reading-session.test.ts)
-holds that.
+Each score asks for the element's heading, its neighbours' text and its
+identity. A guess reads them all from one reading of the page, shared by every
+lost record of a pass, and elements that look alike are scored once.
+[pointing.test.ts](../../test/unit/browser/review-layer/anchoring/pointing.test.ts)
+and [large_review.spec.js](../../test/browser/large_review.spec.js) count what is
+read.
 
 ---
 
@@ -416,6 +414,8 @@ Two answers, and they compose:
    everything is, for everything still findable. A region whose words the *next*
    edit destroys keeps the snapshot from just before that edit, which is the most
    recent true thing anyone knows about it.
+
+Only the first was built: re-recording places never was.
 
 The timing is the whole point: the fresh position is knowable only while the text
 still matches. After that there is nothing left to ask.
@@ -523,7 +523,8 @@ fix is what stops the next page from needing the same favor.
 
 ## The test cases
 
-`test/unit/anchor_cases.test.js`. Every row is an assertion, not a wish.
+`test/unit/browser/review-layer/anchoring/anchor.test.ts` (what may be written)
+and `pointing.test.ts` beside it (where a lost comment points).
 
 ### The document is edited
 
@@ -541,8 +542,6 @@ fix is what stops the next page from needing the same favor.
 | # | The difficult document | What we do |
 | --- | --- | --- |
 | 2 | the element was **deleted** | nothing claims to be it, including the paragraph that slid into its slot |
-| 2b | ...and we show where it was | anchored to the surviving neighbour |
-| 2c | the whole block went | says so, rather than reaching further |
 
 ### The document repeats itself
 
@@ -560,9 +559,6 @@ fix is what stops the next page from needing the same favor.
 | --- | --- | --- |
 | 3 | four comments, nothing applied yet | all bind |
 | 4 | the first edit **deletes** a paragraph | the ones either side still bind; the deleted one reports lost |
-| 19 | ...and then a later edit rewords a survivor | the refreshed place finds it; the minted one does not |
-| 21 | ...and then you **undo** | the minted place is right again, which is why both are kept |
-| 22 | three edits in sequence, then a reword **and** a restyle | still points at its own paragraph |
 
 ### Things with no words
 
@@ -575,9 +571,7 @@ fix is what stops the next page from needing the same favor.
 
 | # | | |
 | --- | --- | --- |
-| 16 | reworded | reads as **found** |
-| 17 | deleted | reads as **removed**, with where |
-| 18 | unrecognisable | reads as **unknown** |
+| 16 | reworded | the comment is painted at its probable place, and the card says so |
 
 ### Not yet covered, and said out loud
 
@@ -597,20 +591,19 @@ names the test that proves it, so this table and the gate cannot drift apart.
 
 | # | The hazard | Proved by |
 | --- | --- | --- |
-| S1 | the same id on two elements | unit `anchor_cases.test.js`: "S1: two elements carry the same id, so nothing is written". Browser `graceful_failure.spec.js`: "S1: the same id on two elements writes to neither, and says which kind of no" |
-| S2 | the id is over words that are not the reviewer's | unit `anchor_cases.test.js`: "S2: the id is on an element whose words are not the reviewer's, so nothing is written". Browser `graceful_failure.spec.js`: "S2: the id over somebody else's words writes nothing, even where the words still are" |
-| S3 | a stale id: the id is gone and so are the words | unit `anchor_cases.test.js`: "S3: an id the page no longer has falls through to the words, not to a refusal" |
-| S4 | no id, and the words are on the page twice | unit `anchor_cases.test.js`: "S4: no id on the page and the words twice over refuses, exactly as before". Browser `graceful_failure.spec.js`: "S4: no id and the words twice over refuses, exactly as it did before ids existed" |
-| S5 | no id, the words once, and the tie-breakers disagree | unit `anchor_cases.test.js`: "S5: the words moved to a different tag under a different parent, and the write still lands" and "S5: the words twice over refuse, however loudly the tie-breakers point at one of them" |
+| S1 | the same id on two elements | unit `anchor.test.ts`: "two elements carrying one stamp refuse, and the words are not tried". Browser `graceful_failure.spec.js`: "S1: the same id on two elements writes to neither, and says which kind of no" |
+| S2 | the id is over words that are not the reviewer's | unit `anchor.test.ts`: "a stamp over other words refuses, and the words are not tried". Browser `graceful_failure.spec.js`: "S2: the id over somebody else's words writes nothing, even where the words still are" |
+| S3 | a stale id: the id is gone and so are the words | unit `anchor.test.ts`: "a stamp the page no longer has falls through to the words" |
+| S4 | no id, and the words are on the page twice | unit `anchor.test.ts`: "rivals alike in every way but their place are refused". Browser `graceful_failure.spec.js`: "S4: no id and the words twice over refuses, exactly as it did before ids existed" |
+| S5 | no id, the words once, and the tie-breakers disagree | unit `anchor.test.ts`: "the words moved to another tag under another parent, and the write still lands"; `pointing.test.ts`: "a straight apostrophe made curly, or words said twice, still leave the mark somewhere to go" |
 | S6 | the reviewer is mid-edit in the block when the rebuild lands | browser `graceful_failure.spec.js`: "S6: a rebuild under an open edit waits, and then collides rather than overwriting" |
 | S7 | the agent replied handled and the id never reached the source | unit `reverted_edit.test.js`: the tests beginning "S7:". Browser `graceful_failure.spec.js`: "S7: handled, and the id never reached the source: reopened once, and once only" |
-| S8 | a probable place (the point ladder's guess) | unit `anchor_cases.test.js`: "S8: every shape that produces a guess produces a refusal from the write ladder" and "S8: a guess is not shaped like a verdict, so no caller can read one as the other" |
+| S8 | a probable place (the point ladder's guess) | unit `pointing.test.ts`: "every page that gives a guess after a reword refuses the write"; the types keep a guess from being read as a verdict |
 
 | S7 (Markdown) | the source has nowhere to put an attribute | unit `reverted_edit.test.js`: "S7: a Markdown source is never asked for a stamp it cannot hold" and the two beside it. Browser `graceful_failure.spec.js`: "S7: a Markdown source is never asked for an id it cannot hold" |
 
-Plus the negative of the whole list: `anchor_cases.test.js`'s "S1/S2 negative: a
-unique id over the right words writes, as it always did", and every case above
-it in the file, unchanged.
+Plus the negative of the whole list: `anchor.test.ts`'s "a stamp over the right
+words binds it, by the stamp".
 
 **A Markdown source cannot carry the stamp, and that is not a failure.** Found
 by dogfooding on 2026-09-14, an hour after the helper picked up 0.2.0: an agent

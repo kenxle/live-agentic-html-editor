@@ -189,10 +189,11 @@ function createSummary(options) {
   function stateKeyOf(reviewId, sinceMs) {
     var paths = pathsOf[reviewId];
     if (!paths) {
+      var events = stateDir.eventsPath(dir, reviewId);
       paths = pathsOf[reviewId] = [
-        stateDir.eventsPath(dir, reviewId),
-        stateDir.reviewJsonPath(dir, reviewId),
-        stateDir.metaPath(dir, reviewId)
+        events,
+        path.join(path.dirname(events), stateDir.FILES.review),
+        path.join(path.dirname(events), stateDir.FILES.meta)
       ];
     }
     return statKey(paths[0]) + "|" + statKey(paths[1]) + "|" + statKey(paths[2]) + "|" + sinceMs;

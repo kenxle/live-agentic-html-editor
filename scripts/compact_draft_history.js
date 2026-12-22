@@ -43,7 +43,7 @@
 // the end. The original is gzipped to `events.jsonl.pre-compact.gz`, fsynced,
 // read back to confirm it restores the exact bytes, and renamed into place.
 // The dropped event_ids go to `events.jsonl.compacted-ids`, which the helper's
-// log reader (src/service/log.js load) counts as already seen, so a browser
+// log reader (src/server/store/event-log.ts) counts as already seen, so a browser
 // re-posting a dropped draft from its outbox is answered as a duplicate
 // instead of being appended after the commit that replaced it. The folder is
 // fsynced, then the compacted log is written to a temp file, fsynced, and
@@ -99,7 +99,7 @@ var BACKUP_SUFFIX = ".pre-compact.gz";
  *
  * `event` is the parsed event for a complete, readable line, and null for an
  * empty line, an unreadable line, or a torn final line with no newline. The
- * helper's reader (log.js scanAll) skips exactly those, with the same parser.
+ * helper's reader (event-log.ts) skips exactly those, with the same parser.
  */
 function splitLines(buffer) {
   var lines = [];

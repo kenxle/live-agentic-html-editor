@@ -42,6 +42,46 @@ are answered in between. The menu bar's summary (`src/service/summary.js`) is
 the model: `warm()` looks at every review once from helper start, about 30 ms
 at a time, and each `read()` finishes what is left under the same budget.
 
+How the helper keeps to it:
+
+- **It listens before it reads** (`src/service/index.js`). The ports are bound
+  first. Then the reviews, the old page-server records, the sites and the window
+  table are read, the reviews and records 50 at a time. Until that is done a
+  command's plain `health` hears `starting: true`, and every other request waits
+  at the door (`src/service/request_door.js`), so a start makes an answer late,
+  never wrong.
+- **One request a turn, and no read for a caller who left.** After a stall the
+  queue is mostly retries of callers who gave up. A GET or HEAD whose connection
+  is closed is dropped. Every other method is carried out: a page posts the
+  reviewer's last words as its tab closes. A post's body is read as soon as it
+  arrives and waits in memory for its turn, so a stall costs up to 8 MB for each
+  waiting post (4 KB for a menu bar post).
+- **Every `meta.json` is read once and kept** (`src/service/review_files.js`).
+  A write by the helper marks the review. A write by a command that no helper
+  shares a process with adds the review's id to `meta-writes.log`, and each ask
+  stats that one file. A new review moves the reviews folder's own time. What
+  announces nothing, a file changed by hand or a recorded folder that became a
+  symlink, is found by looking at 32 reviews on each ask and 200 on the
+  15-second timer: about ten minutes to go round 7,300.
+- **Where a recorded path leads is remembered** (`src/service/real_paths.js`),
+  and only narrows the list. The disk is asked about each path that is left.
+- **A file's site is found through an index** (`src/service/site_index.js`): one
+  lookup for each folder above the file, not a walk over the sites. The rules
+  for which site wins did not change.
+- **The Library's list is built in slices from what moved**
+  (`src/service/catalog_reader.js`). A review's placed row is kept until
+  something it was made from changes. Several asks during one build share the
+  next one.
+- **A review leaves the reply timer** an hour after the last ask about it, with
+  its kept fold, unless its page has spoken within the hour or an agent listens
+  to its session (`src/service/projection.js`). A command that reads every
+  review asks with `once=1` and does not put them on the timer.
+
+Tests hold these with counts at two sizes: `site_index`, `review_files`,
+`catalog_kept_rows`, `helper_starting` and `reviews_leave_the_watch` in
+`test/unit/`.
+
+## The rules
 
 1. **Work on a hot path is proportional to what changed, never to the size of
    the review or the page.** A keystroke changes one record, so it repaints
@@ -83,8 +123,15 @@ at a time, and each `read()` finishes what is left under the same budget.
   load. It also resolves every stored reference inside one reading and counts
   the attributes read: at most twelve for each element of the page. And it pins
   that a comment keystroke with no style preview runs no stylesheet selector,
-  reads no delivery marks and writes only its one record and the outbox. A new
-  hot path gets a case here.
+  reads no delivery marks and writes only its one record and the outbox. It
+  also guesses a place for 100 lost records inside one reading, at most sixteen
+  attributes read for each element, and paints 300 comments with one add to the
+  highlight registry each. A new hot path gets a case here.
+- **Painting one mark touches one range.** Rebuilding a whole highlight name for
+  each paint made the work grow with the square of the marks.
+- **The Library page** has its own two size tests,
+  `test/unit/browser/library-page/size.test.ts` and
+  `test/browser/library_large.spec.js`, on a list of thousands of reviews.
 - **Count work, not just milliseconds.** A count does not flake on a busy
   machine, and it names what grew. Timing checks stay as a backstop for work
   nobody thought to count.
@@ -116,6 +163,24 @@ In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 | `review.read`, on every page's poll: the alias map over every site | about 46 ms a call, most of the helper's time live (8.4 s of a 10 s profile) | about 0.5 ms; no file system call once built |
 | The Library's session sweep, every 15 s | about 85 ms reading 624 session files, about 0.6 s more for every review's meta.json while a Library session is open | reads only files that moved |
 
+On a generated state folder of 7,300 reviews, 4,500 sites and 640 sessions, on
+a Mac at a load average of 50 to 75. CPU is the main thread's. "Calls" are
+synchronous file system calls. A page load, `records.read` and the Library's
+list each ran as one task before.
+
+| Path | Before | After |
+| --- | --- | --- |
+| First answer after a start | 11.7 s | 1.7 s |
+| Work before the port is open | 1.34 s CPU, 37,047 calls | 0.25 s CPU, 533 calls |
+| Longest turn in a start | 1.36 s, 39,638 calls | 0.26 s, 1,209 calls: loading the modules |
+| Until the start's background work is done | 146 s, 30.9 s CPU, 496,473 calls | 69 s, 10.4 s CPU, 403,829 calls |
+| A page load, warm | 1.1 s CPU, about 49,000 calls | about 40 ms, about 180 calls |
+| `records.read`, on every page load | 1.3 to 1.4 s CPU, about 52,000 calls | 22 to 34 ms, about 180 calls |
+| The Library's list, first ask | 19.8 s CPU in one turn, 487,568 calls, 70 s to answer | 2.0 s CPU, 80,402 calls, longest turn 89 ms |
+| The Library's list, every 15 s while it is open | the same again | 1.1 to 1.2 s CPU, about 62,000 calls, longest turn 52 to 62 ms |
+| Open in the Library, with its list just built | 39 s CPU, 305,202 calls, 134 s to answer | 66 ms, 383 calls |
+| Idle for 31 s after a plain `lahe status` | 7.0 s CPU, 483,086 calls, longest turn 1.27 s | 0.16 s CPU, 3,575 calls, the same as before the status |
+
 ## The monitor's poll
 
 Each agent leaves one `lahe monitor` running, so its quiet poll costs work for
@@ -142,6 +207,23 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   Folding one review's replies, when its handled check re-renders a Markdown
   page, took about 0.4 s with pandoc inside it. pandoc now runs beside the
   helper; the rest of that fold has not been measured again.
+
+- **An open Library page** still costs about 1.1 s of CPU every 15 s, in slices:
+  about eight calls a review to see that nothing moved. The whole answer, 6 MB
+  at 7,300 reviews, is sent each time.
+- **A plain `lahe status`** asks the helper about every review, one after
+  another. It took 5 to 8 minutes on 7,300, nearly all of it waiting: about 13 s
+  of CPU in the command and 7 s in the helper. Asking about several at once, or
+  one request for all of them, would shorten it.
+- **Writes that grow with the machine.** `service.json` is written whole for
+  each new review or address, and `sites.json` for each new site, which also
+  rebuilds the site index.
+- **Turns that still grow.** `sites.load` reads the registry in one turn at a
+  start. A page load and `records.read` still loop over every review in memory.
+  Describing a review of the legacy session looks at every legacy review.
+- **Loading the helper's modules** is one turn of about 0.26 s at a start.
+- **A recorded folder that becomes a symlink** can take ten minutes to be
+  noticed; until then its page may load without its review.
 
 - **A commit repaints every Done card** (about 0.2 s with 320 done). The Done
   tab's refresh repaints each card it holds; it could skip a card whose record

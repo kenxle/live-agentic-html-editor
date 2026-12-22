@@ -62,7 +62,7 @@ test("catalog.list carries the state dir only when it is not the default, and th
   const listed = (await actions.list(T0)).body;
   assert.equal(listed.state_dir, stateDir.flagFor(dir));
   listed.attached = null;
-  const view = vm.build(listed, vm.withPanel(vm.withFetch(vm.initialState(), { ok: true }), "r_mounted", "no_agent"), T0, {
+  const view = vm.build(vm.readLibrary(listed), vm.withPanel(vm.withFetch(vm.initialState(), { ok: true }), "r_mounted", "no_agent"), T0, {
     timeZone: "UTC"
   });
   let panel = null;

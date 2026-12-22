@@ -78,7 +78,7 @@ The server chain and the browser chain share no files. Each runs with its own bu
 | Slice | Converts | Waits on | Model |
 | --- | --- | --- | --- |
 | **SV1** Leaves | `heal`, `login_item`, `name_server`, `pandoc` (and moves `lahe_render.lua` unchanged), `source_stamp`, `state_dir`, `tab_icon`, `watchers` | checkpoint 1 | Sonnet |
-| **SV2** Second layer | `addresses`, `log`, `markdown_links`, `menubar`, `review_writer`, `self_stop`, `static_servers`, `styles`, `wake_feed`. Moves `targetSlug` from `src/domain/target-slug.ts` into `server/store/review-writer.ts`, its only caller, and removes the domain file | SV1 | Sonnet |
+| **SV2** Second layer | `addresses`, `log`, `markdown_links`, `menubar`, `review_writer`, `self_stop`, `static_servers`, `styles`, `wake_feed`. Drops `targetSlug` (`src/domain/target-slug.ts`), which nothing called | SV1 | Sonnet |
 | **SV3** Sessions, auth, rendering | `agent_sessions`, `auth`, `markdown`, `sites` | SV2 | Sonnet |
 | **SV4** The import cycle | `replies`, `projection`, `page_routes`, `rebuild`, `handled_check`, converted together because they import one another | SV3 | Opus (cycle and the biggest server file) |
 | **SV5a** Library queue | `catalog_launch`, `catalog_page`, `catalog_requests`, `catalog_store` | SV3 | Sonnet |

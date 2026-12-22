@@ -366,6 +366,81 @@ test.describe("a comment whose words are gone points at its probable place", () 
     expect(certain.lost, "the record is not lost").toBe(false);
   });
 
+  /** The names of the highlight sets that hold this record's own range. */
+  function wearing(page, id) {
+    return page.evaluate((itemId) => {
+      const range = window.LAHE.highlight.shared.rangeFor(itemId);
+      return Array.from(window.CSS.highlights.keys()).filter((name) => window.CSS.highlights.get(name).has(range));
+    }, id);
+  }
+
+  test("rewording a guessed comment in its card and leaving it keeps the probable mark", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 });
+    const page = await context.newPage();
+    const note = "Say this one more plainly, please.";
+    rebuild("Reword edition", TARGET, TAIL, null);
+    await page.goto(pages.origin + "/" + PAGE_FILE);
+    await booted(page);
+    await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {
+      message: "the poll to establish the baseline mtime"
+    });
+    await commentOn(page, "#target", note);
+    const id = await page.evaluate((said) => window.__lahe.items().find((item) => item.note === said).id, note);
+
+    rebuild("Reword edition two", TARGET_REWORDED, TAIL, null);
+    await pollPage(page, () => document.querySelector("#edition").textContent === "Reword edition two", undefined, {
+      message: "the page to reload itself onto the rebuilt file",
+      timeoutMs: 20000
+    });
+    await booted(page);
+    await afterTheWindowCloses(page);
+    await pollPage(
+      page,
+      (itemId) => {
+        const range = window.LAHE.highlight.shared.rangeFor(itemId);
+        const set = window.CSS.highlights.get("lahe-comment-probable");
+        return !!range && !!set && set.has(range);
+      },
+      id,
+      { message: "the comment to be painted at its probable place", timeoutMs: 20000 }
+    );
+    expect(await wearing(page, id)).toEqual(["lahe-comment-probable"]);
+
+    await claim(page);
+    // Click into the card's own note, type, and leave the card.
+    const at = await page.evaluate((itemId) => {
+      const node = window.__lahe.rail.cardNode(itemId).querySelector(".lahe-rail-note");
+      node.scrollIntoView({ block: "center" });
+      const rect = node.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    }, id);
+    await page.mouse.click(at.x, at.y);
+    await pollPage(page, (itemId) => window.__lahe.rail.holdsFocus(itemId), id, {
+      message: "the card to hold the reviewer's cursor"
+    });
+    await page.keyboard.press("ControlOrMeta+KeyA");
+    await page.keyboard.type(note + " Shorter too.");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await pollPage(page, (itemId) => window.__lahe.itemById(itemId).state === "ready", id, {
+      message: "the reworded comment to be ready"
+    });
+    await page.evaluate(() => window.__lahe.handle.comments.closeAll());
+
+    expect(await wearing(page, id), "closing the box must not turn a guess into a find").toEqual([
+      "lahe-comment-probable"
+    ]);
+    expect((await stateOf(page, id)).notice.indexOf("probable"), "and the card still says probable").toBe(0);
+
+    await page.evaluate(() => document.querySelector("#target").scrollIntoView({ block: "center" }));
+    await pollPage(page, () => window.LAHE.highlight.shared.emphasisRange() === null, undefined, {
+      message: "the wash of any jump to be gone"
+    });
+    await page.screenshot({
+      path: path.join(__dirname, "..", "..", "docs/features/20261112.01_typescript_migration/slices/B4/probable-after-reword.png")
+    });
+    await context.close();
+  });
+
   test("an edit in the same situation stays lost, with nothing painted anywhere", async ({ page }) => {
     rebuild("Edit edition", TARGET, TAIL, null);
     await page.goto(pages.origin + "/" + PAGE_FILE);

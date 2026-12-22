@@ -35,7 +35,7 @@ Each folder is its own TypeScript project, and a project can import only the pro
 | `src/browser/library-page` | es2024, dom | none | contract, domain |
 | `test/support` | es2024 | none | contract, domain, review-layer |
 | `test/unit` (without `browser/`) | es2024 | node | every `src` project, support |
-| `test/unit/browser` | es2024, dom | node | contract, domain, review-layer, support, `test/unit` |
+| `test/unit/browser` | es2024, dom | node | contract, domain, review-layer, library-page, support, `test/unit` |
 | `scripts` | es2024 | node | nothing (its `.mts` files and `eslint-rules/`) |
 
 Every project's `tsconfig.json` extends `tsconfig.base.json` and sets only `lib`, `types` and `outDir`. The root `tsconfig.json` lists every project. `test/unit/strictness_gate.test.js` holds this table too, with every flag of the base, and fails when what tsc resolves for any project differs from it, so a flag turned off for one folder, a `lib` or `types` added, or a reference added fails the gate. A deliberate change edits that test's table in the same commit.
@@ -88,7 +88,7 @@ The review layer (`dist/lahe-layer.js`) and the Library page (`dist/lahe-library
 - When several modules replace one old file, add `modules`: every one of them, `path` first. The build registers one object holding all their exports, and refuses two modules that export the same name.
 - The registered object is an ordinary, writable copy of the exports, the same as the forwarder's.
 
-The Library page's list starts with `{ sameAsLayer: "protocol" }`, which stands for whichever `LAYER_FILES` entry registers `protocol`, so converting the protocol changes one entry and both files follow.
+The Library page's list is one entry, `src/browser/library-page/main.ts`. It imports everything else, so nothing on that page reads `window.LAHE`.
 
 Browser specs that load the layer into a page take it from `test/browser/support/bundles.js`, which runs the same build in memory, so they test the source in front of them. `npm run build:layer` writes both files and `npm run check:layer` checks both. Builders never commit `dist/`.
 

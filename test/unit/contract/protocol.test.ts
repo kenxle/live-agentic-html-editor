@@ -152,12 +152,12 @@ function entryPath(entry: unknown): unknown {
   return entry["path"];
 }
 
-async function runProtocolBundle(entries: readonly unknown[], namespace: boolean): Promise<Readonly<Record<string, unknown>>> {
+async function runProtocolBundle(entries: readonly unknown[]): Promise<Readonly<Record<string, unknown>>> {
   const code: unknown = await callExport(buildModule, "bundle", {
     root: ROOT,
     entries,
     title: "the protocol, as the manifest places it",
-    namespace
+    namespace: true
   });
   assert.ok(typeof code === "string");
   const page = { document: {} };
@@ -175,16 +175,11 @@ after(async () => {
   await callExport(buildModule, "stop");
 });
 
-test("window.LAHE.protocol, built from the layer's and the Library's own manifest entries, is the same set of names", async () => {
+test("window.LAHE.protocol, built from the layer's own manifest entry, is the same set of names", async () => {
   const layerEntries = entriesOf(callExport(manifest, "builtFiles"));
   const upToProtocol = layerEntries.findIndex((entry) => entryPath(entry) === "src/contract/protocol.ts");
   assert.ok(upToProtocol >= 0, "the layer's manifest registers src/contract/protocol.ts");
-  const libraryEntries = entriesOf(callExport(manifest, "libraryFiles"));
-  assert.equal(entryPath(libraryEntries[0]), "src/contract/protocol.ts", "the Library page loads the same protocol entry first");
 
-  const inLayer = await runProtocolBundle(layerEntries.slice(0, upToProtocol + 1), true);
-  const inLibrary = await runProtocolBundle(libraryEntries.slice(0, 1), false);
+  const inLayer = await runProtocolBundle(layerEntries.slice(0, upToProtocol + 1));
   assert.deepEqual(sorted(inLayer), NAMES);
-  assert.deepEqual(sorted(inLibrary), NAMES);
-  for (const name of NAMES) assert.equal(typeof inLayer[name], typeof inLibrary[name], name);
 });

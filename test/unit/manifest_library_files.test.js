@@ -24,13 +24,5 @@ test("a planned Library entry is left out of the Library page's file, and a buil
   withEntry(t, manifest.CATALOG_PAGE, { path: "src/browser/library-page/later.ts", registers: [], planned: true });
   const paths = manifest.libraryFiles().map((entry) => entry.path);
   assert.ok(!paths.includes("src/browser/library-page/later.ts"), "the planned entry is not built");
-  assert.ok(paths.includes("src/layer/catalog/page.js"), "the page script still is");
-});
-
-test("a Library entry that stands for a planned layer entry is left out too", (t) => {
-  withEntry(t, manifest.LAYER_FILES, { path: "src/browser/review-layer/later.ts", registers: ["later"], planned: true });
-  withEntry(t, manifest.CATALOG_PAGE, { sameAsLayer: "later" });
-  const paths = manifest.libraryFiles().map((entry) => entry.path);
-  assert.ok(!paths.includes("src/browser/review-layer/later.ts"));
-  assert.ok(paths.includes("src/contract/protocol.ts"), "the protocol entry still resolves");
+  assert.ok(paths.includes("src/browser/library-page/main.ts"), "the page script still is");
 });
