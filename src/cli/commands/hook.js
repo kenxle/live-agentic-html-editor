@@ -32,7 +32,7 @@
 // handoff rev this agent holds (a monitor that exited 6 lost it), and still has
 // a review the reviewer has not ended. A watcher is live when its heartbeat is
 // at this rev and its pid still exists, whatever the heartbeat's age (see
-// monitorAlive for why that is wider than the rail's rule).
+// docs/ongoing/code/server-sessions.md for why that is wider than the rail's).
 //
 // NEVER A TRAP, NEVER A FAILURE. `stop_hook_active` is true when the agent is
 // already continuing because of a Stop hook, and then this prints nothing, so it
@@ -207,25 +207,6 @@ function everyReviewEnded(dir, id) {
 }
 
 /**
- * Is a monitor running for this session at this handoff rev?
- *
- * WIDER THAN THE RAIL'S RULE ON PURPOSE. The rail also asks that the heartbeat
- * be fresher than HEARTBEAT_FRESH_MS. Here age is ignored: after the machine
- * sleeps, a monitor that is alive has simply not looped yet, and blocking then
- * would start a second monitor beside it. Every deliberate monitor exit removes
- * its own heartbeat, and a killed one leaves a pid that no longer exists, so a
- * heartbeat at this rev from a live pid is a running monitor. The cost is a pid
- * the OS reused for something else, which reads as watching until it exits.
- */
-function monitorAlive(heartbeat, rev, pidAlive) {
-  if (!heartbeat) return false;
-  var field = protocol.MONITOR.HEARTBEAT_FIELD;
-  if (heartbeat[field.HANDOFF_REV] !== rev) return false;
-  var alive = typeof pidAlive === "function" ? pidAlive : agentSessions.pidAlive;
-  return alive(heartbeat[field.PID]);
-}
-
-/**
  * Does this session need a watcher this agent should start? Null when not.
  *
  * Reads the session record itself: any doubt (unreadable, wrong schema) is a
@@ -243,7 +224,7 @@ function unwatched(dir, id, claim, opts) {
   // Taken over since this agent last held it: rev 0 is the agent that started
   // it, and a later rev belongs to whoever printed that rev at takeover.
   if (rev === 0 ? false : !claim.takeoverRevs.has(rev)) return null;
-  if (monitorAlive(readJson(stateDir.monitorPath(dir, id)), rev, opts.pidAlive)) return null;
+  if (agentSessions.monitorAlive(readJson(stateDir.monitorPath(dir, id)), rev, opts.pidAlive, opts.bootedAtMs)) return null;
   if (everyReviewEnded(dir, id)) return null;
   return { id: id, stateDir: stateDir.flagFor(dir) };
 }
@@ -357,7 +338,7 @@ function decideStop(payload, args, opts) {
 /**
  * @param {string[]} argv everything after `lahe hook`
  * @param {{stdin?: string, stdout?: function, stderr?: function, env?: object,
- *          nowMs?: number, pidAlive?: function}} [options]
+ *          nowMs?: number, pidAlive?: function, bootedAtMs?: number}} [options]
  * @returns {Promise<number>} always 0
  */
 async function run(argv, options) {
@@ -375,7 +356,8 @@ async function run(argv, options) {
     var decision = decideStop(payload, args, {
       env: opts.env || process.env,
       nowMs: typeof opts.nowMs === "number" ? opts.nowMs : Date.now(),
-      pidAlive: opts.pidAlive
+      pidAlive: opts.pidAlive,
+      bootedAtMs: opts.bootedAtMs
     });
     if (decision) out(JSON.stringify(decision) + "\n");
   } catch (err) {

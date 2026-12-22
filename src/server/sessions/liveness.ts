@@ -2,6 +2,7 @@
  * read-when: Changing how the server decides an agent is listening, working or gone, for the rail, the Library or a takeover.
  */
 
+import os from "node:os";
 import { AGENT_LIVENESS, MONITOR } from "../../contract/agent-liveness.ts";
 import type { LivenessState, Presence } from "../../contract/agent-liveness.ts";
 import { CATALOG } from "../../contract/library.ts";
@@ -23,6 +24,7 @@ export interface LivenessInput {
   readonly lastReplyAt?: string | null | undefined;
   readonly nowMs?: number | undefined;
   readonly pidAlive?: ((pid: unknown) => boolean) | undefined;
+  readonly bootedAtMs?: number | undefined;
   readonly sessionId?: string | null | undefined;
   readonly stateDirFlagNeeded?: boolean | undefined;
 }
@@ -52,12 +54,19 @@ export function handoffRev(session: { readonly handoff_rev?: unknown } | null | 
   return typeof rev === "number" && Number.isInteger(rev) && rev >= 0 ? rev : 0;
 }
 
+function computerStartedAt(): number {
+  return Date.now() - os.uptime() * 1000;
+}
+
 export function monitorAlive(
   beat: Heartbeat | null | undefined,
   rev: number,
-  alive: (pid: unknown) => boolean = pidAlive
+  alive: (pid: unknown) => boolean = pidAlive,
+  bootedAtMs: number = computerStartedAt()
 ): boolean {
-  return beat !== null && beat !== undefined && beat.handoff_rev === rev && alive(beat.pid);
+  if (beat === null || beat === undefined || beat.handoff_rev !== rev) return false;
+  const beforeStart = beat.at !== undefined && Date.parse(beat.at) < bootedAtMs;
+  return !beforeStart && alive(beat.pid);
 }
 
 function withinMs(iso: string | null, nowMs: number, windowMs: number): boolean {
@@ -97,7 +106,7 @@ export function livenessFrom(input: LivenessInput): Liveness {
   const commandRecently = withinMs(activityAt, nowMs, AGENT_LIVENESS.RECENT_COMMAND_MS);
   let listening: WatchAnswer = null;
   if (watched === true || monitorFresh || commandRecently) listening = true;
-  else if (watched === false && !monitorAlive(input.monitor, rev, alive)) listening = false;
+  else if (watched === false && !monitorAlive(input.monitor, rev, alive, input.bootedAtMs)) listening = false;
 
   const lastReplyAt = textOrNull(input.lastReplyAt);
   const active =
@@ -136,9 +145,14 @@ function openSession(store: ListeningStore, id: string): SessionRead | null {
   }
 }
 
-export function isListening(store: ListeningStore, id: string, nowMs: number = Date.now()): boolean {
+export function isListening(
+  store: ListeningStore,
+  id: string,
+  nowMs: number = Date.now(),
+  bootedAtMs: number = computerStartedAt()
+): boolean {
   const session = openSession(store, id);
   if (session === null) return false;
-  if (monitorAlive(store.readMonitor(id), handoffRev(session))) return true;
+  if (monitorAlive(store.readMonitor(id), handoffRev(session), pidAlive, bootedAtMs)) return true;
   return withinMs(store.readActivity(id)?.at ?? null, nowMs, AGENT_LIVENESS.RECENT_COMMAND_MS);
 }

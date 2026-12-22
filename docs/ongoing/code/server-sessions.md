@@ -62,7 +62,9 @@ Everything is read off the computer, not taken from what an agent says.
 
 **Listening only ever holds back an accusation.** It chooses between "nothing back yet" and "no agent is listening". It never makes a wait shorter or quieter: an armed tail over an agent that stopped reading is still an item nobody answered.
 
-**Slow is not gone.** The heartbeat is written once a loop, and a loop is 15 seconds of waiting plus a status run. On a busy machine that passes 45 seconds with the monitor working. Its process is still there, so the answer is "cannot tell". A command that would take the session away from it counts it as listening, as `hook.js` already did after a sleeping laptop made it start a second monitor. The cost is a dead monitor's process number given to another program, which reads this way until that program ends.
+**Slow is not gone.** The heartbeat is written once a loop, and a loop is 15 seconds of waiting plus a status run. On a busy machine that passes 45 seconds with the monitor working. Its process is still there, so the answer is "cannot tell". A command that would take the session away from it counts it as listening, as `hook.js` already did after a sleeping laptop made it start a second monitor.
+
+**Except across a restart of the computer.** A heartbeat written before the computer last started is nobody's. Its process number may belong to any program now, and reading it as a live monitor would refuse a takeover for as long as that program runs. The hook, the takeover question and the rail share this one rule. A number reused without a restart still reads as alive until that process ends. The cost is a dead monitor's process number given to another program, which reads this way until that program ends.
 
 The Library's presence and queue, and the guard against a second monitor, still use 45 seconds. The Library's takes over `monitorAlive` and `isListening` in its own slice.
 

@@ -3,6 +3,7 @@
  */
 
 import assert from "node:assert/strict";
+import os from "node:os";
 import { test } from "node:test";
 import { AGENT_LIVENESS, MONITOR } from "../../../../src/contract/agent-liveness.ts";
 import { CATALOG } from "../../../../src/contract/library.ts";
@@ -21,7 +22,7 @@ function agoMs(ms: number): string {
 }
 
 function at(input: LivenessInput) {
-  return livenessFrom({ session: { handoff_rev: 0 }, nowMs: NOW, ...input });
+  return livenessFrom({ session: { handoff_rev: 0 }, nowMs: NOW, bootedAtMs: 0, ...input });
 }
 
 const WAITING_ITEM = { unanswered: 1, oldestUnansweredAt: agoMs(360000) };
@@ -210,6 +211,24 @@ test("a monitor is alive when its heartbeat is of this revision and its process 
   assert.equal(monitorAlive({ pid: process.pid, handoff_rev: 0 }, 0), true);
 });
 
+test("a heartbeat from before the computer started is nobody's, whatever has its process number now", () => {
+  const beat = { pid: process.pid, handoff_rev: 0, at: agoMs(60000) };
+  assert.equal(monitorAlive(beat, 0, living, NOW - 60001), true);
+  assert.equal(monitorAlive(beat, 0, living, NOW - 59999), false);
+  assert.equal(monitorAlive({ ...beat, at: "not a date" }, 0, living, NOW), true);
+  assert.equal(at({ monitor: beat, listening: false, pidAlive: living, bootedAtMs: NOW - 60001 }).listening, null);
+  assert.equal(at({ monitor: beat, listening: false, pidAlive: living, bootedAtMs: NOW - 59999 }).listening, false);
+  assert.equal(isListening(store(OPEN, beat), "s_one", NOW, NOW - 60001), true);
+  assert.equal(isListening(store(OPEN, beat), "s_one", NOW, NOW - 59999), false);
+});
+
+test("without being told, the computer's own start time is used", () => {
+  const started = Date.now() - os.uptime() * 1000;
+  const beat = (ms: number) => ({ pid: process.pid, handoff_rev: 0, at: new Date(ms).toISOString() });
+  assert.equal(monitorAlive(beat(started - 3600000), 0), false);
+  assert.equal(monitorAlive(beat(Date.now()), 0), true);
+});
+
 const OPEN: SessionRead = { schema: 1, id: "s_one", created_at: null, closed_at: null, handoff_rev: 0 };
 
 function store(session: SessionRead | null, beat: Heartbeat | null, activity: Activity | null = null): ListeningStore {
@@ -218,10 +237,10 @@ function store(session: SessionRead | null, beat: Heartbeat | null, activity: Ac
 
 test("a command counts a two-hour-old monitor with a live process as listening", () => {
   const old = (pid: number, rev = 0) => ({ pid, handoff_rev: rev, at: agoMs(2 * 3600000) });
-  assert.equal(isListening(store(OPEN, old(process.pid)), "s_one", NOW), true);
-  assert.equal(isListening(store(OPEN, old(0)), "s_one", NOW), false);
-  assert.equal(isListening(store({ ...OPEN, closed_at: agoMs(1) }, old(process.pid)), "s_one", NOW), false);
-  assert.equal(isListening(store(OPEN, old(process.pid, 1)), "s_one", NOW), false);
+  assert.equal(isListening(store(OPEN, old(process.pid)), "s_one", NOW, 0), true);
+  assert.equal(isListening(store(OPEN, old(0)), "s_one", NOW, 0), false);
+  assert.equal(isListening(store({ ...OPEN, closed_at: agoMs(1) }, old(process.pid)), "s_one", NOW, 0), false);
+  assert.equal(isListening(store(OPEN, old(process.pid, 1)), "s_one", NOW, 0), false);
 });
 
 test("a command in the last ten minutes is listening, and a missing, legacy or unreadable session never is", () => {

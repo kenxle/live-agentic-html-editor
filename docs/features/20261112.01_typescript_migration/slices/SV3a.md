@@ -12,6 +12,11 @@ read-when: Reviewing or merging half SV3a (agent sessions and request checks, re
 - **Merging with SV3b.** `src/shared/manifest.js` (two entries here), `target_layout.md` (two rows here) and `docs/tests/index.html` (run `npm run docs:tests` again).
 - **`npm run check:menubar` on the Mac**, for the Swift half of the proof vectors, and the Firefox and WebKit lanes.
 
+## Changed in review
+
+- **D5 is left out** (`git revert d1ebc30b`) until the owner answers. It goes in as a change of its own.
+- **A heartbeat from before the computer last started counts as nobody's.** D1 and D2 trust an old heartbeat while its process number is alive. On a real machine with 254 open sessions, two old heartbeats already pointed at unrelated programs, both from before the last restart, so `lahe session takeover` would have refused both. `monitorAlive` now also compares the heartbeat's time with the computer's start. `lahe hook` had the same gap, and now calls `monitorAlive` instead of its own copy. Two cases in `liveness.test.ts` and one in `hook_stop.test.js` failed first.
+
 ## Outcome
 
 Done. `auth.js` and `agent_sessions.js` are rebuilt as ten strict TypeScript modules: `http/auth`, `check-parts`, `catalog-check`, `site-check`, `proof`, and `sessions/agent-sessions`, `session-names`, `monitor-files`, `liveness`, `command-block`. Each old path is a forwarder listed in the manifest. `headerValue`, `textOf` and `refusal` are exported from the request checks. No check was added, removed or reordered.
