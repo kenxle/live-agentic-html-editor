@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/domain/`: logic the server and the browser both run
 
-This folder holds the code that the server and the review layer both run and must agree on. Today it holds `elapsed.ts`, `gestures.ts` and the ten modules that replace the old normalizer (`text.ts`, `html-syntax.ts`, `formatting.ts`, `clean-markup.ts`, `embedded-value.ts`, `block-text.ts`, `comparison.ts`, `run-blocks.ts`, `run-match.ts` and `target-slug.ts`). The rest arrives with the contract wave of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md): `lifecycle`, `review-format` and the record rules.
+This folder holds the code that the server and the review layer both run and must agree on. Today it holds `elapsed.ts`, `gestures.ts`, the ten modules that replace the old normalizer (`text.ts`, `html-syntax.ts`, `formatting.ts`, `clean-markup.ts`, `embedded-value.ts`, `block-text.ts`, `comparison.ts`, `run-blocks.ts`, `run-match.ts` and `target-slug.ts`) and the record's rules (from `mint.ts` to `choice-state.ts` below; the record's shape is in [contract.md](contract.md)). The rest arrives with the contract wave of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md): `lifecycle` and `review-format`.
 
 A file here imports only `src/contract/`, and nothing that needs Node or a DOM. The compiler enforces it: this project has neither Node's types nor the DOM's.
 
@@ -184,3 +184,123 @@ The file-name title is skipped by the walk but still counts as a block for the l
 ## `target-slug.ts`
 
 A readable, filesystem-safe fragment of a review's file name. It is never a path component on its own: the review file writer pairs it with a hash of the canonical target, because a path component is never derived from untrusted text. Only the server uses it, so it moves into the server's folder with the review file writer.
+
+## `mint.ts`: ids and timestamps
+
+- Ids are minted by the client, so a re-post after a dropped connection cannot double-count.
+- A cryptographic generator is required. Missing entropy is an error, never a `Math.random` fallback: two items sharing an id is silent, permanent loss of the reviewer's work.
+
+## `page-identity.ts`: which page a record belongs to
+
+- **Query strings and fragments collapse away:** `/dashboard?tab=2` and `/dashboard#top` are one page.
+- **A page opened from disk** carries origin `file` and its last two path segments: enough that two `index.html` files in two folders are two pages, and not so much that the reviewer's whole disk leaks into a group heading.
+- **A review may span pages, and the layer only acts on the one it is loaded into.** Without `samePage`, a second page attached to a review inherited every record the first made: the layer re-anchored them, the rail listed them, the count pill counted them (78 foreign items on a one-pager). Foreign records are filtered, never deleted.
+- **The rule is three rules.** Origin plus path, compared through `identityOrigin` so every spelling of a stable address (`<name>.lahe.localhost:<port>`, the port-80 forward, `<name>.lahe`) is one page; a path naming a directory is its index document, or a page served at the origin root had an empty name and the reviewer's items vanished on the next visit; and when either side is `file`, the last N segments, N being the shorter side's count, because one document is legitimately visited both from disk and served.
+- **The residual case is accepted on purpose:** two documents whose last two segments agree, one opened from disk, match. A deeper tail would leak more of the disk into a heading, and hiding the reviewer's items on the document in front of them is the worse failure.
+- **Aliases, path aliases and spellings come only from the script tag the helper wrote:** old origins of a stable address (a page once served on a random port), an old Markdown review's rendered-file path (read only with an old origin), and the page's other addresses in its review. `pageKey` keeps the origin as recorded, for display and `review.json`; every identity comparison goes through `identityOrigin`.
+- `pageFrom` is pure so it can be tested with no browser: the layer passes `window.location`, the helper a parsed URL, a test a literal.
+
+## `stamp-source.ts`: can this source hold a stamp
+
+- An agent on a Markdown review answered that its source has no place for an attribute, and it was right: the contract had asked every agent for something impossible on a `.md` review, and the page check would have reopened every handled edit of every Markdown review once. So the stamp is expected only where the source is markup with attributes.
+- The rule is a list of extensions rather than a guess about content, because a path is the only thing both the page check and the projection reliably have. The caller passes the source's path when the review knows one and the page's own path when it does not.
+
+## `item-revisions.ts`: making and revising a record
+
+- **Every rewording bumps `rev`, and replies name `(id, rev)`.** Lifecycle wins only for the revision a reply names, so a revision that does not move is how a stale "handled" swallows a rewording.
+- **A reviewer's close names the revision it closed;** a new revision is new work, so `bumpRev` drops the mark.
+- **The applied-`after` history** is what replay's third branch compares against: an earlier revision's text landed somewhere, so the current one is re-applied and the card says so. Without it, a record reworded twice falls into the fourth branch and flags a collision that is not one. A record built with an `after` starts its history with it.
+- **The history dedupes on the field the record compares on.** A format-only record's text never moves, so deduping on text alone dropped every formatting revision and replay then flagged a false conflict on the reviewer's own change. A tag-only change of a run moves neither words nor markup, so the tag is checked too.
+- **A run record's history is bounded:** only the last `RUN_HISTORY_KEEP` entries keep their run and markup.
+- **`comparisonFields`:** a format-only record's `after` text is identical to its `before` by construction, so comparing it on text would make the branch a silent no-op. `priorAfters` takes the same field, so one history serves both modes. Every caller asks these rather than testing the kind, so no second rule can grow.
+
+## `item-status.ts`: what state a record is in, for every surface
+
+- **`isUnansweredReady` is the one definition of work an agent should act on:** ready and carrying no reply. The rail's "no agent watching, 3 waiting" and the drain command's list must count the same items, and they stopped agreeing the moment a route spelled the rule a second time. A handled claim the page does not bear out is not an answer: it is the one reply that leaves the work where it was, so the agent hears its change did not arrive.
+- **Outstanding and replayable are different questions.** Outstanding is still in front of the reviewer (ready or not_handled; a handled item is kept and reopenable). Replayable is only ready: a not_handled card keeps the reviewer's words on the card, and writing them back after every repaint is how a refused card kept old lines inside a table the agent built on request. A tool round is not replayed either, because the reviewer's card still reads handled.
+- **Closed by the reviewer** counts only at the current revision; a reworded or reopened item dropped the mark.
+
+## `tool-round.ts`: rounds the reviewer is not part of
+
+- The page check asking an agent for a `data-lahe-id` is right for the agent and wrong for the reviewer: it is plumbing the reviewer never typed and cannot act on. So a revision the tool opened says so, and the rail draws nothing for it: no round in the thread, no notice, no unseen mark, no toast, and the card stays in the tab the reviewer last saw it in. `review.json` still carries the round and its note, because the agent is who it is for.
+- The round stays a tool round once the agent answers, because the answer belongs to the round that asked. Any later revision (a rewording, the reviewer's own reopen, another check) moves the revision past the stamp and ends it.
+- **`displayState`** is the one rule the rail's pane placement and its state chip both read: while a tool round is open the reviewer's card says handled, because their decision has not changed.
+
+## `thread.ts`: the reviewer and agent exchange
+
+- The current exchange stays in `note`, `change` and `reply` until the reviewer continues it; completed exchanges are archived in `thread`, oldest first.
+- **One helper archives and continues,** so Follow up and Reopen issue cannot drift. `continueOnto` is the same for a revision that already carries new words ("Use the fixes"): exactly one revision past the item either way.
+- **A follow-up carries the change sentence.** It describes the edit the reviewer made, and a follow-up does not undo the edit; dropping it left the one revision where it mattered saying nothing about what the reviewer did.
+- **The thread is read in time order** wherever it leaves the record. The stored array is normally append-only already; sorting at the boundary gives imported and legacy records one order, and equal or missing times keep their stored order.
+- **A proofread question keeps its fixes when it becomes history,** so the revision "Use the fixes" makes still says, in `review.json`, which words changed to which.
+- **Earlier answers stay on the current turn** (`previous`), and a replayed fold does not add the answer the browser already holds a second time.
+
+## `page-check.ts`: the page check's sentence and its stamp
+
+- **The incident:** a reviewer split a list item and added a sentence; the agent applied it as a new item, a legitimate reading. The check then read the record's `after` as missing and its `before` as still there, called it a revert and reopened. The agent replied handled; the check reopened again. Thirteen revisions in thirty-six minutes, each waking the agent and appending another copy of the same sentence.
+- **The fix is one fact on the record:** which revision the check itself created. When the agent answers that revision handled and the page still reads the same, the check is looking at its own reopen coming back, and stays quiet. Any later revision moves past the stamp, so a genuine revert months later is still caught. `stamp` records which reply the check acted on, for a person reading storage.
+- **The sentence says it is tool-generated in its own first words,** because the record has no field for "this text is not the reviewer's", and it names no page content: repeating page text into the note would push it into the intent channel.
+- The stamp round is the check's only reopen. The legacy sentence is no longer written, but stored records may carry many copies of it, so `collapsePageCheckNote` still reads it, on the way out of storage, so those cards recover on the next reload.
+- `appendNoteOnce`: the loop appended the same sentence thirteen times because the append asked nothing about what was there.
+- **`reviewerNote`** takes the stamp sentence back out for the card. A sentence an older check wrote about the reviewer's own words is kept: those rounds were the reviewer's business.
+- `stampPageCheckReopen` writes a new region object rather than changing the old one, like every region stamp, so a caller holding the previous region sees what it read.
+
+## `reply-unread.ts`: the unread rule
+
+- **One rule, because two surfaces count with it:** the rail's "1 new" tag and the menu bar's "waiting on you". A second copy in the helper would be a count that disagrees with the rail the first time either changes.
+- **Two things count.** The agent said so (`user_needs_to_see_reply`, which the skill asks for on an answer, a caveat or a change made differently than asked) and there are words to read; or the status says so: a question and a not_handled always count, flag or no flag.
+- **The flag needs words behind it.** A flagged reply with neither text nor reason sends the reviewer to a card to learn nothing, and agents that flag one wordless confirmation flag twelve, so the badge stops meaning anything. The ask is refused here; the reply is not hidden, only already read. Questions and refusals are not held to this: the status alone is the signal, and swallowing a wordless refusal would leave the reviewer thinking their item was done.
+- An answer to a tool round is routine by definition. A card the reviewer closed is read: closing it is acting on it.
+- **The stamp is the reply's time and the revision it answered,** because an item answered, reopened and answered again must read as a different reply the second time; a boolean cannot carry that. A mark for an older reply never clears a newer one. The helper's `reply_seen` comes from `reply.seen` events any browser posted; a browser's own marks come from its storage.
+
+## `accepted-page-texts.ts`: what Keep mine remembers
+
+- The reviewer's decision has to survive the next repaint. Writing their version once is not enough: the page's source still says the agent's sentence, so the next morph renders it again and replay raises the same collision forever. So the record remembers which page states the reviewer already answered, and replay treats them like the `before` and re-applies the current `after`.
+- **Add-only,** because a decision the reviewer made is not something a later pass un-makes. **Bounded,** because a page whose source churns (a feed, a clock) would otherwise grow the record on every pass. The newest states are kept; an old one falling off means it may ask once more, which is honest.
+- `before` is never touched: it is the agent's diff base.
+
+## `subject.ts`: the whole-element subject
+
+- **Only a comment on a passage is weighed** against its quote. A comment on a whole element saved the element's whole text as its quote; the element is the region however much it grows, and weighing the agent's expanded version against the old text refused a correct find.
+- `subjectHtmlOf` hands every reader the same opening tag it always got, with the embedded source put back in place of the pointer.
+
+## `change-text.ts`: the change sentence for a hand edit
+
+- **Why it exists:** an edit commits with no note typed, so without this its only intent field is empty and the agent is left reading the data-class `before` and `after` it is told never to treat as instructions. The whole `after` is not the answer either, since it is mostly the page's words. So `change` names only what the reviewer did, in one short line, carried verbatim and never truncated.
+- **The span is widened to whole words.** A reviewer pasted a paragraph above one that began "A friend asked"; both start with "A", so the sentence reported an addition beginning mid-word and ending on a stray letter. Retreating each boundary to the nearest non-word character costs a few characters of precision and buys a sentence that says what happened.
+- **A whole paragraph added above or below is said as that,** naming the paragraph it sits against by its first words, so the agent knows where to put it. It fires only when the block's whole previous text is still there, in one piece, with a paragraph break between; a split or a reword falls through to the span.
+- **A typed break is said in words,** because quoting it would print a newline inside quotes, where nobody can see it.
+- **Formatting is said too.** A reviewer made one word italic and one clause bold inside a rewrite; the sentence quoted only the wording, the agent applied the text alone, and the emphasis was gone from page and source with nothing saying so. The vocabulary is the normalizer's closed list, read through its emphasis runs, so a link, a span or a class a renderer added can never be reported. Taking bold off words a stylesheet made bold writes a reset and loses the tag at once; one gesture, so one sentence.
+
+## `revert.ts`: taking a handled change back
+
+- **An undo of a handled edit mints work.** The reviewer's page goes back to the original wording, which leaves the source holding a change nobody wants; the next rebuild would put it back, and the agent would never hear it was taken back. The record it makes is an ordinary outstanding hand edit pointing the other way, so everything already built reads it without a special case.
+- **Not a new kind:** kind decides how a record compares and how a row reads, and a revert compares exactly like the edit it undoes (a format-only revert must compare on structure). `reverts` carries which handled item it takes back, as an id the agent can find in the same file.
+- **The handled record is kept:** it is the record that a fix landed and the only place the applied wording is written down, and replay's page check skips an item another record reverts.
+- **A reverted delete is an edit:** it puts words back, and comparing it as a delete would make it idempotent by absence.
+- **A run's take-back** names the placed blocks in `remove_blocks` and never carries `new_blocks`, so replay can never put the run back. A retag is undone by the old tag riding back as the take-back's own `anchor_tag_after`, so the existing skill line and replay's tag step both act on it; the old tag is the one the anchor engine minted.
+
+## `run-record.ts`: a free-writing sitting
+
+- One sitting is one edit record: an existing anchor block plus a run of new sibling blocks after it. `before`, `after` and `after_html` keep their meaning for the whole sitting; the record adds the anchor's own markup, its new tag, the run, and where the run goes.
+- **Replay's anchor view** reads `anchor_after_html` in place of `after_html`, so the anchor compare never writes the run into the anchor.
+- **Handed-over blocks.** Once the agent placed a run, its blocks are the page's own, and a new sitting on one of them is a record of its own whose anchor is that block; from then on the block's words are that record's to change. Without this, the placed run read the block's new words as its own going missing, told the agent to reapply, and raised a "Which version stands?" card between the reviewer's two versions.
+- **The change text names structure only** and never quotes a block's words. No rule is restated in it; those are skill lines, read once.
+
+## `run-check.ts`: the helper's check on a free-writing record
+
+- **The helper refuses rather than cleans,** so a forgery shows up: stored markup is exactly what `cleanBlock` writes, and anything else is not something the layer sent. It runs at the door (`log.append`) and again on every line the fold reads, because a line already in the log, from an older helper or written into the file by hand, never passed the door.
+- **Sizes before the parse:** measuring is linear, parsing nested tags is not, so the byte ceiling bounds `cleanBlock`'s work.
+- **The whole sitting is checked:** `after_html` and `after` must be exactly the anchor's markup plus the run, and the anchor's markup must be clean, so every markup field an agent may apply has passed the same allowlist as the run.
+- A take-back's `before_html` is the sitting it undoes: clean anchor markup followed by exactly the blocks it removes.
+
+## `proofread.ts`: Use the fixes
+
+- The agent's proofreading suggestions become the reviewer's own reword of the same record, at a new revision. Words change inside text only, so each block keeps its bold and italic; a fix that spans a tag leaves the tag on the words it still covers.
+- **A `from_anchor` block is never rewritten:** it is the anchor's own tail, the page's words, not the reviewer's.
+- The change text says what to do in the source and where the fixes are listed; it quotes no words.
+
+## `choice-state.ts`: what a choice group shows
+
+- The current press for a group is the record with the latest `created_at`, not the highest revision: a newer press after a handled one is a new item.
+- A press still in the outbox shows as kept until the helper has stored it.
