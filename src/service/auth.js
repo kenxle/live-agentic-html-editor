@@ -113,7 +113,7 @@ function createAuth(options) {
 
     var result = protocol.checkRequest(
       { routeName: req.routeName, headers: req.headers, review: req.review },
-      reviews.config()
+      reviews.configOf(req.review)
     );
 
     if (result.ok) return result;
@@ -137,7 +137,7 @@ function createAuth(options) {
    * list does not hold the origin, answer the same.
    */
   function addressKnown(review, origin) {
-    if (protocol.originRegistered(reviews.config(), review, origin)) return true;
+    if (protocol.originRegistered(reviews.configOf(review), review, origin)) return true;
     return typeof opts.siteOriginAllowed === "function" && opts.siteOriginAllowed(review, origin) === true;
   }
 

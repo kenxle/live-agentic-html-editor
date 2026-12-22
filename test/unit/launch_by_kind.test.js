@@ -44,7 +44,7 @@ function rowsOf(view) {
 function viewRow(state, id, list) {
   const nowMs = Date.parse(fixture.NOW || "2026-09-28T16:00:00.000Z");
   const base = vm.withFetch(vm.initialState(), { ok: true });
-  const view = vm.build(list || LIST, Object.assign(base, state ? state(base) : {}), nowMs, { timeZone: "UTC" });
+  const view = vm.build(vm.readLibrary(list || LIST), Object.assign(base, state ? state(base) : {}), nowMs, { timeZone: "UTC" });
   return rowsOf(view).filter((r) => r.id === id)[0] || null;
 }
 

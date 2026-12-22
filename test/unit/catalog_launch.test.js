@@ -249,7 +249,7 @@ test("API: a failed window is answered refused with the reason, and the page is 
 
 function viewWith(list, state) {
   const nowMs = Date.parse(fixture.NOW || "2026-09-28T16:00:00.000Z");
-  return vm.build(list, state || vm.withFetch(vm.initialState(), { ok: true }), nowMs, { timeZone: "UTC" });
+  return vm.build(vm.readLibrary(list), state || vm.withFetch(vm.initialState(), { ok: true }), nowMs, { timeZone: "UTC" });
 }
 
 function rowOf(view, id) {
@@ -266,10 +266,10 @@ test("page: with direct launch and no agent, the header says Launch still works 
   list.sessions.forEach((s) => s.reviews.forEach((r) => { if (r.id === "r_brief") r.request = null; }));
   const view = viewWith(list);
   assert.match(view.agent.text, /Open and Launch a new agent still work/);
-  const d = vm.decide(list, vm.withFetch(vm.initialState(), { ok: true }), "r_brief", "launch", {});
+  const d = vm.decide(vm.readLibrary(list), vm.withFetch(vm.initialState(), { ok: true }), "r_brief", "launch", {});
   assert.ok(d.kind === "request" || d.kind === "confirm", d.kind);
   if (d.kind === "confirm") {
-    const confirmed = vm.decide(list, vm.withFetch(vm.initialState(), { ok: true }), "r_brief", "launch", { confirmed: true });
+    const confirmed = vm.decide(vm.readLibrary(list), vm.withFetch(vm.initialState(), { ok: true }), "r_brief", "launch", { confirmed: true });
     assert.equal(confirmed.kind, "request");
     assert.equal(confirmed.body.confirmed, true);
     // The confirm dialog draws with no agent attached.
@@ -278,13 +278,13 @@ test("page: with direct launch and no agent, the header says Launch still works 
     assert.match(dialog.body, /A new agent takes the whole session over/);
   }
   // Pick this up still offers the hand-off message to paste.
-  assert.equal(vm.decide(list, vm.withFetch(vm.initialState(), { ok: true }), "r_brief", "pickup", {}).kind, "handoff");
+  assert.equal(vm.decide(vm.readLibrary(list), vm.withFetch(vm.initialState(), { ok: true }), "r_brief", "pickup", {}).kind, "handoff");
 });
 
 test("page: without direct launch and no agent, Launch offers the hand-off message as before", () => {
   const list = JSON.parse(JSON.stringify(LIST));
   list.attached = null;
-  assert.equal(vm.decide(list, vm.withFetch(vm.initialState(), { ok: true }), "r_brief", "launch", {}).kind, "handoff");
+  assert.equal(vm.decide(vm.readLibrary(list), vm.withFetch(vm.initialState(), { ok: true }), "r_brief", "launch", {}).kind, "handoff");
   assert.match(viewWith(list).agent.text, /hand-overs give you a message to paste/);
 });
 
@@ -292,13 +292,13 @@ test("page: the helper's answer lands on the row at once", () => {
   const list = JSON.parse(JSON.stringify(LIST));
   list.launch = { direct: true, host: "claude" };
   const NOW = Date.parse("2026-09-28T16:00:00.000Z");
-  const state = vm.afterRequest(vm.withFetch(vm.initialState(), { ok: true }), list, "r_brief", "launch",
+  const state = vm.afterRequest(vm.withFetch(vm.initialState(), { ok: true }), vm.readLibrary(list), "r_brief", "launch",
     { ok: true, body: { request_id: "cq_2222222222222222", launched: true, text: "Launched claude in a new Terminal window." } }, NOW);
   const row = rowOf(viewWith(list, state), "r_brief");
   assert.equal(row.note.text, "Launched claude in a new Terminal window.");
   assert.equal(row.note.tone, "ok");
   assert.equal(row.note.busy, false);
-  const failed = vm.afterRequest(vm.withFetch(vm.initialState(), { ok: true }), list, "r_brief", "launch",
+  const failed = vm.afterRequest(vm.withFetch(vm.initialState(), { ok: true }), vm.readLibrary(list), "r_brief", "launch",
     { ok: true, body: { request_id: "cq_2222222222222222", launched: false, text: "Couldn't open a Terminal window: no" } }, NOW);
   assert.equal(rowOf(viewWith(list, failed), "r_brief").note.tone, "warn");
 });

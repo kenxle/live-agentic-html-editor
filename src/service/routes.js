@@ -318,10 +318,15 @@ var HANDLERS = {
     if (!deps.projection || typeof deps.projection.project !== "function") {
       throw missingDependency("review.read", "projection");
     }
-    if (typeof deps.projection.startWatching === "function") {
+    // `once=1` is a caller looking at every review (a plain `lahe status`):
+    // the same answer, and the review does not join the timer's list for it.
+    var once = request.query.once === "1" && typeof deps.projection.readOnce === "function"
+      ? deps.projection.readOnce(deps, request.review)
+      : null;
+    if (!once && typeof deps.projection.startWatching === "function") {
       deps.projection.startWatching(deps, [request.review]);
     }
-    if (typeof deps.projection.tickReview === "function") {
+    if (!once && typeof deps.projection.tickReview === "function") {
       deps.projection.tickReview(deps, request.review);
     }
     // An answer whose page is being drawn cannot be judged yet. The same short
@@ -343,10 +348,10 @@ var HANDLERS = {
     // the projection (R7: they never reach an agent) and that stays true; the
     // fold holds them and the summary withholds them, so the count comes off
     // the fold rather than off another pass.
-    var current =
-      typeof deps.projection.currentProjection === "function"
-        ? deps.projection.currentProjection(deps, request.review)
-        : null;
+    var current = once;
+    if (!current && typeof deps.projection.currentProjection === "function") {
+      current = deps.projection.currentProjection(deps, request.review);
+    }
     var projected;
     var draftCount;
     if (current) {

@@ -27,9 +27,7 @@
 //    it carries `registers`, the namespace names its old file used, and the
 //    build registers it under each of them at this same place in the order.
 //    When several modules back one name, `modules` lists them all, `path`
-//    first, and the build registers one object holding all their exports. An
-//    old file may carry `registers` too, naming what it registers itself as,
-//    so CATALOG_PAGE can point at it with `sameAsLayer`.
+//    first, and the build registers one object holding all their exports.
 //    See scripts/build-layer.js.
 //
 // 3. THE FILES THAT DO NOT EXIST YET. Entries carrying `planned: true` name a
@@ -346,6 +344,10 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/wake_feed.js", owner: "1A", why: "the per-session append-only wake feed a host tails" },
   { path: "src/service/static_servers.js", owner: "1A", why: "read the records of the retired page servers: old origins, the Library, and stopping leftovers on start" },
   { path: "src/service/sites.js", owner: "stable-addresses", why: "the name registry: one name per served folder or notes page, single writer, rebuilt from its log" },
+  { path: "src/service/site_index.js", owner: "stable-addresses", why: "the registry's sites by path, so no lookup walks every site" },
+  { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
+  { path: "src/service/review_files.js", owner: "1A", why: "every review's meta.json, read once and kept, with how a change by another process is seen" },
+  { path: "src/service/real_paths.js", owner: "stable-addresses", why: "where a recorded path leads, remembered, so a page load does not resolve every review's paths" },
   { path: "src/service/page_routes.js", owner: "stable-addresses", why: "serve a site's pages from the helper: path safety, the page rule, injection, Markdown, mounts, unknown and gone pages" },
   { path: "src/service/self_stop.js", owner: "1A", why: "the helper stops itself after a deferred last close once nothing needs it, or when its state dir is gone" },
   { path: "src/service/addresses.js", owner: "stable-addresses lahe-names", why: "proves the port 80 forward and .lahe before either is used: the printed port and whether .lahe Hosts answer" },
@@ -430,30 +432,12 @@ var NON_BUNDLE_FILES = [
 // through catalog.asset. It is built exactly as the layer is, so an entry here
 // may name a converted module with `registers` (and `modules`) too.
 //
-// The first entry is not a file of its own: `sameAsLayer` names the LAYER_FILES
-// entry registering `protocol`, which the page loads first, so the protocol
-// keeps one owner and one entry even after it converts. The protocol's error
-// body imports the failure table, so the bundle carries it for the page too,
-// registered under no name of its own.
 var CATALOG_PAGE = [
   {
-    sameAsLayer: "protocol",
-    why: "the routes and the token meta name the page script reads, built from the layer's own protocol entry"
-  },
-  {
-    path: "src/layer/catalog/view_model.js",
+    path: "src/browser/library-page/main.ts",
+    registers: [],
     owner: "Library 2.2",
-    why: "a pure module, no DOM: a list response and the page's state into sections, rows and button states"
-  },
-  {
-    path: "src/layer/copy_text.js",
-    owner: "stable addresses 4.2",
-    why: "the one copy function: the clipboard API, else a hidden field and the browser's copy command. Loaded raw by the Library page; the rail can call it once it joins the bundle list"
-  },
-  {
-    path: "src/layer/catalog/page.js",
-    owner: "Library 2.2",
-    why: "the Library page script: token from the meta tag, the poll, rendering with textContent, Open's tab sequence"
+    why: "the Library page script, which imports everything else the page needs; nothing on that page reads the shared namespace"
   }
 ];
 
@@ -465,6 +449,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/layer/catalog/view_model.js",
+    owner: "TypeScript B13",
+    why: "forwards to the src/browser/library-page/ modules that hold the Library page's rules, for tests that are still JavaScript"
+  },
   {
     path: "src/layer/listeners.js",
     owner: "TypeScript B1",
@@ -690,19 +679,9 @@ function plannedFiles() {
 }
 
 // The entries the build script bundles into the Library page's file:
-// CATALOG_PAGE, with each `sameAsLayer` replaced by the LAYER_FILES entry that
-// registers that name, and without the planned entries, as builtFiles() does.
+// CATALOG_PAGE without the planned entries, as builtFiles() does.
 function libraryFiles() {
-  return CATALOG_PAGE.map(function (entry) {
-    if (typeof entry.sameAsLayer !== "string") return entry;
-    var found = LAYER_FILES.filter(function (layer) {
-      return Array.isArray(layer.registers) && layer.registers.indexOf(entry.sameAsLayer) !== -1;
-    });
-    if (found.length !== 1) {
-      throw new Error("CATALOG_PAGE names the layer entry registering " + entry.sameAsLayer + ", and LAYER_FILES has " + found.length);
-    }
-    return found[0];
-  }).filter(function (entry) {
+  return CATALOG_PAGE.filter(function (entry) {
     return entry.planned !== true;
   });
 }

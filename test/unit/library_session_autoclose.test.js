@@ -184,3 +184,25 @@ test("a takeover between sweeps is seen by the next sweep", async () => {
   w.store.takeover("s_lib");
   assert.deepEqual((await w.actions.sweepLibrarySessions(T0 + 2 * C.LIBRARY_SESSION_IDLE_MS)).closed, []);
 });
+
+test("in the helper, a sweep's longest turn does not grow with the sessions, and it stats no review", async (t) => {
+  const service = require("../../src/service/index.js");
+  const { countFsCalls } = require("../helpers/fs_calls.js");
+  const cost = async (count) => {
+    const dir = tempDir();
+    const store = agentSessions.createStore({ dir, now: () => new Date(T0).toISOString() });
+    store.create({ id: "s_lib", created_by: C.CREATED_BY_LIBRARY });
+    for (let i = 0; i < count; i += 1) store.create({ id: "s_" + i });
+    const log = logModule.createEventLog({ dir });
+    const reviews = reviewsModule.createReviews({ dir, log });
+    for (let i = 0; i < count; i += 1) reviews.create({ id: "r_" + i, agent_session_id: "s_" + i });
+    const helper = await service.serve({ port: 0, pagesPort: 0, stateDir: dir, quiet: true, now: () => T0, schedule: () => ({ unref() {} }) });
+    t.after(() => helper.close());
+    await helper.sweepLibrarySessions(T0);
+    return countFsCalls(() => helper.sweepLibrarySessions(T0));
+  };
+  const few = await cost(100);
+  const many = await cost(400);
+  assert.ok(many.longestTurn <= few.longestTurn * 1.1, many.longestTurn + " calls in one turn, against " + few.longestTurn);
+  assert.ok(many.calls < 400 * 2, "one look a session: " + many.calls);
+});

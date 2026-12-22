@@ -38,6 +38,7 @@ var path = require("node:path");
 var protocol = require("../shared/protocol.js");
 var stateDir = require("./state_dir.js");
 var markdownLinks = require("./markdown_links.js");
+var siteIndex = require("./site_index.js");
 
 var JSON_FILE = "sites.json";
 var LOG_FILE = "sites.log";
@@ -321,6 +322,7 @@ function createSites(options) {
 
   function load() {
     loaded = true;
+    held = null;
     readOnly = reader;
     var raw = null;
     var missing = false;
@@ -400,10 +402,21 @@ function createSites(options) {
   }
 
   function record(event, name) {
+    held = null;
     stateDir.ensureDir(dir);
     var line = JSON.stringify({ at: new Date(now()).toISOString(), event: event, name: name, site: withoutMountFiles(table[name]) });
     stateDir.appendLine(logPath(dir), line + "\n");
     writeJson();
+  }
+
+  // Every change to the table goes through load() or record(), and both drop
+  // the index; addMountFiles changes nothing the index holds.
+  var held = null;
+
+  function index() {
+    ensureLoaded();
+    if (!held) held = siteIndex.createSiteIndex(list());
+    return held;
   }
 
   function get(name) {
@@ -412,13 +425,8 @@ function createSites(options) {
   }
 
   function byRoot(root, mode) {
-    ensureLoaded();
-    var names = Object.keys(table);
-    for (var i = 0; i < names.length; i += 1) {
-      var entry = table[names[i]];
-      if (entry.root === root && entry.mode === mode) return { name: names[i], site: entry };
-    }
-    return null;
+    var found = index().withRoot(root).filter(function (item) { return item.site.mode === mode; })[0];
+    return found ? { name: found.name, site: found.site } : null;
   }
 
   function taken(name) {
@@ -507,11 +515,9 @@ function createSites(options) {
   /** The folder site with the longest root that holds `file`, or null. */
   function deepestFolderSite(file) {
     var best = null;
-    Object.keys(table).forEach(function (name) {
-      var entry = table[name];
-      if (entry.mode !== MODE.FOLDER) return;
-      if (file.indexOf(entry.root + path.sep) !== 0) return;
-      if (!best || entry.root.length > best.site.root.length) best = { name: name, site: entry };
+    index().containing(file).forEach(function (item) {
+      if (item.site.mode !== MODE.FOLDER || item.site.root === file) return;
+      if (!best || item.site.root.length > best.site.root.length) best = { name: item.name, site: item.site };
     });
     return best;
   }
@@ -607,6 +613,7 @@ function createSites(options) {
     addLinked: addLinked,
     addMountFiles: addMountFiles,
     listed: listed,
+    index: index,
     list: list
   };
   return api;

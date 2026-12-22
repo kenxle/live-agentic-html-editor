@@ -25,6 +25,9 @@
       "path": "../../../src/browser/review-layer"
     },
     {
+      "path": "../../../src/browser/library-page"
+    },
+    {
       "path": "../../support"
     },
     {
