@@ -12,6 +12,7 @@ import type { TestContext } from "node:test";
 import {
   describe,
   helperArgs,
+  isInstalledText,
   knownLabel,
   LABEL,
   LOG_FILE,
@@ -110,6 +111,8 @@ function plistLines(keepAlive: readonly string[]): string {
     "  <key>RunAtLoad</key>",
     "  <true/>",
     ...keepAlive,
+    "  <key>ProcessType</key>",
+    "  <string>Interactive</string>",
     "  <key>StandardOutPath</key>",
     "  <string>/log &amp; more</string>",
     "  <key>StandardErrorPath</key>",
@@ -119,6 +122,25 @@ function plistLines(keepAlive: readonly string[]): string {
     ""
   ].join("\n");
 }
+
+test("the item asks macOS to run the helper like an app, not as throttled background work", () => {
+  const item = describe({ system: "macos", home: "/Users/Jo Smith", uid: 501, ...SPACED });
+  assert.match(item.contents, /<key>ProcessType<\/key>\n {2}<string>Interactive<\/string>/);
+});
+
+test("Windows: the task runs at normal priority, not the scheduler's default below it", () => {
+  assert.match(describe(WINDOWS).contents, /<Priority>5<\/Priority>/);
+});
+
+test("an item installed before the process type was written is still ours, and an edited one is not", () => {
+  const item = describe({ system: "macos", home: "/Users/Jo Smith", uid: 501, ...SPACED });
+  const earlier = item.contents.replace("  <key>ProcessType</key>\n  <string>Interactive</string>\n", "");
+  assert.notEqual(earlier, item.contents);
+  assert.equal(isInstalledText(item, item.contents), true);
+  assert.equal(isInstalledText(item, earlier), true);
+  assert.equal(isInstalledText(item, earlier.replace("serve", "serve-other")), false);
+  assert.equal(isInstalledText(item, item.contents.replace("Interactive", "Background")), false);
+});
 
 test("the plist's bytes are the ones installed machines hold", () => {
   const args = ["/n", '/h/a&b<c>"d'];
@@ -179,7 +201,7 @@ test("Windows: the task's XML, byte for byte, and its commands", () => {
   assert.equal(item.path, path.join("C:\\state dir", "login-item.xml"));
   assert.equal(
     createHash("sha256").update(item.contents).digest("hex"),
-    "055b2ac691c6e592bb77fba0f01b20d0a028b1a8ec9e4d0fe74b07cc19d4d36d"
+    "5e5b263ea026c7b4cd6889a2739b18570511e70c710466cf31628ade062f9d1b"
   );
   assert.match(item.contents, /<StartBoundary>2026-01-02T03:04:05<\/StartBoundary>/);
   assert.match(item.contents, /<Arguments>--headless &quot;C:\\Program Files\\nodejs\\node\.exe&quot; /);
