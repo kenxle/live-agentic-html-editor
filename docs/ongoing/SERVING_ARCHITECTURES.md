@@ -204,6 +204,23 @@ reloads onto the new render. An agent that forgets to rerun anything is not a
 failure mode any more; before this, a forgotten rerun left the reviewer's own
 edit disappearing on every refresh.
 
+pandoc runs beside the helper, never inside a request, because one helper
+serves every open page and every agent and pandoc can take many seconds on a
+loaded machine (`src/service/pandoc.js`). While a changed document is being
+drawn:
+
+- a page load gets the last good render after a second, and that page moves to
+  the new one by itself when it is ready
+- a document with no earlier render waits for its first one
+- the reload check says nothing, and a handled reply is held until the page it
+  is judged against is drawn
+- at most two pandoc processes run at once, and one text is drawn once however
+  many pages ask
+
+Slow is not failed: running out of time (two minutes, to stop a runaway) is
+never remembered as the answer and never draws the page with marked. pandoc
+exiting with an error is remembered, and that page is drawn with marked.
+
 Two limits on that, both deliberate: only a Markdown review, and only LAHE's
 own artifact. A review pointed at the reviewer's build output is never
 rewritten, because that file belongs to their build.
