@@ -64,6 +64,21 @@ One more change of my own: the port-refusal case `80; rm -rf /` is now `80; echo
 
 `state-dir`'s test and module were written in one step. Every other new test file failed on the missing module before it was built, and the four new install cases failed against the old `install.js`.
 
+## Proof
+
+`npm run gate:unit`, the machine at load averages of 50 to 70:
+
+| Commit | Tests | Pass | Fail | What failed |
+| --- | --- | --- | --- | --- |
+| `6eedf1e7` (all the code) | 4,063 | 4,056 | 0 | none |
+| `19a6f07e` (adds two tests and this doc) | 4,065 | 4,057 | 1 | `pandoc_slow`, "an edit just answered is not handed back while its page is drawn, and comes back when the page does not show them" |
+| `19a6f07e` | 4,065 | 4,057 | 1 | `domain/run-blocks`, "many empty elements between words clean in linear time" (a 500 ms limit) |
+| `19a6f07e` | 4,065 | 4,057 | 1 | `best_guess_speed`, the lost comment on a 4,000-element page (a time budget) |
+
+**No run of the final code commit was fully green.** Each failure was a different test, and none failed twice. The two speed tests pass alone and this branch changes neither them nor the code they time.
+
+**The `pandoc_slow` one is not explained.** It was an agent's drain printing an item as "not on the page" while the new page was still held. The verdict comes from `handled_check.js` and `rebuild.js`, which this slice did not change, but both sit on the renderer it did. It passed in two later full runs, in five runs of its file alone, and in 24 parallel runs; 24 parallel runs on `ed4760ab`, before the renderer was rebuilt, passed too. A race in judging a page before it is redrawn is the likeliest cause, and it is not proven.
+
 ## Not verified
 
 - No real launchd, systemd, Task Scheduler or `sudo`. Linux and Windows items are checked as text only.
@@ -74,5 +89,5 @@ One more change of my own: the port-refusal case `80; rm -rf /` is now `80; echo
 ## To delete at cleanup
 
 - `.tsbuild/` in the worktree, from `tsc -b` (gitignored).
-- `forward.py`, `cut.py`, `docs.py` and `gate.txt` in the session scratchpad `/private/tmp/claude-501/s/850653195346/scratchpad/`.
+- `forward.py`, `cut.py`, `docs.py`, `gate.txt`, `gate2.txt`, `gate3.txt`, and the folders `base/` (an extract of `ed4760ab`) and `stress/`, in the session scratchpad `/private/tmp/claude-501/s/850653195346/scratchpad/`.
 - Temp folders the tests leave under the system temp folder (`lahe-stand-in-pandoc-*` are removed by the tests; a few small `lahe-pandoc-render-*` and `lahe-slow-pandoc-*` folders come from tests that did this before).
