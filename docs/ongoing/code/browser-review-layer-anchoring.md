@@ -87,7 +87,7 @@ Saved signatures and probes are compared as text with what the page gives now. C
 
 Every question the engine asks is about text, and asked one element at a time each reads the page again. That froze a 4,000-element page for 26 seconds. A reading works each fact out at most once, when first asked.
 
-A reading is only good until the page changes. The session watches the page and starts again when it has, so a caller cannot forget to say so. It watches with a `MutationObserver` and reads its pending records directly, which works in the middle of a task. Lahe's own attributes are ignored, apart from the stamp and the role, or every pass would throw its reading away. With no window to watch (a simulated page) the engine reads again for every lookup: slower, never wrong.
+A reading is only good until the page changes. The session watches the page and starts again when it has, so a caller cannot forget to say so. It watches with a `MutationObserver` and reads its pending records directly, which works in the middle of a task. Lahe's own attributes are ignored, apart from the stamp and the role, or every pass would throw its reading away. With no window to watch (a simulated page) the engine reads again for every lookup: slower, never wrong. The root handed in may be an element, and replay hands in `body`, so the window is found through the element's own document. Looking for it on the root alone rebuilt the reading for every record and made loading a large review four times slower.
 
 An icon looks forward for its heading because it sits above its own panel's title; words look back.
 

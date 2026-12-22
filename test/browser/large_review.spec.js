@@ -261,8 +261,9 @@ test.describe("a large review stays responsive", () => {
         calls += 1;
         return getAttribute.call(this, name);
       };
-      anchor.withPageReading(document, () => {
-        for (const ref of refs) if (anchor.resolve(ref, document).bound) bound += 1;
+      // The body, not the document: the root a replay pass works from.
+      anchor.withPageReading(document.body, () => {
+        for (const ref of refs) if (anchor.resolve(ref, document.body).bound) bound += 1;
       });
       Element.prototype.getAttribute = getAttribute;
       return { calls, bound, records: refs.length, elements: document.getElementsByTagName("*").length };

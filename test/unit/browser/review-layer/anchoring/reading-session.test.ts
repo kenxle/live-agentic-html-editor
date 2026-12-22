@@ -69,6 +69,16 @@ test("a change made between two calls in the same task starts a new reading", ()
   }
 });
 
+test("a session on an element, as a replay pass opens on body, shares one reading and sees a change", () => {
+  const { doc, p } = page(true);
+  withPageReading(doc.body, () => {
+    const first = pageReadingOf(doc.body);
+    assert.equal(pageReadingOf(doc.body), first);
+    p.append("more");
+    assert.notEqual(pageReadingOf(doc.body), first);
+  });
+});
+
 test("Lahe's own other attributes are not a change", () => {
   const { doc, p } = page(true);
   withPageReading(doc, () => {

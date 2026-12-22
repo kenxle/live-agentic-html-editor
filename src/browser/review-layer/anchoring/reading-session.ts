@@ -30,6 +30,7 @@ export interface PageView<Target> {
 }
 export interface WatchedRoot<Target> {
   readonly defaultView?: PageView<Target> | null;
+  readonly ownerDocument?: { readonly defaultView?: PageView<Target> | null } | null;
 }
 
 interface Watcher {
@@ -68,7 +69,7 @@ export function withPageReading<Target extends PageRoot, T>(
     if (!open.watcher) renewed(open);
     return run();
   }
-  const view = root.defaultView;
+  const view = root.defaultView ?? root.ownerDocument?.defaultView;
   const watcher = view ? new view.MutationObserver(() => undefined) : null;
   watcher?.observe(root, { childList: true, characterData: true, attributes: true, subtree: true });
   const outer = open;
