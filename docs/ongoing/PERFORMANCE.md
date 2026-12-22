@@ -85,6 +85,9 @@ at a time, and each `read()` finishes what is left under the same budget.
   that a comment keystroke with no style preview runs no stylesheet selector,
   reads no delivery marks and writes only its one record and the outbox. A new
   hot path gets a case here.
+- **The Library page** has its own two size tests,
+  `test/unit/browser/library-page/size.test.ts` and
+  `test/browser/library_large.spec.js`, on a list of thousands of reviews.
 - **Count work, not just milliseconds.** A count does not flake on a busy
   machine, and it names what grew. Timing checks stay as a backstop for work
   nobody thought to count.

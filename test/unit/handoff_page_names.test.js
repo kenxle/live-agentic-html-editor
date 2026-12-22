@@ -101,7 +101,7 @@ test("the Library's list marks a page-sourced name, and VM.handoffFor leaves it 
   assert.equal(doc.name, HOSTILE, "the Library may still show it");
   assert.equal(doc.name_from_page, true);
   list.attached = null;
-  const view = vm.build(list, vm.withPanel(vm.withFetch(vm.initialState(), { ok: true }), "r_doc", "no_agent"), T0, {
+  const view = vm.build(vm.readLibrary(list), vm.withPanel(vm.withFetch(vm.initialState(), { ok: true }), "r_doc", "no_agent"), T0, {
     timeZone: "UTC"
   });
   let panel = null;

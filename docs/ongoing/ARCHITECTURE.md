@@ -59,7 +59,7 @@ The code and the older docs call the server "the helper". It lives in `src/servi
 | --- | --- |
 | `bin/` | `lahe.js`, the one command the CLI wrapper runs |
 | `src/shared/` | The one spelling of every wire field, record shape and rule both sides use |
-| `src/layer/` | The review layer that runs in the browser, plus the Library page's scripts in `src/layer/catalog/` |
+| `src/layer/` | The review layer that runs in the browser, with the converted parts in `src/browser/`, among them the Library page's script in `src/browser/library-page/` |
 | `src/service/` | The server: routes, auth, the store, serving pages, the Library, the menu bar's summary |
 | `src/cli/` | The command dispatcher and one file per `lahe` command |
 | `dist/` | The built review layer. Generated and committed |
@@ -76,7 +76,7 @@ The code and the older docs call the server "the helper". It lives in `src/servi
 
 - `LAYER_FILES`: the review layer, in load order. The browser has no module loader, so a file may only use what a file above it registered. `src/shared/` files that both sides need load first.
 - `NON_BUNDLE_FILES`: everything that runs in Node. That is the server, the CLI, and the Node-only shared files such as `manifest.js` and `script_line.js`.
-- `CATALOG_PAGE`: the Library page's own scripts. The server sends them raw from `src/`, so they never touch `dist/`.
+- `CATALOG_PAGE`: the Library page's script, one entry. The build follows its imports into `dist/lahe-library.js`.
 
 The groups below follow the manifest, which describes the code as it is until the TypeScript migration finishes. [The module map](../diagrams/module_map.md) draws the target layout the migration moves toward.
 
