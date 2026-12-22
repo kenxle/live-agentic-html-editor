@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+ca44f7e87401
+ * version 0.4.0+e89869d57147
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+ca44f7e87401";
+  g.LAHE.version = "0.4.0+e89869d57147";
 })();
 (() => {
   var __create = Object.create;
@@ -53,261 +53,6 @@
     isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
     mod
   ));
-
-  // src/layer/pointing.js
-  var require_pointing = __commonJS({
-    "src/layer/pointing.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.pointing = factory(root.LAHE.anchor, root.LAHE.normalize);
-        } else {
-          module.exports = factory(__require("./anchor.js"), __require("../shared/normalize.js"));
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(anchor, normalize) {
-        "use strict";
-        var WEIGHT = {
-          AUTHOR_ATTR: 100,
-          ELEMENT_ID: 90,
-          // Classes are the strongest circumstantial signal in a real codebase,
-          // because a class like st-door-card__pill lives in somebody's template and
-          // survives every rebuild of it.
-          CLASSES: 40,
-          // The walk up through the parents Ken asked about. Scored by how many
-          // levels still agree, so a wrapper inserted at the top costs one level
-          // rather than the whole chain.
-          CHAIN: 30,
-          PREFIX: 15,
-          SUFFIX: 15,
-          HEADING: 10,
-          // A tag match is true of hundreds of elements. It is here so that a span and
-          // a div are not interchangeable, and it is too small to decide anything.
-          TAG: 5,
-          // POSITION IS NOT IDENTITY, and these two are kept out of the score for a
-          // reason that cost this file a rewrite. Given two identical rows that SWAPPED
-          // PLACES, position is not merely weak evidence, it is evidence pointing
-          // confidently at the wrong one: the row now standing where the original stood
-          // is the other row. Scored together with everything else, that produced a
-          // clear winner and it was the wrong element, which is the exact outcome
-          // uniqueness.js refuses. So they order candidates that are otherwise equally
-          // good, and they can never promote one past the margin.
-          // TWO PLACES, NOT ONE. Ken: "before and after ref.paths is still good for
-          // some of the use cases." Keeping only the fresher one is lossy, and undo is
-          // the case that shows it: a region minted at s2, moved to s4 by an edit,
-          // refreshed to s4, and then put back at s2 when the reviewer takes the edit
-          // away. The fresh path now matches nothing and the minted one is exactly
-          // right. Both count, and the fresher is worth more because it is the more
-          // recent evidence, not because it is more true.
-          PATH: 20,
-          PATH_MINTED: 12,
-          ORDINAL: 5
-        };
-        var FLOOR = 55;
-        var MARGIN = 20;
-        function textish(value) {
-          return typeof value === "string" && value ? normalize.normalizeText(value) : "";
-        }
-        function contextAgrees(stored, found) {
-          var a = textish(stored);
-          if (!a) return false;
-          var b = textish(found);
-          if (!b) return false;
-          return a === b || a.indexOf(b) !== -1 || b.indexOf(a) !== -1;
-        }
-        function overlap(storedList, foundList) {
-          var stored = Array.isArray(storedList) ? storedList : [];
-          var found = Array.isArray(foundList) ? foundList : [];
-          if (!stored.length || !found.length) return 0;
-          var shared3 = 0;
-          for (var i = 0; i < stored.length; i += 1) {
-            if (found.indexOf(stored[i]) !== -1) shared3 += 1;
-          }
-          var union2 = stored.length + found.length - shared3;
-          return union2 > 0 ? shared3 / union2 : 0;
-        }
-        function chainAgreement(storedChain, foundChain) {
-          var stored = Array.isArray(storedChain) ? storedChain : [];
-          var found = Array.isArray(foundChain) ? foundChain : [];
-          if (!stored.length || !found.length) return 0;
-          var depth = Math.min(stored.length, found.length);
-          var score = 0;
-          for (var i = 0; i < depth; i += 1) {
-            var a = stored[i] || {};
-            var b = found[i] || {};
-            if (a.tag !== b.tag) continue;
-            score += 0.5 + 0.5 * overlap(a.classes, b.classes);
-          }
-          return score / stored.length;
-        }
-        function scoreAgainst(ref, node, scope, knownPath, knownPrint) {
-          var reference = ref || {};
-          var found = anchor.fingerprintOf(node, scope) || {};
-          var print = reference.fingerprint || {};
-          var alt = knownPrint || null;
-          var score = 0;
-          var position = 0;
-          var reasons = [];
-          function add(points, why) {
-            if (points <= 0) return;
-            score += points;
-            reasons.push(why);
-          }
-          var attr = textish(reference.attr);
-          if (attr && attr === textish(anchor.authorNameOf(node))) {
-            add(WEIGHT.AUTHOR_ATTR, "author region name");
-          }
-          var wantId = print.element_id || alt && alt.element_id;
-          if (wantId && (wantId === found.element_id || alt && alt.element_id === found.element_id)) {
-            add(WEIGHT.ELEMENT_ID, "id");
-          }
-          var classFit = Math.max(
-            overlap(print.classes, found.classes),
-            alt ? overlap(alt.classes, found.classes) : 0
-          );
-          var chainFit = Math.max(
-            chainAgreement(print.chain, found.chain),
-            alt ? chainAgreement(alt.chain, found.chain) : 0
-          );
-          add(Math.round(WEIGHT.CLASSES * classFit), "classes");
-          add(Math.round(WEIGHT.CHAIN * chainFit), "parents");
-          var herePath = knownPath || reference.path ? anchor.pathOf(node, scope) : null;
-          if (knownPath && knownPath === herePath) position += WEIGHT.PATH;
-          if (reference.path && reference.path !== knownPath && reference.path === herePath) {
-            position += WEIGHT.PATH_MINTED;
-          }
-          var context = anchor.foundContextFor(node, scope, reference);
-          if (contextAgrees(reference.prefix, context.prefix)) add(WEIGHT.PREFIX, "text before");
-          if (contextAgrees(reference.suffix, context.suffix)) add(WEIGHT.SUFFIX, "text after");
-          if (reference.heading && reference.heading === anchor.headingOf(node, scope)) {
-            add(WEIGHT.HEADING, "under the same heading");
-          }
-          if (print.tag && print.tag === found.tag || alt && alt.tag === found.tag) {
-            add(WEIGHT.TAG, "same kind of element");
-          }
-          if (print.ordinal && print.ordinal === found.ordinal || alt && alt.ordinal === found.ordinal) {
-            position += WEIGHT.ORDINAL;
-          }
-          return { score, position, reasons };
-        }
-        function bestGuess(ref, root, options) {
-          var reference = ref || {};
-          var known = options && options.known || null;
-          var knownPath = options && options.knownPath || known && known.path || null;
-          var knownPrint = known ? known.fingerprint : null;
-          if (!reference.fingerprint && !reference.path && !knownPath && !knownPrint && !reference.attr) {
-            return { element: null };
-          }
-          var scope = anchor.scopeOf(root, null);
-          if (!scope) return { element: null };
-          var scored = [];
-          anchor.withPageReading(root, function() {
-            anchor.eachElement(scope, function(node) {
-              var got = scoreAgainst(reference, node, scope, knownPath, knownPrint);
-              if (got.score <= 0) return;
-              scored.push({ node, score: got.score, position: got.position, reasons: got.reasons });
-            });
-          });
-          if (!scored.length) return { element: null };
-          scored.sort(function(a, b) {
-            if (b.score !== a.score) return b.score - a.score;
-            return b.position - a.position;
-          });
-          var top = scored[0];
-          var next = scored.length > 1 ? scored[1] : null;
-          if (top.score < FLOOR) return { element: null, score: top.score, runnerUp: next ? next.score : 0 };
-          if (next && top.score - next.score < MARGIN) {
-            var tied = scored.filter(function(candidate) {
-              return top.score - candidate.score < MARGIN;
-            });
-            var onPath = tied.filter(function(candidate) {
-              if (candidate.position < WEIGHT.PATH_MINTED) return false;
-              var here = textish(candidate.node && candidate.node.textContent);
-              if (!here) return true;
-              return here !== textish(reference.prefix) && here !== textish(reference.suffix);
-            });
-            if (onPath.length === 1) {
-              return {
-                element: onPath[0].node,
-                score: onPath[0].score,
-                runnerUp: next.score,
-                reasons: onPath[0].reasons.concat(["and it is the one still standing in that place"]),
-                via: "position"
-              };
-            }
-            return { element: null, score: top.score, runnerUp: next.score };
-          }
-          return {
-            element: top.node,
-            score: top.score,
-            runnerUp: next ? next.score : 0,
-            reasons: top.reasons,
-            via: "identity"
-          };
-        }
-        function whereItWas(ref, root) {
-          var reference = ref || {};
-          var sides = [
-            { side: "after", text: reference.suffix },
-            { side: "before", text: reference.prefix }
-          ];
-          for (var i = 0; i < sides.length; i += 1) {
-            var text = textish(sides[i].text);
-            if (!text) continue;
-            var verdict = anchor.resolve(
-              { probe: text, probe_kind: "text", prefix: "", suffix: "", context_level: 0 },
-              root
-            );
-            if (verdict && verdict.element) return { element: verdict.element, side: sides[i].side };
-          }
-          return null;
-        }
-        function verdictFor(ref, root, options) {
-          var guess = bestGuess(ref, root, options);
-          if (guess.element) return { state: "found", element: guess.element, via: guess.via };
-          var gap = whereItWas(ref, root);
-          if (gap) return { state: "removed", gap };
-          return { state: "unknown" };
-        }
-        return {
-          WEIGHT,
-          whereItWas,
-          verdictFor,
-          /**
-           * Where this region is NOW, to be kept until the next successful bind.
-           *
-           * Called after the strict engine binds, which is the only moment the answer
-           * is known to be right. Returns null when nothing bound, so a caller cannot
-           * accidentally record a guess as a fact.
-           */
-          placeOf: function(element, root) {
-            if (!element) return null;
-            var scope = anchor.scopeOf(root, null);
-            return scope ? anchor.pathOf(element, scope) : null;
-          },
-          /**
-           * Everything worth remembering about where and what this region is NOW.
-           *
-           * Taken after a successful bind, which is the only moment it is known to be
-           * right, and taken again after every edit that lands while the region can
-           * still be found. A region whose words an edit destroys keeps the snapshot
-           * from just before that edit, which is the most recent true thing about it.
-           */
-          snapshot: function(element, root) {
-            if (!element) return null;
-            var scope = anchor.scopeOf(root, null);
-            if (!scope) return null;
-            return { path: anchor.pathOf(element, scope), fingerprint: anchor.fingerprintOf(element, scope) };
-          },
-          FLOOR,
-          MARGIN,
-          scoreAgainst,
-          bestGuess
-        };
-      });
-    }
-  });
 
   // src/layer/protect.js
   var require_protect = __commonJS({
@@ -1052,703 +797,6 @@
           lastFailure: function() {
             return lastFailure;
           }
-        };
-      });
-    }
-  });
-
-  // src/layer/highlight.js
-  var require_highlight = __commonJS({
-    "src/layer/highlight.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.highlight = factory(root.LAHE.markers, root.LAHE.normalize, root.LAHE.anchor);
-        } else {
-          module.exports = factory(
-            __require("../shared/markers.js"),
-            __require("../shared/normalize.js"),
-            __require("./anchor.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, normalize, anchor) {
-        "use strict";
-        var PREFIX = "lahe-";
-        var NAME = {
-          // A passage a comment is attached to.
-          COMMENT: PREFIX + "comment",
-          // The one whose box is open. Quieter than a selection, louder than the rest.
-          ACTIVE: PREFIX + "comment-active",
-          // "Here it is": the passage a card was just clicked to find. It lasts about
-          // a second and a half and then it is gone, so it never becomes a third
-          // permanent state a reviewer has to learn.
-          EMPHASIS: PREFIX + "emphasis",
-          // "This is what just changed." Painted on a block whose words are new or
-          // different after the agent's rebuild, and gone a couple of seconds later.
-          // The two names after it are the same mark, fading: see CHANGED_STEPS.
-          CHANGED: PREFIX + "changed",
-          CHANGED_FADING: PREFIX + "changed-fading",
-          CHANGED_FAINT: PREFIX + "changed-faint",
-          // "This is probably where your comment went." The point ladder's best
-          // guess, when the words a comment was made on are no longer on the page and
-          // no stamp identifies the element. It is a guess, so it must not look like
-          // a find: see the rule beside its style below.
-          PROBABLE: PREFIX + "comment-probable"
-        };
-        var NAMES = [
-          NAME.COMMENT,
-          NAME.ACTIVE,
-          NAME.EMPHASIS,
-          NAME.CHANGED,
-          NAME.CHANGED_FADING,
-          NAME.CHANGED_FAINT,
-          NAME.PROBABLE
-        ];
-        var EMPHASIS_MS = 1500;
-        var CHANGED_MS = 2500;
-        var CHANGED_STEPS = [
-          { at: 0.55, name: NAME.CHANGED_FADING },
-          { at: 0.8, name: NAME.CHANGED_FAINT }
-        ];
-        var CHANGED_PREFIX = "__lahe_changed__:";
-        var EMPHASIS_KEY = "__lahe_emphasis__";
-        var STYLE_ID = "lahe-highlight-styles";
-        var STYLE_ATTR = "data-lahe-highlight";
-        var SURFACE_ID = markers.OVERLAY_ROOT_ID;
-        var PRINT_HOST_STYLE_TEXT = ["@media print {", "  :host { display: none !important; }", "}"].join("\n");
-        var HIDDEN_ATTR = "data-lahe-hidden";
-        var HIDDEN_HOST_STYLE_TEXT = [":host([" + HIDDEN_ATTR + "]) { display: none !important; }"].join("\n");
-        var STYLE_TEXT = [
-          "@media not print {",
-          "::highlight(" + NAME.COMMENT + ") {",
-          "  background-color: rgba(60, 86, 165, 0.15);",
-          "  color: inherit;",
-          "}",
-          "::highlight(" + NAME.ACTIVE + ") {",
-          "  background-color: rgba(60, 86, 165, 0.26);",
-          "  color: inherit;",
-          "}",
-          // The same accent again, at its strongest, and NOTHING that moves: no
-          // animation, no outline, no border. A wash cannot shift the page's layout,
-          // which is D8's whole point, and a flashing page is not an answer to "where
-          // is this comment".
-          "::highlight(" + NAME.EMPHASIS + ") {",
-          "  background-color: rgba(60, 86, 165, 0.38);",
-          "  color: inherit;",
-          "}",
-          // THE CHANGED MARK IS THE ONE YELLOW, and it is yellow on purpose. The
-          // indigo above is the reviewer's own language: I selected this, I commented
-          // here. A change is not theirs, it is the agent answering them, and it has
-          // to be legible as something else at a glance. A highlighter yellow is what
-          // a person reaches for when they mark what moved, it cannot be confused
-          // with the indigo wash an inch away, and it still reads as a mark over text
-          // rather than as an alarm.
-          //
-          // Translucent, like the rest: the words underneath are the point, and a
-          // wash never changes a single measurement on the page (D8).
-          "::highlight(" + NAME.CHANGED + ") {",
-          "  background-color: rgba(250, 204, 21, 0.55);",
-          "  color: inherit;",
-          "}",
-          "::highlight(" + NAME.CHANGED_FADING + ") {",
-          "  background-color: rgba(250, 204, 21, 0.32);",
-          "  color: inherit;",
-          "}",
-          "::highlight(" + NAME.CHANGED_FAINT + ") {",
-          "  background-color: rgba(250, 204, 21, 0.14);",
-          "  color: inherit;",
-          "}",
-          // A GUESS MUST NOT LOOK LIKE A FIND. This is the comment wash at less than
-          // half its strength with a dashed underline through it, so a reviewer
-          // scanning the page can tell at a glance which marks the tool is sure of.
-          // The card says the word "probable" beside it; this is the same statement
-          // made on the page.
-          //
-          // Two properties and no more. A ::highlight() rule only honours a short
-          // list, and the list is not the same in every engine: background-color and
-          // text-decoration are the two that Chromium, Firefox and WebKit all paint,
-          // so the whole treatment is built from those. Anything else (a border, an
-          // outline, a box-shadow) is ignored by at least one of them and would leave
-          // the guess looking exactly like a find there.
-          //
-          // No dark-scheme twin, for the same reason none of the rules above has one:
-          // these are translucent washes over the page's own text, and the text keeps
-          // its own colour, so the mark reads the same over a white page and a black
-          // one. The scheme switch (SCHEME_ATTR) is for the surfaces the library
-          // draws itself, which have their own backgrounds to get wrong.
-          "::highlight(" + NAME.PROBABLE + ") {",
-          "  background-color: rgba(60, 86, 165, 0.06);",
-          "  text-decoration: underline dashed rgba(60, 86, 165, 0.7);",
-          "  color: inherit;",
-          "}",
-          "}",
-          // D8's exception, second half, added 2026-08-23.
-          //
-          // These two rules are the only thing in this file that is not a highlight,
-          // and they are here because they are the same question: a page-level rule
-          // is the only place they can work from. HTML has no element that means "not
-          // bold", so a reviewer taking bold off a phrase that a page stylesheet made
-          // bold has nothing to say it with. The layer writes <not-bold> (see the
-          // mint note in normalize.js) and these rules are what make it true on the
-          // page. Without them the reviewer presses B, a record appears in the rail,
-          // and the words in front of them do not change.
-          //
-          // D8's guarantee is intact: the page still renders exactly as it does
-          // without the library, because these can only match an element the library
-          // itself put there at the reviewer's request. They go with the sheet on
-          // teardown, like everything else here.
-          normalize.NOT_BOLD_TAG + " { font-weight: normal; }",
-          normalize.NOT_ITALIC_TAG + " { font-style: normal; }"
-        ].join("\n");
-        var EDIT_HOST_RULE = "[" + markers.EDIT_HOST_ATTR + "]:focus, [" + markers.EDIT_HOST_ATTR + "]:focus-visible { outline: none; }";
-        var SCHEME_ATTR = "data-lahe-scheme";
-        var RAIL_ALLOWANCE_PROP = "--lahe-rail-allowance";
-        function parseColor(value) {
-          if (!value || typeof value !== "string") return null;
-          var m = value.replace(/\s+/g, "").match(/^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i);
-          if (!m) return null;
-          return {
-            r: Number(m[1]),
-            g: Number(m[2]),
-            b: Number(m[3]),
-            a: m[4] === void 0 ? 1 : Number(m[4])
-          };
-        }
-        function luminance(color) {
-          return (0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b) / 255;
-        }
-        function isTypingTarget(node) {
-          if (!node || node.nodeType !== 1) return false;
-          var tag = node.tagName;
-          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-          return node.isContentEditable === true;
-        }
-        function fenceTypingKeys(root) {
-          if (!root || typeof root.addEventListener !== "function") return;
-          var stop = function(event) {
-            var path = typeof event.composedPath === "function" ? event.composedPath() : null;
-            var target = path && path[0] || event.target;
-            if (isTypingTarget(target)) event.stopPropagation();
-          };
-          root.addEventListener("keydown", stop);
-          root.addEventListener("keyup", stop);
-          root.addEventListener("keypress", stop);
-        }
-        function systemScheme(win) {
-          if (win && typeof win.matchMedia === "function") {
-            try {
-              if (win.matchMedia("(prefers-color-scheme: dark)").matches) return "dark";
-            } catch (e) {
-            }
-          }
-          return "light";
-        }
-        function schemeForPage(doc, win) {
-          if (!doc || typeof win === "undefined" || !win || typeof win.getComputedStyle !== "function") {
-            return systemScheme(win);
-          }
-          var candidates = [doc.body, doc.documentElement];
-          for (var i = 0; i < candidates.length; i += 1) {
-            if (!candidates[i]) continue;
-            var color = parseColor(win.getComputedStyle(candidates[i]).backgroundColor);
-            if (!color || color.a < 0.5) continue;
-            return luminance(color) < 0.5 ? "dark" : "light";
-          }
-          return systemScheme(win);
-        }
-        var WHOLE_PAINT_MAX_RATIO = 2;
-        function refusesWholePaint(range, quote) {
-          if (typeof quote !== "string" || !range) return false;
-          var start = range.startContainer;
-          if (!start || start !== range.endContainer || start.nodeType !== 1) return false;
-          if (range.startOffset !== 0) return false;
-          var count2 = start.childNodes ? start.childNodes.length : 0;
-          if (range.endOffset !== count2) return false;
-          return refusesWholeElement(start, quote);
-        }
-        function refusesWholeElement(element, quote) {
-          if (typeof quote !== "string" || !element) return false;
-          if (!anchor || typeof anchor.isContainerOfBlocks !== "function") return false;
-          if (!anchor.isContainerOfBlocks(element)) return false;
-          var have = normalize.normalizeText(anchor.wordsOf(element) || "").length;
-          var want = normalize.normalizeText(quote).length;
-          return have > want * WHOLE_PAINT_MAX_RATIO;
-        }
-        function createHighlights(options) {
-          var opts = options || {};
-          var doc = opts.document || (typeof document !== "undefined" ? document : null);
-          var painted = /* @__PURE__ */ Object.create(null);
-          var hidden = false;
-          var styleNode = null;
-          var surfaceHost = null;
-          var surfaceRoot = null;
-          var surfaceStyles = /* @__PURE__ */ Object.create(null);
-          function global() {
-            return typeof window !== "undefined" ? window : null;
-          }
-          function supported() {
-            var g = global();
-            if (!g || !doc) return false;
-            return !!(g.CSS && g.CSS.highlights && typeof g.Highlight === "function");
-          }
-          function requireSupport() {
-            if (!supported()) {
-              throw new Error(
-                "highlight: this browser has no CSS Custom Highlight API (CSS.highlights and Highlight). Comment highlights need it, and wrapping the range in an element instead is exactly what D8 forbids. Current Chrome, Edge, Safari, and Firefox all have it."
-              );
-            }
-          }
-          function ensureStylesheet() {
-            if (!doc) return null;
-            if (styleNode && styleNode.parentNode) return styleNode;
-            var existing = doc.getElementById(STYLE_ID);
-            if (existing) {
-              styleNode = existing;
-              return styleNode;
-            }
-            var el = doc.createElement("style");
-            el.id = STYLE_ID;
-            el.setAttribute(STYLE_ATTR, "");
-            markers.markChrome(el);
-            el.textContent = STYLE_TEXT + "\n" + EDIT_HOST_RULE;
-            (doc.head || doc.documentElement).appendChild(el);
-            styleNode = el;
-            return styleNode;
-          }
-          function removeStylesheet() {
-            if (styleNode && styleNode.parentNode) styleNode.parentNode.removeChild(styleNode);
-            styleNode = null;
-            roomRule = null;
-            roomPx = 0;
-          }
-          var roomRule = null;
-          var roomPx = 0;
-          function setPageRoom(px) {
-            var want = Math.max(0, Math.round(Number(px) || 0));
-            var node = ensureStylesheet();
-            var sheet = node && node.sheet;
-            if (!sheet) return 0;
-            var rules = sheet.cssRules;
-            var at = -1;
-            for (var i = 0; roomRule && i < rules.length; i += 1) if (rules[i] === roomRule) at = i;
-            if (!want) {
-              if (at !== -1) sheet.deleteRule(at);
-              roomRule = null;
-              roomPx = 0;
-              return 0;
-            }
-            if (at === -1) {
-              var index2 = sheet.insertRule(
-                '@media not print { :root::after { content: ""; display: block; height: ' + want + "px; pointer-events: none; } }",
-                rules.length
-              );
-              roomRule = sheet.cssRules[index2];
-            } else if (roomRule.cssRules && roomRule.cssRules[0]) {
-              roomRule.cssRules[0].style.height = want + "px";
-            }
-            roomPx = want;
-            return roomPx;
-          }
-          function pageRoom() {
-            return roomRule ? roomPx : 0;
-          }
-          function registryFor(name) {
-            var g = global();
-            var current2 = g.CSS.highlights.get(name);
-            if (!current2) {
-              current2 = new g.Highlight();
-              g.CSS.highlights.set(name, current2);
-            }
-            return current2;
-          }
-          function rebuild(name) {
-            var g = global();
-            var highlight = registryFor(name);
-            highlight.clear();
-            if (!hidden) {
-              Object.keys(painted).forEach(function(id) {
-                if (painted[id].name === name && painted[id].range) highlight.add(painted[id].range);
-              });
-            }
-            g.CSS.highlights.set(name, highlight);
-            return highlight;
-          }
-          function paint(id, range, name, quote) {
-            requireSupport();
-            if (!id) throw new TypeError("highlight.paint: an item id is required");
-            if (!range || typeof range.cloneRange !== "function") {
-              throw new TypeError("highlight.paint: a live Range is required");
-            }
-            if (refusesWholePaint(range, quote)) {
-              clear(id);
-              return null;
-            }
-            var which = NAMES.indexOf(name) === -1 ? NAME.COMMENT : name;
-            ensureStylesheet();
-            var previous = painted[id];
-            painted[id] = { name: which, range };
-            if (previous && previous.name !== which) rebuild(previous.name);
-            rebuild(which);
-            return painted[id];
-          }
-          function setActive(id, isActive) {
-            var entry = painted[id];
-            if (!entry) return null;
-            return paint(id, entry.range, isActive ? NAME.ACTIVE : NAME.COMMENT);
-          }
-          function clear(id) {
-            var entry = painted[id];
-            if (!entry) return false;
-            delete painted[id];
-            if (supported()) rebuild(entry.name);
-            return true;
-          }
-          function clearAll() {
-            Object.keys(painted).forEach(function(id) {
-              delete painted[id];
-            });
-            if (supported()) NAMES.forEach(rebuild);
-          }
-          function rangeFor(id) {
-            return painted[id] ? painted[id].range : null;
-          }
-          var emphasisTimer = null;
-          function emphasize(range, ms, quote) {
-            if (!range || typeof range.cloneRange !== "function") return null;
-            if (!supported()) return null;
-            clearEmphasis();
-            if (!paint(EMPHASIS_KEY, range, NAME.EMPHASIS, quote)) return null;
-            var g = global();
-            var hold = typeof ms === "number" && ms > 0 ? ms : EMPHASIS_MS;
-            if (g && typeof g.setTimeout === "function") {
-              emphasisTimer = g.setTimeout(function() {
-                emphasisTimer = null;
-                clearEmphasis();
-              }, hold);
-            }
-            return range;
-          }
-          function clearEmphasis() {
-            var g = global();
-            if (emphasisTimer && g && typeof g.clearTimeout === "function") g.clearTimeout(emphasisTimer);
-            emphasisTimer = null;
-            return clear(EMPHASIS_KEY);
-          }
-          function emphasisRange() {
-            return rangeFor(EMPHASIS_KEY);
-          }
-          function paintedIds() {
-            return Object.keys(painted);
-          }
-          var changedTimers = /* @__PURE__ */ Object.create(null);
-          function changedKeyFor(key) {
-            return CHANGED_PREFIX + String(key);
-          }
-          function reducedMotion() {
-            var g = opts.window || global();
-            try {
-              if (!g || typeof g.matchMedia !== "function") return false;
-              return !!g.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            } catch (error) {
-              return false;
-            }
-          }
-          function markChanged(key, range, ms) {
-            if (!key) return false;
-            if (!range || typeof range.cloneRange !== "function") return false;
-            if (!supported()) return false;
-            var id = changedKeyFor(key);
-            clearChanged(key);
-            if (!paint(id, range, NAME.CHANGED)) return false;
-            var hold = typeof ms === "number" && ms > 0 ? ms : CHANGED_MS;
-            var g = global();
-            if (!g || typeof g.setTimeout !== "function") return true;
-            var timers = [];
-            if (!reducedMotion()) {
-              CHANGED_STEPS.forEach(function(step) {
-                timers.push(
-                  g.setTimeout(function() {
-                    if (painted[id]) paint(id, painted[id].range, step.name);
-                  }, Math.round(hold * step.at))
-                );
-              });
-            }
-            timers.push(
-              g.setTimeout(function() {
-                clearChanged(key);
-              }, hold)
-            );
-            changedTimers[id] = timers;
-            return true;
-          }
-          function clearChanged(key) {
-            var id = changedKeyFor(key);
-            var g = global();
-            var timers = changedTimers[id];
-            if (timers && g && typeof g.clearTimeout === "function") timers.forEach(g.clearTimeout.bind(g));
-            delete changedTimers[id];
-            return clear(id);
-          }
-          function clearAllChanged() {
-            Object.keys(changedTimers).forEach(function(id) {
-              clearChanged(id.slice(CHANGED_PREFIX.length));
-            });
-            Object.keys(painted).forEach(function(id) {
-              if (id.indexOf(CHANGED_PREFIX) === 0) clear(id);
-            });
-            return true;
-          }
-          function changedKeys() {
-            return Object.keys(painted).filter(function(id) {
-              return id.indexOf(CHANGED_PREFIX) === 0;
-            }).map(function(id) {
-              return id.slice(CHANGED_PREFIX.length);
-            });
-          }
-          function surface() {
-            if (!doc) return { host: null, root: null };
-            if (surfaceRoot && surfaceHost && surfaceHost.isConnected) {
-              return { host: surfaceHost, root: surfaceRoot };
-            }
-            surfaceStyles = /* @__PURE__ */ Object.create(null);
-            var already = doc.getElementById(SURFACE_ID);
-            if (already) {
-              throw new Error(
-                "highlight.surface: the page already holds " + SURFACE_ID + ", so this would be the second one. Everything the library draws goes in the ONE surface: pass the same highlights instance around (highlight.shared), or call teardown() first."
-              );
-            }
-            var host = doc.createElement("div");
-            host.id = SURFACE_ID;
-            markers.markChrome(host);
-            host.setAttribute(
-              "style",
-              [
-                "position:fixed",
-                "inset:0",
-                "pointer-events:none",
-                "z-index:2147483000",
-                "border:0",
-                "margin:0",
-                "padding:0",
-                "background:transparent"
-              ].join(";")
-            );
-            var root = host.attachShadow ? host.attachShadow({ mode: "closed" }) : null;
-            (doc.body || doc.documentElement).appendChild(host);
-            surfaceHost = host;
-            surfaceRoot = root;
-            if (root) {
-              var printStyle = doc.createElement("style");
-              printStyle.textContent = PRINT_HOST_STYLE_TEXT + "\n" + HIDDEN_HOST_STYLE_TEXT;
-              root.appendChild(printStyle);
-              fenceTypingKeys(root);
-            }
-            if (hidden) host.setAttribute(HIDDEN_ATTR, "true");
-            refreshScheme();
-            return { host: surfaceHost, root: surfaceRoot };
-          }
-          function refreshScheme() {
-            var next = pageScheme();
-            if (surfaceHost) surfaceHost.setAttribute(SCHEME_ATTR, next);
-            return next;
-          }
-          function pageScheme() {
-            return schemeForPage(doc, opts.window || (typeof window !== "undefined" ? window : null));
-          }
-          function addSurfaceStyle(key, cssText) {
-            var s = surface();
-            if (!s.root) return null;
-            var known = surfaceStyles[key];
-            var knownRoot = known && typeof known.getRootNode === "function" ? known.getRootNode() : s.root;
-            if (known && known.isConnected !== false && knownRoot === s.root) return known;
-            var el = doc.createElement("style");
-            el.textContent = cssText;
-            s.root.appendChild(el);
-            surfaceStyles[key] = el;
-            return el;
-          }
-          function setHidden(next) {
-            var want = next !== false;
-            if (want === hidden) return hidden;
-            hidden = want;
-            if (surfaceHost) {
-              if (hidden) surfaceHost.setAttribute(HIDDEN_ATTR, "true");
-              else surfaceHost.removeAttribute(HIDDEN_ATTR);
-            }
-            if (supported()) NAMES.forEach(rebuild);
-            return hidden;
-          }
-          function isHidden() {
-            return hidden;
-          }
-          function teardown() {
-            clearAllChanged();
-            clearEmphasis();
-            clearAll();
-            removeStylesheet();
-            if (surfaceHost && surfaceHost.parentNode) surfaceHost.parentNode.removeChild(surfaceHost);
-            surfaceHost = null;
-            surfaceRoot = null;
-            surfaceStyles = /* @__PURE__ */ Object.create(null);
-          }
-          return {
-            NAME,
-            NAMES,
-            STYLE_ID,
-            STYLE_ATTR,
-            SURFACE_ID,
-            supported,
-            ensureStylesheet,
-            setPageRoom,
-            pageRoom,
-            paint,
-            setActive,
-            clear,
-            clearAll,
-            rangeFor,
-            paintedIds,
-            emphasize,
-            clearEmphasis,
-            emphasisRange,
-            markChanged,
-            clearChanged,
-            clearAllChanged,
-            changedKeys,
-            surface,
-            setHidden,
-            isHidden,
-            addSurfaceStyle,
-            pageScheme,
-            refreshScheme,
-            SCHEME_ATTR,
-            teardown
-          };
-        }
-        var shared3 = createHighlights();
-        var SEND_ATTR = "data-lahe-send";
-        var SEND_WORDS = {
-          LABEL: "Send",
-          TIP: "Enter",
-          HELD_LABEL: "Send to queue",
-          HELD_TIP: "Messages are being held until you release them to the agent in a batch."
-        };
-        var SEND_TIP_CSS = "[" + SEND_ATTR + "]{position:relative}[" + SEND_ATTR + "][data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;right:0;bottom:calc(100% + 6px);width:max-content;max-width:220px;padding:7px 9px;border-radius:7px;background:#15171c;color:#fff;font-size:11.5px;font-weight:500;line-height:1.4;text-align:left;white-space:normal;letter-spacing:0;text-transform:none;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:10;pointer-events:none}";
-        var sendTip = SEND_WORDS.TIP;
-        function setSendTip(words) {
-          if (typeof words === "string" && words) sendTip = words;
-          return sendTip;
-        }
-        function setIfChanged(button, name, value) {
-          if (button.getAttribute(name) !== value) button.setAttribute(name, value);
-        }
-        function paintSendButton(button, held, label) {
-          if (!button) return;
-          if (label) setIfChanged(button, "data-lahe-label", label);
-          var own = button.getAttribute("data-lahe-label") || SEND_WORDS.LABEL;
-          setIfChanged(button, SEND_ATTR, "");
-          if (button.title !== "") button.title = "";
-          var tip = held ? SEND_WORDS.HELD_TIP : sendTip;
-          var text = held ? SEND_WORDS.HELD_LABEL : own;
-          if (held) setIfChanged(button, "data-lahe-held", "true");
-          else if (button.getAttribute("data-lahe-held") !== null) button.removeAttribute("data-lahe-held");
-          setIfChanged(button, "data-lahe-tip", tip);
-          setIfChanged(button, "aria-description", tip);
-          if (button.textContent !== text) button.textContent = text;
-        }
-        function paintSendButtons(root, held) {
-          if (!root || typeof root.querySelectorAll !== "function") return 0;
-          var buttons = root.querySelectorAll("[" + SEND_ATTR + "]");
-          for (var i = 0; i < buttons.length; i += 1) paintSendButton(buttons[i], held);
-          return buttons.length;
-        }
-        var LOCKED_ATTR = "data-lahe-locked";
-        var LOCKED_WORDS = {
-          PLACEHOLDER: "Open in another window",
-          TIP: "This review is open in another window. Press \u201CReview here instead\u201D in the panel above to work here."
-        };
-        var LOCKED_CSS = "[" + LOCKED_ATTR + "='true']{opacity:.55;cursor:not-allowed}textarea[" + LOCKED_ATTR + "='true']{background:var(--surface,transparent)}";
-        function setLocked(control, locked) {
-          if (!control || typeof control.setAttribute !== "function") return;
-          var isField = "readOnly" in control && typeof control.value === "string";
-          var was = control.getAttribute(LOCKED_ATTR) === "true";
-          if (locked && !was) {
-            control.setAttribute(LOCKED_ATTR, "true");
-            control.setAttribute("aria-disabled", "true");
-            if (isField) {
-              control.setAttribute("title", LOCKED_WORDS.TIP);
-              control.setAttribute("data-lahe-placeholder", control.getAttribute("placeholder") || "");
-              control.setAttribute("placeholder", LOCKED_WORDS.PLACEHOLDER);
-              control.readOnly = true;
-            }
-          } else if (!locked && was) {
-            control.removeAttribute(LOCKED_ATTR);
-            control.removeAttribute("aria-disabled");
-            if (isField) {
-              control.removeAttribute("title");
-              control.setAttribute("placeholder", control.getAttribute("data-lahe-placeholder") || "");
-              control.removeAttribute("data-lahe-placeholder");
-              control.readOnly = false;
-            }
-          }
-        }
-        function isLocked(control) {
-          return !!(control && typeof control.getAttribute === "function" && control.getAttribute(LOCKED_ATTR) === "true");
-        }
-        function isTypingKey(event) {
-          if (!event || event.metaKey || event.ctrlKey || event.altKey) return false;
-          var key = typeof event.key === "string" ? event.key : "";
-          return key.length === 1 || key === "Enter" || key === "Backspace" || key === "Delete";
-        }
-        function paintSendForField(send, field, off) {
-          if (!send) return;
-          if (isLocked(send)) {
-            send.disabled = false;
-            return;
-          }
-          var text = field && typeof field.value === "string" ? field.value : "";
-          send.disabled = !!off || !text.trim();
-        }
-        return {
-          SEND_ATTR,
-          SEND_WORDS,
-          SEND_TIP_CSS,
-          LOCKED_ATTR,
-          LOCKED_WORDS,
-          LOCKED_CSS,
-          setLocked,
-          isLocked,
-          isTypingKey,
-          paintSendForField,
-          paintSendButton,
-          paintSendButtons,
-          setSendTip,
-          refusesWholePaint,
-          refusesWholeElement,
-          WHOLE_PAINT_MAX_RATIO,
-          PREFIX,
-          NAME,
-          NAMES,
-          STYLE_ID,
-          STYLE_ATTR,
-          SURFACE_ID,
-          SCHEME_ATTR,
-          HIDDEN_ATTR,
-          RAIL_ALLOWANCE_PROP,
-          EDIT_HOST_RULE,
-          STYLE_TEXT,
-          PRINT_HOST_STYLE_TEXT,
-          HIDDEN_HOST_STYLE_TEXT,
-          EMPHASIS_MS,
-          EMPHASIS_KEY,
-          CHANGED_MS,
-          CHANGED_STEPS,
-          CHANGED_PREFIX,
-          schemeForPage,
-          fenceTypingKeys,
-          createHighlights,
-          shared: shared3
         };
       });
     }
@@ -6368,15 +5416,15 @@
             if (returnFocus) dom.menuBtn.focus();
             return true;
           }
-          function setMenuGroupOpen(group, open2) {
+          function setMenuGroupOpen(group2, open2) {
             if (!dom) return false;
             var groupNode = null;
             dom.menuItems.forEach(function(node) {
-              if (node.getAttribute("data-action") === group) {
+              if (node.getAttribute("data-action") === group2) {
                 groupNode = node;
                 node.setAttribute("aria-expanded", open2 ? "true" : "false");
               }
-              if (node.getAttribute("data-parent") === group) node.hidden = !open2;
+              if (node.getAttribute("data-parent") === group2) node.hidden = !open2;
             });
             var sub = groupNode && groupNode.parentNode ? groupNode.parentNode.querySelector(".submenu") : null;
             var subView = doc && doc.defaultView;
@@ -6427,13 +5475,13 @@
             } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
               var focused = visibleMenuItems()[index2];
               if (!focused) return;
-              var group = focused.getAttribute("aria-expanded") !== null ? focused.getAttribute("data-action") : focused.getAttribute("data-parent");
-              if (!group) return;
+              var group2 = focused.getAttribute("aria-expanded") !== null ? focused.getAttribute("data-action") : focused.getAttribute("data-parent");
+              if (!group2) return;
               event.preventDefault();
-              setMenuGroupOpen(group, event.key === "ArrowRight");
+              setMenuGroupOpen(group2, event.key === "ArrowRight");
               var items = visibleMenuItems();
               var groupNode = items.filter(function(node) {
-                return node.getAttribute("data-action") === group;
+                return node.getAttribute("data-action") === group2;
               })[0];
               focusMenuItem(items.indexOf(groupNode) + (event.key === "ArrowRight" ? 1 : 0));
             } else if (event.key === "Tab") {
@@ -7940,7 +6988,7 @@
             setLimitNote
           };
         }
-        var shared3 = createRail();
+        var shared5 = createRail();
         return {
           PRESENT,
           PDF,
@@ -8018,7 +7066,7 @@
           setTurnTime,
           paneForItem,
           createRail,
-          shared: shared3,
+          shared: shared5,
           OVERLAY_ROOT_ID: markers.OVERLAY_ROOT_ID,
           failureFor: failuresModule.failure
         };
@@ -8893,20 +7941,20 @@
             ensureHostedStyle(othersEl);
             otherCards = /* @__PURE__ */ Object.create(null);
             var shown = 0;
-            (Array.isArray(groups) ? groups : []).forEach(function(group) {
-              var records = Array.isArray(group && group.records) ? group.records : [];
+            (Array.isArray(groups) ? groups : []).forEach(function(group2) {
+              var records = Array.isArray(group2 && group2.records) ? group2.records : [];
               if (!records.length) return;
               var box = el("div", "lahe-rail-othergroup");
               box.appendChild(el("span", "lahe-rail-footlabel", "Filed in another review"));
               box.appendChild(el(
                 "p",
                 "lahe-rail-otherfrom",
-                "Filed with \u201C" + String(group.title || "another review") + "\u201D, worked by " + String(group.agent || "an agent") + ". To work on these, ask your agent to pick that review up from the Library."
+                "Filed with \u201C" + String(group2.title || "another review") + "\u201D, worked by " + String(group2.agent || "an agent") + ". To work on these, ask your agent to pick that review up from the Library."
               ));
               records.forEach(function(item) {
                 if (!item || typeof item.id !== "string") return;
                 var card = el("div", "lahe-rail-othercard");
-                card.setAttribute("data-lahe-other-card", String(group.key) + ":" + item.id);
+                card.setAttribute("data-lahe-other-card", String(group2.key) + ":" + item.id);
                 var kind = el("div", "lahe-rail-otherkind");
                 kind.appendChild(el("span", null, String(item.kind || "comment")));
                 kind.appendChild(el("span", null, item.state ? stateLabel(item) : ""));
@@ -8915,7 +7963,7 @@
                 if (quote) card.appendChild(el("div", "lahe-rail-otherquote", quote));
                 if (typeof item.note === "string" && item.note) card.appendChild(el("div", "lahe-rail-othernote", item.note));
                 box.appendChild(card);
-                otherCards[String(group.key) + "\0" + item.id] = card;
+                otherCards[String(group2.key) + "\0" + item.id] = card;
                 shown += 1;
               });
               othersEl.appendChild(box);
@@ -10614,8 +9662,8 @@
           var tail = "";
           var cutBack = 0;
           if (end > FOCUS_MIN_CUT) {
-            var shared3 = a.slice(a.length - end);
-            var parts = shared3.split(/(\s+)/);
+            var shared5 = a.slice(a.length - end);
+            var parts = shared5.split(/(\s+)/);
             var keep = parts.slice(0, FOCUS_KEEP_WORDS * 2).join("");
             cutBack = end - keep.length;
             if (cutBack > 0) tail = "...";
@@ -18130,8 +17178,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted24 = convertResets(command, authors);
-            if (converted24) return true;
+            var converted26 = convertResets(command, authors);
+            if (converted26) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -18141,7 +17189,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted24 = 0;
+            var converted26 = 0;
             var last = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -18156,11 +17204,11 @@
               } else {
                 marker.appendChild(el);
               }
-              converted24 += 1;
+              converted26 += 1;
               last = marker;
             }
             if (last) selectContents(last);
-            return converted24;
+            return converted26;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -19769,7 +18817,7 @@
         var SVG_MIN_SIDE = 120;
         var IMG_MIN_LONG = 300;
         var MIN_SIDE = 40;
-        var MARGIN = 48;
+        var MARGIN2 = 48;
         var MIN_SCALE = 0.1;
         var MAX_SCALE = 20;
         var KEY_ZOOM = 1.25;
@@ -19861,7 +18909,7 @@
           return { left: right - BUTTON_INSET - BUTTON_SIZE, top: top + BUTTON_INSET };
         }
         function fitView(vw, vh, w, h, margin) {
-          var m = margin === void 0 ? MARGIN : margin;
+          var m = margin === void 0 ? MARGIN2 : margin;
           var scale = clampScale(Math.min((vw - 2 * m) / w, (vh - 2 * m) / h));
           return { scale, x: (vw - w * scale) / 2, y: (vh - h * scale) / 2 };
         }
@@ -20230,7 +19278,7 @@
           }
           function fit() {
             var vp = viewport();
-            view = fitView(vp.width, vp.height, openOn.width, openOn.height, MARGIN);
+            view = fitView(vp.width, vp.height, openOn.width, openOn.height, MARGIN2);
             paint();
           }
           function actualSize() {
@@ -20427,14 +19475,14 @@
           function bind2() {
             if (bound || !doc || !win) return;
             bound = true;
-            var group = listeners.GROUP.OVERLAY;
-            handles.push(registry.on(doc, "pointermove", onPointerMove, { capture: true, passive: true }, group));
-            handles.push(registry.on(doc, "pointerout", onPointerOut, { capture: true, passive: true }, group));
-            handles.push(registry.on(doc, "focusin", onFocusIn, true, group));
-            handles.push(registry.on(doc, "keydown", onKeyDown, true, group));
-            handles.push(registry.on(win, "keydown", onViewerKey, true, group));
-            handles.push(registry.on(win, "scroll", onScrollOrResize, { capture: true, passive: true }, group));
-            handles.push(registry.on(win, "resize", onScrollOrResize, { passive: true }, group));
+            var group2 = listeners.GROUP.OVERLAY;
+            handles.push(registry.on(doc, "pointermove", onPointerMove, { capture: true, passive: true }, group2));
+            handles.push(registry.on(doc, "pointerout", onPointerOut, { capture: true, passive: true }, group2));
+            handles.push(registry.on(doc, "focusin", onFocusIn, true, group2));
+            handles.push(registry.on(doc, "keydown", onKeyDown, true, group2));
+            handles.push(registry.on(win, "keydown", onViewerKey, true, group2));
+            handles.push(registry.on(win, "scroll", onScrollOrResize, { capture: true, passive: true }, group2));
+            handles.push(registry.on(win, "resize", onScrollOrResize, { passive: true }, group2));
           }
           function unbind() {
             handles.forEach(function(h) {
@@ -20525,7 +19573,7 @@
           BUTTON_SIZE,
           BUTTON_INSET,
           buttonSpot,
-          MARGIN,
+          MARGIN: MARGIN2,
           MIN_SCALE,
           MAX_SCALE,
           KEY_ZOOM,
@@ -21444,7 +20492,7 @@
           return wrap;
         }
         function writeSide(doc, node, side, text, other) {
-          var body = textIn2(node, side);
+          var body = textIn3(node, side);
           if (!body) return;
           body.textContent = "";
           var mine = text === null || text === void 0 ? "" : String(text);
@@ -21470,7 +20518,7 @@
           }
           return { head: a.slice(0, head), tail: tail ? a.slice(a.length - tail) : "" };
         }
-        function textIn2(node, side) {
+        function textIn3(node, side) {
           return node.querySelector('[data-lahe-conflict-side="' + side + '"] [data-lahe-conflict-text]');
         }
         function decideNode(ctx, doc, id) {
@@ -21598,8 +20646,8 @@
         }
         function blankConflictNode(node) {
           if (node.firstChild) node.firstChild.textContent = "";
-          var yours = textIn2(node, "yours");
-          var theirs = textIn2(node, "theirs");
+          var yours = textIn3(node, "yours");
+          var theirs = textIn3(node, "theirs");
           if (yours) yours.textContent = "";
           if (theirs) theirs.textContent = "";
         }
@@ -21625,10 +20673,10 @@
         }
         function highlightsIn(ctx) {
           if (ctx && ctx.highlights) return ctx.highlights;
-          var shared3 = highlightModule && highlightModule.shared;
-          if (!shared3 || typeof shared3.paint !== "function") return null;
-          if (typeof shared3.supported === "function" && !shared3.supported()) return null;
-          return shared3;
+          var shared5 = highlightModule && highlightModule.shared;
+          if (!shared5 || typeof shared5.paint !== "function") return null;
+          if (typeof shared5.supported === "function" && !shared5.supported()) return null;
+          return shared5;
         }
         function rangeOver(ctx, element) {
           var doc = ctx.document || (typeof document !== "undefined" ? document : null);
@@ -22059,9 +21107,9 @@
           clearLost(ctx, item);
           return { wrote: false, branch: null, lost: false, reason: "nothing to write", item, element: verdict.element };
         }
-        function choiceButtonsIn(group) {
-          if (!group) return [];
-          if (typeof group.querySelectorAll === "function") return Array.prototype.slice.call(group.querySelectorAll("button"));
+        function choiceButtonsIn(group2) {
+          if (!group2) return [];
+          if (typeof group2.querySelectorAll === "function") return Array.prototype.slice.call(group2.querySelectorAll("button"));
           var out = [];
           (function walk(node) {
             var kids = node && node.children ? node.children : [];
@@ -22069,7 +21117,7 @@
               if (String(kids[i].tagName || "").toLowerCase() === "button") out.push(kids[i]);
               else walk(kids[i]);
             }
-          })(group);
+          })(group2);
           return out;
         }
         function isKeptNow(ctx, item) {
@@ -23146,8 +22194,8 @@
               });
             }
             var cleared = 0;
-            groups.forEach(function(group) {
-              cleared += registry.offGroup(group);
+            groups.forEach(function(group2) {
+              cleared += registry.offGroup(group2);
             });
             counters.handlersCleared += cleared;
             detail.handlersCleared = cleared;
@@ -23167,25 +22215,25 @@
             return detail;
           }
           function registerNavigation() {
-            var group = listeners.GROUP.NAVIGATION;
+            var group2 = listeners.GROUP.NAVIGATION;
             MORPH_EVENTS.forEach(function(name) {
               registry.on(doc, name, function() {
                 remount(name);
-              }, false, group);
+              }, false, group2);
             });
             registry.on(doc, "turbo:load", function() {
               remount("turbo:load");
-            }, false, group);
+            }, false, group2);
             if (!win) return;
             registry.on(win, "popstate", function() {
               remount("popstate");
-            }, false, group);
+            }, false, group2);
             registry.on(win, "pageshow", function(event) {
               var persisted = !!(event && event.persisted);
               if (!persisted) return;
               counters.bfcacheRestores += 1;
               remount("pageshow-persisted", { persisted: true });
-            }, false, group);
+            }, false, group2);
           }
           function startObserver() {
             if (observer || !win || typeof win.MutationObserver !== "function") return null;
@@ -23248,8 +22296,8 @@
               observer = null;
             }
             unpatchHistory();
-            groups.forEach(function(group) {
-              registry.offGroup(group);
+            groups.forEach(function(group2) {
+              registry.offGroup(group2);
             });
             registry.offGroup(listeners.GROUP.NETWORK);
             installed = false;
@@ -23331,7 +22379,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+ca44f7e87401";
+        var VERSION = "0.4.0+e89869d57147";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -24014,6 +23062,7 @@
           }
           var PAINTED_KINDS = [record.KIND.COMMENT, record.KIND.NOTE];
           function repaintHighlights(merged) {
+            if (comments.highlights && comments.highlights.ensureStylesheet) comments.highlights.ensureStylesheet();
             ns.anchor.withPageReading(doc, function() {
               merged.forEach(function(item) {
                 if (PAINTED_KINDS.indexOf(item[record.FIELD.KIND]) === -1) return;
@@ -24289,7 +23338,7 @@
             if (comments.highlights && typeof doc.createRange === "function") {
               var over = doc.createRange();
               over.selectNodeContents(element);
-              comments.highlights.emphasize(over, void 0, quoteOfItem(id));
+              comments.highlights.emphasize(over, quoteOfItem(id));
             }
             return true;
           }
@@ -24645,8 +23694,8 @@
             },
             merge: handle.merge,
             // The listener registry's self-report. Ranked test 4's first half.
-            listenerCount: function(group) {
-              return ns.listeners.count(group);
+            listenerCount: function(group2) {
+              return ns.listeners.count(group2);
             },
             listenerGroups: function() {
               return ns.listeners.shared.groups();
@@ -25488,11 +24537,11 @@
       parts.push(preDepth > 0 ? protectPreformatted(data) : collapseSpaces(data));
       return;
     }
-    const isElement3 = type === NODE_TYPE.ELEMENT;
-    if (!isElement3 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
+    const isElement4 = type === NODE_TYPE.ELEMENT;
+    if (!isElement4 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
     let childDepth = preDepth;
     let isBlock = false;
-    if (isElement3) {
+    if (isElement4) {
       if (skip(node)) return;
       const tag = node.tagName?.toLowerCase() ?? "";
       if (isDroppedSubtreeTag(tag)) return;
@@ -27101,8 +26150,8 @@
   function isChoiceToken(value) {
     return typeof value === "string" && CHOICE_TOKEN.test(value);
   }
-  function choiceRef(group) {
-    return { kind: KIND.CHOICE, group };
+  function choiceRef(group2) {
+    return { kind: KIND.CHOICE, group: group2 };
   }
   function refuse2(reason) {
     return { code: "CHOICE_REFUSED", reason };
@@ -28401,10 +27450,10 @@
     const latest = /* @__PURE__ */ new Map();
     for (const item of items ?? []) {
       if (!isChoice(item)) continue;
-      const group = item.choice?.group;
-      if (!isChoiceToken(group)) continue;
-      const held = latest.get(group);
-      if (held === void 0 || (item.created_at || "") >= (held.created_at || "")) latest.set(group, item);
+      const group2 = item.choice?.group;
+      if (!isChoiceToken(group2)) continue;
+      const held = latest.get(group2);
+      if (held === void 0 || (item.created_at || "") >= (held.created_at || "")) latest.set(group2, item);
     }
     return latest;
   }
@@ -30264,11 +29313,11 @@
     items.forEach((item, index2) => {
       const aliased = Object.hasOwn(table, item.page_origin) && table[item.page_origin] || null;
       const key = aliased === null ? pageIdentityKey(item) : pageIdentityKeyFor({ origin: aliased, path: item.page_path });
-      let group = byKey.get(key) ?? groups.find((other) => samePage(item, other));
+      let group2 = byKey.get(key) ?? groups.find((other) => samePage(item, other));
       const seq = typeof item.page_seq === "number" ? item.page_seq : null;
       const hint = item.source_hint || null;
-      if (group === void 0) {
-        group = {
+      if (group2 === void 0) {
+        group2 = {
           key,
           origin: aliased ?? item.page_origin,
           path: item.page_path,
@@ -30279,22 +29328,22 @@
           file_origin_seen: item.page_origin === FILE_ORIGIN,
           items: []
         };
-        groups.push(group);
+        groups.push(group2);
       } else {
-        if (item.page_origin === FILE_ORIGIN) group.file_origin_seen = true;
-        else if (group.origin === FILE_ORIGIN) {
-          group.origin = aliased ?? item.page_origin;
-          group.path = item.page_path;
+        if (item.page_origin === FILE_ORIGIN) group2.file_origin_seen = true;
+        else if (group2.origin === FILE_ORIGIN) {
+          group2.origin = aliased ?? item.page_origin;
+          group2.path = item.page_path;
         }
       }
-      byKey.set(key, group);
-      if (!group.title && item.page_title) group.title = item.page_title;
-      if (hint && !knownHint(group.hint)) group.hint = hint;
-      if (seq !== null && (group.first_seq === null || seq < group.first_seq)) group.first_seq = seq;
-      group.items.push(item);
+      byKey.set(key, group2);
+      if (!group2.title && item.page_title) group2.title = item.page_title;
+      if (hint && !knownHint(group2.hint)) group2.hint = hint;
+      if (seq !== null && (group2.first_seq === null || seq < group2.first_seq)) group2.first_seq = seq;
+      group2.items.push(item);
     });
     groups.sort(order);
-    for (const group of groups) group.key = pageKeyFor(group);
+    for (const group2 of groups) group2.key = pageKeyFor(group2);
     return groups;
   }
   function isLinkedPage(path) {
@@ -30315,12 +29364,12 @@
     if (moved === void 0) return hint;
     return typeof hint === "object" ? { ...hint, path: moved } : moved;
   }
-  function pageSourceFor(review, group) {
-    if (!isLinkedPage(group.path)) {
-      return { linked: false, hint: movedHint(review, group.hint) || movedHint(review, review.source_hint ?? null) || null };
+  function pageSourceFor(review, group2) {
+    if (!isLinkedPage(group2.path)) {
+      return { linked: false, hint: movedHint(review, group2.hint) || movedHint(review, review.source_hint ?? null) || null };
     }
     const table = review.linked_files;
-    const file = table && Object.hasOwn(table, group.path) ? table[group.path] : null;
+    const file = table && Object.hasOwn(table, group2.path) ? table[group2.path] : null;
     return { linked: true, hint: file ? { known: true, path: file } : null };
   }
 
@@ -30614,17 +29663,17 @@
       field_classes: { ...PROJECTED_FIELD_CLASS },
       intent_fields: [...INTENT_FIELDS],
       counts: countItems(review),
-      pages: pageGroups(review.items, review.origin_aliases).map((group) => {
-        const source = pageSourceFor(review, group);
+      pages: pageGroups(review.items, review.origin_aliases).map((group2) => {
+        const source = pageSourceFor(review, group2);
         return {
-          key: group.key,
-          origin: group.origin,
-          path: group.path,
-          title: boundData(group.title, CONTEXT_MAX),
+          key: group2.key,
+          origin: group2.origin,
+          path: group2.path,
+          title: boundData(group2.title, CONTEXT_MAX),
           source_hint: shownHint(source.hint),
           linked_file: source.linked ? source.hint?.path ?? null : null,
-          file_origin_seen: group.file_origin_seen,
-          items: group.items.map((item) => projectItem(item, source, { notes }))
+          file_origin_seen: group2.file_origin_seen,
+          items: group2.items.map((item) => projectItem(item, source, { notes }))
         };
       })
     };
@@ -30733,10 +29782,10 @@
       String(counts2.total) + " item" + (counts2.total === 1 ? "" : "s") + ", " + String(counts2.ready) + " ready, " + String(counts2.draft) + " still draft, " + String(counts2.handled) + " handled, " + String(counts2.not_handled) + " not handled.",
       ""
     ];
-    for (const group of pageGroups(review.items, review.origin_aliases)) {
-      out.push("Page: " + wrapped((group.title ? group.title + " " : "") + group.path + " (" + group.origin + ")"));
-      out.push(sourceSentence(movedHint(review, group.hint)), "");
-      for (const item of group.items) out.push(itemText(item), "");
+    for (const group2 of pageGroups(review.items, review.origin_aliases)) {
+      out.push("Page: " + wrapped((group2.title ? group2.title + " " : "") + group2.path + " (" + group2.origin + ")"));
+      out.push(sourceSentence(movedHint(review, group2.hint)), "");
+      for (const item of group2.items) out.push(itemText(item), "");
     }
     return out.join("\n").replace(/\n{3,}/g, "\n\n").replace(/\s+$/, "") + "\n";
   }
@@ -30794,13 +29843,13 @@
       return doomed.length;
     }
     return {
-      on(target, type, handler, options, group) {
+      on(target, type, handler, options, group2) {
         if (!canListen(target)) throw new TypeError("listeners.on: target must support addEventListener");
         if (!isEventType2(type)) throw new TypeError("listeners.on: type must be a non-empty string");
         if (!isFunction(handler)) throw new TypeError("listeners.on: handler must be a function");
         target.addEventListener(type, handler, options);
         const entry = {
-          group,
+          group: group2,
           unbind() {
             target.removeEventListener(type, handler, options);
           }
@@ -30812,15 +29861,15 @@
           }
         };
       },
-      offGroup(group) {
-        return removeWhere((entry) => entry.group === group);
+      offGroup(group2) {
+        return removeWhere((entry) => entry.group === group2);
       },
       offAll() {
         return removeWhere(() => true);
       },
-      count(group) {
-        if (group === void 0) return entries.length;
-        return entries.filter((entry) => entry.group === group).length;
+      count(group2) {
+        if (group2 === void 0) return entries.length;
+        return entries.filter((entry) => entry.group === group2).length;
       },
       groups() {
         const seen = {};
@@ -30830,11 +29879,11 @@
     };
   }
   var shared = createRegistry();
-  function on(target, type, handler, options, group) {
-    return shared.on(target, type, handler, options, group);
+  function on(target, type, handler, options, group2) {
+    return shared.on(target, type, handler, options, group2);
   }
-  function count(group) {
-    return shared.count(group);
+  function count(group2) {
+    return shared.count(group2);
   }
 
   // lahe-register:src/browser/review-layer/listeners.ts
@@ -32335,6 +31384,7 @@
     const childLists = /* @__PURE__ */ new Map();
     const innerLists = /* @__PURE__ */ new Map();
     const families = /* @__PURE__ */ new Map();
+    const ringLists = /* @__PURE__ */ new Map();
     const lines = /* @__PURE__ */ new Map();
     const wordsRead = /* @__PURE__ */ new Map();
     const signatures = { embedded: /* @__PURE__ */ new Map(), raw: /* @__PURE__ */ new Map() };
@@ -32378,7 +31428,8 @@
       const { list, at, after } = siblings(element);
       return list.length + (at === after ? 1 : 0) > 1;
     };
-    const rings = (element) => {
+    const rings = (element) => cached(ringLists, element, () => climb(element));
+    const climb = (element) => {
       const found = [];
       let current2 = element;
       while (current2 !== scope) {
@@ -32903,10 +31954,817 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.anchor = converted19;
 
+  // src/browser/review-layer/anchoring/pointing.ts
+  var pointing_exports = {};
+  __export(pointing_exports, {
+    bestGuess: () => bestGuess
+  });
+
+  // src/browser/review-layer/anchoring/likeness.ts
+  var PARENT_LEVELS = 4;
+  var WEIGHT = {
+    author: 100,
+    id: 90,
+    classes: 40,
+    parents: 30,
+    before: 15,
+    after: 15,
+    heading: 10,
+    tag: 5
+  };
+  var TEXT_POINTS = 40;
+  var readings = /* @__PURE__ */ new WeakMap();
+  function group(reading) {
+    const hops = /* @__PURE__ */ new Map();
+    const parentsOf = /* @__PURE__ */ new Map();
+    const looks = /* @__PURE__ */ new Map();
+    const hopOf2 = (element) => {
+      const known = hops.get(element);
+      if (known) return known;
+      const made = { tag: tagOf2(element), id: element.getAttribute("id") || null, classes: classesOf(element) };
+      hops.set(element, made);
+      return made;
+    };
+    const parents = (parent) => {
+      const known = parentsOf.get(parent);
+      if (known) return known;
+      const chain = [];
+      let hop = parent;
+      while (hop && chain.length < PARENT_LEVELS) {
+        chain.push(hopOf2(hop));
+        hop = hop === reading.scope ? null : hop.parentElement;
+      }
+      const made = { chain, key: JSON.stringify(chain) };
+      parentsOf.set(parent, made);
+      return made;
+    };
+    for (const element of reading.elements()) {
+      const attr = normalizeText(element.getAttribute(AUTHOR_REGION_ATTR) ?? "");
+      const { tag, id, classes } = hopOf2(element);
+      const above = element.parentElement ? parents(element.parentElement) : { chain: [], key: "" };
+      const key = JSON.stringify([attr, tag, id, classes]) + above.key;
+      const look = looks.get(key);
+      if (look) look.elements.push(element);
+      else looks.set(key, { attr, tag, elementId: id, classes, chain: above.chain, elements: [element] });
+    }
+    return [...looks.values()];
+  }
+  function keptFor(reading) {
+    const known = readings.get(reading);
+    if (known) return known;
+    const made = { looks: group(reading), texts: /* @__PURE__ */ new Map() };
+    readings.set(reading, made);
+    return made;
+  }
+  function looksOn(reading) {
+    return keptFor(reading).looks;
+  }
+  function textOf3(reading, element) {
+    const { texts } = keptFor(reading);
+    const known = texts.get(element);
+    if (known !== void 0) return known;
+    const read = normalizeText(element.textContent ?? "");
+    texts.set(element, read);
+    return read;
+  }
+  function shared3(saved, found) {
+    if (saved.length === 0 || found.length === 0) return 0;
+    const both = saved.filter((name) => found.includes(name)).length;
+    const either = saved.length + found.length - both;
+    return either > 0 ? both / either : 0;
+  }
+  function parentsAlike(saved, found) {
+    let sum = 0;
+    saved.forEach((hop, level) => {
+      const there = found[level];
+      if (there && hop.tag === there.tag) sum += 0.5 + 0.5 * shared3(hop.classes, there.classes);
+    });
+    return saved.length === 0 ? 0 : sum / saved.length;
+  }
+  function identitySignals(saved, look) {
+    return [
+      ["author region name", saved.attr !== "" && saved.attr === look.attr ? WEIGHT.author : 0],
+      ["id", saved.elementId !== null && saved.elementId === look.elementId ? WEIGHT.id : 0],
+      ["classes", Math.round(WEIGHT.classes * shared3(saved.classes, look.classes))],
+      ["parents", Math.round(WEIGHT.parents * parentsAlike(saved.chain, look.chain))]
+    ];
+  }
+  function tagPoints(saved, look) {
+    return saved.tag === look.tag ? WEIGHT.tag : 0;
+  }
+  function pointsOfLook(saved, look) {
+    return identitySignals(saved, look).reduce((sum, [, points]) => sum + points, tagPoints(saved, look));
+  }
+  function agree(saved, found) {
+    const there = found.trim();
+    return saved !== "" && there !== "" && (saved.includes(there) || there.includes(saved));
+  }
+  function likenessOf(reading, saved, look, element) {
+    const sides = sidesAt(reading, element, saved.context);
+    const around = [
+      ["text before", agree(saved.wordsBefore, sides.before) ? WEIGHT.before : 0],
+      ["text after", agree(saved.wordsAfter, sides.after) ? WEIGHT.after : 0],
+      ["under the same heading", saved.heading !== null && saved.heading === reading.heading(element) ? WEIGHT.heading : 0]
+    ];
+    return {
+      score: around.reduce((sum, [, points]) => sum + points, pointsOfLook(saved, look)),
+      get reasons() {
+        const all = [
+          ...identitySignals(saved, look),
+          ...around,
+          ["same kind of element", tagPoints(saved, look)]
+        ];
+        return all.filter(([, points]) => points > 0).map(([reason]) => reason);
+      }
+    };
+  }
+
+  // src/browser/review-layer/anchoring/saved-identity.ts
+  function textIn2(value) {
+    return typeof value === "string" && value !== "" ? value : null;
+  }
+  function classesIn(value) {
+    return Array.isArray(value) ? value.filter((name) => typeof name === "string") : [];
+  }
+  function hopIn(value) {
+    const fields = isJsonObject(value) ? value : {};
+    return { tag: textIn2(fields["tag"]), classes: classesIn(fields["classes"]) };
+  }
+  function readIdentity(stored) {
+    const fields = isJsonObject(stored) ? stored : {};
+    const fingerprint = fields["fingerprint"];
+    const print = isJsonObject(fingerprint) ? fingerprint : {};
+    const chain = print["chain"];
+    const level = fields["context_level"];
+    const prefix = textIn2(fields["prefix"]);
+    const suffix = textIn2(fields["suffix"]);
+    return {
+      attr: normalizeText(textIn2(fields["attr"]) ?? ""),
+      elementId: textIn2(print["element_id"]),
+      tag: textIn2(print["tag"]),
+      classes: classesIn(print["classes"]),
+      chain: Array.isArray(chain) ? chain.map(hopIn) : [],
+      path: textIn2(fields["path"]),
+      heading: textIn2(fields["heading"]),
+      context: { prefix, suffix, level: typeof level === "number" && level > 0 ? level : 0 },
+      wordsBefore: normalizeText(prefix ?? ""),
+      wordsAfter: normalizeText(suffix ?? "")
+    };
+  }
+
+  // src/browser/review-layer/anchoring/pointing.ts
+  var FLOOR = 55;
+  var MARGIN = 20;
+  var NO_GUESS = { element: null };
+  function namesNothing(saved) {
+    const { attr, elementId, tag, classes, chain } = saved;
+    return attr === "" && elementId === null && tag === null && classes.length === 0 && chain.length === 0;
+  }
+  function scoredOn(reading, saved) {
+    const looks = looksOn(reading).map((look) => ({ look, points: pointsOfLook(saved, look) }));
+    const most = looks.reduce((best, { points }) => Math.max(best, points), 0);
+    if (most < FLOOR - TEXT_POINTS) return [];
+    const outOfReach = Math.max(FLOOR, most) - TEXT_POINTS - MARGIN;
+    return looks.filter(({ points }) => points > outOfReach).flatMap(
+      ({ look }) => look.elements.map((element) => ({ element, likeness: likenessOf(reading, saved, look, element) }))
+    );
+  }
+  function wasRemoved(reading, saved, standing) {
+    const text = textOf3(reading, standing);
+    return text !== "" && (text === saved.wordsBefore || text === saved.wordsAfter);
+  }
+  function bestGuess(stored, root) {
+    const saved = readIdentity(stored);
+    const scope = scopeOf(root);
+    if (!scope || namesNothing(saved)) return NO_GUESS;
+    const reading = pageReadingOf(scope);
+    const scored = scoredOn(reading, saved);
+    const top = scored.reduce((most, { likeness }) => Math.max(most, likeness.score), 0);
+    if (top < FLOOR) return NO_GUESS;
+    const rivals = scored.filter(({ likeness }) => top - likeness.score < MARGIN);
+    const [only, second] = rivals;
+    if (only && !second) {
+      const { element, likeness } = only;
+      return isInside(scope, element) ? { element, via: "identity", reasons: likeness.reasons } : NO_GUESS;
+    }
+    const standing = rivals.find(({ element }) => pathIn(reading, element) === saved.path)?.element;
+    if (!standing || wasRemoved(reading, saved, standing) || !isInside(scope, standing)) return NO_GUESS;
+    return { element: standing, via: "position" };
+  }
+
+  // lahe-register:src/browser/review-layer/anchoring/pointing.ts
+  var converted20 = Object.assign({}, pointing_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.pointing = converted20;
+
   // lahe-entry.js
-  var import_pointing = __toESM(require_pointing());
   var import_protect = __toESM(require_protect());
-  var import_highlight = __toESM(require_highlight());
+
+  // src/browser/review-layer/protection/highlight.ts
+  var highlight_exports = {};
+  __export(highlight_exports, {
+    createHighlights: () => createHighlights,
+    shared: () => shared4
+  });
+
+  // src/browser/review-layer/protection/highlight-names.ts
+  var highlight_names_exports = {};
+  __export(highlight_names_exports, {
+    NAME: () => NAME
+  });
+  var NAME = {
+    COMMENT: "lahe-comment",
+    ACTIVE: "lahe-comment-active",
+    EMPHASIS: "lahe-emphasis",
+    CHANGED: "lahe-changed",
+    CHANGED_FADING: "lahe-changed-fading",
+    CHANGED_FAINT: "lahe-changed-faint",
+    PROBABLE: "lahe-comment-probable"
+  };
+
+  // src/browser/review-layer/protection/page-stylesheet.ts
+  var STYLE_ID = "lahe-highlight-styles";
+  var STYLE_ATTR = "data-lahe-highlight";
+  function wash(name, color, underline) {
+    const lines = ["::highlight(" + name + ") {", "  background-color: " + color + ";"];
+    if (underline) lines.push("  text-decoration: underline dashed " + underline + ";");
+    lines.push("  color: inherit;", "}");
+    return lines.join("\n");
+  }
+  var PAGE_STYLE_TEXT = [
+    "@media not print {",
+    wash(NAME.COMMENT, "rgba(60, 86, 165, 0.15)"),
+    wash(NAME.ACTIVE, "rgba(60, 86, 165, 0.26)"),
+    wash(NAME.EMPHASIS, "rgba(60, 86, 165, 0.38)"),
+    wash(NAME.CHANGED, "rgba(250, 204, 21, 0.55)"),
+    wash(NAME.CHANGED_FADING, "rgba(250, 204, 21, 0.32)"),
+    wash(NAME.CHANGED_FAINT, "rgba(250, 204, 21, 0.14)"),
+    wash(NAME.PROBABLE, "rgba(60, 86, 165, 0.06)", "rgba(60, 86, 165, 0.7)"),
+    "}",
+    NOT_BOLD_TAG + " { font-weight: normal; }",
+    NOT_ITALIC_TAG + " { font-style: normal; }",
+    "[" + EDIT_HOST_ATTR + "]:focus, [" + EDIT_HOST_ATTR + "]:focus-visible { outline: none; }"
+  ].join("\n");
+  function createPageStylesheet(doc) {
+    let node = null;
+    let room = null;
+    let roomPx = 0;
+    const forgetRoom = () => {
+      room = null;
+      roomPx = 0;
+    };
+    const ensure = () => {
+      if (!doc) return null;
+      if (node?.isConnected) return node;
+      forgetRoom();
+      const existing = doc.querySelector("#" + STYLE_ID);
+      if (existing) {
+        node = existing;
+        return node;
+      }
+      const made = doc.createElement("style");
+      made.id = STYLE_ID;
+      made.setAttribute(STYLE_ATTR, "");
+      markChrome(made);
+      made.textContent = PAGE_STYLE_TEXT;
+      (doc.querySelector("head") ?? doc.documentElement).append(made);
+      node = made;
+      return node;
+    };
+    const setHeight = (rule, px) => {
+      const inner = "cssRules" in rule && rule.cssRules instanceof CSSRuleList ? rule.cssRules[0] : void 0;
+      if (inner instanceof CSSStyleRule) inner.style.height = String(px) + "px";
+    };
+    return {
+      ensure,
+      setPageRoom: (px) => {
+        const want = Math.max(0, Math.round(px || 0));
+        const sheet = ensure()?.sheet;
+        if (!sheet) return 0;
+        const rules = sheet.cssRules;
+        const at = room ? Array.from(rules).indexOf(room) : -1;
+        if (want === 0) {
+          if (at !== -1) sheet.deleteRule(at);
+          forgetRoom();
+          return 0;
+        }
+        if (room && at !== -1) {
+          setHeight(room, want);
+        } else {
+          const rule = '@media not print { :root::after { content: ""; display: block; height: ' + String(want) + "px; pointer-events: none; } }";
+          room = rules[sheet.insertRule(rule, rules.length)] ?? null;
+        }
+        roomPx = want;
+        return roomPx;
+      },
+      pageRoom: () => node?.isConnected ? roomPx : 0,
+      remove: () => {
+        node?.remove();
+        node = null;
+        forgetRoom();
+      }
+    };
+  }
+
+  // src/browser/review-layer/protection/painted-ranges.ts
+  function createPaintedRanges(registry, makeSet) {
+    const marks = /* @__PURE__ */ new Map();
+    const sets = /* @__PURE__ */ new Map();
+    let hidden = false;
+    const setFor = (name) => {
+      const own = sets.get(name) ?? makeSet();
+      sets.set(name, own);
+      if (registry.get(name) !== own) registry.set(name, own);
+      return own;
+    };
+    const take = (mark) => {
+      setFor(mark.name).delete(mark.range);
+    };
+    return {
+      paint: (id, range, name) => {
+        const previous = marks.get(id);
+        if (previous) take(previous);
+        marks.set(id, { range, name });
+        const set = setFor(name);
+        if (!hidden) set.add(range);
+      },
+      nameOf: (id) => marks.get(id)?.name ?? null,
+      rangeFor: (id) => marks.get(id)?.range ?? null,
+      clear: (id) => {
+        const mark = marks.get(id);
+        if (!mark) return false;
+        marks.delete(id);
+        take(mark);
+        return true;
+      },
+      ids: () => [...marks.keys()],
+      isHidden: () => hidden,
+      setHidden: (next) => {
+        if (next === hidden) return;
+        hidden = next;
+        for (const name of sets.keys()) {
+          const set = setFor(name);
+          if (hidden) set.clear();
+        }
+        if (hidden) return;
+        for (const { name, range } of marks.values()) setFor(name).add(range);
+      },
+      removeAll: () => {
+        marks.clear();
+        for (const [name, set] of sets) {
+          set.clear();
+          registry.delete(name);
+        }
+        sets.clear();
+      }
+    };
+  }
+
+  // src/browser/review-layer/protection/passing-marks.ts
+  var passing_marks_exports = {};
+  __export(passing_marks_exports, {
+    CHANGED_MS: () => CHANGED_MS,
+    createPassingMarks: () => createPassingMarks
+  });
+  var CHANGED_MS = 2500;
+  var EMPHASIS_MS = 1500;
+  var EMPHASIS_ID = "__lahe_emphasis__";
+  var CHANGED_PREFIX = "__lahe_changed__:";
+  var FADES = [
+    { at: 0.55, name: NAME.CHANGED_FADING },
+    { at: 0.8, name: NAME.CHANGED_FAINT }
+  ];
+  function createPassingMarks(painted, clock, reducedMotion) {
+    const batchOf = /* @__PURE__ */ new Map();
+    let waitingChanged = null;
+    const stop = (batch) => {
+      clock.cancelAnimationFrame(batch.frame);
+      for (const timer of batch.timers) clock.clearTimeout(timer);
+      if (batch === waitingChanged) waitingChanged = null;
+    };
+    const leave = (id) => {
+      const batch = batchOf.get(id);
+      if (batch) {
+        batchOf.delete(id);
+        batch.ids.delete(id);
+        if (batch.ids.size === 0) stop(batch);
+      }
+      return painted.clear(id);
+    };
+    const start = (batch, hold, fades) => {
+      const timers = fades.map(
+        ({ at, name }) => clock.setTimeout(() => {
+          for (const id of batch.ids) {
+            const range = painted.rangeFor(id);
+            if (range !== null) painted.paint(id, range, name);
+          }
+        }, Math.round(hold * at))
+      );
+      timers.push(
+        clock.setTimeout(() => {
+          for (const id of [...batch.ids]) leave(id);
+        }, hold)
+      );
+      batch.timers = timers;
+    };
+    const newBatch = (hold, fades) => {
+      const batch = {
+        ids: /* @__PURE__ */ new Set(),
+        timers: [],
+        frame: clock.requestAnimationFrame(() => {
+          if (batch === waitingChanged) waitingChanged = null;
+          start(batch, hold, fades());
+        })
+      };
+      return batch;
+    };
+    const join = (id, batch) => {
+      batch.ids.add(id);
+      batchOf.set(id, batch);
+    };
+    const clearEmphasis = () => {
+      leave(EMPHASIS_ID);
+    };
+    return {
+      emphasize: (range) => {
+        clearEmphasis();
+        painted.paint(EMPHASIS_ID, range, NAME.EMPHASIS);
+        join(EMPHASIS_ID, newBatch(EMPHASIS_MS, () => []));
+      },
+      clearEmphasis,
+      emphasisRange: () => painted.rangeFor(EMPHASIS_ID),
+      markChanged: (key, range) => {
+        const id = CHANGED_PREFIX + key;
+        leave(id);
+        painted.paint(id, range, NAME.CHANGED);
+        waitingChanged ??= newBatch(CHANGED_MS, () => reducedMotion() ? [] : FADES);
+        join(id, waitingChanged);
+      },
+      changedKeys: () => [...batchOf.keys()].filter((id) => id.startsWith(CHANGED_PREFIX)).map((id) => id.slice(CHANGED_PREFIX.length)),
+      removeAll: () => {
+        for (const id of [...batchOf.keys()]) leave(id);
+      }
+    };
+  }
+
+  // src/browser/review-layer/protection/page-scheme.ts
+  var RGB = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
+  var OPAQUE_ENOUGH = 0.5;
+  var HALF_BRIGHT = 0.5;
+  function brightnessOf(value) {
+    const [, red, green, blue, alpha] = RGB.exec(value.replace(/\s+/g, "")) ?? [];
+    if (red === void 0 || Number(alpha ?? 1) < OPAQUE_ENOUGH) return null;
+    return (0.2126 * Number(red) + 0.7152 * Number(green) + 0.0722 * Number(blue)) / 255;
+  }
+  function systemScheme(win) {
+    try {
+      return win?.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  }
+  function schemeOf(doc, win) {
+    if (doc && win?.getComputedStyle) {
+      for (const element of [doc.body, doc.documentElement]) {
+        if (!element) continue;
+        const brightness = brightnessOf(win.getComputedStyle(element).backgroundColor);
+        if (brightness !== null) return brightness < HALF_BRIGHT ? "dark" : "light";
+      }
+    }
+    return systemScheme(win);
+  }
+
+  // src/browser/review-layer/protection/surface-names.ts
+  var surface_names_exports = {};
+  __export(surface_names_exports, {
+    RAIL_ALLOWANCE_PROP: () => RAIL_ALLOWANCE_PROP,
+    SCHEME_ATTR: () => SCHEME_ATTR,
+    SURFACE_ID: () => SURFACE_ID
+  });
+  var SURFACE_ID = OVERLAY_ROOT_ID;
+  var SCHEME_ATTR = "data-lahe-scheme";
+  var RAIL_ALLOWANCE_PROP = "--lahe-rail-allowance";
+
+  // src/browser/review-layer/protection/typing-fence.ts
+  var typing_fence_exports = {};
+  __export(typing_fence_exports, {
+    fenceTypingKeys: () => fenceTypingKeys
+  });
+  var FIELD_TAGS = /* @__PURE__ */ new Set(["INPUT", "TEXTAREA", "SELECT"]);
+  var ELEMENT_NODE7 = 1;
+  function isTypingTarget(node) {
+    if (!node || !("nodeType" in node) || node.nodeType !== ELEMENT_NODE7) return false;
+    if ("tagName" in node && FIELD_TAGS.has(node.tagName)) return true;
+    return "isContentEditable" in node && node.isContentEditable === true;
+  }
+  function fenceTypingKeys(root) {
+    const stop = (event) => {
+      if (isTypingTarget(event.composedPath()[0] ?? event.target)) event.stopPropagation();
+    };
+    root.addEventListener("keydown", stop);
+    root.addEventListener("keyup", stop);
+    root.addEventListener("keypress", stop);
+  }
+
+  // src/browser/review-layer/protection/surface.ts
+  var HIDDEN_ATTR = "data-lahe-hidden";
+  var HOST_INLINE_STYLE = [
+    "position:fixed",
+    "inset:0",
+    "pointer-events:none",
+    "z-index:2147483000",
+    "border:0",
+    "margin:0",
+    "padding:0",
+    "background:transparent"
+  ].join(";");
+  var HOST_STYLE_TEXT = [
+    "@media print {",
+    "  :host { display: none !important; }",
+    "}",
+    ":host([" + HIDDEN_ATTR + "]) { display: none !important; }"
+  ].join("\n");
+  function createSurface(doc, win) {
+    let built = null;
+    let hidden = false;
+    const pageScheme = () => schemeOf(doc, win);
+    const stampScheme = (host) => {
+      const scheme = pageScheme();
+      host.setAttribute(SCHEME_ATTR, scheme);
+      return scheme;
+    };
+    const stampHidden = (host) => {
+      if (hidden) host.setAttribute(HIDDEN_ATTR, "true");
+      else host.removeAttribute(HIDDEN_ATTR);
+    };
+    const build = (page) => {
+      if (page.getElementById(SURFACE_ID)) {
+        throw new Error(
+          "highlight.surface: the page already holds " + SURFACE_ID + ", so this would be the second one. Everything the library draws goes in the ONE surface: pass the same highlights instance around (highlight.shared), or call teardown() first."
+        );
+      }
+      const host = page.createElement("div");
+      host.id = SURFACE_ID;
+      markChrome(host);
+      host.setAttribute("style", HOST_INLINE_STYLE);
+      const root = host.attachShadow({ mode: "closed" });
+      (page.querySelector("body") ?? page.documentElement).append(host);
+      const style = page.createElement("style");
+      style.textContent = HOST_STYLE_TEXT;
+      root.append(style);
+      fenceTypingKeys(root);
+      if (hidden) stampHidden(host);
+      stampScheme(host);
+      return { host, root, styles: /* @__PURE__ */ new Map() };
+    };
+    const current2 = () => {
+      if (!doc) return null;
+      if (!built?.host.isConnected) built = build(doc);
+      return built;
+    };
+    return {
+      surface: () => {
+        const made = current2();
+        return { host: made?.host ?? null, root: made?.root ?? null };
+      },
+      addSurfaceStyle: (key, cssText) => {
+        const made = current2();
+        if (!doc || !made) return null;
+        const known = made.styles.get(key);
+        if (known?.getRootNode() === made.root) return known;
+        const style = doc.createElement("style");
+        style.textContent = cssText;
+        made.root.append(style);
+        made.styles.set(key, style);
+        return style;
+      },
+      pageScheme,
+      refreshScheme: () => built ? stampScheme(built.host) : pageScheme(),
+      setHidden: (next) => {
+        hidden = next;
+        if (built) stampHidden(built.host);
+      },
+      remove: () => {
+        built?.host.remove();
+        built = null;
+      }
+    };
+  }
+
+  // src/browser/review-layer/protection/whole-paint.ts
+  var whole_paint_exports = {};
+  __export(whole_paint_exports, {
+    refusesWholeElement: () => refusesWholeElement,
+    refusesWholePaint: () => refusesWholePaint
+  });
+  var ELEMENT_NODE8 = 1;
+  var MAX_TEXT_RATIO = 2;
+  function isElement3(node) {
+    return node.nodeType === ELEMENT_NODE8;
+  }
+  function refusesWholeElement(element, quote) {
+    if (typeof quote !== "string") return false;
+    const tooLong = wordsOf2(element).length > normalizeText(quote).length * MAX_TEXT_RATIO;
+    return tooLong && isContainerOfBlocks(element);
+  }
+  function refusesWholePaint(range, quote) {
+    const start = range.startContainer;
+    if (start !== range.endContainer || !isElement3(start)) return false;
+    if (range.startOffset !== 0 || range.endOffset !== start.childNodes.length) return false;
+    return refusesWholeElement(start, quote);
+  }
+
+  // src/browser/review-layer/protection/highlight.ts
+  function isRange(value) {
+    return typeof value === "object" && value !== null && "cloneRange" in value && typeof value.cloneRange === "function";
+  }
+  function hasHighlights(win) {
+    return win !== null && "CSS" in win && "highlights" in win.CSS && "Highlight" in win;
+  }
+  function paintedIn(win) {
+    if (hasHighlights(win)) return createPaintedRanges(win.CSS.highlights, () => new win.Highlight());
+    return createPaintedRanges(/* @__PURE__ */ new Map(), () => /* @__PURE__ */ new Set());
+  }
+  function clockOf(win) {
+    return {
+      setTimeout: (run, ms) => win?.setTimeout(run, ms) ?? 0,
+      clearTimeout: (timer) => win?.clearTimeout(timer),
+      requestAnimationFrame: (run) => win?.requestAnimationFrame(run) ?? 0,
+      cancelAnimationFrame: (frame) => win?.cancelAnimationFrame(frame)
+    };
+  }
+  function createHighlights(options) {
+    const win = "window" in globalThis ? window : null;
+    const doc = options?.document ?? win?.document ?? null;
+    const painted = paintedIn(win);
+    const passing = createPassingMarks(
+      painted,
+      clockOf(win),
+      () => win?.matchMedia("(prefers-reduced-motion: reduce)").matches ?? false
+    );
+    const stylesheet = createPageStylesheet(doc);
+    const layer = createSurface(doc, win);
+    const supported = () => doc !== null && hasHighlights(win);
+    const paint = (id, range, name = NAME.COMMENT, quote) => {
+      if (!supported()) {
+        throw new Error(
+          "highlight: this browser has no CSS Custom Highlight API (CSS.highlights and Highlight). Comment highlights need it, and wrapping the range in an element instead is exactly what D8 forbids. Current Chrome, Edge, Safari, and Firefox all have it."
+        );
+      }
+      if (!id) throw new TypeError("highlight.paint: an item id is required");
+      if (!isRange(range)) throw new TypeError("highlight.paint: a live Range is required");
+      if (refusesWholePaint(range, quote)) {
+        painted.clear(id);
+        return null;
+      }
+      stylesheet.ensure();
+      painted.paint(id, range, name);
+      return range;
+    };
+    return {
+      supported,
+      ensureStylesheet: stylesheet.ensure,
+      setPageRoom: stylesheet.setPageRoom,
+      pageRoom: stylesheet.pageRoom,
+      paint,
+      setActive: (id) => {
+        const range = painted.rangeFor(id);
+        if (range && painted.nameOf(id) === NAME.ACTIVE) painted.paint(id, range, NAME.COMMENT);
+      },
+      clear: painted.clear,
+      rangeFor: painted.rangeFor,
+      paintedIds: painted.ids,
+      emphasize: (range, quote) => {
+        if (!isRange(range) || !supported()) return null;
+        passing.clearEmphasis();
+        if (refusesWholePaint(range, quote)) return null;
+        stylesheet.ensure();
+        passing.emphasize(range);
+        return range;
+      },
+      emphasisRange: passing.emphasisRange,
+      markChanged: (key, range) => {
+        if (!key || !isRange(range) || !supported()) return false;
+        stylesheet.ensure();
+        passing.markChanged(key, range);
+        return true;
+      },
+      changedKeys: passing.changedKeys,
+      surface: layer.surface,
+      addSurfaceStyle: layer.addSurfaceStyle,
+      pageScheme: layer.pageScheme,
+      refreshScheme: layer.refreshScheme,
+      setHidden: (next) => {
+        layer.setHidden(next);
+        painted.setHidden(next);
+        return painted.isHidden();
+      },
+      isHidden: painted.isHidden,
+      teardown: () => {
+        passing.removeAll();
+        painted.removeAll();
+        stylesheet.remove();
+        layer.remove();
+      }
+    };
+  }
+  var shared4 = createHighlights();
+
+  // src/browser/review-layer/rail/send-button.ts
+  var send_button_exports = {};
+  __export(send_button_exports, {
+    SEND_TIP_CSS: () => SEND_TIP_CSS,
+    paintSendButton: () => paintSendButton,
+    paintSendButtons: () => paintSendButtons,
+    paintSendForField: () => paintSendForField,
+    setSendTip: () => setSendTip
+  });
+
+  // src/browser/review-layer/rail/locked-controls.ts
+  var locked_controls_exports = {};
+  __export(locked_controls_exports, {
+    isLocked: () => isLocked,
+    isTypingKey: () => isTypingKey,
+    setLocked: () => setLocked
+  });
+  var LOCKED_ATTR = "data-lahe-locked";
+  var PLACEHOLDER_KEPT = "data-lahe-placeholder";
+  var LOCKED_PLACEHOLDER = "Open in another window";
+  var LOCKED_TIP = "This review is open in another window. Press \u201CReview here instead\u201D in the panel above to work here.";
+  var TYPING_KEYS = /* @__PURE__ */ new Set(["Enter", "Backspace", "Delete"]);
+  function isLocked(control) {
+    return control?.getAttribute(LOCKED_ATTR) === "true";
+  }
+  function setLocked(control, locked) {
+    if (!control) return;
+    const was = isLocked(control);
+    const isField = "readOnly" in control && typeof control.value === "string";
+    if (locked && !was) {
+      control.setAttribute(LOCKED_ATTR, "true");
+      control.setAttribute("aria-disabled", "true");
+      if (!isField) return;
+      control.setAttribute("title", LOCKED_TIP);
+      control.setAttribute(PLACEHOLDER_KEPT, control.getAttribute("placeholder") ?? "");
+      control.setAttribute("placeholder", LOCKED_PLACEHOLDER);
+      control.readOnly = true;
+    } else if (!locked && was) {
+      control.removeAttribute(LOCKED_ATTR);
+      control.removeAttribute("aria-disabled");
+      if (!isField) return;
+      control.removeAttribute("title");
+      control.setAttribute("placeholder", control.getAttribute(PLACEHOLDER_KEPT) ?? "");
+      control.removeAttribute(PLACEHOLDER_KEPT);
+      control.readOnly = false;
+    }
+  }
+  function isTypingKey(event) {
+    if (event.metaKey || event.ctrlKey || event.altKey) return false;
+    return event.key.length === 1 || TYPING_KEYS.has(event.key);
+  }
+
+  // src/browser/review-layer/rail/send-button.ts
+  var SEND_ATTR = "data-lahe-send";
+  var LABEL = "Send";
+  var HELD_LABEL = "Send to queue";
+  var HELD_TIP = "Messages are being held until you release them to the agent in a batch.";
+  var SEND_TIP_CSS = "[" + SEND_ATTR + "]{position:relative}[" + SEND_ATTR + "][data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;right:0;bottom:calc(100% + 6px);width:max-content;max-width:220px;padding:7px 9px;border-radius:7px;background:#15171c;color:#fff;font-size:11.5px;font-weight:500;line-height:1.4;text-align:left;white-space:normal;letter-spacing:0;text-transform:none;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:10;pointer-events:none}";
+  var sendTip = "Enter";
+  function setSendTip(words) {
+    if (typeof words === "string" && words) sendTip = words;
+    return sendTip;
+  }
+  function setIfChanged(button, name, value) {
+    if (button.getAttribute(name) !== value) button.setAttribute(name, value);
+  }
+  function paintSendButton(button, held, label) {
+    if (!button) return;
+    if (label) setIfChanged(button, "data-lahe-label", label);
+    const own = button.getAttribute("data-lahe-label") || LABEL;
+    setIfChanged(button, SEND_ATTR, "");
+    if (button.title !== "") button.title = "";
+    const tip = held ? HELD_TIP : sendTip;
+    const text = held ? HELD_LABEL : own;
+    if (held) setIfChanged(button, "data-lahe-held", "true");
+    else if (button.getAttribute("data-lahe-held") !== null) button.removeAttribute("data-lahe-held");
+    setIfChanged(button, "data-lahe-tip", tip);
+    setIfChanged(button, "aria-description", tip);
+    if (button.textContent !== text) button.textContent = text;
+  }
+  function paintSendButtons(root, held) {
+    if (!root) return 0;
+    const buttons = root.querySelectorAll("[" + SEND_ATTR + "]");
+    for (const button of buttons) paintSendButton(button, held);
+    return buttons.length;
+  }
+  function paintSendForField(send, field, off) {
+    if (!send) return;
+    send.disabled = !isLocked(send) && (Boolean(off) || !field?.value.trim());
+  }
+
+  // lahe-register:src/browser/review-layer/protection/highlight.ts
+  var converted21 = Object.assign({}, highlight_exports, highlight_names_exports, surface_names_exports, whole_paint_exports, passing_marks_exports, typing_fence_exports, send_button_exports, locked_controls_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.highlight = converted21;
 
   // src/browser/review-layer/rail/style-switch.ts
   var style_switch_exports = {};
@@ -33456,9 +33314,9 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/style-switch.ts
-  var converted20 = Object.assign({}, style_switch_exports, style_panel_exports, style_request_exports);
+  var converted22 = Object.assign({}, style_switch_exports, style_panel_exports, style_request_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.styleSwitch = converted20;
+  globalThis.LAHE.styleSwitch = converted22;
 
   // lahe-entry.js
   var import_overlay = __toESM(require_overlay());
@@ -33476,7 +33334,7 @@
   });
   var SEEN_PREFIX2 = "lahe:conflict-notices:";
   var SEEN_MAX = 50;
-  var LABEL = "Conflict";
+  var LABEL2 = "Conflict";
   var TITLE_ONE = "Your edit clashed with a change to the page";
   var BODY_ONE = "Nothing is lost. Both versions are on the thread. Click to choose which to keep.";
   var BODY_MANY = "Nothing is lost. Both versions are on each thread. Click to choose which to keep.";
@@ -33580,7 +33438,7 @@
       const mine = { toastId: "", conflicts };
       const toastId = rail.showToast({
         key: "conflict:" + String(raises) + ":" + ids.join(","),
-        label: LABEL,
+        label: LABEL2,
         text: titleFor(ids.length),
         about: bodyFor(ids.length),
         sticky: true,
@@ -33637,9 +33495,9 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/conflict-toast.ts
-  var converted21 = Object.assign({}, conflict_toast_exports);
+  var converted23 = Object.assign({}, conflict_toast_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.conflictToast = converted21;
+  globalThis.LAHE.conflictToast = converted23;
 
   // src/browser/review-layer/review/export.ts
   var export_exports = {};
@@ -33918,10 +33776,10 @@
   }
 
   // lahe-register:src/browser/review-layer/review/export.ts
-  var converted22 = Object.assign({}, export_exports);
+  var converted24 = Object.assign({}, export_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.exporter = converted22;
-  globalThis.LAHE.export = converted22;
+  globalThis.LAHE.exporter = converted24;
+  globalThis.LAHE.export = converted24;
 
   // lahe-entry.js
   var import_sync = __toESM(require_sync());
@@ -33946,28 +33804,28 @@
   };
   var PRESS_SNAPSHOT_MS = 2e3;
   var INERT_CODE = "CHOICE_GROUP_INERT";
-  var ELEMENT_NODE7 = 1;
+  var ELEMENT_NODE9 = 1;
   var GROUP_SELECTOR = "." + CHOICE_MARKUP.GROUP_CLASS;
-  function textOf3(node) {
+  function textOf4(node) {
     return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
   }
   function clip(text, max) {
     return text.length <= max ? text : text.slice(0, max - 1) + "\u2026";
   }
-  function questionOf(group) {
-    return textOf3(group.querySelector("." + CHOICE_MARKUP.QUESTION_CLASS)) || null;
+  function questionOf(group2) {
+    return textOf4(group2.querySelector("." + CHOICE_MARKUP.QUESTION_CLASS)) || null;
   }
-  function judge(group, counts2) {
-    const name = group.getAttribute(CHOICE_MARKUP.NAME_ATTR);
-    const refuse5 = (refusal2, detail) => ({ group, name, refusal: refusal2, detail });
+  function judge(group2, counts2) {
+    const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
+    const refuse5 = (refusal2, detail) => ({ group: group2, name, refusal: refusal2, detail });
     if (name === null || name === "") return refuse5(REFUSAL.NO_NAME, "it has no data-choice name");
     if (!isChoiceToken(name)) {
       return refuse5(REFUSAL.BAD_NAME, 'its name "' + clip(name, 40) + '" is not ' + CHOICE_TOKEN_RULE);
     }
     const named = counts2.get(name) ?? 0;
     if (named > 1) return refuse5(REFUSAL.DUPLICATE, String(named) + " groups on this page are named " + name);
-    const all = Array.from(group.querySelectorAll("button"));
-    const buttons = all.filter((button) => button.parentElement === group);
+    const all = Array.from(group2.querySelectorAll("button"));
+    const buttons = all.filter((button) => button.parentElement === group2);
     if (all.length > buttons.length) {
       return refuse5(REFUSAL.NESTED, "its buttons must sit directly inside the group, not wrapped in a paragraph or another element");
     }
@@ -33980,14 +33838,14 @@
       const value = button.getAttribute("value");
       if (!isChoiceToken(value)) {
         const has = value === null || value === "" ? "no value" : 'the value "' + clip(value, 40) + '", which is not ' + CHOICE_TOKEN_RULE;
-        return refuse5(REFUSAL.BAD_VALUE, 'the button "' + clip(textOf3(button), 40) + '" has ' + has);
+        return refuse5(REFUSAL.BAD_VALUE, 'the button "' + clip(textOf4(button), 40) + '" has ' + has);
       }
       if (seen.has(value)) return refuse5(REFUSAL.SAME_VALUE, "two buttons have the value " + value);
       seen.add(value);
       if (button.hasAttribute(CHOICE_MARKUP.CHOSEN_ATTR)) chosen += 1;
     }
     if (chosen > 1) return refuse5(REFUSAL.TWO_CHOSEN, "more than one button carries data-chosen");
-    return { group, name, refusal: null, detail: null };
+    return { group: group2, name, refusal: null, detail: null };
   }
   function labelOf(verdict) {
     if (isChoiceToken(verdict.name)) return "The choice " + verdict.name;
@@ -33999,7 +33857,7 @@
     return [...new Set(lines)].join("\n");
   }
   function isPressElement(value) {
-    return typeof value === "object" && value !== null && "nodeType" in value && value.nodeType === ELEMENT_NODE7 && "closest" in value && typeof value.closest === "function";
+    return typeof value === "object" && value !== null && "nodeType" in value && value.nodeType === ELEMENT_NODE9 && "closest" in value && typeof value.closest === "function";
   }
   function elementAt(target) {
     if (isPressElement(target)) return target;
@@ -34008,8 +33866,8 @@
   }
   function choiceButtonAt(target) {
     const button = elementAt(target)?.closest("button") ?? null;
-    const group = button?.closest(GROUP_SELECTOR) ?? null;
-    return button === null || group === null ? null : { button, group };
+    const group2 = button?.closest(GROUP_SELECTOR) ?? null;
+    return button === null || group2 === null ? null : { button, group: group2 };
   }
   function combined(now, down) {
     return {
@@ -34036,19 +33894,19 @@
       }
       const groups = doc === null ? [] : Array.from(doc.querySelectorAll(GROUP_SELECTOR));
       const counts2 = /* @__PURE__ */ new Map();
-      for (const group of groups) {
-        const name = group.getAttribute(CHOICE_MARKUP.NAME_ATTR);
+      for (const group2 of groups) {
+        const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
         if (isChoiceToken(name)) counts2.set(name, (counts2.get(name) ?? 0) + 1);
       }
-      const verdicts = groups.map((group) => judge(group, counts2));
+      const verdicts = groups.map((group2) => judge(group2, counts2));
       armed = verdicts.filter((verdict) => verdict.refusal === null);
       refused = verdicts.filter((verdict) => verdict.refusal !== null);
       const stale = verdicts.filter((verdict) => verdict.group.getAttribute(CHOICE_MARKUP.INERT_ATTR) !== verdict.refusal);
       if (stale.length > 0) {
         write("choices", () => {
-          for (const { group, refusal: refusal2 } of stale) {
-            if (refusal2 === null) group.removeAttribute(CHOICE_MARKUP.INERT_ATTR);
-            else group.setAttribute(CHOICE_MARKUP.INERT_ATTR, refusal2);
+          for (const { group: group2, refusal: refusal2 } of stale) {
+            if (refusal2 === null) group2.removeAttribute(CHOICE_MARKUP.INERT_ATTR);
+            else group2.setAttribute(CHOICE_MARKUP.INERT_ATTR, refusal2);
           }
         });
       }
@@ -34102,20 +33960,20 @@
       if (decided.preventDefault) event.preventDefault();
       press(hit.group, hit.button.getAttribute("value"));
     }
-    function freshPress(group, name, answer) {
+    function freshPress(group2, name, answer) {
       return newItem({
         kind: KIND.CHOICE,
         state: STATE.DRAFT,
         page: options.page(),
         choice: { group: name, answer },
-        context: { ...emptyContext(), quote: questionOf(group), heading: options.headingFor(group) || null },
+        context: { ...emptyContext(), quote: questionOf(group2), heading: options.headingFor(group2) || null },
         region: { ref: choiceRef(name), label: "choice", lost: null, accepted_page_texts: [], check_reopen: null }
       });
     }
-    function writesFor(group, name, answer) {
+    function writesFor(group2, name, answer) {
       const latest = latestChoiceByGroup(store.read(reviewId)).get(name);
       if (latest === void 0 || latest.state === STATE.HANDLED) {
-        const draft = freshPress(group, name, answer);
+        const draft = freshPress(group2, name, answer);
         return [draft, { ...draft, state: STATE.READY }];
       }
       const same = latest.choice?.answer === answer;
@@ -34125,10 +33983,10 @@
       }
       return same ? [] : [bumpRev(latest, { choice, state: STATE.READY })];
     }
-    function press(group, answer) {
-      const name = group.getAttribute(CHOICE_MARKUP.NAME_ATTR);
+    function press(group2, answer) {
+      const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
       if (!isChoiceToken(name) || !isChoiceToken(answer)) return;
-      const items = writesFor(group, name, answer);
+      const items = writesFor(group2, name, answer);
       for (const item of items) {
         validateItem(item);
         store.write(reviewId, item);
@@ -34162,9 +34020,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/choices.ts
-  var converted23 = Object.assign({}, choices_exports);
+  var converted25 = Object.assign({}, choices_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.choices = converted23;
+  globalThis.LAHE.choices = converted25;
 
   // lahe-entry.js
   var import_comments = __toESM(require_comments());

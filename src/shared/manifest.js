@@ -216,9 +216,10 @@ var LAYER_FILES = [
     why: "mint, resolve and describe, in seven modules registered as one name. Pure, no DOM ownership"
   },
   {
-    path: "src/layer/pointing.js",
-    owner: "1C",
-    why: "where a comment points when its words are gone. Scored, and never reachable from a write"
+    path: "src/browser/review-layer/anchoring/pointing.ts",
+    owner: "TypeScript B4",
+    registers: ["pointing"],
+    why: "where a comment points when its words are gone. Never reachable from a write"
   },
   {
     path: "src/layer/protect.js",
@@ -226,9 +227,20 @@ var LAYER_FILES = [
     why: "the three protection layers: cooperative skip, pre-morph veto, snapshot and restore"
   },
   {
-    path: "src/layer/highlight.js",
-    owner: "1D",
-    why: "Custom Highlight API registration plus the one page-level stylesheet (D8's named exception)"
+    path: "src/browser/review-layer/protection/highlight.ts",
+    owner: "TypeScript B4",
+    registers: ["highlight"],
+    modules: [
+      "src/browser/review-layer/protection/highlight.ts",
+      "src/browser/review-layer/protection/highlight-names.ts",
+      "src/browser/review-layer/protection/surface-names.ts",
+      "src/browser/review-layer/protection/whole-paint.ts",
+      "src/browser/review-layer/protection/passing-marks.ts",
+      "src/browser/review-layer/protection/typing-fence.ts",
+      "src/browser/review-layer/rail/send-button.ts",
+      "src/browser/review-layer/rail/locked-controls.ts"
+    ],
+    why: "Custom Highlight API registration, the one page-level stylesheet (D8's named exception), Lahe's one host, and what a Send button and a locked field say, in eight modules registered as one name"
   },
   {
     path: "src/browser/review-layer/rail/style-switch.ts",
@@ -479,6 +491,16 @@ var FORWARDERS = [
     path: "src/layer/blocks.js",
     owner: "TypeScript B1",
     why: "forwards to the two src/browser/review-layer/anchoring/block*.ts modules, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/pointing.js",
+    owner: "TypeScript B4",
+    why: "forwards to src/browser/review-layer/anchoring/pointing.ts, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/highlight.js",
+    owner: "TypeScript B4",
+    why: "forwards to the eight registered modules of protection/ and rail/, for the layer's Node branches and tests"
   },
   {
     path: "src/layer/conflict_toast.js",

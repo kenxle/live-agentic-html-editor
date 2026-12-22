@@ -1369,7 +1369,10 @@
      */
     function repaintHighlights(merged) {
       // Every open highlight is found again against the same page, so they
-      // share one reading of its text (anchor.withPageReading).
+      // share one reading of its text (anchor.withPageReading). The stylesheet
+      // goes on first: added by the first paint, it would change the page in
+      // the middle of that reading and throw it away.
+      if (comments.highlights && comments.highlights.ensureStylesheet) comments.highlights.ensureStylesheet();
       ns.anchor.withPageReading(doc, function () {
         merged.forEach(function (item) {
           if (PAINTED_KINDS.indexOf(item[record.FIELD.KIND]) === -1) return;
@@ -1832,7 +1835,7 @@
         // Weighed against the reviewer's words like any whole-element paint,
         // so a jump to a one-line comment bound to a container of every
         // paragraph scrolls there without washing all of them.
-        comments.highlights.emphasize(over, undefined, quoteOfItem(id));
+        comments.highlights.emphasize(over, quoteOfItem(id));
       }
       return true;
     }

@@ -123,8 +123,12 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   load. It also resolves every stored reference inside one reading and counts
   the attributes read: at most twelve for each element of the page. And it pins
   that a comment keystroke with no style preview runs no stylesheet selector,
-  reads no delivery marks and writes only its one record and the outbox. A new
-  hot path gets a case here.
+  reads no delivery marks and writes only its one record and the outbox. It
+  also guesses a place for 100 lost records inside one reading, at most sixteen
+  attributes read for each element, and paints 300 comments with one add to the
+  highlight registry each. A new hot path gets a case here.
+- **Painting one mark touches one range.** Rebuilding a whole highlight name for
+  each paint made the work grow with the square of the marks.
 - **The Library page** has its own two size tests,
   `test/unit/browser/library-page/size.test.ts` and
   `test/browser/library_large.spec.js`, on a list of thousands of reviews.

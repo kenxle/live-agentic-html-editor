@@ -45,3 +45,13 @@ Pressing opens the rail on the first conflict card still standing, the way a rep
 **Waiting (`style-request.ts`)** ends with any reply, a rewording or a delete. The marker `lahe-style: <id>` is the only part of the note that is acted on.
 
 `page-styles.ts` keeps two live collections of the page's `link` and `style` elements. The panel asks what is showing on many repaints, and a selector over a long document each time is work that grows with the page.
+
+## `send-button.ts`, `locked-controls.ts`: Send buttons and locked fields
+
+A rail refresh repaints every Send button, so one that is right must not be written: with seventy cards, those writes made typing lag. A locked Send button is never disabled, because a disabled button cannot say why.
+
+Every button that sends carries `data-lahe-send`; whoever builds one paints it, and the rail repaints them all when Hold flips. With Hold on nothing reaches the agent until it is released, so the button says where the words go. The tip is drawn by `SEND_TIP_CSS` at once, with no native `title`, which would show late and say it twice.
+
+A window that lost the review to another one used to disable its boxes. A disabled control swallows the click, so a reviewer got a dead box that said nothing. A locked one keeps its events, so its owner can answer the click with the way out, and says where the review is in its placeholder. Tab, Escape and the arrows are not typing keys: they are how a keyboard reviewer moves through the rail.
+
+Both files register as `LAHE.highlight` with the modules in `protection/`, the name their old file had.

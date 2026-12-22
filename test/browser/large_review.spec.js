@@ -273,6 +273,50 @@ test.describe("a large review stays responsive", () => {
     expect(counted.calls, "attributes read").toBeLessThanOrEqual(counted.elements * 12);
   });
 
+  test("a hundred lost records read the page once between them, and a paint adds one range", async ({ page }) => {
+    await page.goto(url(pages, "large-guess"));
+    await booted(page);
+    const counted = await page.evaluate(() => {
+      const anchor = window.LAHE.anchor;
+      const blocks = Array.from({ length: 100 }, (unused, i) => document.getElementById("s" + i * 5 + "p1"));
+      const refs = blocks.map((element) => anchor.mint({ element, root: document.body }));
+      blocks.forEach((element, i) => {
+        element.textContent = "Rewritten by the agent, number " + i + ".";
+      });
+      const getAttribute = Element.prototype.getAttribute;
+      let calls = 0;
+      let guessed = 0;
+      Element.prototype.getAttribute = function (name) {
+        calls += 1;
+        return getAttribute.call(this, name);
+      };
+      anchor.withPageReading(document.body, () => {
+        refs.forEach((ref, i) => {
+          if (window.LAHE.pointing.bestGuess(ref, document.body).element === blocks[i]) guessed += 1;
+        });
+      });
+      Element.prototype.getAttribute = getAttribute;
+
+      const add = Highlight.prototype.add;
+      let adds = 0;
+      Highlight.prototype.add = function (range) {
+        adds += 1;
+        return add.call(this, range);
+      };
+      const paragraphs = document.querySelectorAll("#doc p");
+      for (let i = 0; i < 300; i += 1) {
+        const range = document.createRange();
+        range.selectNodeContents(paragraphs[i * 3]);
+        window.LAHE.highlight.shared.paint("large_paint_" + i, range);
+      }
+      Highlight.prototype.add = add;
+      return { calls, guessed, adds, elements: document.getElementsByTagName("*").length };
+    });
+    expect(counted.guessed, "lost records pointed back at their own paragraph").toBe(100);
+    expect(counted.calls, "attributes read by 100 guesses").toBeLessThanOrEqual(counted.elements * 16);
+    expect(counted.adds, "ranges added by 300 paints").toBe(300);
+  });
+
   test("loading a large review has no task near the old freeze", async ({ page }) => {
     await seedLargeReview(page, "large-load", pages);
     const tasks = await longTasksSinceLoad(page);

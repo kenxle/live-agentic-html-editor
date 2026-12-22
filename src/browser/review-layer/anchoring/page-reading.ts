@@ -110,6 +110,7 @@ export function readPage(scope: PageElement): PageReading {
   const childLists = new Map<PageElement, readonly PageElement[]>();
   const innerLists = new Map<PageElement, readonly PageElement[]>();
   const families = new Map<PageElement, Family>();
+  const ringLists = new Map<PageElement, readonly PageElement[]>();
   const lines = new Map<PageElement, Line>();
   const wordsRead = new Map<PageElement, string>();
   const signatures: Readonly<Record<SignatureSpelling, Map<PageElement, string>>> = { embedded: new Map(), raw: new Map() };
@@ -163,7 +164,9 @@ export function readPage(scope: PageElement): PageReading {
     return list.length + (at === after ? 1 : 0) > 1;
   };
 
-  const rings = (element: PageElement): readonly PageElement[] => {
+  const rings = (element: PageElement): readonly PageElement[] => cached(ringLists, element, () => climb(element));
+
+  const climb = (element: PageElement): readonly PageElement[] => {
     const found: PageElement[] = [];
     let current = element;
     while (current !== scope) {

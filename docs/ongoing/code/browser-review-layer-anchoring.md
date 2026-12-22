@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/browser/review-layer/anchoring/`: finding the words a record is about
 
-This folder holds `regions.ts`, `uniqueness.ts`, `selection.ts`, `blocks.ts`, `block-build.ts` and the anchor engine: `anchor.ts`, `mint-reference.ts`, `describe.ts`, `element-readers.ts`, `page-tree.ts`, `reading-session.ts`, `reference.ts`, `page-element.ts`, `page-reading.ts`, `page-headings.ts`, `element-markup.ts`, `signature.ts`, `identity.ts` and `candidates.ts`. The old paths, `src/shared/regions.js`, `src/shared/uniqueness.js` and `src/layer/anchor.js`, forward here until the finishing slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
+This folder holds `regions.ts`, `uniqueness.ts`, `selection.ts`, `blocks.ts`, `block-build.ts` and the anchor engine: `anchor.ts`, `mint-reference.ts`, `describe.ts`, `element-readers.ts`, `page-tree.ts`, `reading-session.ts`, `reference.ts`, `page-element.ts`, `page-reading.ts`, `page-headings.ts`, `element-markup.ts`, `signature.ts`, `identity.ts`, `candidates.ts`, `pointing.ts`, `likeness.ts` and `saved-identity.ts`. The old paths, `src/shared/regions.js`, `src/shared/uniqueness.js`, `src/layer/anchor.js` and `src/layer/pointing.js`, forward here until the finishing slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -102,3 +102,15 @@ The label says what a person would: the file name, the heading, the caption. The
 `page-reading.ts` also answers which elements carry a stamp, an author's name or a choice group, from indexes built once, so three hundred records read the page no more than one does.
 
 `where` for the scope element itself names its parent too (`html > body`), as it always has; stored references hold that spelling.
+
+## `pointing.ts`, `likeness.ts`, `saved-identity.ts`: where a lost comment points
+
+A write needs certainty and this is only a mark, so it may guess, and it must say that it guessed. The agent never hears of the guess.
+
+The margin matters more than the points. Two candidates at 71 and 70 give no answer: that is two rows that swapped, and no change to the points makes it right. Place is not a point. It settles a tie and nothing else, because a rebuild moves things.
+
+The text check in a tie is for a removed passage. Its neighbor moves up into the empty place and stands at the saved path; its text is then the saved text before or after, and it is refused.
+
+Every guess looks at every element, so everything read from the page is kept in the reading and shared by all the lost records of a pass. Elements that look the same are scored once. The two shortcuts skip only elements that can neither win nor tie; a change to the points must check the 40 in both.
+
+A stored reference of any age is read once, in `saved-identity.ts`: a missing or wrongly typed field counts as not saved. A class name saved twice is still counted twice, because the overlap has always been worked out that way.
