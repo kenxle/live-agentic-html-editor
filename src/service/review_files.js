@@ -89,6 +89,9 @@ function createWorld(dir) {
       try { meta = JSON.parse(fs.readFileSync(file, "utf8")); } catch (err) { meta = null; }
     }
     if (!meta || typeof meta.token !== "string") meta = null;
+    // Handed to every caller, so nobody may change it. Frozen also says that
+    // what is worked out from it can be kept (page_routes.js, placesOf).
+    if (meta) meta = Object.freeze(Object.assign({ id: id }, meta));
     if (meta || (before && before.meta)) out = null;
     held.set(id, { key: key, meta: meta });
   }

@@ -60,6 +60,10 @@ const old = {
   linking(list, file) {
     return list.filter((entry) => !!(entry.site.linked_files && entry.site.linked_files[file]));
   },
+  worktreesNear(list, root) {
+    return list.filter(({ site }) => site.worktree_root && typeof site.main_checkout === "string" && site.main_checkout &&
+      (within(root, site.main_checkout) || within(site.main_checkout, root)));
+  },
   worktreesOver(list, file) {
     return list.filter((entry) => entry.site.worktree_root && entry.site.main_checkout && within(file, entry.site.main_checkout));
   }
@@ -148,6 +152,7 @@ function same(sites, asked, when) {
     assert.deepEqual(namesOf(index.containing(file)), namesOf(old.containing(list, file)), said("containing"));
     assert.deepEqual(namesOf(index.linking(file)), namesOf(old.linking(list, file)), said("linking"));
     assert.deepEqual(namesOf(index.worktreesOver(file)), namesOf(old.worktreesOver(list, file)), said("worktreesOver"));
+    assert.deepEqual(namesOf(index.worktreesNear(file)), namesOf(old.worktreesNear(list, file)), said("worktreesNear"));
   });
 }
 

@@ -240,6 +240,30 @@ function markdownSourcesOf(meta) {
   return out;
 }
 
+/**
+ * A review's recorded paths, worked out once per meta.json that review_files.js
+ * holds (frozen, so it cannot change under this): a page load asks about every
+ * review, and resolving their paths each time was most of what it cost.
+ * A live review from the store is worked out each time.
+ */
+var placesHeld = new WeakMap();
+
+function placeOf(text) {
+  var file = path.resolve(text);
+  return { text: text, file: file, base: path.basename(text), folder: path.dirname(file) };
+}
+
+function placesOf(meta) {
+  var held = placesHeld.get(meta);
+  if (held) return held;
+  var named = function (one) { return typeof one === "string" && !!one; };
+  var targets = targetsOf(meta).filter(named).map(placeOf);
+  var sources = markdownSourcesOf(meta).map(placeOf);
+  held = { targets: targets, sources: sources, files: targets.concat(sources) };
+  if (Object.isFrozen(meta)) placesHeld.set(meta, held);
+  return held;
+}
+
 /** "Newest" is created or re-served most recently (site.bind stamps served_at). */
 function stampOf(meta) {
   var created = typeof meta.created_at === "string" ? meta.created_at : "";
@@ -247,31 +271,29 @@ function stampOf(meta) {
   return served > created ? served : created;
 }
 
-/** Does a recorded file name the same file as one of the request's paths? */
-function recordsFile(files, filePaths, realFile) {
+/**
+ * Could this place be the file `real`? No disk: real_paths.js remembers where
+ * each path leads. A yes is checked on disk by the caller.
+ */
+function mayBe(place, real) {
+  return place.file === real || realPaths.likely(place.file) === real;
+}
+
+/** Does a review record one of the request's paths, or the file they lead to? */
+function recordsFile(meta, filePaths, realFile) {
   var base = realFile ? path.basename(realFile) : null;
-  return files.some(function (file) {
-    if (filePaths.indexOf(file) !== -1) return true;
+  return placesOf(meta).files.some(function (place) {
+    if (filePaths.indexOf(place.text) !== -1) return true;
     // A target is recorded with path.resolve, never a realpath, so a symlinked
     // folder (the macOS temp dir) spells it differently. Only same-named files
     // are resolved, and only one that likely leads there asks the disk.
-    return !!realFile && path.basename(file) === base && mayBe(file, realFile) && realOrNull(file) === realFile;
+    return !!realFile && place.base === base && mayBe(place, realFile) && realOrNull(place.text) === realFile;
   });
 }
 
-/**
- * Could a recorded path name `real`? No disk: real_paths.js remembers where
- * each path leads. A yes is checked on disk by the caller.
- */
-function mayBe(file, real) {
-  if (typeof file !== "string" || !file) return false;
-  var resolved = path.resolve(file);
-  return resolved === real || realPaths.likely(resolved) === real;
-}
-
-/** Does a recorded path name the file `real`, by its real path, or as spelled when it is gone? */
-function isFile(file, real) {
-  return mayBe(file, real) && (realOrNull(file) || path.resolve(file)) === real;
+/** Does this place name the file `real`: by its real path, or as spelled when it is gone? */
+function isFile(place, real) {
+  return mayBe(place, real) && (realOrNull(place.text) || place.file) === real;
 }
 
 /**
@@ -280,14 +302,12 @@ function isFile(file, real) {
  * folder. No disk; a yes is checked with servedRootsOf.
  */
 function mayServeFrom(meta, test) {
-  var sources = markdownSourcesOf(meta);
-  if (sources.length) {
-    return sources.some(function (one) { return test(realPaths.likely(path.dirname(path.resolve(one)))); });
+  var places = placesOf(meta);
+  if (places.sources.length) {
+    return places.sources.some(function (place) { return test(realPaths.likely(place.folder)); });
   }
-  return targetsOf(meta).some(function (one) {
-    if (typeof one !== "string" || !one) return false;
-    var resolved = path.resolve(one);
-    return test(realPaths.likely(resolved)) || test(realPaths.likely(path.dirname(resolved)));
+  return places.targets.some(function (place) {
+    return test(realPaths.likely(place.file)) || test(realPaths.likely(place.folder));
   });
 }
 
@@ -363,7 +383,7 @@ function pickReview(dir, site, request) {
     var only = meta.only_recorded_pages === true;
     var moved = moves && recordedThroughMove(registry, meta, realFile);
     if (moved) movedIds.push(entry.id);
-    if (!request.mounted && (moved || recordsFile(recordedFiles(meta), filePaths, realFile))) {
+    if (!request.mounted && (moved || recordsFile(meta, filePaths, realFile))) {
       recordedList.push(candidate);
       return;
     }
@@ -434,22 +454,22 @@ function tierOneWinner(dir, entry, file, list, movedIds) {
 function reviewAnswersOnSite(site, review, movesFn) {
   if (!site || !review) return false;
   if (typeof review.retired_at === "string") return false;
-  var files = recordedFiles(review);
+  var files = placesOf(review).files;
   var root = site.root;
   function here(real) {
     return site.mode === "page-only" ? real === root : within(real, root);
   }
-  var recordedHere = files.some(function (file) {
-    var resolved = path.resolve(file);
-    return (here(resolved) || here(realPaths.likely(resolved))) && here(realOrNull(file) || resolved);
+  var recordedHere = files.some(function (place) {
+    return (here(place.file) || here(realPaths.likely(place.file))) && here(realOrNull(place.text) || place.file);
   });
   if (recordedHere) return true;
   // A recorded file whose worktree is gone answers at its main copy (spec
   // 20261015.01 R6). Asked only when the direct match fails.
   if (typeof movesFn === "function") {
     var asked = movesFn();
-    if (asked && files.some(function (file) {
-      var copy = translated(asked, file);
+    var near = asked ? movesNear(asked, site) : [];
+    if (near.length && files.some(function (place) {
+      var copy = underAGoneRoot(near, place.file) ? translated(asked, place.text) : null;
       return !!copy && here(copy);
     })) return true;
   }
@@ -961,6 +981,28 @@ function underATwin(entry, file) {
   });
 }
 
+/**
+ * The moves whose main copies can be on `site`: a copy is always inside its
+ * main checkout (checkMove), so the checkout is above or below the site's root.
+ * Kept until the event loop turns: a records read asks once per review.
+ */
+var nearMemo = null;
+
+function movesNear(entry, site) {
+  if (!entry.stateDir) return [];
+  if (!nearMemo) {
+    nearMemo = new Map();
+    var clear = setImmediate(function () { nearMemo = null; });
+    if (clear && typeof clear.unref === "function") clear.unref();
+  }
+  var held = nearMemo.get(site);
+  if (!held || held.entry !== entry) {
+    held = { entry: entry, moves: movesAmong(entry, siteIndex.indexOf(entry.sites).worktreesNear(site.root)) };
+    nearMemo.set(site, held);
+  }
+  return held.moves;
+}
+
 /** The main copy of `file` through one move, or null (R3). */
 function copyThrough(move, file, stateReal) {
   if (typeof file !== "string" || !file) return null;
@@ -1280,7 +1322,7 @@ function pairsInto(entry, review, target) {
   return [targetsOf(review), sourceOrderOf(review)].some(function (list) {
     var at = -1;
     list.some(function (one, i) {
-      if (!isFile(one, target)) return false;
+      if (typeof one !== "string" || !one || !isFile(placeOf(one), target)) return false;
       at = i;
       return true;
     });
@@ -1419,7 +1461,7 @@ function tierOneOf(dir, entry, target, metas) {
   var movedIds = [];
   var list = [];
   metas.forEach(function (each) {
-    var isDirect = recordedFiles(each.meta).some(function (one) { return isFile(one, target); });
+    var isDirect = placesOf(each.meta).files.some(function (one) { return isFile(one, target); });
     var isMoved = moves && recordedThroughMove(entry, each.meta, target);
     if (!isDirect && !isMoved) return;
     if (isDirect) direct.push(each.id);
@@ -1451,7 +1493,7 @@ function hasTierOne(entry, target, metas) {
   var moves = null;
   for (var i = 0; i < metas.length; i += 1) {
     var meta = metas[i].meta;
-    var direct = recordedFiles(meta).some(function (one) { return isFile(one, target); });
+    var direct = placesOf(meta).files.some(function (one) { return isFile(one, target); });
     if (direct) return true;
     if (moves === null) moves = underATwin(entry, target);
     if (moves && recordedThroughMove(entry, meta, target)) return true;
@@ -1847,7 +1889,7 @@ function pageRecords(dir, review, origin, pagePath, items) {
   function movesAsked() { return entry; }
   reviewFiles.read(dir).forEach(function (each) {
     if (each.id === review.id || typeof each.meta.retired_at === "string") return;
-    var other = Object.assign({ id: each.id }, each.meta);
+    var other = each.meta;
     if (!reviewAnswersOnSite(site, other, movesAsked) && linking[each.id] !== true) return;
     var held = committedRecords(dir, entry, each.id).filter(function (item) {
       return fileOfItem(dir, entry, other, item) === file;

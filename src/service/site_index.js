@@ -80,7 +80,16 @@ function createSiteIndex(list) {
     /** The sites whose link table names this file. */
     linking: function (file) { return (linked.get(file) || []).slice(); },
     /** The sites served from a worktree of a checkout that holds this path. */
-    worktreesOver: function (file) { return gather(checkouts, file); }
+    worktreesOver: function (file) { return gather(checkouts, file); },
+    /** The sites served from a worktree of a checkout above or below this path. */
+    worktreesNear: function (root) {
+      var out = gather(checkouts, root);
+      // One step per checkout, not per site: a machine holds few of them.
+      checkouts.forEach(function (held, main) {
+        if (main.indexOf(root + path.sep) === 0) out.push.apply(out, held);
+      });
+      return inListOrder(out);
+    }
   };
 }
 
