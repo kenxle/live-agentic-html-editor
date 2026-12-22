@@ -317,6 +317,76 @@ test.describe("a large review stays responsive", () => {
     expect(counted.adds, "ranges added by 300 paints").toBe(300);
   });
 
+  test("repainting 300 comments whose words changed reads each record's own block, not the page", async ({ page }) => {
+    await page.goto(url(pages, "large-repaint"));
+    await booted(page);
+    const counted = await page.evaluate(() => {
+      const anchor = window.LAHE.anchor;
+      const comments = window.__lahe.handle.comments;
+      const blocks = Array.from({ length: 300 }, (unused, i) => document.getElementById("s" + i + "p1"));
+      const template = window.__laheEdits.commentOn("s400p1", "about the plan", "Template.");
+      const made = window.__laheEdits.items().find((item) => item.id === template);
+      const ids = blocks.map((element, i) => {
+        const item = JSON.parse(JSON.stringify(made));
+        item.id = "itm_" + (i + 1).toString(16).padStart(24, "0");
+        item.region.ref = anchor.mint({ element, root: document });
+        // The words the reviewer selected are not on the page any more.
+        item.context.quote = "words the agent has rewritten since, number " + i;
+        window.__lahe.store().write("large-repaint", item);
+        return item.id;
+      });
+      const childNodes = Object.getOwnPropertyDescriptor(Node.prototype, "childNodes");
+      let nodes = 0;
+      Object.defineProperty(Node.prototype, "childNodes", {
+        configurable: true,
+        get() {
+          const list = childNodes.get.call(this);
+          nodes += list.length;
+          return list;
+        }
+      });
+      // Only the finding is counted: the highlighter's own walk of the range it
+      // is handed is its concern.
+      const paint = comments.highlights.paint;
+      comments.highlights.paint = (id, range) => range;
+      let painted = 0;
+      // As boot's repaint does it: every record inside one reading of the page.
+      anchor.withPageReading(document, () => {
+        for (const id of ids) if (comments.repaint(id)) painted += 1;
+      });
+      Object.defineProperty(Node.prototype, "childNodes", childNodes);
+      comments.highlights.paint = paint;
+      return { nodes, painted, records: ids.length };
+    });
+    expect(counted.painted, "comments washed on their own block").toBe(counted.records);
+    expect(counted.nodes, "child nodes read by 300 repaints").toBeLessThanOrEqual(counted.records * 10);
+  });
+
+  test("a comment over three sections reads the page once", async ({ page }) => {
+    await page.goto(url(pages, "large-three"));
+    await booted(page);
+    const counted = await page.evaluate(() => {
+      const range = document.createRange();
+      range.setStart(document.querySelector("#s100 h2").firstChild, 0);
+      range.setEnd(document.getElementById("s102p3").lastChild, 1);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      const getAttribute = Element.prototype.getAttribute;
+      let calls = 0;
+      Element.prototype.getAttribute = function (name) {
+        calls += 1;
+        return getAttribute.call(this, name);
+      };
+      const box = window.__lahe.handle.comments.commentOnSelection();
+      Element.prototype.getAttribute = getAttribute;
+      return { calls, opened: !!box, elements: document.getElementsByTagName("*").length };
+    });
+    expect(counted.opened, "a comment box on the selection").toBe(true);
+    // One reading of the page is about one read an element. The old walk asked
+    // every text node's ancestors again, about ten times as many.
+    expect(counted.calls, "attributes read").toBeLessThanOrEqual(counted.elements * 2);
+  });
+
   test("loading a large review has no task near the old freeze", async ({ page }) => {
     await seedLargeReview(page, "large-load", pages);
     const tasks = await longTasksSinceLoad(page);
