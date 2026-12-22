@@ -42,6 +42,7 @@ function openRun(count) {
       nodeType: 1,
       tagName: "P",
       words,
+      style: "",
       isConnected: true,
       parentNode: null,
       children: [],
@@ -59,7 +60,7 @@ function openRun(count) {
       get innerHTML() {
         reads.blocks.add(el);
         reads.total += 1;
-        return el.words;
+        return el.style + el.words;
       }
     };
     return el;
@@ -175,6 +176,19 @@ onRun("two hundred page changes ask for the run's blocks once", (page) => {
 onRun("an explicit snapshot reads every block", (page) => {
   protect.snapshot();
   assert.equal(page.reads.blocks.size, BLOCKS);
+});
+
+onRun("an attribute the page changed is not looked for at a change elsewhere, and an explicit snapshot takes it in", (page) => {
+  page.blocks[9].style = "restyled ";
+  page.changed(page.outside);
+  page.settle();
+  assert.equal(page.reads.total, 0);
+  protect.snapshot();
+  page.reset();
+  page.changed(page.blocks[9]);
+  page.settle();
+  assert.deepEqual([...page.reads.blocks], [page.blocks[9]]);
+  assert.equal(page.restored.length + protect.counters.restoreFailures, 0, "the block is whole");
 });
 
 onRun("a block taken off the page during a key is noticed, though the key took the change", async (page) => {
