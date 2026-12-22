@@ -1937,3 +1937,40 @@ The spec is written as if every recommendation were accepted.
 | LAHE-lahe-styles-three-styles-break-under-the-lahe-st | leaves it: about styles, not the rail |
 | LAHE-window-goodbye-firefox-flake | leaves it: sync and tests. `present_mode` 147 runs at the checkpoint |
 | new, from question 1 | long panes and `content-visibility` |
+
+## Hand-back
+
+**Size.** 118 statements, 56 modules (5 are styles), 343 old unit cases: 96 move, 247 stay, 0 dropped. 46 unused names go. Three browser specs change, by a line or two.
+
+**What someone would notice.**
+- The window that loses the review to another no longer says "The Lahe program is down". With a real server it said so for 22 seconds while Lahe was answering.
+- After 10 seconds with no answer the rail says "Lahe isn't answering", not that it is down. The message it copies asks an agent to check first.
+- "Nobody has picked this up" waits for three quiet minutes from the agent. So a real stop is reported later.
+- A toast's 10 seconds start when it can be seen.
+- Raw errors of five chips and of ending a review are behind Details.
+- The hover text no longer says "not answering" before the first answer.
+
+**Work that grew too fast.**
+- Refreshing `N` unchanged cards cost `N` squared: 130,197 attribute reads at 400 cards. New: a sorted order, and no write for an unchanged card.
+- Folding a tab wrote all preferences once per card. New: once.
+- Collapsing or opening copied the whole rail, 14,803 nodes. New: the cards that fit.
+- With Hold on, the queue was copied for each open card. New: once per refresh.
+- Each refresh searched the rail for Send buttons. New: only when their words change.
+
+**Not under 50 ms from this slice alone:** a commit (309 ms fell to 144 ms in a trial; the rest is mostly the Done tab, B8) and, under load, the layout of a long pane.
+
+**Limits changed.** Toast clock, double press, swipe speed, menu grace, and the three quiet minutes. No value got shorter.
+
+**Open questions, with my recommendation.**
+1. `content-visibility` on cards: later, on its own.
+2. Three quiet minutes in the rail: yes; SV3 looks at the server's 45 seconds.
+3. Replace the owner's "program is down" words: yes, and show both.
+4. Fold chip detail in the rail, not in `failures.ts`: yes.
+5. One line of `index.js` in B6b: yes.
+6. Start B7, B8 and B9 after B6a: yes.
+
+**The cut.** B6a, words, rules and styles: Sonnet. B6b, the pieces that stand alone: Sonnet. B6c, cards, refresh and frame: Opus, right after B6b. Each merges alone. `Rail` is fixed by B6a.
+
+**Proved by running:** the counts, the false sentences marked so, focus and scroll through a refresh and a replaced body, the placing rule against the old one, and that the signatures compile.
+
+**Only read:** most statements, the older server's path through `sync.js`, the slow pandoc case, and everything about Firefox and WebKit. Milliseconds are single runs. No module body was written, and `content-visibility` was tried on one page only.
