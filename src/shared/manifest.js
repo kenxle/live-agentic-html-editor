@@ -323,11 +323,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/markdown_links.js", owner: "1A", why: "render-time translation of local Markdown links, and the mount path-safety rules that bound it" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
   {
-    path: "src/service/heal.js",
-    owner: "1A",
-    why: "putting the script line back into a page a rebuild stripped it out of, on the same stat the reload trigger already does"
-  },
-  {
     path: "src/service/source_stamp.js",
     owner: "1A",
     why: "whether the helper that is running predates the code on disk. The shared long-lived helper holds its modules in memory, so this is the one check that catches a helper older than this clone"
@@ -543,6 +538,11 @@ var FORWARDERS = [
     path: "src/service/name_server.js",
     owner: "TypeScript SV1",
     why: "forwards to src/server/sites/name-server.ts, for addresses and tests"
+  },
+  {
+    path: "src/service/heal.js",
+    owner: "TypeScript SV1",
+    why: "forwards to src/server/sites/heal.ts, for reviews, page_routes, markdown_links and status"
   }
 ];
 

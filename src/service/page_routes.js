@@ -37,12 +37,14 @@ var markdownLinks = require("./markdown_links.js");
 var styles = require("./styles.js");
 var tabIcon = require("./tab_icon.js");
 var heal = require("./heal.js");
+var manifest = require("../shared/manifest.js");
 var logModule = require("./log.js");
 var staticServers = require("./static_servers.js");
 
 var MOUNT_ROOT = "/.lahe-source/";
 var LIBRARY_PREFIX = "/.lahe-library/";
-var LIBRARY_PATH = LIBRARY_PREFIX + heal.BUNDLE_BASENAME;
+var BUNDLE = path.join(__dirname, "..", "..", manifest.BUNDLE_OUTPUT);
+var LIBRARY_PATH = LIBRARY_PREFIX + path.basename(manifest.BUNDLE_OUTPUT);
 
 // A CSV or TSV is sent as plain text, not text/csv: browsers download a
 // text/csv response rather than show it, and a reviewer following an evidence
@@ -2147,7 +2149,7 @@ function createPageRoutes(options) {
    */
   function servePackaged(req, res, decoded) {
     if (decoded === LIBRARY_PATH) {
-      streamPackaged(req, res, heal.BUNDLE);
+      streamPackaged(req, res, BUNDLE);
       return true;
     }
     var styleRest = styles.reservedRest(decoded);
