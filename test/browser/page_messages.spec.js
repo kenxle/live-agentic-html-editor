@@ -8,8 +8,8 @@ read-when: Changing what the page says when it cannot reach Lahe, or when a conn
 // timing rules in detail are in test/unit/page_messages.test.js, on a mocked
 // clock; here the stalls, refused preflights and restarts are real ones.
 //
-// "Nothing was shown" is a claim about the whole gap, not about its end, so a
-// sampler in the page keeps every chip and every status it ever saw.
+// "Nothing was shown" is a claim about the whole gap, not about its end, so the
+// page keeps every chip and every status the rail was ever given.
 
 "use strict";
 
@@ -71,17 +71,23 @@ test.describe("what the page says when it cannot reach Lahe", () => {
   }
 
   async function open(page) {
-    await page.addInitScript(() => {
-      window.__shown = { chips: [], statuses: [] };
-      setInterval(() => {
-        if (!window.__lahe || !window.__lahe.booted) return;
-        const add = (list, value) => { if (value && list.indexOf(value) === -1) list.push(value); };
-        window.__lahe.failures().forEach((f) => add(window.__shown.chips, f.code));
-        add(window.__shown.statuses, window.__lahe.status());
-      }, 50);
-    });
     await page.goto(site.urlFor("page.html"));
     await pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, { message: "the layer to boot" });
+    await page.evaluate(() => {
+      const rail = window.__lahe.rail;
+      const seen = { chips: rail.failures.list().map((f) => f.code), statuses: [window.__lahe.status()] };
+      const record = (owner, name, list, read) => {
+        const real = owner[name];
+        owner[name] = function (value) {
+          const got = real.apply(owner, arguments);
+          if (list.indexOf(read(value)) === -1) list.push(read(value));
+          return got;
+        };
+      };
+      record(rail.failures, "add", seen.chips, (failure) => failure.code);
+      record(rail, "setStatusLine", seen.statuses, (status) => status);
+      window.__shown = seen;
+    });
   }
 
   const shown = (page) => page.evaluate(() => window.__shown);
@@ -189,6 +195,7 @@ test.describe("what the page says when it cannot reach Lahe", () => {
     await reads(page, "stored");
     expect(await chips(page), "the chip goes when the outage does").toEqual([]);
     expect((await shown(page)).chips, "and it was the only one there ever was").toEqual(["HELPER_UNREACHABLE"]);
+    expect((await shown(page)).statuses, "the record the quiet cases rest on does see an outage").toContain("kept_locally");
   });
 
   test("an address nobody registered gets the address chip, never the other one, and clears once it is registered", async ({ page }) => {
