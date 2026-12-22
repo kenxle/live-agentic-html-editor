@@ -175,7 +175,7 @@ The nesting cap bounds the closing-tag scan and every recursive pass, so hostile
 
 ## `run-match.ts`
 
-`leafBlocks` reads a page's leaf blocks from a string, in document order, for the helper's handled check. `src/layer/blocks.js` walks the live DOM by the same rule, and the two must agree. A list is one leaf and its items are its lines, because a free-written list is one block. Loose text in a block that holds blocks (a "Section 2" label beside a heading) is never a leaf. The tree builder is small: enough to agree with a browser's parse on the cases the free-writing corpus names (a `p` closed by a block start, an `li` closed by the next `li`, raw-text elements, inert template contents, comments). A page nested tens of thousands of levels deep can overflow the stack here (the handled check already catches that).
+`leafBlocks` reads a page's leaf blocks from a string, in document order, for the helper's handled check. `src/browser/review-layer/anchoring/blocks.ts` walks the live DOM by the same rule, and the two must agree. A list is one leaf and its items are its lines, because a free-written list is one block. Loose text in a block that holds blocks (a "Section 2" label beside a heading) is never a leaf. The tree builder is small: enough to agree with a browser's parse on the cases the free-writing corpus names (a `p` closed by a block start, an `li` closed by the next `li`, raw-text elements, inert template contents, comments). A page nested tens of thousands of levels deep can overflow the stack here (the handled check already catches that).
 
 The file-name title is skipped by the walk but still counts as a block for the leaf test, so the hero that holds only the title is not read as a leaf.
 
