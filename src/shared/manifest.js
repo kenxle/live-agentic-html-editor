@@ -179,8 +179,9 @@ var LAYER_FILES = [
 
   // --- the library ---------------------------------------------------------
   {
-    path: "src/layer/listeners.js",
-    owner: "2D",
+    path: "src/browser/review-layer/listeners.ts",
+    owner: "TypeScript B1",
+    registers: ["listeners"],
     why: "the listener registry. Everything that binds a handler goes through it, so it loads early"
   },
   {
@@ -448,6 +449,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/layer/listeners.js",
+    owner: "TypeScript B1",
+    why: "forwards to src/browser/review-layer/listeners.ts, for the layer's Node branches and tests"
+  },
   {
     path: "src/shared/lifecycle.js",
     owner: "TypeScript C5",
