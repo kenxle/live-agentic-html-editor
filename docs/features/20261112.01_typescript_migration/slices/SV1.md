@@ -84,7 +84,7 @@ One more change of my own: the port-refusal case `80; rm -rf /` is now `80; echo
 ## Not verified
 
 - No real launchd, systemd, Task Scheduler or `sudo`. Linux and Windows items are checked as text only.
-- No browser spec was run.
+- The builder ran no browser spec. In review none of them loaded: this slice is the first whose `import.meta` a spec reaches, and Playwright's own TypeScript step has none. `playwright.config.js` now leaves `src/` to Node, and a unit test loads every spec. The browser run is in the pull request.
 - Whether launchd's error 5 is cured: its cause is unproven.
 - A rollback while the failed login item's own helper is still exiting: the on-demand start then either finds it or reports it could not start one.
 
