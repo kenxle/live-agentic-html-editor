@@ -421,3 +421,33 @@ test("a proofread question keeps proofread and its suggestions, and a plain ques
   assert.equal(Object.prototype.hasOwnProperty.call(byId[plain.id].reply, "proofread"), false);
   assert.equal(Object.prototype.hasOwnProperty.call(byId[plain.id].reply, "suggestions"), false);
 });
+
+test("answers waiting for a page survive a write that fails when the page is ready", () => {
+  const dir = freshDir();
+  const log = logModule.createEventLog({ dir });
+  stateDir.ensureReviewDir(dir, REVIEW);
+  let drawn = false;
+  const folder = replies.createReplyFolder({
+    dir,
+    log,
+    pageShows: () => {
+      if (!drawn) throw Object.assign(new Error("not drawn yet"), { pending: true, ready: Promise.resolve() });
+      return true;
+    }
+  });
+  postItem(log, readyItem({ id: "itm_one" }), protocol.EVENT.ITEM_CREATED);
+  postItem(log, readyItem({ id: "itm_two" }), protocol.EVENT.ITEM_CREATED);
+  writeReplyFile(dir, "replies-claude.jsonl", ["itm_one", "itm_two"].map((item) => replyLine({ item, rev: 1, status: "handled" })));
+  assert.ok(folder.fold(REVIEW).pending);
+  assert.deepEqual(folder.held(REVIEW), [{ item: "itm_one", rev: 1 }, { item: "itm_two", rev: 1 }]);
+
+  drawn = true;
+  const append = log.append;
+  log.append = () => { throw new Error("no space left on device"); };
+  assert.throws(() => folder.fold(REVIEW), /no space/);
+  log.append = append;
+
+  folder.fold(REVIEW);
+  assert.deepEqual(itemsNow(log).map((item) => item.state), [record.STATE.HANDLED, record.STATE.HANDLED]);
+  assert.deepEqual(folder.held(REVIEW), []);
+});
