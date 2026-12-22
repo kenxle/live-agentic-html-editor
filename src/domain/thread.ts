@@ -13,7 +13,7 @@ export interface NextTurn {
   readonly change?: string | null | undefined;
 }
 
-type Threaded = { readonly thread?: readonly ThreadRound[] | undefined } | null | undefined;
+type Threaded = { readonly thread?: readonly ThreadRound[] | null | undefined } | null | undefined;
 
 export function threadOf(item: Threaded): readonly ThreadRound[] {
   return listOf(item?.thread);

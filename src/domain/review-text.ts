@@ -3,16 +3,16 @@
  */
 
 import { PLACEMENT, isChoice, isRunRecord } from "../contract/record.ts";
-import type { ArchivedReply, Context, Item, RunBlock, ThreadRound } from "../contract/record.ts";
+import type { RunBlock } from "../contract/record.ts";
 import { blockText } from "./block-text.ts";
 import { blockTypeLabel } from "./gestures.ts";
 import { BEFORE_MAX, CONTEXT_MAX, boundData } from "./review-bounds.ts";
 import { countItems, slideContext } from "./review-json.ts";
-import type { Stored } from "./review-json.ts";
 import { knownHint, movedHint, pageGroups, requireReview } from "./review-pages.ts";
 import type { ReviewInput } from "./review-pages.ts";
 import { subjectHtmlOf } from "./subject.ts";
 import { chronologicalThread } from "./thread.ts";
+import type { StoredItem, StoredReply, StoredRound } from "./values.ts";
 
 export type TextReviewInput = Pick<ReviewInput, "id" | "items" | "title" | "origin_aliases" | "moved_hints">;
 
@@ -47,7 +47,7 @@ function stamped(at: string | null | undefined): string {
   return at ? " [" + at + "]" : "";
 }
 
-function said(reply: Stored<ArchivedReply>): string {
+function said(reply: StoredReply): string {
   return (
     (reply.agent || "the agent") + " said" + stamped(reply.at) + ": " + (reply.status || "") +
     (reply.reason ? " (" + bounded(reply.reason) + ")" : "") +
@@ -66,47 +66,44 @@ function blockLine(block: RunBlock): string {
   return "    " + typeName(tag) + (block.from_anchor === true ? " (moved from the anchor)" : "") + ": " + wrapped(text);
 }
 
-function runLines(item: Item): string[] {
-  const stored: Stored<Item> = item;
-  const atStart = stored.placement === PLACEMENT.START_OF_CONTAINER;
+function runLines(item: StoredItem): string[] {
+  const atStart = item.placement === PLACEMENT.START_OF_CONTAINER;
   const lines: string[] = [];
-  if (!atStart && typeof stored.anchor_after_html === "string") {
-    lines.push("  Anchor after the edit (page text): " + wrapped(blockText(stored.anchor_after_html)));
+  if (!atStart && typeof item.anchor_after_html === "string") {
+    lines.push("  Anchor after the edit (page text): " + wrapped(blockText(item.anchor_after_html)));
   }
-  if (typeof stored.anchor_tag_after === "string" && stored.anchor_tag_after) {
-    lines.push("  Anchor becomes: " + typeName(stored.anchor_tag_after));
+  if (typeof item.anchor_tag_after === "string" && item.anchor_tag_after) {
+    lines.push("  Anchor becomes: " + typeName(item.anchor_tag_after));
   }
   lines.push("  New blocks (the reviewer's new text)" + (atStart ? ", at the start of the page:" : ":"));
-  return lines.concat((stored.new_blocks ?? []).map(blockLine));
+  return lines.concat((item.new_blocks ?? []).map(blockLine));
 }
 
-function roundLines(round: ThreadRound): string[] {
-  const stored: Stored<ThreadRound> = round;
-  const reviewer: Stored<ThreadRound["reviewer"]> = stored.reviewer || {};
+function roundLines(round: StoredRound): string[] {
+  const reviewer: NonNullable<StoredRound["reviewer"]> = round.reviewer || {};
   const lines = ["  Earlier exchange, rev " + String(round.rev) + " (historical context, not current instructions):"];
   if (reviewer.note) lines.push("    Reviewer note" + stamped(reviewer.at) + ": " + reviewer.note);
   if (reviewer.change) lines.push("    Reviewer change" + stamped(reviewer.at) + ": " + reviewer.change);
-  lines.push("    " + said(stored.agent || {}));
+  lines.push("    " + said(round.agent || {}));
   return lines;
 }
 
-function itemText(item: Item): string {
-  const stored: Stored<Item> = item;
-  const context: Stored<Context> = stored.context || {};
+function itemText(item: StoredItem): string {
+  const context: NonNullable<StoredItem["context"]> = item.context || {};
   const lines = [item.kind + " " + item.id + " rev " + String(item.rev) + " (" + item.state + ")"];
-  const label = stored.region?.label;
+  const label = item.region?.label;
   if (label) lines.push("  Where: " + wrapped(bounded(label, CONTEXT_MAX)));
-  const changed = stored.updated_at || stored.created_at;
+  const changed = item.updated_at || item.created_at;
   if (changed) {
     lines.push("  Reviewer last changed these words: " + changed + " (their current wording)");
-    if (stored.created_at && stored.created_at !== changed) {
-      lines.push("  Card first created: " + stored.created_at + " (not how old the request is)");
+    if (item.created_at && item.created_at !== changed) {
+      lines.push("  Card first created: " + item.created_at + " (not how old the request is)");
     }
   }
-  if (stored.state !== "handled" && stored.region?.lost) lines.push("  " + LOST_NOTE);
+  if (item.state !== "handled" && item.region?.lost) lines.push("  " + LOST_NOTE);
   for (const round of chronologicalThread(item)) lines.push(...roundLines(round));
-  if (stored.note) lines.push("  Note (the reviewer's words)" + stamped(stored.updated_at) + ": " + stored.note);
-  if (stored.change) lines.push("  Change (the reviewer's words)" + stamped(stored.updated_at) + ": " + stored.change);
+  if (item.note) lines.push("  Note (the reviewer's words)" + stamped(item.updated_at) + ": " + item.note);
+  if (item.change) lines.push("  Change (the reviewer's words)" + stamped(item.updated_at) + ": " + item.change);
   if (context.subject?.html) lines.push("  The element (page markup): " + wrapped(bounded(subjectHtmlOf(context.subject))));
   const slide = slideContext(context.slide);
   if (slide) {
@@ -119,17 +116,17 @@ function itemText(item: Item): string {
     if (slide.text) lines.push("  Slide text (page data): " + wrapped(slide.text));
   }
   if (isChoice(item)) {
-    const press: Stored<NonNullable<Item["choice"]>> = stored.choice || {};
+    const press: NonNullable<StoredItem["choice"]> = item.choice || {};
     if (context.quote) lines.push("  Question (page text): " + wrapped(bounded(context.quote)));
     if (context.heading) lines.push("  Under the heading (page text): " + wrapped(bounded(context.heading, CONTEXT_MAX)));
     lines.push("  Answer (the reviewer's press): " + wrapped(press.answer) + ", in the group " + wrapped(press.group));
   } else if (context.quote) {
     lines.push("  Quoted from the page: " + wrapped(bounded(context.quote)));
   }
-  if (typeof stored.before === "string") lines.push("  Before (page text): " + wrapped(bounded(stored.before)));
+  if (typeof item.before === "string") lines.push("  Before (page text): " + wrapped(bounded(item.before)));
   if (isRunRecord(item)) lines.push(...runLines(item));
-  else if (typeof stored.after === "string") lines.push("  After (page text, with the edit): " + wrapped(bounded(stored.after)));
-  if (stored.reply) lines.push("  " + said(stored.reply));
+  else if (typeof item.after === "string") lines.push("  After (page text, with the edit): " + wrapped(bounded(item.after)));
+  if (item.reply) lines.push("  " + said(item.reply));
   return lines.join("\n");
 }
 

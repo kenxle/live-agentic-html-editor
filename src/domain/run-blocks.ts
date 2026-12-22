@@ -280,7 +280,7 @@ export function blockWords(html: string | null | undefined): BlockWords {
   return words;
 }
 
-export function runWords(blocks: readonly RunWordsBlock[] | undefined): number {
+export function runWords(blocks: readonly RunWordsBlock[] | null | undefined): number {
   let total = 0;
   for (const block of blocks ?? []) {
     if (block.from_anchor === true) continue;
