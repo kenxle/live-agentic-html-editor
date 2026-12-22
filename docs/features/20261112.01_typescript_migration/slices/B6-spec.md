@@ -90,7 +90,7 @@ All under `src/browser/review-layer/rail/`. Every one is planned under the 400-l
   | --- | --- | --- |
   | the server refused the item | Not sent | `refused` |
   | handled, closed by the reviewer | Done, with `data-lahe-closed-by` | `handled` |
-  | ready, and the current reply is a question that is not a tool round | Question | `ready` |
+  | ready and not held, and the current reply is a question that is not a tool round | Question | `ready` |
   | draft | Draft | `draft` |
   | ready | Open | `ready` |
   | ready, Hold is on, and one of the item's events is still queued | Held | `held` |
@@ -177,7 +177,7 @@ Section 5 holds every sentence, what triggers it and what it says instead.
 ### Problems at the foot of the rail (`failure-list.ts`, `chip-rows.ts`)
 
 - **R60. One chip per code.** Raising a code again counts up, unless the failure is a standing one: then its detail is updated, and nothing at all happens when the detail is the same.
-- **R61. Dismissed stays dismissed,** across reloads, until storage is cleared. `clear(code)` removes a chip because its condition ended and does not mark it dismissed; clearing a code with no chip writes nothing. With no code, every chip goes.
+- **R61. Dismissed stays dismissed,** across reloads, until storage is cleared: raising the code again gives null and draws nothing. `clear(code)` removes a chip because its condition ended and does not mark it dismissed; clearing a code with no chip writes nothing. With no code, every chip goes.
 - **R62. After a reload** only chips that are not standing come back. After a remount inside one page the standing ones stay too.
 - **R63. A full storage** never stops a chip from being drawn.
 - **R64. What a chip offers** comes from `failures.ts`: its own action, a copy button, or neither. While an action runs its button says "Working…" and cannot be pressed.
@@ -294,7 +294,7 @@ Found by a script over `src/`, `test/` and `scripts/` with comments left out, th
 | `zoom.js` | nothing of the rail. `index.js` hands it `railOpen` | its token copy goes (section 10) |
 | `conflict-toast.ts` | `showToast`, `dismissToast`, `collapse`, `selectTab`, `paneForItem`, `revealCard`, `setCardCollapsed`, `cardNode` | one import |
 | `choices.ts`, `export.ts` | `failures.add`, `failures.clear` | none |
-| 107 browser specs, 19 unit suites, three fixture boots | the members above and the self-reports | section 8 |
+| the browser specs (107 name the rail), 19 unit suites, three fixture boots | the members above and the self-reports | section 8 |
 
 ### Arguments that surprised
 
@@ -304,7 +304,7 @@ Found by a script over `src/`, `test/` and `scripts/` with comments left out, th
 - `setAgentMessage` gets `files` straight from a reply. Entries can be anything; only non-empty text is shown.
 - The rail's store is the whole review's, so `heldCount` includes items of other pages of a folder review. That is right: they are held too.
 - `showRefusal` can come before `mount`.
-- `getCard(id)` is read for `pane` and, in tests, `item` and `state`. Nothing else of the old card object has a reader.
+- `getCard(id)` is read by the tabs only for `pane`. Specs and unit suites also read `state`, `badges`, `agentMessage` and `notice`. `CardFacts` holds those and the record, and nothing else of the old card object.
 
 ### What B7 to B11 may rely on
 
@@ -645,10 +645,17 @@ export interface CardHandle {
   readonly body: HTMLElement | null;
   holdsFocus(): boolean;
 }
+export interface CardMessage extends StoredReply {
+  readonly agent: string;
+  readonly loud: boolean;
+}
 export interface CardFacts {
   readonly item: Item;
   readonly state: ItemState | "held";
   readonly pane: TabName;
+  readonly badges: readonly Failure[];
+  readonly agentMessage: CardMessage | null;
+  readonly notice: string | null;
 }
 export interface ToastSpec {
   readonly key?: string;
