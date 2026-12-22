@@ -1097,25 +1097,30 @@
    * @param {boolean} held whether Hold is on for this review
    * @param {string} [label] the button's own word when not held ("Send" by default)
    */
+  // Every write below is skipped when the button already says it. The rail
+  // repaints every Send button each time any card changes, and typing in an
+  // edit changes a card per keystroke: rewriting identical attributes and text
+  // on every button was a DOM mutation per button per key, which made typing
+  // lag seconds behind on a review with seventy cards.
+  function setIfChanged(button, name, value) {
+    if (button.getAttribute(name) !== value) button.setAttribute(name, value);
+  }
+
   function paintSendButton(button, held, label) {
     if (!button) return;
-    if (label) button.setAttribute("data-lahe-label", label);
+    if (label) setIfChanged(button, "data-lahe-label", label);
     var own = button.getAttribute("data-lahe-label") || SEND_WORDS.LABEL;
-    button.setAttribute(SEND_ATTR, "");
+    setIfChanged(button, SEND_ATTR, "");
     // The tip is drawn by SEND_TIP_CSS at once, so no native title: it would
     // show late and say it twice.
-    button.title = "";
-    if (held) {
-      button.setAttribute("data-lahe-held", "true");
-      button.setAttribute("data-lahe-tip", SEND_WORDS.HELD_TIP);
-      button.setAttribute("aria-description", SEND_WORDS.HELD_TIP);
-      button.textContent = SEND_WORDS.HELD_LABEL;
-    } else {
-      button.removeAttribute("data-lahe-held");
-      button.setAttribute("data-lahe-tip", sendTip);
-      button.setAttribute("aria-description", sendTip);
-      button.textContent = own;
-    }
+    if (button.title !== "") button.title = "";
+    var tip = held ? SEND_WORDS.HELD_TIP : sendTip;
+    var text = held ? SEND_WORDS.HELD_LABEL : own;
+    if (held) setIfChanged(button, "data-lahe-held", "true");
+    else if (button.getAttribute("data-lahe-held") !== null) button.removeAttribute("data-lahe-held");
+    setIfChanged(button, "data-lahe-tip", tip);
+    setIfChanged(button, "aria-description", tip);
+    if (button.textContent !== text) button.textContent = text;
   }
 
   /** Repaint every send button under a root (a shadow root or a document). */

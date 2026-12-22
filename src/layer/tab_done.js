@@ -1095,7 +1095,14 @@
       return typeof rail.isCollapsed === "function" ? rail.isCollapsed() !== true : true;
     }
 
+    // A refresh touches every card it holds, so the rail's own repaints (tab
+    // counts, every Send button) wait for its end and run once
+    // (overlay.batchCards; docs/ongoing/PERFORMANCE.md).
     function refresh() {
+      return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
+    }
+
+    function refreshNow() {
       if (!mounted) return api;
       forgetGoneItems();
       // The unseen count is RECORD truth, not DOM truth. A headless rail (no

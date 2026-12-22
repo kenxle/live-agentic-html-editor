@@ -19,6 +19,9 @@ The README is the short version. Everything longer lives here.
 ## For people working on the tool
 
 - [BULLETIN.md](BULLETIN.md): the task board. Append-only, newest first.
+- [ongoing/PERFORMANCE.md](ongoing/PERFORMANCE.md): responsiveness, the hard
+  rule. The size to build for, the hot paths, the rules, the large-review test
+  and what is still over budget.
 - [ongoing/VERIFICATION_SKILL.md](ongoing/VERIFICATION_SKILL.md): the
   verification skill (`skills/verify-lahe`), which drives a throwaway review as
   reviewer and agent and keeps proof, its cloud run and the weekly map check.

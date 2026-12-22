@@ -542,15 +542,35 @@
    * not one: its target is the svg's parent, and the element a comment is
    * bound to may be the one that went.
    */
-  function isInertMutation(rec) {
-    return !!rec && !!rec.target && insideSkippedTag(rec.target);
+  function isInertMutation(rec, ctx) {
+    if (!rec || !rec.target) return false;
+    return insideSkippedTag(rec.target) || insideReviewerEdit(rec.target, ctx);
+  }
+
+  /**
+   * Is this node inside the block the reviewer is editing right now?
+   *
+   * Their typing changes the page on every key, and a pass per key re-resolved
+   * every open record against the whole page: on a page of about 10,000
+   * elements that was a long task per keystroke (docs/ongoing/PERFORMANCE.md).
+   * Replay never writes into a protected block anyway (isProtectedNow), so a
+   * change there waits for the quiet pass, like a chart redraw. The record
+   * that adds or removes the block itself is not held: its target is the
+   * block's parent.
+   */
+  function insideReviewerEdit(node, ctx) {
+    var protect = ctx && ctx.protect;
+    if (!protect || typeof protect.isProtected !== "function") return false;
+    var el = node.nodeType === 1 ? node : node.parentNode;
+    if (!el || el.nodeType !== 1) return false;
+    return protect.isProtected(el) === true;
   }
 
   /** Every record inert. An empty or missing batch is not, which keeps the old behaviour: a pass. */
-  function isInertBatch(records) {
+  function isInertBatch(records, ctx) {
     if (!records || !records.length) return false;
     for (var i = 0; i < records.length; i += 1) {
-      if (!isInertMutation(records[i])) return false;
+      if (!isInertMutation(records[i], ctx)) return false;
     }
     return true;
   }
@@ -559,7 +579,7 @@
    * The gate, with its clock and its scheduler handed in so a test can drive
    * it on a fake clock. Replay keeps one, below.
    *
-   * @param {Object} options {schedule, setTimeout, clearTimeout, now, quietMs, maxWaitMs}
+   * @param {Object} options {schedule, setTimeout, clearTimeout, now, quietMs, maxWaitMs, isInertBatch}
    *   `schedule` runs when a batch is not inert, and when a held pass is due
    * @returns {Object} {note(records), cancel(), pending()}
    */
@@ -594,8 +614,10 @@
       run();
     }
 
+    var inert = o.isInertBatch || isInertBatch;
+
     function note(records) {
-      if (!isInertBatch(records)) return run();
+      if (!inert(records)) return run();
       var at = now();
       if (timer === null) since = at;
       else clearT(timer);
@@ -618,6 +640,9 @@
   var mutationGate = createMutationGate({
     schedule: function () {
       return schedule(REASON.MUTATION);
+    },
+    isInertBatch: function (records) {
+      return isInertBatch(records, { protect: context.protect || protectModule });
     }
   });
 
@@ -643,6 +668,12 @@
    * @param {Object} [override] a context for this pass only. See `context`
    * @returns {Object} a summary of what the pass did
    */
+  function sharedTextMemo(ctx, run) {
+    var engine = ctx.anchor;
+    if (!engine || typeof engine.withSharedTextMemo !== "function") return run(function () {});
+    return engine.withSharedTextMemo(ctx.root, run);
+  }
+
   function runPass(reason, override) {
     counters.passes += 1;
     // This pass reads the page as it is now, after any change the gate was
@@ -673,14 +704,19 @@
       }
       if (step === "apply_records") {
         var items = itemsIn(ctx);
-        for (var j = 0; j < items.length; j += 1) {
-          var outcome = applyRecord(items[j], ctx);
-          summary.results.push(outcome);
-          if (outcome.wrote) summary.wrote += 1;
-          else summary.skipped += 1;
-          if (outcome.branch === BRANCH.CONTENT_CHANGED) summary.conflicts += 1;
-          if (outcome.lost) summary.lost += 1;
-        }
+        // One reading of the page's text shared by every record in the pass,
+        // dropped whenever a record changes the page. See anchor.withSharedTextMemo.
+        sharedTextMemo(ctx, function (pageMayHaveChanged) {
+          for (var j = 0; j < items.length; j += 1) {
+            var outcome = applyRecord(items[j], ctx);
+            pageMayHaveChanged();
+            summary.results.push(outcome);
+            if (outcome.wrote) summary.wrote += 1;
+            else summary.skipped += 1;
+            if (outcome.branch === BRANCH.CONTENT_CHANGED) summary.conflicts += 1;
+            if (outcome.lost) summary.lost += 1;
+          }
+        });
         summary.steps.push({ step: step, ran: true, records: items.length });
         continue;
       }

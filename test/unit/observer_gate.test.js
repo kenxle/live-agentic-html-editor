@@ -99,6 +99,38 @@ test("a change on a detached node is held only when the walk up passes through a
   assert.equal(replay.isInertMutation(childList(detachedSvg)), true, "the detached svg itself: held");
 });
 
+// The reviewer typing in an open edit changes the page on every key. A pass per
+// key re-resolved every open record against the whole page, so on a page of
+// about 10,000 elements typing lagged (docs/ongoing/PERFORMANCE.md). Their own
+// block is protected while they type, so replay never writes into it, and a
+// change inside it waits for the quiet pass like a chart redraw does.
+test("a change inside the block the reviewer is editing is held; one beside it is not", () => {
+  const n = page();
+  const beside = element("P", n.main);
+  const edited = n.p;
+  const inline = element("EM", edited);
+  const ctx = {
+    protect: {
+      isProtected: (el) => el === edited || el === inline
+    }
+  };
+  assert.equal(replay.isInertMutation(characterData(text(edited)), ctx), true, "a keystroke in the edited block");
+  assert.equal(replay.isInertMutation(characterData(text(inline)), ctx), true, "a keystroke inside its inline markup");
+  assert.equal(replay.isInertMutation(childList(edited), ctx), true, "a node added inside it");
+  assert.equal(replay.isInertMutation(characterData(text(beside)), ctx), false, "a change in another paragraph");
+  assert.equal(
+    replay.isInertMutation(childList(n.main), ctx),
+    false,
+    "the edited block itself added or removed: its parent is the target"
+  );
+  assert.equal(replay.isInertMutation(characterData(text(edited))), false, "no protection known: not held");
+  assert.equal(
+    replay.isInertMutation(characterData(text(edited)), { protect: { isProtected: () => false } }),
+    false,
+    "nothing being edited: not held"
+  );
+});
+
 test("a batch is inert only when every record in it is", () => {
   const n = page();
   assert.equal(replay.isInertBatch([childList(n.g), characterData(text(n.path))]), true);

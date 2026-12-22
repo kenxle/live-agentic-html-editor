@@ -4,7 +4,16 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 # Progress: TypeScript migration
 
-Wave 0 is done and merged: the Node 24.12 floor (PR #104), the TypeScript toolchain and strict gate (PR #105), and the esbuild bundles (PR #106). Checkpoint 0 passed. All five Wave 1 specs are written. C1 (the constant modules) is merged (PR #107). C2 (the normalizer) and C4 (the protocol) are building in parallel; C3 (the record) follows both, then C5.
+**Paused by Ken on 2026-11-12 at 17:03**, to spend tokens on another build. Nothing is running. 6 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and C1, C2 and C4 of Wave 1. Checkpoint 0 passed.
+
+**To resume:**
+
+1. **C3 (the record) is half built** on branch `ts/c3-record` (pushed), in worktree `.claude/worktrees/ts-c3-record`.
+   - Its red tests are committed, and so are the record modules that make them pass.
+   - The last commit is a WIP: the switch of old callers to the new modules, unfinished, with the gate not run.
+   - Start a builder from `slices/C3-spec.md` and the builder template. It finishes the caller switch, reads the size principles (see the plan's "How each slice is built", Principles), and does a refactor pass.
+2. **Then C5**, from `slices/C5-spec.md`, then checkpoint 1.
+3. **Specs already written for Wave 2:** SV1 (`slices/SV1-spec.md`, which includes the `lahe install` launchd fix) and B1 (`slices/B1-spec.md`).
 
 ## Attention needed
 
@@ -28,8 +37,9 @@ None. Ken's login item runs the server on Node 24.22.3, and the menu bar icon is
 | S0c Bundling, with checkpoint 0 fix round | Opus builders | merged | PR #106; gate:all alone 2831 passed, 2 known-kind flakes passing alone; CI pass on Linux | none |
 | Specs C1 to C5 | Opus spec writers | written and committed | `slices/C1-spec.md` to `C5-spec.md`, each with orchestrator decisions | none |
 | C1 Constants | Sonnet builder | merged | PR #107; gate:unit 3408 tests, 0 failed; 19 browser specs 211 passed; comment lines 706 to 15; 83 old cases carried, 1 dropped | none |
-| C2 Normalizer | Sonnet builder | building | worktree `ts-c2-normalize` | review and merge |
-| C4 Protocol | Sonnet builder | building | worktree `ts-c4-protocol` | review and merge |
+| C2 Normalizer | Sonnet builder | merged | PR #108; gate:unit 3486 tests, 0 failed; 27 browser specs 332 passed; 103 old cases carried, 10 dropped; fuzz and 81-mutation runs | none |
+| C4 Protocol | Sonnet builder | merged | PR #109; gate:unit 3595 tests, 0 failed, with C1 and C2; 16 browser specs 78 passed; 94,481-input old-against-new run | none |
+| C3 Record | Sonnet builder | paused | branch `ts/c3-record`: red tests and record modules committed; the caller switch is a WIP commit, gate not run | resume the build |
 
 ## Decisions and events
 
@@ -55,3 +65,8 @@ None. Ken's login item runs the server on Node 24.22.3, and the menu bar icon is
 - **2026-11-12 15:20.** Checkpoint 0 passed: `gate:all` alone gave 2831 passed and 2 failed. Both failures are flakes that pass alone 3 of 3 and are on the board: the known Firefox Library hang, and a new WebKit toast timing case. Chromium was fully clean. S0c merged as PR #106 after CI passed on Linux, which also proves the bundle builds the same bytes there. C1 build started.
 - **2026-11-12 15:28.** Ken's second `lahe install` installed the server's login item on Node 24.22.3. The menu bar item failed with the same launchd error 5; a plain reload succeeded right after, though launchd said nothing was loaded. The board row now records that the cause is not proven.
 - **2026-11-12 15:51.** C1 merged as PR #107. C2 and C4 builds started in parallel.
+- **2026-11-12 16:28.** C2 merged as PR #108. Departures agents and reviewers will notice: links with a query string stop reaching agents as `&amp;amp;` (D8), and words stop running together in blocks taken from wrapped source (D9).
+- **2026-11-12 16:34.** C4 merged as PR #109. Departures agents will notice: a reply whose required reason is not a string becomes a malformed-line chip (D6), and the chip names a missing field once (D7). C3 build started.
+- **2026-11-12 17:04.** Ken: a refactor done well should be smaller, through the principles, not a separate goal. Builder contracts had not named the principles about size (Laziness Protocol, Subtract Before You Add, Minimize Reader Load, Migrate Callers Then Delete Legacy APIs), and code lines in C1, C2 and C4 grew about 6 percent (4,283 to 4,549, comments excluded; total lines fell 29 percent because comments moved to docs). Every spec and builder contract now names them, and the C3 builder was told mid-build.
+- **2026-11-12 17:03.** Ken paused the build to spend tokens on another one. The C3 builder was stopped; its work is saved on `ts/c3-record` with the unfinished caller switch as a labelled WIP commit.
+- **2026-12-01 15:30.** Ken: responsiveness is a hard rule (CLAUDE.md, docs/ongoing/PERFORMANCE.md). Typing in an edit lagged seconds behind on a review with 67 cards, from a refresh of every card per keystroke that had grown in the JavaScript. Every spec and builder contract from B2 on names PERFORMANCE.md, and slices that rebuild a hot path keep `test/browser/large_review.spec.js` as a fixed pin (plan, Responsiveness). B1 is already specced; its builder contract adds the leaf.

@@ -458,6 +458,10 @@
       addStyle();
       if (editing && typeof editing.onChange === "function") {
         unsubscribe = editing.onChange(function (item, event) {
+          // A keystroke changes one record, so only its row is repainted. A
+          // full refresh repaints every hand-edit card, and with many edits on
+          // the page that made typing lag (test/browser/typing_cost.spec.js).
+          if (event === "typed" && refreshOne(item)) return;
           refresh();
           if (event === "committed" && item) washCommitted(item);
         });
@@ -482,7 +486,14 @@
     // The list, in place
     // -------------------------------------------------------------------------
 
+    // A refresh touches every card it holds, so the rail's own repaints (tab
+    // counts, every Send button) wait for its end and run once
+    // (overlay.batchCards; docs/ongoing/PERFORMANCE.md).
     function refresh() {
+      return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
+    }
+
+    function refreshNow() {
       if (!mounted || !doc || !host) return api;
       var items = handEdits();
       var seen = Object.create(null);
@@ -510,6 +521,21 @@
         if (!seen[id]) dropRow(id);
       });
       return api;
+    }
+
+    /**
+     * Repaint one row that is already drawn. Answers false when the row is not
+     * there yet (the first keystroke makes the record), so the caller falls
+     * back to the full refresh, which draws it.
+     */
+    function refreshOne(item) {
+      if (!mounted || !doc || !host || !item || !isHandEdit(item)) return false;
+      var id = item[record.FIELD.ID];
+      var row = rows[id];
+      if (!row || row.parentNode === null) return false;
+      rail.upsertCard(item);
+      updateRow(row, item);
+      return true;
     }
 
     function buildRow(item) {

@@ -57,6 +57,8 @@ Each gate is a chain of the layers below it.
 | Browser, Chromium | `npm run test:browser` | The Playwright suite in `test/browser/`, Chromium only. |
 | Browser, three engines | `npm run test:browser:all` | The same suite on Chromium, Firefox and WebKit. |
 
+Responsiveness has its own spec, `test/browser/large_review.spec.js`: a page of about 10,000 elements with 362 records, counting the work per keystroke and per commit and the long tasks in each. It is the hard rule in [PERFORMANCE.md](PERFORMANCE.md); a change to a hot path adds or keeps a case in it. The long-task checks run in Chromium only (Firefox and WebKit have no `longtask` entry, so they read none); the counts run in every engine.
+
 Other commands you may need:
 
 - `npm run build:layer` rebuilds both files in `dist/`. Do not commit them as a builder; the orchestrator does that. Put them back with `git checkout -- dist/`.

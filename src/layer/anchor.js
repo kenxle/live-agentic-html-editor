@@ -424,6 +424,48 @@
     }
   }
 
+  /**
+   * One text memo shared by several resolves against the same page: a replay
+   * pass over every open record, or a repaint of every open highlight.
+   *
+   * Each resolve reads the text of every element on the page. With 40 open
+   * records on a page of 10,000 elements, reading it afresh per record froze
+   * the page for about 1.4 seconds (docs/ongoing/PERFORMANCE.md). The text only
+   * changes when the page does, so the memo is dropped the moment it might
+   * have: `run` gets a check to call after each resolve, and the check asks a
+   * MutationObserver synchronously (takeRecords) whether any text, any node or
+   * any stamp under `root` changed. With no observer to ask, the check always drops the memo, which
+   * is the old cost and the old behaviour.
+   *
+   * @param {Node} root the document or element the resolves search
+   * @param {function(function())} run called with the check
+   */
+  function withSharedTextMemo(root, run) {
+    var top = root && root.nodeType === 9 ? root.documentElement : root;
+    var view = top && top.ownerDocument ? top.ownerDocument.defaultView : null;
+    var watch = null;
+    if (view && typeof view.MutationObserver === "function") {
+      watch = new view.MutationObserver(function () {});
+      // The stamp attribute too: the stamp index is part of the same reading.
+      watch.observe(top, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: [markers.STAMP_ATTR]
+      });
+    }
+    try {
+      return withTextMemo(function () {
+        return run(function () {
+          if (!watch || watch.takeRecords().length) textMemo = typeof WeakMap === "function" ? new WeakMap() : null;
+        });
+      });
+    } finally {
+      if (watch) watch.disconnect();
+    }
+  }
+
   function textOf(node) {
     if (!node) return "";
     if (textMemo && textMemo.has(node)) return textMemo.get(node);
@@ -1173,6 +1215,11 @@
    * learns it is not the innermost one.
    */
   function findMatches(node, probe, out) {
+    // An element's text holds every descendant's text, so a subtree whose text
+    // does not contain the probe has no match anywhere in it. Skipping it is
+    // what keeps a resolve from reading every element on a large page; inside
+    // a shared memo the check is one lookup (docs/ongoing/PERFORMANCE.md).
+    if (isElement(node) && !matchKind(textOf(node), probe)) return false;
     var matchedBelow = false;
     var kids = elementChildren(node);
     for (var i = 0; i < kids.length; i += 1) {
@@ -1181,11 +1228,8 @@
     }
     if (matchedBelow) return true;
     if (!isElement(node)) return false;
-    if (matchKind(textOf(node), probe)) {
-      out.push(node);
-      return true;
-    }
-    return false;
+    out.push(node);
+    return true;
   }
 
   /**
@@ -1292,13 +1336,36 @@
    * straight in <body> has <body> as its region, so the stamp is on the scope.
    */
   function findByStamp(scope, stamp) {
-    var out = [];
-    if (!stamp) return out;
-    if (isElement(scope) && attrOf(scope, markers.STAMP_ATTR) === stamp) out.push(scope);
-    eachElement(scope, function (node) {
-      if (attrOf(node, markers.STAMP_ATTR) === stamp) out.push(node);
-    });
-    return out;
+    if (!stamp) return [];
+    var index = stampIndexFor(scope);
+    return Object.prototype.hasOwnProperty.call(index, stamp) ? index[stamp].slice() : [];
+  }
+
+  // Every stamped element under a scope, by stamp, in document order. Built
+  // once per reading of the page while a shared text memo is live, so a pass
+  // over forty records walks the page for stamps once, not forty times; with
+  // no memo it is built per call, which is the old cost.
+  var stampMemoOwner = null;
+  var stampMemo = null;
+
+  function stampIndexFor(scope) {
+    if (textMemo && typeof WeakMap === "function") {
+      if (stampMemoOwner !== textMemo) {
+        stampMemoOwner = textMemo;
+        stampMemo = new WeakMap();
+      }
+      if (stampMemo.has(scope)) return stampMemo.get(scope);
+    }
+    var index = Object.create(null);
+    var add = function (node) {
+      var value = attrOf(node, markers.STAMP_ATTR);
+      if (!value) return;
+      (index[value] || (index[value] = [])).push(node);
+    };
+    if (isElement(scope)) add(scope);
+    eachElement(scope, add);
+    if (textMemo && stampMemoOwner === textMemo) stampMemo.set(scope, index);
+    return index;
   }
 
   // THE TWO WAYS A STAMP CAN LIE, in words the reviewer can read on the card.
@@ -2169,6 +2236,7 @@
     // The text memo alone, as mint uses it. Exported so a test can time and
     // compare the walk with its text reads cached and nothing else.
     withTextMemo: withTextMemo,
+    withSharedTextMemo: withSharedTextMemo,
     // Read by src/layer/pointing.js, which asks the same questions of a node
     // that this file does and must not grow its own second answer to any of
     // them. Exported as readers, never as decisions: nothing here returns a

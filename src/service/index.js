@@ -1142,6 +1142,11 @@ async function serve(options) {
     log.helperLog("could not check for leftover page servers: " + err.message);
   });
 
+  // The menu bar's summary looks at every review once, a slice at a time
+  // between other work (summary.js, budgetMs), so the app's first poll after
+  // a restart does not hold the helper for every review in one go.
+  summary.warm().catch(function (err) { log.helperLog("summary: could not look at the reviews ahead of the menu bar: " + err.message); });
+
   // The sweep of the Library's own idle sessions (architecture, Helper
   // lifetime). One run at a time: a slow close must not overlap the next tick.
   // unref'd, so it never holds a process open on its own.
@@ -1278,6 +1283,7 @@ async function serve(options) {
       if (closing) return closing;
       if (!opts.schedule) clearInterval(sweepTimer);
       selfStop.stop();
+      summary.stop();
       pageRoutesModule.deactivate(dir);
       closing = Promise.all([closeListeners(), addresses ? addresses.close() : null]).then(function () {});
       return closing;

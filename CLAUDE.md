@@ -23,6 +23,30 @@ When a decision is about how the project runs rather than what a feature does (p
 2. **Dogfooding.** Ken using the tool on his real work is the most valuable test there is. Prefer whatever gets a change in front of him sooner.
 3. **Security.** It still matters, and a real hole still blocks. But a review finding that slows his everyday use (for example, refusing links he clicks all the time) is a trade-off for him to decide, not a default.
 
+None of these trades away **responsiveness**. A change that makes the page freeze or lag does not merge, however fast it got there; see the next section.
+
+## Responsiveness (hard rule)
+
+The review layer never freezes the page. Ken uses it all day, on documents with
+thousands of elements, and a long-running review collects hundreds of comments.
+Build and judge every change at that size: 10,000 elements and several hundred
+records on one page, not the six cards on a test fixture.
+
+- No task of 50 ms or more from a keystroke, a click, a hover, a page change, a
+  poll tick or a rail refresh.
+- Work on a hot path is proportional to what changed, never to the size of the
+  review or the page. A keystroke repaints one card; it never refreshes a whole
+  tab or reads the whole page.
+- A change to a hot path adds or keeps a case in
+  `test/browser/large_review.spec.js`, which counts the work per keystroke on a
+  page of that size.
+
+[docs/ongoing/PERFORMANCE.md](docs/ongoing/PERFORMANCE.md) has the hot paths,
+the rules, the measurements and the open items. On 2026-12-01 typing in an edit
+lagged seconds behind on Ken's syllabus review: every keystroke repainted every
+card, and every card repaint rewrote every Send button. Each piece was added by
+a different change, and none of them broke a rule, because no rule existed.
+
 ## Zero runtime dependencies (hard rule)
 
 The tool must run from a `git clone` with no install step: no npm install,
@@ -237,6 +261,10 @@ slow that day was how the loop ran around them, so:
 - **Reviewer count follows the process.** A whetstone-size change gets one
   reviewer. Feature-forge gets the set its phases define. Security joins when
   the diff touches auth, serving, paths, or tokens.
+- **Every review asks about cost.** Does this change add work to a hot path
+  (a keystroke, a page change, a poll, a hover, a rail refresh), and does that
+  work grow with the number of records or elements? A yes needs a case in
+  `test/browser/large_review.spec.js` (docs/ongoing/PERFORMANCE.md).
 - **A builder's brief points at the docs; it does not restate the code.**
   `docs/ongoing/` (how a subsystem works now), `docs/diagrams/` (the shape of
   the system), `docs/CONTRACTS.md`, `docs/CLI.md`, and `skills/lahe/SKILL.md` are what a

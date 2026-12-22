@@ -564,6 +564,12 @@
         refreshCount();
         return;
       }
+      if (event === "typed") {
+        // The whole-page note box's own draft is not drawn as a row, so a
+        // keystroke in it has nothing to repaint here.
+        if (noteHandle && item && item[record.FIELD.ID] === noteHandle.id && record.isDraft(item)) return;
+        if (refreshOne(item)) return;
+      }
       if (noteHandle && item[record.FIELD.ID] === noteHandle.id && event === "ready") {
         // The reviewer finished the untethered note, so the foot gets a fresh
         // empty one and the finished note joins the list.
@@ -574,38 +580,25 @@
 
     // In place, always. New items get a row at the top (newest visible without
     // scrolling); existing rows are updated where they are.
+    // A refresh touches every card it holds, so the rail's own repaints (tab
+    // counts, every Send button) wait for its end and run once
+    // (overlay.batchCards; docs/ongoing/PERFORMANCE.md).
     function refresh() {
+      return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
+    }
+
+    function refreshNow() {
       if (!mounted && !listEl) return handle();
       if (!listEl && !hosted) return handle();
       // Every paint, not only the mount that built the foot: the sheet lives in
       // the rail's root, and a remount throws that root away.
       ensureHostedStyle(footEl);
-      var items = comments.outstanding().filter(function (item) {
-        // This file draws comment and note rows only. Hand-edit cards share the
-        // Active pane, but their rows are tab_edits.js's; rendering a comment
-        // row into an edit's card was the cross-task defect 3D flagged at the
-        // stitch.
-        var kind = item[record.FIELD.KIND];
-        // A choice press draws here too (choice buttons): the question, the
-        // fixed answer, and the same box for more words.
-        if (kind !== record.KIND.COMMENT && kind !== record.KIND.NOTE && kind !== record.KIND.CHOICE) return false;
-        return !noteHandle || item[record.FIELD.ID] !== noteHandle.id || !record.isDraft(item);
-      });
+      var items = comments.outstanding().filter(drawnHere);
       var seen = Object.create(null);
 
       items.forEach(function (item) {
-        var id = item[record.FIELD.ID];
-        seen[id] = true;
-        rail.upsertCard(item);
-        rail.setCardState(id, item[record.FIELD.STATE]);
-        if (!rows[id]) {
-          rows[id] = buildRow(item);
-          // Inside the rail's own card, so the card really holds what the
-          // reviewer is looking at and holdsFocus(id) can be true for it.
-          if (hosted) rail.attachCardNode(id, rows[id]);
-          else listEl.insertBefore(rows[id], listEl.firstChild);
-        }
-        updateRow(rows[id], item);
+        seen[item[record.FIELD.ID]] = true;
+        paintRow(item);
       });
 
       Object.keys(rows).forEach(function (id) {
@@ -618,6 +611,46 @@
       }
       refreshCount();
       return handle();
+    }
+
+    // This file draws comment and note rows only. Hand-edit cards share the
+    // Active pane, but their rows are tab_edits.js's; rendering a comment row
+    // into an edit's card was the cross-task defect 3D flagged at the stitch.
+    // A choice press draws here too (choice buttons): the question, the fixed
+    // answer, and the same box for more words.
+    function drawnHere(item) {
+      var kind = item[record.FIELD.KIND];
+      if (kind !== record.KIND.COMMENT && kind !== record.KIND.NOTE && kind !== record.KIND.CHOICE) return false;
+      return !noteHandle || item[record.FIELD.ID] !== noteHandle.id || !record.isDraft(item);
+    }
+
+    function paintRow(item) {
+      var id = item[record.FIELD.ID];
+      rail.upsertCard(item);
+      rail.setCardState(id, item[record.FIELD.STATE]);
+      if (!rows[id]) {
+        rows[id] = buildRow(item);
+        // Inside the rail's own card, so the card really holds what the
+        // reviewer is looking at and holdsFocus(id) can be true for it.
+        if (hosted) rail.attachCardNode(id, rows[id]);
+        else listEl.insertBefore(rows[id], listEl.firstChild);
+      }
+      updateRow(rows[id], item);
+    }
+
+    /**
+     * A keystroke changes one record, so only its row is repainted. The full
+     * refresh repaints every open comment's card, and with dozens open that
+     * was a long task per key (docs/ongoing/PERFORMANCE.md). Answers false
+     * when the row is not drawn yet, or the record no longer belongs here, so
+     * the caller falls back to the full refresh.
+     */
+    function refreshOne(item) {
+      if (!mounted || !item || !rows[item[record.FIELD.ID]]) return false;
+      // The same rule as comments.outstanding(): anything not yet handled.
+      if (!drawnHere(item) || item[record.FIELD.STATE] === record.STATE.HANDLED) return false;
+      paintRow(item);
+      return true;
     }
 
     function refreshCount() {
