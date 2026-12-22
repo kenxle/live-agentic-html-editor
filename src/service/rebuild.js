@@ -23,7 +23,7 @@
 // poll then reports is the new render's, the page reloads onto it, and no agent
 // had to remember anything.
 //
-// FOUR RULES, and each one is a thing that must not happen.
+// FIVE RULES, and each one is a thing that must not happen.
 //
 //  1. A STAT WHEN ASKED, NOT A WATCHER. Same shape as the mtime stat it runs
 //     in front of, and for the same reason: two stats a second per review is
@@ -46,6 +46,11 @@
 //     the same function src/cli/commands/review.js calls, so the Mermaid script,
 //     the fonts, the asset prefix and the translated local links are whatever
 //     that function does today. Nothing here reimplements any of it.
+//
+//  5. NEVER WAIT FOR PANDOC. The helper is shared by every page and agent, so
+//     the render runs beside it. While it is not ready the page keeps the
+//     render it has, the answer carries the pending error, and every later ask
+//     asks again.
 //
 // Node-only. Not in the layer bundle.
 
@@ -85,6 +90,19 @@ function mtimeMs(file) {
   } catch (error) {
     return null;
   }
+}
+
+function realOr(file) {
+  try {
+    return fs.realpathSync.native(file);
+  } catch (error) {
+    return path.resolve(file);
+  }
+}
+
+/** Is `file` one a refresh() answer says is not drawn yet? */
+function waitsFor(refreshed, file) {
+  return !!refreshed && !!refreshed.pending && refreshed.waitingFor.indexOf(realOr(file)) !== -1;
 }
 
 /**
@@ -181,8 +199,11 @@ function createRebuilder(options) {
    * Re-render this review's page if the Markdown behind it has moved.
    *
    * @param {object} review a review record, or a meta.json object
-   * @returns {{rendered: boolean, reason: string}} `reason` is for tests and the
-   *   helper log; no caller is expected to branch on it.
+   * @returns {{rendered: boolean, reason: string, pending?: Error, waitingFor?: string[]}}
+   *   `reason` is for tests and the helper log; no caller is expected to branch
+   *   on it. `pending` when a source is newer than its render and pandoc is
+   *   still on it, with the real paths of every such source and render in
+   *   `waitingFor`: a review can hold several pages, and the others are current.
    */
   function refresh(review) {
     var id = review && typeof review.id === "string" ? review.id : null;
@@ -197,6 +218,14 @@ function createRebuilder(options) {
     // Every page of the review, each on its own; the first one that rendered
     // or said why it did not is the answer.
     var answers = pairs.map(function (pair) { return refreshPair(review, id, pair); });
+    var notReady = answers.filter(function (one) { return one.pending; });
+    if (notReady.length) {
+      // Not an answer to share: the next caller asks again.
+      if (id) delete askedAt[id];
+      return Object.assign({}, notReady[0], {
+        waitingFor: notReady.reduce(function (files, one) { return files.concat(one.waitingFor); }, [])
+      });
+    }
     var rendered = answers.filter(function (one) { return one.rendered; });
     return rendered.length ? rendered[0] : answers[0];
   }
@@ -222,8 +251,22 @@ function createRebuilder(options) {
     try {
       // A notes review's source is read without following a symlink, on every
       // render and not only the first (security review 5).
-      result = markdown.writeArtifact(dir, pair.session, pair.source, { noFollow: !!review && review.notes === true });
+      result = markdown.writeArtifact(dir, pair.session, pair.source, {
+        noFollow: !!review && review.notes === true,
+        background: true
+      });
     } catch (error) {
+      if (error.pending) {
+        if (error.stalled) {
+          noteOnce(id, "render-slow", "review " + String(id) + ": " + error.message + ", so the page keeps the render it has: " + pair.source);
+        }
+        return {
+          rendered: false,
+          reason: "render-pending",
+          pending: error,
+          waitingFor: [realOr(pair.source), realOr(pair.target)]
+        };
+      }
       // Rule 2. A Markdown file mid-save, or one the renderer cannot take, is
       // not a reason for the poll to fail. The page keeps the render it has.
       noteOnce(
@@ -239,12 +282,18 @@ function createRebuilder(options) {
     // site; the links it records give a linked document this review's rail.
     // The state-folder copy above is what an older address and the handled
     // check's fallback read.
-    pageRoutes.renderForFile(dir, pair.source);
+    try {
+      pageRoutes.renderForFile(dir, pair.source);
+    } catch (error) {
+      // Saved again since the line above. The next ask renders that version.
+      if (!error.pending) throw error;
+    }
     if (id) pageRoutes.recordLinkedFor(dir, pair.source, id, result.linked);
     if (id) {
       lastRenderAt[id] = new Date(clock()).toISOString();
       delete toldAbout[String(id) + "\u001fsource-missing"];
       delete toldAbout[String(id) + "\u001frender-failed"];
+      delete toldAbout[String(id) + "\u001frender-slow"];
     }
     note("review " + String(id) + ": re-rendered " + pair.source + " because it is newer than the page");
     return { rendered: true, reason: "source-is-newer" };
@@ -275,5 +324,6 @@ module.exports = {
   readMeta: readMeta,
   renderableOf: renderableOf,
   renderablesOf: renderablesOf,
+  waitsFor: waitsFor,
   createRebuilder: createRebuilder
 };

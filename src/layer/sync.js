@@ -1519,8 +1519,12 @@
     var unloading = false;
     var cursor = 0;
     // R36. The mtime this page last saw, the armed-but-not-yet-fired reload, and
-    // its debounce timer.
-    var targetMtime = null;
+    // its debounce timer. A page served while its newer version was still being
+    // drawn says which version it is, so the first poll already finds it behind.
+    var drawnFrom = win && win.document && typeof win.document.querySelector === "function"
+      ? win.document.querySelector("meta[name='" + markers.DRAWN_FROM_NAME + "']")
+      : null;
+    var targetMtime = drawnFrom ? drawnFrom.getAttribute("content") : null;
     // The last agent_liveness the helper sent, and a key over the fields the
     // rail draws from it. The key is kept separately so the change test is one
     // string comparison rather than a deep one on every poll.

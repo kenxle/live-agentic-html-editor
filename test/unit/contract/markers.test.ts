@@ -13,6 +13,7 @@ import {
   OVERLAY_ROOT_ID,
   PROTECTED_ATTR,
   RENDER_NOTE_NAME,
+  DRAWN_FROM_NAME,
   ROLE_CHROME,
   ROLE_WRAP,
   STAMP_ATTR,
@@ -62,6 +63,7 @@ test("the names are exact, because they reach pages, records and the skill", () 
   assert.equal(FILE_TITLE_ATTR, "data-lahe-file-title");
   assert.equal(FILE_TITLE_VALUE, "file-name");
   assert.equal(RENDER_NOTE_NAME, "lahe-render-note");
+  assert.equal(DRAWN_FROM_NAME, "lahe-drawn-from");
   assert.equal(EDIT_HOST_ATTR, "data-lahe-edit-host");
 });
 

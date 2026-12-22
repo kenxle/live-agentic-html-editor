@@ -460,17 +460,33 @@ function readSource(file, noFollow) {
   }
 }
 
+/** The source's frontmatter and its body, the way every render reads them. */
+function readParts(resolved, noFollow) {
+  return splitFrontmatter(readSource(resolved, noFollow === true).replace(/^[\u200B\u200C\u200D\u200E\u200F\uFEFF]/, ""));
+}
+
+/**
+ * Start pandoc on this source in the helper if it has not drawn it. Throws the
+ * pending error pandoc.js describes until the render is ready.
+ */
+function prepare(source, options) {
+  var resolved = path.resolve(source);
+  pandoc.render(readParts(resolved, options && options.noFollow).body, { background: resolved });
+}
+
 /**
  * The rendered page, and the style its frontmatter names (null for none or
  * for the house style).
  *
- * @returns {{html: string, styleId: string|null}}
+ * `background` is the helper's: it never waits for pandoc, and a page that is
+ * not drawn yet throws the pending error pandoc.js describes.
+ *
+ * @returns {{html: string, styleId: string|null, engine: string, note: string|null}}
  */
 function renderPage(source, options) {
   var opts = options || {};
   var resolved = path.resolve(source);
-  var markdown = readSource(resolved, opts.noFollow === true).replace(/^[\u200B\u200C\u200D\u200E\u200F\uFEFF]/, "");
-  var parts = splitFrontmatter(markdown);
+  var parts = readParts(resolved, opts.noFollow);
   var prefix = opts.assetPrefix || assetPrefix(resolved);
   var registry = opts.links || links.createRegistry({ mounts: keyedMount(prefix, resolved) });
   var sourceDir = path.dirname(realOr(resolved));
@@ -531,7 +547,7 @@ function renderPage(source, options) {
   var engine = opts.engine === "marked" || opts.engine === "pandoc" ? opts.engine : null;
   var outcome = engine === "marked"
     ? { html: null, reason: "forced", note: null }
-    : pandoc.render(parts.body, { ignoreEnv: engine === "pandoc" });
+    : pandoc.render(parts.body, { ignoreEnv: engine === "pandoc", background: opts.background ? resolved : null });
   var body;
   if (outcome.html !== null) {
     body = finishPandoc(outcome.html);
@@ -661,8 +677,9 @@ function copyFonts(dir) {
 }
 
 /**
- * @param {{noFollow?: boolean}} [options] noFollow for a notes review: see
- *   readSource.
+ * @param {{noFollow?: boolean, background?: boolean}} [options] noFollow for a
+ *   notes review: see readSource. background for the helper: see renderPage.
+ *   A render that is not ready throws before anything is written.
  */
 function writeArtifact(dir, sessionId, source, options) {
   var noFollow = !!(options && options.noFollow === true);
@@ -670,7 +687,7 @@ function writeArtifact(dir, sessionId, source, options) {
   var target = artifactPath(dir, sessionId, source);
   var prefix = assetPrefix(source);
   var registry = links.createRegistry({ mounts: keyedMount(prefix, path.resolve(source)) });
-  var page = renderPage(source, { assetPrefix: prefix, links: registry, noFollow: noFollow });
+  var page = renderPage(source, { assetPrefix: prefix, links: registry, noFollow: noFollow, background: !!(options && options.background) });
   var html = page.html;
   if (page.note) sayOnce(dir, "markdown: " + page.note);
   if (html.indexOf("./" + MERMAID_ASSET) !== -1) {
@@ -730,6 +747,10 @@ module.exports = {
   hasFencedDiv: hasFencedDiv,
   // Which engine renders right now, for a render cache's key.
   engineKey: pandoc.engineKey,
+  prepare: prepare,
+  within: pandoc.within,
+  rendering: pandoc.busy,
+  rendered: pandoc.settled,
   render: render,
   renderPage: renderPage,
   writeArtifact: writeArtifact
