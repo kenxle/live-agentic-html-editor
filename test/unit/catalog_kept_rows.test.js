@@ -130,6 +130,10 @@ async function listCosts(count, sitesCount) {
     const file = writeFile(path.join(home, "p", "d" + i), "a.html", page("P" + i));
     writeMeta(dir, "r" + String(i).padStart(5, "0"), { target_path: file, target_paths: [file], agent_session_id: session });
   }
+  // Past the settling time of a session folder: one that moved in the last two
+  // seconds is read again each time, so the count would follow the clock.
+  const settled = new Date(Date.now() - 60000);
+  fs.readdirSync(path.join(dir, "agent-sessions")).forEach((name) => fs.utimesSync(path.join(dir, "agent-sessions", name), settled, settled));
   const registry = sitesModule.createSites({ dir, home });
   registry.load();
   const reads = [];
