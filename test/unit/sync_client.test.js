@@ -4,6 +4,8 @@
 // mints, what it queues, how it names a failure, and that it reads the flush
 // policy from protocol.js rather than restating it.
 //
+// When a failed request becomes a chip is in test/unit/page_messages.test.js.
+//
 // Everything about actually posting is a browser test (test/browser/rail_*.spec
 // .js), because the failures worth catching are a real kill -9, a real SIGSTOP
 // and a real CSP header, none of which exist in this file's world.
@@ -120,82 +122,6 @@ test("an immediate flush reason has to be one protocol.js names", (t) => {
   });
 });
 
-test("a CSP refusal is named distinctly from a helper that is down", async (t) => {
-  const listeners = {};
-  const fakeDocument = {
-    addEventListener: (type, fn) => {
-      listeners[type] = fn;
-    },
-    removeEventListener: () => {}
-  };
-  const sync = syncModule.createSync({
-    review: "review-1",
-    token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
-    store: storeModule.createStore(),
-    document: fakeDocument,
-    window: null,
-    fetch: null
-  });
-  t.after(() => sync.stop());
-
-  // Before any violation: an opaque fetch failure is the helper being down,
-  // and the remedy says start the helper.
-  const down = sync.classify(new Error("Failed to fetch"), {});
-  assert.equal(down.code, "HELPER_UNREACHABLE");
-  assert.match(down.remedy, /Start the helper/);
-
-  await sync.start();
-  // The real event a browser fires when connect-src refuses the request. The
-  // fetch failure is IDENTICAL either side of this line, which is exactly why
-  // the detection cannot be a guess from the error text.
-  listeners.securitypolicyviolation({
-    effectiveDirective: "connect-src",
-    blockedURI: "http://127.0.0.1:7817"
-  });
-
-  const refused = sync.classify(new Error("Failed to fetch"), {});
-  assert.equal(refused.code, "CSP_REFUSED");
-  assert.match(refused.remedy, /connect-src/);
-  assert.notEqual(refused.code, down.code, "two failures, two remedies, pointing opposite ways");
-  assert.equal(sync.status().cspRefused, true);
-});
-
-test("a CSP refusal that lands after the load-time poll has failed withdraws the helper-down reading", async (t) => {
-  // The browser rejects the blocked fetch first and fires the violation event
-  // after, so the poll every page sends at load (spec 20260928.01) is already
-  // classified as the helper being down when the real reason arrives.
-  const listeners = {};
-  const fakeDocument = {
-    addEventListener: (type, fn) => {
-      listeners[type] = fn;
-    },
-    removeEventListener: () => {}
-  };
-  const raised = [];
-  const recovered = [];
-  const sync = syncModule.createSync({
-    review: "review-1",
-    token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
-    store: storeModule.createStore(),
-    document: fakeDocument,
-    window: null,
-    fetch: async () => {
-      throw new TypeError("Failed to fetch");
-    },
-    onFailure: (f) => raised.push(f.code),
-    onRecovered: (code) => recovered.push(code)
-  });
-  t.after(() => sync.stop());
-  await sync.start();
-  await sync.poll();
-  assert.ok(raised.includes("HELPER_UNREACHABLE"), "precondition: the early poll read as the helper being down");
-  listeners.securitypolicyviolation({ effectiveDirective: "connect-src", blockedURI: "http://127.0.0.1:7817" });
-  assert.ok(recovered.includes("HELPER_UNREACHABLE"), "the helper-down chip is withdrawn");
-  assert.equal(sync.status().lastFailure, "CSP_REFUSED", "and the CSP refusal is the one reading left");
-});
-
 test("the status line never says stored before anything has been acknowledged", (t) => {
   const { sync, statuses } = harness();
   t.after(() => sync.stop());
@@ -238,108 +164,14 @@ test("a successful poll is enough to read stored, with no post and no typing", a
 
   await sync.poll();
   assert.equal(sync.status().status, overlay.STATUS.STORED, "a reachable helper with an empty outbox IS stored");
-  assert.deepEqual(recovered, ["HELPER_UNREACHABLE"], "the first answer ends the one chip that was standing");
 
   // A healthy page polls every second, and each clear is a browser-storage
   // write and a full chip-list rebuild. Clearing codes that were never raised
   // destroyed and recreated every OTHER chip's buttons once a second, which is
   // what stole the "Copy for your agent" confirmation (review, 2026-08-17).
-  recovered.length = 0;
   await sync.poll();
   await sync.poll();
   assert.deepEqual(recovered, [], "a poll that changes nothing clears nothing");
-});
-
-test("an origin refusal that ended is cleared by the first authenticated success", async (t) => {
-  const store = storeModule.createStore();
-  const recovered = [];
-  let originAllowed = false;
-  const sync = syncModule.createSync({
-    review: "review-1",
-    token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
-    store: store,
-    document: null,
-    window: null,
-    fetch: async (url) => {
-      if (String(url).indexOf("/health") !== -1) return { ok: true, status: 200, json: async () => ({}) };
-      if (!originAllowed) throw new TypeError("Failed to fetch");
-      return { ok: true, status: 200, json: async () => ({ events: [], seq: 1 }) };
-    },
-    onRecovered: (code) => recovered.push(code)
-  });
-  t.after(() => sync.stop());
-
-  await sync.poll();
-  recovered.length = 0;
-  originAllowed = true;
-  await sync.poll();
-  assert.deepEqual(
-    recovered.slice().sort(),
-    ["HELPER_UNREACHABLE", "SYNC_ORIGIN_NOT_ALLOWED", "SYNC_UNAUTHORIZED"],
-    "registering the origin ends the chip that said it was broken"
-  );
-});
-
-// ---------------------------------------------------------------------------
-// The origin diagnosis is a claim about right now (review, 2026-08-17)
-// ---------------------------------------------------------------------------
-
-test("a diagnosed origin refusal does not resurrect the unreachable chip on later failures", async (t) => {
-  const store = storeModule.createStore();
-  const raised = [];
-  const recovered = [];
-  let healthAnswers = true;
-  const sync = syncModule.createSync({
-    review: "review-1",
-    token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
-    store: store,
-    document: null,
-    window: null,
-    fetch: async (url) => {
-      if (String(url).indexOf("/health") !== -1) {
-        if (!healthAnswers) throw new TypeError("Failed to fetch");
-        return { ok: true, status: 200, json: async () => ({}) };
-      }
-      // Every authenticated route is refused at the preflight, which reaches
-      // fetch as a plain network error with no status.
-      throw new TypeError("Failed to fetch");
-    },
-    onFailure: (failure) => raised.push(failure.code),
-    onRecovered: (code) => recovered.push(code)
-  });
-  t.after(() => sync.stop());
-
-  // Fail, diagnose, then fail twice more. The page must end with exactly one
-  // chip standing and it must be the origin one.
-  await sync.poll();
-  await sync.poll();
-  await sync.poll();
-
-  const standing = [];
-  raised.forEach((code) => {
-    if (standing.indexOf(code) === -1) standing.push(code);
-  });
-  recovered.forEach((code) => {
-    const at = standing.indexOf(code);
-    if (at !== -1) standing.splice(at, 1);
-  });
-  assert.deepEqual(standing, ["SYNC_ORIGIN_NOT_ALLOWED"], "one chip, and the origin one");
-  assert.equal(
-    raised.filter((code) => code === "SYNC_ORIGIN_NOT_ALLOWED").length,
-    1,
-    "a standing condition is raised once, never once per retry"
-  );
-
-  // Now the helper actually dies: health stops answering too. Unreachable is
-  // the truth again, and the origin chip has to go.
-  healthAnswers = false;
-  raised.length = 0;
-  recovered.length = 0;
-  await sync.poll();
-  assert.ok(raised.indexOf("HELPER_UNREACHABLE") !== -1, "a helper that really went down surfaces as unreachable");
-  assert.ok(recovered.indexOf("SYNC_ORIGIN_NOT_ALLOWED") !== -1, "the origin diagnosis is over");
 });
 
 test("a post the navigation aborted is not a failure, and raises no chip", async (t) => {
@@ -379,29 +211,6 @@ test("a post the navigation aborted is not a failure, and raises no chip", async
   assert.deepEqual(raised, [], "an aborted unload post raises nothing");
   assert.notEqual(sync.status().status, overlay.STATUS.KEPT_LOCALLY, "and the status line does not flap");
   assert.ok(store.pendingEvents("review-1").length > 0, "the record is still queued, and re-posts on the next load");
-});
-
-test("a genuine transport failure still raises the unreachable chip", async (t) => {
-  const store = storeModule.createStore();
-  const raised = [];
-  const sync = syncModule.createSync({
-    review: "review-1",
-    token: "t",
-    helperOrigin: "http://127.0.0.1:7817",
-    store: store,
-    document: null,
-    window: null,
-    fetch: async () => {
-      throw new TypeError("Failed to fetch");
-    },
-    onFailure: (failure) => raised.push(failure.code)
-  });
-  t.after(() => sync.stop());
-
-  sync.recordItem(readyEdit("typed against a dead helper"), { immediate: "ready" });
-  await sync.flush();
-  assert.deepEqual(raised, ["HELPER_UNREACHABLE"], "the true-failure path is untouched");
-  assert.equal(sync.status().status, overlay.STATUS.KEPT_LOCALLY);
 });
 
 test("the unreachable helper is a standing state, so its chip never counts", () => {

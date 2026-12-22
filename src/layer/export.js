@@ -96,10 +96,12 @@
     "The local helper was not reachable, so anything recorded on another origin, in another browser, " +
     "or in another profile is not in this file.";
 
-  // Every request this file makes carries a deadline, for sync.js's reason: a
-  // suspended helper accepts the socket and never answers, and a reviewer who
-  // clicked Copy is waiting on it.
-  var PROBE_TIMEOUT_MS = 2000;
+  // Shorter than sync.js's limit, because a person is standing on the click.
+  // Long enough for a busy helper to answer with the whole review, and under
+  // the five seconds a browser goes on treating the click as leave to write to
+  // the clipboard: past that, Copy fails outright. What comes out without the
+  // helper says it is this page's slice, in its first line and its filename.
+  var PROBE_TIMEOUT_MS = 4000;
 
   var FILE_PREFIX = "lahe-review-";
   var FILE_SUFFIX = ".txt";

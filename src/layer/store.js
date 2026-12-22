@@ -859,9 +859,14 @@
     // The index moves first, then the key goes. An id the old whole-list key
     // still carries is remembered in the index as removed, or the next merge
     // with that key would bring the item back.
+    // The ids deleted since this page loaded. The helper's list can have been
+    // read before a delete reached it, so adopt never brings one of these back.
+    var removedHere = Object.create(null);
+
     function remove(reviewId, id) {
       var state = loadReview(reviewId);
       if (!state.byId[id]) return false;
+      removedHere[reviewId + "/" + id] = true;
       delete reviewCache[reviewId];
       state.ids = state.ids.filter(function (each) {
         return each !== id;
@@ -940,6 +945,7 @@
         if (!item || typeof item !== "object") return false;
         var id = item[record.FIELD.ID];
         if (typeof id !== "string" || !id || held[id] || pending[id] || seen[id]) return false;
+        if (removedHere[reviewId + "/" + id]) return false;
         if (record.isDraft(item)) return false;
         seen[id] = true;
         return true;

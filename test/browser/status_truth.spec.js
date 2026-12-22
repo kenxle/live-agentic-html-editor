@@ -116,7 +116,7 @@ test.describe("the status line and the chips tell the truth", () => {
       await helper.kill9();
 
       await pollPage(page, () => window.__laheRail.status() === "kept_locally", undefined, {
-        timeoutMs: 20000,
+        timeoutMs: 30000,
         message: "the status line to read kept-locally against a helper that is gone"
       });
 
@@ -170,7 +170,7 @@ test.describe("the status line and the chips tell the truth", () => {
 
       await first.kill9();
       await pollPage(page, () => window.__laheRail.status() === "kept_locally", undefined, {
-        timeoutMs: 20000,
+        timeoutMs: 30000,
         message: "the status line to tell the truth about a helper that is gone"
       });
 

@@ -57,6 +57,11 @@ var BUSY_SENTENCE =
 // helper is reported at once if it exits instead.
 var HELPER_START_WAIT_MS = 15000;
 
+// How long a helper told to stop has to exit. The wait ends the moment its
+// process is gone, so only a loaded machine uses it. Giving up early costs more
+// than waiting: `lahe install` has already removed the login item by then.
+var HELPER_STOP_WAIT_MS = 60000;
+
 function delay(ms) {
   return new Promise(function (resolve) { setTimeout(resolve, ms); });
 }
@@ -143,8 +148,8 @@ async function stopVerifiedHelper(dir, why, session) {
   try { process.kill(ready.pid, "SIGTERM"); } catch (err) { if (err.code !== "ESRCH") throw err; }
   // Its process, not a request to it: a busy helper that drops one is not gone,
   // and an always-on one is started again on the same port at once.
-  var stopped = await waitFor(async function () { return !sessions.pidAlive(ready.pid); }, 10000);
-  if (!stopped) throw new Error("the helper did not stop within 10 seconds");
+  var stopped = await waitFor(async function () { return !sessions.pidAlive(ready.pid); }, HELPER_STOP_WAIT_MS);
+  if (!stopped) throw new Error("the helper did not stop within " + HELPER_STOP_WAIT_MS / 1000 + " seconds");
   return true;
 }
 
@@ -710,6 +715,7 @@ module.exports = {
   askStopWhenQuiet: askStopWhenQuiet,
   startHelper: startHelper,
   HELPER_START_WAIT_MS: HELPER_START_WAIT_MS,
+  HELPER_STOP_WAIT_MS: HELPER_STOP_WAIT_MS,
   staleDecision: staleDecision,
   otherCloneSentence: otherCloneSentence,
   run: run

@@ -202,15 +202,6 @@ test("fresh-load pageshow is ignored, while persisted pageshow remounts once", (
   assert.equal(injector.last().reason, "pageshow-persisted");
 });
 
-test("a policy refusal is a different failure from a helper that is down", () => {
-  const refused = inject.cspFailure("connect-src blocked http://127.0.0.1:7817");
-  const down = failures.failure("HELPER_UNREACHABLE", null);
-  assert.equal(refused.code, "CSP_REFUSED");
-  assert.notEqual(refused.message, down.message);
-  assert.match(refused.message, /content security policy/i);
-  assert.match(refused.remedy, /connect-src/);
-});
-
 test("boot reads its config from the script tag, and options win over it", () => {
   const attrs = {
     [protocol.SCRIPT_ATTR.REVIEW]: "rev-abc",

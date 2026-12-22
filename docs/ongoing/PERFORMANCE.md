@@ -29,9 +29,8 @@ calling a task long, and where typing starts to feel behind.
 ## The helper
 
 The helper answers every open page, the menu bar and every agent from one
-process. While it runs one long task, every rail waits on it, and after two
-seconds the rail says the helper is not reachable. So the same budget holds
-there: **no task of 50 ms or more**, at the size of a long-used state folder,
+process. While it runs one long task, every rail waits on it, and after ten
+seconds the rail says Lahe isn't answering. So the same budget holds there: **no task of 50 ms or more**, at the size of a long-used state folder,
 which is thousands of reviews and hundreds of agent sessions (5,047 reviews and
 624 sessions on Ken's Mac in December 2026).
 
@@ -84,6 +83,10 @@ at a time, and each `read()` finishes what is left under the same budget.
 - **Count work, not just milliseconds.** A count does not flake on a busy
   machine, and it names what grew. Timing checks stay as a backstop for work
   nobody thought to count.
+- **`test/unit/page_messages.test.js`** counts what a page asks of a slow
+  helper: never two requests of a kind at once, and fewer requests a minute than
+  of a quick one. The page waits for a slow answer; giving up and asking again
+  is what makes a busy helper busier.
 - **`test/browser/live_chart_observer.spec.js`** holds the hover path: a chart
   redrawing on every hover runs one quiet replay pass, not one per frame.
 - **Review question.** Every reviewer asks of a change: does this add work to a
