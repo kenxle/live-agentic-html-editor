@@ -29,7 +29,7 @@ Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/layer/editing.
 - A `beforeinput` guard refuses every edit outside the anchor and the run: select-all then type, drop, cut, the browser's own undo, and formatting commands.
 - The layer writes block changes itself (Enter, type changes, Backspace across a block edge, typing over a selection that spans blocks). The browser's undo no longer matches, so the session keeps its own undo history in `editing.js`.
 - A new block goes after the anchor's parent when that parent holds only the anchor plus inline chrome. On the Markdown render, that puts a block written under a heading after `sheet-head`, not inside it. `blocks.insertPointAfter` is the one copy of that rule; Enter, replay, and a missing block all use it.
-- The host's focus ring is hidden by one scoped rule in `highlight.js`. It matches only the attribute the layer sets, which goes away at commit.
+- The host's focus ring is hidden by one scoped rule in `src/browser/review-layer/protection/page-stylesheet.ts`. It matches only the attribute the layer sets, which goes away at commit.
 - Protection (`protect.js`) holds the anchor and every run block. After a repaint it re-finds the anchor, rebuilds the run, puts the caret back by block index and character offset, and makes the new parent the host again. See `docs/diagrams/protected_region.md`.
 
 ## The run record

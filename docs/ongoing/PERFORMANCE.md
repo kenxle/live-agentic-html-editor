@@ -83,8 +83,12 @@ at a time, and each `read()` finishes what is left under the same budget.
   load. It also resolves every stored reference inside one reading and counts
   the attributes read: at most twelve for each element of the page. And it pins
   that a comment keystroke with no style preview runs no stylesheet selector,
-  reads no delivery marks and writes only its one record and the outbox. A new
-  hot path gets a case here.
+  reads no delivery marks and writes only its one record and the outbox. It
+  also guesses a place for 100 lost records inside one reading, at most sixteen
+  attributes read for each element, and paints 300 comments with one add to the
+  highlight registry each. A new hot path gets a case here.
+- **Painting one mark touches one range.** Rebuilding a whole highlight name for
+  each paint made the work grow with the square of the marks.
 - **Count work, not just milliseconds.** A count does not flake on a busy
   machine, and it names what grew. Timing checks stay as a backstop for work
   nobody thought to count.

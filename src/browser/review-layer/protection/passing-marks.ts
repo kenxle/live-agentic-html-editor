@@ -106,10 +106,7 @@ export function createPassingMarks<R>(
     emphasize: (range) => {
       clearEmphasis();
       painted.paint(EMPHASIS_ID, range, NAME.EMPHASIS);
-      join(
-        EMPHASIS_ID,
-        newBatch(EMPHASIS_MS, () => [])
-      );
+      join(EMPHASIS_ID, newBatch(EMPHASIS_MS, () => []));
     },
     clearEmphasis,
     emphasisRange: () => painted.rangeFor(EMPHASIS_ID),
