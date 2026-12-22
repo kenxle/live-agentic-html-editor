@@ -78,6 +78,9 @@ module.exports = defineConfig({
   // The suite fails if a helper it started on a temp state dir outlives it.
   globalSetup: require.resolve("./test/browser/support/no_stray_helpers.js"),
   testDir: "./test/browser",
+  // The source runs as Node runs it, not as Playwright translates it. Its own
+  // TypeScript step turns every module into CommonJS, which has no import.meta.
+  build: { external: ["**/src/**"] },
   // Ninety seconds, not Playwright's thirty.
   //
   // A worker here is not one browser page. Each one starts a real Node helper

@@ -11,7 +11,8 @@
 // banned; see test/helpers/README.md) and times one best-guess pass. The
 // budget is generous on purpose: before the fix this pass took many seconds
 // here, after it a small fraction of one, so the line between them is wide
-// enough not to flake on a slow machine.
+// enough not to flake. It counts processor time, not time on the clock, so a
+// busy machine that makes this wait its turn does not fail it.
 
 "use strict";
 
@@ -21,6 +22,7 @@ const assert = require("node:assert/strict");
 const anchor = require("../../src/layer/anchor.js");
 const pointing = require("../../src/layer/pointing.js");
 const page = require("../helpers/simulated_page.js");
+const { cpuMs } = require("./domain/support/cpu-ms.ts");
 
 const BUDGET_MS = 1500;
 
@@ -36,9 +38,8 @@ test("the best guess for a lost comment on a 4,000-element page stays under budg
   page.setText(built.target, "Rewritten by the agent so nothing matches the stored words.");
   assert.equal(anchor.resolve(ref, built.body).element, null, "the comment is lost");
 
-  const started = process.hrtime.bigint();
-  const guess = pointing.bestGuess(ref, built.body);
-  const ms = Number(process.hrtime.bigint() - started) / 1e6;
+  let guess = null;
+  const ms = cpuMs(() => { guess = pointing.bestGuess(ref, built.body); });
 
   assert.equal(guess.element, built.target, "and the guess still points at the rewritten passage");
   assert.ok(ms < BUDGET_MS, "best guess took " + ms.toFixed(0) + " ms, budget " + BUDGET_MS + " ms");
@@ -62,9 +63,7 @@ for (const which of ["first", "last"]) {
     assert.equal(which === "first" ? ref.prefix : ref.suffix, "", "the outer side has no context");
     page.setText(target, "Rewritten by the agent so nothing matches the stored words.");
 
-    const started = process.hrtime.bigint();
-    pointing.bestGuess(ref, body);
-    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    const ms = cpuMs(() => { pointing.bestGuess(ref, body); });
 
     assert.ok(ms < BUDGET_MS, "best guess took " + ms.toFixed(0) + " ms, budget " + BUDGET_MS + " ms");
   });

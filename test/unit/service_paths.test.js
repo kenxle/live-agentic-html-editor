@@ -1,15 +1,8 @@
-// read-when: Changing the helper's path safety rules: symlinks in the data directory, unsafe review ids and reply filenames, writes outside the data directory, or when its tests fail.
+// read-when: Changing how the event log or review creation write into the data directory, or when its tests fail.
 
-// Ranked test 36: the helper refuses a symlink inside its data directory, an
-// unsafe review id, an unsafe agent segment in a reply filename, and a write
-// outside its data directory.
-//
-// Owner: 1A. Architecture D11 and the Data and state section.
-//
-// These are refusals, so every assertion here is that something THROWS. The
-// paired positive case is next to each one, because a path helper that refuses
-// everything passes a file full of assert.throws and ships a helper that cannot
-// write its own log.
+// The helper's data directory as reviews.js and log.js use it: owner-only files,
+// idempotent events and a torn final line. The path rules themselves are tested
+// in test/unit/server/store/state-dir.test.ts.
 
 "use strict";
 
@@ -28,122 +21,6 @@ const protocol = require("../../src/shared/protocol.js");
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-paths-"));
 }
-
-test("an unsafe review id is refused, and a safe one is not", () => {
-  const dir = tempDir();
-  const unsafe = ["../escape", "a/b", "..", "", ".hidden", "has space", "x".repeat(100), null, 7];
-  for (const id of unsafe) {
-    assert.throws(
-      () => stateDir.eventsPath(dir, id),
-      /path components|safe id|non-empty|separator/,
-      "accepted an unsafe review id: " + JSON.stringify(id)
-    );
-  }
-  assert.match(stateDir.eventsPath(dir, "review-1"), /reviews\/review-1\/events\.jsonl$/);
-});
-
-test("a write outside the data directory is refused", () => {
-  const dir = tempDir();
-  assert.throws(() => stateDir.resolveWithin(dir, ["..", "elsewhere"]), /separator|outside/);
-  assert.throws(() => stateDir.resolveWithin(dir, ["/etc/passwd"]), /separator/);
-  assert.throws(() => stateDir.resolveWithin(dir, ["reviews", "..\\..\\escape"]), /separator/);
-  // The positive: an ordinary path under the directory resolves.
-  assert.equal(
-    stateDir.resolveWithin(dir, ["reviews", "review-1"]),
-    path.join(dir, "reviews", "review-1")
-  );
-});
-
-test("a symlink inside the data directory is refused rather than followed", () => {
-  const dir = tempDir();
-  const outside = path.join(tempDir(), "somewhere-else");
-  fs.mkdirSync(outside, { recursive: true });
-  fs.mkdirSync(path.join(dir, "reviews"), { recursive: true });
-
-  // A symlinked review directory. Following it turns an append-only log into an
-  // append-anywhere primitive, and the append itself is the whole attack.
-  fs.symlinkSync(outside, path.join(dir, "reviews", "review-1"));
-  assert.throws(() => stateDir.eventsPath(dir, "review-1"), /symlink/);
-
-  // A symlinked log file inside a real review directory, which is the subtler
-  // shape: the directory checks out and the file does not.
-  fs.mkdirSync(path.join(dir, "reviews", "review-2"), { recursive: true });
-  fs.symlinkSync(path.join(outside, "target.jsonl"), path.join(dir, "reviews", "review-2", "events.jsonl"));
-  assert.throws(() => stateDir.eventsPath(dir, "review-2"), /symlink/);
-
-  // The positive: an ordinary review directory with no symlink in it resolves.
-  fs.mkdirSync(path.join(dir, "reviews", "review-3"), { recursive: true });
-  assert.ok(stateDir.eventsPath(dir, "review-3").endsWith("review-3/events.jsonl"));
-});
-
-test("an unsafe agent segment in a reply filename is refused", () => {
-  const dir = tempDir();
-  const unsafe = [
-    "replies-../escape.jsonl",
-    "replies-a/b.jsonl",
-    "replies-.jsonl",
-    "replies.jsonl.bak",
-    "notes.jsonl",
-    "replies-" + "x".repeat(100) + ".jsonl"
-  ];
-  for (const name of unsafe) {
-    assert.throws(
-      () => stateDir.replyFilePath(dir, "review-1", name),
-      /reply file name|unsafe agent|separator/,
-      "accepted an unsafe reply filename: " + name
-    );
-  }
-  // The positives, both shapes the contract names.
-  assert.ok(stateDir.replyFilePath(dir, "review-1", "replies.jsonl").endsWith("replies.jsonl"));
-  assert.ok(stateDir.replyFilePath(dir, "review-1", "replies-claude.jsonl").endsWith("replies-claude.jsonl"));
-});
-
-test("the state directory refuses to sit inside a checkout", () => {
-  const dir = tempDir();
-  fs.mkdirSync(path.join(dir, ".git"), { recursive: true });
-  const inside = path.join(dir, "state");
-
-  const saved = process.env.LAHE_STATE_DIR;
-  process.env.LAHE_STATE_DIR = inside;
-  try {
-    assert.throws(() => stateDir.stateDir(), /outside any checkout/);
-    // The escape hatch exists for the repo's own tooling and says so.
-    assert.equal(stateDir.stateDir({ allowInsideCheckout: true }), inside);
-  } finally {
-    if (saved === undefined) delete process.env.LAHE_STATE_DIR;
-    else process.env.LAHE_STATE_DIR = saved;
-  }
-});
-
-test("a printed command names the state directory only when the default would miss it", () => {
-  const dir = tempDir();
-  const custom = path.join(dir, "elsewhere");
-
-  const saved = process.env.LAHE_STATE_DIR;
-  const savedXdg = process.env.XDG_STATE_HOME;
-  try {
-    process.env.LAHE_STATE_DIR = path.join(dir, "state");
-    delete process.env.XDG_STATE_HOME;
-
-    // A directory the default resolution would not reach: the flag is the only
-    // thing that makes the copied command read the right reviews.
-    assert.equal(stateDir.flagFor(custom), custom);
-
-    // The env already points here, so a copied command resolves the same place
-    // on its own and the flag would be noise on every command an agent runs.
-    assert.equal(stateDir.flagFor(path.join(dir, "state")), null);
-    assert.equal(stateDir.flagFor(null), null);
-
-    // Relative paths are resolved before they are compared, so "." next to the
-    // state directory is not mistaken for a different one.
-    assert.equal(stateDir.flagFor(path.join(dir, "state", ".")), null);
-  } finally {
-    if (saved === undefined) delete process.env.LAHE_STATE_DIR;
-    else process.env.LAHE_STATE_DIR = saved;
-    if (savedXdg === undefined) delete process.env.XDG_STATE_HOME;
-    else process.env.XDG_STATE_HOME = savedXdg;
-  }
-});
 
 test("the data directory and its files are owner-only", () => {
   const dir = tempDir();

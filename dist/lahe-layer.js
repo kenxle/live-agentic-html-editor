@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+3c3c73c409ea
+ * version 0.4.0+746bf0f7cb5b
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+3c3c73c409ea";
+  g.LAHE.version = "0.4.0+746bf0f7cb5b";
 })();
 (() => {
   var __create = Object.create;
@@ -53,505 +53,6 @@
     isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
     mod
   ));
-
-  // src/layer/listeners.js
-  var require_listeners = __commonJS({
-    "src/layer/listeners.js"(exports, module) {
-      (function(root) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        function createRegistry() {
-          var entries = [];
-          function on(target, type, handler, options, group) {
-            if (!target || typeof target.addEventListener !== "function") {
-              throw new TypeError("listeners.on: target must support addEventListener");
-            }
-            if (typeof type !== "string" || !type) throw new TypeError("listeners.on: type must be a non-empty string");
-            if (typeof handler !== "function") throw new TypeError("listeners.on: handler must be a function");
-            target.addEventListener(type, handler, options);
-            var entry = {
-              target,
-              type,
-              handler,
-              options,
-              group: group || "default",
-              boundAt: Date.now()
-            };
-            entries.push(entry);
-            return {
-              entry,
-              off: function() {
-                removeEntry(entry);
-              }
-            };
-          }
-          function removeEntry(entry) {
-            var i = entries.indexOf(entry);
-            if (i === -1) return false;
-            entries.splice(i, 1);
-            try {
-              entry.target.removeEventListener(entry.type, entry.handler, entry.options);
-            } catch (err) {
-            }
-            return true;
-          }
-          function offGroup(group) {
-            var doomed = entries.filter(function(e) {
-              return e.group === group;
-            });
-            doomed.forEach(removeEntry);
-            return doomed.length;
-          }
-          function offAll() {
-            var n = entries.length;
-            entries.slice().forEach(removeEntry);
-            return n;
-          }
-          function count(group) {
-            if (group === void 0) return entries.length;
-            return entries.filter(function(e) {
-              return e.group === group;
-            }).length;
-          }
-          function groups() {
-            var seen = {};
-            entries.forEach(function(e) {
-              seen[e.group] = (seen[e.group] || 0) + 1;
-            });
-            return seen;
-          }
-          return { on, offGroup, offAll, count, groups };
-        }
-        var GROUP = {
-          DOCUMENT: "document",
-          // click, keydown, selection on the reviewed document
-          OVERLAY: "overlay",
-          // the rail's own UI
-          NAVIGATION: "navigation",
-          // turbo:morph, turbo:load, popstate, pushState shim
-          STORAGE: "storage",
-          // storage events for the second-tab lock
-          NETWORK: "network",
-          // online/offline, the lifecycle stream
-          // The two surfaces that register their own document-level handlers. They
-          // are named here, and read by comments.js, editing.js and inject.js, so the
-          // remount clears exactly what those two files re-register. A group spelled
-          // as a literal in two files is a leak the registry count cannot see: the
-          // handlers pile up under a name the remount never asks about.
-          COMMENTS: "comments",
-          // the comment surface's keydown, mousemove, click
-          EDITING: "editing",
-          // the editing surface's keydown, click, and block input
-          // "has the reviewer touched anything lately", which the reload guard asks.
-          // Its own group because it is bound once for the life of the page and a
-          // remount must NOT clear it: a page that forgets the reviewer is reading
-          // will reload out from under them, which is the bug it exists to prevent.
-          INTERACTION: "interaction",
-          // The show/hide chord, and nothing else. Bound once for the life of the
-          // page and never cleared by a remount, for the same reason INTERACTION is
-          // not: while the library is hidden this is the ONLY listener of ours the
-          // reviewer can reach, and a remount that dropped it would leave them with
-          // no way to bring the review back.
-          PRESENT: "present",
-          // The choice-button press (choice buttons). Bound once for the life of the
-          // page and never cleared by a remount: the press is judged at click time
-          // against the groups on the page now, so the listener has nothing to
-          // re-register.
-          CHOICES: "choices"
-        };
-        var shared = createRegistry();
-        var api = {
-          createRegistry,
-          GROUP,
-          shared,
-          on: function(t, ty, h, o, g) {
-            return shared.on(t, ty, h, o, g);
-          },
-          offGroup: function(g) {
-            return shared.offGroup(g);
-          },
-          offAll: function() {
-            return shared.offAll();
-          },
-          count: function(g) {
-            return shared.count(g);
-          }
-        };
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.listeners = api;
-        } else {
-          module.exports = api;
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports);
-    }
-  });
-
-  // src/layer/selection.js
-  var require_selection = __commonJS({
-    "src/layer/selection.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.selection = factory(root.LAHE.normalize);
-        } else {
-          module.exports = factory(__require("../shared/normalize.js"));
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(normalize) {
-        "use strict";
-        function currentSelection() {
-          if (typeof window === "undefined" || !window.getSelection) return null;
-          var sel = window.getSelection();
-          if (!sel || sel.rangeCount === 0) return null;
-          return sel;
-        }
-        function currentRange() {
-          var sel = currentSelection();
-          return sel ? sel.getRangeAt(0) : null;
-        }
-        function caretNode() {
-          var range = currentRange();
-          return range ? range.startContainer : null;
-        }
-        function caretContainer() {
-          var node = caretNode();
-          if (!node) return null;
-          if (node.nodeType === 1) return node;
-          return node.parentElement || null;
-        }
-        function caretOffset() {
-          var range = currentRange();
-          return range ? range.startOffset : null;
-        }
-        function containsCaret(el) {
-          if (!el || typeof el.contains !== "function") return false;
-          var node = caretNode();
-          if (!node) return false;
-          return el === node || el.contains(node);
-        }
-        function hasSelection() {
-          var sel = currentSelection();
-          return !!sel && !sel.isCollapsed;
-        }
-        function selectedText() {
-          var sel = currentSelection();
-          if (!sel || sel.isCollapsed) return "";
-          return normalize.normalizeText(String(sel));
-        }
-        function selectedRange() {
-          var range = currentRange();
-          return range ? range.cloneRange() : null;
-        }
-        var BLOCK_TAGS2 = [
-          "P",
-          "LI",
-          "H1",
-          "H2",
-          "H3",
-          "H4",
-          "H5",
-          "H6",
-          "BLOCKQUOTE",
-          "TD",
-          "TH",
-          "DD",
-          "DT",
-          "FIGCAPTION",
-          "PRE",
-          "DIV",
-          "SECTION",
-          "ARTICLE"
-        ];
-        function blockFor(el) {
-          var node = el || caretContainer();
-          while (node && node.nodeType === 1) {
-            if (BLOCK_TAGS2.indexOf(node.tagName) !== -1) return node;
-            node = node.parentElement;
-          }
-          return null;
-        }
-        function placeCaretAtStart(el) {
-          if (!el || typeof document === "undefined" || !document.createRange) return false;
-          var sel = typeof window !== "undefined" && window.getSelection ? window.getSelection() : null;
-          if (!sel) return false;
-          var range = document.createRange();
-          range.selectNodeContents(el);
-          range.collapse(true);
-          sel.removeAllRanges();
-          sel.addRange(range);
-          return true;
-        }
-        return {
-          BLOCK_TAGS: BLOCK_TAGS2,
-          currentSelection,
-          currentRange,
-          caretNode,
-          caretContainer,
-          caretOffset,
-          containsCaret,
-          hasSelection,
-          selectedText,
-          selectedRange,
-          blockFor,
-          placeCaretAtStart
-        };
-      });
-    }
-  });
-
-  // src/layer/blocks.js
-  var require_blocks = __commonJS({
-    "src/layer/blocks.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.blocks = factory(root.LAHE.markers, root.LAHE.normalize);
-        } else {
-          module.exports = factory(__require("../shared/markers.js"), __require("../shared/normalize.js"));
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, normalize) {
-        "use strict";
-        var WRITABLE = normalize.WRITABLE_BLOCK_TAGS;
-        var LIST_TAGS = { ul: 1, ol: 1 };
-        var NO_RUN_TAGS = { td: 1, th: 1, dt: 1, dd: 1, figcaption: 1 };
-        var NO_RUN_HOSTS = { tr: 1, tbody: 1, thead: 1, tfoot: 1, table: 1, dl: 1, ul: 1, ol: 1 };
-        var INLINE_BUILD = { strong: "strong", em: "em", br: "br", li: "li" };
-        INLINE_BUILD[normalize.NOT_BOLD_TAG] = normalize.NOT_BOLD_TAG;
-        INLINE_BUILD[normalize.NOT_ITALIC_TAG] = normalize.NOT_ITALIC_TAG;
-        function hasOwn(map, key) {
-          return Object.prototype.hasOwnProperty.call(map, key);
-        }
-        function tagOf(el) {
-          return el && typeof el.tagName === "string" ? el.tagName.toLowerCase() : "";
-        }
-        function isElement(node) {
-          return !!node && node.nodeType === 1;
-        }
-        function isNotContent2(el) {
-          var tag = tagOf(el);
-          if (normalize.isDroppedSubtreeTag(tag) || tag === "head") return true;
-          if (markers.roleOf(el) === markers.ROLE_CHROME) return true;
-          return el.id === markers.OVERLAY_ROOT_ID;
-        }
-        function isSkipped(el) {
-          return isNotContent2(el) || markers.isFileTitle(el);
-        }
-        function hasBlockInside2(el) {
-          for (var child = el.firstElementChild; child; child = child.nextElementSibling) {
-            if (isNotContent2(child)) continue;
-            if (normalize.isBlockTag(tagOf(child)) || hasBlockInside2(child)) return true;
-          }
-          return false;
-        }
-        function isLeaf(el) {
-          var tag = tagOf(el);
-          if (!normalize.isBlockTag(tag)) return false;
-          return hasOwn(LIST_TAGS, tag) || !hasBlockInside2(el);
-        }
-        function wordsOf(el) {
-          return normalize.blockWords(normalize.cleanMarkup(el.innerHTML));
-        }
-        function rangeAt(point) {
-          var doc = point.parent.ownerDocument;
-          var r = doc.createRange();
-          var idx = point.before ? Array.prototype.indexOf.call(point.parent.childNodes, point.before) : point.parent.childNodes.length;
-          r.setStart(point.parent, idx < 0 ? point.parent.childNodes.length : idx);
-          r.collapse(true);
-          return r;
-        }
-        function leafWalk(rootEl, fromPoint) {
-          var out = [];
-          if (!rootEl) return out;
-          (function walk(el) {
-            for (var child = el.firstElementChild; child; child = child.nextElementSibling) {
-              if (isSkipped(child)) continue;
-              if (isLeaf(child)) {
-                if (wordsOf(child)) out.push(child);
-                continue;
-              }
-              walk(child);
-            }
-          })(rootEl);
-          if (!fromPoint || !fromPoint.parent) return out;
-          var range = rangeAt(fromPoint);
-          return out.filter(function(el) {
-            return range.comparePoint(el, 0) === 1;
-          });
-        }
-        function isWhitespaceText(node) {
-          return node.nodeType === 3 && !/\S/.test(node.data);
-        }
-        function isInlineChrome(node) {
-          if (node.nodeType === 8 || isWhitespaceText(node)) return "neutral";
-          if (!isElement(node)) return "no";
-          if (isNotContent2(node)) return "chrome";
-          if (normalize.isBlockTag(tagOf(node)) || hasBlockInside2(node)) return "no";
-          return "chrome";
-        }
-        function parentIsChromeWrapper(el) {
-          var parent = el.parentNode;
-          if (!isElement(parent)) return false;
-          var tag = tagOf(parent);
-          if (tag === "body" || tag === "main" || tag === "html") return false;
-          var chrome = 0;
-          for (var node = parent.firstChild; node; node = node.nextSibling) {
-            if (node === el) continue;
-            var kind = isInlineChrome(node);
-            if (kind === "no") return false;
-            if (kind === "chrome") chrome += 1;
-          }
-          return chrome > 0;
-        }
-        function insertPointAfter(anchor) {
-          var el = anchor;
-          while (parentIsChromeWrapper(el)) el = el.parentNode;
-          return { parent: el.parentNode, before: el.nextSibling };
-        }
-        function isLeadingChrome(node) {
-          if (node.nodeType === 8 || isWhitespaceText(node)) return true;
-          if (!isElement(node)) return false;
-          if (isNotContent2(node) || markers.isFileTitle(node)) return true;
-          if (!normalize.isBlockTag(tagOf(node))) return false;
-          var sawTitle = false;
-          for (var child = node.firstChild; child; child = child.nextSibling) {
-            if (child.nodeType === 8 || isWhitespaceText(child)) continue;
-            if (!isElement(child)) return false;
-            if (markers.isFileTitle(child)) {
-              sawTitle = true;
-              continue;
-            }
-            if (isNotContent2(child)) continue;
-            if (wordsOf(child)) return false;
-          }
-          return sawTitle;
-        }
-        function startPointIn(container) {
-          var node = container.firstChild;
-          while (node && isLeadingChrome(node)) node = node.nextSibling;
-          return { parent: container, before: node || null };
-        }
-        var CONTAINER_TAGS = ["main", "body"];
-        function isContainerAnchor(anchor) {
-          return CONTAINER_TAGS.indexOf(tagOf(anchor)) !== -1;
-        }
-        function hostFor(anchor, placement) {
-          if (placement === "start_of_container" || isContainerAnchor(anchor)) return anchor;
-          return insertPointAfter(anchor).parent;
-        }
-        function canHoldRun(anchor, placement) {
-          if (!isElement(anchor)) return false;
-          if (hasOwn(NO_RUN_TAGS, tagOf(anchor))) return false;
-          var host = hostFor(anchor, placement);
-          if (!isElement(host)) return false;
-          var tag = tagOf(host);
-          return !hasOwn(NO_RUN_TAGS, tag) && !hasOwn(NO_RUN_HOSTS, tag);
-        }
-        function runWalk(rec, doc, anchor) {
-          var r = rec || {};
-          var list = Array.isArray(r.remove_blocks) && r.remove_blocks.length ? r.remove_blocks : Array.isArray(r.new_blocks) ? r.new_blocks : [];
-          var start = r.placement === "start_of_container" ? startPointIn(anchor) : insertPointAfter(anchor);
-          var scope = doc && doc.body || anchor.ownerDocument.body;
-          var leaves = leafWalk(scope, start);
-          var described = leaves.map(function(el) {
-            return { tag: tagOf(el), html: normalize.cleanMarkup(el.innerHTML), words: wordsOf(el) };
-          });
-          return { list, start, leaves, described };
-        }
-        function runElementsFor(rec, doc, anchor) {
-          var walk = runWalk(rec, doc, anchor);
-          var start = walk.start;
-          var leaves = walk.leaves;
-          var matched = normalize.matchRun(walk.list, walk.described);
-          return {
-            start,
-            blocks: matched.map(function(m) {
-              return {
-                index: m.index,
-                status: m.status,
-                elements: m.leaves.map(function(i) {
-                  return leaves[i];
-                })
-              };
-            })
-          };
-        }
-        function runClashFor(rec, doc, anchor) {
-          if (rec && Array.isArray(rec.remove_blocks) && rec.remove_blocks.length) return null;
-          var walk = runWalk(rec, doc, anchor);
-          var clash = normalize.runClash(walk.list, walk.described);
-          if (!clash) return null;
-          return { index: clash.index, blocks: clash.blocks, element: walk.leaves[clash.leaf] };
-        }
-        function writableTag(tag) {
-          var lower = typeof tag === "string" ? tag.toLowerCase() : "";
-          var at = WRITABLE.indexOf(lower);
-          return at === -1 ? null : WRITABLE[at];
-        }
-        function decodeText(text) {
-          return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-        }
-        function writeBlock(tag, html, doc) {
-          var name = writableTag(tag);
-          if (!name) return null;
-          var cleaned = normalize.cleanBlock(name, html);
-          if (typeof cleaned.html !== "string") return null;
-          var d = doc || (typeof document !== "undefined" ? document : null);
-          var el = d.createElement(name);
-          var stack = [el];
-          var parts = cleaned.html.split(/(<\/?[a-z-]+>)/);
-          for (var i = 0; i < parts.length; i += 1) {
-            var part = parts[i];
-            if (!part) continue;
-            var m = /^<(\/?)([a-z-]+)>$/.exec(part);
-            if (!m) {
-              stack[stack.length - 1].appendChild(d.createTextNode(decodeText(part)));
-              continue;
-            }
-            if (!hasOwn(INLINE_BUILD, m[2])) return null;
-            if (m[1]) {
-              if (stack.length > 1) stack.pop();
-              continue;
-            }
-            var child = d.createElement(INLINE_BUILD[m[2]]);
-            stack[stack.length - 1].appendChild(child);
-            if (m[2] !== "br") stack.push(child);
-          }
-          return el;
-        }
-        function swapTag(el, tag) {
-          var name = writableTag(tag);
-          if (!name || !isElement(el) || !el.parentNode) return null;
-          if (tagOf(el) === name) return el;
-          var next = el.ownerDocument.createElement(name);
-          for (var i = 0; i < el.attributes.length; i += 1) {
-            next.setAttribute(el.attributes[i].name, el.attributes[i].value);
-          }
-          while (el.firstChild) next.appendChild(el.firstChild);
-          el.parentNode.replaceChild(next, el);
-          return next;
-        }
-        return {
-          NO_RUN_TAGS,
-          leafWalk,
-          isLeaf,
-          insertPointAfter,
-          startPointIn,
-          hostFor,
-          canHoldRun,
-          CONTAINER_TAGS,
-          isContainerAnchor,
-          runElementsFor,
-          runClashFor,
-          writeBlock,
-          swapTag
-        };
-      });
-    }
-  });
 
   // src/layer/store.js
   var require_store = __commonJS({
@@ -601,7 +102,7 @@
         var READ_ATTEMPTS = 3;
         var RECLAIM_DEADLINE_MS = 1500;
         var SESSION_SECRET_PREFIX = "lahe.session.v1:";
-        function keyFor(reviewId) {
+        function keyFor2(reviewId) {
           if (typeof reviewId !== "string" || !reviewId) {
             throw new TypeError("store.keyFor: reviewId must be a non-empty string");
           }
@@ -695,31 +196,31 @@
             return GEN_PREFIX + key;
           }
           function readList(key, prepare) {
-            var stamp = backing.getItem(genKeyFor(key));
+            var stamp2 = backing.getItem(genKeyFor(key));
             var held = listCache[key];
-            if (held && held.stamp === stamp) return held.value;
+            if (held && held.stamp === stamp2) return held.value;
             var value = [];
             for (var tries = 0; tries < READ_ATTEMPTS; tries += 1) {
               var parsed = readJson(key, []);
               value = Array.isArray(parsed) ? parsed : [];
               if (prepare) value = prepare(value);
               var after = backing.getItem(genKeyFor(key));
-              if (after === stamp) {
-                listCache[key] = { stamp, value };
+              if (after === stamp2) {
+                listCache[key] = { stamp: stamp2, value };
                 return value;
               }
-              stamp = after;
+              stamp2 = after;
             }
             delete listCache[key];
             return value;
           }
           function writeList(key, value) {
             cacheTicks += 1;
-            var stamp = cacheSalt + ":" + cacheTicks;
+            var stamp2 = cacheSalt + ":" + cacheTicks;
             delete listCache[key];
             writeJson(key, value);
             try {
-              writeRaw(genKeyFor(key), stamp);
+              writeRaw(genKeyFor(key), stamp2);
             } catch (err) {
               try {
                 backing.removeItem(genKeyFor(key));
@@ -728,7 +229,7 @@
               }
               throw err;
             }
-            listCache[key] = { stamp, value };
+            listCache[key] = { stamp: stamp2, value };
             return value;
           }
           function detach(item) {
@@ -743,18 +244,18 @@
           var holding = /* @__PURE__ */ Object.create(null);
           var scanned = /* @__PURE__ */ Object.create(null);
           function itemKeyFor(reviewId, id) {
-            keyFor(reviewId);
+            keyFor2(reviewId);
             return ITEM_PREFIX + reviewId + ":" + id;
           }
           function indexKeyFor(reviewId) {
-            keyFor(reviewId);
+            keyFor2(reviewId);
             return INDEX_PREFIX + reviewId;
           }
           function reviewStampKey(reviewId) {
             return genKeyFor(indexKeyFor(reviewId));
           }
           function legacyStampKey(reviewId) {
-            return genKeyFor(keyFor(reviewId));
+            return genKeyFor(keyFor2(reviewId));
           }
           function readIndex(reviewId) {
             var got = readJson(indexKeyFor(reviewId), null);
@@ -819,7 +320,7 @@
                 ids.push(item[record.FIELD.ID]);
               });
             }
-            var legacy = readJson(keyFor(reviewId), []);
+            var legacy = readJson(keyFor2(reviewId), []);
             var legacyIds = /* @__PURE__ */ Object.create(null);
             var pending = [];
             (Array.isArray(legacy) ? legacy : []).forEach(function(raw) {
@@ -849,21 +350,21 @@
           function loadReview(reviewId) {
             var stampKey = reviewStampKey(reviewId);
             var oldStampKey = legacyStampKey(reviewId);
-            var stamp = backing.getItem(stampKey);
+            var stamp2 = backing.getItem(stampKey);
             var oldStamp = backing.getItem(oldStampKey);
             var held = reviewCache[reviewId];
-            if (held && held.stamp === stamp && held.oldStamp === oldStamp) return held;
+            if (held && held.stamp === stamp2 && held.oldStamp === oldStamp) return held;
             var state = null;
             for (var tries = 0; tries < READ_ATTEMPTS; tries += 1) {
               state = parseReview(reviewId);
               var after = backing.getItem(stampKey);
               var oldAfter = backing.getItem(oldStampKey);
-              if (after === stamp && oldAfter === oldStamp) {
-                state.stamp = stamp;
+              if (after === stamp2 && oldAfter === oldStamp) {
+                state.stamp = stamp2;
                 state.oldStamp = oldStamp;
                 break;
               }
-              stamp = after;
+              stamp2 = after;
               oldStamp = oldAfter;
               state.stamp = void 0;
             }
@@ -901,9 +402,9 @@
           }
           function stampReview(reviewId, state) {
             cacheTicks += 1;
-            var stamp = cacheSalt + ":" + cacheTicks;
+            var stamp2 = cacheSalt + ":" + cacheTicks;
             try {
-              writeRaw(reviewStampKey(reviewId), stamp);
+              writeRaw(reviewStampKey(reviewId), stamp2);
             } catch (err) {
               delete reviewCache[reviewId];
               try {
@@ -913,7 +414,7 @@
               }
               throw err;
             }
-            state.stamp = stamp;
+            state.stamp = stamp2;
             state.oldStamp = backing.getItem(legacyStampKey(reviewId));
             reviewCache[reviewId] = state;
           }
@@ -1192,7 +693,7 @@
             });
           }
           function heldKey(reviewId) {
-            keyFor(reviewId);
+            keyFor2(reviewId);
             return HELD_PREFIX + reviewId;
           }
           function isHeld(reviewId) {
@@ -1212,7 +713,7 @@
             return next;
           }
           function uiKey(reviewId) {
-            keyFor(reviewId);
+            keyFor2(reviewId);
             return UI_PREFIX + reviewId;
           }
           function readPillSpot(got) {
@@ -1306,7 +807,7 @@
             return next;
           }
           function seenRepliesKey(reviewId) {
-            keyFor(reviewId);
+            keyFor2(reviewId);
             return SEEN_REPLIES_PREFIX + reviewId;
           }
           function readSeenReplies(reviewId) {
@@ -1338,7 +839,7 @@
             return next;
           }
           function followupKey(reviewId) {
-            keyFor(reviewId);
+            keyFor2(reviewId);
             return FOLLOWUP_PREFIX + reviewId;
           }
           function readFollowupDrafts(reviewId) {
@@ -1487,7 +988,7 @@
           }
           return {
             windowId,
-            keyFor,
+            keyFor: keyFor2,
             read,
             write: write2,
             writeDraft,
@@ -1528,7 +1029,7 @@
             rememberSessionSecret
           };
         }
-        var shared = createStore();
+        var shared2 = createStore();
         return {
           KEY_PREFIX,
           ITEM_PREFIX,
@@ -1542,9 +1043,9 @@
           HELD_PREFIX,
           FOLLOWUP_PREFIX,
           SEEN_REPLIES_PREFIX,
-          keyFor,
+          keyFor: keyFor2,
           createStore,
-          shared
+          shared: shared2
         };
       });
     }
@@ -1656,18 +1157,18 @@
           };
         }
         function fingerprintOf(node, scope) {
-          if (!isElement(node)) return null;
+          if (!isElement3(node)) return null;
           var chain = [];
           var hop = parentOf(node);
           var levels = 0;
-          while (isElement(hop) && levels < FINGERPRINT_DEPTH) {
-            chain.push({ tag: tagOf(hop), id: attrOf(hop, "id") || null, classes: classesOf(hop) });
+          while (isElement3(hop) && levels < FINGERPRINT_DEPTH) {
+            chain.push({ tag: tagOf2(hop), id: attrOf(hop, "id") || null, classes: classesOf(hop) });
             if (hop === scope) break;
             hop = parentOf(hop);
             levels += 1;
           }
           return {
-            tag: tagOf(node),
+            tag: tagOf2(node),
             element_id: attrOf(node, "id") || null,
             classes: classesOf(node),
             chain,
@@ -1688,13 +1189,13 @@
         }
         function ordinalOf(node) {
           var parent = parentOf(node);
-          if (!isElement(parent)) return 0;
+          if (!isElement3(parent)) return 0;
           if (passIndex) return parentInfo(passIndex, parent).tagOrdinal.get(node) || 0;
           var kids = elementChildren(parent);
-          var tag = tagOf(node);
+          var tag = tagOf2(node);
           var seen = 0;
           for (var i = 0; i < kids.length; i += 1) {
-            if (tagOf(kids[i]) !== tag) continue;
+            if (tagOf2(kids[i]) !== tag) continue;
             seen += 1;
             if (kids[i] === node) return seen;
           }
@@ -1702,7 +1203,7 @@
         }
         var WHERE_DEPTH = 8;
         function hopName(node) {
-          var name = tagOf(node);
+          var name = tagOf2(node);
           var id = attrOf(node, "id");
           if (typeof id === "string" && id) name += "#" + id;
           var classes = classesOf(node);
@@ -1710,10 +1211,10 @@
           return name;
         }
         function whereOf(node, scope) {
-          if (!isElement(node)) return null;
+          if (!isElement3(node)) return null;
           var hops = [hopName(node)];
           var hop = parentOf(node);
-          while (isElement(hop) && hop !== scope && hops.length < WHERE_DEPTH) {
+          while (isElement3(hop) && hop !== scope && hops.length < WHERE_DEPTH) {
             hops.push(hopName(hop));
             hop = parentOf(hop);
           }
@@ -1721,13 +1222,13 @@
           return hops.join(" > ");
         }
         function twinOrdinalOf(node, scope) {
-          var tag = tagOf(node);
-          var text = textOf3(node);
+          var tag = tagOf2(node);
+          var text = textOf4(node);
           var where = whereOf(node, scope);
           var index = 0;
           var of = 0;
           eachElement(scope, function(candidate) {
-            if (tagOf(candidate) !== tag || textOf3(candidate) !== text) return;
+            if (tagOf2(candidate) !== tag || textOf4(candidate) !== text) return;
             if (whereOf(candidate, scope) !== where) return;
             of += 1;
             if (candidate === node) index = of;
@@ -1735,25 +1236,25 @@
           if (!of) return { index: 1, of: 1 };
           return { index: index || 1, of };
         }
-        function isElement(node) {
+        function isElement3(node) {
           return !!node && typeof node.tagName === "string";
         }
-        function tagOf(node) {
-          return isElement(node) ? node.tagName.toLowerCase() : "";
+        function tagOf2(node) {
+          return isElement3(node) ? node.tagName.toLowerCase() : "";
         }
         function elementChildren(node) {
           var kids = node && node.children ? node.children : null;
           var out = [];
           if (!kids) return out;
           for (var i = 0; i < kids.length; i += 1) {
-            if (isElement(kids[i])) out.push(kids[i]);
+            if (isElement3(kids[i])) out.push(kids[i]);
           }
           return out;
         }
         function parentOf(node) {
           if (!node) return null;
           var parent = node.parentElement || null;
-          if (!parent && node.parentNode && isElement(node.parentNode)) parent = node.parentNode;
+          if (!parent && node.parentNode && isElement3(node.parentNode)) parent = node.parentNode;
           return parent;
         }
         function attrOf(node, name) {
@@ -1796,7 +1297,7 @@
             if (watch) watch.disconnect();
           }
         }
-        function textOf3(node) {
+        function textOf4(node) {
           if (!node) return "";
           if (textMemo && textMemo.has(node)) return textMemo.get(node);
           var computed = textOfUncached(node);
@@ -1814,15 +1315,15 @@
           );
         }
         function isSkipped(node) {
-          if (!isElement(node)) return true;
-          if (Object.prototype.hasOwnProperty.call(SKIP_TAGS, tagOf(node))) return true;
+          if (!isElement3(node)) return true;
+          if (Object.prototype.hasOwnProperty.call(SKIP_TAGS, tagOf2(node))) return true;
           if (markers && typeof markers.isToolNode === "function" && markers.isToolNode(node)) return true;
           return false;
         }
         function isElementOnly(node) {
-          if (!isElement(node)) return false;
+          if (!isElement3(node)) return false;
           if (markers && typeof markers.isToolNode === "function" && markers.isToolNode(node)) return false;
-          return Object.prototype.hasOwnProperty.call(ELEMENT_ONLY_TAGS, tagOf(node));
+          return Object.prototype.hasOwnProperty.call(ELEMENT_ONLY_TAGS, tagOf2(node));
         }
         function rawTextOf(node) {
           if (!node) return "";
@@ -1832,7 +1333,7 @@
           var kids = elementChildren(node);
           for (var i = 0; i < kids.length; i += 1) {
             if (isExcludedSvgContent(kids[i])) continue;
-            if (tagOf(kids[i]) === tag) return kids[i];
+            if (tagOf2(kids[i]) === tag) return kids[i];
             var deeper = firstDescendantOfTag(kids[i], tag);
             if (deeper) return deeper;
           }
@@ -1843,8 +1344,8 @@
           return GENERIC_SIGNATURE_ATTRS;
         }
         function signatureOf(node, legacy) {
-          if (!isElement(node)) return "";
-          var tag = tagOf(node);
+          if (!isElement3(node)) return "";
+          var tag = tagOf2(node);
           var names = signatureAttrNamesFor(tag);
           var parts = [];
           var said2 = false;
@@ -1878,7 +1379,7 @@
           return tag + "|" + parts.join("|");
         }
         function eachElement(scope, fn) {
-          if (!isElement(scope)) return;
+          if (!isElement3(scope)) return;
           var kids = elementChildren(scope);
           for (var i = 0; i < kids.length; i += 1) {
             var kid = kids[i];
@@ -1888,15 +1389,15 @@
           }
         }
         function scopeOf(root, element) {
-          if (isElement(root)) return root;
-          if (root && isElement(root.body)) return root.body;
-          if (root && root.documentElement && isElement(root.documentElement)) return root.documentElement;
-          if (element && element.ownerDocument && isElement(element.ownerDocument.body)) {
+          if (isElement3(root)) return root;
+          if (root && isElement3(root.body)) return root.body;
+          if (root && root.documentElement && isElement3(root.documentElement)) return root.documentElement;
+          if (element && element.ownerDocument && isElement3(element.ownerDocument.body)) {
             return element.ownerDocument.body;
           }
           var node = element;
           var top = null;
-          while (isElement(node)) {
+          while (isElement3(node)) {
             top = node;
             node = parentOf(node);
           }
@@ -1940,8 +1441,8 @@
           var at = siblings.indexOf(anchorNode);
           if (at === -1) return { before: [], after: [] };
           return {
-            before: siblings.slice(0, at).map(textOf3),
-            after: siblings.slice(at + 1).map(textOf3)
+            before: siblings.slice(0, at).map(textOf4),
+            after: siblings.slice(at + 1).map(textOf4)
           };
         }
         function joinContext(parts) {
@@ -1967,19 +1468,19 @@
         }
         function pathOf(node, scope) {
           var index = indexFor(scope);
-          if (index) return (isElement(scope) ? tagOf(scope) : "") + ">" + pathTailIndexed(index, node, scope);
+          if (index) return (isElement3(scope) ? tagOf2(scope) : "") + ">" + pathTailIndexed(index, node, scope);
           var parts = [];
           var current = node;
-          while (isElement(current) && current !== scope) {
+          while (isElement3(current) && current !== scope) {
             var parent = parentOf(current);
             if (!parent) break;
             var same = elementChildren(parent).filter(function(child) {
-              return tagOf(child) === tagOf(current);
+              return tagOf2(child) === tagOf2(current);
             });
-            parts.unshift(tagOf(current) + ":" + (same.indexOf(current) + 1));
+            parts.unshift(tagOf2(current) + ":" + (same.indexOf(current) + 1));
             current = parent;
           }
-          return (isElement(scope) ? tagOf(scope) : "") + ">" + parts.join(">");
+          return (isElement3(scope) ? tagOf2(scope) : "") + ">" + parts.join(">");
         }
         var HEADING_SCAN_CAP = 2e3;
         function headingWords(node) {
@@ -1993,7 +1494,7 @@
             if (isSkipped(kids[i])) continue;
             var deeper = lastHeadingWithin(kids[i], budget);
             if (deeper) return deeper;
-            if (Object.prototype.hasOwnProperty.call(HEADING_TAGS, tagOf(kids[i])) && headingWords(kids[i])) return kids[i];
+            if (Object.prototype.hasOwnProperty.call(HEADING_TAGS, tagOf2(kids[i])) && headingWords(kids[i])) return kids[i];
           }
           return null;
         }
@@ -2004,21 +1505,21 @@
         function headingOfWalk(node, scope) {
           var budget = { left: HEADING_SCAN_CAP };
           var current = node;
-          while (isElement(current) && current !== scope) {
+          while (isElement3(current) && current !== scope) {
             var siblings = siblingsOf(current);
             var at = siblings.indexOf(current);
-            if (!textOf3(current)) {
+            if (!textOf4(current)) {
               for (var after = at + 1; after < siblings.length; after += 1) {
                 if (budget.left <= 0) return null;
                 budget.left -= 1;
-                if (Object.prototype.hasOwnProperty.call(HEADING_TAGS, tagOf(siblings[after])) && headingWords(siblings[after])) return headingWords(siblings[after]);
-                if (textOf3(siblings[after])) break;
+                if (Object.prototype.hasOwnProperty.call(HEADING_TAGS, tagOf2(siblings[after])) && headingWords(siblings[after])) return headingWords(siblings[after]);
+                if (textOf4(siblings[after])) break;
               }
             }
             for (var i = at - 1; i >= 0; i -= 1) {
               if (budget.left <= 0) return null;
               budget.left -= 1;
-              if (Object.prototype.hasOwnProperty.call(HEADING_TAGS, tagOf(siblings[i])) && headingWords(siblings[i])) return headingWords(siblings[i]);
+              if (Object.prototype.hasOwnProperty.call(HEADING_TAGS, tagOf2(siblings[i])) && headingWords(siblings[i])) return headingWords(siblings[i]);
               var inside = lastHeadingWithin(siblings[i], budget);
               if (inside) return headingWords(inside);
             }
@@ -2055,7 +1556,7 @@
           var seen = /* @__PURE__ */ Object.create(null);
           for (var i = 0; i < kids.length; i += 1) {
             var kid = kids[i];
-            var tag = tagOf(kid);
+            var tag = tagOf2(kid);
             seen[tag] = (seen[tag] || 0) + 1;
             if (!tagOrdinal.has(kid)) tagOrdinal.set(kid, seen[tag]);
             if (!before.has(kid)) before.set(kid, list.length);
@@ -2079,7 +1580,7 @@
           return words;
         }
         function isWordedHeading(index, node) {
-          return Object.prototype.hasOwnProperty.call(HEADING_TAGS, tagOf(node)) && !!headingWordsIndexed(index, node);
+          return Object.prototype.hasOwnProperty.call(HEADING_TAGS, tagOf2(node)) && !!headingWordsIndexed(index, node);
         }
         function lastHeadingFull(index, node) {
           var known = index.lastHeading.get(node);
@@ -2161,7 +1662,7 @@
           var stop = new Array(list.length);
           var next = list.length;
           for (var i = list.length - 1; i >= 0; i -= 1) {
-            if (isWordedHeading(index, list[i]) || textOf3(list[i])) next = i;
+            if (isWordedHeading(index, list[i]) || textOf4(list[i])) next = i;
             stop[i] = next;
           }
           info.ahead = stop;
@@ -2170,7 +1671,7 @@
         function headingOfIndexed(index, node, scope) {
           var budget = HEADING_SCAN_CAP;
           var current = node;
-          while (isElement(current) && current !== scope) {
+          while (isElement3(current) && current !== scope) {
             var parent = parentOf(current);
             if (!parent) return null;
             var info = parentInfo(index, parent);
@@ -2178,7 +1679,7 @@
             var list = info.list;
             var at = info.before.get(current);
             var after = isSkipped(current) ? at : at + 1;
-            if (!textOf3(current) && after < list.length) {
+            if (!textOf4(current) && after < list.length) {
               var stop = aheadScan(index, info)[after];
               var steps = stop < list.length ? stop - after + 1 : list.length - after;
               if (budget < steps) return null;
@@ -2221,7 +1722,7 @@
           var startOf = [];
           var length = 0;
           for (var i = 0; i < list.length; i += 1) {
-            var text = normalize.normalizeText(textOf3(list[i]));
+            var text = normalize.normalizeText(textOf4(list[i]));
             if (text) {
               if (length > 0) length += 1;
               startOf.push(length);
@@ -2263,12 +1764,12 @@
           };
         }
         function pathTailIndexed(index, node, scope) {
-          if (!isElement(node) || node === scope) return "";
+          if (!isElement3(node) || node === scope) return "";
           if (index.tails.has(node)) return index.tails.get(node);
           var parent = parentOf(node);
           var tail = "";
           if (parent) {
-            var piece = tagOf(node) + ":" + (parentInfo(index, parent).tagOrdinal.get(node) || 0);
+            var piece = tagOf2(node) + ":" + (parentInfo(index, parent).tagOrdinal.get(node) || 0);
             var above = pathTailIndexed(index, parent, scope);
             tail = above ? above + ">" + piece : piece;
           }
@@ -2282,7 +1783,7 @@
           return null;
         }
         function findMatches(node, probe, out) {
-          if (isElement(node) && !matchKind(textOf3(node), probe)) return false;
+          if (isElement3(node) && !matchKind(textOf4(node), probe)) return false;
           var matchedBelow = false;
           var kids = elementChildren(node);
           for (var i = 0; i < kids.length; i += 1) {
@@ -2290,7 +1791,7 @@
             if (findMatches(kids[i], probe, out)) matchedBelow = true;
           }
           if (matchedBelow) return true;
-          if (!isElement(node)) return false;
+          if (!isElement3(node)) return false;
           out.push(node);
           return true;
         }
@@ -2310,7 +1811,7 @@
             if (findSignatureMatches(kid, probe, out, legacy)) matchedBelow = true;
           }
           if (matchedBelow) return true;
-          if (!isElement(node)) return false;
+          if (!isElement3(node)) return false;
           if (matchKind(signatureOf(node, legacy), probe)) {
             out.push(node);
             return true;
@@ -2325,7 +1826,7 @@
           return /=\s*data:/i.test(probe) && !/=embedded:/.test(probe);
         }
         function contentOf(node, kind, legacy) {
-          return kind === PROBE.ELEMENT ? signatureOf(node, legacy) : textOf3(node);
+          return kind === PROBE.ELEMENT ? signatureOf(node, legacy) : textOf4(node);
         }
         function findByAuthorAttr(node, value, out) {
           var kids = elementChildren(node);
@@ -2348,10 +1849,10 @@
           }
           return id;
         }
-        function findByStamp(scope, stamp) {
-          if (!stamp) return [];
+        function findByStamp(scope, stamp2) {
+          if (!stamp2) return [];
           var index = stampIndexFor(scope);
-          return Object.prototype.hasOwnProperty.call(index, stamp) ? index[stamp].slice() : [];
+          return Object.prototype.hasOwnProperty.call(index, stamp2) ? index[stamp2].slice() : [];
         }
         var stampMemoOwner = null;
         var stampMemo = null;
@@ -2369,7 +1870,7 @@
             if (!value) return;
             (index[value] || (index[value] = [])).push(node);
           };
-          if (isElement(scope)) add(scope);
+          if (isElement3(scope)) add(scope);
           eachElement(scope, add);
           if (textMemo && stampMemoOwner === textMemo) stampMemo.set(scope, index);
           return index;
@@ -2413,9 +1914,9 @@
           return false;
         }
         function stampVerdict(ref, scope, accept) {
-          var stamp = ref && typeof ref.stamp === "string" ? ref.stamp : "";
-          if (!stamp) return null;
-          var found = findByStamp(scope, stamp);
+          var stamp2 = ref && typeof ref.stamp === "string" ? ref.stamp : "";
+          if (!stamp2) return null;
+          var found = findByStamp(scope, stamp2);
           if (!found.length) return null;
           if (found.length > 1) return stampResult(false, null, STAMP_REASON.DUPLICATED, found.length);
           if (!stampTextAgrees(ref, found[0], accept)) {
@@ -2428,7 +1929,7 @@
           var kind = probeKindOf(ref);
           var legacy = isLegacyProbe(kind, probe);
           var out = [];
-          if (!isElement(scope) || !probe) return out;
+          if (!isElement3(scope) || !probe) return out;
           var nodes = [];
           if (kind === PROBE.ELEMENT) {
             findSignatureMatches(scope, probe, nodes, legacy);
@@ -2478,7 +1979,7 @@
           var probe = typeof ref.probe === "string" ? normalize.normalizeText(ref.probe) : "";
           var legacy = isLegacyProbe(kind, probe);
           var nodes = [];
-          if (isElement(scope) && probe) {
+          if (isElement3(scope) && probe) {
             if (kind === PROBE.ELEMENT) findSignatureMatches(scope, probe, nodes, legacy);
             else findMatches(scope, probe, nodes);
           }
@@ -2545,7 +2046,7 @@
           ref.failure = null;
           if (!element) return mintFailure(ref, MINT_FAILURE.NO_ELEMENT);
           ref.stamp = stampFor(element);
-          ref.probe = isElementOnly(element) ? "" : textOf3(element);
+          ref.probe = isElementOnly(element) ? "" : textOf4(element);
           ref.probe_kind = PROBE.TEXT;
           if (!ref.probe) {
             ref.probe = signatureOf(element);
@@ -2553,7 +2054,7 @@
           }
           if (!ref.probe) ref.text_unique = false;
           var scope = scopeOf(input.root, element);
-          if (!isElement(scope)) return mintFailure(ref, MINT_FAILURE.NOT_FOUND, "no searchable root");
+          if (!isElement3(scope)) return mintFailure(ref, MINT_FAILURE.NOT_FOUND, "no searchable root");
           ref.path = pathOf(element, scope);
           ref.heading = headingOf(element, scope);
           ref.fingerprint = fingerprintOf(element, scope);
@@ -2606,7 +2107,7 @@
         }
         var CHOICE_FAILURE = { GONE: "CHOICE_GROUP_GONE", TWICE: "CHOICE_GROUP_TWICE" };
         function isChoiceGroup(node) {
-          if (!isElement(node)) return false;
+          if (!isElement3(node)) return false;
           var classes = attrOf(node, "class");
           if (!classes) return false;
           return (" " + classes.replace(/\s+/g, " ") + " ").indexOf(" " + record.CHOICE_MARKUP.GROUP_CLASS + " ") !== -1;
@@ -2644,12 +2145,12 @@
           var found = [];
           if (tag === "main") {
             eachElement(scope, function(node) {
-              if (tagOf(node) === "main") found.push(node);
+              if (tagOf2(node) === "main") found.push(node);
             });
-            if (tagOf(scope) === "main" && found.indexOf(scope) === -1) found.unshift(scope);
+            if (tagOf2(scope) === "main" && found.indexOf(scope) === -1) found.unshift(scope);
           } else {
             var hop = scope;
-            while (hop && tagOf(hop) !== "body") hop = firstDescendantOfTag(hop, "body") || null;
+            while (hop && tagOf2(hop) !== "body") hop = firstDescendantOfTag(hop, "body") || null;
             if (hop) found.push(hop);
           }
           var bound = found.length === 1;
@@ -2669,15 +2170,15 @@
           var wanted = ref && ref.fingerprint && typeof ref.fingerprint.tag === "string" ? ref.fingerprint.tag : "";
           var also = typeof tagAfter === "string" && tagAfter ? tagAfter.toLowerCase() : "";
           var fits = function(node) {
-            var t = tagOf(node);
+            var t = tagOf2(node);
             return t === wanted || !!also && t === also;
           };
-          if (!wanted || !isElement(bound) || fits(bound)) return bound;
-          var words = textOf3(bound);
+          if (!wanted || !isElement3(bound) || fits(bound)) return bound;
+          var words = textOf4(bound);
           var hop = bound;
           while (hop !== scope) {
             var parent = parentOf(hop);
-            if (!isElement(parent) || textOf3(parent) !== words) return bound;
+            if (!isElement3(parent) || textOf4(parent) !== words) return bound;
             if (fits(parent)) return parent;
             hop = parent;
           }
@@ -2724,9 +2225,9 @@
           return pairs;
         }
         function openingTagOf(node, options) {
-          if (!isElement(node)) return null;
+          if (!isElement3(node)) return null;
           var srcRef = options && typeof options.srcRef === "string" ? options.srcRef : null;
-          var out = "<" + (options && options.tagName ? options.tagName : tagOf(node));
+          var out = "<" + (options && options.tagName ? options.tagName : tagOf2(node));
           var pairs = attrPairsOf(node);
           if (options && options.sortAttrs) pairs.sort(function(a, b) {
             return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
@@ -2739,12 +2240,12 @@
           return out + ">";
         }
         function isExcludedSvgContent(node) {
-          var tag = tagOf(node);
+          var tag = tagOf2(node);
           return tag === "script" || tag === "foreignobject" || !!(markers && markers.isToolNode(node));
         }
         function svgMarkupOf(node, canonical2, requireContent) {
-          if (!isElement(node) || isExcludedSvgContent(node)) return "";
-          var tag = tagOf(node);
+          if (!isElement3(node) || isExcludedSvgContent(node)) return "";
+          var tag = tagOf2(node);
           var name = node.localName || tag;
           var out = openingTagOf(node, { sortAttrs: canonical2, tagName: name });
           var opening = out;
@@ -2767,11 +2268,11 @@
         }
         var MEDIA_TAGS = { video: 1, audio: 1, picture: 1 };
         function sourceTagsOf(node) {
-          if (!Object.prototype.hasOwnProperty.call(MEDIA_TAGS, tagOf(node))) return "";
+          if (!Object.prototype.hasOwnProperty.call(MEDIA_TAGS, tagOf2(node))) return "";
           var out = "";
           var kids = elementChildren(node);
           for (var i = 0; i < kids.length; i += 1) {
-            if (tagOf(kids[i]) === "source") out += openingTagOf(kids[i]);
+            if (tagOf2(kids[i]) === "source") out += openingTagOf(kids[i]);
           }
           return out;
         }
@@ -2794,8 +2295,8 @@
           return last ? normalize.normalizeText(last) : null;
         }
         function contentNameOf(node) {
-          if (!isElement(node)) return null;
-          var tag = tagOf(node);
+          if (!isElement3(node)) return null;
+          var tag = tagOf2(node);
           if (tag === "img") return fileNameOf(attrOf(node, "src")) || normalize.normalizeText(attrOf(node, "alt") || "") || null;
           if (Object.prototype.hasOwnProperty.call(DESCRIBED_BY_CHILD_TAGS, tag)) {
             var titleNode = firstDescendantOfTag(node, "title");
@@ -2805,8 +2306,8 @@
           return null;
         }
         function ordinalInSection(node, scope) {
-          if (!isElement(node) || !isElement(scope)) return 1;
-          var tag = tagOf(node);
+          if (!isElement3(node) || !isElement3(scope)) return 1;
+          var tag = tagOf2(node);
           var heading = headingOf(node, scope);
           var found = [];
           (function collect(current) {
@@ -2815,7 +2316,7 @@
               var kid = kids[i];
               var reachable = isElementOnly(kid) || !isSkipped(kid);
               if (!reachable) continue;
-              if (tagOf(kid) === tag && headingOf(kid, scope) === heading) found.push(kid);
+              if (tagOf2(kid) === tag && headingOf(kid, scope) === heading) found.push(kid);
               if (!isElementOnly(kid)) collect(kid);
             }
           })(scope);
@@ -2823,7 +2324,7 @@
           return at === -1 ? 1 : at + 1;
         }
         function descriptorFor(element, root) {
-          if (!isElement(element)) throw new TypeError("descriptorFor expects an element");
+          if (!isElement3(element)) throw new TypeError("descriptorFor expects an element");
           var scope = scopeOf(root, element);
           return {
             authorName: attrOf(element, markers.AUTHOR_REGION_ATTR),
@@ -2832,33 +2333,33 @@
             name: contentNameOf(element),
             heading: headingOf(element, scope),
             ordinal: ordinalInSection(element, scope),
-            tag: tagOf(element),
-            text: textOf3(element) || null
+            tag: tagOf2(element),
+            text: textOf4(element) || null
           };
         }
         function subjectFor(element, root) {
-          if (!isElement(element)) return null;
+          if (!isElement3(element)) return null;
           var scope = scopeOf(root, element);
           return {
-            tag: tagOf(element),
+            tag: tagOf2(element),
             // The one place a record keeps an embedded source, whole.
             src: attrOf(element, "src"),
             alt: attrOf(element, "alt"),
             // The opening tag plus media sources, or the SVG drawing, without tool
             // markup. An embedded src is written as record.SUBJECT_SRC_REF;
             // record.subjectHtmlOf puts it back for whoever reads the tag.
-            html: tagOf(element) === "svg" ? svgMarkupOf(element, false) : openingTagOf(element, { srcRef: record.SUBJECT_SRC_REF }) + sourceTagsOf(element),
+            html: tagOf2(element) === "svg" ? svgMarkupOf(element, false) : openingTagOf(element, { srcRef: record.SUBJECT_SRC_REF }) + sourceTagsOf(element),
             near: nearTextOf(element, scope)
           };
         }
         function blockCountOf(element) {
           var node = element;
-          while (isElement(node)) {
+          while (isElement3(node)) {
             var worded = elementChildren(node).filter(function(kid) {
-              return !isSkipped(kid) && normalize.isBlockTag(tagOf(kid)) && !!textOf3(kid);
+              return !isSkipped(kid) && normalize.isBlockTag(tagOf2(kid)) && !!textOf4(kid);
             });
             if (worded.length !== 1) return worded.length;
-            if (textOf3(worded[0]) !== textOf3(node)) return 1;
+            if (textOf4(worded[0]) !== textOf4(node)) return 1;
             node = worded[0];
           }
           return 0;
@@ -2879,7 +2380,7 @@
           // The words the engine reads off a node. For size checks outside this file
           // (highlight.js), so there is one reading of "the text under an element".
           wordsOf: function(node) {
-            return textOf3(node);
+            return textOf4(node);
           },
           descriptorFor,
           openingTagOf,
@@ -2990,12 +2491,12 @@
           var stored = Array.isArray(storedList) ? storedList : [];
           var found = Array.isArray(foundList) ? foundList : [];
           if (!stored.length || !found.length) return 0;
-          var shared = 0;
+          var shared2 = 0;
           for (var i = 0; i < stored.length; i += 1) {
-            if (found.indexOf(stored[i]) !== -1) shared += 1;
+            if (found.indexOf(stored[i]) !== -1) shared2 += 1;
           }
-          var union = stored.length + found.length - shared;
-          return union > 0 ? shared / union : 0;
+          var union2 = stored.length + found.length - shared2;
+          return union2 > 0 ? shared2 / union2 : 0;
         }
         function chainAgreement(storedChain, foundChain) {
           var stored = Array.isArray(storedChain) ? storedChain : [];
@@ -4134,8 +3635,8 @@
           var start = range.startContainer;
           if (!start || start !== range.endContainer || start.nodeType !== 1) return false;
           if (range.startOffset !== 0) return false;
-          var count = start.childNodes ? start.childNodes.length : 0;
-          if (range.endOffset !== count) return false;
+          var count2 = start.childNodes ? start.childNodes.length : 0;
+          if (range.endOffset !== count2) return false;
           return refusesWholeElement(start, quote);
         }
         function refusesWholeElement(element, quote) {
@@ -4496,7 +3997,7 @@
             teardown
           };
         }
-        var shared = createHighlights();
+        var shared2 = createHighlights();
         var SEND_ATTR = "data-lahe-send";
         var SEND_WORDS = {
           LABEL: "Send",
@@ -4618,7 +4119,7 @@
           schemeForPage,
           fenceTypingKeys,
           createHighlights,
-          shared
+          shared: shared2
         };
       });
     }
@@ -7136,8 +6637,8 @@
               button.setAttribute("role", "tab");
               button.setAttribute("data-tab", name);
               button.appendChild(el("span", null, TAB_LABEL[name]));
-              var count = el("span", "count", "0");
-              button.appendChild(count);
+              var count2 = el("span", "count", "0");
+              button.appendChild(count2);
               var newmark = el("span", "newmark", "");
               newmark.setAttribute("data-tab-new", name);
               newmark.hidden = true;
@@ -7147,7 +6648,7 @@
               });
               tabs.appendChild(button);
               tabButtons[name] = button;
-              counts[name] = count;
+              counts[name] = count2;
               newmarks[name] = newmark;
             });
             rail.appendChild(tabs);
@@ -9743,9 +9244,9 @@
               if (at !== -1) tabSelectHandlers.splice(at, 1);
             };
           }
-          function setTabNewCount(tab, count) {
+          function setTabNewCount(tab, count2) {
             if (TABS.indexOf(tab) === -1) throw new Error("setTabNewCount: unknown tab " + String(tab));
-            var n = typeof count === "number" && count > 0 ? Math.floor(count) : 0;
+            var n = typeof count2 === "number" && count2 > 0 ? Math.floor(count2) : 0;
             if (tabNewCounts[tab] === n) return n;
             tabNewCounts[tab] = n;
             renderTabs();
@@ -9934,8 +9435,8 @@
           function focusMenuItem(index) {
             var items = visibleMenuItems();
             if (!items.length) return -1;
-            var count = items.length;
-            var next = (index % count + count) % count;
+            var count2 = items.length;
+            var next = (index % count2 + count2) % count2;
             items[next].focus();
             return next;
           }
@@ -11475,7 +10976,7 @@
             setLimitNote
           };
         }
-        var shared = createRail();
+        var shared2 = createRail();
         return {
           PRESENT,
           PDF,
@@ -11553,7 +11054,7 @@
           setTurnTime,
           paneForItem,
           createRail,
-          shared,
+          shared: shared2,
           OVERLAY_ROOT_ID: markers.OVERLAY_ROOT_ID,
           failureFor: failuresModule.failure
         };
@@ -12561,9 +12062,9 @@
         }
         function foldedRoundCount(rounds) {
           var list = rounds || [];
-          var count = 0;
-          while (count < list.length && !roundStartsExpanded(list[count], count, list.length)) count += 1;
-          return count;
+          var count2 = 0;
+          while (count2 < list.length && !roundStartsExpanded(list[count2], count2, list.length)) count2 += 1;
+          return count2;
         }
         var STATUS_WORDS = {
           handled: "Did this.",
@@ -12618,7 +12119,7 @@
           if (status === record.REPLY_STATUS.NOT_HANDLED) return TOAST_LABEL.not_handled;
           return (reply && reply.agent || "agent") + TOAST_LABEL.says;
         }
-        function clip(text, max) {
+        function clip2(text, max) {
           var value = String(text === void 0 || text === null ? "" : text).replace(/\s+/g, " ").trim();
           if (value.length <= max) return value;
           var cut2 = value.slice(0, max);
@@ -12664,10 +12165,10 @@
           var had = prior && typeof prior === "object" ? prior : {};
           var next = {};
           (items || []).forEach(function(item) {
-            var stamp = replyStamp2(item);
-            if (!stamp) return;
+            var stamp2 = replyStamp2(item);
+            if (!stamp2) return;
             var id = item[record.FIELD.ID];
-            if (!includes || includes(item)) next[id] = stamp;
+            if (!includes || includes(item)) next[id] = stamp2;
             else if (Object.prototype.hasOwnProperty.call(had, id)) next[id] = had[id];
           });
           return next;
@@ -12931,8 +12432,8 @@
             var posted = 0;
             itemsNow().forEach(function(item) {
               var id = item[record.FIELD.ID];
-              var stamp = after[id];
-              if (!stamp || before[id] === stamp) return;
+              var stamp2 = after[id];
+              if (!stamp2 || before[id] === stamp2) return;
               if (!record.isUnreadReply(item, before[id])) return;
               if (client.markReplySeen(item)) posted += 1;
             });
@@ -12941,11 +12442,11 @@
           function adoptReadMark(event) {
             var id = event[protocol.EVENT_FIELD.ITEM];
             var item = id ? itemById(id) : null;
-            var stamp = event.stamp;
-            if (!item || typeof stamp !== "string" || replyStamp2(item) !== stamp) return null;
+            var stamp2 = event.stamp;
+            if (!item || typeof stamp2 !== "string" || replyStamp2(item) !== stamp2) return null;
             var marks = readSeen();
-            if (marks[id] === stamp) return null;
-            marks[id] = stamp;
+            if (marks[id] === stamp2) return null;
+            marks[id] = stamp2;
             if (typeof store.writeSeenReplies === "function") store.writeSeenReplies(reviewId, marks);
             delete life.neglected[id];
             return { kind: "seen", item: id, toast: false };
@@ -13512,7 +13013,7 @@
           function toastText(item) {
             var reply = item[record.FIELD.REPLY] || {};
             var said2 = reply.text || reply.reason;
-            if (hasWords3(said2)) return clip(boundedText(said2), TOAST_TEXT_MAX);
+            if (hasWords3(said2)) return clip2(boundedText(said2), TOAST_TEXT_MAX);
             if (reply.status === record.REPLY_STATUS.QUESTION) return agentName(reply) + " has a question about this.";
             if (reply.status === record.REPLY_STATUS.NOT_HANDLED) return agentName(reply) + " did not do this one.";
             return agentName(reply) + " answered this.";
@@ -13527,7 +13028,7 @@
               key: "reply:" + id + ":" + String(replyStamp2(item)) + (o.keySuffix || ""),
               label: toastLabelFor(reply),
               text: toastText(item),
-              about: clip(aboutWords(item), TOAST_ABOUT_MAX),
+              about: clip2(aboutWords(item), TOAST_ABOUT_MAX),
               // A QUESTION WAITS. An agent asking is an agent stopped, so the one
               // thing on screen that says so does not time out. So does a reply the
               // reviewer has already let time out once: see showWaiting.
@@ -14081,7 +13582,7 @@
           shouldToastReply,
           replyWaitCounts,
           waitingSentence,
-          clip,
+          clip: clip2,
           replyStamp: replyStamp2,
           needsToSeeReply: needsToSeeReply2,
           roundStartsExpanded,
@@ -14149,8 +13650,8 @@
           var tail = "";
           var cutBack = 0;
           if (end > FOCUS_MIN_CUT) {
-            var shared = a.slice(a.length - end);
-            var parts = shared.split(/(\s+)/);
+            var shared2 = a.slice(a.length - end);
+            var parts = shared2.split(/(\s+)/);
             var keep = parts.slice(0, FOCUS_KEEP_WORDS * 2).join("");
             cutBack = end - keep.length;
             if (cutBack > 0) tail = "...";
@@ -14426,10 +13927,10 @@
             pair.appendChild(el("p", ROW_CLASS + "__before", ""));
             pair.appendChild(el("p", ROW_CLASS + "__after", ""));
             row2.appendChild(pair);
-            var blockList = el("ol", ROW_CLASS + "__blocks");
-            blockList.setAttribute("aria-label", "New blocks");
-            blockList.hidden = true;
-            row2.appendChild(blockList);
+            var blockList2 = el("ol", ROW_CLASS + "__blocks");
+            blockList2.setAttribute("aria-label", "New blocks");
+            blockList2.hidden = true;
+            row2.appendChild(blockList2);
             row2.appendChild(el("p", ROW_CLASS + "__structure", ""));
             var failed = el("p", ROW_CLASS + "__failed", "");
             failed.setAttribute("data-lahe-undo-failed", "");
@@ -14655,609 +14156,6 @@
           rowText,
           runWashIndexes,
           createEditsTab
-        };
-      });
-    }
-  });
-
-  // src/layer/conflict_toast.js
-  var require_conflict_toast = __commonJS({
-    "src/layer/conflict_toast.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.conflictToast = factory();
-        } else {
-          module.exports = factory();
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function() {
-        "use strict";
-        var LABEL = "Conflict";
-        var TITLE_ONE = "Your edit clashed with a change to the page";
-        var BODY_ONE = "Nothing is lost. Both versions are on the thread. Click to choose which to keep.";
-        var BODY_MANY = "Nothing is lost. Both versions are on each thread. Click to choose which to keep.";
-        var SEEN_PREFIX = "lahe:conflict-notices:";
-        var SEEN_MAX = 50;
-        function titleFor(count) {
-          if (count <= 1) return TITLE_ONE;
-          return String(count) + " of your edits clashed with changes to the page";
-        }
-        function bodyFor(count) {
-          return count <= 1 ? BODY_ONE : BODY_MANY;
-        }
-        function conflictKey(id, rev) {
-          return String(id) + ":" + String(rev);
-        }
-        function createConflictToasts(opts) {
-          var o = opts || {};
-          var rail = o.rail;
-          var storage = o.storage || null;
-          var storageKey = SEEN_PREFIX + String(o.reviewId || "");
-          var memory = { raised: [], dealt: [] };
-          var standing = null;
-          var lastOpen = [];
-          var seq = 0;
-          function merge(into, from) {
-            (Array.isArray(from) ? from : []).forEach(function(key) {
-              if (typeof key === "string" && into.indexOf(key) === -1) into.push(key);
-            });
-            return into;
-          }
-          function readState() {
-            var state = { raised: memory.raised.slice(), dealt: memory.dealt.slice() };
-            if (!storage) return state;
-            try {
-              var parsed = JSON.parse(storage.getItem(storageKey) || "null");
-              if (Array.isArray(parsed)) {
-                merge(state.dealt, parsed);
-              } else if (parsed && typeof parsed === "object") {
-                merge(state.raised, parsed.raised);
-                merge(state.dealt, parsed.dealt);
-              }
-            } catch (err) {
-            }
-            return state;
-          }
-          function writeState(state) {
-            var kept = { raised: state.raised.slice(-SEEN_MAX), dealt: state.dealt.slice(-SEEN_MAX) };
-            memory = { raised: kept.raised.slice(), dealt: kept.dealt.slice() };
-            if (!storage) return kept;
-            try {
-              storage.setItem(storageKey, JSON.stringify(kept));
-            } catch (err) {
-            }
-            return kept;
-          }
-          function markDealt(keys) {
-            if (!keys || !keys.length) return;
-            var state = readState();
-            keys.forEach(function(key) {
-              if (state.dealt.indexOf(key) === -1) state.dealt.push(key);
-            });
-            writeState(state);
-          }
-          function openConflicts() {
-            var ids = typeof o.conflictIds === "function" ? o.conflictIds() || [] : [];
-            var out = [];
-            ids.forEach(function(id) {
-              var item = typeof o.itemById === "function" ? o.itemById(id) : null;
-              if (!item) return;
-              out.push({ id, key: conflictKey(id, item.rev) });
-            });
-            return out;
-          }
-          function hidden() {
-            return typeof o.isHidden === "function" && o.isHidden() === true;
-          }
-          function dropStanding(reason) {
-            if (!standing) return false;
-            var toastId = standing.toastId;
-            standing = null;
-            if (rail && typeof rail.dismissToast === "function") rail.dismissToast(toastId, reason || "replaced");
-            return true;
-          }
-          function sync() {
-            if (!rail || typeof rail.showToast !== "function") return null;
-            var open = openConflicts();
-            var openIds = open.map(function(c) {
-              return c.id;
-            });
-            var closed = lastOpen.filter(function(id) {
-              return openIds.indexOf(id) === -1;
-            });
-            lastOpen = openIds.slice();
-            if (closed.length) forget(closed);
-            if (standing) {
-              standing.ids = standing.ids.filter(function(id) {
-                return openIds.indexOf(id) !== -1;
-              });
-              standing.keys = standing.keys.filter(function(key) {
-                return standing.ids.some(function(id) {
-                  return key.indexOf(String(id) + ":") === 0;
-                });
-              });
-              if (!standing.ids.length) dropStanding("replaced");
-            }
-            if (!open.length || hidden()) return null;
-            var state = readState();
-            var fresh = open.filter(function(c) {
-              if (state.dealt.indexOf(c.key) !== -1) return false;
-              return !(standing && standing.ids.indexOf(c.id) !== -1);
-            });
-            if (!fresh.length) return null;
-            fresh.forEach(function(c) {
-              if (state.raised.indexOf(c.key) === -1) state.raised.push(c.key);
-            });
-            writeState(state);
-            var ids = standing ? standing.ids.slice() : [];
-            var keys = standing ? standing.keys.slice() : [];
-            fresh.forEach(function(c) {
-              if (ids.indexOf(c.id) === -1) ids.push(c.id);
-              if (keys.indexOf(c.key) === -1) keys.push(c.key);
-            });
-            dropStanding("replaced");
-            seq += 1;
-            var mine = { toastId: null, ids, keys };
-            var toastId = rail.showToast({
-              // Our own memory is the dedupe; the rail's per-key rule would refuse a
-              // conflict that was resolved and came back, so every raise is unique.
-              key: "conflict:" + String(seq) + ":" + ids.join(","),
-              label: LABEL,
-              text: titleFor(ids.length),
-              about: bodyFor(ids.length),
-              sticky: true,
-              onOpen: function() {
-                openCard(mine.ids);
-              },
-              onGone: function(reason) {
-                if (standing === mine) standing = null;
-                if (reason === "user") markDealt(mine.keys);
-              }
-            });
-            if (!toastId) return null;
-            mine.toastId = toastId;
-            standing = mine;
-            return toastId;
-          }
-          function forget(ids) {
-            var prefixes = ids.map(function(id) {
-              return String(id) + ":";
-            });
-            var keep = function(key) {
-              return !prefixes.some(function(prefix) {
-                return key.indexOf(prefix) === 0;
-              });
-            };
-            var state = readState();
-            var next = { raised: state.raised.filter(keep), dealt: state.dealt.filter(keep) };
-            if (next.raised.length !== state.raised.length || next.dealt.length !== state.dealt.length) writeState(next);
-          }
-          function resolved(id) {
-            var item = typeof o.itemById === "function" ? o.itemById(id) : null;
-            if (item) markDealt([conflictKey(id, item.rev)]);
-            sync();
-            return true;
-          }
-          function openCard(ids) {
-            var flagged = typeof o.conflictIds === "function" ? o.conflictIds() || [] : [];
-            var id = null;
-            (ids || []).forEach(function(candidate) {
-              if (id === null && flagged.indexOf(candidate) !== -1) id = candidate;
-            });
-            if (id === null) id = ids && ids.length ? ids[0] : null;
-            if (typeof rail.collapse === "function") rail.collapse(false);
-            if (id === null) return false;
-            var item = typeof o.itemById === "function" ? o.itemById(id) : null;
-            if (item && typeof rail.paneForItem === "function" && typeof rail.selectTab === "function") {
-              rail.selectTab(rail.paneForItem(item));
-            }
-            if (typeof rail.revealCard === "function") rail.revealCard(id);
-            if (typeof rail.setCardCollapsed === "function") rail.setCardCollapsed(id, false);
-            var node = typeof rail.cardNode === "function" ? rail.cardNode(id) : null;
-            if (!node) return true;
-            var choice = typeof node.querySelector === "function" ? node.querySelector("[data-lahe-conflict]") : null;
-            var target = choice || node;
-            if (typeof target.scrollIntoView === "function") target.scrollIntoView({ block: "nearest" });
-            node.tabIndex = -1;
-            if (typeof node.focus === "function") node.focus();
-            return true;
-          }
-          function info() {
-            var state = readState();
-            return {
-              standing: standing ? { toastId: standing.toastId, ids: standing.ids.slice() } : null,
-              raised: state.raised,
-              dealt: state.dealt
-            };
-          }
-          return { sync, resolved, openCard, info };
-        }
-        return {
-          LABEL,
-          TITLE_ONE,
-          BODY_ONE,
-          BODY_MANY,
-          SEEN_PREFIX,
-          titleFor,
-          bodyFor,
-          conflictKey,
-          createConflictToasts
-        };
-      });
-    }
-  });
-
-  // src/layer/export.js
-  var require_export = __commonJS({
-    "src/layer/export.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          var made = factory(root.LAHE.review_format, root.LAHE.record, root.LAHE.protocol, root.LAHE.failures);
-          root.LAHE.exporter = made;
-          root.LAHE.export = made;
-        } else {
-          module.exports = factory(
-            __require("../shared/review_format.js"),
-            __require("../shared/record.js"),
-            __require("../shared/protocol.js"),
-            __require("../shared/failures.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(review_format, record, protocol, failures) {
-        "use strict";
-        var SCOPE = { FULL: "full", SLICE: "slice" };
-        var SLICE_LABEL = "This is this page's slice of the review: the items this browser is holding. The local helper was not reachable, so anything recorded on another origin, in another browser, or in another profile is not in this file.";
-        var PROBE_TIMEOUT_MS = 4e3;
-        var FILE_PREFIX = "lahe-review-";
-        var FILE_SUFFIX = ".txt";
-        var SLICE_FILE_MARK = "-this-page-slice";
-        function renderReviewText(input) {
-          var opts = input || {};
-          if (!Array.isArray(opts.records)) {
-            throw new TypeError("renderReviewText: records must be an array");
-          }
-          if (opts.scope !== SCOPE.FULL && opts.scope !== SCOPE.SLICE) {
-            throw new Error(
-              "renderReviewText: scope must be " + SCOPE.FULL + " or " + SCOPE.SLICE + ", got " + String(opts.scope)
-            );
-          }
-          var reviewId = opts.review || opts.reviewId;
-          if (typeof reviewId !== "string" || !reviewId) {
-            throw new TypeError("renderReviewText: a review id is required; the text names the review it came from");
-          }
-          var body = review_format.renderText({ id: reviewId, items: opts.records, title: opts.title });
-          if (opts.scope === SCOPE.FULL) return body;
-          return SLICE_LABEL + "\n\n" + body;
-        }
-        function stamp(at) {
-          var d = at instanceof Date ? at : /* @__PURE__ */ new Date();
-          function two(n) {
-            return (n < 10 ? "0" : "") + n;
-          }
-          return String(d.getFullYear()) + two(d.getMonth() + 1) + two(d.getDate()) + "-" + two(d.getHours()) + two(d.getMinutes());
-        }
-        function filenameFor(options) {
-          var opts = options || {};
-          var id = String(opts.review || opts.reviewId || "review").replace(/[^A-Za-z0-9._-]+/g, "-");
-          var mark = opts.scope === SCOPE.SLICE ? SLICE_FILE_MARK : "";
-          var extra = opts.label ? "-" + String(opts.label).replace(/[^A-Za-z0-9._-]+/g, "-") : "";
-          var title = "";
-          if (typeof opts.title === "string" && opts.title.trim()) {
-            title = String(opts.title).trim().replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/g, "") + "-";
-          }
-          return FILE_PREFIX + title + id + extra + "-" + stamp(opts.at) + mark + FILE_SUFFIX;
-        }
-        function recordsFromBody(body) {
-          if (!body || typeof body !== "object") return null;
-          var list = Array.isArray(body.records) ? body.records : Array.isArray(body.items) ? body.items : null;
-          if (!list || !list.length) return null;
-          var usable = list.every(function(item) {
-            return item && typeof item === "object" && typeof item[record.FIELD.ID] === "string" && item[record.FIELD.KIND];
-          });
-          return usable ? list : null;
-        }
-        function unionById(local, remote) {
-          var out = [];
-          var index = /* @__PURE__ */ Object.create(null);
-          (local || []).forEach(function(item) {
-            index[item[record.FIELD.ID]] = out.length;
-            out.push(item);
-          });
-          (remote || []).forEach(function(item) {
-            var id = item[record.FIELD.ID];
-            if (!(id in index)) {
-              index[id] = out.length;
-              out.push(item);
-              return;
-            }
-            var mine = out[index[id]];
-            var theirs = item;
-            if ((theirs[record.FIELD.REV] || 0) > (mine[record.FIELD.REV] || 0)) out[index[id]] = theirs;
-          });
-          return out;
-        }
-        function createExport(options) {
-          var opts = options || {};
-          var review = opts.review || null;
-          var token = opts.token || "";
-          var helperOrigin = opts.helperOrigin || protocol.DEFAULT_HELPER_ORIGIN;
-          var store = opts.store || null;
-          var sync = opts.sync || null;
-          var rail = opts.rail || null;
-          var doc = opts.document || (typeof document !== "undefined" ? document : null);
-          function pageTitle() {
-            var t = doc && typeof doc.title === "string" ? doc.title.trim() : "";
-            return t || null;
-          }
-          var win = opts.window || (typeof window !== "undefined" ? window : null);
-          var fetchImpl = opts.fetch || (typeof fetch === "function" ? fetch.bind(typeof globalThis !== "undefined" ? globalThis : null) : null);
-          var readRecords = opts.records || null;
-          var clipboardOverride = opts.clipboard || null;
-          var last = null;
-          function requireReview2() {
-            if (!review) throw new Error("export: a review id is required; the text names the review it came from");
-            return review;
-          }
-          function localRecords() {
-            if (readRecords) return readRecords() || [];
-            if (store) return store.read(requireReview2()) || [];
-            return [];
-          }
-          function raise(code, detail) {
-            var made = failures.failure(code, detail === void 0 ? null : detail);
-            if (rail && rail.failures && typeof rail.failures.add === "function") rail.failures.add(made);
-            return made;
-          }
-          function syncStatus() {
-            if (!sync || typeof sync.status !== "function") return null;
-            try {
-              return sync.status();
-            } catch (err) {
-              return null;
-            }
-          }
-          function probe() {
-            var known = syncStatus();
-            if (known && known.cspRefused) {
-              return Promise.resolve({ reachable: false, via: "sync", reason: "csp_refused", status: null, body: null });
-            }
-            if (!fetchImpl) {
-              return Promise.resolve({ reachable: false, via: "no_fetch", reason: "no fetch here", status: null, body: null });
-            }
-            var controller = typeof AbortController === "function" ? new AbortController() : null;
-            var timer = null;
-            var timedOut = false;
-            if (controller && win && typeof win.setTimeout === "function") {
-              timer = win.setTimeout(function() {
-                timedOut = true;
-                controller.abort();
-              }, PROBE_TIMEOUT_MS);
-            }
-            var headers = {};
-            headers[protocol.HEADER.CLIENT] = protocol.CLIENT_LAYER;
-            headers[protocol.HEADER.TOKEN] = token;
-            var url = helperOrigin + protocol.route("review.read").path + "?review=" + encodeURIComponent(requireReview2());
-            var config = { method: "GET", headers };
-            if (controller) config.signal = controller.signal;
-            return fetchImpl(url, config).then(function(response) {
-              if (timer && win) win.clearTimeout(timer);
-              return response.json().catch(function() {
-                return null;
-              }).then(function(body) {
-                var answered = response.status === 200 || response.status === 501;
-                return {
-                  reachable: answered,
-                  via: "helper",
-                  reason: answered ? null : "helper answered " + response.status + " for this review",
-                  status: response.status,
-                  body
-                };
-              });
-            }).catch(function(error) {
-              if (timer && win) win.clearTimeout(timer);
-              return {
-                reachable: false,
-                via: "helper",
-                reason: timedOut ? "the helper did not answer in time" : String(error && error.message || error),
-                status: null,
-                body: null
-              };
-            });
-          }
-          function gather() {
-            var mine = localRecords();
-            return probe().then(function(answer) {
-              if (!answer.reachable) {
-                return { scope: SCOPE.SLICE, records: mine, probe: answer };
-              }
-              var theirs = recordsFromBody(answer.body);
-              return {
-                scope: SCOPE.FULL,
-                records: theirs ? unionById(mine, theirs) : mine,
-                probe: answer
-              };
-            });
-          }
-          function clipboard() {
-            if (clipboardOverride) return clipboardOverride;
-            if (win && win.navigator && win.navigator.clipboard) return win.navigator.clipboard;
-            if (typeof navigator !== "undefined" && navigator.clipboard) return navigator.clipboard;
-            return null;
-          }
-          function writeClipboard(text) {
-            var target = clipboard();
-            if (!target || typeof target.writeText !== "function") {
-              return Promise.reject(new Error("this browser gave the page no clipboard to write to"));
-            }
-            return Promise.resolve(target.writeText(text));
-          }
-          function download(text, filename) {
-            if (!doc || !win) throw new Error("export: there is no page here to download from");
-            var maker = win.URL || win.webkitURL || (typeof URL !== "undefined" ? URL : null);
-            var BlobImpl = win.Blob || (typeof Blob !== "undefined" ? Blob : null);
-            if (!maker || typeof maker.createObjectURL !== "function" || typeof BlobImpl !== "function") {
-              throw new Error("this browser gave the page no way to save a file");
-            }
-            var href = maker.createObjectURL(new BlobImpl([text], { type: "text/plain;charset=utf-8" }));
-            var anchor = doc.createElement("a");
-            anchor.href = href;
-            anchor.download = filename;
-            anchor.rel = "noopener";
-            anchor.style.display = "none";
-            (doc.body || doc.documentElement).appendChild(anchor);
-            anchor.click();
-            if (anchor.parentNode) anchor.parentNode.removeChild(anchor);
-            if (typeof maker.revokeObjectURL === "function" && win.setTimeout) {
-              win.setTimeout(function() {
-                maker.revokeObjectURL(href);
-              }, 0);
-            }
-            return filename;
-          }
-          function remember(result) {
-            last = result;
-            return result;
-          }
-          function copyReview() {
-            var text = null;
-            var scope = null;
-            return gather().then(function(got) {
-              scope = got.scope;
-              text = renderReviewText({
-                records: got.records,
-                scope: got.scope,
-                review: requireReview2(),
-                title: pageTitle()
-              });
-              return writeClipboard(text);
-            }).then(function() {
-              return remember({ ok: true, action: "copy", scope, text, characters: text.length });
-            }).catch(function(error) {
-              var failure2 = raise("COPY_FAILED", String(error && error.message || error));
-              return remember({
-                ok: false,
-                action: "copy",
-                scope,
-                text,
-                code: failure2.code,
-                error: String(error && error.message || error)
-              });
-            });
-          }
-          function exportReview() {
-            var text = null;
-            var scope = null;
-            var filename = null;
-            return gather().then(function(got) {
-              scope = got.scope;
-              text = renderReviewText({ records: got.records, scope: got.scope, review: requireReview2(), title: pageTitle() });
-              filename = filenameFor({ review: requireReview2(), scope: got.scope, title: pageTitle() });
-              download(text, filename);
-              return remember({ ok: true, action: "export", scope, text, filename });
-            }).catch(function(error) {
-              var failure2 = raise("EXPORT_FAILED", String(error && error.message || error));
-              return remember({
-                ok: false,
-                action: "export",
-                scope,
-                text,
-                filename,
-                code: failure2.code,
-                error: String(error && error.message || error)
-              });
-            });
-          }
-          function exportRecords(records, options2) {
-            var o = options2 || {};
-            var wantsFile = o.download !== false;
-            var scoped = o.scope ? Promise.resolve({ scope: o.scope }) : gather().then(function(got) {
-              return { scope: got.scope };
-            });
-            return scoped.then(function(got) {
-              var text = renderReviewText({ records, scope: got.scope, review: requireReview2(), title: pageTitle() });
-              var filename = o.filename || filenameFor({ review: requireReview2(), scope: got.scope, label: o.label, title: pageTitle() });
-              if (wantsFile) download(text, filename);
-              return remember({
-                ok: true,
-                action: "export_records",
-                scope: got.scope,
-                text,
-                filename: wantsFile ? filename : null
-              });
-            }).catch(function(error) {
-              var failure2 = raise("EXPORT_FAILED", String(error && error.message || error));
-              return remember({
-                ok: false,
-                action: "export_records",
-                scope: o.scope || null,
-                text: null,
-                filename: null,
-                code: failure2.code,
-                error: String(error && error.message || error)
-              });
-            });
-          }
-          return {
-            review,
-            SCOPE,
-            SLICE_LABEL,
-            copyReview,
-            exportReview,
-            exportRecords,
-            renderReviewText,
-            filenameFor,
-            // Readings, for the rail, for a test, and for anyone debugging a page.
-            scopeNow: function() {
-              return gather().then(function(got) {
-                return { scope: got.scope, records: got.records.length, probe: got.probe };
-              });
-            },
-            records: localRecords,
-            last: function() {
-              return last;
-            }
-          };
-        }
-        var shared = null;
-        function configure(instance) {
-          shared = instance || null;
-          return shared;
-        }
-        function current() {
-          if (!shared) {
-            throw new Error(
-              "LAHE.exporter is not configured yet. The layer's boot configures it; a caller outside boot builds its own with createExport()."
-            );
-          }
-          return shared;
-        }
-        return {
-          SCOPE,
-          SLICE_LABEL,
-          PROBE_TIMEOUT_MS,
-          createExport,
-          configure,
-          configured: function() {
-            return shared;
-          },
-          renderReviewText,
-          filenameFor,
-          recordsFromBody,
-          unionById,
-          copyReview: function() {
-            return current().copyReview();
-          },
-          exportReview: function() {
-            return current().exportReview();
-          },
-          exportRecords: function(records, options) {
-            return current().exportRecords(records, options);
-          }
         };
       });
     }
@@ -16233,8 +15131,8 @@
           function markReplySeen(item) {
             if (readOnly || !item) return null;
             var id = item[record.FIELD.ID];
-            var stamp = record.replyStamp(item);
-            if (!id || !stamp) return null;
+            var stamp2 = record.replyStamp(item);
+            if (!id || !stamp2) return null;
             var event = protocol.newEvent({
               event: protocol.EVENT.REPLY_SEEN,
               event_id: record.randomId("evt"),
@@ -16246,7 +15144,7 @@
               // over a follow-up the reviewer is typing at that same revision. No
               // page fields either: every window's reply poll receives this event,
               // and the helper refuses one that carries more (log.js).
-              payload: { stamp }
+              payload: { stamp: stamp2 }
             });
             store.queueEvent(requireReview2(), event);
             scheduleFlush(0);
@@ -17544,371 +16442,6 @@
     }
   });
 
-  // src/layer/choices.js
-  var require_choices = __commonJS({
-    "src/layer/choices.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.choices = factory(root.LAHE.record, root.LAHE.gestures, root.LAHE.epoch, root.LAHE.failures);
-        } else {
-          module.exports = factory(
-            __require("../shared/record.js"),
-            __require("../shared/gestures.js"),
-            __require("../shared/epoch.js"),
-            __require("../shared/failures.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(record, gestures, epoch2, failures) {
-        "use strict";
-        var M = record.CHOICE_MARKUP;
-        var F = record.FIELD;
-        var INERT_CODE = "CHOICE_GROUP_INERT";
-        var REFUSAL = {
-          NO_NAME: "no-name",
-          BAD_NAME: "bad-name",
-          DUPLICATE: "duplicate",
-          TOO_FEW: "too-few-buttons",
-          NESTED: "nested-buttons",
-          BAD_VALUE: "bad-value",
-          SAME_VALUE: "same-value",
-          TWO_CHOSEN: "two-chosen"
-        };
-        function textOf3(node) {
-          return String(node && node.textContent || "").replace(/\s+/g, " ").trim();
-        }
-        function clip(text, max) {
-          return text.length <= max ? text : text.slice(0, max - 1) + "\u2026";
-        }
-        function hasClass(node, name) {
-          var classes = node && typeof node.getAttribute === "function" ? node.getAttribute("class") : null;
-          if (!classes) return false;
-          return (" " + classes.replace(/\s+/g, " ") + " ").indexOf(" " + name + " ") !== -1;
-        }
-        function buttonsOf(group) {
-          return Array.prototype.slice.call(group.querySelectorAll("button"));
-        }
-        function directButtonsOf(group) {
-          return buttonsOf(group).filter(function(button) {
-            return button.parentElement === group;
-          });
-        }
-        function questionOf(group) {
-          var q = group.querySelector("." + M.QUESTION_CLASS);
-          var text = textOf3(q);
-          return text || null;
-        }
-        function judge(group, counts) {
-          var name = group.getAttribute(M.NAME_ATTR);
-          var out = { group, name, refusal: null, detail: null };
-          if (name === null || name === "") {
-            out.refusal = REFUSAL.NO_NAME;
-            out.detail = "it has no data-choice name";
-            return out;
-          }
-          if (!record.isChoiceToken(name)) {
-            out.refusal = REFUSAL.BAD_NAME;
-            out.detail = 'its name "' + clip(name, 40) + '" is not ' + record.CHOICE_TOKEN_RULE;
-            return out;
-          }
-          if (counts[name] > 1) {
-            out.refusal = REFUSAL.DUPLICATE;
-            out.detail = counts[name] + " groups on this page are named " + name;
-            return out;
-          }
-          var all = buttonsOf(group);
-          var buttons = directButtonsOf(group);
-          if (all.length > buttons.length) {
-            out.refusal = REFUSAL.NESTED;
-            out.detail = "its buttons must sit directly inside the group, not wrapped in a paragraph or another element";
-            return out;
-          }
-          if (buttons.length < 2) {
-            out.refusal = REFUSAL.TOO_FEW;
-            out.detail = buttons.length === 1 ? "it has only one button" : "it has no buttons";
-            return out;
-          }
-          var seen = /* @__PURE__ */ Object.create(null);
-          var chosen = 0;
-          for (var i = 0; i < buttons.length; i += 1) {
-            var value = buttons[i].getAttribute("value");
-            if (!record.isChoiceToken(value)) {
-              out.refusal = REFUSAL.BAD_VALUE;
-              out.detail = 'the button "' + clip(textOf3(buttons[i]), 40) + '" has ' + (value === null || value === "" ? "no value" : 'the value "' + clip(value, 40) + '", which is not ' + record.CHOICE_TOKEN_RULE);
-              return out;
-            }
-            if (seen[value]) {
-              out.refusal = REFUSAL.SAME_VALUE;
-              out.detail = "two buttons have the value " + value;
-              return out;
-            }
-            seen[value] = true;
-            if (buttons[i].hasAttribute(M.CHOSEN_ATTR)) chosen += 1;
-          }
-          if (chosen > 1) {
-            out.refusal = REFUSAL.TWO_CHOSEN;
-            out.detail = "more than one button carries data-chosen";
-          }
-          return out;
-        }
-        function groupLabel(verdict) {
-          if (verdict.name && record.isChoiceToken(verdict.name)) return "The choice " + verdict.name;
-          var q = questionOf(verdict.group);
-          return q ? 'The choice asking "' + clip(q, 60) + '"' : "A choice with no name or question";
-        }
-        function chipDetail(refused) {
-          var said2 = /* @__PURE__ */ Object.create(null);
-          var lines = [];
-          refused.forEach(function(v) {
-            var line = groupLabel(v) + ": " + v.detail + ".";
-            if (said2[line]) return;
-            said2[line] = true;
-            lines.push(line);
-          });
-          return lines.join("\n");
-        }
-        function createChoices(options) {
-          var opts = options || {};
-          var doc = opts.document || null;
-          var isDocument = opts.isDocument === true;
-          var store = opts.store;
-          var reviewId = opts.reviewId;
-          var armed = [];
-          var refused = [];
-          var counters = { arms: 0, presses: 0, refusedPresses: 0 };
-          var bound = null;
-          function groupsOnPage() {
-            if (!doc || typeof doc.querySelectorAll !== "function") return [];
-            return Array.prototype.slice.call(doc.querySelectorAll("." + M.GROUP_CLASS)).filter(function(node) {
-              return hasClass(node, M.GROUP_CLASS);
-            });
-          }
-          function arm() {
-            counters.arms += 1;
-            var groups = groupsOnPage();
-            if (!isDocument) {
-              armed = [];
-              refused = [];
-              return { armed: [], refused: [] };
-            }
-            var counts = /* @__PURE__ */ Object.create(null);
-            groups.forEach(function(g) {
-              var name = g.getAttribute(M.NAME_ATTR);
-              if (record.isChoiceToken(name)) counts[name] = (counts[name] || 0) + 1;
-            });
-            var verdicts = groups.map(function(g) {
-              return judge(g, counts);
-            });
-            armed = verdicts.filter(function(v) {
-              return !v.refusal;
-            });
-            refused = verdicts.filter(function(v) {
-              return !!v.refusal;
-            });
-            var writes = [];
-            verdicts.forEach(function(v) {
-              var want = v.refusal || null;
-              if (v.group.getAttribute(M.INERT_ATTR) !== want) writes.push({ node: v.group, value: want });
-            });
-            if (writes.length) {
-              epoch2.write("choices", function() {
-                writes.forEach(function(w) {
-                  if (w.value === null) w.node.removeAttribute(M.INERT_ATTR);
-                  else w.node.setAttribute(M.INERT_ATTR, w.value);
-                });
-              });
-            }
-            if (opts.rail && opts.rail.failures) {
-              if (refused.length) opts.rail.failures.add(failures.failure(INERT_CODE, chipDetail(refused)));
-              else opts.rail.failures.clear(INERT_CODE);
-            }
-            return { armed: armed.slice(), refused: refused.slice() };
-          }
-          function armedTarget(target) {
-            var node = target && target.nodeType === 1 ? target : target && target.parentElement;
-            var button = node && typeof node.closest === "function" ? node.closest("button") : null;
-            if (!button) return null;
-            var group = button.closest("." + M.GROUP_CLASS);
-            if (!group) return null;
-            for (var i = 0; i < armed.length; i += 1) {
-              if (armed[i].group === group) return { group, button, name: armed[i].name };
-            }
-            arm();
-            for (var j = 0; j < armed.length; j += 1) {
-              if (armed[j].group === group) return { group, button, name: armed[j].name };
-            }
-            return null;
-          }
-          var PRESS_SNAPSHOT_MS = 2e3;
-          var downSnapshot = null;
-          function readGate() {
-            return typeof opts.gate === "function" ? opts.gate() || {} : {};
-          }
-          function onPointerDown(event) {
-            if (!isDocument) return;
-            var node = event.target && event.target.nodeType === 1 ? event.target : null;
-            var button = node && typeof node.closest === "function" ? node.closest("button") : null;
-            downSnapshot = button ? { button, at: Date.now(), gate: readGate() } : null;
-          }
-          function gateForClick(button) {
-            var now = readGate();
-            var snap = downSnapshot;
-            downSnapshot = null;
-            if (!snap || snap.button !== button || Date.now() - snap.at > PRESS_SNAPSHOT_MS) return now;
-            var out = {};
-            ["pickMode", "editing", "editState", "presenting"].forEach(function(key) {
-              out[key] = now[key] === true || snap.gate[key] === true;
-            });
-            out.mayWrite = now.mayWrite === true && snap.gate.mayWrite === true;
-            return out;
-          }
-          function onClick(event) {
-            if (!isDocument) return;
-            if (event.defaultPrevented) {
-              counters.refusedPresses += 1;
-              return;
-            }
-            var hit = armedTarget(event.target);
-            var gate = gateForClick(hit ? hit.button : null);
-            var decided = gestures.gestureFor({
-              type: "click",
-              inOverlay: false,
-              inArmedChoice: !!hit,
-              documentPage: isDocument,
-              pickMode: gate.pickMode === true,
-              editing: gate.editing === true,
-              editState: gate.editState === true,
-              mayWrite: gate.mayWrite === true,
-              presenting: gate.presenting === true
-            });
-            if (decided.gesture !== gestures.GESTURE.PRESS_CHOICE) {
-              if (hit) counters.refusedPresses += 1;
-              return;
-            }
-            if (decided.preventDefault) event.preventDefault();
-            press(hit.group, hit.button.getAttribute("value"));
-          }
-          function bind2() {
-            if (bound || !doc || !opts.listeners) return;
-            var target = opts.window && typeof opts.window.addEventListener === "function" ? opts.window : doc;
-            bound = [
-              opts.listeners.registry.on(target, "pointerdown", onPointerDown, { capture: true }, opts.listeners.group),
-              opts.listeners.registry.on(doc, "click", onClick, { capture: true }, opts.listeners.group)
-            ];
-          }
-          function unbind() {
-            (bound || []).forEach(function(one) {
-              if (one && typeof one.off === "function") one.off();
-            });
-            bound = null;
-          }
-          function recordsFor(name) {
-            return store.read(reviewId).filter(function(item) {
-              return record.isChoice(item) && item[F.CHOICE] && item[F.CHOICE].group === name;
-            });
-          }
-          function freshPress(group, name, answer) {
-            var page = typeof opts.page === "function" ? opts.page() : opts.page || {};
-            var heading = typeof opts.headingFor === "function" ? opts.headingFor(group) : null;
-            var context = record.emptyContext();
-            context.quote = questionOf(group);
-            context.heading = heading || null;
-            return record.newItem({
-              kind: record.KIND.CHOICE,
-              state: record.STATE.DRAFT,
-              page_origin: page.origin,
-              page_path: page.path,
-              page_title: page.title,
-              page_seq: page.seq,
-              source_hint: page.source_hint,
-              choice: { group: name, answer },
-              context,
-              region: { ref: record.choiceRef(name), label: "choice", lost: null, accepted_page_texts: [], check_reopen: null }
-            });
-          }
-          function nextRecord(group, name, answer) {
-            var current = record.latestChoiceByGroup(recordsFor(name)).get(name) || null;
-            if (!current || current[F.STATE] === record.STATE.HANDLED) return { item: freshPress(group, name, answer), fresh: true };
-            var same = current[F.CHOICE] && current[F.CHOICE].answer === answer;
-            var reply = current[F.REPLY];
-            if (current[F.STATE] === record.STATE.NOT_HANDLED || reply && current[F.STATE] === record.STATE.READY) {
-              if (same && current[F.STATE] === record.STATE.READY) return null;
-              var continued = record.continueThread(current, {});
-              continued[F.CHOICE] = { group: name, answer };
-              return { item: continued, fresh: false };
-            }
-            if (same) return null;
-            var reworded = record.bumpRev(current, { choice: { group: name, answer } });
-            reworded[F.STATE] = record.STATE.READY;
-            return { item: reworded, fresh: false };
-          }
-          function press(group, answer) {
-            var name = group.getAttribute(M.NAME_ATTR);
-            if (!record.isChoiceToken(name) || !record.isChoiceToken(answer)) return null;
-            var next = nextRecord(group, name, answer);
-            if (!next) return null;
-            var item = next.item;
-            if (next.fresh) {
-              record.validateItem(item);
-              store.write(reviewId, item);
-              if (opts.sync) opts.sync.recordItem(item, { press: true });
-              item = Object.assign({}, item);
-              item[F.STATE] = record.STATE.READY;
-            }
-            record.validateItem(item);
-            store.write(reviewId, item);
-            if (opts.sync) opts.sync.recordItem(item, { press: true });
-            counters.presses += 1;
-            if (typeof opts.onPress === "function") opts.onPress(item);
-            return item;
-          }
-          function labelFor2(name, answer) {
-            if (!doc || !record.isChoiceToken(name)) return null;
-            var groups = groupsOnPage().filter(function(g) {
-              return g.getAttribute(M.NAME_ATTR) === name;
-            });
-            if (groups.length !== 1) return null;
-            var buttons = buttonsOf(groups[0]);
-            for (var i = 0; i < buttons.length; i += 1) {
-              if (buttons[i].getAttribute("value") === answer) return textOf3(buttons[i]) || null;
-            }
-            return null;
-          }
-          return {
-            arm,
-            bind: bind2,
-            unbind,
-            press,
-            labelFor: labelFor2,
-            armedNames: function() {
-              return armed.map(function(v) {
-                return v.name;
-              });
-            },
-            refused: function() {
-              return refused.map(function(v) {
-                return { name: v.name, refusal: v.refusal, detail: v.detail };
-              });
-            },
-            isDocument: function() {
-              return isDocument;
-            },
-            counters
-          };
-        }
-        return {
-          REFUSAL,
-          INERT_CODE,
-          judge,
-          chipDetail,
-          createChoices
-        };
-      });
-    }
-  });
-
   // src/layer/comments.js
   var require_comments = __commonJS({
     "src/layer/comments.js"(exports, module) {
@@ -18105,18 +16638,18 @@
             4
             /* NodeFilter.SHOW_TEXT */
           );
-          var count = 0;
+          var count2 = 0;
           var node = walker.nextNode();
           while (node) {
             if (!skippedBelow(node, holder) && (!range || range.intersectsNode(node))) {
               var data = String(node.data || "");
               var from = range && node === range.startContainer ? range.startOffset : 0;
               var to = range && node === range.endContainer ? range.endOffset : data.length;
-              count += data.slice(from, to).replace(/\s+/g, "").length;
+              count2 += data.slice(from, to).replace(/\s+/g, "").length;
             }
             node = walker.nextNode();
           }
-          return count;
+          return count2;
         }
         function skippedBelow(node, holder) {
           var skip = anchor && anchor.SKIP_TAGS || {};
@@ -19608,8 +18141,8 @@
               if (!current || current[record.FIELD.REPLY]) return null;
             }
             var existing = String(current[record.FIELD.NOTE] || "").trim();
-            var combined = existing ? existing + "\n\n" + addition : addition;
-            var next = record.bumpRev(current, { note: combined });
+            var combined2 = existing ? existing + "\n\n" + addition : addition;
+            var next = record.bumpRev(current, { note: combined2 });
             record.validateItem(next);
             return persist(next, "reworded");
           }
@@ -20384,12 +18917,12 @@
             }
             return item;
           }
-          var LIST_TAGS = { ul: 1, ol: 1 };
+          var LIST_TAGS2 = { ul: 1, ol: 1 };
           var TYPE_LABELS = {};
           gestures.BLOCK_TYPES.forEach(function(t) {
             TYPE_LABELS[t.tag] = t.label;
           });
-          function tagOf(el) {
+          function tagOf2(el) {
             return el && typeof el.tagName === "string" ? el.tagName.toLowerCase() : "";
           }
           function isRun() {
@@ -20404,9 +18937,9 @@
             return out;
           }
           function unitsOf(block) {
-            if (LIST_TAGS[tagOf(block)]) {
+            if (LIST_TAGS2[tagOf2(block)]) {
               var items = [];
-              for (var c = block.firstElementChild; c; c = c.nextElementSibling) if (tagOf(c) === "li") items.push(c);
+              for (var c = block.firstElementChild; c; c = c.nextElementSibling) if (tagOf2(c) === "li") items.push(c);
               return items.length ? items : [block];
             }
             return [block];
@@ -20441,15 +18974,15 @@
             if (!session || !node) return null;
             var blocks2 = sessionBlocks();
             var el = node.nodeType === 1 ? node : node.parentNode;
-            while (el && tagOf(el) !== "li") {
+            while (el && tagOf2(el) !== "li") {
               if (blocks2.indexOf(el) !== -1) return null;
               el = el.parentNode;
             }
             if (!el || !inSession(el)) return null;
             var list = el.parentNode;
-            if (!list || !LIST_TAGS[tagOf(list)]) return null;
+            if (!list || !LIST_TAGS2[tagOf2(list)]) return null;
             if (unitsOf(list).length > 1) return el;
-            if (blocks2.indexOf(list) === -1 && tagOf(list.parentNode) === "li") return list;
+            if (blocks2.indexOf(list) === -1 && tagOf2(list.parentNode) === "li") return list;
             return null;
           }
           function runEntryOf(el) {
@@ -20537,7 +19070,7 @@
             entry.moved = parent.moved;
           }
           function entryBlocks(r) {
-            var tag = tagOf(r.el);
+            var tag = tagOf2(r.el);
             var whole = runBlockHtml(r.el);
             if (whole === null) return [];
             if (!r.fromAnchor || !r.moved) return [{ tag, html: whole }];
@@ -20698,7 +19231,7 @@
                 continue;
               }
               if (child.nodeType !== 1 || markers.isInsideOverlay(child)) continue;
-              var tag = tagOf(child);
+              var tag = tagOf2(child);
               var inline = normalize.inlineTagFor(tag);
               if (tag === "br") out += "<br>";
               else if (tag === "li") out += "<li>" + inlineMarkup(child) + "</li>";
@@ -20708,7 +19241,7 @@
             return out;
           }
           function runBlockHtml(el) {
-            var cleaned = normalize.cleanBlock(tagOf(el), inlineMarkup(el));
+            var cleaned = normalize.cleanBlock(tagOf2(el), inlineMarkup(el));
             return typeof cleaned.html === "string" ? cleaned.html : null;
           }
           function anchorMarkup() {
@@ -20735,7 +19268,7 @@
               });
             });
             var anchorHtml = anchorMarkup();
-            var tag = session.container ? null : tagOf(session.anchor);
+            var tag = session.container ? null : tagOf2(session.anchor);
             var tagAfter = !session.container && tag !== session.anchorTag ? tag : null;
             var built = record.buildRunAfter(anchorHtml, list);
             return {
@@ -20749,7 +19282,7 @@
           }
           var SHAPE = { RUN: "run", PLAIN: "plain", CLEARED: "cleared" };
           function liveRun(fields) {
-            return session.container || fields.new_blocks.length > 0 || !!fields.anchor_tag_after || !!LIST_TAGS[session.anchorTag];
+            return session.container || fields.new_blocks.length > 0 || !!fields.anchor_tag_after || !!LIST_TAGS2[session.anchorTag];
           }
           function shapeFor(fields) {
             if (liveRun(fields) || session.runUnseen) return SHAPE.RUN;
@@ -20795,19 +19328,19 @@
             return runRecordBytes(item, fields, session.wasCommitted);
           }
           function ceilingState(fields, remeasure) {
-            var count = fields.new_blocks.length;
+            var count2 = fields.new_blocks.length;
             var bytes = record.blocksBytes(fields.new_blocks);
             var cal = session.measured;
             if (remeasure || !cal || bytes - cal.bytes > RUN_REMEASURE_BYTES) {
-              cal = session.measured = { bytes, count, size: measureCommitted(fields) };
+              cal = session.measured = { bytes, count: count2, size: measureCommitted(fields) };
             }
-            var estimate = cal.size + Math.max(0, bytes - cal.bytes) * RUN_BYTES_FACTOR + Math.max(0, count - cal.count) * RUN_BLOCK_OVERHEAD;
+            var estimate = cal.size + Math.max(0, bytes - cal.bytes) * RUN_BYTES_FACTOR + Math.max(0, count2 - cal.count) * RUN_BLOCK_OVERHEAD;
             var ratio = Math.max(
-              count / record.NEW_BLOCKS_MAX,
+              count2 / record.NEW_BLOCKS_MAX,
               bytes / record.NEW_BLOCKS_MAX_BYTES,
               estimate / record.RUN_RECORD_MAX_BYTES
             );
-            return { count, bytes, estimate, ratio };
+            return { count: count2, bytes, estimate, ratio };
           }
           function overCeiling(moreBlocks, moreBytes) {
             var c = session.ceiling || { count: 0, bytes: 0, estimate: 0 };
@@ -20847,8 +19380,8 @@
           function anchorBlockFor(el) {
             var node = el;
             while (node && node.nodeType === 1) {
-              if (LIST_TAGS[tagOf(node)]) return node;
-              if (tagOf(node) === "li") {
+              if (LIST_TAGS2[tagOf2(node)]) return node;
+              if (tagOf2(node) === "li") {
                 node = node.parentElement;
                 continue;
               }
@@ -20938,13 +19471,13 @@
               persist(item, "opened");
             }
             var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
-            var mintedTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf(anchorEl);
+            var mintedTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf2(anchorEl);
             var host = blocks.hostFor(anchorEl, placement);
             session = {
               mode: MODE.RUN,
               block: anchorEl,
               anchor: anchorEl,
-              anchorTag: container ? tagOf(anchorEl) : mintedTag,
+              anchorTag: container ? tagOf2(anchorEl) : mintedTag,
               container,
               placement,
               host,
@@ -21085,7 +19618,7 @@
               if (!unit) return false;
             }
             var block = blockOf(unit);
-            var inItem = tagOf(unit) === "li";
+            var inItem = tagOf2(unit) === "li";
             var intent = gestures.enterIntentFor({
               shiftKey,
               atEnd: atUnitEnd(range, unit),
@@ -21136,7 +19669,7 @@
                 insertAfterBlock(block, sib, false);
                 setCaret(sib, 0);
               } else {
-                var tail = extractTail(range, unit, tagOf(unit));
+                var tail = extractTail(range, unit, tagOf2(unit));
                 insertAfterBlock(block, tail, isFromAnchor(block));
                 markSplit(block, tail);
                 setCaret(tail, 0);
@@ -21149,12 +19682,12 @@
             var spot = at ? { node: at, offset: at.nodeValue.length } : null;
             var lastEl = a.lastChild;
             while (lastEl && lastEl.nodeType === 3 && lastEl.nodeValue === "") lastEl = lastEl.previousSibling;
-            if (lastEl && tagOf(lastEl) === "br") a.removeChild(lastEl);
+            if (lastEl && tagOf2(lastEl) === "br") a.removeChild(lastEl);
             var firstMoved = null;
             while (b.firstChild) {
               var child = b.firstChild;
               if (!firstMoved) firstMoved = child;
-              if (tagOf(child) === "br" && !child.nextSibling) {
+              if (tagOf2(child) === "br" && !child.nextSibling) {
                 b.removeChild(child);
                 continue;
               }
@@ -21247,7 +19780,7 @@
             range.deleteContents();
             range.insertNode(node);
             var next = node.nextSibling;
-            if (next && tagOf(next) === "br" && !next.nextSibling && text) next.parentNode.removeChild(next);
+            if (next && tagOf2(next) === "br" && !next.nextSibling && text) next.parentNode.removeChild(next);
             setCaret(node, node.nodeValue.length);
             markDirtyAt(node);
             return true;
@@ -21292,7 +19825,7 @@
             var unit = unitOf(range.startContainer);
             var block = blockOf(unit);
             epoch2.write("editing.run:paste_break", function() {
-              if (tagOf(unit) === "li") {
+              if (tagOf2(unit) === "li") {
                 var li = extractTail(range, unit, "li");
                 unit.parentNode.insertBefore(li, unit.nextSibling);
                 setCaret(li, 0);
@@ -21304,7 +19837,7 @@
                 setCaret(p, 0);
                 return;
               }
-              var tail = extractTail(range, unit, tagOf(unit));
+              var tail = extractTail(range, unit, tagOf2(unit));
               insertAfterBlock(block, tail, isFromAnchor(block));
               markSplit(block, tail);
               setCaret(tail, 0);
@@ -21323,14 +19856,14 @@
             if (!unit && session.caretUnit && session.caretUnit.isConnected) unit = session.caretUnit;
             if (!unit) return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled, tag: null };
             var block = blockOf(unit);
-            var tag = tagOf(block);
+            var tag = tagOf2(block);
             if (!Object.prototype.hasOwnProperty.call(TYPE_LABELS, tag)) {
               return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled, tag };
             }
-            if (LIST_TAGS[tag]) {
+            if (LIST_TAGS2[tag]) {
               enabled.ul = true;
               enabled.ol = true;
-              enabled.p = tagOf(unit) === "li" && !unit.nextElementSibling;
+              enabled.p = tagOf2(unit) === "li" && !unit.nextElementSibling;
             } else {
               Object.keys(enabled).forEach(function(k) {
                 enabled[k] = true;
@@ -21358,16 +19891,16 @@
             var unit = range ? unitOf(range.startContainer) : session.caretUnit;
             if (!unit) return false;
             var block = blockOf(unit);
-            var current = tagOf(block);
-            if (current === tag && !(tag === "p" && tagOf(unit) === "li")) return false;
+            var current = tagOf2(block);
+            if (current === tag && !(tag === "p" && tagOf2(unit) === "li")) return false;
             var caret = saveCaret();
             pushHistory();
             var caretBlockIndex = sessionBlocks().indexOf(block);
             var moved = null;
             structural("type:" + tag, function() {
-              if (LIST_TAGS[current] && LIST_TAGS[tag]) {
+              if (LIST_TAGS2[current] && LIST_TAGS2[tag]) {
                 replaceBlock(block, blocks.swapTag(block, tag));
-              } else if (LIST_TAGS[current] && tag === "p") {
+              } else if (LIST_TAGS2[current] && tag === "p") {
                 var items = unitsOf(block);
                 if (items.length === 1) {
                   var p = replaceBlock(block, blocks.swapTag(block, "p"));
@@ -21384,7 +19917,7 @@
                   markSplit(block, para);
                   moved = para;
                 }
-              } else if (LIST_TAGS[tag]) {
+              } else if (LIST_TAGS2[tag]) {
                 var list = replaceBlock(block, blocks.swapTag(block, tag));
                 var li = doc.createElement("li");
                 while (list.firstChild) li.appendChild(list.firstChild);
@@ -21414,7 +19947,7 @@
             var range = liveRange();
             if (!range || !range.collapsed) return false;
             var unit = unitOf(range.startContainer);
-            if (!unit || tagOf(unit) === "li") return false;
+            if (!unit || tagOf2(unit) === "li") return false;
             var head = doc.createRange();
             head.setStart(unit, 0);
             head.setEnd(range.startContainer, range.startOffset);
@@ -21452,10 +19985,10 @@
             var anchorHtml = session.container ? null : share(prev && prev.anchorHtml, session.anchor.innerHTML);
             var run = session.run.map(function(r, i) {
               var was = prev && prev.run[i];
-              return { tag: tagOf(r.el), html: share(was && was.html, r.el.innerHTML), fromAnchor: r.fromAnchor, moved: r.moved || null };
+              return { tag: tagOf2(r.el), html: share(was && was.html, r.el.innerHTML), fromAnchor: r.fromAnchor, moved: r.moved || null };
             });
             return {
-              anchorTag: session.container ? null : tagOf(session.anchor),
+              anchorTag: session.container ? null : tagOf2(session.anchor),
               anchorHtml,
               run,
               caret: saveCaret(),
@@ -21524,7 +20057,7 @@
           function applyState(state) {
             epoch2.write("editing.run:history", function() {
               if (!session.container) {
-                if (tagOf(session.anchor) !== state.anchorTag) replaceBlock(session.anchor, blocks.swapTag(session.anchor, state.anchorTag));
+                if (tagOf2(session.anchor) !== state.anchorTag) replaceBlock(session.anchor, blocks.swapTag(session.anchor, state.anchorTag));
                 session.anchor.innerHTML = state.anchorHtml;
               }
               session.run.slice().forEach(function(r) {
@@ -21841,7 +20374,7 @@
             leaveEditState();
             var existing = itemFor(block) || itemFor(anchorBlockFor(block));
             var existingEl = existing ? elementFor(existing) : null;
-            if (existing && (isOldShape(existing) || tagOf(existingEl) === "li")) return openLegacy(block, existing);
+            if (existing && (isOldShape(existing) || tagOf2(existingEl) === "li")) return openLegacy(block, existing);
             if (existing && record.hasRunFields(existing) && existingEl) {
               return openRun(existingEl, {
                 existing,
@@ -21995,10 +20528,10 @@
             };
             if (isRun()) {
               var t = typeState();
-              info.anchorTag = session.container ? null : tagOf(session.anchor);
+              info.anchorTag = session.container ? null : tagOf2(session.anchor);
               info.placement = session.placement;
               info.runTags = session.run.map(function(r) {
-                return tagOf(r.el);
+                return tagOf2(r.el);
               });
               info.menuLabel = t.label;
               info.menuDisabled = t.other;
@@ -22367,9 +20900,9 @@
             epoch2.write("editing.run:tidy", function() {
               open.run.forEach(function(r) {
                 if (!r.el.parentNode) return;
-                if (LIST_TAGS[tagOf(r.el)]) {
+                if (LIST_TAGS2[tagOf2(r.el)]) {
                   unitsOf(r.el).forEach(function(li) {
-                    if (tagOf(li) === "li" && isEmptyUnit(li)) li.parentNode.removeChild(li);
+                    if (tagOf2(li) === "li" && isEmptyUnit(li)) li.parentNode.removeChild(li);
                   });
                 }
                 if (r.html === null || isEmptyUnit(r.el)) r.el.parentNode.removeChild(r.el);
@@ -22447,7 +20980,7 @@
               var item = deletableItemAt(range ? range.startContainer : unit);
               if (item) {
                 pushHistory();
-                var nested = tagOf(item) !== "li";
+                var nested = tagOf2(item) !== "li";
                 var above = nested ? item.parentNode : item.previousElementSibling;
                 var below = nested ? null : item.nextElementSibling;
                 structural("delete_item", function() {
@@ -22635,8 +21168,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted15 = convertResets(command, authors);
-            if (converted15) return true;
+            var converted21 = convertResets(command, authors);
+            if (converted21) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -22646,7 +21179,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted15 = 0;
+            var converted21 = 0;
             var last = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -22661,11 +21194,11 @@
               } else {
                 marker.appendChild(el);
               }
-              converted15 += 1;
+              converted21 += 1;
               last = marker;
             }
             if (last) selectContents(last);
-            return converted15;
+            return converted21;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -22830,14 +21363,14 @@
             var own = record.isRunRecord(item) ? ownRunElements(item, el) : [];
             var container = item[record.FIELD.PLACEMENT] === record.PLACEMENT.START_OF_CONTAINER;
             var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
-            var oldTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf(el);
+            var oldTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf2(el);
             var beforeHtml = item[record.FIELD.BEFORE_HTML];
             epoch2.write("editing.undo_run", function() {
               own.forEach(function(node) {
                 if (node !== el && node.parentNode) node.parentNode.removeChild(node);
               });
               if (container) return;
-              if (tagOf(el) !== oldTag) {
+              if (tagOf2(el) !== oldTag) {
                 var swapped = blocks.swapTag(el, oldTag);
                 if (swapped) el = swapped;
               }
@@ -23436,8 +21969,8 @@
             sep.className = "lahe-edit-bar__sep";
             return sep;
           }
-          function show(el, on) {
-            if (el) el.style.display = on ? "" : "none";
+          function show(el, on2) {
+            if (el) el.style.display = on2 ? "" : "none";
           }
           function refreshBar() {
             if (!barNode || !barParts) return;
@@ -23461,8 +21994,8 @@
               barParts.typeBtn.setAttribute("aria-disabled", t.other ? "true" : "false");
               barParts.rows.forEach(function(row2) {
                 var tag = row2.getAttribute("data-lahe-type");
-                var on = !!t.enabled[tag];
-                row2.setAttribute("aria-disabled", on ? "false" : "true");
+                var on2 = !!t.enabled[tag];
+                row2.setAttribute("aria-disabled", on2 ? "false" : "true");
                 row2.setAttribute("aria-checked", tag === t.tag ? "true" : "false");
               });
               var ratio = session.ceiling ? session.ceiling.ratio : 0;
@@ -23569,7 +22102,7 @@
             if (!session) return [];
             if (!isRun()) return [session.block];
             var out = [];
-            var anchorChanged = !session.container && (tagOf(session.anchor) !== session.anchorTag || anchorMarkup() !== session.openedAnchorHtml);
+            var anchorChanged = !session.container && (tagOf2(session.anchor) !== session.anchorTag || anchorMarkup() !== session.openedAnchorHtml);
             if (anchorChanged) out.push(session.anchor);
             session.run.forEach(function(r) {
               out.push(r.el);
@@ -24380,14 +22913,14 @@
         function percentLabel(scale) {
           return Math.round(scale * 100) + "%";
         }
-        function tagOf(node) {
+        function tagOf2(node) {
           return node && node.nodeType === 1 ? String(node.tagName || "").toLowerCase() : "";
         }
         function outermostSvg(node) {
           var found = null;
           var current = node;
           while (current && current.nodeType === 1) {
-            if (tagOf(current) === "svg") found = current;
+            if (tagOf2(current) === "svg") found = current;
             current = current.parentElement;
           }
           return found;
@@ -24548,11 +23081,11 @@
           }
           function targetFor(node) {
             if (!node || node.nodeType !== 1 || markers.isInsideOverlay(node)) return null;
-            var tag = tagOf(node);
+            var tag = tagOf2(node);
             var candidate = tag === "img" ? node : outermostSvg(node);
             if (!candidate || !isShown(candidate, win)) return null;
             var r = candidate.getBoundingClientRect();
-            if (tagOf(candidate) === "img") {
+            if (tagOf2(candidate) === "img") {
               if (!candidate.complete) return null;
               return imgQualifies(r, { width: candidate.naturalWidth, height: candidate.naturalHeight }) ? candidate : null;
             }
@@ -24751,7 +23284,7 @@
             paint();
           }
           function copyOf(source) {
-            if (tagOf(source) === "img") {
+            if (tagOf2(source) === "img") {
               var img = doc.createElement("img");
               img.src = source.currentSrc || source.src;
               img.alt = source.alt || "";
@@ -24970,7 +23503,7 @@
                 movesSeen,
                 rect: live && shown ? rectOf(live.button) : null,
                 targetId: shown && target ? target.id || null : null,
-                targetTag: shown && target ? tagOf(target) : null
+                targetTag: shown && target ? tagOf2(target) : null
               },
               viewer: { open: isOpen }
             };
@@ -25208,7 +23741,7 @@
           ctx.persist(item);
           return true;
         }
-        function configure(next) {
+        function configure2(next) {
           var patch = next || {};
           Object.keys(patch).forEach(function(key) {
             context[key] = patch[key];
@@ -25642,10 +24175,10 @@
           if (!item || item[record.FIELD.KIND] !== record.KIND.EDIT) return null;
           var after = item[record.FIELD.AFTER];
           var before = item[record.FIELD.BEFORE];
-          var afterWords = typeof after === "string" ? wordsOf(after) : null;
-          var beforeWords = typeof before === "string" ? wordsOf(before) : null;
+          var afterWords = typeof after === "string" ? wordsOf2(after) : null;
+          var beforeWords = typeof before === "string" ? wordsOf2(before) : null;
           if (afterWords !== null && afterWords === beforeWords) return null;
-          var here = wordsOf(domText);
+          var here = wordsOf2(domText);
           if (!here) return null;
           if (afterWords !== null && here === afterWords) return "after";
           if (beforeWords !== null && here === beforeWords) {
@@ -25653,7 +24186,7 @@
           }
           return null;
         }
-        function wordsOf(value) {
+        function wordsOf2(value) {
           return normalize.normalizeText(normalize.textOf(value));
         }
         var NOT_A_BLOCK = {};
@@ -25675,10 +24208,10 @@
           }
           return null;
         }
-        function followingTexts(element, count) {
+        function followingTexts(element, count2) {
           var out = [];
           var hop = element;
-          while (out.length < count) {
+          while (out.length < count2) {
             hop = nextBlock(hop);
             if (!hop || hop === NOT_A_BLOCK) break;
             out.push(normalize.blockTextFromNode(hop));
@@ -25712,7 +24245,7 @@
             if (child.nodeType !== 1) continue;
             if (markers && typeof markers.isToolNode === "function" && markers.isToolNode(child)) continue;
             var text = normalize.blockTextFromNode(child);
-            var words = fold === true ? folded(wordsOf(text)) : wordsOf(text);
+            var words = fold === true ? folded(wordsOf2(text)) : wordsOf2(text);
             if (words.indexOf(wanted) === -1) continue;
             var following = runAt(child, text, pieces, fold);
             if (following) {
@@ -25798,8 +24331,8 @@
         function stampOf(item) {
           var region = item && item[record.FIELD.REGION];
           var ref = region && region.ref;
-          var stamp = ref && ref.stamp;
-          return typeof stamp === "string" && stamp ? stamp : null;
+          var stamp2 = ref && ref.stamp;
+          return typeof stamp2 === "string" && stamp2 ? stamp2 : null;
         }
         function stampMissingFromPage(item, options) {
           var opts = options || {};
@@ -25807,14 +24340,14 @@
           if (!stamps) return false;
           if (typeof opts.stampCarriable !== "boolean") return false;
           if (!opts.stampCarriable) return false;
-          var stamp = stampOf(item);
-          if (!stamp) return false;
-          return !Object.prototype.hasOwnProperty.call(stamps, stamp);
+          var stamp2 = stampOf(item);
+          if (!stamp2) return false;
+          return !Object.prototype.hasOwnProperty.call(stamps, stamp2);
         }
         function withinCheckCooldown(item, options) {
-          var stamp = record.pageCheckReopen(item);
-          if (!stamp || typeof stamp.at !== "string") return false;
-          var then = Date.parse(stamp.at);
+          var stamp2 = record.pageCheckReopen(item);
+          if (!stamp2 || typeof stamp2.at !== "string") return false;
+          var then = Date.parse(stamp2.at);
           if (!Number.isFinite(then)) return false;
           var opts = options || {};
           var now = typeof opts.now === "number" ? opts.now : Date.now();
@@ -26128,10 +24661,10 @@
         }
         function highlightsIn(ctx) {
           if (ctx && ctx.highlights) return ctx.highlights;
-          var shared = highlightModule && highlightModule.shared;
-          if (!shared || typeof shared.paint !== "function") return null;
-          if (typeof shared.supported === "function" && !shared.supported()) return null;
-          return shared;
+          var shared2 = highlightModule && highlightModule.shared;
+          if (!shared2 || typeof shared2.paint !== "function") return null;
+          if (typeof shared2.supported === "function" && !shared2.supported()) return null;
+          return shared2;
         }
         function rangeOver(ctx, element) {
           var doc = ctx.document || (typeof document !== "undefined" ? document : null);
@@ -27007,9 +25540,9 @@
             }
           };
         }
-        var LIST_TAGS = { ul: 1, ol: 1 };
+        var LIST_TAGS2 = { ul: 1, ol: 1 };
         function isListTag2(tag) {
-          return Object.prototype.hasOwnProperty.call(LIST_TAGS, tag);
+          return Object.prototype.hasOwnProperty.call(LIST_TAGS2, tag);
         }
         var RUN_NOTE_WRONG_TAG = "REPLAY_RUN_WRONG_TAG";
         var RUN_NOTE_ELSEWHERE = "REPLAY_RUN_PLACED_ELSEWHERE";
@@ -27475,7 +26008,7 @@
           }
         }
         return {
-          configure,
+          configure: configure2,
           context,
           paintChoices,
           lastPass,
@@ -27834,7 +26367,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+3c3c73c409ea";
+        var VERSION = "0.4.0+746bf0f7cb5b";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -28471,18 +27004,18 @@
             });
           });
           function surfaceHandEdits() {
-            var count = editsTab && typeof editsTab.rowCount === "function" ? editsTab.rowCount() : 0;
+            var count2 = editsTab && typeof editsTab.rowCount === "function" ? editsTab.rowCount() : 0;
             rail.selectTab(ns.overlay.TAB.ACTIVE);
-            if (count && typeof rail.setActiveFilter === "function") rail.setActiveFilter(ns.overlay.FILTER.EDITS);
-            if (!count || !editsTab || typeof editsTab.exportList !== "function") {
-              return Promise.resolve({ count, saved: false });
+            if (count2 && typeof rail.setActiveFilter === "function") rail.setActiveFilter(ns.overlay.FILTER.EDITS);
+            if (!count2 || !editsTab || typeof editsTab.exportList !== "function") {
+              return Promise.resolve({ count: count2, saved: false });
             }
             return editsTab.exportList().then(
               function(out) {
-                return { count, saved: !!(out && out.ok) };
+                return { count: count2, saved: !!(out && out.ok) };
               },
               function() {
-                return { count, saved: false };
+                return { count: count2, saved: false };
               }
             );
           }
@@ -29990,11 +28523,11 @@
       parts.push(preDepth > 0 ? protectPreformatted(data) : collapseSpaces(data));
       return;
     }
-    const isElement = type === NODE_TYPE.ELEMENT;
-    if (!isElement && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
+    const isElement3 = type === NODE_TYPE.ELEMENT;
+    if (!isElement3 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
     let childDepth = preDepth;
     let isBlock = false;
-    if (isElement) {
+    if (isElement3) {
       if (skip(node)) return;
       const tag = node.tagName?.toLowerCase() ?? "";
       if (isDroppedSubtreeTag(tag)) return;
@@ -30578,7 +29111,7 @@
     const blockTag = typeof tag === "string" ? tag.toLowerCase() : "";
     if (!isWritableBlockTag(blockTag)) return refuse("tag " + String(tag) + " is not writable");
     if (typeof html !== "string") return refuse("html must be a string");
-    const isList2 = blockTag === "ul" || blockTag === "ol";
+    const isList3 = blockTag === "ul" || blockTag === "ol";
     const root = { kind: "root", name: blockTag, children: [] };
     const stack = [root];
     let i = 0;
@@ -30588,7 +29121,7 @@
       const top = stack[stack.length - 1] ?? root;
       if (textEnd > i) {
         const chunk = cleanText(html.slice(i, textEnd));
-        if (isList2 && top === root) {
+        if (isList3 && top === root) {
           if (chunk.trim() !== "") return refuse("words outside an item in a list block");
         } else if (chunk !== "") {
           top.children.push({ kind: "text", text: chunk });
@@ -30598,7 +29131,7 @@
       if (skipDeclaration(html, lt) !== null) return refuse("a comment or declaration in a block");
       const parsed = readTag(html, lt);
       if (parsed === null) {
-        if (isList2 && top === root) return refuse("words outside an item in a list block");
+        if (isList3 && top === root) return refuse("words outside an item in a list block");
         top.children.push({ kind: "text", text: "<" });
         i = lt + 1;
         continue;
@@ -30615,12 +29148,12 @@
         continue;
       }
       if (parsed.name === "br") {
-        if (isList2 && top === root) return refuse("a break outside an item in a list block");
+        if (isList3 && top === root) return refuse("a break outside an item in a list block");
         top.children.push({ kind: "break" });
         continue;
       }
       if (parsed.name === "li") {
-        if (!isList2) return refuse("li inside a " + blockTag + " block");
+        if (!isList3) return refuse("li inside a " + blockTag + " block");
         if (top !== root) return refuse("a nested item");
         const item = { kind: "element", name: "li", children: [] };
         root.children.push(item);
@@ -30630,14 +29163,14 @@
       }
       const inline = inlineTagFor(parsed.name);
       if (inline === null) return refuse("element " + parsed.name + " is not allowed in a block");
-      if (isList2 && top === root) return refuse("formatting outside an item in a list block");
+      if (isList3 && top === root) return refuse("formatting outside an item in a list block");
       const element = { kind: "element", name: inline, children: [] };
       top.children.push(element);
       if (parsed.selfClosing) continue;
       if (stack.length > MAX_BLOCK_NESTING) return refuse("nesting deeper than " + String(MAX_BLOCK_NESTING));
       stack.push(element);
     }
-    if (!isList2) {
+    if (!isList3) {
       const out = finishInline(root.children);
       return out === "" ? refuse("a block with no words") : { html: out };
     }
@@ -30852,21 +29385,21 @@
     }
   }
   function matchRun(blocks, leaves) {
-    const blockList = blocks.map(wordsFor);
+    const blockList2 = blocks.map(wordsFor);
     const leafList = leaves.map(wordsFor);
-    const limit = Math.min(leafList.length, blockList.length + RUN_WALK_SLACK);
+    const limit = Math.min(leafList.length, blockList2.length + RUN_WALK_SLACK);
     const result = [];
-    for (let index = 0; index < blockList.length; index += 1) {
+    for (let index = 0; index < blockList2.length; index += 1) {
       result.push({ index, status: MATCH_STATUS.MISSING, leaves: [] });
     }
     function tryAt(blockIndex2, leafIndex2) {
-      const target = wordAt(blockList, blockIndex2);
+      const target = wordAt(blockList2, blockIndex2);
       if (target === "") return null;
       const leaf = wordAt(leafList, leafIndex2);
       if (leaf === target) return { status: MATCH_STATUS.WHOLE, blocks: 1, leaves: 1 };
       let joined = target;
-      for (let k = blockIndex2 + 1; k < blockList.length; k += 1) {
-        joined = joinWords([joined, wordAt(blockList, k)]);
+      for (let k = blockIndex2 + 1; k < blockList2.length; k += 1) {
+        joined = joinWords([joined, wordAt(blockList2, k)]);
         if (joined === leaf) return { status: MATCH_STATUS.JOINED, blocks: k - blockIndex2 + 1, leaves: 1 };
         if (joined.length > leaf.length) break;
       }
@@ -30881,10 +29414,10 @@
     let blockIndex = 0;
     let leafIndex = 0;
     let matched = 0;
-    while (leafIndex < limit && blockIndex < blockList.length) {
+    while (leafIndex < limit && blockIndex < blockList2.length) {
       let hit = null;
       let hitAt = -1;
-      for (let b = blockIndex; b < blockList.length; b += 1) {
+      for (let b = blockIndex; b < blockList2.length; b += 1) {
         const found = tryAt(b, leafIndex);
         if (found !== null) {
           hit = found;
@@ -30910,9 +29443,9 @@
   }
   function runClash(blocks, leaves) {
     const matches = matchRun(blocks, leaves);
-    const blockList = blocks.map(wordsFor);
+    const blockList2 = blocks.map(wordsFor);
     const leafList = leaves.map(wordsFor);
-    const limit = Math.min(leafList.length, blockList.length + RUN_WALK_SLACK);
+    const limit = Math.min(leafList.length, blockList2.length + RUN_WALK_SLACK);
     const used = /* @__PURE__ */ new Set();
     for (const match of matches) {
       for (const leaf of match.leaves) used.add(leaf);
@@ -30928,17 +29461,17 @@
       if (i > 0 && matches[i - 1]?.status === MATCH_STATUS.MISSING) continue;
       if (nextLeaf >= limit || used.has(nextLeaf)) continue;
       const leafWords = wordAt(leafList, nextLeaf);
-      const words = wordAt(blockList, i);
+      const words = wordAt(blockList2, i);
       if (nextLeaf === 0 && wordTotal(words) < SHORT_BLOCK_WORDS) continue;
       if (!isWholeWordsInside(leafWords, words)) continue;
-      let count = 1;
+      let count2 = 1;
       let together = words;
       for (let k = i + 1; k < matches.length && matches[k]?.status === MATCH_STATUS.MISSING; k += 1) {
-        together = joinWords([together, wordAt(blockList, k)]);
+        together = joinWords([together, wordAt(blockList2, k)]);
         if (!isWholeWordsInside(leafWords, together)) break;
-        count += 1;
+        count2 += 1;
       }
-      return { index: i, blocks: count, leaf: nextLeaf };
+      return { index: i, blocks: count2, leaf: nextLeaf };
     }
     return null;
   }
@@ -32057,20 +30590,20 @@
   function pageCheckReopen(item) {
     const region = item?.region;
     if (!isJsonObject(region)) return null;
-    const stamp = region.check_reopen;
-    return isJsonObject(stamp) ? stamp : null;
+    const stamp2 = region.check_reopen;
+    return isJsonObject(stamp2) ? stamp2 : null;
   }
   function toolRoundOf(item) {
-    const stamp = pageCheckReopen(item);
-    if (!item || !stamp || typeof stamp.rev !== "number" || stamp.rev !== item.rev) return null;
-    return isToolRoundName(stamp.tool) ? stamp.tool : null;
+    const stamp2 = pageCheckReopen(item);
+    if (!item || !stamp2 || typeof stamp2.rev !== "number" || stamp2.rev !== item.rev) return null;
+    return isToolRoundName(stamp2.tool) ? stamp2.tool : null;
   }
   function isToolRound(round) {
     return !!round && isToolRoundName(round.tool);
   }
   function answeredPageCheckReopen(item) {
-    const stamp = pageCheckReopen(item);
-    return !!item && !!stamp && typeof stamp.rev === "number" && stamp.rev === item.rev;
+    const stamp2 = pageCheckReopen(item);
+    return !!item && !!stamp2 && typeof stamp2.rev === "number" && stamp2.rev === item.rev;
   }
   function displayState(item) {
     if (!item) return null;
@@ -32237,12 +30770,12 @@
     return hasWords2(reply.text) || hasWords2(reply.reason);
   }
   function isUnreadReply(item, mark) {
-    const stamp = replyStamp(item);
-    if (!item || stamp === null) return false;
+    const stamp2 = replyStamp(item);
+    if (!item || stamp2 === null) return false;
     if (toolRoundOf(item) !== null || isClosedByReviewer(item)) return false;
     if (!needsToSeeReply(item.reply)) return false;
-    if (item.reply_seen === stamp) return false;
-    return mark !== stamp;
+    if (item.reply_seen === stamp2) return false;
+    return mark !== stamp2;
   }
   function unseenReplyIds(items, marks) {
     const seen = isJsonObject(marks) ? marks : {};
@@ -32268,23 +30801,23 @@
     if (note.includes(sentence)) return note;
     return note + "\n\n" + sentence;
   }
-  function stampPageCheckReopen(item, stamp, at, tool) {
+  function stampPageCheckReopen(item, stamp2, at, tool) {
     if (!item) return null;
     const region = isJsonObject(item.region) ? item.region : emptyRegion();
     const checkReopen = {
       rev: item.rev,
       at: at || nowIso(),
-      stamp: stringOrNull(stamp),
+      stamp: stringOrNull(stamp2),
       tool: isToolRoundName(tool) ? tool : null
     };
     item.region = { ...region, check_reopen: checkReopen };
     return checkReopen;
   }
   function pageCheckReopenOf(item, note, at, tool) {
-    const stamp = replyStamp(item);
+    const stamp2 = replyStamp(item);
     const next = reopenIssue(item);
     if (note.trim() !== "") next.note = appendNoteOnce(next.note, note);
-    stampPageCheckReopen(next, stamp, at, tool);
+    stampPageCheckReopen(next, stamp2, at, tool);
     return next;
   }
   function collapseSentence(note, sentence) {
@@ -35260,10 +33793,430 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.review_format = converted14;
 
+  // src/browser/review-layer/listeners.ts
+  var listeners_exports = {};
+  __export(listeners_exports, {
+    GROUP: () => GROUP,
+    count: () => count,
+    createRegistry: () => createRegistry,
+    on: () => on,
+    shared: () => shared
+  });
+  var GROUP = {
+    DOCUMENT: "document",
+    OVERLAY: "overlay",
+    NAVIGATION: "navigation",
+    STORAGE: "storage",
+    NETWORK: "network",
+    COMMENTS: "comments",
+    EDITING: "editing",
+    INTERACTION: "interaction",
+    PRESENT: "present",
+    CHOICES: "choices"
+  };
+  function canListen(target) {
+    return typeof target === "object" && target !== null && "addEventListener" in target && typeof target.addEventListener === "function";
+  }
+  function isFunction(value) {
+    return typeof value === "function";
+  }
+  function isEventType2(value) {
+    return typeof value === "string" && value !== "";
+  }
+  function createRegistry() {
+    const entries = [];
+    function remove(entry) {
+      const at = entries.indexOf(entry);
+      if (at === -1) return;
+      entries.splice(at, 1);
+      try {
+        entry.unbind();
+      } catch {
+        return;
+      }
+    }
+    function removeWhere(matches) {
+      const doomed = entries.filter(matches);
+      doomed.forEach(remove);
+      return doomed.length;
+    }
+    return {
+      on(target, type, handler, options, group) {
+        if (!canListen(target)) throw new TypeError("listeners.on: target must support addEventListener");
+        if (!isEventType2(type)) throw new TypeError("listeners.on: type must be a non-empty string");
+        if (!isFunction(handler)) throw new TypeError("listeners.on: handler must be a function");
+        target.addEventListener(type, handler, options);
+        const entry = {
+          group,
+          unbind() {
+            target.removeEventListener(type, handler, options);
+          }
+        };
+        entries.push(entry);
+        return {
+          off() {
+            remove(entry);
+          }
+        };
+      },
+      offGroup(group) {
+        return removeWhere((entry) => entry.group === group);
+      },
+      offAll() {
+        return removeWhere(() => true);
+      },
+      count(group) {
+        if (group === void 0) return entries.length;
+        return entries.filter((entry) => entry.group === group).length;
+      },
+      groups() {
+        const seen = {};
+        for (const entry of entries) seen[entry.group] = (seen[entry.group] ?? 0) + 1;
+        return seen;
+      }
+    };
+  }
+  var shared = createRegistry();
+  function on(target, type, handler, options, group) {
+    return shared.on(target, type, handler, options, group);
+  }
+  function count(group) {
+    return shared.count(group);
+  }
+
+  // lahe-register:src/browser/review-layer/listeners.ts
+  var converted15 = Object.assign({}, listeners_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.listeners = converted15;
+
+  // src/browser/review-layer/anchoring/selection.ts
+  var selection_exports = {};
+  __export(selection_exports, {
+    BLOCK_TAGS: () => BLOCK_TAGS2,
+    blockFor: () => blockFor,
+    caretContainer: () => caretContainer,
+    caretNode: () => caretNode,
+    containsCaret: () => containsCaret,
+    currentRange: () => currentRange,
+    hasSelection: () => hasSelection,
+    placeCaretAtStart: () => placeCaretAtStart,
+    selectedRange: () => selectedRange
+  });
+  var BLOCK_TAGS2 = [
+    "P",
+    "LI",
+    "H1",
+    "H2",
+    "H3",
+    "H4",
+    "H5",
+    "H6",
+    "BLOCKQUOTE",
+    "TD",
+    "TH",
+    "DD",
+    "DT",
+    "FIGCAPTION",
+    "PRE",
+    "DIV",
+    "SECTION",
+    "ARTICLE"
+  ];
+  var BLOCK_NAMES = new Set(BLOCK_TAGS2);
+  var ELEMENT_NODE2 = 1;
+  function pageSelection() {
+    if (!("window" in globalThis) || !("getSelection" in window)) return null;
+    return window.getSelection();
+  }
+  function rangedSelection() {
+    const selection = pageSelection();
+    return selection === null || selection.rangeCount === 0 ? null : selection;
+  }
+  function isElement(node) {
+    return node.nodeType === ELEMENT_NODE2;
+  }
+  function currentRange() {
+    return rangedSelection()?.getRangeAt(0) ?? null;
+  }
+  function selectedRange() {
+    return currentRange()?.cloneRange() ?? null;
+  }
+  function caretNode() {
+    return currentRange()?.startContainer ?? null;
+  }
+  function caretContainer() {
+    const node = caretNode();
+    if (node === null) return null;
+    return isElement(node) ? node : node.parentElement;
+  }
+  function containsCaret(el) {
+    if (!el) return false;
+    const node = caretNode();
+    return node !== null && (el === node || el.contains(node));
+  }
+  function hasSelection() {
+    const selection = rangedSelection();
+    return selection !== null && !selection.isCollapsed;
+  }
+  function blockFor(el) {
+    let node = el ?? caretContainer();
+    while (node !== null && node.nodeType === ELEMENT_NODE2) {
+      if (BLOCK_NAMES.has(node.tagName)) return node;
+      node = node.parentElement;
+    }
+    return null;
+  }
+  function placeCaretAtStart(el) {
+    const selection = pageSelection();
+    if (!el || selection === null) return false;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return true;
+  }
+
+  // lahe-register:src/browser/review-layer/anchoring/selection.ts
+  var converted16 = Object.assign({}, selection_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.selection = converted16;
+
+  // src/browser/review-layer/anchoring/blocks.ts
+  var blocks_exports = {};
+  __export(blocks_exports, {
+    CONTAINER_TAGS: () => CONTAINER_TAGS,
+    canHoldRun: () => canHoldRun,
+    hostFor: () => hostFor,
+    insertPointAfter: () => insertPointAfter,
+    isContainerAnchor: () => isContainerAnchor,
+    leafWalk: () => leafWalk,
+    runClashFor: () => runClashFor,
+    runElementsFor: () => runElementsFor,
+    startPointIn: () => startPointIn
+  });
+  var CONTAINER_TAGS = ["main", "body"];
+  var ELEMENT_NODE3 = 1;
+  var TEXT_NODE = 3;
+  var COMMENT_NODE = 8;
+  var AFTER_POINT = 1;
+  var CONTAINER_NAMES = new Set(CONTAINER_TAGS);
+  var LIST_TAGS = /* @__PURE__ */ new Set(["ul", "ol"]);
+  var UNWRAPPABLE_PARENTS = /* @__PURE__ */ new Set(["body", "main", "html"]);
+  var NO_RUN_TAGS = /* @__PURE__ */ new Set(["td", "th", "dt", "dd", "figcaption"]);
+  var NO_RUN_HOSTS = /* @__PURE__ */ new Set(["tr", "tbody", "thead", "tfoot", "table", "dl", "ul", "ol"]);
+  function isElement2(node) {
+    return node.nodeType === ELEMENT_NODE3;
+  }
+  function tagOf(el) {
+    return el.tagName.toLowerCase();
+  }
+  function isWhitespaceText(node) {
+    return node.nodeType === TEXT_NODE && !/\S/.test(node.textContent ?? "");
+  }
+  function isNeutral(node) {
+    return node.nodeType === COMMENT_NODE || isWhitespaceText(node);
+  }
+  function isNotContent2(el) {
+    const tag = tagOf(el);
+    if (isDroppedSubtreeTag(tag) || tag === "head") return true;
+    return roleOf(el) === ROLE_CHROME || el.id === OVERLAY_ROOT_ID;
+  }
+  function hasBlockInside2(el) {
+    for (let child = el.firstElementChild; child !== null; child = child.nextElementSibling) {
+      if (isNotContent2(child)) continue;
+      if (isBlockTag(tagOf(child)) || hasBlockInside2(child)) return true;
+    }
+    return false;
+  }
+  function isLeaf(el) {
+    const tag = tagOf(el);
+    return isBlockTag(tag) && (LIST_TAGS.has(tag) || !hasBlockInside2(el));
+  }
+  function wordsOf(el) {
+    return blockWords(cleanMarkup(el.innerHTML));
+  }
+  function offsetOf(parent, before) {
+    let offset = 0;
+    for (let node = parent.firstChild; node !== null && node !== before; node = node.nextSibling) offset += 1;
+    return offset;
+  }
+  function isContainerAnchor(anchor) {
+    return CONTAINER_NAMES.has(anchor?.tagName?.toLowerCase() ?? "");
+  }
+  function leafWalk(root, from) {
+    const out = [];
+    if (root === null) return out;
+    function walk(el) {
+      for (let child = el.firstElementChild; child !== null; child = child.nextElementSibling) {
+        if (isNotContent2(child) || isFileTitle(child)) continue;
+        if (!isLeaf(child)) walk(child);
+        else if (wordsOf(child) !== "") out.push(child);
+      }
+    }
+    walk(root);
+    const parent = from?.parent ?? null;
+    if (!from || parent === null) return out;
+    const range = root.ownerDocument.createRange();
+    range.setStart(parent, offsetOf(parent, from.before));
+    range.collapse(true);
+    return out.filter((el) => range.comparePoint(el, 0) === AFTER_POINT);
+  }
+  function kindBesideAnchor(node) {
+    if (isNeutral(node)) return "neutral";
+    if (!isElement2(node)) return "content";
+    if (isNotContent2(node)) return "chrome";
+    return isBlockTag(tagOf(node)) || hasBlockInside2(node) ? "content" : "chrome";
+  }
+  function isChromeWrapperOf(parent, el) {
+    if (!isElement2(parent) || UNWRAPPABLE_PARENTS.has(tagOf(parent))) return false;
+    let chrome = 0;
+    for (let node = parent.firstChild; node !== null; node = node.nextSibling) {
+      if (node === el) continue;
+      const kind = kindBesideAnchor(node);
+      if (kind === "content") return false;
+      if (kind === "chrome") chrome += 1;
+    }
+    return chrome > 0;
+  }
+  function insertPointAfter(anchor) {
+    let current = anchor;
+    for (; ; ) {
+      const parent = current.parentNode;
+      if (parent === null || !isChromeWrapperOf(parent, current)) return { parent, before: current.nextSibling };
+      current = parent;
+    }
+  }
+  function isLeadingChrome(node) {
+    if (isNeutral(node)) return true;
+    if (!isElement2(node)) return false;
+    if (isNotContent2(node) || isFileTitle(node)) return true;
+    if (!isBlockTag(tagOf(node))) return false;
+    let sawTitle = false;
+    for (let child = node.firstChild; child !== null; child = child.nextSibling) {
+      if (isNeutral(child)) continue;
+      if (!isElement2(child)) return false;
+      if (isFileTitle(child)) sawTitle = true;
+      else if (!isNotContent2(child) && wordsOf(child) !== "") return false;
+    }
+    return sawTitle;
+  }
+  function startPointIn(container) {
+    let node = container.firstChild;
+    while (node !== null && isLeadingChrome(node)) node = node.nextSibling;
+    return { parent: container, before: node };
+  }
+  function hostFor(anchor, placement) {
+    if (placement === PLACEMENT.START_OF_CONTAINER || isContainerAnchor(anchor)) return anchor;
+    return insertPointAfter(anchor).parent;
+  }
+  function canHoldRun(anchor, placement) {
+    if (anchor === null || !isElement2(anchor) || NO_RUN_TAGS.has(tagOf(anchor))) return false;
+    const host = hostFor(anchor, placement);
+    if (host === null || !isElement2(host)) return false;
+    const tag = tagOf(host);
+    return !NO_RUN_TAGS.has(tag) && !NO_RUN_HOSTS.has(tag);
+  }
+  function blockList(record) {
+    const removed = record?.remove_blocks;
+    if (Array.isArray(removed) && removed.length > 0) return removed;
+    const added = record?.new_blocks;
+    return Array.isArray(added) ? added : [];
+  }
+  function runWalk(record, doc, anchor) {
+    const start = record?.placement === PLACEMENT.START_OF_CONTAINER ? startPointIn(anchor) : insertPointAfter(anchor);
+    const leaves = leafWalk(doc?.body ?? anchor.ownerDocument.body, start);
+    const described = leaves.map((el) => ({ tag: tagOf(el), html: cleanMarkup(el.innerHTML), words: wordsOf(el) }));
+    return { list: blockList(record), start, leaves, described };
+  }
+  function runElementsFor(record, doc, anchor) {
+    const walk = runWalk(record, doc, anchor);
+    return {
+      start: walk.start,
+      blocks: matchRun(walk.list, walk.described).map((match) => ({
+        index: match.index,
+        status: match.status,
+        elements: match.leaves.flatMap((at) => walk.leaves.slice(at, at + 1))
+      }))
+    };
+  }
+  function runClashFor(record, doc, anchor) {
+    if (Array.isArray(record?.remove_blocks) && record.remove_blocks.length > 0) return null;
+    const walk = runWalk(record, doc, anchor);
+    const clash = runClash(walk.list, walk.described);
+    if (clash === null) return null;
+    const element = walk.leaves[clash.leaf];
+    return element === void 0 ? null : { index: clash.index, blocks: clash.blocks, element };
+  }
+
+  // src/browser/review-layer/anchoring/block-build.ts
+  var block_build_exports = {};
+  __export(block_build_exports, {
+    swapTag: () => swapTag,
+    writeBlock: () => writeBlock
+  });
+  var ELEMENT_NODE4 = 1;
+  var BUILT_INLINE = /* @__PURE__ */ new Map([
+    ["strong", "strong"],
+    ["em", "em"],
+    ["br", "br"],
+    ["li", "li"],
+    [NOT_BOLD_TAG, NOT_BOLD_TAG],
+    [NOT_ITALIC_TAG, NOT_ITALIC_TAG]
+  ]);
+  var TAG_SPLIT = /(<\/?[a-z-]+>)/;
+  var TAG_PART = /^<(\/?)([a-z-]+)>$/;
+  function decodeText(text) {
+    return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  }
+  function writeBlock(tag, html, doc) {
+    const name = tag.toLowerCase();
+    if (!isWritableBlockTag(name)) return null;
+    const cleaned = cleanBlock(name, html);
+    if ("code" in cleaned) return null;
+    const parts = cleaned.html.split(TAG_SPLIT).filter((part) => part !== "");
+    if (parts.some((part) => isUnbuildable(part))) return null;
+    const block = doc.createElement(name);
+    const open = [];
+    for (const part of parts) {
+      const parent = open[open.length - 1] ?? block;
+      const found = TAG_PART.exec(part);
+      const inline = BUILT_INLINE.get(found?.[2] ?? "");
+      if (found === null || inline === void 0) {
+        parent.appendChild(doc.createTextNode(decodeText(part)));
+        continue;
+      }
+      if (found[1] !== "") {
+        open.pop();
+        continue;
+      }
+      const child = doc.createElement(inline);
+      parent.appendChild(child);
+      if (inline !== "br") open.push(child);
+    }
+    return block;
+  }
+  function isUnbuildable(part) {
+    const name = TAG_PART.exec(part)?.[2];
+    return name !== void 0 && !BUILT_INLINE.has(name);
+  }
+  function swapTag(el, tag) {
+    const name = tag.toLowerCase();
+    if (!isWritableBlockTag(name) || el === null || el.nodeType !== ELEMENT_NODE4 || el.parentNode === null) return null;
+    if (el.tagName.toLowerCase() === name) return el;
+    const next = el.ownerDocument.createElement(name);
+    for (const attribute of Array.from(el.attributes)) next.setAttribute(attribute.name, attribute.value);
+    while (el.firstChild !== null) next.appendChild(el.firstChild);
+    el.parentNode.replaceChild(next, el);
+    return next;
+  }
+
+  // lahe-register:src/browser/review-layer/anchoring/blocks.ts
+  var converted17 = Object.assign({}, blocks_exports, block_build_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.blocks = converted17;
+
   // lahe-entry.js
-  var import_listeners = __toESM(require_listeners());
-  var import_selection = __toESM(require_selection());
-  var import_blocks = __toESM(require_blocks());
   var import_store = __toESM(require_store());
   var import_anchor = __toESM(require_anchor());
   var import_pointing = __toESM(require_pointing());
@@ -35274,10 +34227,716 @@
   var import_tab_active = __toESM(require_tab_active());
   var import_tab_done = __toESM(require_tab_done());
   var import_tab_edits = __toESM(require_tab_edits());
-  var import_conflict_toast = __toESM(require_conflict_toast());
-  var import_export = __toESM(require_export());
+
+  // src/browser/review-layer/rail/conflict-toast.ts
+  var conflict_toast_exports = {};
+  __export(conflict_toast_exports, {
+    SEEN_PREFIX: () => SEEN_PREFIX,
+    bodyFor: () => bodyFor,
+    createConflictToasts: () => createConflictToasts,
+    titleFor: () => titleFor
+  });
+  var SEEN_PREFIX = "lahe:conflict-notices:";
+  var SEEN_MAX = 50;
+  var LABEL = "Conflict";
+  var TITLE_ONE = "Your edit clashed with a change to the page";
+  var BODY_ONE = "Nothing is lost. Both versions are on the thread. Click to choose which to keep.";
+  var BODY_MANY = "Nothing is lost. Both versions are on each thread. Click to choose which to keep.";
+  function titleFor(count2) {
+    return count2 <= 1 ? TITLE_ONE : String(count2) + " of your edits clashed with changes to the page";
+  }
+  function bodyFor(count2) {
+    return count2 <= 1 ? BODY_ONE : BODY_MANY;
+  }
+  function keyFor(id, rev) {
+    return id + ":" + String(rev);
+  }
+  function recordIdOf(key) {
+    return key.slice(0, key.lastIndexOf(":"));
+  }
+  function stringsIn(value) {
+    return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
+  }
+  function parseNotices(text) {
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text ?? "null");
+    } catch {
+      parsed = null;
+    }
+    if (typeof parsed !== "object" || parsed === null) return { raised: [], dealt: [] };
+    return {
+      raised: "raised" in parsed ? stringsIn(parsed.raised) : [],
+      dealt: "dealt" in parsed ? stringsIn(parsed.dealt) : []
+    };
+  }
+  function union(first, second) {
+    return [.../* @__PURE__ */ new Set([...first, ...second])];
+  }
+  function createConflictToasts(options) {
+    const { rail, storage } = options;
+    const storageKey = SEEN_PREFIX + options.reviewId;
+    let memory = { raised: [], dealt: [] };
+    let standing = null;
+    let lastOpen = [];
+    let raises = 0;
+    function readStored() {
+      try {
+        return storage?.getItem(storageKey) ?? null;
+      } catch {
+        return null;
+      }
+    }
+    function readState() {
+      const stored = parseNotices(readStored());
+      return { raised: union(memory.raised, stored.raised), dealt: union(memory.dealt, stored.dealt) };
+    }
+    function writeState(state) {
+      memory = { raised: state.raised.slice(-SEEN_MAX), dealt: state.dealt.slice(-SEEN_MAX) };
+      try {
+        storage?.setItem(storageKey, JSON.stringify(memory));
+      } catch {
+        return;
+      }
+    }
+    function markDealt(keys) {
+      const state = readState();
+      writeState({ raised: state.raised, dealt: union(state.dealt, keys) });
+    }
+    function forget(ids) {
+      const keep = (key) => !ids.has(recordIdOf(key));
+      const state = readState();
+      const next = { raised: state.raised.filter(keep), dealt: state.dealt.filter(keep) };
+      if (next.raised.length !== state.raised.length || next.dealt.length !== state.dealt.length) writeState(next);
+    }
+    function openConflicts() {
+      return options.conflictIds().flatMap((id) => {
+        const item = options.itemById(id);
+        return item === null ? [] : [{ id, key: keyFor(id, item.rev) }];
+      });
+    }
+    function dropStanding() {
+      if (standing === null) return;
+      const { toastId } = standing;
+      standing = null;
+      rail.dismissToast(toastId, "replaced");
+    }
+    function openCard(ids) {
+      const flagged = options.conflictIds();
+      const id = ids.find((candidate) => flagged.includes(candidate)) ?? ids[0];
+      rail.collapse(false);
+      if (id === void 0) return;
+      const item = options.itemById(id);
+      if (item !== null) rail.selectTab(rail.paneForItem(item));
+      rail.revealCard(id);
+      rail.setCardCollapsed(id, false);
+      const node = rail.cardNode(id);
+      if (node === null) return;
+      (node.querySelector("[data-lahe-conflict]") ?? node).scrollIntoView({ block: "nearest" });
+      node.tabIndex = -1;
+      node.focus();
+    }
+    function raise(conflicts) {
+      raises += 1;
+      const ids = conflicts.map((conflict) => conflict.id);
+      const mine = { toastId: "", conflicts };
+      const toastId = rail.showToast({
+        key: "conflict:" + String(raises) + ":" + ids.join(","),
+        label: LABEL,
+        text: titleFor(ids.length),
+        about: bodyFor(ids.length),
+        sticky: true,
+        onOpen() {
+          openCard(mine.conflicts.map((conflict) => conflict.id));
+        },
+        onGone(reason) {
+          if (standing === mine) standing = null;
+          if (reason === "user") markDealt(mine.conflicts.map((conflict) => conflict.key));
+        }
+      });
+      if (toastId === null) return null;
+      mine.toastId = toastId;
+      standing = mine;
+      return toastId;
+    }
+    function sync() {
+      const open = openConflicts();
+      const openIds = new Set(open.map((conflict) => conflict.id));
+      const closed = lastOpen.filter((id) => !openIds.has(id));
+      lastOpen = [...openIds];
+      if (closed.length > 0) forget(new Set(closed));
+      if (standing !== null) {
+        standing.conflicts = standing.conflicts.filter((conflict) => openIds.has(conflict.id));
+        if (standing.conflicts.length === 0) dropStanding();
+      }
+      if (open.length === 0 || options.isHidden?.() === true) return null;
+      const state = readState();
+      const named = standing?.conflicts ?? [];
+      const fresh = open.filter(
+        (conflict) => !state.dealt.includes(conflict.key) && !named.some((one) => one.id === conflict.id)
+      );
+      if (fresh.length === 0) return null;
+      writeState({ raised: union(state.raised, fresh.map((conflict) => conflict.key)), dealt: state.dealt });
+      dropStanding();
+      return raise([...named, ...fresh]);
+    }
+    return {
+      sync,
+      resolved(id) {
+        const item = options.itemById(id);
+        if (item !== null) markDealt([keyFor(id, item.rev)]);
+        sync();
+      },
+      info() {
+        const state = readState();
+        return {
+          standing: standing === null ? null : { toastId: standing.toastId, ids: standing.conflicts.map((conflict) => conflict.id) },
+          raised: state.raised,
+          dealt: state.dealt
+        };
+      }
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/conflict-toast.ts
+  var converted18 = Object.assign({}, conflict_toast_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.conflictToast = converted18;
+
+  // src/browser/review-layer/review/export.ts
+  var export_exports = {};
+  __export(export_exports, {
+    SCOPE: () => SCOPE,
+    SLICE_LABEL: () => SLICE_LABEL,
+    configure: () => configure,
+    createExport: () => createExport,
+    exportRecords: () => exportRecords,
+    filenameFor: () => filenameFor,
+    recordsFromBody: () => recordsFromBody,
+    renderReviewText: () => renderReviewText,
+    unionById: () => unionById
+  });
+  var SCOPE = { FULL: "full", SLICE: "slice" };
+  var SLICE_LABEL = "This is this page's slice of the review: the items this browser is holding. The local helper was not reachable, so anything recorded on another origin, in another browser, or in another profile is not in this file.";
+  var PROBE_TIMEOUT_MS = 4e3;
+  var FILE_PREFIX = "lahe-review-";
+  var FILE_SUFFIX = ".txt";
+  var SLICE_FILE_MARK = "-this-page-slice";
+  var TITLE_MAX = 40;
+  var FILE_TYPE = "text/plain;charset=utf-8";
+  var NOT_CONFIGURED = "LAHE.exporter is not configured yet. The layer's boot configures it; a caller outside boot builds its own with createExport().";
+  function isExportScope(value) {
+    return value === SCOPE.FULL || value === SCOPE.SLICE;
+  }
+  function isList2(value) {
+    return Array.isArray(value);
+  }
+  function isReviewId(value) {
+    return typeof value === "string" && value !== "";
+  }
+  function canMakeUrls(urls) {
+    return (typeof urls === "object" || typeof urls === "function") && urls !== null && "createObjectURL" in urls && typeof urls.createObjectURL === "function";
+  }
+  function messageOf(error) {
+    if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
+      if (error.message !== "") return error.message;
+    }
+    return String(error);
+  }
+  function renderReviewText(input) {
+    const { records, scope, review } = input;
+    if (!isList2(records)) throw new TypeError("renderReviewText: records must be an array");
+    if (!isExportScope(scope)) {
+      throw new Error("renderReviewText: scope must be " + SCOPE.FULL + " or " + SCOPE.SLICE + ", got " + String(scope));
+    }
+    if (!isReviewId(review)) {
+      throw new TypeError("renderReviewText: a review id is required; the text names the review it came from");
+    }
+    const body = renderText({ id: review, items: records, title: input.title ?? null });
+    return scope === SCOPE.FULL ? body : SLICE_LABEL + "\n\n" + body;
+  }
+  function safeName(text) {
+    return text.replace(/[^A-Za-z0-9._-]+/g, "-");
+  }
+  function stamp(at) {
+    const two = (n) => String(n).padStart(2, "0");
+    return String(at.getFullYear()) + two(at.getMonth() + 1) + two(at.getDate()) + "-" + two(at.getHours()) + two(at.getMinutes());
+  }
+  function titlePart(title) {
+    const slug = safeName(title.trim()).replace(/^-+|-+$/g, "").slice(0, TITLE_MAX).replace(/-+$/, "");
+    return slug === "" ? "" : slug + "-";
+  }
+  function filenameFor(input) {
+    const id = safeName(input.review || "review");
+    const label = input.label ? "-" + safeName(input.label) : "";
+    const mark = input.scope === SCOPE.SLICE ? SLICE_FILE_MARK : "";
+    return FILE_PREFIX + titlePart(input.title ?? "") + id + label + "-" + stamp(input.at ?? /* @__PURE__ */ new Date()) + mark + FILE_SUFFIX;
+  }
+  function isRecord(value) {
+    try {
+      validateItem(value);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function isRecordList(value) {
+    return Array.isArray(value) && value.length > 0 && value.every(isRecord);
+  }
+  function recordsFromBody(body) {
+    if (typeof body !== "object" || body === null) return null;
+    const list = "records" in body && Array.isArray(body.records) ? body.records : "items" in body ? body.items : null;
+    return isRecordList(list) ? list : null;
+  }
+  function unionById(local, remote) {
+    const union2 = [...local];
+    const at = new Map(union2.map((item, index) => [item.id, index]));
+    for (const theirs of remote) {
+      const index = at.get(theirs.id);
+      if (index === void 0) {
+        at.set(theirs.id, union2.length);
+        union2.push(theirs);
+      } else if (theirs.rev > (union2[index]?.rev ?? 0)) {
+        union2[index] = theirs;
+      }
+    }
+    return union2;
+  }
+  function ambientFetch() {
+    if (!("fetch" in globalThis)) return null;
+    const fetching = fetch.bind(globalThis);
+    return (url, request) => fetching(url, request);
+  }
+  function ambientWindow() {
+    return "window" in globalThis ? window : null;
+  }
+  function ambientClipboard() {
+    if (!("navigator" in globalThis) || !("clipboard" in navigator)) return null;
+    return navigator.clipboard;
+  }
+  function saveFile(doc, win, text, filename) {
+    const urls = win.URL ?? ("URL" in globalThis ? URL : null);
+    const blobClass = win.Blob ?? ("Blob" in globalThis ? Blob : null);
+    if (urls === null || !canMakeUrls(urls) || blobClass === null) {
+      throw new Error("this browser gave the page no way to save a file");
+    }
+    const href = urls.createObjectURL(new blobClass([text], { type: FILE_TYPE }));
+    const anchor = doc.createElement("a");
+    anchor.href = href;
+    anchor.download = filename;
+    anchor.rel = "noopener";
+    anchor.style.display = "none";
+    (doc.body ?? doc.documentElement).appendChild(anchor);
+    anchor.click();
+    anchor.parentNode?.removeChild(anchor);
+    win.setTimeout(() => {
+      urls.revokeObjectURL(href);
+    }, 0);
+  }
+  function createExport(options) {
+    const helperOrigin = options.helperOrigin || DEFAULT_HELPER_ORIGIN;
+    const win = options.window ?? ambientWindow();
+    const fetching = options.fetch ?? ambientFetch();
+    const given = options.document ?? null;
+    const ambient = given === null && "document" in globalThis ? document : null;
+    let latest = null;
+    function requireReview2() {
+      if (!isReviewId(options.review)) {
+        throw new Error("export: a review id is required; the text names the review it came from");
+      }
+      return options.review;
+    }
+    function pageTitle() {
+      const title = (given ?? ambient)?.title;
+      return typeof title === "string" ? title.trim() || null : null;
+    }
+    function localRecords() {
+      if (options.records) return options.records();
+      return options.store ? options.store.read(requireReview2()) : [];
+    }
+    function cspRefused() {
+      try {
+        return options.sync?.status()?.cspRefused === true;
+      } catch {
+        return false;
+      }
+    }
+    async function probe() {
+      if (cspRefused()) return { reachable: false, via: "sync", reason: "csp_refused", status: null, body: null };
+      if (fetching === null) return { reachable: false, via: "no_fetch", reason: "no fetch here", status: null, body: null };
+      const url = helperOrigin + route("review.read").path + "?review=" + encodeURIComponent(requireReview2());
+      const controller = new AbortController();
+      const timer = win?.setTimeout(() => {
+        controller.abort();
+      }, PROBE_TIMEOUT_MS);
+      const disarm = () => {
+        if (timer !== void 0) win?.clearTimeout(timer);
+      };
+      try {
+        const response = await fetching(url, {
+          method: "GET",
+          headers: { [HEADER.CLIENT]: CLIENT_LAYER, [HEADER.TOKEN]: options.token ?? "" },
+          signal: controller.signal
+        });
+        disarm();
+        const body = await response.json().catch(() => null);
+        const { status } = response;
+        if (status === 200 || status === 501) return { reachable: true, via: "helper", reason: null, status, body };
+        const reason = "helper answered " + String(status) + " for this review";
+        return { reachable: false, via: "helper", reason, status, body };
+      } catch (error) {
+        disarm();
+        const reason = controller.signal.aborted ? "the helper did not answer in time" : messageOf(error);
+        return { reachable: false, via: "helper", reason, status: null, body: null };
+      }
+    }
+    async function gather() {
+      const mine = localRecords();
+      const answer = await probe();
+      if (!answer.reachable) return { scope: SCOPE.SLICE, records: mine, probe: answer };
+      const theirs = recordsFromBody(answer.body);
+      return { scope: SCOPE.FULL, records: theirs === null ? mine : unionById(mine, theirs), probe: answer };
+    }
+    function render(records, scope) {
+      return renderReviewText({ records, scope, review: requireReview2(), title: pageTitle() });
+    }
+    async function writeClipboard(text) {
+      const clipboard = options.clipboard ?? win?.navigator?.clipboard ?? ambientClipboard();
+      if (clipboard === null) throw new Error("this browser gave the page no clipboard to write to");
+      await clipboard.writeText(text);
+    }
+    function download(text, filename) {
+      if (win !== null && given !== null) saveFile(given, win, text, filename);
+      else if (win !== null && ambient !== null) saveFile(ambient, win, text, filename);
+      else throw new Error("export: there is no page here to download from");
+    }
+    function raise(code, error) {
+      const message = messageOf(error);
+      options.rail?.failures.add(failure(code, message));
+      return message;
+    }
+    function remember(result) {
+      latest = result;
+      return result;
+    }
+    return {
+      async copyReview() {
+        let scope = null;
+        let text = null;
+        try {
+          const got = await gather();
+          scope = got.scope;
+          text = render(got.records, scope);
+          await writeClipboard(text);
+          return remember({ ok: true, action: "copy", scope, text, characters: text.length });
+        } catch (error) {
+          const message = raise("COPY_FAILED", error);
+          return remember({ ok: false, action: "copy", scope, text, code: "COPY_FAILED", error: message });
+        }
+      },
+      async exportReview() {
+        let scope = null;
+        let text = null;
+        let filename = null;
+        try {
+          const got = await gather();
+          scope = got.scope;
+          text = render(got.records, scope);
+          filename = filenameFor({ review: requireReview2(), scope, title: pageTitle() });
+          download(text, filename);
+          return remember({ ok: true, action: "export", scope, text, filename });
+        } catch (error) {
+          const message = raise("EXPORT_FAILED", error);
+          return remember({ ok: false, action: "export", scope, text, filename, code: "EXPORT_FAILED", error: message });
+        }
+      },
+      async exportRecords(records, how = {}) {
+        try {
+          const scope = how.scope ?? (await gather()).scope;
+          const text = render(records, scope);
+          const filename = how.filename || filenameFor({ review: requireReview2(), scope, label: how.label ?? null, title: pageTitle() });
+          const wantsFile = how.download !== false;
+          if (wantsFile) download(text, filename);
+          return remember({ ok: true, action: "export_records", scope, text, filename: wantsFile ? filename : null });
+        } catch (error) {
+          const message = raise("EXPORT_FAILED", error);
+          return remember({
+            ok: false,
+            action: "export_records",
+            scope: how.scope ?? null,
+            text: null,
+            filename: null,
+            code: "EXPORT_FAILED",
+            error: message
+          });
+        }
+      },
+      async scopeNow() {
+        const got = await gather();
+        return { scope: got.scope, records: got.records.length, probe: got.probe };
+      },
+      last: () => latest
+    };
+  }
+  var configured = { exporter: null };
+  function configure(instance) {
+    configured.exporter = instance;
+  }
+  function exportRecords(records, options) {
+    if (configured.exporter === null) return Promise.reject(new Error(NOT_CONFIGURED));
+    return configured.exporter.exportRecords(records, options);
+  }
+
+  // lahe-register:src/browser/review-layer/review/export.ts
+  var converted19 = Object.assign({}, export_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.exporter = converted19;
+  globalThis.LAHE.export = converted19;
+
+  // lahe-entry.js
   var import_sync = __toESM(require_sync());
-  var import_choices = __toESM(require_choices());
+
+  // src/browser/review-layer/review/choices.ts
+  var choices_exports = {};
+  __export(choices_exports, {
+    REFUSAL: () => REFUSAL,
+    chipDetail: () => chipDetail,
+    createChoices: () => createChoices,
+    judge: () => judge
+  });
+  var REFUSAL = {
+    NO_NAME: "no-name",
+    BAD_NAME: "bad-name",
+    DUPLICATE: "duplicate",
+    TOO_FEW: "too-few-buttons",
+    NESTED: "nested-buttons",
+    BAD_VALUE: "bad-value",
+    SAME_VALUE: "same-value",
+    TWO_CHOSEN: "two-chosen"
+  };
+  var PRESS_SNAPSHOT_MS = 2e3;
+  var INERT_CODE = "CHOICE_GROUP_INERT";
+  var ELEMENT_NODE5 = 1;
+  var GROUP_SELECTOR = "." + CHOICE_MARKUP.GROUP_CLASS;
+  function textOf3(node) {
+    return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
+  }
+  function clip(text, max) {
+    return text.length <= max ? text : text.slice(0, max - 1) + "\u2026";
+  }
+  function questionOf(group) {
+    return textOf3(group.querySelector("." + CHOICE_MARKUP.QUESTION_CLASS)) || null;
+  }
+  function judge(group, counts) {
+    const name = group.getAttribute(CHOICE_MARKUP.NAME_ATTR);
+    const refuse5 = (refusal2, detail) => ({ group, name, refusal: refusal2, detail });
+    if (name === null || name === "") return refuse5(REFUSAL.NO_NAME, "it has no data-choice name");
+    if (!isChoiceToken(name)) {
+      return refuse5(REFUSAL.BAD_NAME, 'its name "' + clip(name, 40) + '" is not ' + CHOICE_TOKEN_RULE);
+    }
+    const named = counts.get(name) ?? 0;
+    if (named > 1) return refuse5(REFUSAL.DUPLICATE, String(named) + " groups on this page are named " + name);
+    const all = Array.from(group.querySelectorAll("button"));
+    const buttons = all.filter((button) => button.parentElement === group);
+    if (all.length > buttons.length) {
+      return refuse5(REFUSAL.NESTED, "its buttons must sit directly inside the group, not wrapped in a paragraph or another element");
+    }
+    if (buttons.length < 2) {
+      return refuse5(REFUSAL.TOO_FEW, buttons.length === 1 ? "it has only one button" : "it has no buttons");
+    }
+    const seen = /* @__PURE__ */ new Set();
+    let chosen = 0;
+    for (const button of buttons) {
+      const value = button.getAttribute("value");
+      if (!isChoiceToken(value)) {
+        const has = value === null || value === "" ? "no value" : 'the value "' + clip(value, 40) + '", which is not ' + CHOICE_TOKEN_RULE;
+        return refuse5(REFUSAL.BAD_VALUE, 'the button "' + clip(textOf3(button), 40) + '" has ' + has);
+      }
+      if (seen.has(value)) return refuse5(REFUSAL.SAME_VALUE, "two buttons have the value " + value);
+      seen.add(value);
+      if (button.hasAttribute(CHOICE_MARKUP.CHOSEN_ATTR)) chosen += 1;
+    }
+    if (chosen > 1) return refuse5(REFUSAL.TWO_CHOSEN, "more than one button carries data-chosen");
+    return { group, name, refusal: null, detail: null };
+  }
+  function labelOf(verdict) {
+    if (isChoiceToken(verdict.name)) return "The choice " + verdict.name;
+    const question = questionOf(verdict.group);
+    return question === null ? "A choice with no name or question" : 'The choice asking "' + clip(question, 60) + '"';
+  }
+  function chipDetail(refused) {
+    const lines = refused.flatMap((verdict) => verdict.refusal === null ? [] : [labelOf(verdict) + ": " + verdict.detail + "."]);
+    return [...new Set(lines)].join("\n");
+  }
+  function isPressElement(value) {
+    return typeof value === "object" && value !== null && "nodeType" in value && value.nodeType === ELEMENT_NODE5 && "closest" in value && typeof value.closest === "function";
+  }
+  function elementAt(target) {
+    if (isPressElement(target)) return target;
+    if (typeof target !== "object" || target === null || !("parentElement" in target)) return null;
+    return isPressElement(target.parentElement) ? target.parentElement : null;
+  }
+  function choiceButtonAt(target) {
+    const button = elementAt(target)?.closest("button") ?? null;
+    const group = button?.closest(GROUP_SELECTOR) ?? null;
+    return button === null || group === null ? null : { button, group };
+  }
+  function combined(now, down) {
+    return {
+      pickMode: now.pickMode || down.pickMode,
+      editing: now.editing || down.editing,
+      editState: now.editState || down.editState,
+      presenting: now.presenting || down.presenting,
+      mayWrite: now.mayWrite && down.mayWrite
+    };
+  }
+  function createChoices(options) {
+    const { document: doc, isDocument, store, reviewId } = options;
+    let armed = [];
+    let refused = [];
+    const counters = { arms: 0, presses: 0, refusedPresses: 0 };
+    let bound = null;
+    let down = null;
+    function arm() {
+      counters.arms += 1;
+      if (!isDocument) {
+        armed = [];
+        refused = [];
+        return { armed: [], refused: [] };
+      }
+      const groups = doc === null ? [] : Array.from(doc.querySelectorAll(GROUP_SELECTOR));
+      const counts = /* @__PURE__ */ new Map();
+      for (const group of groups) {
+        const name = group.getAttribute(CHOICE_MARKUP.NAME_ATTR);
+        if (isChoiceToken(name)) counts.set(name, (counts.get(name) ?? 0) + 1);
+      }
+      const verdicts = groups.map((group) => judge(group, counts));
+      armed = verdicts.filter((verdict) => verdict.refusal === null);
+      refused = verdicts.filter((verdict) => verdict.refusal !== null);
+      const stale = verdicts.filter((verdict) => verdict.group.getAttribute(CHOICE_MARKUP.INERT_ATTR) !== verdict.refusal);
+      if (stale.length > 0) {
+        write("choices", () => {
+          for (const { group, refusal: refusal2 } of stale) {
+            if (refusal2 === null) group.removeAttribute(CHOICE_MARKUP.INERT_ATTR);
+            else group.setAttribute(CHOICE_MARKUP.INERT_ATTR, refusal2);
+          }
+        });
+      }
+      if (options.rail) {
+        if (refused.length > 0) options.rail.failures.add(failure(INERT_CODE, chipDetail(refused)));
+        else options.rail.failures.clear(INERT_CODE);
+      }
+      return { armed: [...armed], refused: [...refused] };
+    }
+    function armedTarget(target) {
+      const at = choiceButtonAt(target);
+      if (at === null) return null;
+      const find = () => armed.find((verdict2) => verdict2.group === at.group);
+      let verdict = find();
+      if (verdict === void 0) {
+        arm();
+        verdict = find();
+      }
+      return verdict === void 0 ? null : { group: verdict.group, button: at.button };
+    }
+    function onPointerDown(event) {
+      if (!isDocument) return;
+      const button = isPressElement(event.target) ? event.target.closest("button") : null;
+      down = button === null ? null : { button, at: Date.now(), gate: options.gate() };
+    }
+    function gateForClick(button) {
+      const now = options.gate();
+      const snapshot = down;
+      down = null;
+      if (snapshot === null || snapshot.button !== button || Date.now() - snapshot.at > PRESS_SNAPSHOT_MS) return now;
+      return combined(now, snapshot.gate);
+    }
+    function onClick(event) {
+      if (!isDocument) return;
+      if (event.defaultPrevented) {
+        if (choiceButtonAt(event.target) !== null) counters.refusedPresses += 1;
+        return;
+      }
+      const hit = armedTarget(event.target);
+      const decided = gestureFor({
+        ...gateForClick(hit?.button ?? null),
+        type: "click",
+        inOverlay: false,
+        inArmedChoice: hit !== null,
+        documentPage: isDocument
+      });
+      if (hit === null || decided.gesture !== GESTURE.PRESS_CHOICE) {
+        if (hit !== null) counters.refusedPresses += 1;
+        return;
+      }
+      if (decided.preventDefault) event.preventDefault();
+      press(hit.group, hit.button.getAttribute("value"));
+    }
+    function freshPress(group, name, answer) {
+      return newItem({
+        kind: KIND.CHOICE,
+        state: STATE.DRAFT,
+        page: options.page(),
+        choice: { group: name, answer },
+        context: { ...emptyContext(), quote: questionOf(group), heading: options.headingFor(group) || null },
+        region: { ref: choiceRef(name), label: "choice", lost: null, accepted_page_texts: [], check_reopen: null }
+      });
+    }
+    function writesFor(group, name, answer) {
+      const latest = latestChoiceByGroup(store.read(reviewId)).get(name);
+      if (latest === void 0 || latest.state === STATE.HANDLED) {
+        const draft = freshPress(group, name, answer);
+        return [draft, { ...draft, state: STATE.READY }];
+      }
+      const same = latest.choice?.answer === answer;
+      const choice = { group: name, answer };
+      if (latest.state === STATE.NOT_HANDLED || latest.state === STATE.READY && latest.reply) {
+        return same && latest.state === STATE.READY ? [] : [{ ...continueThread(latest), choice }];
+      }
+      return same ? [] : [bumpRev(latest, { choice, state: STATE.READY })];
+    }
+    function press(group, answer) {
+      const name = group.getAttribute(CHOICE_MARKUP.NAME_ATTR);
+      if (!isChoiceToken(name) || !isChoiceToken(answer)) return;
+      const items = writesFor(group, name, answer);
+      for (const item of items) {
+        validateItem(item);
+        store.write(reviewId, item);
+        options.sync?.recordItem(item, { press: true });
+      }
+      const stored = items[items.length - 1];
+      if (stored === void 0) return;
+      counters.presses += 1;
+      options.onPress?.(stored);
+    }
+    return {
+      arm,
+      bind() {
+        const listeners = options.listeners;
+        if (bound !== null || doc === null || !listeners) return;
+        const capture = { capture: true };
+        bound = [
+          listeners.registry.on(options.window ?? doc, "pointerdown", onPointerDown, capture, listeners.group),
+          listeners.registry.on(doc, "click", onClick, capture, listeners.group)
+        ];
+      },
+      unbind() {
+        for (const handle of bound ?? []) handle.off();
+        bound = null;
+      },
+      armedNames: () => armed.map((verdict) => verdict.name),
+      refused: () => refused.map(({ name, refusal: refusal2, detail }) => ({ name, refusal: refusal2, detail })),
+      isDocument: () => isDocument,
+      counters
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/review/choices.ts
+  var converted20 = Object.assign({}, choices_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.choices = converted20;
+
+  // lahe-entry.js
   var import_comments = __toESM(require_comments());
   var import_editing = __toESM(require_editing());
   var import_zoom = __toESM(require_zoom());

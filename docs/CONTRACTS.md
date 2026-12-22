@@ -364,7 +364,7 @@ a block edge, refused at the session's own edge), and `historyIntentFor` (Cmd-Z 
 the session's own history). `BLOCK_TYPES` holds each type's menu label, chords and shortcut.
 
 **Choice buttons** (docs/features/20261013.01_choice_buttons) add the one click in browse the
-library takes: `PRESS_CHOICE`, a click on a `button` inside a `.choice` group `choices.js` armed, on a
+library takes: `PRESS_CHOICE`, a click on a `button` inside a `.choice` group `choices.ts` armed, on a
 page whose tag carries `data-lahe-document`. `gestureFor` decides it from opt-in descriptor fields
 (`inArmedChoice`, `documentPage`, `mayWrite`) and refuses it in element-pick mode, with a block open
 or edit state on (`editing`, `editState`), in a read-only window, and while presenting
@@ -975,10 +975,11 @@ judges them. A drain leaves an item out while its current revision is in that li
 if the finished page does not show the change. All four are for `lahe status`, and all are in memory only, because a number that survived a
 restart would be a stale claim about a session nobody is in any more.
 
-**Healing a rebuilt page** (`src/service/heal.js`). `replies.poll` identifies the requesting browser
+**Healing a rebuilt page** (`src/server/sites/heal.ts`). `replies.poll` identifies the requesting browser
 page with its `location.pathname` and reports only that retained target's `target_mtime`; a rebuild of
 page A therefore never reloads page B in the same review. It still stats every recorded target for
-repair, and those stats are where healing happens: when a file changed and no longer
+repair (an empty file is a page still being written, so its `target_mtime` is null), and those stats
+are where healing happens: when a file changed and no longer
 carries this review's script line, the helper writes the line back (`protocol.scriptTag`, placed by
 `src/shared/script_line.js`, the same module `lahe add` writes with) and refreshes the sibling
 `lahe-layer.js` fallback copy. The rules: a new mtime is examined only after it has stood still for one

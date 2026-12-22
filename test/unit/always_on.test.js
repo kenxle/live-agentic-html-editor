@@ -267,18 +267,6 @@ test("stale: a busy always-on helper is left for a later command, and the caller
   assert.equal(after.started_at, w.before.started_at, "the same helper still answers");
 });
 
-test("waitForQuiet: true once no review's log was written for the quiet window, false if that never comes", async () => {
-  const w = tempState();
-  assert.equal(await loginItem.waitForQuiet(w.dir, { quietMs: 1000, maxMs: 0 }), true, "no reviews at all is quiet");
-  const events = stateDir.eventsPath(w.dir, "r1");
-  fs.mkdirSync(path.dirname(events), { recursive: true });
-  fs.writeFileSync(events, "");
-  assert.equal(await loginItem.waitForQuiet(w.dir, { quietMs: 60000, maxMs: 100 }), false);
-  const past = new Date(Date.now() - 120000);
-  fs.utimesSync(events, past, past);
-  assert.equal(await loginItem.waitForQuiet(w.dir, { quietMs: 60000, maxMs: 0 }), true);
-});
-
 // --- the same rules in `lahe add` --------------------------------------------
 
 const addCommand = require("../../src/cli/commands/add.js");

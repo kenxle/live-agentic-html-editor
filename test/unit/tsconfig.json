@@ -35,5 +35,9 @@
     {
       "path": "../support"
     }
+  ],
+  "exclude": [
+    "browser",
+    "../../.tsbuild/test/unit"
   ]
 }

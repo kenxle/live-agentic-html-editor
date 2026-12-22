@@ -176,6 +176,9 @@ function environment(argv, given, name) {
     canAsk: d.canAsk !== undefined ? d.canAsk : !!process.stdin.isTTY,
     users: d.users,
     waitMs: d.waitMs,
+    noticeMs: d.noticeMs,
+    // launchd's pauses while an item loads; a test takes them at once.
+    wait: d.wait,
     portHolder: d.portHolder || defaultPortHolder,
     // The name server's port in install.json. Tests pass a free one.
     nameServerPort: typeof d.nameServerPort === "number" ? d.nameServerPort : loginItem.NAME_SERVER_PORT,
@@ -264,6 +267,12 @@ function describeItem(env, label) {
 // Why the helper stops here, for the helper log.
 var INSTALLING = "a person ran install, and the login item starts a new one";
 var UNINSTALLING = "a person ran uninstall";
+var ROLLING_BACK = "the login item did not start the helper, so the install was undone";
+
+// A busy computer can take this long to start a program, and giving up early
+// undoes an install the person typed a password for.
+var INSTALL_WAIT_MS = 120000;
+var INSTALL_NOTICE_MS = 15000;
 
 /** Stop the helper on the port if it is this folder's; false when it is not ours. */
 async function stopOurHelper(env, why) {
@@ -283,14 +292,46 @@ function readyNames(dir, live) {
 }
 
 async function waitForInstalledHelper(env) {
-  var deadline = Date.now() + (typeof env.waitMs === "number" ? env.waitMs : 20000);
+  var started = Date.now();
+  var deadline = started + (typeof env.waitMs === "number" ? env.waitMs : INSTALL_WAIT_MS);
+  var noticeAt = started + (typeof env.noticeMs === "number" ? env.noticeMs : INSTALL_NOTICE_MS);
+  var said = false;
   for (;;) {
-    var live = await service.probeHealth(protocol.DEFAULT_HOST, env.port);
+    var live = await service.probeHealth(protocol.DEFAULT_HOST, env.port, { timeoutMs: service.HEALTH_PROBE_TIMEOUT_MS });
     // Up, and done starting: service.json names this same helper, so a later
     // command can stop it by its pid.
     if (live && live.always_on === true && !selfStop.stateFolderMismatch(env.dir, live) && readyNames(env.dir, live)) return true;
+    if (!said && Date.now() >= noticeAt) {
+      env.out("lahe install: still waiting for the helper to start. A busy computer can take a minute or two.\n");
+      said = true;
+    }
     if (Date.now() >= deadline) return false;
     await new Promise(function (resolve) { setTimeout(resolve, 100); });
+  }
+}
+
+/** Is a helper of this state folder on the port? One that never answered counts. */
+async function helperWasRunning(env) {
+  var found = await askHelper.findHelper(env.dir, env.port);
+  if (found.live) return !selfStop.stateFolderMismatch(env.dir, found.live);
+  return !!found.silent;
+}
+
+/** The end of a rolled-back install: the server is left as it was found. */
+async function afterRollback(env, wasRunning, rootLeft) {
+  if (rootLeft.length) {
+    env.err("lahe install: still in place, because removing it failed: " + rootLeft.join(", ") + ". Run `lahe uninstall` to try again.\n");
+  }
+  if (!wasRunning) {
+    if (!rootLeft.length) env.err("lahe install: nothing is left installed. `lahe review` starts the helper on demand, as before.\n");
+    return;
+  }
+  if (!rootLeft.length) env.err("lahe install: nothing is left installed.\n");
+  try {
+    await sessionCommand.startHelper(env.dir, env.port);
+    env.err("lahe install: the helper is running on demand again, as it does without a login item.\n");
+  } catch (error) {
+    env.err("lahe install: the helper could not be started on demand (" + error.message + "). `lahe review` starts it when it is next needed.\n");
   }
 }
 
@@ -592,6 +633,9 @@ async function run(argv, deps) {
     );
   }
 
+  // Asked before anything is unloaded, so a rollback knows what to put back.
+  var wasRunning = await helperWasRunning(env);
+
   // Again on purpose: replace the item rather than add a second one.
   if (env.record || fs.existsSync(item.path)) await removeItem(env, item, INSTALLING);
   try {
@@ -638,7 +682,7 @@ async function run(argv, deps) {
   // A person running install is one of the ways a stopped Lahe starts again.
   loginItem.clearStopMarker(env.dir);
   loginItem.writeItem(item);
-  var loaded = await loginItem.runCommands(item.load, env.runner);
+  var loaded = await loginItem.loadItem(item, { runner: env.runner, wait: env.wait });
   var up = loaded.ok && (await waitForInstalledHelper(env));
   if (!up) {
     var blocked = (await portAnswers(env.pagesPort)) ? " The pages port " + env.pagesPort + " is taken by another program, so the helper could not start." : "";
@@ -647,18 +691,14 @@ async function run(argv, deps) {
         (loaded.failed ? " (" + loaded.failed + ")" : "") + "." + blocked +
         " Its log is " + path.join(env.dir, loginItem.LOG_FILE) + ".\n"
     );
-    await removeItem(env, item);
+    await removeItem(env, item, ROLLING_BACK);
     removeFile(loginItem.installPath(env.dir));
     // What this run set up as root comes out too, through the same
     // marker-guarded removal uninstall uses.
     var rootLeft = env.system === "macos"
       ? await removeAdminSteps(env, { resolver: !!(admin && env.laheNames && admin.lahe_names), forward: !!(admin && env.port80 && admin.port_80) })
       : [];
-    env.err(
-      rootLeft.length
-        ? "lahe install: still in place, because removing it failed: " + rootLeft.join(", ") + ". Run `lahe uninstall` to try again.\n"
-        : "lahe install: nothing is left installed. `lahe review` starts the helper on demand, as before.\n"
-    );
+    await afterRollback(env, wasRunning, rootLeft);
     return 1;
   }
 
@@ -727,6 +767,7 @@ async function runUninstall(argv, deps) {
 
 module.exports = {
   USAGE: USAGE,
+  INSTALL_WAIT_MS: INSTALL_WAIT_MS,
   interactiveUsers: interactiveUsers,
   run: run,
   uninstall: { run: runUninstall }
