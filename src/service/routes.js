@@ -29,7 +29,7 @@ var protocol = require("../shared/protocol.js");
 var record = require("../shared/record.js");
 var catalogPage = require("./catalog_page.js");
 var pageRoutes = require("./page_routes.js");
-var markdown = require("./markdown.js");
+var pandoc = require("./pandoc.js");
 
 // How long a reply poll waits for a page pandoc is drawing.
 var RENDER_WAIT_MS = 500;
@@ -334,7 +334,7 @@ var HANDLERS = {
     // reply hears the verdict. Past it, the item is named as answered below.
     var held = typeof deps.projection.heldReplies === "function" ? deps.projection.heldReplies(deps, request.review) : [];
     if (held.length && !request.waited) {
-      return markdown.rendered(RENDER_WAIT_MS).then(function () {
+      return pandoc.settled(RENDER_WAIT_MS).then(function () {
         return HANDLERS["review.read"](Object.assign({}, request, { waited: true }), deps);
       });
     }
@@ -434,8 +434,8 @@ var HANDLERS = {
     // done in a moment, and answering then saves the page a whole poll, which
     // is 30 seconds in a window nobody is typing in. Once, and well inside the
     // time a page gives a request.
-    if (targetMtime === null && !request.waited && markdown.rendering()) {
-      return markdown.rendered(RENDER_WAIT_MS).then(function () {
+    if (targetMtime === null && !request.waited && pandoc.busy()) {
+      return pandoc.settled(RENDER_WAIT_MS).then(function () {
         return HANDLERS["replies.poll"](Object.assign({}, request, { waited: true }), deps);
       });
     }

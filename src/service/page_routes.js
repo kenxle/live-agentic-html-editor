@@ -33,6 +33,7 @@ var record = require("../shared/record.js");
 var scriptLine = require("../shared/script_line.js");
 var stateDir = require("./state_dir.js");
 var markdown = require("./markdown.js");
+var pandoc = require("./pandoc.js");
 var markdownLinks = require("./markdown_links.js");
 var realPaths = require("./real_paths.js");
 var reviewFiles = require("./review_files.js");
@@ -1599,7 +1600,7 @@ function renderMarkdown(file, options) {
     options.note === null ? "\u0001readonly" : options.note].join("\u0000");
   var hit = renderCache.get(key);
   try {
-    var version = [stat.mtimeMs, stat.size, JSON.stringify(mounts), markdown.engineKey({ background: file })].join("\u0000");
+    var version = [stat.mtimeMs, stat.size, JSON.stringify(mounts), pandoc.engineKey({ background: file })].join("\u0000");
     if (!hit || hit.version !== version) hit = draw();
   } catch (err) {
     // A page marked drew is not a good one to hold on to: its pandoc is what
@@ -2262,7 +2263,7 @@ function createPageRoutes(options) {
    * last good render waits only KEPT_AFTER_MS for a newer one.
    */
   function serveLater(req, res, ctx, pending) {
-    (pending.kept ? markdown.within(pending.ready, KEPT_AFTER_MS) : pending.ready).then(function () {
+    (pending.kept ? pandoc.within(pending.ready, KEPT_AFTER_MS) : pending.ready).then(function () {
       if (!res.destroyed) handle(req, res, ctx.name, !!pending.kept);
     }).catch(function (err) {
       if (log) log.helperLog("unhandled error serving a page of " + ctx.name + ": " + err.message);

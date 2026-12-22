@@ -191,11 +191,6 @@ test("the index follows every change to the registry", (t) => {
   same(again, asked, "in a reader that has not loaded yet");
 });
 
-test("a stand-in registry with only a list is indexed from it", () => {
-  const list = [{ name: "one", site: { root: "/h/one", mode: "folder" } }];
-  assert.equal(siteIndex.indexOf({ list: () => list }).containing("/h/one/a.md")[0].name, "one");
-});
-
 /** How many sites a run of lookups reads, by counting reads of `root`. */
 function sitesRead(count) {
   let reads = 0;

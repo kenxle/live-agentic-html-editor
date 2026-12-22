@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/rendering/`: what a page is drawn with
 
-This folder holds the pandoc renderer and its filter, the fallback tab icon, the link rules of a rendered page and the installed document styles. Markdown rendering itself arrives with a later slice of the migration.
+This folder holds the Markdown page, the pandoc renderer and its filter, the fallback tab icon, the link rules of a rendered page and the installed document styles.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -78,3 +78,37 @@ Every file is opened once, without following a link, and the bytes that were che
 One add at a time per style. The lock names the process that holds it, so a slow add keeps it and a dead one's is taken at once. Past ten minutes it is taken whatever the pid says, because the system may have given the pid to another program. A lock with no pid was written by an older Lahe and goes stale after a minute.
 
 A reader of the style rules: `docs/ongoing/STYLES.md` says what a style is and what the command does.
+
+## `markdown.ts`: a Markdown file as a page
+
+Agents never write this conversion themselves, so a list's edges do not depend on which agent opened the review. pandoc draws when it is installed and marked otherwise, and a build and Lahe agree on the syntax.
+
+The page's shape is the one the house style is drawn for: a hero, then a numbered section for each `##`. The split reads marked's tokens, not its HTML, so a `##` in a code block opens nothing. Text before the title goes in the hero; the alternative is text that vanishes.
+
+marked's parser reads the reference links off the list it is given, and a section is a new list, so the table is handed on.
+
+A fenced div drawn by marked shows as text, so the page carries a tag and the rail says what to install. The page never supplies the words.
+
+Whether a page has a diagram is answered by the body that was drawn (`mermaid`), not by searching the page for the script's name.
+
+## `markdown-source.ts`
+
+A notes page is opened once and checked on the open file, so a swap between the check and the read cannot point it somewhere else.
+
+## `heading-ids.ts`
+
+GitHub's rule, so `[text](#some-heading)` works in both places. The ids are given in document order before anything is drawn, because the hero is drawn out of order. The one departure is the `section-` prefix: a heading called "Lahe surface root" took the rail's own id and the rail did not load. pandoc's own ids are off, so its cannot drift from these.
+
+## `link-html.ts` and `pandoc-body.ts`
+
+One link is written by one function for both engines. pandoc's filter marks each link it wrote with this process's random value and closes it with a comment, so the end is exact even when the link's text holds HTML, and an anchor the author wrote is never touched.
+
+## `doc-style.ts`
+
+A drawn page holds the whole stylesheet, so a saved copy stands alone. A page an agent wrote links it by name. The `@import` line of `document.css` is dropped when read, because an import after another rule does nothing; the vendored file is not edited. The diagram colours are values, not variables: the script reads them before any stylesheet exists. Change one when `system-tokens.css` does.
+
+## `artifact.ts` and `place-beside.ts`
+
+The page is self-contained but for its fonts, and the diagram script when it has a diagram. They sit beside it, so it can be opened from disk or moved.
+
+Every draw used to write them all again. Now a file is left alone when it is known to be the same: this process put it there or compared it, and the system's record of the file (its change time included, which nobody but the system sets) has not moved. After a restart the bytes are compared once. A name and a size are not enough: a write cut short, or a file changed by hand, would stay for good. A link planted where a file goes, the fonts folder included, is refused, so nothing outside the state folder is written over.

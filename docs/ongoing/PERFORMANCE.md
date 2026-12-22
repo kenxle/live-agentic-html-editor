@@ -65,7 +65,7 @@ How the helper keeps to it:
   15-second timer: about ten minutes to go round 7,300.
 - **Where a recorded path leads is remembered** (`src/service/real_paths.js`),
   and only narrows the list. The disk is asked about each path that is left.
-- **A file's site is found through an index** (`src/service/site_index.js`): one
+- **A file's site is found through an index** (`src/server/sites/site-index.ts`): one
   lookup for each folder above the file, not a walk over the sites. The rules
   for which site wins did not change.
 - **The Library's list is built in slices from what moved**

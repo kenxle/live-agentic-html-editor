@@ -43,7 +43,7 @@ var JS = "application/javascript; charset=utf-8";
 var LIBRARY_SCRIPT = path.basename(manifest.LIBRARY_OUTPUT);
 
 // name after catalog.asset's path -> {file, contentType}. A null `file` is the
-// style bundle, which markdown.js builds from the three vendored CSS files.
+// style bundle, which src/server/rendering/doc-style.ts builds from the three vendored CSS files.
 // The style is served under its usual name so its own relative font URLs
 // (./.lahe-fonts/<file>.woff2) resolve to the font entries below.
 var ASSETS = {};
