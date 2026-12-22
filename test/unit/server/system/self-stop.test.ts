@@ -72,7 +72,10 @@ function rig(t: TestContext, more: Partial<SelfStopOptions> = {}, state = tempSt
     },
     ...more
   });
-  return { ...state, world, instance, ask: (at) => askIn(state.dir, at ?? world.at) };
+  const ask = (at = world.at): void => {
+    askIn(state.dir, at);
+  };
+  return { ...state, world, instance, ask };
 }
 
 const stopFile = (r: Rig): string => path.join(r.dir, "stop-when-quiet.json");
