@@ -185,9 +185,10 @@ var LAYER_FILES = [
     why: "the listener registry. Everything that binds a handler goes through it, so it loads early"
   },
   {
-    path: "src/layer/selection.js",
-    owner: "0A-kernel, FROZEN at CP0",
-    why: "the caret accessor. 2A and 2B both read it and neither owns it"
+    path: "src/browser/review-layer/anchoring/selection.ts",
+    owner: "TypeScript B1",
+    registers: ["selection"],
+    why: "reading the live page's caret and selection, and the one caret move"
   },
   {
     path: "src/layer/blocks.js",
@@ -453,6 +454,11 @@ var FORWARDERS = [
     path: "src/layer/listeners.js",
     owner: "TypeScript B1",
     why: "forwards to src/browser/review-layer/listeners.ts, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/selection.js",
+    owner: "TypeScript B1",
+    why: "forwards to src/browser/review-layer/anchoring/selection.ts, for the layer's Node branches and tests"
   },
   {
     path: "src/shared/lifecycle.js",
