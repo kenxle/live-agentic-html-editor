@@ -843,3 +843,41 @@ Run `npm run docs:tests` at the end.
 ## Builder's hand-back
 
 Besides the usual: the table of section 5 with what happened at each row; the counts of section 8, its four stops and both answers for each difference; the counts of section 6, old and new; the browser specs; skipped cases by name; `lahe.js serve` before and after; and any statement here that turned out wrong.
+
+## Hand-back
+
+**Size.** 48 numbered statements. 8 modules for 4 files (919 lines of code). 59 old cases: 48 move, 10 stay, 1 dropped.
+
+**What someone would notice**
+
+- A slow monitor counts while its process lives. The header no longer says such an agent stopped watching, and its request no longer dies (D1).
+- An answer is taken after an expiry, and the row shows it (D2).
+- A killed agent's row can say "Waiting" for up to ten minutes after the click (D3).
+- A full disk no longer empties the Library (D5).
+- A main copy's path with a space works in a hand-off (D6).
+- Terminal too slow to answer is not called a failed launch (D8, the one new sentence).
+
+**For the owner (security).** S1 and S2 tighten: a path is quoted for the shell in an agent's prompt (`$(…)` goes through raw today), and a symlinked `launches` folder is refused. S3, S4 and S5 loosen: a click can count as a yes a little longer for an agent gone quiet, never past today's 30 minutes; a late answer is taken; an unanswered launch still confirms its own takeover. I recommend all five.
+
+**Tests that could not fail.** Ten existing guards had no test that caught their removal, or only one that changes here. Nine get a new case.
+
+**Work that grew too fast.** Each poll read the session record of every review that ever had a request: 24,087 file calls at 3,000 requests. Now 114.
+
+**Limits changed.** The queue's 45 seconds is gone. The ten minutes also counts from the ask. The rest stand.
+
+**Not fixed here.** A session card still uses 45 seconds, so a slow agent's session can be moved with no question asked (SV6). `lahe monitor` leaves a gap when it hands over a comment (CLI slice).
+
+**Open questions, with my recommendation**
+
+1. Fix the sweep that closes a Library session under a slow monitor, one line in SV6's file: yes.
+2. S1 to S5: yes, the owner's word.
+3. Ten minutes in D3: yes.
+4. Wait 30 minutes once delivered: no.
+5. A "taken" mark: a board row.
+6. Withdrawing a request: leave it.
+
+**Cut and builder.** Do not cut. One Sonnet builder, on Linux. The page (step 5) needs SV3b merged; steps 1 to 4 do not. Someone presses Launch once on a real Mac before the merge.
+
+**Proved by running.** Throwaway modules that compile and lint under the repo's settings; 35 unit files (nine failures, each a listed edit); four browser specs (41 passed, 2 skipped); old against new with no unplanned difference, and four planted faults that stopped it; the security changes; the file counts; each defect above on the old code, except D8's cause.
+
+**Only read.** Everything on a Mac: `osascript`, Terminal and its 120 seconds. The -1712 answer was fed in by a stand-in. So were the `lahe monitor` gap and SV6's part. No full suite was run, nor Firefox or WebKit.
