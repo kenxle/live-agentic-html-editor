@@ -328,7 +328,7 @@ export function describe(spec: ItemSpec): LoginItem {
   };
 }
 
-export function isInstalledText(item: LoginItem, text: string): boolean {
+export function isInstalledText(item: Pick<LoginItem, "contents">, text: string): boolean {
   return text === item.contents || text === item.contents.replace(PROCESS_TYPE.join("\n") + "\n", "");
 }
 
