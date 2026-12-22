@@ -420,6 +420,12 @@ test.describe("free writing seams", () => {
     const ref = await committed(page);
     await agentRound(page, world, ref);
     await expectWorkedExampleOnce(page);
+    // The page hears the agent's answer on its next poll. This test is about
+    // undoing a run the page knows is handled; the next one undoes it earlier.
+    await pollPage(page, (id) => window.__lahe.itemById(id).state === "handled", ref.id, {
+      message: "the browser to hold the run as handled",
+      timeoutMs: 20000
+    });
 
     const res = await page.evaluate((id) => window.__lahe.handle.editing.undo(id), ref.id);
     expect(res.revert).toBeTruthy();
@@ -445,6 +451,41 @@ test.describe("free writing seams", () => {
       expect(["handled", "reverted", "withdrawn"]).toContain((await state(page, ref.id) || { state: "withdrawn" }).state);
       expect(drainLines(world).map((l) => l.id)).not.toContain(ref.id);
     }
+  });
+
+  test("undo a run in the moment before its answer is heard: the agent is still asked to take it out of the source", async ({ page }) => {
+    world = await newWorld("doc.md", DOC_MD);
+    await page.goto(world.open);
+    await booted(page);
+    await typeWorkedExample(page, ANCHOR_P);
+    const ref = await committed(page);
+
+    // Hold the page's reads of replies, which is what a busy machine does.
+    let letGo = () => {};
+    let gate = Promise.resolve();
+    await page.route(/\/v1\/replies/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    const item = await helperHas(world, ref.id, ref.rev);
+    await agentWrites(page, world, agent.place(world.source, readSource(world), item, {}));
+    gate = new Promise((resolve) => (letGo = resolve));
+    await reply(world, item, "handled");
+
+    expect((await state(page, ref.id)).state, "the page has not heard the answer").toBe("ready");
+    const res = await page.evaluate((id) => window.__lahe.handle.editing.undo(id), ref.id);
+    expect(res.reverted).toBe(true);
+    expect(res.revert, "so nothing says yet that the words are in the source").toBeNull();
+    expect(readSource(world)).toContain(HEADER);
+    letGo();
+
+    const back = await committed(page, [ref.id]);
+    const taken = await agentRound(page, world, back);
+    expect(taken.reverts, "the take-back names the run").toBe(ref.id);
+    expect(taken.remove_blocks.length).toBe(3);
+    expect(readSource(world)).not.toContain(HEADER);
+    await reviewerReloads(page);
+    for (const t of [HEADER, PARA].concat(ITEMS)) expect(await countOnPage(page, t), "'" + t + "' stays gone").toBe(0);
   });
 
   test("list: Enter at the end of an existing bullet, type, commit, rebuild: the new item shows once", async ({ page }) => {
