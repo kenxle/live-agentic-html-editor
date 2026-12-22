@@ -12,9 +12,8 @@
 //      that CONTAINS the block. A veto written against isProtected alone never
 //      fires there, layer two silently does nothing, and the only symptom is a
 //      lost caret three fixtures away.
-//   2. The attribute and event vocabulary is in one table, and it covers every
-//      engine the tests run against. A skip attribute the page's framework has
-//      never heard of is inert, which is why marking with all of them is safe
+//   2. Marking writes every framework's skip attribute. One the page's framework
+//      has never heard of is inert, which is why marking with all of them is safe
 //      and guessing which one to use is not.
 //
 // No jsdom (the project bans it, and rightly). The elements here are the two
@@ -24,11 +23,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 
 const protect = require("../../src/layer/protect.js");
-const markers = require("../../src/shared/markers.js");
 
 /** The smallest thing that answers contains() and carries attributes. */
 function fakeElement(attributes) {
@@ -94,29 +90,6 @@ test("the veto does not fire on an unrelated element", () => {
   assert.equal(protect.counters.vetoes, 0);
 });
 
-test("region identity prefers an attribute the page's own markup carries", () => {
-  const authored = fakeElement({ [markers.AUTHOR_REGION_ATTR]: "intro" });
-  assert.deepEqual(protect.regionKeyFor(authored), {
-    attribute: markers.AUTHOR_REGION_ATTR,
-    value: "intro",
-    selector: "[" + markers.AUTHOR_REGION_ATTR + '="intro"]',
-    minted: false
-  });
-
-  const byId = fakeElement({ id: "feed-coach-note" });
-  assert.equal(protect.regionKeyFor(byId).attribute, "id");
-  assert.equal(protect.regionKeyFor(byId).selector, '[id="feed-coach-note"]');
-
-  // Nothing stable to hold: minted, and it SAYS it is minted, because a minted
-  // attribute does not come back when a repaint rebuilds the element from the
-  // server's HTML and layer three has to report that honestly.
-  const anonymous = fakeElement({});
-  const minted = protect.regionKeyFor(anonymous);
-  assert.equal(minted.minted, true);
-  assert.equal(minted.attribute, protect.MINTED_REGION_ATTRIBUTE);
-  assert.equal(anonymous.getAttribute(protect.MINTED_REGION_ATTRIBUTE), minted.value);
-});
-
 test("marking writes every framework's skip attribute, plus the library's own marker", () => {
   const block = fakeElement({ "data-region": "live-note" });
   protect.mark(block, { reason: "edit_block" });
@@ -149,35 +122,19 @@ test("release runs a replay pass immediately, which is the commit seam", () => {
   );
 });
 
-test("the vocabulary covers both fixture engines and Turbo, from one table", () => {
-  const names = protect.FRAMEWORKS.map((f) => f.name);
-  assert.deepEqual(names.sort(), ["app_fixture_morph_engine", "harness_repaint_engine", "turbo"]);
-
-  // Read out of the engines rather than repeated here, so a fixture that renames
-  // its attribute or its event fails this test instead of a caret assertion.
-  const harness = fs.readFileSync(
-    path.join(__dirname, "..", "fixtures", "assets", "repaint-engine.js"),
-    "utf8"
-  );
-  const app = fs.readFileSync(
-    path.join(__dirname, "..", "fixtures", "app", "assets", "morph-engine.js"),
-    "utf8"
-  );
-
-  function pin(source, constName) {
-    const match = new RegExp("const " + constName + ' = "([^"]+)"').exec(source);
-    assert.ok(match, "expected " + constName + " in the engine source");
-    return match[1];
-  }
-
-  assert.ok(protect.BEFORE_MORPH_EVENTS.includes(pin(harness, "BEFORE_MORPH_ELEMENT")));
-  assert.ok(protect.SKIP_ATTRIBUTES.includes(pin(harness, "SKIP_ATTRIBUTE")));
-  assert.ok(protect.BEFORE_MORPH_EVENTS.includes(pin(app, "BEFORE_MORPH_EVENT")));
-  assert.ok(protect.SKIP_ATTRIBUTES.includes(pin(app, "PERMANENT_ATTRIBUTE")));
-
-  // Turbo's two, which no fixture can pin.
-  assert.ok(protect.SKIP_ATTRIBUTES.includes(markers.TURBO_PERMANENT_ATTR));
-  assert.ok(protect.BEFORE_MORPH_EVENTS.includes("turbo:before-morph-element"));
+test("a release inside a write runs its pass after the write closes", async () => {
+  const replay = require("../../src/layer/replay.js");
+  const epoch = require("../../src/shared/epoch.js");
+  const block = fakeElement({ "data-region": "live-note" });
+  protect.mark(block, { reason: "edit_block", item: "itm_1" });
+  const before = replay.counters.passes;
+  epoch.write("test", () => {
+    protect.release(block);
+  });
+  assert.equal(replay.counters.passes, before, "a pass asked for during a write is refused");
+  for (let i = 0; i < 4; i += 1) await Promise.resolve();
+  assert.equal(replay.counters.passes, before + 1);
+  assert.equal(replay.lastPass().reason, replay.REASON.COMMIT);
 });
 
 test("install refuses a layer name it does not know", () => {

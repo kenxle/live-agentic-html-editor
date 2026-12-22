@@ -216,19 +216,38 @@ var LAYER_FILES = [
     why: "mint, resolve and describe, in seven modules registered as one name. Pure, no DOM ownership"
   },
   {
-    path: "src/layer/pointing.js",
-    owner: "1C",
-    why: "where a comment points when its words are gone. Scored, and never reachable from a write"
+    path: "src/browser/review-layer/anchoring/pointing.ts",
+    owner: "TypeScript B4",
+    registers: ["pointing"],
+    why: "where a comment points when its words are gone. Never reachable from a write"
   },
   {
-    path: "src/layer/protect.js",
-    owner: "2B",
-    why: "the three protection layers: cooperative skip, pre-morph veto, snapshot and restore"
+    path: "src/browser/review-layer/protection/protect.ts",
+    owner: "TypeScript B5",
+    registers: ["protect"],
+    modules: [
+      "src/browser/review-layer/protection/protect.ts",
+      "src/browser/review-layer/protection/page-guard.ts",
+      "src/browser/review-layer/protection/morph-frameworks.ts",
+      "src/browser/review-layer/protection/region-key.ts"
+    ],
+    why: "the three protection layers for the one open edit: cooperative skip, pre-morph veto, snapshot and restore, in four modules registered as one name. Replay subscribes to its releases"
   },
   {
-    path: "src/layer/highlight.js",
-    owner: "1D",
-    why: "Custom Highlight API registration plus the one page-level stylesheet (D8's named exception)"
+    path: "src/browser/review-layer/protection/highlight.ts",
+    owner: "TypeScript B4",
+    registers: ["highlight"],
+    modules: [
+      "src/browser/review-layer/protection/highlight.ts",
+      "src/browser/review-layer/protection/highlight-names.ts",
+      "src/browser/review-layer/protection/surface-names.ts",
+      "src/browser/review-layer/protection/whole-paint.ts",
+      "src/browser/review-layer/protection/passing-marks.ts",
+      "src/browser/review-layer/protection/typing-fence.ts",
+      "src/browser/review-layer/rail/send-button.ts",
+      "src/browser/review-layer/rail/locked-controls.ts"
+    ],
+    why: "Custom Highlight API registration, the one page-level stylesheet (D8's named exception), Lahe's one host, and what a Send button and a locked field say, in eight modules registered as one name"
   },
   {
     path: "src/browser/review-layer/rail/style-switch.ts",
@@ -324,9 +343,7 @@ var NON_BUNDLE_FILES = [
 
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
-  { path: "src/service/auth.js", owner: "1A", why: "the per-request check block, and the named refusal reason in the log" },
   { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
-  { path: "src/service/agent_sessions.js", owner: "1A", why: "durable top-level agent-session routing and lifecycle, plus the monitor heartbeat and liveness rule" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
   { path: "src/service/review_files.js", owner: "1A", why: "every review's meta.json, read once and kept, with how a change by another process is seen" },
   { path: "src/service/real_paths.js", owner: "stable-addresses", why: "where a recorded path leads, remembered, so a page load does not resolve every review's paths" },
@@ -476,6 +493,21 @@ var FORWARDERS = [
     path: "src/layer/blocks.js",
     owner: "TypeScript B1",
     why: "forwards to the two src/browser/review-layer/anchoring/block*.ts modules, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/pointing.js",
+    owner: "TypeScript B4",
+    why: "forwards to src/browser/review-layer/anchoring/pointing.ts, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/protect.js",
+    owner: "TypeScript B5",
+    why: "forwards to the four registered modules of protection/, for the layer's Node branches and tests; loads replay too, which listens for a released edit"
+  },
+  {
+    path: "src/layer/highlight.js",
+    owner: "TypeScript B4",
+    why: "forwards to the eight registered modules of protection/ and rail/, for the layer's Node branches and tests"
   },
   {
     path: "src/layer/conflict_toast.js",
@@ -651,6 +683,16 @@ var FORWARDERS = [
     path: "src/service/menubar.js",
     owner: "TypeScript SV2",
     why: "forwards to the three src/server/menu-bar/ modules, for the service, the CLI, the gate script and tests"
+  },
+  {
+    path: "src/service/auth.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the auth, catalog-check, site-check and proof modules of src/server/http/, for the service and tests"
+  },
+  {
+    path: "src/service/agent_sessions.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the five session modules of src/server/sessions/, for the service, the CLI and tests"
   }
 ];
 

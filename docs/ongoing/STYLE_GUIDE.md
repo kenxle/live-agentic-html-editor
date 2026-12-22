@@ -44,7 +44,7 @@ The rules that cross both: the border carries meaning on all four sides; a recom
 
 ### Where the tokens live
 
-All rail tokens are custom properties on `:host` at the top of the `CSS` array in `src/layer/overlay.js`. The dark set sits under `:host([data-lahe-scheme='dark'])`. `highlight.js` samples the reviewed page's own background and stamps that attribute, so the rail follows the page, not the operating system. Reason: a dark-mode computer over a light page would otherwise give a black slab on someone else's page.
+All rail tokens are custom properties on `:host` at the top of the `CSS` array in `src/layer/overlay.js`. The dark set sits under `:host([data-lahe-scheme='dark'])`. `src/browser/review-layer/protection/page-scheme.ts` samples the reviewed page's own background and `surface.ts` stamps that attribute, so the rail follows the page, not the operating system. Reason: a dark-mode computer over a light page would otherwise give a black slab on someone else's page.
 
 Rules for tokens:
 
@@ -89,7 +89,7 @@ Rules for using them:
 
 ### Page highlights
 
-These are drawn on the reviewed page with the CSS Custom Highlight API, in `src/layer/highlight.js`. They are translucent washes, so the page's own text color and layout are untouched. They have no dark twin: the text keeps its own color, so the wash reads on a white page and a black one. They are wrapped in `@media not print`, so a printed page does not carry them.
+These are drawn on the reviewed page with the CSS Custom Highlight API, in `src/browser/review-layer/protection/page-stylesheet.ts`. They are translucent washes, so the page's own text color and layout are untouched. They have no dark twin: the text keeps its own color, so the wash reads on a white page and a black one. They are wrapped in `@media not print`, so a printed page does not carry them.
 
 | Highlight | Value | Meaning |
 | --- | --- | --- |
