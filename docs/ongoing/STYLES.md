@@ -4,9 +4,9 @@ read-when: Changing installed styles, the style route or the style line on a pag
 
 # Installed styles
 
-Read this before touching `src/service/styles.js`, `src/cli/commands/style.js`, the `.lahe-styles` route in `src/service/page_routes.js`, or the style line in `src/service/markdown.js`. The feature folder (`docs/features/20260930.01_style_switcher/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
+Read this before touching `src/server/rendering/style*.ts`, `src/cli/commands/style.js`, the `.lahe-styles` route in `src/service/page_routes.js`, or the style line in `src/service/markdown.js`. The feature folder (`docs/features/20260930.01_style_switcher/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
 
-This page covers the installed half of the style switcher: installing a style, serving it, and carrying it on a page. The rail's side is summed up in "The style button in the rail" below. Read `src/layer/style_switch.js` (the rules, the words and the page work) and the Document style section of `src/layer/overlay.js` (the drawing) before changing it.
+This page covers the installed half of the style switcher: installing a style, serving it, and carrying it on a page. The rail's side is summed up in "The style button in the rail" below. Read `src/browser/review-layer/rail/` (`style-switch.ts` puts it together; `style-panel.ts` holds the words, `style-preview.ts` the switching) and the Document style section of `src/layer/overlay.js` (the drawing) before changing it.
 
 ## Summary
 
@@ -42,14 +42,14 @@ Real style folders also carry `html/`, `screenshots/`, `scripts/` and `direction
 
 ## How `lahe style add` installs
 
-The command parses and prints. Every rule is in `src/service/styles.js`.
+The command parses and prints. Every rule is in the four `style*.ts` modules in `src/server/rendering/`.
 
 - It takes one or more folders. A refused folder does not stop the others. The exit code is `1` if any folder was refused.
 - It reads each file once. A file must not be a symlink, is opened without following one, and is checked as a regular file on that same handle. The bytes that were checked are the bytes written.
 - It checks the metadata, the font names and sizes, and the stylesheet rule below.
 - It copies the files into `<state dir>/styles/<id>/`. The state folder is owner-only.
 - Installing the same id again replaces it. A per-id lock and a rename-aside keep the old install in place if the new one fails.
-- The lock holds a random value. A lock older than a minute is taken over only if it still holds what was read, and an add releases the lock only while it still holds its own value. Every failure inside an install is a refusal with a reason, never a stack trace, and leaves no `.new-` or `.old-` folder behind.
+- The lock holds the adding process's id and a random value. While that process runs, the lock is its own for up to ten minutes; a dead one's is taken at once, and a lock with no id (from an older Lahe) after a minute. A lock is taken over only if it still holds what was read, and an add releases the lock only while it still holds its own value. Every failure inside an install is a refusal with a reason, never a stack trace, and leaves no `.new-` or `.old-` folder behind.
 - Two folder names can make the same id ("Field Guide" and "field_guide"). The second replaces the first, as a reinstall does.
 - `lahe style list` prints each installed style's id, name and version. It also prints any hand-copied folder that breaks the rules, with the reason. There is no remove command: delete the folder under `<state dir>/styles/`.
 
@@ -78,7 +78,7 @@ A backslash inside a string is allowed, so `content: "\00A7"` and a custom prope
 
 ## How the `.lahe-styles` path is served
 
-The helper's pages, a folder site and a notes page alike, answer any path that has a `.lahe-styles` segment from `styles.js`. They never answer it from the disk under the site's root. So a copy of a style in a reviewed folder, or beside an artifact, is never served.
+The helper's pages, a folder site and a notes page alike, answer any path that has a `.lahe-styles` segment from `styles.ts`. They never answer it from the disk under the site's root. So a copy of a style in a reviewed folder, or beside an artifact, is never served.
 
 What follows the last `.lahe-styles` segment must be exactly one of:
 
@@ -108,12 +108,12 @@ When Lahe writes a rendered Markdown file to disk, it copies the style's checked
 The reviewer tries a style from a swatch button in the rail's head, left of the PDF button and the "..." menu. It is not in that menu.
 
 - **When it shows.** Only on a page that uses the house style: a link to `./.lahe-doc-style.css`, or rendered Markdown. A page with its own CSS gets no button.
-- **What it opens.** A click opens a dropdown that hangs from the head. It holds the status line, "Ask the agent to use ..." and "Back to the document's style", then the style list with each style's palette strip, then any notes (a missing style, a removed style, nothing installed).
+- **What it opens.** A click opens a dropdown that hangs from the head. It holds the status line, "Ask the agent to use ..." and "Back to the document's style", then the style list with each style's palette strip, then any notes (a missing style, a removed style, nothing installed). A style list that does not answer (the helper is restarting) leaves a preview on and the list as it was.
 - **How it closes.** Click the button again, press Esc, press Close, or click anywhere else on the page or the rail. Opening the "..." menu or the PDF tray closes it too, and so do collapsing the rail and presenting. A pick does not close it, so the reviewer can walk the list with clicks or arrow keys. Esc, Close and the second click put focus back on the button.
 - **The dot.** While a preview is on, a small accent dot sits on the button's corner, so the reviewer knows the page is not in its own style with the dropdown closed. Hovering the button says which style, or the waiting sentence after an Ask. A style removed under a preview gets a warn-coloured dot instead. Its sentence is in the dropdown, and closing the dropdown dismisses it.
 - **For a screen reader.** The button's name is "Document style", it carries `aria-expanded` and `aria-controls`, and the hover line is its description. The status line is a polite live region. Focus goes to the checked style when the dropdown opens.
 
-The words, the dot's state and the hover line come from `panelView` in `src/layer/style_switch.js`. The button and the dropdown are drawn in `src/layer/overlay.js`. A spec reads them through `window.__lahe.stylePanel()`.
+The words, the dot's state and the hover line come from `panelView` in `src/browser/review-layer/rail/style-panel.ts`. The button and the dropdown are drawn in `src/layer/overlay.js`. A spec reads them through `window.__lahe.stylePanel()`.
 
 ## What is refused and why
 
@@ -138,12 +138,12 @@ These are recorded, not defended against.
 
 ## Tests
 
-- `test/unit/styles.test.js`: the id, metadata and stylesheet rules, install and its lock.
+- `test/unit/server/rendering/style*.test.ts`: the id, metadata and stylesheet rules, install and its lock, and serving.
 - `test/unit/style_command.test.js`: `lahe style add` and `lahe style list`.
 - `test/unit/static_styles.test.js`: the served shapes and the 404s.
 - `test/unit/markdown_style.test.js`: the frontmatter line, the link, and the copy beside a written file.
 - `test/browser/markdown_style_file.spec.js`: a saved Markdown file shows its style over `file://`.
-- `test/unit/style_switch.test.js`: the dropdown's words and the button's dot, from `panelView`.
+- `test/unit/browser/review-layer/rail/`: the words and the button's dot (`style-panel.test.ts`), switching (`style-preview.test.ts`), the list, the stored choice and the note to the agent.
 - `test/browser/style_switcher.spec.js`: the button and its dropdown on a real review, and every switcher behaviour. `LAHE_BUTTON_SCREENSHOT_DIR` writes the button's screenshots.
 - `test/browser/style_switcher_keep.spec.js`: keeping a style on a Markdown page, end to end.
 - `test/fixtures/styles/sample/` is a small real style for tests.

@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/browser/review-layer/anchoring/`: finding the words a record is about
 
-Today this folder holds `regions.ts`, `uniqueness.ts`, `selection.ts`, `blocks.ts` and `block-build.ts`. The anchor engine joins them in a later slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md). The old paths, `src/shared/regions.js` and `src/shared/uniqueness.js`, forward here until the migration's finishing slice.
+This folder holds `regions.ts`, `uniqueness.ts`, `selection.ts`, `blocks.ts`, `block-build.ts` and the anchor engine: `anchor.ts`, `mint-reference.ts`, `describe.ts`, `element-readers.ts`, `page-tree.ts`, `reading-session.ts`, `reference.ts`, `page-element.ts`, `page-reading.ts`, `page-headings.ts`, `element-markup.ts`, `signature.ts`, `identity.ts` and `candidates.ts`. The old paths, `src/shared/regions.js`, `src/shared/uniqueness.js` and `src/layer/anchor.js`, forward here until the finishing slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -19,7 +19,7 @@ A failed mint is stamped lost at the moment it fails, here rather than in each c
 
 ## `uniqueness.ts`: whether a match is safe to write to
 
-A write needs a unique candidate, not a high score. A confidence that replay thresholds gets tuned into meaninglessness, and fails on the case that matters: two identical list items that swapped places match exactly, have symmetric context and score high on any scalar, so each record binds confidently to the other's node. The dangerous errors are high-confidence ambiguous. So this is a predicate with no number in it: candidates found only by structure are not eligible; none eligible, no bind; exactly one, bind; more than one, keep those whose prefix and suffix both match and bind only if exactly one survives. A tie of two perfect matches fails closed. Corroboration is recorded and never changes the verdict; a caller reading it to decide whether to write has reintroduced the score. Context is compared normalized and one-sided-tolerant, because a repaint can shorten the text either side of a region without the region moving; an empty stored context (the region was first or last) matches anything, so it can never be what eliminates a rival. A stored reference comes back from storage as it was written, and the check at the server's door does not look inside it, so context that is not a string is read as missing instead of throwing; it eliminates no rival, which fails closed. The anchor engine and replay both call this one predicate and map a refusal to the same failure code, so they cannot disagree about what the reviewer is told.
+A write needs a unique candidate, not a high score. A confidence that replay thresholds gets tuned into meaninglessness, and fails on the case that matters: two identical list items that swapped places match exactly, have symmetric context and score high on any scalar, so each record binds confidently to the other's node. The dangerous errors are high-confidence ambiguous. So this is a predicate with no number in it: candidates found only by structure are not eligible; none eligible, no bind; exactly one, bind; more than one, keep those whose prefix and suffix both match and bind only if exactly one survives. A tie of two perfect matches fails closed. Nothing beside the text breaks a tie; a caller that weighs anything else to decide whether to write has reintroduced the score. Context is compared normalized and one-sided-tolerant, because a repaint can shorten the text either side of a region without the region moving; an empty stored context (the region was first or last) matches anything, so it can never be what eliminates a rival. A stored reference comes back from storage as it was written, and the check at the server's door does not look inside it, so context that is not a string is read as missing instead of throwing; it eliminates no rival, which fails closed. The anchor engine and replay both call this one predicate and map a refusal to the same failure code, so they cannot disagree about what the reviewer is told.
 
 ## `selection.ts`: where the caret is
 
@@ -60,3 +60,45 @@ Nothing from a record ever names an element. The markup goes through `cleanBlock
 `swapTag` changes an element's tag in place: every attribute, the `data-lahe-id` stamp included, and every child move to the new element. Only the six writable tags are allowed.
 
 The caller passes the document; there is no global fallback.
+
+## `anchor.ts`, `candidates.ts`: finding a saved reference
+
+A record on the wrong element is the worst failure this tool has, so every rung may refuse and none may guess. The rungs run in a fixed order: choice, container, stamp, words. A rung that recognises its own kind of reference does not fall through when it fails. If a choice group is gone, its question's words may still be on the page in another group; falling through would bind that one. If two elements carry one stamp, someone copied markup in the source, and the words are copied too.
+
+The container rung exists because an empty notes page is anchored on its `main`. Once the agent places the notes, that `main`'s words are the whole page, and a comparison of words would call it lost.
+
+The page's words must contain the saved ones, never the reverse. A fragment of the saved words found on its own would make every stray word a rival.
+
+The innermost match is the candidate, or every wrapper up to `body` would be one too. The climb afterwards exists for `<p><em>A</em></p>`: replay writes into the element bound, and binding the `em` put the reviewer's plain words back inside the italics they had just removed. The climb never makes a match unique.
+
+The refusal sentences are part of the contract: `replay.js` writes them into a lost record's reason and the agent reads them.
+
+## `mint-reference.ts`, `reference.ts`, `identity.ts`: what is saved
+
+The reviewer clicked something, so a mint always saves it. An earlier version threw away a reference it could not make unique, and the click with it. What it cannot promise is said in `text_unique`.
+
+The widening unit is a whole sibling. On a page of 73 cards that each end in Approve / Deny / Discuss, the thing that tells them apart is the file name one ring up. It climbs to the top of the page, because any fixed number of rings fails on the page with one more. It stops widening within a ring as soon as one more sibling rules nobody out. When every ring fails, the nearest neighbors are saved, not the last ring tried: a label inside a diagram once saved the whole appendix as its context.
+
+The stamp is written before the page is read, since writing it is a change to the page. `where` and `ordinal` are for the agent: the first edit of one of several identical elements happens before any stamp is in the source.
+
+Saved signatures and probes are compared as text with what the page gives now. Changing how either is written loses every record already saved, so a new spelling needs the old one kept beside it, as `"raw"` is.
+
+## `page-reading.ts`, `page-headings.ts`, `reading-session.ts`: reading the page once
+
+Every question the engine asks is about text, and asked one element at a time each reads the page again. That froze a 4,000-element page for 26 seconds. A reading works each fact out at most once, when first asked.
+
+A reading is only good until the page changes. The session watches the page and starts again when it has, so a caller cannot forget to say so. It watches with a `MutationObserver` and reads its pending records directly, which works in the middle of a task. Lahe's own attributes are ignored, apart from the stamp and the role, or every pass would throw its reading away. With no window to watch (a simulated page) the engine reads again for every lookup: slower, never wrong. The root handed in may be an element, and replay hands in `body`, so the window is found through the element's own document. Looking for it on the root alone rebuilt the reading for every record and made loading a large review four times slower.
+
+An icon looks forward for its heading because it sits above its own panel's title; words look back.
+
+## `signature.ts`, `element-markup.ts`: elements with no words
+
+An image is its `src`, `alt` and `srcset`. A signature is chosen when the reference is made, never tried later because the words failed. An embedded image is saved once, in the subject; its signature holds a digest, because one comment on an embedded picture once stored it three times, 516 KB in all. The fields are named and separated, so a longer value never reads as another element's signature. An unnamed svg is told apart by a digest of its drawing. An svg's text is never part of the page's words: chart labels would join the paragraph beside them.
+
+## `describe.ts`: what a person and an agent are shown
+
+The label says what a person would: the file name, the heading, the caption. The ordinal is counted through the heading's whole section, because a row of images usually has one wrapper each. The subject carries the element as the author wrote it, never Lahe's own attributes.
+
+`page-reading.ts` also answers which elements carry a stamp, an author's name or a choice group, from indexes built once, so three hundred records read the page no more than one does.
+
+`where` for the scope element itself names its parent too (`html > body`), as it always has; stored references hold that spelling.

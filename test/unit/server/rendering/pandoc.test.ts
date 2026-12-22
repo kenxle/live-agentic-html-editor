@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import childProcess from "node:child_process";
 import fs from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
-import { PandocPendingError, REST_MS } from "../../../../src/server/rendering/pandoc-process.ts";
+import { PandocPendingError, REST_MS, TIMEOUT_MS } from "../../../../src/server/rendering/pandoc-process.ts";
 import {
   busy,
   engineKey,
@@ -315,7 +315,7 @@ test("the helper's render and a command's give the same bytes", async (t) => {
     return;
   }
   const text = "# T\n\n::: callout-req\n**R1.** caf\u00e9 \u201cquoted\u201d\n:::\n\n" + "A long line. ".repeat(20000);
-  const here = render(text);
+  const here = render(text, { timeoutMs: TIMEOUT_MS });
   reset();
   assert.equal((await beside(text)).html, here.html);
 });

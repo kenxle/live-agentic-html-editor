@@ -8,11 +8,8 @@
 // froze for about 26 seconds.
 //
 // This builds a page of that size and shape over a simulated DOM (jsdom is
-// banned; see test/helpers/README.md) and times one best-guess pass. The
-// budget is generous on purpose: before the fix this pass took many seconds
-// here, after it a small fraction of one, so the line between them is wide
-// enough not to flake. It counts processor time, not time on the clock, so a
-// busy machine that makes this wait its turn does not fail it.
+// banned; see test/helpers/README.md) and counts the attributes one best-guess
+// pass reads. A count, so a busy machine cannot fail it.
 
 "use strict";
 
@@ -22,11 +19,28 @@ const assert = require("node:assert/strict");
 const anchor = require("../../src/layer/anchor.js");
 const pointing = require("../../src/layer/pointing.js");
 const page = require("../helpers/simulated_page.js");
-const { cpuMs } = require("./domain/support/cpu-ms.ts");
 
-const BUDGET_MS = 1500;
+const CALLS_PER_ELEMENT = 40;
 
-test("the best guess for a lost comment on a 4,000-element page stays under budget", () => {
+function attributeReads(body, run) {
+  let calls = 0;
+  let elements = 0;
+  const wrap = (node) => {
+    elements += 1;
+    const read = node.getAttribute;
+    node.getAttribute = function (name) {
+      calls += 1;
+      return read.call(this, name);
+    };
+    node.children.forEach(wrap);
+  };
+  wrap(body);
+  const result = run();
+  assert.ok(calls < elements * CALLS_PER_ELEMENT, calls + " attributes read on " + elements + " elements");
+  return result;
+}
+
+test("the best guess for a lost comment on a 4,000-element page reads the page once", () => {
   const built = page.knowledgeTree();
   assert.ok(built.count >= 3800 && built.count <= 4600, "page size: " + built.count);
   assert.ok(built.depth >= 22, "page depth: " + built.depth);
@@ -38,11 +52,9 @@ test("the best guess for a lost comment on a 4,000-element page stays under budg
   page.setText(built.target, "Rewritten by the agent so nothing matches the stored words.");
   assert.equal(anchor.resolve(ref, built.body).element, null, "the comment is lost");
 
-  let guess = null;
-  const ms = cpuMs(() => { guess = pointing.bestGuess(ref, built.body); });
+  const guess = attributeReads(built.body, () => pointing.bestGuess(ref, built.body));
 
   assert.equal(guess.element, built.target, "and the guess still points at the rewritten passage");
-  assert.ok(ms < BUDGET_MS, "best guess took " + ms.toFixed(0) + " ms, budget " + BUDGET_MS + " ms");
 });
 
 // A comment on the first item of a long list is minted with an empty prefix,
@@ -50,7 +62,7 @@ test("the best guess for a lost comment on a 4,000-element page stays under budg
 // is then every sibling's text joined, and it must not be normalized only to be
 // compared with nothing.
 for (const which of ["first", "last"]) {
-  test("the best guess for a lost comment on the " + which + " item of a 4,000-item list stays under budget", () => {
+  test("the best guess for a lost comment on the " + which + " item of a 4,000-item list reads the page once", () => {
     const rows = [];
     for (let i = 0; i < 4000; i += 1) {
       rows.push({ tag: "li", attrs: { class: "row" }, text: "row number " + i + " with some words in it" });
@@ -63,8 +75,6 @@ for (const which of ["first", "last"]) {
     assert.equal(which === "first" ? ref.prefix : ref.suffix, "", "the outer side has no context");
     page.setText(target, "Rewritten by the agent so nothing matches the stored words.");
 
-    const ms = cpuMs(() => { pointing.bestGuess(ref, body); });
-
-    assert.ok(ms < BUDGET_MS, "best guess took " + ms.toFixed(0) + " ms, budget " + BUDGET_MS + " ms");
+    attributeReads(body, () => pointing.bestGuess(ref, body));
   });
 }

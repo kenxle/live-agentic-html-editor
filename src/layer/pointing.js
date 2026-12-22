@@ -190,7 +190,7 @@
     }
 
     var attr = textish(reference.attr);
-    if (attr && attr === textish(anchor.attrOf(node, anchor.AUTHOR_ATTR))) {
+    if (attr && attr === textish(anchor.authorNameOf(node))) {
       add(WEIGHT.AUTHOR_ATTR, "author region name");
     }
     var wantId = print.element_id || (alt && alt.element_id);
@@ -273,9 +273,8 @@
     // each score asks for a heading, neighbours' text and a path. Asked one
     // element at a time those re-read the page per element, which froze
     // Seneschal's 4,209-element knowledge tree for 26 seconds on every load.
-    // The pass index answers the same questions with the same answers, read
-    // once. See "The pass index" in anchor.js.
-    anchor.withPassIndex(scope, function () {
+    // One shared reading answers the same questions, read once.
+    anchor.withPageReading(root, function () {
       anchor.eachElement(scope, function (node) {
         var got = scoreAgainst(reference, node, scope, knownPath, knownPrint);
         if (got.score <= 0) return;

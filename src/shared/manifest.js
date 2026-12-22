@@ -196,14 +196,25 @@ var LAYER_FILES = [
     why: "the leaf walk, the insert point, the editing host, a record's run, and building or retagging a block, in two modules registered as one name. Needs markers and normalize; loads before anchor.js, so callers pass the anchor in"
   },
   {
-    path: "src/layer/store.js",
-    owner: "1B",
-    why: "browser storage, synchronous on every keystroke, keyed by review id"
+    path: "src/browser/review-layer/storage/store.ts",
+    owner: "TypeScript B2",
+    registers: ["store"],
+    why: "browser storage, synchronous on every keystroke, keyed by review id: records, outbox, delivery marks, preferences, chips, follow-up drafts and the one-window claim, in twelve modules of storage/. Needs protocol, record, failures and elapsed, which it imports"
   },
   {
-    path: "src/layer/anchor.js",
-    owner: "1C",
-    why: "mint and resolve. Pure, no DOM ownership"
+    path: "src/browser/review-layer/anchoring/anchor.ts",
+    owner: "TypeScript B3",
+    registers: ["anchor"],
+    modules: [
+      "src/browser/review-layer/anchoring/anchor.ts",
+      "src/browser/review-layer/anchoring/mint-reference.ts",
+      "src/browser/review-layer/anchoring/describe.ts",
+      "src/browser/review-layer/anchoring/element-readers.ts",
+      "src/browser/review-layer/anchoring/page-tree.ts",
+      "src/browser/review-layer/anchoring/reading-session.ts",
+      "src/browser/review-layer/anchoring/reference.ts"
+    ],
+    why: "mint, resolve and describe, in seven modules registered as one name. Pure, no DOM ownership"
   },
   {
     path: "src/layer/pointing.js",
@@ -221,9 +232,15 @@ var LAYER_FILES = [
     why: "Custom Highlight API registration plus the one page-level stylesheet (D8's named exception)"
   },
   {
-    path: "src/layer/style_switch.js",
-    owner: "Style switcher 2.1",
-    why: "the document style preview: detect the house style, apply and clear a preview, keep it per page"
+    path: "src/browser/review-layer/rail/style-switch.ts",
+    owner: "TypeScript B2",
+    registers: ["styleSwitch"],
+    modules: [
+      "src/browser/review-layer/rail/style-switch.ts",
+      "src/browser/review-layer/rail/style-panel.ts",
+      "src/browser/review-layer/rail/style-request.ts"
+    ],
+    why: "the document style switch: style-switch.ts puts the page's preview together, style-panel.ts holds the dropdown's words and rows, style-request.ts the note to the agent; needs contract/style-rules, contract/markers and domain/item-status"
   },
   {
     path: "src/layer/overlay.js",
@@ -319,11 +336,8 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/self_stop.js", owner: "1A", why: "the helper stops itself after a deferred last close once nothing needs it, or when its state dir is gone" },
   { path: "src/service/addresses.js", owner: "stable-addresses lahe-names", why: "proves the port 80 forward and .lahe before either is used: the printed port and whether .lahe Hosts answer" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
-  { path: "src/service/menubar.js", owner: "menu-bar install", why: "macOS only: the one build recipe for the menu bar app, its login item, and the rebuild-on-change tick" },
   { path: "src/service/markdown.js", owner: "1A", why: "deterministic Markdown review artifacts" },
-  { path: "src/service/styles.js", owner: "Style switcher 1.1", why: "installed document styles: the store, the checks, and serving their files" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
-  { path: "src/service/markdown_links.js", owner: "1A", why: "render-time translation of local Markdown links, and the mount path-safety rules that bound it" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
   { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
   { path: "src/service/review_writer.js", owner: "3A", why: "the single writer of review.json, and the path-safety rules" },
@@ -443,6 +457,21 @@ var FORWARDERS = [
     path: "src/layer/conflict_toast.js",
     owner: "TypeScript B1",
     why: "forwards to src/browser/review-layer/rail/conflict-toast.ts, for the layer's Node branches"
+  },
+  {
+    path: "src/layer/anchor.js",
+    owner: "TypeScript B3",
+    why: "forwards to the seven registered modules of src/browser/review-layer/anchoring/, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/store.js",
+    owner: "TypeScript B2",
+    why: "forwards to src/browser/review-layer/storage/store.ts, for the layer's Node branches, the scripts and tests"
+  },
+  {
+    path: "src/layer/style_switch.js",
+    owner: "TypeScript B2",
+    why: "forwards to the three rail/style-*.ts modules, for the layer's Node branches and tests"
   },
   {
     path: "src/layer/export.js",
@@ -568,6 +597,21 @@ var FORWARDERS = [
     path: "src/service/pandoc.js",
     owner: "TypeScript SV1",
     why: "forwards to the three pandoc modules in src/server/rendering/, for markdown.js and tests"
+  },
+  {
+    path: "src/service/markdown_links.js",
+    owner: "TypeScript SV2",
+    why: "forwards to src/server/sites/home-boundary.ts and src/server/rendering/markdown-links.ts, for the service and tests"
+  },
+  {
+    path: "src/service/styles.js",
+    owner: "TypeScript SV2",
+    why: "forwards to the four src/server/rendering/style*.ts modules, for the service, the CLI and tests"
+  },
+  {
+    path: "src/service/menubar.js",
+    owner: "TypeScript SV2",
+    why: "forwards to the three src/server/menu-bar/ modules, for the service, the CLI, the gate script and tests"
   }
 ];
 

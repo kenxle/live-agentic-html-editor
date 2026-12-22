@@ -1,4 +1,4 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, conflict toast, choices or export modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, conflict toast, choices, export, store or style switch modules, or when one of these tests fails.
 
 "use strict";
 
@@ -13,6 +13,12 @@ const manifest = require("../../src/shared/manifest.js");
 const REPO_ROOT = path.join(__dirname, "..", "..");
 
 const EXPORTS = {
+  anchor: [
+    "NEAR_MAX", "NOT_UNIQUE", "PROBE", "SKIP_TAGS", "STAMP_REASON", "authorNameOf", "descriptorFor", "eachElement",
+    "elementReadingOf", "findByStamp", "fingerprintOf", "foundContextFor", "headingOf", "isContainerOfBlocks",
+    "isDrawing", "isSkipped", "mint", "pageReadingOf", "pathOf", "readReference", "resolve", "scopeFor", "scopeOf",
+    "signatureOf", "subjectFor", "withPageReading", "wordsOf"
+  ],
   listeners: ["GROUP", "count", "createRegistry", "on", "shared"],
   selection: [
     "BLOCK_TAGS", "blockFor", "caretContainer", "caretNode", "containsCaret", "currentRange", "hasSelection",
@@ -24,6 +30,8 @@ const EXPORTS = {
   ],
   conflictToast: ["SEEN_PREFIX", "bodyFor", "createConflictToasts", "titleFor"],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
+  store: ["createStore", "shared"],
+  styleSwitch: ["HOUSE_ID", "HOUSE_NAME", "WORDS", "createStyleSwitch", "isHexColour", "isWaiting", "noteWords", "panelView"],
   exporter: [
     "SCOPE", "SLICE_LABEL", "configure", "createExport", "exportRecords", "filenameFor", "recordsFromBody",
     "renderReviewText", "unionById"
@@ -31,10 +39,13 @@ const EXPORTS = {
 };
 
 const FORWARDED = {
+  anchor: "anchor",
   listeners: "listeners",
   selection: "selection",
   blocks: "blocks",
   conflictToast: "conflict_toast",
+  store: "store",
+  styleSwitch: "style_switch",
   exporter: "export"
 };
 
@@ -55,7 +66,7 @@ test("each old path is a plain writable object with exactly the new modules' nam
 test("in a page each name holds the same exports, and export and exporter are one object", async () => {
   const entries = manifest.LAYER_FILES.filter((entry) => (entry.registers || []).some((name) => Object.hasOwn(EXPORTS, name)));
   const code = await build.bundle({ root: REPO_ROOT, entries, title: "b1 bridges", namespace: true });
-  const page = { document: {} };
+  const page = { document: {}, crypto: globalThis.crypto };
   page.window = page;
   vm.createContext(page);
   vm.runInContext(code, page);

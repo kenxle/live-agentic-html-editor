@@ -118,7 +118,11 @@ test("the F1 layer files read placement names and block tags from src/shared, no
   const fs = require("node:fs");
   const path = require("node:path");
   const read = (f) => fs.readFileSync(path.join(__dirname, "../../src/layer", f), "utf8");
-  for (const f of ["anchor.js", "editing.js", "protect.js"]) {
+  const engine = [
+    "anchor", "mint-reference", "describe", "element-readers", "page-tree", "reading-session", "reference",
+    "page-element", "page-reading", "page-headings", "element-markup", "signature", "identity", "candidates"
+  ].map((name) => "../browser/review-layer/anchoring/" + name + ".ts");
+  for (const f of [...engine, "editing.js", "protect.js"]) {
     const code = read(f)
       .split("\n")
       .filter((line) => !/^\s*(\/\/|\*)/.test(line))

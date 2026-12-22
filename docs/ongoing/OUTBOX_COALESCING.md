@@ -101,16 +101,16 @@ is removed and the new one is appended.
 
 | Failure mode | What happens | Test |
 | --- | --- | --- |
-| The helper is down for an hour while the reviewer types | One entry per item per revision instead of thousands. Everything the reviewer typed is in the browser store either way, and the newest wording is what the helper gets when it comes back | `outbox_coalescing.test.js`, "twenty keystrokes on one comment are one creation and one content event" |
-| The tab closes mid-typing | The outbox is written synchronously on every keystroke and holds the newest wording, so the next load posts it. Coalescing changes nothing here: the entry that survives IS the newest | `outbox_coalescing.test.js`, "two content events for one item at one revision collapse to one" |
-| The revision bumps while a content event is queued | Both events stay, so the helper sees every revision in order and its continuation composition still runs | `outbox_coalescing.test.js`, "a content event at a higher revision joins the queue rather than replacing a lower one" |
-| A ready is queued and then the reviewer types again | The ready stays and the new content is appended behind it, so the helper folds the content as final, which is what the reviewer did | `outbox_coalescing.test.js`, "a ready queued after a content stays alongside it" |
-| A post fails and the same event is queued again | Unchanged: same `event_id` still replaces, in place | `outbox_coalescing.test.js`, "the same event_id still replaces" |
-| The helper accepts some of a batch and not the rest | Unchanged: only the ids it named are dropped | `outbox_coalescing.test.js`, "acknowledge still drops only the ids the helper named" |
+| The helper is down for an hour while the reviewer types | One entry per item per revision instead of thousands. Everything the reviewer typed is in the browser store either way, and the newest wording is what the helper gets when it comes back | `test/unit/outbox_coalescing.test.js`, "twenty keystrokes on one comment are one creation and one content event" |
+| The tab closes mid-typing | The outbox is written synchronously on every keystroke and holds the newest wording, so the next load posts it. Coalescing changes nothing here: the entry that survives IS the newest | `storage/outbox.test.ts`, "two content events for one item at one revision collapse to one, and the newer wins" |
+| The revision bumps while a content event is queued | Both events stay, so the helper sees every revision in order and its continuation composition still runs | `storage/outbox.test.ts`, "a content event at a higher revision joins the queue rather than replacing a lower one" |
+| A ready is queued and then the reviewer types again | The ready stays and the new content is appended behind it, so the helper folds the content as final, which is what the reviewer did | `storage/outbox.test.ts`, "a ready stays beside a content, and the next keystroke goes to the back" |
+| A post fails and the same event is queued again | Unchanged: same `event_id` still replaces, in place | `storage/outbox.test.ts`, "the same event_id replaces in place" |
+| The helper accepts some of a batch and not the rest | Unchanged: only the ids it named are dropped | `storage/outbox.test.ts`, "acknowledge drops exactly the ids named, keeps the order, and writes nothing when it drops nothing" |
 | A flush is in flight and the reviewer types | The event being posted is replaced in the queue, so the helper's acknowledgement names an id that is no longer there and nothing is dropped. The replacement is posted on the next flush. Conservative, which is the safe direction | covered by the same acknowledge test; the behaviour is identical to the old code, which also kept the newer event |
-| Two tabs on one origin | Below | `outbox_coalescing.test.js`, "a second tab's write to the outbox is visible to the first"; `store_item_cache.test.js`, "a second tab's write to the items is visible to the first" |
-| One tab reads while another is mid-write | The list is written before the stamp, so the halfway state a reader can catch is the new list under the old stamp, which invalidates on its next read | `store_item_cache.test.js`, "a tab that reads in the middle of another tab's write does not hold on to the old list" |
-| The list write lands and the stamp write does not | The stamp key is removed, which no held copy matches, so every tab goes back to the bytes | `store_item_cache.test.js`, "a stamp that could not be written leaves no reader trusting the list before it" |
+| Two tabs on one origin | Below | `storage/outbox.test.ts`, "two stores over one storage see each other's queued and acknowledged events"; `storage/item-store.test.ts`, "two stores over one storage see each other's writes, new records and removals" |
+| One tab reads while another is mid-write | The list is written before the stamp, so the halfway state a reader can catch is the new list under the old stamp, which invalidates on its next read | `storage/item-store.test.ts`, "a read that lands inside another store's write is right by the next read, and parses once" |
+| The list write lands and the stamp write does not | The stamp key is removed, which no held copy matches, so every tab goes back to the bytes | `storage/item-store.test.ts`, "a stamp that could not be written leaves no reader trusting what it held" |
 | Storage has room for the outbox and none for the records | The keystroke posts nothing, so the helper cannot acknowledge a wording the disk does not have | `storage_quota_typing.test.js`, "a comment keystroke whose write was refused does not post" and "committing an edit when storage is full raises the failure and posts nothing" |
 | Storage fills between the post and the helper's answer | The acknowledgement writes are guarded, so it is a chip rather than an unhandled rejection, and the events stay queued | `storage_quota_typing.test.js`, "a helper answer that cannot be written down is a chip, not an unhandled rejection" |
 
@@ -119,7 +119,8 @@ is removed and the new one is appended.
 Finding 1's other half was that both poll-tick callers parsed the whole outbox to
 count it, once a second while the tab is visible. Finding 2 was that `store.write`
 parses and re-serializes every item on every keystroke. Both are answered by
-holding the parsed list in memory in `store.js`.
+holding the parsed list in memory, now in `src/browser/review-layer/storage/`
+(`outbox.ts` and `item-store.ts`).
 
 The hazard: browser storage is shared by every tab on the origin, so a copy held
 in one tab goes stale the moment another tab writes. Two answers were possible.
@@ -154,12 +155,10 @@ re-reads). That case is real but it is a failure path, and it is handled without
 the ordering: when the stamp write fails after the list landed, the stamp key is
 REMOVED, which no held copy matches, so every reader goes back to the bytes.
 
-**The stamp is read twice on a cold read**, once before the parse and once after,
-and the pair is only held when the two agree. With the list written first this is
-belt to that ordering's braces rather than the only guard; what it buys is that
-the pair which gets held is one the storage actually had at one moment, and that
-the next read does not have to parse again. Three attempts, then it hands back
-the parse and holds nothing.
+**The stamp is read before the bytes.** A reader takes the stamp first and the
+value second, so the worst pair it can hold is new bytes under an old stamp,
+which its next read throws away. No second look at the stamp is needed, and a
+retry would repeat a whole parse exactly when the machine is busiest.
 
 **Records are copied one level on the way in and on the way out.** `replay.js`
 and `tab_done.js` write a region stamp straight onto an item they got from the
@@ -184,8 +183,8 @@ stamped this" and costs one parse.
 (`lahe.item.v2:<review>:<item>`), an index of ids (`lahe.index.v2:<review>`) and
 one stamp per review, so a keystroke writes one item instead of the whole list.
 The same stamp rule applies, per review. The old `lahe.items.v1` list is still
-read and merged per item, and never written or deleted; `store.js` ("The items:
-one key per item") has the rules. The outbox is unchanged and is still one list.
+read and merged per item, and never written or deleted;
+`src/browser/review-layer/storage/item-store.ts` has the rules. The outbox is unchanged and is still one list.
 
 That spec also put a floor under how often a draft leaves the browser. Queued
 draft events now wait in the outbox: an item whose queued events are all drafts
@@ -216,7 +215,8 @@ than re-parsing the list on every read, which is the thing being removed.
 ## A full browser storage during typing
 
 The same finding: with the helper down the outbox used to grow until browser
-storage hit its quota, and `store.js` `writeJson` then threw out of the keystroke
+storage hit its quota, and the store's `writeJson` (now in
+`storage/stored-json.ts`) then threw out of the keystroke
 handler. The block or the comment box stopped taking keystrokes and the only sign
 was a console error.
 
@@ -230,7 +230,7 @@ and `comments.js` `type()` use it, and `index.js` hands both surfaces an
 
 The report is guarded too, and only against the same failure. The rail remembers
 its chips in the SAME storage that just refused the write being reported, so
-`saveChips` tolerates a quota failure rather than throwing while painting the chip
+`saveChips` (`storage/chips.ts`) tolerates a quota failure rather than throwing while painting the chip
 that says storage is full. Losing that chip's durability across a reload is the
 right trade; losing the chip is not.
 

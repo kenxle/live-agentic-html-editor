@@ -114,6 +114,27 @@ test("lahe menubar rebuild leaves a hidden icon hidden, and a failed build exits
   assert.match(b.err(), /menubar\.log/);
 });
 
+test("lahe menubar rebuild says when the restart failed, and when macOS did not say whether the icon was running", async (t) => {
+  const { w, mac } = await withIcon(t);
+  const cases = [
+    { verb: "kickstart", answer: { status: 1, output: "denied" }, says: /; it could not be restarted\. Run `lahe menubar show` to start it\.\n$/ },
+    { verb: "print", answer: { status: -1, output: "ETIMEDOUT" }, says: /; macOS did not say whether it was running, so it was not restarted\. Run `lahe menubar show` to be sure\.\n$/ }
+  ];
+  for (const given of cases) {
+    const d = deps(w, mac, { runner: (command, args) => (args[0] === given.verb ? given.answer : mac.runner(command, args)) });
+    assert.equal(await menubarCommand.run(["rebuild", "--state-dir", w.dir], d), 0, d.err());
+    assert.match(d.out(), given.says);
+  }
+});
+
+test("lahe menubar rebuild that throws logs the crash and exits 1", async (t) => {
+  const { w, mac } = await withIcon(t);
+  const d = deps(w, mac, { runner: () => { throw new Error("no space left"); } });
+  assert.equal(await menubarCommand.run(["rebuild", "--state-dir", w.dir], d), 1);
+  assert.match(d.err(), /no space left/);
+  assert.match(fs.readFileSync(path.join(w.dir, menubar.LOG_FILE), "utf8"), /rebuild crashed: no space left/);
+});
+
 test("lahe menubar off macOS says so and runs nothing; no subcommand is bad usage", async (t) => {
   const w = world(t);
   const mac = fakeMac();
@@ -180,6 +201,12 @@ test("V26: lahe status says installed and not running, and how to show it", asyn
   const { w, mac } = await withIcon(t);
   mac.job(LABEL).running = false;
   assert.match(await statusOut(w, mac), /^menu bar  installed, not running \(hidden\); `lahe menubar show` brings it back$/m);
+});
+
+test("lahe status says when macOS did not say whether the icon is running", async (t) => {
+  const { w, mac } = await withIcon(t);
+  const silent = { runner: () => ({ status: -1, output: "ETIMEDOUT" }) };
+  assert.match(await statusOut(w, silent), /^menu bar  installed; macOS did not say whether it is running$/m);
 });
 
 test("V26: lahe status says not installed, and how to add it", async (t) => {

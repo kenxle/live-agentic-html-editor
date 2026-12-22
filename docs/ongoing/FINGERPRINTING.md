@@ -378,11 +378,11 @@ compared only when identity has already tied.
 Each score asks for the element's heading, its neighbours' text and its path.
 Asked one element at a time, those re-read the page for every element, and a
 4,000-element page froze for half a minute. `bestGuess` runs the scoring inside
-`anchor.withPassIndex`, which answers the same questions from one shared read
+`anchor.withPageReading`, which answers the same questions from one shared read
 of the page, so the same page takes well under a second. The answers do not
-change: the element-by-element walk stays the definition, and
-[pass_index.test.js](../../test/unit/pass_index.test.js) compares the two for
-every element.
+change, and
+[reading-session.test.ts](../../test/unit/browser/review-layer/anchoring/reading-session.test.ts)
+holds that.
 
 ---
 
