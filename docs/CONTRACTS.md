@@ -936,8 +936,10 @@ never the Library token.
 
 Asked with `?review=<id>` by a page (a request with an `Origin` header), `health` also answers
 `address_known`: whether that origin is good for that review, by the same rule the origin check applies.
-It is true or false. An unknown review and an unknown address both answer false, so another website
-learns nothing beyond its own address being refused. With no `Origin` or no review the field is left
+It is true or false. An unknown review and an unknown address both answer false, so from its own address
+another website learns nothing beyond being refused. One that already knows a review's id can ask with
+the origin `null`, which most reviews accept for pages opened from disk, and learn that this computer has
+that review. It gets no content and no access, and the ids are 48 random bits. With no `Origin` or no review the field is left
 out. `SERVICE_CONTRACT` did not move for it: the page reads a missing field as "this helper does not
 say" and goes on.
 
