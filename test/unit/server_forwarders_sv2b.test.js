@@ -15,6 +15,11 @@ const FORWARDERS = {
     "../../src/server/rendering/style-files.ts",
     "../../src/server/rendering/style-install.ts",
     "../../src/server/rendering/styles.ts"
+  ],
+  "../../src/service/menubar.js": [
+    "../../src/server/menu-bar/build.ts",
+    "../../src/server/menu-bar/app.ts",
+    "../../src/server/menu-bar/rebuild-tick.ts"
   ]
 };
 

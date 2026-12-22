@@ -8,6 +8,7 @@ import path from "node:path";
 import { isStyleId, RESERVED_ID, RESERVED_NAME } from "../../contract/style-rules.ts";
 import type { StyleId } from "../../contract/style-rules.ts";
 import { ensureDir, ensureStylesRoot, FILE_MODE, stylesRoot } from "../store/state-dir.ts";
+import { processAlive } from "../system/process-alive.ts";
 import { checkMetadata, checkStylesheetBytes, clean, FONT_NAME, LIMITS, refuse } from "./style-check.ts";
 import type { Refusal, StyleMetadata } from "./style-check.ts";
 import { checkFolder, readOnce, sortedNames } from "./style-files.ts";
@@ -189,19 +190,10 @@ function readOrNull(file: string): string | null {
   }
 }
 
-function running(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return codeOf(error) !== "ESRCH";
-  }
-}
-
 function stillHeld(seen: string, age: number): boolean {
   const owner = /^(\d+) \S/.exec(seen)?.[1];
   if (owner === undefined) return age <= NO_OWNER_STALE_MS;
-  return age <= OWNED_STALE_MS && running(Number(owner));
+  return age <= OWNED_STALE_MS && processAlive(Number(owner));
 }
 
 function takeLock(lock: string, options: InstallOptions): string | null {

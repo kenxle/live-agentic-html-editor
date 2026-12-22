@@ -321,7 +321,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/self_stop.js", owner: "1A", why: "the helper stops itself after a deferred last close once nothing needs it, or when its state dir is gone" },
   { path: "src/service/addresses.js", owner: "stable-addresses lahe-names", why: "proves the port 80 forward and .lahe before either is used: the printed port and whether .lahe Hosts answer" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
-  { path: "src/service/menubar.js", owner: "menu-bar install", why: "macOS only: the one build recipe for the menu bar app, its login item, and the rebuild-on-change tick" },
   { path: "src/service/markdown.js", owner: "1A", why: "deterministic Markdown review artifacts" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
@@ -591,6 +590,11 @@ var FORWARDERS = [
     path: "src/service/styles.js",
     owner: "TypeScript SV2",
     why: "forwards to the four src/server/rendering/style*.ts modules, for the service, the CLI and tests"
+  },
+  {
+    path: "src/service/menubar.js",
+    owner: "TypeScript SV2",
+    why: "forwards to the three src/server/menu-bar/ modules, for the service, the CLI, the gate script and tests"
   }
 ];
 
