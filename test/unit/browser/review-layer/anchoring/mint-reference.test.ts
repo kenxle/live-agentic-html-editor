@@ -148,6 +148,9 @@ test("where, which twin and the ordinal of the twins", () => {
   assert.deepEqual(ordinal(3), { index: 3, of: 3 });
   assert.deepEqual(ordinal(2), { index: 1, of: 1 });
   assert.equal(mint({ element: other.body, root: other.body }).where, "body");
+  const region = other.element("section", { id: "s" });
+  other.body.append(region);
+  assert.equal(mint({ element: region, root: region }).where, "body > section#s", "the scope names its parent too");
 });
 
 test("twins across separate wrappers that where describes alike count together", () => {

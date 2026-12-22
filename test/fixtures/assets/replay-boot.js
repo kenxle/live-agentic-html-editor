@@ -242,7 +242,7 @@
     // carried the attribute into the source: the record remembers an id, the
     // page has none, and two copies of the words are two copies. So the
     // attribute comes back off, and the reference keeps remembering it.
-    document.querySelector("#region-twin-1").removeAttribute(anchor.STAMP_ATTR);
+    document.querySelector("#region-twin-1").removeAttribute(LAHE.markers.STAMP_ATTR);
     return ref;
   }
 

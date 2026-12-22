@@ -12,7 +12,7 @@ import { tagOf } from "./page-element.ts";
 import type { PageElement, PageRoot } from "./page-element.ts";
 import type { PageReading } from "./page-reading.ts";
 import { scopeFor } from "./page-tree.ts";
-import { pageReadingOf } from "./reading-session.ts";
+import { elementReadingOf, pageReadingOf } from "./reading-session.ts";
 import type { RegionDescriptor } from "./regions.ts";
 
 export const NEAR_MAX = 160 as const;
@@ -84,7 +84,7 @@ export function subjectFor(element: PageElement, root?: PageRoot | null): Requir
 }
 
 export function isContainerOfBlocks(element: PageElement): boolean {
-  const reading = pageReadingOf(scopeFor(element, null));
+  const reading = elementReadingOf(element, { anyScope: true });
   let node = element;
   for (;;) {
     const worded = reading.inner(node).filter((child) => isBlockTag(tagOf(child)) && reading.words(child) !== "");

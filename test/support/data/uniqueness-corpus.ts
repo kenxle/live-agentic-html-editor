@@ -132,9 +132,7 @@ export function candidatesFromBlocks(blocks: readonly string[], reference: Corpu
         key: index,
         match: text === probe ? MATCH.EXACT : MATCH.CONTAINS,
         prefix: blocks[index - 1] ?? null,
-        suffix: blocks[index + 1] ?? null,
-        structure: reference.path === index,
-        heading: reference.heading !== undefined && reference.heading !== null
+        suffix: blocks[index + 1] ?? null
       }
     ];
   });
