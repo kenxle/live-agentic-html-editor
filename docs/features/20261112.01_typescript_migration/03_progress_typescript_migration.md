@@ -6,7 +6,7 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 **Resumed by Ken on 2026-12-22.** 8 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and the whole shared core (C1 to C5). Checkpoint 0 passed.
 
-**Next:** checkpoint 1 is running on `fix/slow-answers`, which holds everything below (the full three-browser suite and the review set, over C1 to C5). After that the server chain starts from `slices/SV1-spec.md` (which includes the `lahe install` launchd fix) and the browser chain from `slices/B1-spec.md`.
+**Next:** checkpoint 1's one fix round. The full three-browser suite and all five reviews are done, with no blocker in the rewrite. After the fixes merge, the server chain starts from `slices/SV1-spec.md` (which includes the `lahe install` launchd fix) and the browser chain from `slices/B1-spec.md`.
 
 ## Attention needed
 
@@ -105,3 +105,5 @@ About 5,700 of the 7,200 reviews on your Mac are run reports made automatically 
 - **2026-12-22 09:36.** C3 merged as PR #116. Its code lines grew from 1,535 to 1,689, mostly exported types and imports. The old-against-new run found crashes on stored records that the unit suite had passed, so C5 repeats that kind of run. Beside the migration, PR #114 (cheaper alias map) and PR #115 (a failed request no longer restarts the helper) merged, and the page's connection messages are being fixed on `fix/false-messages`.
 - **2026-12-22 10:09.** C5 merged as PR #117, which completes the shared core. Ken: short time limits on a Mac under heavy load cause thrash. A read of every limit found that a Markdown render froze the whole helper for up to 5 seconds, 56 times in the live log. The three worst cases are being fixed before checkpoint 1.
 - **2026-12-22 10:29.** Fixes for a slow Mac: a command's retries (PR #118), monitor polls (PR #119) and Markdown rendering (PR #120) are merged. Letting pages use slow answers is built on `fix/slow-answers` and waits with the new messages. Checkpoint 1 started on that branch: gate:unit 3981 tests, 0 failed, and 37 named Chromium tests passed first.
+- **2026-12-22 11:22.** Checkpoint 1. gate:all alone on `fix/slow-answers`: 2,857 passed, 5 failed, 19 not run. All five pass alone (28 of 28 runs). One was a real fault in the slow-answers change, a poll from a hidden tab, now fixed there. Two are the page-check timeout already on the board, cause not found. The other two look like load. The affected spec files then passed whole: 30 across three browsers, 48 in Chromium.
+- **2026-12-22 11:22.** The review set found one blocker, in PR #120 and not in the rewrite: an edit the agent had just answered was handed back while its page was still being drawn. Fixed in PR #121 (gate:unit 3947 tests, 0 failed; CI pass). The fix round for the rest is on three branches: `fix/checkpoint1-core` (the shared core), `fix/load-followups` (the helper), and `fix/slow-answers` (the page, waiting with the new messages).
