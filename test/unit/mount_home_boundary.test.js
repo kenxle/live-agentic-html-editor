@@ -23,20 +23,6 @@ function outsideHome() {
   return fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "lahe-outside-home-")));
 }
 
-test("a link to a file outside home is inert, and one into a hidden folder under home is a mount", async (t) => {
-  const w = await sitesWorld(t);
-  const outside = outsideHome();
-  writeFile(outside, "x.md", "# outside\n");
-  writeFile(w.home, ".config/notes.md", "# hidden but home\n");
-  const docDir = path.join(w.home, "ws", "repo");
-  fs.mkdirSync(docDir, { recursive: true });
-  const registry = markdownLinks.createRegistry();
-  assert.equal(markdownLinks.classify(path.join(outside, "x.md"), docDir, registry).kind, "inert");
-  assert.equal(markdownLinks.classify("../../.config/notes.md", docDir, registry).kind, "translate");
-  assert.equal(markdownLinks.mountableDir(outside), false);
-  assert.equal(markdownLinks.mountableDir(path.join(w.home, ".config")), true);
-});
-
 test("the registry drops a mount of a folder outside home, and keeps a hidden folder under home", async (t) => {
   const w = await sitesWorld(t);
   const outside = outsideHome();

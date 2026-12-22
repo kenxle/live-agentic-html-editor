@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/rendering/`: what a page is drawn with
 
-This folder holds the pandoc renderer and its filter, and the fallback tab icon. Markdown rendering itself arrives with a later slice of the migration.
+This folder holds the pandoc renderer and its filter, the fallback tab icon, the link rules of a rendered page and the installed document styles. Markdown rendering itself arrives with a later slice of the migration.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -56,3 +56,25 @@ A reviewer usually has several documents open, and a page with no icon gets the 
 The icon goes in the least presumptuous spot that works: inside `<head>`, else after `<html>`, else after the doctype. Never above the doctype: a `<link>` before `<!doctype html>` puts the browser in quirks mode, breaking the page's layout to decorate its tab.
 
 It is an inline `data:` URI because Lahe has no runtime dependencies: no second asset to serve and no extra request. The drawing is a white page with a folded corner and an uppercase L on a blue rounded square. The Library's icon is the same family on a dark square, with books on a shelf and one leaning in blue, so it is told apart from every document tab; one constant serves its tab and its heading's brandmark, so they never drift. (`docs/CONTRACTS.md` still describes the document icon as a speech bubble; the drawing changed to a document.)
+
+## `markdown-links.ts`: links in a rendered page
+
+The file on disk keeps the links its author wrote. They are translated when the page is drawn, and nothing on disk is rewritten to make a browser happy. A link that may not be served is not a 404: it is shown as text that says where the file is.
+
+The schemes are an allow list, read the way a browser reads them, because a script address has many spellings a browser forgives. The limit is on files, not folders: a mount serves only the files pages link to, and a generated page with thousands of links would add thousands. The most any real page has named is 171.
+
+One registry lives for one render. It asks the disk about a path once and resolves the home folder once, so a page that links one file fifty times does the work once.
+
+## `style-check.ts`: why it is a tokenizer
+
+**The stylesheet rule is the security boundary.** A style is someone else's CSS on a page whose script line carries the review's token. CSS can read attributes through selectors and report them through anything it fetches. So a sheet may reach its own fonts and pictures written into it, and nothing else.
+
+It reads the sheet once, in the order a browser does, because each place where a search and a browser disagree is a way past the search. The bytes are checked first, because a browser reads a file with a UTF-16 mark as UTF-16 whatever anyone says, and then the text that was checked is not the text that runs. A picture written as SVG loads as a document of its own, so any word in it that can name another file is refused. A `data:` address is percent-decoded on bytes, in one pass, because the server does it while pages wait.
+
+## `style-files.ts`, `style-install.ts` and `styles.ts`: the store
+
+Every file is opened once, without following a link, and the bytes that were checked are the bytes written or served. The check runs again when a file is served, so a folder copied in by hand cannot skip it. The kept answer is keyed on the change time too: a rewrite can keep the size and put the modified time back, but not that.
+
+One add at a time per style. The lock names the process that holds it, so a slow add keeps it and a dead one's is taken at once. Past ten minutes it is taken whatever the pid says, because the system may have given the pid to another program. A lock with no pid was written by an older Lahe and goes stale after a minute.
+
+A reader of the style rules: `docs/ongoing/STYLES.md` says what a style is and what the command does.

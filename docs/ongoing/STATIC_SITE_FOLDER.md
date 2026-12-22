@@ -73,7 +73,7 @@ folders, served under `/.lahe-source/<hash>/` mounts. Spec:
   reuses it. Any other folder becomes a new mount, and the number of folders a
   page links into is not limited. What a render is limited in is files: one
   page may name at most 256 distinct files under mounts (`FILE_LIMIT` in
-  `src/service/markdown_links.js`), counted whether the site lists them already
+  `src/server/rendering/markdown-links.ts`), counted whether the site lists them already
   or not, so a page past the limit stays past it on every reload. A link past
   the limit renders as plain text with a title saying the page links too many
   files, and the helper log names the page once. Specs:
@@ -100,7 +100,7 @@ folders, served under `/.lahe-source/<hash>/` mounts. Spec:
 - Secret paths are refused everywhere: `~/.ssh`, `~/.aws`, `~/.gnupg`,
   `~/.config/gh`, `~/.config/gcloud`, `~/.netrc`, `~/.git-credentials`,
   `~/.npmrc`, `~/.kube`, `~/.docker` and `~/Library/Keychains`, and everything
-  inside them (`isSecretPath` in `src/service/markdown_links.js`). A link to one
+  inside them (`isSecretPath` in `src/server/sites/home-boundary.ts`). A link to one
   renders as plain text, the list never holds one, and a request for one answers
   404 from a mount and from a site's own root, including a site rooted at home.
   The list is short on purpose; adding a path is a one-line change.

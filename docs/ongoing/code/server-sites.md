@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/sites/`: serving the pages a site publishes
 
-This folder holds the server code that serves a site's pages and keeps the lahe script line in them. It holds `script-line.ts`, `heal.ts` and `name-server.ts`. The rest of the folder arrives with the server slices of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md): `addresses`, `static-servers`, `sites`, `page-routes` and `rebuild`.
+This folder holds the server code that serves a site's pages and keeps the lahe script line in them. It holds `script-line.ts`, `heal.ts`, `name-server.ts` and `home-boundary.ts`. The rest of the folder arrives with the server slices of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md): `addresses`, `static-servers`, `sites`, `page-routes` and `rebuild`.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -75,3 +75,9 @@ The fallback copy of the built layer beside the page is refreshed exactly as `ad
 It answers as little as it can. A name under `.lahe` gets 127.0.0.1 or ::1, marked authoritative; another record type gets no error and no answer; anything else, the bare `lahe` included, gets REFUSED; a packet that is not one well-formed standard query gets nothing at all. It only has to make `<name>.lahe` reach this computer. The helper still checks every Host against its registry, and refuses `.lahe` Hosts until it has proved this server is what answers `.lahe` lookups here (`addresses`). That proof is why the server reports each name it is asked.
 
 It binds 127.0.0.1 only, never another interface. A compression pointer in a query's name is refused rather than followed: a query never needs one, and following one is how a parser is made to loop.
+
+## `home-boundary.ts`: what Lahe may serve at all
+
+A site or a mount serves only what is under the home folder by its real path, and never the places credentials live (`SECRET_PATHS`). It is asked when a link makes a mount, when the registry takes one and when a file is served, so a folder that moves outside later serves nothing. Hidden folders are ordinary: worktrees live in them. Where the secret paths lead is kept for a minute because resolving every one of them for every request was measurable; their plain spelling is compared every time.
+
+The file types that count as a page or as Markdown are spelled here too, because the answer to "what may be served" and "what a link may point at" share them.

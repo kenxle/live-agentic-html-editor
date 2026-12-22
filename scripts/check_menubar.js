@@ -7,7 +7,7 @@
 // check:menubar, part of `npm run gate`.
 //
 // On macOS: build the menu bar app with the one recipe in
-// src/service/menubar.js, into a temp state folder, and run the app's
+// src/server/menu-bar/build.ts, into a temp state folder, and run the app's
 // --self-test (the address allowlist, count formatting, and the proof vectors
 // in test/fixtures/menubar/proof_vectors.json). It runs from the clone's root,
 // so the self-test finds the fixtures by their repo path.
