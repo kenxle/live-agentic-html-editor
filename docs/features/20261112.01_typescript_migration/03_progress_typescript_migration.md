@@ -10,7 +10,7 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 ## Attention needed
 
-**Coming soon, one command for Ken:** run `lahe install` once in your own terminal. Wait until this page says the priority fix is merged, so that one run covers everything. It is what gives the helper its normal share of the processor. It is also the first real run of the rewritten install code, which has only been tested against a stand-in for macOS's service manager.
+**One command for Ken, ready now:** run `lahe install` once in your own terminal. It gives the helper its normal share of the processor, and nothing changes on your Mac until you do. It restarts the helper, which took about 40 seconds last time. It is also the first real run of the rewritten install code, which has only been tested against a stand-in for macOS's service manager, so please say what it prints if it fails.
 
 Nothing needs an answer now. Your three answers from this morning:
 
@@ -56,7 +56,7 @@ Nothing needs an answer now. Your three answers from this morning:
 | B3 Finding a comment's place | Sonnet builder | building | branch `ts/b3-anchor` | review when it reports |
 | SV2 Server, second layer | two Sonnet builders | spec approved | branch `ts/sv2-second-layer` | start the builders when the load falls |
 | B13 Library page | Sonnet builder | spec approved | branch `ts/b13-library-page` | start the builder when the load falls |
-| Helper's share of the processor | orchestrator | gate running | branch `fix/helper-priority` | merge, then Ken runs `lahe install` |
+| Helper's share of the processor | orchestrator | merged | PR #127; gate:unit 4,229 tests, 0 failed; CI pass; not yet tried on the real login item | Ken runs `lahe install` |
 | Helper stalls with many reviews | Opus builder | building | branch `fix/start-cost` | review when it reports |
 
 ## Decisions and events
@@ -98,3 +98,4 @@ Nothing needs an answer now. Your three answers from this morning:
 - **2026-12-22 13:06.** SV1 merged as PR #126. What a person will notice: `lahe install` over an existing install waits and retries instead of failing; it waits up to two minutes for the helper and says so after 15 seconds; an install that is undone starts the helper again; a command waits up to 40 seconds for a login item. Review found two problems. Pandoc could be judged unusable on a busy Mac, because its answer to a version question was thrown away when it exited before reading an empty input. And the first `.ts` server files stopped every browser spec from loading, which the unit gate could not see. Both are fixed, and the unit gate now loads every browser spec.
 - **2026-12-22 13:18.** The live helper took 6 to 35 seconds to answer small requests, and commands timed out. Two causes. First, macOS gives a login item that does not say what kind of program it is much less processor time: with the Mac at a load of 105, a test loop got 0.6 seconds in 12, against 8.4 for the same loop marked interactive. The fix marks the helper interactive, and it takes effect at the next `lahe install`. Second, some of the helper's own work seems to grow with the number of reviews and sites on the machine. That one is being measured now. The last restart left about 40 seconds with no helper.
 - **2026-12-22 13:30.** The SV2 spec writer found that the priority fix would have made every installed menu bar icon look like another folder's, so it would never be rebuilt, shown or removed. The unit gate had passed without noticing. Fixed with a test that failed first. The gate is running again on the final commit.
+- **2026-12-22 13:40.** The priority fix merged as PR #127. It takes effect when Ken runs `lahe install`.
