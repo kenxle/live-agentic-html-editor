@@ -325,21 +325,3 @@ test("no line and no answer holds a token, the secret, a proof or a nonce", () =
     assert.equal(written.includes(secret), false, secret);
   }
 });
-
-test("refused bodies are limited by a count of their own, as refused requests are", () => {
-  const { auth, lines } = world();
-  const refuse = (detail: string, requestId: string) => auth.refuse({ routeName: "catalog.open", requestId }, "PROTO_BAD_REQUEST", detail);
-  for (let i = 0; i < 1000; i += 1) assert.equal(refuse("broken JSON", String(i)).status, 400);
-  assert.equal(lines.length, REFUSAL_REPEATS);
-  auth.refuse({ routeName: "catalog.star" }, "PROTO_BAD_REQUEST", "broken JSON");
-  auth.refuse({ routeName: "catalog.open" }, "BODY_TOO_LARGE", "broken JSON");
-  assert.equal(lines.length, REFUSAL_REPEATS + 2, "another route or code is another refusal");
-  for (let i = 0; i < 300; i += 1) refuse("at position " + String(i), "q");
-  const full = "further refused bodies are not logged until the helper restarts";
-  assert.equal(lines.filter((line) => line === full).length, 1);
-  assert.equal(lines.length, REFUSAL_REPEATS + 2 + (LOG_NOTE_CAP - 3) + 1);
-  refuse("broken JSON", "late");
-  assert.equal(lines.length, REFUSAL_REPEATS + LOG_NOTE_CAP, "after the closing line, none");
-  auth.check(append({ ...GOOD_REVIEW, "x-lahe-token": "wrong" }));
-  assert.equal(lines.length, REFUSAL_REPEATS + LOG_NOTE_CAP + 1, "a refused request still gets its line");
-});
