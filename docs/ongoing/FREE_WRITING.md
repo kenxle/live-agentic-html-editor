@@ -4,7 +4,7 @@ read-when: Changing free writing in the layer, blocks, replay or the run fields 
 
 # Free writing
 
-Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/layer/editing.js`, `blocks.js`, `replay.js`, or the run fields in `src/shared/record.js`. The feature folder (`docs/features/20260928.01_free_writing/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
+Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/layer/editing.js`, `blocks.ts`, `replay.js`, or the run fields in `src/shared/record.js`. The feature folder (`docs/features/20260928.01_free_writing/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
 
 ## Summary
 
@@ -25,7 +25,7 @@ Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/layer/editing.
 
 ## The editing host
 
-- The session makes one element `contenteditable`: the host. It is the nearest parent that holds both the anchor and its run. For a container anchor it is the container itself. `blocks.js` owns this rule.
+- The session makes one element `contenteditable`: the host. It is the nearest parent that holds both the anchor and its run. For a container anchor it is the container itself. `blocks.ts` owns this rule.
 - A `beforeinput` guard refuses every edit outside the anchor and the run: select-all then type, drop, cut, the browser's own undo, and formatting commands.
 - The layer writes block changes itself (Enter, type changes, Backspace across a block edge, typing over a selection that spans blocks). The browser's undo no longer matches, so the session keeps its own undo history in `editing.js`.
 - A new block goes after the anchor's parent when that parent holds only the anchor plus inline chrome. On the Markdown render, that puts a block written under a heading after `sheet-head`, not inside it. `blocks.insertPointAfter` is the one copy of that rule; Enter, replay, and a missing block all use it.
@@ -114,7 +114,7 @@ There are two checks, and they do different jobs.
 | Job | File |
 | --- | --- |
 | Session, block types, Enter, paste, undo, the bar menu | `src/layer/editing.js` |
-| DOM block rules: leaf walk, insert point, host, tag swap, a record's run | `src/layer/blocks.js` |
+| DOM block rules: leaf walk, insert point, host, tag swap, a record's run | `src/browser/review-layer/anchoring/blocks.ts`, `block-build.ts` |
 | Protection of the anchor and run | `src/layer/protect.js` |
 | Placing a run, the page check's stamp round, the conflict card | `src/layer/replay.js` |
 | Empty-container rung, tag tie-breaker | `src/layer/anchor.js` |

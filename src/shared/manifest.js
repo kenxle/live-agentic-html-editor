@@ -179,19 +179,23 @@ var LAYER_FILES = [
 
   // --- the library ---------------------------------------------------------
   {
-    path: "src/layer/listeners.js",
-    owner: "2D",
+    path: "src/browser/review-layer/listeners.ts",
+    owner: "TypeScript B1",
+    registers: ["listeners"],
     why: "the listener registry. Everything that binds a handler goes through it, so it loads early"
   },
   {
-    path: "src/layer/selection.js",
-    owner: "0A-kernel, FROZEN at CP0",
-    why: "the caret accessor. 2A and 2B both read it and neither owns it"
+    path: "src/browser/review-layer/anchoring/selection.ts",
+    owner: "TypeScript B1",
+    registers: ["selection"],
+    why: "reading the live page's caret and selection, and the one caret move"
   },
   {
-    path: "src/layer/blocks.js",
-    owner: "free-writing kernel",
-    why: "the DOM block rules in one copy: the leaf walk, the insert point, the editing host, the tag swap, and the one way to find a record's run. Needs markers and normalize; loads before anchor.js, so callers pass the anchor in"
+    path: "src/browser/review-layer/anchoring/blocks.ts",
+    owner: "TypeScript B1",
+    registers: ["blocks"],
+    modules: ["src/browser/review-layer/anchoring/blocks.ts", "src/browser/review-layer/anchoring/block-build.ts"],
+    why: "the leaf walk, the insert point, the editing host, a record's run, and building or retagging a block, in two modules registered as one name. Needs markers and normalize; loads before anchor.js, so callers pass the anchor in"
   },
   {
     path: "src/layer/store.js",
@@ -244,14 +248,16 @@ var LAYER_FILES = [
     why: "Hand-edit rows inside rail cards"
   },
   {
-    path: "src/layer/conflict_toast.js",
-    owner: "conflict-toast",
+    path: "src/browser/review-layer/rail/conflict-toast.ts",
+    owner: "TypeScript B1",
+    registers: ["conflictToast"],
     why: "when a replay collision is news, the one toast that says so, and where pressing it goes. Needs nothing; handed the rail and replay"
   },
   {
-    path: "src/layer/export.js",
-    owner: "3C",
-    why: "copy and export, calling 0A-wire's frozen human-readable formatter"
+    path: "src/browser/review-layer/review/export.ts",
+    owner: "TypeScript B1",
+    registers: ["exporter", "export"],
+    why: "copy and export, calling the one human-readable formatter"
   },
   {
     path: "src/layer/sync.js",
@@ -259,9 +265,10 @@ var LAYER_FILES = [
     why: "post per record, re-post unacknowledged, and the reply poll loop"
   },
   {
-    path: "src/layer/choices.js",
-    owner: "choice-buttons layer",
-    why: "arm choice groups on a document page, mint a press, raise the refusal chip. Needs gestures, record, store, anchor, overlay, sync"
+    path: "src/browser/review-layer/review/choices.ts",
+    owner: "TypeScript B1",
+    registers: ["choices"],
+    why: "arm choice groups on a document page, mint a press, raise the refusal chip. Needs gestures, record, store, overlay, sync"
   },
   {
     path: "src/layer/comments.js",
@@ -432,6 +439,31 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/layer/listeners.js",
+    owner: "TypeScript B1",
+    why: "forwards to src/browser/review-layer/listeners.ts, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/selection.js",
+    owner: "TypeScript B1",
+    why: "forwards to src/browser/review-layer/anchoring/selection.ts, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/blocks.js",
+    owner: "TypeScript B1",
+    why: "forwards to the two src/browser/review-layer/anchoring/block*.ts modules, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/conflict_toast.js",
+    owner: "TypeScript B1",
+    why: "forwards to src/browser/review-layer/rail/conflict-toast.ts, for the layer's Node branches"
+  },
+  {
+    path: "src/layer/export.js",
+    owner: "3C",
+    why: "forwards to src/browser/review-layer/review/export.ts, for the layer's Node branches and tests"
+  },
   {
     path: "src/shared/lifecycle.js",
     owner: "TypeScript C5",
