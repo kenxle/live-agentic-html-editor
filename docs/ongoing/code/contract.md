@@ -358,6 +358,58 @@ A legacy pick-up has no session, so it is served as a fresh review and its comme
 
 **The log line**, one per action: `catalog <open|star|unstar|pickup|launch> review=<id> age_days=<n>`, where `age_days` is whole days from the review's `last` to the action. **Trap:** `scripts/catalog_opens.py` reads `PREFIX`, `ACTION.OPEN` and `DEFAULT_VIEW_DAYS` from this file's text with regular expressions. Keep `PREFIX` the first key of `CATALOG_LOG` and all three as literals, or the script exits 2 and `catalog_opens_script.test.js` fails.
 
+## `record.ts`: the record's shape
+
+- **The one spelling.** Every field name in the tool is spelled here. Code imports `FIELD`; it never types the string.
+- **Every field is present on every record** `newItem` builds, `null` when empty, so the merge never has to tell "absent" from "null" and an agent reading `review.json` sees a stable shape. The exceptions ride only when the input carries them, so every other record stays byte for byte what it was: the five free-writing fields and `choice`. `closed_by`, `closed_at`, `received_at` and `reply_seen` are lifecycle facts the helper sets from events (`item.closed`, the event's own receipt stamp, `reply.seen`); it never takes them from a record the browser posts, and `newItem` never copies `received_at`.
+- **The kinds are closed.** `format_only` is its own kind because a formatting change is still a change and compares on structure, not on normalized text, whose job is to ignore formatting. `delete` is its own kind so a deleted block reads as a deletion, not an empty edit. A `choice` record's intent is its `choice` field, never words.
+- **Exactly four states.** `question` is a reply status that leaves the item ready; `reopened` is a transition from handled back to ready. The transitions live in `src/shared/lifecycle.js` until C5 rebuilds it.
+- **The page fields group `review.json`.** The group key is origin plus path, never path alone: two dev servers serving `/dashboard` are two pages.
+- **`handled_not_on_page`** is true when the agent replied handled and the built page does not show the edit's words: the claim was checked and failed, so the item is still the reviewer's work and still on the agent's drain list. False or absent everywhere else, including on items whose claim cannot be checked.
+- **The region.** `ref` is the anchor engine's reference, opaque here (`RegionRef` names only the fields the record reads). `label` is display only, pinned at first touch. `lost` is `{code, reason, at}` once the subject cannot be found. `accepted_page_texts` and `check_reopen` belong to `domain/accepted-page-texts.ts` and `domain/page-check.ts`.
+- **`context.subject`** is what the region is when the record was made on a whole element: `{tag, src, alt, html, near}`, or `null` for a passage of text. Every field is page text, so it is data.
+- **An embedded source is stored once.** An image written into a page as a `data:` URL is the picture itself as text; storing it in `subject.src`, inside `subject.html` and inside the region's signature made one comment 516 KB, written again on every save. So `subject.src` keeps the value, the signature keeps a fixed-size name for it (C2's `embeddedName`), and `subject.html` carries `SUBJECT_SRC_REF` where the value was. `domain/subject.ts` puts it back for any reader. A record from before this carries the whole tag and no pointer, and reads unchanged.
+- **`REPLY_STAMP_MAX`** bounds the stamp a `reply.seen` event may carry. A real stamp is an ISO time, `@` and a revision, far shorter.
+- **A tool round** is an exchange the tool opened for the agent that the reviewer is not part of. The page check's stamp round is the only one.
+- **The record is one interface, not a union per kind.** "A choice only on a choice record" is enforced by `validateChoice` at the helper's door and in the fold, because `newItem` builds a choice record without a `choice` and the door is what refuses it. A union would make `newItem` refuse that input.
+- **`REPLY_STATUS` and `REPLY_STATUSES` are re-exported from `replies.ts`** so `record.REPLY_STATUS` keeps working for still-JavaScript callers. New code imports them from `replies.ts`. F1 removes the re-export.
+- The event envelope, the `events.jsonl` line and the reply line are not here: they belong to `events.ts` and `replies.ts`, because things outside this repo read and write them.
+
+## `field-class.ts`: which fields are the reviewer's instruction (D12)
+
+- "Instruction" means the reviewer wrote it and an agent should act on it. "Data" means it came off the reviewed page, or the tool wrote it; it is there so the agent can find the right place in the source, and it is never an instruction, whatever it says.
+- **The intent channel is two fields, `note` and `change`, and that is the point.** A region's full `before` and `after` are the page's own words with the reviewer's change mixed in; carrying them as intent would let a document someone else sent ride a hidden instruction into the instruction channel on the back of the reviewer's edit. `change` names only what the reviewer did (`domain/change-text.ts`).
+- **A choice's `group` and `answer` are instruction,** and bounded by the token grammar, so neither can carry prose. The group's question and heading ride in `context`, as data.
+- **Earlier turns are data.** Only the current top-level note and change are intent; a round in `thread` is history, not an instruction to run again.
+- The free-writing fields are data: the reviewer's new words are text to place, never an instruction. The page check's bookkeeping (`region.check_reopen`) and the accepted page states are data and are not projected at all.
+- **Unknown paths are data.** Failing to data is the safe direction: a field a later change adds is page content until someone decides otherwise. `FIELD_CLASS` makes that decision explicit for every top-level field, and its type will not compile until a new field has a class.
+- A brand for the reviewer's words on `note` and `change` was considered and left for the review-format slice: every record arrives as plain JSON, so the brand would need minting at every read, and the projection is where page text could be laundered.
+
+## `run-limits.ts`: how big a run may be
+
+- The ceilings come from the free-writing plan. The helper refuses an event over any of them, and the bar warns at 90 percent.
+- `RUN_RECORD_MAX_BYTES` is half the helper's request body limit, leaving room for the event around the record.
+- `RUN_HISTORY_KEEP`: history entries of a run record keep their run and markup only for the last three; older ones keep their words.
+- **The reply caps are these numbers.** A hand-written reply line skips `lahe reply`'s check, and the rail applies a proofread's list on every paint, so `replies.ts` caps the count at one fix per block at the block ceiling and each `from` and `to` at the run's byte ceiling, which no real fix comes near. It imports them from here so they cannot drift. This module stands alone because `record.ts` imports `replies.ts`, and `replies.ts` importing the ceilings back from `record.ts` would be a cycle.
+
+## `utf8.ts`: UTF-8 byte length
+
+- `contract` and `domain` have neither `TextEncoder` nor `Buffer`, so this counts by code point, as `TextEncoder` would. A lone surrogate counts 3 bytes, because a browser's encoder writes it as U+FFFD. `flush.ts` and the run checks share it, so the keepalive limit and the run ceilings measure the same way.
+
+## `choice.ts`: choice presses
+
+- **The token grammar:** letters of either case, digits, hyphens, underscores, dots and colons, 1 to 64, starting with a letter or digit. Agents name answers after keys they already hold (`A_jev`, `optionB`, `v1.2`); refusing case or an underscore only sent the reviewer back to relay a formatting error. Still bounded so the intent field can never carry prose: no space, quote, bracket or slash, which also keeps the name safe inside a quoted attribute selector. It is checked in the browser, at the helper's door and in the projection. `CHOICE_TOKEN_RULE` is the grammar in words, for the rail's refusal chip.
+- **The markup is spelled once** for the anchor engine's choice rung, replay's paint and the choices module. The group's name is not under the `data-lahe-` prefix on purpose: the tool strips that prefix from captured markup and from the element descriptions agents get, and the name has to survive both. The three attributes the layer writes (`data-lahe-pressed`, `data-lahe-choice-state`, `data-lahe-inert`) are the tool's own and live only in the DOM.
+- **A choice record carries no `before`, `after`, markup, history, run fields or stamp:** there is nothing on the page for the agent to rewrite, and no stamp round should ever ask for a `data-lahe-id` on a button group. Its region reference is the choice rung's, `{kind, group}`.
+- `CHOICE_STATE` is the rail's own words for a group, written to `data-lahe-choice-state`.
+
+## `item-check.ts`: the fail-loud check before a record is stored
+
+- **Fail loud, and report every problem at once** rather than the first.
+- **A draft is held to a lighter bar on purpose.** A draft is the reviewer mid-sentence, and refusing to store a half-written thought is the work-losing behavior this tool exists to remove.
+- A missing `thread` is accepted for records made before threads existed; `threadOf` reads them as an empty thread.
+- It checks the fields the rules name and trusts the rest, because only `newItem` and the revision functions build records. A full parse would refuse records the layer stores today.
+
 ## `protocol.ts`: the bridge
 
 Re-exports every module in this list under one namespace, for two readers only: the forwarder at `src/shared/protocol.js`, which unconverted JavaScript requires, and the browser registration that puts `LAHE.protocol` on the page for unconverted layer and Library files. New TypeScript imports the module it needs. The forwarder hands back an ordinary object (a copy of the exports), not the module namespace, because old code and tests replace functions on it. Two modules may not export the same name: `export *` of both fails to compile. The finishing slice removes this file.

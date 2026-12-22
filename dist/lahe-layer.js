@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+148657f0e3fd
+ * version 0.4.0+6c825800686e
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+148657f0e3fd";
+  g.LAHE.version = "0.4.0+6c825800686e";
 })();
 (() => {
   var __create = Object.create;
@@ -54,1607 +54,6 @@
     mod
   ));
 
-  // src/shared/record.js
-  var require_record = __commonJS({
-    "src/shared/record.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.record = factory(root.LAHE.normalize);
-        } else {
-          module.exports = factory(__require("./normalize.js"));
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(normalize) {
-        "use strict";
-        var FIELD = {
-          ID: "id",
-          REV: "rev",
-          KIND: "kind",
-          STATE: "state",
-          // The reviewer's own words. The two intent fields, and the only two.
-          NOTE: "note",
-          CHANGE: "change",
-          // The region's text, off the page. Data.
-          BEFORE: "before",
-          AFTER: "after",
-          BEFORE_HTML: "before_html",
-          AFTER_HTML: "after_html",
-          AFTER_HISTORY: "after_history",
-          // Where it is.
-          REGION: "region",
-          CONTEXT: "context",
-          // Which page it was made on. The projection groups by ORIGIN + PATH.
-          PAGE_ORIGIN: "page_origin",
-          PAGE_PATH: "page_path",
-          PAGE_TITLE: "page_title",
-          PAGE_SEQ: "page_seq",
-          SOURCE_HINT: "source_hint",
-          // The id of the handled item this record takes back, when it is a revert
-          // (see revertOf). Null on every ordinary record.
-          REVERTS: "reverts",
-          // What the agent said, folded from its reply line.
-          REPLY: "reply",
-          // The agent replied handled and the built page does not show this edit's
-          // words. True means the claim was checked and failed, so the item did not
-          // retire: it is still the reviewer's outstanding work and still on the
-          // agent's drain list. Absent or false everywhere else, including on every
-          // item whose claim cannot be checked at all.
-          HANDLED_NOT_ON_PAGE: "handled_not_on_page",
-          // The reviewer marked this item done themselves ("Mark as done" on the
-          // card's state chip), so no agent retired it. "reviewer" when they did,
-          // absent everywhere else. Lifecycle, not content: the helper sets it from
-          // an item.closed event and never takes it from a record the browser posts.
-          // CLOSED_AT is when they did it.
-          CLOSED_BY: "closed_by",
-          CLOSED_AT: "closed_at",
-          // When the helper took in the event that put this revision in front of an
-          // agent, by the helper's clock (protocol.EVENT_FIELD.RECEIVED_AT). Null on a
-          // record the browser holds and on items folded from an older log. The
-          // helper sets it in the fold from the event's own stamp and never takes it
-          // from a record the browser posts. Tool-written, data, never an instruction.
-          RECEIVED_AT: "received_at",
-          // The reply the reviewer has read: its replyStamp, from a reply.seen event
-          // the page posts when the card is opened. Absent when nothing was read.
-          // Lifecycle bookkeeping, not content: the helper sets it from the event and
-          // never takes it from a record the browser posts, and it names one reply,
-          // so a newer reply is unread again whatever this says.
-          REPLY_SEEN: "reply_seen",
-          // Completed reviewer/agent exchanges, oldest first. The current exchange
-          // stays in NOTE/CHANGE + REPLY until the reviewer continues it.
-          THREAD: "thread",
-          // Free writing (docs/features/20260928.01_free_writing). All five are
-          // optional: a record without them is today's record and takes today's
-          // paths. A RUN RECORD is one with a non-empty new_blocks.
-          //
-          //   new_blocks         the run, in order: [{tag, html, from_anchor?}]
-          //   anchor_after_html  the anchor's own inner markup after the sitting
-          //   anchor_tag_after   the anchor's new tag, or null
-          //   placement          after_anchor, or start_of_container on a page
-          //                      with no content blocks
-          //   remove_blocks      take-back records only: the blocks to remove
-          NEW_BLOCKS: "new_blocks",
-          ANCHOR_AFTER_HTML: "anchor_after_html",
-          ANCHOR_TAG_AFTER: "anchor_tag_after",
-          PLACEMENT: "placement",
-          REMOVE_BLOCKS: "remove_blocks",
-          // Choice buttons (docs/features/20261013.01_choice_buttons). Optional; set
-          // only on a KIND.CHOICE record: {group, answer}, both CHOICE_TOKEN. The
-          // reviewer's act, and the record's only intent.
-          CHOICE: "choice",
-          CREATED_AT: "created_at",
-          UPDATED_AT: "updated_at"
-        };
-        var KIND = {
-          COMMENT: "comment",
-          EDIT: "edit",
-          DELETE: "delete",
-          FORMAT_ONLY: "format_only",
-          NOTE: "note",
-          // A press on a choice group an agent put on a document page
-          // (docs/features/20261013.01_choice_buttons). Its intent is the `choice`
-          // field, never words.
-          CHOICE: "choice"
-        };
-        var CHOICE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/;
-        var CHOICE_TOKEN_RULE = "1 to 64 letters, digits, hyphens, underscores, dots or colons";
-        var KINDS = Object.keys(KIND).map(function(k) {
-          return KIND[k];
-        });
-        function isHandEdit(item) {
-          if (!item) return false;
-          var kind = item[FIELD.KIND];
-          return kind === KIND.EDIT || kind === KIND.DELETE || kind === KIND.FORMAT_ONLY;
-        }
-        var STATE = {
-          DRAFT: "draft",
-          READY: "ready",
-          HANDLED: "handled",
-          NOT_HANDLED: "not_handled"
-        };
-        var STATES = Object.keys(STATE).map(function(k) {
-          return STATE[k];
-        });
-        var REPLY_STATUS2 = {
-          HANDLED: "handled",
-          NOT_HANDLED: "not_handled",
-          QUESTION: "question"
-        };
-        var REPLY_STATUSES2 = Object.keys(REPLY_STATUS2).map(function(k) {
-          return REPLY_STATUS2[k];
-        });
-        var CLASS_INSTRUCTION = "instruction";
-        var CLASS_DATA = "data";
-        var INTENT_FIELDS = [FIELD.NOTE, FIELD.CHANGE];
-        var FIELD_CLASS = {
-          note: CLASS_INSTRUCTION,
-          change: CLASS_INSTRUCTION,
-          before: CLASS_DATA,
-          after: CLASS_DATA,
-          before_html: CLASS_DATA,
-          after_html: CLASS_DATA,
-          after_history: CLASS_DATA,
-          "context.quote": CLASS_DATA,
-          "context.prefix": CLASS_DATA,
-          "context.suffix": CLASS_DATA,
-          "context.heading": CLASS_DATA,
-          "context.element": CLASS_DATA,
-          "context.subject": CLASS_DATA,
-          "context.slide": CLASS_DATA,
-          "region.label": CLASS_DATA,
-          // The page's own words, kept so replay knows which page states the reviewer
-          // has already answered. Data, and emphatically not intent.
-          "region.accepted_page_texts": CLASS_DATA,
-          // The page check's own bookkeeping. Tool-written, never read as an
-          // instruction, and not projected into review.json at all.
-          "region.check_reopen": CLASS_DATA,
-          // Who closed it and when. Tool-written lifecycle facts.
-          closed_by: CLASS_DATA,
-          closed_at: CLASS_DATA,
-          received_at: CLASS_DATA,
-          reply_seen: CLASS_DATA,
-          page_title: CLASS_DATA,
-          page_path: CLASS_DATA,
-          "reply.reason": CLASS_DATA,
-          "reply.text": CLASS_DATA,
-          // Earlier reviewer turns are historical context, not instructions to run
-          // again. Only the current top-level note/change are the intent channel.
-          "thread[].reviewer.note": CLASS_DATA,
-          "thread[].reviewer.change": CLASS_DATA,
-          "thread[].agent.reason": CLASS_DATA,
-          "thread[].agent.text": CLASS_DATA,
-          // Free writing: the reviewer's new words are text to place, never an
-          // instruction, so every one of these is data.
-          new_blocks: CLASS_DATA,
-          anchor_after_html: CLASS_DATA,
-          anchor_tag_after: CLASS_DATA,
-          placement: CLASS_DATA,
-          remove_blocks: CLASS_DATA,
-          // Choice buttons: the reviewer's press, by key. Both values are bounded by
-          // CHOICE_TOKEN, so neither can carry prose (validateChoice). The group's
-          // question and heading ride in context, as data.
-          "choice.group": CLASS_INSTRUCTION,
-          "choice.answer": CLASS_INSTRUCTION
-        };
-        function fieldClass(path) {
-          return Object.prototype.hasOwnProperty.call(FIELD_CLASS, path) ? FIELD_CLASS[path] : CLASS_DATA;
-        }
-        function csprngBytes(n) {
-          var g = typeof globalThis !== "undefined" ? globalThis : null;
-          if (g && g.crypto && typeof g.crypto.getRandomValues === "function") {
-            var b = new Uint8Array(n);
-            g.crypto.getRandomValues(b);
-            return b;
-          }
-          if (typeof __require === "function" && typeof window === "undefined") {
-            return new Uint8Array(__require("node:crypto").randomBytes(n));
-          }
-          throw new Error("randomId: no CSPRNG available (globalThis.crypto.getRandomValues)");
-        }
-        function randomId(prefix) {
-          var bytes = csprngBytes(12);
-          var hex = "";
-          for (var i = 0; i < bytes.length; i += 1) {
-            hex += (bytes[i] + 256).toString(16).slice(1);
-          }
-          return (prefix ? prefix + "_" : "") + hex;
-        }
-        function nowIso() {
-          return (/* @__PURE__ */ new Date()).toISOString();
-        }
-        var FILE_ORIGIN = "file";
-        function emptyPage() {
-          return { origin: null, path: null, title: null, seq: null, source_hint: null };
-        }
-        var STAMP_SOURCE_EXTENSIONS = [
-          "html",
-          "htm",
-          "xhtml",
-          "svg",
-          "vue",
-          "svelte",
-          "astro",
-          "jsx",
-          "tsx",
-          "erb",
-          "ejs",
-          "njk",
-          "hbs",
-          "liquid",
-          "php",
-          "mustache",
-          "twig",
-          "jinja",
-          "j2"
-        ];
-        function extensionOf(path) {
-          if (typeof path !== "string" || !path) return "";
-          var clean = path.split("#")[0].split("?")[0];
-          var last = clean.split("/").pop() || "";
-          var dot = last.lastIndexOf(".");
-          if (dot <= 0 || dot === last.length - 1) return "";
-          return last.slice(dot + 1).toLowerCase();
-        }
-        function sourceCanCarryStamp(path) {
-          var ext = extensionOf(path);
-          if (!ext) return false;
-          return STAMP_SOURCE_EXTENSIONS.indexOf(ext) !== -1;
-        }
-        function pageCanCarryStamp(page) {
-          if (!page || typeof page !== "object") return false;
-          var hint = page.source_hint;
-          var hinted = hint && typeof hint === "object" ? hint.path : hint;
-          if (typeof hinted === "string" && hinted) return sourceCanCarryStamp(hinted);
-          return sourceCanCarryStamp(page.path);
-        }
-        function itemCanCarryStamp(item) {
-          if (!item || typeof item !== "object") return false;
-          return pageCanCarryStamp({
-            path: item[FIELD.PAGE_PATH],
-            source_hint: item[FIELD.SOURCE_HINT]
-          });
-        }
-        function pageKey(item) {
-          if (!item || typeof item !== "object") throw new TypeError("pageKey expects an item");
-          return String(item[FIELD.PAGE_ORIGIN]) + "|" + String(item[FIELD.PAGE_PATH]);
-        }
-        function pageKeyFor(page) {
-          if (!page || typeof page !== "object") throw new TypeError("pageKeyFor expects a page");
-          return String(page.origin) + "|" + String(page.path);
-        }
-        var SITE_ORIGIN = /^http:\/\/([a-z0-9][a-z0-9.-]*?)\.lahe(?:\.localhost)?(?::\d{1,5})?$/;
-        function identityOrigin(origin) {
-          var text = String(origin);
-          var match = SITE_ORIGIN.exec(text);
-          return match ? "lahe-site:" + match[1] : text;
-        }
-        function pageIdentityKey(item) {
-          if (!item || typeof item !== "object") throw new TypeError("pageIdentityKey expects an item");
-          return identityOrigin(item[FIELD.PAGE_ORIGIN]) + "|" + String(item[FIELD.PAGE_PATH]);
-        }
-        function pageIdentityKeyFor(page) {
-          if (!page || typeof page !== "object") throw new TypeError("pageIdentityKeyFor expects a page");
-          return identityOrigin(page.origin) + "|" + String(page.path);
-        }
-        var INDEX_DOCUMENT = "index.html";
-        function segmentsOf(path) {
-          var raw = String(path === null || path === void 0 ? "" : path).split("?")[0].split("#")[0];
-          var parts = raw.split("/").filter(Boolean);
-          if (!parts.length || /\/$/.test(raw)) parts.push(INDEX_DOCUMENT);
-          return parts;
-        }
-        function basenameOf(path) {
-          var parts = segmentsOf(path);
-          return parts[parts.length - 1];
-        }
-        function shortPath(path) {
-          var raw = String(path === null || path === void 0 ? "" : path);
-          var parts = raw.split("?")[0].split("#")[0].split("/").filter(Boolean);
-          if (!parts.length) return raw || "";
-          return parts.slice(Math.max(0, parts.length - 2)).join("/");
-        }
-        function samePage(item, page) {
-          if (!item || typeof item !== "object") throw new TypeError("samePage expects an item");
-          if (!page || typeof page !== "object") throw new TypeError("samePage expects a page");
-          if (pageIdentityKey(item) === pageIdentityKeyFor(page)) return true;
-          if (Array.isArray(page.spellings) && page.spellings.length) {
-            var mineKey = identityOrigin(item[FIELD.PAGE_ORIGIN]) + " " + String(item[FIELD.PAGE_PATH]);
-            for (var s = 0; s < page.spellings.length; s += 1) {
-              var one = page.spellings[s];
-              var at = one.indexOf(" ");
-              if (identityOrigin(one.slice(0, at)) + " " + one.slice(at + 1) === mineKey) return true;
-            }
-          }
-          var itemOrigin = String(item[FIELD.PAGE_ORIGIN]);
-          var pageOrigin = String(page.origin);
-          if (Array.isArray(page.aliases) && page.aliases.indexOf(itemOrigin) !== -1) {
-            var itemPath = String(item[FIELD.PAGE_PATH]);
-            if (itemPath === String(page.path)) return true;
-            if (Array.isArray(page.path_aliases) && page.path_aliases.indexOf(itemPath) !== -1) return true;
-          }
-          if (itemOrigin !== FILE_ORIGIN && pageOrigin !== FILE_ORIGIN) return false;
-          var a = segmentsOf(item[FIELD.PAGE_PATH]);
-          var b = segmentsOf(page.path);
-          var depth = Math.min(a.length, b.length);
-          for (var i = 1; i <= depth; i += 1) {
-            if (a[a.length - i] !== b[b.length - i]) return false;
-          }
-          return depth > 0;
-        }
-        function pageFrom(loc, options) {
-          var l = loc || {};
-          var opts = options || {};
-          var origin = l.origin || null;
-          var path = l.pathname || null;
-          if (!origin || origin === "null" || /^file:/i.test(String(l.href || ""))) {
-            origin = FILE_ORIGIN;
-            var href = String(l.href || l.pathname || "");
-            path = shortPath(href) || "document";
-          }
-          return {
-            origin,
-            path,
-            title: typeof l.title === "string" ? l.title : null,
-            seq: typeof opts.seq === "number" ? opts.seq : null,
-            source_hint: opts.source_hint || null,
-            // The old origins this page also answers for (stable addresses). Only
-            // ever what the helper wrote on the script tag.
-            aliases: Array.isArray(opts.aliases) ? opts.aliases.slice() : [],
-            // The old paths of this page (an old Markdown review's rendered file),
-            // read only together with an old origin. Also only what the helper wrote.
-            path_aliases: Array.isArray(opts.path_aliases) ? opts.path_aliases.filter(function(p) {
-              return typeof p === "string" && p.charAt(0) === "/";
-            }) : [],
-            // This page's other addresses in its review ("origin path"), from the tag.
-            spellings: Array.isArray(opts.spellings) ? opts.spellings.filter(function(one) {
-              return typeof one === "string" && one.indexOf(" ") > 0;
-            }) : []
-          };
-        }
-        function emptyRegion() {
-          return {
-            // The anchor engine's reference (1C mints it). Opaque here on purpose:
-            // this module owns the field name, 1C owns the contents.
-            ref: null,
-            // Display only. Pinned at first touch, never recomputed. See regions.js.
-            label: null,
-            // null, or {code, reason, at} when the subject can no longer be found.
-            lost: null,
-            // The page states the reviewer has already answered "keep mine" to. See
-            // acceptedPageTexts below.
-            accepted_page_texts: [],
-            // null, or {rev, at, stamp} once the page check has reopened this record.
-            // It is what stops the check and an agent from answering each other
-            // forever. See pageCheckReopen below.
-            check_reopen: null
-          };
-        }
-        var ACCEPTED_PAGE_TEXTS_MAX = 8;
-        function acceptedPageTexts(item) {
-          var region = item && item[FIELD.REGION];
-          var list = region && region.accepted_page_texts;
-          return Array.isArray(list) ? list : [];
-        }
-        function acceptPageText(item, text) {
-          if (!item || typeof text !== "string" || !text) return acceptedPageTexts(item);
-          var region = item[FIELD.REGION] || emptyRegion();
-          var list = acceptedPageTexts(item).slice();
-          if (list.indexOf(text) === -1) list.push(text);
-          if (list.length > ACCEPTED_PAGE_TEXTS_MAX) list = list.slice(list.length - ACCEPTED_PAGE_TEXTS_MAX);
-          var next = {};
-          Object.keys(region).forEach(function(key) {
-            next[key] = region[key];
-          });
-          next.accepted_page_texts = list;
-          item[FIELD.REGION] = next;
-          return list;
-        }
-        function pageCheckReopen(item) {
-          var region = item && item[FIELD.REGION];
-          var stamp = region && region.check_reopen;
-          return stamp && typeof stamp === "object" ? stamp : null;
-        }
-        function replyStamp(item) {
-          var reply = item && item[FIELD.REPLY];
-          if (!reply) return null;
-          var rev = item[FIELD.REV];
-          return String(reply.at || "") + "@" + String(rev === void 0 || rev === null ? "" : rev);
-        }
-        function stampPageCheckReopen(item, stamp, at, tool) {
-          if (!item) return null;
-          var region = item[FIELD.REGION] || emptyRegion();
-          var next = {};
-          Object.keys(region).forEach(function(key) {
-            next[key] = region[key];
-          });
-          next.check_reopen = {
-            rev: item[FIELD.REV],
-            at: at || nowIso(),
-            stamp: typeof stamp === "string" ? stamp : null,
-            // Which round this is, when it is one the reviewer is not part of. See
-            // TOOL_ROUNDS.
-            tool: TOOL_ROUNDS.indexOf(tool) === -1 ? null : tool
-          };
-          item[FIELD.REGION] = next;
-          return next.check_reopen;
-        }
-        var TOOL_ROUND = {
-          // The check asked for an id the agent did not carry into the source (S7).
-          PAGE_CHECK_STAMP: "page_check_stamp"
-        };
-        var TOOL_ROUNDS = [TOOL_ROUND.PAGE_CHECK_STAMP];
-        function toolRoundOf(item) {
-          var stamp = pageCheckReopen(item);
-          if (!stamp || typeof stamp.rev !== "number" || stamp.rev !== item[FIELD.REV]) return null;
-          return TOOL_ROUNDS.indexOf(stamp.tool) === -1 ? null : stamp.tool;
-        }
-        function isToolRound(round) {
-          return !!(round && typeof round.tool === "string" && TOOL_ROUNDS.indexOf(round.tool) !== -1);
-        }
-        function reviewerNote(item) {
-          var note = item && item[FIELD.NOTE];
-          if (typeof note !== "string" || !note) return null;
-          var out = note.split(PAGE_CHECK_STAMP_NOTE).join("").replace(/\n{3,}/g, "\n\n").trim();
-          return out || null;
-        }
-        function displayState(item) {
-          if (!item) return null;
-          return toolRoundOf(item) ? STATE.HANDLED : item[FIELD.STATE];
-        }
-        function answeredPageCheckReopen(item) {
-          var stamp = pageCheckReopen(item);
-          if (!stamp || typeof stamp.rev !== "number") return false;
-          return item[FIELD.REV] === stamp.rev;
-        }
-        var PAGE_CHECK_STAMP_NOTE = "Reopened by the page check: the change landed but the data-lahe-id stamp did not reach the source. Write the stamp onto that element so the next build reproduces it, or reply not_handled saying why.";
-        var LEGACY_PAGE_CHECK_NOTE = "Reopened by the page check: this handled change is no longer on the page and the original text is back. Reapply it, or reply not_handled saying why.";
-        var PAGE_CHECK_NOTES = [PAGE_CHECK_STAMP_NOTE, LEGACY_PAGE_CHECK_NOTE];
-        function appendNoteOnce(carried, sentence) {
-          var line = typeof sentence === "string" ? sentence : "";
-          if (!line.trim()) return typeof carried === "string" ? carried : null;
-          var note = typeof carried === "string" ? carried : "";
-          if (!note.trim()) return line;
-          if (note.indexOf(line) !== -1) return note;
-          return note + "\n\n" + line;
-        }
-        function pageCheckReopenOf(item, note, at, tool) {
-          var stamp = replyStamp(item);
-          var next = reopenIssue(item);
-          if (typeof note === "string" && note.trim()) {
-            next[FIELD.NOTE] = appendNoteOnce(next[FIELD.NOTE], note);
-          }
-          stampPageCheckReopen(next, stamp, at, tool);
-          return next;
-        }
-        function collapsePageCheckNote(item) {
-          if (!item || typeof item !== "object") return item;
-          var note = item[FIELD.NOTE];
-          if (typeof note !== "string") return item;
-          var collapsed = note;
-          for (var i = 0; i < PAGE_CHECK_NOTES.length; i += 1) {
-            collapsed = collapseSentence(collapsed, PAGE_CHECK_NOTES[i]);
-          }
-          if (collapsed === note) return item;
-          var out = Object.assign({}, item);
-          out[FIELD.NOTE] = collapsed;
-          return out;
-        }
-        function collapseSentence(note, sentence) {
-          var first = note.indexOf(sentence);
-          if (first === -1) return note;
-          var second = note.indexOf(sentence, first + sentence.length);
-          if (second === -1) return note;
-          var head = note.slice(0, first + sentence.length);
-          var tail = note.slice(first + sentence.length).split(sentence).join("").replace(/^(\s*\n)+/, "").replace(/\n{3,}/g, "\n\n");
-          return tail.trim() ? head + "\n\n" + tail.trim() : head;
-        }
-        function emptyContext() {
-          return { quote: null, prefix: null, suffix: null, heading: null, element: null, subject: null };
-        }
-        function emptySlideContext() {
-          return { index: null, total: null, uncounted: false, id: null, heading: null, text: null };
-        }
-        var SUBJECT_SRC_REF = "lahe:subject.src";
-        function paintQuoteOf(item) {
-          var context = item && item[FIELD.CONTEXT];
-          if (!context || context.subject) return null;
-          return typeof context.quote === "string" ? context.quote : null;
-        }
-        function subjectHtmlOf(subject) {
-          if (!subject || typeof subject.html !== "string") return null;
-          var pointer = ' src="' + SUBJECT_SRC_REF + '"';
-          if (subject.html.indexOf(pointer) === -1 || typeof subject.src !== "string") return subject.html;
-          return subject.html.split(pointer).join(' src="' + normalize.escapeAttrValue(subject.src) + '"');
-        }
-        function newItem(input) {
-          var src = input || {};
-          if (KINDS.indexOf(src.kind) === -1) {
-            throw new Error("newItem: kind must be one of " + KINDS.join(", ") + ", got " + String(src.kind));
-          }
-          var page = src.page || {};
-          var origin = src.page_origin || page.origin;
-          var path = src.page_path || page.path;
-          if (typeof origin !== "string" || !origin) {
-            throw new Error("newItem: page_origin is required; review.json is grouped by origin plus path");
-          }
-          if (typeof path !== "string" || !path) {
-            throw new Error("newItem: page_path is required; review.json is grouped by origin plus path");
-          }
-          var at = src.created_at || nowIso();
-          var item = {};
-          item[FIELD.ID] = src.id || randomId("itm");
-          item[FIELD.REV] = typeof src.rev === "number" ? src.rev : 1;
-          item[FIELD.KIND] = src.kind;
-          item[FIELD.STATE] = src.state || STATE.DRAFT;
-          item[FIELD.NOTE] = typeof src.note === "string" ? src.note : null;
-          item[FIELD.CHANGE] = typeof src.change === "string" ? src.change : null;
-          item[FIELD.BEFORE] = typeof src.before === "string" ? src.before : null;
-          item[FIELD.AFTER] = typeof src.after === "string" ? src.after : null;
-          item[FIELD.BEFORE_HTML] = typeof src.before_html === "string" ? src.before_html : null;
-          item[FIELD.AFTER_HTML] = typeof src.after_html === "string" ? src.after_html : null;
-          item[FIELD.AFTER_HISTORY] = Array.isArray(src.after_history) ? src.after_history.slice() : [];
-          item[FIELD.REGION] = src.region || emptyRegion();
-          item[FIELD.CONTEXT] = src.context || emptyContext();
-          item[FIELD.PAGE_ORIGIN] = origin;
-          item[FIELD.PAGE_PATH] = path;
-          item[FIELD.PAGE_TITLE] = src.page_title || page.title || null;
-          item[FIELD.PAGE_SEQ] = typeof src.page_seq === "number" ? src.page_seq : typeof page.seq === "number" ? page.seq : null;
-          item[FIELD.SOURCE_HINT] = src.source_hint || page.source_hint || null;
-          item[FIELD.REVERTS] = typeof src.reverts === "string" && src.reverts ? src.reverts : null;
-          item[FIELD.REPLY] = src.reply || null;
-          item[FIELD.HANDLED_NOT_ON_PAGE] = src.handled_not_on_page === true;
-          item[FIELD.THREAD] = Array.isArray(src.thread) ? src.thread.slice() : [];
-          item[FIELD.CREATED_AT] = at;
-          item[FIELD.UPDATED_AT] = src.updated_at || at;
-          copyRunFields(src, item);
-          if (src.choice !== void 0) item[FIELD.CHOICE] = copyChoice(src.choice);
-          if (!item[FIELD.AFTER_HISTORY].length && typeof item[FIELD.AFTER] === "string") {
-            item[FIELD.AFTER_HISTORY] = [historyEntry(item[FIELD.REV], item[FIELD.AFTER], item[FIELD.AFTER_HTML], at, item)];
-          }
-          return item;
-        }
-        function isDraft(item) {
-          return item[FIELD.STATE] === STATE.DRAFT;
-        }
-        function isReady(item) {
-          return item[FIELD.STATE] === STATE.READY;
-        }
-        function isUnansweredReady(item) {
-          if (!item || item[FIELD.STATE] !== STATE.READY) return false;
-          if (item[FIELD.HANDLED_NOT_ON_PAGE] === true) return true;
-          return !item[FIELD.REPLY];
-        }
-        var CLOSED_BY_REVIEWER = "reviewer";
-        function isClosedByReviewer(item) {
-          return !!item && item[FIELD.STATE] === STATE.HANDLED && item[FIELD.CLOSED_BY] === CLOSED_BY_REVIEWER;
-        }
-        var REPLY_STAMP_MAX = 64;
-        function hasWords2(value) {
-          return typeof value === "string" && value.trim() !== "";
-        }
-        function needsToSeeReply(reply) {
-          if (!reply) return false;
-          if (reply.status === REPLY_STATUS2.QUESTION) return true;
-          if (reply.status === REPLY_STATUS2.NOT_HANDLED) return true;
-          if (reply.user_needs_to_see_reply !== true) return false;
-          return hasWords2(reply.text) || hasWords2(reply.reason);
-        }
-        function isUnreadReply(item, mark) {
-          var stamp = replyStamp(item);
-          if (!stamp) return false;
-          if (toolRoundOf(item)) return false;
-          if (isClosedByReviewer(item)) return false;
-          if (!needsToSeeReply(item[FIELD.REPLY])) return false;
-          if (item[FIELD.REPLY_SEEN] === stamp) return false;
-          return mark !== stamp;
-        }
-        function unseenReplyIds(items, marks) {
-          var seen = marks && typeof marks === "object" ? marks : {};
-          var out = [];
-          (items || []).forEach(function(item) {
-            var id = item && item[FIELD.ID];
-            var mark = Object.prototype.hasOwnProperty.call(seen, id) ? seen[id] : void 0;
-            if (isUnreadReply(item, mark)) out.push(id);
-          });
-          return out;
-        }
-        function isOutstanding(item) {
-          return item[FIELD.STATE] === STATE.READY || item[FIELD.STATE] === STATE.NOT_HANDLED;
-        }
-        function isReplayable(item) {
-          if (!item || item[FIELD.STATE] !== STATE.READY) return false;
-          return !toolRoundOf(item);
-        }
-        function historyEntry(rev, after, afterHtml, at, runSource) {
-          var entry = {
-            rev,
-            after: typeof after === "string" ? after : null,
-            after_html: typeof afterHtml === "string" ? afterHtml : null,
-            at: at || nowIso()
-          };
-          if (runSource && hasRunFields(runSource)) {
-            RUN_FIELDS.forEach(function(key) {
-              if (runSource[key] !== void 0 && key !== FIELD.REMOVE_BLOCKS) entry[key] = copyRunValue(runSource[key]);
-            });
-          }
-          return entry;
-        }
-        function bumpRev(item, changes) {
-          var next = Object.assign({}, item, changes || {});
-          next[FIELD.REV] = item[FIELD.REV] + 1;
-          next[FIELD.UPDATED_AT] = nowIso();
-          delete next[FIELD.CLOSED_BY];
-          delete next[FIELD.CLOSED_AT];
-          var history = (item[FIELD.AFTER_HISTORY] || []).slice();
-          var newAfter = next[FIELD.AFTER];
-          var newAfterHtml = next[FIELD.AFTER_HTML];
-          var last = history.length ? history[history.length - 1] : null;
-          var afterMoved = typeof newAfter === "string" && (!last || last.after !== newAfter);
-          var htmlMoved = typeof newAfterHtml === "string" && (!last || last.after_html !== newAfterHtml);
-          var tagMoved = !!last && hasRunFields(next) && (last.anchor_tag_after || null) !== (next[FIELD.ANCHOR_TAG_AFTER] || null);
-          if (afterMoved || htmlMoved || tagMoved) {
-            history.push(historyEntry(next[FIELD.REV], newAfter, newAfterHtml, next[FIELD.UPDATED_AT], next));
-          }
-          next[FIELD.AFTER_HISTORY] = isRunRecord(next) ? trimRunHistory(history) : history;
-          return next;
-        }
-        function threadOf(item) {
-          return item && Array.isArray(item[FIELD.THREAD]) ? item[FIELD.THREAD] : [];
-        }
-        function chronologicalThread(item) {
-          return threadOf(item).map(function(round, index) {
-            return { round, index };
-          }).sort(function(a, b) {
-            var ar = a.round || {};
-            var br = b.round || {};
-            var aa = ar.reviewer && ar.reviewer.at || ar.agent && ar.agent.at || null;
-            var ba = br.reviewer && br.reviewer.at || br.agent && br.agent.at || null;
-            var ams = Date.parse(aa || "");
-            var bms = Date.parse(ba || "");
-            var aValid = Number.isFinite(ams);
-            var bValid = Number.isFinite(bms);
-            if (aValid && bValid && ams !== bms) return ams - bms;
-            if (aValid !== bValid) return aValid ? -1 : 1;
-            return a.index - b.index;
-          }).map(function(entry) {
-            return entry.round;
-          });
-        }
-        function copyReply(reply) {
-          if (!reply) return null;
-          var out = {
-            status: reply.status || null,
-            agent: reply.agent || null,
-            reason: reply.reason || null,
-            text: reply.text || null,
-            files: Array.isArray(reply.files) ? reply.files.slice() : [],
-            at: reply.at || null
-          };
-          if (reply.proofread === true) {
-            out.proofread = true;
-            out.suggestions = (Array.isArray(reply.suggestions) ? reply.suggestions : []).map(function(sg) {
-              return { block: sg && sg.block, from: sg && sg.from, to: sg && sg.to };
-            });
-          }
-          if (Array.isArray(reply.previous)) out.previous = reply.previous.map(copyReply);
-          return out;
-        }
-        function retainReplies(item, reply) {
-          var prior = item[FIELD.REPLY];
-          var next = Object.assign({}, reply);
-          if (!prior) return next;
-          if (JSON.stringify(copyReply(Object.assign({}, prior, { previous: void 0 }))) === JSON.stringify(copyReply(reply))) return prior;
-          next.previous = (prior.previous || []).concat([copyReply(Object.assign({}, prior, { previous: void 0 }))]);
-          return next;
-        }
-        function completedRound(item) {
-          if (!item || !item[FIELD.REPLY]) {
-            throw new Error("completedRound: an item needs an agent reply before it can be archived");
-          }
-          var round = {
-            rev: item[FIELD.REV],
-            reviewer: {
-              note: typeof item[FIELD.NOTE] === "string" ? item[FIELD.NOTE] : null,
-              change: typeof item[FIELD.CHANGE] === "string" ? item[FIELD.CHANGE] : null,
-              at: item[FIELD.UPDATED_AT] || item[FIELD.CREATED_AT] || null
-            },
-            agent: copyReply(item[FIELD.REPLY])
-          };
-          var tool = toolRoundOf(item);
-          if (tool) round.tool = tool;
-          return round;
-        }
-        function continueThread(item, nextTurn) {
-          var turn = nextTurn || {};
-          var history = chronologicalThread(item);
-          history.push(completedRound(item));
-          var next = bumpRev(item, {
-            note: typeof turn.note === "string" ? turn.note : null,
-            change: typeof turn.change === "string" ? turn.change : null,
-            thread: history
-          });
-          next[FIELD.STATE] = STATE.READY;
-          next[FIELD.REPLY] = null;
-          return next;
-        }
-        function continueOnto(item, base, nextTurn) {
-          var turn = nextTurn || {};
-          var change = typeof turn.change === "string" ? turn.change : typeof item[FIELD.CHANGE] === "string" ? item[FIELD.CHANGE] : null;
-          if (base === item) return continueThread(item, { note: turn.note, change });
-          var next = Object.assign({}, base);
-          next[FIELD.THREAD] = chronologicalThread(item).concat([completedRound(item)]);
-          next[FIELD.NOTE] = typeof turn.note === "string" ? turn.note : null;
-          if (typeof base[FIELD.CHANGE] !== "string") next[FIELD.CHANGE] = change;
-          next[FIELD.STATE] = STATE.READY;
-          next[FIELD.REPLY] = null;
-          return next;
-        }
-        function followUp(item, text) {
-          var note = typeof text === "string" ? text : "";
-          if (!note.trim()) return item;
-          return continueThread(item, {
-            note,
-            change: typeof item[FIELD.CHANGE] === "string" ? item[FIELD.CHANGE] : null
-          });
-        }
-        function reopenIssue(item) {
-          return continueThread(item, {
-            note: typeof item[FIELD.NOTE] === "string" ? item[FIELD.NOTE] : null,
-            change: typeof item[FIELD.CHANGE] === "string" ? item[FIELD.CHANGE] : null
-          });
-        }
-        function priorAfters(item, field) {
-          var key = field === FIELD.AFTER_HTML ? "after_html" : "after";
-          var current = item[field === FIELD.AFTER_HTML ? FIELD.AFTER_HTML : FIELD.AFTER];
-          var out = [];
-          var history = item[FIELD.AFTER_HISTORY] || [];
-          for (var i = 0; i < history.length; i += 1) {
-            var value = history[i][key];
-            if (typeof value !== "string") continue;
-            if (value === current) continue;
-            if (out.indexOf(value) === -1) out.push(value);
-          }
-          return out;
-        }
-        var WORD_CHAR = /[A-Za-z0-9_\u00C0-\u024F\u0370-\u1FFF\u2C00-\uD7FF'\u2019]/;
-        function isWordChar(ch) {
-          return !!ch && WORD_CHAR.test(ch);
-        }
-        function changedSpan(before, after) {
-          var b = typeof before === "string" ? before : "";
-          var a = typeof after === "string" ? after : "";
-          var start = 0;
-          var maxStart = Math.min(b.length, a.length);
-          while (start < maxStart && b.charAt(start) === a.charAt(start)) start += 1;
-          while (start > 0 && isWordChar(b.charAt(start - 1)) && (isWordChar(b.charAt(start)) || isWordChar(a.charAt(start)))) {
-            start -= 1;
-          }
-          var endB = b.length;
-          var endA = a.length;
-          while (endB > start && endA > start && b.charAt(endB - 1) === a.charAt(endA - 1)) {
-            endB -= 1;
-            endA -= 1;
-          }
-          while (endB < b.length && endA < a.length && isWordChar(b.charAt(endB)) && (isWordChar(b.charAt(endB - 1)) || isWordChar(a.charAt(endA - 1)))) {
-            endB += 1;
-            endA += 1;
-          }
-          return { removed: b.slice(start, endB), added: a.slice(start, endA) };
-        }
-        var PARAGRAPH_BREAK_HEAD = /^\n{2,}/;
-        var PARAGRAPH_BREAK_TAIL = /\n{2,}$/;
-        var QUOTE_LEAD_MAX = 60;
-        function quoteLead(text) {
-          var s = String(text).replace(/\s+/g, " ").trim();
-          if (s.length <= QUOTE_LEAD_MAX) return s;
-          var cut = s.slice(0, QUOTE_LEAD_MAX);
-          var space = cut.lastIndexOf(" ");
-          if (space > QUOTE_LEAD_MAX / 3) cut = cut.slice(0, space);
-          return cut + "...";
-        }
-        function paragraphAddition(before, after) {
-          var b = typeof before === "string" ? before.trim() : "";
-          var a = typeof after === "string" ? after.trim() : "";
-          if (!b || !a || a === b || a.length <= b.length) return null;
-          if (a.slice(0, b.length) === b) {
-            var tail = a.slice(b.length);
-            var head = PARAGRAPH_BREAK_HEAD.exec(tail);
-            if (head) {
-              var below = tail.slice(head[0].length).trim();
-              if (below) return { where: "after", text: below };
-            }
-          }
-          if (a.slice(a.length - b.length) === b) {
-            var lead = a.slice(0, a.length - b.length);
-            var joint = PARAGRAPH_BREAK_TAIL.exec(lead);
-            if (joint) {
-              var above = lead.slice(0, lead.length - joint[0].length).trim();
-              if (above) return { where: "before", text: above };
-            }
-          }
-          return null;
-        }
-        function paragraphChangeText(addition, existing) {
-          return "Added a paragraph " + addition.where + ' "' + quoteLead(existing) + '": "' + addition.text + '".';
-        }
-        var BREAK_ADDED_PARAGRAPH = "Added a paragraph break: this block becomes two paragraphs.";
-        var BREAK_ADDED_LINE = "Added a line break.";
-        var BREAK_REMOVED = "Removed a break, joining the lines into one.";
-        function breakChangeText(span) {
-          var addedBreak = span.added.indexOf("\n") !== -1;
-          var removedBreak = span.removed.indexOf("\n") !== -1;
-          if (!addedBreak && !removedBreak) return "";
-          if (addedBreak) return span.added.indexOf("\n\n") !== -1 ? BREAK_ADDED_PARAGRAPH : BREAK_ADDED_LINE;
-          return BREAK_REMOVED;
-        }
-        var FORMAT_ADDED = { strong: "bold", em: "italic" };
-        var FORMAT_REMOVED = { "not-bold": "bold", "not-italic": "italic" };
-        var RESET_FOR = { strong: normalize.NOT_BOLD_TAG, em: normalize.NOT_ITALIC_TAG };
-        function runKey(run) {
-          return run.tag + "\0" + run.text;
-        }
-        function runCounts(runs) {
-          var counts = {};
-          for (var i = 0; i < runs.length; i += 1) {
-            var key = runKey(runs[i]);
-            counts[key] = (counts[key] || 0) + 1;
-          }
-          return counts;
-        }
-        function takeOne(counts, run) {
-          var key = runKey(run);
-          if (!counts[key]) return false;
-          counts[key] -= 1;
-          return true;
-        }
-        function formattingChangeText(beforeHtml, afterHtml) {
-          if (typeof afterHtml !== "string" || !afterHtml) return "";
-          var before = normalize.emphasisRuns(typeof beforeHtml === "string" ? beforeHtml : "");
-          var after = normalize.emphasisRuns(afterHtml);
-          var beforeLeft = runCounts(before);
-          var afterLeft = runCounts(after);
-          var lines = [];
-          var i;
-          for (i = 0; i < after.length; i += 1) {
-            if (takeOne(beforeLeft, after[i])) continue;
-            if (hasOwn(FORMAT_ADDED, after[i].tag)) {
-              lines.push('Made "' + after[i].text + '" ' + FORMAT_ADDED[after[i].tag] + ".");
-            } else if (hasOwn(FORMAT_REMOVED, after[i].tag)) {
-              lines.push("Removed " + FORMAT_REMOVED[after[i].tag] + ' from "' + after[i].text + '".');
-            }
-          }
-          var resets = runCounts(after);
-          for (i = 0; i < before.length; i += 1) {
-            if (takeOne(afterLeft, before[i])) continue;
-            if (!hasOwn(FORMAT_ADDED, before[i].tag)) continue;
-            if (takeOne(resets, { tag: RESET_FOR[before[i].tag], text: before[i].text })) continue;
-            lines.push("Removed " + FORMAT_ADDED[before[i].tag] + ' from "' + before[i].text + '".');
-          }
-          return lines.join(" ");
-        }
-        function hasOwn(map, key) {
-          return Object.prototype.hasOwnProperty.call(map, key);
-        }
-        function editChangeText(kind, before, after, beforeHtml, afterHtml) {
-          if (kind === KIND.DELETE) return "Deleted this block.";
-          if (kind === KIND.FORMAT_ONLY) return "Changed the emphasis in this block; the words are the same.";
-          var addition = paragraphAddition(before, after);
-          if (addition) {
-            var lines = [paragraphChangeText(addition, before)];
-            var addedEmphasis = formattingChangeText(beforeHtml, afterHtml);
-            if (addedEmphasis) lines.push(addedEmphasis);
-            return lines.join(" ");
-          }
-          var span = changedSpan(before, after);
-          var breakLine = breakChangeText(span);
-          var added = span.added;
-          var removed = span.removed;
-          if (breakLine) {
-            added = added.replace(/\s+/g, " ").trim();
-            removed = removed.replace(/\s+/g, " ").trim();
-          }
-          var words = "";
-          if (added && removed) words = 'Changed "' + removed + '" to "' + added + '".';
-          else if (added) words = 'Added "' + added + '".';
-          else if (removed) words = 'Removed "' + removed + '".';
-          var emphasis = formattingChangeText(beforeHtml, afterHtml);
-          var parts = [];
-          if (breakLine) parts.push(breakLine);
-          if (words) parts.push(words);
-          if (emphasis) parts.push(emphasis);
-          if (parts.length) return parts.join(" ");
-          return "Edited this block.";
-        }
-        var REVERT_EDIT = "Undo: the reviewer took this change back. Remove it from the source, so the passage reads as it did before.";
-        var REVERT_DELETE = "Undo: the reviewer put this block back. Restore it in the source; it should not have been deleted.";
-        var REVERT_FORMAT = "Undo: the reviewer took this formatting change back. Put the markup back the way the source had it.";
-        function revertChangeText(kind) {
-          if (kind === KIND.DELETE) return REVERT_DELETE;
-          if (kind === KIND.FORMAT_ONLY) return REVERT_FORMAT;
-          return REVERT_EDIT;
-        }
-        function revertOf(item, extra) {
-          if (hasRunFields(item)) return runRevertOf(item, extra);
-          var src = extra || {};
-          var isDelete = item[FIELD.KIND] === KIND.DELETE;
-          var before = isDelete ? "" : item[FIELD.AFTER];
-          var beforeHtml = isDelete ? "" : item[FIELD.AFTER_HTML];
-          return newItem({
-            // A reverted delete is an EDIT: it puts words back, and comparing it as a
-            // delete would make it idempotent by absence, which is the opposite of
-            // what it asks for.
-            kind: isDelete ? KIND.EDIT : item[FIELD.KIND],
-            state: STATE.READY,
-            change: revertChangeText(item[FIELD.KIND]),
-            before: typeof before === "string" ? before : "",
-            after: typeof item[FIELD.BEFORE] === "string" ? item[FIELD.BEFORE] : "",
-            before_html: typeof beforeHtml === "string" ? beforeHtml : null,
-            after_html: typeof item[FIELD.BEFORE_HTML] === "string" ? item[FIELD.BEFORE_HTML] : null,
-            reverts: item[FIELD.ID],
-            region: src.region || null,
-            context: src.context || null,
-            page_origin: item[FIELD.PAGE_ORIGIN],
-            page_path: item[FIELD.PAGE_PATH],
-            page_title: item[FIELD.PAGE_TITLE],
-            page_seq: item[FIELD.PAGE_SEQ],
-            source_hint: item[FIELD.SOURCE_HINT],
-            created_at: src.created_at
-          });
-        }
-        function isRevert(item) {
-          return !!item && typeof item[FIELD.REVERTS] === "string" && !!item[FIELD.REVERTS];
-        }
-        function takenBackIds(items) {
-          var out = {};
-          var list = Array.isArray(items) ? items : [];
-          for (var i = 0; i < list.length; i += 1) {
-            if (isRevert(list[i])) out[list[i][FIELD.REVERTS]] = true;
-          }
-          return out;
-        }
-        function comparisonFields(item) {
-          if (item[FIELD.KIND] === KIND.FORMAT_ONLY) {
-            return { before: FIELD.BEFORE_HTML, after: FIELD.AFTER_HTML };
-          }
-          return { before: FIELD.BEFORE, after: FIELD.AFTER };
-        }
-        var PLACEMENT = { AFTER_ANCHOR: "after_anchor", START_OF_CONTAINER: "start_of_container" };
-        var PLACEMENTS = [PLACEMENT.AFTER_ANCHOR, PLACEMENT.START_OF_CONTAINER];
-        var RUN_FIELDS = [FIELD.NEW_BLOCKS, FIELD.ANCHOR_AFTER_HTML, FIELD.ANCHOR_TAG_AFTER, FIELD.PLACEMENT, FIELD.REMOVE_BLOCKS];
-        var NEW_BLOCKS_MAX = 400;
-        var NEW_BLOCKS_MAX_BYTES = 2e5;
-        var RUN_HISTORY_KEEP = 3;
-        var RUN_RECORD_MAX_BYTES = 4194304;
-        var RUN_CODE = {
-          BLOCK_REFUSED: "RUN_BLOCK_REFUSED",
-          OVER_CEILING: "RUN_OVER_CEILING",
-          PLACEMENT_REFUSED: "RUN_PLACEMENT_REFUSED",
-          TAKEBACK_CARRIES_RUN: "RUN_TAKEBACK_CARRIES_RUN",
-          SUGGESTION_NOT_FOUND: "SUGGESTION_NOT_FOUND"
-        };
-        function copyRunValue(value) {
-          if (!Array.isArray(value)) return value;
-          return value.map(function(b) {
-            return b && typeof b === "object" ? Object.assign({}, b) : b;
-          });
-        }
-        function copyRunFields(src, item) {
-          RUN_FIELDS.forEach(function(key) {
-            if (src[key] !== void 0) item[key] = copyRunValue(src[key]);
-          });
-        }
-        function isRunRecord(item) {
-          return !!item && Array.isArray(item[FIELD.NEW_BLOCKS]) && item[FIELD.NEW_BLOCKS].length > 0;
-        }
-        function hasRunFields(item) {
-          if (!item) return false;
-          for (var i = 0; i < RUN_FIELDS.length; i += 1) {
-            var v = item[RUN_FIELDS[i]];
-            if (v !== void 0 && v !== null && !(Array.isArray(v) && !v.length)) return true;
-          }
-          return false;
-        }
-        function utf8Bytes(text) {
-          var s = String(text === null || text === void 0 ? "" : text);
-          if (typeof TextEncoder === "function") return new TextEncoder().encode(s).length;
-          return Buffer.byteLength(s, "utf8");
-        }
-        function recordBytes(item) {
-          return utf8Bytes(JSON.stringify(item));
-        }
-        function blocksBytes(blocks) {
-          var total = 0;
-          (Array.isArray(blocks) ? blocks : []).forEach(function(b) {
-            if (b && typeof b.html === "string") total += utf8Bytes(b.html);
-          });
-          return total;
-        }
-        function anchorTagOf(item) {
-          var ref = item && item[FIELD.REGION] && item[FIELD.REGION].ref;
-          if (ref && ref.fingerprint && typeof ref.fingerprint.tag === "string" && ref.fingerprint.tag) {
-            return ref.fingerprint.tag.toLowerCase();
-          }
-          var ctx = item && item[FIELD.CONTEXT];
-          if (ctx && typeof ctx.element === "string" && ctx.element) return ctx.element.toLowerCase();
-          return null;
-        }
-        var TYPE_NAMES = { p: "paragraph", h1: "heading", h2: "heading", h3: "heading", h4: "heading", h5: "heading", h6: "heading", ul: "list", ol: "list" };
-        function anchorTypeName(item) {
-          var tag = anchorTagOf(item);
-          return tag && hasOwn(TYPE_NAMES, tag) ? TYPE_NAMES[tag] : "block";
-        }
-        function runBlockText(html) {
-          return normalize.blockText(typeof html === "string" ? html : "");
-        }
-        function buildRunAfter(anchorHtml, blocks) {
-          var html = typeof anchorHtml === "string" ? anchorHtml : "";
-          (Array.isArray(blocks) ? blocks : []).forEach(function(b) {
-            html += "<" + b.tag + ">" + b.html + "</" + b.tag + ">";
-          });
-          return { after_html: html, after: normalize.blockText(html) };
-        }
-        function anchorView(item) {
-          if (!item || typeof item[FIELD.ANCHOR_AFTER_HTML] !== "string") return item;
-          var view = Object.assign({}, item);
-          view[FIELD.AFTER_HTML] = item[FIELD.ANCHOR_AFTER_HTML];
-          view[FIELD.AFTER] = normalize.blockText(item[FIELD.ANCHOR_AFTER_HTML]);
-          return view;
-        }
-        function handedOverBlocks(item, items) {
-          var out = {};
-          var list = Array.isArray(items) ? items : [];
-          var blocks = Array.isArray(item && item[FIELD.NEW_BLOCKS]) ? item[FIELD.NEW_BLOCKS] : [];
-          if (!item || !list.length) return out;
-          var keys = blocks.map(function(b) {
-            return b && typeof b.html === "string" ? normalize.blockWords(b.html) : "";
-          });
-          var anchorKey = typeof item[FIELD.ANCHOR_AFTER_HTML] === "string" && item[FIELD.PLACEMENT] !== PLACEMENT.START_OF_CONTAINER ? normalize.blockWords(item[FIELD.ANCHOR_AFTER_HTML]) : "";
-          var mine = item[FIELD.CREATED_AT];
-          list.forEach(function(other) {
-            if (!other || other === item || other[FIELD.ID] === item[FIELD.ID]) return;
-            if (!isHandEdit(other) || isRevert(other)) return;
-            if (typeof mine === "string" && typeof other[FIELD.CREATED_AT] === "string" && other[FIELD.CREATED_AT] < mine) return;
-            var before = typeof other[FIELD.BEFORE_HTML] === "string" ? other[FIELD.BEFORE_HTML] : other[FIELD.BEFORE];
-            var key = typeof before === "string" ? normalize.blockWords(before) : "";
-            if (!key) return;
-            var html = typeof other[FIELD.ANCHOR_AFTER_HTML] === "string" ? other[FIELD.ANCHOR_AFTER_HTML] : other[FIELD.AFTER_HTML];
-            var taken2 = {
-              id: other[FIELD.ID],
-              tag: typeof other[FIELD.ANCHOR_TAG_AFTER] === "string" && other[FIELD.ANCHOR_TAG_AFTER] ? other[FIELD.ANCHOR_TAG_AFTER] : null,
-              html: typeof html === "string" ? html : null
-            };
-            keys.forEach(function(k, index) {
-              if (k && k === key && !out[index]) out[index] = taken2;
-            });
-            if (anchorKey && anchorKey === key && !out.anchor) out.anchor = taken2;
-          });
-          return out;
-        }
-        function wordsKey(html) {
-          return normalize.normalizeText(normalize.textOf(typeof html === "string" ? html : ""));
-        }
-        function emphasisKey(html) {
-          return JSON.stringify(normalize.emphasisRuns(typeof html === "string" ? html : ""));
-        }
-        var RUN_TAKEBACK_LINE = "Remove the blocks in remove_blocks from after this {type}; the reviewer undid them.";
-        var RUN_TAKEBACK_TAG_LINE = "Change this {type} back to {tag}, the tag in anchor_tag_after; the reviewer undid the type change.";
-        var USE_FIXES_CHANGE = "The reviewer took your proofreading fixes, {n} in all. In the source, replace each fix's from words with its to words in the block you already placed, in place, so it matches new_blocks; do not add any block again. The fixes are listed as block, from and to under suggestions in the thread's last agent turn.";
-        function runChangeText(item) {
-          var type = anchorTypeName(item);
-          var container = item[FIELD.PLACEMENT] === PLACEMENT.START_OF_CONTAINER;
-          var blocks = Array.isArray(item[FIELD.NEW_BLOCKS]) ? item[FIELD.NEW_BLOCKS] : [];
-          var lines = [];
-          var tailIndex = -1;
-          var tails = [];
-          blocks.forEach(function(b, i) {
-            if (b.from_anchor === true) {
-              if (tailIndex === -1) tailIndex = i;
-              tails.push(b.html);
-            }
-          });
-          if (!container && typeof item[FIELD.ANCHOR_AFTER_HTML] === "string") {
-            var afterAnchor = [item[FIELD.ANCHOR_AFTER_HTML]].concat(tails).join(" ");
-            var before = item[FIELD.BEFORE_HTML];
-            if (typeof before !== "string") before = item[FIELD.BEFORE] || "";
-            var moved = wordsKey(afterAnchor) !== wordsKey(before) || emphasisKey(afterAnchor) !== emphasisKey(before);
-            if (moved) lines.push("Reworded this " + type + "; its new markup is in anchor_after_html.");
-          }
-          var newTag = item[FIELD.ANCHOR_TAG_AFTER];
-          if (!container && typeof newTag === "string" && newTag) lines.push("Changed this " + type + " to " + newTag + ".");
-          if (tailIndex !== -1) {
-            lines.push(
-              "Split this " + type + " in two after the anchor's new end. The second part is new_blocks[" + tailIndex + "], marked from_anchor."
-            );
-          }
-          var added = blocks.filter(function(b) {
-            return b.from_anchor !== true;
-          });
-          if (added.length) {
-            var where = container ? "at the start of the page" : "after this " + type;
-            var tags = added.map(function(b) {
-              return b.tag;
-            }).join(", ");
-            lines.push(
-              "Added " + added.length + (added.length === 1 ? " block " : " blocks ") + where + ": " + tags + ". " + (added.length === 1 ? "Its words are" : "Their words are") + " in new_blocks."
-            );
-          }
-          return lines.join(" ") || "Edited this " + type + ".";
-        }
-        function blockListRefusal(list) {
-          for (var i = 0; i < list.length; i += 1) {
-            var b = list[i];
-            if (!b || typeof b !== "object") return "block " + i + " is not an object";
-            if (b.from_anchor !== void 0 && typeof b.from_anchor !== "boolean") return "block " + i + " from_anchor is not a boolean";
-            var cleaned = normalize.cleanBlock(b.tag, b.html);
-            if (typeof cleaned.html !== "string") return "block " + i + ": " + cleaned.reason;
-            if (cleaned.html !== b.html || String(b.tag) !== String(b.tag).toLowerCase()) return "block " + i + " is not clean";
-          }
-          return null;
-        }
-        function validateRun(item) {
-          if (!item || typeof item !== "object") return { code: RUN_CODE.BLOCK_REFUSED, reason: "not a record" };
-          if (!hasRunFields(item)) return null;
-          var run = Array.isArray(item[FIELD.NEW_BLOCKS]) ? item[FIELD.NEW_BLOCKS] : [];
-          var remove = Array.isArray(item[FIELD.REMOVE_BLOCKS]) ? item[FIELD.REMOVE_BLOCKS] : [];
-          if (item[FIELD.NEW_BLOCKS] !== void 0 && item[FIELD.NEW_BLOCKS] !== null && !Array.isArray(item[FIELD.NEW_BLOCKS])) {
-            return { code: RUN_CODE.BLOCK_REFUSED, reason: "new_blocks is not a list" };
-          }
-          if (remove.length && run.length) {
-            return { code: RUN_CODE.TAKEBACK_CARRIES_RUN, reason: "a take-back carries new_blocks" };
-          }
-          var placement = item[FIELD.PLACEMENT];
-          if ((run.length || remove.length || placement !== void 0) && PLACEMENTS.indexOf(placement) === -1) {
-            return { code: RUN_CODE.PLACEMENT_REFUSED, reason: "placement is " + JSON.stringify(placement) };
-          }
-          var tagAfter = item[FIELD.ANCHOR_TAG_AFTER];
-          if (tagAfter !== void 0 && tagAfter !== null && normalize.WRITABLE_BLOCK_TAGS.indexOf(tagAfter) === -1) {
-            return { code: RUN_CODE.BLOCK_REFUSED, reason: "anchor_tag_after " + String(tagAfter) + " is not writable" };
-          }
-          var list = run.length ? run : remove;
-          if (list.length > NEW_BLOCKS_MAX) return { code: RUN_CODE.OVER_CEILING, reason: list.length + " blocks" };
-          if (blocksBytes(list) > NEW_BLOCKS_MAX_BYTES) return { code: RUN_CODE.OVER_CEILING, reason: "the run's markup is over the byte ceiling" };
-          if (recordBytes(item) > RUN_RECORD_MAX_BYTES) return { code: RUN_CODE.OVER_CEILING, reason: "the record is over the size ceiling" };
-          var refusal2 = blockListRefusal(list);
-          if (refusal2) return { code: RUN_CODE.BLOCK_REFUSED, reason: refusal2 };
-          var anchorSet = item[FIELD.ANCHOR_AFTER_HTML] !== void 0 && item[FIELD.ANCHOR_AFTER_HTML] !== null;
-          var markup = run.length || anchorSet ? sittingRefusal(item, run) : null;
-          if (!markup && remove.length) markup = takeBackRefusal(item, remove);
-          if (markup) return { code: RUN_CODE.BLOCK_REFUSED, reason: markup };
-          return null;
-        }
-        function cleanMarkupRefusal(name, html) {
-          if (typeof html !== "string") return name + " is not a string";
-          if (utf8Bytes(html) > NEW_BLOCKS_MAX_BYTES) return name + " is over the byte ceiling";
-          if (normalize.cleanMarkup(html) !== html) return name + " is not clean";
-          return null;
-        }
-        function sittingRefusal(item, run) {
-          var anchorHtml = item[FIELD.ANCHOR_AFTER_HTML];
-          var anchorProblem = cleanMarkupRefusal("anchor_after_html", anchorHtml);
-          if (anchorProblem) return anchorProblem;
-          var built = buildRunAfter(anchorHtml, run);
-          if (item[FIELD.AFTER_HTML] !== built.after_html) return "after_html is not anchor_after_html followed by new_blocks";
-          if (item[FIELD.AFTER] !== built.after) return "after is not the words of after_html";
-          return null;
-        }
-        function takeBackRefusal(item, remove) {
-          var before = item[FIELD.BEFORE_HTML];
-          if (typeof before !== "string") return "a take-back has no before_html";
-          var tail = buildRunAfter("", remove).after_html;
-          if (before.length < tail.length || before.slice(before.length - tail.length) !== tail) {
-            return "before_html does not end with the blocks in remove_blocks";
-          }
-          return cleanMarkupRefusal("the take-back's anchor markup", before.slice(0, before.length - tail.length));
-        }
-        function trimRunHistory(history) {
-          var cut = history.length - RUN_HISTORY_KEEP;
-          return history.map(function(entry, i) {
-            if (i >= cut || !entry || typeof entry !== "object") return entry;
-            var out = Object.assign({}, entry);
-            delete out[FIELD.NEW_BLOCKS];
-            out.after_html = null;
-            return out;
-          });
-        }
-        function runRevertOf(item, extra) {
-          var src = extra || {};
-          var type = anchorTypeName(item);
-          var lines = [revertChangeText(item[FIELD.KIND])];
-          if (isRunRecord(item)) lines.push(RUN_TAKEBACK_LINE.replace("{type}", type));
-          var newTag = item[FIELD.ANCHOR_TAG_AFTER];
-          var oldTag = typeof newTag === "string" && newTag ? anchorTagOf(item) : null;
-          if (oldTag && oldTag !== newTag && normalize.WRITABLE_BLOCK_TAGS.indexOf(oldTag) !== -1) {
-            var newType = hasOwn(TYPE_NAMES, newTag) ? TYPE_NAMES[newTag] : "block";
-            lines.push(RUN_TAKEBACK_TAG_LINE.replace("{type}", newType).replace("{tag}", oldTag));
-          } else {
-            oldTag = null;
-          }
-          var back = newItem({
-            kind: item[FIELD.KIND] === KIND.FORMAT_ONLY ? KIND.FORMAT_ONLY : KIND.EDIT,
-            state: STATE.READY,
-            change: lines.join(" "),
-            before: typeof item[FIELD.AFTER] === "string" ? item[FIELD.AFTER] : "",
-            after: typeof item[FIELD.BEFORE] === "string" ? item[FIELD.BEFORE] : "",
-            before_html: typeof item[FIELD.AFTER_HTML] === "string" ? item[FIELD.AFTER_HTML] : null,
-            after_html: typeof item[FIELD.BEFORE_HTML] === "string" ? item[FIELD.BEFORE_HTML] : null,
-            reverts: item[FIELD.ID],
-            remove_blocks: copyRunValue(item[FIELD.NEW_BLOCKS]),
-            placement: item[FIELD.PLACEMENT] || PLACEMENT.AFTER_ANCHOR,
-            region: src.region || item[FIELD.REGION] || null,
-            context: src.context || item[FIELD.CONTEXT] || null,
-            page_origin: item[FIELD.PAGE_ORIGIN],
-            page_path: item[FIELD.PAGE_PATH],
-            page_title: item[FIELD.PAGE_TITLE],
-            page_seq: item[FIELD.PAGE_SEQ],
-            source_hint: item[FIELD.SOURCE_HINT],
-            created_at: src.created_at
-          });
-          if (oldTag) back[FIELD.ANCHOR_TAG_AFTER] = oldTag;
-          return back;
-        }
-        function markupSegments(html) {
-          return html.split(/(<\/?[a-z-]+>)/).filter(function(part) {
-            return part !== "";
-          });
-        }
-        function decodeBasic(text) {
-          return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-        }
-        function encodeBasic(text) {
-          return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        }
-        function rewordBlock(html, from, to) {
-          var parts = markupSegments(html);
-          var texts = [];
-          var joined = "";
-          parts.forEach(function(part, i) {
-            if (/^<\/?[a-z-]+>$/.test(part)) return;
-            var t = decodeBasic(part);
-            texts.push({ index: i, start: joined.length, text: t });
-            joined += t;
-          });
-          var found = joined.indexOf(from);
-          if (found === -1 || joined.indexOf(from, found + 1) !== -1) return null;
-          var pre = 0;
-          while (pre < from.length && pre < to.length && from.charAt(pre) === to.charAt(pre)) pre += 1;
-          var post = 0;
-          while (post < from.length - pre && post < to.length - pre && from.charAt(from.length - 1 - post) === to.charAt(to.length - 1 - post)) post += 1;
-          var first = found + pre;
-          var end = found + from.length - post;
-          to = to.slice(pre, to.length - post);
-          if (first === end) {
-            for (var k = 0; k < texts.length; k += 1) {
-              var sg = texts[k];
-              if (first >= sg.start && first <= sg.start + sg.text.length) {
-                var at = first - sg.start;
-                parts[sg.index] = encodeBasic(sg.text.slice(0, at) + to + sg.text.slice(at));
-                return parts.join("");
-              }
-            }
-            return null;
-          }
-          var placed = false;
-          texts.forEach(function(seg) {
-            var segEnd = seg.start + seg.text.length;
-            if (segEnd <= first || seg.start >= end) return;
-            var cutStart = Math.max(first, seg.start) - seg.start;
-            var cutEnd = Math.min(end, segEnd) - seg.start;
-            var insert = placed ? "" : to;
-            placed = true;
-            parts[seg.index] = encodeBasic(seg.text.slice(0, cutStart) + insert + seg.text.slice(cutEnd));
-          });
-          return parts.join("");
-        }
-        function applySuggestions(item, suggestions) {
-          var notFound = function(reason) {
-            return { code: RUN_CODE.SUGGESTION_NOT_FOUND, reason };
-          };
-          if (!isRunRecord(item)) return notFound("not a run record");
-          var blocks = copyRunValue(item[FIELD.NEW_BLOCKS]);
-          var list = Array.isArray(suggestions) ? suggestions : [];
-          for (var i = 0; i < list.length; i += 1) {
-            var s = list[i] || {};
-            var b = blocks[s.block];
-            if (!b || typeof s.from !== "string" || !s.from || typeof s.to !== "string") return notFound("suggestion " + i + " does not name a block and a from");
-            if (b.from_anchor === true) return notFound("suggestion " + i + ": block " + s.block + " is marked from_anchor, the page's own words");
-            var next = rewordBlock(b.html, s.from, s.to);
-            if (next === null) return notFound("suggestion " + i + ": from is not in block " + s.block + " exactly once");
-            var cleaned = normalize.cleanBlock(b.tag, next);
-            if (typeof cleaned.html !== "string") return notFound("suggestion " + i + " leaves block " + s.block + " empty or unsafe");
-            b.html = cleaned.html;
-          }
-          var built = buildRunAfter(item[FIELD.ANCHOR_AFTER_HTML], blocks);
-          var changes = {};
-          changes[FIELD.CHANGE] = USE_FIXES_CHANGE.replace("{n}", String(list.length));
-          changes[FIELD.NEW_BLOCKS] = blocks;
-          changes[FIELD.AFTER_HTML] = built.after_html;
-          changes[FIELD.AFTER] = built.after;
-          return bumpRev(item, changes);
-        }
-        var CHOICE_CODE = { REFUSED: "CHOICE_REFUSED" };
-        var CHOICE_MARKUP = {
-          GROUP_CLASS: "choice",
-          NAME_ATTR: "data-choice",
-          QUESTION_CLASS: "choice-q",
-          CHOSEN_ATTR: "data-chosen",
-          RECOMMENDED_ATTR: "data-recommended",
-          PRESSED_ATTR: "data-lahe-pressed",
-          STATE_ATTR: "data-lahe-choice-state",
-          INERT_ATTR: "data-lahe-inert"
-        };
-        var CHOICE_STATE = {
-          KEPT: "kept",
-          OPEN: "open",
-          QUESTION: "question",
-          NOT_HANDLED: "not_handled",
-          DONE: "done"
-        };
-        function choiceStateOf(item, kept) {
-          var state = item && item[FIELD.STATE];
-          if (state === STATE.HANDLED) return CHOICE_STATE.DONE;
-          if (state === STATE.NOT_HANDLED) return CHOICE_STATE.NOT_HANDLED;
-          if (kept || state === STATE.DRAFT) return CHOICE_STATE.KEPT;
-          var reply = item && item[FIELD.REPLY];
-          if (reply && reply.status === REPLY_STATUS2.QUESTION) return CHOICE_STATE.QUESTION;
-          return CHOICE_STATE.OPEN;
-        }
-        function latestChoiceByGroup(items) {
-          var out = /* @__PURE__ */ Object.create(null);
-          (items || []).forEach(function(item) {
-            if (!isChoice(item)) return;
-            var press = item[FIELD.CHOICE];
-            var group = press && press.group;
-            if (!isChoiceToken(group)) return;
-            var held = out[group];
-            if (!held || String(item[FIELD.CREATED_AT] || "") >= String(held[FIELD.CREATED_AT] || "")) out[group] = item;
-          });
-          return out;
-        }
-        var CHOICE_KEYS = ["group", "answer"];
-        function copyChoice(value) {
-          return value && typeof value === "object" && !Array.isArray(value) ? Object.assign({}, value) : value;
-        }
-        function isChoice(item) {
-          return !!item && item[FIELD.KIND] === KIND.CHOICE;
-        }
-        function isChoiceToken(value) {
-          return typeof value === "string" && CHOICE_TOKEN.test(value);
-        }
-        function choiceRef(group) {
-          return { kind: KIND.CHOICE, group };
-        }
-        function choiceRefusal2(reason) {
-          return { code: CHOICE_CODE.REFUSED, reason };
-        }
-        function validateChoice(item) {
-          if (!item || typeof item !== "object") return choiceRefusal2("not a record");
-          var value = item[FIELD.CHOICE];
-          var present = value !== void 0 && value !== null;
-          if (!isChoice(item)) {
-            return present ? choiceRefusal2("choice is set only on a choice record, and this is a " + String(item[FIELD.KIND])) : null;
-          }
-          if (!present || typeof value !== "object" || Array.isArray(value)) {
-            return choiceRefusal2("a choice record must carry choice as {group, answer}");
-          }
-          var extra = Object.keys(value).filter(function(key) {
-            return CHOICE_KEYS.indexOf(key) === -1;
-          });
-          if (extra.length) return choiceRefusal2("choice carries a key other than group and answer: " + extra.join(", "));
-          if (!isChoiceToken(value.group)) return choiceRefusal2("choice.group is missing or off the grammar");
-          if (!isChoiceToken(value.answer)) return choiceRefusal2("choice.answer is missing or off the grammar");
-          var carried = [FIELD.BEFORE, FIELD.AFTER, FIELD.BEFORE_HTML, FIELD.AFTER_HTML].filter(function(key) {
-            return item[key] !== void 0 && item[key] !== null;
-          });
-          if (Array.isArray(item[FIELD.AFTER_HISTORY]) && item[FIELD.AFTER_HISTORY].length) carried.push(FIELD.AFTER_HISTORY);
-          if (hasRunFields(item)) carried.push("the free-writing fields");
-          if (carried.length) return choiceRefusal2("a choice record carries " + carried.join(", "));
-          var region = item[FIELD.REGION];
-          var ref = region && region.ref;
-          if (ref && typeof ref.stamp === "string" && ref.stamp) return choiceRefusal2("a choice record carries a stamp");
-          return null;
-        }
-        function validateItem(item) {
-          var problems = [];
-          if (!item || typeof item !== "object") {
-            throw new TypeError("validateItem expects an object, got " + typeof item);
-          }
-          if (typeof item[FIELD.ID] !== "string" || !item[FIELD.ID]) problems.push("id must be a non-empty string");
-          if (typeof item[FIELD.REV] !== "number" || item[FIELD.REV] < 1) problems.push("rev must be a number >= 1");
-          if (KINDS.indexOf(item[FIELD.KIND]) === -1) problems.push("kind must be one of " + KINDS.join(", "));
-          if (STATES.indexOf(item[FIELD.STATE]) === -1) problems.push("state must be one of " + STATES.join(", "));
-          if (typeof item[FIELD.PAGE_ORIGIN] !== "string" || !item[FIELD.PAGE_ORIGIN]) {
-            problems.push("page_origin must be a non-empty string");
-          }
-          if (typeof item[FIELD.PAGE_PATH] !== "string" || !item[FIELD.PAGE_PATH]) {
-            problems.push("page_path must be a non-empty string");
-          }
-          if (!Array.isArray(item[FIELD.AFTER_HISTORY])) {
-            problems.push("after_history must be an array; replay's branch three reads it");
-          }
-          if (item[FIELD.THREAD] !== void 0 && !Array.isArray(item[FIELD.THREAD])) {
-            problems.push("thread must be an array of completed exchanges");
-          }
-          threadOf(item).forEach(function(round, index) {
-            if (!round || typeof round !== "object") {
-              problems.push("thread[" + index + "] must be an object");
-              return;
-            }
-            if (typeof round.rev !== "number" || round.rev < 1) problems.push("thread[" + index + "].rev must be >= 1");
-            if (!round.reviewer || typeof round.reviewer !== "object") problems.push("thread[" + index + "].reviewer is required");
-            if (!round.agent || typeof round.agent !== "object") problems.push("thread[" + index + "].agent is required");
-            if (round.agent && REPLY_STATUSES2.indexOf(round.agent.status) === -1) {
-              problems.push("thread[" + index + "].agent.status must be one of " + REPLY_STATUSES2.join(", "));
-            }
-          });
-          if (item[FIELD.STATE] !== STATE.DRAFT) {
-            if ((item[FIELD.KIND] === KIND.COMMENT || item[FIELD.KIND] === KIND.NOTE) && !item[FIELD.NOTE]) {
-              problems.push("a ready " + item[FIELD.KIND] + " must carry the reviewer's note");
-            }
-            if (item[FIELD.KIND] === KIND.EDIT && typeof item[FIELD.AFTER] !== "string") {
-              problems.push("a ready edit must carry after text");
-            }
-          }
-          if (item[FIELD.REPLY] && REPLY_STATUSES2.indexOf(item[FIELD.REPLY].status) === -1) {
-            problems.push("reply.status must be one of " + REPLY_STATUSES2.join(", "));
-          }
-          var choiceProblem = validateChoice(item);
-          if (choiceProblem) problems.push(choiceProblem.reason);
-          if (problems.length) {
-            throw new Error("invalid item " + String(item[FIELD.ID]) + ": " + problems.join("; "));
-          }
-          return item;
-        }
-        function comparisonMode(item) {
-          return normalize.modeFor(item[FIELD.KIND]);
-        }
-        function normalizedBefore(item) {
-          return typeof item[FIELD.BEFORE] === "string" ? normalize.normalizeText(item[FIELD.BEFORE]) : null;
-        }
-        function normalizedAfter(item) {
-          return typeof item[FIELD.AFTER] === "string" ? normalize.normalizeText(item[FIELD.AFTER]) : null;
-        }
-        return {
-          FIELD,
-          KIND,
-          CHOICE_TOKEN,
-          CHOICE_TOKEN_RULE,
-          KINDS,
-          isHandEdit,
-          STATE,
-          STATES,
-          REPLY_STATUS: REPLY_STATUS2,
-          REPLY_STATUSES: REPLY_STATUSES2,
-          CLASS_INSTRUCTION,
-          CLASS_DATA,
-          INTENT_FIELDS,
-          FIELD_CLASS,
-          fieldClass,
-          FILE_ORIGIN,
-          randomId,
-          nowIso,
-          emptyRegion,
-          emptyContext,
-          emptySlideContext,
-          SUBJECT_SRC_REF,
-          paintQuoteOf,
-          subjectHtmlOf,
-          emptyPage,
-          pageFrom,
-          pageKey,
-          pageKeyFor,
-          identityOrigin,
-          pageIdentityKey,
-          pageIdentityKeyFor,
-          STAMP_SOURCE_EXTENSIONS,
-          sourceCanCarryStamp,
-          pageCanCarryStamp,
-          itemCanCarryStamp,
-          samePage,
-          basenameOf,
-          shortPath,
-          newItem,
-          bumpRev,
-          retainReplies,
-          threadOf,
-          chronologicalThread,
-          completedRound,
-          continueThread,
-          continueOnto,
-          followUp,
-          reopenIssue,
-          historyEntry,
-          priorAfters,
-          ACCEPTED_PAGE_TEXTS_MAX,
-          acceptedPageTexts,
-          acceptPageText,
-          LEGACY_PAGE_CHECK_NOTE,
-          PAGE_CHECK_STAMP_NOTE,
-          PLACEMENT,
-          PLACEMENTS,
-          RUN_FIELDS,
-          NEW_BLOCKS_MAX,
-          NEW_BLOCKS_MAX_BYTES,
-          RUN_HISTORY_KEEP,
-          RUN_RECORD_MAX_BYTES,
-          RUN_CODE,
-          RUN_TAKEBACK_LINE,
-          RUN_TAKEBACK_TAG_LINE,
-          USE_FIXES_CHANGE,
-          isRunRecord,
-          hasRunFields,
-          utf8Bytes,
-          recordBytes,
-          blocksBytes,
-          anchorTagOf,
-          anchorTypeName,
-          buildRunAfter,
-          anchorView,
-          handedOverBlocks,
-          runChangeText,
-          validateRun,
-          trimRunHistory,
-          applySuggestions,
-          blockText: runBlockText,
-          TOOL_ROUND,
-          TOOL_ROUNDS,
-          toolRoundOf,
-          isToolRound,
-          displayState,
-          reviewerNote,
-          PAGE_CHECK_NOTES,
-          pageCheckReopen,
-          stampPageCheckReopen,
-          answeredPageCheckReopen,
-          replyStamp,
-          appendNoteOnce,
-          pageCheckReopenOf,
-          collapsePageCheckNote,
-          changedSpan,
-          paragraphAddition,
-          formattingChangeText,
-          editChangeText,
-          REVERT_EDIT,
-          REVERT_DELETE,
-          REVERT_FORMAT,
-          revertChangeText,
-          revertOf,
-          isRevert,
-          takenBackIds,
-          BREAK_ADDED_PARAGRAPH,
-          BREAK_ADDED_LINE,
-          BREAK_REMOVED,
-          comparisonFields,
-          validateItem,
-          CHOICE_CODE,
-          CHOICE_MARKUP,
-          CHOICE_STATE,
-          choiceStateOf,
-          latestChoiceByGroup,
-          isChoice,
-          isChoiceToken,
-          choiceRef,
-          validateChoice,
-          isDraft,
-          isReady,
-          isUnansweredReady,
-          isOutstanding,
-          CLOSED_BY_REVIEWER,
-          isClosedByReviewer,
-          REPLY_STAMP_MAX,
-          hasWords: hasWords2,
-          needsToSeeReply,
-          isUnreadReply,
-          unseenReplyIds,
-          isReplayable,
-          comparisonMode,
-          normalizedBefore,
-          normalizedAfter
-        };
-      });
-    }
-  });
-
   // src/shared/lifecycle.js
   var require_lifecycle = __commonJS({
     "src/shared/lifecycle.js"(exports, module) {
@@ -1669,74 +68,74 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(record) {
         "use strict";
-        var STATE = record.STATE;
-        var FIELD = record.FIELD;
+        var STATE2 = record.STATE;
+        var FIELD2 = record.FIELD;
         var ACTOR = { REVIEWER: "reviewer", AGENT: "agent", HELPER: "helper" };
         var ACTORS = [ACTOR.REVIEWER, ACTOR.AGENT, ACTOR.HELPER];
         var TRANSITIONS = [
           {
             from: null,
-            to: STATE.DRAFT,
+            to: STATE2.DRAFT,
             actor: ACTOR.REVIEWER,
             why: "the reviewer starts typing a comment, a note, or an edit"
           },
           {
-            from: STATE.DRAFT,
-            to: STATE.DRAFT,
+            from: STATE2.DRAFT,
+            to: STATE2.DRAFT,
             actor: ACTOR.REVIEWER,
             why: "the reviewer keeps typing. Every keystroke is durable; rev does not move for a draft"
           },
           {
-            from: STATE.DRAFT,
-            to: STATE.READY,
+            from: STATE2.DRAFT,
+            to: STATE2.READY,
             actor: ACTOR.REVIEWER,
             why: "sending a comment (Enter, or Cmd-Enter by setting), or an edit committing. R7: the reviewer decides when it is ready"
           },
           {
-            from: STATE.READY,
-            to: STATE.READY,
+            from: STATE2.READY,
+            to: STATE2.READY,
             actor: ACTOR.REVIEWER,
             why: "the reviewer rewords. Bumps rev, so replies naming the old rev are refused (R21)"
           },
           {
-            from: STATE.READY,
-            to: STATE.DRAFT,
+            from: STATE2.READY,
+            to: STATE2.DRAFT,
             actor: ACTOR.REVIEWER,
             why: "the reviewer starts rewording it: the first changing keystroke takes it off the agent's desk until commit"
           },
           {
-            from: STATE.NOT_HANDLED,
-            to: STATE.DRAFT,
+            from: STATE2.NOT_HANDLED,
+            to: STATE2.DRAFT,
             actor: ACTOR.REVIEWER,
             why: "the reviewer starts rewording an edit the agent said no to, the same way as a ready one"
           },
           {
-            from: STATE.DRAFT,
-            to: STATE.NOT_HANDLED,
+            from: STATE2.DRAFT,
+            to: STATE2.NOT_HANDLED,
             actor: ACTOR.REVIEWER,
             why: "the reviewer types a withdrawn not_handled edit back to its wording: the agent's answer still stands"
           },
           {
-            from: STATE.READY,
-            to: STATE.HANDLED,
+            from: STATE2.READY,
+            to: STATE2.HANDLED,
             actor: ACTOR.AGENT,
             why: "a reply naming the item's CURRENT rev says it made the change"
           },
           {
-            from: STATE.READY,
-            to: STATE.NOT_HANDLED,
+            from: STATE2.READY,
+            to: STATE2.NOT_HANDLED,
             actor: ACTOR.AGENT,
             why: "a reply with a reason, which lands on the item's own card (R34)"
           },
           {
-            from: STATE.NOT_HANDLED,
-            to: STATE.READY,
+            from: STATE2.NOT_HANDLED,
+            to: STATE2.READY,
             actor: ACTOR.REVIEWER,
             why: "the reviewer answers or rewords it and puts it back in front of the agent"
           },
           {
-            from: STATE.HANDLED,
-            to: STATE.READY,
+            from: STATE2.HANDLED,
+            to: STATE2.READY,
             actor: ACTOR.REVIEWER,
             why: "REOPENED. R38: handled items are kept, and the reviewer reopens one whose fix did not land"
           },
@@ -1746,21 +145,21 @@
           // did it (record.FIELD.CLOSED_BY), so nothing reads it as an agent's
           // answer, and no agent reply moves it afterwards (see applyReply).
           {
-            from: STATE.READY,
-            to: STATE.HANDLED,
+            from: STATE2.READY,
+            to: STATE2.HANDLED,
             actor: ACTOR.REVIEWER,
             why: "MARK AS DONE: the reviewer closes an outstanding card themselves, at its current rev"
           },
           {
-            from: STATE.NOT_HANDLED,
-            to: STATE.HANDLED,
+            from: STATE2.NOT_HANDLED,
+            to: STATE2.HANDLED,
             actor: ACTOR.REVIEWER,
             why: "MARK AS DONE: the reviewer closes a card the agent said no to, at its current rev"
           }
         ];
-        var DELETABLE_FROM = [STATE.DRAFT, STATE.READY, STATE.NOT_HANDLED];
-        var DONE_STATES = [STATE.HANDLED];
-        var ACTIONABLE_STATES = [STATE.READY];
+        var DELETABLE_FROM = [STATE2.DRAFT, STATE2.READY, STATE2.NOT_HANDLED];
+        var DONE_STATES = [STATE2.HANDLED];
+        var ACTIONABLE_STATES = [STATE2.READY];
         function findTransition(from, to, actor) {
           for (var i = 0; i < TRANSITIONS.length; i += 1) {
             var t = TRANSITIONS[i];
@@ -1784,21 +183,21 @@
         }
         function canClose(item) {
           if (!item) return false;
-          return canTransition(item[FIELD.STATE], STATE.HANDLED, ACTOR.REVIEWER);
+          return canTransition(item[FIELD2.STATE], STATE2.HANDLED, ACTOR.REVIEWER);
         }
         function closeItem(item, at) {
-          var to = assertTransition(item && item[FIELD.STATE], STATE.HANDLED, ACTOR.REVIEWER);
+          var to = assertTransition(item && item[FIELD2.STATE], STATE2.HANDLED, ACTOR.REVIEWER);
           var next = Object.assign({}, item);
-          next[FIELD.STATE] = to;
-          next[FIELD.CLOSED_BY] = record.CLOSED_BY_REVIEWER;
-          next[FIELD.CLOSED_AT] = at || (/* @__PURE__ */ new Date()).toISOString();
-          next[FIELD.HANDLED_NOT_ON_PAGE] = false;
+          next[FIELD2.STATE] = to;
+          next[FIELD2.CLOSED_BY] = record.CLOSED_BY_REVIEWER;
+          next[FIELD2.CLOSED_AT] = at || (/* @__PURE__ */ new Date()).toISOString();
+          next[FIELD2.HANDLED_NOT_ON_PAGE] = false;
           return next;
         }
         function agentReplied(item) {
           if (!item) return false;
-          if (item[FIELD.REPLY]) return true;
-          var thread = Array.isArray(item[FIELD.THREAD]) ? item[FIELD.THREAD] : [];
+          if (item[FIELD2.REPLY]) return true;
+          var thread = Array.isArray(item[FIELD2.THREAD]) ? item[FIELD2.THREAD] : [];
           for (var i = 0; i < thread.length; i += 1) {
             if (thread[i] && thread[i].agent) return true;
           }
@@ -1806,55 +205,55 @@
         }
         function undoTakesBack(item) {
           if (!item) return false;
-          var state = item[FIELD.STATE];
-          if (state === STATE.HANDLED) return true;
-          if (state === STATE.NOT_HANDLED) return false;
+          var state = item[FIELD2.STATE];
+          if (state === STATE2.HANDLED) return true;
+          if (state === STATE2.NOT_HANDLED) return false;
           return agentReplied(item);
         }
         function replyApplies(item, replyRev) {
           if (typeof replyRev !== "number") {
             throw new TypeError("replyApplies: replyRev must be a number");
           }
-          return item[FIELD.REV] === replyRev;
+          return item[FIELD2.REV] === replyRev;
         }
         function applyReply(item, reply) {
           var r = reply || {};
           if (record.REPLY_STATUSES.indexOf(r.status) === -1) {
-            return { accepted: false, state: item[FIELD.STATE], refusal: "unknown reply status " + String(r.status) };
+            return { accepted: false, state: item[FIELD2.STATE], refusal: "unknown reply status " + String(r.status) };
           }
           if (record.isClosedByReviewer(item)) {
             return {
               accepted: false,
-              state: item[FIELD.STATE],
+              state: item[FIELD2.STATE],
               refusal: "the reviewer marked this item done; it takes no reply"
             };
           }
           if (!replyApplies(item, r.rev)) {
             return {
               accepted: false,
-              state: item[FIELD.STATE],
-              refusal: "reply names rev " + String(r.rev) + " but the item is at rev " + String(item[FIELD.REV]) + "; the reviewer reworded it, so it stays outstanding"
+              state: item[FIELD2.STATE],
+              refusal: "reply names rev " + String(r.rev) + " but the item is at rev " + String(item[FIELD2.REV]) + "; the reviewer reworded it, so it stays outstanding"
             };
           }
           if (record.isDraft(item)) {
             return {
               accepted: false,
-              state: item[FIELD.STATE],
+              state: item[FIELD2.STATE],
               refusal: "the item is a draft (the reviewer is still writing or rewording it); only a ready item is actionable"
             };
           }
           if (r.status === record.REPLY_STATUS.QUESTION) {
-            return { accepted: true, state: item[FIELD.STATE], refusal: null };
+            return { accepted: true, state: item[FIELD2.STATE], refusal: null };
           }
           if (r.status === record.REPLY_STATUS.HANDLED && r.page_shows_change === false) {
-            return { accepted: true, state: item[FIELD.STATE], refusal: null, not_on_page: true };
+            return { accepted: true, state: item[FIELD2.STATE], refusal: null, not_on_page: true };
           }
-          var to = r.status === record.REPLY_STATUS.HANDLED ? STATE.HANDLED : STATE.NOT_HANDLED;
-          if (!canTransition(item[FIELD.STATE], to, ACTOR.AGENT)) {
+          var to = r.status === record.REPLY_STATUS.HANDLED ? STATE2.HANDLED : STATE2.NOT_HANDLED;
+          if (!canTransition(item[FIELD2.STATE], to, ACTOR.AGENT)) {
             return {
               accepted: false,
-              state: item[FIELD.STATE],
-              refusal: "an agent may not move an item from " + String(item[FIELD.STATE]) + " to " + to + "; only a ready item is actionable"
+              state: item[FIELD2.STATE],
+              refusal: "an agent may not move an item from " + String(item[FIELD2.STATE]) + " to " + to + "; only a ready item is actionable"
             };
           }
           return { accepted: true, state: to, refusal: null };
@@ -1863,7 +262,7 @@
           var counts = {};
           for (var s = 0; s < record.STATES.length; s += 1) counts[record.STATES[s]] = 0;
           for (var i = 0; i < items.length; i += 1) {
-            var st = items[i][FIELD.STATE];
+            var st = items[i][FIELD2.STATE];
             if (Object.prototype.hasOwnProperty.call(counts, st)) counts[st] += 1;
           }
           return counts;
@@ -1913,36 +312,36 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(record) {
         "use strict";
-        var FIELD = record.FIELD;
+        var FIELD2 = record.FIELD;
         var CONTENT_FIELDS = [
-          FIELD.KIND,
-          FIELD.NOTE,
-          FIELD.CHANGE,
-          FIELD.BEFORE,
-          FIELD.AFTER,
-          FIELD.BEFORE_HTML,
-          FIELD.AFTER_HTML,
-          FIELD.AFTER_HISTORY,
-          FIELD.REGION,
-          FIELD.CONTEXT,
-          FIELD.PAGE_ORIGIN,
-          FIELD.PAGE_PATH,
-          FIELD.PAGE_TITLE,
-          FIELD.PAGE_SEQ,
-          FIELD.SOURCE_HINT,
-          FIELD.THREAD,
-          FIELD.UPDATED_AT,
+          FIELD2.KIND,
+          FIELD2.NOTE,
+          FIELD2.CHANGE,
+          FIELD2.BEFORE,
+          FIELD2.AFTER,
+          FIELD2.BEFORE_HTML,
+          FIELD2.AFTER_HTML,
+          FIELD2.AFTER_HISTORY,
+          FIELD2.REGION,
+          FIELD2.CONTEXT,
+          FIELD2.PAGE_ORIGIN,
+          FIELD2.PAGE_PATH,
+          FIELD2.PAGE_TITLE,
+          FIELD2.PAGE_SEQ,
+          FIELD2.SOURCE_HINT,
+          FIELD2.THREAD,
+          FIELD2.UPDATED_AT,
           // Free writing: the run is the reviewer's typing like `after` is.
-          FIELD.NEW_BLOCKS,
-          FIELD.ANCHOR_AFTER_HTML,
-          FIELD.ANCHOR_TAG_AFTER,
-          FIELD.PLACEMENT,
+          FIELD2.NEW_BLOCKS,
+          FIELD2.ANCHOR_AFTER_HTML,
+          FIELD2.ANCHOR_TAG_AFTER,
+          FIELD2.PLACEMENT,
           // Choice buttons: the press is the reviewer's act like a note is, so an
           // unacknowledged re-press in the browser wins (an offline rev 2 over a
           // handled rev 1 in the store).
-          FIELD.CHOICE
+          FIELD2.CHOICE
         ];
-        var OPTIONAL_CONTENT_FIELDS = [FIELD.NEW_BLOCKS, FIELD.ANCHOR_AFTER_HTML, FIELD.ANCHOR_TAG_AFTER, FIELD.PLACEMENT, FIELD.CHOICE];
+        var OPTIONAL_CONTENT_FIELDS = [FIELD2.NEW_BLOCKS, FIELD2.ANCHOR_AFTER_HTML, FIELD2.ANCHOR_TAG_AFTER, FIELD2.PLACEMENT, FIELD2.CHOICE];
         var REASON = {
           ONLY_BROWSER: "only_browser",
           ONLY_STORE: "only_store",
@@ -1976,13 +375,13 @@
           if (!browserItem) {
             return { item: storeItem, reason: REASON.ONLY_STORE };
           }
-          if (browserItem[FIELD.ID] !== storeItem[FIELD.ID]) {
+          if (browserItem[FIELD2.ID] !== storeItem[FIELD2.ID]) {
             throw new Error(
-              "mergeItem: two different items (" + browserItem[FIELD.ID] + " and " + storeItem[FIELD.ID] + ")"
+              "mergeItem: two different items (" + browserItem[FIELD2.ID] + " and " + storeItem[FIELD2.ID] + ")"
             );
           }
-          var bRev = browserItem[FIELD.REV];
-          var sRev = storeItem[FIELD.REV];
+          var bRev = browserItem[FIELD2.REV];
+          var sRev = storeItem[FIELD2.REV];
           if (bRev > sRev) {
             return { item: browserItem, reason: REASON.BROWSER_NEWER_REV };
           }
@@ -1991,10 +390,10 @@
           }
           var merged = Object.assign({}, storeItem);
           if (record.isClosedByReviewer(browserItem) && !record.isClosedByReviewer(storeItem)) {
-            merged[FIELD.STATE] = browserItem[FIELD.STATE];
-            merged[FIELD.CLOSED_BY] = browserItem[FIELD.CLOSED_BY];
-            merged[FIELD.CLOSED_AT] = browserItem[FIELD.CLOSED_AT];
-            merged[FIELD.HANDLED_NOT_ON_PAGE] = false;
+            merged[FIELD2.STATE] = browserItem[FIELD2.STATE];
+            merged[FIELD2.CLOSED_BY] = browserItem[FIELD2.CLOSED_BY];
+            merged[FIELD2.CLOSED_AT] = browserItem[FIELD2.CLOSED_AT];
+            merged[FIELD2.HANDLED_NOT_ON_PAGE] = false;
           }
           if (!isAcknowledged(browserItem)) {
             merged = copyContent(browserItem, merged);
@@ -2008,12 +407,12 @@
           var i;
           for (i = 0; i < (browserItems || []).length; i += 1) {
             var b = browserItems[i];
-            byId[b[FIELD.ID]] = { browser: b, store: null };
-            order.push(b[FIELD.ID]);
+            byId[b[FIELD2.ID]] = { browser: b, store: null };
+            order.push(b[FIELD2.ID]);
           }
           for (i = 0; i < (storeItems || []).length; i += 1) {
             var s = storeItems[i];
-            var id = s[FIELD.ID];
+            var id = s[FIELD2.ID];
             if (!byId[id]) {
               byId[id] = { browser: null, store: s };
               order.push(id);
@@ -2359,7 +758,7 @@
           CHOICE: "choice"
         };
         var PROOFREAD_MIN_WORDS = 150;
-        var INTENT_FIELDS = [PROJECTED.NOTE, PROJECTED.CHANGE];
+        var INTENT_FIELDS2 = [PROJECTED.NOTE, PROJECTED.CHANGE];
         var DATA_FIELDS = [
           PROJECTED.QUOTE,
           PROJECTED.BEFORE,
@@ -2596,7 +995,7 @@
         function projectBlocks(list) {
           if (!Array.isArray(list) || !list.length) return null;
           return list.map(function(b) {
-            var out = { tag: b.tag, html: b.html, text: normalize.decodeEntities(record.blockText(b.html)) };
+            var out = { tag: b.tag, html: b.html, text: normalize.decodeEntities(normalize.blockText(typeof b.html === "string" ? b.html : "")) };
             if (b.from_anchor === true) out.from_anchor = true;
             return out;
           });
@@ -2824,7 +1223,7 @@
             // The classification travels with the file, so an agent sees the rule as
             // structure rather than only being told it in prose.
             field_classes: Object.assign({}, PROJECTED_FIELD_CLASS),
-            intent_fields: INTENT_FIELDS.slice(),
+            intent_fields: INTENT_FIELDS2.slice(),
             counts: countItems(review),
             pages: groups.map(function(g) {
               return {
@@ -2969,7 +1368,7 @@
         }
         function blockLine(b) {
           var name = blockTypeName(b.tag);
-          var text = record.blockText(b.html);
+          var text = normalize.blockText(typeof b.html === "string" ? b.html : "");
           if (b.tag === "ul" || b.tag === "ol") text = text.split(/\n{2,}/).join("; ");
           return "    " + name + (b.from_anchor === true ? " (moved from the anchor)" : "") + ": " + wrapped(text);
         }
@@ -2977,7 +1376,7 @@
           var F = record.FIELD;
           var lines = [];
           if (it[F.PLACEMENT] !== record.PLACEMENT.START_OF_CONTAINER && typeof it[F.ANCHOR_AFTER_HTML] === "string") {
-            lines.push("  Anchor after the edit (page text): " + wrapped(record.blockText(it[F.ANCHOR_AFTER_HTML])));
+            lines.push("  Anchor after the edit (page text): " + wrapped(normalize.blockText(it[F.ANCHOR_AFTER_HTML])));
           }
           if (typeof it[F.ANCHOR_TAG_AFTER] === "string" && it[F.ANCHOR_TAG_AFTER]) {
             lines.push("  Anchor becomes: " + blockTypeName(it[F.ANCHOR_TAG_AFTER]));
@@ -3001,7 +1400,7 @@
         return {
           SCHEMA,
           PROJECTED,
-          INTENT_FIELDS,
+          INTENT_FIELDS: INTENT_FIELDS2,
           DATA_FIELDS,
           PROJECTED_FIELD_CLASS,
           BEFORE_MAX,
@@ -15872,11 +14271,11 @@
         var ASKING_ATTR = overlayModule.CARD_ASKING_ATTR;
         var UNSEEN_ATTR = overlayModule.CARD_UNSEEN_ATTR;
         var UNREAD_ATTR = overlayModule.CARD_UNREAD_ATTR;
-        function replyStamp(item) {
+        function replyStamp2(item) {
           return record.replyStamp(item);
         }
-        var needsToSeeReply = record.needsToSeeReply;
-        var hasWords2 = record.hasWords;
+        var needsToSeeReply2 = record.needsToSeeReply;
+        var hasWords3 = record.hasWords;
         function roundStartsExpanded(round, index, total) {
           if (index === total - 1) return true;
           if (total <= 2) return true;
@@ -15896,14 +14295,14 @@
           not_handled: "Did not do this.",
           question: "Asked a question."
         };
-        var unseenReplyIds = record.unseenReplyIds;
+        var unseenReplyIds2 = record.unseenReplyIds;
         function unseenByTab(items, marks, paneOf) {
           var byId = /* @__PURE__ */ Object.create(null);
           (items || []).forEach(function(item) {
             byId[item[record.FIELD.ID]] = item;
           });
           var out = {};
-          unseenReplyIds(items, marks).forEach(function(id) {
+          unseenReplyIds2(items, marks).forEach(function(id) {
             var tab = paneOf(byId[id]);
             if (!out[tab]) out[tab] = [];
             out[tab].push(id);
@@ -15957,7 +14356,7 @@
           if (o.readOnly === true) return false;
           if (o.known === true) return false;
           if (o.watching === true) return false;
-          return needsToSeeReply(o.reply);
+          return needsToSeeReply2(o.reply);
         }
         function replyWaitCounts(items, marks) {
           var byId = /* @__PURE__ */ Object.create(null);
@@ -15965,7 +14364,7 @@
             byId[item[record.FIELD.ID]] = item;
           });
           var counts = { total: 0, questions: 0 };
-          unseenReplyIds(items, marks).forEach(function(id) {
+          unseenReplyIds2(items, marks).forEach(function(id) {
             var reply = byId[id] && byId[id][record.FIELD.REPLY];
             counts.total += 1;
             if (reply && reply.status === record.REPLY_STATUS.QUESTION) counts.questions += 1;
@@ -15990,7 +14389,7 @@
           var had = prior && typeof prior === "object" ? prior : {};
           var next = {};
           (items || []).forEach(function(item) {
-            var stamp = replyStamp(item);
+            var stamp = replyStamp2(item);
             if (!stamp) return;
             var id = item[record.FIELD.ID];
             if (!includes || includes(item)) next[id] = stamp;
@@ -16268,7 +14667,7 @@
             var id = event[protocol.EVENT_FIELD.ITEM];
             var item = id ? itemById(id) : null;
             var stamp = event.stamp;
-            if (!item || typeof stamp !== "string" || replyStamp(item) !== stamp) return null;
+            if (!item || typeof stamp !== "string" || replyStamp2(item) !== stamp) return null;
             var marks = readSeen();
             if (marks[id] === stamp) return null;
             marks[id] = stamp;
@@ -16484,7 +14883,7 @@
             if (!record.toolRoundOf(item)) return null;
             var reply = item[record.FIELD.REPLY];
             if (!reply || reply.status !== record.REPLY_STATUS.NOT_HANDLED) return null;
-            var why = hasWords2(reply.reason) ? reply.reason : hasWords2(reply.text) ? reply.text : null;
+            var why = hasWords3(reply.reason) ? reply.reason : hasWords3(reply.text) ? reply.text : null;
             if (!why) return "The agent could not carry the id into the source.";
             return "The agent could not carry the id into the source: " + boundedText(why);
           }
@@ -16838,7 +15237,7 @@
           function toastText(item) {
             var reply = item[record.FIELD.REPLY] || {};
             var said = reply.text || reply.reason;
-            if (hasWords2(said)) return clip(boundedText(said), TOAST_TEXT_MAX);
+            if (hasWords3(said)) return clip(boundedText(said), TOAST_TEXT_MAX);
             if (reply.status === record.REPLY_STATUS.QUESTION) return agentName(reply) + " has a question about this.";
             if (reply.status === record.REPLY_STATUS.NOT_HANDLED) return agentName(reply) + " did not do this one.";
             return agentName(reply) + " answered this.";
@@ -16850,7 +15249,7 @@
             if (!item || !item[record.FIELD.REPLY]) return null;
             var reply = item[record.FIELD.REPLY];
             var shown = rail.showToast({
-              key: "reply:" + id + ":" + String(replyStamp(item)) + (o.keySuffix || ""),
+              key: "reply:" + id + ":" + String(replyStamp2(item)) + (o.keySuffix || ""),
               label: toastLabelFor(reply),
               text: toastText(item),
               about: clip(aboutWords(item), TOAST_ABOUT_MAX),
@@ -16920,7 +15319,7 @@
             var now = Date.now();
             var recent = [];
             var stale = [];
-            unseenReplyIds(itemsNow(), readSeen()).forEach(function(id) {
+            unseenReplyIds2(itemsNow(), readSeen()).forEach(function(id) {
               if (life.announced[id]) return;
               var item = itemById(id);
               if (!item || watchingTab(paneOf(item))) return;
@@ -16974,7 +15373,7 @@
           }
           function sweepNeglected() {
             if (!canToast()) return null;
-            var unread = unseenReplyIds(itemsNow(), readSeen());
+            var unread = unseenReplyIds2(itemsNow(), readSeen());
             var onScreen = toastedIdsOnScreen();
             var ids = Object.keys(life.neglected).filter(function(id) {
               return unread.indexOf(id) !== -1 && onScreen.indexOf(id) === -1;
@@ -17069,7 +15468,7 @@
               return { kind: "refused", item: id, state: item[record.FIELD.STATE] };
             }
             counters.folded += 1;
-            var hadStamp = replyStamp(item);
+            var hadStamp = replyStamp2(item);
             var heldReply = item[record.FIELD.REPLY];
             var foldAt = event[protocol.EVENT_FIELD.TS] || null;
             if (heldReply && heldReply.at && foldAt && Number(replyRev) === Number(item[record.FIELD.REV]) && foldAt < heldReply.at) {
@@ -17117,7 +15516,7 @@
             }
             var watching = watchingTab(paneOf(next));
             var watchingOpen = watching && !cardIsFolded(id);
-            if (watchingOpen || toolAnswer || !needsToSeeReply(next[record.FIELD.REPLY])) {
+            if (watchingOpen || toolAnswer || !needsToSeeReply2(next[record.FIELD.REPLY])) {
               writeSeen(
                 seenMarksFor(itemsNow(), readSeen(), function(candidate) {
                   return candidate[record.FIELD.ID] === id;
@@ -17136,7 +15535,7 @@
                 // A tool round is never toasted, whatever the agent put on its reply.
                 watching: watching || toolAnswer,
                 readOnly: isReadOnly(),
-                known: hadStamp === replyStamp(next)
+                known: hadStamp === replyStamp2(next)
               })
             };
           }
@@ -17408,11 +15807,11 @@
           replyWaitCounts,
           waitingSentence,
           clip,
-          replyStamp,
-          needsToSeeReply,
+          replyStamp: replyStamp2,
+          needsToSeeReply: needsToSeeReply2,
           roundStartsExpanded,
           foldedRoundCount,
-          unseenReplyIds,
+          unseenReplyIds: unseenReplyIds2,
           unseenByTab,
           seenMarksFor,
           createDoneTab
@@ -17547,7 +15946,7 @@
           "background:var(--warn-wash);border-radius:7px;padding:5px 8px;margin:0}",
           "." + ROW_CLASS + "__failed:empty{display:none}"
         ].join("");
-        function isHandEdit(item) {
+        function isHandEdit2(item) {
           return record.isHandEdit(item);
         }
         function tagCounts(html) {
@@ -17661,7 +16060,7 @@
             return node;
           }
           function handEdits() {
-            return store.read(reviewId).filter(isHandEdit).map(function(item, index) {
+            return store.read(reviewId).filter(isHandEdit2).map(function(item, index) {
               return { item, index };
             }).sort(function(a, b) {
               var at = String(a.item[record.FIELD.CREATED_AT] || "");
@@ -17726,7 +16125,7 @@
             return api;
           }
           function refreshOne(item) {
-            if (!mounted || !doc || !host || !item || !isHandEdit(item)) return false;
+            if (!mounted || !doc || !host || !item || !isHandEdit2(item)) return false;
             var id = item[record.FIELD.ID];
             var row2 = rows[id];
             if (!row2 || row2.parentNode === null) return false;
@@ -17976,7 +16375,7 @@
           UNDO_LABEL,
           UNDO_TITLE,
           UNDO_MISSING_TITLE,
-          isHandEdit,
+          isHandEdit: isHandEdit2,
           structuralSummary,
           rowText,
           runWashIndexes,
@@ -18619,7 +17018,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(protocol, failures, record, overlay, normalize, markers, selection) {
         "use strict";
-        var STATE = {
+        var STATE2 = {
           IDLE: "idle",
           IN_FLIGHT: "in_flight",
           RETRYING: "retrying",
@@ -19338,7 +17737,7 @@
           };
           var onHeld = opts.onHeld || function() {
           };
-          var state = STATE.IDLE;
+          var state = STATE2.IDLE;
           var status = null;
           var started = false;
           var cspRefused = false;
@@ -19738,7 +18137,7 @@
               return Promise.resolve({ sent: 0, remaining: events.length, oversize: true });
             }
             flushing = true;
-            state = STATE.IN_FLIGHT;
+            state = STATE2.IN_FLIGHT;
             counters.posts += 1;
             if (events.some(isChoiceEvent)) pressHold.firstAt = null;
             var floorBefore = /* @__PURE__ */ Object.create(null);
@@ -19778,7 +18177,7 @@
                 counters.acknowledged += accepted.length;
                 markReachable();
                 backoffIndex = 0;
-                state = STATE.IDLE;
+                state = STATE2.IDLE;
                 if (typeof (result.body && result.body.seq) === "number" && cursor === 0) {
                   cursor = result.body.seq;
                 }
@@ -19798,12 +18197,12 @@
               restoreFloor(floorBefore);
               rerun = null;
               if (abortedByTeardown(result)) {
-                state = STATE.IDLE;
+                state = STATE2.IDLE;
                 recomputeStatus();
                 return { sent: 0, remaining: pendingCount(), aborted: true };
               }
               counters.postsFailed += 1;
-              state = STATE.RETRYING;
+              state = STATE2.RETRYING;
               raise(classify(result.error, { status: result.status, detail: describe2(result) }));
               if (result.status === void 0) diagnoseUnreachable();
               recomputeStatus();
@@ -20140,7 +18539,7 @@
             var blocked = String(event.blockedURI || "");
             if (blocked && helperOrigin && blocked.indexOf(helperOrigin) !== 0) return;
             cspRefused = true;
-            state = STATE.REFUSED;
+            state = STATE2.REFUSED;
             if (helperReachable === false) helperReachable = null;
             if (lastFailure && failures.canonical(lastFailure.code) === "HELPER_UNREACHABLE") lastFailure = null;
             onRecovered("HELPER_UNREACHABLE");
@@ -20563,7 +18962,7 @@
             started = false;
             return true;
           }
-          function statusOf() {
+          function statusOf2() {
             return {
               state,
               status,
@@ -20586,7 +18985,7 @@
             };
           }
           return {
-            STATE,
+            STATE: STATE2,
             BACKOFF_MS,
             REQUEST_TIMEOUT_MS,
             POLL_INTERVAL_MS,
@@ -20638,11 +19037,11 @@
             lockState: function() {
               return lock;
             },
-            status: statusOf
+            status: statusOf2
           };
         }
         return {
-          STATE,
+          STATE: STATE2,
           BACKOFF_MS,
           REQUEST_TIMEOUT_MS,
           POLL_INTERVAL_MS,
@@ -20984,7 +19383,7 @@
             });
           }
           function nextRecord(group, name, answer) {
-            var current = record.latestChoiceByGroup(recordsFor(name))[name] || null;
+            var current = record.latestChoiceByGroup(recordsFor(name)).get(name) || null;
             if (!current || current[F.STATE] === record.STATE.HANDLED) return { item: freshPress(group, name, answer), fresh: true };
             var same = current[F.CHOICE] && current[F.CHOICE].answer === answer;
             var reply = current[F.REPLY];
@@ -23275,15 +21674,7 @@
           var last = history.length ? history[history.length - 1] : null;
           var value = committed[record.FIELD.AFTER];
           if (typeof value === "string" && (!last || last.after !== value)) {
-            history.push(
-              record.historyEntry(
-                committed[record.FIELD.REV],
-                value,
-                committed[record.FIELD.AFTER_HTML],
-                committed[record.FIELD.UPDATED_AT],
-                committed
-              )
-            );
+            history.push(record.historyEntry(committed, committed[record.FIELD.UPDATED_AT]));
           }
           return history;
         }
@@ -23980,7 +22371,7 @@
             session.ceilingRefused = true;
             refreshBar();
           }
-          function utf8Length2(text) {
+          function utf8Length(text) {
             var s = String(text || "");
             if (typeof TextEncoder === "function") return new TextEncoder().encode(s).length;
             return s.length;
@@ -24438,7 +22829,7 @@
                   });
                 }
                 if (!lines[l]) continue;
-                if (overCeiling(0, utf8Length2(lines[l]))) {
+                if (overCeiling(0, utf8Length(lines[l]))) {
                   refuseAtCeiling();
                   i = paragraphs.length;
                   break;
@@ -24733,22 +23124,22 @@
             if (!isRun() || markers.isInsideOverlay(event.target)) return;
             var type = String(event.inputType || "");
             if (session.composing || type === "insertCompositionText") return;
-            var refuse2 = function() {
+            var refuse4 = function() {
               if (typeof event.preventDefault === "function") event.preventDefault();
               counters.refused += 1;
             };
             var sel = liveRange();
             if (!rangeInSession(sel) || !rangeInSession(targetRange(event))) {
-              refuse2();
+              refuse4();
               return;
             }
             if (type === "historyUndo" || type === "historyRedo") {
-              refuse2();
+              refuse4();
               historyStep(type === "historyUndo" ? gestures.HISTORY.UNDO : gestures.HISTORY.REDO);
               return;
             }
             if (type === "insertParagraph" || type === "insertLineBreak") {
-              refuse2();
+              refuse4();
               var shift = type === "insertLineBreak" || !!(session.lastKey && session.lastKey.key === "Enter" && session.lastKey.shiftKey);
               runEnter(shift);
               return;
@@ -24757,20 +23148,20 @@
               var key = /Forward$/.test(type) ? "Delete" : "Backspace";
               var spans = sel && !sel.collapsed && unitOf(sel.startContainer) !== unitOf(sel.endContainer);
               if (spans) {
-                refuse2();
+                refuse4();
                 pushHistory();
                 deleteSpan();
                 return;
               }
               if (type === "deleteContentBackward" || type === "deleteContentForward") {
                 var edge = runEdgeDelete(key);
-                if (edge) refuse2();
+                if (edge) refuse4();
                 else noteTyping();
               } else noteTyping();
               return;
             }
             if (type === "insertFromPaste" || type === "insertFromDrop" || type === "insertFromPasteAsQuotation" || type === "insertFromYank") {
-              refuse2();
+              refuse4();
               var data = event.dataTransfer && typeof event.dataTransfer.getData === "function" ? event.dataTransfer.getData("text/plain") : null;
               if (data === null || data === void 0) data = typeof event.data === "string" ? event.data : "";
               if (data && !session.pasteHandled) insertPlain(data);
@@ -24778,18 +23169,18 @@
               return;
             }
             if (/^format/.test(type)) {
-              if (!ALLOWED_FORMATS[type]) refuse2();
+              if (!ALLOWED_FORMATS[type]) refuse4();
               return;
             }
             if (type === "insertText" || type === "insertReplacementText") {
               var text = typeof event.data === "string" ? event.data : "";
-              if (text && overCeiling(0, utf8Length2(text))) {
-                refuse2();
+              if (text && overCeiling(0, utf8Length(text))) {
+                refuse4();
                 refuseAtCeiling();
                 return;
               }
               if (sel && !sel.collapsed && unitOf(sel.startContainer) !== unitOf(sel.endContainer)) {
-                refuse2();
+                refuse4();
                 pushHistory();
                 deleteSpan();
                 if (text) {
@@ -24801,7 +23192,7 @@
               noteTyping();
               return;
             }
-            if (/^insert/.test(type) && type !== "insertText") refuse2();
+            if (/^insert/.test(type) && type !== "insertText") refuse4();
           }
           function onRunPaste(event) {
             if (!isRun() || markers.isInsideOverlay(event.target)) return;
@@ -25798,8 +24189,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted9 = convertResets(command, authors);
-            if (converted9) return true;
+            var converted10 = convertResets(command, authors);
+            if (converted10) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -25809,7 +24200,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted9 = 0;
+            var converted10 = 0;
             var last = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -25824,11 +24215,11 @@
               } else {
                 marker.appendChild(el);
               }
-              converted9 += 1;
+              converted10 += 1;
               last = marker;
             }
             if (last) selectContents(last);
-            return converted9;
+            return converted10;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -25890,7 +24281,7 @@
             if (!item) return { reverted: false, kind: null, reason: "no record " + String(itemId) };
             var takesBack = lifecycle.undoTakesBack(item);
             var drops = !takesBack && lifecycle.canDelete(item[record.FIELD.STATE], lifecycle.ACTOR.REVIEWER);
-            if (!drops && record.takenBackIds(store.read(requireReview()))[itemId]) {
+            if (!drops && record.takenBackIds(store.read(requireReview())).has(itemId)) {
               return { reverted: false, kind: item[record.FIELD.KIND], reason: UNDO_ALREADY_TAKEN_BACK, revert: null };
             }
             if (session && session.itemId === itemId) {
@@ -28944,19 +27335,19 @@
           return stampMissingFromPage(item, options) ? CHECK_REASON.STAMP : null;
         }
         function wordsOnPage(item, pageText) {
-          var pageKey = normalize.normalizeText(pageText);
-          if (!pageKey) return false;
+          var pageKey2 = normalize.normalizeText(pageText);
+          if (!pageKey2) return false;
           var blocks2 = record.isRunRecord(item) ? runList(item, RUN_FIELD.NEW_BLOCKS) : [];
           if (blocks2.length) {
             return blocks2.every(function(block) {
               var key = exactWords(block && block.html);
-              return !key || pageKey.indexOf(key) !== -1;
+              return !key || pageKey2.indexOf(key) !== -1;
             });
           }
           var after = item[record.FIELD.AFTER];
           var afterKey = typeof after === "string" ? normalize.normalizeText(after) : "";
           if (!afterKey) return false;
-          return pageKey.indexOf(afterKey) !== -1;
+          return pageKey2.indexOf(afterKey) !== -1;
         }
         function stampOf(item) {
           var region = item && item[record.FIELD.REGION];
@@ -28988,7 +27379,7 @@
           var takenBack = record.takenBackIds(list);
           var out = [];
           for (var i = 0; i < list.length; i += 1) {
-            if (takenBack[list[i][record.FIELD.ID]]) continue;
+            if (takenBack.has(list[i][record.FIELD.ID])) continue;
             if (pageCheckReasonFor(list[i], pageText, options) !== null) out.push(list[i][record.FIELD.ID]);
           }
           return out;
@@ -29745,8 +28136,7 @@
         function choicePaintPlan(ctx) {
           var plan = [];
           var latest = record.latestChoiceByGroup(itemsIn(ctx).filter(record.isChoice));
-          Object.keys(latest).forEach(function(name) {
-            var item = latest[name];
+          latest.forEach(function(item, name) {
             var verdict = ctx.anchor.resolve(record.choiceRef(name), ctx.root);
             if (!verdict.element) return;
             plan.push({
@@ -29998,7 +28388,7 @@
           var commit = commitFor(ctx, id);
           var element = ctx.element || commit && commit.element || null;
           var taken2 = record.takenBackIds(itemsIn(ctx));
-          if (taken2[id]) return { wrote: false, branch: null, lost: false, reason: "taken back", item, element: null };
+          if (taken2.has(id)) return { wrote: false, branch: null, lost: false, reason: "taken back", item, element: null };
           if (!element && protectedForItem(ctx, id)) return protectedResult(item, lastElement[id]);
           var verdict = null;
           if (!element) {
@@ -30996,7 +29386,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+148657f0e3fd";
+        var VERSION = "0.4.0+6c825800686e";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -33433,7 +31823,7 @@
     const blockTag = typeof tag === "string" ? tag.toLowerCase() : "";
     if (!isWritableBlockTag(blockTag)) return refuse("tag " + String(tag) + " is not writable");
     if (typeof html !== "string") return refuse("html must be a string");
-    const isList = blockTag === "ul" || blockTag === "ol";
+    const isList2 = blockTag === "ul" || blockTag === "ol";
     const root = { kind: "root", name: blockTag, children: [] };
     const stack = [root];
     let i = 0;
@@ -33443,7 +31833,7 @@
       const top = stack[stack.length - 1] ?? root;
       if (textEnd > i) {
         const chunk = cleanText(html.slice(i, textEnd));
-        if (isList && top === root) {
+        if (isList2 && top === root) {
           if (chunk.trim() !== "") return refuse("words outside an item in a list block");
         } else if (chunk !== "") {
           top.children.push({ kind: "text", text: chunk });
@@ -33453,7 +31843,7 @@
       if (skipDeclaration(html, lt) !== null) return refuse("a comment or declaration in a block");
       const parsed = readTag(html, lt);
       if (parsed === null) {
-        if (isList && top === root) return refuse("words outside an item in a list block");
+        if (isList2 && top === root) return refuse("words outside an item in a list block");
         top.children.push({ kind: "text", text: "<" });
         i = lt + 1;
         continue;
@@ -33470,12 +31860,12 @@
         continue;
       }
       if (parsed.name === "br") {
-        if (isList && top === root) return refuse("a break outside an item in a list block");
+        if (isList2 && top === root) return refuse("a break outside an item in a list block");
         top.children.push({ kind: "break" });
         continue;
       }
       if (parsed.name === "li") {
-        if (!isList) return refuse("li inside a " + blockTag + " block");
+        if (!isList2) return refuse("li inside a " + blockTag + " block");
         if (top !== root) return refuse("a nested item");
         const item = { kind: "element", name: "li", children: [] };
         root.children.push(item);
@@ -33485,14 +31875,14 @@
       }
       const inline = inlineTagFor(parsed.name);
       if (inline === null) return refuse("element " + parsed.name + " is not allowed in a block");
-      if (isList && top === root) return refuse("formatting outside an item in a list block");
+      if (isList2 && top === root) return refuse("formatting outside an item in a list block");
       const element = { kind: "element", name: inline, children: [] };
       top.children.push(element);
       if (parsed.selfClosing) continue;
       if (stack.length > MAX_BLOCK_NESTING) return refuse("nesting deeper than " + String(MAX_BLOCK_NESTING));
       stack.push(element);
     }
-    if (!isList) {
+    if (!isList2) {
       const out = finishInline(root.children);
       return out === "" ? refuse("a block with no words") : { html: out };
     }
@@ -34383,8 +32773,1707 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.styleRules = converted4;
 
+  // src/contract/record.ts
+  var record_exports = {};
+  __export(record_exports, {
+    CLOSED_BY_REVIEWER: () => CLOSED_BY_REVIEWER,
+    FIELD: () => FIELD,
+    FILE_ORIGIN: () => FILE_ORIGIN,
+    KIND: () => KIND,
+    KINDS: () => KINDS,
+    PLACEMENT: () => PLACEMENT,
+    PLACEMENTS: () => PLACEMENTS,
+    REPLY_STAMP_MAX: () => REPLY_STAMP_MAX,
+    REPLY_STATUS: () => REPLY_STATUS,
+    REPLY_STATUSES: () => REPLY_STATUSES,
+    RUN_FIELDS: () => RUN_FIELDS,
+    STATE: () => STATE,
+    STATES: () => STATES,
+    SUBJECT_SRC_REF: () => SUBJECT_SRC_REF,
+    TOOL_ROUND: () => TOOL_ROUND,
+    emptyContext: () => emptyContext,
+    emptyRegion: () => emptyRegion,
+    emptySlideContext: () => emptySlideContext,
+    hasRunFields: () => hasRunFields,
+    isChoice: () => isChoice,
+    isHandEdit: () => isHandEdit,
+    isItemState: () => isItemState,
+    isKind: () => isKind,
+    isPlacement: () => isPlacement,
+    isRevert: () => isRevert,
+    isRunRecord: () => isRunRecord,
+    isToolRoundName: () => isToolRoundName
+  });
+
+  // src/contract/json-object.ts
+  function isJsonObject(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+
+  // src/contract/run-limits.ts
+  var run_limits_exports = {};
+  __export(run_limits_exports, {
+    NEW_BLOCKS_MAX: () => NEW_BLOCKS_MAX,
+    NEW_BLOCKS_MAX_BYTES: () => NEW_BLOCKS_MAX_BYTES,
+    RUN_HISTORY_KEEP: () => RUN_HISTORY_KEEP,
+    RUN_RECORD_MAX_BYTES: () => RUN_RECORD_MAX_BYTES
+  });
+  var NEW_BLOCKS_MAX = 400;
+  var NEW_BLOCKS_MAX_BYTES = 2e5;
+  var RUN_RECORD_MAX_BYTES = 4194304;
+  var RUN_HISTORY_KEEP = 3;
+
+  // src/contract/safe-id.ts
+  var SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+  function isSafeId(value) {
+    return typeof value === "string" && SAFE_ID.test(value);
+  }
+
+  // src/contract/replies.ts
+  var REPLY_FIELD = {
+    ITEM: "item",
+    REV: "rev",
+    STATUS: "status",
+    AGENT: "agent",
+    REASON: "reason",
+    TEXT: "text",
+    FILES: "files",
+    NEEDS_SEE: "user_needs_to_see_reply",
+    PROOFREAD: "proofread",
+    SUGGESTIONS: "suggestions"
+  };
+  var REPLY_STATUS = { HANDLED: "handled", NOT_HANDLED: "not_handled", QUESTION: "question" };
+  var REPLY_STATUSES = Object.values(REPLY_STATUS);
+  var SUGGESTIONS_MAX = NEW_BLOCKS_MAX;
+  var SUGGESTION_TEXT_MAX = NEW_BLOCKS_MAX_BYTES;
+  var REQUIRED = {
+    handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS],
+    not_handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.REASON],
+    question: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.TEXT]
+  };
+  function malformed(reason) {
+    return { ok: false, code: "REPLY_LINE_MALFORMED", reason };
+  }
+  function isReplyStatus(value) {
+    return typeof value === "string" && REPLY_STATUSES.some((status) => status === value);
+  }
+  function nonBlankText(value) {
+    return typeof value === "string" && value.trim() !== "" ? value : null;
+  }
+  function parseSuggestions(list) {
+    if (!Array.isArray(list)) return { ok: false, reason: "suggestions must be a list" };
+    if (list.length > SUGGESTIONS_MAX) {
+      return { ok: false, reason: "suggestions holds " + String(list.length) + " fixes, more than " + String(SUGGESTIONS_MAX) };
+    }
+    const suggestions = [];
+    for (const [index, entry] of list.entries()) {
+      const candidate = entry;
+      const label = "suggestion " + String(index);
+      if (!isJsonObject(candidate)) return { ok: false, reason: label + " must be an object" };
+      const { block, from, to } = candidate;
+      if (typeof block !== "number" || !Number.isInteger(block) || block < 0) {
+        return { ok: false, reason: label + " block must be a whole number from 0" };
+      }
+      if (typeof from !== "string" || from === "") return { ok: false, reason: label + " from must be a non-empty string" };
+      if (typeof to !== "string") return { ok: false, reason: label + " to must be a string" };
+      if (from.length > SUGGESTION_TEXT_MAX || to.length > SUGGESTION_TEXT_MAX) {
+        return { ok: false, reason: label + " from or to is over " + String(SUGGESTION_TEXT_MAX) + " characters" };
+      }
+      suggestions.push({ block, from, to });
+    }
+    return { ok: true, suggestions };
+  }
+  function parseReplyLine(line, options) {
+    let parsed;
+    try {
+      parsed = JSON.parse(line);
+    } catch (error) {
+      return malformed("not JSON: " + (error instanceof Error ? error.message : String(error)));
+    }
+    if (!isJsonObject(parsed)) return malformed("a reply line must be a JSON object");
+    const status = parsed[REPLY_FIELD.STATUS];
+    if (!isReplyStatus(status)) {
+      return malformed("status must be one of " + REPLY_STATUSES.join(", ") + ", got " + JSON.stringify(status));
+    }
+    const item = nonBlankText(parsed[REPLY_FIELD.ITEM]);
+    const givenRev = parsed[REPLY_FIELD.REV];
+    const rev = typeof givenRev === "number" ? givenRev : null;
+    const givenReason = parsed[REPLY_FIELD.REASON];
+    const givenText = parsed[REPLY_FIELD.TEXT];
+    const reason = nonBlankText(givenReason);
+    const text = nonBlankText(givenText);
+    const found = { item, rev, status, reason, text };
+    const missing = REQUIRED[status].filter((field) => found[field] === null);
+    const incomplete = () => malformed("status " + status + " needs " + REQUIRED[status].join(", ") + "; missing or wrong type: " + missing.join(", "));
+    if (missing.length > 0 || item === null || rev === null) return incomplete();
+    const marksProofread = parsed[REPLY_FIELD.PROOFREAD] !== void 0 || parsed[REPLY_FIELD.SUGGESTIONS] !== void 0;
+    let proofread = null;
+    if (marksProofread) {
+      if (status !== REPLY_STATUS.QUESTION) return malformed("proofread and suggestions belong on a question reply only");
+      if (parsed[REPLY_FIELD.PROOFREAD] !== true) return malformed("proofread must be true when suggestions are given");
+      const given = parsed[REPLY_FIELD.SUGGESTIONS];
+      const checked = parseSuggestions(given === void 0 ? [] : given);
+      if (!checked.ok) return malformed(checked.reason);
+      proofread = checked.suggestions;
+    }
+    const lineAgent = parsed[REPLY_FIELD.AGENT];
+    const filenameAgent = options?.filenameAgent;
+    const agent = typeof lineAgent === "string" && lineAgent !== "" ? lineAgent : filenameAgent === void 0 || filenameAgent === "" ? null : filenameAgent;
+    const files = parsed[REPLY_FIELD.FILES];
+    const common = {
+      item,
+      rev,
+      status,
+      agent,
+      reason: typeof givenReason === "string" ? givenReason : null,
+      text: typeof givenText === "string" ? givenText : null,
+      files: Array.isArray(files) ? files.slice() : [],
+      user_needs_to_see_reply: parsed[REPLY_FIELD.NEEDS_SEE] === true
+    };
+    switch (status) {
+      case "handled":
+        return { ok: true, reply: { ...common, status: "handled" }, reason: null };
+      case "not_handled":
+        return reason === null ? incomplete() : { ok: true, reply: { ...common, status: "not_handled", reason }, reason: null };
+      case "question":
+        if (text === null) return incomplete();
+        return {
+          ok: true,
+          reply: proofread === null ? { ...common, status: "question", text } : { ...common, status: "question", text, proofread: true, suggestions: proofread },
+          reason: null
+        };
+    }
+  }
+  var REPLY_FILE = {
+    SINGLE: "replies.jsonl",
+    PATTERN: new RegExp("^replies(?:-(" + SAFE_ID.source.slice(1, -1) + "))?\\.jsonl$"),
+    prefix: "replies-",
+    suffix: ".jsonl"
+  };
+  function agentFromFilename(filename) {
+    const match = typeof filename === "string" ? REPLY_FILE.PATTERN.exec(filename) : null;
+    if (match === null) {
+      return { ok: false, agent: null, reason: "reply file name is not replies.jsonl or replies-<agent>.jsonl" };
+    }
+    const agent = match[1];
+    return { ok: true, agent: isSafeId(agent) ? agent : null, reason: null };
+  }
+  var REPLY_POLL = { INTERVAL_MS: 5e3 };
+  var REPLY_CURSOR_FIELD = "seq";
+  function nextReadOffset(recordedOffset, fileSize) {
+    const size = fileSize;
+    if (typeof size !== "number" || !Number.isFinite(size) || size < 0) throw new Error("nextReadOffset: fileSize must be a number");
+    const offset = typeof recordedOffset === "number" && recordedOffset > 0 ? recordedOffset : 0;
+    return size < offset ? { offset: 0, refold: true } : { offset, refold: false };
+  }
+  function splitCompleteLines(chunk) {
+    const lines = chunk.split("\n");
+    const remainder = lines.pop() ?? "";
+    return { lines, remainder };
+  }
+
+  // src/contract/record.ts
+  var FIELD = {
+    ID: "id",
+    REV: "rev",
+    KIND: "kind",
+    STATE: "state",
+    NOTE: "note",
+    CHANGE: "change",
+    BEFORE: "before",
+    AFTER: "after",
+    BEFORE_HTML: "before_html",
+    AFTER_HTML: "after_html",
+    AFTER_HISTORY: "after_history",
+    REGION: "region",
+    CONTEXT: "context",
+    PAGE_ORIGIN: "page_origin",
+    PAGE_PATH: "page_path",
+    PAGE_TITLE: "page_title",
+    PAGE_SEQ: "page_seq",
+    SOURCE_HINT: "source_hint",
+    REVERTS: "reverts",
+    REPLY: "reply",
+    HANDLED_NOT_ON_PAGE: "handled_not_on_page",
+    CLOSED_BY: "closed_by",
+    CLOSED_AT: "closed_at",
+    RECEIVED_AT: "received_at",
+    REPLY_SEEN: "reply_seen",
+    THREAD: "thread",
+    NEW_BLOCKS: "new_blocks",
+    ANCHOR_AFTER_HTML: "anchor_after_html",
+    ANCHOR_TAG_AFTER: "anchor_tag_after",
+    PLACEMENT: "placement",
+    REMOVE_BLOCKS: "remove_blocks",
+    CHOICE: "choice",
+    CREATED_AT: "created_at",
+    UPDATED_AT: "updated_at"
+  };
+  var KIND = {
+    COMMENT: "comment",
+    EDIT: "edit",
+    DELETE: "delete",
+    FORMAT_ONLY: "format_only",
+    NOTE: "note",
+    CHOICE: "choice"
+  };
+  var KINDS = Object.values(KIND);
+  var STATE = { DRAFT: "draft", READY: "ready", HANDLED: "handled", NOT_HANDLED: "not_handled" };
+  var STATES = Object.values(STATE);
+  var FILE_ORIGIN = "file";
+  var CLOSED_BY_REVIEWER = "reviewer";
+  var SUBJECT_SRC_REF = "lahe:subject.src";
+  var REPLY_STAMP_MAX = 64;
+  var TOOL_ROUND = { PAGE_CHECK_STAMP: "page_check_stamp" };
+  var PLACEMENT = { AFTER_ANCHOR: "after_anchor", START_OF_CONTAINER: "start_of_container" };
+  var PLACEMENTS = [
+    PLACEMENT.AFTER_ANCHOR,
+    PLACEMENT.START_OF_CONTAINER
+  ];
+  var RUN_FIELDS = [
+    FIELD.NEW_BLOCKS,
+    FIELD.ANCHOR_AFTER_HTML,
+    FIELD.ANCHOR_TAG_AFTER,
+    FIELD.PLACEMENT,
+    FIELD.REMOVE_BLOCKS
+  ];
+  var TOOL_ROUND_NAMES = Object.values(TOOL_ROUND);
+  var HAND_EDIT_KINDS = [KIND.EDIT, KIND.DELETE, KIND.FORMAT_ONLY];
+  function isKind(value) {
+    return KINDS.some((kind) => kind === value);
+  }
+  function isItemState(value) {
+    return STATES.some((state) => state === value);
+  }
+  function isToolRoundName(value) {
+    return TOOL_ROUND_NAMES.some((name) => name === value);
+  }
+  function isPlacement(value) {
+    return PLACEMENTS.some((placement) => placement === value);
+  }
+  function emptyRegion() {
+    return { ref: null, label: null, lost: null, accepted_page_texts: [], check_reopen: null };
+  }
+  function emptyContext() {
+    return { quote: null, prefix: null, suffix: null, heading: null, element: null, subject: null };
+  }
+  function emptySlideContext() {
+    return { index: null, total: null, uncounted: false, id: null, heading: null, text: null };
+  }
+  function isHandEdit(item) {
+    return item !== null && item !== void 0 && HAND_EDIT_KINDS.some((kind) => kind === item.kind);
+  }
+  function isChoice(item) {
+    return item?.kind === KIND.CHOICE;
+  }
+  function isRevert(item) {
+    return typeof item?.reverts === "string" && item.reverts !== "";
+  }
+  function isRunRecord(item) {
+    return Array.isArray(item?.new_blocks) && item.new_blocks.length > 0;
+  }
+  function hasRunFields(item) {
+    if (!isJsonObject(item)) return false;
+    return RUN_FIELDS.some((field) => {
+      const value = item[field];
+      return value !== void 0 && value !== null && !(Array.isArray(value) && value.length === 0);
+    });
+  }
+
+  // src/contract/field-class.ts
+  var field_class_exports = {};
+  __export(field_class_exports, {
+    CLASS_DATA: () => CLASS_DATA,
+    CLASS_INSTRUCTION: () => CLASS_INSTRUCTION,
+    FIELD_CLASS: () => FIELD_CLASS,
+    INSTRUCTION_PATHS: () => INSTRUCTION_PATHS,
+    INTENT_FIELDS: () => INTENT_FIELDS,
+    fieldClass: () => fieldClass
+  });
+  var CLASS_INSTRUCTION = "instruction";
+  var CLASS_DATA = "data";
+  var INTENT_FIELDS = ["note", "change"];
+  var INSTRUCTION_PATHS = [
+    "note",
+    "change",
+    "choice.group",
+    "choice.answer"
+  ];
+  var FIELD_CLASS = {
+    id: CLASS_DATA,
+    rev: CLASS_DATA,
+    kind: CLASS_DATA,
+    state: CLASS_DATA,
+    note: CLASS_INSTRUCTION,
+    change: CLASS_INSTRUCTION,
+    before: CLASS_DATA,
+    after: CLASS_DATA,
+    before_html: CLASS_DATA,
+    after_html: CLASS_DATA,
+    after_history: CLASS_DATA,
+    region: CLASS_DATA,
+    context: CLASS_DATA,
+    page_origin: CLASS_DATA,
+    page_path: CLASS_DATA,
+    page_title: CLASS_DATA,
+    page_seq: CLASS_DATA,
+    source_hint: CLASS_DATA,
+    reverts: CLASS_DATA,
+    reply: CLASS_DATA,
+    handled_not_on_page: CLASS_DATA,
+    closed_by: CLASS_DATA,
+    closed_at: CLASS_DATA,
+    received_at: CLASS_DATA,
+    reply_seen: CLASS_DATA,
+    thread: CLASS_DATA,
+    new_blocks: CLASS_DATA,
+    anchor_after_html: CLASS_DATA,
+    anchor_tag_after: CLASS_DATA,
+    placement: CLASS_DATA,
+    remove_blocks: CLASS_DATA,
+    choice: CLASS_DATA,
+    created_at: CLASS_DATA,
+    updated_at: CLASS_DATA
+  };
+  function fieldClass(path) {
+    return INSTRUCTION_PATHS.some((instruction) => instruction === path) ? CLASS_INSTRUCTION : CLASS_DATA;
+  }
+
+  // src/contract/choice.ts
+  var choice_exports = {};
+  __export(choice_exports, {
+    CHOICE_MARKUP: () => CHOICE_MARKUP,
+    CHOICE_STATE: () => CHOICE_STATE,
+    CHOICE_TOKEN: () => CHOICE_TOKEN,
+    CHOICE_TOKEN_RULE: () => CHOICE_TOKEN_RULE,
+    choiceRef: () => choiceRef,
+    isChoiceToken: () => isChoiceToken,
+    validateChoice: () => validateChoice
+  });
+  var CHOICE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/;
+  var CHOICE_TOKEN_RULE = "1 to 64 letters, digits, hyphens, underscores, dots or colons";
+  var CHOICE_MARKUP = {
+    GROUP_CLASS: "choice",
+    NAME_ATTR: "data-choice",
+    QUESTION_CLASS: "choice-q",
+    CHOSEN_ATTR: "data-chosen",
+    RECOMMENDED_ATTR: "data-recommended",
+    PRESSED_ATTR: "data-lahe-pressed",
+    STATE_ATTR: "data-lahe-choice-state",
+    INERT_ATTR: "data-lahe-inert"
+  };
+  var CHOICE_STATE = {
+    KEPT: "kept",
+    OPEN: "open",
+    QUESTION: "question",
+    NOT_HANDLED: "not_handled",
+    DONE: "done"
+  };
+  var CHOICE_KEYS = ["group", "answer"];
+  function isChoiceToken(value) {
+    return typeof value === "string" && CHOICE_TOKEN.test(value);
+  }
+  function choiceRef(group) {
+    return { kind: KIND.CHOICE, group };
+  }
+  function refuse2(reason) {
+    return { code: "CHOICE_REFUSED", reason };
+  }
+  function carriedContent(value) {
+    const carried = [FIELD.BEFORE, FIELD.AFTER, FIELD.BEFORE_HTML, FIELD.AFTER_HTML].filter(
+      (field) => value[field] !== void 0 && value[field] !== null
+    );
+    const history = value[FIELD.AFTER_HISTORY];
+    if (Array.isArray(history) && history.length > 0) carried.push(FIELD.AFTER_HISTORY);
+    if (hasRunFields(value)) carried.push("the free-writing fields");
+    return carried;
+  }
+  function validateChoice(value) {
+    if (!isJsonObject(value)) return refuse2("not a record");
+    const press = value[FIELD.CHOICE];
+    const present = press !== void 0 && press !== null;
+    if (value[FIELD.KIND] !== KIND.CHOICE) {
+      return present ? refuse2("choice is set only on a choice record, and this is a " + String(value[FIELD.KIND])) : null;
+    }
+    if (!isJsonObject(press)) return refuse2("a choice record must carry choice as {group, answer}");
+    const extra = Object.keys(press).filter((key) => !CHOICE_KEYS.includes(key));
+    if (extra.length > 0) return refuse2("choice carries a key other than group and answer: " + extra.join(", "));
+    if (!isChoiceToken(press["group"])) return refuse2("choice.group is missing or off the grammar");
+    if (!isChoiceToken(press["answer"])) return refuse2("choice.answer is missing or off the grammar");
+    const carried = carriedContent(value);
+    if (carried.length > 0) return refuse2("a choice record carries " + carried.join(", "));
+    const region = value[FIELD.REGION];
+    const ref = isJsonObject(region) ? region["ref"] : void 0;
+    if (isJsonObject(ref) && typeof ref["stamp"] === "string" && ref["stamp"] !== "") return refuse2("a choice record carries a stamp");
+    return null;
+  }
+
+  // src/contract/item-check.ts
+  var item_check_exports = {};
+  __export(item_check_exports, {
+    validateItem: () => validateItem
+  });
+  function isReplyStatus2(value) {
+    return REPLY_STATUSES.some((status) => status === value);
+  }
+  function statusOf(value) {
+    return isJsonObject(value) ? value["status"] : void 0;
+  }
+  function isNonEmptyString(value) {
+    return typeof value === "string" && value !== "";
+  }
+  function threadProblems(thread) {
+    if (thread === void 0) return [];
+    if (!Array.isArray(thread)) return ["thread must be an array of completed exchanges"];
+    const problems = [];
+    thread.forEach((round, index) => {
+      const at = "thread[" + String(index) + "]";
+      if (!isJsonObject(round)) {
+        problems.push(at + " must be an object");
+        return;
+      }
+      const rev = round["rev"];
+      if (typeof rev !== "number" || rev < 1) problems.push(at + ".rev must be >= 1");
+      if (!isJsonObject(round["reviewer"])) problems.push(at + ".reviewer is required");
+      const agent = round["agent"];
+      if (!isJsonObject(agent)) problems.push(at + ".agent is required");
+      if (agent && !isReplyStatus2(statusOf(agent))) {
+        problems.push(at + ".agent.status must be one of " + REPLY_STATUSES.join(", "));
+      }
+    });
+    return problems;
+  }
+  function readyProblems(record) {
+    if (record[FIELD.STATE] === STATE.DRAFT) return [];
+    const kind = record[FIELD.KIND];
+    const problems = [];
+    if ((kind === KIND.COMMENT || kind === KIND.NOTE) && !record[FIELD.NOTE]) {
+      problems.push("a ready " + kind + " must carry the reviewer's note");
+    }
+    if (kind === KIND.EDIT && typeof record[FIELD.AFTER] !== "string") problems.push("a ready edit must carry after text");
+    return problems;
+  }
+  function validateItem(value) {
+    if (!isJsonObject(value)) throw new TypeError("validateItem expects an object, got " + typeof value);
+    const problems = [];
+    const rev = value[FIELD.REV];
+    if (!isNonEmptyString(value[FIELD.ID])) problems.push("id must be a non-empty string");
+    if (typeof rev !== "number" || rev < 1) problems.push("rev must be a number >= 1");
+    if (!isKind(value[FIELD.KIND])) problems.push("kind must be one of " + KINDS.join(", "));
+    if (!isItemState(value[FIELD.STATE])) problems.push("state must be one of " + STATES.join(", "));
+    if (!isNonEmptyString(value[FIELD.PAGE_ORIGIN])) problems.push("page_origin must be a non-empty string");
+    if (!isNonEmptyString(value[FIELD.PAGE_PATH])) problems.push("page_path must be a non-empty string");
+    if (!Array.isArray(value[FIELD.AFTER_HISTORY])) problems.push("after_history must be an array; replay's branch three reads it");
+    problems.push(...threadProblems(value[FIELD.THREAD]));
+    problems.push(...readyProblems(value));
+    const reply = value[FIELD.REPLY];
+    if (reply && !isReplyStatus2(statusOf(reply))) {
+      problems.push("reply.status must be one of " + REPLY_STATUSES.join(", "));
+    }
+    const choice = validateChoice(value);
+    if (choice !== null) problems.push(choice.reason);
+    if (problems.length > 0) throw new Error("invalid item " + String(value[FIELD.ID]) + ": " + problems.join("; "));
+  }
+
+  // src/domain/mint.ts
+  var mint_exports = {};
+  __export(mint_exports, {
+    nowIso: () => nowIso,
+    randomId: () => randomId
+  });
+  function isCsprng(value) {
+    return typeof value === "object" && value !== null && "getRandomValues" in value && typeof value.getRandomValues === "function";
+  }
+  var ID_BYTES = 12;
+  function randomId(prefix) {
+    const generator = Reflect.get(globalThis, "crypto");
+    if (!isCsprng(generator)) throw new Error("randomId: no CSPRNG available (globalThis.crypto.getRandomValues)");
+    const bytes = new Uint8Array(ID_BYTES);
+    generator.getRandomValues(bytes);
+    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    return prefix === void 0 || prefix === "" ? hex : prefix + "_" + hex;
+  }
+  function nowIso() {
+    return (/* @__PURE__ */ new Date()).toISOString();
+  }
+
+  // src/domain/page-identity.ts
+  var page_identity_exports = {};
+  __export(page_identity_exports, {
+    identityOrigin: () => identityOrigin,
+    pageFrom: () => pageFrom,
+    pageIdentityKey: () => pageIdentityKey,
+    pageIdentityKeyFor: () => pageIdentityKeyFor,
+    pageKey: () => pageKey,
+    pageKeyFor: () => pageKeyFor,
+    samePage: () => samePage,
+    shortPath: () => shortPath
+  });
+  var SITE_ORIGIN = /^http:\/\/([a-z0-9][a-z0-9.-]*?)\.lahe(?:\.localhost)?(?::\d{1,5})?$/;
+  var INDEX_DOCUMENT = "index.html";
+  function stringsOf(value) {
+    return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
+  }
+  function segmentsOf(path) {
+    const raw = (path ?? "").split("?")[0]?.split("#")[0] ?? "";
+    const parts = raw.split("/").filter(Boolean);
+    if (parts.length === 0 || raw.endsWith("/")) parts.push(INDEX_DOCUMENT);
+    return parts;
+  }
+  function shortPath(path) {
+    const raw = path ?? "";
+    const parts = (raw.split("?")[0] ?? "").split("#")[0]?.split("/").filter(Boolean) ?? [];
+    if (parts.length === 0) return raw;
+    return parts.slice(Math.max(0, parts.length - 2)).join("/");
+  }
+  function pageFrom(location2, options = {}) {
+    const where = location2 ?? {};
+    let origin = where.origin ?? null;
+    let path = where.pathname ?? null;
+    if (origin === null || origin === "" || origin === "null" || /^file:/i.test(where.href ?? "")) {
+      origin = FILE_ORIGIN;
+      path = shortPath(where.href || where.pathname || "") || "document";
+    }
+    return {
+      origin,
+      path: path === "" ? null : path,
+      title: typeof where.title === "string" ? where.title : null,
+      seq: typeof options.seq === "number" ? options.seq : null,
+      source_hint: options.source_hint || null,
+      aliases: stringsOf(options.aliases),
+      path_aliases: stringsOf(options.path_aliases).filter((one) => one.startsWith("/")),
+      spellings: stringsOf(options.spellings).filter((one) => one.indexOf(" ") > 0)
+    };
+  }
+  function pageKey(item) {
+    if (!isJsonObject(item)) throw new TypeError("pageKey expects an item");
+    return item.page_origin + "|" + item.page_path;
+  }
+  function pageKeyFor(page) {
+    if (!isJsonObject(page)) throw new TypeError("pageKeyFor expects a page");
+    return String(page.origin) + "|" + String(page.path);
+  }
+  function identityOrigin(origin) {
+    const text = String(origin);
+    const match = SITE_ORIGIN.exec(text);
+    return match?.[1] === void 0 ? text : "lahe-site:" + match[1];
+  }
+  function pageIdentityKey(item) {
+    if (!isJsonObject(item)) throw new TypeError("pageIdentityKey expects an item");
+    return identityOrigin(item.page_origin) + "|" + item.page_path;
+  }
+  function pageIdentityKeyFor(page) {
+    if (!isJsonObject(page)) throw new TypeError("pageIdentityKeyFor expects a page");
+    return identityOrigin(page.origin) + "|" + String(page.path);
+  }
+  function sameSpelling(item, spellings) {
+    const mine = identityOrigin(item.page_origin) + " " + item.page_path;
+    return spellings.some((one) => {
+      const at = one.indexOf(" ");
+      return identityOrigin(one.slice(0, at)) + " " + one.slice(at + 1) === mine;
+    });
+  }
+  function sameTail(item, page) {
+    const mine = segmentsOf(item.page_path);
+    const theirs = segmentsOf(page.path);
+    const depth = Math.min(mine.length, theirs.length);
+    for (let i = 1; i <= depth; i += 1) {
+      if (mine[mine.length - i] !== theirs[theirs.length - i]) return false;
+    }
+    return depth > 0;
+  }
+  function samePage(item, page) {
+    if (!isJsonObject(item)) throw new TypeError("samePage expects an item");
+    if (!isJsonObject(page)) throw new TypeError("samePage expects a page");
+    if (pageIdentityKey(item) === pageIdentityKeyFor(page)) return true;
+    if (page.spellings !== void 0 && sameSpelling(item, page.spellings)) return true;
+    if (page.aliases?.includes(item.page_origin) === true) {
+      if (item.page_path === page.path) return true;
+      if (page.path_aliases?.includes(item.page_path) === true) return true;
+    }
+    if (item.page_origin !== FILE_ORIGIN && page.origin !== FILE_ORIGIN) return false;
+    return sameTail(item, page);
+  }
+
+  // src/domain/stamp-source.ts
+  var stamp_source_exports = {};
+  __export(stamp_source_exports, {
+    STAMP_SOURCE_EXTENSIONS: () => STAMP_SOURCE_EXTENSIONS,
+    pageCanCarryStamp: () => pageCanCarryStamp,
+    sourceCanCarryStamp: () => sourceCanCarryStamp
+  });
+  var STAMP_SOURCE_EXTENSIONS = [
+    "html",
+    "htm",
+    "xhtml",
+    "svg",
+    "vue",
+    "svelte",
+    "astro",
+    "jsx",
+    "tsx",
+    "erb",
+    "ejs",
+    "njk",
+    "hbs",
+    "liquid",
+    "php",
+    "mustache",
+    "twig",
+    "jinja",
+    "j2"
+  ];
+  function extensionOf(path) {
+    if (typeof path !== "string" || path === "") return "";
+    const last = (path.split("#")[0] ?? "").split("?")[0]?.split("/").pop() ?? "";
+    const dot = last.lastIndexOf(".");
+    if (dot <= 0 || dot === last.length - 1) return "";
+    return last.slice(dot + 1).toLowerCase();
+  }
+  function sourceCanCarryStamp(path) {
+    const extension = extensionOf(path);
+    return STAMP_SOURCE_EXTENSIONS.some((known) => known === extension);
+  }
+  function pageCanCarryStamp(page) {
+    if (!isJsonObject(page)) return false;
+    const hint = page["source_hint"];
+    const hinted = isJsonObject(hint) ? hint["path"] : hint;
+    if (typeof hinted === "string" && hinted !== "") return sourceCanCarryStamp(hinted);
+    const own = page["path"];
+    return typeof own === "string" && sourceCanCarryStamp(own);
+  }
+
+  // src/domain/item-revisions.ts
+  var item_revisions_exports = {};
+  __export(item_revisions_exports, {
+    bumpRev: () => bumpRev,
+    comparisonFields: () => comparisonFields,
+    comparisonMode: () => comparisonMode,
+    historyEntry: () => historyEntry,
+    newItem: () => newItem,
+    priorAfters: () => priorAfters
+  });
+
+  // src/domain/values.ts
+  function isList(value) {
+    return Array.isArray(value);
+  }
+  function listOf(value) {
+    return isList(value) ? value : [];
+  }
+  function stringOrNull(value) {
+    return typeof value === "string" ? value : null;
+  }
+
+  // src/domain/item-revisions.ts
+  function copyBlock(block) {
+    return isJsonObject(block) ? { ...block } : block;
+  }
+  function copyBlocks(blocks) {
+    return isList(blocks) ? blocks.map(copyBlock) : blocks;
+  }
+  function copyEntry(entry) {
+    return {
+      ...entry,
+      ...entry.new_blocks === void 0 ? {} : { new_blocks: copyBlocks(entry.new_blocks) }
+    };
+  }
+  function historyEntry(item, at) {
+    const run = hasRunFields(item);
+    return {
+      rev: item.rev,
+      after: stringOrNull(item.after),
+      after_html: stringOrNull(item.after_html),
+      at,
+      ...run && item.new_blocks !== void 0 ? { new_blocks: copyBlocks(item.new_blocks) } : {},
+      ...run && item.anchor_after_html !== void 0 ? { anchor_after_html: item.anchor_after_html } : {},
+      ...run && item.anchor_tag_after !== void 0 ? { anchor_tag_after: item.anchor_tag_after } : {},
+      ...run && item.placement !== void 0 ? { placement: item.placement } : {}
+    };
+  }
+  function newItem(input) {
+    if (!isKind(input.kind)) {
+      throw new Error("newItem: kind must be one of " + KINDS.join(", ") + ", got " + String(input.kind));
+    }
+    const page = input.page ?? {};
+    const origin = input.page_origin || page.origin;
+    const path = input.page_path || page.path;
+    if (typeof origin !== "string" || origin === "") {
+      throw new Error("newItem: page_origin is required; review.json is grouped by origin plus path");
+    }
+    if (typeof path !== "string" || path === "") {
+      throw new Error("newItem: page_path is required; review.json is grouped by origin plus path");
+    }
+    const at = input.created_at || nowIso();
+    const item = {
+      id: input.id || randomId("itm"),
+      rev: typeof input.rev === "number" ? input.rev : 1,
+      kind: input.kind,
+      state: input.state || STATE.DRAFT,
+      note: stringOrNull(input.note),
+      change: stringOrNull(input.change),
+      before: stringOrNull(input.before),
+      after: stringOrNull(input.after),
+      before_html: stringOrNull(input.before_html),
+      after_html: stringOrNull(input.after_html),
+      after_history: listOf(input.after_history).map(copyEntry),
+      region: input.region || emptyRegion(),
+      context: input.context || emptyContext(),
+      page_origin: origin,
+      page_path: path,
+      page_title: input.page_title || page.title || null,
+      page_seq: typeof input.page_seq === "number" ? input.page_seq : typeof page.seq === "number" ? page.seq : null,
+      source_hint: input.source_hint || page.source_hint || null,
+      reverts: typeof input.reverts === "string" && input.reverts !== "" ? input.reverts : null,
+      reply: input.reply || null,
+      handled_not_on_page: input.handled_not_on_page === true,
+      thread: [...listOf(input.thread)],
+      created_at: at,
+      updated_at: input.updated_at || at
+    };
+    if (input.new_blocks !== void 0) item.new_blocks = copyBlocks(input.new_blocks);
+    if (input.anchor_after_html !== void 0) item.anchor_after_html = input.anchor_after_html;
+    if (input.anchor_tag_after !== void 0) item.anchor_tag_after = input.anchor_tag_after;
+    if (input.placement !== void 0) item.placement = input.placement;
+    if (input.remove_blocks !== void 0) item.remove_blocks = copyBlocks(input.remove_blocks);
+    if (input.choice !== void 0) item.choice = isJsonObject(input.choice) ? { ...input.choice } : input.choice;
+    if (item.after_history.length === 0 && typeof item.after === "string") item.after_history = [historyEntry(item, at)];
+    return item;
+  }
+  function trimRunHistory(history) {
+    const cut = history.length - RUN_HISTORY_KEEP;
+    return history.map((entry, index) => {
+      if (index >= cut) return entry;
+      return {
+        rev: entry.rev,
+        after: entry.after,
+        after_html: null,
+        at: entry.at,
+        ...entry.anchor_after_html === void 0 ? {} : { anchor_after_html: entry.anchor_after_html },
+        ...entry.anchor_tag_after === void 0 ? {} : { anchor_tag_after: entry.anchor_tag_after },
+        ...entry.placement === void 0 ? {} : { placement: entry.placement }
+      };
+    });
+  }
+  function bumpRev(item, changes = {}) {
+    const next = { ...item, ...changes, rev: item.rev + 1, updated_at: nowIso() };
+    delete next.closed_by;
+    delete next.closed_at;
+    const history = [...listOf(item.after_history)];
+    const last = history[history.length - 1];
+    const afterMoved = typeof next.after === "string" && (last === void 0 || last.after !== next.after);
+    const htmlMoved = typeof next.after_html === "string" && (last === void 0 || last.after_html !== next.after_html);
+    const tagMoved = last !== void 0 && hasRunFields(next) && (last.anchor_tag_after || null) !== (next.anchor_tag_after || null);
+    if (afterMoved || htmlMoved || tagMoved) history.push(historyEntry(next, next.updated_at));
+    next.after_history = isRunRecord(next) ? trimRunHistory(history) : history;
+    return next;
+  }
+  function priorAfters(item, field = FIELD.AFTER) {
+    const current = item[field];
+    const out = [];
+    for (const entry of listOf(item.after_history)) {
+      const value = entry[field];
+      if (typeof value !== "string" || value === current || out.includes(value)) continue;
+      out.push(value);
+    }
+    return out;
+  }
+  function comparisonMode(item) {
+    return modeFor(item.kind);
+  }
+  function comparisonFields(item) {
+    return item.kind === KIND.FORMAT_ONLY ? { before: FIELD.BEFORE_HTML, after: FIELD.AFTER_HTML } : { before: FIELD.BEFORE, after: FIELD.AFTER };
+  }
+
+  // src/domain/item-status.ts
+  var item_status_exports = {};
+  __export(item_status_exports, {
+    isClosedByReviewer: () => isClosedByReviewer,
+    isDraft: () => isDraft,
+    isOutstanding: () => isOutstanding,
+    isReady: () => isReady,
+    isReplayable: () => isReplayable,
+    isUnansweredReady: () => isUnansweredReady
+  });
+
+  // src/domain/tool-round.ts
+  var tool_round_exports = {};
+  __export(tool_round_exports, {
+    answeredPageCheckReopen: () => answeredPageCheckReopen,
+    displayState: () => displayState,
+    isToolRound: () => isToolRound,
+    pageCheckReopen: () => pageCheckReopen,
+    toolRoundOf: () => toolRoundOf
+  });
+  function pageCheckReopen(item) {
+    const region = item?.region;
+    if (!isJsonObject(region)) return null;
+    const stamp = region.check_reopen;
+    return isJsonObject(stamp) ? stamp : null;
+  }
+  function toolRoundOf(item) {
+    const stamp = pageCheckReopen(item);
+    if (!item || !stamp || typeof stamp.rev !== "number" || stamp.rev !== item.rev) return null;
+    return isToolRoundName(stamp.tool) ? stamp.tool : null;
+  }
+  function isToolRound(round) {
+    return !!round && isToolRoundName(round.tool);
+  }
+  function answeredPageCheckReopen(item) {
+    const stamp = pageCheckReopen(item);
+    return !!item && !!stamp && typeof stamp.rev === "number" && stamp.rev === item.rev;
+  }
+  function displayState(item) {
+    if (!item) return null;
+    return toolRoundOf(item) === null ? item.state : STATE.HANDLED;
+  }
+
+  // src/domain/item-status.ts
+  function isDraft(item) {
+    return item.state === STATE.DRAFT;
+  }
+  function isReady(item) {
+    return item.state === STATE.READY;
+  }
+  function isOutstanding(item) {
+    return item.state === STATE.READY || item.state === STATE.NOT_HANDLED;
+  }
+  function isUnansweredReady(item) {
+    if (!item || item.state !== STATE.READY) return false;
+    if (item.handled_not_on_page) return true;
+    return !item.reply;
+  }
+  function isReplayable(item) {
+    if (!item || item.state !== STATE.READY) return false;
+    return toolRoundOf(item) === null;
+  }
+  function isClosedByReviewer(item) {
+    return !!item && item.state === STATE.HANDLED && item.closed_by === CLOSED_BY_REVIEWER;
+  }
+
+  // src/domain/thread.ts
+  var thread_exports = {};
+  __export(thread_exports, {
+    chronologicalThread: () => chronologicalThread,
+    completedRound: () => completedRound,
+    continueOnto: () => continueOnto,
+    continueThread: () => continueThread,
+    followUp: () => followUp,
+    reopenIssue: () => reopenIssue,
+    retainReplies: () => retainReplies,
+    threadOf: () => threadOf
+  });
+  function threadOf(item) {
+    return listOf(item?.thread);
+  }
+  function timeOf(round) {
+    return Date.parse(round?.reviewer?.at || round?.agent?.at || "");
+  }
+  function chronologicalThread(item) {
+    return threadOf(item).map((round, index) => ({ round, index, time: timeOf(round) })).sort((a, b) => {
+      const aKnown = Number.isFinite(a.time);
+      const bKnown = Number.isFinite(b.time);
+      if (aKnown && bKnown && a.time !== b.time) return a.time - b.time;
+      if (aKnown !== bKnown) return aKnown ? -1 : 1;
+      return a.index - b.index;
+    }).map((entry) => entry.round);
+  }
+  function archive(reply, withPrevious) {
+    return {
+      status: reply.status || null,
+      agent: reply.agent || null,
+      reason: reply.reason || null,
+      text: reply.text || null,
+      files: [...listOf(reply.files)],
+      at: reply.at || null,
+      ...reply.proofread === true ? {
+        proofread: true,
+        suggestions: listOf(reply.suggestions).map((fix) => ({
+          block: fix.block,
+          from: fix.from,
+          to: fix.to
+        }))
+      } : {},
+      ...withPrevious && isList(reply.previous) ? { previous: reply.previous.map((earlier) => archive(earlier, true)) } : {}
+    };
+  }
+  function retainReplies(item, reply) {
+    const prior = item.reply;
+    if (!prior) return { ...reply };
+    const earlier = archive(prior, false);
+    if (JSON.stringify(earlier) === JSON.stringify(archive(reply, true))) return prior;
+    return { ...reply, previous: [...prior.previous ?? [], earlier] };
+  }
+  function completedRound(item) {
+    if (!item.reply) {
+      throw new Error("completedRound: an item needs an agent reply before it can be archived");
+    }
+    const tool = toolRoundOf(item);
+    return {
+      rev: item.rev,
+      reviewer: {
+        note: stringOrNull(item.note),
+        change: stringOrNull(item.change),
+        at: item.updated_at || item.created_at || null
+      },
+      agent: archive(item.reply, true),
+      ...tool === null ? {} : { tool }
+    };
+  }
+  function continueThread(item, nextTurn = {}) {
+    const history = chronologicalThread(item);
+    history.push(completedRound(item));
+    const next = bumpRev(item, {
+      note: stringOrNull(nextTurn.note),
+      change: stringOrNull(nextTurn.change),
+      thread: history
+    });
+    next.state = STATE.READY;
+    next.reply = null;
+    return next;
+  }
+  function continueOnto(item, base, nextTurn = {}) {
+    const change = stringOrNull(nextTurn.change) ?? stringOrNull(item.change);
+    if (base === item) return continueThread(item, { note: nextTurn.note, change });
+    const next = { ...base };
+    next.thread = [...chronologicalThread(item), completedRound(item)];
+    next.note = stringOrNull(nextTurn.note);
+    if (typeof base.change !== "string") next.change = change;
+    next.state = STATE.READY;
+    next.reply = null;
+    return next;
+  }
+  function followUp(item, text) {
+    const note = stringOrNull(text) ?? "";
+    if (note.trim() === "") return item;
+    return continueThread(item, { note, change: item.change });
+  }
+  function reopenIssue(item) {
+    return continueThread(item, { note: item.note, change: item.change });
+  }
+
+  // src/domain/page-check.ts
+  var page_check_exports = {};
+  __export(page_check_exports, {
+    LEGACY_PAGE_CHECK_NOTE: () => LEGACY_PAGE_CHECK_NOTE,
+    PAGE_CHECK_NOTES: () => PAGE_CHECK_NOTES,
+    PAGE_CHECK_STAMP_NOTE: () => PAGE_CHECK_STAMP_NOTE,
+    appendNoteOnce: () => appendNoteOnce,
+    collapsePageCheckNote: () => collapsePageCheckNote,
+    pageCheckReopenOf: () => pageCheckReopenOf,
+    reviewerNote: () => reviewerNote,
+    stampPageCheckReopen: () => stampPageCheckReopen
+  });
+
+  // src/domain/reply-unread.ts
+  var reply_unread_exports = {};
+  __export(reply_unread_exports, {
+    hasWords: () => hasWords2,
+    isUnreadReply: () => isUnreadReply,
+    needsToSeeReply: () => needsToSeeReply,
+    replyStamp: () => replyStamp,
+    unseenReplyIds: () => unseenReplyIds
+  });
+  function replyStamp(item) {
+    if (!item?.reply) return null;
+    return (item.reply.at || "") + "@" + (typeof item.rev === "number" ? String(item.rev) : "");
+  }
+  function hasWords2(value) {
+    return typeof value === "string" && value.trim() !== "";
+  }
+  function needsToSeeReply(reply) {
+    if (!reply) return false;
+    if (reply.status === REPLY_STATUS.QUESTION || reply.status === REPLY_STATUS.NOT_HANDLED) return true;
+    if (reply.user_needs_to_see_reply !== true) return false;
+    return hasWords2(reply.text) || hasWords2(reply.reason);
+  }
+  function isUnreadReply(item, mark) {
+    const stamp = replyStamp(item);
+    if (!item || stamp === null) return false;
+    if (toolRoundOf(item) !== null || isClosedByReviewer(item)) return false;
+    if (!needsToSeeReply(item.reply)) return false;
+    if (item.reply_seen === stamp) return false;
+    return mark !== stamp;
+  }
+  function unseenReplyIds(items, marks) {
+    const seen = isJsonObject(marks) ? marks : {};
+    const out = [];
+    for (const item of items ?? []) {
+      const mark = Object.hasOwn(seen, item.id) ? seen[item.id] : void 0;
+      if (isUnreadReply(item, mark)) out.push(item.id);
+    }
+    return out;
+  }
+
+  // src/domain/page-check.ts
+  var PAGE_CHECK_STAMP_NOTE = "Reopened by the page check: the change landed but the data-lahe-id stamp did not reach the source. Write the stamp onto that element so the next build reproduces it, or reply not_handled saying why.";
+  var LEGACY_PAGE_CHECK_NOTE = "Reopened by the page check: this handled change is no longer on the page and the original text is back. Reapply it, or reply not_handled saying why.";
+  var PAGE_CHECK_NOTES = [
+    PAGE_CHECK_STAMP_NOTE,
+    LEGACY_PAGE_CHECK_NOTE
+  ];
+  function appendNoteOnce(carried, sentence) {
+    if (sentence.trim() === "") return stringOrNull(carried);
+    const note = stringOrNull(carried) ?? "";
+    if (note.trim() === "") return sentence;
+    if (note.includes(sentence)) return note;
+    return note + "\n\n" + sentence;
+  }
+  function stampPageCheckReopen(item, stamp, at, tool) {
+    if (!item) return null;
+    const region = isJsonObject(item.region) ? item.region : emptyRegion();
+    const checkReopen = {
+      rev: item.rev,
+      at: at || nowIso(),
+      stamp: stringOrNull(stamp),
+      tool: isToolRoundName(tool) ? tool : null
+    };
+    item.region = { ...region, check_reopen: checkReopen };
+    return checkReopen;
+  }
+  function pageCheckReopenOf(item, note, at, tool) {
+    const stamp = replyStamp(item);
+    const next = reopenIssue(item);
+    if (note.trim() !== "") next.note = appendNoteOnce(next.note, note);
+    stampPageCheckReopen(next, stamp, at, tool);
+    return next;
+  }
+  function collapseSentence(note, sentence) {
+    const first = note.indexOf(sentence);
+    if (first === -1) return note;
+    const afterFirst = first + sentence.length;
+    if (note.indexOf(sentence, afterFirst) === -1) return note;
+    const head = note.slice(0, afterFirst);
+    const tail = note.slice(afterFirst).split(sentence).join("").replace(/^(\s*\n)+/, "").replace(/\n{3,}/g, "\n\n").trim();
+    return tail === "" ? head : head + "\n\n" + tail;
+  }
+  function collapsePageCheckNote(value) {
+    if (!isJsonObject(value)) return value;
+    const note = value["note"];
+    if (typeof note !== "string") return value;
+    const collapsed = PAGE_CHECK_NOTES.reduce((text, sentence) => collapseSentence(text, sentence), note);
+    return collapsed === note ? value : { ...value, note: collapsed };
+  }
+  function reviewerNote(item) {
+    const note = item?.note;
+    if (typeof note !== "string" || note === "") return null;
+    const out = note.split(PAGE_CHECK_STAMP_NOTE).join("").replace(/\n{3,}/g, "\n\n").trim();
+    return out === "" ? null : out;
+  }
+
+  // src/domain/accepted-page-texts.ts
+  var accepted_page_texts_exports = {};
+  __export(accepted_page_texts_exports, {
+    ACCEPTED_PAGE_TEXTS_MAX: () => ACCEPTED_PAGE_TEXTS_MAX,
+    acceptPageText: () => acceptPageText,
+    acceptedPageTexts: () => acceptedPageTexts
+  });
+  var ACCEPTED_PAGE_TEXTS_MAX = 8;
+  function isTextList(value) {
+    return Array.isArray(value) && value.every((one) => typeof one === "string");
+  }
+  function acceptedPageTexts(item) {
+    const region = item?.region;
+    if (!isJsonObject(region)) return [];
+    const list = region.accepted_page_texts;
+    return isTextList(list) ? list : [];
+  }
+  function acceptPageText(item, text) {
+    if (!item || typeof text !== "string" || text === "") return acceptedPageTexts(item);
+    const region = isJsonObject(item.region) ? item.region : emptyRegion();
+    const list = [...acceptedPageTexts(item)];
+    if (!list.includes(text)) list.push(text);
+    const kept = list.slice(Math.max(0, list.length - ACCEPTED_PAGE_TEXTS_MAX));
+    item.region = { ...region, accepted_page_texts: kept };
+    return kept;
+  }
+
+  // src/domain/subject.ts
+  var subject_exports = {};
+  __export(subject_exports, {
+    paintQuoteOf: () => paintQuoteOf,
+    subjectHtmlOf: () => subjectHtmlOf
+  });
+  var SRC_POINTER = ' src="' + SUBJECT_SRC_REF + '"';
+  function paintQuoteOf(item) {
+    const context = item?.context;
+    if (!context || context.subject) return null;
+    return typeof context.quote === "string" ? context.quote : null;
+  }
+  function subjectHtmlOf(subject) {
+    if (!subject || typeof subject.html !== "string") return null;
+    if (!subject.html.includes(SRC_POINTER) || typeof subject.src !== "string") return subject.html;
+    return subject.html.split(SRC_POINTER).join(' src="' + escapeAttrValue(subject.src) + '"');
+  }
+
+  // src/domain/change-text.ts
+  var change_text_exports = {};
+  __export(change_text_exports, {
+    BREAK_ADDED_LINE: () => BREAK_ADDED_LINE,
+    BREAK_ADDED_PARAGRAPH: () => BREAK_ADDED_PARAGRAPH,
+    BREAK_REMOVED: () => BREAK_REMOVED,
+    changedSpan: () => changedSpan,
+    editChangeText: () => editChangeText,
+    formattingChangeText: () => formattingChangeText,
+    paragraphAddition: () => paragraphAddition
+  });
+  var BREAK_ADDED_PARAGRAPH = "Added a paragraph break: this block becomes two paragraphs.";
+  var BREAK_ADDED_LINE = "Added a line break.";
+  var BREAK_REMOVED = "Removed a break, joining the lines into one.";
+  var WORD_CHAR = /[A-Za-z0-9_\u00C0-\u024F\u0370-\u1FFF\u2C00-\uD7FF'\u2019]/;
+  var PARAGRAPH_BREAK_HEAD = /^\n{2,}/;
+  var PARAGRAPH_BREAK_TAIL = /\n{2,}$/;
+  var QUOTE_LEAD_MAX = 60;
+  var EMPHASIS = {
+    strong: { word: "bold", added: true },
+    em: { word: "italic", added: true },
+    "not-bold": { word: "bold", added: false },
+    "not-italic": { word: "italic", added: false }
+  };
+  function isWordChar(character) {
+    return character !== "" && WORD_CHAR.test(character);
+  }
+  function changedSpan(before, after) {
+    const b = stringOrNull(before) ?? "";
+    const a = stringOrNull(after) ?? "";
+    let start = 0;
+    const maxStart = Math.min(b.length, a.length);
+    while (start < maxStart && b.charAt(start) === a.charAt(start)) start += 1;
+    while (start > 0 && isWordChar(b.charAt(start - 1)) && (isWordChar(b.charAt(start)) || isWordChar(a.charAt(start)))) {
+      start -= 1;
+    }
+    let endB = b.length;
+    let endA = a.length;
+    while (endB > start && endA > start && b.charAt(endB - 1) === a.charAt(endA - 1)) {
+      endB -= 1;
+      endA -= 1;
+    }
+    while (endB < b.length && endA < a.length && isWordChar(b.charAt(endB)) && (isWordChar(b.charAt(endB - 1)) || isWordChar(a.charAt(endA - 1)))) {
+      endB += 1;
+      endA += 1;
+    }
+    return { removed: b.slice(start, endB), added: a.slice(start, endA) };
+  }
+  function paragraphAddition(before, after) {
+    const b = (stringOrNull(before) ?? "").trim();
+    const a = (stringOrNull(after) ?? "").trim();
+    if (b === "" || a === "" || a === b || a.length <= b.length) return null;
+    if (a.startsWith(b)) {
+      const tail = a.slice(b.length);
+      const head = PARAGRAPH_BREAK_HEAD.exec(tail);
+      if (head) {
+        const below = tail.slice(head[0].length).trim();
+        if (below !== "") return { where: "after", text: below };
+      }
+    }
+    if (a.endsWith(b)) {
+      const lead = a.slice(0, a.length - b.length);
+      const joint = PARAGRAPH_BREAK_TAIL.exec(lead);
+      if (joint) {
+        const above = lead.slice(0, lead.length - joint[0].length).trim();
+        if (above !== "") return { where: "before", text: above };
+      }
+    }
+    return null;
+  }
+  function quoteLead(text) {
+    const folded = text.replace(/\s+/g, " ").trim();
+    if (folded.length <= QUOTE_LEAD_MAX) return folded;
+    let cut = folded.slice(0, QUOTE_LEAD_MAX);
+    const space = cut.lastIndexOf(" ");
+    if (space > QUOTE_LEAD_MAX / 3) cut = cut.slice(0, space);
+    return cut + "...";
+  }
+  function breakSentence(span) {
+    if (span.added.includes("\n")) return span.added.includes("\n\n") ? BREAK_ADDED_PARAGRAPH : BREAK_ADDED_LINE;
+    return span.removed.includes("\n") ? BREAK_REMOVED : "";
+  }
+  function countRuns(runs) {
+    const counts = /* @__PURE__ */ new Map();
+    for (const run of runs) {
+      const byText = counts.get(run.tag) ?? /* @__PURE__ */ new Map();
+      byText.set(run.text, (byText.get(run.text) ?? 0) + 1);
+      counts.set(run.tag, byText);
+    }
+    return counts;
+  }
+  function takeOne(counts, tag, text) {
+    const byText = counts.get(tag);
+    const left = byText?.get(text) ?? 0;
+    if (byText === void 0 || left === 0) return false;
+    byText.set(text, left - 1);
+    return true;
+  }
+  function formattingChangeText(beforeHtml, afterHtml) {
+    if (typeof afterHtml !== "string" || afterHtml === "") return "";
+    const before = emphasisRuns(stringOrNull(beforeHtml) ?? "");
+    const after = emphasisRuns(afterHtml);
+    const beforeLeft = countRuns(before);
+    const afterLeft = countRuns(after);
+    const resets = countRuns(after);
+    const sentences = [];
+    for (const run of after) {
+      if (takeOne(beforeLeft, run.tag, run.text)) continue;
+      const emphasis = EMPHASIS[run.tag];
+      sentences.push(emphasis.added ? 'Made "' + run.text + '" ' + emphasis.word + "." : "Removed " + emphasis.word + ' from "' + run.text + '".');
+    }
+    for (const run of before) {
+      if (takeOne(afterLeft, run.tag, run.text)) continue;
+      const emphasis = EMPHASIS[run.tag];
+      if (!emphasis.added) continue;
+      if (takeOne(resets, RESET_TAGS[emphasis.word], run.text)) continue;
+      sentences.push("Removed " + emphasis.word + ' from "' + run.text + '".');
+    }
+    return sentences.join(" ");
+  }
+  function editChangeText(kind, before, after, beforeHtml, afterHtml) {
+    if (kind === KIND.DELETE) return "Deleted this block.";
+    if (kind === KIND.FORMAT_ONLY) return "Changed the emphasis in this block; the words are the same.";
+    const emphasis = formattingChangeText(beforeHtml, afterHtml);
+    const addition = paragraphAddition(before, after);
+    if (addition) {
+      const sentence = "Added a paragraph " + addition.where + ' "' + quoteLead(before ?? "") + '": "' + addition.text + '".';
+      return emphasis === "" ? sentence : sentence + " " + emphasis;
+    }
+    const span = changedSpan(before, after);
+    const breakLine = breakSentence(span);
+    const fold = (text) => breakLine === "" ? text : text.replace(/\s+/g, " ").trim();
+    const added = fold(span.added);
+    const removed = fold(span.removed);
+    let words = "";
+    if (added !== "" && removed !== "") words = 'Changed "' + removed + '" to "' + added + '".';
+    else if (added !== "") words = 'Added "' + added + '".';
+    else if (removed !== "") words = 'Removed "' + removed + '".';
+    const parts = [breakLine, words, emphasis].filter((part) => part !== "");
+    return parts.length > 0 ? parts.join(" ") : "Edited this block.";
+  }
+
+  // src/domain/revert.ts
+  var revert_exports = {};
+  __export(revert_exports, {
+    REVERT_DELETE: () => REVERT_DELETE,
+    REVERT_EDIT: () => REVERT_EDIT,
+    REVERT_FORMAT: () => REVERT_FORMAT,
+    RUN_TAKEBACK_LINE: () => RUN_TAKEBACK_LINE,
+    RUN_TAKEBACK_TAG_LINE: () => RUN_TAKEBACK_TAG_LINE,
+    revertOf: () => revertOf,
+    takenBackIds: () => takenBackIds
+  });
+
+  // src/domain/run-record.ts
+  var run_record_exports = {};
+  __export(run_record_exports, {
+    anchorTagOf: () => anchorTagOf,
+    anchorTypeName: () => anchorTypeName,
+    anchorTypeOfTag: () => anchorTypeOfTag,
+    anchorView: () => anchorView,
+    blocksBytes: () => blocksBytes,
+    buildRunAfter: () => buildRunAfter,
+    handedOverBlocks: () => handedOverBlocks,
+    recordBytes: () => recordBytes,
+    runChangeText: () => runChangeText
+  });
+
+  // src/contract/utf8.ts
+  function utf8ByteLength(text) {
+    let bytes = 0;
+    for (const character of text) {
+      const code = character.codePointAt(0) ?? 0;
+      bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
+    }
+    return bytes;
+  }
+
+  // src/domain/run-record.ts
+  var TYPE_NAMES = {
+    p: "paragraph",
+    h1: "heading",
+    h2: "heading",
+    h3: "heading",
+    h4: "heading",
+    h5: "heading",
+    h6: "heading",
+    ul: "list",
+    ol: "list"
+  };
+  function buildRunAfter(anchorHtml, blocks) {
+    let html = typeof anchorHtml === "string" ? anchorHtml : "";
+    for (const block of blocks ?? []) html += "<" + block.tag + ">" + block.html + "</" + block.tag + ">";
+    return { after_html: html, after: blockText(html) };
+  }
+  function anchorView(item) {
+    if (!isJsonObject(item) || typeof item.anchor_after_html !== "string") return item;
+    return { ...item, after_html: item.anchor_after_html, after: blockText(item.anchor_after_html) };
+  }
+  function anchorTagOf(item) {
+    const tag = item?.region?.ref?.fingerprint?.tag;
+    if (typeof tag === "string" && tag !== "") return tag.toLowerCase();
+    const element = item?.context?.element;
+    return typeof element === "string" && element !== "" ? element.toLowerCase() : null;
+  }
+  function anchorTypeOfTag(tag) {
+    return typeof tag === "string" && Object.hasOwn(TYPE_NAMES, tag) ? TYPE_NAMES[tag] ?? "block" : "block";
+  }
+  function anchorTypeName(item) {
+    return anchorTypeOfTag(anchorTagOf(item));
+  }
+  function recordBytes(record) {
+    return utf8ByteLength(JSON.stringify(record));
+  }
+  function blocksBytes(blocks) {
+    let total = 0;
+    for (const block of listOf(blocks)) {
+      if (isJsonObject(block) && typeof block["html"] === "string") total += utf8ByteLength(block["html"]);
+    }
+    return total;
+  }
+  function placementIsStart(item) {
+    return item.placement === PLACEMENT.START_OF_CONTAINER;
+  }
+  function handedOverBlocks(item, items) {
+    const out = {};
+    const list = items ?? [];
+    if (list.length === 0) return out;
+    const keys = listOf(item.new_blocks).map((block) => isJsonObject(block) && typeof block.html === "string" ? blockWords(block.html) : "");
+    const anchorKey = typeof item.anchor_after_html === "string" && !placementIsStart(item) ? blockWords(item.anchor_after_html) : "";
+    for (const other of list) {
+      if (other === item || other.id === item.id) continue;
+      if (!isHandEdit(other) || isRevert(other)) continue;
+      if (typeof other.created_at === "string" && typeof item.created_at === "string" && other.created_at < item.created_at) continue;
+      const before = typeof other.before_html === "string" ? other.before_html : other.before;
+      const key = typeof before === "string" ? blockWords(before) : "";
+      if (key === "") continue;
+      const html = typeof other.anchor_after_html === "string" ? other.anchor_after_html : other.after_html;
+      const taken2 = {
+        id: other.id,
+        tag: typeof other.anchor_tag_after === "string" && other.anchor_tag_after !== "" ? other.anchor_tag_after : null,
+        html: stringOrNull(html)
+      };
+      keys.forEach((one, index) => {
+        if (one !== "" && one === key && !out[index]) out[index] = taken2;
+      });
+      if (anchorKey !== "" && anchorKey === key && !out.anchor) out.anchor = taken2;
+    }
+    return out;
+  }
+  function wordsKey(html) {
+    return normalizeText(textOf(html));
+  }
+  function emphasisKey(html) {
+    return JSON.stringify(emphasisRuns(html));
+  }
+  function runChangeText(item) {
+    const type = anchorTypeName(item);
+    const container = placementIsStart(item);
+    const blocks = listOf(item.new_blocks);
+    const lines = [];
+    const tailIndex = blocks.findIndex((block) => block.from_anchor === true);
+    if (!container && typeof item.anchor_after_html === "string") {
+      const tails = blocks.filter((block) => block.from_anchor === true).map((block) => block.html);
+      const afterAnchor = [item.anchor_after_html, ...tails].join(" ");
+      const before = stringOrNull(item.before_html) ?? item.before ?? "";
+      if (wordsKey(afterAnchor) !== wordsKey(before) || emphasisKey(afterAnchor) !== emphasisKey(before)) {
+        lines.push("Reworded this " + type + "; its new markup is in anchor_after_html.");
+      }
+    }
+    const newTag = item.anchor_tag_after;
+    if (!container && typeof newTag === "string" && newTag !== "") lines.push("Changed this " + type + " to " + newTag + ".");
+    if (tailIndex !== -1) {
+      lines.push(
+        "Split this " + type + " in two after the anchor's new end. The second part is new_blocks[" + String(tailIndex) + "], marked from_anchor."
+      );
+    }
+    const added = blocks.filter((block) => block.from_anchor !== true);
+    if (added.length > 0) {
+      const where = container ? "at the start of the page" : "after this " + type;
+      const tags = added.map((block) => block.tag).join(", ");
+      const single = added.length === 1;
+      lines.push(
+        "Added " + String(added.length) + (single ? " block " : " blocks ") + where + ": " + tags + ". " + (single ? "Its words are" : "Their words are") + " in new_blocks."
+      );
+    }
+    return lines.join(" ") || "Edited this " + type + ".";
+  }
+
+  // src/domain/revert.ts
+  var REVERT_EDIT = "Undo: the reviewer took this change back. Remove it from the source, so the passage reads as it did before.";
+  var REVERT_DELETE = "Undo: the reviewer put this block back. Restore it in the source; it should not have been deleted.";
+  var REVERT_FORMAT = "Undo: the reviewer took this formatting change back. Put the markup back the way the source had it.";
+  var RUN_TAKEBACK_LINE = "Remove the blocks in remove_blocks from after this {type}; the reviewer undid them.";
+  var RUN_TAKEBACK_TAG_LINE = "Change this {type} back to {tag}, the tag in anchor_tag_after; the reviewer undid the type change.";
+  var REVERT_SENTENCE = {
+    comment: REVERT_EDIT,
+    edit: REVERT_EDIT,
+    delete: REVERT_DELETE,
+    format_only: REVERT_FORMAT,
+    note: REVERT_EDIT,
+    choice: REVERT_EDIT
+  };
+  function runRevertOf(item, extra) {
+    const type = anchorTypeName(item);
+    const lines = [REVERT_SENTENCE[item.kind]];
+    if (isRunRecord(item)) lines.push(RUN_TAKEBACK_LINE.replace("{type}", type));
+    const newTag = item.anchor_tag_after;
+    const found = typeof newTag === "string" && newTag !== "" ? anchorTagOf(item) : null;
+    const oldTag = found !== null && found !== newTag && isWritableBlockTag(found) ? found : null;
+    if (oldTag !== null) {
+      lines.push(RUN_TAKEBACK_TAG_LINE.replace("{type}", anchorTypeOfTag(newTag)).replace("{tag}", oldTag));
+    }
+    const created = extra.created_at;
+    const back = newItem({
+      kind: item.kind === KIND.FORMAT_ONLY ? KIND.FORMAT_ONLY : KIND.EDIT,
+      state: STATE.READY,
+      change: lines.join(" "),
+      before: stringOrNull(item.after) ?? "",
+      after: stringOrNull(item.before) ?? "",
+      before_html: stringOrNull(item.after_html),
+      after_html: stringOrNull(item.before_html),
+      reverts: item.id,
+      ...item.new_blocks === void 0 ? {} : { remove_blocks: item.new_blocks },
+      placement: item.placement || PLACEMENT.AFTER_ANCHOR,
+      region: extra.region || item.region,
+      context: extra.context || item.context,
+      page_origin: item.page_origin,
+      page_path: item.page_path,
+      page_title: item.page_title,
+      page_seq: item.page_seq,
+      source_hint: item.source_hint,
+      ...created ? { created_at: created } : {}
+    });
+    if (oldTag !== null) back.anchor_tag_after = oldTag;
+    return back;
+  }
+  function revertOf(item, extra = {}) {
+    if (hasRunFields(item)) return runRevertOf(item, extra);
+    const isDelete = item.kind === KIND.DELETE;
+    const created = extra.created_at;
+    return newItem({
+      kind: isDelete ? KIND.EDIT : item.kind,
+      state: STATE.READY,
+      change: REVERT_SENTENCE[item.kind],
+      before: isDelete ? "" : stringOrNull(item.after) ?? "",
+      after: stringOrNull(item.before) ?? "",
+      before_html: isDelete ? "" : stringOrNull(item.after_html),
+      after_html: stringOrNull(item.before_html),
+      reverts: item.id,
+      region: extra.region ?? null,
+      context: extra.context ?? null,
+      page_origin: item.page_origin,
+      page_path: item.page_path,
+      page_title: item.page_title,
+      page_seq: item.page_seq,
+      source_hint: item.source_hint,
+      ...created ? { created_at: created } : {}
+    });
+  }
+  function takenBackIds(items) {
+    const ids = /* @__PURE__ */ new Set();
+    for (const item of items ?? []) {
+      if (isRevert(item) && item.reverts !== null) ids.add(item.reverts);
+    }
+    return ids;
+  }
+
+  // src/domain/run-check.ts
+  var run_check_exports = {};
+  __export(run_check_exports, {
+    validateRun: () => validateRun
+  });
+  function spell(value) {
+    return typeof value === "string" ? value : JSON.stringify(value);
+  }
+  function refuse3(code, reason) {
+    return { code, reason };
+  }
+  function listOf2(value) {
+    return Array.isArray(value) ? value : [];
+  }
+  function parseBlocks(list) {
+    const blocks = [];
+    for (const [index, block] of list.entries()) {
+      const at = "block " + String(index);
+      if (!isJsonObject(block)) return { refusal: at + " is not an object" };
+      const fromAnchor = block["from_anchor"];
+      if (fromAnchor !== void 0 && typeof fromAnchor !== "boolean") return { refusal: at + " from_anchor is not a boolean" };
+      const tag = block["tag"];
+      const html = block["html"];
+      const cleaned = cleanBlock(tag, html);
+      if (!("html" in cleaned)) return { refusal: at + ": " + cleaned.reason };
+      if (typeof tag !== "string" || cleaned.html !== html || tag !== tag.toLowerCase()) return { refusal: at + " is not clean" };
+      blocks.push(fromAnchor === void 0 ? { tag, html: cleaned.html } : { tag, html: cleaned.html, from_anchor: fromAnchor });
+    }
+    return { blocks };
+  }
+  function cleanMarkupRefusal(name, html) {
+    if (utf8ByteLength(html) > NEW_BLOCKS_MAX_BYTES) return name + " is over the byte ceiling";
+    if (cleanMarkup(html) !== html) return name + " is not clean";
+    return null;
+  }
+  function sittingRefusal(record, run) {
+    const anchorHtml = record[FIELD.ANCHOR_AFTER_HTML];
+    if (typeof anchorHtml !== "string") return "anchor_after_html is not a string";
+    const anchorProblem = cleanMarkupRefusal("anchor_after_html", anchorHtml);
+    if (anchorProblem !== null) return anchorProblem;
+    const built = buildRunAfter(anchorHtml, run);
+    if (record[FIELD.AFTER_HTML] !== built.after_html) return "after_html is not anchor_after_html followed by new_blocks";
+    if (record[FIELD.AFTER] !== built.after) return "after is not the words of after_html";
+    return null;
+  }
+  function takeBackRefusal(record, remove) {
+    const before = record[FIELD.BEFORE_HTML];
+    if (typeof before !== "string") return "a take-back has no before_html";
+    const tail = buildRunAfter("", remove).after_html;
+    if (before.length < tail.length || !before.endsWith(tail)) return "before_html does not end with the blocks in remove_blocks";
+    return cleanMarkupRefusal("the take-back's anchor markup", before.slice(0, before.length - tail.length));
+  }
+  function validateRun(value) {
+    if (!isJsonObject(value)) return refuse3("RUN_BLOCK_REFUSED", "not a record");
+    if (!hasRunFields(value)) return null;
+    const newBlocks = value[FIELD.NEW_BLOCKS];
+    if (newBlocks !== void 0 && newBlocks !== null && !Array.isArray(newBlocks)) {
+      return refuse3("RUN_BLOCK_REFUSED", "new_blocks is not a list");
+    }
+    const run = listOf2(newBlocks);
+    const remove = listOf2(value[FIELD.REMOVE_BLOCKS]);
+    if (remove.length > 0 && run.length > 0) return refuse3("RUN_TAKEBACK_CARRIES_RUN", "a take-back carries new_blocks");
+    const placement = value[FIELD.PLACEMENT];
+    if ((run.length > 0 || remove.length > 0 || placement !== void 0) && !isPlacement(placement)) {
+      return refuse3("RUN_PLACEMENT_REFUSED", "placement is " + JSON.stringify(placement));
+    }
+    const tagAfter = value[FIELD.ANCHOR_TAG_AFTER];
+    if (tagAfter !== void 0 && tagAfter !== null && !(typeof tagAfter === "string" && isWritableBlockTag(tagAfter))) {
+      return refuse3("RUN_BLOCK_REFUSED", "anchor_tag_after " + spell(tagAfter) + " is not writable");
+    }
+    const list = run.length > 0 ? run : remove;
+    if (list.length > NEW_BLOCKS_MAX) return refuse3("RUN_OVER_CEILING", String(list.length) + " blocks");
+    if (blocksBytes(list) > NEW_BLOCKS_MAX_BYTES) return refuse3("RUN_OVER_CEILING", "the run's markup is over the byte ceiling");
+    if (recordBytes(value) > RUN_RECORD_MAX_BYTES) return refuse3("RUN_OVER_CEILING", "the record is over the size ceiling");
+    const parsed = parseBlocks(list);
+    if ("refusal" in parsed) return refuse3("RUN_BLOCK_REFUSED", parsed.refusal);
+    const anchorSet = value[FIELD.ANCHOR_AFTER_HTML] !== void 0 && value[FIELD.ANCHOR_AFTER_HTML] !== null;
+    let problem = run.length > 0 || anchorSet ? sittingRefusal(value, run.length > 0 ? parsed.blocks : []) : null;
+    if (problem === null && remove.length > 0) problem = takeBackRefusal(value, parsed.blocks);
+    return problem === null ? null : refuse3("RUN_BLOCK_REFUSED", problem);
+  }
+
+  // src/domain/proofread.ts
+  var proofread_exports = {};
+  __export(proofread_exports, {
+    USE_FIXES_CHANGE: () => USE_FIXES_CHANGE,
+    applySuggestions: () => applySuggestions
+  });
+  var USE_FIXES_CHANGE = "The reviewer took your proofreading fixes, {n} in all. In the source, replace each fix's from words with its to words in the block you already placed, in place, so it matches new_blocks; do not add any block again. The fixes are listed as block, from and to under suggestions in the thread's last agent turn.";
+  var TAG_SEGMENT = /^<\/?[a-z-]+>$/;
+  function decodeBasic(text) {
+    return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  }
+  function encodeBasic(text) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function rewordBlock(html, from, replacement) {
+    const parts = html.split(/(<\/?[a-z-]+>)/).filter((part) => part !== "");
+    const pieces = [];
+    let joined = "";
+    parts.forEach((part, index) => {
+      if (TAG_SEGMENT.test(part)) return;
+      const text = decodeBasic(part);
+      pieces.push({ index, start: joined.length, text });
+      joined += text;
+    });
+    const found = joined.indexOf(from);
+    if (found === -1 || joined.indexOf(from, found + 1) !== -1) return null;
+    let pre = 0;
+    while (pre < from.length && pre < replacement.length && from.charAt(pre) === replacement.charAt(pre)) pre += 1;
+    let post = 0;
+    while (post < from.length - pre && post < replacement.length - pre && from.charAt(from.length - 1 - post) === replacement.charAt(replacement.length - 1 - post)) {
+      post += 1;
+    }
+    const first = found + pre;
+    const end = found + from.length - post;
+    const to = replacement.slice(pre, replacement.length - post);
+    if (first === end) {
+      const piece = pieces.find((one) => first >= one.start && first <= one.start + one.text.length);
+      if (piece === void 0) return null;
+      const at = first - piece.start;
+      parts[piece.index] = encodeBasic(piece.text.slice(0, at) + to + piece.text.slice(at));
+      return parts.join("");
+    }
+    let placed = false;
+    for (const piece of pieces) {
+      const pieceEnd = piece.start + piece.text.length;
+      if (pieceEnd <= first || piece.start >= end) continue;
+      const cutStart = Math.max(first, piece.start) - piece.start;
+      const cutEnd = Math.min(end, pieceEnd) - piece.start;
+      const insert = placed ? "" : to;
+      placed = true;
+      parts[piece.index] = encodeBasic(piece.text.slice(0, cutStart) + insert + piece.text.slice(cutEnd));
+    }
+    return parts.join("");
+  }
+  function notFound(reason) {
+    return { code: "SUGGESTION_NOT_FOUND", reason };
+  }
+  function applySuggestions(item, suggestions) {
+    if (!isRunRecord(item)) return notFound("not a run record");
+    const blocks = listOf(item.new_blocks).map((block) => ({ ...block }));
+    const list = listOf(suggestions);
+    for (const [i, raw] of list.entries()) {
+      const suggestion = isJsonObject(raw) ? raw : {};
+      const at = "suggestion " + String(i);
+      const index = suggestion["block"];
+      const from = suggestion["from"];
+      const to = suggestion["to"];
+      const block = typeof index === "number" ? blocks[index] : void 0;
+      if (block === void 0 || typeof index !== "number" || typeof from !== "string" || from === "" || typeof to !== "string") {
+        return notFound(at + " does not name a block and a from");
+      }
+      if (block.from_anchor === true) return notFound(at + ": block " + String(index) + " is marked from_anchor, the page's own words");
+      const reworded = rewordBlock(block.html, from, to);
+      if (reworded === null) return notFound(at + ": from is not in block " + String(index) + " exactly once");
+      const cleaned = cleanBlock(block.tag, reworded);
+      if (!("html" in cleaned)) return notFound(at + " leaves block " + String(index) + " empty or unsafe");
+      blocks[index] = { ...block, html: cleaned.html };
+    }
+    const built = buildRunAfter(item.anchor_after_html, blocks);
+    return bumpRev(item, {
+      change: USE_FIXES_CHANGE.replace("{n}", String(list.length)),
+      new_blocks: blocks,
+      after_html: built.after_html,
+      after: built.after
+    });
+  }
+
+  // src/domain/choice-state.ts
+  var choice_state_exports = {};
+  __export(choice_state_exports, {
+    choiceStateOf: () => choiceStateOf,
+    latestChoiceByGroup: () => latestChoiceByGroup
+  });
+  function choiceStateOf(item, kept) {
+    const state = item?.state;
+    if (state === STATE.HANDLED) return CHOICE_STATE.DONE;
+    if (state === STATE.NOT_HANDLED) return CHOICE_STATE.NOT_HANDLED;
+    if (kept || state === STATE.DRAFT) return CHOICE_STATE.KEPT;
+    return item?.reply?.status === REPLY_STATUS.QUESTION ? CHOICE_STATE.QUESTION : CHOICE_STATE.OPEN;
+  }
+  function latestChoiceByGroup(items) {
+    const latest = /* @__PURE__ */ new Map();
+    for (const item of items ?? []) {
+      if (!isChoice(item)) continue;
+      const group = item.choice?.group;
+      if (!isChoiceToken(group)) continue;
+      const held = latest.get(group);
+      if (held === void 0 || (item.created_at || "") >= (held.created_at || "")) latest.set(group, item);
+    }
+    return latest;
+  }
+
+  // lahe-register:src/contract/record.ts
+  var converted5 = Object.assign({}, record_exports, field_class_exports, run_limits_exports, choice_exports, item_check_exports, mint_exports, page_identity_exports, stamp_source_exports, item_revisions_exports, item_status_exports, tool_round_exports, thread_exports, page_check_exports, reply_unread_exports, accepted_page_texts_exports, subject_exports, change_text_exports, revert_exports, run_record_exports, run_check_exports, proofread_exports, choice_state_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.record = converted5;
+
   // lahe-entry.js
-  var import_record = __toESM(require_record());
   var import_lifecycle = __toESM(require_lifecycle());
   var import_merge = __toESM(require_merge());
   var import_regions = __toESM(require_regions());
@@ -34847,9 +34936,9 @@
   }
 
   // lahe-register:src/domain/gestures.ts
-  var converted5 = Object.assign({}, gestures_exports);
+  var converted6 = Object.assign({}, gestures_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.gestures = converted5;
+  globalThis.LAHE.gestures = converted6;
 
   // src/browser/review-layer/editing/write-epoch.ts
   var write_epoch_exports = {};
@@ -34929,9 +35018,9 @@
   }
 
   // lahe-register:src/browser/review-layer/editing/write-epoch.ts
-  var converted6 = Object.assign({}, write_epoch_exports);
+  var converted7 = Object.assign({}, write_epoch_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.epoch = converted6;
+  globalThis.LAHE.epoch = converted7;
 
   // src/domain/elapsed.ts
   var elapsed_exports = {};
@@ -34955,9 +35044,9 @@
   }
 
   // lahe-register:src/domain/elapsed.ts
-  var converted7 = Object.assign({}, elapsed_exports);
+  var converted8 = Object.assign({}, elapsed_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.elapsed = converted7;
+  globalThis.LAHE.elapsed = converted8;
 
   // src/contract/protocol.ts
   var protocol_exports = {};
@@ -35055,17 +35144,6 @@
     statusFor: () => statusFor,
     takeoverCommand: () => takeoverCommand
   });
-
-  // src/contract/json-object.ts
-  function isJsonObject(value) {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-  }
-
-  // src/contract/safe-id.ts
-  var SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-  function isSafeId(value) {
-    return typeof value === "string" && SAFE_ID.test(value);
-  }
 
   // src/contract/service-contract.ts
   var API_VERSION = "v1";
@@ -35370,26 +35448,26 @@
   function checkRequest(request, config) {
     const route2 = reviewRoute(request.routeName);
     const headers = request.headers;
-    const refuse2 = (name, detail) => refusal(route2.name, name, detail);
+    const refuse4 = (name, detail) => refusal(route2.name, name, detail);
     const host = headerValue(headers, HEADER.HOST);
-    if (!hostAllowed(host)) return refuse2(CHECK.HOST, textOf2(host) ?? "null");
+    if (!hostAllowed(host)) return refuse4(CHECK.HOST, textOf2(host) ?? "null");
     const origin = textOf2(headerValue(headers, HEADER.ORIGIN));
     if (route2.auth === "none") return { ok: true, review: null, origin: origin === "" ? null : origin };
     const client = headerValue(headers, HEADER.CLIENT);
-    if (typeof client !== "string" || !REVIEW_CLIENTS.some((allowed) => allowed === client)) return refuse2(CHECK.CUSTOM_HEADER, null);
+    if (typeof client !== "string" || !REVIEW_CLIENTS.some((allowed) => allowed === client)) return refuse4(CHECK.CUSTOM_HEADER, null);
     if (route2.mutating) {
       const [mediaType = ""] = (textOf2(headerValue(headers, HEADER.CONTENT_TYPE)) ?? "").split(";");
       const type = mediaType.trim().toLowerCase();
-      if (type !== JSON_CONTENT_TYPE) return refuse2(CHECK.CONTENT_TYPE, type === "" ? "none" : type);
+      if (type !== JSON_CONTENT_TYPE) return refuse4(CHECK.CONTENT_TYPE, type === "" ? "none" : type);
     }
     const registered = registeredReview(config, request.review);
-    if (registered === null) return refuse2(CHECK.REVIEW_KNOWN, String(request.review));
+    if (registered === null) return refuse4(CHECK.REVIEW_KNOWN, String(request.review));
     const presented = headerValue(headers, HEADER.TOKEN);
     if (registered.token === "" || typeof presented !== "string" || !tokensEqual(presented, registered.token)) {
-      return refuse2(CHECK.TOKEN, null);
+      return refuse4(CHECK.TOKEN, null);
     }
     const effective = origin === null || origin === "" ? "null" : origin;
-    if (!registered.origins.some((allowed) => allowed === effective)) return refuse2(CHECK.ORIGIN, effective);
+    if (!registered.origins.some((allowed) => allowed === effective)) return refuse4(CHECK.ORIGIN, effective);
     return { ok: true, review: registered.id, origin: effective };
   }
 
@@ -35547,160 +35625,9 @@
   function jsonOf(value) {
     return JSON.stringify(value);
   }
-  function utf8Length(text) {
-    let bytes = 0;
-    for (const character of text) {
-      const code = character.codePointAt(0) ?? 0;
-      bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
-    }
-    return bytes;
-  }
   function fitsKeepalive(body) {
     const text = typeof body === "string" ? body : jsonOf(body) ?? "";
-    return utf8Length(text) <= FLUSH.KEEPALIVE_MAX_BYTES;
-  }
-
-  // src/contract/replies.ts
-  var REPLY_FIELD = {
-    ITEM: "item",
-    REV: "rev",
-    STATUS: "status",
-    AGENT: "agent",
-    REASON: "reason",
-    TEXT: "text",
-    FILES: "files",
-    NEEDS_SEE: "user_needs_to_see_reply",
-    PROOFREAD: "proofread",
-    SUGGESTIONS: "suggestions"
-  };
-  var REPLY_STATUS = { HANDLED: "handled", NOT_HANDLED: "not_handled", QUESTION: "question" };
-  var REPLY_STATUSES = Object.values(REPLY_STATUS);
-  var SUGGESTIONS_MAX = 400;
-  var SUGGESTION_TEXT_MAX = 2e5;
-  var REQUIRED = {
-    handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS],
-    not_handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.REASON],
-    question: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.TEXT]
-  };
-  function malformed(reason) {
-    return { ok: false, code: "REPLY_LINE_MALFORMED", reason };
-  }
-  function isReplyStatus(value) {
-    return typeof value === "string" && REPLY_STATUSES.some((status) => status === value);
-  }
-  function nonBlankText(value) {
-    return typeof value === "string" && value.trim() !== "" ? value : null;
-  }
-  function parseSuggestions(list) {
-    if (!Array.isArray(list)) return { ok: false, reason: "suggestions must be a list" };
-    if (list.length > SUGGESTIONS_MAX) {
-      return { ok: false, reason: "suggestions holds " + String(list.length) + " fixes, more than " + String(SUGGESTIONS_MAX) };
-    }
-    const suggestions = [];
-    for (const [index, entry] of list.entries()) {
-      const candidate = entry;
-      const label = "suggestion " + String(index);
-      if (!isJsonObject(candidate)) return { ok: false, reason: label + " must be an object" };
-      const { block, from, to } = candidate;
-      if (typeof block !== "number" || !Number.isInteger(block) || block < 0) {
-        return { ok: false, reason: label + " block must be a whole number from 0" };
-      }
-      if (typeof from !== "string" || from === "") return { ok: false, reason: label + " from must be a non-empty string" };
-      if (typeof to !== "string") return { ok: false, reason: label + " to must be a string" };
-      if (from.length > SUGGESTION_TEXT_MAX || to.length > SUGGESTION_TEXT_MAX) {
-        return { ok: false, reason: label + " from or to is over " + String(SUGGESTION_TEXT_MAX) + " characters" };
-      }
-      suggestions.push({ block, from, to });
-    }
-    return { ok: true, suggestions };
-  }
-  function parseReplyLine(line, options) {
-    let parsed;
-    try {
-      parsed = JSON.parse(line);
-    } catch (error) {
-      return malformed("not JSON: " + (error instanceof Error ? error.message : String(error)));
-    }
-    if (!isJsonObject(parsed)) return malformed("a reply line must be a JSON object");
-    const status = parsed[REPLY_FIELD.STATUS];
-    if (!isReplyStatus(status)) {
-      return malformed("status must be one of " + REPLY_STATUSES.join(", ") + ", got " + JSON.stringify(status));
-    }
-    const item = nonBlankText(parsed[REPLY_FIELD.ITEM]);
-    const givenRev = parsed[REPLY_FIELD.REV];
-    const rev = typeof givenRev === "number" ? givenRev : null;
-    const givenReason = parsed[REPLY_FIELD.REASON];
-    const givenText = parsed[REPLY_FIELD.TEXT];
-    const reason = nonBlankText(givenReason);
-    const text = nonBlankText(givenText);
-    const found = { item, rev, status, reason, text };
-    const missing = REQUIRED[status].filter((field) => found[field] === null);
-    const incomplete = () => malformed("status " + status + " needs " + REQUIRED[status].join(", ") + "; missing or wrong type: " + missing.join(", "));
-    if (missing.length > 0 || item === null || rev === null) return incomplete();
-    const marksProofread = parsed[REPLY_FIELD.PROOFREAD] !== void 0 || parsed[REPLY_FIELD.SUGGESTIONS] !== void 0;
-    let proofread = null;
-    if (marksProofread) {
-      if (status !== REPLY_STATUS.QUESTION) return malformed("proofread and suggestions belong on a question reply only");
-      if (parsed[REPLY_FIELD.PROOFREAD] !== true) return malformed("proofread must be true when suggestions are given");
-      const given = parsed[REPLY_FIELD.SUGGESTIONS];
-      const checked = parseSuggestions(given === void 0 ? [] : given);
-      if (!checked.ok) return malformed(checked.reason);
-      proofread = checked.suggestions;
-    }
-    const lineAgent = parsed[REPLY_FIELD.AGENT];
-    const filenameAgent = options?.filenameAgent;
-    const agent = typeof lineAgent === "string" && lineAgent !== "" ? lineAgent : filenameAgent === void 0 || filenameAgent === "" ? null : filenameAgent;
-    const files = parsed[REPLY_FIELD.FILES];
-    const common = {
-      item,
-      rev,
-      status,
-      agent,
-      reason: typeof givenReason === "string" ? givenReason : null,
-      text: typeof givenText === "string" ? givenText : null,
-      files: Array.isArray(files) ? files.slice() : [],
-      user_needs_to_see_reply: parsed[REPLY_FIELD.NEEDS_SEE] === true
-    };
-    switch (status) {
-      case "handled":
-        return { ok: true, reply: { ...common, status: "handled" }, reason: null };
-      case "not_handled":
-        return reason === null ? incomplete() : { ok: true, reply: { ...common, status: "not_handled", reason }, reason: null };
-      case "question":
-        if (text === null) return incomplete();
-        return {
-          ok: true,
-          reply: proofread === null ? { ...common, status: "question", text } : { ...common, status: "question", text, proofread: true, suggestions: proofread },
-          reason: null
-        };
-    }
-  }
-  var REPLY_FILE = {
-    SINGLE: "replies.jsonl",
-    PATTERN: new RegExp("^replies(?:-(" + SAFE_ID.source.slice(1, -1) + "))?\\.jsonl$"),
-    prefix: "replies-",
-    suffix: ".jsonl"
-  };
-  function agentFromFilename(filename) {
-    const match = typeof filename === "string" ? REPLY_FILE.PATTERN.exec(filename) : null;
-    if (match === null) {
-      return { ok: false, agent: null, reason: "reply file name is not replies.jsonl or replies-<agent>.jsonl" };
-    }
-    const agent = match[1];
-    return { ok: true, agent: isSafeId(agent) ? agent : null, reason: null };
-  }
-  var REPLY_POLL = { INTERVAL_MS: 5e3 };
-  var REPLY_CURSOR_FIELD = "seq";
-  function nextReadOffset(recordedOffset, fileSize) {
-    const size = fileSize;
-    if (typeof size !== "number" || !Number.isFinite(size) || size < 0) throw new Error("nextReadOffset: fileSize must be a number");
-    const offset = typeof recordedOffset === "number" && recordedOffset > 0 ? recordedOffset : 0;
-    return size < offset ? { offset: 0, refold: true } : { offset, refold: false };
-  }
-  function splitCompleteLines(chunk) {
-    const lines = chunk.split("\n");
-    const remainder = lines.pop() ?? "";
-    return { lines, remainder };
+    return utf8ByteLength(text) <= FLUSH.KEEPALIVE_MAX_BYTES;
   }
 
   // src/contract/script-tag.ts
@@ -35969,9 +35896,9 @@
   }
 
   // lahe-register:src/contract/protocol.ts
-  var converted8 = Object.assign({}, protocol_exports);
+  var converted9 = Object.assign({}, protocol_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.protocol = converted8;
+  globalThis.LAHE.protocol = converted9;
 
   // lahe-entry.js
   var import_review_format = __toESM(require_review_format());

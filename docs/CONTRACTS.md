@@ -141,7 +141,7 @@ The rule is `pageKey` plus one exception for `file://`. The SAME document is leg
 as `file://` (origin `file`, parent directory plus basename as path) and over http (the server's
 origin, a full pathname), and those two keys can never be equal, so when either side carries the
 `file` origin the comparison falls back to the DOCUMENT TAIL: the last N path segments, N being
-however many the shorter side has (`src/shared/record.js`, `samePage`, around line 300). That keeps
+however many the shorter side has (`samePage` in `src/domain/page-identity.ts`). That keeps
 one document's items together and keeps two different documents apart, at the accepted cost that two
 documents whose last two segments agree match when one of them came off disk (`/a/docs/index.html`
 and `/b/docs/index.html`, both opened from disk): a deeper tail would trade that away for leaking more

@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor Library page
- * version 0.4.0+2aac4a0d02b6
+ * version 0.4.0+9f4c42c97853
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -2253,6 +2253,16 @@
     return { ok: true, event: { ...parsed, event: type, event_id: eventId } };
   }
 
+  // src/contract/utf8.ts
+  function utf8ByteLength(text) {
+    let bytes = 0;
+    for (const character of text) {
+      const code = character.codePointAt(0) ?? 0;
+      bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
+    }
+    return bytes;
+  }
+
   // src/contract/flush.ts
   var FLUSH = {
     HELPER_DEBOUNCE_MS: 750,
@@ -2266,18 +2276,14 @@
   function jsonOf(value) {
     return JSON.stringify(value);
   }
-  function utf8Length(text) {
-    let bytes = 0;
-    for (const character of text) {
-      const code = character.codePointAt(0) ?? 0;
-      bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
-    }
-    return bytes;
-  }
   function fitsKeepalive(body) {
     const text = typeof body === "string" ? body : jsonOf(body) ?? "";
-    return utf8Length(text) <= FLUSH.KEEPALIVE_MAX_BYTES;
+    return utf8ByteLength(text) <= FLUSH.KEEPALIVE_MAX_BYTES;
   }
+
+  // src/contract/run-limits.ts
+  var NEW_BLOCKS_MAX = 400;
+  var NEW_BLOCKS_MAX_BYTES = 2e5;
 
   // src/contract/replies.ts
   var REPLY_FIELD = {
@@ -2294,8 +2300,8 @@
   };
   var REPLY_STATUS = { HANDLED: "handled", NOT_HANDLED: "not_handled", QUESTION: "question" };
   var REPLY_STATUSES = Object.values(REPLY_STATUS);
-  var SUGGESTIONS_MAX = 400;
-  var SUGGESTION_TEXT_MAX = 2e5;
+  var SUGGESTIONS_MAX = NEW_BLOCKS_MAX;
+  var SUGGESTION_TEXT_MAX = NEW_BLOCKS_MAX_BYTES;
   var REQUIRED = {
     handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS],
     not_handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.REASON],

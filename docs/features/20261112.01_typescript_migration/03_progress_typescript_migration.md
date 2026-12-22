@@ -4,20 +4,15 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 # Progress: TypeScript migration
 
-**Paused by Ken on 2026-11-12 at 17:03**, to spend tokens on another build. Nothing is running. 6 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and C1, C2 and C4 of Wave 1. Checkpoint 0 passed.
+**Resumed by Ken on 2026-12-22.** 7 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and C1, C2, C3 and C4 of Wave 1. Checkpoint 0 passed. C5, the last slice of the shared core, is building on `ts/c5-rules`.
 
-**To resume:**
-
-1. **C3 (the record) is half built** on branch `ts/c3-record` (pushed), in worktree `.claude/worktrees/ts-c3-record`.
-   - Its red tests are committed, and so are the record modules that make them pass.
-   - The last commit is a WIP: the switch of old callers to the new modules, unfinished, with the gate not run.
-   - Start a builder from `slices/C3-spec.md` and the builder template. It finishes the caller switch, reads the size principles (see the plan's "How each slice is built", Principles), and does a refactor pass.
-2. **Then C5**, from `slices/C5-spec.md`, then checkpoint 1.
-3. **Specs already written for Wave 2:** SV1 (`slices/SV1-spec.md`, which includes the `lahe install` launchd fix) and B1 (`slices/B1-spec.md`).
+**Next:** checkpoint 1 (the full three-browser suite and the review set, over C1 to C5). After that the server chain starts from `slices/SV1-spec.md` (which includes the `lahe install` launchd fix) and the browser chain from `slices/B1-spec.md`.
 
 ## Attention needed
 
-None. Ken's login item runs the server on Node 24.22.3, and the menu bar icon is back.
+- **One open server branch should land before the server chain rebuilds its files.** `fix/lost-first-claim` waits on Ken. Its first commit stops a false "open in another window"; its second duplicates PR #114 and should be dropped.
+- **What the server chain must carry over from PR #114** (merged): `aliasMap` resolves no path on its second call, and a second Library sweep reads no unchanged session or meta file.
+- **What the CLI slice must carry over from PR #115** (merged): a failed request never makes a command stop the helper. See [the false alarms spec](../20261222.01_false_alarms/01_spec_false_alarms.md).
 
 ## Documents
 
@@ -39,7 +34,8 @@ None. Ken's login item runs the server on Node 24.22.3, and the menu bar icon is
 | C1 Constants | Sonnet builder | merged | PR #107; gate:unit 3408 tests, 0 failed; 19 browser specs 211 passed; comment lines 706 to 15; 83 old cases carried, 1 dropped | none |
 | C2 Normalizer | Sonnet builder | merged | PR #108; gate:unit 3486 tests, 0 failed; 27 browser specs 332 passed; 103 old cases carried, 10 dropped; fuzz and 81-mutation runs | none |
 | C4 Protocol | Sonnet builder | merged | PR #109; gate:unit 3595 tests, 0 failed, with C1 and C2; 16 browser specs 78 passed; 94,481-input old-against-new run | none |
-| C3 Record | Sonnet builder | paused | branch `ts/c3-record`: red tests and record modules committed; the caller switch is a WIP commit, gate not run | resume the build |
+| C3 Record | Sonnet builders | merged | PR #116; gate:unit 3870 tests, 0 failed, with PR #115; 42 browser specs 409 passed; about 290,000-call old-against-new run for each of 3 seeds; 94 old cases carried, 0 dropped | none |
+| C5 Rules | Sonnet builder | building | branch `ts/c5-rules`, cut from C3 | builder returns green |
 
 ## Decisions and events
 
@@ -70,3 +66,5 @@ None. Ken's login item runs the server on Node 24.22.3, and the menu bar icon is
 - **2026-11-12 17:04.** Ken: a refactor done well should be smaller, through the principles, not a separate goal. Builder contracts had not named the principles about size (Laziness Protocol, Subtract Before You Add, Minimize Reader Load, Migrate Callers Then Delete Legacy APIs), and code lines in C1, C2 and C4 grew about 6 percent (4,283 to 4,549, comments excluded; total lines fell 29 percent because comments moved to docs). Every spec and builder contract now names them, and the C3 builder was told mid-build.
 - **2026-11-12 17:03.** Ken paused the build to spend tokens on another one. The C3 builder was stopped; its work is saved on `ts/c3-record` with the unfinished caller switch as a labelled WIP commit.
 - **2026-12-01 15:30.** Ken: responsiveness is a hard rule (CLAUDE.md, docs/ongoing/PERFORMANCE.md). Typing in an edit lagged seconds behind on a review with 67 cards, from a refresh of every card per keystroke that had grown in the JavaScript. Every spec and builder contract from B2 on names PERFORMANCE.md, and slices that rebuild a hot path keep `test/browser/large_review.spec.js` as a fixed pin (plan, Responsiveness). B1 is already specced; its builder contract adds the leaf.
+- **2026-12-22 09:01.** Ken resumed the build, to finish the rewrite and to clean up odd states the tool gets into. Main merged into `ts/c3-record` with no conflicts, and the C3 builder started.
+- **2026-12-22 09:36.** C3 merged as PR #116. Its code lines grew from 1,535 to 1,689, mostly exported types and imports. The old-against-new run found crashes on stored records that the unit suite had passed, so C5 repeats that kind of run. Beside the migration, PR #114 (cheaper alias map) and PR #115 (a failed request no longer restarts the helper) merged, and the page's connection messages are being fixed on `fix/false-messages`.
