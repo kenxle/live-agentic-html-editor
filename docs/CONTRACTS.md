@@ -923,7 +923,11 @@ branch around the check block.
 It exists so `add` never has to stop a running helper: writes to a review the helper HOLDS go through
 the helper, which is the single writer of that review's log. Stopping the helper disconnects every
 open review page, which is a reviewer's session hiccuping for no reason. `add` writes to
-disk itself only when no helper is appending to that review. Everything on the route is idempotent.
+disk itself only when no helper is appending to that review. Everything on the route is idempotent, and
+`add` relies on that: it repeats the request when a try gets no answer. At worst a repeat adds one more
+`page.visited` event with the same source hint. When no try is answered, or the helper refuses, `add`
+exits 1 and leaves the helper and the review's log alone ([CLI.md](CLI.md), "When the helper does not
+answer").
 
 **Its origins are narrower than `add`'s on disk.** Only the literal `"null"` and http/https origins on a
 loopback host (`protocol.isRegisterableOrigin`) may be registered here, at most `protocol.ORIGIN_LIMIT`
