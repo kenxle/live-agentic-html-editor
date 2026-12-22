@@ -698,6 +698,23 @@ test("servedVia is null for a review with no recorded target (a dev-server revie
   assert.equal(status.servedVia(dir, { targets: ["/some/project/dir"], source: null, notes: false, session: "s1" }, pages), null);
 });
 
+test("the second review in a report is given its site address, like the first", async () => {
+  const dir = tempState();
+  const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lahe-status-two-")));
+  const page = path.join(work, "page.html");
+  fs.writeFileSync(page, "<html></html>");
+  ["rev1", "rev2"].forEach((id) => {
+    seed(dir, id, [anItem("look at " + id, record.STATE.READY)]);
+    fs.writeFileSync(path.join(dir, "reviews", id, "meta.json"), JSON.stringify({ target_path: page }));
+  });
+  siteFor(dir, work, "page.html");
+
+  const run = await runStatus(["--json"], dir);
+  const summary = JSON.parse(run.stdout.trim().split("\n").pop());
+  assert.equal(summary.liveness.rev1.served_via.via, "site");
+  assert.equal(summary.liveness.rev2.served_via.via, "site");
+});
+
 test("servedVia is on_disk for a static page no site serves, and site with its address once one does", () => {
   const dir = tempState();
   const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lahe-status-served-")));

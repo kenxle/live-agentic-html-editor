@@ -29,6 +29,7 @@
 var protocol = require("../../shared/protocol.js");
 var agentSessions = require("../../service/agent_sessions.js");
 var stateDir = require("../../service/state_dir.js");
+var reviewOwners = require("../../service/review_owners.js");
 var status = require("./status.js");
 
 var DEFAULT_INTERVAL_SECONDS = protocol.MONITOR.INTERVAL_SECONDS;
@@ -484,6 +485,10 @@ async function run(argv, options) {
     return list;
   }
 
+  // Kept between polls, so a poll opens this session's reviews and not every
+  // review on the machine.
+  var owners = reviewOwners.createReviewOwners();
+
   while (true) {
     if (typeof opts.additionalSessions === "function") {
       opts.additionalSessions().forEach(function (entry) {
@@ -530,6 +535,7 @@ async function run(argv, options) {
         // exactly the false comfort the liveness line exists to remove. The
         // heartbeat above is the honest signal for "a monitor is up".
         suppressActivityTouch: true,
+        reviewOwners: owners,
         // ONCE, NOT ON EVERY RELAUNCH. An ended review is permanent state, so
         // without this the monitor would surface it, exit, be relaunched, surface
         // it again, and spend a model turn every time round. Only the monitor

@@ -1220,22 +1220,28 @@ async function run(argv, options) {
   // Which reviews. The helper's own list first, because that is what is live,
   // then anything else with state on disk so a review the helper has not been
   // asked about yet is still visible.
+  //
+  // A monitor passes `reviewOwners`, its memory of who owns what, so that a
+  // poll does not open every review on the machine. A review with no folder on
+  // disk has no owner to match, so the listing is enough there.
   var ids = [];
-  if (args.review) {
-    ids = [args.review];
+  if (opts.reviewOwners && args.session && !args.review) {
+    ids = opts.reviewOwners.ownedBy(dir, args.session, reviewsOnDisk(dir), ready && ready.reviews);
   } else {
-    if (ready && ready.reviews) ids = Object.keys(ready.reviews);
-    reviewsOnDisk(dir).forEach(function (id) {
-      if (ids.indexOf(id) === -1) ids.push(id);
-    });
-    ids.sort();
-  }
-  if (args.session) {
-    if (args.review && ownerOfReview(dir, args.review) !== args.session) {
-      err("lahe status: review " + args.review + " is not owned by agent session " + args.session + "\n");
-      return EXIT.UNKNOWN_REVIEW;
+    if (args.review) {
+      ids = [args.review];
+    } else {
+      var all = new Set(ready && ready.reviews ? Object.keys(ready.reviews) : []);
+      reviewsOnDisk(dir).forEach(function (id) { all.add(id); });
+      ids = Array.from(all).sort();
     }
-    ids = ids.filter(function (id) { return ownerOfReview(dir, id) === args.session; });
+    if (args.session) {
+      if (args.review && ownerOfReview(dir, args.review) !== args.session) {
+        err("lahe status: review " + args.review + " is not owned by agent session " + args.session + "\n");
+        return EXIT.UNKNOWN_REVIEW;
+      }
+      ids = ids.filter(function (id) { return ownerOfReview(dir, id) === args.session; });
+    }
   }
 
   if (ids.length === 0) {
@@ -1270,7 +1276,7 @@ async function run(argv, options) {
 
   var lines = [];
   var jsonItems = [];
-  var pages = sitePages(dir, ready);
+  var siteTools = null;
   /** Where one review's page is served, from the registry. */
   function servedOf(reviewId, ownerSessionId) {
     var meta = null;
@@ -1280,7 +1286,7 @@ async function run(argv, options) {
       source: meta && typeof meta.source_path === "string" && markdownModule.isMarkdown(meta.source_path) ? meta.source_path : null,
       notes: !!(meta && meta.notes === true),
       session: ownerSessionId
-    }, pages);
+    }, siteTools || (siteTools = sitePages(dir, ready)));
   }
   var livenessByReview = Object.create(null);
   var endedReviews = [];
@@ -1365,7 +1371,10 @@ async function run(argv, options) {
       last_heal_at: lastHeal,
       last_item_at: lastItemAt(items),
       drafts: draftCount,
-      served_via: servedOf(id, ownerSessionId),
+      // Working out the address reads the whole sites registry, so it is done
+      // only when something prints it: the text report, or a --json line for a
+      // review with work. A monitor reads none of it.
+      served_via: args.json && (opts.markEndedDelivered || !open.length) ? null : servedOf(id, ownerSessionId),
       only_recorded_pages: isolatedReview(dir, id)
     };
 
