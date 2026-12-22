@@ -203,8 +203,6 @@ export function agentFromFilename(filename: unknown): ReplyFileAgent {
 
 export const REPLY_POLL = { INTERVAL_MS: 5000 } as const;
 
-export const REPLY_CURSOR_FIELD = "seq";
-
 export function nextReadOffset(recordedOffset: unknown, fileSize: number): { readonly offset: number; readonly refold: boolean } {
   const size: unknown = fileSize;
   if (typeof size !== "number" || !Number.isFinite(size) || size < 0) throw new Error("nextReadOffset: fileSize must be a number");

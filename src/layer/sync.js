@@ -130,7 +130,7 @@
   var RESTART_GRACE_MS = 6000;
 
   // The library's own poll of the helper (spec 20260928.01, quiet tab polling).
-  // The cursor is protocol.REPLY_CURSOR_FIELD, a seq, never a timestamp.
+  // The cursor is a seq, never a timestamp.
   //
   // EVERY OPEN TAB USED TO ASK ONCE A SECOND (hidden ones every ten), FOREVER.
   // Each request woke the helper and read from disk, which is battery on a
@@ -2429,7 +2429,7 @@
     // The reply poll loop (3A reads this; it never edits this file)
     // -------------------------------------------------------------------------
     //
-    // The cursor is a seq from the log (protocol.REPLY_CURSOR_FIELD), never a
+    // The cursor is a seq from the log, never a
     // timestamp: two events in one millisecond are ordinary and a clock that
     // steps backwards silently skips work.
 

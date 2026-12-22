@@ -89,7 +89,11 @@ test("merging two different items is a loud error", () => {
 });
 
 test("a close at the same revision beats the store's older answer", () => {
-  const answered = comment({ state: STATE.NOT_HANDLED, reply: folded({ status: "not_handled", reason: "unclear" }) });
+  const answered = comment({
+    state: STATE.NOT_HANDLED,
+    reply: folded({ status: "not_handled", reason: "unclear" }),
+    handled_not_on_page: true
+  });
   for (const acknowledged of [true, false]) {
     const got = mergeItem(closeItem(answered), answered, acknowledged);
     assert.equal(got.item.state, "handled");

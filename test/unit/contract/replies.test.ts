@@ -7,7 +7,6 @@ import { test } from "node:test";
 import { CODES } from "../../../src/contract/failures.ts";
 import { isSafeId } from "../../../src/contract/safe-id.ts";
 import {
-  REPLY_CURSOR_FIELD,
   REPLY_FIELD,
   REPLY_FILE,
   REPLY_POLL,
@@ -325,9 +324,8 @@ test("the agent a reply file belongs to comes from its name, and a name that is 
   for (const value of [undefined, null, 5, ["replies.jsonl"], {}]) assert.deepEqual(agentFromFilename(value), refused, label(value));
 });
 
-test("the reply poll asks every 5 seconds and its cursor is a seq, never a timestamp", () => {
+test("the reply poll asks every 5 seconds", () => {
   assert.deepEqual(REPLY_POLL, { INTERVAL_MS: 5000 });
-  assert.equal(REPLY_CURSOR_FIELD, "seq");
 });
 
 test("the reply poll tracks a byte offset and resets when a file shrinks", () => {

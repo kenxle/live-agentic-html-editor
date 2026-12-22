@@ -16,7 +16,6 @@ export const REASON = {
 } as const;
 export type MergeReason = (typeof REASON)[keyof typeof REASON];
 
-type OptionalContentField = "new_blocks" | "anchor_after_html" | "anchor_tag_after" | "placement" | "choice";
 export type ContentField =
   | "kind"
   | "note"
@@ -35,7 +34,11 @@ export type ContentField =
   | "source_hint"
   | "thread"
   | "updated_at"
-  | OptionalContentField;
+  | "new_blocks"
+  | "anchor_after_html"
+  | "anchor_tag_after"
+  | "placement"
+  | "choice";
 
 export const CONTENT_FIELDS: readonly ContentField[] = [
   "kind",
@@ -62,8 +65,6 @@ export const CONTENT_FIELDS: readonly ContentField[] = [
   "choice"
 ];
 
-const OPTIONAL: readonly ContentField[] = ["new_blocks", "anchor_after_html", "anchor_tag_after", "placement", "choice"];
-
 export interface MergedItem {
   readonly item: Item;
   readonly reason: MergeReason;
@@ -74,8 +75,8 @@ export interface MergedList {
   readonly reasons: Readonly<Record<string, MergeReason>>;
 }
 
-function copyField(onto: Item, from: Item, key: keyof Item): void {
-  Object.assign(onto, { [key]: from[key] });
+function copyField<K extends keyof Item>(onto: Pick<Item, K>, from: Readonly<Pick<Item, K>>, key: K): void {
+  onto[key] = from[key];
 }
 
 export function mergeItem(browserItem: Item | null, storeItem: Item | null, acknowledged: boolean): MergedItem {
@@ -98,10 +99,12 @@ export function mergeItem(browserItem: Item | null, storeItem: Item | null, ackn
     merged.handled_not_on_page = false;
   }
   if (acknowledged) return { item: merged, reason: REASON.SAME_REV_ACKED };
-  for (const key of CONTENT_FIELDS) {
-    if (OPTIONAL.includes(key) && browserItem[key] === undefined) Reflect.deleteProperty(merged, key);
-    else copyField(merged, browserItem, key);
-  }
+  for (const key of CONTENT_FIELDS) copyField(merged, browserItem, key);
+  if (browserItem.new_blocks === undefined) delete merged.new_blocks;
+  if (browserItem.anchor_after_html === undefined) delete merged.anchor_after_html;
+  if (browserItem.anchor_tag_after === undefined) delete merged.anchor_tag_after;
+  if (browserItem.placement === undefined) delete merged.placement;
+  if (browserItem.choice === undefined) delete merged.choice;
   return { item: merged, reason: REASON.SAME_REV_UNACKED };
 }
 
