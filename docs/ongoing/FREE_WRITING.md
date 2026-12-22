@@ -46,7 +46,7 @@ An edit record gains these fields. They are spelled in `src/shared/record.js`; t
 | `remove_blocks` | Take-back records only: blocks to remove, each with `tag` and `html`. A take-back never carries `new_blocks` |
 
 - `before`, `after`, and `after_html` still describe the whole sitting. `after_html` is the anchor's markup followed by each new block as its own tagged element, so an agent that only knows "apply after_html" still gets every block.
-- Every block passes `normalize.cleanBlock` three times: at capture in the layer, when the helper appends the event (`src/service/log.js`), and before replay writes it. The one tag list is `WRITABLE_BLOCK_TAGS` in `src/domain/run-blocks.ts`. A forged block makes replay write nothing for the whole record.
+- Every block passes `normalize.cleanBlock` three times: at capture in the layer, when the helper appends the event (`src/server/store/event-log.ts`), and before replay writes it. The one tag list is `WRITABLE_BLOCK_TAGS` in `src/domain/run-blocks.ts`. A forged block makes replay write nothing for the whole record.
 - Two sittings in the same place: a block that belongs to an outstanding record reopens that record at a new revision. Once the record is handled, its blocks are the page's own and a new sitting starts a new record.
 - A change of the anchor's type is `anchor_tag_after`. A tag-only change is `format_only`; a tag change with new words is `edit`.
 - Undo of a handled run raises a take-back with `remove_blocks`. Replay removes those blocks and never replays the original run.
@@ -122,7 +122,7 @@ There are two checks, and they do different jobs.
 | run matcher, string block reader | `src/domain/run-match.ts` |
 | Run fields, validation, ceilings, take-back | `src/shared/record.js` |
 | Contract lines, projection, `PROOFREAD_MIN_WORDS` | `src/shared/review_format.js` |
-| Helper checks and the size ceiling | `src/service/log.js`, `src/service/handled_check.js` |
+| Helper checks and the size ceiling | `src/server/store/event-log.ts`, `src/service/handled_check.js` |
 | `lahe write` and its notes address | `src/cli/commands/write.js`, `src/service/sites.js`, `src/service/page_routes.js` |
 
 The contract lines an agent reads (place blocks in order, escape them as literal text, `from_anchor`, `anchor_tag_after`, `placement`, proofreading) are in `skills/lahe/SKILL.md` and `docs/CONTRACTS.md`, and travel with the contract in `review_format.js`.

@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/system/`: the helper and the computer it runs on
 
-This folder holds what ties the helper to the machine: its login item, the service manager, the install record, the stop hold, the macOS admin steps, the quiet moment before a restart, and the source-age check.
+This folder holds what ties the helper to the machine: its login item, the service manager, the install record, the stop hold, the macOS admin steps, the quiet moment before a restart, the source-age check, self-stop and the state folder's token.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -76,3 +76,17 @@ This part lives in `src/cli/commands/install.js`. Install waits two minutes for 
 ## `process-alive.ts`: whether the owner is still there
 
 A style lock and a menu bar build folder each name the process that left them. Only "no such process" counts as gone: a process another account owns refuses the signal and is still running.
+
+## `self-stop.ts`: stopping when nothing needs it
+
+The last `lahe session close` stops the server, unless a page is open or the Library was looked at in the last two minutes. Then the reason to stay lapses and nothing would stop it: every test run that closed its session with a page open left a server behind, and one Mac collected 1,892 of them and 12 GB. So that close leaves `stop-when-quiet.json`, and the server watches for the quiet itself.
+
+The two minutes count again from a wake from sleep, which is a check that came more than four intervals late, because a page that is still open has not been heard from yet. An open session takes the ask back; its own close decides. Sessions are looked at last: there are hundreds, each a file, and an ask stands for as long as a page is open.
+
+**A folder that is gone stops it whatever is open:** nothing it writes reaches anyone, and a test that removes its folder takes its server with it. An always-on server stops for that too; its login item starts it again. A file that cannot be read is never taken as a file that is gone, and a restored backup that still names this server keeps it.
+
+A new server removes an ask it finds, so a hand-started `lahe serve` is never stopped by a close that happened before it existed.
+
+## `state-id.ts`: which state folder this is
+
+A random token, not the folder's inode: Linux readily gives a new folder the old one's number. `/health` reports it, so a command pointed at another folder can say so in place of failing on the port. A server too old to report one is not judged, and neither is a folder whose own token cannot be read.
