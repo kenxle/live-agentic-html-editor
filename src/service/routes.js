@@ -29,6 +29,10 @@ var protocol = require("../shared/protocol.js");
 var record = require("../shared/record.js");
 var catalogPage = require("./catalog_page.js");
 var pageRoutes = require("./page_routes.js");
+var markdown = require("./markdown.js");
+
+// How long a reply poll waits for a page pandoc is drawing.
+var RENDER_WAIT_MS = 500;
 
 /** A route called without a dependency the helper always passes: a wiring bug. */
 function missingDependency(routeName, dependency) {
@@ -406,6 +410,18 @@ var HANDLERS = {
     // Replies, and the reviewer's read marks: a reply.seen another browser
     // posted is how this page's "1 new" clears too. The page adopts one only
     // when it names the reply its record holds now.
+    // The page's own origin rides along: on a stable address it is what names
+    // the site, and so the file, the page was served from.
+    var targetMtime = deps.reviews.targetMtime(request.review, request.query.page_path || null, request.origin || null);
+    // A changed document pandoc is drawing right now. On a quiet machine it is
+    // done in a moment, and answering then saves the page a whole poll, which
+    // is 30 seconds in a window nobody is typing in. Once, and well inside the
+    // time a page gives a request.
+    if (targetMtime === null && !request.waited && markdown.rendering()) {
+      return markdown.rendered(RENDER_WAIT_MS).then(function () {
+        return HANDLERS["replies.poll"](Object.assign({}, request, { waited: true }), deps);
+      });
+    }
     var events = deps.log.since(request.review, since).filter(function (event) {
       return POLLED_EVENTS.indexOf(event[protocol.EVENT_FIELD.EVENT]) !== -1;
     });
@@ -414,13 +430,12 @@ var HANDLERS = {
       // `target_mtime` is R36's refresh trigger for a static page: when the
       // agent rebuilds the reviewed file, this number changes and the library
       // reloads the page itself. Null when the review has no recorded path or
-      // the file is not there, which the library reads as "nothing to say".
+      // the file is not there, or while its new render is not ready, which the
+      // library reads as "nothing to say".
       body: {
         events: events,
         seq: deps.log.currentSeq(request.review),
-        // The page's own origin rides along: on a stable address it is what
-        // names the site, and so the file, the page was served from.
-        target_mtime: deps.reviews.targetMtime(request.review, request.query.page_path || null, request.origin || null),
+        target_mtime: targetMtime,
         // CAN THE SOURCE BEHIND THIS PAGE HOLD A data-lahe-id AT ALL? The
         // browser cannot work this out: a Markdown review renders to HTML, so
         // the page's own path says .html while the file an agent edits is .md

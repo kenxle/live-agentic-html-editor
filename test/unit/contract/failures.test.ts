@@ -831,3 +831,16 @@ test("the old path loads the same functions, in an ordinary object old code can 
   assert.equal(Reflect.get(old, "failure"), replacement);
   Reflect.set(old, "failure", failure);
 });
+
+test("the run refusal codes and card codes are failure codes, with the card's two sentences", () => {
+  for (const code of ["RUN_BLOCK_REFUSED", "RUN_OVER_CEILING", "RUN_PLACEMENT_REFUSED", "RUN_TAKEBACK_CARRIES_RUN",
+    "REPLAY_RUN_WRONG_TAG", "REPLAY_RUN_PLACED_ELSEWHERE", "RUN_EVENT_REFUSED", "SUGGESTION_NOT_FOUND"] as const) {
+    assert.ok(describe(code), code);
+  }
+  assert.equal(describe("REPLAY_RUN_WRONG_TAG").message,
+    "The agent placed '{first words}' as a {type}. You wrote a {type}, so Lahe sent it back.");
+  assert.equal(describe("REPLAY_RUN_PLACED_ELSEWHERE").message,
+    "'{first words}' is already further down the page, so Lahe did not add it again.");
+  assert.equal(describe("RUN_EVENT_REFUSED").message,
+    "The helper refused this edit, so the agent has not seen it. Your words are still on this page.");
+});

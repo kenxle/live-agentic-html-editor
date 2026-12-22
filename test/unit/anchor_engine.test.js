@@ -2,7 +2,7 @@
 // not-for: The list of cases a comment has to survive; see test/unit/anchor_cases.test.js.
 
 // The anchor engine (task 1C), judged against the SAME corpus as the shared
-// uniqueness predicate (test/fixtures/uniqueness_corpus.js), plus the
+// uniqueness predicate (test/support/data/uniqueness-corpus.ts), plus the
 // transformation set the plan names.
 //
 // Why a fake DOM and not jsdom: jsdom is banned repo-wide (scripts/lint.js
@@ -27,7 +27,7 @@ const assert = require("node:assert/strict");
 
 const anchor = require("../../src/layer/anchor.js");
 const uniqueness = require("../../src/shared/uniqueness.js");
-const corpus = require("../fixtures/uniqueness_corpus.js");
+const corpus = require("../support/data/uniqueness-corpus.ts");
 
 // ---------------------------------------------------------------------------
 // The simulated DOM: the five questions the engine asks a node.

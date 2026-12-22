@@ -1,44 +1,44 @@
-// The fixture corpus the uniqueness predicate is judged against.
-//
-// Owner: Task 0a. Task 1C imports this file and runs its real DOM engine
-// against the same six cases, so the predicate and the engine are judged by one
-// standard rather than two.
-//
-// The six cases come straight from plan Task 0a:
-//
-//   text and path unchanged        bind
-//   rewrapped and reformatted      bind
-//   a sibling inserted above       bind
-//   region text fully rewritten    no bind
-//   region deleted                 no bind
-//   the same paragraph duplicated  no bind, ambiguous
-//
-// A document is an ordered array of block texts. That is enough to express
-// every case, and it keeps the corpus runnable with no browser.
+/*
+ * read-when: Changing the uniqueness corpus, or when the predicate or the anchor engine disagrees with it.
+ */
 
-"use strict";
+import { MATCH } from "../../../src/browser/review-layer/anchoring/uniqueness.ts";
+import type { BindReason, Candidate, ContextReference, RefuseReason } from "../../../src/browser/review-layer/anchoring/uniqueness.ts";
+import { normalizeText } from "../../../src/domain/text.ts";
 
-var ORIGINAL = [
+export interface CorpusReference extends ContextReference {
+  readonly probe: string;
+  readonly path: number;
+  readonly heading?: string | null;
+}
+
+export interface CorpusCase {
+  readonly name: string;
+  readonly expect: { readonly bound: boolean; readonly reason: BindReason | RefuseReason };
+  readonly why: string;
+  readonly blocks: readonly string[];
+}
+
+export const ORIGINAL: readonly string[] = [
   "Steady Thread sends check-ins your clients actually answer.",
   "The trainer writes the plan. Acey writes the messages.",
   "Every message goes out under the trainer's name.",
   "Pricing starts at thirty five dollars a month."
 ];
 
-// The record was minted against block index 1 of ORIGINAL.
-var REFERENCE = {
+export const REFERENCE: CorpusReference = {
   probe: "The trainer writes the plan. Acey writes the messages.",
   prefix: "Steady Thread sends check-ins your clients actually answer.",
   suffix: "Every message goes out under the trainer's name.",
   path: 1
 };
 
-var CASES = [
+export const CASES: readonly CorpusCase[] = [
   {
     name: "text_and_path_unchanged",
     expect: { bound: true, reason: "unique" },
     why: "the ordinary case. Nothing moved, so exactly one candidate matches the probe",
-    blocks: ORIGINAL.slice()
+    blocks: [...ORIGINAL]
   },
   {
     name: "rewrapped_and_reformatted",
@@ -121,4 +121,21 @@ var CASES = [
   }
 ];
 
-module.exports = { ORIGINAL: ORIGINAL, REFERENCE: REFERENCE, CASES: CASES };
+export function candidatesFromBlocks(blocks: readonly string[], reference: CorpusReference): Candidate<number>[] {
+  const probe = normalizeText(reference.probe);
+  return blocks.flatMap((block, index) => {
+    const text = normalizeText(block);
+    const contains = probe !== "" && text !== "" && (text.includes(probe) || probe.includes(text));
+    if (text !== probe && !contains) return [];
+    return [
+      {
+        key: index,
+        match: text === probe ? MATCH.EXACT : MATCH.CONTAINS,
+        prefix: blocks[index - 1] ?? null,
+        suffix: blocks[index + 1] ?? null,
+        structure: reference.path === index,
+        heading: reference.heading !== undefined && reference.heading !== null
+      }
+    ];
+  });
+}

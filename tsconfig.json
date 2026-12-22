@@ -20,6 +20,9 @@
       "path": "src/browser/library-page"
     },
     {
+      "path": "test/support"
+    },
+    {
       "path": "test/unit"
     },
     {

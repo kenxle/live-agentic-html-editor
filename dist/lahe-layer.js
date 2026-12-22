@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+fdd68b92dd93
+ * version 0.4.0+9a869570eb0a
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+fdd68b92dd93";
+  g.LAHE.version = "0.4.0+9a869570eb0a";
 })();
 (() => {
   var __create = Object.create;
@@ -53,1817 +53,6 @@
     isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
     mod
   ));
-
-  // src/shared/lifecycle.js
-  var require_lifecycle = __commonJS({
-    "src/shared/lifecycle.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.lifecycle = factory(root.LAHE.record);
-        } else {
-          module.exports = factory(__require("./record.js"));
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(record) {
-        "use strict";
-        var STATE2 = record.STATE;
-        var FIELD2 = record.FIELD;
-        var ACTOR = { REVIEWER: "reviewer", AGENT: "agent", HELPER: "helper" };
-        var ACTORS = [ACTOR.REVIEWER, ACTOR.AGENT, ACTOR.HELPER];
-        var TRANSITIONS = [
-          {
-            from: null,
-            to: STATE2.DRAFT,
-            actor: ACTOR.REVIEWER,
-            why: "the reviewer starts typing a comment, a note, or an edit"
-          },
-          {
-            from: STATE2.DRAFT,
-            to: STATE2.DRAFT,
-            actor: ACTOR.REVIEWER,
-            why: "the reviewer keeps typing. Every keystroke is durable; rev does not move for a draft"
-          },
-          {
-            from: STATE2.DRAFT,
-            to: STATE2.READY,
-            actor: ACTOR.REVIEWER,
-            why: "sending a comment (Enter, or Cmd-Enter by setting), or an edit committing. R7: the reviewer decides when it is ready"
-          },
-          {
-            from: STATE2.READY,
-            to: STATE2.READY,
-            actor: ACTOR.REVIEWER,
-            why: "the reviewer rewords. Bumps rev, so replies naming the old rev are refused (R21)"
-          },
-          {
-            from: STATE2.READY,
-            to: STATE2.DRAFT,
-            actor: ACTOR.REVIEWER,
-            why: "the reviewer starts rewording it: the first changing keystroke takes it off the agent's desk until commit"
-          },
-          {
-            from: STATE2.NOT_HANDLED,
-            to: STATE2.DRAFT,
-            actor: ACTOR.REVIEWER,
-            why: "the reviewer starts rewording an edit the agent said no to, the same way as a ready one"
-          },
-          {
-            from: STATE2.DRAFT,
-            to: STATE2.NOT_HANDLED,
-            actor: ACTOR.REVIEWER,
-            why: "the reviewer types a withdrawn not_handled edit back to its wording: the agent's answer still stands"
-          },
-          {
-            from: STATE2.READY,
-            to: STATE2.HANDLED,
-            actor: ACTOR.AGENT,
-            why: "a reply naming the item's CURRENT rev says it made the change"
-          },
-          {
-            from: STATE2.READY,
-            to: STATE2.NOT_HANDLED,
-            actor: ACTOR.AGENT,
-            why: "a reply with a reason, which lands on the item's own card (R34)"
-          },
-          {
-            from: STATE2.NOT_HANDLED,
-            to: STATE2.READY,
-            actor: ACTOR.REVIEWER,
-            why: "the reviewer answers or rewords it and puts it back in front of the agent"
-          },
-          {
-            from: STATE2.HANDLED,
-            to: STATE2.READY,
-            actor: ACTOR.REVIEWER,
-            why: "REOPENED. R38: handled items are kept, and the reviewer reopens one whose fix did not land"
-          },
-          // MARK AS DONE. The reviewer closes their own outstanding card without
-          // waiting for an agent: a leftover comment, a refused edit they no longer
-          // want, or a handled claim the page check held open. The record says who
-          // did it (record.FIELD.CLOSED_BY), so nothing reads it as an agent's
-          // answer, and no agent reply moves it afterwards (see applyReply).
-          {
-            from: STATE2.READY,
-            to: STATE2.HANDLED,
-            actor: ACTOR.REVIEWER,
-            why: "MARK AS DONE: the reviewer closes an outstanding card themselves, at its current rev"
-          },
-          {
-            from: STATE2.NOT_HANDLED,
-            to: STATE2.HANDLED,
-            actor: ACTOR.REVIEWER,
-            why: "MARK AS DONE: the reviewer closes a card the agent said no to, at its current rev"
-          }
-        ];
-        var DELETABLE_FROM = [STATE2.DRAFT, STATE2.READY, STATE2.NOT_HANDLED];
-        var DONE_STATES = [STATE2.HANDLED];
-        var ACTIONABLE_STATES = [STATE2.READY];
-        function findTransition(from, to, actor) {
-          for (var i = 0; i < TRANSITIONS.length; i += 1) {
-            var t = TRANSITIONS[i];
-            if (t.from === from && t.to === to && t.actor === actor) return t;
-          }
-          return null;
-        }
-        function canTransition(from, to, actor) {
-          return findTransition(from, to, actor) !== null;
-        }
-        function assertTransition(from, to, actor) {
-          if (!canTransition(from, to, actor)) {
-            throw new Error(
-              "illegal lifecycle transition: " + String(from) + " -> " + String(to) + " by " + String(actor) + ". Legal transitions are listed in src/shared/lifecycle.js"
-            );
-          }
-          return to;
-        }
-        function canDelete(from, actor) {
-          return actor === ACTOR.REVIEWER && DELETABLE_FROM.indexOf(from) !== -1;
-        }
-        function canClose(item) {
-          if (!item) return false;
-          return canTransition(item[FIELD2.STATE], STATE2.HANDLED, ACTOR.REVIEWER);
-        }
-        function closeItem(item, at) {
-          var to = assertTransition(item && item[FIELD2.STATE], STATE2.HANDLED, ACTOR.REVIEWER);
-          var next = Object.assign({}, item);
-          next[FIELD2.STATE] = to;
-          next[FIELD2.CLOSED_BY] = record.CLOSED_BY_REVIEWER;
-          next[FIELD2.CLOSED_AT] = at || (/* @__PURE__ */ new Date()).toISOString();
-          next[FIELD2.HANDLED_NOT_ON_PAGE] = false;
-          return next;
-        }
-        function agentReplied(item) {
-          if (!item) return false;
-          if (item[FIELD2.REPLY]) return true;
-          var thread = Array.isArray(item[FIELD2.THREAD]) ? item[FIELD2.THREAD] : [];
-          for (var i = 0; i < thread.length; i += 1) {
-            if (thread[i] && thread[i].agent) return true;
-          }
-          return false;
-        }
-        function undoTakesBack(item) {
-          if (!item) return false;
-          var state = item[FIELD2.STATE];
-          if (state === STATE2.HANDLED) return true;
-          if (state === STATE2.NOT_HANDLED) return false;
-          return agentReplied(item);
-        }
-        function replyApplies(item, replyRev) {
-          if (typeof replyRev !== "number") {
-            throw new TypeError("replyApplies: replyRev must be a number");
-          }
-          return item[FIELD2.REV] === replyRev;
-        }
-        function applyReply(item, reply) {
-          var r = reply || {};
-          if (record.REPLY_STATUSES.indexOf(r.status) === -1) {
-            return { accepted: false, state: item[FIELD2.STATE], refusal: "unknown reply status " + String(r.status) };
-          }
-          if (record.isClosedByReviewer(item)) {
-            return {
-              accepted: false,
-              state: item[FIELD2.STATE],
-              refusal: "the reviewer marked this item done; it takes no reply"
-            };
-          }
-          if (!replyApplies(item, r.rev)) {
-            return {
-              accepted: false,
-              state: item[FIELD2.STATE],
-              refusal: "reply names rev " + String(r.rev) + " but the item is at rev " + String(item[FIELD2.REV]) + "; the reviewer reworded it, so it stays outstanding"
-            };
-          }
-          if (record.isDraft(item)) {
-            return {
-              accepted: false,
-              state: item[FIELD2.STATE],
-              refusal: "the item is a draft (the reviewer is still writing or rewording it); only a ready item is actionable"
-            };
-          }
-          if (r.status === record.REPLY_STATUS.QUESTION) {
-            return { accepted: true, state: item[FIELD2.STATE], refusal: null };
-          }
-          if (r.status === record.REPLY_STATUS.HANDLED && r.page_shows_change === false) {
-            return { accepted: true, state: item[FIELD2.STATE], refusal: null, not_on_page: true };
-          }
-          var to = r.status === record.REPLY_STATUS.HANDLED ? STATE2.HANDLED : STATE2.NOT_HANDLED;
-          if (!canTransition(item[FIELD2.STATE], to, ACTOR.AGENT)) {
-            return {
-              accepted: false,
-              state: item[FIELD2.STATE],
-              refusal: "an agent may not move an item from " + String(item[FIELD2.STATE]) + " to " + to + "; only a ready item is actionable"
-            };
-          }
-          return { accepted: true, state: to, refusal: null };
-        }
-        function countByState(items) {
-          var counts = {};
-          for (var s = 0; s < record.STATES.length; s += 1) counts[record.STATES[s]] = 0;
-          for (var i = 0; i < items.length; i += 1) {
-            var st = items[i][FIELD2.STATE];
-            if (Object.prototype.hasOwnProperty.call(counts, st)) counts[st] += 1;
-          }
-          return counts;
-        }
-        function countOutstanding(items) {
-          var n = 0;
-          for (var i = 0; i < items.length; i += 1) {
-            if (record.isOutstanding(items[i])) n += 1;
-          }
-          return n;
-        }
-        return {
-          ACTOR,
-          ACTORS,
-          TRANSITIONS,
-          DELETABLE_FROM,
-          DONE_STATES,
-          ACTIONABLE_STATES,
-          canTransition,
-          assertTransition,
-          findTransition,
-          canDelete,
-          canClose,
-          closeItem,
-          agentReplied,
-          undoTakesBack,
-          replyApplies,
-          applyReply,
-          countByState,
-          countOutstanding
-        };
-      });
-    }
-  });
-
-  // src/shared/merge.js
-  var require_merge = __commonJS({
-    "src/shared/merge.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.merge = factory(root.LAHE.record);
-        } else {
-          module.exports = factory(__require("./record.js"));
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(record) {
-        "use strict";
-        var FIELD2 = record.FIELD;
-        var CONTENT_FIELDS = [
-          FIELD2.KIND,
-          FIELD2.NOTE,
-          FIELD2.CHANGE,
-          FIELD2.BEFORE,
-          FIELD2.AFTER,
-          FIELD2.BEFORE_HTML,
-          FIELD2.AFTER_HTML,
-          FIELD2.AFTER_HISTORY,
-          FIELD2.REGION,
-          FIELD2.CONTEXT,
-          FIELD2.PAGE_ORIGIN,
-          FIELD2.PAGE_PATH,
-          FIELD2.PAGE_TITLE,
-          FIELD2.PAGE_SEQ,
-          FIELD2.SOURCE_HINT,
-          FIELD2.THREAD,
-          FIELD2.UPDATED_AT,
-          // Free writing: the run is the reviewer's typing like `after` is.
-          FIELD2.NEW_BLOCKS,
-          FIELD2.ANCHOR_AFTER_HTML,
-          FIELD2.ANCHOR_TAG_AFTER,
-          FIELD2.PLACEMENT,
-          // Choice buttons: the press is the reviewer's act like a note is, so an
-          // unacknowledged re-press in the browser wins (an offline rev 2 over a
-          // handled rev 1 in the store).
-          FIELD2.CHOICE
-        ];
-        var OPTIONAL_CONTENT_FIELDS = [FIELD2.NEW_BLOCKS, FIELD2.ANCHOR_AFTER_HTML, FIELD2.ANCHOR_TAG_AFTER, FIELD2.PLACEMENT, FIELD2.CHOICE];
-        var REASON = {
-          ONLY_BROWSER: "only_browser",
-          ONLY_STORE: "only_store",
-          BROWSER_NEWER_REV: "browser_newer_rev",
-          STORE_NEWER_REV: "store_newer_rev",
-          SAME_REV_ACKED: "same_rev_acknowledged",
-          SAME_REV_UNACKED: "same_rev_unacknowledged"
-        };
-        function isAcknowledged(browserItem) {
-          return !!(browserItem && browserItem.acknowledged === true);
-        }
-        function copyContent(from, onto) {
-          var out = Object.assign({}, onto);
-          for (var i = 0; i < CONTENT_FIELDS.length; i += 1) {
-            var key = CONTENT_FIELDS[i];
-            if (OPTIONAL_CONTENT_FIELDS.indexOf(key) !== -1 && from[key] === void 0) {
-              delete out[key];
-              continue;
-            }
-            out[key] = from[key];
-          }
-          return out;
-        }
-        function mergeItem(browserItem, storeItem) {
-          if (!browserItem && !storeItem) {
-            throw new TypeError("mergeItem: at least one side must be an item");
-          }
-          if (!storeItem) {
-            return { item: browserItem, reason: REASON.ONLY_BROWSER };
-          }
-          if (!browserItem) {
-            return { item: storeItem, reason: REASON.ONLY_STORE };
-          }
-          if (browserItem[FIELD2.ID] !== storeItem[FIELD2.ID]) {
-            throw new Error(
-              "mergeItem: two different items (" + browserItem[FIELD2.ID] + " and " + storeItem[FIELD2.ID] + ")"
-            );
-          }
-          var bRev = browserItem[FIELD2.REV];
-          var sRev = storeItem[FIELD2.REV];
-          if (bRev > sRev) {
-            return { item: browserItem, reason: REASON.BROWSER_NEWER_REV };
-          }
-          if (sRev > bRev) {
-            return { item: storeItem, reason: REASON.STORE_NEWER_REV };
-          }
-          var merged = Object.assign({}, storeItem);
-          if (record.isClosedByReviewer(browserItem) && !record.isClosedByReviewer(storeItem)) {
-            merged[FIELD2.STATE] = browserItem[FIELD2.STATE];
-            merged[FIELD2.CLOSED_BY] = browserItem[FIELD2.CLOSED_BY];
-            merged[FIELD2.CLOSED_AT] = browserItem[FIELD2.CLOSED_AT];
-            merged[FIELD2.HANDLED_NOT_ON_PAGE] = false;
-          }
-          if (!isAcknowledged(browserItem)) {
-            merged = copyContent(browserItem, merged);
-            return { item: merged, reason: REASON.SAME_REV_UNACKED };
-          }
-          return { item: merged, reason: REASON.SAME_REV_ACKED };
-        }
-        function mergeLists(browserItems, storeItems) {
-          var byId = /* @__PURE__ */ Object.create(null);
-          var order = [];
-          var i;
-          for (i = 0; i < (browserItems || []).length; i += 1) {
-            var b = browserItems[i];
-            byId[b[FIELD2.ID]] = { browser: b, store: null };
-            order.push(b[FIELD2.ID]);
-          }
-          for (i = 0; i < (storeItems || []).length; i += 1) {
-            var s = storeItems[i];
-            var id = s[FIELD2.ID];
-            if (!byId[id]) {
-              byId[id] = { browser: null, store: s };
-              order.push(id);
-            } else {
-              byId[id].store = s;
-            }
-          }
-          var items = [];
-          var reasons = {};
-          for (i = 0; i < order.length; i += 1) {
-            var pair = byId[order[i]];
-            var got = mergeItem(pair.browser, pair.store);
-            items.push(got.item);
-            reasons[order[i]] = got.reason;
-          }
-          return { items, reasons };
-        }
-        return {
-          CONTENT_FIELDS,
-          REASON,
-          isAcknowledged,
-          mergeItem,
-          mergeLists
-        };
-      });
-    }
-  });
-
-  // src/shared/regions.js
-  var require_regions = __commonJS({
-    "src/shared/regions.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.regions = factory(root.LAHE.markers, root.LAHE.normalize);
-        } else {
-          module.exports = factory(__require("./markers.js"), __require("./normalize.js"));
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, normalize) {
-        "use strict";
-        var AUTHOR_ATTR = markers.AUTHOR_REGION_ATTR;
-        var LABEL_MAX = 80;
-        var LABEL_SOURCES = [
-          {
-            name: "author_attribute",
-            why: "the page author named this region with " + AUTHOR_ATTR,
-            get: function(d) {
-              return d.authorName;
-            }
-          },
-          {
-            name: "id",
-            why: "the element has an id, which is stable and already meaningful to the author",
-            get: function(d) {
-              return d.id;
-            }
-          },
-          {
-            name: "aria_label",
-            why: "an accessible name is a human-written name for the same thing",
-            get: function(d) {
-              return d.ariaLabel;
-            }
-          },
-          {
-            name: "element_name",
-            why: "a name the element carries itself, such as an image's filename, which is what a person says out loud and which does not collide the way a position does",
-            get: function(d) {
-              if (!d.name) return null;
-              return d.tag ? d.tag + " " + d.name : d.name;
-            }
-          },
-          {
-            name: "heading_ordinal",
-            why: "the nearest preceding heading plus a position, which is how a person would describe it",
-            get: function(d) {
-              if (!d.heading) return null;
-              var tail = d.tag ? d.tag : "block";
-              return d.heading + ", " + tail + " " + (d.ordinal || 1);
-            }
-          },
-          {
-            name: "tag_ordinal",
-            why: "last resort: a tag and a document-order position, available for any element",
-            get: function(d) {
-              if (!d.tag) return null;
-              return d.tag + " " + (d.ordinal || 1);
-            }
-          },
-          {
-            name: "text_snippet",
-            why: "only when there is no tag at all, which should not happen",
-            get: function(d) {
-              if (!d.text) return null;
-              var t = normalize.normalizeText(d.text);
-              return t ? t.slice(0, 40) : null;
-            }
-          }
-        ];
-        function trimLabel(value) {
-          var s = normalize.normalizeText(String(value));
-          if (s.length <= LABEL_MAX) return s;
-          return s.slice(0, LABEL_MAX - 1) + "\u2026";
-        }
-        function labelFor(descriptor) {
-          if (!descriptor || typeof descriptor !== "object") {
-            throw new TypeError("labelFor expects a region descriptor object");
-          }
-          for (var i = 0; i < LABEL_SOURCES.length; i += 1) {
-            var raw = LABEL_SOURCES[i].get(descriptor);
-            if (typeof raw === "string" && raw.trim()) {
-              return { label: trimLabel(raw), source: LABEL_SOURCES[i].name };
-            }
-          }
-          throw new Error("labelFor: no label source produced a label for " + JSON.stringify(descriptor));
-        }
-        function pinLabel(region, descriptor) {
-          if (!region || typeof region !== "object") throw new TypeError("pinLabel expects a region object");
-          if (typeof region.label === "string" && region.label) return region;
-          var got = labelFor(descriptor);
-          region.label = got.label;
-          region.label_source = got.source;
-          return region;
-        }
-        function sameRegion(refA, refB) {
-          if (!refA || !refB) return false;
-          if (refA === refB) return true;
-          if (typeof refA.id === "string" && typeof refB.id === "string") return refA.id === refB.id;
-          return JSON.stringify(refA) === JSON.stringify(refB);
-        }
-        function lostState(code, reason) {
-          return { code, reason: reason || null, at: (/* @__PURE__ */ new Date()).toISOString() };
-        }
-        function lostFromMint(ref) {
-          if (!ref) return lostState("ANCHOR_NO_TEXT_MATCH", null);
-          if (ref.ok !== true) {
-            var failure2 = ref.failure || {};
-            return lostState(failure2.failureCode || "ANCHOR_NO_TEXT_MATCH", failure2.reason || null);
-          }
-          if (ref.text_unique === false && !ref.stamp) {
-            return lostState(
-              ref.not_unique_reason === "not_unique_in_containing_block" ? "ANCHOR_AMBIGUOUS" : "ANCHOR_NO_TEXT_MATCH",
-              ref.not_unique_reason || null
-            );
-          }
-          return null;
-        }
-        return {
-          AUTHOR_ATTR,
-          LABEL_MAX,
-          LABEL_SOURCES,
-          labelFor,
-          pinLabel,
-          sameRegion,
-          lostState,
-          lostFromMint,
-          // Stated as a value so a test can assert it and a reader cannot miss it.
-          IDENTITY_IS_THE_REFERENCE_NOT_THE_LABEL: true,
-          LABELS_MAY_COLLIDE: true
-        };
-      });
-    }
-  });
-
-  // src/shared/uniqueness.js
-  var require_uniqueness = __commonJS({
-    "src/shared/uniqueness.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.uniqueness = factory(root.LAHE.normalize);
-        } else {
-          module.exports = factory(__require("./normalize.js"));
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(normalize) {
-        "use strict";
-        var MATCH = {
-          // The candidate's normalized text equals the probe exactly.
-          EXACT: "exact",
-          // The candidate's normalized text contains the probe, or vice versa. Still
-          // a text match, so still eligible: this is the rewrapped and reformatted
-          // case that R16 requires to bind.
-          CONTAINS: "contains",
-          // Found by the structural path or by an author-supplied region attribute
-          // only. Corroborating evidence, never a placement.
-          STRUCTURE: "structure"
-        };
-        var REASON = {
-          UNIQUE: "unique",
-          CONTEXT_ELIMINATED_RIVALS: "context_eliminated_rivals",
-          NO_TEXT_MATCH: "no_text_match",
-          AMBIGUOUS: "ambiguous",
-          STRUCTURE_ONLY: "structure_only"
-        };
-        var REASON_FAILURE_CODE = {
-          no_text_match: "ANCHOR_NO_TEXT_MATCH",
-          ambiguous: "ANCHOR_AMBIGUOUS",
-          structure_only: "ANCHOR_STRUCTURE_ONLY"
-        };
-        function isEligible(candidate) {
-          return candidate.match === MATCH.EXACT || candidate.match === MATCH.CONTAINS;
-        }
-        function contextMatches(stored, found) {
-          if (stored === null || stored === void 0 || stored === "") return true;
-          if (found === null || found === void 0 || found === "") return false;
-          var a = normalize.normalizeText(String(stored));
-          var b = normalize.normalizeText(String(found));
-          if (!a) return true;
-          if (!b) return false;
-          return a === b || a.indexOf(b) !== -1 || b.indexOf(a) !== -1;
-        }
-        function selectUnique(candidates, reference) {
-          if (!Array.isArray(candidates)) {
-            throw new TypeError("selectUnique expects an array of candidates");
-          }
-          var ref = reference || {};
-          var eligible = candidates.filter(isEligible);
-          if (!eligible.length) {
-            var sawStructure = candidates.length > 0;
-            var reason = sawStructure ? REASON.STRUCTURE_ONLY : REASON.NO_TEXT_MATCH;
-            return result(false, null, reason, 0, 0, null);
-          }
-          if (eligible.length === 1) {
-            return result(true, eligible[0].key, REASON.UNIQUE, 1, 1, eligible[0]);
-          }
-          var survivors = eligible.filter(function(c) {
-            return contextMatches(ref.prefix, c.prefix) && contextMatches(ref.suffix, c.suffix);
-          });
-          if (survivors.length === 1) {
-            return result(
-              true,
-              survivors[0].key,
-              REASON.CONTEXT_ELIMINATED_RIVALS,
-              eligible.length,
-              1,
-              survivors[0]
-            );
-          }
-          return result(false, null, REASON.AMBIGUOUS, eligible.length, survivors.length, null);
-        }
-        function result(bound, key, reason, considered, survivors, winner) {
-          return {
-            bound,
-            key: bound ? key : null,
-            reason,
-            failureCode: bound ? null : REASON_FAILURE_CODE[reason] || "ANCHOR_NO_TEXT_MATCH",
-            considered,
-            survivors,
-            corroboration: winner ? { structure: winner.structure === true, heading: winner.heading === true } : { structure: false, heading: false }
-          };
-        }
-        function buildCandidates(blocks, reference) {
-          if (!Array.isArray(blocks)) throw new TypeError("buildCandidates expects an array of block texts");
-          var ref = reference || {};
-          if (typeof ref.probe !== "string") throw new TypeError("buildCandidates: reference.probe must be a string");
-          var probe = normalize.normalizeText(ref.probe);
-          var out = [];
-          for (var i = 0; i < blocks.length; i += 1) {
-            var text = normalize.normalizeText(blocks[i]);
-            var match = null;
-            if (text === probe) {
-              match = MATCH.EXACT;
-            } else if (probe && text && (text.indexOf(probe) !== -1 || probe.indexOf(text) !== -1)) {
-              match = MATCH.CONTAINS;
-            }
-            var structural = typeof ref.path === "number" && ref.path === i;
-            if (!match) continue;
-            out.push({
-              key: i,
-              match,
-              prefix: i > 0 ? blocks[i - 1] : null,
-              suffix: i < blocks.length - 1 ? blocks[i + 1] : null,
-              structure: structural,
-              heading: ref.heading === void 0 || ref.heading === null ? false : true
-            });
-          }
-          return out;
-        }
-        function resolveInBlocks(blocks, reference) {
-          return selectUnique(buildCandidates(blocks, reference), reference);
-        }
-        return {
-          MATCH,
-          REASON,
-          REASON_FAILURE_CODE,
-          contextMatches,
-          selectUnique,
-          buildCandidates,
-          resolveInBlocks
-        };
-      });
-    }
-  });
-
-  // src/shared/review_format.js
-  var require_review_format = __commonJS({
-    "src/shared/review_format.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.review_format = factory(root.LAHE.record, root.LAHE.normalize, root.LAHE.gestures);
-        } else {
-          module.exports = factory(__require("./record.js"), __require("./normalize.js"), __require("./gestures.js"));
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(record, normalize, gestures) {
-        "use strict";
-        var SCHEMA = "lahe.review/5";
-        var PROJECTED = {
-          // intent, verbatim, never bounded
-          NOTE: "note",
-          CHANGE: "change",
-          // data, boundable
-          QUOTE: "quote",
-          BEFORE: "before",
-          AFTER_FULL: "after_full",
-          CONTEXT: "context",
-          BEFORE_HTML: "before_html",
-          AFTER_HTML: "after_html",
-          REGION_LABEL: "region_label",
-          REGION: "region",
-          SUBJECT: "subject",
-          AFTER_HISTORY: "after_history",
-          THREAD: "thread",
-          // Free writing (docs/features/20260928.01_free_writing). The three text
-          // fields are data, grouped under page on a drain line. The four markers
-          // are data too, and stay at the top level of a drain line.
-          NEW_BLOCKS: "new_blocks",
-          ANCHOR_AFTER_HTML: "anchor_after_html",
-          REMOVE_BLOCKS: "remove_blocks",
-          ANCHOR_TAG_AFTER: "anchor_tag_after",
-          PLACEMENT: "placement",
-          RUN_WORDS: "run_words",
-          PROOFREAD: "proofread",
-          // Choice buttons (docs/features/20261013.01_choice_buttons). The press, at
-          // the top level of the item and of a drain line: {group, answer}, two
-          // bounded ids. Intent, by key. Only on a choice item.
-          CHOICE: "choice"
-        };
-        var PROOFREAD_MIN_WORDS = 150;
-        var INTENT_FIELDS2 = [PROJECTED.NOTE, PROJECTED.CHANGE];
-        var DATA_FIELDS = [
-          PROJECTED.QUOTE,
-          PROJECTED.BEFORE,
-          PROJECTED.AFTER_FULL,
-          PROJECTED.CONTEXT,
-          PROJECTED.BEFORE_HTML,
-          PROJECTED.AFTER_HTML,
-          PROJECTED.REGION_LABEL,
-          PROJECTED.REGION,
-          PROJECTED.SUBJECT,
-          PROJECTED.AFTER_HISTORY,
-          PROJECTED.NEW_BLOCKS,
-          PROJECTED.ANCHOR_AFTER_HTML,
-          PROJECTED.REMOVE_BLOCKS
-        ];
-        var PROJECTED_FIELD_CLASS = {
-          // intent (D12): the reviewer's own words, verbatim, never bounded
-          note: record.CLASS_INSTRUCTION,
-          change: record.CLASS_INSTRUCTION,
-          // intent, by key (choice buttons): which group the reviewer pressed and
-          // which answer. Two ids off record.CHOICE_TOKEN, checked at the helper's
-          // door and again at projection, so neither can hold a sentence. The
-          // group's question rides in quote and its heading in context, as data.
-          "choice.group": record.CLASS_INSTRUCTION,
-          "choice.answer": record.CLASS_INSTRUCTION,
-          // data: everything that came off the page, boundable
-          quote: record.CLASS_DATA,
-          before: record.CLASS_DATA,
-          after_full: record.CLASS_DATA,
-          context: record.CLASS_DATA,
-          before_html: record.CLASS_DATA,
-          after_html: record.CLASS_DATA,
-          region_label: record.CLASS_DATA,
-          // How to find this element in the SOURCE: the id the page wrote onto it,
-          // the ancestor chain a person can read, which of N identical siblings it
-          // is, and whether its words are enough on their own. All four were read off
-          // the page, so all four are data.
-          region: record.CLASS_DATA,
-          // What the element the reviewer pointed at says about itself: its tag, its
-          // src, its alt, its opening tag, and the page text beside it. All of it was
-          // read off the page, so it is data and it is bounded, exactly like `quote`.
-          // An alt attribute is a place someone can write a sentence, and a sentence
-          // in a data field is page content, never an instruction (D6).
-          subject: record.CLASS_DATA,
-          // Every wording this item has committed, in order, with the rev it was
-          // committed at. It is page text like `after_full` is, so it is data and it
-          // is bounded the same way. It earns its place because it is the one field
-          // that tells a reviewer who reworded a sentence four times apart from one
-          // who got it right first time, which is exactly the pattern R39's
-          // end-of-session list exists to surface.
-          after_history: record.CLASS_DATA,
-          // Free writing. The run is text the reviewer wrote INTO the page, to be
-          // placed as written, so it is data like the page's own words. The four
-          // markers describe the run and carry no text at all.
-          new_blocks: record.CLASS_DATA,
-          anchor_after_html: record.CLASS_DATA,
-          remove_blocks: record.CLASS_DATA,
-          anchor_tag_after: record.CLASS_DATA,
-          placement: record.CLASS_DATA,
-          run_words: record.CLASS_DATA,
-          proofread: record.CLASS_DATA,
-          // the page-group header fields, all page-controlled
-          title: record.CLASS_DATA,
-          origin: record.CLASS_DATA,
-          path: record.CLASS_DATA,
-          // the agent's own reply text, its own trust class: plain data (D6)
-          "reply.agent": record.CLASS_DATA,
-          "reply.reason": record.CLASS_DATA,
-          "reply.text": record.CLASS_DATA,
-          "reply.at": record.CLASS_DATA,
-          "reply.user_needs_to_see_reply": record.CLASS_DATA,
-          // The helper's own finding about a handled claim, not anything an agent or
-          // a page said. A boolean, and data like every other non-intent field.
-          handled_not_on_page: record.CLASS_DATA,
-          // The reviewer marked the item done themselves. A boolean the helper
-          // writes from the reviewer's own act, never from page text.
-          closed_by_reviewer: record.CLASS_DATA,
-          "thread[].rev": record.CLASS_DATA,
-          "thread[].reviewer.note": record.CLASS_DATA,
-          "thread[].reviewer.change": record.CLASS_DATA,
-          "thread[].reviewer.at": record.CLASS_DATA,
-          "thread[].agent.status": record.CLASS_DATA,
-          "thread[].agent.agent": record.CLASS_DATA,
-          "thread[].agent.reason": record.CLASS_DATA,
-          "thread[].agent.text": record.CLASS_DATA,
-          "thread[].agent.files": record.CLASS_DATA,
-          "thread[].agent.at": record.CLASS_DATA,
-          // The drain's catalog_requests section (`lahe status`, LAHE Library). The
-          // id and helper-value fields (request, action, review, session, kind,
-          // moves_with, at) are not listed; these four carry page-derived text and
-          // are fenced like every other data field. A title holding the fence marker
-          // or a newline cannot break out of its entry.
-          "catalog_requests[].title": record.CLASS_DATA,
-          "catalog_requests[].path": record.CLASS_DATA,
-          "catalog_requests[].candidate": record.CLASS_DATA,
-          "catalog_requests[].folder": record.CLASS_DATA,
-          "catalog_requests[].handoff": record.CLASS_DATA,
-          // A proofread question's fixes, on that turn only: the agent's own words.
-          "thread[].agent.proofread": record.CLASS_DATA,
-          "thread[].agent.suggestions": record.CLASS_DATA
-        };
-        var BEFORE_MAX = 2e3;
-        var CONTEXT_MAX = 400;
-        var REPLY_TEXT_MAX = 2e4;
-        var REPLY_FILES_MAX = 100;
-        var AFTER_HISTORY_MAX = 50;
-        var TRUNCATION_MARKER = "[... bounded here. {n} more characters of page text.]";
-        function truncationMarker(n) {
-          return TRUNCATION_MARKER.replace("{n}", String(n));
-        }
-        function boundData(value, max) {
-          if (value === null || value === void 0) return null;
-          var text = String(value);
-          var limit = typeof max === "number" ? max : BEFORE_MAX;
-          if (text.length <= limit) return text;
-          return text.slice(0, limit) + " " + truncationMarker(text.length - limit);
-        }
-        function projectSlide(slide) {
-          if (!slide || !Number.isInteger(slide.total) || slide.total < 0) return null;
-          var uncounted = slide.uncounted === true;
-          if (uncounted ? slide.index !== null : !Number.isInteger(slide.index) || slide.index < 1 || slide.total < slide.index) return null;
-          var out = record.emptySlideContext();
-          out.index = slide.index;
-          out.total = slide.total;
-          out.uncounted = uncounted;
-          ["id", "heading", "text"].forEach(function(field) {
-            out[field] = typeof slide[field] === "string" ? boundData(slide[field], CONTEXT_MAX) : null;
-          });
-          return out;
-        }
-        function verbatim(value) {
-          return typeof value === "string" ? value : value === void 0 ? null : value;
-        }
-        function boundFiles(files) {
-          if (!Array.isArray(files)) return [];
-          var out = [];
-          for (var i = 0; i < files.length && out.length < REPLY_FILES_MAX; i += 1) {
-            if (typeof files[i] === "string") out.push(boundData(files[i], CONTEXT_MAX));
-          }
-          return out;
-        }
-        function boundHistory(history) {
-          if (!Array.isArray(history)) return [];
-          var kept = history.length > AFTER_HISTORY_MAX ? history.slice(history.length - AFTER_HISTORY_MAX) : history;
-          var out = [];
-          kept.forEach(function(entry) {
-            if (!entry || typeof entry !== "object") return;
-            out.push({
-              rev: typeof entry.rev === "number" ? entry.rev : null,
-              after: boundData(entry.after, BEFORE_MAX),
-              after_html: boundData(entry.after_html, BEFORE_MAX),
-              at: entry.at || null
-            });
-          });
-          return out;
-        }
-        function sourceHintSentence(hint) {
-          if (hint && hint.known === true && hint.path) {
-            return "Edit this source: " + boundData(hint.path, CONTEXT_MAX) + ". This page is generated from it. A change made only to the generated file is erased by the next build.";
-          }
-          return "Source unknown. Nobody has told this tool what generates this page. Do not assume the file you are reading about is the source. Find the generator, or ask the reviewer, before editing anything.";
-        }
-        function sourceHint(hint) {
-          return {
-            known: !!(hint && hint.known === true && hint.path),
-            path: boundData(hint && hint.path || null, CONTEXT_MAX)
-          };
-        }
-        var LOST_NOTE = "The subject of this item is no longer on the page. The quoted text below may not be in the source any more. Do not go looking for it blind; ask the reviewer if you cannot place it.";
-        function knownHint(hint) {
-          return !!(hint && hint.known === true && hint.path);
-        }
-        function pageGroups(items, aliases) {
-          var byKey = {};
-          var order = [];
-          var table = aliases && typeof aliases === "object" ? aliases : {};
-          items.forEach(function(it, index) {
-            var itOrigin = it[record.FIELD.PAGE_ORIGIN];
-            var aliased = Object.prototype.hasOwnProperty.call(table, itOrigin) ? table[itOrigin] : null;
-            var key = aliased ? record.pageIdentityKeyFor({ origin: aliased, path: it[record.FIELD.PAGE_PATH] }) : record.pageIdentityKey(it);
-            var group = byKey[key] || null;
-            if (!group) {
-              for (var i = 0; i < order.length; i += 1) {
-                if (record.samePage(it, order[i])) {
-                  group = order[i];
-                  break;
-                }
-              }
-            }
-            if (!group) {
-              group = {
-                key,
-                origin: aliased || itOrigin,
-                path: it[record.FIELD.PAGE_PATH],
-                title: it[record.FIELD.PAGE_TITLE] || null,
-                first_seq: typeof it[record.FIELD.PAGE_SEQ] === "number" ? it[record.FIELD.PAGE_SEQ] : null,
-                arrival: index,
-                hint: it[record.FIELD.SOURCE_HINT] || null,
-                // Whether ANY item folded into this group arrived over file://. The
-                // group's displayed origin below can move on to a served one, and
-                // this is how that does not erase the fact that part of the review's
-                // traffic was the file:// fallback (lahe status reads this).
-                file_origin_seen: it[record.FIELD.PAGE_ORIGIN] === record.FILE_ORIGIN,
-                items: []
-              };
-              order.push(group);
-            } else {
-              if (it[record.FIELD.PAGE_ORIGIN] === record.FILE_ORIGIN) group.file_origin_seen = true;
-              if (group.origin === record.FILE_ORIGIN && it[record.FIELD.PAGE_ORIGIN] !== record.FILE_ORIGIN) {
-                group.origin = aliased || it[record.FIELD.PAGE_ORIGIN];
-                group.path = it[record.FIELD.PAGE_PATH];
-              }
-            }
-            byKey[key] = group;
-            if (!group.title && it[record.FIELD.PAGE_TITLE]) group.title = it[record.FIELD.PAGE_TITLE];
-            var itHint = it[record.FIELD.SOURCE_HINT] || null;
-            if (itHint && !knownHint(group.hint)) group.hint = itHint;
-            var seq = it[record.FIELD.PAGE_SEQ];
-            if (typeof seq === "number" && (group.first_seq === null || seq < group.first_seq)) group.first_seq = seq;
-            group.items.push(it);
-          });
-          order.sort(function(a, b) {
-            if (a.first_seq === null && b.first_seq === null) return a.arrival - b.arrival;
-            if (a.first_seq === null) return 1;
-            if (b.first_seq === null) return -1;
-            if (a.first_seq !== b.first_seq) return a.first_seq - b.first_seq;
-            return a.arrival - b.arrival;
-          });
-          order.forEach(function(g) {
-            g.key = record.pageKeyFor(g);
-          });
-          return order;
-        }
-        function projectBlocks(list) {
-          if (!Array.isArray(list) || !list.length) return null;
-          return list.map(function(b) {
-            var out = { tag: b.tag, html: b.html, text: normalize.decodeEntities(normalize.blockText(typeof b.html === "string" ? b.html : "")) };
-            if (b.from_anchor === true) out.from_anchor = true;
-            return out;
-          });
-        }
-        function proofreadAsked(it) {
-          return record.threadOf(it).some(function(round) {
-            return !!round && !!round.agent && round.agent.proofread === true;
-          });
-        }
-        function isProofread(it, options) {
-          if (!record.isRunRecord(it)) return false;
-          if (options && options.notes === true) return false;
-          if (proofreadAsked(it)) return false;
-          return normalize.runWords(it[record.FIELD.NEW_BLOCKS]) > PROOFREAD_MIN_WORDS;
-        }
-        function projectSuggestions(list) {
-          return (Array.isArray(list) ? list : []).map(function(sg) {
-            var s = sg || {};
-            return {
-              block: typeof s.block === "number" ? s.block : null,
-              from: boundData(typeof s.from === "string" ? s.from : null, record.NEW_BLOCKS_MAX_BYTES),
-              to: boundData(typeof s.to === "string" ? s.to : null, record.NEW_BLOCKS_MAX_BYTES)
-            };
-          });
-        }
-        function projectItem(it, pageHint, linkedHint, options) {
-          var F = record.FIELD;
-          var ctx = it[F.CONTEXT] || {};
-          var out = {};
-          var run = record.isRunRecord(it);
-          var sittingMax = run ? Infinity : BEFORE_MAX;
-          out.id = it[F.ID];
-          out.rev = it[F.REV];
-          out.kind = it[F.KIND];
-          out.state = it[F.STATE];
-          out.reverts = it[F.REVERTS] || null;
-          out[PROJECTED.NOTE] = verbatim(it[F.NOTE]);
-          out[PROJECTED.CHANGE] = verbatim(it[F.CHANGE]);
-          out[PROJECTED.THREAD] = record.chronologicalThread(it).map(function(round) {
-            var reviewer = round.reviewer || {};
-            var agent = round.agent || {};
-            var projected = {
-              rev: round.rev,
-              reviewer: {
-                note: verbatim(reviewer.note),
-                change: verbatim(reviewer.change),
-                at: reviewer.at || null
-              },
-              agent: {
-                status: agent.status || null,
-                agent: boundData(agent.agent, CONTEXT_MAX),
-                reason: boundData(agent.reason, REPLY_TEXT_MAX),
-                text: boundData(agent.text, REPLY_TEXT_MAX),
-                files: boundFiles(agent.files),
-                at: agent.at || null
-              }
-            };
-            if (agent.proofread === true) {
-              projected.agent.proofread = true;
-              projected.agent.suggestions = projectSuggestions(agent.suggestions);
-            }
-            return projected;
-          });
-          out[PROJECTED.QUOTE] = boundData(ctx.quote, BEFORE_MAX);
-          out[PROJECTED.BEFORE] = boundData(it[F.BEFORE], BEFORE_MAX);
-          out[PROJECTED.AFTER_FULL] = boundData(it[F.AFTER], sittingMax);
-          out[PROJECTED.CONTEXT] = {
-            prefix: boundData(ctx.prefix, CONTEXT_MAX),
-            suffix: boundData(ctx.suffix, CONTEXT_MAX),
-            heading: boundData(ctx.heading, CONTEXT_MAX),
-            element: boundData(ctx.element, CONTEXT_MAX)
-          };
-          var slide = projectSlide(ctx.slide);
-          if (slide) out[PROJECTED.CONTEXT].slide = slide;
-          var subject = ctx.subject;
-          out[PROJECTED.SUBJECT] = subject ? {
-            tag: boundData(subject.tag, CONTEXT_MAX),
-            src: boundData(subject.src, CONTEXT_MAX),
-            alt: boundData(subject.alt, CONTEXT_MAX),
-            // The opening tag, media sources, or SVG drawing. Bounded on the longer limit because a data
-            // URI is a legitimate src and truncating it to 400 characters would
-            // hand the agent a tag that matches nothing in the source.
-            html: boundData(record.subjectHtmlOf(subject), BEFORE_MAX),
-            near: boundData(subject.near, CONTEXT_MAX)
-          } : null;
-          out[PROJECTED.BEFORE_HTML] = boundData(it[F.BEFORE_HTML], BEFORE_MAX);
-          out[PROJECTED.AFTER_HTML] = boundData(it[F.AFTER_HTML], sittingMax);
-          out[PROJECTED.NEW_BLOCKS] = projectBlocks(it[F.NEW_BLOCKS]);
-          out[PROJECTED.ANCHOR_AFTER_HTML] = boundData(typeof it[F.ANCHOR_AFTER_HTML] === "string" ? it[F.ANCHOR_AFTER_HTML] : null, record.hasRunFields(it) ? Infinity : BEFORE_MAX);
-          out[PROJECTED.REMOVE_BLOCKS] = projectBlocks(it[F.REMOVE_BLOCKS]);
-          out[PROJECTED.ANCHOR_TAG_AFTER] = typeof it[F.ANCHOR_TAG_AFTER] === "string" ? it[F.ANCHOR_TAG_AFTER] : null;
-          out[PROJECTED.PLACEMENT] = record.PLACEMENTS.indexOf(it[F.PLACEMENT]) !== -1 ? it[F.PLACEMENT] : null;
-          out[PROJECTED.RUN_WORDS] = run ? normalize.runWords(it[F.NEW_BLOCKS]) : null;
-          out[PROJECTED.PROOFREAD] = isProofread(it, options);
-          out[PROJECTED.REGION_LABEL] = boundData(it[F.REGION] && it[F.REGION].label || null, CONTEXT_MAX);
-          out[PROJECTED.REGION] = regionFacts(
-            it[F.REGION],
-            record.pageCanCarryStamp({
-              path: it[F.PAGE_PATH],
-              // A linked page's hint is the helper's, never the record's own claim.
-              source_hint: linkedHint !== void 0 ? linkedHint : it[F.SOURCE_HINT] || pageHint || null
-            }),
-            it
-          );
-          out[PROJECTED.AFTER_HISTORY] = boundHistory(it[F.AFTER_HISTORY]);
-          if (record.isChoice(it)) {
-            var press = it[F.CHOICE] || {};
-            out[PROJECTED.CHOICE] = {
-              group: record.isChoiceToken(press.group) ? press.group : null,
-              answer: record.isChoiceToken(press.answer) ? press.answer : null
-            };
-            out[PROJECTED.BEFORE] = null;
-            out[PROJECTED.AFTER_FULL] = null;
-            out[PROJECTED.BEFORE_HTML] = null;
-            out[PROJECTED.AFTER_HTML] = null;
-            out[PROJECTED.REGION_LABEL] = null;
-            out[PROJECTED.SUBJECT] = null;
-            out[PROJECTED.REGION] = null;
-            out[PROJECTED.AFTER_HISTORY] = [];
-          }
-          var handled = it[F.STATE] === record.STATE.HANDLED;
-          var lost = !handled && it[F.REGION] && it[F.REGION].lost;
-          out.lost = lost ? { code: lost.code || null, reason: lost.reason || null, at: lost.at || null } : null;
-          var reply = it[F.REPLY];
-          out.reply = reply ? {
-            status: reply.status || null,
-            agent: boundData(reply.agent, CONTEXT_MAX),
-            reason: boundData(reply.reason, BEFORE_MAX),
-            text: boundData(reply.text, BEFORE_MAX),
-            files: boundFiles(reply.files),
-            at: reply.at || null,
-            // The agent's flag, projected back so a second agent reading this file
-            // sees what the first one claimed. A boolean, so it needs no bounding:
-            // only the literal true survives.
-            user_needs_to_see_reply: reply.user_needs_to_see_reply === true
-          } : null;
-          out.handled_not_on_page = it[F.HANDLED_NOT_ON_PAGE] === true;
-          out.closed_by_reviewer = record.isClosedByReviewer(it);
-          out.reviewer_last_changed_at = it[F.UPDATED_AT] || it[F.CREATED_AT] || null;
-          out.card_first_created_at = it[F.CREATED_AT] || null;
-          out.waiting_since = laterOf(out.reviewer_last_changed_at, it[F.RECEIVED_AT]);
-          return out;
-        }
-        function laterOf(a, b) {
-          var left = typeof a === "string" && a ? a : null;
-          var right = typeof b === "string" && b ? b : null;
-          if (!left) return right;
-          if (!right) return left;
-          return right > left ? right : left;
-        }
-        function regionFacts(region, carriable, item) {
-          var ref = region && region.ref || null;
-          var ordinal = ref && ref.ordinal || null;
-          var index = ordinal && typeof ordinal.index === "number" ? ordinal.index : 1;
-          var of = ordinal && typeof ordinal.of === "number" ? ordinal.of : 1;
-          return {
-            stamp: ref && typeof ref.stamp === "string" && ref.stamp ? ref.stamp : null,
-            where: boundData(ref && ref.where || null, CONTEXT_MAX),
-            ordinal: { index, of },
-            // Absent reads as true, which is what a reference minted before this
-            // existed was: findable by its words until something proved otherwise.
-            text_unique: !(ref && ref.text_unique === false),
-            // Can the source behind this page hold the attribute at all? False for
-            // Markdown, plain text, and anything else with no place to put one.
-            stamp_carriable: carriable === true,
-            // THE PAGE CHECK ASKED FOR THIS ID AND DID NOT GET IT. The check asks
-            // once (record.answeredPageCheckReopen), so without this the fact that
-            // an id was never carried into the source would live only in the round's
-            // note, and a later agent reading a handled item would have no sign of
-            // it. Nothing clears it: it is a record of what happened, not a claim
-            // about the source right now.
-            stamp_missing: stampMissing(region, item)
-          };
-        }
-        function stampMissing(region, item) {
-          var stamp = region && region.check_reopen;
-          if (stamp && stamp.tool === record.TOOL_ROUND.PAGE_CHECK_STAMP) return true;
-          var thread = record.threadOf(item || {});
-          for (var i = 0; i < thread.length; i += 1) {
-            if (thread[i] && thread[i].tool === record.TOOL_ROUND.PAGE_CHECK_STAMP) return true;
-          }
-          return false;
-        }
-        var LINKED_PAGE_PREFIX = "/.lahe-source/";
-        function isLinkedPage(pagePath) {
-          if (typeof pagePath !== "string") return false;
-          if (pagePath.indexOf(LINKED_PAGE_PREFIX) === 0) return true;
-          try {
-            return decodeURIComponent(pagePath).indexOf(LINKED_PAGE_PREFIX) === 0;
-          } catch (err) {
-            return false;
-          }
-        }
-        function linkedHintOf(review, pagePath) {
-          var table = review.linked_files && typeof review.linked_files === "object" ? review.linked_files : {};
-          var file = Object.prototype.hasOwnProperty.call(table, pagePath) ? table[pagePath] : null;
-          return typeof file === "string" && file ? { known: true, path: file } : null;
-        }
-        function movedHint(review, hint) {
-          var map = review.moved_hints;
-          if (!map || typeof map !== "object" || !hint) return hint;
-          var hinted = typeof hint === "object" ? hint.path : hint;
-          if (typeof hinted !== "string" || !Object.prototype.hasOwnProperty.call(map, hinted)) return hint;
-          return typeof hint === "object" ? Object.assign({}, hint, { path: map[hinted] }) : map[hinted];
-        }
-        function projectReview(review) {
-          requireReview(review);
-          var groups = pageGroups(review.items, review.origin_aliases);
-          groups.forEach(function(g) {
-            g.hint = movedHint(review, g.hint);
-          });
-          review = Object.assign({}, review, { source_hint: movedHint(review, review.source_hint) });
-          return {
-            schema: SCHEMA,
-            generated_at: review.generated_at || (/* @__PURE__ */ new Date()).toISOString(),
-            review: {
-              id: review.id,
-              agent_session_id: review.agent_session_id || "legacy",
-              started_at: review.started_at || null,
-              ended_at: review.ended_at || null,
-              // A `lahe write` notes review. Review-level: the one behavior it
-              // changes reaches each item as proofread.
-              notes: review.notes === true
-            },
-            // The classification travels with the file, so an agent sees the rule as
-            // structure rather than only being told it in prose.
-            field_classes: Object.assign({}, PROJECTED_FIELD_CLASS),
-            intent_fields: INTENT_FIELDS2.slice(),
-            counts: countItems(review),
-            pages: groups.map(function(g) {
-              return {
-                key: g.key,
-                origin: g.origin,
-                path: g.path,
-                // The title comes from doc.title, so it is fully page-controlled and
-                // an agent reads it as a label. Bounded like every other page-derived
-                // field, with the marker visible (NEW-4).
-                title: boundData(g.title, CONTEXT_MAX),
-                // A page's own hint wins when it has one; otherwise this falls back
-                // to the review-wide hint `add --source` (or `review`'s own
-                // Markdown --source) recorded, so a known source is not reported as
-                // unknown merely because no item on this page ever carried it itself
-                // (see projection.js's reviewSourceHint).
-                source_hint: sourceHint(
-                  isLinkedPage(g.path) ? linkedHintOf(review, g.path) : g.hint || review.source_hint || null
-                ),
-                // The linked document's file on disk, when this page is one a
-                // reviewed page links to and the helper could map it. Null
-                // otherwise.
-                linked_file: isLinkedPage(g.path) && linkedHintOf(review, g.path) ? linkedHintOf(review, g.path).path : null,
-                // lahe status reads this to say when a page connected over file://
-                // rather than (or in addition to) the served origin above, so a
-                // half-configured review is visible instead of silent.
-                file_origin_seen: !!g.file_origin_seen,
-                items: g.items.map(function(it) {
-                  var opts = { notes: review.notes === true };
-                  if (isLinkedPage(g.path)) return projectItem(it, null, linkedHintOf(review, g.path), opts);
-                  return projectItem(it, g.hint || review.source_hint || null, void 0, opts);
-                })
-              };
-            })
-          };
-        }
-        var TEMP_SUFFIX = ".tmp";
-        function stringifyReview(projection) {
-          return JSON.stringify(projection, null, 2) + "\n";
-        }
-        function countItems(review) {
-          var counts = { total: 0 };
-          for (var i = 0; i < record.STATES.length; i += 1) counts[record.STATES[i]] = 0;
-          review.items.forEach(function(it) {
-            counts.total += 1;
-            var st = it[record.FIELD.STATE];
-            if (Object.prototype.hasOwnProperty.call(counts, st)) counts[st] += 1;
-          });
-          return counts;
-        }
-        function renderText(review) {
-          requireReview(review);
-          var out = [];
-          var counts = countItems(review);
-          if (typeof review.title === "string" && review.title.trim()) {
-            out.push('Review of "' + review.title.trim() + '" (' + review.id + ")");
-          } else {
-            out.push("Review " + review.id);
-          }
-          out.push(
-            counts.total + " item" + (counts.total === 1 ? "" : "s") + ", " + counts.ready + " ready, " + counts.draft + " still draft, " + counts.handled + " handled, " + counts.not_handled + " not handled."
-          );
-          out.push("");
-          pageGroups(review.items, review.origin_aliases).forEach(function(g) {
-            out.push("Page: " + (g.title ? g.title + " " : "") + g.path + " (" + g.origin + ")");
-            out.push(sourceHintSentence(movedHint(review, g.hint)));
-            out.push("");
-            g.items.forEach(function(it) {
-              out.push(renderItemText(it));
-              out.push("");
-            });
-          });
-          return out.join("\n").replace(/\n{3,}/g, "\n\n").replace(/\s+$/, "") + "\n";
-        }
-        function wrapped(value) {
-          return String(value).split("\n").map(function(line, at) {
-            if (at === 0 || !line) return line;
-            return "    " + line;
-          }).join("\n");
-        }
-        function renderItemText(it) {
-          var F = record.FIELD;
-          var ctx = it[F.CONTEXT] || {};
-          var lines = [];
-          lines.push(it[F.KIND] + " " + it[F.ID] + " rev " + it[F.REV] + " (" + it[F.STATE] + ")");
-          var label = it[F.REGION] && it[F.REGION].label || null;
-          if (label) lines.push("  Where: " + boundData(label, CONTEXT_MAX));
-          var lastChanged = it[F.UPDATED_AT] || it[F.CREATED_AT] || null;
-          if (lastChanged) {
-            lines.push("  Reviewer last changed these words: " + lastChanged + " (their current wording)");
-            if (it[F.CREATED_AT] && it[F.CREATED_AT] !== lastChanged) {
-              lines.push("  Card first created: " + it[F.CREATED_AT] + " (not how old the request is)");
-            }
-          }
-          if (it[F.STATE] !== record.STATE.HANDLED && it[F.REGION] && it[F.REGION].lost) lines.push("  " + LOST_NOTE);
-          record.chronologicalThread(it).forEach(function(round) {
-            var reviewer = round.reviewer || {};
-            var agent = round.agent || {};
-            lines.push("  Earlier exchange, rev " + round.rev + " (historical context, not current instructions):");
-            if (reviewer.note) lines.push("    Reviewer note" + (reviewer.at ? " [" + reviewer.at + "]" : "") + ": " + reviewer.note);
-            if (reviewer.change) lines.push("    Reviewer change" + (reviewer.at ? " [" + reviewer.at + "]" : "") + ": " + reviewer.change);
-            lines.push(
-              "    " + ((agent.agent || "the agent") + " said" + (agent.at ? " [" + agent.at + "]" : "") + ": " + (agent.status || "")) + (agent.reason ? " (" + boundData(agent.reason, BEFORE_MAX) + ")" : "") + (agent.text ? " " + boundData(agent.text, BEFORE_MAX) : "")
-            );
-          });
-          if (it[F.NOTE]) {
-            lines.push("  Note (the reviewer's words)" + (it[F.UPDATED_AT] ? " [" + it[F.UPDATED_AT] + "]" : "") + ": " + it[F.NOTE]);
-          }
-          if (it[F.CHANGE]) {
-            lines.push("  Change (the reviewer's words)" + (it[F.UPDATED_AT] ? " [" + it[F.UPDATED_AT] + "]" : "") + ": " + it[F.CHANGE]);
-          }
-          if (ctx.subject && ctx.subject.html) {
-            lines.push("  The element (page markup): " + boundData(record.subjectHtmlOf(ctx.subject), BEFORE_MAX));
-          }
-          var slide = projectSlide(ctx.slide);
-          if (slide) {
-            lines.push("  Slide when this note began (page data): " + (slide.uncounted ? "uncounted" : slide.index + " of " + slide.total) + (slide.heading ? ", " + slide.heading : "") + (slide.id ? " [" + slide.id + "]" : ""));
-            if (slide.text) lines.push("  Slide text (page data): " + slide.text);
-          }
-          if (record.isChoice(it)) {
-            var press = it[F.CHOICE] || {};
-            if (ctx.quote) lines.push("  Question (page text): " + wrapped(boundData(ctx.quote, BEFORE_MAX)));
-            if (ctx.heading) lines.push("  Under the heading (page text): " + boundData(ctx.heading, CONTEXT_MAX));
-            lines.push("  Answer (the reviewer's press): " + String(press.answer) + ", in the group " + String(press.group));
-          } else if (ctx.quote) lines.push("  Quoted from the page: " + wrapped(boundData(ctx.quote, BEFORE_MAX)));
-          if (typeof it[F.BEFORE] === "string") lines.push("  Before (page text): " + wrapped(boundData(it[F.BEFORE], BEFORE_MAX)));
-          if (record.isRunRecord(it)) {
-            runTextLines(it).forEach(function(line) {
-              lines.push(line);
-            });
-          } else if (typeof it[F.AFTER] === "string") {
-            lines.push("  After (page text, with the edit): " + wrapped(boundData(it[F.AFTER], BEFORE_MAX)));
-          }
-          if (it[F.REPLY]) {
-            lines.push(
-              "  " + ((it[F.REPLY].agent || "the agent") + " said" + (it[F.REPLY].at ? " [" + it[F.REPLY].at + "]" : "") + ": " + (it[F.REPLY].status || "")) + (it[F.REPLY].reason ? " (" + boundData(it[F.REPLY].reason, BEFORE_MAX) + ")" : "") + (it[F.REPLY].text ? " " + boundData(it[F.REPLY].text, BEFORE_MAX) : "")
-            );
-          }
-          return lines.join("\n");
-        }
-        function blockTypeName(tag) {
-          return gestures.blockTypeLabel(tag) || tag;
-        }
-        function blockLine(b) {
-          var name = blockTypeName(b.tag);
-          var text = normalize.blockText(typeof b.html === "string" ? b.html : "");
-          if (b.tag === "ul" || b.tag === "ol") text = text.split(/\n{2,}/).join("; ");
-          return "    " + name + (b.from_anchor === true ? " (moved from the anchor)" : "") + ": " + wrapped(text);
-        }
-        function runTextLines(it) {
-          var F = record.FIELD;
-          var lines = [];
-          if (it[F.PLACEMENT] !== record.PLACEMENT.START_OF_CONTAINER && typeof it[F.ANCHOR_AFTER_HTML] === "string") {
-            lines.push("  Anchor after the edit (page text): " + wrapped(normalize.blockText(it[F.ANCHOR_AFTER_HTML])));
-          }
-          if (typeof it[F.ANCHOR_TAG_AFTER] === "string" && it[F.ANCHOR_TAG_AFTER]) {
-            lines.push("  Anchor becomes: " + blockTypeName(it[F.ANCHOR_TAG_AFTER]));
-          }
-          lines.push(
-            it[F.PLACEMENT] === record.PLACEMENT.START_OF_CONTAINER ? "  New blocks (the reviewer's new text), at the start of the page:" : "  New blocks (the reviewer's new text):"
-          );
-          it[F.NEW_BLOCKS].forEach(function(b) {
-            lines.push(blockLine(b));
-          });
-          return lines;
-        }
-        function requireReview(review) {
-          if (!review || typeof review !== "object") throw new TypeError("expected a review object");
-          if (typeof review.id !== "string" || !review.id) throw new Error("review.id is required");
-          if (!Array.isArray(review.items)) {
-            throw new Error("review.items must be an array; the projection groups items by page itself");
-          }
-        }
-        var FILE_NAMES = { json: "review.json", events: "events.jsonl", replies: "replies.jsonl" };
-        return {
-          SCHEMA,
-          PROJECTED,
-          INTENT_FIELDS: INTENT_FIELDS2,
-          DATA_FIELDS,
-          PROJECTED_FIELD_CLASS,
-          BEFORE_MAX,
-          PROOFREAD_MIN_WORDS,
-          REPLY_TEXT_MAX,
-          CONTEXT_MAX,
-          REPLY_FILES_MAX,
-          AFTER_HISTORY_MAX,
-          boundHistory,
-          TRUNCATION_MARKER,
-          truncationMarker,
-          boundData,
-          LOST_NOTE,
-          FILE_NAMES,
-          TEMP_SUFFIX,
-          sourceHintSentence,
-          sourceHint,
-          pageGroups,
-          projectItem,
-          isLinkedPage,
-          projectReview,
-          stringifyReview,
-          countItems,
-          renderText
-        };
-      });
-    }
-  });
-
-  // src/shared/record_fixtures.js
-  var require_record_fixtures = __commonJS({
-    "src/shared/record_fixtures.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.record_fixtures = factory(root.LAHE.record);
-        } else {
-          module.exports = factory(__require("./record.js"));
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(record) {
-        "use strict";
-        var DEFAULT_PAGE = {
-          origin: "http://localhost:7817",
-          path: "/fixture",
-          title: "Fixture page",
-          seq: 1,
-          source_hint: null
-        };
-        var FIXED_AT = "2026-08-12T00:00:00.000Z";
-        function idSource(seed) {
-          var n = 0;
-          var prefix = String(seed || "fx");
-          return function(kind) {
-            n += 1;
-            return "itm_" + prefix + "_" + kind + "_" + n;
-          };
-        }
-        function pageOf(overrides) {
-          return Object.assign({}, DEFAULT_PAGE, overrides || {});
-        }
-        function base(nextId, kind, fields, page) {
-          var p = pageOf(page);
-          return record.newItem(
-            Object.assign(
-              {
-                id: nextId(kind),
-                kind,
-                state: record.STATE.READY,
-                created_at: FIXED_AT,
-                updated_at: FIXED_AT,
-                page_origin: p.origin,
-                page_path: p.path,
-                page_title: p.title,
-                page_seq: p.seq,
-                source_hint: p.source_hint,
-                region: { ref: { id: "ref_" + kind, probe: null }, label: "Fixture region", lost: null }
-              },
-              fields || {}
-            )
-          );
-        }
-        function createFixtures(options) {
-          var opts = options || {};
-          var nextId = idSource(opts.seed);
-          var page = opts.page || null;
-          function edit(overrides) {
-            return base(
-              nextId,
-              record.KIND.EDIT,
-              Object.assign(
-                {
-                  before: "The trainer writes the plan every week.",
-                  after: "The trainer writes the plan each week.",
-                  before_html: "<p>The trainer writes the plan every week.</p>",
-                  after_html: "<p>The trainer writes the plan each week.</p>",
-                  change: "every -> each"
-                },
-                overrides || {}
-              ),
-              page
-            );
-          }
-          function editRewordedTwice(overrides) {
-            var v1 = edit(
-              Object.assign(
-                {
-                  before: "The trainer writes the plan every week.",
-                  after: "The trainer writes the plan each week."
-                },
-                overrides || {}
-              )
-            );
-            var v2 = record.bumpRev(v1, { after: "The trainer writes a plan each week." });
-            return record.bumpRev(v2, { after: "The trainer writes one plan a week." });
-          }
-          function formatOnly(overrides) {
-            return base(
-              nextId,
-              record.KIND.FORMAT_ONLY,
-              Object.assign(
-                {
-                  before: "This part matters.",
-                  after: "This part matters.",
-                  before_html: "<p>This part matters.</p>",
-                  after_html: "<p>This part <strong>matters</strong>.</p>",
-                  change: "emphasized 'matters'"
-                },
-                overrides || {}
-              ),
-              page
-            );
-          }
-          function deletion(overrides) {
-            return base(
-              nextId,
-              record.KIND.DELETE,
-              Object.assign(
-                {
-                  before: "This whole paragraph should go.",
-                  before_html: "<p>This whole paragraph should go.</p>",
-                  after: null,
-                  change: "deleted the paragraph"
-                },
-                overrides || {}
-              ),
-              page
-            );
-          }
-          function comment(overrides) {
-            return base(
-              nextId,
-              record.KIND.COMMENT,
-              Object.assign(
-                {
-                  note: "This says the opposite of the heading above it.",
-                  context: Object.assign(record.emptyContext(), { quote: "The trainer writes the plan every week." })
-                },
-                overrides || {}
-              ),
-              page
-            );
-          }
-          function note(overrides) {
-            return base(
-              nextId,
-              record.KIND.NOTE,
-              Object.assign({ note: "The whole flow feels one step too long." }, overrides || {}),
-              page
-            );
-          }
-          function draftComment(overrides) {
-            return comment(Object.assign({ state: record.STATE.DRAFT, note: "half a th" }, overrides || {}));
-          }
-          function lostAnchor(overrides) {
-            return edit(
-              Object.assign(
-                {
-                  region: {
-                    ref: { id: "ref_gone", probe: null },
-                    label: "Fixture region",
-                    lost: { code: "ANCHOR_NOT_FOUND", reason: "no candidate matched", at: FIXED_AT }
-                  }
-                },
-                overrides || {}
-              )
-            );
-          }
-          function oneOfEach() {
-            return [edit(), editRewordedTwice(), formatOnly(), deletion(), comment(), note(), draftComment(), lostAnchor()];
-          }
-          function manyEdits(n) {
-            var out = [];
-            for (var i = 0; i < n; i += 1) {
-              out.push(
-                edit({
-                  before: "Paragraph " + (i + 1) + " as the page shipped it.",
-                  after: "Paragraph " + (i + 1) + " as the reviewer wants it.",
-                  before_html: "<p>Paragraph " + (i + 1) + " as the page shipped it.</p>",
-                  after_html: "<p>Paragraph " + (i + 1) + " as the reviewer wants it.</p>",
-                  region: { ref: { id: "ref_p" + (i + 1), probe: null }, label: "Paragraph " + (i + 1), lost: null }
-                })
-              );
-            }
-            return out;
-          }
-          function acrossPages() {
-            var paths = ["/", "/clients", "/plans"];
-            var out = [];
-            for (var i = 0; i < paths.length; i += 1) {
-              out.push(
-                base(
-                  nextId,
-                  record.KIND.COMMENT,
-                  {
-                    note: "Something to fix on " + paths[i],
-                    context: Object.assign(record.emptyContext(), { quote: "Text on " + paths[i] })
-                  },
-                  { path: paths[i], title: "Page " + paths[i], seq: i + 1 }
-                )
-              );
-            }
-            return out;
-          }
-          function anchorRegion(tag, label) {
-            return { ref: { id: "ref_anchor_" + tag, probe: null, fingerprint: { tag } }, label: label || "Fixture anchor", lost: null };
-          }
-          function runItem(overrides) {
-            var o = overrides || {};
-            var fields = Object.assign(
-              {
-                kind: record.KIND.EDIT,
-                before: "What changed",
-                before_html: "What changed",
-                anchor_after_html: "What changed",
-                anchor_tag_after: null,
-                placement: record.PLACEMENT.AFTER_ANCHOR,
-                new_blocks: [{ tag: "p", html: "A new paragraph zqxcanary" }],
-                region: anchorRegion("p")
-              },
-              o
-            );
-            var built = record.buildRunAfter(fields.anchor_after_html, fields.new_blocks);
-            if (o.after_html === void 0) fields.after_html = built.after_html;
-            if (o.after === void 0) fields.after = built.after;
-            if (o.change === void 0) fields.change = record.runChangeText(fields);
-            if (fields.new_blocks === null) delete fields.new_blocks;
-            return base(nextId, fields.kind, fields, page);
-          }
-          var WORKED_BLOCKS = [
-            { tag: "h2", html: "What the chat window cost me zqxcanary" },
-            { tag: "p", html: "I lost my place <strong>every</strong> time zqxcanary" },
-            { tag: "ul", html: "<li>scrolling</li><li>re-asking zqxcanary</li>" }
-          ];
-          function worked(overrides) {
-            return runItem(Object.assign({ new_blocks: WORKED_BLOCKS }, overrides || {}));
-          }
-          function runFixtures() {
-            var out = [];
-            function add(name, item, after, change) {
-              out.push({ name, item, after, change });
-            }
-            add(
-              "worked example",
-              worked(),
-              "What changed\n\nWhat the chat window cost me zqxcanary\n\nI lost my place every time zqxcanary\n\nscrolling\n\nre-asking zqxcanary",
-              "Added 3 blocks after this paragraph: h2, p, ul. Their words are in new_blocks."
-            );
-            add(
-              "split tail, no typing",
-              runItem({
-                before: "First half zqxcanary. Second half zqxcanary.",
-                before_html: "First half zqxcanary. Second half zqxcanary.",
-                anchor_after_html: "First half zqxcanary.",
-                new_blocks: [{ tag: "p", html: "Second half zqxcanary.", from_anchor: true }]
-              }),
-              "First half zqxcanary.\n\nSecond half zqxcanary.",
-              "Split this paragraph in two after the anchor's new end. The second part is new_blocks[0], marked from_anchor."
-            );
-            add(
-              "split tail, with typing",
-              runItem({
-                before: "First half zqxcanary. Second half zqxcanary.",
-                before_html: "First half zqxcanary. Second half zqxcanary.",
-                anchor_after_html: "First half zqxcanary.",
-                new_blocks: [
-                  { tag: "p", html: "Second half zqxcanary.", from_anchor: true },
-                  { tag: "p", html: "Typed after the split zqxcanary" }
-                ]
-              }),
-              "First half zqxcanary.\n\nSecond half zqxcanary.\n\nTyped after the split zqxcanary",
-              "Split this paragraph in two after the anchor's new end. The second part is new_blocks[0], marked from_anchor. Added 1 block after this paragraph: p. Its words are in new_blocks."
-            );
-            add(
-              "tag-only change",
-              runItem({
-                kind: record.KIND.FORMAT_ONLY,
-                before: "Plain words zqxcanary",
-                before_html: "Plain words zqxcanary",
-                anchor_after_html: "Plain words zqxcanary",
-                anchor_tag_after: "h2",
-                new_blocks: []
-              }),
-              "Plain words zqxcanary",
-              "Changed this paragraph to h2."
-            );
-            add(
-              "tag change with new words",
-              runItem({
-                before: "Old words zqxcanary",
-                before_html: "Old words zqxcanary",
-                anchor_after_html: "New words zqxcanary",
-                anchor_tag_after: "h3",
-                new_blocks: []
-              }),
-              "New words zqxcanary",
-              "Reworded this paragraph; its new markup is in anchor_after_html. Changed this paragraph to h3."
-            );
-            add(
-              "paragraph turned into a list",
-              runItem({
-                kind: record.KIND.FORMAT_ONLY,
-                before: "Item words zqxcanary",
-                before_html: "Item words zqxcanary",
-                anchor_after_html: "<li>Item words zqxcanary</li>",
-                anchor_tag_after: "ul",
-                new_blocks: []
-              }),
-              "Item words zqxcanary",
-              "Changed this paragraph to ul."
-            );
-            add(
-              "item added to an existing list",
-              runItem({
-                before: "one zqxcanary",
-                before_html: "<li>one zqxcanary</li>",
-                anchor_after_html: "<li>one zqxcanary</li><li>two zqxcanary</li>",
-                new_blocks: [],
-                region: anchorRegion("ul")
-              }),
-              "one zqxcanary\n\ntwo zqxcanary",
-              "Reworded this list; its new markup is in anchor_after_html."
-            );
-            add(
-              "start of container",
-              runItem({
-                before: "",
-                before_html: "",
-                anchor_after_html: "",
-                placement: record.PLACEMENT.START_OF_CONTAINER,
-                new_blocks: [{ tag: "h2", html: "Notes zqxcanary" }, { tag: "p", html: "First thought zqxcanary" }],
-                region: anchorRegion("main", "Markdown document")
-              }),
-              "Notes zqxcanary\n\nFirst thought zqxcanary",
-              "Added 2 blocks at the start of the page: h2, p. Their words are in new_blocks."
-            );
-            var first = runItem({ new_blocks: [{ tag: "p", html: "An earlier run zqxcanary" }] });
-            var laterBlocks = [{ tag: "p", html: "An earlier run zqxcanary" }, { tag: "p", html: "And a second sitting zqxcanary" }];
-            var laterBuilt = record.buildRunAfter(first.anchor_after_html, laterBlocks);
-            var later = record.bumpRev(first, { new_blocks: laterBlocks, after_html: laterBuilt.after_html, after: laterBuilt.after });
-            later.change = record.runChangeText(later);
-            add(
-              "with an earlier run in history",
-              later,
-              "What changed\n\nAn earlier run zqxcanary\n\nAnd a second sitting zqxcanary",
-              "Added 2 blocks after this paragraph: p, p. Their words are in new_blocks."
-            );
-            var handled = worked();
-            handled.state = record.STATE.HANDLED;
-            var back = record.revertOf(handled, { created_at: FIXED_AT });
-            back.id = nextId("takeback");
-            add(
-              "take-back",
-              back,
-              "What changed",
-              record.REVERT_EDIT + " Remove the blocks in remove_blocks from after this paragraph; the reviewer undid them."
-            );
-            add(
-              "special characters",
-              runItem({
-                new_blocks: [
-                  {
-                    tag: "p",
-                    html: "Use &lt;b&gt; &amp; *stars* _under_ `code` # not a heading 1. not a list \"straight\" 'quotes' -- dashes zqxcanary"
-                  }
-                ]
-              }),
-              "What changed\n\nUse &lt;b&gt; &amp; *stars* _under_ `code` # not a heading 1. not a list \"straight\" 'quotes' -- dashes zqxcanary",
-              "Added 1 block after this paragraph: p. Its words are in new_blocks."
-            );
-            return out;
-          }
-          function forgedRuns() {
-            var many = [];
-            for (var i = 0; i <= record.NEW_BLOCKS_MAX; i += 1) many.push({ tag: "p", html: "Block " + i + " zqxcanary" });
-            return [
-              { name: "a script block", code: "RUN_BLOCK_REFUSED", item: runItem({ new_blocks: [{ tag: "script", html: "alert(1)" }] }) },
-              { name: "one block too many", code: "RUN_OVER_CEILING", item: runItem({ new_blocks: many }) },
-              { name: "an unknown placement", code: "RUN_PLACEMENT_REFUSED", item: runItem({ placement: "sideways" }) },
-              {
-                name: "a take-back carrying a run",
-                code: "RUN_TAKEBACK_CARRIES_RUN",
-                item: runItem({ reverts: "itm_earlier", remove_blocks: [{ tag: "p", html: "Placed zqxcanary" }] })
-              }
-            ];
-          }
-          function oldShapeNested() {
-            return edit({
-              before: "Intro",
-              after: "Intro\n\nA new line",
-              before_html: "Intro",
-              after_html: "Intro<p>A new line</p>",
-              change: 'Added a paragraph after "Intro": "A new line".',
-              region: anchorRegion("h2", "Intro")
-            });
-          }
-          function proofreadQuestion() {
-            var item = worked();
-            item.reply = {
-              status: record.REPLY_STATUS.QUESTION,
-              agent: "fixture-agent",
-              reason: null,
-              text: "I placed your words as written. Two fixes you may want.",
-              files: ["post.md"],
-              at: FIXED_AT,
-              proofread: true,
-              suggestions: [
-                { block: 1, from: "place", to: "spot" },
-                { block: 0, from: "cost me", to: "cost us" }
-              ]
-            };
-            return item;
-          }
-          return {
-            FIXED_AT,
-            page: pageOf(page),
-            edit,
-            editRewordedTwice,
-            formatOnly,
-            deletion,
-            comment,
-            note,
-            draftComment,
-            lostAnchor,
-            oneOfEach,
-            manyEdits,
-            acrossPages,
-            runItem,
-            runFixtures,
-            forgedRuns,
-            oldShapeNested,
-            proofreadQuestion
-          };
-        }
-        return {
-          DEFAULT_PAGE,
-          FIXED_AT,
-          createFixtures
-        };
-      });
-    }
-  });
 
   // src/layer/listeners.js
   var require_listeners = __commonJS({
@@ -2903,22 +1092,11 @@
           }
           function mergeWithHelper(reviewId, helperItems) {
             var acked = readAcked(reviewId);
-            var local = readAll(reviewId).map(function(item) {
-              if (acked[item[record.FIELD.ID]] === item[record.FIELD.REV]) {
-                return Object.assign({}, item, { acknowledged: true });
-              }
-              return item;
+            var got = merge.mergeLists(readAll(reviewId), helperItems || [], function(item) {
+              return acked[item[record.FIELD.ID]] === item[record.FIELD.REV];
             });
-            var got = merge.mergeLists(local, helperItems || []);
-            var cleaned = got.items.map(function(item) {
-              if (item && item.acknowledged !== void 0) {
-                item = Object.assign({}, item);
-                delete item.acknowledged;
-              }
-              return item;
-            });
-            writeAll(reviewId, cleaned);
-            return { items: cleaned, reasons: got.reasons };
+            writeAll(reviewId, got.items);
+            return { items: got.items, reasons: got.reasons };
           }
           function adopt(reviewId, helperItems) {
             var held = asSet(readAll(reviewId).map(function(item) {
@@ -2937,7 +1115,9 @@
               return true;
             });
             if (!incoming.length) return [];
-            var got = merge.mergeLists([], incoming);
+            var got = merge.mergeLists([], incoming, function() {
+              return false;
+            });
             got.items.forEach(function(item) {
               write2(reviewId, item);
               markAcknowledged(reviewId, item[record.FIELD.ID], item[record.FIELD.REV]);
@@ -3664,11 +1844,11 @@
           var tag = tagOf(node);
           var names = signatureAttrNamesFor(tag);
           var parts = [];
-          var said = false;
+          var said2 = false;
           var i;
           for (i = 0; i < names.length; i += 1) {
             var value = normalize.normalizeText(attrOf(node, names[i]) || "");
-            if (value) said = true;
+            if (value) said2 = true;
             if (!legacy) value = normalize.embeddedName(value);
             parts.push(names[i] + "=" + value);
           }
@@ -3677,21 +1857,21 @@
             for (i = 0; i < described.length; i += 1) {
               var child = firstDescendantOfTag(node, described[i]);
               var childText = child ? rawTextOf(child) : "";
-              if (childText) said = true;
+              if (childText) said2 = true;
               parts.push(described[i] + "=" + childText);
             }
             var inner = normalize.normalizeText(normalize.blockTextFromNode(node, { skip: isExcludedSvgContent }));
-            if (inner) said = true;
-            parts.push("text=" + (said ? rawTextOf(node) : inner));
+            if (inner) said2 = true;
+            parts.push("text=" + (said2 ? rawTextOf(node) : inner));
           }
-          if (!said && tag === "svg") {
+          if (!said2 && tag === "svg") {
             var drawing = svgMarkupOf(node, true, true);
             if (drawing) {
               parts.push("drawing=" + normalize.embeddedName("data:image/svg+xml," + drawing));
-              said = true;
+              said2 = true;
             }
           }
-          if (!said) return "";
+          if (!said2) return "";
           return tag + "|" + parts.join("|");
         }
         function eachElement(scope, fn) {
@@ -4148,7 +2328,7 @@
           var kids = elementChildren(node);
           for (var i = 0; i < kids.length; i += 1) {
             if (isSkipped(kids[i])) continue;
-            if (attrOf(kids[i], regions.AUTHOR_ATTR) === value) out.push(kids[i]);
+            if (attrOf(kids[i], markers.AUTHOR_REGION_ATTR) === value) out.push(kids[i]);
             findByAuthorAttr(kids[i], value, out);
           }
           return out;
@@ -4357,7 +2537,7 @@
           var ref = emptyRef();
           ref.id = "ref_" + Math.random().toString(16).slice(2, 14);
           ref.minted_at = (/* @__PURE__ */ new Date()).toISOString();
-          ref.attr = attrOf(element, regions.AUTHOR_ATTR);
+          ref.attr = attrOf(element, markers.AUTHOR_REGION_ATTR);
           ref.ok = false;
           ref.failure = null;
           if (!element) return mintFailure(ref, MINT_FAILURE.NO_ELEMENT);
@@ -4415,8 +2595,8 @@
           if (chosen) return chosen;
           var container = containerRung(reference, scope, options);
           if (container) return container;
-          var stamped = stampVerdict(reference, scope, options && options.accept);
-          if (stamped) return stamped;
+          var stamped2 = stampVerdict(reference, scope, options && options.accept);
+          if (stamped2) return stamped2;
           var verdict = uniqueness.selectUnique(candidatesFor(reference, scope), reference);
           verdict.element = verdict.bound ? mintedElementFor(verdict.key, reference, scope, options && options.tagAfter) : null;
           return verdict;
@@ -4516,7 +2696,7 @@
           "width",
           "height",
           "aria-label",
-          regions.AUTHOR_ATTR
+          markers.AUTHOR_REGION_ATTR
         ];
         function attrPairsOf(node) {
           var pairs = [];
@@ -4605,8 +2785,8 @@
         }
         function fileNameOf(value) {
           if (typeof value !== "string" || !value) return null;
-          var cut = value.split("#")[0].split("?")[0];
-          var parts = cut.split("/");
+          var cut2 = value.split("#")[0].split("?")[0];
+          var parts = cut2.split("/");
           var last = parts[parts.length - 1] || "";
           return last ? normalize.normalizeText(last) : null;
         }
@@ -4643,7 +2823,7 @@
           if (!isElement(element)) throw new TypeError("descriptorFor expects an element");
           var scope = scopeOf(root, element);
           return {
-            authorName: attrOf(element, regions.AUTHOR_ATTR),
+            authorName: attrOf(element, markers.AUTHOR_REGION_ATTR),
             id: attrOf(element, "id"),
             ariaLabel: attrOf(element, "aria-label"),
             name: contentNameOf(element),
@@ -4726,7 +2906,7 @@
           // that this file does and must not grow its own second answer to any of
           // them. Exported as readers, never as decisions: nothing here returns a
           // verdict, and the write path does not call any of it.
-          AUTHOR_ATTR: regions.AUTHOR_ATTR,
+          AUTHOR_ATTR: markers.AUTHOR_REGION_ATTR,
           attrOf,
           scopeOf,
           fingerprintOf,
@@ -5434,9 +3614,9 @@
             counters.restoreFailures += 1;
             return false;
           }
-          var said = snap.container ? null : snap.entries[0];
-          if (said && anchorEl === active.element && anchorEl.isConnected) {
-            if (anchorEl.textContent !== said.text || anchorEl.innerHTML !== said.html) {
+          var said2 = snap.container ? null : snap.entries[0];
+          if (said2 && anchorEl === active.element && anchorEl.isConnected) {
+            if (anchorEl.textContent !== said2.text || anchorEl.innerHTML !== said2.html) {
               active.displaced = {
                 text: typeof anchorEl.textContent === "string" ? anchorEl.textContent : "",
                 html: anchorEl.innerHTML,
@@ -9043,11 +7223,11 @@
               filterEmpties[name] = filterEmpty;
               paneNodes[name].insertBefore(head2, paneNodes[name].firstChild);
               searchInputs[name] = input;
-              var said = el("div", "searchempty", "");
-              said.setAttribute("data-lahe-search-empty", name);
-              said.hidden = true;
-              paneNodes[name].appendChild(said);
-              searchEmpties[name] = said;
+              var said2 = el("div", "searchempty", "");
+              said2.setAttribute("data-lahe-search-empty", name);
+              said2.hidden = true;
+              paneNodes[name].appendChild(said2);
+              searchEmpties[name] = said2;
             });
             var foot = el("div", "foot");
             var footMain = el("div", "footmain");
@@ -9546,10 +7726,10 @@
             });
             if (query) pane.setAttribute("data-lahe-searching", "true");
             else pane.removeAttribute("data-lahe-searching");
-            var said = dom.searchEmpties[tab];
+            var said2 = dom.searchEmpties[tab];
             var want = query && anyCard && shown === 0 ? searchEmptyText(query.trim()) : "";
-            if (said.textContent !== want) said.textContent = want;
-            if (said.hidden !== !want) said.hidden = !want;
+            if (said2.textContent !== want) said2.textContent = want;
+            if (said2.hidden !== !want) said2.hidden = !want;
           }
           function applySearchAll() {
             TABS.forEach(applySearch);
@@ -10628,11 +8808,11 @@
           }
           function fillDetails(block, lines) {
             while (block.children.length > 1) block.removeChild(block.lastChild);
-            var said = lines.filter(Boolean);
-            said.forEach(function(line) {
+            var said2 = lines.filter(Boolean);
+            said2.forEach(function(line) {
               block.appendChild(el("div", "details__line", line));
             });
-            block.hidden = said.length === 0;
+            block.hidden = said2.length === 0;
             return block;
           }
           function renderChips() {
@@ -14003,9 +12183,9 @@
             var answer = el("p", "lahe-rail-answer", "");
             answer.setAttribute("data-lahe-choice-answer", "");
             answer.appendChild(el("span", "lahe-rail-answer__value", ""));
-            var said = el("span", "lahe-rail-answer__note", "");
-            said.hidden = true;
-            answer.appendChild(said);
+            var said2 = el("span", "lahe-rail-answer__note", "");
+            said2.hidden = true;
+            answer.appendChild(said2);
             if (hosted) {
               var turn = el("div", "lahe-rail-turn");
               overlayModule.fillTurn(turn, el, {
@@ -14051,11 +12231,11 @@
             }
             var value = row2.querySelector(".lahe-rail-answer__value");
             if (value) value.textContent = overlayModule.choiceAnswerText(item, doc);
-            var said = row2.querySelector(".lahe-rail-answer__note");
-            if (said) {
+            var said2 = row2.querySelector(".lahe-rail-answer__note");
+            if (said2) {
               var words = record.reviewerNote(item) || "";
-              said.textContent = words;
-              said.hidden = !words;
+              said2.textContent = words;
+              said2.hidden = !words;
             }
             var answered = !!item[record.FIELD.REPLY];
             var add = row2.querySelector(".lahe-rail-add");
@@ -14438,10 +12618,10 @@
         function clip(text, max) {
           var value = String(text === void 0 || text === null ? "" : text).replace(/\s+/g, " ").trim();
           if (value.length <= max) return value;
-          var cut = value.slice(0, max);
-          var space = cut.lastIndexOf(" ");
-          if (space > max * 0.6) cut = cut.slice(0, space);
-          return cut + "...";
+          var cut2 = value.slice(0, max);
+          var space = cut2.lastIndexOf(" ");
+          if (space > max * 0.6) cut2 = cut2.slice(0, space);
+          return cut2 + "...";
         }
         function shouldToastReply(options) {
           var o = options || {};
@@ -14985,8 +13165,8 @@
           function agentMessageFor(item) {
             var reply = item[record.FIELD.REPLY];
             if (!reply) return null;
-            var said = reply.text || reply.reason;
-            if (!said && item[record.FIELD.HANDLED_NOT_ON_PAGE] === true) return null;
+            var said2 = reply.text || reply.reason;
+            if (!said2 && item[record.FIELD.HANDLED_NOT_ON_PAGE] === true) return null;
             return {
               status: reply.status || null,
               // Agent name and reason are agent-controlled and reach the rail, so they
@@ -14999,7 +13179,7 @@
               // The wordless fallback is kind-aware: "made this change" was written
               // for hand edits and read strangely under a handled COMMENT, where the
               // agent made a change the card never shows (Ken, 2026-08-18).
-              text: said ? boundedText(said) : agentName(reply) + (record.isHandEdit(item) ? " carried this change into the source." : " did this."),
+              text: said2 ? boundedText(said2) : agentName(reply) + (record.isHandEdit(item) ? " carried this change into the source." : " did this."),
               files: Array.isArray(reply.files) ? reply.files : [],
               at: reply.at || null
             };
@@ -15081,10 +13261,10 @@
             var turns = el("div", "lahe-round-turns");
             var reviewer = round.reviewer || {};
             var runCard = !!overlayModule.runSummary(itemById(id));
-            var said = [];
-            if (reviewer.note) said.push(reviewer.note);
-            if (reviewer.change && !runCard && reviewer.change !== reviewer.note) said.push(reviewer.change);
-            if (said.length) appendTurn(turns, "You", said.join("\n"), reviewer.at, "reviewer");
+            var said2 = [];
+            if (reviewer.note) said2.push(reviewer.note);
+            if (reviewer.change && !runCard && reviewer.change !== reviewer.note) said2.push(reviewer.change);
+            if (said2.length) appendTurn(turns, "You", said2.join("\n"), reviewer.at, "reviewer");
             appendPrevious(turns, round.agent);
             var agent = round.agent || {};
             var name = agent.agent || "agent";
@@ -15328,8 +13508,8 @@
           }
           function toastText(item) {
             var reply = item[record.FIELD.REPLY] || {};
-            var said = reply.text || reply.reason;
-            if (hasWords3(said)) return clip(boundedText(said), TOAST_TEXT_MAX);
+            var said2 = reply.text || reply.reason;
+            if (hasWords3(said2)) return clip(boundedText(said2), TOAST_TEXT_MAX);
             if (reply.status === record.REPLY_STATUS.QUESTION) return agentName(reply) + " has a question about this.";
             if (reply.status === record.REPLY_STATUS.NOT_HANDLED) return agentName(reply) + " did not do this one.";
             return agentName(reply) + " answered this.";
@@ -16295,9 +14475,9 @@
           }
           function sayFailed(row2, text) {
             if (!row2) return null;
-            var said = row2.querySelector("[data-lahe-undo-failed]");
-            if (said) said.textContent = text || "";
-            return said;
+            var said2 = row2.querySelector("[data-lahe-undo-failed]");
+            if (said2) said2.textContent = text || "";
+            return said2;
           }
           function updateRow(row2, item) {
             var text = rowText(item);
@@ -16729,7 +14909,7 @@
         "use strict";
         var SCOPE = { FULL: "full", SLICE: "slice" };
         var SLICE_LABEL = "This is this page's slice of the review: the items this browser is holding. The local helper was not reachable, so anything recorded on another origin, in another browser, or in another profile is not in this file.";
-        var PROBE_TIMEOUT_MS = 2e3;
+        var PROBE_TIMEOUT_MS = 4e3;
         var FILE_PREFIX = "lahe-review-";
         var FILE_SUFFIX = ".txt";
         var SLICE_FILE_MARK = "-this-page-slice";
@@ -16816,13 +14996,13 @@
           var readRecords = opts.records || null;
           var clipboardOverride = opts.clipboard || null;
           var last = null;
-          function requireReview() {
+          function requireReview2() {
             if (!review) throw new Error("export: a review id is required; the text names the review it came from");
             return review;
           }
           function localRecords() {
             if (readRecords) return readRecords() || [];
-            if (store) return store.read(requireReview()) || [];
+            if (store) return store.read(requireReview2()) || [];
             return [];
           }
           function raise(code, detail) {
@@ -16858,7 +15038,7 @@
             var headers = {};
             headers[protocol.HEADER.CLIENT] = protocol.CLIENT_LAYER;
             headers[protocol.HEADER.TOKEN] = token;
-            var url = helperOrigin + protocol.route("review.read").path + "?review=" + encodeURIComponent(requireReview());
+            var url = helperOrigin + protocol.route("review.read").path + "?review=" + encodeURIComponent(requireReview2());
             var config = { method: "GET", headers };
             if (controller) config.signal = controller.signal;
             return fetchImpl(url, config).then(function(response) {
@@ -16948,7 +15128,7 @@
               text = renderReviewText({
                 records: got.records,
                 scope: got.scope,
-                review: requireReview(),
+                review: requireReview2(),
                 title: pageTitle()
               });
               return writeClipboard(text);
@@ -16972,8 +15152,8 @@
             var filename = null;
             return gather().then(function(got) {
               scope = got.scope;
-              text = renderReviewText({ records: got.records, scope: got.scope, review: requireReview(), title: pageTitle() });
-              filename = filenameFor({ review: requireReview(), scope: got.scope, title: pageTitle() });
+              text = renderReviewText({ records: got.records, scope: got.scope, review: requireReview2(), title: pageTitle() });
+              filename = filenameFor({ review: requireReview2(), scope: got.scope, title: pageTitle() });
               download(text, filename);
               return remember({ ok: true, action: "export", scope, text, filename });
             }).catch(function(error) {
@@ -16996,8 +15176,8 @@
               return { scope: got.scope };
             });
             return scoped.then(function(got) {
-              var text = renderReviewText({ records, scope: got.scope, review: requireReview(), title: pageTitle() });
-              var filename = o.filename || filenameFor({ review: requireReview(), scope: got.scope, label: o.label, title: pageTitle() });
+              var text = renderReviewText({ records, scope: got.scope, review: requireReview2(), title: pageTitle() });
+              var filename = o.filename || filenameFor({ review: requireReview2(), scope: got.scope, label: o.label, title: pageTitle() });
               if (wantsFile) download(text, filename);
               return remember({
                 ok: true,
@@ -17118,11 +15298,12 @@
           // a policy refusal. Stops posting; the queue is kept
         };
         var BACKOFF_MS = [250, 500, 1e3, 2e3, 5e3, 1e4, 3e4];
-        var REQUEST_TIMEOUT_MS = 2e3;
+        var REQUEST_TIMEOUT_MS = 3e4;
         var DRAIN_ATTEMPTS = 3;
         var CLAIM_MISSES_BEFORE_READ_ONLY = 3;
         var CLAIM_RETRY_MS = 1200;
         var OUTAGE_GRACE_MS = 1e4;
+        var SLOW_ANSWER_MS = 5e3;
         var ADDRESS_CONFIRM_MS = 5e3;
         var POLL_INTERVAL_MS = 1e3;
         var VISIBLE_POLL_INTERVAL_MS = 3e4;
@@ -17580,7 +15761,7 @@
             reveal();
             return true;
           }
-          function bind(name, handler, opts2) {
+          function bind2(name, handler, opts2) {
             if (!win || typeof win.addEventListener !== "function") return;
             win.addEventListener(name, handler, opts2 || false);
             unbinders.push(function() {
@@ -17596,14 +15777,14 @@
           }
           if (typeof opts.text === "string" && opts.text && typeof opts.offset === "number") {
             hide();
-            bind("scroll", onScroll, { passive: true });
-            bind("keydown", onReviewer, true);
-            bind("pointerdown", onReviewer, true);
-            bind("wheel", onReviewer, { passive: true });
-            bind("touchstart", onReviewer, { passive: true });
+            bind2("scroll", onScroll, { passive: true });
+            bind2("keydown", onReviewer, true);
+            bind2("pointerdown", onReviewer, true);
+            bind2("wheel", onReviewer, { passive: true });
+            bind2("touchstart", onReviewer, { passive: true });
             if (typeof win.requestAnimationFrame === "function") win.requestAnimationFrame(correct);
             else later(correct, 0);
-            if (doc.readyState !== "complete") bind("load", correct, { once: true });
+            if (doc.readyState !== "complete") bind2("load", correct, { once: true });
             try {
               if (doc.fonts && doc.fonts.ready && typeof doc.fonts.ready.then === "function") {
                 doc.fonts.ready.then(function() {
@@ -17803,7 +15984,7 @@
           var store = opts.store || null;
           var doc = opts.document || (typeof document !== "undefined" ? document : null);
           var win = opts.window || (typeof window !== "undefined" ? window : null);
-          var fetchImpl = opts.fetch || (typeof fetch === "function" ? fetch.bind(typeof globalThis !== "undefined" ? globalThis : null) : null);
+          var fetchImpl = opts.fetch !== void 0 ? opts.fetch : typeof fetch === "function" ? fetch.bind(typeof globalThis !== "undefined" ? globalThis : null) : null;
           var onStatus = opts.onStatus || function() {
           };
           var onAgentLiveness = opts.onAgentLiveness || function() {
@@ -17847,6 +16028,8 @@
           var gap = null;
           var standing = null;
           var postFailingSince = null;
+          var waiting = [];
+          var lastAcceptedAt = 0;
           var heartbeatTimer = null;
           var livenessTimer = null;
           var heartbeatMs = 1e4;
@@ -17857,6 +16040,7 @@
           var lastPollAt = 0;
           var firstPollTimer = null;
           var flushing = false;
+          var sending = /* @__PURE__ */ Object.create(null);
           var flushInFlight = null;
           var draftSentAt = /* @__PURE__ */ Object.create(null);
           var runDraftItems = /* @__PURE__ */ Object.create(null);
@@ -17871,7 +16055,8 @@
           var deliveredOnce = false;
           var unloading = false;
           var cursor = 0;
-          var targetMtime = null;
+          var drawnFrom = win && win.document && typeof win.document.querySelector === "function" ? win.document.querySelector("meta[name='" + markers.DRAWN_FROM_NAME + "']") : null;
+          var targetMtime = drawnFrom ? drawnFrom.getAttribute("content") : null;
           var agentLiveness = null;
           var agentLivenessKey = null;
           var stampCarriable = null;
@@ -17884,7 +16069,7 @@
           var seenItems = /* @__PURE__ */ Object.create(null);
           var lock = { checked: false, acquired: null, holder: null, reason: null, unchecked: false };
           var counters = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, timeouts: 0, recordsRead: 0 };
-          function requireReview() {
+          function requireReview2() {
             if (!review) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
             return review;
           }
@@ -17927,6 +16112,7 @@
           function markReachable() {
             var wasSilent = !!(gap && gap.silent);
             endGap();
+            lastAcceptedAt = nowMs();
             helperReachable = true;
             if (wasSilent) {
               backoffIndex = 0;
@@ -17959,7 +16145,7 @@
             return protocol.newEvent({
               event: type,
               event_id: record.randomId("evt"),
-              review: requireReview(),
+              review: requireReview2(),
               item: item[record.FIELD.ID],
               rev: item[record.FIELD.REV],
               page_path: item[record.FIELD.PAGE_PATH],
@@ -17976,8 +16162,8 @@
           }
           function helperHeardOf(id) {
             if (seenItems[id]) return true;
-            if (typeof store.acknowledgedRev === "function" && store.acknowledgedRev(requireReview(), id) !== null) return true;
-            return store.pendingEvents(requireReview()).some(function(event) {
+            if (typeof store.acknowledgedRev === "function" && store.acknowledgedRev(requireReview2(), id) !== null) return true;
+            return store.pendingEvents(requireReview2()).some(function(event) {
               return event[protocol.EVENT_FIELD.ITEM] === id;
             });
           }
@@ -17989,7 +16175,7 @@
             var event = protocol.newEvent({
               event: protocol.EVENT.ITEM_DELETED,
               event_id: record.randomId("evt"),
-              review: requireReview(),
+              review: requireReview2(),
               item: id,
               rev: item[record.FIELD.REV],
               page_path: item[record.FIELD.PAGE_PATH],
@@ -17998,19 +16184,19 @@
               source_hint: item[record.FIELD.SOURCE_HINT],
               payload: { record: item }
             });
-            store.queueEvent(requireReview(), event);
+            store.queueEvent(requireReview2(), event);
             scheduleFlush(0);
             recomputeStatus();
             return event;
           }
-          function closeItem(item) {
+          function closeItem2(item) {
             if (readOnly || !item) return null;
             var id = item[record.FIELD.ID];
             if (!id || !helperHeardOf(id)) return null;
             var event = protocol.newEvent({
               event: protocol.EVENT.ITEM_CLOSED,
               event_id: record.randomId("evt"),
-              review: requireReview(),
+              review: requireReview2(),
               item: id,
               rev: item[record.FIELD.REV],
               ts: item[record.FIELD.CLOSED_AT] || void 0,
@@ -18019,7 +16205,7 @@
               page_seq: item[record.FIELD.PAGE_SEQ],
               source_hint: item[record.FIELD.SOURCE_HINT]
             });
-            store.queueEvent(requireReview(), event);
+            store.queueEvent(requireReview2(), event);
             scheduleFlush(0);
             recomputeStatus();
             return event;
@@ -18032,7 +16218,7 @@
             var event = protocol.newEvent({
               event: protocol.EVENT.REPLY_SEEN,
               event_id: record.randomId("evt"),
-              review: requireReview(),
+              review: requireReview2(),
               item: id,
               // THE ITEM AND THE STAMP, NOTHING ELSE. No revision: the stamp already
               // names the reply, and an accepted event carrying a rev marks the item
@@ -18042,7 +16228,7 @@
               // and the helper refuses one that carries more (log.js).
               payload: { stamp }
             });
-            store.queueEvent(requireReview(), event);
+            store.queueEvent(requireReview2(), event);
             scheduleFlush(0);
             recomputeStatus();
             return event;
@@ -18054,7 +16240,7 @@
             if (record.isChoice(item)) choiceItems[item[record.FIELD.ID]] = true;
             if (opts2.press === true) notePress();
             var event = eventFor(item, opts2);
-            store.queueEvent(requireReview(), event);
+            store.queueEvent(requireReview2(), event);
             if (opts2.immediate) {
               if (protocol.FLUSH.IMMEDIATE_ON.indexOf(opts2.immediate) === -1) {
                 throw new Error(
@@ -18089,7 +16275,7 @@
               if (itemId && refusedRuns[itemId]) delete refusedRuns[itemId];
               if (itemId && typeof store.clearRefused === "function") {
                 failures.tolerateStorageQuota(function() {
-                  store.clearRefused(requireReview(), itemId);
+                  store.clearRefused(requireReview2(), itemId);
                 }, onFailure);
               }
             });
@@ -18108,7 +16294,7 @@
               refusedRuns[itemId] = raised;
               if (typeof store.markRefused === "function") {
                 failures.tolerateStorageQuota(function() {
-                  store.markRefused(requireReview(), itemId, raised);
+                  store.markRefused(requireReview2(), itemId, raised);
                 }, onFailure);
               }
               onItemRefused(itemId, raised);
@@ -18146,12 +16332,12 @@
               draftsOnly[id] = (draftsOnly[id] === void 0 ? true : draftsOnly[id]) && isDraftEvent;
             });
             var waitUntil = null;
-            var waiting = /* @__PURE__ */ Object.create(null);
+            var waiting2 = /* @__PURE__ */ Object.create(null);
             Object.keys(draftsOnly).forEach(function(id) {
               if (!draftsOnly[id]) return;
               var due = draftDueAt(id);
               if (due > now) {
-                waiting[id] = true;
+                waiting2[id] = true;
                 if (waitUntil === null || due < waitUntil) waitUntil = due;
               }
             });
@@ -18159,14 +16345,14 @@
             if (pressDue > now) {
               events.forEach(function(event) {
                 var id = event[protocol.EVENT_FIELD.ITEM];
-                if (!id || waiting[id] || !isChoiceEvent(event)) return;
-                waiting[id] = true;
+                if (!id || waiting2[id] || !isChoiceEvent(event)) return;
+                waiting2[id] = true;
                 if (waitUntil === null || pressDue < waitUntil) waitUntil = pressDue;
               });
             }
             return {
               send: events.filter(function(event) {
-                return !waiting[event[protocol.EVENT_FIELD.ITEM]];
+                return !waiting2[event[protocol.EVENT_FIELD.ITEM]];
               }),
               waitUntil,
               draftsOnly
@@ -18187,35 +16373,49 @@
             if (protocol.route(routeName).mutating) out[protocol.HEADER.CONTENT_TYPE] = protocol.JSON_CONTENT_TYPE;
             return out;
           }
-          function request(routeName, init) {
+          function send(target, config, onStillWaiting) {
             if (!fetchImpl) return Promise.resolve({ ok: false, error: new Error("no fetch in this environment") });
             var controller = typeof AbortController === "function" ? new AbortController() : null;
             var timedOut = false;
-            var timer = null;
-            if (controller) {
-              timer = setTimeout(function() {
-                timedOut = true;
-                counters.timeouts += 1;
-                controller.abort();
-              }, REQUEST_TIMEOUT_MS);
+            var ask = { at: nowMs(), mark: null };
+            waiting.push(ask);
+            if (onStillWaiting) {
+              ask.mark = setTimeout(function() {
+                ask.mark = null;
+                onStillWaiting(ask.at);
+              }, OUTAGE_GRACE_MS);
             }
-            var config = Object.assign({}, init, { headers: headersFor(routeName) });
+            var limit = !controller ? null : setTimeout(function() {
+              timedOut = true;
+              counters.timeouts += 1;
+              controller.abort();
+            }, REQUEST_TIMEOUT_MS);
             if (controller) config.signal = controller.signal;
-            return fetchImpl(url(routeName, init && init.query), config).then(function(response) {
-              if (timer) clearTimeout(timer);
-              return response.json().catch(function() {
+            return new Promise(function(resolve) {
+              resolve(fetchImpl(target, config));
+            }).then(function(response) {
+              return response.json().catch(function(error) {
+                if (timedOut) throw error;
                 return null;
               }).then(function(body) {
                 return { ok: response.ok, status: response.status, body };
               });
             }).catch(function(error) {
-              if (timer) clearTimeout(timer);
               return { ok: false, error, timedOut };
+            }).then(function(result) {
+              if (ask.mark) clearTimeout(ask.mark);
+              if (limit) clearTimeout(limit);
+              waiting.splice(waiting.indexOf(ask), 1);
+              return result;
             });
+          }
+          function request(routeName, init, onStillWaiting) {
+            var config = Object.assign({}, init, { headers: headersFor(routeName) });
+            return send(url(routeName, init && init.query), config, onStillWaiting);
           }
           function flush(flushOptions) {
             var fo = flushOptions || {};
-            if (flushing) {
+            if (flushing && !fo.unload) {
               rerun = {
                 urgent: !!(fo.urgent || rerun && rerun.urgent),
                 force: !!(fo.force || rerun && rerun.force)
@@ -18223,9 +16423,12 @@
               return Promise.resolve({ sent: 0, remaining: pendingCount(), busy: true });
             }
             if (cspRefused) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
-            var held = !fo.force && typeof store.isHeld === "function" && store.isHeld(requireReview());
+            var held = !fo.force && typeof store.isHeld === "function" && store.isHeld(requireReview2());
             var leaving = !!fo.unload || unloading;
-            var queued = store.pendingEvents(requireReview());
+            var queued = store.pendingEvents(requireReview2()).filter(function(event) {
+              return !sending[event.event_id];
+            });
+            if (flushing && !queued.length) return Promise.resolve({ sent: 0, remaining: pendingCount(), busy: true });
             if (held) {
               queued = queued.filter(function(event) {
                 return event[protocol.EVENT_FIELD.EVENT] === protocol.EVENT.REPLY_SEEN;
@@ -18244,11 +16447,14 @@
               recomputeStatus();
               return Promise.resolve({ sent: 0, remaining: queued.length, waiting: true });
             }
-            var body = JSON.stringify({ review: requireReview(), events });
+            var body = JSON.stringify({ review: requireReview2(), events });
             if (leaving && !protocol.fitsKeepalive(body)) {
               return Promise.resolve({ sent: 0, remaining: events.length, oversize: true });
             }
             flushing = true;
+            events.forEach(function(event) {
+              sending[event.event_id] = true;
+            });
             state = STATE2.IN_FLIGHT;
             counters.posts += 1;
             if (events.some(isChoiceEvent)) pressHold.firstAt = null;
@@ -18261,13 +16467,18 @@
             });
             var init = { method: "POST", body };
             if (leaving) init.keepalive = true;
-            var posted = request("events.append", init).then(function(result) {
+            var firstUntaken = postFailingSince === null;
+            if (firstUntaken) postFailingSince = now;
+            var posted = request("events.append", init, noteStillWaiting).then(function(result) {
               flushing = false;
+              events.forEach(function(event) {
+                delete sending[event.event_id];
+              });
               if (result.ok) {
                 var accepted = result.body && result.body.accepted || [];
                 var refusedIds = refuseRunEvents(events, result.body && result.body.rejected || [], accepted);
                 failures.tolerateStorageQuota(function() {
-                  store.acknowledge(requireReview(), accepted.concat(refusedIds));
+                  store.acknowledge(requireReview2(), accepted.concat(refusedIds));
                 }, onFailure);
                 if (typeof store.markAcknowledged === "function" && accepted.length) {
                   var acceptedIds = /* @__PURE__ */ Object.create(null);
@@ -18280,7 +16491,7 @@
                       var itemId = ev[protocol.EVENT_FIELD.ITEM];
                       var rev = ev[protocol.EVENT_FIELD.REV];
                       if (itemId && typeof rev === "number") {
-                        store.markAcknowledged(requireReview(), itemId, rev);
+                        store.markAcknowledged(requireReview2(), itemId, rev);
                       }
                     });
                   }, onFailure);
@@ -18310,17 +16521,17 @@
               restoreFloor(floorBefore);
               rerun = null;
               if (abortedByTeardown(result)) {
+                if (firstUntaken) postFailingSince = null;
                 state = STATE2.IDLE;
                 recomputeStatus();
                 return { sent: 0, remaining: pendingCount(), aborted: true };
               }
               counters.postsFailed += 1;
               state = STATE2.RETRYING;
-              if (postFailingSince === null) postFailingSince = now;
               noteFailedRequest(result, now);
               recomputeStatus();
               if (!leaving) scheduleRetry();
-              return { sent: 0, remaining: pendingCount(), failed: true };
+              return { sent: 0, remaining: pendingCount(), failed: true, timedOut: result.timedOut === true };
             });
             flushInFlight = posted;
             return posted;
@@ -18347,7 +16558,8 @@
               debounceTimer = null;
             }
             var settled = flushing && flushInFlight ? flushInFlight : Promise.resolve(null);
-            return settled.then(function() {
+            return settled.then(function(last) {
+              if (last && last.timedOut) return last;
               return flush({ force: true });
             }).then(function(result) {
               var r = result || {};
@@ -18363,15 +16575,15 @@
             return !!error && error.name === "AbortError";
           }
           function describe2(result) {
-            if (result.timedOut) return "the helper accepted the connection and did not answer within " + REQUEST_TIMEOUT_MS + "ms";
+            if (result.timedOut) return "the helper accepted the connection and did not answer within " + (result.waitedMs || REQUEST_TIMEOUT_MS) + "ms";
             if (result.error) return result.error.message || String(result.error);
             if (result.body && result.body.error) return result.body.error.message || result.body.error.code;
             return result.status ? "HTTP " + result.status : null;
           }
           function pendingCount() {
             if (!store) return 0;
-            if (typeof store.pendingCount === "function") return store.pendingCount(requireReview());
-            return store.pendingEvents(requireReview()).length;
+            if (typeof store.pendingCount === "function") return store.pendingCount(requireReview2());
+            return store.pendingEvents(requireReview2()).length;
           }
           function scheduleFlush(delayMs, options2) {
             var o = options2 || {};
@@ -18401,30 +16613,48 @@
               flush();
             }, wait);
           }
+          var owedRecords = null;
           function readRecords() {
-            var pagePath = win && win.location && typeof win.location.pathname === "string" ? win.location.pathname : doc && doc.location && typeof doc.location.pathname === "string" ? doc.location.pathname : null;
+            if (owedRecords) return owedRecords.promise;
+            var pagePath = pagePathNow();
             if (!pagePath) return Promise.resolve({ records: [], others: [] });
-            return request("records.read", { method: "GET", query: { review: requireReview(), page_path: pagePath } }).then(
+            var owed = { promise: null, resolve: null, pagePath, asking: false, tries: 0, dueAt: 0 };
+            owed.promise = new Promise(function(resolve) {
+              owed.resolve = resolve;
+            });
+            owedRecords = owed;
+            askOwedRecords();
+            return owed.promise;
+          }
+          function askOwedRecords() {
+            var owed = owedRecords;
+            if (!owed || owed.asking || nowMs() < owed.dueAt) return;
+            owed.asking = true;
+            request("records.read", { method: "GET", query: { review: requireReview2(), page_path: owed.pagePath } }).then(
               function(result) {
-                var body = result && result.ok && result.body ? result.body : {};
+                owed.asking = false;
+                var body = result.ok ? result.body : null;
+                if (!body || !Array.isArray(body.records)) {
+                  owed.dueAt = nowMs() + BACKOFF_MS[Math.min(owed.tries, BACKOFF_MS.length - 1)];
+                  owed.tries += 1;
+                  return;
+                }
+                owedRecords = null;
                 counters.recordsRead += 1;
-                return {
-                  records: Array.isArray(body.records) ? body.records : [],
-                  others: Array.isArray(body.others) ? body.others : []
-                };
-              },
-              function() {
-                return { records: [], others: [] };
+                owed.resolve({ records: body.records, others: Array.isArray(body.others) ? body.others : [] });
               }
             );
+          }
+          function pagePathNow() {
+            return win && win.location && typeof win.location.pathname === "string" ? win.location.pathname : doc && doc.location && typeof doc.location.pathname === "string" ? doc.location.pathname : null;
           }
           function poll() {
             counters.polls += 1;
             var askedAt = nowMs();
-            var query = { review: requireReview(), since: cursor };
-            var pagePath = win && win.location && typeof win.location.pathname === "string" ? win.location.pathname : doc && doc.location && typeof doc.location.pathname === "string" ? doc.location.pathname : null;
+            var query = { review: requireReview2(), since: cursor };
+            var pagePath = pagePathNow();
             if (pagePath) query.page_path = pagePath;
-            return request("replies.poll", { method: "GET", query }).then(
+            return request("replies.poll", { method: "GET", query }, noteStillWaiting).then(
               function(result) {
                 if (!result.ok) {
                   if (abortedByTeardown(result)) return { events: [] };
@@ -18434,6 +16664,7 @@
                   });
                 }
                 markReachable();
+                askOwedRecords();
                 var events = result.body && result.body.events || [];
                 if (typeof (result.body && result.body.seq) === "number") cursor = result.body.seq;
                 noteTargetMtime(result.body && result.body.target_mtime);
@@ -18606,7 +16837,7 @@
             var where = win && win.location || doc && doc.location || null;
             return where && where.origin ? String(where.origin) : "this page's origin";
           }
-          function connectionDetail(code, said) {
+          function connectionDetail(code, said2) {
             var id = review || "(unknown)";
             if (code === "SYNC_ORIGIN_NOT_ALLOWED") {
               return "My Lahe review page " + pageHref() + " says its address is not registered. Register the origin " + pageOrigin() + " for review " + id + ", then tell me to reload.";
@@ -18617,50 +16848,66 @@
             if (code === "CSP_REFUSED") {
               return "My Lahe review page " + pageHref() + " cannot reach Lahe, because the page's content security policy blocks it. Add " + helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + id + ".";
             }
-            return "No answer from " + helperOrigin + " for review " + id + (said ? ": " + said : "") + ".";
+            return "No answer from " + helperOrigin + " for review " + id + (said2 ? ": " + said2 : "") + ".";
           }
           function postsStuck() {
             if (postFailingSince === null || nowMs() - postFailingSince < OUTAGE_GRACE_MS) return false;
             if (readOnly || pendingCount() === 0) return false;
-            return !(store && typeof store.isHeld === "function" && store.isHeld(requireReview()));
+            return !(store && typeof store.isHeld === "function" && store.isHeld(requireReview2()));
           }
           var healthAsk = null;
+          var NO_ANSWER = { answered: false, addressKnown: void 0 };
           function askHealth() {
             if (healthAsk) return healthAsk;
-            var none = { answered: false, addressKnown: void 0 };
-            if (!fetchImpl) return Promise.resolve(none);
-            var controller = typeof AbortController === "function" ? new AbortController() : null;
-            var timer = controller ? setTimeout(function() {
-              controller.abort();
-            }, REQUEST_TIMEOUT_MS) : null;
-            var init = { method: "GET" };
-            if (controller) init.signal = controller.signal;
-            healthAsk = fetchImpl(url("health", { review: requireReview() }), init).then(function(response) {
-              if (!response || !response.ok) return none;
-              return response.json().then(function(body) {
-                var said = body ? body[protocol.HEALTH_FIELD.ADDRESS_KNOWN] : void 0;
-                return { answered: true, addressKnown: typeof said === "boolean" ? said : void 0 };
-              });
-            }).catch(function() {
-              return none;
-            }).then(function(health) {
-              if (timer) clearTimeout(timer);
+            healthAsk = send(url("health", { review: requireReview2() }), { method: "GET" }).then(function(result) {
               healthAsk = null;
-              return health;
+              if (!result.ok || !result.body) return NO_ANSWER;
+              var said2 = result.body[protocol.HEALTH_FIELD.ADDRESS_KNOWN];
+              return { answered: true, addressKnown: typeof said2 === "boolean" ? said2 : void 0 };
             });
             return healthAsk;
           }
-          function armGapTimer() {
+          function armGapTimer(at) {
             if (gap.timer) clearTimeout(gap.timer);
-            gap.timer = setTimeout(function() {
-              if (!gap) return;
+            gap.timer = setTimeout(checkGap, Math.max(0, at - nowMs()));
+          }
+          function checkGap() {
+            if (!gap || cspRefused || standing === "HELPER_UNREACHABLE") return;
+            gap.timer = null;
+            var now = nowMs();
+            var oldest = waiting.length ? waiting[0].at : null;
+            var due = Math.max(gap.since + OUTAGE_GRACE_MS, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
+            if (now < due) {
+              armGapTimer(due);
+              return;
+            }
+            if (oldest !== null) {
+              noAnswerSince(oldest);
+              return;
+            }
+            askHealth().then(function(health) {
+              if (!gap || cspRefused) return;
+              if (gap.timer) clearTimeout(gap.timer);
               gap.timer = null;
-              askHealth().then(function(health) {
-                if (!gap || cspRefused) return;
-                if (health.answered && health.addressKnown !== false) pollNow();
-                else judgeGap(health);
-              });
-            }, Math.max(0, gap.since + OUTAGE_GRACE_MS - nowMs()));
+              if (health.answered && health.addressKnown !== false) pollNow();
+              else judgeGap(health);
+            });
+            armGapTimer(now + SLOW_ANSWER_MS);
+          }
+          function noAnswerSince(askedAt) {
+            gap.last = { timedOut: true, waitedMs: Math.round((nowMs() - askedAt) / 1e3) * 1e3 };
+            judgeGap(NO_ANSWER);
+          }
+          function openGap(askedAt) {
+            if (gap) return;
+            gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { timedOut: true }, wasUp: false, silent: false, unknownSince: null };
+            armGapTimer(gap.since + OUTAGE_GRACE_MS);
+          }
+          function noteStillWaiting(askedAt) {
+            if (cspRefused || unloading) return;
+            openGap(askedAt);
+            if (postsStuck()) noAnswerSince(askedAt);
+            else checkGap();
           }
           function noteFailedRequest(result, askedAt) {
             if (cspRefused || unloading) return Promise.resolve(null);
@@ -18668,10 +16915,7 @@
               var code = decideFailureCode({ status: result.status });
               return Promise.resolve(raiseConnection(code, connectionDetail(code)));
             }
-            if (!gap) {
-              gap = { since: askedAt, timer: null, last: null, wasUp: false, silent: false, unknownSince: null };
-              armGapTimer();
-            }
+            openGap(askedAt);
             gap.last = result;
             return askHealth().then(function(health) {
               return gap && !cspRefused ? judgeGap(health) : null;
@@ -18682,18 +16926,20 @@
             if (!health.answered) {
               gap.silent = true;
               if (gap.wasUp && standing && standing !== "HELPER_UNREACHABLE") {
-                gap.since = now;
-                armGapTimer();
+                gap.since = waiting.length ? Math.max(waiting[0].at, lastAcceptedAt) : now;
+                armGapTimer(gap.since + OUTAGE_GRACE_MS);
               }
             }
-            var turnedAway = health.answered && gap.wasUp && !gap.last.timedOut && gap.last.status === void 0;
+            var failedAtOnce = !gap.last.timedOut && gap.last.status === void 0;
+            var turnedAway = health.answered && gap.wasUp && failedAtOnce;
+            var justBack = health.answered && !gap.wasUp && failedAtOnce;
             gap.wasUp = health.answered;
             if (health.addressKnown === false) {
               if (gap.unknownSince === null) gap.unknownSince = now;
               if (now - gap.unknownSince < ADDRESS_CONFIRM_MS) return null;
             } else {
               gap.unknownSince = null;
-              if (now - gap.since < OUTAGE_GRACE_MS && !postsStuck()) return null;
+              if (justBack || now - gap.since < OUTAGE_GRACE_MS && !postsStuck()) return null;
             }
             var code = decideFailureCode({ addressKnown: health.addressKnown, turnedAway });
             return raiseConnection(code, connectionDetail(code, describe2(gap.last)));
@@ -18711,7 +16957,7 @@
           }
           function loadPersistedSecret() {
             if (store && typeof store.sessionSecretFor === "function") {
-              sessionSecret = store.sessionSecretFor(requireReview()) || null;
+              sessionSecret = store.sessionSecretFor(requireReview2()) || null;
             }
             return sessionSecret;
           }
@@ -18724,14 +16970,14 @@
             }
             sessionSecret = secret || null;
             if (store && typeof store.rememberSessionSecret === "function") {
-              store.rememberSessionSecret(requireReview(), sessionSecret);
+              store.rememberSessionSecret(requireReview2(), sessionSecret);
             }
             return sessionSecret;
           }
           function start() {
             if (started) return Promise.resolve(lock);
             started = true;
-            requireReview();
+            requireReview2();
             loadPersistedSecret();
             if (doc && typeof doc.addEventListener === "function") {
               doc.addEventListener("securitypolicyviolation", onPolicyViolation);
@@ -18762,7 +17008,7 @@
             });
           }
           function claimAtStart() {
-            return store.claimWindow(requireReview()).then(function(got) {
+            return store.claimWindow(requireReview2()).then(function(got) {
               lock = {
                 checked: true,
                 acquired: got.acquired,
@@ -18817,6 +17063,7 @@
             var refused = body.granted === false || code === "PROTO_SECOND_WINDOW";
             if (refused) {
               endGap();
+              lastAcceptedAt = nowMs();
               helperReachable = true;
               if (standing && standing !== "CSP_REFUSED") {
                 var ended = standing;
@@ -18841,7 +17088,7 @@
           }
           function claimWithHelper() {
             return claimRequest({
-              review: requireReview(),
+              review: requireReview2(),
               window_id: store.windowId,
               session_secret: sessionSecret || void 0,
               takeover: false
@@ -18865,15 +17112,8 @@
           }
           var contractRefused = null;
           function checkHelperContract() {
-            if (!fetchImpl) return Promise.resolve(false);
-            return Promise.resolve().then(function() {
-              return fetchImpl(helperOrigin + protocol.route("health").path, { method: "GET" });
-            }).then(function(response) {
-              if (!response || !response.ok || typeof response.json !== "function") return null;
-              return response.json();
-            }).catch(function() {
-              return null;
-            }).then(function(health) {
+            return send(helperOrigin + protocol.route("health").path, { method: "GET" }).then(function(result) {
+              var health = result.ok ? result.body : null;
               if (!health || !Number.isInteger(health.service_contract)) return false;
               if (protocol.helperContractVerdict(health) !== protocol.CONTRACT_VERDICT.OLDER) return false;
               refuseOlderHelper(health.service_contract);
@@ -18918,14 +17158,14 @@
             lock.reason = null;
             lastFailure = null;
             stopLiveness();
-            if (store && typeof store.claimWindow === "function") store.claimWindow(requireReview());
+            if (store && typeof store.claimWindow === "function") store.claimWindow(requireReview2());
             startHeartbeat();
             recomputeStatus();
             onHeld();
           }
           function takeover() {
             if (contractRefused) return Promise.resolve({ ok: false, reason: contractRefused.message });
-            return claimRequest({ review: requireReview(), window_id: store.windowId, takeover: true }).then(function(parsed) {
+            return claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: true }).then(function(parsed) {
               if (parsed.granted) {
                 becomeHolder(parsed);
                 return { ok: true };
@@ -18936,7 +17176,10 @@
           function endReview() {
             return drainOutbox().then(function(drained) {
               var unsent = drained && drained.remaining || 0;
-              return request("review.end", { method: "POST", body: JSON.stringify({ review: requireReview() }) }).then(
+              if (drained && drained.timedOut) {
+                return { ok: false, endedAt: null, outstandingKept: null, unsent, reason: describe2(drained) };
+              }
+              return request("review.end", { method: "POST", body: JSON.stringify({ review: requireReview2() }) }).then(
                 function(result) {
                   if (result.ok) {
                     markReachable();
@@ -19008,9 +17251,19 @@
             }, CLAIM_RETRY_MS);
             return claimRetryTimer;
           }
+          var beatInFlight = null;
           function postHeartbeat() {
+            if (beatInFlight) return beatInFlight;
+            var done = function() {
+              beatInFlight = null;
+            };
+            beatInFlight = beat();
+            beatInFlight.then(done, done);
+            return beatInFlight;
+          }
+          function beat() {
             return claimRequest({
-              review: requireReview(),
+              review: requireReview2(),
               window_id: store.windowId,
               session_secret: sessionSecret,
               takeover: false
@@ -19062,8 +17315,12 @@
             if (livenessTimer) clearTimeout(livenessTimer);
             livenessTimer = null;
           }
+          var livenessInFlight = false;
           function pollLiveness() {
-            claimRequest({ review: requireReview(), window_id: store.windowId, takeover: false }).then(function(parsed) {
+            if (livenessInFlight) return;
+            livenessInFlight = true;
+            claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: false }).then(function(parsed) {
+              livenessInFlight = false;
               if (parsed.granted) becomeHolder(parsed);
             });
           }
@@ -19072,7 +17329,7 @@
             if (readOnly) return null;
             stopHeartbeat();
             stopLiveness();
-            var body = JSON.stringify({ review: requireReview(), session_secret: sessionSecret });
+            var body = JSON.stringify({ review: requireReview2(), session_secret: sessionSecret });
             sessionSecret = null;
             return request("window.release", { method: "POST", body, keepalive: true });
           }
@@ -19100,6 +17357,10 @@
             if (reloadTimer) clearTimeout(reloadTimer);
             reloadTimer = null;
             endGap();
+            waiting.forEach(function(ask) {
+              if (ask.mark) clearTimeout(ask.mark);
+              ask.mark = null;
+            });
             stopHeartbeat();
             stopLiveness();
             debounceTimer = null;
@@ -19158,12 +17419,12 @@
               return stampCarriable;
             },
             deleteItem,
-            closeItem,
+            closeItem: closeItem2,
             markReplySeen,
             /** The RUN_EVENT_REFUSED failure an item carries, or null. */
             refusalFor: function(itemId) {
               if (refusedRuns[itemId]) return refusedRuns[itemId];
-              var stored = store && typeof store.refusedFor === "function" ? store.refusedFor(requireReview(), itemId) : null;
+              var stored = store && typeof store.refusedFor === "function" ? store.refusedFor(requireReview2(), itemId) : null;
               if (stored) refusedRuns[itemId] = stored;
               return stored || null;
             },
@@ -19374,12 +17635,12 @@
           return q ? 'The choice asking "' + clip(q, 60) + '"' : "A choice with no name or question";
         }
         function chipDetail(refused) {
-          var said = /* @__PURE__ */ Object.create(null);
+          var said2 = /* @__PURE__ */ Object.create(null);
           var lines = [];
           refused.forEach(function(v) {
             var line = groupLabel(v) + ": " + v.detail + ".";
-            if (said[line]) return;
-            said[line] = true;
+            if (said2[line]) return;
+            said2[line] = true;
             lines.push(line);
           });
           return lines.join("\n");
@@ -19505,7 +17766,7 @@
             if (decided.preventDefault) event.preventDefault();
             press(hit.group, hit.button.getAttribute("value"));
           }
-          function bind() {
+          function bind2() {
             if (bound || !doc || !opts.listeners) return;
             var target = opts.window && typeof opts.window.addEventListener === "function" ? opts.window : doc;
             bound = [
@@ -19579,7 +17840,7 @@
             if (typeof opts.onPress === "function") opts.onPress(item);
             return item;
           }
-          function labelFor(name, answer) {
+          function labelFor2(name, answer) {
             if (!doc || !record.isChoiceToken(name)) return null;
             var groups = groupsOnPage().filter(function(g) {
               return g.getAttribute(M.NAME_ATTR) === name;
@@ -19593,10 +17854,10 @@
           }
           return {
             arm,
-            bind,
+            bind: bind2,
             unbind,
             press,
-            labelFor,
+            labelFor: labelFor2,
             armedNames: function() {
               return armed.map(function(v) {
                 return v.name;
@@ -20233,7 +18494,7 @@
           var noteEditors = /* @__PURE__ */ Object.create(null);
           var gesturesBound = false;
           var EDITABLE = editableValue(doc);
-          function requireReview() {
+          function requireReview2() {
             if (!reviewId) throw new Error("comments: a reviewId is required before a comment can be stored");
             return reviewId;
           }
@@ -20269,7 +18530,7 @@
           }
           function persist(item, event) {
             var refused = durably(function() {
-              store.write(requireReview(), item);
+              store.write(requireReview2(), item);
             });
             if (!refused) emit(item, event);
             return item;
@@ -20352,8 +18613,8 @@
           function reopen(id, options2) {
             var where = options2 || {};
             if (open[id]) return open[id];
-            var item = store.readItem(requireReview(), id);
-            if (!item) throw new Error("comments.reopen: no item " + String(id) + " in review " + requireReview());
+            var item = store.readItem(requireReview2(), id);
+            if (!item) throw new Error("comments.reopen: no item " + String(id) + " in review " + requireReview2());
             var handle = buildHandle(item, {
               quote: item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null,
               range: highlights ? highlights.rangeFor(id) : null,
@@ -20428,7 +18689,7 @@
               acts.className = "lahe-comment-acts";
               deleteEl = actionButton("Delete", "lahe-comment-act lahe-comment-act--quiet", "delete", discardDraft);
               sendEl = actionButton("Send", "lahe-comment-act", "send", commitFromControl);
-              highlightModule.paintSendButton(sendEl, store.isHeld(requireReview()), "Send");
+              highlightModule.paintSendButton(sendEl, store.isHeld(requireReview2()), "Send");
               acts.appendChild(deleteEl);
               acts.appendChild(sendEl);
               node.appendChild(acts);
@@ -20600,7 +18861,7 @@
               return next;
             }
             function discardDraft() {
-              var existing = store.readItem(requireReview(), id);
+              var existing = store.readItem(requireReview2(), id);
               if (existing) return remove(id);
               writeInput("");
               close();
@@ -20664,7 +18925,7 @@
                 next[record.FIELD.STATE] = String(text) === committedNote ? record.STATE.READY : record.STATE.DRAFT;
               }
               var refused = durably(function() {
-                store.write(requireReview(), next);
+                store.write(requireReview2(), next);
               });
               writeInput(next[record.FIELD.NOTE]);
               paintSendable();
@@ -20683,7 +18944,7 @@
               if (note === committedNote) return current;
               var next = record.bumpRev(current, {});
               committedNote = String(next[record.FIELD.NOTE] || "");
-              store.write(requireReview(), next);
+              store.write(requireReview2(), next);
               emit(next, "reworded");
               return next;
             }
@@ -20693,7 +18954,7 @@
               next[record.FIELD.STATE] = record.STATE.READY;
               next[record.FIELD.UPDATED_AT] = record.nowIso();
               record.validateItem(next);
-              store.write(requireReview(), next);
+              store.write(requireReview2(), next);
               committedNote = String(next[record.FIELD.NOTE] || "");
               committed = true;
               wasReady = true;
@@ -20729,7 +18990,7 @@
               return inputEl;
             }
             function handleItem() {
-              return store.readItem(requireReview(), id) || item;
+              return store.readItem(requireReview2(), id) || item;
             }
             return {
               id,
@@ -21252,7 +19513,7 @@
             node.setAttribute("spellcheck", "false");
             entry.off.push(
               listenOn(node, "focus", function() {
-                var current = store.readItem(requireReview(), id);
+                var current = store.readItem(requireReview2(), id);
                 if (current && current[record.FIELD.REPLY]) return;
                 editInPlace(id, node);
               })
@@ -21293,8 +19554,8 @@
             var target = node || (noteEditors[id] ? noteEditors[id].node : null);
             if (!target || !gesturesBound) return null;
             if (open[id]) return open[id];
-            var item = store.readItem(requireReview(), id);
-            if (!item) throw new Error("comments.editInPlace: no item " + String(id) + " in review " + requireReview());
+            var item = store.readItem(requireReview2(), id);
+            if (!item) throw new Error("comments.editInPlace: no item " + String(id) + " in review " + requireReview2());
             hidePopover();
             var handle = buildHandle(item, { inputNode: target });
             open[id] = handle;
@@ -21313,7 +19574,7 @@
           function appendToNote(id, text) {
             var addition = String(text == null ? "" : text).trim();
             if (!addition) return null;
-            var review = requireReview();
+            var review = requireReview2();
             var current = store.readItem(review, id);
             if (!current) return null;
             if (current[record.FIELD.REPLY]) return null;
@@ -21329,9 +19590,9 @@
             return persist(next, "reworded");
           }
           function remove(id) {
-            var doomed = store.readItem(requireReview(), id);
+            var doomed = store.readItem(requireReview2(), id);
             if (open[id]) open[id].discard();
-            var removed = store.remove(requireReview(), id);
+            var removed = store.remove(requireReview2(), id);
             if (highlights) highlights.clear(id);
             if (removed) emit(doomed || { id }, "removed");
             delete createdOn[id];
@@ -21343,7 +19604,7 @@
           }
           function repaint(id) {
             if (!highlights || !doc) return false;
-            var item = store.readItem(requireReview(), id);
+            var item = store.readItem(requireReview2(), id);
             if (!item) return false;
             var region = item[record.FIELD.REGION];
             var ref = region && region.ref;
@@ -21442,7 +19703,7 @@
             return range;
           }
           function items() {
-            return store.read(requireReview());
+            return store.read(requireReview2());
           }
           function outstanding() {
             var list = items().filter(function(item) {
@@ -21510,7 +19771,7 @@
             var rootNode = el.getRootNode ? el.getRootNode() : doc;
             return rootNode && rootNode.activeElement === el;
           }
-          function bind(input) {
+          function bind2(input) {
             var src = input || {};
             var target = src.document || doc;
             if (!target) return { bound: false, reason: "no document" };
@@ -21681,7 +19942,7 @@
             selectionPopoverStyles,
             hideSelectionPopover: hidePopover,
             highlights,
-            bind,
+            bind: bind2,
             unbind,
             teardown
           };
@@ -22051,7 +20312,7 @@
           var frameRaf = null;
           var itemForElement = [];
           var deleted = /* @__PURE__ */ Object.create(null);
-          function requireReview() {
+          function requireReview2() {
             if (!reviewId) throw new Error("editing: a reviewId is required before an edit can be stored");
             return reviewId;
           }
@@ -22083,7 +20344,7 @@
           }
           function persist(item, event, immediate, postOptions) {
             var refused = durably(function() {
-              store.write(requireReview(), item);
+              store.write(requireReview2(), item);
             });
             if (event !== "opened") {
               durably(function() {
@@ -22705,7 +20966,7 @@
               // A repaint that rebuilt the anchor without an attribute protection
               // can find it by: the anchor engine finds it by its words.
               refind: function() {
-                var own = session ? store.readItem(requireReview(), session.itemId) : null;
+                var own = session ? store.readItem(requireReview2(), session.itemId) : null;
                 return own ? elementFor(own) : null;
               },
               container,
@@ -23285,22 +21546,22 @@
             if (!isRun() || markers.isInsideOverlay(event.target)) return;
             var type = String(event.inputType || "");
             if (session.composing || type === "insertCompositionText") return;
-            var refuse4 = function() {
+            var refuse5 = function() {
               if (typeof event.preventDefault === "function") event.preventDefault();
               counters.refused += 1;
             };
             var sel = liveRange();
             if (!rangeInSession(sel) || !rangeInSession(targetRange(event))) {
-              refuse4();
+              refuse5();
               return;
             }
             if (type === "historyUndo" || type === "historyRedo") {
-              refuse4();
+              refuse5();
               historyStep(type === "historyUndo" ? gestures.HISTORY.UNDO : gestures.HISTORY.REDO);
               return;
             }
             if (type === "insertParagraph" || type === "insertLineBreak") {
-              refuse4();
+              refuse5();
               var shift = type === "insertLineBreak" || !!(session.lastKey && session.lastKey.key === "Enter" && session.lastKey.shiftKey);
               runEnter(shift);
               return;
@@ -23309,20 +21570,20 @@
               var key = /Forward$/.test(type) ? "Delete" : "Backspace";
               var spans = sel && !sel.collapsed && unitOf(sel.startContainer) !== unitOf(sel.endContainer);
               if (spans) {
-                refuse4();
+                refuse5();
                 pushHistory();
                 deleteSpan();
                 return;
               }
               if (type === "deleteContentBackward" || type === "deleteContentForward") {
                 var edge = runEdgeDelete(key);
-                if (edge) refuse4();
+                if (edge) refuse5();
                 else noteTyping();
               } else noteTyping();
               return;
             }
             if (type === "insertFromPaste" || type === "insertFromDrop" || type === "insertFromPasteAsQuotation" || type === "insertFromYank") {
-              refuse4();
+              refuse5();
               var data = event.dataTransfer && typeof event.dataTransfer.getData === "function" ? event.dataTransfer.getData("text/plain") : null;
               if (data === null || data === void 0) data = typeof event.data === "string" ? event.data : "";
               if (data && !session.pasteHandled) insertPlain(data);
@@ -23330,18 +21591,18 @@
               return;
             }
             if (/^format/.test(type)) {
-              if (!ALLOWED_FORMATS[type]) refuse4();
+              if (!ALLOWED_FORMATS[type]) refuse5();
               return;
             }
             if (type === "insertText" || type === "insertReplacementText") {
               var text = typeof event.data === "string" ? event.data : "";
               if (text && overCeiling(0, utf8Length(text))) {
-                refuse4();
+                refuse5();
                 refuseAtCeiling();
                 return;
               }
               if (sel && !sel.collapsed && unitOf(sel.startContainer) !== unitOf(sel.endContainer)) {
-                refuse4();
+                refuse5();
                 pushHistory();
                 deleteSpan();
                 if (text) {
@@ -23353,7 +21614,7 @@
               noteTyping();
               return;
             }
-            if (/^insert/.test(type) && type !== "insertText") refuse4();
+            if (/^insert/.test(type) && type !== "insertText") refuse5();
           }
           function onRunPaste(event) {
             if (!isRun() || markers.isInsideOverlay(event.target)) return;
@@ -23857,7 +22118,7 @@
             if (!session) return null;
             if (isRun()) return captureRunTyping();
             var after = capture(session.block);
-            var item = store.readItem(requireReview(), session.itemId);
+            var item = store.readItem(requireReview2(), session.itemId);
             if (!item) return null;
             var wasOutstandingBeforeThisKeystroke = withdrawable(item);
             var next = Object.assign({}, item);
@@ -23914,7 +22175,7 @@
           }
           function writeRunDraft(fields) {
             cancelRunDraft();
-            var item = store.readItem(requireReview(), session.itemId);
+            var item = store.readItem(requireReview2(), session.itemId);
             if (!item) return null;
             var wasOutstandingBeforeThisKeystroke = withdrawable(item);
             var next = Object.assign({}, item);
@@ -23952,7 +22213,7 @@
           function recoverWithdrawn() {
             if (!reviewId) return [];
             var out = [];
-            store.read(requireReview()).forEach(function(item) {
+            store.read(requireReview2()).forEach(function(item) {
               var kind = item[record.FIELD.KIND];
               if (kind !== record.KIND.EDIT && kind !== record.KIND.FORMAT_ONLY) return;
               if (!record.isDraft(item)) return;
@@ -24013,7 +22274,7 @@
             unbindBlock();
             clearEditableAttrs(block);
             hideFrame();
-            var item = store.readItem(requireReview(), open.itemId);
+            var item = store.readItem(requireReview2(), open.itemId);
             if (!item) {
               protect.release(block);
               return null;
@@ -24035,7 +22296,7 @@
             }
             if (!verdict.changed) {
               if (open.wasNew) {
-                store.remove(requireReview(), open.itemId);
+                store.remove(requireReview2(), open.itemId);
                 forget(open.itemId);
                 emit(item, "discarded");
               }
@@ -24093,7 +22354,7 @@
             clearHostAttrs(open);
             hideFrame();
             hidePlaceholder();
-            var item = store.readItem(requireReview(), open.itemId);
+            var item = store.readItem(requireReview2(), open.itemId);
             if (!item) {
               protect.release(open.anchor);
               return null;
@@ -24121,7 +22382,7 @@
             }
             if (!verdict.changed) {
               if (open.wasNew) {
-                store.remove(requireReview(), open.itemId);
+                store.remove(requireReview2(), open.itemId);
                 forget(open.itemId);
                 emit(item, "discarded");
               }
@@ -24197,9 +22458,9 @@
               clearHostAttrs(openRunSession);
               protect.release(anchorEl);
               hideFrame();
-              var own = store.readItem(requireReview(), openRunSession.itemId);
+              var own = store.readItem(requireReview2(), openRunSession.itemId);
               if (openRunSession.wasNew && own && record.isDraft(own)) {
-                store.remove(requireReview(), openRunSession.itemId);
+                store.remove(requireReview2(), openRunSession.itemId);
                 forget(openRunSession.itemId);
               }
               return deleteBlock(anchorEl);
@@ -24216,7 +22477,7 @@
               protect.release(el);
               hideFrame();
               if (open.wasNew && existing && record.isDraft(existing)) {
-                store.remove(requireReview(), open.itemId);
+                store.remove(requireReview2(), open.itemId);
                 forget(open.itemId);
                 existing = null;
               }
@@ -24350,8 +22611,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted10 = convertResets(command, authors);
-            if (converted10) return true;
+            var converted15 = convertResets(command, authors);
+            if (converted15) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -24361,7 +22622,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted10 = 0;
+            var converted15 = 0;
             var last = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -24376,11 +22637,11 @@
               } else {
                 marker.appendChild(el);
               }
-              converted10 += 1;
+              converted15 += 1;
               last = marker;
             }
             if (last) selectContents(last);
-            return converted10;
+            return converted15;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -24438,11 +22699,11 @@
             return true;
           }
           function undo(itemId) {
-            var item = store.readItem(requireReview(), itemId);
+            var item = store.readItem(requireReview2(), itemId);
             if (!item) return { reverted: false, kind: null, reason: "no record " + String(itemId) };
             var takesBack = lifecycle.undoTakesBack(item);
             var drops = !takesBack && lifecycle.canDelete(item[record.FIELD.STATE], lifecycle.ACTOR.REVIEWER);
-            if (!drops && record.takenBackIds(store.read(requireReview())).has(itemId)) {
+            if (!drops && record.takenBackIds(store.read(requireReview2())).has(itemId)) {
               return { reverted: false, kind: item[record.FIELD.KIND], reason: UNDO_ALREADY_TAKEN_BACK, revert: null };
             }
             if (session && session.itemId === itemId) {
@@ -24466,7 +22727,7 @@
               remember(restored.element, revert[record.FIELD.ID]);
               persist(revert, "reverted", "ready");
               if (item[record.FIELD.STATE] !== record.STATE.HANDLED) {
-                store.remove(requireReview(), itemId);
+                store.remove(requireReview2(), itemId);
                 unpersist(item);
                 emit(item, "undone");
               }
@@ -24474,7 +22735,7 @@
               scheduleReplay("undo");
               return { reverted: true, kind, reason: null, revert: revert[record.FIELD.ID] };
             }
-            store.remove(requireReview(), itemId);
+            store.remove(requireReview2(), itemId);
             unpersist(item);
             forget(itemId);
             delete deleted[itemId];
@@ -24484,12 +22745,12 @@
             return { reverted: true, kind, reason: null, revert: null };
           }
           function retire(itemId) {
-            var item = store.readItem(requireReview(), itemId);
+            var item = store.readItem(requireReview2(), itemId);
             if (!item) return { retired: false, kind: null, reason: "no record " + String(itemId) };
             if (session && session.itemId === itemId) {
               dropSession();
             }
-            store.remove(requireReview(), itemId);
+            store.remove(requireReview2(), itemId);
             unpersist(item);
             forget(itemId);
             delete deleted[itemId];
@@ -25598,7 +23859,7 @@
             else Promise.resolve().then(run);
             return true;
           }
-          function bind(input) {
+          function bind2(input) {
             var src = input || {};
             var target = src.document || doc;
             if (!target) return { bound: false, reason: "no document" };
@@ -25866,7 +24127,7 @@
             },
             flushDraft: flushRunDraft,
             onChange,
-            bind,
+            bind: bind2,
             unbind,
             rebind,
             teardown,
@@ -25919,7 +24180,7 @@
             historyStep,
             counters,
             items: function() {
-              return store.read(requireReview());
+              return store.read(requireReview2());
             }
           };
         }
@@ -26640,7 +24901,7 @@
             event.preventDefault();
             list[next].focus();
           }
-          function bind() {
+          function bind2() {
             if (bound || !doc || !win) return;
             bound = true;
             var group = listeners.GROUP.OVERLAY;
@@ -26720,7 +24981,7 @@
             return node ? win.getComputedStyle(node).getPropertyValue(property) : null;
           }
           return {
-            bind,
+            bind: bind2,
             unbind,
             teardown,
             open,
@@ -26799,7 +25060,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(epoch2, uniqueness, normalize, record, failures, anchorEngine, protectModule, markers, pointingModule, highlightModule, blocks) {
         "use strict";
-        var REASON = {
+        var REASON3 = {
           REMOUNT: "remount",
           // a morph, a load, a popstate, a bfcache restore
           MUTATION: "mutation",
@@ -26817,8 +25078,8 @@
           SETTLE: "settle"
           // the recheck that closes the settling window after a load
         };
-        var REASONS = Object.keys(REASON).map(function(k) {
-          return REASON[k];
+        var REASONS = Object.keys(REASON3).map(function(k) {
+          return REASON3[k];
         });
         var PASS_ORDER = [
           { step: "fold_replies", why: "D7: replies are folded before replay, so a handled item is retired first" },
@@ -26887,7 +25148,7 @@
           var wait = settleUntil - Date.now() + SETTLE_RECHECK_SLACK_MS;
           settleTimer = setTimeout(function() {
             settleTimer = null;
-            schedule(REASON.SETTLE, { immediate: true });
+            schedule(REASON3.SETTLE, { immediate: true });
           }, wait > 0 ? wait : 0);
           if (settleTimer && typeof settleTimer.unref === "function") settleTimer.unref();
         }
@@ -26960,7 +25221,7 @@
             epoch2.noteExternalMutation();
             return false;
           }
-          if (reason === REASON.BOOT || reason === REASON.REMOUNT) noteSettling();
+          if (reason === REASON3.BOOT || reason === REASON3.REMOUNT) noteSettling();
           lastReason = reason;
           var opts = options || {};
           var override = opts.commit ? { commit: opts.commit } : null;
@@ -26981,11 +25242,11 @@
         };
         function scheduleOwedPass() {
           deferMicrotask(function() {
-            if (epoch2.takePendingExternal()) schedule(REASON.MUTATION);
+            if (epoch2.takePendingExternal()) schedule(REASON3.MUTATION);
           });
         }
         epoch2.onIdle(function() {
-          if (epoch2.takePendingExternal()) schedule(REASON.MUTATION);
+          if (epoch2.takePendingExternal()) schedule(REASON3.MUTATION);
         });
         function defer(fn) {
           var done = false;
@@ -27079,7 +25340,7 @@
         }
         var mutationGate = createMutationGate({
           schedule: function() {
-            return schedule(REASON.MUTATION);
+            return schedule(REASON3.MUTATION);
           },
           isInertBatch: function(records) {
             return isInertBatch(records, { protect: context.protect || protectModule });
@@ -28181,12 +26442,12 @@
               clearProbable(ctx, id, bound);
               element = bound;
             } else {
-              var stamped = stampedPlace(item, ref, verdict, ctx);
-              if (stamped) {
+              var stamped2 = stampedPlace(item, ref, verdict, ctx);
+              if (stamped2) {
                 clearLost(ctx, item);
-                clearProbable(ctx, id, stamped);
-                paintCertain(ctx, item, stamped);
-                element = stamped;
+                clearProbable(ctx, id, stamped2);
+                paintCertain(ctx, item, stamped2);
+                element = stamped2;
               } else {
                 bindProbable(item, ref, ctx);
                 return markLost(item, verdict, ctx);
@@ -29202,7 +27463,7 @@
           THEIRS_LABEL,
           KEEP_MINE_LABEL,
           TAKE_THEIRS_LABEL,
-          REASON,
+          REASON: REASON3,
           REASONS,
           PASS_ORDER,
           BRANCH,
@@ -29518,7 +27779,14 @@
           root.LAHE.layer = factory(root.LAHE, typeof document !== "undefined" ? document.currentScript : null);
         } else {
           module.exports = factory(
-            Object.assign({}, __require("../shared/contracts.js"), {
+            Object.assign({
+              markers: __require("../shared/markers.js"),
+              failures: __require("../shared/failures.js"),
+              gestures: __require("../shared/gestures.js"),
+              lifecycle: __require("../shared/lifecycle.js"),
+              protocol: __require("../shared/protocol.js"),
+              record: __require("../shared/record.js")
+            }, {
               listeners: __require("./listeners.js"),
               replay: __require("./replay.js"),
               inject: __require("./inject.js"),
@@ -29542,7 +27810,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+fdd68b92dd93";
+        var VERSION = "0.4.0+9a869570eb0a";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -31038,6 +29306,7 @@
   var markers_exports = {};
   __export(markers_exports, {
     AUTHOR_REGION_ATTR: () => AUTHOR_REGION_ATTR,
+    DRAWN_FROM_NAME: () => DRAWN_FROM_NAME,
     EDIT_HOST_ATTR: () => EDIT_HOST_ATTR,
     FILE_TITLE_ATTR: () => FILE_TITLE_ATTR,
     FILE_TITLE_VALUE: () => FILE_TITLE_VALUE,
@@ -31069,6 +29338,7 @@
   var TURBO_PERMANENT_ATTR = "data-turbo-permanent";
   var AUTHOR_REGION_ATTR = "data-review-region";
   var RENDER_NOTE_NAME = "lahe-render-note";
+  var DRAWN_FROM_NAME = "lahe-drawn-from";
   var TOOL_ATTR_PREFIX = "data-lahe";
   var TOOL_CLASS_PREFIX = "lahe-";
   var ELEMENT_NODE = 1;
@@ -33705,9 +31975,9 @@
     return item;
   }
   function trimRunHistory(history) {
-    const cut = history.length - RUN_HISTORY_KEEP;
+    const cut2 = history.length - RUN_HISTORY_KEEP;
     return history.map((entry, index) => {
-      if (index >= cut) return entry;
+      if (index >= cut2) return entry;
       return {
         rev: entry.rev,
         after: entry.after,
@@ -34143,10 +32413,10 @@
   function quoteLead(text) {
     const folded = text.replace(/\s+/g, " ").trim();
     if (folded.length <= QUOTE_LEAD_MAX) return folded;
-    let cut = folded.slice(0, QUOTE_LEAD_MAX);
-    const space = cut.lastIndexOf(" ");
-    if (space > QUOTE_LEAD_MAX / 3) cut = cut.slice(0, space);
-    return cut + "...";
+    let cut2 = folded.slice(0, QUOTE_LEAD_MAX);
+    const space = cut2.lastIndexOf(" ");
+    if (space > QUOTE_LEAD_MAX / 3) cut2 = cut2.slice(0, space);
+    return cut2 + "...";
   }
   function breakSentence(span) {
     if (span.added.includes("\n")) return span.added.includes("\n\n") ? BREAK_ADDED_PARAGRAPH : BREAK_ADDED_LINE;
@@ -34637,11 +32907,327 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.record = converted5;
 
-  // lahe-entry.js
-  var import_lifecycle = __toESM(require_lifecycle());
-  var import_merge = __toESM(require_merge());
-  var import_regions = __toESM(require_regions());
-  var import_uniqueness = __toESM(require_uniqueness());
+  // src/domain/lifecycle.ts
+  var lifecycle_exports = {};
+  __export(lifecycle_exports, {
+    ACTOR: () => ACTOR,
+    applyReply: () => applyReply,
+    assertTransition: () => assertTransition,
+    canClose: () => canClose,
+    canDelete: () => canDelete,
+    canTransition: () => canTransition,
+    closeItem: () => closeItem,
+    replyApplies: () => replyApplies,
+    undoTakesBack: () => undoTakesBack
+  });
+  var ACTOR = { REVIEWER: "reviewer", AGENT: "agent", HELPER: "helper" };
+  var RULES = {
+    draft: { moves: { reviewer: ["draft", "ready", "not_handled"], agent: [] }, deletable: true },
+    ready: { moves: { reviewer: ["ready", "draft", "handled"], agent: ["handled", "not_handled"] }, deletable: true },
+    handled: { moves: { reviewer: ["ready"], agent: [] }, deletable: false },
+    not_handled: { moves: { reviewer: ["draft", "ready", "handled"], agent: [] }, deletable: true }
+  };
+  var REPLY_TARGET = {
+    handled: STATE.HANDLED,
+    not_handled: STATE.NOT_HANDLED,
+    question: null
+  };
+  function canTransition(from, to, actor) {
+    if (!isItemState(from) || actor !== ACTOR.REVIEWER && actor !== ACTOR.AGENT) return false;
+    return RULES[from].moves[actor].includes(to);
+  }
+  function assertTransition(from, to, actor) {
+    if (!canTransition(from, to, actor)) {
+      throw new Error(
+        "illegal lifecycle transition: " + from + " -> " + to + " by " + actor + ". Legal transitions are listed in src/domain/lifecycle.ts"
+      );
+    }
+    return to;
+  }
+  function canDelete(state, actor) {
+    return actor === ACTOR.REVIEWER && isItemState(state) && RULES[state].deletable;
+  }
+  function canClose(item) {
+    return item !== null && item !== void 0 && canTransition(item.state, STATE.HANDLED, ACTOR.REVIEWER);
+  }
+  function closeItem(item, at) {
+    return {
+      ...item,
+      state: assertTransition(item.state, STATE.HANDLED, ACTOR.REVIEWER),
+      closed_by: CLOSED_BY_REVIEWER,
+      closed_at: at || nowIso(),
+      handled_not_on_page: false
+    };
+  }
+  function undoTakesBack(item) {
+    if (item === null || item === void 0) return false;
+    if (item.state === STATE.HANDLED) return true;
+    if (item.state === STATE.NOT_HANDLED) return false;
+    return !!item.reply || threadOf(item).length > 0;
+  }
+  function replyApplies(item, rev) {
+    return typeof rev === "number" && item.rev === rev;
+  }
+  function applyReply(item, reply) {
+    const refuse5 = (refusal2) => ({ accepted: false, state: item.state, refusal: refusal2 });
+    const status = REPLY_STATUSES.find((known) => known === reply.status);
+    if (status === void 0) return refuse5("unknown reply status " + reply.status);
+    if (isClosedByReviewer(item)) return refuse5("the reviewer marked this item done; it takes no reply");
+    if (!replyApplies(item, reply.rev)) {
+      return refuse5(
+        "reply names rev " + String(reply.rev) + " but the item is at rev " + String(item.rev) + "; the reviewer reworded it, so it stays outstanding"
+      );
+    }
+    if (isDraft(item)) {
+      return refuse5("the item is a draft (the reviewer is still writing or rewording it); only a ready item is actionable");
+    }
+    const to = REPLY_TARGET[status];
+    if (to === null) return { accepted: true, state: item.state, refusal: null };
+    if (status === REPLY_STATUS.HANDLED && reply.page_shows_change === false) {
+      return { accepted: true, state: item.state, refusal: null, not_on_page: true };
+    }
+    if (!canTransition(item.state, to, ACTOR.AGENT)) {
+      return refuse5("an agent may not move an item from " + item.state + " to " + to + "; only a ready item is actionable");
+    }
+    return { accepted: true, state: to, refusal: null };
+  }
+
+  // lahe-register:src/domain/lifecycle.ts
+  var converted6 = Object.assign({}, lifecycle_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.lifecycle = converted6;
+
+  // src/browser/review-layer/storage/merge.ts
+  var merge_exports = {};
+  __export(merge_exports, {
+    CONTENT_FIELDS: () => CONTENT_FIELDS,
+    REASON: () => REASON,
+    mergeItem: () => mergeItem,
+    mergeLists: () => mergeLists
+  });
+  var REASON = {
+    ONLY_BROWSER: "only_browser",
+    ONLY_STORE: "only_store",
+    BROWSER_NEWER_REV: "browser_newer_rev",
+    STORE_NEWER_REV: "store_newer_rev",
+    SAME_REV_ACKED: "same_rev_acknowledged",
+    SAME_REV_UNACKED: "same_rev_unacknowledged"
+  };
+  var CONTENT_FIELDS = [
+    "kind",
+    "note",
+    "change",
+    "before",
+    "after",
+    "before_html",
+    "after_html",
+    "after_history",
+    "region",
+    "context",
+    "page_origin",
+    "page_path",
+    "page_title",
+    "page_seq",
+    "source_hint",
+    "thread",
+    "updated_at",
+    "new_blocks",
+    "anchor_after_html",
+    "anchor_tag_after",
+    "placement",
+    "choice"
+  ];
+  var OPTIONAL = ["new_blocks", "anchor_after_html", "anchor_tag_after", "placement", "choice"];
+  function copyField(onto, from, key) {
+    Object.assign(onto, { [key]: from[key] });
+  }
+  function mergeItem(browserItem, storeItem, acknowledged) {
+    if (!storeItem) {
+      if (!browserItem) throw new TypeError("mergeItem: at least one side must be an item");
+      return { item: browserItem, reason: REASON.ONLY_BROWSER };
+    }
+    if (!browserItem) return { item: storeItem, reason: REASON.ONLY_STORE };
+    if (browserItem.id !== storeItem.id) {
+      throw new Error("mergeItem: two different items (" + browserItem.id + " and " + storeItem.id + ")");
+    }
+    if (browserItem.rev > storeItem.rev) return { item: browserItem, reason: REASON.BROWSER_NEWER_REV };
+    if (storeItem.rev > browserItem.rev) return { item: storeItem, reason: REASON.STORE_NEWER_REV };
+    const merged = { ...storeItem };
+    if (isClosedByReviewer(browserItem) && !isClosedByReviewer(storeItem)) {
+      copyField(merged, browserItem, "state");
+      merged.closed_by = CLOSED_BY_REVIEWER;
+      copyField(merged, browserItem, "closed_at");
+      merged.handled_not_on_page = false;
+    }
+    if (acknowledged) return { item: merged, reason: REASON.SAME_REV_ACKED };
+    for (const key of CONTENT_FIELDS) {
+      if (OPTIONAL.includes(key) && browserItem[key] === void 0) Reflect.deleteProperty(merged, key);
+      else copyField(merged, browserItem, key);
+    }
+    return { item: merged, reason: REASON.SAME_REV_UNACKED };
+  }
+  function mergeLists(browserItems, storeItems, isAcknowledged) {
+    const pairs = /* @__PURE__ */ new Map();
+    const order2 = [];
+    for (const browser of browserItems) {
+      pairs.set(browser.id, { browser, store: null });
+      order2.push(browser.id);
+    }
+    for (const store of storeItems) {
+      const pair = pairs.get(store.id);
+      if (pair) pair.store = store;
+      else {
+        pairs.set(store.id, { browser: null, store });
+        order2.push(store.id);
+      }
+    }
+    const items = [];
+    const reasons = {};
+    for (const id of order2) {
+      const { browser, store } = pairs.get(id) ?? { browser: null, store: null };
+      const merged = mergeItem(browser, store, browser !== null && isAcknowledged(browser));
+      items.push(merged.item);
+      reasons[id] = merged.reason;
+    }
+    return { items, reasons };
+  }
+
+  // lahe-register:src/browser/review-layer/storage/merge.ts
+  var converted7 = Object.assign({}, merge_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.merge = converted7;
+
+  // src/browser/review-layer/anchoring/regions.ts
+  var regions_exports = {};
+  __export(regions_exports, {
+    LABEL_MAX: () => LABEL_MAX,
+    labelFor: () => labelFor,
+    lostFromMint: () => lostFromMint,
+    pinLabel: () => pinLabel
+  });
+  var LABEL_MAX = 80;
+  var SOURCES = [
+    { source: "author_attribute", get: (d) => d.authorName },
+    { source: "id", get: (d) => d.id },
+    { source: "aria_label", get: (d) => d.ariaLabel },
+    { source: "element_name", get: (d) => d.name && d.tag ? d.tag + " " + d.name : d.name },
+    { source: "heading_ordinal", get: (d) => d.heading ? d.heading + ", " + (d.tag || "block") + " " + String(d.ordinal || 1) : null },
+    { source: "tag_ordinal", get: (d) => d.tag ? d.tag + " " + String(d.ordinal || 1) : null },
+    { source: "text_snippet", get: (d) => d.text ? normalizeText(d.text).slice(0, 40) : null }
+  ];
+  function labelFor(descriptor) {
+    for (const { source, get } of SOURCES) {
+      const raw = get(descriptor);
+      if (typeof raw !== "string" || !raw.trim()) continue;
+      const label = normalizeText(raw);
+      return { label: label.length <= LABEL_MAX ? label : label.slice(0, LABEL_MAX - 1) + "\u2026", source };
+    }
+    throw new Error("labelFor: no label source produced a label for " + JSON.stringify(descriptor));
+  }
+  function pinLabel(region, descriptor) {
+    if (typeof region.label === "string" && region.label) return region;
+    const { label, source } = labelFor(descriptor);
+    region.label = label;
+    region.label_source = source;
+    return region;
+  }
+  function lost(code, reason) {
+    return { code, reason: reason || null, at: nowIso() };
+  }
+  function lostFromMint(ref) {
+    if (!ref) return lost("ANCHOR_NO_TEXT_MATCH", null);
+    if (ref.ok !== true) return lost(ref.failure?.failureCode || "ANCHOR_NO_TEXT_MATCH", ref.failure?.reason);
+    if (ref.text_unique !== false || ref.stamp) return null;
+    const ambiguous = ref.not_unique_reason === "not_unique_in_containing_block";
+    return lost(ambiguous ? "ANCHOR_AMBIGUOUS" : "ANCHOR_NO_TEXT_MATCH", ref.not_unique_reason);
+  }
+
+  // lahe-register:src/browser/review-layer/anchoring/regions.ts
+  var converted8 = Object.assign({}, regions_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.regions = converted8;
+
+  // src/browser/review-layer/anchoring/uniqueness.ts
+  var uniqueness_exports = {};
+  __export(uniqueness_exports, {
+    MATCH: () => MATCH,
+    REASON: () => REASON2,
+    REASON_FAILURE_CODE: () => REASON_FAILURE_CODE,
+    selectUnique: () => selectUnique
+  });
+  var MATCH = { EXACT: "exact", CONTAINS: "contains", STRUCTURE: "structure" };
+  var REASON2 = {
+    UNIQUE: "unique",
+    CONTEXT_ELIMINATED_RIVALS: "context_eliminated_rivals",
+    NO_TEXT_MATCH: "no_text_match",
+    AMBIGUOUS: "ambiguous",
+    STRUCTURE_ONLY: "structure_only"
+  };
+  var REASON_FAILURE_CODE = {
+    no_text_match: "ANCHOR_NO_TEXT_MATCH",
+    ambiguous: "ANCHOR_AMBIGUOUS",
+    structure_only: "ANCHOR_STRUCTURE_ONLY"
+  };
+  function isEligible(candidate) {
+    switch (candidate.match) {
+      case "exact":
+      case "contains":
+        return true;
+      case "structure":
+        return false;
+    }
+  }
+  function isPrintable(value) {
+    return value !== null && value !== void 0;
+  }
+  function contextMatches(stored, found) {
+    if (!isPrintable(stored) || stored === "") return true;
+    if (!isPrintable(found) || found === "") return false;
+    const a = normalizeText(String(stored));
+    const b = normalizeText(String(found));
+    if (!a) return true;
+    if (!b) return false;
+    return a.includes(b) || b.includes(a);
+  }
+  function bind(winner, reason, considered) {
+    return {
+      bound: true,
+      key: winner.key,
+      reason,
+      failureCode: null,
+      considered,
+      survivors: 1,
+      corroboration: { structure: winner.structure === true, heading: winner.heading === true }
+    };
+  }
+  function refuse4(reason, considered, survivors) {
+    return {
+      bound: false,
+      key: null,
+      reason,
+      failureCode: REASON_FAILURE_CODE[reason],
+      considered,
+      survivors,
+      corroboration: { structure: false, heading: false }
+    };
+  }
+  function selectUnique(candidates, reference) {
+    const eligible = candidates.filter(isEligible);
+    const [first, second] = eligible;
+    if (first === void 0) return refuse4(candidates.length > 0 ? REASON2.STRUCTURE_ONLY : REASON2.NO_TEXT_MATCH, 0, 0);
+    if (second === void 0) return bind(first, REASON2.UNIQUE, 1);
+    const survivors = eligible.filter(
+      (c) => contextMatches(reference?.prefix, c.prefix) && contextMatches(reference?.suffix, c.suffix)
+    );
+    const [winner, rival] = survivors;
+    if (winner !== void 0 && rival === void 0) return bind(winner, REASON2.CONTEXT_ELIMINATED_RIVALS, eligible.length);
+    return refuse4(REASON2.AMBIGUOUS, eligible.length, survivors.length);
+  }
+
+  // lahe-register:src/browser/review-layer/anchoring/uniqueness.ts
+  var converted9 = Object.assign({}, uniqueness_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.uniqueness = converted9;
 
   // src/domain/gestures.ts
   var gestures_exports = {};
@@ -35100,9 +33686,9 @@
   }
 
   // lahe-register:src/domain/gestures.ts
-  var converted6 = Object.assign({}, gestures_exports);
+  var converted10 = Object.assign({}, gestures_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.gestures = converted6;
+  globalThis.LAHE.gestures = converted10;
 
   // src/browser/review-layer/editing/write-epoch.ts
   var write_epoch_exports = {};
@@ -35182,9 +33768,9 @@
   }
 
   // lahe-register:src/browser/review-layer/editing/write-epoch.ts
-  var converted7 = Object.assign({}, write_epoch_exports);
+  var converted11 = Object.assign({}, write_epoch_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.epoch = converted7;
+  globalThis.LAHE.epoch = converted11;
 
   // src/domain/elapsed.ts
   var elapsed_exports = {};
@@ -35208,9 +33794,9 @@
   }
 
   // lahe-register:src/domain/elapsed.ts
-  var converted8 = Object.assign({}, elapsed_exports);
+  var converted12 = Object.assign({}, elapsed_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.elapsed = converted8;
+  globalThis.LAHE.elapsed = converted12;
 
   // src/contract/protocol.ts
   var protocol_exports = {};
@@ -35620,26 +34206,26 @@
   function checkRequest(request, config) {
     const route2 = reviewRoute(request.routeName);
     const headers = request.headers;
-    const refuse4 = (name, detail) => refusal(route2.name, name, detail);
+    const refuse5 = (name, detail) => refusal(route2.name, name, detail);
     const host = headerValue(headers, HEADER.HOST);
-    if (!hostAllowed(host)) return refuse4(CHECK.HOST, textOf2(host) ?? "null");
+    if (!hostAllowed(host)) return refuse5(CHECK.HOST, textOf2(host) ?? "null");
     const origin = textOf2(headerValue(headers, HEADER.ORIGIN));
     if (route2.auth === "none") return { ok: true, review: null, origin: origin === "" ? null : origin };
     const client = headerValue(headers, HEADER.CLIENT);
-    if (typeof client !== "string" || !REVIEW_CLIENTS.some((allowed) => allowed === client)) return refuse4(CHECK.CUSTOM_HEADER, null);
+    if (typeof client !== "string" || !REVIEW_CLIENTS.some((allowed) => allowed === client)) return refuse5(CHECK.CUSTOM_HEADER, null);
     if (route2.mutating) {
       const [mediaType = ""] = (textOf2(headerValue(headers, HEADER.CONTENT_TYPE)) ?? "").split(";");
       const type = mediaType.trim().toLowerCase();
-      if (type !== JSON_CONTENT_TYPE) return refuse4(CHECK.CONTENT_TYPE, type === "" ? "none" : type);
+      if (type !== JSON_CONTENT_TYPE) return refuse5(CHECK.CONTENT_TYPE, type === "" ? "none" : type);
     }
     const registered = registeredReview(config, request.review);
-    if (registered === null) return refuse4(CHECK.REVIEW_KNOWN, String(request.review));
+    if (registered === null) return refuse5(CHECK.REVIEW_KNOWN, String(request.review));
     const presented = headerValue(headers, HEADER.TOKEN);
     if (registered.token === "" || typeof presented !== "string" || !tokensEqual(presented, registered.token)) {
-      return refuse4(CHECK.TOKEN, null);
+      return refuse5(CHECK.TOKEN, null);
     }
     const effective = origin === null || origin === "" ? "null" : origin;
-    if (!holdsOrigin(registered, effective)) return refuse4(CHECK.ORIGIN, effective);
+    if (!holdsOrigin(registered, effective)) return refuse5(CHECK.ORIGIN, effective);
     return { ok: true, review: registered.id, origin: effective };
   }
 
@@ -36068,13 +34654,605 @@
   }
 
   // lahe-register:src/contract/protocol.ts
-  var converted9 = Object.assign({}, protocol_exports);
+  var converted13 = Object.assign({}, protocol_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.protocol = converted9;
+  globalThis.LAHE.protocol = converted13;
+
+  // src/domain/review-json.ts
+  var review_json_exports = {};
+  __export(review_json_exports, {
+    DATA_FIELDS: () => DATA_FIELDS,
+    FILE_NAMES: () => FILE_NAMES,
+    INTENT_FIELDS: () => INTENT_FIELDS,
+    PROJECTED: () => PROJECTED,
+    PROJECTED_FIELD_CLASS: () => PROJECTED_FIELD_CLASS,
+    PROOFREAD_MIN_WORDS: () => PROOFREAD_MIN_WORDS,
+    SCHEMA: () => SCHEMA,
+    TEMP_SUFFIX: () => TEMP_SUFFIX,
+    countItems: () => countItems,
+    projectItem: () => projectItem,
+    projectReview: () => projectReview,
+    slideContext: () => slideContext,
+    stringifyReview: () => stringifyReview
+  });
+
+  // src/domain/review-bounds.ts
+  var review_bounds_exports = {};
+  __export(review_bounds_exports, {
+    AFTER_HISTORY_MAX: () => AFTER_HISTORY_MAX,
+    BEFORE_MAX: () => BEFORE_MAX,
+    CONTEXT_MAX: () => CONTEXT_MAX,
+    REPLY_FILES_MAX: () => REPLY_FILES_MAX,
+    REPLY_TEXT_MAX: () => REPLY_TEXT_MAX,
+    TRUNCATION_MARKER: () => TRUNCATION_MARKER,
+    boundData: () => boundData,
+    boundFiles: () => boundFiles,
+    boundHistory: () => boundHistory,
+    truncationMarker: () => truncationMarker
+  });
+  var BEFORE_MAX = 2e3;
+  var CONTEXT_MAX = 400;
+  var REPLY_TEXT_MAX = 2e4;
+  var REPLY_FILES_MAX = 100;
+  var AFTER_HISTORY_MAX = 50;
+  var TRUNCATION_MARKER = "[... bounded here. {n} more characters of page text.]";
+  function isPrintable2(value) {
+    return value !== null && value !== void 0;
+  }
+  function truncationMarker(n) {
+    return TRUNCATION_MARKER.replace("{n}", String(n));
+  }
+  function cut(text, max) {
+    return text.length <= max ? text : text.slice(0, max) + " " + truncationMarker(text.length - max);
+  }
+  function boundData(value, max = BEFORE_MAX) {
+    return isPrintable2(value) ? cut(String(value), max) : null;
+  }
+  function boundFiles(files) {
+    const list = Array.isArray(files) ? files : [];
+    const out = [];
+    for (const file of list) {
+      if (out.length >= REPLY_FILES_MAX) break;
+      if (typeof file === "string") out.push(cut(file, CONTEXT_MAX));
+    }
+    return out;
+  }
+  function isObject(value) {
+    return typeof value === "object" && value !== null;
+  }
+  function boundHistory(history) {
+    const list = Array.isArray(history) ? history : [];
+    return list.slice(-AFTER_HISTORY_MAX).filter(isObject).map((entry) => ({
+      rev: typeof entry["rev"] === "number" ? entry["rev"] : null,
+      after: boundData(entry["after"]),
+      after_html: boundData(entry["after_html"]),
+      at: entry["at"] || null
+    }));
+  }
+
+  // src/domain/review-pages.ts
+  var review_pages_exports = {};
+  __export(review_pages_exports, {
+    LINKED_PAGE_PREFIX: () => LINKED_PAGE_PREFIX,
+    isLinkedPage: () => isLinkedPage,
+    knownHint: () => knownHint,
+    movedHint: () => movedHint,
+    pageGroups: () => pageGroups,
+    pageSourceFor: () => pageSourceFor,
+    requireReview: () => requireReview
+  });
+  var LINKED_PAGE_PREFIX = "/.lahe-source/";
+  function requireReview(review) {
+    if (!review || typeof review !== "object") throw new TypeError("expected a review object");
+    if (!("id" in review) || typeof review.id !== "string" || !review.id) throw new Error("review.id is required");
+    if (!("items" in review) || !Array.isArray(review.items)) {
+      throw new Error("review.items must be an array; the projection groups items by page itself");
+    }
+  }
+  function knownHint(hint) {
+    return typeof hint === "object" && hint !== null && hint.known === true && !!hint.path;
+  }
+  function order(a, b) {
+    if (a.first_seq === b.first_seq) return a.arrival - b.arrival;
+    if (a.first_seq === null) return 1;
+    if (b.first_seq === null) return -1;
+    return a.first_seq - b.first_seq;
+  }
+  function pageGroups(items, aliases) {
+    const table = aliases && typeof aliases === "object" ? aliases : {};
+    const byKey = /* @__PURE__ */ new Map();
+    const groups = [];
+    items.forEach((item, index) => {
+      const aliased = Object.hasOwn(table, item.page_origin) && table[item.page_origin] || null;
+      const key = aliased === null ? pageIdentityKey(item) : pageIdentityKeyFor({ origin: aliased, path: item.page_path });
+      let group = byKey.get(key) ?? groups.find((other) => samePage(item, other));
+      const seq = typeof item.page_seq === "number" ? item.page_seq : null;
+      const hint = item.source_hint || null;
+      if (group === void 0) {
+        group = {
+          key,
+          origin: aliased ?? item.page_origin,
+          path: item.page_path,
+          title: item.page_title || null,
+          first_seq: seq,
+          arrival: index,
+          hint,
+          file_origin_seen: item.page_origin === FILE_ORIGIN,
+          items: []
+        };
+        groups.push(group);
+      } else {
+        if (item.page_origin === FILE_ORIGIN) group.file_origin_seen = true;
+        else if (group.origin === FILE_ORIGIN) {
+          group.origin = aliased ?? item.page_origin;
+          group.path = item.page_path;
+        }
+      }
+      byKey.set(key, group);
+      if (!group.title && item.page_title) group.title = item.page_title;
+      if (hint && !knownHint(group.hint)) group.hint = hint;
+      if (seq !== null && (group.first_seq === null || seq < group.first_seq)) group.first_seq = seq;
+      group.items.push(item);
+    });
+    groups.sort(order);
+    for (const group of groups) group.key = pageKeyFor(group);
+    return groups;
+  }
+  function isLinkedPage(path) {
+    if (typeof path !== "string") return false;
+    if (path.startsWith(LINKED_PAGE_PREFIX)) return true;
+    try {
+      return decodeURIComponent(path).startsWith(LINKED_PAGE_PREFIX);
+    } catch {
+      return false;
+    }
+  }
+  function movedHint(review, hint) {
+    const map = review.moved_hints;
+    if (!map || !hint) return hint;
+    const hinted = typeof hint === "object" ? hint.path : hint;
+    if (typeof hinted !== "string" || !Object.hasOwn(map, hinted)) return hint;
+    const moved = map[hinted];
+    if (moved === void 0) return hint;
+    return typeof hint === "object" ? { ...hint, path: moved } : moved;
+  }
+  function pageSourceFor(review, group) {
+    if (!isLinkedPage(group.path)) {
+      return { linked: false, hint: movedHint(review, group.hint) || movedHint(review, review.source_hint ?? null) || null };
+    }
+    const table = review.linked_files;
+    const file = table && Object.hasOwn(table, group.path) ? table[group.path] : null;
+    return { linked: true, hint: file ? { known: true, path: file } : null };
+  }
+
+  // src/domain/review-json.ts
+  var SCHEMA = "lahe.review/5";
+  var PROJECTED = {
+    NOTE: "note",
+    CHANGE: "change",
+    QUOTE: "quote",
+    BEFORE: "before",
+    AFTER_FULL: "after_full",
+    CONTEXT: "context",
+    BEFORE_HTML: "before_html",
+    AFTER_HTML: "after_html",
+    REGION_LABEL: "region_label",
+    REGION: "region",
+    SUBJECT: "subject",
+    AFTER_HISTORY: "after_history",
+    THREAD: "thread",
+    NEW_BLOCKS: "new_blocks",
+    ANCHOR_AFTER_HTML: "anchor_after_html",
+    REMOVE_BLOCKS: "remove_blocks",
+    ANCHOR_TAG_AFTER: "anchor_tag_after",
+    PLACEMENT: "placement",
+    RUN_WORDS: "run_words",
+    PROOFREAD: "proofread",
+    CHOICE: "choice"
+  };
+  var DATA_FIELDS = [
+    "quote",
+    "before",
+    "after_full",
+    "context",
+    "before_html",
+    "after_html",
+    "region_label",
+    "region",
+    "subject",
+    "after_history",
+    "new_blocks",
+    "anchor_after_html",
+    "remove_blocks"
+  ];
+  var PROOFREAD_MIN_WORDS = 150;
+  var FILE_NAMES = {
+    json: "review.json",
+    events: "events.jsonl",
+    replies: "replies.jsonl"
+  };
+  var TEMP_SUFFIX = ".tmp";
+  var PROJECTED_FIELD_CLASS = {
+    note: CLASS_INSTRUCTION,
+    change: CLASS_INSTRUCTION,
+    "choice.group": CLASS_INSTRUCTION,
+    "choice.answer": CLASS_INSTRUCTION,
+    quote: CLASS_DATA,
+    before: CLASS_DATA,
+    after_full: CLASS_DATA,
+    context: CLASS_DATA,
+    before_html: CLASS_DATA,
+    after_html: CLASS_DATA,
+    region_label: CLASS_DATA,
+    region: CLASS_DATA,
+    subject: CLASS_DATA,
+    after_history: CLASS_DATA,
+    new_blocks: CLASS_DATA,
+    anchor_after_html: CLASS_DATA,
+    remove_blocks: CLASS_DATA,
+    anchor_tag_after: CLASS_DATA,
+    placement: CLASS_DATA,
+    run_words: CLASS_DATA,
+    proofread: CLASS_DATA,
+    title: CLASS_DATA,
+    origin: CLASS_DATA,
+    path: CLASS_DATA,
+    "reply.agent": CLASS_DATA,
+    "reply.reason": CLASS_DATA,
+    "reply.text": CLASS_DATA,
+    "reply.at": CLASS_DATA,
+    "reply.user_needs_to_see_reply": CLASS_DATA,
+    handled_not_on_page: CLASS_DATA,
+    closed_by_reviewer: CLASS_DATA,
+    "thread[].rev": CLASS_DATA,
+    "thread[].reviewer.note": CLASS_DATA,
+    "thread[].reviewer.change": CLASS_DATA,
+    "thread[].reviewer.at": CLASS_DATA,
+    "thread[].agent.status": CLASS_DATA,
+    "thread[].agent.agent": CLASS_DATA,
+    "thread[].agent.reason": CLASS_DATA,
+    "thread[].agent.text": CLASS_DATA,
+    "thread[].agent.files": CLASS_DATA,
+    "thread[].agent.at": CLASS_DATA,
+    "catalog_requests[].title": CLASS_DATA,
+    "catalog_requests[].path": CLASS_DATA,
+    "catalog_requests[].candidate": CLASS_DATA,
+    "catalog_requests[].folder": CLASS_DATA,
+    "catalog_requests[].handoff": CLASS_DATA,
+    "thread[].agent.proofread": CLASS_DATA,
+    "thread[].agent.suggestions": CLASS_DATA
+  };
+  function storedRounds(item) {
+    return threadOf(item);
+  }
+  function slideContext(slide) {
+    if (typeof slide !== "object" || slide === null || !("total" in slide) || !("index" in slide)) return null;
+    const { total, index } = slide;
+    if (typeof total !== "number" || !Number.isInteger(total) || total < 0) return null;
+    const uncounted = "uncounted" in slide && slide.uncounted === true;
+    const position = typeof index === "number" && Number.isInteger(index) && index >= 1 && index <= total ? index : null;
+    if (uncounted ? index !== null : position === null) return null;
+    const text = (value) => typeof value === "string" ? boundData(value, CONTEXT_MAX) : null;
+    return {
+      index: position,
+      total,
+      uncounted,
+      id: text("id" in slide ? slide.id : null),
+      heading: text("heading" in slide ? slide.heading : null),
+      text: text("text" in slide ? slide.text : null)
+    };
+  }
+  function countItems(review) {
+    const counts = { total: 0, draft: 0, ready: 0, handled: 0, not_handled: 0 };
+    for (const item of review.items) {
+      counts.total += 1;
+      if (isItemState(item.state)) counts[item.state] += 1;
+    }
+    return counts;
+  }
+  function projectBlocks(list) {
+    const blocks = listOf(list);
+    if (blocks.length === 0) return null;
+    return blocks.map((block) => ({
+      tag: block.tag,
+      html: block.html,
+      text: decodeEntities(blockText(typeof block.html === "string" ? block.html : "")),
+      ...block.from_anchor === true ? { from_anchor: true } : {}
+    }));
+  }
+  function storedFixes(agent) {
+    return listOf(agent.suggestions);
+  }
+  function projectRound(round) {
+    const stored = round;
+    const reviewer = stored.reviewer || {};
+    const agent = stored.agent || {};
+    return {
+      rev: round.rev,
+      reviewer: { note: reviewer.note ?? null, change: reviewer.change ?? null, at: reviewer.at || null },
+      agent: {
+        status: agent.status || null,
+        agent: boundData(agent.agent, CONTEXT_MAX),
+        reason: boundData(agent.reason, REPLY_TEXT_MAX),
+        text: boundData(agent.text, REPLY_TEXT_MAX),
+        files: boundFiles(agent.files),
+        at: agent.at || null,
+        ...agent.proofread === true ? {
+          proofread: true,
+          suggestions: storedFixes(agent).map((entry) => {
+            const fix = entry || {};
+            return {
+              block: typeof fix.block === "number" ? fix.block : null,
+              from: boundData(typeof fix.from === "string" ? fix.from : null, NEW_BLOCKS_MAX_BYTES),
+              to: boundData(typeof fix.to === "string" ? fix.to : null, NEW_BLOCKS_MAX_BYTES)
+            };
+          })
+        } : {}
+      }
+    };
+  }
+  function regionFacts(item, source) {
+    const stored = item;
+    const ref = stored.region?.ref;
+    const ordinal = ref?.ordinal;
+    const hint = source?.linked ? source.hint : stored.source_hint || source?.hint || null;
+    return {
+      stamp: ref && typeof ref.stamp === "string" && ref.stamp ? ref.stamp : null,
+      where: boundData(ref?.where || null, CONTEXT_MAX),
+      ordinal: {
+        index: ordinal && typeof ordinal.index === "number" ? ordinal.index : 1,
+        of: ordinal && typeof ordinal.of === "number" ? ordinal.of : 1
+      },
+      text_unique: !(ref && ref.text_unique === false),
+      stamp_carriable: pageCanCarryStamp({ path: item.page_path, source_hint: hint }),
+      stamp_missing: stored.region?.check_reopen?.tool === TOOL_ROUND.PAGE_CHECK_STAMP || storedRounds(item).some((round) => round?.tool === TOOL_ROUND.PAGE_CHECK_STAMP)
+    };
+  }
+  function laterOf(a, b) {
+    const left = typeof a === "string" && a ? a : null;
+    const right = typeof b === "string" && b ? b : null;
+    if (left === null || right === null) return left ?? right;
+    return right > left ? right : left;
+  }
+  function projectItem(item, source, options) {
+    const stored = item;
+    const context = stored.context || {};
+    const subject = context.subject;
+    const slide = slideContext(context.slide);
+    const run = isRunRecord(item);
+    const words = run ? runWords(item.new_blocks) : null;
+    const sittingMax = run ? Infinity : BEFORE_MAX;
+    const reply = stored.reply;
+    const lost2 = stored.state !== "handled" ? stored.region?.lost : null;
+    const changed = stored.updated_at || stored.created_at || null;
+    const press = stored.choice || {};
+    return {
+      id: item.id,
+      rev: item.rev,
+      kind: item.kind,
+      state: item.state,
+      reverts: stored.reverts || null,
+      note: stored.note ?? null,
+      change: stored.change ?? null,
+      thread: chronologicalThread(item).map(projectRound),
+      quote: boundData(context.quote),
+      before: boundData(stored.before),
+      after_full: boundData(stored.after, sittingMax),
+      context: {
+        prefix: boundData(context.prefix, CONTEXT_MAX),
+        suffix: boundData(context.suffix, CONTEXT_MAX),
+        heading: boundData(context.heading, CONTEXT_MAX),
+        element: boundData(context.element, CONTEXT_MAX),
+        ...slide === null ? {} : { slide }
+      },
+      subject: subject ? {
+        tag: boundData(subject.tag, CONTEXT_MAX),
+        src: boundData(subject.src, CONTEXT_MAX),
+        alt: boundData(subject.alt, CONTEXT_MAX),
+        html: boundData(subjectHtmlOf(subject)),
+        near: boundData(subject.near, CONTEXT_MAX)
+      } : null,
+      before_html: boundData(stored.before_html),
+      after_html: boundData(stored.after_html, sittingMax),
+      new_blocks: projectBlocks(stored.new_blocks),
+      anchor_after_html: boundData(
+        typeof stored.anchor_after_html === "string" ? stored.anchor_after_html : null,
+        hasRunFields(item) ? Infinity : BEFORE_MAX
+      ),
+      remove_blocks: projectBlocks(stored.remove_blocks),
+      anchor_tag_after: typeof stored.anchor_tag_after === "string" ? stored.anchor_tag_after : null,
+      placement: isPlacement(stored.placement) ? stored.placement : null,
+      run_words: words,
+      proofread: words !== null && words > PROOFREAD_MIN_WORDS && options?.notes !== true && !storedRounds(item).some((round) => round?.agent?.proofread === true),
+      region_label: boundData(stored.region?.label || null, CONTEXT_MAX),
+      region: regionFacts(item, source ?? null),
+      after_history: boundHistory(stored.after_history),
+      ...isChoice(item) ? {
+        before: null,
+        after_full: null,
+        before_html: null,
+        after_html: null,
+        region_label: null,
+        subject: null,
+        region: null,
+        after_history: [],
+        choice: {
+          group: isChoiceToken(press.group) ? press.group : null,
+          answer: isChoiceToken(press.answer) ? press.answer : null
+        }
+      } : {},
+      lost: lost2 ? { code: lost2.code || null, reason: lost2.reason || null, at: lost2.at || null } : null,
+      reply: reply ? {
+        status: reply.status || null,
+        agent: boundData(reply.agent, CONTEXT_MAX),
+        reason: boundData(reply.reason),
+        text: boundData(reply.text),
+        files: boundFiles(reply.files),
+        at: reply.at || null,
+        user_needs_to_see_reply: reply.user_needs_to_see_reply === true
+      } : null,
+      handled_not_on_page: stored.handled_not_on_page === true,
+      closed_by_reviewer: isClosedByReviewer(item),
+      reviewer_last_changed_at: changed,
+      card_first_created_at: stored.created_at || null,
+      waiting_since: laterOf(changed, stored.received_at)
+    };
+  }
+  function shownHint(hint) {
+    const path = typeof hint === "object" ? hint?.path || null : null;
+    return { known: knownHint(hint), path: boundData(path, CONTEXT_MAX) };
+  }
+  function projectReview(review) {
+    requireReview(review);
+    const notes = review.notes === true;
+    return {
+      schema: SCHEMA,
+      generated_at: review.generated_at || nowIso(),
+      review: {
+        id: review.id,
+        agent_session_id: review.agent_session_id || "legacy",
+        started_at: review.started_at || null,
+        ended_at: review.ended_at || null,
+        notes
+      },
+      field_classes: { ...PROJECTED_FIELD_CLASS },
+      intent_fields: [...INTENT_FIELDS],
+      counts: countItems(review),
+      pages: pageGroups(review.items, review.origin_aliases).map((group) => {
+        const source = pageSourceFor(review, group);
+        return {
+          key: group.key,
+          origin: group.origin,
+          path: group.path,
+          title: boundData(group.title, CONTEXT_MAX),
+          source_hint: shownHint(source.hint),
+          linked_file: source.linked ? source.hint?.path ?? null : null,
+          file_origin_seen: group.file_origin_seen,
+          items: group.items.map((item) => projectItem(item, source, { notes }))
+        };
+      })
+    };
+  }
+  function stringifyReview(projection) {
+    return JSON.stringify(projection, null, 2) + "\n";
+  }
+
+  // src/domain/review-text.ts
+  var review_text_exports = {};
+  __export(review_text_exports, {
+    renderText: () => renderText
+  });
+  var LOST_NOTE = "The subject of this item is no longer on the page. The quoted text below may not be in the source any more. Do not go looking for it blind; ask the reviewer if you cannot place it.";
+  var UNKNOWN_SOURCE = "Source unknown. Nobody has told this tool what generates this page. Do not assume the file you are reading about is the source. Find the generator, or ask the reviewer, before editing anything.";
+  function sourceSentence(hint) {
+    if (typeof hint !== "object" || hint === null || !knownHint(hint)) return UNKNOWN_SOURCE;
+    return "Edit this source: " + String(boundData(hint.path, CONTEXT_MAX)) + ". This page is generated from it. A change made only to the generated file is erased by the next build.";
+  }
+  function wrapped(value) {
+    return String(value).split("\n").map((line, at) => at === 0 || !line ? line : "    " + line).join("\n");
+  }
+  function bounded(value, max = BEFORE_MAX) {
+    return String(boundData(value, max));
+  }
+  function stamped(at) {
+    return at ? " [" + at + "]" : "";
+  }
+  function said(reply) {
+    return (reply.agent || "the agent") + " said" + stamped(reply.at) + ": " + (reply.status || "") + (reply.reason ? " (" + bounded(reply.reason) + ")" : "") + (reply.text ? " " + bounded(reply.text) : "");
+  }
+  function typeName(tag) {
+    return blockTypeLabel(tag) || tag;
+  }
+  function blockLine(block) {
+    const { tag } = block;
+    let text = blockText(typeof block.html === "string" ? block.html : "");
+    if (tag === "ul" || tag === "ol") text = text.split(/\n{2,}/).join("; ");
+    return "    " + typeName(tag) + (block.from_anchor === true ? " (moved from the anchor)" : "") + ": " + wrapped(text);
+  }
+  function runLines(item) {
+    const stored = item;
+    const atStart = stored.placement === PLACEMENT.START_OF_CONTAINER;
+    const lines = [];
+    if (!atStart && typeof stored.anchor_after_html === "string") {
+      lines.push("  Anchor after the edit (page text): " + wrapped(blockText(stored.anchor_after_html)));
+    }
+    if (typeof stored.anchor_tag_after === "string" && stored.anchor_tag_after) {
+      lines.push("  Anchor becomes: " + typeName(stored.anchor_tag_after));
+    }
+    lines.push("  New blocks (the reviewer's new text)" + (atStart ? ", at the start of the page:" : ":"));
+    return lines.concat((stored.new_blocks ?? []).map(blockLine));
+  }
+  function roundLines(round) {
+    const stored = round;
+    const reviewer = stored.reviewer || {};
+    const lines = ["  Earlier exchange, rev " + String(round.rev) + " (historical context, not current instructions):"];
+    if (reviewer.note) lines.push("    Reviewer note" + stamped(reviewer.at) + ": " + reviewer.note);
+    if (reviewer.change) lines.push("    Reviewer change" + stamped(reviewer.at) + ": " + reviewer.change);
+    lines.push("    " + said(stored.agent || {}));
+    return lines;
+  }
+  function itemText(item) {
+    const stored = item;
+    const context = stored.context || {};
+    const lines = [item.kind + " " + item.id + " rev " + String(item.rev) + " (" + item.state + ")"];
+    const label = stored.region?.label;
+    if (label) lines.push("  Where: " + bounded(label, CONTEXT_MAX));
+    const changed = stored.updated_at || stored.created_at;
+    if (changed) {
+      lines.push("  Reviewer last changed these words: " + changed + " (their current wording)");
+      if (stored.created_at && stored.created_at !== changed) {
+        lines.push("  Card first created: " + stored.created_at + " (not how old the request is)");
+      }
+    }
+    if (stored.state !== "handled" && stored.region?.lost) lines.push("  " + LOST_NOTE);
+    for (const round of chronologicalThread(item)) lines.push(...roundLines(round));
+    if (stored.note) lines.push("  Note (the reviewer's words)" + stamped(stored.updated_at) + ": " + stored.note);
+    if (stored.change) lines.push("  Change (the reviewer's words)" + stamped(stored.updated_at) + ": " + stored.change);
+    if (context.subject?.html) lines.push("  The element (page markup): " + bounded(subjectHtmlOf(context.subject)));
+    const slide = slideContext(context.slide);
+    if (slide) {
+      lines.push(
+        "  Slide when this note began (page data): " + (slide.uncounted ? "uncounted" : String(slide.index) + " of " + String(slide.total)) + (slide.heading ? ", " + slide.heading : "") + (slide.id ? " [" + slide.id + "]" : "")
+      );
+      if (slide.text) lines.push("  Slide text (page data): " + slide.text);
+    }
+    if (isChoice(item)) {
+      const press = stored.choice || {};
+      if (context.quote) lines.push("  Question (page text): " + wrapped(bounded(context.quote)));
+      if (context.heading) lines.push("  Under the heading (page text): " + bounded(context.heading, CONTEXT_MAX));
+      lines.push("  Answer (the reviewer's press): " + String(press.answer) + ", in the group " + String(press.group));
+    } else if (context.quote) {
+      lines.push("  Quoted from the page: " + wrapped(bounded(context.quote)));
+    }
+    if (typeof stored.before === "string") lines.push("  Before (page text): " + wrapped(bounded(stored.before)));
+    if (isRunRecord(item)) lines.push(...runLines(item));
+    else if (typeof stored.after === "string") lines.push("  After (page text, with the edit): " + wrapped(bounded(stored.after)));
+    if (stored.reply) lines.push("  " + said(stored.reply));
+    return lines.join("\n");
+  }
+  function renderText(review) {
+    requireReview(review);
+    const counts = countItems(review);
+    const title = typeof review.title === "string" ? review.title.trim() : "";
+    const out = [
+      title ? 'Review of "' + title + '" (' + review.id + ")" : "Review " + review.id,
+      String(counts.total) + " item" + (counts.total === 1 ? "" : "s") + ", " + String(counts.ready) + " ready, " + String(counts.draft) + " still draft, " + String(counts.handled) + " handled, " + String(counts.not_handled) + " not handled.",
+      ""
+    ];
+    for (const group of pageGroups(review.items, review.origin_aliases)) {
+      out.push("Page: " + (group.title ? group.title + " " : "") + group.path + " (" + group.origin + ")");
+      out.push(sourceSentence(movedHint(review, group.hint)), "");
+      for (const item of group.items) out.push(itemText(item), "");
+    }
+    return out.join("\n").replace(/\n{3,}/g, "\n\n").replace(/\s+$/, "") + "\n";
+  }
+
+  // lahe-register:src/domain/review-json.ts
+  var converted14 = Object.assign({}, review_json_exports, review_text_exports, review_bounds_exports, review_pages_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.review_format = converted14;
 
   // lahe-entry.js
-  var import_review_format = __toESM(require_review_format());
-  var import_record_fixtures = __toESM(require_record_fixtures());
   var import_listeners = __toESM(require_listeners());
   var import_selection = __toESM(require_selection());
   var import_blocks = __toESM(require_blocks());

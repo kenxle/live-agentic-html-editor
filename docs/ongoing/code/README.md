@@ -33,7 +33,8 @@ Each folder is its own TypeScript project, and a project can import only the pro
 | `src/cli` | es2024 | node | contract, domain, server |
 | `src/browser/review-layer` | es2024, dom | none | contract, domain |
 | `src/browser/library-page` | es2024, dom | none | contract, domain |
-| `test/unit` | es2024 | node | every `src` project |
+| `test/support` | es2024 | none | contract, domain, review-layer |
+| `test/unit` | es2024 | node | every `src` project, support |
 | `scripts` | es2024 | node | nothing (its `.mts` files and `eslint-rules/`) |
 
 Every project's `tsconfig.json` extends `tsconfig.base.json` and sets only `lib`, `types` and `outDir`. The root `tsconfig.json` lists every project. `test/unit/strictness_gate.test.js` holds this table too, with every flag of the base, and fails when what tsc resolves for any project differs from it, so a flag turned off for one folder, a `lib` or `types` added, or a reference added fails the gate. A deliberate change edits that test's table in the same commit.
@@ -125,7 +126,7 @@ The header routes an agent to the file; it never summarizes what the file does. 
 
 ### Tests in TypeScript
 
-A `.ts` unit test lives under `test/unit/`, in a folder that mirrors its source (`test/unit/server/sites/script-line.test.ts`), and follows every rule above. `npm run test:unit` runs `test/unit/*.test.js` and `test/unit/**/*.test.ts`. A test cannot import a `.js` file either, so build what it needs (a tag, a record) as literal text in the test. `node:test`'s own calls (`test`, `describe`, `before` and the rest) return promises the runner handles, so `no-floating-promises` allows them in test files; any other floating promise is still refused.
+A `.ts` unit test lives under `test/unit/`, in a folder that mirrors its source (`test/unit/server/sites/script-line.test.ts`), and follows every rule above. `npm run test:unit` runs `test/unit/*.test.js` and `test/unit/**/*.test.ts`. A test cannot import a `.js` file either. For a realistic record import `test/support/data/record-fixtures.ts`; build anything else it needs (a tag) as literal text in the test. `node:test`'s own calls (`test`, `describe`, `before` and the rest) return promises the runner handles, so `no-floating-promises` allows them in test files; any other floating promise is still refused.
 
 ### Proving a rule
 

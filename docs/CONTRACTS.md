@@ -61,8 +61,8 @@ Four rules that come with it:
 4. **A module with no dependencies may use the short form** (`(function (root) { ... })`), which
    `gestures.js` and `markers.js` do. Everything else uses the factory form.
 
-`src/shared/contracts.js` is a Node-side barrel re-export for the helper and the CLI. Nothing is
-defined in it, and the browser never loads it.
+`src/shared/contracts.js` is a Node-side barrel re-export that nothing imports. It is waiting to be
+removed.
 
 ---
 
@@ -131,7 +131,7 @@ tell two same-named documents in two folders apart).
 `record.samePage(item, page)` is that filter. The browser layer reads every record through it: replay
 and anchoring, the rail's Active, Done and Edits lists, the count pill, and the highlights. Foreign
 records are FILTERED, never deleted, acknowledged or re-posted: they are another page's outstanding
-work. `review.json`'s own page grouping (`review_format.pageGroups`) reads every item through the
+work. `review.json`'s own page grouping (`pageGroups` in `src/domain/review-pages.ts`) reads every item through the
 same filter, for the same reason: without it, one document visited both as `file://` and over http
 split into two page groups there even though the browser layer never showed the reviewer a split
 (Ken, live, 2026-08-18: `lahe status` showed two three-item pages for one document, and each view
@@ -197,41 +197,55 @@ channel on the back of the reviewer's edit.
 
 ## The lifecycle
 
-`src/shared/lifecycle.js`. Four states, and two things that are not states:
+`src/domain/lifecycle.ts`. Four states, and two things that are not states:
 
 - **`question` is a reply status.** An agent asking a question leaves the item in `ready`, because
   the work is still outstanding and the card is where the question is answered.
 - **`reopened` is a transition**, `handled` back to `ready`. An item that has been reopened is simply
   ready again.
 
-Every transition names the actor allowed to make it:
+Every move names who may make it. `canTransition(from, to, actor)` is true for exactly these:
 
-| From | To | Actor |
+| From | Reviewer may move to | Agent may move to |
 | --- | --- | --- |
-| (none) | `draft` | reviewer |
-| `draft` | `draft` | reviewer (typing; `rev` does not move for a draft) |
-| `draft` | `ready` | reviewer (sending a comment, or an edit committing) |
-| `ready` | `ready` | reviewer (rewording; bumps `rev`) |
-| `ready` | `handled` | **agent**, and only naming the current `rev` |
-| `ready` | `not_handled` | **agent**, with a reason |
-| `not_handled` | `ready` | reviewer |
-| `handled` | `ready` | reviewer (reopen, R38) |
+| `draft` | `draft` (typing; `rev` does not move), `ready` (sending, or an edit committing), `not_handled` (a withdrawn edit typed back) | none |
+| `ready` | `ready` (rewording; bumps `rev`), `draft` (first changing keystroke of a rewording), `handled` (Mark as done) | `handled`, only naming the current `rev`; `not_handled`, with a reason |
+| `not_handled` | `draft`, `ready`, `handled` (Mark as done) | none |
+| `handled` | `ready` (reopen, R38) | none |
 
-Anything not in that table throws. `lifecycle.canDelete(state, actor)` is separate: deletion is
-reachable from `draft` and `ready` only, by the reviewer only. A handled item is the record that a
-fix landed, so the only way out of it is reopening it.
+The helper has no move. Every other pair is false, and `assertTransition(from, to, actor)` throws
+`illegal lifecycle transition: <from> -> <to> by <actor>. Legal transitions are listed in
+src/domain/lifecycle.ts`.
 
-**The revision rule.** `lifecycle.replyApplies(item, rev)` is true only when the reply names the
-item's current revision. `lifecycle.applyReply(item, reply)` is the whole decision in one function,
-returning `{accepted, state, refusal}`, so the helper and the library cannot disagree about it. A
-reply naming rev 2 cannot retire rev 3: the reviewer reworded after the agent read it, and their
-rewording stays outstanding (R9, R21).
+`canDelete(state, actor)` is true only for the reviewer, from every state except `handled`. A handled
+item is the record that a fix landed. `canClose(item)` is true when the reviewer may move the item to
+`handled`. `closeItem(item, at)` returns a new item: `handled`, `closed_by: "reviewer"`, `closed_at`,
+`handled_not_on_page: false`, the same `rev`, the reply kept.
+
+`undoTakesBack(item)` says whether Undo must take the change back out of the source: true for
+`handled`, false for `not_handled`, and true for a `draft` or `ready` item that carries a reply or a
+thread round.
+
+**The revision rule.** `replyApplies(item, rev)` is true only when `rev` is a number equal to the
+item's. `applyReply(item, reply)` is the whole decision in one function, so the helper and the library
+cannot disagree about it. It returns `{accepted, state, refusal}`, and `not_on_page: true` for a
+`handled` claim the built page does not show. It checks in this order, and the first that applies
+decides:
+
+1. An unknown status is refused.
+2. An item the reviewer marked done takes no reply.
+3. A reply naming another revision is refused: the reviewer reworded after the agent read it, and the
+   rewording stays outstanding (R9, R21).
+4. A draft takes no reply, not even a question.
+5. A `question` is accepted and the state does not change.
+6. `handled` with `page_shows_change: false` is accepted, the state does not change, `not_on_page`.
+7. Otherwise the agent's move from the table, or a refusal.
 
 ---
 
 ## The merge rule
 
-`src/shared/merge.js`. D5, as code rather than as prose:
+`src/browser/review-layer/storage/merge.ts`. D5, as code rather than as prose:
 
 > **The browser wins on content** for anything the helper has not acknowledged.
 > **The store wins on lifecycle, per revision.**
@@ -240,13 +254,20 @@ The per-revision half is the whole point. A `handled` that names rev 1 retires r
 reworded to rev 2 while the helper was down still has rev 2 outstanding after the merge, because the
 reply named a revision that no longer exists.
 
-`merge.mergeItem(browserItem, storeItem)` returns `{item, reason}`, and the reason is one of
+`mergeItem(browserItem, storeItem, acknowledged)` returns `{item, reason}`, and the reason is one of
 `only_browser`, `only_store`, `browser_newer_rev`, `store_newer_rev`, `same_rev_acknowledged`,
 `same_rev_unacknowledged`, so a failing test says which half of the rule broke.
-`merge.mergeLists` keeps the browser's order, so the rail never reshuffles under a focused card.
 
-The library marks an item `acknowledged: true` when the helper has confirmed the event carrying that
-revision. 1B sets it; the merge rule reads it.
+- An item only one side has comes back as it is.
+- The higher revision wins whole.
+- At the same revision the result is the store's item. The reviewer's close, which only the browser
+  may know about yet, is carried onto it. When the browser copy is not acknowledged, its content
+  fields (`CONTENT_FIELDS`) replace the store's, and an optional field it lacks is removed.
+
+`mergeLists(browserItems, storeItems, isAcknowledged)` keeps the browser's order, then what only the
+store has, so the rail never reshuffles under a focused card. `isAcknowledged(browserItem)` says
+whether the helper has confirmed that item's current revision; the store answers it from its side
+table.
 
 ---
 
@@ -365,12 +386,12 @@ Each is real in signature and in state; the DOM work belongs to the owner.
 | Module | Owner | What is real now |
 | --- | --- | --- |
 | `layer/replay.js` | 2C | The reason enum, `PASS_ORDER`, the **counters**, and the four-branch `compare(item, domText)`. `applyRecord` writes nothing |
-| `layer/anchor.js` | 1C | `mint` and `resolve` signatures; `resolve` defers to `shared/uniqueness.js`, which is where the decision already lives |
+| `layer/anchor.js` | 1C | `mint` and `resolve` signatures; `resolve` defers to `browser/review-layer/anchoring/uniqueness.ts`, which is where the decision already lives |
 | `layer/overlay.js` | 1B | The rail chrome: tabs, the status line states, the dismissible chips, and the card API (`upsertCard`, `setCardState`, `setCardBadge`, `setAgentMessage`, `setCardNotice`) |
 | `layer/protect.js` | 2B | `mark`, `veto`, `snapshot`, `restore`, `release`, and the **counters** including `restores`, which layer three's assertion reads |
 | `layer/store.js` | 1B | **Real**: synchronous writes keyed by review id, drafts, revisions, deletion, and the merge. `acquireWindowLock` is 1B's |
 | `layer/comments.js` | 1D | **Real**: a minimal focused comment box that writes a draft on every keystroke and marks ready on Cmd-Enter |
-| `shared/record_fixtures.js` | 0A-kernel | Realistic records for 2B and 2C, including the **twice-reworded** edit branch three needs |
+| `test/support/data/record-fixtures.ts` | 0A-kernel | Realistic records for 2B and 2C, including the **twice-reworded** edit branch three needs |
 
 **The counters are real from Phase 0** on purpose. Ranked test 1 asserts the replay pass counter
 incremented at least five times and ranked test 8 asserts idempotence as the absence of a second
@@ -388,7 +409,7 @@ is the single reason 0A-kernel exists as a task, and they are on the Phase 4B cl
 Everything below is read or written by something **outside this repo**: an agent, a browser, or a
 person typing a script tag. That is why it is pinned here rather than left to whoever writes the
 code first. `src/shared/protocol.js` is this section as code, and
-`src/shared/review_format.js` is the `review.json` half.
+`src/domain/review-json.ts` is the `review.json` half.
 
 ### The `events.jsonl` line
 
@@ -525,7 +546,8 @@ review folder four times per second. A file shorter than its recorded offset was
 or rewritten rather than appended to, so the offset **resets to zero and the file is re-folded**,
 which is safe because folding is idempotent (`protocol.nextReadOffset`). A final line with no
 trailing newline is **held until it completes**, so a torn write is never half-parsed
-(`protocol.splitCompleteLines`).
+(`protocol.splitCompleteLines`). A handled line whose page is still being drawn is held too, with the
+lines after it in that file, and folds as soon as the render is ready.
 
 **The agent segment of `replies-<agent>.jsonl` is a path component** and is constrained to the same
 safe character set as review ids (`protocol.SAFE_ID`). Files whose agent segment fails the filter are
@@ -534,7 +556,7 @@ because the line is what the reviewer sees on the card.
 
 ### `review.json`
 
-Pretty-printed JSON, written **atomically: beside, then renamed** (`review_format.TEMP_SUFFIX`).
+Pretty-printed JSON, written **atomically: beside, then renamed** (`TEMP_SUFFIX` in `src/domain/review-json.ts`).
 One file per review, in `reviews/<review-id>/` beside `events.jsonl` and the reply files.
 
 Top level: `schema`, `generated_at`, `review`, `field_classes`, `intent_fields`,
@@ -962,6 +984,11 @@ not healed at all (its line goes into the response, so writing one would put a r
 into the reviewer's working tree for nothing), and the post-write mtime becomes the new baseline so the
 helper never re-examines its own write. That single mtime bump is what the page reloads on, so the rail
 comes back with no command run by anyone.
+
+`target_mtime` is null while a changed Markdown page's new render is not ready, so the page reloads
+once, onto the finished render. The poll waits up to half a second for it first. A page loaded in that
+time is the last good render and carries `<meta name="lahe-drawn-from">` with the time of the version
+it shows; the layer starts its reload check from that value instead of from its first poll.
 
 `window.claim` body is `{review, window_id, session_secret?, takeover?, quiet?}` (D5's one-session-per-review).
 A grant returns `{granted:true, since, heartbeat_seconds, quiet_heartbeat_seconds, took_over, session_secret}`; the
@@ -1415,7 +1442,7 @@ The one read path, and the one keep-up loop. Before it, every agent hand-rolled 
   one unlabeled line. `--json` prints the item lines, then the summary (on a drain, only when needed), and nothing ahead of them: no
   pointer to instructions and no `field_classes` table, because the drain repeats on every wake and
   repeats no rule text. The fence is structure instead: `status.drainLine` moves every page-derived field
-  (`review_format.DATA_FIELDS`: `quote`, `before`, `after_full`, `context`, `before_html`, `after_html`,
+  (`DATA_FIELDS` in `src/domain/review-json.ts`: `quote`, `before`, `after_full`, `context`, `before_html`, `after_html`,
   `region_label`, `region`, `subject`, `after_history`, `new_blocks`, `anchor_after_html`,
   `remove_blocks`) into the item's `page` object, beside the
   page's own `path`. The reviewer's `note` and `change` stay at the top level, and so does `choice` on a choice item: `{"kind":"choice","choice":{"group":"lesson-css-counter","answer":"promote"},"page":{"path":"/doc.md","quote":"Promote this lesson?","context":{"heading":"..."}}}` and nothing else under `page`. The
