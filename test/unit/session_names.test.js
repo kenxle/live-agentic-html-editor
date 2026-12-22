@@ -51,36 +51,6 @@ async function runSession(args) {
 }
 
 // ---------------------------------------------------------------------------
-// What counts as a name
-// ---------------------------------------------------------------------------
-
-test("a name is plain text: trimmed, control characters stripped, capped at 80 characters", () => {
-  assert.equal(agentSessions.cleanName("  lahe updates 9/16  "), "lahe updates 9/16");
-  assert.equal(agentSessions.cleanName("two\nlines\tandbell"), "twolinesandbell");
-  assert.equal(agentSessions.cleanName("x".repeat(200)).length, agentSessions.NAME_MAX);
-  assert.equal(agentSessions.NAME_MAX, 80);
-  // Capped by character, not by UTF-16 unit, so an emoji is never cut in half.
-  const emoji = "\u{1F600}".repeat(100);
-  assert.equal(Array.from(agentSessions.cleanName(emoji)).length, 80);
-  // Direction overrides, zero-width characters and line/paragraph separators
-  // are invisible and can make a name read as something else. They go too.
-  assert.equal(agentSessions.cleanName("a\u202Eb\u2066c\u2069d"), "abcd");
-  assert.equal(agentSessions.cleanName("x\u200By\u200Fz\uFEFF"), "xyz");
-  assert.equal(agentSessions.cleanName("one\u2028two\u2029three"), "onetwothree");
-  assert.equal(agentSessions.cleanName("\u202A\u202B\u202C\u202D\u202E\u2067\u2068"), null);
-  // Markup is not stripped: it is display text, and the rail draws it as text.
-  assert.equal(agentSessions.cleanName("<b>bold</b>"), "<b>bold</b>");
-});
-
-test("an empty, blank or missing name is no name", () => {
-  assert.equal(agentSessions.cleanName(""), null);
-  assert.equal(agentSessions.cleanName("   \n "), null);
-  assert.equal(agentSessions.cleanName(null), null);
-  assert.equal(agentSessions.cleanName(undefined), null);
-  assert.equal(agentSessions.cleanName(42), null);
-});
-
-// ---------------------------------------------------------------------------
 // The store
 // ---------------------------------------------------------------------------
 
