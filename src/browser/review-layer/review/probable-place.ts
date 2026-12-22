@@ -18,6 +18,7 @@ import { refusesWholeElement } from "../protection/whole-paint.ts";
 import type { PageChanges } from "./page-changes.ts";
 import { counters } from "./replay-context.ts";
 import type { Replaying } from "./replay-context.ts";
+import { runAnchorView } from "./run-view.ts";
 import { blockHolding } from "./swappable-block.ts";
 
 export interface ProbablePlace {
@@ -144,13 +145,17 @@ export function isGuessedRunAnchor(id: string, element: Element): boolean {
   return runAnchors.get(id)?.found === element;
 }
 
+function mayAskAbout(block: Element, item: Item): boolean {
+  if (!block.isConnected || isToolNode(block) || isContainerAnchor(block) || normalizeText(block.textContent) === "") return false;
+  return !refusesWholeElement(block, runAnchorView(item).after);
+}
+
 export function guessedRunAnchor(item: Item, on: Replaying, changes: PageChanges | null): Element | null {
   const known = runAnchors.get(item.id);
   if (stillHolds(known, item, changes) && known.found?.isConnected !== false) return known.found;
   const picked = item.region.ref ? askGuess(item, on).element : null;
   const block = picked && (blockHolding(picked) ?? picked);
-  const isUsable = block?.isConnected === true && !isToolNode(block) && !isContainerAnchor(block) && normalizeText(block.textContent) !== "";
-  const found = isUsable ? block : null;
+  const found = block && mayAskAbout(block, item) ? block : null;
   runAnchors.set(item.id, remember(item, changes, found));
   return found;
 }

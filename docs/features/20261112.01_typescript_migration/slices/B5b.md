@@ -4,12 +4,11 @@ read-when: Reviewing or merging slice B5b (replay) of the TypeScript migration.
 
 # B5b: replay
 
-## Needs the orchestrator before the pull request
+## Changed in review
 
-- **Rebuild and commit `dist/lahe-layer.js` and the test list.** The branch carries no `dist/` change, so `check:layer` fails until then.
-- **Read these line by line** (spec section 11): `apply-record.ts` (R32, R38, R45), `conflict-answer.ts` (R69), `place-run.ts` (R60). Add `apply-run.ts` (a guessed anchor) and `settling.ts` (a page that remounts all the time): both hold a choice of mine, listed under Departures.
-- **Run Firefox and WebKit** on the specs of section 8. Only Chromium was run. One small change is in caret code (`caret-offset.ts`), which differs between browsers.
-- **Measure a pass in a browser** (section 13, question 1). Here, the large review's 42 open records take about 50 ms on an unchanged page, 300 comments about 30 ms, and 50 edits with 250 comments about 90 ms. So it is at the limit or over it.
+- **Read line by line against the old file:** `apply-record.ts`, `apply-run.ts`, `place-run.ts`, `conflict-answer.ts`, `run-conflict.ts`, `record-place.ts`, `page-write.ts`, `settling.ts`, `replay.ts`, and the compare and split modules. The choices listed under Departures stand.
+- **A whole section is never the guessed place of a new block's paragraph.** The old file had a check for it, dead since `isPageSized` left the anchor engine, and the spec dropped it as dead. Without it the card asks about the section, and Keep mine writes one paragraph over all of it on the page. The test was seen failing: three paragraphs gone after one press. Now the record is lost, as with no guess.
+- **Still open:** Firefox and WebKit, and a pass measured in a browser. A cloud run does both (`B5b-check.md`).
 
 ## Outcome
 

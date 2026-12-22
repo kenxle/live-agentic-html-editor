@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+425039d72b3a
+ * version 0.4.0+39910ab0213b
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+425039d72b3a";
+  g.LAHE.version = "0.4.0+39910ab0213b";
 })();
 (() => {
   var __create = Object.create;
@@ -19125,7 +19125,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+425039d72b3a";
+        var VERSION = "0.4.0+39910ab0213b";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -32285,13 +32285,16 @@
   function isGuessedRunAnchor(id, element) {
     return runAnchors.get(id)?.found === element;
   }
+  function mayAskAbout(block, item) {
+    if (!block.isConnected || isToolNode(block) || isContainerAnchor(block) || normalizeText(block.textContent) === "") return false;
+    return !refusesWholeElement(block, runAnchorView(item).after);
+  }
   function guessedRunAnchor(item, on2, changes) {
     const known = runAnchors.get(item.id);
     if (stillHolds(known, item, changes) && known.found?.isConnected !== false) return known.found;
     const picked = item.region.ref ? askGuess(item, on2).element : null;
     const block = picked && (blockHolding(picked) ?? picked);
-    const isUsable = block?.isConnected === true && !isToolNode(block) && !isContainerAnchor(block) && normalizeText(block.textContent) !== "";
-    const found = isUsable ? block : null;
+    const found = block && mayAskAbout(block, item) ? block : null;
     runAnchors.set(item.id, remember(item, changes, found));
     return found;
   }

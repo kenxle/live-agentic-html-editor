@@ -71,7 +71,7 @@ The parts, in the order a pass uses them: `pass-schedule.ts`, `mutation-gate.ts`
 
 **Every write goes through `page-write.ts`,** inside the write epoch, and is safe to repeat: a pass that stopped half way is finished by the next one.
 
-**A certain place and a probable one are two types.** The agent must never get an edit on a guess, and a write takes only the first. The anchor of a run that was only guessed stays a guess on later passes too, until the engine finds it or the reviewer answers.
+**A certain place and a probable one are two types.** The agent must never get an edit on a guess, and a write takes only the first. The anchor of a run that was only guessed stays a guess on later passes too, until the engine finds it or the reviewer answers. A whole section is never that guess: Keep mine writes the reviewer's paragraph over the place the card asks about.
 
 **A refused record is not replayed.** The page then shows the file. Lines the agent had good reason to refuse once stayed on the page for days.
 
