@@ -17,33 +17,13 @@ const path = require("node:path");
 
 const { sitesWorld, writeFile, getPage, raw, siteHost } = require("../helpers/sites_world.js");
 const childProcess = require("node:child_process");
+const { countFsCalls } = require("../helpers/fs_calls.js");
 const protocol = require("../../src/shared/protocol.js");
 const reviewFiles = require("../../src/service/review_files.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
 const siteIndex = require("../../src/service/site_index.js");
 
 const PAGE = "<!doctype html><html><head><title>p</title></head><body><p>x</p></body></html>";
-const CALLS = ["readFileSync", "statSync", "lstatSync", "existsSync", "readdirSync", "openSync", "readSync", "readlinkSync"];
-
-/** Count every synchronous file system call while `work` runs. */
-async function calls(work) {
-  let count = 0;
-  const kept = {};
-  CALLS.forEach((name) => {
-    kept[name] = fs[name];
-    fs[name] = function () { count += 1; return kept[name].apply(fs, arguments); };
-  });
-  const native = fs.realpathSync.native;
-  fs.realpathSync.native = function () { count += 1; return native.apply(this, arguments); };
-  try {
-    await work();
-  } finally {
-    CALLS.forEach((name) => { fs[name] = kept[name]; });
-    fs.realpathSync.native = native;
-  }
-  return count;
-}
-
 const answers = (page) => (/data-lahe-review="([^"]*)"/.exec(page.text) || [])[1] || null;
 
 /** A helper over `count` reviews of files that all have one name, each on its own site. */
@@ -78,16 +58,16 @@ async function costs(t, count) {
   const older = new Date(Date.now() - 60000);
   fs.utimesSync(path.join(w.state, "reviews"), older, older);
   await getPage(w, bound.name, "/report.html");
-  const page = await calls(async () => {
+  const page = await countFsCalls(async () => {
     assert.equal(answers(await getPage(w, bound.name, "/report.html")), "r000003");
   });
   const origin = "http://" + siteHost(w, bound.name);
   const headers = { host: "127.0.0.1:" + w.helper.port, origin, "x-lahe-client": "layer", "x-lahe-token": "t3" };
-  const records = await calls(async () => {
+  const records = await countFsCalls(async () => {
     const res = await raw(w.helper.port, { path: protocol.route("records.read").path + "?review=r000003&page_path=%2Freport.html", headers });
     assert.equal(res.status, 200, res.text);
   });
-  return { page, records };
+  return { page: page.calls, records: records.calls };
 }
 
 test("a page load and a records read make as many file system calls with 1,500 reviews as with 100", async (t) => {

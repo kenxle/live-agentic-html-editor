@@ -296,7 +296,17 @@ function createCatalogSites(options) {
     reviews.stampServedByHelper(reviewId, new Date(nowMs).toISOString());
   }
 
+  /**
+   * What planOf, siteFor and addressOf answer from besides the document
+   * itself: the same value while no site changed. The reader keeps a placed
+   * review only as long as this stays the same.
+   */
+  function answersFrom() {
+    return { sites: siteIndex.indexOf(sites), port: opts.port() };
+  }
+
   return {
+    answersFrom: answersFrom,
     planOf: planOf,
     urlPathOf: urlPathOf,
     siteFor: siteFor,

@@ -58,6 +58,7 @@ var staticServers = require("./static_servers.js");
 var catalogSites = require("./catalog_sites.js");
 var projection = require("./projection.js");
 var catalogStore = require("./catalog_store.js");
+var reviewFiles = require("./review_files.js");
 var scriptLine = require("../shared/script_line.js");
 
 var CATALOG = protocol.CATALOG;
@@ -84,6 +85,19 @@ var UNSAFE_PATH_CHARS = /['"`\\\u0000-\u001f\u007f-\u009f]/;
 var WORKTREE = /^(.*)\/\.claude\/worktrees\/[^/]+(?:\/(.*))?$/;
 // The project label for files under ~/.claude (skills, agent settings).
 var CLAUDE_CONFIG_PROJECT = "claude config";
+
+// A list looks at every review on the machine. It stops and lets the helper
+// answer others after this much work: a build is a review read and placed, a
+// check is a kept one whose files did not move.
+var SLICE_UNITS = 200;
+var BUILD_UNITS = 10;
+var ROWS_PER_SLICE = 200;
+// Which repository a folder is in, asked again after this long.
+var PROJECT_KEEP_MS = 60 * 1000;
+
+function nextTurn() {
+  return new Promise(function (resolve) { setImmediate(resolve); });
+}
 
 function toMs(now) {
   if (typeof now === "number") return now;
@@ -462,6 +476,18 @@ function createReader(options) {
    * check is static_servers.list's.
    */
   function serversOf(sessionId) {
+    var found = readServersOf(sessionId);
+    var before = serversHeld[sessionId];
+    // The same object while no record moved, so a kept review can tell.
+    if (before && before.bad === found.bad && before.records.length === found.records.length &&
+        before.records.every(function (meta, i) { return meta === found.records[i]; })) return before;
+    serversHeld[sessionId] = found;
+    return found;
+  }
+
+  var serversHeld = Object.create(null);
+
+  function readServersOf(sessionId) {
     var out = { records: [], bad: false };
     if (sessionId === LEGACY || !protocol.isSafeId(sessionId)) return out;
     var root;
@@ -582,8 +608,17 @@ function createReader(options) {
    * label and for the path line. `root` is the folder the row's path is shown
    * from: the repository, the worktree itself for a worktree, or ~/.claude.
    */
+  var projects = new Map();
+  var folderProjects = new Map();
+  var projectsAt = 0;
+
   function projectRootOf(docPath) {
     if (typeof docPath !== "string" || !docPath) return null;
+    if (!projects.has(docPath)) projects.set(docPath, lookUpProject(docPath));
+    return projects.get(docPath);
+  }
+
+  function lookUpProject(docPath) {
     // ~/.claude holds skills and agent settings. It is often a git
     // repository, whose folder name ".claude" is no project name.
     var claudeHome = path.join(home, ".claude");
@@ -604,13 +639,17 @@ function createReader(options) {
     }
     var stat = statOrNull(current);
     if (stat && !stat.isDirectory()) current = path.dirname(current);
-    for (;;) {
-      var name = repoNameAt(current);
-      if (name) return { name: name, root: current };
-      var parent = path.dirname(current);
-      if (parent === current) return null;
-      current = parent;
-    }
+    return projectAbove(current);
+  }
+
+  /** The nearest repository at or above a folder, each folder looked at once. */
+  function projectAbove(folder) {
+    if (folderProjects.has(folder)) return folderProjects.get(folder);
+    var name = repoNameAt(folder);
+    var parent = path.dirname(folder);
+    var found = name ? { name: name, root: folder } : parent === folder ? null : projectAbove(parent);
+    folderProjects.set(folder, found);
+    return found;
   }
 
   function projectOf(docPath) {
@@ -919,17 +958,16 @@ function createReader(options) {
   function readReview(reviewId) {
     var info = { id: reviewId, unreadable: false };
 
-    var meta = null;
-    try {
-      var gotMeta = cachedJson(stateDir.metaPath(dir, reviewId));
-      if (gotMeta.state === "ok") meta = gotMeta.value;
-      else info.unreadable = true;
-    } catch (err) {
-      info.unreadable = true;
-    }
-
+    // Resolving one path checks the folders above it for a symlink. The other
+    // two are in the same folder, and cached() refuses a symlink there.
     var eventsFile = stateDir.eventsPath(dir, reviewId);
-    var reviewFile = stateDir.reviewJsonPath(dir, reviewId);
+    var metaFile = path.join(path.dirname(eventsFile), stateDir.FILES.meta);
+    var reviewFile = path.join(path.dirname(eventsFile), stateDir.FILES.review);
+    var meta = null;
+    var gotMeta = cachedJson(metaFile);
+    if (gotMeta.state === "ok") meta = gotMeta.value;
+    else info.unreadable = true;
+
     var eventsStat = statOrNull(eventsFile);
     var rj = cached(reviewFile, function (text) {
       var value = JSON.parse(text);
@@ -985,6 +1023,7 @@ function createReader(options) {
         var other = meta.source_paths[si];
         if (typeof other === "string" && other && other !== source && exists(other)) {
           source = other;
+          info.followed = true;
           break;
         }
       }
@@ -1190,7 +1229,7 @@ function createReader(options) {
     var groups = Object.create(null);
     var rows = [];
     placedList.forEach(function (placed) {
-      if (!foldable(placed)) {
+      if (!placed.foldable) {
         rows.push({ parts: [placed] });
         return;
       }
@@ -1273,7 +1312,75 @@ function createReader(options) {
   function placeReview(reviewId, contextOf) {
     var info = readReview(reviewId);
     var ctx = contextOf(info.sessionId);
-    return placeRow(info, ctx.state, ctx.servers);
+    var placed = placeRow(info, ctx.state, ctx.servers);
+    placed.foldable = foldable(placed);
+    return placed;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Placed reviews, kept while nothing they were made from moved
+  // ---------------------------------------------------------------------------
+  //
+  // An open Library page asks for the whole list every 15 seconds, and reading
+  // and placing one review is about 60 file system calls. A review that did not
+  // change costs a stat of each file it was made from: its three state files
+  // and its document. Kept only when those files say everything: not for a
+  // folder review (its landing page is any file in the folder), nor for a
+  // document that is gone or that Lahe cannot serve yet (what would change the
+  // answer is somewhere else).
+
+  var kept = Object.create(null);
+  var stateFiles = Object.create(null);
+
+  function statKey(stat) {
+    return stat ? stat.mtimeMs + ":" + stat.size + ":" + stat.ino : "-";
+  }
+
+  function stateKeyOf(reviewId) {
+    var files = stateFiles[reviewId];
+    if (!files) {
+      var events = stateDir.eventsPath(dir, reviewId);
+      files = stateFiles[reviewId] = [events, path.join(path.dirname(events), stateDir.FILES.review), path.join(path.dirname(events), stateDir.FILES.meta)];
+    }
+    return files.map(function (file) { return statKey(statOrNull(file)); }).join("|");
+  }
+
+  /** The document's files as they are now, or null when they do not say everything. */
+  function documentKeyNow(info) {
+    var files = [info.sourcePath, info.servedPath].filter(Boolean);
+    if (!files.length || info.followed) return null;
+    var key = "";
+    for (var i = 0; i < files.length; i += 1) {
+      var stat = statOrNull(files[i]);
+      if (!stat || !stat.isFile()) return null;
+      var real;
+      // A document moved aside and linked to from its old place is the same
+      // file by its stat, and Lahe serves it from somewhere else.
+      try { real = fs.realpathSync.native(files[i]); } catch (err) { return null; }
+      key += statKey(stat) + ":" + real + "|";
+    }
+    return key;
+  }
+
+  /** placeReview, or the one kept from last time: {placed, built}. */
+  function placedReview(reviewId, contextOf) {
+    var from = typeof siteTools.answersFrom === "function" ? siteTools.answersFrom() : null;
+    var held = kept[reviewId];
+    var stateKey = stateKeyOf(reviewId);
+    if (held && from && held.stateKey === stateKey && held.sites === from.sites && held.port === from.port) {
+      var ctx = contextOf(held.placed.info.sessionId);
+      if (held.state === ctx.state && held.servers === ctx.servers && held.docKey === documentKeyNow(held.placed.info)) {
+        return { placed: held.placed, built: false };
+      }
+    }
+    delete kept[reviewId];
+    var placed = placeReview(reviewId, contextOf);
+    var docKey = from && (placed.openable === "yes" || placed.kind !== "static") ? documentKeyNow(placed.info) : null;
+    if (docKey !== null) {
+      var own = contextOf(placed.info.sessionId);
+      kept[reviewId] = { placed: placed, stateKey: stateKey, docKey: docKey, sites: from.sites, port: from.port, state: own.state, servers: own.servers };
+    }
+    return { placed: placed, built: true };
   }
 
   /**
@@ -1344,13 +1451,74 @@ function createReader(options) {
     return { sessions: sessions, notice: starsRead.ok ? null : starsRead.code, sessionNames: sessionNames };
   }
 
-  function scan(nowMs) {
+  /** Every review, folded into rows, letting other requests in between slices. */
+  async function scanAll() {
     var context = sessionContexts();
-    var parts = reviewIds().map(function (reviewId) {
-      return placeReview(reviewId, context);
+    var parts = [];
+    var listed = Object.create(null);
+    var units = 0;
+    var ids = reviewIds();
+    for (var i = 0; i < ids.length; i += 1) {
+      var one = placedReview(ids[i], context);
+      parts.push(one.placed);
+      listed[ids[i]] = true;
+      units += one.built ? BUILD_UNITS : 1;
+      if (units >= SLICE_UNITS) {
+        units = 0;
+        await nextTurn();
+      }
+    }
+    Object.keys(kept).forEach(function (id) { if (!listed[id]) delete kept[id]; });
+    Object.keys(stateFiles).forEach(function (id) { if (!listed[id]) delete stateFiles[id]; });
+    await nextTurn();
+    return foldParts(parts, context);
+  }
+
+  // ONE LOOK AT A TIME. Several Library pages ask on the same beat, and a slow
+  // look would be started again beside itself. A caller that comes while one
+  // runs shares the next one, never the one running: that may already have
+  // passed over a review the caller just changed.
+  var scanning = null;
+  var scanNext = null;
+
+  function scan() {
+    if (scanNext) return scanNext;
+    if (scanning) {
+      scanNext = scanning.then(startScan, startScan);
+      return scanNext;
+    }
+    return startScan();
+  }
+
+  function startScan() {
+    scanNext = null;
+    var mine = scanAll();
+    var done = function () { if (scanning === mine) scanning = null; };
+    scanning = mine;
+    mine.then(done, done);
+    return mine;
+  }
+
+  /**
+   * The reviews that can be on one row with this one: a row never crosses a
+   * session, so the rest are passed over on their meta.json alone. One whose
+   * meta.json says nothing is read, as the list would. Null for no such review.
+   */
+  function sessionOf(reviewId) {
+    var ids = reviewIds();
+    if (ids.indexOf(reviewId) === -1) return null;
+    var context = sessionContexts();
+    var own = placedReview(reviewId, context).placed;
+    var parts = [];
+    ids.forEach(function (id) {
+      if (id === reviewId) return parts.push(own);
+      var meta = reviewFiles.metaOf(dir, id);
+      var session = meta && typeof meta.agent_session_id === "string" && protocol.isSafeId(meta.agent_session_id) ? meta.agent_session_id : LEGACY;
+      if (meta && session !== own.info.sessionId) return;
+      var placed = placedReview(id, context).placed;
+      if (placed.info.sessionId === own.info.sessionId) parts.push(placed);
     });
-    var folded = foldParts(parts, context);
-    return { sessions: folded.sessions, notice: folded.notice, nowMs: nowMs };
+    return foldParts(parts, context);
   }
 
   /**
@@ -1365,9 +1533,8 @@ function createReader(options) {
    *   newest_at}); no comment text
    */
   function reviewPart(reviewId, options) {
-    var placed = placeReview(reviewId, sessionContexts());
-    placed.unread = unreadOf(reviewId, options && options.since);
-    return placed;
+    var placed = placedReview(reviewId, sessionContexts()).placed;
+    return Object.assign({}, placed, { unread: unreadOf(reviewId, options && options.since) });
   }
 
   /** Every agent session id on disk, sorted. */
@@ -1612,7 +1779,12 @@ function createReader(options) {
    */
   async function list(now) {
     var nowMs = toMs(now);
-    var scanned = scan(nowMs);
+    var scanned = await scan();
+    if (nowMs - projectsAt >= PROJECT_KEEP_MS || nowMs < projectsAt) {
+      projects = new Map();
+      folderProjects = new Map();
+      projectsAt = nowMs;
+    }
 
     // A named site is served: its address is known without a probe, and a
     // worktree row's address shows the read-only copy, which is not "being
@@ -1628,10 +1800,23 @@ function createReader(options) {
     var lookup = requestsAt
       ? requestsAt(nowMs)
       : function (reviewId) { return requestFor(reviewId, nowMs); };
-    var sessions = scanned.sessions.map(function (s) {
-      var reviews = s.rows
-        .map(function (row) { return rowOut(row, nowMs, row.served, lookup); })
-        .sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : a.id < b.id ? 1 : -1; });
+    var sinceTurn = 0;
+    var sessions = [];
+    for (var at = 0; at < scanned.sessions.length; at += 1) {
+      var rowsOut = [];
+      for (var rowAt = 0; rowAt < scanned.sessions[at].rows.length; rowAt += 1) {
+        var each = scanned.sessions[at].rows[rowAt];
+        rowsOut.push(rowOut(each, nowMs, each.served, lookup));
+        sinceTurn += 1;
+        if (sinceTurn >= ROWS_PER_SLICE) {
+          sinceTurn = 0;
+          await nextTurn();
+        }
+      }
+      sessions.push(sessionOut(scanned.sessions[at], rowsOut));
+    }
+    function sessionOut(s, reviews) {
+      reviews.sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : a.id < b.id ? 1 : -1; });
       var projects = [];
       reviews.forEach(function (r) {
         if (r.project && projects.indexOf(r.project) === -1) projects.push(r.project);
@@ -1649,7 +1834,7 @@ function createReader(options) {
         last: reviews.length ? reviews[0].last : null,
         reviews: reviews
       };
-    });
+    }
     sessions.sort(function (a, b) {
       if (a.last !== b.last) return a.last < b.last ? 1 : -1;
       return a.id < b.id ? -1 : 1;
@@ -1687,7 +1872,8 @@ function createReader(options) {
   function describeReview(reviewId, now) {
     if (!protocol.isSafeId(reviewId)) return null;
     var nowMs = toMs(now);
-    var scanned = scan(nowMs);
+    var scanned = sessionOf(reviewId);
+    if (!scanned) return null;
     for (var i = 0; i < scanned.sessions.length; i += 1) {
       var s = scanned.sessions[i];
       for (var j = 0; j < s.rows.length; j += 1) {
