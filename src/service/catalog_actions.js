@@ -51,6 +51,7 @@ var agentSessions = require("./agent_sessions.js");
 var catalogRequests = require("./catalog_requests.js");
 var catalogSites = require("./catalog_sites.js");
 var catalogLaunch = require("./catalog_launch.js");
+var reviewOwnersModule = require("./review_owners.js");
 
 var C = protocol.CATALOG;
 var DAY_MS = 24 * 60 * 60 * 1000;
@@ -523,20 +524,13 @@ function createCatalogActions(options) {
 
   // THE SWEEP RUNS EVERY 15 SECONDS, so it reads only what moved
   // (docs/ongoing/PERFORMANCE.md, "The helper"). Each session.json and each
-  // review's meta.json is kept with its size, modified time and inode, and
-  // read again only when one of those moves. Reading all of them on every
+  // review's meta.json is kept with its stat (review_owners.js), and
+  // read again only when that moves. Reading all of them on every
   // tick cost about 85 ms for 624 sessions, and about 0.6 s more for 5,047
   // reviews whenever a Library session was open.
   var sessionsSeen = Object.create(null);
-  var metasSeen = Object.create(null);
-
-  function fileKey(file) {
-    var stat = fs.lstatSync(file, { throwIfNoEntry: false });
-    // A link or anything else that is not a plain file is read through the
-    // checked path below every time, which refuses it.
-    if (!stat || !stat.isFile()) return null;
-    return stat.size + ":" + stat.mtimeMs + ":" + stat.ino;
-  }
+  var reviewOwners = reviewOwnersModule.createReviewOwners();
+  var fileKey = reviewOwnersModule.fileKey;
 
   /** Every session, as sessions.read gives it, read again only when its file moved. */
   function sessionsNow() {
@@ -574,37 +568,13 @@ function createCatalogActions(options) {
 
   /** The sessions that own at least one review, off the reviews' meta.json files. */
   function owners() {
-    var root;
     var names;
     try {
-      root = stateDir.reviewsRoot(dir);
-      names = fs.readdirSync(root);
+      names = fs.readdirSync(stateDir.reviewsRoot(dir));
     } catch (err) {
       return Object.create(null);
     }
-    var out = Object.create(null);
-    var listed = Object.create(null);
-    names.forEach(function (reviewId) {
-      if (!protocol.isSafeId(reviewId)) return;
-      listed[reviewId] = true;
-      var key = fileKey(path.join(root, reviewId, "meta.json"));
-      var held = metasSeen[reviewId];
-      if (!key || !held || held.key !== key) {
-        var owner = null;
-        try {
-          var meta = JSON.parse(fs.readFileSync(stateDir.metaPath(dir, reviewId), "utf8"));
-          owner = meta && typeof meta.agent_session_id === "string" ? meta.agent_session_id : null;
-        } catch (err) {
-          owner = null;
-        }
-        held = metasSeen[reviewId] = { key: key, owner: owner };
-      }
-      if (held.owner) out[held.owner] = true;
-    });
-    Object.keys(metasSeen).forEach(function (id) {
-      if (!listed[id]) delete metasSeen[id];
-    });
-    return out;
+    return reviewOwners.owners(dir, names.filter(protocol.isSafeId));
   }
 
   function monitorLive(sessionId, session, nowMs) {

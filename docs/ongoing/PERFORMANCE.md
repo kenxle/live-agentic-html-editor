@@ -108,6 +108,23 @@ In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 | `review.read`, on every page's poll: the alias map over every site | about 46 ms a call, most of the helper's time live (8.4 s of a 10 s profile) | about 0.5 ms; no file system call once built |
 | The Library's session sweep, every 15 s | about 85 ms reading 624 session files, about 0.6 s more for every review's meta.json while a Library session is open | reads only files that moved |
 
+## The monitor's poll
+
+Each agent leaves one `lahe monitor` running, so its quiet poll costs work for
+its own session's reviews. It remembers each review's owner between polls
+(`src/service/review_owners.js`) and never works out a page address, which reads
+the whole sites registry. `test/unit/monitor_cost.test.js` counts the files.
+
+One quiet poll of a session with 2 reviews, on a state folder of about 7,200:
+
+| | Before | After |
+| --- | --- | --- |
+| Files read | 7,224 | 19 |
+| Files stat'ed | 21,658 | about 330 |
+| CPU | about 460 ms | 20 to 30 ms |
+
+A monitor's first poll still reads every review once.
+
 ## Open items
 
 Still over budget at this size, each a row on the [board](../BULLETIN.md):
