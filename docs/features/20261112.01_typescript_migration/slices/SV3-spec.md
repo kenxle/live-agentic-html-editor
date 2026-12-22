@@ -1795,3 +1795,13 @@ There is no retry, budget or poll in these five files.
 They meet in `src/shared/manifest.js` only. Whoever merges second resolves it.
 
 Hand back, besides the usual: the "can it fail" table with what happened at each row; the counts from the comparison and its four planned stops; the counts of file calls before and after for the paths in section 2; the browser specs and their counts; the skipped cases by name; `ps` before and after; and any statement above that turned out wrong.
+
+## 13. Orchestrator decisions
+
+The split into SV3a and SV3b is accepted, and so are the recommendations in section 11, with these notes.
+
+- **D5 and D12 are the owner's to decide.** Build both as written, each in a commit of its own with its tests, so either can be left out without touching the rest. The pull request does not merge before the answer.
+- **D1, D2 and D3** are accepted.
+- **Question 7.** `review_owners`, `review_files` and `real_paths` go to SV4. `request_door` goes to SV7.
+- **Board rows**, added by the orchestrator: the page at `<name>.lahe` that reads "not registered" while the `.lahe` check is not proved (SV7), and the takeover number that a rename at the same instant can put back.
+- **Carried to SV5a and SV6:** the Library's own 45-second rule takes over `monitorAlive` and `isListening`.
