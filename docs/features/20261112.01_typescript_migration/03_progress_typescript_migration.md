@@ -4,9 +4,9 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 # Progress: TypeScript migration
 
-**Resumed by Ken on 2026-12-22.** 7 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and C1, C2, C3 and C4 of Wave 1. Checkpoint 0 passed. C5, the last slice of the shared core, is up as PR #117.
+**Resumed by Ken on 2026-12-22.** 8 of 37 slices are merged: Wave 0 (S0a, S0b, S0c) and the whole shared core (C1 to C5). Checkpoint 0 passed.
 
-**Next:** checkpoint 1 (the full three-browser suite and the review set, over C1 to C5). After that the server chain starts from `slices/SV1-spec.md` (which includes the `lahe install` launchd fix) and the browser chain from `slices/B1-spec.md`.
+**Next:** three fixes for a slow Mac are being built first (board row LAHE-limits-under-load), because they cause most of the odd states Ken sees. Then checkpoint 1 (the full three-browser suite and the review set, over C1 to C5). After that the server chain starts from `slices/SV1-spec.md` (which includes the `lahe install` launchd fix) and the browser chain from `slices/B1-spec.md`.
 
 ## Attention needed
 
@@ -46,6 +46,7 @@ About 5,700 of the 7,200 reviews on your Mac are run reports made automatically 
 
 - **The server chain, from PR #114:** `aliasMap` resolves no path on its second call, and a second Library sweep reads no unchanged session or meta file.
 - **The CLI slice, from PR #115:** a failed request never makes a command stop the helper. See [the false alarms spec](../20261222.01_false_alarms/01_spec_false_alarms.md).
+- **The server chain, from `fix/slow-render` and `fix/monitor-cost`** (building): a render never blocks other requests, and a quiet monitor poll does not grow with the number of reviews.
 - **`fix/lost-first-claim`** should land before the server chain rebuilds its files, if Ken ships it.
 
 ## Documents
@@ -69,7 +70,7 @@ About 5,700 of the 7,200 reviews on your Mac are run reports made automatically 
 | C2 Normalizer | Sonnet builder | merged | PR #108; gate:unit 3486 tests, 0 failed; 27 browser specs 332 passed; 103 old cases carried, 10 dropped; fuzz and 81-mutation runs | none |
 | C4 Protocol | Sonnet builder | merged | PR #109; gate:unit 3595 tests, 0 failed, with C1 and C2; 16 browser specs 78 passed; 94,481-input old-against-new run | none |
 | C3 Record | Sonnet builders | merged | PR #116; gate:unit 3870 tests, 0 failed, with PR #115; 42 browser specs 409 passed; about 290,000-call old-against-new run for each of 3 seeds; 94 old cases carried, 0 dropped | none |
-| C5 Rules | Sonnet builder | in review | PR #117; gate:unit 3917 tests, 0 failed; 18 browser specs 130 passed; 184,016-call old-against-new run for each of 4 seeds; 62 old cases moved, 2 dropped | merge, then checkpoint 1 |
+| C5 Rules | Sonnet builder | merged | PR #117; gate:unit 3917 tests, 0 failed; 18 browser specs 130 passed; 184,016-call old-against-new run for each of 4 seeds; 62 old cases moved, 2 dropped | none |
 
 ## Decisions and events
 
@@ -102,3 +103,4 @@ About 5,700 of the 7,200 reviews on your Mac are run reports made automatically 
 - **2026-12-01 15:30.** Ken: responsiveness is a hard rule (CLAUDE.md, docs/ongoing/PERFORMANCE.md). Typing in an edit lagged seconds behind on a review with 67 cards, from a refresh of every card per keystroke that had grown in the JavaScript. Every spec and builder contract from B2 on names PERFORMANCE.md, and slices that rebuild a hot path keep `test/browser/large_review.spec.js` as a fixed pin (plan, Responsiveness). B1 is already specced; its builder contract adds the leaf.
 - **2026-12-22 09:01.** Ken resumed the build, to finish the rewrite and to clean up odd states the tool gets into. Main merged into `ts/c3-record` with no conflicts, and the C3 builder started.
 - **2026-12-22 09:36.** C3 merged as PR #116. Its code lines grew from 1,535 to 1,689, mostly exported types and imports. The old-against-new run found crashes on stored records that the unit suite had passed, so C5 repeats that kind of run. Beside the migration, PR #114 (cheaper alias map) and PR #115 (a failed request no longer restarts the helper) merged, and the page's connection messages are being fixed on `fix/false-messages`.
+- **2026-12-22 10:09.** C5 merged as PR #117, which completes the shared core. Ken: short time limits on a Mac under heavy load cause thrash. A read of every limit found that a Markdown render froze the whole helper for up to 5 seconds, 56 times in the live log. The three worst cases are being fixed before checkpoint 1.
