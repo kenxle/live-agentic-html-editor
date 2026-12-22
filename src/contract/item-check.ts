@@ -11,6 +11,10 @@ function isReplyStatus(value: unknown): boolean {
   return REPLY_STATUSES.some((status) => status === value);
 }
 
+function statusOf(value: unknown): unknown {
+  return isJsonObject(value) ? value["status"] : undefined;
+}
+
 function isNonEmptyString(value: unknown): boolean {
   return typeof value === "string" && value !== "";
 }
@@ -30,7 +34,7 @@ function threadProblems(thread: unknown): string[] {
     if (!isJsonObject(round["reviewer"])) problems.push(at + ".reviewer is required");
     const agent = round["agent"];
     if (!isJsonObject(agent)) problems.push(at + ".agent is required");
-    if (agent && !isReplyStatus(isJsonObject(agent) ? agent["status"] : undefined)) {
+    if (agent && !isReplyStatus(statusOf(agent))) {
       problems.push(at + ".agent.status must be one of " + REPLY_STATUSES.join(", "));
     }
   });
@@ -62,7 +66,7 @@ export function validateItem(value: unknown): asserts value is Item {
   problems.push(...threadProblems(value[FIELD.THREAD]));
   problems.push(...readyProblems(value));
   const reply = value[FIELD.REPLY];
-  if (reply && !isReplyStatus(isJsonObject(reply) ? reply["status"] : undefined)) {
+  if (reply && !isReplyStatus(statusOf(reply))) {
     problems.push("reply.status must be one of " + REPLY_STATUSES.join(", "));
   }
   const choice = validateChoice(value);

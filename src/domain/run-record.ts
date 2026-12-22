@@ -10,6 +10,7 @@ import { blockText, textOf } from "./block-text.ts";
 import { emphasisRuns } from "./comparison.ts";
 import { blockWords } from "./run-blocks.ts";
 import { normalizeText } from "./text.ts";
+import { listOf, stringOrNull } from "./values.ts";
 
 export interface RunAfter {
   readonly after_html: string;
@@ -49,10 +50,12 @@ export function anchorView(item: Item): Item {
   return { ...item, after_html: item.anchor_after_html, after: blockText(item.anchor_after_html) };
 }
 
-export function anchorTagOf(item: Item | null | undefined): string | null {
-  const tag = item?.region.ref?.fingerprint?.tag;
+type Anchored = Partial<Pick<Item, "region" | "context">> | null | undefined;
+
+export function anchorTagOf(item: Anchored): string | null {
+  const tag = item?.region?.ref?.fingerprint?.tag;
   if (typeof tag === "string" && tag !== "") return tag.toLowerCase();
-  const element = item?.context.element;
+  const element = item?.context?.element;
   return typeof element === "string" && element !== "" ? element.toLowerCase() : null;
 }
 
@@ -60,7 +63,7 @@ export function anchorTypeOfTag(tag: string | null | undefined): AnchorTypeName 
   return typeof tag === "string" && Object.hasOwn(TYPE_NAMES, tag) ? (TYPE_NAMES[tag] ?? "block") : "block";
 }
 
-export function anchorTypeName(item: Item | null | undefined): AnchorTypeName {
+export function anchorTypeName(item: Anchored): AnchorTypeName {
   return anchorTypeOfTag(anchorTagOf(item));
 }
 
@@ -69,9 +72,8 @@ export function recordBytes(record: object): number {
 }
 
 export function blocksBytes(blocks: readonly unknown[] | null | undefined): number {
-  const list: readonly unknown[] = Array.isArray(blocks) ? blocks : [];
   let total = 0;
-  for (const block of list) {
+  for (const block of listOf(blocks)) {
     if (isJsonObject(block) && typeof block["html"] === "string") total += utf8ByteLength(block["html"]);
   }
   return total;
@@ -85,7 +87,7 @@ export function handedOverBlocks(item: Item, items: readonly Item[] | null | und
   const out: { [index: number]: HandedBlock | undefined; anchor?: HandedBlock } = {};
   const list = items ?? [];
   if (list.length === 0) return out;
-  const keys = (item.new_blocks ?? []).map((block) => (typeof block.html === "string" ? blockWords(block.html) : ""));
+  const keys = listOf(item.new_blocks).map((block) => (isJsonObject(block) && typeof block.html === "string" ? blockWords(block.html) : ""));
   const anchorKey =
     typeof item.anchor_after_html === "string" && !placementIsStart(item) ? blockWords(item.anchor_after_html) : "";
   for (const other of list) {
@@ -99,7 +101,7 @@ export function handedOverBlocks(item: Item, items: readonly Item[] | null | und
     const taken: HandedBlock = {
       id: other.id,
       tag: typeof other.anchor_tag_after === "string" && other.anchor_tag_after !== "" ? other.anchor_tag_after : null,
-      html: typeof html === "string" ? html : null
+      html: stringOrNull(html)
     };
     keys.forEach((one, index) => {
       if (one !== "" && one === key && !out[index]) out[index] = taken;
@@ -120,13 +122,13 @@ function emphasisKey(html: string): string {
 export function runChangeText(item: Item): string {
   const type = anchorTypeName(item);
   const container = placementIsStart(item);
-  const blocks = item.new_blocks ?? [];
+  const blocks = listOf(item.new_blocks);
   const lines: string[] = [];
   const tailIndex = blocks.findIndex((block) => block.from_anchor === true);
   if (!container && typeof item.anchor_after_html === "string") {
     const tails = blocks.filter((block) => block.from_anchor === true).map((block) => block.html);
     const afterAnchor = [item.anchor_after_html, ...tails].join(" ");
-    const before = typeof item.before_html === "string" ? item.before_html : (item.before ?? "");
+    const before = stringOrNull(item.before_html) ?? item.before ?? "";
     if (wordsKey(afterAnchor) !== wordsKey(before) || emphasisKey(afterAnchor) !== emphasisKey(before)) {
       lines.push("Reworded this " + type + "; its new markup is in anchor_after_html.");
     }

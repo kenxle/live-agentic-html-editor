@@ -3,6 +3,7 @@
  */
 
 import type { ChoicePress } from "../contract/choice.ts";
+import { isJsonObject } from "../contract/json-object.ts";
 import { RUN_HISTORY_KEEP } from "../contract/run-limits.ts";
 import { FIELD, KIND, KINDS, STATE, emptyContext, emptyRegion, hasRunFields, isKind, isRunRecord } from "../contract/record.ts";
 import type { Context, FoldedReply, HistoryEntry, Item, ItemState, Kind, Placement, Region, RunBlock, SourceHint, ThreadRound } from "../contract/record.ts";
@@ -10,6 +11,7 @@ import { modeFor } from "./comparison.ts";
 import type { ComparisonMode } from "./comparison.ts";
 import { nowIso, randomId } from "./mint.ts";
 import type { PageView } from "./page-identity.ts";
+import { isList, listOf, stringOrNull } from "./values.ts";
 
 export interface NewItemInput {
   readonly kind: Kind;
@@ -51,8 +53,12 @@ export type ComparisonFields =
   | { readonly before: typeof FIELD.BEFORE; readonly after: typeof FIELD.AFTER }
   | { readonly before: typeof FIELD.BEFORE_HTML; readonly after: typeof FIELD.AFTER_HTML };
 
+function copyBlock(block: RunBlock): RunBlock {
+  return isJsonObject(block) ? { ...block } : block;
+}
+
 function copyBlocks(blocks: readonly RunBlock[]): RunBlock[] {
-  return blocks.map((block) => ({ ...block }));
+  return isList(blocks) ? blocks.map(copyBlock) : blocks;
 }
 
 function copyEntry(entry: HistoryEntry): HistoryEntry {
@@ -62,20 +68,12 @@ function copyEntry(entry: HistoryEntry): HistoryEntry {
   };
 }
 
-function isList<T>(value: readonly T[] | null | undefined): value is readonly T[] {
-  return Array.isArray(value);
-}
-
-function listOf<T>(value: readonly T[] | null | undefined): readonly T[] {
-  return isList(value) ? value : [];
-}
-
 export function historyEntry(item: Item, at: string): HistoryEntry {
   const run = hasRunFields(item);
   return {
     rev: item.rev,
-    after: typeof item.after === "string" ? item.after : null,
-    after_html: typeof item.after_html === "string" ? item.after_html : null,
+    after: stringOrNull(item.after),
+    after_html: stringOrNull(item.after_html),
     at,
     ...(run && item.new_blocks !== undefined ? { new_blocks: copyBlocks(item.new_blocks) } : {}),
     ...(run && item.anchor_after_html !== undefined ? { anchor_after_html: item.anchor_after_html } : {}),
@@ -103,12 +101,12 @@ export function newItem(input: NewItemInput): Item {
     rev: typeof input.rev === "number" ? input.rev : 1,
     kind: input.kind,
     state: input.state || STATE.DRAFT,
-    note: typeof input.note === "string" ? input.note : null,
-    change: typeof input.change === "string" ? input.change : null,
-    before: typeof input.before === "string" ? input.before : null,
-    after: typeof input.after === "string" ? input.after : null,
-    before_html: typeof input.before_html === "string" ? input.before_html : null,
-    after_html: typeof input.after_html === "string" ? input.after_html : null,
+    note: stringOrNull(input.note),
+    change: stringOrNull(input.change),
+    before: stringOrNull(input.before),
+    after: stringOrNull(input.after),
+    before_html: stringOrNull(input.before_html),
+    after_html: stringOrNull(input.after_html),
     after_history: listOf(input.after_history).map(copyEntry),
     region: input.region || emptyRegion(),
     context: input.context || emptyContext(),
@@ -129,7 +127,7 @@ export function newItem(input: NewItemInput): Item {
   if (input.anchor_tag_after !== undefined) item.anchor_tag_after = input.anchor_tag_after;
   if (input.placement !== undefined) item.placement = input.placement;
   if (input.remove_blocks !== undefined) item.remove_blocks = copyBlocks(input.remove_blocks);
-  if (input.choice !== undefined) item.choice = { ...input.choice };
+  if (input.choice !== undefined) item.choice = isJsonObject(input.choice) ? { ...input.choice } : input.choice;
   if (item.after_history.length === 0 && typeof item.after === "string") item.after_history = [historyEntry(item, at)];
   return item;
 }
@@ -158,7 +156,7 @@ export function bumpRev(item: Item, changes: ItemChanges = {}): Item {
   const last = history[history.length - 1];
   const afterMoved = typeof next.after === "string" && (last === undefined || last.after !== next.after);
   const htmlMoved = typeof next.after_html === "string" && (last === undefined || last.after_html !== next.after_html);
-  const tagMoved = last !== undefined && hasRunFields(next) && (last.anchor_tag_after ?? null) !== (next.anchor_tag_after ?? null);
+  const tagMoved = last !== undefined && hasRunFields(next) && (last.anchor_tag_after || null) !== (next.anchor_tag_after || null);
   if (afterMoved || htmlMoved || tagMoved) history.push(historyEntry(next, next.updated_at));
   next.after_history = isRunRecord(next) ? trimRunHistory(history) : history;
   return next;

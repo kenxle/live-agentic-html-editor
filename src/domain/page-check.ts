@@ -8,6 +8,7 @@ import type { CheckReopen, Item, ToolRoundName } from "../contract/record.ts";
 import { nowIso } from "./mint.ts";
 import { replyStamp } from "./reply-unread.ts";
 import { reopenIssue } from "./thread.ts";
+import { stringOrNull } from "./values.ts";
 
 export const PAGE_CHECK_STAMP_NOTE =
   "Reopened by the page check: the change landed but the data-lahe-id stamp did not reach the source. Write the stamp onto that element so the next build reproduces it, or reply not_handled saying why.";
@@ -19,8 +20,8 @@ export const PAGE_CHECK_NOTES: readonly [typeof PAGE_CHECK_STAMP_NOTE, typeof LE
 ];
 
 export function appendNoteOnce(carried: string | null | undefined, sentence: string): string | null {
-  if (sentence.trim() === "") return typeof carried === "string" ? carried : null;
-  const note = typeof carried === "string" ? carried : "";
+  if (sentence.trim() === "") return stringOrNull(carried);
+  const note = stringOrNull(carried) ?? "";
   if (note.trim() === "") return sentence;
   if (note.includes(sentence)) return note;
   return note + "\n\n" + sentence;
@@ -37,7 +38,7 @@ export function stampPageCheckReopen(
   const checkReopen: CheckReopen = {
     rev: item.rev,
     at: at || nowIso(),
-    stamp: typeof stamp === "string" ? stamp : null,
+    stamp: stringOrNull(stamp),
     tool: isToolRoundName(tool) ? tool : null
   };
   item.region = { ...region, check_reopen: checkReopen };

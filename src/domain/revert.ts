@@ -7,6 +7,7 @@ import type { Context, Item, Kind, Region } from "../contract/record.ts";
 import { newItem } from "./item-revisions.ts";
 import { anchorTagOf, anchorTypeName, anchorTypeOfTag } from "./run-record.ts";
 import { isWritableBlockTag } from "./run-blocks.ts";
+import { stringOrNull } from "./values.ts";
 
 export const REVERT_EDIT =
   "Undo: the reviewer took this change back. Remove it from the source, so the passage reads as it did before.";
@@ -31,14 +32,6 @@ const REVERT_SENTENCE: { readonly [Name in Kind]: string } = {
   choice: REVERT_EDIT
 };
 
-function textOrEmpty(value: string | null): string {
-  return typeof value === "string" ? value : "";
-}
-
-function textOrNull(value: string | null): string | null {
-  return typeof value === "string" ? value : null;
-}
-
 function runRevertOf(item: Item, extra: RevertPlacement): Item {
   const type = anchorTypeName(item);
   const lines = [REVERT_SENTENCE[item.kind]];
@@ -54,10 +47,10 @@ function runRevertOf(item: Item, extra: RevertPlacement): Item {
     kind: item.kind === KIND.FORMAT_ONLY ? KIND.FORMAT_ONLY : KIND.EDIT,
     state: STATE.READY,
     change: lines.join(" "),
-    before: textOrEmpty(item.after),
-    after: textOrEmpty(item.before),
-    before_html: textOrNull(item.after_html),
-    after_html: textOrNull(item.before_html),
+    before: stringOrNull(item.after) ?? "",
+    after: stringOrNull(item.before) ?? "",
+    before_html: stringOrNull(item.after_html),
+    after_html: stringOrNull(item.before_html),
     reverts: item.id,
     ...(item.new_blocks === undefined ? {} : { remove_blocks: item.new_blocks }),
     placement: item.placement || PLACEMENT.AFTER_ANCHOR,
@@ -82,10 +75,10 @@ export function revertOf(item: Item, extra: RevertPlacement = {}): Item {
     kind: isDelete ? KIND.EDIT : item.kind,
     state: STATE.READY,
     change: REVERT_SENTENCE[item.kind],
-    before: isDelete ? "" : textOrEmpty(item.after),
-    after: textOrEmpty(item.before),
-    before_html: isDelete ? "" : textOrNull(item.after_html),
-    after_html: textOrNull(item.before_html),
+    before: isDelete ? "" : stringOrNull(item.after) ?? "",
+    after: stringOrNull(item.before) ?? "",
+    before_html: isDelete ? "" : stringOrNull(item.after_html),
+    after_html: stringOrNull(item.before_html),
     reverts: item.id,
     region: extra.region ?? null,
     context: extra.context ?? null,

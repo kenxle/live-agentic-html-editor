@@ -9,6 +9,7 @@ import type { Item, RunBlock } from "../contract/record.ts";
 import { bumpRev } from "./item-revisions.ts";
 import { buildRunAfter } from "./run-record.ts";
 import { cleanBlock } from "./run-blocks.ts";
+import { listOf } from "./values.ts";
 
 export const USE_FIXES_CHANGE =
   "The reviewer took your proofreading fixes, {n} in all. In the source, replace each fix's from words with its to words in the block you already placed, in place, so it matches new_blocks; do not add any block again. The fixes are listed as block, from and to under suggestions in the thread's last agent turn.";
@@ -85,8 +86,8 @@ function notFound(reason: string): SuggestionRefusal {
 
 export function applySuggestions(item: Item, suggestions: readonly unknown[] | null | undefined): Item | SuggestionRefusal {
   if (!isRunRecord(item)) return notFound("not a run record");
-  const blocks: RunBlock[] = (item.new_blocks ?? []).map((block) => ({ ...block }));
-  const list: readonly unknown[] = Array.isArray(suggestions) ? suggestions : [];
+  const blocks: RunBlock[] = listOf(item.new_blocks).map((block) => ({ ...block }));
+  const list = listOf(suggestions);
   for (const [i, raw] of list.entries()) {
     const suggestion = isJsonObject(raw) ? raw : {};
     const at = "suggestion " + String(i);

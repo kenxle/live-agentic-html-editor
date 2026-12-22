@@ -294,3 +294,16 @@ test("a run with nothing to say is edited", () => {
   assert.equal(runChangeText(nothing), "Edited this paragraph.");
   assert.equal(runChangeText(runItem({ before: "Same", before_html: "Same", anchor_after_html: "Same", new_blocks: [], region: anchorRegion("div") })), "Edited this block.");
 });
+
+test("a stored record with no region or context has no anchor tag, and still has a change sentence", () => {
+  const bare = { ...runItem(), region: undefined, context: undefined };
+  assert.equal(callUntyped(anchorTagOf, bare), null);
+  assert.equal(callUntyped(anchorTypeName, bare), "block");
+  assert.equal(callUntyped(runChangeText, bare), "Added 1 block after this block: p. Its words are in new_blocks.");
+});
+
+test("a new_blocks that is not a list is read as no blocks, and nothing throws", () => {
+  const forged = { ...runItem(), new_blocks: "x" };
+  assert.deepEqual(callUntyped(handedOverBlocks, forged, [anItem()]), {});
+  assert.equal(callUntyped(runChangeText, forged), "Edited this paragraph.");
+});

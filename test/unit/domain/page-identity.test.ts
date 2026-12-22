@@ -309,3 +309,7 @@ test("a path with no segments comes back as it was, and nothing is an empty stri
   assert.equal(shortPath(null), "");
   assert.equal(shortPath(undefined), "");
 });
+
+test("an empty source hint is no source hint", () => {
+  assert.equal(pageFrom({ origin: "http://h", pathname: "/a" }, { source_hint: "" }).source_hint, null);
+});

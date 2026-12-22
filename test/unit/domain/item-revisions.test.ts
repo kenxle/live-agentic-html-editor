@@ -331,3 +331,12 @@ test("a choice record built with a region reference and nothing else keeps its p
   const item = aChoice({ region: { ...emptyRegion(), ref: choiceRef("lesson-css-counter") } });
   assert.equal(bumpRev(item, { choice: choicePress("lesson-css-counter", "defer") }).rev, 2);
 });
+
+test("a free-writing field that is not a list, and a choice that is not a press, are carried as they came", () => {
+  const input = { kind: "edit", after: "a", page_origin: "o", page_path: "/p", new_blocks: "x", remove_blocks: [null], choice: null };
+  const forged: unknown = callUntyped(newItem, input);
+  assert.ok(typeof forged === "object" && forged !== null && "new_blocks" in forged && "remove_blocks" in forged && "choice" in forged);
+  assert.equal(forged.new_blocks, "x");
+  assert.deepEqual(forged.remove_blocks, [null]);
+  assert.equal(forged.choice, null);
+});

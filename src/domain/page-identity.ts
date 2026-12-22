@@ -74,7 +74,7 @@ export function pageFrom(location: PageLocation | null | undefined, options: Pag
     path: path === "" ? null : path,
     title: typeof where.title === "string" ? where.title : null,
     seq: typeof options.seq === "number" ? options.seq : null,
-    source_hint: options.source_hint ?? null,
+    source_hint: options.source_hint || null,
     aliases: stringsOf(options.aliases),
     path_aliases: stringsOf(options.path_aliases).filter((one) => one.startsWith("/")),
     spellings: stringsOf(options.spellings).filter((one) => one.indexOf(" ") > 0)

@@ -8,6 +8,7 @@ import { emphasisRuns } from "./comparison.ts";
 import type { EmphasisRun } from "./comparison.ts";
 import { RESET_TAGS } from "./formatting.ts";
 import type { StructuralTag } from "./formatting.ts";
+import { stringOrNull } from "./values.ts";
 
 export interface ChangedSpan {
   readonly removed: string;
@@ -43,8 +44,8 @@ function isWordChar(character: string): boolean {
 }
 
 export function changedSpan(before: string | null | undefined, after: string | null | undefined): ChangedSpan {
-  const b = typeof before === "string" ? before : "";
-  const a = typeof after === "string" ? after : "";
+  const b = stringOrNull(before) ?? "";
+  const a = stringOrNull(after) ?? "";
   let start = 0;
   const maxStart = Math.min(b.length, a.length);
   while (start < maxStart && b.charAt(start) === a.charAt(start)) start += 1;
@@ -70,8 +71,8 @@ export function changedSpan(before: string | null | undefined, after: string | n
 }
 
 export function paragraphAddition(before: string | null | undefined, after: string | null | undefined): ParagraphAddition | null {
-  const b = typeof before === "string" ? before.trim() : "";
-  const a = typeof after === "string" ? after.trim() : "";
+  const b = (stringOrNull(before) ?? "").trim();
+  const a = (stringOrNull(after) ?? "").trim();
   if (b === "" || a === "" || a === b || a.length <= b.length) return null;
   if (a.startsWith(b)) {
     const tail = a.slice(b.length);
@@ -128,7 +129,7 @@ function takeOne(counts: RunCounts, tag: StructuralTag, text: string): boolean {
 
 export function formattingChangeText(beforeHtml: string | null | undefined, afterHtml: string | null | undefined): string {
   if (typeof afterHtml !== "string" || afterHtml === "") return "";
-  const before = emphasisRuns(typeof beforeHtml === "string" ? beforeHtml : "");
+  const before = emphasisRuns(stringOrNull(beforeHtml) ?? "");
   const after = emphasisRuns(afterHtml);
   const beforeLeft = countRuns(before);
   const afterLeft = countRuns(after);

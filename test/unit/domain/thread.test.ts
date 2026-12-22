@@ -269,3 +269,9 @@ test("continuing onto the item itself is continuing the thread, with the change 
   assert.equal(a.change, question.change, "the change sentence is carried");
   assert.equal(continueOnto(question, question, { note: "n", change: "turn change" }).change, "turn change");
 });
+
+test("a stored round that is not a whole exchange sorts with the untimed ones instead of throwing", () => {
+  const timed = { rev: 1, reviewer: { note: "n", change: null, at: AT }, agent: archived() };
+  const thread = [null, { rev: 2 }, timed, { rev: 3, reviewer: null, agent: null }];
+  assert.deepEqual(callUntyped(chronologicalThread, { thread }), [timed, null, { rev: 2 }, { rev: 3, reviewer: null, agent: null }]);
+});

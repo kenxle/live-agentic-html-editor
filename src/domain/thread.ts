@@ -6,6 +6,7 @@ import { STATE } from "../contract/record.ts";
 import type { ArchivedReply, FoldedReply, Item, ThreadRound } from "../contract/record.ts";
 import { bumpRev } from "./item-revisions.ts";
 import { toolRoundOf } from "./tool-round.ts";
+import { isList, listOf, stringOrNull } from "./values.ts";
 
 export interface NextTurn {
   readonly note?: string | null | undefined;
@@ -14,17 +15,12 @@ export interface NextTurn {
 
 type Threaded = { readonly thread?: readonly ThreadRound[] | undefined } | null | undefined;
 
-function isList<T>(value: readonly T[] | null | undefined): value is readonly T[] {
-  return Array.isArray(value);
-}
-
 export function threadOf(item: Threaded): readonly ThreadRound[] {
-  const thread = item?.thread;
-  return isList(thread) ? thread : [];
+  return listOf(item?.thread);
 }
 
-function timeOf(round: ThreadRound): number {
-  return Date.parse(round.reviewer.at || round.agent.at || "");
+function timeOf(round: Partial<ThreadRound> | null): number {
+  return Date.parse(round?.reviewer?.at || round?.agent?.at || "");
 }
 
 export function chronologicalThread(item: Threaded): ThreadRound[] {
@@ -46,12 +42,12 @@ function archive(reply: FoldedReply | ArchivedReply, withPrevious: boolean): Arc
     agent: reply.agent || null,
     reason: reply.reason || null,
     text: reply.text || null,
-    files: isList(reply.files) ? [...reply.files] : [],
+    files: [...listOf(reply.files)],
     at: reply.at || null,
     ...(reply.proofread === true
       ? {
           proofread: true,
-          suggestions: (isList(reply.suggestions) ? reply.suggestions : []).map((fix) => ({
+          suggestions: listOf(reply.suggestions).map((fix) => ({
             block: fix.block,
             from: fix.from,
             to: fix.to
@@ -78,8 +74,8 @@ export function completedRound(item: Item): ThreadRound {
   return {
     rev: item.rev,
     reviewer: {
-      note: typeof item.note === "string" ? item.note : null,
-      change: typeof item.change === "string" ? item.change : null,
+      note: stringOrNull(item.note),
+      change: stringOrNull(item.change),
       at: item.updated_at || item.created_at || null
     },
     agent: archive(item.reply, true),
@@ -91,8 +87,8 @@ export function continueThread(item: Item, nextTurn: NextTurn = {}): Item {
   const history = chronologicalThread(item);
   history.push(completedRound(item));
   const next = bumpRev(item, {
-    note: typeof nextTurn.note === "string" ? nextTurn.note : null,
-    change: typeof nextTurn.change === "string" ? nextTurn.change : null,
+    note: stringOrNull(nextTurn.note),
+    change: stringOrNull(nextTurn.change),
     thread: history
   });
   next.state = STATE.READY;
@@ -101,11 +97,11 @@ export function continueThread(item: Item, nextTurn: NextTurn = {}): Item {
 }
 
 export function continueOnto(item: Item, base: Item, nextTurn: NextTurn = {}): Item {
-  const change = typeof nextTurn.change === "string" ? nextTurn.change : typeof item.change === "string" ? item.change : null;
+  const change = stringOrNull(nextTurn.change) ?? stringOrNull(item.change);
   if (base === item) return continueThread(item, { note: nextTurn.note, change });
   const next: Item = { ...base };
   next.thread = [...chronologicalThread(item), completedRound(item)];
-  next.note = typeof nextTurn.note === "string" ? nextTurn.note : null;
+  next.note = stringOrNull(nextTurn.note);
   if (typeof base.change !== "string") next.change = change;
   next.state = STATE.READY;
   next.reply = null;
@@ -113,14 +109,11 @@ export function continueOnto(item: Item, base: Item, nextTurn: NextTurn = {}): I
 }
 
 export function followUp(item: Item, text: string): Item {
-  const note = typeof text === "string" ? text : "";
+  const note = stringOrNull(text) ?? "";
   if (note.trim() === "") return item;
-  return continueThread(item, { note, change: typeof item.change === "string" ? item.change : null });
+  return continueThread(item, { note, change: item.change });
 }
 
 export function reopenIssue(item: Item): Item {
-  return continueThread(item, {
-    note: typeof item.note === "string" ? item.note : null,
-    change: typeof item.change === "string" ? item.change : null
-  });
+  return continueThread(item, { note: item.note, change: item.change });
 }
