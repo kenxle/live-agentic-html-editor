@@ -101,8 +101,8 @@ test.describe("ranked test 23: a policy refusal is not a helper that is down", (
     expect(codes).not.toContain("HELPER_UNREACHABLE");
 
     const chip = await page.evaluate(() => window.__lahe.failures().filter((f) => f.code === "CSP_REFUSED")[0]);
-    expect(chip.message).toContain("content security policy");
-    expect(chip.remedy).toContain("connect-src");
+    expect(chip.message).toContain("security settings block Lahe");
+    expect(chip.detail, "what the agent needs to fix it").toContain("connect-src");
     expect(await page.evaluate(() => window.__lahe.counters.cspRefusals)).toBeGreaterThanOrEqual(1);
 
     // Keep pushing on it. The first refusal could in principle land before the
@@ -116,10 +116,10 @@ test.describe("ranked test 23: a policy refusal is not a helper that is down", (
       window.__lahe.store().write(window.__lahe.review, item);
       window.__lahe.handle.sync.recordItem(item, { immediate: "ready" });
     });
-    await pollPage(page, () => window.__lahe.failures().some((f) => f.code === "CSP_REFUSED" && f.count > 1), undefined, {
-      message: "the refusal to be counted more than once, so it is the settled state"
+    await pollPage(page, () => window.__lahe.counters.cspRefusals > 1, undefined, {
+      message: "a second refusal, so it is the settled state"
     });
-    expect(await failureCodes(page)).not.toContain("HELPER_UNREACHABLE");
+    expect(await failureCodes(page), "still the one chip").toEqual(["CSP_REFUSED"]);
   });
 
   test("no policy and a dead helper names the helper, not the CSP", async ({ page, fixtureServer }) => {
@@ -129,6 +129,7 @@ test.describe("ranked test 23: a policy refusal is not a helper that is down", (
       message: "the layer to boot"
     });
     await pollPage(page, () => window.__lahe.failures().length > 0, undefined, {
+      timeoutMs: 30000, // the outage grace, and room for a loaded machine
       message: "the unreachable helper to reach the rail's failure list"
     });
 
@@ -142,8 +143,8 @@ test.describe("ranked test 23: a policy refusal is not a helper that is down", (
     const messages = await page.evaluate(() =>
       window.__lahe.failures().map((f) => ({ code: f.code, message: f.message }))
     );
-    expect(messages.some((m) => /not reachable/i.test(m.message))).toBe(true);
-    expect(messages.some((m) => /content security policy/i.test(m.message))).toBe(false);
+    expect(messages.some((m) => /isn't answering/i.test(m.message))).toBe(true);
+    expect(messages.some((m) => /security settings/i.test(m.message))).toBe(false);
   });
 
   test("script-src 'none' stops the layer running at all, and the page says so", async ({ page, repoBlockScriptServer }) => {

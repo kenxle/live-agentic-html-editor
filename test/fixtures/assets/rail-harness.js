@@ -212,6 +212,9 @@
         refusedBy: refusedBy || null
       });
     },
+    refusalWords: function () {
+      return rail.refusalWordsInfo();
+    },
     refusalButton: function () {
       return rail.refusalButtonInfo();
     },

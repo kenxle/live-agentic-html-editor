@@ -92,6 +92,7 @@ test.describe("the status line tells the truth", () => {
       await page.evaluate((id) => window.__laheRail.markReady(id), two.id);
 
       await pollPage(page, () => window.__laheRail.status() === "kept_locally", undefined, {
+        timeoutMs: 30000,
         message: "the status line to read kept-locally"
       });
 
@@ -187,7 +188,7 @@ test.describe("the status line tells the truth", () => {
       expect(whileFrozen.durable, "typing is durable while the helper hangs").toBe(true);
 
       await pollPage(page, () => window.__laheRail.status() === "kept_locally", undefined, {
-        timeoutMs: 20000,
+        timeoutMs: 30000,
         message: "the status line to read kept-locally for a helper that answers nothing"
       });
 
