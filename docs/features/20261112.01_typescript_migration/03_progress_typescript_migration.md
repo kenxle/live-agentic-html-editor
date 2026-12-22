@@ -10,7 +10,7 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 ## Attention needed
 
-Two answers from Ken are still open, and neither holds up the rewrite. The first question below is answered: the new messages and the fix that lets pages use slow answers merge next, right after the shared core's fixes.
+Nothing needs an answer now. Ken answered all three questions on 2026-12-22. The first two merge together in one pull request, right after the shared core's fixes. The third is a change in another project, and its agent has been told.
 
 ### The new messages in the beige box
 
@@ -28,7 +28,7 @@ If a page's first request to open a review times out, but Lahe grants it a momen
 
 <div class="choice" data-choice="lost-first-claim">
   <p class="choice-q">Ship the fix for the false "another window" message?</p>
-  <button type="button" value="ship" data-recommended>Ship it</button>
+  <button type="button" value="ship" data-recommended data-chosen>Ship it</button>
   <button type="button" value="hold">Hold</button>
 </div>
 
@@ -38,7 +38,7 @@ About 5,700 of the 7,200 reviews on your Mac are run reports made automatically 
 
 <div class="choice" data-choice="run-report-pages">
   <p class="choice-q">When should a run report get a Lahe page?</p>
-  <button type="button" value="on-open" data-recommended>When someone opens it</button>
+  <button type="button" value="on-open" data-recommended data-chosen>When someone opens it</button>
   <button type="button" value="every-run">Every run, as now</button>
 </div>
 
