@@ -325,7 +325,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/markdown.js", owner: "1A", why: "deterministic Markdown review artifacts" },
   { path: "src/service/styles.js", owner: "Style switcher 1.1", why: "installed document styles: the store, the checks, and serving their files" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
-  { path: "src/service/markdown_links.js", owner: "1A", why: "render-time translation of local Markdown links, and the mount path-safety rules that bound it" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
   { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
   { path: "src/service/review_writer.js", owner: "3A", why: "the single writer of review.json, and the path-safety rules" },
@@ -583,6 +582,11 @@ var FORWARDERS = [
     path: "src/service/pandoc.js",
     owner: "TypeScript SV1",
     why: "forwards to the three pandoc modules in src/server/rendering/, for markdown.js and tests"
+  },
+  {
+    path: "src/service/markdown_links.js",
+    owner: "TypeScript SV2",
+    why: "forwards to src/server/sites/home-boundary.ts and src/server/rendering/markdown-links.ts, for the service and tests"
   }
 ];
 
