@@ -79,7 +79,9 @@ at a time, and each `read()` finishes what is left under the same budget.
   elements holding 362 records (320 done, 42 open). It counts the work per
   keystroke in an edit and in a comment box (cards repainted, Done refreshes),
   the rail-wide repaints per commit, and the long tasks in each, plus the
-  load. A new hot path gets a case here.
+  load. It also pins that a comment keystroke with no style preview runs no
+  stylesheet selector, reads no delivery marks and writes only its one record
+  and the outbox. A new hot path gets a case here.
 - **Count work, not just milliseconds.** A count does not flake on a busy
   machine, and it names what grew. Timing checks stay as a backstop for work
   nobody thought to count.
