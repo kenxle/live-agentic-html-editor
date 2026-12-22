@@ -35,7 +35,7 @@ export interface CommentRecords {
   remove: (id: string) => boolean;
   outstanding: () => readonly Item[];
   unsaved: () => readonly string[];
-  neverSent: (id: string) => boolean;
+  revisionUnsent: (id: string) => boolean;
   onChange: (listener: CommentListener) => () => void;
 }
 
@@ -111,6 +111,7 @@ export function createCommentRecords(options: {
 
   const landed = (item: Item, event: CommentEvent, note?: ChangeNote): void => {
     waiting.delete(item.id);
+    if (event === "reworded" && item.state === STATE.DRAFT) unsent.add(item.id);
     tell(item, event, note);
     tryWaitingAgain();
   };
@@ -193,7 +194,7 @@ export function createCommentRecords(options: {
       return newestFirst(merged.filter((item) => item.state !== STATE.HANDLED));
     },
     unsaved: () => [...waiting.keys()],
-    neverSent: (id) => unsent.has(id),
+    revisionUnsent: (id) => unsent.has(id),
     onChange: (listener) => {
       listeners = [...listeners, listener];
       return () => {

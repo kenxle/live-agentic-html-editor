@@ -488,6 +488,53 @@ test.describe("free writing seams", () => {
     for (const t of [HEADER, PARA].concat(ITEMS)) expect(await countOnPage(page, t), "'" + t + "' stays gone").toBe(0);
   });
 
+  for (const open of [false, true]) {
+    test("undo before the answer is heard, then new words in the same block" + (open ? ", still being typed" : "") + ": the late answer never paints over them", async ({ page }) => {
+      const sel = "main > section:first-of-type > p:nth-of-type(2)";
+      const words = "A second paragraph in the first section.";
+      world = await newWorld("doc.md", DOC_MD);
+      await page.goto(world.open);
+      await booted(page);
+      await openEditAt(page, sel);
+      await page.keyboard.type(" First try.", { delay: 2 });
+      await fw.commitByEsc(page);
+      const ref = await committed(page);
+
+      let letGo = () => {};
+      let gate = Promise.resolve();
+      let heard = 0;
+      await page.route(/\/v1\/replies/, async (route) => {
+        await gate;
+        await route.continue();
+        heard += 1;
+      });
+      const item = await helperHas(world, ref.id, ref.rev);
+      await agentWrites(page, world, readSource(world).replace(words, words + " First try."));
+      gate = new Promise((resolve) => (letGo = resolve));
+      await reply(world, item, "handled");
+      const res = await page.evaluate((id) => window.__lahe.handle.editing.undo(id), ref.id);
+      expect(res.revert, "the page has not heard the answer").toBeNull();
+      expect(await countOnPage(page, words)).toBe(1);
+
+      await openEditAt(page, sel);
+      await page.keyboard.type(" Second try.", { delay: 2 });
+      if (!open) await fw.commitByEsc(page);
+      const before = heard;
+      letGo();
+      await pollUntil(() => heard >= before + 3, { message: "the page to hear the answer", timeoutMs: 20000 });
+      if (open) {
+        await page.keyboard.type(" And more.", { delay: 2 });
+        await fw.commitByEsc(page);
+      }
+
+      const want = words + " Second try." + (open ? " And more." : "");
+      await settled(page);
+      expect(await countOnPage(page, want), "the newest words stand").toBe(1);
+      await reviewerReloads(page);
+      expect(await countOnPage(page, want), "and after a reload").toBe(1);
+    });
+  }
+
   test("list: Enter at the end of an existing bullet, type, commit, rebuild: the new item shows once", async ({ page }) => {
     const sel = "main > section:nth-of-type(2) li:last-child";
     world = await newWorld("doc.md", DOC_MD);
