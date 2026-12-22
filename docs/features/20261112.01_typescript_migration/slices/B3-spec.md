@@ -1026,3 +1026,12 @@ Each has a recommendation, and the spec is written as if it were accepted.
 3. **Fix the label of an embedded image here (D2)?** It is a small bug outside the rebuild. Recommended: yes, since the function is being rewritten and tested anyway.
 4. **Edit `editing.js` in this slice?** One loop, `itemFor`, reads the page once per edit record on a click. Recommended: yes. It is two lines, and the function it needs arrives with this slice.
 5. **Keep part of a reading after a write?** Replaying many edits onto a rebuilt page still reads the page once per edit written, as today. Recommended: not here. Take it up in B5, with a count from a real pass first.
+
+## Orchestrator decisions (2026-12-22)
+
+1. **Remove the heading limit** (D1). The engine never asks a heading when it decides where a record goes, so no record moves. The best guess for a lost comment does score it (`pointing.js` 218): a reference saved with no heading simply scores as it does today.
+2. **Drop `corroboration`** from `uniqueness.ts` (D4).
+3. **Fix the embedded image's label here** (D2).
+4. **Edit the one loop in `editing.js`.**
+5. **Keep dropping the whole reading after a write.** B5 takes it up, starting from a count of a real pass.
+6. `test/unit/best_guess_speed.test.js` is changed on `ts/sv1-leaves` to judge processor time in place of the clock. This slice's counting version replaces that; take this slice's side when the two meet.
