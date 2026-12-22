@@ -1971,7 +1971,7 @@ function statusPage(title, paragraphs) {
     "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">",
     "<meta name=\"color-scheme\" content=\"light dark\">",
     "<title>" + escapeHtml(title) + "</title>",
-    tabIcon.LINK,
+    tabIcon.TAB_ICON_LINK,
     "<style>" + markdown.styleSheet() + STATUS_DARK + "</style>",
     "</head><body><main data-lahe-status=\"page\">",
     "<div class=\"hero\"><h1>" + escapeHtml(title) + "</h1>",
@@ -2212,7 +2212,7 @@ function createPageRoutes(options) {
         spellingsFor(dir, ctx.name, ctx.pagePath, real, match));
       if (injected !== null) html = injected;
     }
-    sendHtml(req, res, 200, tabIcon.ensure(html));
+    sendHtml(req, res, 200, tabIcon.withTabIcon(html));
   }
 
   /**
@@ -2396,7 +2396,7 @@ function createPageRoutes(options) {
     try { html = fs.readFileSync(candidate, "utf8"); } catch (err) { return notFound(req, res); }
     listNamedBy(ctx, candidate, html, urlDir);
     var stripped = scriptLine.removeScriptLine(html);
-    sendHtml(req, res, 200, tabIcon.ensure(placeNote(stripped ? stripped.html : html, note)));
+    sendHtml(req, res, 200, tabIcon.withTabIcon(placeNote(stripped ? stripped.html : html, note)));
   }
 
   /**
@@ -2455,7 +2455,7 @@ function createPageRoutes(options) {
         var html;
         try { html = fs.readFileSync(copy, "utf8"); } catch (err) { return notFound(req, res); }
         var stripped = scriptLine.removeScriptLine(html);
-        return sendHtml(req, res, 200, tabIcon.ensure(placeNote(stripped ? stripped.html : html, note)));
+        return sendHtml(req, res, 200, tabIcon.withTabIcon(placeNote(stripped ? stripped.html : html, note)));
       }
       var stat = fs.statSync(copy);
       return streamFile(req, res, copy, stat.size);
