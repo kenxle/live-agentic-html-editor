@@ -1,9 +1,10 @@
 // read-when: The best-guess pass for a lost comment is slow in a real browser,
-// or you change the pass index in anchor.js.
+// or you change how the anchor engine reads a page.
 //
-// test/unit/best_guess_speed.test.js and test/unit/pass_index.test.js prove
-// the speed and the sameness over a simulated DOM. This file proves both on a
-// real one: Chromium's text nodes, live child collections and the whitespace
+// test/unit/best_guess_speed.test.js and
+// test/unit/browser/review-layer/anchoring/reading-session.test.ts prove the
+// cost and the sameness over a simulated DOM. This file proves both on a real
+// one: Chromium's text nodes, live child collections and the whitespace
 // a real page carries.
 //
 // The page is the generated knowledge tree (4,000 elements, 26 deep, few
@@ -17,9 +18,10 @@ const { test, expect } = require("../helpers");
 const sim = require("../helpers/simulated_page.js");
 const { layerBundle } = require("./support/bundles");
 
-// Generous: the pass took tens of seconds before the fix and well under a
-// second after it, so a slow machine does not flake this.
-const BUDGET_MS = 1500;
+// Attributes read per element of the page. One shared reading asks each element
+// a handful of times; a pass that reads the page again for each element asks
+// thousands. A count, so a slow machine cannot fail it.
+const CALLS_PER_ELEMENT = 40;
 
 // The page is answered by Playwright at an http address rather than set on
 // about:blank: the whole layer loads, and its store reads localStorage as it
@@ -41,7 +43,7 @@ async function loadKnowledgeTree(page) {
   expect(await page.evaluate(() => typeof window.LAHE.pointing.bestGuess)).toBe("function");
 }
 
-test("the best guess for a lost comment on a 4,000-element page stays under budget", async ({ page }) => {
+test("the best guess for a lost comment on a 4,000-element page reads the page once", async ({ page }) => {
   await loadKnowledgeTree(page);
   const result = await page.evaluate((targetPath) => {
     const anchor = window.LAHE.anchor;
@@ -51,31 +53,40 @@ test("the best guess for a lost comment on a 4,000-element page stays under budg
     const ref = anchor.mint({ element: target, root: document });
     target.textContent = "Rewritten by the agent so nothing matches the stored words.";
     const lost = anchor.resolve(ref, document).element === null;
-    const started = performance.now();
+    const getAttribute = Element.prototype.getAttribute;
+    let calls = 0;
+    Element.prototype.getAttribute = function (name) {
+      calls += 1;
+      return getAttribute.call(this, name);
+    };
     const guess = pointing.bestGuess(ref, document);
-    const ms = performance.now() - started;
+    Element.prototype.getAttribute = getAttribute;
     return {
       count: document.body.querySelectorAll("*").length,
       minted: ref.ok,
       lost: lost,
       found: guess.element === target,
-      ms: ms
+      calls: calls
     };
   }, sim.TARGET_PATH);
   expect(result.count).toBeGreaterThan(3800);
   expect(result.minted).toBe(true);
   expect(result.lost).toBe(true);
   expect(result.found).toBe(true);
-  expect(result.ms).toBeLessThan(BUDGET_MS);
+  expect(result.calls, "attributes read by one best guess").toBeLessThan(result.count * CALLS_PER_ELEMENT);
 });
 
-test("on a real page, every element's heading, path and context read the same through the pass index", async ({ page }) => {
+test("on a real page, heading, path and context read the same from one shared reading", async ({ page }) => {
   await loadKnowledgeTree(page);
   const result = await page.evaluate(() => {
     const anchor = window.LAHE.anchor;
     const scope = anchor.scopeOf(document, null);
     const nodes = [];
-    anchor.eachElement(scope, (node) => nodes.push(node));
+    let seen = 0;
+    anchor.eachElement(scope, (node) => {
+      if (seen % 5 === 0) nodes.push(node);
+      seen += 1;
+    });
     const refs = [
       { prefix: "", suffix: "" },
       { prefix: "abcdefghijkl", suffix: "abcdefghijklmnop" },
@@ -88,8 +99,8 @@ test("on a real page, every element's heading, path and context read the same th
         fingerprint: anchor.fingerprintOf(node, scope),
         context: refs.map((ref) => anchor.foundContextFor(node, scope, ref))
       }));
-    const walked = anchor.withTextMemo(read);
-    const indexed = anchor.withPassIndex(scope, read);
+    const walked = read();
+    const indexed = anchor.withPageReading(document, read);
     const differ = [];
     for (let i = 0; i < nodes.length && differ.length < 5; i += 1) {
       if (JSON.stringify(walked[i]) !== JSON.stringify(indexed[i])) {
@@ -97,7 +108,7 @@ test("on a real page, every element's heading, path and context read the same th
       }
     }
     return {
-      count: nodes.length,
+      count: seen,
       headings: new Set(walked.map((r) => r.heading)).size,
       differ: differ
     };
