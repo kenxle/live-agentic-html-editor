@@ -10,7 +10,7 @@ This slice converts `src/layer/comments.js`: how a reviewer points at something,
 
 Statements are numbered by subject: W (words), T (what a comment is tied to), O (what is offered), B (the box), K (keys and buttons), N (a card's own note), Q (painting again), L (lists, listeners and leaving).
 
-Sources read: `CLAUDE.md`; the plan, the target layout and the progress page; the B2, B4 and B5 specs and `B2.md` to `B4.md`; `docs/ongoing/code/README.md` and the `browser-review-layer*.md` docs; `PERFORMANCE.md`; parts of `STYLE_GUIDE.md`, `OUTBOX_COALESCING.md`; `item_lifecycle.md` and `review_round_trip.md`; `comments.js` whole; every caller of every export; the unit suites that make a comment surface. Section 9 says what was run. Line numbers are from `c87dbcfe`.
+Sources read whole: `CLAUDE.md`; the architecture, the plan, the target layout and the progress page; the B4 spec; `B2.md` to `B4.md`; `docs/ongoing/code/README.md` and the folder docs of the layer, `review/`, `editing/` and `protection/`; `PERFORMANCE.md`; `BRAND.md`; `item_lifecycle.md`, `review_round_trip.md`, `finding_the_region.md`; `comments.js`; every caller of every export. Read in part, where they touch comments: the B2, B3 and B5 specs, the docs of `storage/` and `rail/`, `FINGERPRINTING.md`, `STYLE_GUIDE.md`, `OUTBOX_COALESCING.md`, `BULLETIN.md`. Sections 4, 7 and 9 say what was run. Line numbers are from `c87dbcfe`.
 
 ## 1. Scope
 
@@ -129,7 +129,7 @@ New modules, all in `src/browser/review-layer/review/`. None shares a name with 
 - **N5. Escape** sends the new words back if the comment was `ready` when the session began. With no change it writes nothing (D10). With the text cleared it does not send, and the draft stays (D5).
 - **N6. Send on a draft's card** sends, and ends the session unless the caret is in the note. (D11)
 - **N7. A remount never makes the note read-only on the way**, so the caret stays. `unbind()` does make it read-only.
-- **N8. Adding a message** joins it to the note after a blank line, at a new revision, as `reworded`. Null, and nothing changed, when the text is blank, there is no such record, an agent has answered, or the save was refused. (D2)
+- **N8. Adding a message** closes an open box of that record first, then joins it to the note after a blank line, at a new revision, as `reworded`. Null, and nothing changed, when the text is blank, there is no such record, an agent has answered, or the save was refused. (D2)
 
 ### Painting again
 
@@ -168,7 +168,7 @@ Found by a script over `src/`, `test/` and `scripts/`, comments left out, then e
 | the send key switch, `rail.onSendKey(fn)` | `index.js` 1061 | `refreshSendKeyLabels()` |
 | `onFailure(failure)` | `index.js` 559 | `rail.failures.add(failure)` |
 | `onChange(item, event, madeOn, note)` | `index.js` 1469 | `rail.removeCard(id)`; `rail.upsertCard(item)` |
-| `onChange(item, event)` | `tab_active.js` 461 | `rail.upsertCard`, `setCardState`, `attachCardNode`, `detachCardNode`, `releaseCard`, `batchCards` |
+| `onChange(item, event)` | `tab_active.js` 461 (432 without a rail) | `rail.upsertCard`, `setCardState`, `attachCardNode`, `detachCardNode`, `releaseCard`, `batchCards` |
 
 They also share these facts on the page. Neither slice may change them alone:
 
@@ -183,7 +183,7 @@ They also share these facts on the page. Neither slice may change them alone:
 
 | Caller | What it passes | Change |
 | --- | --- | --- |
-| `index.js` 555 | `createComments({ store: scopedStore, reviewId, page, onFailure, onLeave })`. **`scopedStore.readItem` answers null for a record of another page.** That is where D3 came from | none |
+| `index.js` 555; the specs and fixtures pass no `store` and read `LAHE.store.shared`, so that stays the default | `createComments({ store: scopedStore, reviewId, page, onFailure, onLeave })`. **`scopedStore.readItem` answers null for a record of another page.** That is where D3 came from | none |
 | `index.js` 569, 728, 1054, 2061 | `bind({ page })`. The last on every remount | none |
 | `index.js` 707, 713, 2031, 2335 | `closeAll()`, `unbind()`, `teardown()` | none |
 | `index.js` 843 | `busyBoxes().length` | none |
@@ -194,7 +194,7 @@ They also share these facts on the page. Neither slice may change them alone:
 | `index.js` 1792, `editing.js` 4413 | `headingTextFor(element, doc)`: a choice group or an edited block, and the document | none |
 | `index.js` 1914 | `openBoxes()`, each `.id` | none |
 | `index.js` 2528, 2535 | `focusedBox()`, then `.item.context.quote`, `.id`, `.input.value` or `.input.textContent` | none |
-| `tab_active.js` 474, 486, 1100, 1105 | `openNote({ host: footEl, focus: false })`; `boxFor(noteHandle.id)`; `noteHandle.focus()` | none |
+| `tab_active.js` 474, 486, 1123 | `openNote({ host: footEl, focus: false })`; `boxFor(noteHandle.id)`; `noteHandle.focus()` | none |
 | `tab_active.js` 596 | `outstanding().filter(...)`: it needs an array of its own | none |
 | `tab_active.js` 709, 1021, 1109, 1189 | `attachNoteEditor(id, note)`, `setNoteEditorEnabled(id, !reply)`, `detachNoteEditor(id)` | none |
 | `tab_active.js` 725, 946 | `remove(id)` | none |
@@ -850,15 +850,15 @@ By a script that lists every `test(` line in the files that make a comment surfa
 
 | Old file | Cases for this slice | Move | Stay | Dropped |
 | --- | --- | --- | --- | --- |
-| `comments_surface.test.js` | 33 | 26 | 0 | 7 |
+| `comments_surface.test.js` | 33 | 25 | 0 | 8 |
 | `storage_quota_typing.test.js` | 5 | 4 | 1 | 0 |
 | `draft_flush_cadence.test.js` | 1 | 1 | 0 | 0 |
 | `style_switch.test.js` | 1 | 1 | 0 | 0 |
-| **Total** | **40** | **32** | **1** | **7** |
+| **Total** | **40** | **31** | **1** | **8** |
 
 | Line | Case | Now | Covers |
 | --- | --- | --- | --- |
-| `comments_surface` 29 | the on-card hint is spelled once, and follows the send key | `comments.test.ts`, by the note's `aria-label` words from `hintFor` | N1 |
+| `comments_surface` 29 | the on-card hint is spelled once, and follows the send key | dropped: `hintReady` goes, and the label is `hintFor`'s words | `gestures.test.ts` 535 |
 | 37 | a comment box mints a draft and every keystroke is durable at once | `comment-session.test.ts` | W1, W3, W4 |
 | 52 | Cmd-Enter marks it ready, and one rewording after that bumps the revision once | the same | W11 |
 | 79 | a rewording ended with Esc still commits at one revision | the same | W11 |
@@ -901,7 +901,7 @@ By a script that lists every `test(` line in the files that make a comment surfa
 | # | Old | New | Noticed by a person or an agent? |
 | --- | --- | --- | --- |
 | D1 | **Words typed while storage was full were lost at Send.** "abc" saved, " def" refused, Enter sent "abc" and closed the box. Shown | Send takes what is in the box (W5, W8). Tried | **yes**, both |
-| D2 | **"Add another message" with storage full emptied the field and saved nothing.** Shown. A close with storage full threw, and stopped the window half way into read-only. Shown | The text stays; a chip says storage is full; closing goes on (W6 to W8, N8). Tried, but not W7's later tries nor `closeAll` taking the box down | **yes**, a person |
+| D2 | **"Add another message" with storage full emptied the field and saved nothing.** Shown. A close with storage full threw, and stopped the window half way into read-only. Shown | The text stays; a chip says storage is full; closing goes on (W6 to W8, N8). Tried, but not W7's later tries in a browser, nor `closeAll` taking the box down; section 9's Node run covers the tries | **yes**, a person |
 | D3 | **After a client-side move, Enter in an open box did nothing**, with an error in the console. Shown | It sends, for the page the comment was made on (W5). Tried | **yes**, a person |
 | D4 | **A reload in the middle of a rewording lost the wake.** The new words were sent at the revision the agent had already been told of. The wake feed writes one line per item and revision, so no agent was woken; and an answer to the old words counted for the new. Shown in the page; the wake half was read in `wake-feed.ts` | Such a Send moves the revision (W12). A draft never sent before a reload is then first sent at 2. Tried | **yes**, an agent |
 | D5 | **Clearing a sent comment and pressing Escape sent a blank one** to the agent. Shown | It stays a draft (N5). Tried | **yes**, both |
@@ -909,7 +909,7 @@ By a script that lists every `test(` line in the files that make a comment surfa
 | D7 | A triple click, or a selection over several blocks, gave replay the element around the range, often `body`, as the place. If the passage was then deleted, the comment was not said to be lost until a reload. Shown | The region's own element (T9). Tried | **yes**, both: "lost" is said |
 | D8 | A remount or a window `blur` in the middle of a drag showed the pill under the hand. Shown | Only a release does (O3). Tried | **yes**, a person |
 | D9 | If the page replaced the outlined element before the click, the comment was made on the old one. Read only | The element under the click (O7) | on such a page |
-| D10 | Escape in an untouched sent note sent it again and moved its time, so its card moved up. Shown | Nothing is written (N5). Tried | **yes**, a person |
+| D10 | Escape in an untouched sent note sent it again and moved the time on its card. Shown | Nothing is written (N5). Tried | **yes**, a person |
 | D11 | **Send on a draft's card left its session open.** The page then counted as busy for good, so it never reloaded itself after the agent's rebuild, and the passage was not painted again. Shown (`busyBoxes`) | The session ends (N6). Tried | **yes**, a person |
 | D12 | The box's stylesheet was twice in the surface root. Shown | Once | no |
 | D13 | The made-on element came with every event | With the first (T9) | no |
@@ -937,6 +937,10 @@ The builder keeps the scripts outside the repository and writes the totals in `B
 | the element; the range's four ends, or null | nothing |
 
 A throwaway version of the rules in section 5 was run this way: 15,600 repaints (2,024 refused, 3,047 running on past the element) and 15,366 selections, no difference. It can fail: without the once-only check, 13 of 1,780 repaints differed, and with a share of 0.8, 41 of 1,751 selections. A first run found one real mistake, a selection that starts inside an `svg`. The random numbers matter: a weak generator gave 3,500 repaints with none running on, and proved nothing.
+
+**The session, in Node.** Old `comments.js` with no document against `comment-records` and `comment-session`: 400 lists of 60 steps (open, type, send, close, reopen, add, delete), comparing the stored records and every event told. Then the new side alone with storage refusing and taking again and the page reloading: 600 lists. After each step, each record in `outstanding()` holds the last words typed into it, and no revision was ever sent with two wordings.
+
+A throwaway version of the two modules, 244 lines, compiled under the repository's settings, was run this way. 23,808 steps gave 6 differences, all of them D4's extra revision. With refusals and 1,310 reloads, 186,505 checks found no lost word. It can fail: reading the stored note in place of `outstanding()` lost 13,071. (A reload came only when nothing was waiting: words a full storage refused do not survive one, and nothing can make them.)
 
 **Part b, in Chromium, on two copies of one page**, old bundle and new, real boot, no helper. One seeded list of at least 300 steps, 8 seeds, on `edits-tab-doc.html` and `reveal-deck.html`:
 
@@ -1044,12 +1048,12 @@ LAHE-readonly-click-feedback and LAHE-send-disabled-when-empty name the box and 
 
 ## 11. Order of work, and who builds it
 
-**Cut it in two pull requests.** Each merges alone. Part a is about a third of the code, holds nine of the thirteen differences, and ends the eleven-second freeze, so it should not wait for the other.
+**Cut it in two pull requests.** Each merges alone. Part a is about a third of the code, holds ten of the thirteen differences, and ends the eleven-second freeze, so it should not wait for the other.
 
 **B10a, the words and the places.** The old `comments.js` stays and calls the new modules.
 
 1. `quote-text`, `repaint-range`, `selection-region`, `slide-context`, `comment-target`, with their tests. Then part a of section 9, before anything uses them.
-2. `comment-records`, `comment-session`, with their tests.
+2. `comment-records`, `comment-session`, with their tests. Then the session run of section 9.
 3. One manifest entry before `comments.js`: `path` `comment-records.ts`, `registers: ["commentWords"]`, `modules` the seven. The old file reads `LAHE.commentWords`, and requires the modules in Node. It loses its own copies: the quote functions, the region walk, the slide, `openBox`'s record, `type`, `flushReword`, `markReady`, `persist`, `appendToNote`, `mintReadyNote`, `remove`, `outstanding`, `repaint`. Cases of `comments_surface.test.js` that read a removed export move now.
 4. D6 and D11 are one line each in the old file; make them now. So: D1 to D7, D10, D11 and D13 are in part a.
 5. `comment_words_kept`, two of the `large_review` cases, the first spec list, the docs marked a.
