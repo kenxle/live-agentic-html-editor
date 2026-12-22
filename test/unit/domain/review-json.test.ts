@@ -206,3 +206,25 @@ test("a linked page names its mapped file and never the page's own claim", () =>
   assert.deepEqual(unmapped?.source_hint, { known: false, path: null });
   assert.equal(unmapped.linked_file, null);
 });
+
+test("a partly malformed stored record still projects and still copies", () => {
+  const odd: Item = { ...anItem() };
+  const stored: Record<string, unknown> = {
+    context: { quote: 7, subject: "not an object", slide: { total: "2" } },
+    region: { ref: { ordinal: "first", stamp: 4 }, label: ["a"] },
+    after_history: [null, "x", { rev: "1", after: 3 }],
+    thread: [{ rev: 1 }],
+    reply: { files: "a.md" },
+    new_blocks: "none",
+    choice: null,
+    source_hint: 12
+  };
+  for (const [key, value] of Object.entries(stored)) Reflect.set(odd, key, value);
+  const got = projectItem(odd);
+  assert.equal(got.quote, "7");
+  assert.deepEqual(got.region?.ordinal, { index: 1, of: 1 });
+  assert.deepEqual(got.after_history, [{ rev: null, after: "3", after_html: null, at: null }]);
+  assert.deepEqual(got.reply?.files, []);
+  assert.equal(got.new_blocks, null);
+  assert.equal(projectReview({ id: "r", items: [odd] }).counts.total, 1);
+});

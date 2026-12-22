@@ -390,13 +390,18 @@ export function createFixtures(options: FixtureOptions = {}): Fixtures {
     return out;
   }
 
+  function sideways(item: Item): JsonObject {
+    const placement = "sideways";
+    return { ...item, placement, after_history: item.after_history.map((entry) => ({ ...entry, placement })) };
+  }
+
   function forgedRuns(): ForgedRun[] {
     const many = [...Array(NEW_BLOCKS_MAX + 1).keys()].map((index) => ({ tag: "p", html: "Block " + String(index) + " zqxcanary" }));
     const forged = (name: string, code: RunRefusalCode, item: Item): ForgedRun => ({ name, code, item: { ...item } });
     return [
       forged("a script block", "RUN_BLOCK_REFUSED", runItem({ new_blocks: [{ tag: "script", html: "alert(1)" }] })),
       forged("one block too many", "RUN_OVER_CEILING", runItem({ new_blocks: many })),
-      { name: "an unknown placement", code: "RUN_PLACEMENT_REFUSED", item: { ...runItem(), placement: "sideways" } },
+      { name: "an unknown placement", code: "RUN_PLACEMENT_REFUSED", item: sideways(runItem()) },
       forged(
         "a take-back carrying a run",
         "RUN_TAKEBACK_CARRIES_RUN",

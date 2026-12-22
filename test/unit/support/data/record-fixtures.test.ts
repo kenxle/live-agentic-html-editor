@@ -122,6 +122,7 @@ test("each forged run is refused with its code", () => {
     "RUN_BLOCK_REFUSED", "RUN_OVER_CEILING", "RUN_PLACEMENT_REFUSED", "RUN_TAKEBACK_CARRIES_RUN"
   ]);
   for (const entry of forged) assert.equal(validateRun(entry.item)?.code, entry.code, entry.name);
+  assert.match(JSON.stringify(forged[2]?.item["after_history"]), /"placement":"sideways"/);
 });
 
 test("the proofread question fixture carries suggestions on a question reply", () => {
