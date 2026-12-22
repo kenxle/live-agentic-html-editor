@@ -30,6 +30,7 @@ const record = require("../../src/shared/record.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const sitesModule = require("../../src/service/sites.js");
 const stateDirModule = require("../../src/service/state_dir.js");
+const statusCommand = require("../../src/cli/commands/status.js");
 
 const SESSION = "s_slowpandoc0001";
 const REVIEW = "review-slow";
@@ -197,13 +198,14 @@ test("one text asked for by several pages is drawn once, and a burst runs two at
   assert.equal(w.fake.most(), 2);
 });
 
-function postEdit(w, after, origin) {
+function postEdit(w, after, origin, rev) {
   const item = record.newItem({
     id: "itm_slow_1", kind: record.KIND.EDIT, state: record.STATE.READY, change: "the reviewer's words",
     before: "The first words.", after, page_origin: origin, page_path: "/doc.md"
   });
+  if (rev) item[record.FIELD.REV] = rev;
   return w.post(protocol.newEvent({
-    event: protocol.EVENT.ITEM_CREATED, event_id: "evt_slow_1", review: REVIEW, item: item[record.FIELD.ID],
+    event: protocol.EVENT.ITEM_CREATED, event_id: "evt_slow_" + item[record.FIELD.REV], review: REVIEW, item: item[record.FIELD.ID],
     rev: item[record.FIELD.REV], page_path: "/doc.md", payload: { draft: false, record: item }
   }));
 }
@@ -241,6 +243,48 @@ function judged(w) {
     assert.equal(item[record.FIELD.STATE], each.state);
     assert.equal(item[record.FIELD.HANDLED_NOT_ON_PAGE], each.notOnPage);
   });
+});
+
+/** What an agent's drain prints for this review: the items it is told to do. */
+async function drained(w) {
+  const lines = [];
+  const code = await statusCommand.run(["--state-dir", w.dir, "--review", REVIEW, "--json", "--quiet"], {
+    stdout: (text) => lines.push(text), stderr: (text) => lines.push(text)
+  });
+  assert.equal(code, 0, lines.join(""));
+  return lines.join("").split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((row) => row.id);
+}
+
+[
+  { name: "stays gone when the page shows the words", words: "The second words.", after: [] },
+  { name: "comes back when the page does not show them", words: "The first words.", after: ["itm_slow_1"] }
+].forEach((each) => {
+  test("an edit just answered is not handed back while its page is drawn, and " + each.name, { skip: SKIP }, async (t) => {
+    const w = await world(t);
+    await w.page("doc.md");
+    await postEdit(w, "The second words.", w.origin);
+    assert.deepEqual((await drained(w)).map((row) => row.id), ["itm_slow_1"], "work before it is answered");
+
+    save(w.doc, "# Doc\n\n" + each.words + "\n\nHOLD\n");
+    postReply(w);
+    assert.deepEqual(await drained(w), [], "the agent already answered it");
+    assert.equal(judged(w), null, "and the page is still being drawn");
+
+    w.fake.open();
+    await pollUntil(() => judged(w), { ...WAIT, message: "the reply to be judged" });
+    assert.deepEqual((await drained(w)).map((row) => row.id), each.after);
+  });
+});
+
+test("an edit reworded after its answer is work again, even while the page is drawn", { skip: SKIP }, async (t) => {
+  const w = await world(t);
+  await w.page("doc.md");
+  await postEdit(w, "The second words.", w.origin);
+  save(w.doc, "# Doc\n\nThe second words.\n\nHOLD\n");
+  postReply(w);
+  assert.deepEqual(await drained(w), []);
+  await postEdit(w, "The third words.", w.origin, 2);
+  assert.deepEqual((await drained(w)).map((row) => row.rev), [2]);
 });
 
 // --- the limits, asked of pandoc.js itself ----------------------------------
@@ -296,6 +340,47 @@ test("a render that hits the limit is not remembered as the answer", { skip: SKI
     const out = await rendered("HOLD on", { restMs: 0 });
     assert.match(out.html, /<p>HOLD on<\/p>/);
   });
+});
+
+test("a document pandoc never finishes is drawn plain after three tries, and tried again much later", { skip: SKIP }, async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  await withFake(t, {}, async (fake) => {
+    // The version check gets its full time, so only the render runs out of it.
+    await rendered("words");
+    const before = fake.starts();
+    const ask = () => rendered("HOLD on", { timeoutMs: 300 });
+    await assert.rejects(ask(), (err) => err.stalled === true);
+    t.mock.timers.tick(pandoc.REST_MS);
+    await assert.rejects(ask(), (err) => err.stalled === true);
+    t.mock.timers.tick(pandoc.REST_MS);
+    const plain = await ask();
+    assert.equal(plain.html, null, "null means draw it with marked");
+    assert.match(plain.note, /did not finish/);
+
+    t.mock.timers.tick(pandoc.RETRY_MS - 1000);
+    assert.equal((await ask()).html, null);
+    assert.ok(fake.starts() - before <= 3, "no more tries while its page stays open");
+    t.mock.timers.tick(1000);
+    fake.open();
+    assert.match((await rendered("HOLD on")).html, /<p>HOLD on<\/p>/);
+  });
+});
+
+test("a pandoc the system killed says nothing about the document", { skip: SKIP }, async (t) => {
+  await withFake(t, {}, async (fake) => {
+    fs.writeFileSync(fake.script, fs.readFileSync(fake.script, "utf8").replace("body=$(cat)", (line) => line + "\n" +
+      "[ -e " + JSON.stringify(path.join(path.dirname(fake.script), "open")) + " ] || kill -9 $$"));
+    await assert.rejects(rendered("words"), (err) => err.stalled === true);
+    assert.equal(thrownBy(() => pandoc.render("other words")).stalled, true, "the CLI's own call too");
+    fake.open();
+    assert.match((await rendered("words", { restMs: 0 })).html, /<p>words<\/p>/);
+  });
+});
+
+test("a command gives up on a slow pandoc inside the minute its caller allows", () => {
+  // Two version questions and a render, one after another.
+  assert.ok(pandoc.COMMAND_TIMEOUT_MS * 3 <= 50000);
+  assert.ok(pandoc.COMMAND_TIMEOUT_MS >= 10000, "and not before a loaded machine has had a fair try");
 });
 
 test("a version check that hits the limit says nothing about the installed pandoc", { skip: SKIP }, async (t) => {

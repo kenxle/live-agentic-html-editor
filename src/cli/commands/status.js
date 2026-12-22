@@ -194,14 +194,14 @@ function itemsOf(projection) {
 }
 
 /** Counts by state, plus how many of the ready ones nobody has answered. */
-function countsOf(items) {
+function countsOf(items, isOpen) {
   var counts = { total: items.length, unanswered_ready: 0 };
   record.STATES.forEach(function (state) {
     counts[state] = 0;
   });
   items.forEach(function (item) {
     if (Object.prototype.hasOwnProperty.call(counts, item.state)) counts[item.state] += 1;
-    if (isUnansweredReady(item)) counts.unanswered_ready += 1;
+    if (isOpen(item)) counts.unanswered_ready += 1;
   });
   return counts;
 }
@@ -1344,8 +1344,18 @@ async function run(argv, options) {
 
     seenAny = true;
     var items = itemsOf(projection);
-    var counts = countsOf(items);
-    var open = items.filter(isUnansweredReady);
+    // Answered, and waiting for the page to be drawn before the helper judges the
+    // answer. Not work: the agent did it. A reworded item is a new revision, so
+    // it is still listed.
+    var answered = Object.create(null);
+    (projection.replies_waiting || []).forEach(function (reply) {
+      answered[reply.item + "/" + reply.rev] = true;
+    });
+    var isOpen = function (item) {
+      return isUnansweredReady(item) && !answered[item.id + "/" + item.rev];
+    };
+    var counts = countsOf(items, isOpen);
+    var open = items.filter(isOpen);
     totalUnanswered += open.length;
     var ownerSessionId = ownerOfReview(dir, id);
     // THE REVIEWER IS DONE, AND ZERO READY DOES NOT SAY SO. An ended review
