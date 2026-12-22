@@ -78,7 +78,7 @@ interface Registered {
   readonly origins: readonly unknown[];
 }
 
-function headerValue(headers: RequestHeaders, name: string): HeaderValue {
+export function headerValue(headers: RequestHeaders, name: string): HeaderValue {
   if (Object.hasOwn(headers, name)) return headers[name];
   const lower = name.toLowerCase();
   for (const key of Object.keys(headers)) {
@@ -87,7 +87,7 @@ function headerValue(headers: RequestHeaders, name: string): HeaderValue {
   return undefined;
 }
 
-function textOf(value: HeaderValue): string | null {
+export function textOf(value: HeaderValue): string | null {
   if (value === undefined) return null;
   return typeof value === "string" ? value : value.join(",");
 }
@@ -126,7 +126,7 @@ function tokensEqual(presented: string, registered: string): boolean {
   return difference === 0;
 }
 
-function refusal(routeName: string, name: CheckName, detail: string | null): CheckRefusal {
+export function refusal(routeName: string, name: CheckName, detail: string | null): CheckRefusal {
   const entry = CHECKS.find((candidate) => candidate.name === name);
   if (entry === undefined) throw new Error("unknown check: " + name);
   const log = "refused " + routeName + ": check " + name + " failed" + (detail === null || detail === "" ? "" : " (" + detail + ")");
