@@ -140,10 +140,12 @@ async function listCosts(count, sitesCount) {
   reads.length = 0;
   const again = await countFsCalls(() => reader.list(now));
   assert.deepEqual(reads.filter((file) => file !== path.join(dir, "catalog.json")), [], "a second ask reads no review again");
+  const describe = await countFsCalls(() => readerOver(dir, home, registry).describeReview("r00000", now));
+  assert.equal(describe.result.review, "r00000");
   const listed = again.result.sessions.reduce((sum, s) => sum + s.reviews.length, 0);
   assert.equal(listed, count);
   assert.ok(again.result.sessions.every((s) => s.reviews.every((r) => r.openable === "yes" && r.address)), "every page has its address");
-  return { first, again };
+  return { first, again, describe };
 }
 
 test("a list costs the same with 5,000 sites as with 100, and a second one builds nothing", async () => {
@@ -159,6 +161,8 @@ test("the longest turn of a list does not grow with the reviews", async () => {
   const many = await listCosts(1200, 1200);
   assert.ok(many.first.longestTurn <= few.first.longestTurn * 1.1, many.first.longestTurn + " calls in one turn, against " + few.first.longestTurn);
   assert.ok(many.first.calls > few.first.calls * 3, "the work was done");
+  // A command describes a review with nothing kept: it reads each meta.json once.
+  assert.ok(many.describe.calls < 1200 * 6, "describing one review read the others " + many.describe.calls + " calls' worth");
 });
 
 test("two pages that ask at once share one look, and one who asks during a look sees what it just wrote", async () => {

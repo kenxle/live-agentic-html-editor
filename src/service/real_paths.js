@@ -16,8 +16,8 @@
 //     pointed at the newest run is followed at once;
 //   - a missing file gets the real path it would have if it were made, so one
 //     that comes back is found at once;
-//   - what is left is a real folder replaced by a symlink. refresh() sees that
-//     when review_files.js has the review's turn.
+//   - what is left is a real folder, or a missing file, replaced by a symlink.
+//     refresh() sees that when review_files.js has the review's turn.
 //
 // Node-only.
 

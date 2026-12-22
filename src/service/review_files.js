@@ -14,9 +14,10 @@
 //                          in place, and the next ask reads the lines it has
 //                          not seen: one stat when there are none
 //
-// A new or removed review folder moves the reviews folder's own time. Besides
-// that each ask looks at RECHECK reviews in turn, so a file changed by hand is
-// seen after a few asks rather than never.
+// A new or removed review folder moves the reviews folder's own time. What is
+// left is a file changed by hand, or a recorded folder that became a symlink
+// (real_paths.js). For those, each ask looks at RECHECK reviews in turn, and the
+// helper's 15-second timer at TICK_REVIEWS more: 7,300 reviews in ten minutes.
 //
 // Node-only.
 
@@ -31,6 +32,7 @@ var stateDir = require("./state_dir.js");
 
 var WRITES_FILE = "meta-writes.log";
 var RECHECK = 32;
+var TICK_REVIEWS = 200;
 // A coarse folder clock can stamp a second new entry with the time of the look
 // before it, so a folder that moved this recently is listed again.
 var SETTLE_MS = 2000;
@@ -138,18 +140,23 @@ function createWorld(dir, serving) {
     return text.slice(0, end).split("\n").filter(function (id) { return held.has(id); });
   }
 
-  function inTurn() {
-    if (rechecked || !held.size) return [];
+  /** Look again at the next reviews in turn, whatever was said about them. */
+  function recheck() {
+    var ids = Array.from(held.keys());
+    for (var i = 0; i < Math.min(RECHECK, ids.length); i += 1) {
+      var id = ids[at % ids.length];
+      at = (at + 1) % ids.length;
+      look(id);
+      pathsIn(held.get(id).meta).forEach(realPaths.refresh);
+    }
+  }
+
+  function recheckOnceATurn() {
+    if (rechecked) return;
     rechecked = true;
     var clear = setImmediate(function () { rechecked = false; });
     if (clear && typeof clear.unref === "function") clear.unref();
-    var ids = Array.from(held.keys());
-    var turn = [];
-    for (var i = 0; i < Math.min(RECHECK, ids.length); i += 1) {
-      turn.push(ids[at % ids.length]);
-      at = (at + 1) % ids.length;
-    }
-    return turn;
+    recheck();
   }
 
   /** The first look at every review, stopping after each `count` of them. */
@@ -173,10 +180,7 @@ function createWorld(dir, serving) {
       list().forEach(look);
       Array.from(marked).forEach(look);
       writtenElsewhere().forEach(look);
-      inTurn().forEach(function (id) {
-        look(id);
-        pathsIn(held.get(id).meta).forEach(realPaths.refresh);
-      });
+      recheckOnceATurn();
     }
     marked.clear();
     if (!out) {
@@ -196,6 +200,7 @@ function createWorld(dir, serving) {
       var one = held.get(id);
       return one ? one.meta : null;
     },
+    recheck: recheck,
     mark: function (id) { marked.add(id); },
     of: function (id) {
       read();
@@ -227,6 +232,14 @@ function worldOf(dir) {
   return worlds.get(path.resolve(dir)) || createWorld(dir, false);
 }
 
+/** The timer's share of the look in turn, letting requests in between. */
+async function tick(dir) {
+  for (var done = 0; done < TICK_REVIEWS && isHeld(dir); done += RECHECK) {
+    worldOf(dir).recheck();
+    await new Promise(function (resolve) { setImmediate(resolve); });
+  }
+}
+
 /** Every review with a readable meta.json, {id, meta}, in the folder listing's order. */
 function read(dir) {
   return worldOf(dir).read();
@@ -244,4 +257,4 @@ function wrote(dir, id) {
   stateDir.appendLine(path.join(dir, WRITES_FILE), id + "\n");
 }
 
-module.exports = { WRITES_FILE: WRITES_FILE, RECHECK: RECHECK, hold: hold, isHeld: isHeld, release: release, worldOf: worldOf, read: read, metaOf: metaOf, wrote: wrote };
+module.exports = { WRITES_FILE: WRITES_FILE, RECHECK: RECHECK, TICK_REVIEWS: TICK_REVIEWS, tick: tick, hold: hold, isHeld: isHeld, release: release, worldOf: worldOf, read: read, metaOf: metaOf, wrote: wrote };

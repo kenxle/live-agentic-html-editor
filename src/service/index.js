@@ -1231,6 +1231,7 @@ async function serve(options) {
       .catch(function (err) {
         log.helperLog("Library sweep failed: " + err.message);
       })
+      .then(function () { return reviewFiles.tick(dir); })
       .then(function () {
         // The menu bar app's rebuild-on-change check rides the same beat. It
         // does nothing off macOS, without the icon installed, or while a

@@ -127,3 +127,28 @@ test("a recorded file that was missing at first answers once it is there", async
   writeFile(real, "later.html", PAGE);
   assert.equal(answers(await getPage(w, bound.name, "/later.html")), made.id);
 });
+
+test("a folder that becomes a link, and a meta.json changed by hand, are seen once the timer has gone round", async (t) => {
+  let tick = null;
+  const w = await sitesWorld(t, { helper: { schedule: (fn) => { tick = fn; return { unref() {} }; } } });
+  const session = agentSessions.createStore({ dir: w.state }).create({ name: "t" }).id;
+  const runs = path.join(w.home, "runs");
+  writeFile(path.join(runs, "latest"), "report.html", PAGE);
+  const made = w.helper.reviews.create({ target_path: path.join(runs, "latest", "report.html"), agent_session_id: session, origins: ["null"] });
+  const other = writeFile(path.join(w.home, "other"), "other.html", PAGE);
+  const first = w.helper.sites.bind({ root: fs.realpathSync(path.join(runs, "latest")), mode: "folder", entry: "report.html" });
+  assert.equal(answers(await getPage(w, first.name, "/report.html")), made.id);
+  for (let i = 0; i < reviewFiles.TICK_REVIEWS; i += 1) w.helper.reviews.create({ id: "r" + i, target_path: other, agent_session_id: session, origins: ["null"] });
+
+  fs.renameSync(path.join(runs, "latest"), path.join(runs, "monday"));
+  fs.symlinkSync("monday", path.join(runs, "latest"));
+  const byHand = path.join(w.state, "reviews", "r0", "meta.json");
+  const page = writeFile(path.join(w.home, "third"), "third.html", PAGE);
+  fs.writeFileSync(byHand, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(byHand, "utf8")), { target_path: page, target_paths: [page] })));
+  await tick();
+  await tick();
+  const monday = w.helper.sites.bind({ root: fs.realpathSync(path.join(runs, "monday")), mode: "folder", entry: "report.html" });
+  const third = w.helper.sites.bind({ root: fs.realpathSync(path.dirname(page)), mode: "folder", entry: "third.html" });
+  assert.equal(answers(await getPage(w, monday.name, "/report.html")), made.id);
+  assert.equal(answers(await getPage(w, third.name, "/third.html")), "r0");
+});

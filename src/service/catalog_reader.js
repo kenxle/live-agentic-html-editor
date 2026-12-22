@@ -1516,9 +1516,10 @@ function createReader(options) {
     var context = sessionContexts();
     var own = placedReview(reviewId, context).placed;
     var parts = [];
+    var metas = new Map(reviewFiles.read(dir).map(function (one) { return [one.id, one.meta]; }));
     ids.forEach(function (id) {
       if (id === reviewId) return parts.push(own);
-      var meta = reviewFiles.metaOf(dir, id);
+      var meta = metas.get(id);
       var session = meta && typeof meta.agent_session_id === "string" && protocol.isSafeId(meta.agent_session_id) ? meta.agent_session_id : LEGACY;
       if (meta && session !== own.info.sessionId) return;
       var placed = placedReview(id, context).placed;
