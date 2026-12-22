@@ -136,7 +136,7 @@ A worktree's `.git` is a file anyone can write. Without git's own back-link, a f
 
 ## `cli-secret.ts`
 
-Only a process that can read the state folder can name a folder to serve. The server reads the file again when it changes, which is how the menu bar app recovers from a new secret.
+Only a process that can read the state folder can name a folder to serve. The server reads the file again when it changes, which is how the menu bar app recovers from a new secret. A secret that is there and cannot be read is not replaced, because the commands and the app still hold the old one: the server says so in its log, and reads the file again at each request until it gets a value.
 
 ## `site-index.ts`
 

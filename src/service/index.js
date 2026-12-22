@@ -508,7 +508,9 @@ async function serve(options) {
     while (!recording.next().done) await nextTurn();
     sites.load();
     await nextTurn();
-    sitesModule.ensureCliSecret(dir);
+    if (sitesModule.ensureCliSecret(dir) === null) {
+      log.helperLog("the CLI secret in " + sitesModule.secretPath(dir) + " cannot be read, so lahe commands are refused until it can");
+    }
     // The window sessions the LAST helper was holding. A helper is replaced
     // whenever the code on disk is newer than the running process, and without
     // this every replacement threw the reviewer's open page out of its own review
@@ -561,8 +563,11 @@ async function serve(options) {
     var stat = fs.statSync(secretFile, { throwIfNoEntry: false });
     var key = stat ? stat.size + ":" + stat.mtimeMs + ":" + stat.ino : null;
     if (key === null) return null;
-    if (key !== secretHeld.key) secretHeld = { key: key, value: sitesModule.readCliSecret(dir) };
-    return secretHeld.value;
+    if (key === secretHeld.key) return secretHeld.value;
+    // A failed read is not held: the file may read at the next request.
+    var value = sitesModule.readCliSecret(dir);
+    if (value !== null) secretHeld = { key: key, value: value };
+    return value;
   }
   var auth = authModule.createAuth({
     log: log,
