@@ -984,6 +984,11 @@ judges them. A drain leaves an item out while its current revision is in that li
 if the finished page does not show the change. All four are for `lahe status`, and all are in memory only, because a number that survived a
 restart would be a stale claim about a session nobody is in any more.
 
+A read puts the review on the timer that folds its reply files, for an hour after the last ask, and
+longer while a page has it open or an agent listens to its session. `once=1` in the query asks for the
+same answer, waiting replies folded, without joining the timer. A plain `lahe status` sends it, because
+it reads every review on the machine.
+
 **Healing a rebuilt page** (`src/server/sites/heal.ts`). `replies.poll` identifies the requesting browser
 page with its `location.pathname` and reports only that retained target's `target_mtime`; a rebuild of
 page A therefore never reloads page B in the same review. It still stats every recorded target for

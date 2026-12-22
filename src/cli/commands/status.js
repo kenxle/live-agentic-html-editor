@@ -835,8 +835,9 @@ function isolatedReview(dir, reviewId) {
   }
 }
 
-async function readThroughHelper(fetchImpl, origin, reviewId, credentials) {
-  var target = origin + protocol.route("review.read").path + "?review=" + encodeURIComponent(reviewId);
+/** `once`: this is one of every review on the machine, so the helper is not to start watching it. */
+async function readThroughHelper(fetchImpl, origin, reviewId, credentials, once) {
+  var target = origin + protocol.route("review.read").path + "?review=" + encodeURIComponent(reviewId) + (once ? "&once=1" : "");
   var headers = {};
   headers[protocol.HEADER.CLIENT] = protocol.CLIENT_CLI;
   headers[protocol.HEADER.TOKEN] = credentials.token || "";
@@ -1309,7 +1310,7 @@ async function run(argv, options) {
           // A command-line process has no origin of its own, so it presents one
           // this review registered, exactly as `wait` does.
           origin: Array.isArray(held.origins) && held.origins.length ? held.origins[0] : null
-        });
+        }, !args.session && !args.review);
         if (answer.ok) {
           projection = answer.projection;
           pageLastSeen = projection && projection.page_last_seen_at ? projection.page_last_seen_at : null;
