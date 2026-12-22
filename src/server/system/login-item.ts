@@ -19,6 +19,8 @@ const WINDOWS_XML_FILE = "login-item.xml";
 const LABEL_SHAPE = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 const TEST_LABEL = /^lahe-(test|spike)(-[A-Za-z0-9_-]+)?$/;
 
+const PROCESS_TYPE: readonly string[] = ["  <key>ProcessType</key>", "  <string>Interactive</string>"];
+
 export type Command = readonly [program: string, ...args: string[]];
 export type LaunchdDomain = `gui/${string}`;
 
@@ -146,6 +148,7 @@ export function plistText(
     "  <key>RunAtLoad</key>",
     "  <true/>",
     ...keepAlive,
+    ...PROCESS_TYPE,
     "  <key>StandardOutPath</key>",
     "  <string>" + xmlEscape(logPath) + "</string>",
     "  <key>StandardErrorPath</key>",
@@ -219,7 +222,7 @@ function taskXml(user: string, args: readonly string[], startBoundary: string): 
     "    <RunOnlyIfIdle>false</RunOnlyIfIdle>",
     "    <WakeToRun>false</WakeToRun>",
     "    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>",
-    "    <Priority>7</Priority>",
+    "    <Priority>5</Priority>",
     "    <RestartOnFailure>",
     "      <Interval>PT1M</Interval>",
     "      <Count>999</Count>",
@@ -323,6 +326,10 @@ export function describe(spec: ItemSpec): LoginItem {
       ["schtasks", "/Delete", "/TN", label, "/F"]
     ]
   };
+}
+
+export function isInstalledText(item: LoginItem, text: string): boolean {
+  return text === item.contents || text === item.contents.replace(PROCESS_TYPE.join("\n") + "\n", "");
 }
 
 export function writeItem(item: LoginItem): void {

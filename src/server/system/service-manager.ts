@@ -9,7 +9,7 @@ import path from "node:path";
 import type { JsonObject } from "../../contract/json-object.ts";
 import { installedView, reinstallReason } from "./install-record.ts";
 import type { InstalledView } from "./install-record.ts";
-import { describe, knownLabel, LOG_FILE, startCommands } from "./login-item.ts";
+import { describe, isInstalledText, knownLabel, LOG_FILE, startCommands } from "./login-item.ts";
 import type { Command, Label, LoginItem } from "./login-item.ts";
 import { refuseWhileStopped } from "./stop-hold.ts";
 
@@ -126,7 +126,7 @@ function installedItem(view: InstalledView, home: string, label: Label, uid: num
   if (port === null) return null;
   const item = describe({ system: "macos", home, label, uid, node, entry, port, stateDir });
   try {
-    return fs.readFileSync(item.path, "utf8") === item.contents ? item : null;
+    return isInstalledText(item, fs.readFileSync(item.path, "utf8")) ? item : null;
   } catch {
     return null;
   }
