@@ -304,3 +304,8 @@ A readable, filesystem-safe fragment of a review's file name. It is never a path
 
 - The current press for a group is the record with the latest `created_at`, not the highest revision: a newer press after a handled one is a new item.
 - A press still in the outbox shows as kept until the helper has stored it.
+
+## `values.ts`: reading what a stored record holds
+
+A record's type says what the layer and the helper write. What comes back from browser storage or the log may be older or forged: a missing region, a null block, a list that is not one. The domain reads such a field as absent, and a copy carries it as it came, so one bad record never stops a page check, a replay pass or a fold. `isList`, `listOf` and `stringOrNull` are that reading, spelled once. It is not on the record's bridge. `validateRun`, `validateChoice` and `validateItem` are where a bad record is refused.
+
