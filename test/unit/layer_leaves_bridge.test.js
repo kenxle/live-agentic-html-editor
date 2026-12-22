@@ -1,0 +1,66 @@
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, conflict toast, choices or export modules, or when one of these tests fails.
+
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const build = require("../../scripts/build-layer.js");
+const manifest = require("../../src/shared/manifest.js");
+
+const REPO_ROOT = path.join(__dirname, "..", "..");
+
+const EXPORTS = {
+  listeners: ["GROUP", "count", "createRegistry", "on", "shared"],
+  selection: [
+    "BLOCK_TAGS", "blockFor", "caretContainer", "caretNode", "containsCaret", "currentRange", "hasSelection",
+    "placeCaretAtStart", "selectedRange"
+  ],
+  blocks: [
+    "CONTAINER_TAGS", "canHoldRun", "hostFor", "insertPointAfter", "isContainerAnchor", "leafWalk", "runClashFor",
+    "runElementsFor", "startPointIn", "swapTag", "writeBlock"
+  ],
+  conflictToast: ["SEEN_PREFIX", "bodyFor", "createConflictToasts", "titleFor"],
+  choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
+  exporter: [
+    "SCOPE", "SLICE_LABEL", "configure", "createExport", "exportRecords", "filenameFor", "recordsFromBody",
+    "renderReviewText", "unionById"
+  ]
+};
+
+const FORWARDED = {
+  listeners: "listeners",
+  selection: "selection",
+  blocks: "blocks",
+  conflictToast: "conflict_toast",
+  exporter: "export"
+};
+
+test.after(() => build.stop());
+
+test("each old path is a plain writable object with exactly the new modules' names", () => {
+  for (const [name, file] of Object.entries(FORWARDED)) {
+    const old = require("../../src/layer/" + file + ".js");
+    assert.deepEqual(Object.keys(old).sort(), [...EXPORTS[name]].sort(), name);
+    const first = EXPORTS[name][0];
+    const kept = old[first];
+    old[first] = "replaced";
+    assert.equal(old[first], "replaced", name);
+    old[first] = kept;
+  }
+});
+
+test("in a page each name holds the same exports, and export and exporter are one object", async () => {
+  const entries = manifest.LAYER_FILES.filter((entry) => (entry.registers || []).some((name) => Object.hasOwn(EXPORTS, name)));
+  const code = await build.bundle({ root: REPO_ROOT, entries, title: "b1 bridges", namespace: true });
+  const page = { document: {} };
+  page.window = page;
+  vm.createContext(page);
+  vm.runInContext(code, page);
+  for (const [name, names] of Object.entries(EXPORTS)) {
+    assert.deepEqual(Object.keys(page.LAHE[name]).sort(), [...names].sort(), name);
+  }
+  assert.equal(page.LAHE.export, page.LAHE.exporter);
+});
