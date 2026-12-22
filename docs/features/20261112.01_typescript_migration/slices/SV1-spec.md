@@ -156,7 +156,7 @@ Each statement is something a caller, a person or an agent can observe, and a te
 - **B51.** It runs the record's start commands (B38). When they fail on macOS with `notLoaded`, it looks for the plist only at `<options.home, else the user's home>/Library/LaunchAgents/<label>.plist`, never at the path `install.json` records.
 - **B52.** When that plist is missing, or differs by any byte from what `describe` writes for the record's `node`, `entry`, `port` and `state_dir` (all four present, port a number), nothing is loaded and it refuses with B54's sentence, with no wait part, carrying `` it is not loaded, and <plist path> is not what `lahe install` writes for this install, so it was not loaded; run `lahe install` to write it again ``.
 - **B53.** When the plist matches, it loads it with `loadItem` (B44 to B47) and then runs the start commands again. (Changed by D1: the old sequence was bootstrap then kickstart.)
-- **B54.** It then waits for `isUp()` to answer anything other than `null`, `undefined` or `false`, asking every 100 ms for up to `options.waitMs` (default 20000). A probe that does not settle counts as "not up yet" after what is left of the wait plus one second, so a probe that never answers cannot hold the wait. When the helper never comes up it refuses with `the login item <label> did not start the helper on 127.0.0.1:<port> within <whole seconds> seconds`, then ` (<failed>)` when a command failed, then `; <reinstall reason>` when B59 gives one, then `. Its log is <state_dir>/login-item.log` when the record names a state folder, then `` . `lahe uninstall` goes back to starting the helper on demand. ``. B52's sentence has the same start without ` within <n> seconds`.
+- **B54.** It then waits for `isUp()` to answer anything other than `null`, `undefined` or `false`, asking every 100 ms for up to `options.waitMs` (default 40000; it was 20000, D25). A probe that does not settle counts as "not up yet" after what is left of the wait plus one second, so a probe that never answers cannot hold the wait. When the helper never comes up it refuses with `the login item <label> did not start the helper on 127.0.0.1:<port> within <whole seconds> seconds`, then ` (<failed>)` when a command failed, then `; <reinstall reason>` when B59 gives one, then `. Its log is <state_dir>/login-item.log` when the record names a state folder, then `. It may still be starting: run the same command again` when the refusal is a wait that ran out, then `` . `lahe uninstall` goes back to starting the helper on demand. ``. B52's sentence has the same start without ` within <n> seconds`.
 
 ### `system/install-record.ts`
 
@@ -1149,6 +1149,7 @@ Each has its own test. **Noticed** marks one a person or an agent would see; tho
 - **D22. The open-file probe gets 15 seconds, not two, and rests longer after "cannot tell".** On a loaded Mac `lsof` can pass two seconds every time, so it was started every 15 seconds, killed, and never once answered. Nothing waits for it on the reply poll, so the limit only has to end a hung one. After any `null` the next probe is due in a minute (B117). What it costs: `lahe session list`, the one command that waits for the probe, can take up to 15 seconds in place of two on such a machine, and prints the answer in place of "unknown". Test in `watchers.test.ts` on a fake probe and clock: after `null` an ask at `ttlMs` starts nothing and an ask at `4 * ttlMs` starts one; after `false`, an ask at `ttlMs` starts one.
 - **D23. The healer leaves an empty file alone, and looks once more before it writes.** Its rename replaces the file. A build that emptied a page and took longer than half a second to write the contents then finished writing into the old, unlinked file, and the page on disk stayed a lone script line until the next build. `null` in place of the time keeps the open page from reloading onto the blank file, where nothing would poll any more. Tested in `heal.test.ts`: an empty file across many calls, then its contents, then one heal (B140); and a `servedBy` that appends to the page while it is being asked, which stands in for a build writing at that moment (B141). A page half written with something in it is open question 5.
 - **D24. The rollback's helper-log line names its reason.** It read `because undefined`: the reasons added to `removeItem` missed this call. Tested by B143 in the first D2 case.
+- **D25 (noticed). A command waits 40 seconds, not 20, for an installed login item to start the helper, and says to run it again.** On a loaded Mac the helper is often still coming when the wait ends, and the only advice given was to uninstall. The item goes on starting, so the same command works later. Tests in `service-manager.test.ts`: a refusal after a wait holds `run the same command again` before `lahe uninstall`; a refusal from B52, where nothing was loaded, does not; the default wait is at least 40000.
 
 ## 7. Fixed behavior tests touched
 
@@ -1369,7 +1370,7 @@ The helper is local, so it can ask a question a web server never could. An agent
 
 ## 10. Open questions
 
-Questions 1 to 4 are answered by the orchestrator's decisions at the end. 5 to 9 are open; none blocks the build, which follows the statements above as written.
+Questions 1 to 4 are answered by the orchestrator's decisions at the end. 5 to 9 are answered there too, on 2026-12-22.
 
 1. **The menu bar app's item should load through `loadItem` too.** Ken's second install failed the same way on the menu bar item, but that load is in `menubar.js` (SV2). Recommendation: SV2's spec makes `installApp` and `showApp` call `loadItem` (its item would need the `LoginItem` shape, or `loadItem` takes the label, domain and plist path). Until SV2 lands, the menu bar item can still fail with error 5 on reinstall.
 2. **The real cause of error 5 is unproven,** so D1 is a hedge tested only against a fake launchd. The one real proof is Ken running `lahe install` over an existing install in his own terminal after this merges. Recommendation: add it to the checkpoint walk.
@@ -1388,19 +1389,19 @@ The rule: this software runs on machines under very heavy load, and a limit that
 
 | Limit | When the machine is slow | Result |
 | --- | --- | --- |
-| Healer: 500 ms of stillness (B7) | Can write into a page a build is still writing, and the build's rest is lost | Changed for the empty file and the late write (D23); the half-written page is question 5 |
+| Healer: 500 ms of stillness (B7) | Can write into a page a build is still writing, and the build's rest is lost | Changed for the empty file and the late write (D23); the half-written page has its own board row |
 | Name server: 5 second answer lifetime (B20) | Nothing waits on it | Fine |
 | Service manager command: 30 s | A slow `launchctl` counts as a failed load and undoes the install | Two minutes (D19) |
 | Waiting for launchd to forget a label: 5 s, asked every 100 ms | Goes on too early, meets error 5, undoes the install; up to 50 processes started meanwhile | 64 asks with growing pauses (D1, B45) |
 | One retry of a bootstrap after 1 s | Same | Three, with growing pauses, for 5 and 37 (D1, B46) |
-| Starting through an installed item: 20 s (B54) | The command fails and the helper comes up later; nothing is undone | Question 6 |
+| Starting through an installed item: 20 s (B54) | The command fails and the helper comes up later; nothing is undone | 40 s, and it says to run the command again (D25) |
 | One health probe inside that wait: what is left plus 1 s | The next probe follows | Fine |
 | Install waiting for its helper: 20 s | Everything is undone, admin steps included | Two minutes, with a line saying so (D20) |
 | The on-demand helper after a rollback: 15 s, in `startHelper` | The message says it could not be started; the process goes on and answers later | Fine: the message sends the person to `lahe review`, which finds it |
-| Stopping the old helper: 10 s, in `session.js` | Install stops half way | Question 7 |
+| Stopping the old helper: 10 s, in `session.js` | Install stops half way | 60 s, in a fix before SV1 |
 | Quiet moment: 2 s quiet, 10 s at most (B74) | The old helper is left running and the next command replaces it; nothing is lost | Kept; far fewer looks (D21) |
 | Source age (B75) | No limit; one walk per command, stops at the first newer file | Fine |
-| pandoc beside the helper: 120 s, two at once, a minute's rest, three tries, half an hour (B128 to B133) | Nobody waits, the last good page stays up, no answer is thrown away until the third try | Kept, except that a start with no room is no longer a try (D16), and question 8 |
+| pandoc beside the helper: 120 s, two at once, a minute's rest, three tries, half an hour (B128 to B133) | Nobody waits, the last good page stays up, no answer is thrown away until the third try | Kept, except that a start with no room is no longer a try (D16); the plain page that stays plain is SV4's |
 | pandoc in a command: 15 s (B128) | The command exits 1 and says to try again | Kept: a caller gives the command a minute, and the next try is the caller's |
 | Missing pandoc looked for again after 60 s (B85) | A machine out of file handles can read as "missing" for a minute; the page is drawn again once pandoc is found, because the engine key changes | Fine |
 | Open-file probe: 2 s, every 15 s (B117, B121) | Started, killed and never answered, for as long as a page is open | 15 s, and a minute's rest after no answer (D22) |
@@ -1413,3 +1414,15 @@ All four are folded into the sections above: 1 is B123 and D2, 2 is SV2's, 3 is 
 2. **The menu bar's login item uses `loadItem` too.** SV2 rebuilds `menubar.js` and calls it; the SV2 spec says so. Ken's second install hit the same error 5 on the menu bar item.
 3. **`CLAUDE.md`'s line naming the Lua filter's path** is SV1's to update, since SV1 moves the file.
 4. **Proof on Ken's Mac:** once SV1 is merged, the progress page asks Ken to run `lahe install` once in his own terminal. That checks the real launchd, which the tests cannot.
+
+## Orchestrator decisions (2026-12-22)
+
+These answer questions 5 to 9.
+
+5. **The half-written page is not SV1's.** The cure would hold a finished page with no `</html>` back for 30 seconds after every rebuild, which a person would notice. D23 stands. The rest goes on the board as its own row.
+6. **Taken:** 40 seconds, with the sentence. It is B54 and D25.
+7. **Taken, outside this slice:** `stopVerifiedHelper` waits 60 seconds. It ships with `fix/slow-answers`, before SV1.
+8. **SV4's.** Its spec carries it: a page drawn plain after three tries is drawn again once its text may be tried again.
+9. **Left to its board row,** LAHE-install-rollback-loses-port80.
+
+The branch merges `origin/main` before the build starts, because the 18 slow cases and `pandoc.js` as this spec describes it arrived in PR #122. A Sonnet builder is enough.
