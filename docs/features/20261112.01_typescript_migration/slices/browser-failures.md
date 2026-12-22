@@ -16,6 +16,13 @@ Three of the seven tests had found real defects, and all three are fixed. Three 
 | WebKit | mark_done, a refused comment | Real defect, wider than the test | Fixed |
 | WebKit | free_writing_seams, undo a handled run | Real defect, and a test that assumed a quick machine | Fixed |
 
+## Added in review
+
+- **The undo fix was tried with new words typed in the same block before the late answer came,** both finished and still being typed. The new words stand, also after a reload. Both cases are now in `free_writing_seams.spec.js`.
+- **Joined with B10a, the new Send test found a defect in B10a:** a rewording that was left and then sent from its card moved two revisions. It moves one now (`comment-records.ts`).
+- **On a Mac,** the card, focus and undo tests pass in WebKit. `comment_words_kept.spec.js` ran in WebKit and Firefox for the first time. It asked the real Lahe on the default port, and it assumed that a reload never ends a rewording, which Firefox does. Both were faults of the test.
+- **The typing task that is not fixed** goes to the slice after B5b that keeps the page reading between passes.
+
 ## Needs the orchestrator
 
 - **Rebuild and commit `dist/lahe-layer.js`.** The branch carries no `dist/` change, so the committed bundle does not have the three fixes, and `check:layer` fails until then. The new tests fail against the old bundle.

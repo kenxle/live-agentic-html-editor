@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+dd5cf5233d7e
+ * version 0.4.0+25980bfe9616
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+dd5cf5233d7e";
+  g.LAHE.version = "0.4.0+25980bfe9616";
 })();
 (() => {
   var __create = Object.create;
@@ -1591,6 +1591,8 @@
           var dom = null;
           var viewportClamp = null;
           var pendingPlacement = /* @__PURE__ */ Object.create(null);
+          var press = null;
+          var pressWatch = null;
           function el(tag, className, text) {
             var node = doc.createElement(tag);
             if (className) node.className = className;
@@ -2205,6 +2207,7 @@
             shadow.addEventListener("focusout", function() {
               flushPendingPlacements();
             });
+            watchCardPresses(shadow);
             dom = {
               host,
               // The library's ONE page-level host, kept because the rail's width is
@@ -2563,6 +2566,7 @@
             });
             toastLeaving = [];
             releaseViewportClamp();
+            releasePressWatch();
             if (dom && dom.host && dom.host.parentNode) dom.host.parentNode.removeChild(dom.host);
             Object.keys(cards).forEach(function(id) {
               cards[id].node = null;
@@ -3109,10 +3113,10 @@
               pressPoint = { x: event.clientX, y: event.clientY };
             });
             node.addEventListener("click", function(event) {
-              var press = pressPoint;
+              var press2 = pressPoint;
               pressPoint = null;
               if (isInteractiveTarget(event.target, node)) return;
-              if (press && Math.abs(event.clientX - press.x) + Math.abs(event.clientY - press.y) > CLICK_SLOP) return;
+              if (press2 && Math.abs(event.clientX - press2.x) + Math.abs(event.clientY - press2.y) > CLICK_SLOP) return;
               if (selectionInside(node)) return;
               if (withinHead(event.target, node)) {
                 toggleCardCollapsed(card.id);
@@ -3233,7 +3237,7 @@
           function placeCard(card) {
             if (!dom || !card.node) return;
             var pane = dom.panes[card.pane];
-            if (holdsFocus(card.id)) {
+            if (press && card.node.parentNode || holdsFocus(card.id)) {
               pendingPlacement[card.id] = true;
               return;
             }
@@ -3249,8 +3253,34 @@
               }
               return false;
             });
-            if (before !== card.node) pane.insertBefore(card.node, before);
+            if (card.node.parentNode !== pane || card.node.nextSibling !== before) pane.insertBefore(card.node, before);
             delete pendingPlacement[card.id];
+          }
+          function watchCardPresses(shadow) {
+            shadow.addEventListener("pointerdown", function(event) {
+              var onCard = event.button === 0 && event.target.closest && event.target.closest("[data-card-id]");
+              press = onCard ? {} : null;
+            }, true);
+            if (!doc) return;
+            var released = function() {
+              var ended = press;
+              if (!ended) return;
+              setTimeout(function() {
+                if (press !== ended) return;
+                press = null;
+                if (dom) flushPendingPlacements();
+              }, 0);
+            };
+            pressWatch = released;
+            doc.addEventListener("pointerup", released, true);
+            doc.addEventListener("pointercancel", released, true);
+          }
+          function releasePressWatch() {
+            if (!pressWatch) return;
+            doc.removeEventListener("pointerup", pressWatch, true);
+            doc.removeEventListener("pointercancel", pressWatch, true);
+            pressWatch = null;
+            press = null;
           }
           function activityAt(item) {
             if (!item) return -Infinity;
@@ -3259,6 +3289,7 @@
             return Number.isFinite(parsed) ? parsed : -Infinity;
           }
           function flushPendingPlacements() {
+            if (press) return;
             Object.keys(pendingPlacement).forEach(function(id) {
               if (!cards[id]) {
                 delete pendingPlacement[id];
@@ -4268,6 +4299,8 @@
             refusalInfo = null;
             dismissedRefusal = null;
             if (!dom) return false;
+            var active = dom.shadow.activeElement;
+            if (active && dom.refusal.contains(active)) active.blur();
             dom.refusal.removeAttribute("data-shown");
             dom.refusalMore.open = false;
             dom.refusalBtn.disabled = false;
@@ -13685,6 +13718,7 @@
           var frameRaf = null;
           var itemForElement = [];
           var deleted = /* @__PURE__ */ Object.create(null);
+          var undoneUnanswered = /* @__PURE__ */ Object.create(null);
           function requireReview2() {
             if (!reviewId) throw new Error("editing: a reviewId is required before an edit can be stored");
             return reviewId;
@@ -16108,6 +16142,8 @@
               scheduleReplay("undo");
               return { reverted: true, kind, reason: null, revert: revert[record.FIELD.ID] };
             }
+            var place = regionFor2(restored.element);
+            undoneUnanswered[itemId] = { item, region: place, context: contextFor2(restored.element, place) };
             store.remove(requireReview2(), itemId);
             unpersist(item);
             forget(itemId);
@@ -16116,6 +16152,18 @@
             emit(item, "undone");
             scheduleReplay("undo");
             return { reverted: true, kind, reason: null, revert: null };
+          }
+          function replyAfterUndo(itemId, rev, status) {
+            var undone = undoneUnanswered[itemId];
+            if (!undone || !lifecycle.replyApplies(undone.item, rev)) return null;
+            delete undoneUnanswered[itemId];
+            if (status === record.REPLY_STATUS.NOT_HANDLED) return null;
+            var revert = record.revertOf(undone.item, { region: undone.region, context: undone.context });
+            var element = elementFor(revert);
+            if (element) remember(element, revert[record.FIELD.ID]);
+            persist(revert, "reverted", "ready");
+            scheduleReplay("undo");
+            return revert[record.FIELD.ID];
           }
           function retire(itemId) {
             var item = store.readItem(requireReview2(), itemId);
@@ -17514,6 +17562,7 @@
             deleteBlock,
             format,
             undo,
+            replyAfterUndo,
             retire,
             recoverWithdrawn,
             capture,
@@ -21197,7 +21246,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+dd5cf5233d7e";
+        var VERSION = "0.4.0+25980bfe9616";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -21599,6 +21648,10 @@
               exitReadOnly();
             },
             onReplies: function(events) {
+              events.forEach(function(event) {
+                if (event.event !== ns.protocol.EVENT.REPLY_FOLDED || event.accepted !== true) return;
+                editing.replyAfterUndo(event.item, event.rev, event.reply && event.reply.status);
+              });
               done.applyReplies(events);
               if (choices) {
                 refreshItems();
@@ -33620,6 +33673,7 @@
     };
     const landed = (item, event, note) => {
       waiting.delete(item.id);
+      if (event === "reworded" && item.state === STATE.DRAFT) unsent.add(item.id);
       tell(item, event, note);
       tryWaitingAgain();
     };
@@ -33699,7 +33753,7 @@
         return newestFirst(merged.filter((item) => item.state !== STATE.HANDLED));
       },
       unsaved: () => [...waiting.keys()],
-      neverSent: (id) => unsent.has(id),
+      revisionUnsent: (id) => unsent.has(id),
       onChange: (listener) => {
         listeners = [...listeners, listener];
         return () => {
@@ -33718,7 +33772,7 @@
     const { records } = options;
     let last = options.item;
     let committed = last.note ?? "";
-    let sent = !isDraft(last) ? "sent" : records.neverSent(last.id) ? "new" : "unknown";
+    let sent = !isDraft(last) ? "sent" : records.revisionUnsent(last.id) ? "new" : "unknown";
     let wasReady = isReady(last);
     let kept = "saved";
     let slide;
