@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/store/`: what the helper keeps on disk
 
-This folder holds the state folder and its path rules.
+This folder holds the state folder and its path rules, the event log, the helper log and the writer of `review.json`.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -33,3 +33,43 @@ The layout, under `$LAHE_STATE_DIR`, else `$XDG_STATE_HOME/lahe`, else `~/.local
 - `styles/<style-id>/`: installed document styles, written only by `lahe style add`.
 
 `flagFor` decides whether a printed command needs `--state-dir`. Every command Lahe prints is meant to be copied and run elsewhere, and a command copied out of a review whose state lives in a custom folder used to resolve the default one: it reported no work while items sat unanswered. The flag is printed only when it changes the answer; with the environment already pointing there, it would be a long flag on every command an agent runs for nothing. It compares with the checkout refusal waived, because it is a comparison, not a use.
+
+## `finishLastLine`: a half line is ended, not cut
+
+Three files are only ever appended to: the event log, the wake feed and the Library's request queue. A crash or a full disk can leave any of them ending in half a line. `finishLastLine` appends the one newline that keeps the next line from being glued to it. It reads one byte, whatever the file's size. The request queue still has its own copy in `catalog_requests.js`.
+
+## `event-log.ts`: the reviewer's words
+
+`events.jsonl` holds one JSON line per event, per review. It is the source of truth; `review.json`, the rail's state and the Library are all worked out from it. So nothing here may lose, reorder or rewrite a line.
+
+**Whole lines, one write.** A post becomes one append of whole lines. A process that dies in the middle leaves whole lines and at most one half line at the end. When the write fails nothing is reported stored and nothing is remembered: the next look finds the lines that did land, the page's retry answers them as duplicates and stores the rest.
+
+**A half line is never cut.** Any process can open a log, `lahe status` included, and a reader cannot tell a crash's half line from one the server is writing right now. The log used to cut it on first use, so a command could cut the server's line in the middle of a write, and it measured the cut on decoded text, so a damaged byte put it in the wrong place. Now a reader stops at the last newline and writes nothing, and the writer ends the half line with a newline before it adds anything. If it was a whole event that lost only its newline, it counts again. If not, it stays as one unreadable line and nothing is glued to it.
+
+**Look, then number.** `catchUp` is the only code that reads what is new and the only code that moves the ids, the number and the reading point. `append`, `read` and `since` start with it, so a line another process added, or one that landed before a full disk stopped the rest, is known before a number is given out.
+
+**An event is stored once, by `event_id`.** The page posts again whatever it was not told was stored, so the same event arrives twice in ordinary use. It is never by item and revision: two drafts share both with different words. `scripts/compact_draft_history.js` lists the ids it took out in `events.jsonl.compacted-ids`; they count as stored, or a page posting an old draft again would bring it back after the comment that replaced it.
+
+**`seq` and `received_at` are the server's.** The page makes `event_id` and `ts`. `seq` is the cursor every reader uses.
+
+**The reading point, and why "it got bigger" is not enough.** The log grows for a review's whole life, to tens of megabytes, and is polled all day, so a reader keeps its place and reads what is new. A file rewritten to the same or a greater length would put that place in the middle of a line and skip what came before it in silence. So before reading on it checks the size, the inode, the time, the first 256 bytes and the 256 before its place, and that every new `seq` is higher. Any miss starts over and moves `epoch`, which tells a caller holding a fold of the log to throw it away. What this cannot catch is an edit in the middle that keeps the length, misses both windows and appends in the same moment; nothing in Lahe writes that way. A look reads no further than the size it saw, so a line that lands during the look is not read with the old time and then taken for a rewrite.
+
+**The kept events.** The reply poll carries the number the *page* last saw, usually one or two behind the server's. Without the last few events in memory, every poll read the whole file. They are bounded by count and by bytes; bytes matter more, because one event with a page probe can be tens of kilobytes.
+
+**Cost.** An unchanged file is one `stat` and two reads of at most 256 bytes. An append is that, and one write the size of the batch. The first use of a review in a process reads its whole log once.
+
+**Not forced to the disk.** A crash of Lahe loses nothing. A power cut can lose the last few seconds the system had not written, and the page then believes they were stored. Forcing each batch would cost milliseconds on every batch of keystrokes.
+
+**`reply.seen` carries nothing extra**, because every window's poll receives it. Records are checked before anything is stored and refused, never cleaned, so a forgery shows.
+
+## `helper-log.ts`: what the server says about itself
+
+`helper.log` is where "nothing outside gets in" can be checked by reading a file. Values an attacker controls reach it (an address, a review id, a Host header), so every line goes through one place that makes control characters visible. Escaping at each caller missed one, and a review id with a newline once wrote a forged refusal.
+
+`createNoteOnce` exists because any web page can make a browser ask for endless random names. "Once per name" without a limit lets a page grow the file and the server's memory for ever. An identical refusal is logged eight times and not once: a page's fetch and its beacon send the same request, and one line for each is the proof both were refused.
+
+## `review-writer.ts`: the one writer of `review.json`
+
+The page supplies the address of what is being reviewed, so a file name or folder made from it would let a page choose where the server writes. Writing into an agent's settings file is not a damaged file, it is a changed agent. So the folder comes from the server's own state folder, the name is fixed, a link or a folder in the way is refused, and the temp file's name cannot be guessed. That is why it does not use `writeAtomic`, whose temp name can be.
+
+It is not forced to the disk. The log it is made from is not either, and the server writes it again the first time it looks at the review. Forcing it cost several milliseconds of a busy server on every change. What is given up: after a power cut, a `review.json` written in the last seconds could be empty until the server next looks at that review.

@@ -32,6 +32,7 @@ var stateDirModule = require("../../service/state_dir.js");
 var reviewsModule = require("../../service/reviews.js");
 var sessionCommand = require("./session.js");
 var loginItem = require("../../service/login_item.js");
+var selfStop = require("../../service/self_stop.js");
 
 var BIN = path.join(__dirname, "..", "..", "..", "bin", "lahe.js");
 var RESTART_WAIT_MS = 15000;
@@ -228,6 +229,9 @@ async function serveInstalled(options, installed, deps) {
  */
 async function startDetached(argv, options) {
   var port = options.port === undefined ? protocol.DEFAULT_PORT : options.port;
+  var dir = options.stateDir
+    ? stateDirModule.stateDir({ dir: options.stateDir, allowInsideCheckout: options.allowInsideCheckout })
+    : stateDirModule.stateDir();
   var child = childProcess.spawn(
     process.execPath,
     // By name, so `--restart=1` is dropped too: a child that still restarts
@@ -250,6 +254,13 @@ async function startDetached(argv, options) {
       return 1;
     }
     var live = await service.probeHealth(protocol.DEFAULT_HOST, port, { timeoutMs: service.HEALTH_PROBE_TIMEOUT_MS });
+    // Another state folder's helper can take the port before this child binds.
+    // The child is stopped, or it would bind later, when nobody is waiting.
+    if (live && selfStop.stateFolderMismatch(dir, live)) {
+      child.kill("SIGTERM");
+      process.stderr.write("lahe serve: " + selfStop.differentFolderSentence(protocol.DEFAULT_HOST, port, dir) + "\n");
+      return 1;
+    }
     if (live) {
       process.stdout.write(
         "lahe serve: restarted the helper on " + protocol.DEFAULT_HOST + ":" + port +

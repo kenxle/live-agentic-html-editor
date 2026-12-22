@@ -1769,3 +1769,20 @@ All eight recommendations are accepted.
 8. `copyBeside` stays as it is.
 
 Two Sonnet builders, SV2a and SV2b, on branches of their own from this one.
+
+## What changed after this spec was written (2026-12-22)
+
+SV2b is merged, and so is the fix for the helper's long stalls (`fix/start-cost`). This section wins over anything above that disagrees. Line numbers above are from before both, so find a caller by its name. Of SV2a's six old files only `static_servers.js` changed.
+
+**`static_servers.js` now reads its records in slices and can keep them.** Carry this over to `sites/static-servers.ts`; do not undo it.
+
+- **B66, added.** `recordsInto(out, dir, count, held)` is a generator. It adds every record to `out` and stops after each `count` sessions, so the server answers `health` while it starts. `allRecords(dir, held)` is the same walk, all at once. They give the same records in the same order.
+- **B66a.** With `held`, a map the caller keeps, a session whose `static-servers` folder has the same modification time and inode as last time costs one `lstat` and gives the records it gave then. A session whose folder is gone gives none.
+- **B68, changed.** `stopLeftovers(dir, { records })` uses the records the caller already read. The server start passes them. With none passed, it reads them itself. It gives the event loop a turn before each record. The asynchronous folder walk of D9 is no longer needed: the slices do that job. The rest of D9 (B69 to B71) stands: what each probe answer does, and that a silent server is left for the next start.
+- **B71 and `held`.** Closing a record writes beside and renames, which changes the folder's time, so a kept answer is never stale after it. Test that.
+
+**Callers now:** `index.js` calls `recordsInto` at start and passes the result to `stopLeftovers`; `page_routes.js` calls `allRecords(dir, held)` for a running server and `allRecords(dir)` otherwise; `catalog_reader.js` still calls `coveragePath(meta, file)` in two places, so B67's change to `spellingsOf` stands.
+
+**Start order.** The server listens before it reads (`src/service/request_door.js`), so `self-stop.ts` and `addresses.ts` are created after the listener is up. That is `index.js`'s business and needs no change in either module, but the addresses check must still work when its listeners were added before `start()`.
+
+**Before you start,** read the section on starting and on kept files in `docs/ongoing/PERFORMANCE.md`. A test that counts file-system calls has a helper now: `test/helpers/fs_calls.js`.

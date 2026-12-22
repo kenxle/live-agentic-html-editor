@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/sites/`: serving the pages a site publishes
 
-This folder holds the server code that serves a site's pages and keeps the lahe script line in them. It holds `script-line.ts`, `heal.ts`, `name-server.ts` and `home-boundary.ts`. The rest of the folder arrives with the server slices of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md): `addresses`, `static-servers`, `sites`, `page-routes` and `rebuild`.
+This folder holds the server code that serves a site's pages and keeps the lahe script line in them. It holds `script-line.ts`, `heal.ts`, `name-server.ts`, `home-boundary.ts`, `addresses.ts`, `static-servers.ts` and `folder-pages.ts`. The rest of the folder arrives with the server slices of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md): `sites`, `page-routes` and `rebuild`.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -81,3 +81,29 @@ It binds 127.0.0.1 only, never another interface. A compression pointer in a que
 A site or a mount serves only what is under the home folder by its real path, and never the places credentials live (`SECRET_PATHS`). It is asked when a link makes a mount, when the registry takes one and when a file is served, so a folder that moves outside later serves nothing. Hidden folders are ordinary: worktrees live in them. Where the secret paths lead is kept for a minute because resolving every one of them for every request was measurable; their plain spelling is compared every time.
 
 The file types that count as a page or as Markdown are spelled here too, because the answer to "what may be served" and "what a link may point at" share them.
+
+## `addresses.ts`: proved, not assumed
+
+`lahe install` can set up two things: a forward from port 80, so addresses lose their `:1483`, and `.lahe` names. Either can stop working later (another program takes the port, a VPN changes the resolver) with nothing in `install.json` to say so. So at start and every five minutes the server asks itself: through port 80 for a random path, and the system for a random `.lahe` name. Only its own listener, or its own name server, seeing that exact value counts. The printed ending is always `.lahe.localhost`; `.lahe` is an alias a person may type, so only the port changes.
+
+**Slow is not no.** A Mac at a load average of 60 can take longer than any limit. A port 80 that was proved stays proved through two silent checks, because the cost of being wrong is one address that does not load, and the cost of a flap is every address changing. A check that got no answer runs again in 30 seconds, then 1, 2 and 4 minutes.
+
+**`.lahe` is the other way round, on purpose.** It is off after any check that did not prove it. While it is on, requests for `.lahe` hosts are answered; if some other resolver answers those names, a web page can point one at this computer and talk to Lahe as if from inside (DNS rebinding). For the same reason the two test settings count only for a state folder under the temp folder.
+
+**A lookup cannot be cancelled,** and it runs on one of Node's four worker threads. So while one that ran out of time is still going, no second one is started: four stuck lookups would stop every file read in the server.
+
+Each check is one promise that settles on the first of arrival, refusal, the deadline and `close`, so a program on port 80 that never finishes its answer cannot stop the checks that follow.
+
+The deadline timers never hold the process open.
+
+## `static-servers.ts`: records of the retired page servers
+
+Before stable addresses, each reviewed folder had a server of its own on a random port, and a record under its session. Nothing starts one any more. The records are still read, because old comments carry those old addresses (`page_routes.aliasesFor`), and the Library shows what an old review was served from. On start, a process a record names is stopped, but only when it proves it is that process: the system reuses pids. A process that does not answer in five seconds is left, with its record open, for the next start.
+
+The walk over the records comes in slices (`recordsInto`), so the server answers `health` while it starts. With a map the caller keeps, a session whose folder has the same modification time and inode as last time costs one `lstat`. Closing a record writes beside and renames, which changes the folder's time, so a kept answer is never stale after it. [PERFORMANCE.md](../PERFORMANCE.md) has what this cost before.
+
+One coverage rule, one place: a file is covered when it, or its real path, is a record's root, its logical root (the spelling before the real path was taken) or a mount, or sits under one. The caller resolves the file once (`spellingsOf`) and asks every record.
+
+## `folder-pages.ts`: the page a folder opens at
+
+Only the folder's own pages. A page three folders down would be served at an address nobody would guess, and a project with a built page somewhere inside would stop being opened as an app. `lahe review` and the Library's Open must agree, so both ask here.

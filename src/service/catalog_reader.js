@@ -524,8 +524,9 @@ function createReader(options) {
   /** The record that would serve this file: a running one first, then the newest. */
   function coveringRecord(records, file) {
     var best = null;
+    var spellings = staticServers.spellingsOf(file);
     records.forEach(function (meta) {
-      var urlPath = staticServers.coveragePath(meta, file);
+      var urlPath = staticServers.coveragePath(meta, spellings);
       if (urlPath === null) return;
       var candidate = { meta: meta, urlPath: urlPath };
       if (!best) best = candidate;
@@ -1175,7 +1176,7 @@ function createReader(options) {
         // The rule for a worktree the registry never saw: a server record a
         // page cannot write vouches that the root is in a worktree.
         var inWorktree = oldCover && typeof oldCover.meta.root === "string" && WORKTREE.test(oldCover.meta.root) &&
-          staticServers.coveragePath(oldCover.meta, info.docPath) !== null;
+          staticServers.coveragePath(oldCover.meta, staticServers.spellingsOf(info.docPath)) !== null;
         candidate = inWorktree ? worktreeCandidate(info.docPath) : null;
         if (candidate) {
           kind = "worktree";

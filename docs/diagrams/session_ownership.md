@@ -162,7 +162,7 @@ flowchart TD
 - A last close that leaves the helper up asks it to stop once quiet
   (`stop-when-quiet.json`). The helper stops itself after two minutes with no
   open session, no open review window and no Library poll
-  (`src/service/self_stop.js`). An open session never lets it stop.
+  (`src/server/system/self-stop.ts`). An open session never lets it stop.
 - A new helper clears any old `stop-when-quiet.json`. After a sleep, the two
   minutes start again from the wake.
 - A helper whose state directory is removed stops within 30

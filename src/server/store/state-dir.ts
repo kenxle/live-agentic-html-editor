@@ -15,6 +15,8 @@ import type { SafeId } from "../../contract/safe-id.ts";
 export const DIR_MODE = 0o700;
 export const FILE_MODE = 0o600;
 
+const NEWLINE = 0x0a;
+
 export const FILES = {
   ready: "service.json",
   helperLog: "helper.log",
@@ -307,4 +309,25 @@ export function appendLine(target: string, line: string): string {
   assertNotSymlink(target);
   fs.appendFileSync(target, line, { mode: FILE_MODE });
   return target;
+}
+
+export function finishLastLine(file: string): boolean {
+  assertNotSymlink(file);
+  let fd: number;
+  try {
+    fd = fs.openSync(file, "r");
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
+    throw error;
+  }
+  const last = Buffer.alloc(1);
+  let unfinished = false;
+  try {
+    const size = fs.fstatSync(fd).size;
+    unfinished = size > 0 && fs.readSync(fd, last, 0, 1, size - 1) === 1 && last[0] !== NEWLINE;
+  } finally {
+    fs.closeSync(fd);
+  }
+  if (unfinished) appendLine(file, "\n");
+  return unfinished;
 }

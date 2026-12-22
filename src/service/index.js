@@ -1347,6 +1347,7 @@ async function serve(options) {
     owner: { pid: process.pid, started_at: startedAt },
     alwaysOn: alwaysOn,
     graceMs: typeof opts.selfStopGraceMs === "number" ? opts.selfStopGraceMs : envMs("LAHE_SELF_STOP_GRACE_MS"),
+    sweepMs: typeof opts.selfStopSweepMs === "number" ? opts.selfStopSweepMs : envMs("LAHE_SELF_STOP_SWEEP_MS"),
     onStop: function (reason) {
       if (reason === selfStopModule.REASON.STATE_DIR_GONE) {
         // Said on stderr, not in helper.log: writing the log would make the
@@ -1358,7 +1359,7 @@ async function serve(options) {
       });
     }
   });
-  selfStop.start(typeof opts.selfStopSweepMs === "number" ? opts.selfStopSweepMs : envMs("LAHE_SELF_STOP_SWEEP_MS"));
+  selfStop.start();
 
   var closing = null;
   var helperHandle = {

@@ -33,7 +33,7 @@ Pages that already carry their own styles are never touched.
   `vendor/stclair-doc-style/`. Rendered Markdown inlines it, so a page saved to
   disk stays self-contained. For agent-authored pages the static servers also
   serve it at the fixed basename `.lahe-doc-style.css` from any directory,
-  using the same basename fallback `static_servers.js` already has for the
+  using the same basename fallback `page_routes.js` already has for the
   Mermaid script (around line 525). Fonts are served the same way at
   `.lahe-fonts/<file>.woff2`.
 
@@ -90,7 +90,7 @@ three files:
   concatenated vendored CSS plus `@font-face` rules; export the asset
   basenames the way `MERMAID_ASSET` is exported; copy fonts beside the artifact
   in `writeArtifact` the way the Mermaid script is copied.
-- `src/service/static_servers.js`: extend the basename fallback so
+- `src/service/page_routes.js`: extend the basename fallback so
   `.lahe-doc-style.css` and `.lahe-fonts/*` resolve to the vendored files from
   any served directory.
 - `test/unit/markdown_render.test.js`: the `max-width:52rem` assertion goes;
