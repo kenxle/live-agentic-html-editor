@@ -3,7 +3,7 @@
  */
 
 // `lahe menubar show` and `lahe menubar rebuild`: the menu bar icon's two
-// commands (macOS only; src/service/menubar.js does the work).
+// commands (macOS only; src/server/menu-bar/ does the work).
 //
 //   lahe menubar show    [--state-dir <path>]
 //   lahe menubar rebuild [--state-dir <path>]
@@ -37,6 +37,14 @@ var USAGE = [
   "",
   "  macOS only. `lahe install --menu-bar` adds the icon; `lahe uninstall` removes it."
 ].join("\n");
+
+var RESTART_WORDS = {
+  "restarted": "restarted it.",
+  "was-not-running": "it was not running, so it was left as it was.",
+  "other-folder": "the icon's login item belongs to another state folder, so nothing was restarted.",
+  "failed": "it could not be restarted. Run `lahe menubar show` to start it.",
+  "unknown": "macOS did not say whether it was running, so it was not restarted. Run `lahe menubar show` to be sure."
+};
 
 function parse(argv) {
   var list = argv || [];
@@ -106,7 +114,14 @@ async function run(argv, deps) {
     return protocol.CLI_EXIT.OK;
   }
 
-  var rebuilt = await menubar.rebuildNow(options);
+  var rebuilt;
+  try {
+    rebuilt = await menubar.rebuildNow(options);
+  } catch (error) {
+    menubar.appendMenuBarLog(dir, "rebuild crashed: " + error.message);
+    err("lahe menubar: the rebuild failed: " + error.message + "\n  Its log is " + path.join(dir, menubar.LOG_FILE) + ".\n");
+    return 1;
+  }
   if (!rebuilt.ok) {
     err(
       "lahe menubar: " + rebuilt.message +
@@ -114,14 +129,7 @@ async function run(argv, deps) {
     );
     return 1;
   }
-  out(
-    "lahe menubar: rebuilt " + rebuilt.app + "; " +
-      (rebuilt.restarted
-        ? "restarted it."
-        : rebuilt.owned === false
-          ? "the icon's login item belongs to another state folder, so nothing was restarted."
-          : "it was not running, so it was left as it was.") + "\n"
-  );
+  out("lahe menubar: rebuilt " + rebuilt.app + "; " + RESTART_WORDS[rebuilt.restart] + "\n");
   return protocol.CLI_EXIT.OK;
 }
 
