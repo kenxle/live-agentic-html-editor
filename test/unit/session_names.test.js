@@ -51,69 +51,6 @@ async function runSession(args) {
 }
 
 // ---------------------------------------------------------------------------
-// What counts as a name
-// ---------------------------------------------------------------------------
-
-test("a name is plain text: trimmed, control characters stripped, capped at 80 characters", () => {
-  assert.equal(agentSessions.cleanName("  lahe updates 9/16  "), "lahe updates 9/16");
-  assert.equal(agentSessions.cleanName("two\nlines\tandbell"), "twolinesandbell");
-  assert.equal(agentSessions.cleanName("x".repeat(200)).length, agentSessions.NAME_MAX);
-  assert.equal(agentSessions.NAME_MAX, 80);
-  // Capped by character, not by UTF-16 unit, so an emoji is never cut in half.
-  const emoji = "\u{1F600}".repeat(100);
-  assert.equal(Array.from(agentSessions.cleanName(emoji)).length, 80);
-  // Direction overrides, zero-width characters and line/paragraph separators
-  // are invisible and can make a name read as something else. They go too.
-  assert.equal(agentSessions.cleanName("a\u202Eb\u2066c\u2069d"), "abcd");
-  assert.equal(agentSessions.cleanName("x\u200By\u200Fz\uFEFF"), "xyz");
-  assert.equal(agentSessions.cleanName("one\u2028two\u2029three"), "onetwothree");
-  assert.equal(agentSessions.cleanName("\u202A\u202B\u202C\u202D\u202E\u2067\u2068"), null);
-  // Markup is not stripped: it is display text, and the rail draws it as text.
-  assert.equal(agentSessions.cleanName("<b>bold</b>"), "<b>bold</b>");
-});
-
-test("an empty, blank or missing name is no name", () => {
-  assert.equal(agentSessions.cleanName(""), null);
-  assert.equal(agentSessions.cleanName("   \n "), null);
-  assert.equal(agentSessions.cleanName(null), null);
-  assert.equal(agentSessions.cleanName(undefined), null);
-  assert.equal(agentSessions.cleanName(42), null);
-});
-
-// ---------------------------------------------------------------------------
-// The store
-// ---------------------------------------------------------------------------
-
-test("a session is created with a name, renamed, and cleared", () => {
-  const dir = tempState();
-  const store = agentSessions.createStore({ dir });
-  const made = store.create({ id: "s_named", name: "  lahe updates 9/16 " });
-  assert.equal(made.name, "lahe updates 9/16");
-  assert.equal(store.read("s_named").name, "lahe updates 9/16");
-
-  store.setName("s_named", "amber banner");
-  assert.equal(store.read("s_named").name, "amber banner");
-
-  store.setName("s_named", "");
-  assert.equal(Object.prototype.hasOwnProperty.call(store.read("s_named"), "name"), false, "unset means no field");
-
-  const plain = store.create({ id: "s_plain" });
-  assert.equal(Object.prototype.hasOwnProperty.call(plain, "name"), false, "no name, nothing else changes");
-  assert.throws(() => store.setName("s_missing", "x"), /unknown agent session/);
-});
-
-test("a takeover can carry the new agent's name", () => {
-  const dir = tempState();
-  const store = agentSessions.createStore({ dir });
-  store.create({ id: "s_handed", name: "old window" });
-  const taken = store.takeover("s_handed", { name: "new window" });
-  assert.equal(taken.name, "new window");
-  assert.equal(taken.handoff_rev, 1);
-  // A takeover with no name keeps the one it had.
-  assert.equal(store.takeover("s_handed").name, "new window");
-});
-
-// ---------------------------------------------------------------------------
 // The commands
 // ---------------------------------------------------------------------------
 

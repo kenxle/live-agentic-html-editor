@@ -30,7 +30,7 @@
 //   attach_changed  the attach record names a different session than `for`.
 //                   Re-attaching the same session is not a change.
 //   monitor_dead    the `for` session is not listening, read through the one
-//                   liveness function in agent_sessions.js (a live monitor
+//                   liveness function in src/server/sessions/liveness.ts (a live monitor
 //                   heartbeat, or a lahe command in the last few minutes).
 //   timeout         REQUEST_EXPIRY_MS have passed with no answer.
 //

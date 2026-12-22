@@ -1183,7 +1183,7 @@ only that the helper could not answer; the reason stays in the helper log. Every
 with the same key over `lahe-proof-reply-v1`, the request's nonce, the status code in decimal, and the
 hex SHA-256 of the response body, joined the same way. The app drops any answer whose proof does not
 check. `test/fixtures/menubar/proof_vectors.json` holds the secret, three requests and three answers
-with every intermediate value; `auth.js`, the fake helper and the Swift self-test each assert them all.
+with every intermediate value; `src/server/http/proof.ts`, the fake helper and the Swift self-test each assert them all.
 
 **Versioning.** The app sends the `summary_version` it was built for, as `?v=1` on `summary.read` (so
 the signature covers it) and as `summary_version` in `summary.open`'s body. A mismatch answers
@@ -1772,7 +1772,9 @@ else on the computer has any reason to hold it open. So a process holding it ope
 watching this session. `src/service/watchers.js` asks with `lsof -t -- <path>`, cached for 15 seconds
 and refreshed off the poll path, so the reply poll (one per second from a focused page) never waits
 on a subprocess. A machine with no `lsof` answers `null`, which means CANNOT TELL and is asked only
-once; null never becomes "nobody". Two other facts also count as listening: a monitor heartbeat for
+once; null never becomes "nobody". `listening` is `false` only when that look saw nobody **and** no
+monitor heartbeat for the current `handoff_rev` has a live process: an older one reads as `null`,
+because a monitor on a busy computer can take longer than 45s over one loop. Two other facts also count as listening: a monitor heartbeat for
 the CURRENT `handoff_rev`, younger than 45s, **whose pid still exists**; and a `lahe` command within
 `RECENT_COMMAND_MS`, which covers the exit-on-work monitor being gone while its agent works the batch
 it printed.
