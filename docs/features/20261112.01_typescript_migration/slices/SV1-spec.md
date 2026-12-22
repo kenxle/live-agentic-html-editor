@@ -4,7 +4,9 @@ read-when: Building or reviewing slice SV1 of the TypeScript migration.
 
 # SV1 spec: the server's leaves, rebuilt under `src/server/`
 
-SV1 converts the eight server files that import no other server file, and moves the pandoc filter beside its runner. Together they are the bottom of the server's import graph: where the helper keeps its files, the login item and everything around it, the source-age check, the pandoc runner, the tab icon, the healer that puts a stripped script line back, the `.lahe` name server, and the "is anything holding this file open" probe.
+**Refreshed against `b24af0d3` (main with PR #122):** pandoc is respecified for renders that run beside the helper (B80 to B94 corrected, B125 to B139 new, three modules, all of `pandoc_slow.test.js` mapped), every time limit in the slice was checked for a slow machine (section 11; D1 amended, D15 to D24 new), and the orchestrator's decisions are folded in. **The build branch must contain `b24af0d3` before work starts:** the retry rules for a slow document came in with PR #122, and a branch without it has an older `pandoc.js`.
+
+SV1 converts the eight server files that import no other server file, and moves the pandoc filter beside its runner. Together they are the bottom of the server's import graph: where the helper keeps its files, the login item and everything around it, the source-age check, the pandoc renderer, the tab icon, the healer that puts a stripped script line back, the `.lahe` name server, and the "is anything holding this file open" probe.
 
 The slice also carries one deliberate fix that people will notice: board row LAHE-install-over-loaded-item, where `lahe install` failed with launchd error 5 and its rollback left no server running (section 6, D1 and D2).
 
@@ -12,24 +14,24 @@ The slice also carries one deliberate fix that people will notice: board row LAH
 
 ### Old files
 
-Counted by `count_lines.py` (first-non-space comment definition: a line starting `//`, `/*` or `*`, or `--` in Lua). The counting scripts named in this spec (`count_lines.py`, `callers.py`, `exports.py`, `tests.py`) ran from the spec writer's scratchpad on 2026-11-12 and are not kept; rerun the same scans if a count matters.
+Counted by `count_lines.py` (first-non-space comment definition: a line starting `//`, `/*` or `*`, or `--` in Lua). The counting scripts named in this spec (`count_lines.py`, `callers.py`, `exports.py`, `tests.py`) ran from the spec writer's scratchpad and are not kept; rerun the same scans if a count matters.
 
 | File | Lines | Comment | Blank | Code |
 | --- | --- | --- | --- | --- |
 | `src/service/heal.js` | 293 | 109 | 24 | 160 |
 | `src/service/login_item.js` | 895 | 229 | 64 | 602 |
 | `src/service/name_server.js` | 172 | 42 | 10 | 120 |
-| `src/service/pandoc.js` | 329 | 103 | 24 | 202 |
+| `src/service/pandoc.js` | 515 | 145 | 41 | 329 |
 | `src/service/lahe_render.lua` | 457 | 75 | 38 | 344 |
 | `src/service/source_stamp.js` | 161 | 82 | 11 | 68 |
 | `src/service/state_dir.js` | 562 | 195 | 51 | 316 |
 | `src/service/tab_icon.js` | 105 | 53 | 8 | 44 |
 | `src/service/watchers.js` | 203 | 87 | 11 | 105 |
-| total | 3,177 | 975 | 241 | 1,961 |
+| total | 3,363 | 1,017 | 258 | 2,088 |
 
 ### New modules
 
-All under `src/server/`, which may import `src/contract/` and `src/domain/` only. `login_item.js` does five unrelated jobs, so it splits into six modules inside its target folder, as the target layout allows.
+All under `src/server/`, which may import `src/contract/` and `src/domain/` only. `login_item.js` does five unrelated jobs, so it splits into six modules inside its target folder, as the target layout allows. `pandoc.js` does three (run a process within limits, find a usable pandoc, render a text once), so it splits into three.
 
 | New module | From | Job |
 | --- | --- | --- |
@@ -42,7 +44,9 @@ All under `src/server/`, which may import `src/contract/` and `src/domain/` only
 | `src/server/system/admin-steps.ts` | `login_item.js` | The two macOS root steps: the `.lahe` resolver file, the port 80 forward, and the constant scripts `sudo` runs |
 | `src/server/system/quiet-moment.ts` | `login_item.js` | Waiting for a moment when no review's log is being written |
 | `src/server/system/source-stamp.ts` | `source_stamp.js` | Whether a running helper is older than the code on disk |
-| `src/server/rendering/pandoc.ts` | `pandoc.js` | Find pandoc and render Markdown through it, or say why not |
+| `src/server/rendering/pandoc-process.ts` | `pandoc.js` | Run one pandoc process, waiting for it or beside the helper, within limits, and say how it ended |
+| `src/server/rendering/pandoc-install.ts` | `pandoc.js` | Find pandoc on this machine and decide whether Lahe can use it |
+| `src/server/rendering/pandoc.ts` | `pandoc.js` | Render a Markdown text through pandoc once, or say why not or not yet |
 | `src/server/rendering/lahe_render.lua` | `lahe_render.lua` | Moved with `git mv`, byte for byte unchanged |
 | `src/server/rendering/tab-icon.ts` | `tab_icon.js` | The fallback tab icon, the Library's icon, and the rule that a page's own icon wins |
 | `src/server/store/state-dir.ts` | `state_dir.js` | Where the helper keeps its files, the path-safety rules on that folder, and owner-only writes |
@@ -50,7 +54,7 @@ All under `src/server/`, which may import `src/contract/` and `src/domain/` only
 
 ### Forwarders
 
-Each old `.js` path becomes a one-line CommonJS forwarder, listed in `FORWARDERS` in `src/shared/manifest.js` (owner `TypeScript SV1`) and removed from `NON_BUNDLE_FILES`. None of these files is in the browser bundle, so no registration is needed.
+Each old `.js` path becomes a one-statement CommonJS forwarder, listed in `FORWARDERS` in `src/shared/manifest.js` (owner `TypeScript SV1`) and removed from `NON_BUNDLE_FILES`. None of these files is in the browser bundle, so no registration is needed.
 
 ```js
 // src/service/heal.js
@@ -58,22 +62,29 @@ module.exports = require("../server/sites/heal.ts");
 // src/service/login_item.js
 module.exports = Object.assign({}, require("../server/system/login-item.ts"), require("../server/system/service-manager.ts"), require("../server/system/install-record.ts"), require("../server/system/stop-hold.ts"), require("../server/system/admin-steps.ts"), require("../server/system/quiet-moment.ts"));
 // src/service/name_server.js   -> ../server/sites/name-server.ts
-// src/service/pandoc.js        -> ../server/rendering/pandoc.ts
+// src/service/pandoc.js
+module.exports = Object.assign({}, require("../server/rendering/pandoc-process.ts"), require("../server/rendering/pandoc-install.ts"), require("../server/rendering/pandoc.ts"));
 // src/service/source_stamp.js  -> ../server/system/source-stamp.ts
 // src/service/state_dir.js     -> ../server/store/state-dir.ts
 // src/service/tab_icon.js      -> ../server/rendering/tab-icon.ts
 // src/service/watchers.js      -> ../server/sessions/watchers.ts
 ```
 
-The six modules behind `login_item.js` must not export the same name twice, because `Object.assign` would let the later one win silently. `lahe_render.lua` gets no forwarder (nothing requires it; `pandoc.ts` finds it beside itself). Its manifest entry stays in `NON_BUNDLE_FILES` with the path changed to `src/server/rendering/lahe_render.lua`, because lint's completeness check skips only `.ts` and project files.
+The modules behind one forwarder must not export the same name twice, because `Object.assign` would let the later one win silently: the six behind `login_item.js`, and the three behind `pandoc.js`. The `pandoc.js` forwarder must be this ordinary, writable copy and never the module namespace: `pandoc_slow.test.js` replaces `render` on it, and `markdown.js` has to call the replacement (B139). `lahe_render.lua` gets no forwarder (nothing requires it; `pandoc.ts` finds it beside itself). Its manifest entry stays in `NON_BUNDLE_FILES` with the path changed to `src/server/rendering/lahe_render.lua`, because lint's completeness check skips only `.ts` and project files.
 
 ### New tests
 
-One `.ts` file per module with behavior, under `test/unit/server/<folder>/<module>.test.ts`. `test/unit/login_item.test.js` moves with `git mv` to `test/unit/server/system/login-item.test.ts` and `test/unit/name_server.test.js` to `test/unit/server/sites/name-server.test.ts`; every other old file keeps the cases that drive unconverted modules (section 5), and the builder removes from it only the cases it carried.
+One `.ts` file per module with behavior, under `test/unit/server/<folder>/<module>.test.ts`, and one helper, `test/unit/server/rendering/support/stand-in-pandoc.ts` (section 5). `test/unit/login_item.test.js` moves with `git mv` to `test/unit/server/system/login-item.test.ts` and `test/unit/name_server.test.js` to `test/unit/server/sites/name-server.test.ts`; every other old file keeps the cases that drive unconverted modules (section 5), and the builder removes from it only the cases it carried.
 
 ### Folder docs
 
 New: `docs/ongoing/code/server-system.md`, `server-rendering.md`, `server-store.md`, `server-sessions.md`. Extended: `server-sites.md` (two sections). Drafts are in section 9.
+
+Three small edits outside that folder:
+
+- `CLAUDE.md`, the pandoc paragraph: `src/service/pandoc.js` becomes `src/server/rendering/pandoc.ts` and `src/service/lahe_render.lua` becomes `src/server/rendering/lahe_render.lua`.
+- `docs/ongoing/SERVING_ARCHITECTURES.md`, the paragraph starting "Slow is not failed": it says a slow document is never drawn with marked. Add the exception (B133): after three tries it is, and pandoc tries again half an hour later. The path above it changes too.
+- `docs/CONTRACTS.md`, "Healing a rebuilt page": one sentence for B140, that an empty file is a page still being written, so its `target_mtime` is null.
 
 ## 2. Behavior
 
@@ -99,6 +110,8 @@ Each statement is something a caller, a person or an agent can observe, and a te
 - **B16.** When the write fails, the file is unchanged, the healer logs `review <review>: could not put the script line back into <path> (<error message>)`, `consider` returns the mtime from before the attempt, and nothing is tried again until the file's mtime changes.
 - **B17.** When the file cannot be read after it is stable, `consider` returns its mtime, logs nothing, and the next call tries again.
 - **B18.** `healer.lastHealAt(review)` is `null` until that healer has healed a page for that review, then the ISO time of the latest heal, on the healer's clock.
+- **B140.** (New, D23.) When a static page's file is empty (zero bytes), `consider` returns `null`, reads and writes nothing, and remembers nothing, however long it stays empty. The next version with contents is a first sighting (B6). `fileMtimeIso` still answers the mtime of an empty file (B2).
+- **B141.** (New, D23.) Just before it writes, the healer looks at the file once more. When its mtime or size is no longer what this `consider` call first saw, it writes nothing, logs nothing, and returns the new mtime; that version counts as a first sighting (B6).
 
 ### `sites/name-server.ts`
 
@@ -131,12 +144,12 @@ Each statement is something a caller, a person or an agent can observe, and a te
 
 - **B40.** `runCommands(commands, runner)` runs each command in order through the runner, as a program and an argument list with no shell, and stops at the first one whose status is not 0. It then answers `{ ok: false, failed, notLoaded }`, where `failed` is `<the command's words joined by spaces> exited <status>`, followed by `: <output, trimmed, first 400 characters>` when there was output. Otherwise it answers `{ ok: true, failed: null }`.
 - **B41.** `notLoaded` is true when the failing command's status is 113, or its output contains `could not find service` in any letter case: launchd's answer for a label it has no record of.
-- **B42.** `defaultRunner(command, args)` runs the program without a shell and with no window, and answers `{ status, output }` with stdout followed by stderr. A program that cannot be spawned answers status -1 with the error's message as output. Every command has a 30-second limit except `sudo`, which has none: `runnerTimeoutMs("sudo")` is 0 and `runnerTimeoutMs("launchctl")` is 30000.
+- **B42.** (Changed by D19.) `defaultRunner(command, args)` runs the program without a shell and with no window, and answers `{ status, output }` with stdout followed by stderr. A program that cannot be spawned, or that is killed at its limit, answers status -1 with the error's message as output. Every command has a two-minute limit except `sudo`, which has none: `runnerTimeoutMs("sudo")` is 0 and `runnerTimeoutMs("launchctl")` is 120000.
 - **B43.** (New, D1.) `loadItem(item, options)` on Linux and Windows runs `item.load` as B40 does, and nothing more.
 - **B44.** (New, D1.) `loadItem` on macOS first runs `launchctl bootout gui/<uid>/<label>` and ignores its answer, so a label that is not loaded ("No such process", exit 3 or 113) is not a failure.
-- **B45.** (New, D1.) It then runs `launchctl print gui/<uid>/<label>` until the answer says launchd has no record of the label (B41), waiting `pollMs` (default 100) between asks, for at most `goneWithinMs` (default 5000). When the label is still there at the end of that wait, it goes on anyway.
-- **B46.** (New, D1.) It then runs `launchctl bootstrap gui/<uid> <path>`. When that exits 5, it waits `retryAfterMs` (default 1000) and runs the same bootstrap once more. No other status is retried, and there is never a third attempt.
-- **B47.** (New, D1.) `loadItem` answers what the last bootstrap answered, in B40's shape: `{ ok: true, failed: null }`, or `{ ok: false, failed: "launchctl bootstrap gui/<uid> <path> exited <status>: <output>", notLoaded }`.
+- **B45.** (New, D1.) It then runs `launchctl print gui/<uid>/<label>` until the answer says launchd has no record of the label (B41), at most 64 times. It waits between asks: 100, 200, 400 and 800 ms, then 1000 ms each time, about a minute in all. When the 64th answer still finds the label, it goes on anyway. The limit is a number of asks, so a slow machine gets as many as a fast one.
+- **B46.** (New, D1.) It then runs `launchctl bootstrap gui/<uid> <path>`. When that exits 5 (input/output error) or 37 (already in progress), it waits and runs the same bootstrap again, after 1000, 2000 and 4000 ms: at most four bootstraps. Any other status is final at once.
+- **B47.** (New, D1.) Every wait in B45 and B46 goes through `options.wait` (default a timer), so a test sees the exact waits and none of them takes time. `loadItem` answers what the last bootstrap answered, in B40's shape: `{ ok: true, failed: null }`, or `{ ok: false, failed: "launchctl bootstrap gui/<uid> <path> exited <status>: <output>", notLoaded }`.
 - **B48.** `startThroughItem(record, isUp, options)` refuses as B66 does, running no command, while `<record.state_dir>/stopped.json` stands.
 - **B49.** It checks the record's label with B32 before any command runs, so a label like `com.apple.Finder` in `install.json` never reaches `launchctl`.
 - **B50.** It uses one uid for every `launchctl` call: `options.uid`, else the record's `uid`, else this process's.
@@ -175,7 +188,7 @@ Each statement is something a caller, a person or an agent can observe, and a te
 
 ### `system/quiet-moment.ts`
 
-- **B74.** `waitForQuiet(dir, { quietMs, maxMs })` resolves `true` as soon as no `<dir>/reviews/<id>/events.jsonl` has been modified within the last `quietMs` (default 2000), which includes a state folder with no reviews or no logs. It resolves `false` once `maxMs` (default 10000) has passed without such a moment, and checks every 100 ms.
+- **B74.** (Changed by D21.) `waitForQuiet(dir, { quietMs, maxMs })` resolves `true` as soon as a look finds no `<dir>/reviews/<id>/events.jsonl` modified within the last `quietMs` (default 2000), which includes a state folder with no reviews or no logs. Each look reads every review's log time once. After a look that finds a newer write, it waits until that write is `quietMs` old (at least 100 ms, and never past `maxMs`) and looks again. It resolves `false` when a look at or after `maxMs` (default 10000) is still not quiet.
 
 ### `system/source-stamp.ts`
 
@@ -185,23 +198,40 @@ Each statement is something a caller, a person or an agent can observe, and a te
 - **B78.** `roots()` is `[<clone>/src, <clone>/vendor]`, where `<clone>` is the clone the module is in, and never includes `dist/`. When `LAHE_SOURCE_DIR` holds an absolute path, it is `[that path]` instead; a relative value is ignored. `sourceRootsOf(clone)` is `[<clone>/src, <clone>/vendor]` for any clone. (`sourceRootsOf` replaces `login_item.sourceRoots`, D9.)
 - **B79.** `REASON` is `the helper was older than the code in this clone`, and `reasonSentence(ending)` is `The helper was older than the code in this clone` followed by `ending`.
 
-### `rendering/pandoc.ts`
+### `rendering/pandoc-install.ts`, `pandoc-process.ts` and `pandoc.ts`
+
+The three are one renderer to every caller, so their statements are together. B125 to B139, at the end of this group, say how it waits and what slow means.
 
 - **B80.** `FROM` is `gfm+fenced_divs-gfm_auto_identifiers-yaml_metadata_block-tex_math_dollars-tex_math_gfm`.
 - **B81.** `parseVersion(text)` reads the first line starting `pandoc` or `pandoc.exe`, whitespace, then `major.minor` and an optional third number: `pandoc 3.9.0.2` gives `{ major: 3, minor: 9, text: "3.9.0" }`, `pandoc.exe 2.19.2` gives major 2, and text with no such line gives `null`.
 - **B82.** With `LAHE_MARKDOWN_ENGINE` equal to `marked` in any letter case, `render(text)` answers `{ html: null, reason: "forced", note: null }` and neither looks for nor runs pandoc. `render(text, { ignoreEnv: true })` ignores that variable.
 - **B83.** `locate()` answers `{ path, version }` for a usable pandoc, and otherwise `{ path: null, reason }` with `reason` one of `missing`, `unreadable` or `too-old`. With `LAHE_PANDOC=none` it is `missing`. With `LAHE_PANDOC` an absolute path to an executable file, that file is the candidate. Otherwise the candidate is the first executable `pandoc` (`pandoc.exe` on Windows) in the absolute entries of `PATH`, then in `/opt/homebrew/bin` and `/usr/local/bin` (not on Windows). Relative and empty `PATH` entries are skipped. No candidate is `missing`.
-- **B84.** A candidate whose `--version` does not exit 0 with a line B81 reads is `unreadable`, carrying the path. One whose major version is below 3, or whose `--list-extensions=gfm` does not exit 0 listing all five extension names in `FROM`, is `too-old`, carrying the version text.
-- **B85.** A found pandoc is kept for the life of the process. A missing or unusable one is looked for again after 60 seconds. `reset()` forgets the found pandoc, the render cache and the filter's hash.
-- **B86.** `render` runs the found pandoc once per new text with exactly these arguments: `--from <FROM> --to html5 --wrap=preserve --sandbox --data-dir <NO_DATA_DIR> --metadata lahe-nonce=<NONCE> --lua-filter <FILTER>`, the text on stdin, no shell, the system temp folder as working directory, an environment holding only `HOME`, `LANG=C.UTF-8` and whichever of `SYSTEMROOT`, `SystemRoot`, `TEMP`, `TMP` and `TMPDIR` are set, a limit of `options.timeoutMs` (default 5000 ms) after which it is killed with SIGKILL, and room for 32 MiB of output. Success answers `{ html: <stdout>, reason: null, note: null }`.
-- **B87.** Text over 8 MiB in UTF-8 answers `failed` without starting pandoc, with the detail `larger than 8 MB`.
-- **B88.** A pandoc that exits non-zero answers `failed` with the first non-empty line of its stderr (at most 200 characters) as the detail, or `exit <status>` (or the signal) when stderr is empty. This holds when it exits before reading all its input: the detail is its own reason, never `EPIPE`.
-- **B89.** A pandoc killed at the limit answers `failed` with the detail `timed out after <seconds>s` (`0.3s` for 300 ms).
-- **B90.** Every answer from a run, success or failure, is cached per (pandoc version, the filter file's contents, the text), at most 64 entries, least recently used first out. The same text never runs pandoc twice while cached, so a document that stalls pandoc stalls the helper once.
-- **B91.** A pandoc that was found and has since been removed (spawn says ENOENT) answers `missing` with the missing note. The found pandoc is forgotten and the cache cleared, so the next render looks again.
+- **B84.** A candidate whose `--version` does not exit 0 with a line B81 reads is `unreadable`, carrying the path. One whose major version is below 3, or whose `--list-extensions=gfm` does not exit 0 listing all five extension names in `FROM`, is `too-old`, carrying the version text. A question that was slow (B127) decides neither: see B135.
+- **B85.** A found pandoc is kept for the life of the process. A missing or unusable one is looked for again after 60 seconds. `reset()` (for tests) forgets the found pandoc, the rest after a slow version check, every kept answer and count of tries, and the filter's hash. It does not stop a render that is running.
+- **B86.** `render` runs the found pandoc once per new text with exactly these arguments: `--from <FROM> --to html5 --wrap=preserve --sandbox --data-dir <NO_DATA_DIR> --metadata lahe-nonce=<NONCE> --lua-filter <FILTER>`, the text on stdin, no shell, the system temp folder as working directory, an environment holding only `HOME`, `LANG=C.UTF-8` and whichever of `SYSTEMROOT`, `SystemRoot`, `TEMP`, `TMP` and `TMPDIR` are set, the limit of B128, after which it is killed with SIGKILL, and room for 32 MiB of output. Success answers `{ html: <stdout>, reason: null, note: null }`.
+- **B87.** Text over 8 MiB in UTF-8 answers `failed` without starting pandoc, with the detail `larger than 8 MB`, whichever way it is asked (B125).
+- **B88.** A pandoc that exits non-zero answers `failed` with the first non-empty line of its stderr (at most 200 characters) as the detail, or `exit <status>` when stderr is empty. One ended by a signal other than SIGKILL or SIGTERM is the same with the signal's name (`exit SIGSEGV`). This holds when it exits before reading all its input: the detail is its own reason, never `EPIPE`.
+- **B89.** Replaced by B127: running out of time is no longer a failure.
+- **B90.** Every answer from a finished run, success or failure, is kept per (pandoc version, the filter file's contents, the text), at most 64 entries counting B132's, least recently used first out. The same text never runs pandoc twice while its answer is kept.
+- **B91.** A pandoc that was found and has since been removed (spawn says ENOENT) answers `missing` with the missing note. Every kept answer is dropped, and pandoc counts as looked for just now, so it is looked for again after B85's 60 seconds. A background render that finds it gone does the same, and the next ask gets `missing`.
 - **B92.** The notes are exact. `missing`: `pandoc is not installed, so Markdown fenced divs (::: blocks) render as plain text. Install pandoc 3 or newer (pandoc.org) to draw them.` `too-old`: `pandoc <version> is older than 3.0 or lacks a gfm extension Lahe names, so Markdown fenced divs render as plain text. Install pandoc 3 or newer.` `unreadable`: `pandoc at <path> did not answer --version, so Markdown fenced divs render as plain text.` `failed`: `pandoc could not render a page (<detail>), so it was drawn with marked and its ::: blocks show as plain text.` `forced` has no note.
-- **B93.** `engineKey()` is `marked:forced` while `LAHE_MARKDOWN_ENGINE=marked`, `pandoc:<path>:<version>` when pandoc is found, and `marked:<reason>` otherwise, so a page cached while pandoc was missing renders again once it is found.
+- **B93.** `engineKey(options)` takes `locate`'s options and throws as it does. It is `marked:forced` while `LAHE_MARKDOWN_ENGINE=marked`, `pandoc:<path>:<version>` when pandoc is found, and `marked:<reason>` otherwise, so a page cached while pandoc was missing renders again once it is found.
 - **B94.** `NONCE` is 32 lowercase hex characters, fixed for the life of the process. `FILTER` is `lahe_render.lua` in the module's own folder, and exists. `NO_DATA_DIR` is `pandoc-data-dir-deliberately-absent` in the module's own folder, and does not exist.
+- **B125.** There are two ways to ask, and `locate`, `engineKey` and `render` all take both. Without `background` (the CLI), the call runs pandoc and waits for it. With `background`, a non-empty string naming the page the render is for (the helper), the call never waits: it returns an answer it already has and otherwise throws the pending error (B126) with the work going on beside it. Both ways use the same arguments and give the same bytes for the same text. `background: null` is the same as leaving it out.
+- **B126.** The pending error is a `PandocPendingError`: an `Error` with `pending` `true`, `stalled` a boolean, and `ready` a promise that never rejects and settles when it is worth asking again. While work is going on, `stalled` is `false` and the message is `pandoc is still running`. After running out of time, `stalled` is `true`, `ready` is already settled, and the message is `pandoc did not finish in time, which a heavily loaded machine can cause; try again`. Every throw is a new object, which a caller may add its own property to (`page_routes.js` sets `kept`).
+- **B127.** Three endings of a pandoc process are slow and never failed: it ran out of its time limit; SIGKILL or SIGTERM from outside ended it; or the machine had no room to start it (`EAGAIN`, `EMFILE`, `ENFILE`, `ENOMEM`). That holds for the version questions and for a render, both ways of asking, and whether or not the text had been written to it yet (D15). A waiting call throws the stalled error and remembers nothing.
+- **B128.** One process may take 120000 ms beside the helper (`TIMEOUT_MS`) and 15000 ms when a command waits (`COMMAND_TIMEOUT_MS`). `options.timeoutMs` replaces either; only tests pass it. The time starts when the process starts, not when it joins the queue.
+- **B129.** At most two pandoc processes run beside the helper at once, version questions included. The rest start in the order they were asked for, each when one ends, however it ended.
+- **B130.** One text is rendered once however many pages ask for it while it runs.
+- **B131.** One page has one render waiting. When the page asks for another text while its render runs, the pending error's `ready` is the running render's and nothing new starts. Once that settles, the next ask starts the text it brings, so a page saved ten times during a render costs one more render, not ten.
+- **B132.** When a render beside the helper is slow, that text rests for 60000 ms (`REST_MS`): every ask for it, either way, throws the stalled error and starts nothing. The first ask after that runs it again.
+- **B133.** When a text has been slow three times, `render` answers `failed` with the detail `it did not finish in time, 3 times`, so the page is drawn with marked and can be read. It answers that, starting nothing, for 1800000 ms (`RETRY_MS`). The first ask after that runs pandoc again; if that is slow too, the detail says `4 times` and the half hour starts again. Any finished answer, good or failed, forgets the count.
+- **B134.** (New, D16.) A render the machine had no room to start rests the text as B132 does and does not count as one of the three, because pandoc never saw it.
+- **B135.** Beside the helper, both version questions are asked at once, and once however many pages ask. When either is slow, nothing is concluded about the installed pandoc: every ask throws the stalled error and starts nothing for `REST_MS`, and the first ask after that asks again. A waiting call asks them one after the other, and throws the stalled error when either is slow.
+- **B136.** A real failure is an answer both ways: it is kept, and the same text does not run again. Besides B88 these are output over 32 MiB, with the detail `its output is larger than 32 MB` (D17), a clean exit with input left unread (`EPIPE`, because part of the page would be missing), and any other error from starting it, by its code.
+- **B137.** `busy()` is true while a version check or a render beside the helper is running or waiting its turn. `settled(ms)` resolves when all of those asked for so far have ended, or after `ms`. `within(promise, ms)` resolves when the promise does or after `ms`, and leaves no timer behind.
+- **B138.** When the helper process exits, every pandoc it is running is killed with SIGKILL.
+- **B139.** `require("src/service/pandoc.js")` is an ordinary object: replacing `render` on it changes what `markdown.js` calls. It carries every name `markdown.js` and the tests read today: `NONCE`, `render`, `engineKey`, `within`, `busy`, `settled`, `locate`, `reset`, `parseVersion`, `FROM`, `FILTER`, `NO_DATA_DIR`, `TIMEOUT_MS`, `COMMAND_TIMEOUT_MS`, `REST_MS` and `RETRY_MS`.
 
 ### `rendering/tab-icon.ts`
 
@@ -233,17 +263,19 @@ Each statement is something a caller, a person or an agent can observe, and a te
 ### `sessions/watchers.ts`
 
 - **B116.** `createWatchers({ ttlMs, probe, now })` returns a watcher with its own cache; `ttlMs` defaults to 15000, `now` to `Date.now`, and `probe` to the lsof probe (B121).
-- **B117.** `listening(file)` never waits. The first ask for a file answers `null` and starts one probe. After that probe settles, `listening` answers its result (`true`, `false` or `null`) until `ttlMs` has passed since it settled; the first ask after that still answers the last result and starts a new probe. An empty file name answers `null` and starts nothing.
+- **B117.** `listening(file)` never waits. The first ask for a file answers `null` and starts one probe. After that probe settles, `listening` answers its result (`true`, `false` or `null`) until the next probe is due: `ttlMs` after a `true` or `false`, and four times `ttlMs` after a `null` (changed by D22). The first ask after that still answers the last result and starts a new probe. An empty file name answers `null` and starts nothing.
 - **B118.** `refresh(file)` starts a probe and resolves to its result. While one probe for a file is running, every `listening` and `refresh` for that file shares it, so two asks a millisecond apart cost one subprocess.
-- **B119.** A probe that rejects answers `null`, never `false`, and the next due ask probes again.
+- **B119.** A probe that rejects answers `null`, never `false`, and the next due ask (B117) probes again. `refresh` probes whether or not one is due.
 - **B120.** A probe result with `supported: false` makes the watcher stop asking for good: `unsupported()` turns true, every later `listening` answers `null`, and every later `refresh` resolves to that file's last result without running the probe.
-- **B121.** The default probe runs `lsof -t -- <file>` with a two-second limit and no window. Any pid other than this process's own means `{ listening: true, supported: true }`. No pid with exit 0 or exit 1 means `{ listening: false, supported: true }`. No `lsof` on the machine (ENOENT) means `{ listening: null, supported: false }`. A run killed at the limit, or any other failure, means `{ listening: null, supported: true }`.
+- **B121.** The default probe runs `lsof -t -- <file>` with a 15-second limit (changed by D22) and no window. Any pid other than this process's own means `{ listening: true, supported: true }`. No pid with exit 0 or exit 1 means `{ listening: false, supported: true }`. No `lsof` on the machine (ENOENT) means `{ listening: null, supported: false }`. A run killed at the limit, or any other failure, means `{ listening: null, supported: true }`.
 
-### `src/cli/commands/install.js` (D2, owned by this slice for the rollback only)
+### `src/cli/commands/install.js` (D2 and D20, owned by this slice for the wait and the rollback only)
 
-- **B122.** (New, D2.) When `lahe install` rolls back (the login item did not load, or the helper it started did not answer in time), it still removes the item, `install.json` and the root steps it set up, exactly as today, and prints `lahe install: nothing is left installed.` or the existing `` lahe install: still in place, because removing it failed: <list>. Run `lahe uninstall` to try again. `` line.
-- **B123.** (New, D2.) It then starts a helper on demand for the same state folder and port, the way `lahe review` does with no login item (`sessionCommand.startHelper`), and prints `lahe install: the helper is running on demand again, as it does without a login item.`. The command still exits 1.
-- **B124.** (New, D2.) When that start fails, it prints `` lahe install: the helper could not be started on demand (<error message>). `lahe review` starts it when it is next needed. `` and still exits 1. It never throws past the command.
+- **B122.** When `lahe install` rolls back (the login item did not load, or the helper it started did not answer in time), it still removes the item, `install.json` and the root steps it set up, exactly as today, and prints the existing `` lahe install: still in place, because removing it failed: <list>. Run `lahe uninstall` to try again. `` line when something could not be removed.
+- **B123.** (New, D2.) The rollback leaves the server as the install found it. When a helper of this state folder was running when the command started, it makes sure one is running again on the same port, started the way `lahe review` does with no login item (`sessionCommand.startHelper`), and prints `lahe install: nothing is left installed.` (unless B122's line was printed) and then `lahe install: the helper is running on demand again, as it does without a login item.`. When none was running, it starts none and prints today's line unchanged: `` lahe install: nothing is left installed. `lahe review` starts the helper on demand, as before. `` The command exits 1 either way. "Was running" is `askHelper.findHelper(dir, port)`, asked once before anything is unloaded: a `live` helper of this state folder, or one that is there and never answered (`silent`), because a dropped request is not a stopped helper.
+- **B124.** (New, D2.) When the start in B123 fails, it prints `` lahe install: the helper could not be started on demand (<error message>). `lahe review` starts it when it is next needed. `` and still exits 1. It never throws past the command.
+- **B142.** (New, D20.) Once the item has loaded, install waits up to 120000 ms (`INSTALL_WAIT_MS`, exported; `deps.waitMs` replaces it) for its helper to answer before it rolls back. When the helper has not answered after 15000 ms (`deps.noticeMs` replaces it), it prints once, on stdout, `lahe install: still waiting for the helper to start. A busy computer can take a minute or two.`
+- **B143.** (New, D24.) The rollback's line in the helper log ends `asked, because the login item did not start the helper, so the install was undone`.
 
 ## 3. Callers
 
@@ -253,7 +285,7 @@ Found by `callers.py` and `exports.py`: every file under `src`, `scripts`, `test
 
 | Caller | Uses | |
 | --- | --- | --- |
-| `src/service/reviews.js` | `createHealer`, and `consider({ path })` with only a path at three sites (lines 1053, 1070, 1109) | **Breaks.** Passes `bundle: path.join(__dirname, "..", "..", manifest.BUNDLE_OUTPUT)` to `createHealer` (requiring the manifest), and the three stat-only calls become `healModule.fileMtimeIso(<path>)` |
+| `src/service/reviews.js` | `createHealer`, and `consider({ path })` with only a path at three sites (lines 1055, 1072, 1111) | **Breaks.** Passes `bundle: path.join(__dirname, "..", "..", manifest.BUNDLE_OUTPUT)` to `createHealer` (requiring the manifest), and the three stat-only calls become `healModule.fileMtimeIso(<path>)` |
 | `src/service/page_routes.js` | `BUNDLE`, `BUNDLE_BASENAME`, `isStaticPage` | **Breaks.** Spells its own `BUNDLE` and basename from `manifest.BUNDLE_OUTPUT`, as `index.js` and `add.js` already do |
 | `src/service/markdown_links.js` | `isStaticPage` | |
 | `src/cli/commands/status.js` | `isStaticPage` | |
@@ -265,8 +297,8 @@ Found by `callers.py` and `exports.py`: every file under `src`, `scripts`, `test
 
 | Caller | Uses | |
 | --- | --- | --- |
-| `src/cli/commands/install.js` | `systemFor`, `describe`, `writeItem`, `runCommands`, `readInstall`, `writeInstall`, `installPath`, `clearStopMarker`, `readStopMarker`, `hasMarker`, `rootCommand`, `LOG_FILE`, `NAME_SERVER_PORT`, `RESOLVER_PATH`, `FORWARD_RULE_PATH`, `FORWARD_DAEMON_PATH`, `LINUX_RESOLVER_PATH` | **Breaks** (D1, D2). `runCommands(item.load, ...)` at line 634 becomes `loadItem(item, { runner })`; the rollback (lines 636 to 655) gains B122 to B124 |
-| `src/cli/commands/session.js` | `installedFor`, `refuseWhileStopped`, `startThroughItem`, `waitForQuiet`, `sourceRoots` | **Breaks** (D9). Line 241 becomes `sourceStamp.sourceRootsOf(installed.clone)` |
+| `src/cli/commands/install.js` | `systemFor`, `describe`, `writeItem`, `runCommands`, `readInstall`, `writeInstall`, `installPath`, `clearStopMarker`, `readStopMarker`, `hasMarker`, `rootCommand`, `LOG_FILE`, `NAME_SERVER_PORT`, `RESOLVER_PATH`, `FORWARD_RULE_PATH`, `FORWARD_DAEMON_PATH`, `LINUX_RESOLVER_PATH` | **Breaks** (D1, D2, D20, D24). `runCommands(item.load, env.runner)` at line 641 becomes `loadItem(item, { runner: env.runner, wait: env.wait })`, with `wait: d.wait` added in `environment()`; `waitForInstalledHelper` (line 285) gains B142; the rollback (lines 643 to 664) gains B122 to B124 and passes B143's reason to `removeItem`. The other changes to this file since the spec was written, a reason for each stop in the helper log, stay as they are |
+| `src/cli/commands/session.js` | `installedFor`, `refuseWhileStopped`, `startThroughItem`, `waitForQuiet`, `sourceRoots` | **Breaks** (D9). Line 261 becomes `sourceStamp.sourceRootsOf(installed.clone)` |
 | `src/cli/commands/add.js` | `installedFor`, `refuseWhileStopped`, `startThroughItem` | |
 | `src/cli/commands/serve.js` | `installedFor`, `readStopMarker`, `startThroughItem`, `startedByLoginItem`, `stopMessage` | |
 | `src/cli/commands/status.js` | `localTime`, `readInstall`, `reinstallReason` | |
@@ -275,7 +307,7 @@ Found by `callers.py` and `exports.py`: every file under `src`, `scripts`, `test
 | `scripts/spike_login_item.js` | `systemFor`, `describe`, `startCommands`, `writeInstall`, `writeItem`, `defaultRunner`, `LOG_FILE` | |
 | `test/unit/login_item.test.js` | most exports | moves (section 5) |
 | `test/unit/stop_holds.test.js` | `startThroughItem`, `describe`, `writeItem`, `writeInstall`, `readStopMarker`, `clearStopMarker`, `stopMessage`, `localTime`, `startedByLoginItem`, `startCommands`, `LABEL`, `STOP_FILE` | **Breaks** for the bootstrap-path case (D1); its module cases move |
-| `test/unit/install_command.test.js` | `LABEL`, `readInstall`, `installPath`, `ROOT_SCRIPTS`, `resolverText`, `forwardRuleText`, `forwardDaemonText`, `RESOLVER_PATH`, `FORWARD_RULE_PATH`, `LINUX_RESOLVER_PATH`, `STOP_FILE` | **Breaks** in its fake: `fakeManager` answers `launchctl print` with status 113 (launchd's "no record") for a label it has not loaded, or every macOS install waits out B45's five seconds. Gains the D2 test |
+| `test/unit/install_command.test.js` | `LABEL`, `readInstall`, `installPath`, `ROOT_SCRIPTS`, `resolverText`, `forwardRuleText`, `forwardDaemonText`, `RESOLVER_PATH`, `FORWARD_RULE_PATH`, `LINUX_RESOLVER_PATH`, `STOP_FILE` | **Breaks** in its fake: `fakeManager` answers `launchctl print` with status 113 (launchd's "no record") for a label it has not loaded, or every macOS install waits out B45's minute. `deps()` passes `wait: () => Promise.resolve()`. Gains the D1, D2 and D20 tests |
 | `test/unit/always_on.test.js` | `systemFor`, `writeInstall`, `readInstall`, `installedFor`, `startCommands`, `waitForQuiet` | its `waitForQuiet` case moves |
 | `test/unit/no_stray_helpers.test.js` | `startThroughItem` | its one case moves |
 | `test/unit/menubar.test.js`, `menubar_cli.test.js`, `addresses.test.js` | `describe`, `readInstall`, `writeInstall`, `STOP_FILE`, `localTime` | |
@@ -291,11 +323,25 @@ Found by `callers.py` and `exports.py`: every file under `src`, `scripts`, `test
 
 ### `pandoc.js`
 
+One module requires it. Nothing here breaks, and SV1 changes none of these files for pandoc's sake.
+
 | Caller | Uses |
 | --- | --- |
-| `src/service/markdown.js` | `NONCE`, `render`, `engineKey` |
+| `src/service/markdown.js` | `NONCE`; `render` (called through the module object at lines 474 and 550); `engineKey`, `within`, `busy` and `settled`, re-exported as `engineKey`, `within`, `rendering` and `rendered` |
 | `test/unit/pandoc_render.test.js` | `parseVersion`, `render`, `locate`, `reset`, `FILTER`, `FROM`, `NO_DATA_DIR` |
+| `test/unit/pandoc_slow.test.js` | `render` (also replaced on the object, line 407), `locate`, `reset`, `TIMEOUT_MS`, `COMMAND_TIMEOUT_MS`, `REST_MS`, `RETRY_MS` |
 | `test/unit/markdown_links.test.js`, `mount_files.test.js`, `test/browser/markdown_pandoc.spec.js` | `locate`, `reset` (to decide whether to skip) |
+
+The pending error travels further than the module does. These read it, by property, and must keep working with no edit:
+
+| File | What it reads or does |
+| --- | --- |
+| `src/service/page_routes.js` | `pending` (lines 1570, 1631, 1691, 2262); sets `kept` on the error (1570); `stalled` (2263, 2264); waits on `ready`, alone or through `markdown.within` (2224) |
+| `src/service/rebuild.js` | `pending`, `stalled` and `message` (259 to 268); passes the error on as `pending` in its own answer; `pending` again (289) |
+| `src/service/handled_check.js` | `pending` with `stalled` means "cannot tell" (661); `pending` is thrown on (696, 716, 760) |
+| `src/service/replies.js`, `projection.js` | `pending` (299, 406); the fold runs again after `pending.ready` (873) |
+| `src/service/routes.js` | `markdown.rendering()` and `markdown.rendered(500)`, for the reply poll and `review.read` |
+| `src/cli/commands/review.js` | prints `message` after `lahe review: ` and exits 1 (its `catch` around `writeArtifact`, line 369) |
 
 ### `source_stamp.js`
 
@@ -310,9 +356,9 @@ Found by `callers.py` and `exports.py`: every file under `src`, `scripts`, `test
 
 No export a caller reads changes name or shape, so nothing here breaks. The callers:
 
-- **src (36):** `src/cli/codex_monitor.js`; `src/cli/commands/` `add`, `hook`, `install`, `library`, `menubar`, `monitor`, `reply`, `review`, `serve`, `session`, `status`, `style`; `src/service/` `agent_sessions`, `catalog_actions`, `catalog_launch`, `catalog_reader`, `catalog_requests`, `catalog_store`, `index`, `log`, `markdown`, `page_routes`, `projection`, `rebuild`, `replies`, `review_writer`, `reviews`, `self_stop`, `sites`, `static_servers`, `styles`, `summary`, `wake_feed`; and `src/shared/manifest.js` (the path only).
+- **src (37):** `src/cli/codex_monitor.js`; `src/cli/commands/` `add`, `hook`, `install`, `library`, `menubar`, `monitor`, `reply`, `review`, `serve`, `session`, `status`, `style`; `src/service/` `agent_sessions`, `catalog_actions`, `catalog_launch`, `catalog_reader`, `catalog_requests`, `catalog_store`, `index`, `log`, `markdown`, `page_routes`, `projection`, `rebuild`, `replies`, `review_owners`, `review_writer`, `reviews`, `self_stop`, `sites`, `static_servers`, `styles`, `summary`, `wake_feed`; and `src/shared/manifest.js` (the path only).
 - **scripts (3):** `compact_draft_history.js` (`STATIC_SERVERS_DIR`, `FILE_MODE` and path helpers), `measure_draft_write_cost.js`, `spike_login_item.js`.
-- **tests (66):** `test/browser/rail_hold.spec.js`, `test/browser/stable_addresses_mappers.spec.js`, `test/fixtures/menubar/state.js`, `test/helpers/old_server_record.js`, and in `test/unit/`: `addresses`, `adopt_old_records`, `always_on`, `batch_reply_own_answers`, `catalog_auth`, `catalog_launch`, `catalog_lifetime`, `catalog_reader`, `catalog_requests`, `catalog_routes`, `choice_kernel`, `codex_monitor`, `each_page_comments`, `handoff_page_names`, `helper_not_replaced`, `helper_reads_only_the_tail`, `helper_self_stop`, `hook_stop`, `install_command`, `launch_by_kind`, `launch_folder`, `lean_agent_output`, `library_command`, `library_command_sites`, `library_handoff`, `library_open_sites`, `library_session_autoclose`, `library_trusted_paths`, `log_injection`, `log_run`, `mark_done`, `markdown_style`, `menubar_summary`, `monitor_command`, `mount_files`, `no_stray_helpers`, `projection_incremental`, `projection_review_json`, `rebuild_not_the_agents_job`, `reply_folding`, `reply_proofread`, `reply_seen`, `review_json_skip`, `reviews_remove_origin`, `reword_not_handled_floor`, `service_helper`, `service_paths`, `session_close_always_on`, `session_names`, `sites_mappers`, `sites_pages`, `sites_step3`, `sites_styles`, `static_site_folder`, `status_catalog`, `status_command`, `style_command`, `styles`, `summary_routes`, `unanswered_prominence`, `wake_feed`, `window_sessions_restart` (each `.test.js`).
+- **tests (69):** `test/browser/rail_hold.spec.js`, `test/browser/stable_addresses_mappers.spec.js`, `test/fixtures/menubar/state.js`, `test/helpers/old_server_record.js`, and in `test/unit/`: `addresses`, `adopt_old_records`, `always_on`, `batch_reply_own_answers`, `catalog_auth`, `catalog_launch`, `catalog_lifetime`, `catalog_reader`, `catalog_requests`, `catalog_routes`, `choice_kernel`, `codex_monitor`, `each_page_comments`, `handoff_page_names`, `helper_kept_on_failed_ask`, `helper_not_replaced`, `helper_reads_only_the_tail`, `helper_self_stop`, `hook_stop`, `install_command`, `launch_by_kind`, `launch_folder`, `lean_agent_output`, `library_command`, `library_command_sites`, `library_handoff`, `library_open_sites`, `library_session_autoclose`, `library_trusted_paths`, `log_injection`, `log_run`, `mark_done`, `markdown_style`, `menubar_summary`, `monitor_command`, `monitor_cost`, `mount_files`, `no_stray_helpers`, `pandoc_slow`, `projection_incremental`, `projection_review_json`, `rebuild_not_the_agents_job`, `reply_folding`, `reply_proofread`, `reply_seen`, `review_json_skip`, `reviews_remove_origin`, `reword_not_handled_floor`, `service_helper`, `service_paths`, `session_close_always_on`, `session_names`, `sites_mappers`, `sites_pages`, `sites_step3`, `sites_styles`, `static_site_folder`, `status_catalog`, `status_command`, `style_command`, `styles`, `summary_routes`, `unanswered_prominence`, `wake_feed`, `window_sessions_restart` (each `.test.js`).
 
 The exports no caller reads (`RETENTION_DAYS`, `REVIEWS_DIR`, `AGENT_SESSIONS_DIR`, `REVIEW_ARTIFACTS_DIR`, `STYLES_DIR`, `checkoutAbove`) stop being exported (D11).
 
@@ -330,7 +376,7 @@ The exports no caller reads (`RETENTION_DAYS`, `REVIEWS_DIR`, `AGENT_SESSIONS_DI
 
 | Caller | Uses |
 | --- | --- |
-| `src/service/agent_sessions.js` | `createWatchers` (reads `listening` and `refresh`) |
+| `src/service/agent_sessions.js` | `createWatchers` (reads `listening`, on the reply poll, and `refresh`, which only `lahe session list` waits for) |
 | `test/unit/agent_liveness.test.js` | `createWatchers` (two cases move; the rest use a fake probe as setup) |
 | `test/unit/session_names.test.js`, `unanswered_prominence.test.js` | `createWatchers` with a fake probe, as setup |
 
@@ -342,11 +388,12 @@ The exports no caller reads (`RETENTION_DAYS`, `REVIEWS_DIR`, `AGENT_SESSIONS_DI
 
 ### Rules every module follows
 
-- Named exports only; functions, `as const` tables and other constants; no `let` exported; no default export; no top-level `await`; no `enum`, `namespace` or parameter properties; no classes.
+- Named exports only; functions, `as const` tables and other constants; no `let` exported; no default export; no top-level `await`; no `enum`, `namespace` or parameter properties; no classes, except the one error callers have to recognize (`PandocPendingError`).
 - Imports name the `.ts` extension and reach only `src/contract/`, `src/domain/`, `src/server/` and `node:` built-ins.
-- A module that needs its own folder (pandoc's filter and data dir, the source-stamp clone root) uses `import.meta.dirname`. **Trap:** the old files sat at `src/service/`, two levels below the clone; the new ones sit three levels below (`src/server/<folder>/`), so the clone root is `import.meta.dirname` plus `../../..`. The test for B78 compares against the real clone root.
+- A module that needs its own folder (pandoc's filter and data dir in `pandoc.ts`, the source-stamp clone root) uses `import.meta.dirname`. **Trap:** the old files sat at `src/service/`, two levels below the clone; the new ones sit three levels below (`src/server/<folder>/`), so the clone root is `import.meta.dirname` plus `../../..`. The test for B78 compares against the real clone root.
 - Data read from disk, the environment, a subprocess or a socket is `unknown` until parsed at the point it enters. Inside, the types are trusted and not checked again.
 - Messages people or agents read are spelled once, in the module that owns them.
+- A module that starts processes imports the built-in as an object (`import childProcess from "node:child_process"`) and calls through it, so a `.ts` test can stand in for one call with `t.mock.method(childProcess, "execFile", ...)`.
 
 ### `src/server/sites/heal.ts`
 
@@ -385,7 +432,8 @@ export function createHealer(options: HealerOptions): Healer;
 
 - The healer's memory per path is a two-member union instead of three fields that must stay in step: `{ phase: "seen"; mtimeMs; firstSeenAt }` (a first sighting, B6), and `{ phase: "settled"; mtimeMs }` (looked at or written, B9, B10, B15, B16). A path with no entry has never been seen. A changed mtime always replaces the entry with a new `seen`.
 - `bundle` is the absolute path of the built layer. The healer no longer knows where the repo keeps it, because the only spelling of that is `manifest.BUNDLE_OUTPUT` in a `.js` file a `.ts` file may not import. The fallback name is `path.basename(bundle)`.
-- Stat-only callers use `fileMtimeIso`; `consider` takes only pages it may heal, so a missing review or token is no longer a runtime case (D4). `servedBy` is required: every heal must answer whether a site serves the page (D16).
+- An empty file is decided from the stat, before anything else is looked at (B140). The second look (B141) sits between placing the line and writing the temp file, and compares both `mtimeMs` and `size`.
+- Stat-only callers use `fileMtimeIso`; `consider` takes only pages it may heal, so a missing review or token is no longer a runtime case (D4). `servedBy` is required: every heal must answer whether a site serves the page (D14).
 - `createHealer` no longer checks for a missing `log` (D6).
 - Imports: `scriptTag` from `contract/script-tag.ts`, `route` from `contract/routes.ts`, `placeScriptLine` and `reviewAlreadyInFile` from `./script-line.ts`.
 
@@ -502,18 +550,11 @@ export type RunResult =
   | { readonly ok: true; readonly failed: null }
   | { readonly ok: false; readonly failed: string; readonly notLoaded: boolean };
 
-export interface LoadTiming {
-  readonly goneWithinMs: number;
-  readonly pollMs: number;
-  readonly retryAfterMs: number;
-}
-
-export const LOAD_TIMING: LoadTiming = { goneWithinMs: 5000, pollMs: 100, retryAfterMs: 1000 };
 export const START_WAIT_MS = 20000;
 
 export interface LoadOptions {
-  readonly runner?: CommandRunner;
-  readonly timing?: Partial<LoadTiming>;
+  readonly runner?: CommandRunner | undefined;
+  readonly wait?: ((ms: number) => Promise<void>) | undefined;
 }
 
 export interface StartOptions extends LoadOptions {
@@ -530,6 +571,8 @@ export function startThroughItem(record: JsonObject, isUp: () => Promise<unknown
 ```
 
 - `loadItem` is new (D1) and is the one way an item is loaded: `install.js` calls it, and `startThroughItem`'s bootstrap path calls it.
+- The pauses of B45 and B46 are computed from constants inside the module (64 asks, 100 ms doubling to 1000; three retries, 1000 doubling), and every one goes through `wait`. Tests pin the list of waits, never a duration.
+- `runner` and `wait` accept `undefined` because `install.js` passes them through whether or not a test set them, and `exactOptionalPropertyTypes` is on. Every option in this slice that a JavaScript caller passes through is typed the same way.
 - `startThroughItem` takes the raw `install.json` object its JavaScript callers pass, and reads it through `install-record.ts`'s view. `isUp` answers `Promise<unknown>` because its callers resolve to a health object or `null`; B54 says what counts as up.
 - The "is the plist what install writes" check (B52) builds the expected text with `describe` for the record's fields; it stays inside.
 - `waitForQuiet` is not here: it is about reviews' logs, not the service manager.
@@ -632,14 +675,16 @@ export function rootCommand(name: RemoveStep): string[];
 
 ```ts
 export interface QuietOptions {
-  readonly quietMs?: number;
-  readonly maxMs?: number;
+  readonly quietMs?: number | undefined;
+  readonly maxMs?: number | undefined;
+  readonly now?: () => number;
+  readonly wait?: (ms: number) => Promise<void>;
 }
 
 export function waitForQuiet(dir: string, options?: QuietOptions): Promise<boolean>;
 ```
 
-It names the log file with `state-dir.ts`'s `reviewsRoot` and `FILES.events` instead of spelling `events.jsonl` again. `QUIET_MS` and `QUIET_MAX_MS` stop being exported (no caller, D11).
+It names the log file with `state-dir.ts`'s `reviewsRoot` and `FILES.events` instead of spelling `events.jsonl` again. `QUIET_MS` and `QUIET_MAX_MS` stop being exported (no caller, D11). `now` and `wait` are for the test: it moves its own clock and counts the looks.
 
 ### `src/server/system/source-stamp.ts`
 
@@ -665,13 +710,54 @@ export function helperPredatesSource(startedAt: unknown, options?: SourceOptions
 - The union says what each case can hold: a stale verdict always has both numbers.
 - `CLONE_ROOT`, `DEFAULT_ROOTS` and `newestMtimeMs` stop being exported (no caller, D11). `sourceRootsOf` takes over from `login_item.sourceRoots(record)` (D9), so "src plus vendor" is spelled in one place.
 
-### `src/server/rendering/pandoc.ts`
+### `src/server/rendering/pandoc-process.ts`
+
+```ts
+export const TIMEOUT_MS = 120000;
+export const COMMAND_TIMEOUT_MS = 15000;
+export const REST_MS = 60000;
+
+export class PandocPendingError extends Error {
+  readonly pending = true as const;
+  readonly stalled: boolean;
+  readonly ready: Promise<void>;
+  constructor(ready: Promise<void>, stalled: boolean);
+}
+
+export type ProcessEnd =
+  | { readonly end: "answered"; readonly stdout: string }
+  | { readonly end: "failed"; readonly detail: string }
+  | { readonly end: "slow"; readonly started: boolean }
+  | { readonly end: "gone" };
+
+export interface RunOptions {
+  readonly input?: string | undefined;
+  readonly timeoutMs?: number | undefined;
+}
+
+export function runAndWait(file: string, args: readonly string[], options: RunOptions): ProcessEnd;
+export function runBeside(file: string, args: readonly string[], options: RunOptions): Promise<ProcessEnd>;
+```
+
+- **Why "not yet" is a thrown error class and not a result.** The error passes through five JavaScript files that later slices own (`markdown.js`, `page_routes.js`, `rebuild.js`, `handled_check.js`, `replies.js`), up a synchronous call chain where only the last caller can wait. A union with a "pending" member would make every one of them handle it now. Those files test `error.pending`, `error.stalled` and `error.ready`, and `page_routes.js` adds `kept`; an instance of a class has all of that, so they work unchanged through the forwarder. It is a class, unlike `StoppedError`, because SV3 and SV4 will catch it as `unknown`, and `instanceof PandocPendingError` narrows it with no cast and no hand-written guard. Leave its `name` alone and do not freeze it.
+- **`ProcessEnd` is where slow and failed are told apart, in one function both ways of running share.** `spawnSync` and `execFile` report the same ending differently, so each fills in one small raw shape (`status`, `signal`, `code: string | null`, `unreadInput`, `stdout`, `stderr`) and one function judges it, in this order. The order matters:
+  1. code `ENOENT`: gone.
+  2. code `ETIMEDOUT`: slow, started. A code in `EAGAIN`, `EMFILE`, `ENFILE`, `ENOMEM`: slow, not started.
+  3. code `ENOBUFS` or `ERR_CHILD_PROCESS_STDIO_MAXBUFFER`: failed, too much output. **Trap:** Node ends such a process with the same SIGKILL, so this comes before the signal.
+  4. signal `SIGKILL` or `SIGTERM`: slow, started. This also catches `execFile`'s own time limit, which sets no code.
+  5. any other code: failed, with the code.
+  6. status 0: answered, or failed with `EPIPE` when input was left unread.
+  7. otherwise failed, with B88's detail.
+
+  `EPIPE` on the child's stdin is not a code here: it only sets `unreadInput`. That is what fixes D15.
+- `runBeside` keeps a list of starts and a set of running children, both unexported. A start that throws (Node throws some spawn errors instead of reporting them) settles at once and takes no place. `child.stdin` can be missing when the spawn failed.
+- One `process.on("exit")` handler, registered when the module loads, kills what is in the set (B138).
+- The environment the child gets, the output cap and the working folder (B86) are here.
+
+### `src/server/rendering/pandoc-install.ts`
 
 ```ts
 export const FROM: string;
-export const NONCE: string;
-export const FILTER: string;
-export const NO_DATA_DIR: string;
 
 export interface PandocVersion {
   readonly major: number;
@@ -685,31 +771,60 @@ export type Located =
   | { readonly path: null; readonly reason: "unreadable"; readonly detail: string }
   | { readonly path: null; readonly reason: "too-old"; readonly version: string; readonly detail: string };
 
+export interface AskOptions {
+  readonly background?: string | null | undefined;
+  readonly timeoutMs?: number | undefined;
+}
+
+export function parseVersion(text: string): PandocVersion | null;
+export function locate(options?: AskOptions): Located;
+export function versionCheck(): Promise<void> | null;
+export function pandocIsGone(): void;
+export function forgetPandoc(): void;
+```
+
+- `path` is the discriminant callers already use (`locate().path`), so their checks keep working and narrow. The time a missing pandoc was last looked for is held beside the cached `Located`, not inside it.
+- `FROM` lives here because the names it holds are the ones `--list-extensions` is checked against; `pandoc.ts` imports it.
+- `versionCheck` is the check now running beside the helper, or `null`, for `busy` and `settled`. `pandocIsGone` records B91; `forgetPandoc` is this module's part of `reset()`.
+
+### `src/server/rendering/pandoc.ts`
+
+```ts
+import type { AskOptions } from "./pandoc-install.ts";
+
+export const RETRY_MS: number;
+export const NONCE: string;
+export const FILTER: string;
+export const NO_DATA_DIR: string;
+
 export type RenderOutcome =
   | { readonly html: string; readonly reason: null; readonly note: null }
   | { readonly html: null; readonly reason: "forced"; readonly note: null }
   | { readonly html: null; readonly reason: "missing" | "unreadable" | "too-old" | "failed"; readonly note: string };
 
-export interface RenderOptions {
-  readonly ignoreEnv?: boolean;
-  readonly timeoutMs?: number;
+export interface RenderOptions extends AskOptions {
+  readonly ignoreEnv?: boolean | undefined;
 }
 
-export function parseVersion(text: string): PandocVersion | null;
-export function locate(): Located;
 export function render(markdown: string, options?: RenderOptions): RenderOutcome;
-export function engineKey(): string;
+export function engineKey(options?: AskOptions): string;
+export function busy(): boolean;
+export function settled(ms: number): Promise<void>;
+export function within(promise: Promise<unknown>, ms: number): Promise<void>;
 export function reset(): void;
 ```
 
-- `path` is the discriminant callers already use (`locate().path`), so their checks keep working and narrow. The time a missing pandoc was last looked for is held beside the cached `Located`, not inside it.
-- The located pandoc, the render cache and the filter's hash are module state, unexported, because the cache must be shared by every render in the helper process. `reset()` exists for tests. This is the one module in the slice with state outside a factory; the alternative (a renderer object `markdown.js` creates) would change SV3's file for no gain in behavior.
-- The `run` step's raw `spawnSync` result is the boundary; it becomes a `RenderOutcome` in one function with one switch over the cases B86 to B91 list.
-- `EXTRA_DIRS`, `MIN_MAJOR`, `TIMEOUT_MS` and `noteFor` stop being exported (no caller, D11).
+- **What is kept per text is one map of a two-member union:** `{ kind: "answer"; outcome }` and `{ kind: "slow"; tries; askAgainAt }`. Before `askAgainAt`, a slow text with fewer than three tries throws the stalled error (B132) and one with three or more answers `failed` (B133). At `askAgainAt` or later it runs again, with the entry left in place so the count survives; a finished answer replaces it. A slow end with `started: false` keeps the count (B134). This replaces the old module's separate cache, `tries` map, `restUntil` and `retryAt`, which had to be kept in step.
+- Two more maps hold what is running: text key to its promise (B130), and page to the promise it waits for (B131). Remove an entry before the promise the caller holds settles, or the caller asks again and gets the finished one back.
+- A waiting render that is slow stores nothing (B127): a command that asks twice runs twice, and its next run may be on a quiet machine.
+- All of this and the located pandoc are module state, unexported, because every render in the helper has to share it. `reset()` exists for tests. The alternative (a renderer object `markdown.js` creates) would change SV3's file for no gain in behavior.
+- `EXTRA_DIRS`, `MIN_MAJOR` and `noteFor` stop being exported (no caller, D11). `TIMEOUT_MS`, `COMMAND_TIMEOUT_MS`, `REST_MS` and `RETRY_MS` stay: tests read them. `restMs` is no longer an option (D18).
+
+The spec writer checked this design with a throwaway build of the three modules: it passes `tsc` and ESLint under this repo's settings with no cast, both ways of running gave the same `ProcessEnd` for nine endings (B127, B136), the names do not clash in the forwarder, and three slow tries, the half hour and the next try behave as B132 and B133 say. It is not in the branch; build test first.
 
 ### `src/server/rendering/lahe_render.lua`
 
-Moved with `git mv`, unchanged, including its own header comment that says `src/service/pandoc.js runs it` (still true through the forwarder until F1, which can fix the line). The no-comments rule covers `.ts` files only.
+Moved with `git mv`, unchanged, including its own header comment that says `src/service/pandoc.js` runs it (still true through the forwarder until F1, which can fix the line). The no-comments rule covers `.ts` files only.
 
 ### `src/server/rendering/tab-icon.ts`
 
@@ -807,6 +922,7 @@ export function createWatchers(options?: WatchersOptions): Watchers;
 ```
 
 - `null` stays "cannot tell" rather than becoming a three-word union, because `agent_sessions.js` passes the value on into the liveness answer the rail reads; changing its shape is SV3's call.
+- An answer of `null` is due again after `4 * ttlMs`, any other after `ttlMs` (B117). `refresh` ignores both.
 - Each cache entry is `{ answer, at, inFlight }` with `inFlight: Promise<WatchAnswer> | null`, inside the factory.
 - The instance's `TTL_MS`, and the module's `DEFAULT_TTL_MS`, `PROBE_TIMEOUT_MS` and `lsofProbe`, stop being exported (no caller, D11). The lsof probe is still the default and is tested through `createWatchers()` with a real `tail` (B121).
 - The old normalizing of a malformed probe result (`result && typeof result === "object"`) goes: the probe is typed and internal.
@@ -817,21 +933,28 @@ export function createWatchers(options?: WatchersOptions): Watchers;
 | --- | --- | --- |
 | `heal.BUNDLE`, `heal.BUNDLE_BASENAME` | removed; `createHealer` takes `bundle` | `page_routes.js` (spell from the manifest), `reviews.js` (pass `bundle`), `heal_script_line.test.js` (literal) |
 | `healer.consider({ path })` (stat only) | `fileMtimeIso(path)` | `reviews.js`, three sites |
-| `loginItem.sourceRoots(record)` | `sourceStamp.sourceRootsOf(record.clone)` | `session.js` line 241 |
-| `runCommands(item.load, runner)` for a login item | `loadItem(item, { runner })` | `install.js` line 634 |
+| `loginItem.sourceRoots(record)` | `sourceStamp.sourceRootsOf(record.clone)` | `session.js` line 261 |
+| `runCommands(item.load, runner)` for a login item | `loadItem(item, { runner, wait })` | `install.js` line 641 |
 | `helperPredatesSource(...).helper_started_ms`, `.source_mtime_ms` | `.helperStartedMs`, `.sourceMtimeMs` | the moved freshness case only |
 | `tabIcon.LINK`, `.hasIcon`, `.ensure` | `TAB_ICON_LINK`, `hasTabIcon`, `withTabIcon` | `page_routes.js`, `markdown.js`, `tab_icon.test.js`, `catalog_page_csp.test.js` |
 | `checkedLabel` (internal) | `parseLabel` (exported) | none |
 
 ## 5. Old tests, accounted for
 
-`tests.py` split every unit test file that loads one of these modules into its cases and listed the exports each case reads directly: 265 cases in 64 files. Reading the files whose subject is one of these modules added 46 cases that reach them through another module without naming an export. They fall in three groups:
+`tests.py` split every unit test file that loads one of these modules into its cases and listed the exports each case reads directly: 265 cases in 64 files. `pandoc_slow.test.js` came later and adds 18 cases (`test` calls inside its two loops counted once per row), all in the table. Reading the files whose subject is one of these modules added 46 cases that reach them through another module without naming an export. They fall in three groups:
 
-- **Cases that test these modules: 126, in the table below** (80 of the 265, plus the 46). 69 move into the new `.ts` tests, rewritten against the statement named. 57 stay where they are, because they also drive a module another slice owns (`reviews.js`, `log.js`, `markdown.js`, the CLI); each is mapped to the statement it also exercises, so the overlap is visible. No case is dropped. Four carried cases lose assertions the types make impossible to write (marked "part").
-- **Cases that use these modules only to build inputs or find a file: the other 185 of the 265,** nearly all `state_dir` path helpers (`eventsPath`, `readyPath`, `writeAtomic` and the like) in other slices' tests, plus `login_item.writeInstall` and `createWatchers` with a fake probe as setup. None reads a name or shape this spec changes, so they stay unchanged and run through the forwarders.
+- **Cases that test these modules: 144, in the table below** (80 of the 265, the 46, and the 18). 77 move into the new `.ts` tests, rewritten against the statement named. 67 stay where they are, because they also drive a module another slice owns (`reviews.js`, `log.js`, `markdown.js`, the CLI); each is mapped to the statement it also exercises, so the overlap is visible. No case is dropped. Seven carried cases lose or change an assertion (marked "part"): four because the types make it impossible to write, one because its limit changed, and two because they measured real time.
+- **Cases that use these modules only to build inputs or find a file: the other 185 of the 265,** and the cases of two newer files (`helper_kept_on_failed_ask.test.js`, `monitor_cost.test.js`): nearly all `state_dir` path helpers (`eventsPath`, `readyPath`, `writeAtomic` and the like) in other slices' tests, plus `login_item.writeInstall` and `createWatchers` with a fake probe as setup. None reads a name or shape this spec changes, so they stay unchanged and run through the forwarders.
 - **The test helpers and fixtures** that use `state_dir` (`test/fixtures/menubar/state.js`, `test/helpers/old_server_record.js`) stay unchanged.
 
-New `.ts` test files: `test/unit/server/sites/heal.test.ts`, `sites/name-server.test.ts`, `system/login-item.test.ts`, `system/service-manager.test.ts`, `system/install-record.test.ts`, `system/stop-hold.test.ts`, `system/admin-steps.test.ts`, `system/quiet-moment.test.ts`, `system/source-stamp.test.ts`, `rendering/pandoc.test.ts`, `rendering/tab-icon.test.ts`, `store/state-dir.test.ts`, `sessions/watchers.test.ts`. A `.ts` test cannot import `test/helpers/*.js`, so the two moved cases that used `pollUntil` and `freePort` build a small poll inline.
+New `.ts` test files: `test/unit/server/sites/heal.test.ts`, `sites/name-server.test.ts`, `system/login-item.test.ts`, `system/service-manager.test.ts`, `system/install-record.test.ts`, `system/stop-hold.test.ts`, `system/admin-steps.test.ts`, `system/quiet-moment.test.ts`, `system/source-stamp.test.ts`, `rendering/pandoc-process.test.ts`, `rendering/pandoc-install.test.ts`, `rendering/pandoc.test.ts`, `rendering/tab-icon.test.ts`, `store/state-dir.test.ts`, `sessions/watchers.test.ts`. A `.ts` test cannot import `test/helpers/*.js`, so the two moved cases that used `pollUntil` and `freePort` build a small poll inline.
+
+**The stand-in pandoc for `.ts` tests** is `test/unit/server/rendering/support/stand-in-pandoc.ts`, a typed twin of `test/helpers/fake_pandoc.js` (which stays, for `pandoc_slow.test.js` and the browser spec). Same shell script, held and let go by files, with every start and end in a log, plus what the moved `pandoc_render` cases need: a script body that exits 3 with `boom`, one that exits before reading, one that kills itself with a named signal, and the pid of each start. **Traps:**
+
+- `npm run test:unit` sets `LAHE_MARKDOWN_ENGINE=marked`. A test that wants pandoc deletes it and restores it, as `withFake` in `pandoc_slow.test.js` does.
+- The renderer's state is shared by every test in a file. Let the stand-in go, await `settled`, then `reset()`, in a `finally`.
+- Slow is a condition, never a wait. A held stand-in never finishes until the test says so, so a 300 ms `timeoutMs` has one possible outcome on any machine. Ask for the version with its full time first; a short limit on it would make the test pass for the wrong reason. Move the clock past `REST_MS` and `RETRY_MS` with `t.mock.timers.enable({ apis: ["Date"] })`, and never assert how long something took.
+- To count what runs at once, hold the stand-in, poll until two have started, let another request finish, and check it is still two.
 
 | File | Line | Test | Covered by | What happens |
 | --- | --- | --- | --- | --- |
@@ -862,54 +985,70 @@ New `.ts` test files: `test/unit/server/sites/heal.test.ts`, `sites/name-server.
 | `login_item.test.js` | 250 | V56 and V74: the root scripts refuse an argument that is not a port number | B71, B72 | moves to `admin-steps.test.ts` |
 | `login_item.test.js` | 264 | the boot item's XML comment holds no double dash, which XML forbids | B70 | moves to `admin-steps.test.ts` |
 | `login_item.test.js` | 270 | V59 and V74: the removal scripts delete a file only when it carries the marker | B72 | moves to `admin-steps.test.ts` |
-| `login_item.test.js` | 280 | a sudo call waits for the password as long as it takes; other commands keep their time limit | B42 | moves to `service-manager.test.ts` |
+| `login_item.test.js` | 280 | a sudo call waits for the password as long as it takes; other commands keep their time limit | B42 | moves to `service-manager.test.ts`; part: the limit is 120000 (D19) |
 | `name_server.test.js` | 61 | an A query under .lahe gets 127.0.0.1, authoritative, same id and question | B19, B20 | moves to `name-server.test.ts` |
 | `name_server.test.js` | 77 | an AAAA query under .lahe gets ::1, and names are matched without regard to case | B20 | moves |
 | `name_server.test.js` | 85 | another record type under .lahe is a name with no such record: no error, no answer | B21 | moves |
 | `name_server.test.js` | 92 | names outside .lahe, the bare ending, and other classes are refused | B22 | moves |
 | `name_server.test.js` | 101 | malformed packets get no answer at all | B23 | moves |
 | `name_server.test.js` | 132 | the server answers over UDP, reports each name it is asked, and survives garbage | B25, B26 | moves |
-| `pandoc_render.test.js` | 71 | parseVersion reads pandoc's first line | B81 | moves to `pandoc.test.ts` |
-| `pandoc_render.test.js` | 77 | LAHE_MARKDOWN_ENGINE=marked forces marked and says nothing | B82 | moves |
-| `pandoc_render.test.js` | 83 | LAHE_PANDOC=none acts as a machine with no pandoc, with a log line | B83, B92 | moves |
-| `pandoc_render.test.js` | 92 | pandoc's data folder does not exist, so no init.lua can run inside LAHE | B94 | moves |
-| `pandoc_render.test.js` | 96 | the filter touches nothing outside the document: no io, os, pipe or mediabag | B94 | moves (a source-text test of the Lua file, section 8) |
-| `pandoc_render.test.js` | 101 | the extensions LAHE names are spelled into one --from value | B80 | moves |
-| `pandoc_render.test.js` | 128 | a pandoc that exits nonzero falls back, says why, and is not run again for the same text | B88, B90 | moves |
-| `pandoc_render.test.js` | 141 | a pandoc that exits before reading its input says its own reason, not EPIPE | B88 | moves |
-| `pandoc_render.test.js` | 152 | a pandoc that runs past the timeout is killed, falls back, and is not run again | B89, B90 | moves |
-| `pandoc_render.test.js` | 165 | a page whose pandoc fails still renders, with marked | B88, B92 | stays (drives `markdown.js`) |
-| `pandoc_render.test.js` | 175 | a pandoc uninstalled after it was found is forgotten, and the note says not installed | B91 | moves |
-| `pandoc_render.test.js` | 186 | input over the cap is refused before pandoc starts | B87 | moves |
-| `pandoc_render.test.js` | 196 | a pandoc that lacks a named extension counts as too old | B84 | moves |
-| `pandoc_render.test.js` | 208 | the page cache key changes when pandoc goes from missing to found | B93 | stays (drives `markdown.engineKey`) |
-| `pandoc_render.test.js` | 217 | a requirement run is one eyebrow label over every item, ids kept as anchors | B86 (the filter runs) | stays (drives `markdown.js` and the Lua filter) |
-| `pandoc_render.test.js` | 224 | a heading or paragraph between two callouts ends the run | B86 | stays |
-| `pandoc_render.test.js` | 229 | non-goals are an eyebrow and plain content, even when they open with a heading | B86 | stays |
-| `pandoc_render.test.js` | 235 | each insight kind gets its panel and label; an author's label wins | B86 | stays |
-| `pandoc_render.test.js` | 256 | report kinds map onto their house twins | B86 | stays |
-| `pandoc_render.test.js` | 298 | a card grid becomes .cards, and a card's bold first line its name | B86 | stays |
-| `pandoc_render.test.js` | 303 | an unknown kind is a plain div with its inside rendered, even when it opens with a heading | B86 | stays |
-| `pandoc_render.test.js` | 308 | same-count nesting and a five-colon fence both nest | B86 | stays |
-| `pandoc_render.test.js` | 314 | a ::: line inside a code fence stays literal code | B86 | stays |
-| `pandoc_render.test.js` | 320 | the choice-buttons brief shape renders with no literal fence line | B86 | stays |
-| `pandoc_render.test.js` | 327 | hero and one numbered sheet per top-level H2; an H2 in a div or a fence does not split | B86 | stays |
-| `pandoc_render.test.js` | 351 | no # heading: the file name is the title, marked as chrome; an empty file still has its hero | B86 | stays |
-| `pandoc_render.test.js` | 358 | links: relative and translated stay in the tab, external opens a new one, a missing file is inert | B86, B94 (the nonce) | stays |
-| `pandoc_render.test.js` | 380 | a raw-HTML anchor faking the link tag is never classified | B94 | stays |
-| `pandoc_render.test.js` | 386 | link text holding raw HTML still swaps whole when the link is inert | B86 | stays |
-| `pandoc_render.test.js` | 391 | Mermaid and code blocks keep marked's markup; task items are bare checkboxes; tables scroll | B86 | stays |
-| `pandoc_render.test.js` | 400 | a quote in text or inline code stays escaped, so href= in prose is never rewritten | B86 | stays |
-| `pandoc_render.test.js` | 407 | an eyebrow keeps a list that follows its line; label= on two metrics keeps both labels | B86 | stays |
-| `pandoc_render.test.js` | 414 | words marked shows stay words: no math, no swallowed --- block | B80 | stays |
-| `pandoc_render.test.js` | 420 | frontmatter and the style line still work under pandoc | B86 | stays |
-| `pandoc_render.test.js` | 429 | hasFencedDiv sees a fence line outside code only | none (markdown.js only) | stays |
-| `pandoc_render.test.js` | 437 | without pandoc a page with fenced divs renders with marked and carries the rail's notice | B83, B92 | stays |
-| `pandoc_render.test.js` | 449 | without pandoc a page with no fenced div is today's page: no notice, no log line | B83 | stays |
-| `pandoc_render.test.js` | 460 | a forced marked never carries the notice | B82 | stays |
-| `pandoc_render.test.js` | 468 | writeArtifact logs the missing-pandoc line once to the helper log | B92 | stays |
-| `pandoc_render.test.js` | 483 | the house stylesheet carries the new card components | none (stylesheet) | stays |
-| `pandoc_render.test.js` | 491 | pandoc's headings get the same ids as marked's | B80 | stays |
+| `pandoc_render.test.js` | 71 | parseVersion reads pandoc's first line | B81 | moves to `pandoc-install.test.ts` |
+| `pandoc_render.test.js` | 77 | LAHE_MARKDOWN_ENGINE=marked forces marked and says nothing | B82 | moves to `pandoc.test.ts` |
+| `pandoc_render.test.js` | 83 | LAHE_PANDOC=none acts as a machine with no pandoc, with a log line | B83, B92 | moves to `pandoc.test.ts` |
+| `pandoc_render.test.js` | 92 | pandoc's data folder does not exist, so no init.lua can run inside LAHE | B94 | moves to `pandoc.test.ts` |
+| `pandoc_render.test.js` | 96 | the filter touches nothing outside the document: no io, os, pipe or mediabag | B94 | moves to `pandoc.test.ts` (a source-text test of the Lua file, section 8) |
+| `pandoc_render.test.js` | 101 | the extensions LAHE names are spelled into one --from value | B80 | moves to `pandoc-install.test.ts` |
+| `pandoc_render.test.js` | 128 | a pandoc that exits nonzero falls back, says why, and is not run again for the same text | B88, B90 | moves to `pandoc.test.ts` |
+| `pandoc_render.test.js` | 141 | a pandoc that exits before reading its input says its own reason, not EPIPE | B88 | moves to `pandoc-process.test.ts`, asked both ways |
+| `pandoc_render.test.js` | 152 | a pandoc that runs past the timeout is killed, and the caller is told so, never given a marked page | B126, B127 | moves to `pandoc.test.ts`; part: "killed within 2500 ms" becomes "its process is gone", polled for |
+| `pandoc_render.test.js` | 161 | a page whose pandoc fails still renders, with marked | B88, B92 | stays (drives `markdown.js`) |
+| `pandoc_render.test.js` | 171 | a pandoc uninstalled after it was found is forgotten, and the note says not installed | B91 | moves to `pandoc.test.ts` |
+| `pandoc_render.test.js` | 182 | input over the cap is refused before pandoc starts | B87 | moves to `pandoc.test.ts` |
+| `pandoc_render.test.js` | 192 | a pandoc that lacks a named extension counts as too old | B84 | moves to `pandoc-install.test.ts` |
+| `pandoc_render.test.js` | 204 | the page cache key changes when pandoc goes from missing to found | B93 | stays (drives `markdown.engineKey`) |
+| `pandoc_render.test.js` | 213 | a requirement run is one eyebrow label over every item, ids kept as anchors | B86 (the filter runs) | stays (drives `markdown.js` and the Lua filter) |
+| `pandoc_render.test.js` | 220 | a heading or paragraph between two callouts ends the run | B86 | stays |
+| `pandoc_render.test.js` | 225 | non-goals are an eyebrow and plain content, even when they open with a heading | B86 | stays |
+| `pandoc_render.test.js` | 231 | each insight kind gets its panel and label; an author's label wins | B86 | stays |
+| `pandoc_render.test.js` | 252 | report kinds map onto their house twins | B86 | stays |
+| `pandoc_render.test.js` | 294 | a card grid becomes .cards, and a card's bold first line its name | B86 | stays |
+| `pandoc_render.test.js` | 299 | an unknown kind is a plain div with its inside rendered, even when it opens with a heading | B86 | stays |
+| `pandoc_render.test.js` | 304 | same-count nesting and a five-colon fence both nest | B86 | stays |
+| `pandoc_render.test.js` | 310 | a ::: line inside a code fence stays literal code | B86 | stays |
+| `pandoc_render.test.js` | 316 | the choice-buttons brief shape renders with no literal fence line | B86 | stays |
+| `pandoc_render.test.js` | 323 | hero and one numbered sheet per top-level H2; an H2 in a div or a fence does not split | B86 | stays |
+| `pandoc_render.test.js` | 347 | no # heading: the file name is the title, marked as chrome; an empty file still has its hero | B86 | stays |
+| `pandoc_render.test.js` | 354 | links: relative and translated stay in the tab, external opens a new one, a missing file is inert | B86, B94 (the nonce) | stays |
+| `pandoc_render.test.js` | 376 | a raw-HTML anchor faking the link tag is never classified | B94 | stays |
+| `pandoc_render.test.js` | 382 | link text holding raw HTML still swaps whole when the link is inert | B86 | stays |
+| `pandoc_render.test.js` | 387 | Mermaid and code blocks keep marked's markup; task items are bare checkboxes; tables scroll | B86 | stays |
+| `pandoc_render.test.js` | 396 | a quote in text or inline code stays escaped, so href= in prose is never rewritten | B86 | stays |
+| `pandoc_render.test.js` | 403 | an eyebrow keeps a list that follows its line; label= on two metrics keeps both labels | B86 | stays |
+| `pandoc_render.test.js` | 410 | words marked shows stay words: no math, no swallowed --- block | B80 | stays |
+| `pandoc_render.test.js` | 416 | frontmatter and the style line still work under pandoc | B86 | stays |
+| `pandoc_render.test.js` | 425 | hasFencedDiv sees a fence line outside code only | none (markdown.js only) | stays |
+| `pandoc_render.test.js` | 433 | without pandoc a page with fenced divs renders with marked and carries the rail's notice | B83, B92 | stays |
+| `pandoc_render.test.js` | 445 | without pandoc a page with no fenced div is today's page: no notice, no log line | B83 | stays |
+| `pandoc_render.test.js` | 456 | a forced marked never carries the notice | B82 | stays |
+| `pandoc_render.test.js` | 464 | writeArtifact logs the missing-pandoc line once to the helper log | B92 | stays |
+| `pandoc_render.test.js` | 479 | the house stylesheet carries the new card components | none (stylesheet) | stays |
+| `pandoc_render.test.js` | 487 | pandoc's headings get the same ids as marked's | B80 | stays |
+| `pandoc_slow.test.js` | 128 | while a page waits for its first render, the helper answers everyone else | B125 | stays (a real helper process; drives `page_routes.js`) |
+| `pandoc_slow.test.js` | 144 | while the helper asks pandoc its version, it answers everyone else, and the page still gets pandoc | B125, B135 | stays |
+| `pandoc_slow.test.js` | 156 | a changed document keeps its last good page until the new one is drawn, then says to reload | B125, B126 | stays (drives `page_routes.js` and `reviews.js`) |
+| `pandoc_slow.test.js` | 182 | one text asked for by several pages is drawn once, and a burst runs two at a time | B129, B130 | stays |
+| `pandoc_slow.test.js` | 230 | a handled reply waits for the new render, and one whose words are there retires; ... and one whose words are not there stays open (two cases) | B126 | stay (drive `replies.js` and `handled_check.js`) |
+| `pandoc_slow.test.js` | 262 | an edit just answered is not handed back while its page is drawn, and stays gone when the page shows the words; ... and comes back when the page does not show them (two cases) | B126 | stay (drive `replies.js` and `status.js`) |
+| `pandoc_slow.test.js` | 279 | an edit reworded after its answer is work again, even while the page is drawn | none (`status.js`) | stays |
+| `pandoc_slow.test.js` | 329 | the limit on a render only stops a runaway: a minute or more | B128 | moves to `pandoc-process.test.ts` |
+| `pandoc_slow.test.js` | 333 | a render that hits the limit is not remembered as the answer | B127, B132 | moves to `pandoc.test.ts`; the clock moves in place of `restMs: 0` (D18) |
+| `pandoc_slow.test.js` | 345 | a document pandoc never finishes is drawn plain after three tries, and tried again much later | B132, B133 | moves to `pandoc.test.ts` |
+| `pandoc_slow.test.js` | 369 | a pandoc the system killed says nothing about the document | B127 | moves to `pandoc-process.test.ts`, with SIGTERM beside SIGKILL; its "asked again later" half goes with 333 |
+| `pandoc_slow.test.js` | 380 | a command gives up on a slow pandoc inside the minute its caller allows | B128 | moves to `pandoc-process.test.ts` |
+| `pandoc_slow.test.js` | 386 | a version check that hits the limit says nothing about the installed pandoc | B135 | moves to `pandoc-install.test.ts` |
+| `pandoc_slow.test.js` | 396 | a page whose render ran out of time is never a marked one: the last good page, or a page that asks again | B126, B139 | stays (drives `page_routes.js`, and replaces `render` on the forwarder's object) |
+| `pandoc_slow.test.js` | 422 | a real failure is remembered in the helper too | B136 | moves to `pandoc.test.ts` |
+| `pandoc_slow.test.js` | 434 | the helper's render and the CLI's give the same bytes | B125 | moves to `pandoc.test.ts`; still skips without a real pandoc |
 | `helper_freshness.test.js` | 149 | a helper that started after the last source change is not stale | B75, B77 | moves to `source-stamp.test.ts`; reads `sourceMtimeMs` and `helperStartedMs` (D10) |
 | `helper_freshness.test.js` | 161 | a source file changed after the helper started makes it stale | B75 | moves |
 | `helper_freshness.test.js` | 172 | a file in a nested directory counts: the helper loads the whole tree | B75 | moves |
@@ -954,35 +1093,37 @@ New `.ts` test files: `test/unit/server/sites/heal.test.ts`, `sites/name-server.
 | `lint_lua.test.js` | 45 | the manifest gives the Lua filter an owner, as it does every file under src/ | the manifest entry | stays; path changes (section 8) |
 | `agent_liveness.test.js` | 399 | the probe answers off a real tail, and never blocks the poll | B117, B118, B121 | moves to `watchers.test.ts` |
 | `agent_liveness.test.js` | 427 | a probe that cannot run is asked once and then left alone | B120 | moves to `watchers.test.ts` |
-| `always_on.test.js` | 270 | waitForQuiet: true once no review's log was written for the quiet window, false if that never comes | B74 | moves to `quiet-moment.test.ts` |
-| `no_stray_helpers.test.js` | 176 | a start through the login item ends at its deadline even when the health probe never answers | B54 | moves to `service-manager.test.ts` |
+| `always_on.test.js` | 270 | waitForQuiet: true once no review's log was written for the quiet window, false if that never comes | B74 | moves to `quiet-moment.test.ts`, on its own clock (D21) |
+| `no_stray_helpers.test.js` | 176 | a start through the login item ends at its deadline even when the health probe never answers | B54 | moves to `service-manager.test.ts`; part: that it refuses at all is the proof, so the "under 5000 ms" assertion goes |
 | `install_command.test.js` | 200 | V72: installing again replaces the login item rather than adding a second | B44 to B47 | stays (drives `install.js`); its `fakeManager` answers `print` (section 3) |
 | `install_command.test.js` | 488 | a failed install takes back what root set up, through the marker-guarded removal, and names a blocked pages port | B122 to B124 | stays; its assertions hold unchanged (it asserts the blocked-port sentence and the root removals, not the last line) |
 | `catalog_page_csp.test.js` | (two cases) | the Library page has its own tab icon: an inline SVG the content policy's img-src allows; the heading carries the Library's brandmark: the favicon's own image, decorative | B98 | stay (drive `catalog_page.js`); `LINK` becomes `TAB_ICON_LINK` |
 | `menubar.test.js` | 90 | V23: the app's login item restarts it only on a crash, so Hide (a clean exit) holds | B34 | stays (drives `menubar.js`) |
 
-The `catalog_page_csp.test.js` row counts as two cases.
+The `catalog_page_csp.test.js` row and the `pandoc_slow.test.js` rows at 230 and 262 count as two cases each.
 
-**New cases with no old counterpart:** B1, B2, B3 and B12; B8, B14, B16 and B17 directly on the healer (only reachable through `reviews.js` before); B24, B27 and the TTL in B20; B29 and B31's non-string; B34's whole plist and `keepAliveOnCrash` lines and B35's whole unit; B40, B41 and B42's spawn failure; B43 to B47 (D1); B50; B55, B56's array and `null`, B59's absent fields; B64's unknown time; B66's `stopped` flag outside `startThroughItem`; B74's defaults; B76's `helperStartedMs` with no source; B78's relative `LAHE_SOURCE_DIR` and `sourceRootsOf`; B83's `PATH` order and relative entries; B85's recheck; B86's arguments and environment; B93's three forms; B98's Library strings; B99; B106 to B110 as tables; B112 to B115; B116 to B119 on a fake probe; B121's "no `lsof`" answer, by running the default probe with a `PATH` that holds no `lsof` (its other answers are reached with a real `tail`, as before); B122 to B124 (D2), and D1's reinstall case in `install_command.test.js`.
+**New cases with no old counterpart:** B1, B2, B3 and B12; B8, B14, B16 and B17 directly on the healer (only reachable through `reviews.js` before); B24, B27 and the TTL in B20; B29 and B31's non-string; B34's whole plist and `keepAliveOnCrash` lines and B35's whole unit; B40, B41 and B42's spawn failure; B43 to B47 (D1); B50; B55, B56's array and `null`, B59's absent fields; B64's unknown time; B66's `stopped` flag outside `startThroughItem`; B74's waits (D21); B140 and B141 (D23); B76's `helperStartedMs` with no source; B78's relative `LAHE_SOURCE_DIR` and `sourceRootsOf`; B83's `PATH` order and relative entries; B85's recheck; B86's arguments and environment; B93's three forms; B126's message, `instanceof`, and an added property; B127 with a large text still being written (D15); B129's order; B131 (three texts for one page, two starts); B134 (D16); B136's output cap and clean exit with unread input, both ways; B137; B138, by a child process that starts a held render and exits, after which the stand-in's pid is polled until it is gone; B139; B98's Library strings; B99; B106 to B110 as tables; B112 to B115; B116 to B119 on a fake probe; B121's "no `lsof`" answer, by running the default probe with a `PATH` that holds no `lsof` (its other answers are reached with a real `tail`, as before); B122 to B124 (D2), B142 (D20), B143 (D24) and D1's reinstall case in `install_command.test.js`.
 
 ## 6. Deliberate differences
 
 Each has its own test. **Noticed** marks one a person or an agent would see; those go on the progress page as departures.
 
-- **D1 (noticed). A login item is loaded by booting out any job with its label, waiting for launchd to forget it, bootstrapping, and retrying once on error 5.** Board row LAHE-install-over-loaded-item: on 2026-11-12 `lahe install`, moving the login item from Node 20 to Node 24, failed with `launchctl bootstrap gui/501 .../lahe-helper.plist exited 5: Bootstrap failed: 5: Input/output error`. A second run installed the helper's item but the menu bar item failed the same way, and right after, `launchctl bootout` said "No such process" while a plain `bootstrap` of the same plist succeeded. So the cause is not proven; the likeliest is launchd refusing a bootstrap right after the old job exits or right after the plist is rewritten. The fix covers both: wait until `launchctl print` no longer finds the label, then bootstrap, and give error 5 one more try after a second. What people see: an install over an existing one no longer fails on the first try in that case; on a fresh install nothing changes except one ignored bootout and one `print`. Where: `loadItem` (B43 to B47), used by `install.js` and by `startThroughItem`'s bootstrap path (B53). Tests, all with a fake runner that records calls and never touches launchd, in `service-manager.test.ts`:
+- **D1 (noticed). A login item is loaded by booting out any job with its label, waiting for launchd to forget it, bootstrapping, and retrying up to three times while launchd says it is busy.** Board row LAHE-install-over-loaded-item: on 2026-11-12 `lahe install`, moving the login item from Node 20 to Node 24, failed with `launchctl bootstrap gui/501 .../lahe-helper.plist exited 5: Bootstrap failed: 5: Input/output error`. A second run installed the helper's item but the menu bar item failed the same way, and right after, `launchctl bootout` said "No such process" while a plain `bootstrap` of the same plist succeeded. So the cause is not proven; the likeliest is launchd refusing a bootstrap right after the old job exits or right after the plist is rewritten. The fix covers both: wait until `launchctl print` no longer finds the label, then bootstrap, and try again after 1, 2 and 4 seconds on error 5 (input/output error) or 37 (already in progress). On a machine that is slow to let go of the old job, both answers can mean "not now", and a failed load undoes the whole install, so it gets several tries. The first version of this spec waited at most five seconds and retried once; a busy Mac can pass both. A load that can never work takes seven seconds longer to say so. What people see: an install over an existing one no longer fails on the first try in that case; on a fresh install nothing changes except one ignored bootout and one `print`. Where: `loadItem` (B43 to B47), used by `install.js` and by `startThroughItem`'s bootstrap path (B53). Tests, all with a fake runner that records calls and never touches launchd, in `service-manager.test.ts`, and a `wait` that records its argument and returns at once:
   - a label that is not loaded: bootout answers 3, the first `print` answers 113, bootstrap answers 0; the calls are exactly bootout, print, bootstrap, and the result is ok;
-  - a label still loaded: `print` answers 0 twice and then 113; bootstrap runs only after the third `print`;
-  - bootstrap answers 5 and then 0: two bootstraps, the second after `retryAfterMs`, and the result is ok;
-  - bootstrap answers 5 twice: exactly two bootstraps, and `failed` names `exited 5` and the output;
-  - bootstrap answers 37: one bootstrap, no retry;
-  - `print` never answers 113: bootstrap still runs once `goneWithinMs` has passed (the test sets it to 50 ms and checks the bootstrap came after);
+  - a label still loaded: `print` answers 0 twice and then 113; bootstrap runs only after the third `print`, with waits of 100 and 200;
+  - bootstrap answers 5 and then 0: two bootstraps, one wait of 1000, and the result is ok;
+  - bootstrap answers 37 and then 0: the same;
+  - bootstrap always answers 5: exactly four bootstraps, waits of 1000, 2000 and 4000, and `failed` names `exited 5` and the output;
+  - bootstrap answers 2: one bootstrap, no wait;
+  - `print` never answers 113: exactly 64 prints, then the bootstrap; the first five waits are 100, 200, 400, 800 and 1000;
   - Linux and Windows items: only their `load` commands, in order;
   - the moved `stop_holds` case 145: kickstart (113), bootout, print, bootstrap, kickstart.
 
   And in `install_command.test.js`, a reinstall over an existing install whose fake launchd answers 5 to the first bootstrap after a bootout installs, exits 0 and prints the success lines.
-- **D2 (noticed). A rolled-back install leaves an on-demand helper running instead of none.** Same board row: after the error 5, the rollback printed "nothing is left installed" and nothing answered on 7817 or 1483, so every open review page lost its helper. The install had stopped the old helper to hand the port to the new login item, then removed the item, and nothing started a helper again. Now the rollback ends by starting a helper the way `lahe review` does with no login item (B122 to B124), and says which happened. What people see: the last line of a failed install changes from `` lahe install: nothing is left installed. `lahe review` starts the helper on demand, as before. `` to `lahe install: nothing is left installed.` followed by B123's or B124's line, and open pages keep working. The `install.js` lines this touches are in SV1's owned files for this change only; the CLI slice converts the file later. Tests in `install_command.test.js`, with the same fake service manager the file already uses (no real launchd, no real `/etc`), and helpers spawned through the file's `trackSpawned`, so teardown stops them:
-  - a fake whose bootstrap always answers 5: the command exits 1, `install.json` and the plist are gone, a helper answers on the port with `always_on: false` for this state folder, and stderr holds B123's line;
-  - a fake whose bootstrap answers 5 while another program holds the helper's port: exits 1, stderr holds B124's line naming the start's error, and no helper of this state folder answers;
+- **D2 (noticed). A rolled-back install leaves the server as it found it.** Same board row: after the error 5, the rollback printed "nothing is left installed" and nothing answered on 7817 or 1483, so every open review page lost its helper. The install had stopped the old helper to hand the port to the new login item, then removed the item, and nothing started a helper again. Now, when a helper was running before the install, the rollback ends by starting one the way `lahe review` does with no login item, and says so (B123, B124). When none was running, nothing changes. What people see after a failed install with a helper running before: `lahe install: nothing is left installed.` followed by B123's or B124's line, and open pages keep working. Tests in `install_command.test.js`, with the same fake service manager the file already uses (no real launchd, no real `/etc`), and helpers started through the file's `trackSpawned` or stopped by the pid in their own `service.json`, so teardown stops them:
+  - a helper is running, and the fake's bootstrap always answers 5: the command exits 1, `install.json` and the plist are gone, a helper answers on the port with `always_on: false` for this state folder, and stderr holds B123's line;
+  - no helper is running, same fake: exits 1, nothing answers on the port, and stderr holds today's line;
+  - a helper is running, and another program takes the port once it has stopped: exits 1, stderr holds B124's line naming the start's error, and no helper of this state folder answers;
   - the existing failed-install case (line 488) passes unchanged.
 - **D3. The healer is told where the built layer is.** `createHealer` takes `bundle`, and `BUNDLE` and `BUNDLE_BASENAME` are no longer heal's exports, because the one spelling of the bundle's location is `manifest.BUNDLE_OUTPUT` in a `.js` file a `.ts` file may not import. `reviews.js` and `page_routes.js` spell the path from the manifest, as `index.js` and `add.js` already do. Nothing a person sees changes; `heal.test.ts` passes a temp bundle and checks B13's copy is that file's bytes.
 - **D4. Stat-only callers use `fileMtimeIso`.** The old `consider` returned the plain mtime when a review, token or helper origin was missing, which is how `reviews.js` asked for a stat at three sites. Those sites call `fileMtimeIso`, and `consider` takes only healable pages. The one hidden effect of the old path, forgetting the healer's memory of a path that stopped being a file, matters only for a path that is both a stat-only target and a healed one, which no caller has. Tested by B2 and by `heal_script_line.test.js` 140 still passing.
@@ -990,23 +1131,35 @@ Each has its own test. **Noticed** marks one a person or an agent would see; tho
 - **D6. `createHealer` no longer throws `createHealer: log is required`.** The type requires `log`, and its one caller always passes one. No test.
 - **D7. An `install.json` holding an array or `null` reads as no install.** The old reader returned any JSON value of type object, arrays included, so `lahe install` treated a file holding `[]` as an existing install. The contract's `isJsonObject` is the boundary now. Tested by B56.
 - **D8. `replyFilePath`'s "refusing an unsafe agent segment" refusal goes.** The filename pattern already embeds the safe-id rule, so a name it accepts always has a safe agent: the second check could never fire. Every unsafe name is refused with the first message, which the old test's pattern also accepted. Tested by B111's list.
-- **D9. "src plus vendor" is spelled once.** `login_item.sourceRoots(record)` and `source_stamp`'s default roots both built `[<clone>/src, <clone>/vendor]`. `sourceRootsOf(clone)` in `source-stamp.ts` replaces the first; `session.js` line 241 calls it. Tested by B78.
+- **D9. "src plus vendor" is spelled once.** `login_item.sourceRoots(record)` and `source_stamp`'s default roots both built `[<clone>/src, <clone>/vendor]`. `sourceRootsOf(clone)` in `source-stamp.ts` replaces the first; `session.js` line 261 calls it. Tested by B78.
 - **D10. The source verdict's keys are camelCase** (`helperStartedMs`, `sourceMtimeMs`). They were snake_case with no reason: they never leave the process, and only one test read them.
-- **D11. Exports nobody reads are no longer exported:** `heal.STABLE_MS` on the healer instance; `login_item`'s `QUIET_MS`, `QUIET_MAX_MS`, `systemdQuote` and `xmlEscape`; `name_server.parseQuery`; `pandoc`'s `EXTRA_DIRS`, `MIN_MAJOR`, `TIMEOUT_MS` and `noteFor`; `source_stamp`'s `CLONE_ROOT`, `DEFAULT_ROOTS` and `newestMtimeMs`; `state_dir`'s `RETENTION_DAYS` (read by nothing at all), `REVIEWS_DIR`, `AGENT_SESSIONS_DIR`, `REVIEW_ARTIFACTS_DIR`, `STYLES_DIR` and `checkoutAbove`; `watchers`' `DEFAULT_TTL_MS`, `PROBE_TIMEOUT_MS`, `lsofProbe` and the instance's `TTL_MS`. Also gone: `rootCommand`'s runtime refusal of an unknown script name, which the overloads make unreachable. `exports.py` found no reader of any of them in `src`, `scripts`, `test` or `bin`. No test.
+- **D11. Exports nobody reads are no longer exported:** `heal.STABLE_MS` on the healer instance; `login_item`'s `QUIET_MS`, `QUIET_MAX_MS`, `systemdQuote` and `xmlEscape`; `name_server.parseQuery`; `pandoc`'s `EXTRA_DIRS`, `MIN_MAJOR` and `noteFor` (its `TIMEOUT_MS`, `COMMAND_TIMEOUT_MS`, `REST_MS` and `RETRY_MS` have tests now, and `within`, `busy` and `settled` have a caller, so those stay); `source_stamp`'s `CLONE_ROOT`, `DEFAULT_ROOTS` and `newestMtimeMs`; `state_dir`'s `RETENTION_DAYS` (read by nothing at all), `REVIEWS_DIR`, `AGENT_SESSIONS_DIR`, `REVIEW_ARTIFACTS_DIR`, `STYLES_DIR` and `checkoutAbove`; `watchers`' `DEFAULT_TTL_MS`, `PROBE_TIMEOUT_MS`, `lsofProbe` and the instance's `TTL_MS`. Also gone: `rootCommand`'s runtime refusal of an unknown script name, which the overloads make unreachable. `exports.py` found no reader of any of them in `src`, `scripts`, `test` or `bin`. No test.
 - **D12. The tab icon's exports are renamed** `TAB_ICON_LINK`, `hasTabIcon` and `withTabIcon`, and their four callers change (section 4). Behavior is unchanged; B95 to B98.
 - **D13. A watcher's probe result is no longer normalized.** The old code turned a non-object or a stray `listening` value into `null`. The probe is typed and only the module's own lsof probe or a test's fake supplies it. No test.
 - **D14. The healer needs `servedBy`.** The old one treated a missing `servedBy` as "not served". Every heal call in `reviews.js` passes it, and the type now makes a forgotten answer to "does a site serve this page" a compile error rather than a heal into someone's working tree. No test beyond B8.
+- **D15. A pandoc killed from outside while a command is still writing the text to it counts as slow.** The old waiting path looked at the write error first, saw `EPIPE`, called it a failure and drew the page with marked. The same kill beside the helper, or after the text was written, was already slow. The spec writer reproduced it with a 4 MB text and a stand-in that kills itself. Tested by B127 with a large text, both ways.
+- **D16. A start the machine had no room for does not count toward the three tries.** The old code counted it, so three failed starts a minute apart drew a document plain for half an hour although pandoc never saw it. The text still rests between tries. Test in `pandoc.test.ts`: `t.mock.method(childProcess, "execFile", ...)` throws an error with code `EAGAIN` five times, the clock moving `REST_MS` each time; every ask is stalled, none is plain; with the mock restored, the next ask renders.
+- **D17. Output over the cap reads the same both ways:** `its output is larger than 32 MB`, where it was `ENOBUFS` in a command and `ERR_CHILD_PROCESS_STDIO_MAXBUFFER` in the helper. Helper log only. Tested by B136.
+- **D18. The `restMs` option is gone.** Only tests passed it, always as 0, to skip a rest. They move the clock instead, which also tests the rest's length. No other test.
+- **D19 (noticed, only when it fails). A service manager command gets two minutes, not thirty seconds.** The limit is there to end a command that hangs. Under it, a slow `launchctl bootstrap` counted as a failed load, and the install undid itself. Tested by B42's numbers.
+- **D20 (noticed). Install waits up to two minutes for the helper before it undoes itself, and says it is waiting.** It gave up after 20 seconds, removed the login item and the admin steps the person had just typed a password for, and told them it had failed, when the helper was only slow to start (launchd alone may hold a restarted job back for ten). What people see: `lahe install: still waiting for the helper to start. A busy computer can take a minute or two.` after 15 seconds, and a real failure reported later than before. Tests in `install_command.test.js`:
+  - with `noticeMs: 0` and no `waitMs`, a fake launchd that starts the helper only once stdout holds the waiting line: exits 0, the line is printed once, nothing was removed, `install.json` stands;
+  - `INSTALL_WAIT_MS` is at least 60000.
+- **D21. `waitForQuiet` looks again when the last write could be old enough, not every 100 ms.** Each look reads the log time of every review on the machine, and there can be thousands; at 100 ms that was up to 100 passes for one command, on a machine that is already busy (board row LAHE-limits-under-load-rest, item 4). With the defaults it is now usually six at most, and never more than about a dozen. The answer is the same. Test in `quiet-moment.test.ts`, on its own clock and `wait`: a log written at every look gives waits of 2000 five times and then `false`; a log 500 ms old gives one wait of 1500 and then `true`; an old log gives `true` with no wait.
+- **D22. The open-file probe gets 15 seconds, not two, and rests longer after "cannot tell".** On a loaded Mac `lsof` can pass two seconds every time, so it was started every 15 seconds, killed, and never once answered. Nothing waits for it on the reply poll, so the limit only has to end a hung one. After any `null` the next probe is due in a minute (B117). What it costs: `lahe session list`, the one command that waits for the probe, can take up to 15 seconds in place of two on such a machine, and prints the answer in place of "unknown". Test in `watchers.test.ts` on a fake probe and clock: after `null` an ask at `ttlMs` starts nothing and an ask at `4 * ttlMs` starts one; after `false`, an ask at `ttlMs` starts one.
+- **D23. The healer leaves an empty file alone, and looks once more before it writes.** Its rename replaces the file. A build that emptied a page and took longer than half a second to write the contents then finished writing into the old, unlinked file, and the page on disk stayed a lone script line until the next build. `null` in place of the time keeps the open page from reloading onto the blank file, where nothing would poll any more. Tested in `heal.test.ts`: an empty file across many calls, then its contents, then one heal (B140); and a `servedBy` that appends to the page while it is being asked, which stands in for a build writing at that moment (B141). A page half written with something in it is open question 5.
+- **D24. The rollback's helper-log line names its reason.** It read `because undefined`: the reasons added to `removeItem` missed this call. Tested by B143 in the first D2 case.
 
 ## 7. Fixed behavior tests touched
 
-These pin what people and agents see. They must pass unchanged in what they assert; the only edits allowed are the renamed calls and the fake's `print` answer listed in section 3.
+These pin what people and agents see. They must pass unchanged in what they assert; the only edits allowed are the renamed calls, the fake's `print` answer and its `wait`, listed in section 3.
 
 - **Skill-wording tests** (users of `test/support/skill.js`): `add_command.test.js`, `mark_done.test.js`, `no_stale_excuse.test.js`, `reply_command.test.js`, `review_format.test.js`, `session_fixes.test.js`, `stable_addresses_docs.test.js`, `status_command.test.js`. None pins a string this slice owns; `add_command`, `mark_done`, `reply_command`, `session_fixes` and `status_command` drive the CLI, which uses `state_dir`, `login_item` and `source_stamp` through the forwarders.
 - **`review_format.test.js` and `export_text.test.js`:** neither loads any module in this slice. They are listed so the reviewer can see they were checked.
-- **CLI output tests:** `install_command.test.js` (every install and uninstall line except the rollback's last line, D2); `stop_holds.test.js`'s six cases that stay (the stop line from `lahe add`, `lahe serve` and the helper); `helper_freshness.test.js`'s two command cases (`REASON` in the restart line); `always_on.test.js`; `menubar_cli.test.js` (`localTime` and the stopped line in `lahe status`); `status_command.test.js` and `status_catalog.test.js` (state paths); `heal_script_line.test.js` 174 (the heal line in `lahe status`).
+- **CLI output tests:** `install_command.test.js` (every install and uninstall line except the rollback's last line when a helper was running, D2, and the new waiting line, D20); `stop_holds.test.js`'s six cases that stay (the stop line from `lahe add`, `lahe serve` and the helper); `helper_freshness.test.js`'s two command cases (`REASON` in the restart line); `always_on.test.js`; `menubar_cli.test.js` (`localTime` and the stopped line in `lahe status`); `status_command.test.js` and `status_catalog.test.js` (state paths); `heal_script_line.test.js` 174 (the heal line in `lahe status`).
 - **Browser specs that exercise these modules** (run at the checkpoint, not by the builder):
   - `auto_reload.spec.js`: "a rebuild that stripped the script line heals itself, with no CLI call in between" (heal through `reviews.js`, D3 and D4), and "the tab icon loads under the page's content policy, with no policy errors" (`TAB_ICON_LINK` through `page_routes.js`, D12);
-  - `markdown_pandoc.spec.js` (requires `pandoc.js` for `locate` and `reset`);
+  - `markdown_pandoc.spec.js` (`locate` and `reset`, and a slow pandoc through `test/helpers/fake_pandoc.js`);
   - `always_on_stale_replace.spec.js` (`systemFor`, `writeInstall`);
   - `rail_hold.spec.js` (`wakeLogPath`) and `stable_addresses_mappers.spec.js` (`ensureStaticServersRoot`, `staticServerPath`);
   - `rail_agent_liveness.spec.js` (watchers through the helper);
@@ -1037,7 +1190,7 @@ A rebuild regenerates a page's HTML, and the lahe script line goes with it, so t
 
 Five rules keep it from doing harm:
 
-1. **Stable first.** A build writes a file in pieces. Reading it mid-write would find no line in a half-written page and "heal" a file the build is about to overwrite. So a new mtime is looked at only after it has stood still for one poll interval (500 ms; the library polls once a second and the mtime read behind it is cached for 500 ms).
+1. **Stable first, and never an empty file.** A build writes a file in pieces. Reading it mid-write would find no line in a half-written page and "heal" a file the build is about to overwrite. So a new mtime is looked at only after it has stood still for one poll interval (500 ms; the library polls once a second and the mtime read behind it is cached for 500 ms). An empty file is a build that has started and not written yet, however long it takes, so it is reported as no time at all and the open page stays put. The rename is what makes haste harmful: the build still holds the old file, and whatever it writes after the heal goes to a file nobody can see. For the same reason the file is looked at once more just before the write.
 2. **Atomic write.** A temp file beside the target, then a rename, so no reader sees half a page and a crash leaves the original whole.
 3. **Another review's line is not ours.** A file carrying a different review's line was re-attached on purpose (`lahe add --new`, or a second review). It is logged and left alone.
 4. **No loop.** The heal's own write bumps the mtime once, and that bump is the reload the page is waiting for, so it is not suppressed. What is suppressed is looking at it again: the post-write mtime becomes the baseline.
@@ -1075,9 +1228,9 @@ A label is a file name and a service name. Only Lahe's own two labels, and test 
 
 #### `service-manager.ts`: running service-manager commands
 
-Commands are argument arrays for `spawnSync`, never a shell line. Each has a 30-second limit except `sudo`, which waits for a person to type a password; a slow typist is not a failed admin step.
+Commands are argument arrays for `spawnSync`, never a shell line. Each has a two-minute limit, there only to end a command that hangs, because a command killed at its limit reads as a failed load and undoes an install. `sudo` has none: it waits for a person to type a password, and a slow typist is not a failed admin step.
 
-**Loading an item on macOS** boots out any job with the same label, waits until `launchctl print` no longer finds it, bootstraps, and tries once more if bootstrap exits 5. An install that moved the login item from one Node to another failed with `Bootstrap failed: 5: Input/output error`, and a second attempt moments later succeeded; the cause is not proven, and the likeliest is launchd refusing a bootstrap right after the old job exits or its plist is rewritten. If error 5 comes back after this, look at the timing first (board row LAHE-install-over-loaded-item).
+**Loading an item on macOS** boots out any job with the same label, waits until `launchctl print` no longer finds it, bootstraps, and tries again up to three times while bootstrap exits 5 or 37. Both waits back off, and the first is counted in asks and not seconds, so a slow machine is not given less of a chance than a fast one. An install that moved the login item from one Node to another failed with `Bootstrap failed: 5: Input/output error`, and a second attempt moments later succeeded; the cause is not proven, and the likeliest is launchd refusing a bootstrap right after the old job exits or its plist is rewritten. If error 5 comes back after this, look at the timing first (board row LAHE-install-over-loaded-item).
 
 **Starting through an installed item.** The CLI never spawns its own helper when a login item is installed: a second copy would hold the port, and the service manager's own restart would then loop on it. It asks the item, and waits. An item launchd has no record of (unloaded by hand, or a stale install) is loaded from its fixed path first, and only when that plist is exactly what install writes for the record; the path comes from the home folder and the label, never from the record, so an edited `install.json` cannot have a file somewhere else loaded. One uid is used for every `launchctl` call, the caller's, else the record's, else this process's; using the record's in one call and the machine's in another once made a test see the wrong one. launchd will not start a job again within ten seconds of its last start, which is why the wait is twenty. A health probe that never answers cannot hold the wait past its deadline: it gets what is left of the wait plus a second.
 
@@ -1103,7 +1256,7 @@ The forward is a pf rule in the `com.apple/lahe` anchor. macOS's own `/etc/pf.co
 
 #### `quiet-moment.ts`: waiting for a quiet moment
 
-An always-on helper older than its code is replaced even with review windows open: the address and port do not change, and the layer rides out a helper restart. It waits for a moment when no review's log is being written, so a comment is not in flight while the helper goes. A comment that is still lands anyway, from the page's outbox on reconnect; the wait only makes that rare.
+An always-on helper older than its code is replaced even with review windows open: the address and port do not change, and the layer rides out a helper restart. It waits for a moment when no review's log is being written, so a comment is not in flight while the helper goes. A comment that is still lands anyway, from the page's outbox on reconnect; the wait only makes that rare. A look reads the log time of every review, so it looks again when the newest write could have gone quiet, not on a short timer.
 
 #### `source-stamp.ts`: a helper older than its code
 
@@ -1119,21 +1272,35 @@ Its module sits three folders below the clone root (`src/server/system/`), not t
 
 ### `docs/ongoing/code/server-rendering.md` (new)
 
-#### `pandoc.ts`: rendering Markdown with pandoc
+#### `pandoc.ts`, `pandoc-install.ts` and `pandoc-process.ts`: rendering Markdown with pandoc
 
 The feature-forge and research-report builds turn Markdown into HTML with pandoc, and their docs use pandoc syntax: fenced divs (`::: callout-req`), nested fences, the `{.class}` attribute form. marked cannot read those, so a doc that rendered as panels in a build showed its fences as text in Lahe. Rendering with the same tool means the two never disagree about syntax.
 
-**A system dependency, not an npm one.** Pandoc is allowed only in this shape: nothing is installed for the user, and a machine without pandoc still renders every page with the vendored marked. This module answers one question per render, "did pandoc produce HTML?", and the Markdown renderer falls back when the answer is no.
+**A system dependency, not an npm one.** Pandoc is allowed only in this shape: nothing is installed for the user, and a machine without pandoc still renders every page with the vendored marked. The renderer answers one question per text, "did pandoc produce HTML?", and the Markdown page falls back when the answer is no.
+
+**Two ways to wait.** A command runs pandoc and waits for it. The helper is one process every open page and every agent shares, so it never waits: it names the page the render is for (`background`), and a render that is not ready throws `PandocPendingError`, whose `ready` settles when it is worth asking again. It is thrown, not returned, because the code between a request and pandoc is synchronous and several files deep, and only the few callers at the top can wait or do without. They are the page server (serves the last good render, or answers later), the re-render on a changed source, the handled check (holds the reply) and the reply poll (says nothing yet). A new caller in the helper has to decide which of those it is.
+
+**Slow is not failed.** Pandoc takes many seconds on a loaded machine. Running out of time, being killed by the system, or finding no room to start says nothing about the text or the installed pandoc, so none of them is an answer: the caller is told "not yet, and it stalled" and never handed a marked page. A real failure (a non-zero exit, a document too large) is an answer and is kept. The order in which an ending is judged matters, because Node ends a process with SIGKILL for its time limit and for too much output alike, and a write to a dead process reports `EPIPE` before anyone looks at why it died.
+
+**The limits, and what each is for:**
+
+- Two minutes beside the helper. Only to stop a runaway: a long report renders in well under a second on a quiet machine.
+- Fifteen seconds when a command waits. A command asks up to three things in a row, and an agent often gives a whole command a minute, so it says pandoc is slow while somebody is still there to hear it. The person or agent runs the command again.
+- Two processes at once beside the helper, so a burst of changed documents does not add to the load that made it slow.
+- One render per text and one waiting per page, so a page saved over and over costs one more render, not one per save.
+- A minute's rest for a text after a slow try, so a document pandoc never finishes does not keep a processor busy while its page is open.
+- Three slow tries, then the plain page, so the document can be read at all, and pandoc again after half an hour in case the machine was at fault. A start that found no room is not a try.
+- Killed with the helper. Once the helper is gone nothing else would ever stop a runaway.
 
 **The extensions.** gfm plus fenced divs, as the builds read it, minus what would change the words on the page from what marked shows: heading ids (pandoc's would not match marked's, so the renderer writes the same GitHub-style ids on both engines' headings), YAML metadata (a later `---` block would vanish; the real frontmatter is already stripped), and dollar math (`$HOME` and `$PATH` would turn italic). Emoji, alerts and footnotes stay, as in the builds. Naming an extension a pandoc does not know is a hard error, so the names are checked with `--list-extensions` when pandoc is first found.
 
 **Finding it.** The helper inherits `PATH` from whichever agent shell started it, which may not include Homebrew's folder, so `/opt/homebrew/bin` and `/usr/local/bin` are searched too. Only absolute `PATH` entries count: an empty or relative one would resolve against the helper's working folder. A found pandoc is kept for the process; a missing one is looked for again after a minute, so installing it needs no restart.
 
-**The call.** One process per distinct text: an argument array, no shell, the Markdown on stdin, a time limit, an output cap and `--sandbox`. `spawnSync` blocks the helper's event loop, so a slow document stalls every session it serves; five seconds is far past any real document, and a timeout is cached like any other failure, so the same text goes straight to marked next time. Node's default 1 MB output buffer is too small for a long report, hence 32 MiB. `EPIPE` only says pandoc stopped reading; when it also exited with a failure, its status and stderr are the reason.
+**The call.** An argument array, no shell, the Markdown on stdin, `--sandbox`, an input cap and an output cap. Node's default 1 MB output buffer is too small for a long report, hence 32 MiB. `EPIPE` only says pandoc stopped reading; when it also exited with a failure, its status and stderr are the reason. A clean exit that left input unread rendered part of the page, so it is a failure.
 
 **Lua is the gap in the sandbox.** `--sandbox` limits what pandoc's readers and writers open, not Lua. A data directory's `init.lua` runs on every call, so pandoc is pointed at a data directory that does not exist (a test keeps it that way), and the filter uses no `io`, `os`, `pandoc.pipe` or mediabag call (a test greps for them). `LUA_PATH`, `LUA_CPATH` and `XDG_DATA_HOME` would change what the filter's `require` and the data directory load, so the child gets a minimal environment.
 
-**The nonce.** The filter stamps every link it wrote with a random value. Raw HTML can carry a `data-lahe-link` attribute too, so the renderer trusts only this value, which no document can know in advance. It is fixed for the process so the output cache stays valid. Only pandoc's raw output is cached; link classification depends on the render's folder and registry, so it runs on every render.
+**The nonce.** The filter stamps every link it wrote with a random value. Raw HTML can carry a `data-lahe-link` attribute too, so the renderer trusts only this value, which no document can know in advance. It is fixed for the process so the kept output stays valid. Only pandoc's raw output is kept; link classification depends on the render's folder and registry, so it runs on every render.
 
 **Switches.** `LAHE_MARKDOWN_ENGINE=marked` forces the fallback; the unit suite sets it so its expected strings do not depend on the machine, and a user can set it to get the old renderer. `LAHE_PANDOC` names the binary when it is not on `PATH`, or is `none` to act as a machine without pandoc, which is how tests reach that path on a machine that has it. A caller that asks for pandoc by name (`engine: "pandoc"`) gets it even when the environment forces marked.
 
@@ -1189,7 +1356,7 @@ The helper is local, so it can ask a question a web server never could. An agent
 
 **What it does not prove.** Something listening is not something answering: a `tail` stays armed over an agent that stopped reading. So this answer never makes a wait shorter or quieter; it only decides which of two sentences the reviewer reads while waiting.
 
-**The cost rule.** `lsof` is a subprocess and the reply poll runs about once a second per open page, so it never runs on the poll path. Callers get the last answer, and asking is what schedules a refresh, at most one per file per TTL and never two at once. Fifteen seconds is the monitor's own loop, far inside the ten minutes at which the rail starts shouting. A CLI, which exits in milliseconds, uses `refresh` and waits, or it would print "unknown" for every session.
+**The cost rule.** `lsof` is a subprocess and the reply poll runs about once a second per open page, so it never runs on the poll path. Callers get the last answer, and asking is what schedules a refresh, at most one per file per TTL and never two at once. Fifteen seconds is the monitor's own loop, far inside the ten minutes at which the rail starts shouting. The probe's own limit is as long, because nothing on the poll path waits for it: a short one kills a slow `lsof` every time and never gets an answer. After "cannot tell" the next look waits a minute. `lahe session list`, which exits in milliseconds, uses `refresh` and waits, or it would print "unknown" for every session.
 
 **Cannot tell is `null`, never `false`.** No `lsof` (Windows, a stripped container) is `null` forever after the first attempt; asking every fifteen seconds would be a subprocess per session per quarter minute for an answer that cannot come. A timed-out or failed run is `null` this once. `lsof` exit 1 with no output is its way of saying nobody has the file open, which is an answer. `--` ends the options so a path starting with a dash is still a path. "Nobody is there" on a machine that cannot be asked would be the exact fabrication this exists to prevent.
 
@@ -1202,12 +1369,45 @@ The helper is local, so it can ask a question a web server never could. An agent
 
 ## 10. Open questions
 
+Questions 1 to 4 are answered by the orchestrator's decisions at the end. 5 to 9 are open; none blocks the build, which follows the statements above as written.
+
 1. **The menu bar app's item should load through `loadItem` too.** Ken's second install failed the same way on the menu bar item, but that load is in `menubar.js` (SV2). Recommendation: SV2's spec makes `installApp` and `showApp` call `loadItem` (its item would need the `LoginItem` shape, or `loadItem` takes the label, domain and plist path). Until SV2 lands, the menu bar item can still fail with error 5 on reinstall.
 2. **The real cause of error 5 is unproven,** so D1 is a hedge tested only against a fake launchd. The one real proof is Ken running `lahe install` over an existing install in his own terminal after this merges. Recommendation: add it to the checkpoint walk.
 3. **`CLAUDE.md` names `src/service/pandoc.js` and `src/service/lahe_render.lua`** in its zero-dependency section. After this slice the Lua path is wrong. It is not this slice's file; the orchestrator should change those two paths in the merge.
 4. **D2 starts a helper even when none was running before the install.** The board row asks for "a running on-demand server rather than none", so the spec does that every time. An on-demand helper nobody uses is harmless, and the next `lahe review` would start one anyway. If Ken prefers "only when one was running before", it is one condition in `install.js`.
 
+5. **A page a slow build has half written, with something already in it, can still be healed and lose its other half.** B7's half second is short for a loaded machine, and B140 covers only the empty file. Recommendation: heal at once only when the file contains `</html>`, and otherwise after it has stood still for 30 seconds, answering `null` meanwhile so the page does not reload onto a file with no rail. It is not in the design because a finished page with no `</html>` would then come back 30 seconds after every rebuild, which a person would notice.
+6. **A command gives an installed login item 20 seconds to start the helper (B54), then fails and mentions `lahe uninstall`.** On a loaded Mac the helper is often still coming, and uninstalling is the wrong advice. Nothing is lost: the item goes on starting, and the same command works later. A longer wait eats into the minute an agent gives a command. Recommendation: 40 seconds, and `It may still be starting: run the same command again.` before the uninstall sentence.
+7. **Install stops when the old helper takes more than 10 seconds to exit, after the login item is already removed.** The limit is in `stopVerifiedHelper` (`session.js`), which the CLI slice owns. The person is left with no login item, and a helper that is about to go. Recommendation: raise it to 60 seconds in a small fix of its own before SV1; it returns as soon as the process is gone, so a quiet machine never notices.
+8. **A page drawn plain after three slow tries stays plain past the half hour.** `renderMarkdown` in `page_routes.js` keeps the marked page while the file and the engine key are unchanged, so nothing asks `pandoc.ts` again until the file changes, the page falls out of the 64 kept, or the helper restarts. Read in the code, not run. B133 is right as far as this module goes. Recommendation: SV4 stops keeping a marked page past the time its text may be tried again, and goes on serving it while that try runs.
+9. **A failed install forgets that port 80 was set up** (board row LAHE-install-rollback-loses-port80), because the rollback removes `install.json` and does not restore the one it replaced. It is the same rollback, but a different promise from "nothing is left installed". Recommendation: leave it to its own row.
+
+## 11. Every limit, on a slow machine
+
+The rule: this software runs on machines under very heavy load, and a limit that throws work away there makes the load worse. Each limit, retry and poll in the slice, and what happens when the machine is slow and nothing is broken. Tests pin counts, order and the waits asked for, never how long something took.
+
+| Limit | When the machine is slow | Result |
+| --- | --- | --- |
+| Healer: 500 ms of stillness (B7) | Can write into a page a build is still writing, and the build's rest is lost | Changed for the empty file and the late write (D23); the half-written page is question 5 |
+| Name server: 5 second answer lifetime (B20) | Nothing waits on it | Fine |
+| Service manager command: 30 s | A slow `launchctl` counts as a failed load and undoes the install | Two minutes (D19) |
+| Waiting for launchd to forget a label: 5 s, asked every 100 ms | Goes on too early, meets error 5, undoes the install; up to 50 processes started meanwhile | 64 asks with growing pauses (D1, B45) |
+| One retry of a bootstrap after 1 s | Same | Three, with growing pauses, for 5 and 37 (D1, B46) |
+| Starting through an installed item: 20 s (B54) | The command fails and the helper comes up later; nothing is undone | Question 6 |
+| One health probe inside that wait: what is left plus 1 s | The next probe follows | Fine |
+| Install waiting for its helper: 20 s | Everything is undone, admin steps included | Two minutes, with a line saying so (D20) |
+| The on-demand helper after a rollback: 15 s, in `startHelper` | The message says it could not be started; the process goes on and answers later | Fine: the message sends the person to `lahe review`, which finds it |
+| Stopping the old helper: 10 s, in `session.js` | Install stops half way | Question 7 |
+| Quiet moment: 2 s quiet, 10 s at most (B74) | The old helper is left running and the next command replaces it; nothing is lost | Kept; far fewer looks (D21) |
+| Source age (B75) | No limit; one walk per command, stops at the first newer file | Fine |
+| pandoc beside the helper: 120 s, two at once, a minute's rest, three tries, half an hour (B128 to B133) | Nobody waits, the last good page stays up, no answer is thrown away until the third try | Kept, except that a start with no room is no longer a try (D16), and question 8 |
+| pandoc in a command: 15 s (B128) | The command exits 1 and says to try again | Kept: a caller gives the command a minute, and the next try is the caller's |
+| Missing pandoc looked for again after 60 s (B85) | A machine out of file handles can read as "missing" for a minute; the page is drawn again once pandoc is found, because the engine key changes | Fine |
+| Open-file probe: 2 s, every 15 s (B117, B121) | Started, killed and never answered, for as long as a page is open | 15 s, and a minute's rest after no answer (D22) |
+
 ## Orchestrator decisions (2026-11-12)
+
+All four are folded into the sections above: 1 is B123 and D2, 2 is SV2's, 3 is in section 1's docs list, 4 is unchanged.
 
 1. **D2 is narrowed: the rollback leaves the server as the install found it.** If a server was running when `lahe install` started, the rollback leaves one running, restarted on demand when the failed load stopped it. If none was running, the rollback starts none. Test both cases against the fake launchd.
 2. **The menu bar's login item uses `loadItem` too.** SV2 rebuilds `menubar.js` and calls it; the SV2 spec says so. Ken's second install hit the same error 5 on the menu bar item.
