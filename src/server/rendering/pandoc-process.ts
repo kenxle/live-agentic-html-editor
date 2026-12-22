@@ -102,17 +102,22 @@ function processOptions(timeoutMs: number): {
   };
 }
 
+function hasInput(options: RunOptions): boolean {
+  return options.input !== undefined && options.input !== "";
+}
+
 export function runAndWait(file: string, args: readonly string[], options: RunOptions): ProcessEnd {
   const result = childProcess.spawnSync(file, args, {
     ...processOptions(options.timeoutMs ?? COMMAND_TIMEOUT_MS),
     input: options.input ?? ""
   });
   const code = result.error === undefined ? null : codeOf(result.error);
+  const unreadInput = code === "EPIPE" && hasInput(options);
   return judge({
     status: result.status,
     signal: result.signal,
     code: code === "EPIPE" ? null : code,
-    unreadInput: code === "EPIPE",
+    unreadInput,
     stdout: result.stdout,
     stderr: result.stderr
   });
@@ -157,7 +162,7 @@ export function runBeside(file: string, args: readonly string[], options: RunOpt
         running.add(child);
         child.stdin
           ?.on("error", () => {
-            unreadInput = true;
+            unreadInput = hasInput(options);
           })
           .end(options.input ?? "");
       } catch (error) {

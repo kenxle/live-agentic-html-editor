@@ -35,6 +35,11 @@ function script(t: TestContext, lines: readonly string[]): string {
   return file;
 }
 
+function finished(pid: number | undefined): boolean {
+  const seen = childProcess.spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim();
+  return seen === "" || seen.startsWith("Z");
+}
+
 async function bothWays(file: string, options: RunOptions = {}): Promise<ProcessEnd> {
   const waited = runAndWait(file, [], options);
   assert.deepEqual(await runBeside(file, [], options), waited, "both ways judge an ending the same");
@@ -100,6 +105,19 @@ test("exiting before reading all the input says pandoc's own reason, not EPIPE",
   const failing = script(t, ["echo boom >&2", "exit 3"]);
   assert.deepEqual(await bothWays(failing, { input: big }), { end: "failed", detail: "boom" });
   assert.deepEqual(await bothWays(script(t, ["exit 0"]), { input: big }), { end: "failed", detail: "EPIPE" });
+});
+
+test("a program given no input answers even when it is done before its input is closed", { skip: SKIP }, async (t) => {
+  const file = script(t, ["echo 3.9"]);
+  const start = childProcess.execFile;
+  t.mock.method(childProcess, "execFile", (...call: Parameters<typeof start>) => {
+    const child = start(...call);
+    const pause = new Int32Array(new SharedArrayBuffer(4));
+    const giveUpAt = Date.now() + 60000;
+    while (!finished(child.pid) && Date.now() < giveUpAt) Atomics.wait(pause, 0, 0, 20);
+    return child;
+  });
+  assert.deepEqual(await bothWays(file), { end: "answered", stdout: "3.9\n" });
 });
 
 test("output over 32 MiB is a failure that says so, though Node ends it with SIGKILL", { skip: SKIP }, async (t) => {

@@ -77,7 +77,9 @@ One more change of my own: the port-refusal case `80; rm -rf /` is now `80; echo
 
 **No run of the final code commit was fully green.** Each failure was a different test, and none failed twice. The two speed tests pass alone and this branch changes neither them nor the code they time.
 
-**The `pandoc_slow` one is not explained.** It was an agent's drain printing an item as "not on the page" while the new page was still held. The verdict comes from `handled_check.js` and `rebuild.js`, which this slice did not change, but both sit on the renderer it did. It passed in two later full runs, in five runs of its file alone, and in 24 parallel runs; 24 parallel runs on `ed4760ab`, before the renderer was rebuilt, passed too. A race in judging a page before it is redrawn is the likeliest cause, and it is not proven.
+**The `pandoc_slow` one was a bug in this slice, found and fixed in review.** The new process module failed any ending that left input unread, including a version question, which sends no input. On a busy machine the program can answer and exit before the helper closes that empty input; a working pandoc was then judged unusable for a minute, and pages were drawn with marked. The old code ignored input errors on version questions. It recurred once in 48 runs of the two cases, six at a time, and the kept logs showed one version question and no render. "a program given no input answers even when it is done before its input is closed" forces that order and failed before the fix.
+
+**The two speed tests now count processor time**, through `test/unit/domain/support/cpu-ms.ts`, with the other tests of the same kind in `run-blocks` and `run-check`.
 
 ## Not verified
 
