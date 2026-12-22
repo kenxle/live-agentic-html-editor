@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/sessions/`: agent sessions
 
-This folder holds the server code about agent sessions. Today it holds the open-file probe and the wake feed.
+This folder holds the server code about agent sessions: the session records, what may be said about whether an agent is there, the small files an agent's commands write, the commands printed for an agent, the open-file probe and the wake feed.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -33,3 +33,43 @@ Every host Lahe supports can wake an agent on a line added to a file, and none c
 - The command names the state folder when it is not the usual one. The shell that reads the tail runs somewhere else, and without it would look in the usual folder and report no work.
 
 One gap: if the disk fills in the middle of a post, the event can land while `append` throws, the page's retry is then a duplicate, and the route writes no wake line for it. `lahe monitor` finds the work anyway; a bare `tail -f` does not.
+
+## `agent-sessions.ts`: who looks after a session
+
+One computer has many sessions and one server. A review belongs to one session for life, and `reviews.js` holds that rule. Who looks after the session can change, and `handoff_rev` counts it: an older agent's monitor sees a higher number and stops.
+
+The wake feed is made before the record, because an agent tails it as soon as it has the id, and tailing a path that is not there yet is a race that ends in a session that never wakes.
+
+The store's clock is not the feed's. Sharing it made a wake line change a session's `created_at` in tests.
+
+A record is changed by copying it and writing the copy, so fields an older or newer build wrote survive, in their places. An unreadable record is never repaired. `list()` leaves out a folder with no record, because `create` makes the folder first and a slow start of another session is enough to be seen half made. An unreadable record still stops the list: the server's rule for stopping itself reads that as "cannot tell" and keeps running, and a command must not say "no session is open" when it could not look.
+
+A change is read, then written, with no lock. A rename in the server at the instant of a takeover in a command could put the old `handoff_rev` back. It has not been seen.
+
+## `session-names.ts`
+
+A person runs many agents, and `s_9a38…` does not say which window to look at. A name is shown as text and nothing routes on it. The characters taken out are those that make a name read as something it is not: control characters, zero-width characters, line and paragraph separators and direction overrides. A name read from a page's title is text the page chose, so it is shown but never put in a hand-off, which is the first prompt a new agent reads.
+
+## `monitor-files.ts`
+
+Every deliberate end of a monitor removes its heartbeat. Left behind, it looked alive to the monitor started right after it, which refused to run, and the session sat unwatched. It removes only its own, by process number. What is read back keeps only fields of the right type.
+
+## `liveness.ts`: what may be said
+
+Everything is read off the computer, not taken from what an agent says.
+
+**Nothing waiting, nothing said.** An agent sitting quietly on a review with every item answered is the usual state. A word about the agent there would be an alarm on nearly every session.
+
+**Listening only ever holds back an accusation.** It chooses between "nothing back yet" and "no agent is listening". It never makes a wait shorter or quieter: an armed tail over an agent that stopped reading is still an item nobody answered.
+
+**Slow is not gone.** The heartbeat is written once a loop, and a loop is 15 seconds of waiting plus a status run. On a busy machine that passes 45 seconds with the monitor working. Its process is still there, so the answer is "cannot tell". A command that would take the session away from it counts it as listening, as `hook.js` already did after a sleeping laptop made it start a second monitor. The cost is a dead monitor's process number given to another program, which reads this way until that program ends.
+
+The Library's presence and queue, and the guard against a second monitor, still use 45 seconds. The Library's takes over `monitorAlive` and `isListening` in its own slice.
+
+A killed monitor's heartbeat used to read as alive for 45 seconds, hence the look for its process.
+
+`isListening` never asks the probe: a command cannot wait for `lsof` there yet, so an agent that only tails the feed and ran no command for ten minutes reads as not listening.
+
+## `command-block.ts`
+
+One spelling, printed by `lahe review`, `lahe library` and `lahe session`. Two spellings of the wake command is how an agent tails a path that does not exist. The commands carry `--state-dir` when needed: a copied command without it reads the usual folder and reports no work.
