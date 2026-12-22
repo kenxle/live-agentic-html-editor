@@ -4,7 +4,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { validateItem } from "../../../src/contract/item-check.ts";
+import { createFixtures } from "../../support/data/record-fixtures.ts";
+import { isValidItem, validateItem } from "../../../src/contract/item-check.ts";
 import { KIND, STATE } from "../../../src/contract/record.ts";
 import { AT, aChoice, anItem, archived, folded } from "../domain/support/items.ts";
 import { label } from "./support/untyped.ts";
@@ -169,4 +170,11 @@ test("only the fields the rules name are checked: a record's other fields are tr
   assert.doesNotThrow(() => {
     validateItem({ ...anItem(), region: null, context: "x", note: 5, page_seq: "7" });
   });
+});
+
+test("isValidItem is true for a valid record and false for one missing its kind", () => {
+  const item: Record<string, unknown> = { ...createFixtures().comment() };
+  assert.equal(isValidItem(item), true);
+  delete item["kind"];
+  assert.equal(isValidItem(item), false);
 });

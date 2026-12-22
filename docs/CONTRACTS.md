@@ -266,8 +266,9 @@ reply named a revision that no longer exists.
 
 `mergeLists(browserItems, storeItems, isAcknowledged)` keeps the browser's order, then what only the
 store has, so the rail never reshuffles under a focused card. `isAcknowledged(browserItem)` says
-whether the helper has confirmed that item's current revision; the store answers it from its side
-table.
+whether the helper has confirmed that item's current revision. It is the caller's argument:
+nothing in the browser answers it today. The store keeps the confirmed revisions in a side table
+(`storage/delivery-marks.ts`).
 
 ---
 
@@ -386,10 +387,10 @@ Each is real in signature and in state; the DOM work belongs to the owner.
 | Module | Owner | What is real now |
 | --- | --- | --- |
 | `layer/replay.js` | 2C | The reason enum, `PASS_ORDER`, the **counters**, and the four-branch `compare(item, domText)`. `applyRecord` writes nothing |
-| `layer/anchor.js` | 1C | `mint` and `resolve` signatures; `resolve` defers to `browser/review-layer/anchoring/uniqueness.ts`, which is where the decision already lives |
+| `browser/review-layer/anchoring/anchor.ts` and `mint-reference.ts` | 1C | `mint` and `resolve` signatures; `resolve` defers to `browser/review-layer/anchoring/uniqueness.ts`, which is where the decision already lives |
 | `layer/overlay.js` | 1B | The rail chrome: tabs, the status line states, the dismissible chips, and the card API (`upsertCard`, `setCardState`, `setCardBadge`, `setAgentMessage`, `setCardNotice`) |
 | `layer/protect.js` | 2B | `mark`, `veto`, `snapshot`, `restore`, `release`, and the **counters** including `restores`, which layer three's assertion reads |
-| `layer/store.js` | 1B | **Real**: synchronous writes keyed by review id, drafts, revisions, deletion, and the merge. `acquireWindowLock` is 1B's |
+| `browser/review-layer/storage/store.ts` | 1B, TypeScript B2 | **Real**: synchronous writes keyed by review id, the outbox, delivery marks, preferences, and the one-window claim (`claimWindow`). `layer/store.js` forwards to it |
 | `layer/comments.js` | 1D | **Real**: a minimal focused comment box that writes a draft on every keystroke and marks ready on Cmd-Enter |
 | `test/support/data/record-fixtures.ts` | 0A-kernel | Realistic records for 2B and 2C, including the **twice-reworded** edit branch three needs |
 
@@ -1346,8 +1347,8 @@ with no `Access-Control-*` header. The Library page is same-origin and never pre
 route paths and constants reach the page script through the protocol module, which is built into the page's script.
 
 **`catalog.asset` serves a fixed allowlist and nothing else.** The page's script is one built file,
-`dist/lahe-library.js`, which `npm run build:layer` makes from the manifest's `CATALOG_PAGE` list (the
-protocol module, `view_model.js`, `copy_text.js` and `page.js`, in that order) and `npm run check:layer`
+`dist/lahe-library.js`, which `npm run build:layer` makes from the manifest's `CATALOG_PAGE` list
+(`src/browser/library-page/main.ts` and what it imports) and `npm run check:layer`
 keeps current:
 
 | Name | File |

@@ -104,7 +104,7 @@ const PROJECTS = {
   "test/unit/browser": {
     lib: ["es2024", "dom"],
     types: ["node"],
-    references: ["src/contract", "src/domain", "src/browser/review-layer", "test/support", "test/unit"]
+    references: ["src/contract", "src/domain", "src/browser/review-layer", "src/browser/library-page", "test/support", "test/unit"]
   },
   scripts: { lib: ["es2024"], types: ["node"], references: [], include: ["*.mts", "eslint-rules/**/*.ts"] }
 };

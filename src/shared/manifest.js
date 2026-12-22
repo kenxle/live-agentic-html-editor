@@ -27,9 +27,7 @@
 //    it carries `registers`, the namespace names its old file used, and the
 //    build registers it under each of them at this same place in the order.
 //    When several modules back one name, `modules` lists them all, `path`
-//    first, and the build registers one object holding all their exports. An
-//    old file may carry `registers` too, naming what it registers itself as,
-//    so CATALOG_PAGE can point at it with `sameAsLayer`.
+//    first, and the build registers one object holding all their exports.
 //    See scripts/build-layer.js.
 //
 // 3. THE FILES THAT DO NOT EXIST YET. Entries carrying `planned: true` name a
@@ -198,14 +196,25 @@ var LAYER_FILES = [
     why: "the leaf walk, the insert point, the editing host, a record's run, and building or retagging a block, in two modules registered as one name. Needs markers and normalize; loads before anchor.js, so callers pass the anchor in"
   },
   {
-    path: "src/layer/store.js",
-    owner: "1B",
-    why: "browser storage, synchronous on every keystroke, keyed by review id"
+    path: "src/browser/review-layer/storage/store.ts",
+    owner: "TypeScript B2",
+    registers: ["store"],
+    why: "browser storage, synchronous on every keystroke, keyed by review id: records, outbox, delivery marks, preferences, chips, follow-up drafts and the one-window claim, in twelve modules of storage/. Needs protocol, record, failures and elapsed, which it imports"
   },
   {
-    path: "src/layer/anchor.js",
-    owner: "1C",
-    why: "mint and resolve. Pure, no DOM ownership"
+    path: "src/browser/review-layer/anchoring/anchor.ts",
+    owner: "TypeScript B3",
+    registers: ["anchor"],
+    modules: [
+      "src/browser/review-layer/anchoring/anchor.ts",
+      "src/browser/review-layer/anchoring/mint-reference.ts",
+      "src/browser/review-layer/anchoring/describe.ts",
+      "src/browser/review-layer/anchoring/element-readers.ts",
+      "src/browser/review-layer/anchoring/page-tree.ts",
+      "src/browser/review-layer/anchoring/reading-session.ts",
+      "src/browser/review-layer/anchoring/reference.ts"
+    ],
+    why: "mint, resolve and describe, in seven modules registered as one name. Pure, no DOM ownership"
   },
   {
     path: "src/layer/pointing.js",
@@ -223,9 +232,15 @@ var LAYER_FILES = [
     why: "Custom Highlight API registration plus the one page-level stylesheet (D8's named exception)"
   },
   {
-    path: "src/layer/style_switch.js",
-    owner: "Style switcher 2.1",
-    why: "the document style preview: detect the house style, apply and clear a preview, keep it per page"
+    path: "src/browser/review-layer/rail/style-switch.ts",
+    owner: "TypeScript B2",
+    registers: ["styleSwitch"],
+    modules: [
+      "src/browser/review-layer/rail/style-switch.ts",
+      "src/browser/review-layer/rail/style-panel.ts",
+      "src/browser/review-layer/rail/style-request.ts"
+    ],
+    why: "the document style switch: style-switch.ts puts the page's preview together, style-panel.ts holds the dropdown's words and rows, style-request.ts the note to the agent; needs contract/style-rules, contract/markers and domain/item-status"
   },
   {
     path: "src/layer/overlay.js",
@@ -325,11 +340,8 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/self_stop.js", owner: "1A", why: "the helper stops itself after a deferred last close once nothing needs it, or when its state dir is gone" },
   { path: "src/service/addresses.js", owner: "stable-addresses lahe-names", why: "proves the port 80 forward and .lahe before either is used: the printed port and whether .lahe Hosts answer" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
-  { path: "src/service/menubar.js", owner: "menu-bar install", why: "macOS only: the one build recipe for the menu bar app, its login item, and the rebuild-on-change tick" },
   { path: "src/service/markdown.js", owner: "1A", why: "deterministic Markdown review artifacts" },
-  { path: "src/service/styles.js", owner: "Style switcher 1.1", why: "installed document styles: the store, the checks, and serving their files" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
-  { path: "src/service/markdown_links.js", owner: "1A", why: "render-time translation of local Markdown links, and the mount path-safety rules that bound it" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
   { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
   { path: "src/service/review_writer.js", owner: "3A", why: "the single writer of review.json, and the path-safety rules" },
@@ -408,30 +420,12 @@ var NON_BUNDLE_FILES = [
 // through catalog.asset. It is built exactly as the layer is, so an entry here
 // may name a converted module with `registers` (and `modules`) too.
 //
-// The first entry is not a file of its own: `sameAsLayer` names the LAYER_FILES
-// entry registering `protocol`, which the page loads first, so the protocol
-// keeps one owner and one entry even after it converts. The protocol's error
-// body imports the failure table, so the bundle carries it for the page too,
-// registered under no name of its own.
 var CATALOG_PAGE = [
   {
-    sameAsLayer: "protocol",
-    why: "the routes and the token meta name the page script reads, built from the layer's own protocol entry"
-  },
-  {
-    path: "src/layer/catalog/view_model.js",
+    path: "src/browser/library-page/main.ts",
+    registers: [],
     owner: "Library 2.2",
-    why: "a pure module, no DOM: a list response and the page's state into sections, rows and button states"
-  },
-  {
-    path: "src/layer/copy_text.js",
-    owner: "stable addresses 4.2",
-    why: "the one copy function: the clipboard API, else a hidden field and the browser's copy command. Loaded raw by the Library page; the rail can call it once it joins the bundle list"
-  },
-  {
-    path: "src/layer/catalog/page.js",
-    owner: "Library 2.2",
-    why: "the Library page script: token from the meta tag, the poll, rendering with textContent, Open's tab sequence"
+    why: "the Library page script, which imports everything else the page needs; nothing on that page reads the shared namespace"
   }
 ];
 
@@ -443,6 +437,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/layer/catalog/view_model.js",
+    owner: "TypeScript B13",
+    why: "forwards to the src/browser/library-page/ modules that hold the Library page's rules, for tests that are still JavaScript"
+  },
   {
     path: "src/layer/listeners.js",
     owner: "TypeScript B1",
@@ -462,6 +461,21 @@ var FORWARDERS = [
     path: "src/layer/conflict_toast.js",
     owner: "TypeScript B1",
     why: "forwards to src/browser/review-layer/rail/conflict-toast.ts, for the layer's Node branches"
+  },
+  {
+    path: "src/layer/anchor.js",
+    owner: "TypeScript B3",
+    why: "forwards to the seven registered modules of src/browser/review-layer/anchoring/, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/store.js",
+    owner: "TypeScript B2",
+    why: "forwards to src/browser/review-layer/storage/store.ts, for the layer's Node branches, the scripts and tests"
+  },
+  {
+    path: "src/layer/style_switch.js",
+    owner: "TypeScript B2",
+    why: "forwards to the three rail/style-*.ts modules, for the layer's Node branches and tests"
   },
   {
     path: "src/layer/export.js",
@@ -587,6 +601,21 @@ var FORWARDERS = [
     path: "src/service/pandoc.js",
     owner: "TypeScript SV1",
     why: "forwards to the three pandoc modules in src/server/rendering/, for markdown.js and tests"
+  },
+  {
+    path: "src/service/markdown_links.js",
+    owner: "TypeScript SV2",
+    why: "forwards to src/server/sites/home-boundary.ts and src/server/rendering/markdown-links.ts, for the service and tests"
+  },
+  {
+    path: "src/service/styles.js",
+    owner: "TypeScript SV2",
+    why: "forwards to the four src/server/rendering/style*.ts modules, for the service, the CLI and tests"
+  },
+  {
+    path: "src/service/menubar.js",
+    owner: "TypeScript SV2",
+    why: "forwards to the three src/server/menu-bar/ modules, for the service, the CLI, the gate script and tests"
   }
 ];
 
@@ -628,19 +657,9 @@ function plannedFiles() {
 }
 
 // The entries the build script bundles into the Library page's file:
-// CATALOG_PAGE, with each `sameAsLayer` replaced by the LAYER_FILES entry that
-// registers that name, and without the planned entries, as builtFiles() does.
+// CATALOG_PAGE without the planned entries, as builtFiles() does.
 function libraryFiles() {
-  return CATALOG_PAGE.map(function (entry) {
-    if (typeof entry.sameAsLayer !== "string") return entry;
-    var found = LAYER_FILES.filter(function (layer) {
-      return Array.isArray(layer.registers) && layer.registers.indexOf(entry.sameAsLayer) !== -1;
-    });
-    if (found.length !== 1) {
-      throw new Error("CATALOG_PAGE names the layer entry registering " + entry.sameAsLayer + ", and LAYER_FILES has " + found.length);
-    }
-    return found[0];
-  }).filter(function (entry) {
+  return CATALOG_PAGE.filter(function (entry) {
     return entry.planned !== true;
   });
 }

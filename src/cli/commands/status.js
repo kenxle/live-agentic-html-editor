@@ -406,7 +406,8 @@ async function menubarLines(dir, options) {
   if (!state.installed) {
     icon = "not installed; `lahe install --menu-bar` adds the icon";
   } else {
-    icon = state.running ? "installed and running" : "installed, not running (hidden); `lahe menubar show` brings it back";
+    if (state.running === null) icon = "installed; macOS did not say whether it is running";
+    else icon = state.running ? "installed and running" : "installed, not running (hidden); `lahe menubar show` brings it back";
     if (state.lastError) {
       icon += "; the last rebuild failed at " + loginItemModule.localTime(state.lastError.at) + ": " +
         clip(String(state.lastError.message || "").split("\n")[0], 160) +

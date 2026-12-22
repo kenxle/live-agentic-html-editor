@@ -59,7 +59,7 @@ The code and the older docs call the server "the helper". It lives in `src/servi
 | --- | --- |
 | `bin/` | `lahe.js`, the one command the CLI wrapper runs |
 | `src/shared/` | The one spelling of every wire field, record shape and rule both sides use |
-| `src/layer/` | The review layer that runs in the browser, plus the Library page's scripts in `src/layer/catalog/` |
+| `src/layer/` | The review layer that runs in the browser, with the converted parts in `src/browser/`, among them the Library page's script in `src/browser/library-page/` |
 | `src/service/` | The server: routes, auth, the store, serving pages, the Library, the menu bar's summary |
 | `src/cli/` | The command dispatcher and one file per `lahe` command |
 | `dist/` | The built review layer. Generated and committed |
@@ -76,7 +76,7 @@ The code and the older docs call the server "the helper". It lives in `src/servi
 
 - `LAYER_FILES`: the review layer, in load order. The browser has no module loader, so a file may only use what a file above it registered. `src/shared/` files that both sides need load first.
 - `NON_BUNDLE_FILES`: everything that runs in Node. That is the server, the CLI, and the Node-only shared files such as `manifest.js` and `script_line.js`.
-- `CATALOG_PAGE`: the Library page's own scripts. The server sends them raw from `src/`, so they never touch `dist/`.
+- `CATALOG_PAGE`: the Library page's script, one entry. The build follows its imports into `dist/lahe-library.js`.
 
 The groups below follow the manifest, which describes the code as it is until the TypeScript migration finishes. [The module map](../diagrams/module_map.md) draws the target layout the migration moves toward.
 
@@ -84,7 +84,7 @@ The groups below follow the manifest, which describes the code as it is until th
 | --- | --- | --- |
 | Shared kernel | `markers`, `normalize`, `record`, `lifecycle`, `merge`, `regions`, `uniqueness`, `gestures`, `epoch`, `elapsed`, `failures`, `protocol`, `review_format`, `style_rules` | The record shape, its four states, the merge rule, the routes and tokens, and the human-readable format |
 | Layer: finding text | `selection`, `blocks`, `anchor`, `pointing`, `store` | Where the caret is, what a block is, minting and finding an anchor, browser storage |
-| Layer: protecting and drawing | `protect`, `highlight`, `overlay`, `tab_active`, `tab_done`, `tab_edits`, `conflict_toast`, `style_switch`, `zoom` | Guarding the block being edited, highlights, the rail and its tabs, the style button, the zoom view |
+| Layer: protecting and drawing | `protect`, `highlight`, `overlay`, `tab_active`, `tab_done`, `tab_edits`, `conflict_toast`, `rail/style-switch`, `zoom` | Guarding the block being edited, highlights, the rail and its tabs, the style button, the zoom view |
 | Layer: the loop | `sync`, `comments`, `editing`, `export`, `replay`, `inject`, `index` | Posting records and polling replies, comment boxes, edits, copy and export, replay after a repaint, boot |
 | Service: requests | `index`, `routes`, `auth`, `log` | Serve, the router, the per-request checks, the log appender |
 | Service: the store | `state_dir`, `reviews`, `projection`, `review_writer`, `replies`, `handled_check` | The state folder, review creation and tokens, `review.json`, reading reply files, checking a handled claim on the built page |

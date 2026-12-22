@@ -261,7 +261,6 @@ test("a card can carry a loud attachment, which is what an agent question needs"
   assert.equal(rail.getCard(item.id).agentMessage.loud, false);
 });
 
-const merge = require("../../src/shared/merge.js");
 
 function readyEdit(note) {
   return record.newItem({
@@ -273,7 +272,7 @@ function readyEdit(note) {
   });
 }
 
-test("finding 10: a flush the helper acknowledges stamps the item acknowledged, and clears it on the next write", async (t) => {
+test("finding 10: a flush the helper acknowledges stamps the item acknowledged, and the next write keeps the mark", async (t) => {
   const store = storeModule.createStore();
   const fetchStub = async (_url, config) => {
     const sent = JSON.parse(config.body);
@@ -304,19 +303,10 @@ test("finding 10: a flush the helper acknowledges stamps the item acknowledged, 
   assert.equal(store.acknowledgedRev("review-1", item.id), item.rev, "the helper confirmed this rev");
   assert.equal(store.readItem("review-1", item.id).acknowledged, undefined, "and it is NOT a field on the item");
 
-  // With the browser copy acknowledged, the store wins fully at equal rev:
-  // SAME_REV_ACKED becomes reachable instead of the browser always winning.
-  const got = store.mergeWithHelper("review-1", [Object.assign({}, item)]);
-  assert.equal(got.reasons[item.id], merge.REASON.SAME_REV_ACKED);
-  // The merged item still carries no acknowledged field.
-  assert.equal(store.readItem("review-1", item.id).acknowledged, undefined);
-
-  // The next content write clears the ack: fresh keystrokes are unacknowledged
-  // again until the helper confirms them, so the browser wins on content again.
+  // A later keystroke keeps the mark: it says what the helper last confirmed,
+  // and that does not change because the reviewer typed.
   store.write("review-1", Object.assign({}, item, { note: "fix this sentence, and the next one" }));
-  assert.equal(store.acknowledgedRev("review-1", item.id), null, "a content write clears the ack");
-  const after = store.mergeWithHelper("review-1", [Object.assign({}, item)]);
-  assert.equal(after.reasons[item.id], merge.REASON.SAME_REV_UNACKED);
+  assert.equal(store.acknowledgedRev("review-1", item.id), item.rev);
 });
 
 test("finding 1: a window refused the claim goes read-only and writes nothing to the shared bucket", async (t) => {

@@ -656,6 +656,14 @@
     return mutationGate.note(records);
   }
 
+  // Finding a record's place reads the text of every element, so a pass shares
+  // one reading of the page. The engine starts it again after a write.
+  function inOnePageReading(ctx, run) {
+    var engine = ctx.anchor;
+    if (!engine || typeof engine.withPageReading !== "function") return run();
+    return engine.withPageReading(ctx.root, run);
+  }
+
   /**
    * Runs one pass, in PASS_ORDER.
    *
@@ -668,12 +676,6 @@
    * @param {Object} [override] a context for this pass only. See `context`
    * @returns {Object} a summary of what the pass did
    */
-  function sharedTextMemo(ctx, run) {
-    var engine = ctx.anchor;
-    if (!engine || typeof engine.withSharedTextMemo !== "function") return run(function () {});
-    return engine.withSharedTextMemo(ctx.root, run);
-  }
-
   function runPass(reason, override) {
     counters.passes += 1;
     // This pass reads the page as it is now, after any change the gate was
@@ -692,43 +694,40 @@
       results: []
     };
 
-    for (var i = 0; i < PASS_ORDER.length; i += 1) {
-      var step = PASS_ORDER[i].step;
-      if (step === "resolve_anchors") {
-        // Not a step of its own here: an anchor resolved in one step and
-        // written in the next is an anchor resolved against a document the
-        // write itself has already changed. Each record resolves and applies
-        // together, inside apply_records.
-        summary.steps.push({ step: step, ran: true, note: "resolved per record, in apply_records" });
-        continue;
-      }
-      if (step === "apply_records") {
-        var items = itemsIn(ctx);
-        // One reading of the page's text shared by every record in the pass,
-        // dropped whenever a record changes the page. See anchor.withSharedTextMemo.
-        sharedTextMemo(ctx, function (pageMayHaveChanged) {
+    inOnePageReading(ctx, function () {
+      for (var i = 0; i < PASS_ORDER.length; i += 1) {
+        var step = PASS_ORDER[i].step;
+        if (step === "resolve_anchors") {
+          // Not a step of its own here: an anchor resolved in one step and
+          // written in the next is an anchor resolved against a document the
+          // write itself has already changed. Each record resolves and applies
+          // together, inside apply_records.
+          summary.steps.push({ step: step, ran: true, note: "resolved per record, in apply_records" });
+          continue;
+        }
+        if (step === "apply_records") {
+          var items = itemsIn(ctx);
           for (var j = 0; j < items.length; j += 1) {
             var outcome = applyRecord(items[j], ctx);
-            pageMayHaveChanged();
             summary.results.push(outcome);
             if (outcome.wrote) summary.wrote += 1;
             else summary.skipped += 1;
             if (outcome.branch === BRANCH.CONTENT_CHANGED) summary.conflicts += 1;
             if (outcome.lost) summary.lost += 1;
           }
-        });
-        summary.steps.push({ step: step, ran: true, records: items.length });
-        continue;
+          summary.steps.push({ step: step, ran: true, records: items.length });
+          continue;
+        }
+        if (typeof hooks[step] === "function") {
+          hooks[step](ctx, summary);
+          summary.steps.push({ step: step, ran: true });
+        } else {
+          // Reported rather than silent. "Which steps did this pass actually
+          // run" is the second question every replay bug asks.
+          summary.steps.push({ step: step, ran: false, why: "no hook supplied" });
+        }
       }
-      if (typeof hooks[step] === "function") {
-        hooks[step](ctx, summary);
-        summary.steps.push({ step: step, ran: true });
-      } else {
-        // Reported rather than silent. "Which steps did this pass actually
-        // run" is the second question every replay bug asks.
-        summary.steps.push({ step: step, ran: false, why: "no hook supplied" });
-      }
-    }
+    });
 
     // After every record has had its turn: the choice groups show their
     // current record's state. A rebuild clears these attributes, so every pass

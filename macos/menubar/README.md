@@ -28,7 +28,7 @@ The build compiles exactly the first two. No Swift packages, no Xcode project.
 ## How it is built
 
 `lahe install --menu-bar` builds it on your Mac with Apple's compiler, through
-the one recipe in `src/service/menubar.js`, into `<state>/menubar/Lahe.app`.
+the one recipe in `src/server/menu-bar/build.ts`, into `<state>/menubar/Lahe.app`.
 The bundle is:
 
 ```

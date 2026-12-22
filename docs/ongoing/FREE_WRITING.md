@@ -117,7 +117,7 @@ There are two checks, and they do different jobs.
 | DOM block rules: leaf walk, insert point, host, tag swap, a record's run | `src/browser/review-layer/anchoring/blocks.ts`, `block-build.ts` |
 | Protection of the anchor and run | `src/layer/protect.js` |
 | Placing a run, the page check's stamp round, the conflict card | `src/layer/replay.js` |
-| Empty-container rung, tag tie-breaker | `src/layer/anchor.js` |
+| Empty-container rung, tag tie-breaker | `src/browser/review-layer/anchoring/anchor.ts` |
 | `cleanBlock`, `run_words` | `src/domain/run-blocks.ts` |
 | run matcher, string block reader | `src/domain/run-match.ts` |
 | Run fields, validation, ceilings, take-back | `src/shared/record.js` |

@@ -31,8 +31,6 @@ export interface Candidate<Key> {
   readonly match: MatchKind;
   readonly prefix: string | null;
   readonly suffix: string | null;
-  readonly structure?: boolean;
-  readonly heading?: boolean;
 }
 
 export interface ContextReference {
@@ -40,15 +38,9 @@ export interface ContextReference {
   readonly suffix?: string | null;
 }
 
-export interface Corroboration {
-  readonly structure: boolean;
-  readonly heading: boolean;
-}
-
 interface Tally {
   readonly considered: number;
   readonly survivors: number;
-  readonly corroboration: Corroboration;
 }
 
 export type Verdict<Key> =
@@ -82,8 +74,7 @@ function bind<Key>(winner: Candidate<Key>, reason: BindReason, considered: numbe
     reason,
     failureCode: null,
     considered,
-    survivors: 1,
-    corroboration: { structure: winner.structure === true, heading: winner.heading === true }
+    survivors: 1
   };
 }
 
@@ -94,8 +85,7 @@ function refuse<Key>(reason: RefuseReason, considered: number, survivors: number
     reason,
     failureCode: REASON_FAILURE_CODE[reason],
     considered,
-    survivors,
-    corroboration: { structure: false, heading: false }
+    survivors
   };
 }
 

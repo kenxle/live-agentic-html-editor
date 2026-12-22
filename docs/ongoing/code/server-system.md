@@ -17,7 +17,9 @@ The login item makes the helper start at login and restart if it stops. `lahe in
 
 **Every argument is quoted by its own format's rules:** a plist `<string>` per argument, systemd's double-quote rules with `%` and `$` doubled, and the Windows command-line rules (the ones `CommandLineToArgvW` and the C runtime read back: backslashes are literal unless they come before a quote) inside XML. Windows paths cannot hold a quote, so an argument with one is refused rather than trusted to the quoting. On Windows the task runs `conhost --headless`, because `node.exe` is a console program and started directly at logon it would open a window.
 
-**The plist's bytes are a contract with machines already installed.** `startThroughItem` loads an unloaded item only when the plist on disk is exactly what `describe` writes for the record, so changing a byte of the plist text makes every existing install refuse until it is reinstalled. Change it only with that in mind.
+**The item says it is an interactive program.** Every page and every agent waits on the helper, and launchd throttles the processor and disk time of a job that does not say what kind it is. Measured on a Mac at a load average of 105, the same loop got 0.6 seconds of processor time in 12 seconds with no `ProcessType`, 1.0 with `Adaptive` and 8.4 with `Interactive`; a helper installed without it answered a trivial request in 6 to 35 seconds. launchd reads the value when it loads the item, so an existing install gets it from the next `lahe install`. On Windows, Task Scheduler's default priority of 7 is below normal in the same way, so the task asks for 5, a normal program's. That one comes from Microsoft's documentation and has not been measured. A systemd user unit has no such default.
+
+**The plist's bytes are a contract with machines already installed.** `startThroughItem` loads an unloaded item only when the plist on disk is what `describe` writes for the record, so changing a byte of the plist text makes every existing install refuse until it is reinstalled. The menu bar app's `ownsItem` compares the same text, and an icon that fails it is taken for another state folder's: never rebuilt, shown or removed. `isInstalledText` therefore also accepts the text from before `ProcessType`, and both checks go through it. A further change adds its earlier text there.
 
 The menu bar app's item uses the same plist with `keepAliveOnCrash`: KeepAlive restarts it only after a crash, so Hide (a clean exit) stays hidden until the next login. The helper's item restarts on any exit.
 
@@ -70,3 +72,7 @@ Its module sits three folders below the clone root (`src/server/system/`), not t
 ## Undoing an install
 
 This part lives in `src/cli/commands/install.js`. Install waits two minutes for the helper the item starts, and says after fifteen seconds that it is still waiting, because undoing throws away admin steps a person typed a password for. A rollback leaves the server as the install found it: if a helper of this state folder was running, or was there and never answered, one is started on demand again.
+
+## `process-alive.ts`: whether the owner is still there
+
+A style lock and a menu bar build folder each name the process that left them. Only "no such process" counts as gone: a process another account owns refuses the signal and is still running.

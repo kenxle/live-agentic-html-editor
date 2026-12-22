@@ -37,13 +37,16 @@ async function openPage(page, body) {
 test("the layer bundle registers the converted elapsed module, and the rail's chip reads it", async ({ page }) => {
   await openPage(page, "<p>A page under review.</p>");
   await page.addScriptTag({ content: await layerBundle() });
-  const seen = await page.evaluate(() => {
+  const seen = await page.evaluate(async () => {
     const LAHE = window.LAHE;
     const since = new Date(Date.now() - 4 * 60 * 1000).toISOString();
+    localStorage.setItem("lahe.holder.v1:r", JSON.stringify({ window_id: "win_other", since: since, path: "/docs/report.html" }));
+    const taken = { request: (name, options, answer) => Promise.resolve(answer(null)) };
+    const claim = await LAHE.store.createStore({ locks: taken }).claimWindow("r");
     return {
       version: LAHE.version,
       phrase: LAHE.elapsed.elapsedPhrase(since),
-      chip: LAHE.store.createStore().describeHolder({ path: "/docs/report.html", since: since })
+      chip: claim.failure.detail
     };
   });
   expect(seen.version).toMatch(/^\d+\.\d+\.\d+\+[0-9a-f]{12}$/);
@@ -51,24 +54,16 @@ test("the layer bundle registers the converted elapsed module, and the rail's ch
   expect(seen.chip).toBe("the window on docs/report.html, open for the last 4 minutes");
 });
 
-test("the Library page bundle loads its three modules before the page script, and still not the failure codes", async ({ page }) => {
-  await openPage(page, '<p id="lahe-catalog-status"></p>');
+test("the Library page bundle says the token is missing, and puts nothing of its own on window.LAHE", async ({ page }) => {
+  await openPage(page, '<p id="lahe-catalog-status"></p><p id="lahe-catalog-agent"></p><input id="lahe-catalog-search"><select id="lahe-catalog-project"></select><div id="lahe-catalog-banner"></div><main id="lahe-catalog-main"></main><dialog id="lahe-catalog-confirm"></dialog>');
   await page.addScriptTag({ content: await libraryBundle() });
   const seen = await page.evaluate(() => {
-    const LAHE = window.LAHE;
+    const LAHE = window.LAHE || {};
     return {
       status: document.getElementById("lahe-catalog-status").textContent,
-      protocol: typeof LAHE.protocol.route,
-      viewModel: typeof LAHE.catalogViewModel.initialState,
-      copyText: typeof LAHE.copyText,
-      failures: typeof LAHE.failures,
-      version: typeof LAHE.version
+      held: ["protocol", "catalogViewModel", "copyText", "failures", "version"].filter((name) => name in LAHE)
     };
   });
   expect(seen.status).toBe("The Library token is missing. Reload this page.");
-  expect(seen.protocol).toBe("function");
-  expect(seen.viewModel).toBe("function");
-  expect(seen.copyText).not.toBe("undefined");
-  expect(seen.failures).toBe("undefined");
-  expect(seen.version).toBe("undefined");
+  expect(seen.held).toEqual([]);
 });

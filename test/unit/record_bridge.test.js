@@ -34,7 +34,7 @@ const NAMES = [
   "formattingChangeText", "handedOverBlocks", "hasRunFields", "hasWords", "historyEntry", "identityOrigin",
   "isChoice", "isChoiceToken", "isClosedByReviewer", "isDraft", "isHandEdit", "isItemState", "isKind",
   "isOutstanding", "isPlacement", "isReady", "isReplayable", "isRevert", "isRunRecord", "isToolRound",
-  "isToolRoundName", "isUnansweredReady", "isUnreadReply", "latestChoiceByGroup", "needsToSeeReply", "newItem",
+  "isToolRoundName", "isUnansweredReady", "isUnreadReply", "isValidItem", "latestChoiceByGroup", "needsToSeeReply", "newItem",
   "nowIso", "pageCanCarryStamp", "pageCheckReopen", "pageCheckReopenOf", "pageFrom", "pageIdentityKey",
   "pageIdentityKeyFor", "pageKey", "pageKeyFor", "paintQuoteOf", "paragraphAddition", "priorAfters", "randomId",
   "recordBytes", "reopenIssue", "replyStamp", "retainReplies", "revertOf", "reviewerNote", "runChangeText",

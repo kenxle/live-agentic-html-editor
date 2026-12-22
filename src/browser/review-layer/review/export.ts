@@ -6,7 +6,7 @@ import { failure } from "../../../contract/failures.ts";
 import type { Failure, FailureCode } from "../../../contract/failures.ts";
 import { CLIENT_LAYER, HEADER } from "../../../contract/headers.ts";
 import { DEFAULT_HELPER_ORIGIN } from "../../../contract/helper-address.ts";
-import { validateItem } from "../../../contract/item-check.ts";
+import { isValidItem } from "../../../contract/item-check.ts";
 import type { Item } from "../../../contract/record.ts";
 import { route } from "../../../contract/routes.ts";
 import { renderText } from "../../../domain/review-text.ts";
@@ -220,17 +220,8 @@ export function filenameFor(input: FilenameInput): string {
   return FILE_PREFIX + titlePart(input.title ?? "") + id + label + "-" + stamp(input.at ?? new Date()) + mark + FILE_SUFFIX;
 }
 
-function isRecord(value: unknown): value is Item {
-  try {
-    validateItem(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function isRecordList(value: unknown): value is Item[] {
-  return Array.isArray(value) && value.length > 0 && value.every(isRecord);
+  return Array.isArray(value) && value.length > 0 && value.every(isValidItem);
 }
 
 export function recordsFromBody(body: unknown): Item[] | null {
