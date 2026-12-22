@@ -1148,6 +1148,27 @@
    * storage or history refuses us, the marker is removed and the browser keeps
    * its native behaviour.
    */
+  var RELOADED_FROM_KEY = "lahe:reloaded-from";
+
+  /** The version of this address this tab last reloaded away from, or null. */
+  function reloadedFrom(win) {
+    try {
+      var saved = JSON.parse(win.sessionStorage.getItem(RELOADED_FROM_KEY));
+      return saved && saved.path === win.location.pathname ? saved.version : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function noteReloadedFrom(win, version) {
+    if (!version) return;
+    try {
+      win.sessionStorage.setItem(RELOADED_FROM_KEY, JSON.stringify({ path: win.location.pathname, version: version }));
+    } catch (error) {
+      // Storage off or full: the reload still happens.
+    }
+  }
+
   function saveViewportForReload(win, review) {
     if (!win || !win.location || !review) return false;
 
@@ -1546,12 +1567,15 @@
     var unloading = false;
     var cursor = 0;
     // R36. The mtime this page last saw, the armed-but-not-yet-fired reload, and
-    // its debounce timer. A page served while its newer version was still being
-    // drawn says which version it is, so the first poll already finds it behind.
+    // its debounce timer. A rendered page says which version it is, so one that is
+    // already behind is found out by its first poll. A version this tab has
+    // reloaded away from and got again starts from the poll instead: whatever
+    // the two times disagree about, the page must not reload for ever.
     var drawnFrom = win && win.document && typeof win.document.querySelector === "function"
       ? win.document.querySelector("meta[name='" + markers.DRAWN_FROM_NAME + "']")
       : null;
-    var targetMtime = drawnFrom ? drawnFrom.getAttribute("content") : null;
+    drawnFrom = drawnFrom ? drawnFrom.getAttribute("content") : null;
+    var targetMtime = drawnFrom && drawnFrom !== reloadedFrom(win) ? drawnFrom : null;
     // The last agent_liveness the helper sent, and a key over the fields the
     // rail draws from it. The key is kept separately so the change test is one
     // string comparison rather than a deep one on every poll.
@@ -2759,6 +2783,7 @@
               // A rail that cannot describe itself must not cost the reload.
             }
           }
+          noteReloadedFrom(win, drawnFrom);
           win.location.reload();
         }
       }, reloadNoticeMs);

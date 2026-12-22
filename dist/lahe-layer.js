@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+52ea0954be4d
+ * version 0.4.0+72b6d5024045
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+52ea0954be4d";
+  g.LAHE.version = "0.4.0+72b6d5024045";
 })();
 (() => {
   var __create = Object.create;
@@ -1058,9 +1058,11 @@
             var state = loadReview(reviewId);
             return state.byId[id] ? detach(state.byId[id]) : null;
           }
+          var removedHere = /* @__PURE__ */ Object.create(null);
           function remove(reviewId, id) {
             var state = loadReview(reviewId);
             if (!state.byId[id]) return false;
+            removedHere[reviewId + "/" + id] = true;
             delete reviewCache[reviewId];
             state.ids = state.ids.filter(function(each) {
               return each !== id;
@@ -1110,6 +1112,7 @@
               if (!item || typeof item !== "object") return false;
               var id = item[record.FIELD.ID];
               if (typeof id !== "string" || !id || held[id] || pending[id] || seen[id]) return false;
+              if (removedHere[reviewId + "/" + id]) return false;
               if (record.isDraft(item)) return false;
               seen[id] = true;
               return true;
@@ -15816,6 +15819,22 @@
         function lastSteady() {
           return lastSteadyHandle;
         }
+        var RELOADED_FROM_KEY = "lahe:reloaded-from";
+        function reloadedFrom(win) {
+          try {
+            var saved = JSON.parse(win.sessionStorage.getItem(RELOADED_FROM_KEY));
+            return saved && saved.path === win.location.pathname ? saved.version : null;
+          } catch (error) {
+            return null;
+          }
+        }
+        function noteReloadedFrom(win, version) {
+          if (!version) return;
+          try {
+            win.sessionStorage.setItem(RELOADED_FROM_KEY, JSON.stringify({ path: win.location.pathname, version }));
+          } catch (error) {
+          }
+        }
         function saveViewportForReload(win, review) {
           if (!win || !win.location || !review) return false;
           var storage = null;
@@ -16056,7 +16075,8 @@
           var unloading = false;
           var cursor = 0;
           var drawnFrom = win && win.document && typeof win.document.querySelector === "function" ? win.document.querySelector("meta[name='" + markers.DRAWN_FROM_NAME + "']") : null;
-          var targetMtime = drawnFrom ? drawnFrom.getAttribute("content") : null;
+          drawnFrom = drawnFrom ? drawnFrom.getAttribute("content") : null;
+          var targetMtime = drawnFrom && drawnFrom !== reloadedFrom(win) ? drawnFrom : null;
           var agentLiveness = null;
           var agentLivenessKey = null;
           var stampCarriable = null;
@@ -16757,6 +16777,7 @@
                   } catch (error) {
                   }
                 }
+                noteReloadedFrom(win, drawnFrom);
                 win.location.reload();
               }
             }, reloadNoticeMs);
@@ -27811,7 +27832,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+52ea0954be4d";
+        var VERSION = "0.4.0+72b6d5024045";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;

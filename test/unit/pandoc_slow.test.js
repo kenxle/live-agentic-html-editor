@@ -174,7 +174,9 @@ test("a changed document keeps its last good page until the new one is drawn, th
   await pollUntil(async () => (await w.poll()).target_mtime === changedAt, { ...WAIT, message: "the reload to be called for" });
   const after = await w.page("doc.md");
   assert.match(after.text, /HOLD the second words\./);
-  assert.equal(after.text.indexOf(markers.DRAWN_FROM_NAME), -1, "a current page is written as it always was");
+  // A current page says it too. A save that lands before the page first asks
+  // would otherwise pass for the version it is showing, and never reload it.
+  assert.match(after.text, new RegExp("<meta name=\"" + markers.DRAWN_FROM_NAME + "\" content=\"" + changedAt + "\">"));
   assert.equal(w.fake.starts(), 2, "each text was drawn once");
 });
 
