@@ -104,8 +104,9 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 5. **Resolves against one page share one reading of it.** Finding a record's
    place reads the text of every element. Several resolves in a row (a replay
    pass, a highlight repaint) run inside `anchor.withPageReading`. The engine
-   notices a change to the page itself and starts the reading again, so a
-   caller never has to say the page moved.
+   notices a change to the page itself and renews the reading, so a caller
+   never has to say the page moved. After a write it reads the changed block
+   again, not the page.
 6. **The reviewer's own typing is not a page change replay must answer at
    once.** Their block is protected while they type, so a change inside it
    waits for the quiet pass, the same as a chart redrawing

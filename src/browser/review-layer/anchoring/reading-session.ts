@@ -5,13 +5,9 @@
 import { STAMP_ATTR, TOOL_ATTR, isToolAttrName } from "../../../contract/markers.ts";
 import type { PageElement, PageRoot } from "./page-element.ts";
 import { readPage } from "./page-reading.ts";
-import type { PageReading } from "./page-reading.ts";
+import type { PageChange, PageReading } from "./page-reading.ts";
 import { scopeOf } from "./page-tree.ts";
 
-export interface PageChange {
-  readonly type: string;
-  readonly attributeName: string | null;
-}
 export interface PageObserver<Target> {
   observe(
     target: Target,
@@ -50,13 +46,16 @@ function counts(change: PageChange): boolean {
   return !isToolAttrName(name) || name === STAMP_ATTR || name === TOOL_ATTR;
 }
 
-function renewed(session: Session): PageReading {
+function reread(session: Session): PageReading {
   session.reading = readPage(session.scope);
   return session.reading;
 }
 
 function current(session: Session): PageReading {
-  return session.watcher?.takeRecords().some(counts) ? renewed(session) : session.reading;
+  const changes = session.watcher?.takeRecords().filter(counts) ?? [];
+  if (changes.length === 0) return session.reading;
+  session.reading = session.reading.renew(changes) ?? readPage(session.scope);
+  return session.reading;
 }
 
 export function withPageReading<Target extends PageRoot, T>(
@@ -66,7 +65,7 @@ export function withPageReading<Target extends PageRoot, T>(
   const scope = scopeOf<PageElement>(root);
   if (!root || !scope) return run();
   if (open?.scope === scope) {
-    if (!open.watcher) renewed(open);
+    if (!open.watcher) reread(open);
     return run();
   }
   const view = root.defaultView ?? root.ownerDocument?.defaultView;
@@ -84,7 +83,7 @@ export function withPageReading<Target extends PageRoot, T>(
 
 export function pageReadingOf(scope: PageElement): PageReading {
   if (open?.scope !== scope) return readPage(scope);
-  return open.watcher ? current(open) : renewed(open);
+  return open.watcher ? current(open) : reread(open);
 }
 
 export function elementReadingOf(scope: PageElement, options?: { readonly anyScope: boolean }): PageReading {

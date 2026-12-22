@@ -129,6 +129,12 @@ function collectNodeText(
   if (isBlock) parts.push(PARAGRAPH_BREAK);
 }
 
+export function rawTextOf(node: TextSourceNode, skip: (node: TextSourceNode) => boolean): string {
+  const parts: string[] = [];
+  collectNodeText(node, parts, skip, 0);
+  return restorePreformatted(parts.join(""));
+}
+
 export function blockTextFromNode(node: TextSourceNode, options: BlockTextOptions = {}): string {
   const parts: string[] = [];
   collectNodeText(node, parts, options.skip ?? isToolNode, 0);
