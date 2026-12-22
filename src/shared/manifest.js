@@ -222,9 +222,16 @@ var LAYER_FILES = [
     why: "where a comment points when its words are gone. Never reachable from a write"
   },
   {
-    path: "src/layer/protect.js",
-    owner: "2B",
-    why: "the three protection layers: cooperative skip, pre-morph veto, snapshot and restore"
+    path: "src/browser/review-layer/protection/protect.ts",
+    owner: "TypeScript B5",
+    registers: ["protect"],
+    modules: [
+      "src/browser/review-layer/protection/protect.ts",
+      "src/browser/review-layer/protection/page-guard.ts",
+      "src/browser/review-layer/protection/morph-frameworks.ts",
+      "src/browser/review-layer/protection/region-key.ts"
+    ],
+    why: "the three protection layers for the one open edit: cooperative skip, pre-morph veto, snapshot and restore, in four modules registered as one name. Replay subscribes to its releases"
   },
   {
     path: "src/browser/review-layer/protection/highlight.ts",
@@ -496,6 +503,11 @@ var FORWARDERS = [
     path: "src/layer/pointing.js",
     owner: "TypeScript B4",
     why: "forwards to src/browser/review-layer/anchoring/pointing.ts, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/protect.js",
+    owner: "TypeScript B5",
+    why: "forwards to the four registered modules of protection/, for the layer's Node branches and tests; loads replay too, which listens for a released edit"
   },
   {
     path: "src/layer/highlight.js",

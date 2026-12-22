@@ -5,8 +5,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readPage } from "../../../../../src/browser/review-layer/anchoring/page-reading.ts";
-import { FakeDocument } from "../support/fake-page.ts";
+import type { PageReading } from "../../../../../src/browser/review-layer/anchoring/page-reading.ts";
+import { isSkipped } from "../../../../../src/browser/review-layer/anchoring/page-tree.ts";
+import { blockTextFromNode } from "../../../../../src/domain/block-text.ts";
+import { normalizeText } from "../../../../../src/domain/text.ts";
+import { FakeDocument, FakeObserver } from "../support/fake-page.ts";
 import type { FakeElement } from "../support/fake-page.ts";
+import { randomPage } from "../support/random-page.ts";
+import { compareRenewed } from "../support/reading-comparison.ts";
 
 function paragraphs(doc: FakeDocument, ...texts: string[]): FakeElement[] {
   const made = texts.map((text) => doc.element("p", {}, text));
@@ -115,4 +121,83 @@ test("making a reading reads nothing, and each fact is read from the page at mos
   const first = doc.pageCalls(askEverything);
   assert.ok(first > 0);
   assert.equal(doc.pageCalls(askEverything), 0);
+});
+
+test("a renewed reading answers what a fresh one does, after any change to the page", () => {
+  let compared = 0;
+  let renewed = 0;
+  for (let seed = 1; seed <= 40; seed += 1) {
+    const run = compareRenewed(seed, 15);
+    assert.deepEqual(run.different.slice(0, 5), []);
+    compared += run.compared;
+    renewed += run.renewed;
+  }
+  assert.ok(compared > 100000, String(compared));
+  assert.equal(renewed, 600);
+});
+
+test("the comparison can fail: a change that is not handed over shows", () => {
+  let different = 0;
+  for (let seed = 1; seed <= 10; seed += 1) different += compareRenewed(seed, 15, (changes) => changes.slice(1)).different.length;
+  assert.ok(different > 0);
+});
+
+test("an attribute change gives no renewed reading", () => {
+  const doc = new FakeDocument();
+  const [p] = paragraphs(doc, "one");
+  assert.ok(p);
+  const observer = new FakeObserver(doc.watchers);
+  observer.observe();
+  const reading = readPage(doc.body);
+  p.setAttribute("class", "x");
+  assert.equal(reading.renew(observer.takeRecords()), null);
+});
+
+test("a write reads the changed block again and nothing else, however long the page is", () => {
+  const callsAfterOneWrite = (count: number): number => {
+    const doc = new FakeDocument();
+    const blocks = [...Array(count).keys()].map((i) => doc.element("p", {}, "paragraph " + String(i)));
+    doc.body.append(doc.element("main", {}, ...blocks));
+    const observer = new FakeObserver(doc.watchers);
+    observer.observe();
+    const reading = readPage(doc.body);
+    const find = (from: PageReading): void => {
+      for (const element of from.elements()) from.words(element);
+      from.withStamp("none");
+      from.withTag("p");
+    };
+    find(reading);
+    blocks[3]?.setText("rewritten");
+    const renewed = reading.renew(observer.takeRecords());
+    assert.ok(renewed);
+    const calls = doc.pageCalls(() => { find(renewed); });
+    assert.equal(renewed.words(doc.body).includes("rewritten"), true);
+    return calls;
+  };
+  const small = callsAfterOneWrite(10);
+  assert.ok(small > 0 && small < 6, String(small));
+  assert.equal(callsAfterOneWrite(400), small);
+});
+
+test("words put together from parts are the words of the element read whole", () => {
+  for (let seed = 1; seed <= 40; seed += 1) {
+    const doc = randomPage(seed, 200, seed % 2 === 0 ? 20 : 6);
+    const reading = readPage(doc.body);
+    for (const element of [doc.body, ...reading.elements()]) {
+      const whole = blockTextFromNode(element, { skip: (node) => node !== element && isSkipped(node) });
+      assert.equal(reading.words(element), normalizeText(whole), "seed " + String(seed));
+    }
+  }
+});
+
+test("the words of nested containers read each text node once between them", () => {
+  const doc = new FakeDocument();
+  let nested = doc.element("div", {}, doc.element("p", {}, "deep words"));
+  for (let i = 0; i < 30; i += 1) nested = doc.element("div", {}, nested);
+  doc.body.append(nested);
+  const reading = readPage(doc.body);
+  const calls = doc.pageCalls(() => {
+    for (const element of [doc.body, ...reading.elements()]) assert.equal(reading.words(element), "deep words");
+  });
+  assert.ok(calls < 33 * 6, String(calls));
 });

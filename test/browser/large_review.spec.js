@@ -32,6 +32,7 @@ const DONE_EDITS = 40;
 const OPEN_COMMENTS = 40;
 const TYPED = "abcdefghij";
 const RUN_BLOCKS = 90;
+const TYPED_RUN_BLOCKS = 40;
 // The budget is 50 ms per task (PERFORMANCE.md). The spec fails at twice that
 // so a loaded machine does not fail it, while a regression like the one that
 // cost about 300 ms a keystroke still does.
@@ -469,6 +470,41 @@ test.describe("a large review stays responsive", () => {
     const typing = await page.evaluate(() => window.__runCounts);
     expect(typing.records, "whole-record measurements for " + TYPED.length + " keystrokes").toBe(0);
     expect(typing.characters, "characters read as strings of their own").toBeLessThan(paragraph.length);
+  });
+
+  test("a key in an edit of forty blocks reads the markup of the block it was typed in, and no other", async ({ page }) => {
+    await page.goto(url(pages, "large-run-key"));
+    await booted(page);
+    await openEdit(page, "s13p2");
+    await page.keyboard.press("Enter");
+    await fw.pasteText(page, Array.from({ length: TYPED_RUN_BLOCKS }, (unused, i) => "New paragraph " + i + ".").join("\n\n"));
+    // The first key of a burst copies the whole run into the undo history, once.
+    await page.keyboard.type("x", { delay: 10 });
+    const pasted = await page.evaluate(() => {
+      const caret = window.getSelection().anchorNode;
+      const typedIn = (caret.nodeType === 1 ? caret : caret.parentElement).closest("p");
+      const run = Array.from(typedIn.parentElement.children).filter((el) => /^New paragraph /.test(el.textContent));
+      const read = new Set();
+      window.__markupRead = { read, typedIn };
+      const markup = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+      Object.defineProperty(Element.prototype, "innerHTML", {
+        ...markup,
+        get() {
+          if (run.includes(this)) read.add(this);
+          return markup.get.call(this);
+        }
+      });
+      return run.length;
+    });
+    expect(pasted, "the pasted blocks on the page").toBe(TYPED_RUN_BLOCKS);
+
+    await page.keyboard.type(TYPED, { delay: 10 });
+    await page.evaluate(`(${twoFrames.toString()})()`);
+    const seen = await page.evaluate((want) => {
+      const { read, typedIn } = window.__markupRead;
+      return { typed: typedIn.textContent.includes(want), blocks: read.size, own: read.has(typedIn) };
+    }, TYPED);
+    expect(seen, "the blocks whose markup " + TYPED.length + " keys read").toEqual({ typed: true, blocks: 1, own: true });
   });
 
   test("a commit refreshes the rail once per tab, not once per card", async ({ page }) => {
