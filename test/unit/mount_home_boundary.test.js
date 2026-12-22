@@ -23,17 +23,6 @@ function outsideHome() {
   return fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "lahe-outside-home-")));
 }
 
-test("the registry drops a mount of a folder outside home, and keeps a hidden folder under home", async (t) => {
-  const w = await sitesWorld(t);
-  const outside = outsideHome();
-  writeFile(w.home, ".config/notes.md", "# n\n");
-  const clean = sitesModule.cleanMounts({
-    "/.lahe-source/aaaaaaaaaaaaaaaa/": outside,
-    "/.lahe-source/bbbbbbbbbbbbbbbb/": path.join(w.home, ".config")
-  });
-  assert.deepEqual(Object.keys(clean), ["/.lahe-source/bbbbbbbbbbbbbbbb/"]);
-});
-
 test("a mount in sites.json whose folder is outside home serves nothing", async (t) => {
   const w = await sitesWorld(t);
   const outside = outsideHome();

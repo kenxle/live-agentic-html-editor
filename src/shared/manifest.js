@@ -327,8 +327,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/auth.js", owner: "1A", why: "the per-request check block, and the named refusal reason in the log" },
   { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
   { path: "src/service/agent_sessions.js", owner: "1A", why: "durable top-level agent-session routing and lifecycle, plus the monitor heartbeat and liveness rule" },
-  { path: "src/service/sites.js", owner: "stable-addresses", why: "the name registry: one name per served folder or notes page, single writer, rebuilt from its log" },
-  { path: "src/service/site_index.js", owner: "stable-addresses", why: "the registry's sites by path, so no lookup walks every site" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
   { path: "src/service/review_files.js", owner: "1A", why: "every review's meta.json, read once and kept, with how a change by another process is seen" },
   { path: "src/service/real_paths.js", owner: "stable-addresses", why: "where a recorded path leads, remembered, so a page load does not resolve every review's paths" },
@@ -634,6 +632,16 @@ var FORWARDERS = [
     path: "src/service/styles.js",
     owner: "TypeScript SV2",
     why: "forwards to the four src/server/rendering/style*.ts modules, for the service, the CLI and tests"
+  },
+  {
+    path: "src/service/sites.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the site registry modules of src/server/sites/, for the service, the CLI, scripts and tests"
+  },
+  {
+    path: "src/service/site_index.js",
+    owner: "TypeScript SV3",
+    why: "forwards to src/server/sites/site-index.ts, for the service and tests"
   },
   {
     path: "src/service/menubar.js",
