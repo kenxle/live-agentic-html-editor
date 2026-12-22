@@ -324,6 +324,15 @@ var HANDLERS = {
     if (typeof deps.projection.tickReview === "function") {
       deps.projection.tickReview(deps, request.review);
     }
+    // An answer whose page is being drawn cannot be judged yet. The same short
+    // wait as the reply poll, so on a quiet machine the drain that follows a
+    // reply hears the verdict. Past it, the item is named as answered below.
+    var held = typeof deps.projection.heldReplies === "function" ? deps.projection.heldReplies(deps, request.review) : [];
+    if (held.length && !request.waited) {
+      return markdown.rendered(RENDER_WAIT_MS).then(function () {
+        return HANDLERS["review.read"](Object.assign({}, request, { waited: true }), deps);
+      });
+    }
     // OFF THE PROJECTOR'S KEPT FOLD, not off a second read of the whole log.
     // This route used to read events.jsonl from the top and fold it twice, once
     // for the summary and once to count drafts, on every page load, every
@@ -369,7 +378,10 @@ var HANDLERS = {
         // build strips it.
         last_heal_at:
           typeof deps.reviews.lastHealAt === "function" ? deps.reviews.lastHealAt(request.review) : null,
-        draft_count: draftCount
+        draft_count: draftCount,
+        // Items answered at this revision whose page is still being drawn. A
+        // drain does not hand them back.
+        replies_waiting: held
       })
     };
   },

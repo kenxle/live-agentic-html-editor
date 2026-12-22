@@ -981,6 +981,7 @@ function createProjector(options) {
     currentProjection: currentProjection,
     currentItems: currentItems,
     foldOnce: foldOnce,
+    heldReplies: function (reviewId) { return folder.held(reviewId); },
     start: start,
     stop: stop,
     counters: counters,
@@ -1061,7 +1062,14 @@ function foldOnce(deps, reviewId) {
   return projector.foldOnce(reviewId);
 }
 
+/** Answers waiting for a page to be drawn (replies.js held), or none with no projector. */
+function heldReplies(deps, reviewId) {
+  var projector = attach(deps);
+  return projector ? projector.heldReplies(reviewId) : [];
+}
+
 module.exports = {
+  heldReplies: heldReplies,
   currentItems: currentItems,
   foldOnce: foldOnce,
   createFold: createFold,
