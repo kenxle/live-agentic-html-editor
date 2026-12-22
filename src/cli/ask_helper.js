@@ -26,7 +26,10 @@ var logModule = require("../service/log.js");
 var reviewsModule = require("../service/reviews.js");
 
 // A background caller allows a command a minute, and `lahe review` can make up
-// to three of these in a row, so three totals stay well under that.
+// to three of these in a row, so three totals stay well under that. The total
+// decides whether another try may start. A try that has started always gets its
+// full time: cutting the last one short on a busy machine drops an answer that
+// was on its way, and logs a timeout in place of the real reason.
 var TRY_MS = 4000;
 var TOTAL_MS = 12000;
 var FIRST_PAUSE_MS = 250;
@@ -125,7 +128,7 @@ async function ask(spec) {
   var reasons = [];
   for (;;) {
     var began = Date.now();
-    var answer = await askOnce(spec, Math.min(TRY_MS, Math.max(1, deadline - began)));
+    var answer = await askOnce(spec, TRY_MS);
     var label = caller(spec.session) + " asked the helper for " + spec.about + ": ";
     if (answer.status === 200) {
       if (reasons.length) note(spec.dir, label + "answered on try " + (reasons.length + 1));

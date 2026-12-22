@@ -31,6 +31,7 @@ const path = require("node:path");
 
 const { test: base, expect, pollPage, startCspServer, startStaticServer } = require("../helpers");
 const { withLayer } = require("./support/with_layer");
+const { createFixtures } = require("../../src/shared/record_fixtures.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 
@@ -109,13 +110,11 @@ test.describe("ranked test 23: a policy refusal is not a helper that is down", (
     // violation event does and be named wrongly; several more attempts, each
     // one a real blocked request, are what make "not the other message" a claim
     // about the state rather than about the order two things happened in.
-    await page.evaluate(() => {
-      const item = window.LAHE.record_fixtures
-        .createFixtures({ page: window.__lahe.page() })
-        .comment({});
+    const made = createFixtures({ page: await page.evaluate(() => window.__lahe.page()) }).comment({});
+    await page.evaluate((item) => {
       window.__lahe.store().write(window.__lahe.review, item);
       window.__lahe.handle.sync.recordItem(item, { immediate: "ready" });
-    });
+    }, made);
     await pollPage(page, () => window.__lahe.failures().some((f) => f.code === "CSP_REFUSED" && f.count > 1), undefined, {
       message: "the refusal to be counted more than once, so it is the settled state"
     });
