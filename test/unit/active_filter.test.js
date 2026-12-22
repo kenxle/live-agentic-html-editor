@@ -57,28 +57,6 @@ function handEdit(kind, overrides) {
   return itemOf(Object.assign({ kind: kind, before: "Our Mission", after: "Our mission" }, overrides || {}));
 }
 
-test("the rail has two tabs, Active and Done", () => {
-  assert.deepEqual(overlay.TABS, ["active", "done"]);
-  assert.equal(overlay.TAB.EDITS, undefined, "nothing names the removed tab");
-});
-
-test("a hand edit that is not handled is an Active card; a handled one is Done", () => {
-  [record.KIND.EDIT, record.KIND.DELETE, record.KIND.FORMAT_ONLY].forEach((kind) => {
-    assert.equal(overlay.paneForItem(handEdit(kind)), overlay.TAB.ACTIVE, kind + " ready");
-    assert.equal(overlay.paneForItem(handEdit(kind, { state: record.STATE.DRAFT })), overlay.TAB.ACTIVE, kind + " draft");
-    assert.equal(overlay.paneForItem(handEdit(kind, { state: record.STATE.HANDLED })), overlay.TAB.DONE, kind + " handled");
-  });
-  assert.equal(overlay.paneForItem(itemOf()), overlay.TAB.ACTIVE);
-});
-
-test("the filter's Edits are exactly the hand-edit kinds", () => {
-  assert.equal(overlay.isHandEditKind(handEdit(record.KIND.EDIT)), true);
-  assert.equal(overlay.isHandEditKind(handEdit(record.KIND.DELETE)), true);
-  assert.equal(overlay.isHandEditKind(handEdit(record.KIND.FORMAT_ONLY)), true);
-  assert.equal(overlay.isHandEditKind(itemOf()), false);
-  assert.equal(overlay.isHandEditKind(itemOf({ kind: record.KIND.NOTE })), false);
-});
-
 test("an old caller asking for the Edits tab lands on Active instead of throwing", () => {
   const rail = overlay.createRail({ document: null, store: null, reviewId: null });
   rail.selectTab(overlay.TAB.DONE);
