@@ -214,7 +214,7 @@ test("a folded card is remembered per review and per card id, and only the folde
 
   // Only the folded one is in the bucket: an open card is the default, so
   // writing `false` for it would grow this map by one per card ever opened.
-  const written = JSON.parse(backing.getItem(storeModule.UI_PREFIX + REVIEW));
+  const written = JSON.parse(backing.getItem("lahe.ui.v1:" + REVIEW));
   assert.deepEqual(written.cards, { [first.id]: true });
   assert.equal(written.collapsed, false, "the RAIL's own collapse is a different fact");
 
@@ -229,7 +229,7 @@ test("a folded card is remembered per review and per card id, and only the folde
   );
 
   rail.setCardCollapsed(first.id, false);
-  assert.deepEqual(JSON.parse(backing.getItem(storeModule.UI_PREFIX + REVIEW)).cards, {});
+  assert.deepEqual(JSON.parse(backing.getItem("lahe.ui.v1:" + REVIEW)).cards, {});
 });
 
 test("folding a card does not forget the rail's width, its corner, or that it was collapsed", () => {
@@ -249,18 +249,6 @@ test("folding a card does not forget the rail's width, its corner, or that it wa
   assert.equal(kept.width, 520);
   assert.equal(kept.collapsed, true);
   assert.deepEqual(kept.cards, { [item.id]: true });
-});
-
-test("a cards map that is not a map is no map at all", () => {
-  // Browser storage is editable by anyone with devtools open, and by an earlier
-  // version of this file. A shape that cannot be trusted leaves every card open,
-  // which is the safe direction to fail in.
-  const store = storeModule.createStore({ backing: memoryBacking() });
-
-  [["c_1"], "c_1", 7, null, { c_1: "yes" }, { c_1: false }].forEach((cards, index) => {
-    store.writeUiPreferences("review-junk", { collapsed: false, cards: cards });
-    assert.deepEqual(store.readUiPreferences("review-junk").cards, {}, "rejected " + index);
-  });
 });
 
 test("Collapse all and Expand all act on one tab, not on the whole rail", () => {

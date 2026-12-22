@@ -198,9 +198,10 @@ var LAYER_FILES = [
     why: "the leaf walk, the insert point, the editing host, a record's run, and building or retagging a block, in two modules registered as one name. Needs markers and normalize; loads before anchor.js, so callers pass the anchor in"
   },
   {
-    path: "src/layer/store.js",
-    owner: "1B",
-    why: "browser storage, synchronous on every keystroke, keyed by review id"
+    path: "src/browser/review-layer/storage/store.ts",
+    owner: "TypeScript B2",
+    registers: ["store"],
+    why: "browser storage, synchronous on every keystroke, keyed by review id: records, outbox, delivery marks, preferences, chips, follow-up drafts and the one-window claim, in twelve modules of storage/. Needs protocol, record, failures and elapsed, which it imports"
   },
   {
     path: "src/layer/anchor.js",
@@ -223,9 +224,15 @@ var LAYER_FILES = [
     why: "Custom Highlight API registration plus the one page-level stylesheet (D8's named exception)"
   },
   {
-    path: "src/layer/style_switch.js",
-    owner: "Style switcher 2.1",
-    why: "the document style preview: detect the house style, apply and clear a preview, keep it per page"
+    path: "src/browser/review-layer/rail/style-switch.ts",
+    owner: "TypeScript B2",
+    registers: ["styleSwitch"],
+    modules: [
+      "src/browser/review-layer/rail/style-switch.ts",
+      "src/browser/review-layer/rail/style-panel.ts",
+      "src/browser/review-layer/rail/style-request.ts"
+    ],
+    why: "the document style switch: style-switch.ts puts the page's preview together, style-panel.ts holds the dropdown's words and rows, style-request.ts the note to the agent; needs contract/style-rules, contract/markers and domain/item-status"
   },
   {
     path: "src/layer/overlay.js",
@@ -458,6 +465,16 @@ var FORWARDERS = [
     path: "src/layer/conflict_toast.js",
     owner: "TypeScript B1",
     why: "forwards to src/browser/review-layer/rail/conflict-toast.ts, for the layer's Node branches"
+  },
+  {
+    path: "src/layer/store.js",
+    owner: "TypeScript B2",
+    why: "forwards to src/browser/review-layer/storage/store.ts, for the layer's Node branches, the scripts and tests"
+  },
+  {
+    path: "src/layer/style_switch.js",
+    owner: "TypeScript B2",
+    why: "forwards to the three rail/style-*.ts modules, for the layer's Node branches and tests"
   },
   {
     path: "src/layer/export.js",
