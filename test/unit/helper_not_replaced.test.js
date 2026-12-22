@@ -21,11 +21,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const childProcess = require("node:child_process");
 
+const { onFreePort } = require("../helpers/free_port.js");
 const { pollUntil } = require("../helpers/poll.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const stateDirModule = require("../../src/service/state_dir.js");
@@ -38,19 +38,6 @@ const BIN = path.join(REPO_ROOT, "bin", "lahe.js");
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -119,12 +106,11 @@ function pretendSomebodyIsReviewing(dir, reviewId, agoMs) {
 test("a stale helper with a reviewer on it is left running, and the caller is told why", async () => {
   const dir = path.join(tempDir("lahe-keep-helper-"), "state");
   const source = scratchSource();
-  const port = await freePort();
   const previous = process.env.LAHE_SOURCE_DIR;
   process.env.LAHE_SOURCE_DIR = source.dir;
 
   try {
-    const boot = await sessionCommand.startHelper(dir, port);
+    const { port, result: boot } = await onFreePort((free) => sessionCommand.startHelper(dir, free));
     assert.equal(boot.started, true, "nothing was running, so one was started");
     const first = readyFile(dir);
 
@@ -156,10 +142,9 @@ test("a stale helper with a reviewer on it is left running, and the caller is to
 
 test("lahe serve --restart replaces the helper anyway, and says whose page it interrupted", async () => {
   const dir = path.join(tempDir("lahe-force-restart-"), "state");
-  const port = await freePort();
 
   try {
-    const boot = await sessionCommand.startHelper(dir, port);
+    const { port, result: boot } = await onFreePort((free) => sessionCommand.startHelper(dir, free));
     assert.equal(boot.started, true);
     const first = readyFile(dir);
     pretendSomebodyIsReviewing(dir, "rforce01", 3000);
@@ -193,10 +178,9 @@ test("lahe serve --restart replaces the helper anyway, and says whose page it in
 // command that started it, so stopping that shell took every review page down.
 test("lahe serve --restart returns once the new helper answers, and the helper outlives the command", { timeout: 40000 }, async () => {
   const dir = path.join(tempDir("lahe-restart-detached-"), "state");
-  const port = await freePort();
   let child = null;
   try {
-    const boot = await sessionCommand.startHelper(dir, port);
+    const { port, result: boot } = await onFreePort((free) => sessionCommand.startHelper(dir, free));
     assert.equal(boot.started, true);
     const first = readyFile(dir);
     child = childProcess.spawn(
