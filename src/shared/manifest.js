@@ -308,7 +308,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
   { path: "src/service/agent_sessions.js", owner: "1A", why: "durable top-level agent-session routing and lifecycle, plus the monitor heartbeat and liveness rule" },
   { path: "src/service/wake_feed.js", owner: "1A", why: "the per-session append-only wake feed a host tails" },
-  { path: "src/service/watchers.js", owner: "1A", why: "asks the machine whether anything holds a session's wake feed open" },
   { path: "src/service/static_servers.js", owner: "1A", why: "read the records of the retired page servers: old origins, the Library, and stopping leftovers on start" },
   { path: "src/service/sites.js", owner: "stable-addresses", why: "the name registry: one name per served folder or notes page, single writer, rebuilt from its log" },
   { path: "src/service/page_routes.js", owner: "stable-addresses", why: "serve a site's pages from the helper: path safety, the page rule, injection, Markdown, mounts, unknown and gone pages" },
@@ -535,6 +534,11 @@ var FORWARDERS = [
     path: "src/service/tab_icon.js",
     owner: "TypeScript SV1",
     why: "forwards to src/server/rendering/tab-icon.ts, for page_routes, markdown, catalog_page and tests"
+  },
+  {
+    path: "src/service/watchers.js",
+    owner: "TypeScript SV1",
+    why: "forwards to src/server/sessions/watchers.ts, for agent_sessions and tests"
   }
 ];
 
