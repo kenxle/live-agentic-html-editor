@@ -46,7 +46,7 @@ NEVER DELETE FILES FROM THE SHELL. No `rm`, `rmdir`, `unlink`, `git rm`, `git cl
 
 - The Library still calls a slow agent away after 45 seconds, and a request handed to such an agent expires as "monitor dead". Take over `monitorAlive` and `isListening` from `src/server/sessions/liveness.ts` in the queue. The Library's own list is SV6's; say what it must do to agree with the queue.
 - `catalog_requests.js` has its own copy of `finishLastLine`. End it.
-- Work the browser's Library page (`src/browser/library/`, slice B13) already shares through `src/contract/library.ts`: no second spelling.
+- Work the browser's Library page (`src/browser/library-page/`, slice B13) already shares through `src/contract/library.ts`: no second spelling.
 
 ## How to work
 
