@@ -1293,3 +1293,19 @@ A script in the builder's scratch folder, not committed. It loads the old `view_
 7. **SV7 carries** the "stay up" stamp of section 8.
 
 **The builder.** Sonnet, as the plan says, in two commits with `gate:unit` green at each: first `library.ts` to `list-asker.ts` and `copy-text.ts` with the old-against-new run, then the drawing. The first half is fully settled by old cases and the comparison. The second is new behavior in three browsers, so its two new specs are written before it. If they need more than one round of fixes in Firefox or WebKit, move that half to an Opus builder.
+
+## 15. Orchestrator decisions
+
+All seven recommendations are accepted.
+
+1. SV6 sends only the sessions that changed, and keeps the text the same when nothing did. It is on the progress page under "Carried into later slices". B13 does not wait for it.
+2. The list's types go in `src/contract/library-list.ts` in this slice.
+3. `CATALOG_PAGE` becomes one entry and `sameAsLayer` goes.
+4. 60 pieces a step.
+5. The first search letter may test every review once.
+6. W1 owns "The helper sent a list the page cannot read."
+7. SV7 stamps "Library seen" once the answer has gone too.
+
+D1 (the browser's own find no longer reaches into closed cards) and D2 (the scroll bar shortens as the page grows) are the two differences a person could dislike. Both go on the progress page when the slice merges, so Ken can say so.
+
+The builder also reads `docs/ongoing/PERFORMANCE.md`. A browser spec must load as well as pass: `npx playwright test --list` after adding one.
