@@ -88,7 +88,7 @@ The review layer (`dist/lahe-layer.js`) and the Library page (`dist/lahe-library
 - When several modules replace one old file, add `modules`: every one of them, `path` first. The build registers one object holding all their exports, and refuses two modules that export the same name.
 - The registered object is an ordinary, writable copy of the exports, the same as the forwarder's.
 
-The Library page's list starts with `{ sameAsLayer: "protocol" }`, which stands for whichever `LAYER_FILES` entry registers `protocol`, so converting the protocol changes one entry and both files follow.
+The Library page's list is one entry, `src/browser/library-page/main.ts`. It imports everything else, so nothing on that page reads `window.LAHE`.
 
 Browser specs that load the layer into a page take it from `test/browser/support/bundles.js`, which runs the same build in memory, so they test the source in front of them. `npm run build:layer` writes both files and `npm run check:layer` checks both. Builders never commit `dist/`.
 

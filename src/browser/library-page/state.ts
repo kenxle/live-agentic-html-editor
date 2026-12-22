@@ -264,6 +264,11 @@ export function cancelEdit(state: PageState): PageState {
   return { ...state, renaming: null, drafts: withoutKey(state.drafts, targetKey(state.renaming)) };
 }
 
+export function forgetDraft(state: PageState, target: RenameTarget): PageState {
+  const drafts = withoutKey(state.drafts, targetKey(target));
+  return drafts === state.drafts ? state : { ...state, drafts };
+}
+
 export function nameToSend(typed: string, current: string, original: string): string | null {
   const name = typed.trim();
   if (name === "" || name === current) return null;

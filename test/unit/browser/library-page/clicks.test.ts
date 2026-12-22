@@ -91,6 +91,8 @@ test("a second click on Open while the first is in flight sends nothing", () => 
     assert.deepEqual(click(freshList(), "r_mounted", "open", choice, state), { kind: "none" });
   }
   assert.notEqual(click(freshList(), "r_old4", "open", {}, state).kind, "none", "another row is not blocked");
+  const viaAgent = beginOpen(okState(), read(freshList()), "r_dev", { tab: false, handoff: true });
+  assert.deepEqual(click(freshList(), "r_dev", "open", {}, viaAgent), { kind: "none" }, "nor one that went through the agent");
 });
 
 test("an agent that is neither listening nor working does not block Open or Pick this up", () => {

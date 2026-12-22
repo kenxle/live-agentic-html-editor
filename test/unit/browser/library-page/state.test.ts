@@ -9,6 +9,7 @@ import {
   afterList,
   beginEdit,
   cancelEdit,
+  forgetDraft,
   initialState,
   isOpening,
   nameToSend,
@@ -138,4 +139,13 @@ test("what a field sends", () => {
   assert.equal(nameToSend(" Now ", "Now", "Original"), null);
   assert.equal(nameToSend("Original", "Now", "Original"), "");
   assert.equal(nameToSend(" New ", "Now", "Original"), "New");
+});
+
+test("forgetting one field's typing leaves the field that is open alone", () => {
+  const typed = withDraft(beginEdit(okState(), REVIEW), REVIEW, "");
+  const other = beginEdit(typed, SESSION);
+  const next = forgetDraft(other, REVIEW);
+  assert.equal(next.drafts.has(targetKey(REVIEW)), false);
+  assert.deepEqual(next.renaming, SESSION);
+  assert.equal(forgetDraft(next, REVIEW), next);
 });

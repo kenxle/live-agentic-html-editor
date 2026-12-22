@@ -1330,8 +1330,8 @@ with no `Access-Control-*` header. The Library page is same-origin and never pre
 route paths and constants reach the page script through the protocol module, which is built into the page's script.
 
 **`catalog.asset` serves a fixed allowlist and nothing else.** The page's script is one built file,
-`dist/lahe-library.js`, which `npm run build:layer` makes from the manifest's `CATALOG_PAGE` list (the
-protocol module, `view_model.js`, `copy_text.js` and `page.js`, in that order) and `npm run check:layer`
+`dist/lahe-library.js`, which `npm run build:layer` makes from the manifest's `CATALOG_PAGE` list
+(`src/browser/library-page/main.ts` and what it imports) and `npm run check:layer`
 keeps current:
 
 | Name | File |

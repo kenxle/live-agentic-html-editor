@@ -12,7 +12,7 @@ const SINKS = ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write",
 
 test("no Library page source names a way to turn text into markup", () => {
   const files = readdirSync(FOLDER).filter((name) => name.endsWith(".ts"));
-  assert.ok(files.includes("view-model.ts"), files.join(","));
+  assert.ok(files.includes("main.ts") && files.includes("draw-row.ts"), files.join(","));
   for (const file of files) {
     const source = readFileSync(join(FOLDER, file), "utf8");
     for (const sink of SINKS) assert.equal(source.includes(sink), false, file + " names " + sink);

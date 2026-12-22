@@ -38,7 +38,7 @@ var markdown = require("./markdown.js");
 
 var REPO_ROOT = path.join(__dirname, "..", "..");
 var JS = "application/javascript; charset=utf-8";
-// The page's one script: protocol.js, view_model.js, copy_text.js and page.js,
+// The page's one script, src/browser/library-page/main.ts and what it imports,
 // built into one file by npm run build:layer (manifest.libraryFiles()).
 var LIBRARY_SCRIPT = path.basename(manifest.LIBRARY_OUTPUT);
 
