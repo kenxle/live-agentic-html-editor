@@ -881,3 +881,14 @@ Besides the usual: the table of section 5 with what happened at each row; the co
 **Proved by running.** Throwaway modules that compile and lint under the repo's settings; 35 unit files (nine failures, each a listed edit); four browser specs (41 passed, 2 skipped); old against new with no unplanned difference, and four planted faults that stopped it; the security changes; the file counts; each defect above on the old code, except D8's cause.
 
 **Only read.** Everything on a Mac: `osascript`, Terminal and its 120 seconds. The -1712 answer was fed in by a stand-in. So were the `lahe monitor` gap and SV6's part. No full suite was run, nor Firefox or WebKit.
+
+## 14. Settled by the orchestrator
+
+This section wins over earlier ones.
+
+1. **Question 1 (D9): yes.** Fix the sweep here, with its new case in `library_session_autoclose.test.js`.
+2. **S1 and S2 (D6, D7): build them.** Both only refuse or quote more.
+3. **S3, S4 and S5 (D3, D2, D8): build them, last.** They let a click count as a yes for longer, so the owner answers before they merge. Build the whole slice without them first, green, with today's behavior and today's tests for those cases. Then add D2, D3 and D8, in this order, as the last three code commits. Each commit holds its code, its test edits, its new cases and its doc sentences, and passes its own tests, so `git revert` of any one of them leaves a green branch. Run the full gate twice: once just before D2, and once at the end. In the record, name the three commits.
+4. **Question 3:** ten minutes. **Question 4:** no. **Question 6:** leave it.
+5. **Question 5** and the two rows of section 11 go on the board. The orchestrator adds them.
+6. **SV3b is on this branch already,** so all steps can be built. Its files are under review and may still change: do not edit them.
