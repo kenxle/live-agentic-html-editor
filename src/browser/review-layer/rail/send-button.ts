@@ -70,5 +70,5 @@ export function paintSendForField(
   off?: boolean
 ): void {
   if (!send) return;
-  send.disabled = !isLocked(send) && (off === true || !field?.value.trim());
+  send.disabled = !isLocked(send) && (Boolean(off) || !field?.value.trim());
 }

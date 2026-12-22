@@ -27,26 +27,26 @@ export function isLocked(control: Pick<LockControl, "getAttribute"> | null | und
 }
 
 export function setLocked(control: LockControl | null | undefined, locked: boolean): void {
-  if (!control || locked === isLocked(control)) return;
+  if (!control) return;
+  const was = isLocked(control);
   const isField = "readOnly" in control && typeof control.value === "string";
-  if (locked) {
+  if (locked && !was) {
     control.setAttribute(LOCKED_ATTR, "true");
     control.setAttribute("aria-disabled", "true");
-  } else {
-    control.removeAttribute(LOCKED_ATTR);
-    control.removeAttribute("aria-disabled");
-  }
-  if (!isField) return;
-  if (locked) {
+    if (!isField) return;
     control.setAttribute("title", LOCKED_TIP);
     control.setAttribute(PLACEHOLDER_KEPT, control.getAttribute("placeholder") ?? "");
     control.setAttribute("placeholder", LOCKED_PLACEHOLDER);
-  } else {
+    control.readOnly = true;
+  } else if (!locked && was) {
+    control.removeAttribute(LOCKED_ATTR);
+    control.removeAttribute("aria-disabled");
+    if (!isField) return;
     control.removeAttribute("title");
     control.setAttribute("placeholder", control.getAttribute(PLACEHOLDER_KEPT) ?? "");
     control.removeAttribute(PLACEHOLDER_KEPT);
+    control.readOnly = false;
   }
-  control.readOnly = locked;
 }
 
 export function isTypingKey(event: PressedKey): boolean {

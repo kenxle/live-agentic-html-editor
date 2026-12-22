@@ -61,6 +61,13 @@ test("a locked field is read only and says where the review is, and unlocking pu
   assert.equal(field.writes, after);
 });
 
+test("a caller that says nothing rather than false leaves an unlocked field alone", () => {
+  const field = control(true, "Add another message");
+  Reflect.apply(setLocked, undefined, [field, undefined]);
+  assert.equal(field.writes, 0);
+  assert.equal(field.attributes.get("placeholder"), "Add another message");
+});
+
 test("a locked button gets no title and no placeholder", () => {
   const button = control(false);
   setLocked(button, true);
