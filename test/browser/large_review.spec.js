@@ -22,6 +22,7 @@ read-when: Changing anything that runs on a keystroke, a commit or a rail refres
 
 const path = require("node:path");
 const { test, expect, startStaticServer, pollPage, placeCaret } = require("../helpers");
+const fw = require("./support/free_writing_page");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const FIXTURE = "test/fixtures/large-review.html";
@@ -30,6 +31,7 @@ const DONE_EDITS = 40;
 // Open comments, made by the real gesture: what a review being worked on holds.
 const OPEN_COMMENTS = 40;
 const TYPED = "abcdefghij";
+const RUN_BLOCKS = 90;
 // The budget is 50 ms per task (PERFORMANCE.md). The spec fails at twice that
 // so a loaded machine does not fail it, while a regression like the one that
 // cost about 300 ms a keystroke still does.
@@ -295,6 +297,54 @@ test.describe("a large review stays responsive", () => {
     expect(counts.doneRefresh, "Done refreshes while typing").toBe(0);
     expect(counts.upsert, "card repaints for " + TYPED.length + " keystrokes").toBeLessThanOrEqual(TYPED.length * 2);
     expect(Math.max(0, ...counts.longTasks), "the longest task while typing, ms").toBeLessThan(LONG_TASK_LIMIT_MS);
+  });
+
+  test("a long free-written run is measured at a block change, not at a keystroke, and never one character at a time", async ({ page }) => {
+    await seedLargeReview(page, "large-run", pages);
+    await openEdit(page, "s13p2");
+    await page.keyboard.press("Enter");
+    const paragraph = "The plan for the week, caf\u00e9 to caf\u00e9. ".repeat(20).trim();
+    await fw.pasteText(page, Array.from({ length: RUN_BLOCKS }, () => paragraph).join("\n\n"));
+    const size = await page.evaluate(() => {
+      const counts = { records: 0, characters: 0 };
+      window.__runCounts = counts;
+      const record = window.LAHE.record;
+      const recordBytes = record.recordBytes;
+      let longest = 0;
+      record.recordBytes = function (item) {
+        counts.records += 1;
+        const bytes = recordBytes(item);
+        longest = Math.max(longest, bytes);
+        window.__runBytes = longest;
+        return bytes;
+      };
+      const codePointAt = String.prototype.codePointAt;
+      String.prototype.codePointAt = function (at) {
+        counts.characters += 1;
+        return codePointAt.call(this, at);
+      };
+      return document.querySelectorAll("#s13p2 ~ p").length;
+    });
+    expect(size, "the pasted run is on the page").toBeGreaterThanOrEqual(RUN_BLOCKS);
+
+    await page.keyboard.press("Enter");
+    const change = await page.evaluate(() => ({ ...window.__runCounts, bytes: window.__runBytes }));
+    expect(change.records, "a block change measures the record").toBeGreaterThan(0);
+    expect(change.bytes, "the record is a long one").toBeGreaterThan(RUN_BLOCKS * paragraph.length);
+    // A string made for each character is what turned this measurement from a
+    // few milliseconds into a freeze on a long run.
+    expect(change.characters, "characters read as strings of their own").toBeLessThan(paragraph.length);
+
+    await page.evaluate(() => {
+      window.__runCounts.records = 0;
+    });
+    await page.keyboard.type(TYPED, { delay: 10 });
+    await pollPage(page, (want) => document.getElementById("doc").textContent.includes(want), TYPED, {
+      message: "every typed character on the page"
+    });
+    const typing = await page.evaluate(() => window.__runCounts);
+    expect(typing.records, "whole-record measurements for " + TYPED.length + " keystrokes").toBe(0);
+    expect(typing.characters, "characters read as strings of their own").toBeLessThan(paragraph.length);
   });
 
   test("a commit refreshes the rail once per tab, not once per card", async ({ page }) => {

@@ -3,8 +3,9 @@
  */
 
 import { FILE_ORIGIN } from "../contract/record.ts";
-import type { Item, SourceHint } from "../contract/record.ts";
+import type { SourceHint } from "../contract/record.ts";
 import { pageIdentityKey, pageIdentityKeyFor, pageKeyFor, samePage } from "./page-identity.ts";
+import type { StoredItem } from "./values.ts";
 
 export type OriginAliases = Readonly<Partial<Record<string, string>>>;
 
@@ -17,7 +18,7 @@ export interface ReviewSources {
 
 export interface ReviewInput extends ReviewSources {
   readonly id: string;
-  readonly items: readonly Item[];
+  readonly items: readonly StoredItem[];
   readonly generated_at?: string | null;
   readonly agent_session_id?: string | null;
   readonly started_at?: string | null;
@@ -35,7 +36,7 @@ export interface PageGroup {
   readonly arrival: number;
   readonly hint: SourceHint | null;
   readonly file_origin_seen: boolean;
-  readonly items: readonly Item[];
+  readonly items: readonly StoredItem[];
 }
 
 export interface KnownSourceHint {
@@ -47,7 +48,7 @@ export type PageSource =
   | { readonly linked: true; readonly hint: KnownSourceHint | null }
   | { readonly linked: false; readonly hint: SourceHint | null };
 
-type Building = { -readonly [Key in Exclude<keyof PageGroup, "items">]: PageGroup[Key] } & { readonly items: Item[] };
+type Building = { -readonly [Key in Exclude<keyof PageGroup, "items">]: PageGroup[Key] } & { readonly items: StoredItem[] };
 
 export const LINKED_PAGE_PREFIX = "/.lahe-source/";
 
@@ -70,7 +71,7 @@ function order(a: PageGroup, b: PageGroup): number {
   return a.first_seq - b.first_seq;
 }
 
-export function pageGroups(items: readonly Item[], aliases?: OriginAliases | null): PageGroup[] {
+export function pageGroups(items: readonly StoredItem[], aliases?: OriginAliases | null): PageGroup[] {
   const table = aliases && typeof aliases === "object" ? aliases : {};
   const byKey = new Map<string, Building>();
   const groups: Building[] = [];

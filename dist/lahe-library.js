@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor Library page
- * version 0.4.0+d2d60f2a156c
+ * version 0.4.0+e88895552e34
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -1311,7 +1311,6 @@
     ORIGIN_LIMIT: () => ORIGIN_LIMIT,
     PAGES: () => PAGES,
     PROOF: () => PROOF,
-    REPLY_CURSOR_FIELD: () => REPLY_CURSOR_FIELD,
     REPLY_FIELD: () => REPLY_FIELD,
     REPLY_FILE: () => REPLY_FILE,
     REPLY_POLL: () => REPLY_POLL,
@@ -1658,7 +1657,7 @@
     return found;
   }
   function registeredReview(config, review) {
-    const reviews = config === null ? null : Reflect.get(config, "reviews");
+    const reviews = config?.reviews;
     if (!isJsonObject(reviews) || !isSafeId(review) || !Object.hasOwn(reviews, review)) return null;
     const entry = reviews[review];
     if (!isJsonObject(entry)) return null;
@@ -2264,11 +2263,15 @@
   }
 
   // src/contract/utf8.ts
+  var isHighSurrogate = (unit) => unit >= 55296 && unit < 56320;
+  var isLowSurrogate = (unit) => unit >= 56320 && unit < 57344;
   function utf8ByteLength(text) {
-    let bytes = 0;
-    for (const character of text) {
-      const code = character.codePointAt(0) ?? 0;
-      bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
+    let bytes = text.length;
+    for (let at = 0; at < text.length; at += 1) {
+      const unit = text.charCodeAt(at);
+      if (unit < 128) continue;
+      bytes += unit < 2048 ? 1 : 2;
+      if (isHighSurrogate(unit) && isLowSurrogate(text.charCodeAt(at + 1))) at += 1;
     }
     return bytes;
   }
@@ -2425,7 +2428,6 @@
     return { ok: true, agent: isSafeId(agent) ? agent : null, reason: null };
   }
   var REPLY_POLL = { INTERVAL_MS: 5e3 };
-  var REPLY_CURSOR_FIELD = "seq";
   function nextReadOffset(recordedOffset, fileSize) {
     const size = fileSize;
     if (typeof size !== "number" || !Number.isFinite(size) || size < 0) throw new Error("nextReadOffset: fileSize must be a number");

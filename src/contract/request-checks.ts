@@ -99,7 +99,7 @@ function reviewRoute(name: ReviewRouteName): (typeof ROUTES)[number] {
 }
 
 function registeredReview(config: ReviewAuthConfig | null, review: unknown): Registered | null {
-  const reviews: unknown = config === null ? null : Reflect.get(config, "reviews");
+  const reviews: unknown = config?.reviews;
   if (!isJsonObject(reviews) || !isSafeId(review) || !Object.hasOwn(reviews, review)) return null;
   const entry = reviews[review];
   if (!isJsonObject(entry)) return null;

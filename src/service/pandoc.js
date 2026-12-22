@@ -31,8 +31,9 @@
 //
 // SLOW IS NOT FAILED. pandoc takes many seconds on a loaded machine. Running
 // out of time says nothing about the text or the installed pandoc, so it is
-// never an answer: the caller gets the pending error with `stalled: true` and
-// never a marked page. A real failure (a non-zero exit, a document too large)
+// not an answer: the caller gets the pending error with `stalled: true` and not
+// a marked page. Only a text that ran out of time MAX_TRIES times is drawn plain,
+// so that it can be read at all. A real failure (a non-zero exit, a document too large)
 // is an answer, and is kept.
 
 "use strict";
@@ -66,9 +67,17 @@ var EXTRA_DIRS = ["/opt/homebrew/bin", "/usr/local/bin"];
 // Only to stop a runaway. A long report renders in well under a second on a
 // quiet machine and has taken many on a loaded one.
 var TIMEOUT_MS = 120000;
+// A lahe command asks for up to three things in a row (two version questions
+// and a render), and a background caller gives the whole command a minute. So it
+// says pandoc is slow while somebody is still there to hear it.
+var COMMAND_TIMEOUT_MS = 15000;
 // After a runaway, the helper leaves that text alone this long, so a document
 // pandoc never finishes does not keep a processor busy while its page is open.
 var REST_MS = 60000;
+// After this many tries at one text it is drawn plain, so the document can be
+// read. pandoc gets another try after RETRY_MS, in case the machine was at fault.
+var MAX_TRIES = 3;
+var RETRY_MS = 30 * 60000;
 // How many pandoc processes the helper runs at once. The rest wait their turn,
 // so a burst of changed documents does not add to the load that made it slow.
 var MAX_RUNNING = 2;
@@ -110,6 +119,7 @@ var probing = null;          // the version check under way, a promise
 var probeRestUntil = 0;
 var jobs = new Map();        // text key -> promise: one render however many ask
 var jobOf = new Map();       // page -> its promise: a page saved again while it waits asks once more, not once a save
+var tries = new Map();       // text -> how many times pandoc has run out of time on it
 var running = new Set();     // child processes
 var waiting = [];            // starts that have no place yet
 
@@ -120,7 +130,13 @@ function notYet(ready, stalled) {
 }
 
 function ranOut(result) {
-  return !!result.error && NO_ROOM.indexOf(result.error.code) !== -1;
+  if (result.error) return NO_ROOM.indexOf(result.error.code) !== -1;
+  return stoppedFromOutside(result.signal);
+}
+
+/** The system kills processes when it is short of memory. That is load too. */
+function stoppedFromOutside(signal) {
+  return signal === "SIGKILL" || signal === "SIGTERM";
 }
 
 /** Resolves when `promise` does or after `ms`, whichever is first. */
@@ -180,7 +196,7 @@ function runLater(file, args, options) {
 function errorOf(err) {
   if (!err || typeof err.code === "number") return null;
   if (err.code) return err;
-  return err.killed ? { code: "ETIMEDOUT" } : null;
+  return err.killed || stoppedFromOutside(err.signal) ? { code: "ETIMEDOUT" } : null;
 }
 
 // A helper that exits takes its renders with it: nothing else would ever stop
@@ -231,7 +247,7 @@ function processOptions(timeoutMs, input) {
     shell: false,
     cwd: os.tmpdir(),
     env: childEnv(),
-    timeout: timeoutMs || TIMEOUT_MS,
+    timeout: timeoutMs,
     killSignal: "SIGKILL",
     maxBuffer: MAX_OUTPUT,
     windowsHide: true
@@ -275,7 +291,9 @@ function locate(options) {
     return located;
   }
   if (!opts.background) {
-    var answers = PROBES.map(function (args) { return childProcess.spawnSync(file, args, processOptions(opts.timeoutMs)); });
+    var answers = PROBES.map(function (args) {
+      return childProcess.spawnSync(file, args, processOptions(opts.timeoutMs || COMMAND_TIMEOUT_MS));
+    });
     if (answers.some(ranOut)) throw notYet(Promise.resolve(), true);
     located = judge(file, answers);
     return located;
@@ -283,7 +301,7 @@ function locate(options) {
   if (!probing) {
     if (now < probeRestUntil && opts.restMs !== 0) throw notYet(Promise.resolve(), true);
     probing = Promise.all(PROBES.map(function (args) {
-      return runLater(file, args, processOptions(opts.timeoutMs));
+      return runLater(file, args, processOptions(opts.timeoutMs || TIMEOUT_MS));
     })).then(function (answers) {
       probing = null;
       if (answers.some(ranOut)) probeRestUntil = Date.now() + REST_MS;
@@ -374,12 +392,14 @@ function render(markdown, options) {
     cache.delete(key);
   } else if (hit) {
     cache.delete(key);
-    cache.set(key, hit);
-    return hit;
+    if (!hit.retryAt || Date.now() < hit.retryAt) {
+      cache.set(key, hit);
+      return hit;
+    }
   }
   if (Buffer.byteLength(text, "utf8") > MAX_INPUT) return remember(key, failed("larger than " + (MAX_INPUT / 1024 / 1024) + " MB"));
   if (opts.background) throw notYet(renderLater(key, where.path, text, opts));
-  var result = childProcess.spawnSync(where.path, RENDER_ARGS, processOptions(opts.timeoutMs, text));
+  var result = childProcess.spawnSync(where.path, RENDER_ARGS, processOptions(opts.timeoutMs || COMMAND_TIMEOUT_MS, text));
   if (ranOut(result)) throw notYet(Promise.resolve(), true);
   return keep(key, outcomeOf(result));
 }
@@ -389,9 +409,9 @@ function renderLater(key, file, text, opts) {
   var page = opts.background;
   if (jobOf.has(page)) return jobOf.get(page);
   if (!jobs.has(key)) {
-    jobs.set(key, runLater(file, RENDER_ARGS, processOptions(opts.timeoutMs, text)).then(function (result) {
+    jobs.set(key, runLater(file, RENDER_ARGS, processOptions(opts.timeoutMs || TIMEOUT_MS, text)).then(function (result) {
       jobs.delete(key);
-      if (ranOut(result)) remember(key, { restUntil: Date.now() + REST_MS });
+      if (ranOut(result)) remember(key, notFinished(key));
       else keep(key, outcomeOf(result));
     }));
   }
@@ -401,8 +421,17 @@ function renderLater(key, file, text, opts) {
   return job;
 }
 
+/** What to remember about a text pandoc ran out of time on: a rest, then a plain page. */
+function notFinished(key) {
+  var count = (tries.get(key) || 0) + 1;
+  tries.set(key, count);
+  if (count < MAX_TRIES) return { restUntil: Date.now() + REST_MS };
+  return Object.assign(failed("it did not finish in time, " + count + " times"), { retryAt: Date.now() + RETRY_MS });
+}
+
 /** Keep an outcome and return it, or forget a pandoc that is no longer there. */
 function keep(key, outcome) {
+  tries.delete(key);
   if (outcome.reason !== "gone") return remember(key, outcome);
   // pandoc was found once and has been uninstalled since. Forget it, so the
   // next render looks again and the notice says "not installed", not
@@ -460,6 +489,7 @@ function reset() {
   filterHash = null;
   probeRestUntil = 0;
   cache.clear();
+  tries.clear();
 }
 
 module.exports = {
@@ -470,6 +500,9 @@ module.exports = {
   EXTRA_DIRS: EXTRA_DIRS,
   MIN_MAJOR: MIN_MAJOR,
   TIMEOUT_MS: TIMEOUT_MS,
+  COMMAND_TIMEOUT_MS: COMMAND_TIMEOUT_MS,
+  REST_MS: REST_MS,
+  RETRY_MS: RETRY_MS,
   parseVersion: parseVersion,
   locate: locate,
   engineKey: engineKey,

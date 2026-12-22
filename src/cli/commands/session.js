@@ -141,9 +141,9 @@ async function stopVerifiedHelper(dir, why, session) {
   }
   askHelper.note(dir, "stopping the helper (pid " + ready.pid + "): " + askHelper.caller(session) + " asked, because " + (why || "it gave no reason"));
   try { process.kill(ready.pid, "SIGTERM"); } catch (err) { if (err.code !== "ESRCH") throw err; }
-  var stopped = await waitFor(async function () {
-    return !(await service.probeHealth(protocol.DEFAULT_HOST, ready.port));
-  }, 10000);
+  // Its process, not a request to it: a busy helper that drops one is not gone,
+  // and an always-on one is started again on the same port at once.
+  var stopped = await waitFor(async function () { return !sessions.pidAlive(ready.pid); }, 10000);
   if (!stopped) throw new Error("the helper did not stop within 10 seconds");
   return true;
 }

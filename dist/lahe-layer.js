@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+72b6d5024045
+ * version 0.4.0+d73151b10233
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+72b6d5024045";
+  g.LAHE.version = "0.4.0+d73151b10233";
 })();
 (() => {
   var __create = Object.create;
@@ -27832,7 +27832,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+72b6d5024045";
+        var VERSION = "0.4.0+d73151b10233";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -30078,13 +30078,320 @@
     modeFor: () => modeFor,
     structureOf: () => structureOf
   });
+
+  // src/contract/record.ts
+  var record_exports = {};
+  __export(record_exports, {
+    CLOSED_BY_REVIEWER: () => CLOSED_BY_REVIEWER,
+    FIELD: () => FIELD,
+    FILE_ORIGIN: () => FILE_ORIGIN,
+    KIND: () => KIND,
+    KINDS: () => KINDS,
+    PLACEMENT: () => PLACEMENT,
+    PLACEMENTS: () => PLACEMENTS,
+    REPLY_STAMP_MAX: () => REPLY_STAMP_MAX,
+    REPLY_STATUS: () => REPLY_STATUS,
+    REPLY_STATUSES: () => REPLY_STATUSES,
+    RUN_FIELDS: () => RUN_FIELDS,
+    STATE: () => STATE,
+    STATES: () => STATES,
+    SUBJECT_SRC_REF: () => SUBJECT_SRC_REF,
+    TOOL_ROUND: () => TOOL_ROUND,
+    emptyContext: () => emptyContext,
+    emptyRegion: () => emptyRegion,
+    emptySlideContext: () => emptySlideContext,
+    hasRunFields: () => hasRunFields,
+    isChoice: () => isChoice,
+    isHandEdit: () => isHandEdit,
+    isItemState: () => isItemState,
+    isKind: () => isKind,
+    isPlacement: () => isPlacement,
+    isRevert: () => isRevert,
+    isRunRecord: () => isRunRecord,
+    isToolRoundName: () => isToolRoundName
+  });
+
+  // src/contract/json-object.ts
+  function isJsonObject(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+
+  // src/contract/run-limits.ts
+  var run_limits_exports = {};
+  __export(run_limits_exports, {
+    NEW_BLOCKS_MAX: () => NEW_BLOCKS_MAX,
+    NEW_BLOCKS_MAX_BYTES: () => NEW_BLOCKS_MAX_BYTES,
+    RUN_HISTORY_KEEP: () => RUN_HISTORY_KEEP,
+    RUN_RECORD_MAX_BYTES: () => RUN_RECORD_MAX_BYTES
+  });
+  var NEW_BLOCKS_MAX = 400;
+  var NEW_BLOCKS_MAX_BYTES = 2e5;
+  var RUN_RECORD_MAX_BYTES = 4194304;
+  var RUN_HISTORY_KEEP = 3;
+
+  // src/contract/safe-id.ts
+  var SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+  function isSafeId(value) {
+    return typeof value === "string" && SAFE_ID.test(value);
+  }
+
+  // src/contract/replies.ts
+  var REPLY_FIELD = {
+    ITEM: "item",
+    REV: "rev",
+    STATUS: "status",
+    AGENT: "agent",
+    REASON: "reason",
+    TEXT: "text",
+    FILES: "files",
+    NEEDS_SEE: "user_needs_to_see_reply",
+    PROOFREAD: "proofread",
+    SUGGESTIONS: "suggestions"
+  };
+  var REPLY_STATUS = { HANDLED: "handled", NOT_HANDLED: "not_handled", QUESTION: "question" };
+  var REPLY_STATUSES = Object.values(REPLY_STATUS);
+  var SUGGESTIONS_MAX = NEW_BLOCKS_MAX;
+  var SUGGESTION_TEXT_MAX = NEW_BLOCKS_MAX_BYTES;
+  var REQUIRED = {
+    handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS],
+    not_handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.REASON],
+    question: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.TEXT]
+  };
+  function malformed(reason) {
+    return { ok: false, code: "REPLY_LINE_MALFORMED", reason };
+  }
+  function isReplyStatus(value) {
+    return typeof value === "string" && REPLY_STATUSES.some((status) => status === value);
+  }
+  function nonBlankText(value) {
+    return typeof value === "string" && value.trim() !== "" ? value : null;
+  }
+  function parseSuggestions(list) {
+    if (!Array.isArray(list)) return { ok: false, reason: "suggestions must be a list" };
+    if (list.length > SUGGESTIONS_MAX) {
+      return { ok: false, reason: "suggestions holds " + String(list.length) + " fixes, more than " + String(SUGGESTIONS_MAX) };
+    }
+    const suggestions = [];
+    for (const [index, entry] of list.entries()) {
+      const candidate = entry;
+      const label = "suggestion " + String(index);
+      if (!isJsonObject(candidate)) return { ok: false, reason: label + " must be an object" };
+      const { block, from, to } = candidate;
+      if (typeof block !== "number" || !Number.isInteger(block) || block < 0) {
+        return { ok: false, reason: label + " block must be a whole number from 0" };
+      }
+      if (typeof from !== "string" || from === "") return { ok: false, reason: label + " from must be a non-empty string" };
+      if (typeof to !== "string") return { ok: false, reason: label + " to must be a string" };
+      if (from.length > SUGGESTION_TEXT_MAX || to.length > SUGGESTION_TEXT_MAX) {
+        return { ok: false, reason: label + " from or to is over " + String(SUGGESTION_TEXT_MAX) + " characters" };
+      }
+      suggestions.push({ block, from, to });
+    }
+    return { ok: true, suggestions };
+  }
+  function parseReplyLine(line, options) {
+    let parsed;
+    try {
+      parsed = JSON.parse(line);
+    } catch (error) {
+      return malformed("not JSON: " + (error instanceof Error ? error.message : String(error)));
+    }
+    if (!isJsonObject(parsed)) return malformed("a reply line must be a JSON object");
+    const status = parsed[REPLY_FIELD.STATUS];
+    if (!isReplyStatus(status)) {
+      return malformed("status must be one of " + REPLY_STATUSES.join(", ") + ", got " + JSON.stringify(status));
+    }
+    const item = nonBlankText(parsed[REPLY_FIELD.ITEM]);
+    const givenRev = parsed[REPLY_FIELD.REV];
+    const rev = typeof givenRev === "number" ? givenRev : null;
+    const givenReason = parsed[REPLY_FIELD.REASON];
+    const givenText = parsed[REPLY_FIELD.TEXT];
+    const reason = nonBlankText(givenReason);
+    const text = nonBlankText(givenText);
+    const found = { item, rev, status, reason, text };
+    const missing = REQUIRED[status].filter((field) => found[field] === null);
+    const incomplete = () => malformed("status " + status + " needs " + REQUIRED[status].join(", ") + "; missing or wrong type: " + missing.join(", "));
+    if (missing.length > 0 || item === null || rev === null) return incomplete();
+    const marksProofread = parsed[REPLY_FIELD.PROOFREAD] !== void 0 || parsed[REPLY_FIELD.SUGGESTIONS] !== void 0;
+    let proofread = null;
+    if (marksProofread) {
+      if (status !== REPLY_STATUS.QUESTION) return malformed("proofread and suggestions belong on a question reply only");
+      if (parsed[REPLY_FIELD.PROOFREAD] !== true) return malformed("proofread must be true when suggestions are given");
+      const given = parsed[REPLY_FIELD.SUGGESTIONS];
+      const checked = parseSuggestions(given === void 0 ? [] : given);
+      if (!checked.ok) return malformed(checked.reason);
+      proofread = checked.suggestions;
+    }
+    const lineAgent = parsed[REPLY_FIELD.AGENT];
+    const filenameAgent = options?.filenameAgent;
+    const agent = typeof lineAgent === "string" && lineAgent !== "" ? lineAgent : filenameAgent === void 0 || filenameAgent === "" ? null : filenameAgent;
+    const files = parsed[REPLY_FIELD.FILES];
+    const common = {
+      item,
+      rev,
+      status,
+      agent,
+      reason: typeof givenReason === "string" ? givenReason : null,
+      text: typeof givenText === "string" ? givenText : null,
+      files: Array.isArray(files) ? files.slice() : [],
+      user_needs_to_see_reply: parsed[REPLY_FIELD.NEEDS_SEE] === true
+    };
+    switch (status) {
+      case "handled":
+        return { ok: true, reply: { ...common, status: "handled" }, reason: null };
+      case "not_handled":
+        return reason === null ? incomplete() : { ok: true, reply: { ...common, status: "not_handled", reason }, reason: null };
+      case "question":
+        if (text === null) return incomplete();
+        return {
+          ok: true,
+          reply: proofread === null ? { ...common, status: "question", text } : { ...common, status: "question", text, proofread: true, suggestions: proofread },
+          reason: null
+        };
+    }
+  }
+  var REPLY_FILE = {
+    SINGLE: "replies.jsonl",
+    PATTERN: new RegExp("^replies(?:-(" + SAFE_ID.source.slice(1, -1) + "))?\\.jsonl$"),
+    prefix: "replies-",
+    suffix: ".jsonl"
+  };
+  function agentFromFilename(filename) {
+    const match = typeof filename === "string" ? REPLY_FILE.PATTERN.exec(filename) : null;
+    if (match === null) {
+      return { ok: false, agent: null, reason: "reply file name is not replies.jsonl or replies-<agent>.jsonl" };
+    }
+    const agent = match[1];
+    return { ok: true, agent: isSafeId(agent) ? agent : null, reason: null };
+  }
+  var REPLY_POLL = { INTERVAL_MS: 5e3 };
+  function nextReadOffset(recordedOffset, fileSize) {
+    const size = fileSize;
+    if (typeof size !== "number" || !Number.isFinite(size) || size < 0) throw new Error("nextReadOffset: fileSize must be a number");
+    const offset = typeof recordedOffset === "number" && recordedOffset > 0 ? recordedOffset : 0;
+    return size < offset ? { offset: 0, refold: true } : { offset, refold: false };
+  }
+  function splitCompleteLines(chunk) {
+    const lines = chunk.split("\n");
+    const remainder = lines.pop() ?? "";
+    return { lines, remainder };
+  }
+
+  // src/contract/record.ts
+  var FIELD = {
+    ID: "id",
+    REV: "rev",
+    KIND: "kind",
+    STATE: "state",
+    NOTE: "note",
+    CHANGE: "change",
+    BEFORE: "before",
+    AFTER: "after",
+    BEFORE_HTML: "before_html",
+    AFTER_HTML: "after_html",
+    AFTER_HISTORY: "after_history",
+    REGION: "region",
+    CONTEXT: "context",
+    PAGE_ORIGIN: "page_origin",
+    PAGE_PATH: "page_path",
+    PAGE_TITLE: "page_title",
+    PAGE_SEQ: "page_seq",
+    SOURCE_HINT: "source_hint",
+    REVERTS: "reverts",
+    REPLY: "reply",
+    HANDLED_NOT_ON_PAGE: "handled_not_on_page",
+    CLOSED_BY: "closed_by",
+    CLOSED_AT: "closed_at",
+    RECEIVED_AT: "received_at",
+    REPLY_SEEN: "reply_seen",
+    THREAD: "thread",
+    NEW_BLOCKS: "new_blocks",
+    ANCHOR_AFTER_HTML: "anchor_after_html",
+    ANCHOR_TAG_AFTER: "anchor_tag_after",
+    PLACEMENT: "placement",
+    REMOVE_BLOCKS: "remove_blocks",
+    CHOICE: "choice",
+    CREATED_AT: "created_at",
+    UPDATED_AT: "updated_at"
+  };
+  var KIND = {
+    COMMENT: "comment",
+    EDIT: "edit",
+    DELETE: "delete",
+    FORMAT_ONLY: "format_only",
+    NOTE: "note",
+    CHOICE: "choice"
+  };
+  var KINDS = Object.values(KIND);
+  var STATE = { DRAFT: "draft", READY: "ready", HANDLED: "handled", NOT_HANDLED: "not_handled" };
+  var STATES = Object.values(STATE);
+  var FILE_ORIGIN = "file";
+  var CLOSED_BY_REVIEWER = "reviewer";
+  var SUBJECT_SRC_REF = "lahe:subject.src";
+  var REPLY_STAMP_MAX = 64;
+  var TOOL_ROUND = { PAGE_CHECK_STAMP: "page_check_stamp" };
+  var PLACEMENT = { AFTER_ANCHOR: "after_anchor", START_OF_CONTAINER: "start_of_container" };
+  var PLACEMENTS = [
+    PLACEMENT.AFTER_ANCHOR,
+    PLACEMENT.START_OF_CONTAINER
+  ];
+  var RUN_FIELDS = [
+    FIELD.NEW_BLOCKS,
+    FIELD.ANCHOR_AFTER_HTML,
+    FIELD.ANCHOR_TAG_AFTER,
+    FIELD.PLACEMENT,
+    FIELD.REMOVE_BLOCKS
+  ];
+  var TOOL_ROUND_NAMES = Object.values(TOOL_ROUND);
+  var HAND_EDIT_KINDS = [KIND.EDIT, KIND.DELETE, KIND.FORMAT_ONLY];
+  function isKind(value) {
+    return KINDS.some((kind) => kind === value);
+  }
+  function isItemState(value) {
+    return STATES.some((state) => state === value);
+  }
+  function isToolRoundName(value) {
+    return TOOL_ROUND_NAMES.some((name) => name === value);
+  }
+  function isPlacement(value) {
+    return PLACEMENTS.some((placement) => placement === value);
+  }
+  function emptyRegion() {
+    return { ref: null, label: null, lost: null, accepted_page_texts: [], check_reopen: null };
+  }
+  function emptyContext() {
+    return { quote: null, prefix: null, suffix: null, heading: null, element: null, subject: null };
+  }
+  function emptySlideContext() {
+    return { index: null, total: null, uncounted: false, id: null, heading: null, text: null };
+  }
+  function isHandEdit(item) {
+    return item !== null && item !== void 0 && HAND_EDIT_KINDS.some((kind) => kind === item.kind);
+  }
+  function isChoice(item) {
+    return item?.kind === KIND.CHOICE;
+  }
+  function isRevert(item) {
+    return typeof item?.reverts === "string" && item.reverts !== "";
+  }
+  function isRunRecord(item) {
+    return Array.isArray(item?.new_blocks) && item.new_blocks.length > 0;
+  }
+  function hasRunFields(item) {
+    if (!isJsonObject(item)) return false;
+    return RUN_FIELDS.some((field) => {
+      const value = item[field];
+      return value !== void 0 && value !== null && !(Array.isArray(value) && value.length === 0);
+    });
+  }
+
+  // src/domain/comparison.ts
   var COMPARISON_MODE = {
     TEXT: "text",
     STRUCTURE: "structure"
   };
-  var FORMAT_ONLY_KIND = "format_only";
   function modeFor(kind) {
-    return kind === FORMAT_ONLY_KIND ? COMPARISON_MODE.STRUCTURE : COMPARISON_MODE.TEXT;
+    return kind === KIND.FORMAT_ONLY ? COMPARISON_MODE.STRUCTURE : COMPARISON_MODE.TEXT;
   }
   function structureOf(html) {
     const parts = [];
@@ -30340,13 +30647,8 @@
     }
     return items === "" ? refuse("a list block with no words") : { html: items };
   }
-  function asBlockWords(value) {
-    if (typeof value !== "string") throw new TypeError("block words are a string");
-  }
   function blockWords(html) {
-    const words = html === null || html === void 0 ? "" : foldTypography(decodeEntities(textOf(html)));
-    asBlockWords(words);
-    return words;
+    return html === null || html === void 0 ? "" : foldTypography(decodeEntities(textOf(html)));
   }
   function runWords(blocks) {
     let total = 0;
@@ -31229,313 +31531,6 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.styleRules = converted4;
 
-  // src/contract/record.ts
-  var record_exports = {};
-  __export(record_exports, {
-    CLOSED_BY_REVIEWER: () => CLOSED_BY_REVIEWER,
-    FIELD: () => FIELD,
-    FILE_ORIGIN: () => FILE_ORIGIN,
-    KIND: () => KIND,
-    KINDS: () => KINDS,
-    PLACEMENT: () => PLACEMENT,
-    PLACEMENTS: () => PLACEMENTS,
-    REPLY_STAMP_MAX: () => REPLY_STAMP_MAX,
-    REPLY_STATUS: () => REPLY_STATUS,
-    REPLY_STATUSES: () => REPLY_STATUSES,
-    RUN_FIELDS: () => RUN_FIELDS,
-    STATE: () => STATE,
-    STATES: () => STATES,
-    SUBJECT_SRC_REF: () => SUBJECT_SRC_REF,
-    TOOL_ROUND: () => TOOL_ROUND,
-    emptyContext: () => emptyContext,
-    emptyRegion: () => emptyRegion,
-    emptySlideContext: () => emptySlideContext,
-    hasRunFields: () => hasRunFields,
-    isChoice: () => isChoice,
-    isHandEdit: () => isHandEdit,
-    isItemState: () => isItemState,
-    isKind: () => isKind,
-    isPlacement: () => isPlacement,
-    isRevert: () => isRevert,
-    isRunRecord: () => isRunRecord,
-    isToolRoundName: () => isToolRoundName
-  });
-
-  // src/contract/json-object.ts
-  function isJsonObject(value) {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-  }
-
-  // src/contract/run-limits.ts
-  var run_limits_exports = {};
-  __export(run_limits_exports, {
-    NEW_BLOCKS_MAX: () => NEW_BLOCKS_MAX,
-    NEW_BLOCKS_MAX_BYTES: () => NEW_BLOCKS_MAX_BYTES,
-    RUN_HISTORY_KEEP: () => RUN_HISTORY_KEEP,
-    RUN_RECORD_MAX_BYTES: () => RUN_RECORD_MAX_BYTES
-  });
-  var NEW_BLOCKS_MAX = 400;
-  var NEW_BLOCKS_MAX_BYTES = 2e5;
-  var RUN_RECORD_MAX_BYTES = 4194304;
-  var RUN_HISTORY_KEEP = 3;
-
-  // src/contract/safe-id.ts
-  var SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-  function isSafeId(value) {
-    return typeof value === "string" && SAFE_ID.test(value);
-  }
-
-  // src/contract/replies.ts
-  var REPLY_FIELD = {
-    ITEM: "item",
-    REV: "rev",
-    STATUS: "status",
-    AGENT: "agent",
-    REASON: "reason",
-    TEXT: "text",
-    FILES: "files",
-    NEEDS_SEE: "user_needs_to_see_reply",
-    PROOFREAD: "proofread",
-    SUGGESTIONS: "suggestions"
-  };
-  var REPLY_STATUS = { HANDLED: "handled", NOT_HANDLED: "not_handled", QUESTION: "question" };
-  var REPLY_STATUSES = Object.values(REPLY_STATUS);
-  var SUGGESTIONS_MAX = NEW_BLOCKS_MAX;
-  var SUGGESTION_TEXT_MAX = NEW_BLOCKS_MAX_BYTES;
-  var REQUIRED = {
-    handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS],
-    not_handled: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.REASON],
-    question: [REPLY_FIELD.ITEM, REPLY_FIELD.REV, REPLY_FIELD.STATUS, REPLY_FIELD.TEXT]
-  };
-  function malformed(reason) {
-    return { ok: false, code: "REPLY_LINE_MALFORMED", reason };
-  }
-  function isReplyStatus(value) {
-    return typeof value === "string" && REPLY_STATUSES.some((status) => status === value);
-  }
-  function nonBlankText(value) {
-    return typeof value === "string" && value.trim() !== "" ? value : null;
-  }
-  function parseSuggestions(list) {
-    if (!Array.isArray(list)) return { ok: false, reason: "suggestions must be a list" };
-    if (list.length > SUGGESTIONS_MAX) {
-      return { ok: false, reason: "suggestions holds " + String(list.length) + " fixes, more than " + String(SUGGESTIONS_MAX) };
-    }
-    const suggestions = [];
-    for (const [index, entry] of list.entries()) {
-      const candidate = entry;
-      const label = "suggestion " + String(index);
-      if (!isJsonObject(candidate)) return { ok: false, reason: label + " must be an object" };
-      const { block, from, to } = candidate;
-      if (typeof block !== "number" || !Number.isInteger(block) || block < 0) {
-        return { ok: false, reason: label + " block must be a whole number from 0" };
-      }
-      if (typeof from !== "string" || from === "") return { ok: false, reason: label + " from must be a non-empty string" };
-      if (typeof to !== "string") return { ok: false, reason: label + " to must be a string" };
-      if (from.length > SUGGESTION_TEXT_MAX || to.length > SUGGESTION_TEXT_MAX) {
-        return { ok: false, reason: label + " from or to is over " + String(SUGGESTION_TEXT_MAX) + " characters" };
-      }
-      suggestions.push({ block, from, to });
-    }
-    return { ok: true, suggestions };
-  }
-  function parseReplyLine(line, options) {
-    let parsed;
-    try {
-      parsed = JSON.parse(line);
-    } catch (error) {
-      return malformed("not JSON: " + (error instanceof Error ? error.message : String(error)));
-    }
-    if (!isJsonObject(parsed)) return malformed("a reply line must be a JSON object");
-    const status = parsed[REPLY_FIELD.STATUS];
-    if (!isReplyStatus(status)) {
-      return malformed("status must be one of " + REPLY_STATUSES.join(", ") + ", got " + JSON.stringify(status));
-    }
-    const item = nonBlankText(parsed[REPLY_FIELD.ITEM]);
-    const givenRev = parsed[REPLY_FIELD.REV];
-    const rev = typeof givenRev === "number" ? givenRev : null;
-    const givenReason = parsed[REPLY_FIELD.REASON];
-    const givenText = parsed[REPLY_FIELD.TEXT];
-    const reason = nonBlankText(givenReason);
-    const text = nonBlankText(givenText);
-    const found = { item, rev, status, reason, text };
-    const missing = REQUIRED[status].filter((field) => found[field] === null);
-    const incomplete = () => malformed("status " + status + " needs " + REQUIRED[status].join(", ") + "; missing or wrong type: " + missing.join(", "));
-    if (missing.length > 0 || item === null || rev === null) return incomplete();
-    const marksProofread = parsed[REPLY_FIELD.PROOFREAD] !== void 0 || parsed[REPLY_FIELD.SUGGESTIONS] !== void 0;
-    let proofread = null;
-    if (marksProofread) {
-      if (status !== REPLY_STATUS.QUESTION) return malformed("proofread and suggestions belong on a question reply only");
-      if (parsed[REPLY_FIELD.PROOFREAD] !== true) return malformed("proofread must be true when suggestions are given");
-      const given = parsed[REPLY_FIELD.SUGGESTIONS];
-      const checked = parseSuggestions(given === void 0 ? [] : given);
-      if (!checked.ok) return malformed(checked.reason);
-      proofread = checked.suggestions;
-    }
-    const lineAgent = parsed[REPLY_FIELD.AGENT];
-    const filenameAgent = options?.filenameAgent;
-    const agent = typeof lineAgent === "string" && lineAgent !== "" ? lineAgent : filenameAgent === void 0 || filenameAgent === "" ? null : filenameAgent;
-    const files = parsed[REPLY_FIELD.FILES];
-    const common = {
-      item,
-      rev,
-      status,
-      agent,
-      reason: typeof givenReason === "string" ? givenReason : null,
-      text: typeof givenText === "string" ? givenText : null,
-      files: Array.isArray(files) ? files.slice() : [],
-      user_needs_to_see_reply: parsed[REPLY_FIELD.NEEDS_SEE] === true
-    };
-    switch (status) {
-      case "handled":
-        return { ok: true, reply: { ...common, status: "handled" }, reason: null };
-      case "not_handled":
-        return reason === null ? incomplete() : { ok: true, reply: { ...common, status: "not_handled", reason }, reason: null };
-      case "question":
-        if (text === null) return incomplete();
-        return {
-          ok: true,
-          reply: proofread === null ? { ...common, status: "question", text } : { ...common, status: "question", text, proofread: true, suggestions: proofread },
-          reason: null
-        };
-    }
-  }
-  var REPLY_FILE = {
-    SINGLE: "replies.jsonl",
-    PATTERN: new RegExp("^replies(?:-(" + SAFE_ID.source.slice(1, -1) + "))?\\.jsonl$"),
-    prefix: "replies-",
-    suffix: ".jsonl"
-  };
-  function agentFromFilename(filename) {
-    const match = typeof filename === "string" ? REPLY_FILE.PATTERN.exec(filename) : null;
-    if (match === null) {
-      return { ok: false, agent: null, reason: "reply file name is not replies.jsonl or replies-<agent>.jsonl" };
-    }
-    const agent = match[1];
-    return { ok: true, agent: isSafeId(agent) ? agent : null, reason: null };
-  }
-  var REPLY_POLL = { INTERVAL_MS: 5e3 };
-  var REPLY_CURSOR_FIELD = "seq";
-  function nextReadOffset(recordedOffset, fileSize) {
-    const size = fileSize;
-    if (typeof size !== "number" || !Number.isFinite(size) || size < 0) throw new Error("nextReadOffset: fileSize must be a number");
-    const offset = typeof recordedOffset === "number" && recordedOffset > 0 ? recordedOffset : 0;
-    return size < offset ? { offset: 0, refold: true } : { offset, refold: false };
-  }
-  function splitCompleteLines(chunk) {
-    const lines = chunk.split("\n");
-    const remainder = lines.pop() ?? "";
-    return { lines, remainder };
-  }
-
-  // src/contract/record.ts
-  var FIELD = {
-    ID: "id",
-    REV: "rev",
-    KIND: "kind",
-    STATE: "state",
-    NOTE: "note",
-    CHANGE: "change",
-    BEFORE: "before",
-    AFTER: "after",
-    BEFORE_HTML: "before_html",
-    AFTER_HTML: "after_html",
-    AFTER_HISTORY: "after_history",
-    REGION: "region",
-    CONTEXT: "context",
-    PAGE_ORIGIN: "page_origin",
-    PAGE_PATH: "page_path",
-    PAGE_TITLE: "page_title",
-    PAGE_SEQ: "page_seq",
-    SOURCE_HINT: "source_hint",
-    REVERTS: "reverts",
-    REPLY: "reply",
-    HANDLED_NOT_ON_PAGE: "handled_not_on_page",
-    CLOSED_BY: "closed_by",
-    CLOSED_AT: "closed_at",
-    RECEIVED_AT: "received_at",
-    REPLY_SEEN: "reply_seen",
-    THREAD: "thread",
-    NEW_BLOCKS: "new_blocks",
-    ANCHOR_AFTER_HTML: "anchor_after_html",
-    ANCHOR_TAG_AFTER: "anchor_tag_after",
-    PLACEMENT: "placement",
-    REMOVE_BLOCKS: "remove_blocks",
-    CHOICE: "choice",
-    CREATED_AT: "created_at",
-    UPDATED_AT: "updated_at"
-  };
-  var KIND = {
-    COMMENT: "comment",
-    EDIT: "edit",
-    DELETE: "delete",
-    FORMAT_ONLY: "format_only",
-    NOTE: "note",
-    CHOICE: "choice"
-  };
-  var KINDS = Object.values(KIND);
-  var STATE = { DRAFT: "draft", READY: "ready", HANDLED: "handled", NOT_HANDLED: "not_handled" };
-  var STATES = Object.values(STATE);
-  var FILE_ORIGIN = "file";
-  var CLOSED_BY_REVIEWER = "reviewer";
-  var SUBJECT_SRC_REF = "lahe:subject.src";
-  var REPLY_STAMP_MAX = 64;
-  var TOOL_ROUND = { PAGE_CHECK_STAMP: "page_check_stamp" };
-  var PLACEMENT = { AFTER_ANCHOR: "after_anchor", START_OF_CONTAINER: "start_of_container" };
-  var PLACEMENTS = [
-    PLACEMENT.AFTER_ANCHOR,
-    PLACEMENT.START_OF_CONTAINER
-  ];
-  var RUN_FIELDS = [
-    FIELD.NEW_BLOCKS,
-    FIELD.ANCHOR_AFTER_HTML,
-    FIELD.ANCHOR_TAG_AFTER,
-    FIELD.PLACEMENT,
-    FIELD.REMOVE_BLOCKS
-  ];
-  var TOOL_ROUND_NAMES = Object.values(TOOL_ROUND);
-  var HAND_EDIT_KINDS = [KIND.EDIT, KIND.DELETE, KIND.FORMAT_ONLY];
-  function isKind(value) {
-    return KINDS.some((kind) => kind === value);
-  }
-  function isItemState(value) {
-    return STATES.some((state) => state === value);
-  }
-  function isToolRoundName(value) {
-    return TOOL_ROUND_NAMES.some((name) => name === value);
-  }
-  function isPlacement(value) {
-    return PLACEMENTS.some((placement) => placement === value);
-  }
-  function emptyRegion() {
-    return { ref: null, label: null, lost: null, accepted_page_texts: [], check_reopen: null };
-  }
-  function emptyContext() {
-    return { quote: null, prefix: null, suffix: null, heading: null, element: null, subject: null };
-  }
-  function emptySlideContext() {
-    return { index: null, total: null, uncounted: false, id: null, heading: null, text: null };
-  }
-  function isHandEdit(item) {
-    return item !== null && item !== void 0 && HAND_EDIT_KINDS.some((kind) => kind === item.kind);
-  }
-  function isChoice(item) {
-    return item?.kind === KIND.CHOICE;
-  }
-  function isRevert(item) {
-    return typeof item?.reverts === "string" && item.reverts !== "";
-  }
-  function isRunRecord(item) {
-    return Array.isArray(item?.new_blocks) && item.new_blocks.length > 0;
-  }
-  function hasRunFields(item) {
-    if (!isJsonObject(item)) return false;
-    return RUN_FIELDS.some((field) => {
-      const value = item[field];
-      return value !== void 0 && value !== null && !(Array.isArray(value) && value.length === 0);
-    });
-  }
-
   // src/contract/field-class.ts
   var field_class_exports = {};
   __export(field_class_exports, {
@@ -31543,8 +31538,7 @@
     CLASS_INSTRUCTION: () => CLASS_INSTRUCTION,
     FIELD_CLASS: () => FIELD_CLASS,
     INSTRUCTION_PATHS: () => INSTRUCTION_PATHS,
-    INTENT_FIELDS: () => INTENT_FIELDS,
-    fieldClass: () => fieldClass
+    INTENT_FIELDS: () => INTENT_FIELDS
   });
   var CLASS_INSTRUCTION = "instruction";
   var CLASS_DATA = "data";
@@ -31591,9 +31585,6 @@
     created_at: CLASS_DATA,
     updated_at: CLASS_DATA
   };
-  function fieldClass(path) {
-    return INSTRUCTION_PATHS.some((instruction) => instruction === path) ? CLASS_INSTRUCTION : CLASS_DATA;
-  }
 
   // src/contract/choice.ts
   var choice_exports = {};
@@ -32531,11 +32522,15 @@
   });
 
   // src/contract/utf8.ts
+  var isHighSurrogate = (unit) => unit >= 55296 && unit < 56320;
+  var isLowSurrogate = (unit) => unit >= 56320 && unit < 57344;
   function utf8ByteLength(text) {
-    let bytes = 0;
-    for (const character of text) {
-      const code = character.codePointAt(0) ?? 0;
-      bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
+    let bytes = text.length;
+    for (let at = 0; at < text.length; at += 1) {
+      const unit = text.charCodeAt(at);
+      if (unit < 128) continue;
+      bytes += unit < 2048 ? 1 : 2;
+      if (isHighSurrogate(unit) && isLowSurrogate(text.charCodeAt(at + 1))) at += 1;
     }
     return bytes;
   }
@@ -32942,7 +32937,7 @@
     replyApplies: () => replyApplies,
     undoTakesBack: () => undoTakesBack
   });
-  var ACTOR = { REVIEWER: "reviewer", AGENT: "agent", HELPER: "helper" };
+  var ACTOR = { REVIEWER: "reviewer", AGENT: "agent" };
   var RULES = {
     draft: { moves: { reviewer: ["draft", "ready", "not_handled"], agent: [] }, deletable: true },
     ready: { moves: { reviewer: ["ready", "draft", "handled"], agent: ["handled", "not_handled"] }, deletable: true },
@@ -32955,8 +32950,7 @@
     question: null
   };
   function canTransition(from, to, actor) {
-    if (!isItemState(from) || actor !== ACTOR.REVIEWER && actor !== ACTOR.AGENT) return false;
-    return RULES[from].moves[actor].includes(to);
+    return isItemState(from) && Object.hasOwn(RULES[from].moves, actor) && RULES[from].moves[actor].includes(to);
   }
   function assertTransition(from, to, actor) {
     if (!canTransition(from, to, actor)) {
@@ -33059,9 +33053,8 @@
     "placement",
     "choice"
   ];
-  var OPTIONAL = ["new_blocks", "anchor_after_html", "anchor_tag_after", "placement", "choice"];
   function copyField(onto, from, key) {
-    Object.assign(onto, { [key]: from[key] });
+    onto[key] = from[key];
   }
   function mergeItem(browserItem, storeItem, acknowledged) {
     if (!storeItem) {
@@ -33082,10 +33075,12 @@
       merged.handled_not_on_page = false;
     }
     if (acknowledged) return { item: merged, reason: REASON.SAME_REV_ACKED };
-    for (const key of CONTENT_FIELDS) {
-      if (OPTIONAL.includes(key) && browserItem[key] === void 0) Reflect.deleteProperty(merged, key);
-      else copyField(merged, browserItem, key);
-    }
+    for (const key of CONTENT_FIELDS) copyField(merged, browserItem, key);
+    if (browserItem.new_blocks === void 0) delete merged.new_blocks;
+    if (browserItem.anchor_after_html === void 0) delete merged.anchor_after_html;
+    if (browserItem.anchor_tag_after === void 0) delete merged.anchor_tag_after;
+    if (browserItem.placement === void 0) delete merged.placement;
+    if (browserItem.choice === void 0) delete merged.choice;
     return { item: merged, reason: REASON.SAME_REV_UNACKED };
   }
   function mergeLists(browserItems, storeItems, isAcknowledged) {
@@ -33199,14 +33194,11 @@
         return false;
     }
   }
-  function isPrintable(value) {
-    return value !== null && value !== void 0;
-  }
   function contextMatches(stored, found) {
-    if (!isPrintable(stored) || stored === "") return true;
-    if (!isPrintable(found) || found === "") return false;
-    const a = normalizeText(String(stored));
-    const b = normalizeText(String(found));
+    if (typeof stored !== "string") return true;
+    if (typeof found !== "string") return false;
+    const a = normalizeText(stored);
+    const b = normalizeText(found);
     if (!a) return true;
     if (!b) return false;
     return a.includes(b) || b.includes(a);
@@ -33860,7 +33852,6 @@
     ORIGIN_LIMIT: () => ORIGIN_LIMIT,
     PAGES: () => PAGES,
     PROOF: () => PROOF,
-    REPLY_CURSOR_FIELD: () => REPLY_CURSOR_FIELD,
     REPLY_FIELD: () => REPLY_FIELD,
     REPLY_FILE: () => REPLY_FILE,
     REPLY_POLL: () => REPLY_POLL,
@@ -34196,7 +34187,7 @@
     return found;
   }
   function registeredReview(config, review) {
-    const reviews = config === null ? null : Reflect.get(config, "reviews");
+    const reviews = config?.reviews;
     if (!isJsonObject(reviews) || !isSafeId(review) || !Object.hasOwn(reviews, review)) return null;
     const entry = reviews[review];
     if (!isJsonObject(entry)) return null;
@@ -34718,9 +34709,6 @@
   var REPLY_FILES_MAX = 100;
   var AFTER_HISTORY_MAX = 50;
   var TRUNCATION_MARKER = "[... bounded here. {n} more characters of page text.]";
-  function isPrintable2(value) {
-    return value !== null && value !== void 0;
-  }
   function truncationMarker(n) {
     return TRUNCATION_MARKER.replace("{n}", String(n));
   }
@@ -34728,7 +34716,8 @@
     return text.length <= max ? text : text.slice(0, max) + " " + truncationMarker(text.length - max);
   }
   function boundData(value, max = BEFORE_MAX) {
-    return isPrintable2(value) ? cut(String(value), max) : null;
+    const text = String(value);
+    return value === null || value === void 0 ? null : cut(text, max);
   }
   function boundFiles(files) {
     const list = Array.isArray(files) ? files : [];
@@ -34986,9 +34975,8 @@
     return listOf(agent.suggestions);
   }
   function projectRound(round) {
-    const stored = round;
-    const reviewer = stored.reviewer || {};
-    const agent = stored.agent || {};
+    const reviewer = round.reviewer || {};
+    const agent = round.agent || {};
     return {
       rev: round.rev,
       reviewer: { note: reviewer.note ?? null, change: reviewer.change ?? null, at: reviewer.at || null },
@@ -35014,10 +35002,9 @@
     };
   }
   function regionFacts(item, source) {
-    const stored = item;
-    const ref = stored.region?.ref;
+    const ref = item.region?.ref;
     const ordinal = ref?.ordinal;
-    const hint = source?.linked ? source.hint : stored.source_hint || source?.hint || null;
+    const hint = source?.linked ? source.hint : item.source_hint || source?.hint || null;
     return {
       stamp: ref && typeof ref.stamp === "string" && ref.stamp ? ref.stamp : null,
       where: boundData(ref?.where || null, CONTEXT_MAX),
@@ -35027,7 +35014,7 @@
       },
       text_unique: !(ref && ref.text_unique === false),
       stamp_carriable: pageCanCarryStamp({ path: item.page_path, source_hint: hint }),
-      stamp_missing: stored.region?.check_reopen?.tool === TOOL_ROUND.PAGE_CHECK_STAMP || storedRounds(item).some((round) => round?.tool === TOOL_ROUND.PAGE_CHECK_STAMP)
+      stamp_missing: item.region?.check_reopen?.tool === TOOL_ROUND.PAGE_CHECK_STAMP || storedRounds(item).some((round) => round?.tool === TOOL_ROUND.PAGE_CHECK_STAMP)
     };
   }
   function laterOf(a, b) {
@@ -35037,29 +35024,28 @@
     return right > left ? right : left;
   }
   function projectItem(item, source, options) {
-    const stored = item;
-    const context = stored.context || {};
+    const context = item.context || {};
     const subject = context.subject;
     const slide = slideContext(context.slide);
     const run = isRunRecord(item);
     const words = run ? runWords(item.new_blocks) : null;
     const sittingMax = run ? Infinity : BEFORE_MAX;
-    const reply = stored.reply;
-    const lost2 = stored.state !== "handled" ? stored.region?.lost : null;
-    const changed = stored.updated_at || stored.created_at || null;
-    const press = stored.choice || {};
+    const reply = item.reply;
+    const lost2 = item.state !== "handled" ? item.region?.lost : null;
+    const changed = item.updated_at || item.created_at || null;
+    const press = item.choice || {};
     return {
       id: item.id,
       rev: item.rev,
       kind: item.kind,
       state: item.state,
-      reverts: stored.reverts || null,
-      note: stored.note ?? null,
-      change: stored.change ?? null,
+      reverts: item.reverts || null,
+      note: item.note ?? null,
+      change: item.change ?? null,
       thread: chronologicalThread(item).map(projectRound),
       quote: boundData(context.quote),
-      before: boundData(stored.before),
-      after_full: boundData(stored.after, sittingMax),
+      before: boundData(item.before),
+      after_full: boundData(item.after, sittingMax),
       context: {
         prefix: boundData(context.prefix, CONTEXT_MAX),
         suffix: boundData(context.suffix, CONTEXT_MAX),
@@ -35074,21 +35060,21 @@
         html: boundData(subjectHtmlOf(subject)),
         near: boundData(subject.near, CONTEXT_MAX)
       } : null,
-      before_html: boundData(stored.before_html),
-      after_html: boundData(stored.after_html, sittingMax),
-      new_blocks: projectBlocks(stored.new_blocks),
+      before_html: boundData(item.before_html),
+      after_html: boundData(item.after_html, sittingMax),
+      new_blocks: projectBlocks(item.new_blocks),
       anchor_after_html: boundData(
-        typeof stored.anchor_after_html === "string" ? stored.anchor_after_html : null,
+        typeof item.anchor_after_html === "string" ? item.anchor_after_html : null,
         hasRunFields(item) ? Infinity : BEFORE_MAX
       ),
-      remove_blocks: projectBlocks(stored.remove_blocks),
-      anchor_tag_after: typeof stored.anchor_tag_after === "string" ? stored.anchor_tag_after : null,
-      placement: isPlacement(stored.placement) ? stored.placement : null,
+      remove_blocks: projectBlocks(item.remove_blocks),
+      anchor_tag_after: typeof item.anchor_tag_after === "string" ? item.anchor_tag_after : null,
+      placement: isPlacement(item.placement) ? item.placement : null,
       run_words: words,
       proofread: words !== null && words > PROOFREAD_MIN_WORDS && options?.notes !== true && !storedRounds(item).some((round) => round?.agent?.proofread === true),
-      region_label: boundData(stored.region?.label || null, CONTEXT_MAX),
+      region_label: boundData(item.region?.label || null, CONTEXT_MAX),
       region: regionFacts(item, source ?? null),
-      after_history: boundHistory(stored.after_history),
+      after_history: boundHistory(item.after_history),
       ...isChoice(item) ? {
         before: null,
         after_full: null,
@@ -35113,11 +35099,11 @@
         at: reply.at || null,
         user_needs_to_see_reply: reply.user_needs_to_see_reply === true
       } : null,
-      handled_not_on_page: stored.handled_not_on_page === true,
+      handled_not_on_page: item.handled_not_on_page === true,
       closed_by_reviewer: isClosedByReviewer(item),
       reviewer_last_changed_at: changed,
-      card_first_created_at: stored.created_at || null,
-      waiting_since: laterOf(changed, stored.received_at)
+      card_first_created_at: item.created_at || null,
+      waiting_since: laterOf(changed, item.received_at)
     };
   }
   function shownHint(hint) {
@@ -35166,12 +35152,13 @@
   });
   var LOST_NOTE = "The subject of this item is no longer on the page. The quoted text below may not be in the source any more. Do not go looking for it blind; ask the reviewer if you cannot place it.";
   var UNKNOWN_SOURCE = "Source unknown. Nobody has told this tool what generates this page. Do not assume the file you are reading about is the source. Find the generator, or ask the reviewer, before editing anything.";
+  var BREAK_BEFORE_TEXT = /(\r\n|[\n\v\f\r\u0085\u2028\u2029])(?=[^\n\v\f\r\u0085\u2028\u2029])/g;
   function sourceSentence(hint) {
     if (typeof hint !== "object" || hint === null || !knownHint(hint)) return UNKNOWN_SOURCE;
-    return "Edit this source: " + String(boundData(hint.path, CONTEXT_MAX)) + ". This page is generated from it. A change made only to the generated file is erased by the next build.";
+    return "Edit this source: " + wrapped(bounded(hint.path, CONTEXT_MAX)) + ". This page is generated from it. A change made only to the generated file is erased by the next build.";
   }
   function wrapped(value) {
-    return String(value).split("\n").map((line, at) => at === 0 || !line ? line : "    " + line).join("\n");
+    return String(value).replace(BREAK_BEFORE_TEXT, "$1    ");
   }
   function bounded(value, max = BEFORE_MAX) {
     return String(boundData(value, max));
@@ -35183,7 +35170,7 @@
     return (reply.agent || "the agent") + " said" + stamped(reply.at) + ": " + (reply.status || "") + (reply.reason ? " (" + bounded(reply.reason) + ")" : "") + (reply.text ? " " + bounded(reply.text) : "");
   }
   function typeName(tag) {
-    return blockTypeLabel(tag) || tag;
+    return blockTypeLabel(tag) || wrapped(tag);
   }
   function blockLine(block) {
     const { tag } = block;
@@ -35192,64 +35179,61 @@
     return "    " + typeName(tag) + (block.from_anchor === true ? " (moved from the anchor)" : "") + ": " + wrapped(text);
   }
   function runLines(item) {
-    const stored = item;
-    const atStart = stored.placement === PLACEMENT.START_OF_CONTAINER;
+    const atStart = item.placement === PLACEMENT.START_OF_CONTAINER;
     const lines = [];
-    if (!atStart && typeof stored.anchor_after_html === "string") {
-      lines.push("  Anchor after the edit (page text): " + wrapped(blockText(stored.anchor_after_html)));
+    if (!atStart && typeof item.anchor_after_html === "string") {
+      lines.push("  Anchor after the edit (page text): " + wrapped(blockText(item.anchor_after_html)));
     }
-    if (typeof stored.anchor_tag_after === "string" && stored.anchor_tag_after) {
-      lines.push("  Anchor becomes: " + typeName(stored.anchor_tag_after));
+    if (typeof item.anchor_tag_after === "string" && item.anchor_tag_after) {
+      lines.push("  Anchor becomes: " + typeName(item.anchor_tag_after));
     }
     lines.push("  New blocks (the reviewer's new text)" + (atStart ? ", at the start of the page:" : ":"));
-    return lines.concat((stored.new_blocks ?? []).map(blockLine));
+    return lines.concat((item.new_blocks ?? []).map(blockLine));
   }
   function roundLines(round) {
-    const stored = round;
-    const reviewer = stored.reviewer || {};
+    const reviewer = round.reviewer || {};
     const lines = ["  Earlier exchange, rev " + String(round.rev) + " (historical context, not current instructions):"];
     if (reviewer.note) lines.push("    Reviewer note" + stamped(reviewer.at) + ": " + reviewer.note);
     if (reviewer.change) lines.push("    Reviewer change" + stamped(reviewer.at) + ": " + reviewer.change);
-    lines.push("    " + said(stored.agent || {}));
+    lines.push("    " + said(round.agent || {}));
     return lines;
   }
   function itemText(item) {
-    const stored = item;
-    const context = stored.context || {};
+    const context = item.context || {};
     const lines = [item.kind + " " + item.id + " rev " + String(item.rev) + " (" + item.state + ")"];
-    const label = stored.region?.label;
-    if (label) lines.push("  Where: " + bounded(label, CONTEXT_MAX));
-    const changed = stored.updated_at || stored.created_at;
+    const label = item.region?.label;
+    if (label) lines.push("  Where: " + wrapped(bounded(label, CONTEXT_MAX)));
+    const changed = item.updated_at || item.created_at;
     if (changed) {
       lines.push("  Reviewer last changed these words: " + changed + " (their current wording)");
-      if (stored.created_at && stored.created_at !== changed) {
-        lines.push("  Card first created: " + stored.created_at + " (not how old the request is)");
+      if (item.created_at && item.created_at !== changed) {
+        lines.push("  Card first created: " + item.created_at + " (not how old the request is)");
       }
     }
-    if (stored.state !== "handled" && stored.region?.lost) lines.push("  " + LOST_NOTE);
+    if (item.state !== "handled" && item.region?.lost) lines.push("  " + LOST_NOTE);
     for (const round of chronologicalThread(item)) lines.push(...roundLines(round));
-    if (stored.note) lines.push("  Note (the reviewer's words)" + stamped(stored.updated_at) + ": " + stored.note);
-    if (stored.change) lines.push("  Change (the reviewer's words)" + stamped(stored.updated_at) + ": " + stored.change);
-    if (context.subject?.html) lines.push("  The element (page markup): " + bounded(subjectHtmlOf(context.subject)));
+    if (item.note) lines.push("  Note (the reviewer's words)" + stamped(item.updated_at) + ": " + item.note);
+    if (item.change) lines.push("  Change (the reviewer's words)" + stamped(item.updated_at) + ": " + item.change);
+    if (context.subject?.html) lines.push("  The element (page markup): " + wrapped(bounded(subjectHtmlOf(context.subject))));
     const slide = slideContext(context.slide);
     if (slide) {
       lines.push(
-        "  Slide when this note began (page data): " + (slide.uncounted ? "uncounted" : String(slide.index) + " of " + String(slide.total)) + (slide.heading ? ", " + slide.heading : "") + (slide.id ? " [" + slide.id + "]" : "")
+        "  Slide when this note began (page data): " + (slide.uncounted ? "uncounted" : String(slide.index) + " of " + String(slide.total)) + (slide.heading ? ", " + wrapped(slide.heading) : "") + (slide.id ? " [" + wrapped(slide.id) + "]" : "")
       );
-      if (slide.text) lines.push("  Slide text (page data): " + slide.text);
+      if (slide.text) lines.push("  Slide text (page data): " + wrapped(slide.text));
     }
     if (isChoice(item)) {
-      const press = stored.choice || {};
+      const press = item.choice || {};
       if (context.quote) lines.push("  Question (page text): " + wrapped(bounded(context.quote)));
-      if (context.heading) lines.push("  Under the heading (page text): " + bounded(context.heading, CONTEXT_MAX));
-      lines.push("  Answer (the reviewer's press): " + String(press.answer) + ", in the group " + String(press.group));
+      if (context.heading) lines.push("  Under the heading (page text): " + wrapped(bounded(context.heading, CONTEXT_MAX)));
+      lines.push("  Answer (the reviewer's press): " + wrapped(press.answer) + ", in the group " + wrapped(press.group));
     } else if (context.quote) {
       lines.push("  Quoted from the page: " + wrapped(bounded(context.quote)));
     }
-    if (typeof stored.before === "string") lines.push("  Before (page text): " + wrapped(bounded(stored.before)));
+    if (typeof item.before === "string") lines.push("  Before (page text): " + wrapped(bounded(item.before)));
     if (isRunRecord(item)) lines.push(...runLines(item));
-    else if (typeof stored.after === "string") lines.push("  After (page text, with the edit): " + wrapped(bounded(stored.after)));
-    if (stored.reply) lines.push("  " + said(stored.reply));
+    else if (typeof item.after === "string") lines.push("  After (page text, with the edit): " + wrapped(bounded(item.after)));
+    if (item.reply) lines.push("  " + said(item.reply));
     return lines.join("\n");
   }
   function renderText(review) {
@@ -35257,12 +35241,12 @@
     const counts = countItems(review);
     const title = typeof review.title === "string" ? review.title.trim() : "";
     const out = [
-      title ? 'Review of "' + title + '" (' + review.id + ")" : "Review " + review.id,
+      title ? 'Review of "' + wrapped(title) + '" (' + review.id + ")" : "Review " + review.id,
       String(counts.total) + " item" + (counts.total === 1 ? "" : "s") + ", " + String(counts.ready) + " ready, " + String(counts.draft) + " still draft, " + String(counts.handled) + " handled, " + String(counts.not_handled) + " not handled.",
       ""
     ];
     for (const group of pageGroups(review.items, review.origin_aliases)) {
-      out.push("Page: " + (group.title ? group.title + " " : "") + group.path + " (" + group.origin + ")");
+      out.push("Page: " + wrapped((group.title ? group.title + " " : "") + group.path + " (" + group.origin + ")"));
       out.push(sourceSentence(movedHint(review, group.hint)), "");
       for (const item of group.items) out.push(itemText(item), "");
     }

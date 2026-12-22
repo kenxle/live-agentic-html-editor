@@ -16,14 +16,6 @@ export interface BoundHistoryEntry {
   readonly at: unknown;
 }
 
-interface Printable {
-  toString(): string;
-}
-
-function isPrintable(value: unknown): value is Printable {
-  return value !== null && value !== undefined;
-}
-
 export function truncationMarker(n: number): string {
   return TRUNCATION_MARKER.replace("{n}", String(n));
 }
@@ -33,7 +25,8 @@ function cut(text: string, max: number): string {
 }
 
 export function boundData(value: unknown, max: number = BEFORE_MAX): string | null {
-  return isPrintable(value) ? cut(String(value), max) : null;
+  const text = String(value);
+  return value === null || value === undefined ? null : cut(text, max);
 }
 
 export function boundFiles(files: unknown): string[] {

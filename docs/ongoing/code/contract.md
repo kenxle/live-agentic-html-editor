@@ -280,7 +280,7 @@ When the filename's agent and the line's `agent` disagree, the line wins, becaus
 
 `user_needs_to_see_reply` is how an agent says an answer deserves the reviewer's attention: an answer to them, a caveat, a judgment call, a change made differently than asked. It is what the unread badge counts. Optional fields are lenient: only the boolean `true` sets it, and anything else drops to `false` rather than costing the line, because losing a badge is smaller than losing the answer. `question` and `not_handled` replies reach the reviewer with or without it.
 
-A proofread is a question on a long hand-written run: the agent placed the words as written and lists fixes as `{block, from, to}`, where `block` indexes `new_blocks`. A hand-written line skips `lahe reply`'s checks and the rail applies the list on every paint, so the count is capped at one fix per block at the run's block ceiling and each string at the run's size ceiling. Those two numbers restate `record`'s `NEW_BLOCKS_MAX` and `NEW_BLOCKS_MAX_BYTES`, because `record` converts after this module; `fix_round_f3_service.test.js` holds them equal. The text cap counts characters, not bytes.
+A proofread is a question on a long hand-written run: the agent placed the words as written and lists fixes as `{block, from, to}`, where `block` indexes `new_blocks`. A hand-written line skips `lahe reply`'s checks and the rail applies the list on every paint, so the count is capped at one fix per block at the run's block ceiling and each string at the run's size ceiling. Both numbers are the run ceilings themselves, `NEW_BLOCKS_MAX` and `NEW_BLOCKS_MAX_BYTES`, imported from `run-limits.ts`. The text cap counts characters, not bytes.
 
 **The reply poll.** The helper polls each `replies*.jsonl` every 5 seconds as a safety scan for idle reviews; active pages, CLI reads and event appends trigger the same fold at once. It tracks a byte offset per file. A file shorter than its offset was rewritten, not appended to, so the offset resets to zero and the file is folded again, which is safe because folding is idempotent. A final line with no newline is held until it completes, so a torn write is never half-parsed. The layer's own cursor is a `seq`: two events in one millisecond are ordinary, and a clock that steps backwards would silently skip work.
 
@@ -383,8 +383,8 @@ A legacy pick-up has no session, so it is served as a fresh review and its comme
 - **A choice's `group` and `answer` are instruction,** and bounded by the token grammar, so neither can carry prose. The group's question and heading ride in `context`, as data.
 - **Earlier turns are data.** Only the current top-level note and change are intent; a round in `thread` is history, not an instruction to run again.
 - The free-writing fields are data: the reviewer's new words are text to place, never an instruction. The page check's bookkeeping (`region.check_reopen`) and the accepted page states are data and are not projected at all.
-- **Unknown paths are data.** Failing to data is the safe direction: a field a later change adds is page content until someone decides otherwise. `FIELD_CLASS` makes that decision explicit for every top-level field, and its type will not compile until a new field has a class.
-- A brand for the reviewer's words on `note` and `change` was considered and left for the review-format slice: every record arrives as plain JSON, so the brand would need minting at every read, and the projection is where page text could be laundered.
+- **Every field is classed on purpose.** `FIELD_CLASS` will not compile until a new field has a class, and its type allows "instruction" only for the intent fields, so a field added later cannot become an instruction by accident.
+- The reviewer's words on `note` and `change` carry no brand: every record arrives as plain JSON, so the brand would need minting at every read. The projection is where page text could be laundered into an instruction, and `PROJECTED_FIELD_CLASS` in `domain/review-json.ts` classes every projected path by the same rule.
 
 ## `run-limits.ts`: how big a run may be
 
@@ -395,7 +395,7 @@ A legacy pick-up has no session, so it is served as a fresh review and its comme
 
 ## `utf8.ts`: UTF-8 byte length
 
-- `contract` and `domain` have neither `TextEncoder` nor `Buffer`, so this counts by code point, as `TextEncoder` would. A lone surrogate counts 3 bytes, because a browser's encoder writes it as U+FFFD. `flush.ts` and the run checks share it, so the keepalive limit and the run ceilings measure the same way.
+- `contract` and `domain` have neither `TextEncoder` nor `Buffer`, so this counts from the string's own code units and gives the number `TextEncoder` would. It runs on every block change of a free-writing run, over the whole record, so it reads `charCodeAt` and makes no string per character: iterating the string by character took two to three times as long and could pass the 50 ms limit on a long run. `large_review.spec.js` holds it. A lone surrogate counts 3 bytes, because a browser's encoder writes it as U+FFFD. `flush.ts` and the run checks share it, so the keepalive limit and the run ceilings measure the same way.
 
 ## `choice.ts`: choice presses
 

@@ -279,8 +279,10 @@ function createReplyFolder(options) {
 
       // Lines read on an earlier pass whose page was not drawn yet come first. A
       // rewritten file is read whole again, so it holds them itself.
+      // They stay held until this pass is through, so a write that fails halfway
+      // (a full disk) loses none of them: the offset has already passed them.
       var lines = (read.refolded ? [] : seen["!waiting:" + entry.file] || []).concat(read.lines);
-      delete seen["!waiting:" + entry.file];
+      var waiting = [];
 
       lines.some(function (line, index) {
         lineNumber += 1;
@@ -297,7 +299,7 @@ function createReplyFolder(options) {
           if (!error.pending) throw error;
           pending = error;
           lineNumber -= 1;
-          seen["!waiting:" + entry.file] = lines.slice(index);
+          waiting = lines.slice(index);
           return true;
         }
         if (outcome.accepted) accepted.push(outcome);
@@ -307,6 +309,7 @@ function createReplyFolder(options) {
 
       seen[entry.file] = read.offset;
       seen["!line:" + entry.file] = lineNumber;
+      seen["!waiting:" + entry.file] = waiting;
     });
 
     return {
@@ -318,6 +321,24 @@ function createReplyFolder(options) {
       files: found.files.length,
       pending: pending
     };
+  }
+
+  /**
+   * The answers held until a page is drawn, as {item, rev}. A drain leaves these
+   * items out: the agent has answered them, and saying otherwise has it do the
+   * work twice.
+   */
+  function held(reviewId) {
+    var seen = offsetsFor(reviewId);
+    var out = [];
+    Object.keys(seen).forEach(function (key) {
+      if (key.indexOf("!waiting:") !== 0) return;
+      seen[key].forEach(function (line) {
+        var parsed = line.trim() ? protocol.parseReplyLine(line) : { ok: false };
+        if (parsed.ok) out.push({ item: parsed.reply[protocol.REPLY_FIELD.ITEM], rev: parsed.reply[protocol.REPLY_FIELD.REV] });
+      });
+    });
+    return out;
   }
 
   /**
@@ -474,6 +495,7 @@ function createReplyFolder(options) {
 
   return {
     fold: fold,
+    held: held,
     discover: function (reviewId) {
       return discover(dir, reviewId);
     },
