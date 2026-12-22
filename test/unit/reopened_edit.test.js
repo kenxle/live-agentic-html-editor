@@ -53,6 +53,8 @@ function fakeElement(text) {
     parentElement: null,
     parentNode: null,
     childNodes: [],
+    children: [],
+    attributes: [],
     firstChild: null,
     classList: { add() {}, remove() {}, contains: () => false },
     style: {},

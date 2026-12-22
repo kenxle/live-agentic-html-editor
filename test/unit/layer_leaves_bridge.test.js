@@ -1,4 +1,4 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, conflict toast, choices, export, store or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, conflict toast, choices, export, store or style switch modules, or when one of these tests fails.
 
 "use strict";
 
@@ -13,6 +13,12 @@ const manifest = require("../../src/shared/manifest.js");
 const REPO_ROOT = path.join(__dirname, "..", "..");
 
 const EXPORTS = {
+  anchor: [
+    "NEAR_MAX", "NOT_UNIQUE", "PROBE", "SKIP_TAGS", "STAMP_REASON", "authorNameOf", "descriptorFor", "eachElement",
+    "elementReadingOf", "findByStamp", "fingerprintOf", "foundContextFor", "headingOf", "isContainerOfBlocks",
+    "isDrawing", "isSkipped", "mint", "pageReadingOf", "pathOf", "readReference", "resolve", "scopeFor", "scopeOf",
+    "signatureOf", "subjectFor", "withPageReading", "wordsOf"
+  ],
   listeners: ["GROUP", "count", "createRegistry", "on", "shared"],
   selection: [
     "BLOCK_TAGS", "blockFor", "caretContainer", "caretNode", "containsCaret", "currentRange", "hasSelection",
@@ -33,6 +39,7 @@ const EXPORTS = {
 };
 
 const FORWARDED = {
+  anchor: "anchor",
   listeners: "listeners",
   selection: "selection",
   blocks: "blocks",

@@ -57,24 +57,16 @@ test("a non-binding verdict carries the failure code the card will show", () => 
 });
 
 test("a candidate found only by structure can never place a write", () => {
-  const got = selectUnique([{ key: "a", match: MATCH.STRUCTURE, prefix: null, suffix: null, structure: true, heading: true }], {});
+  const got = selectUnique([{ key: "a", match: MATCH.STRUCTURE, prefix: null, suffix: null }], {});
   assert.deepEqual(got, {
     bound: false,
     key: null,
     reason: "structure_only",
     failureCode: "ANCHOR_STRUCTURE_ONLY",
     considered: 0,
-    survivors: 0,
-    corroboration: { structure: false, heading: false }
+    survivors: 0
   });
   assert.deepEqual(reasonFor([], {}), [null, "no_text_match"]);
-});
-
-test("structure and heading corroborate and never change the verdict", () => {
-  const rivals = [{ ...exact("a", "P", "S"), structure: true, heading: true }, exact("b", "P", "S")];
-  assert.deepEqual(reasonFor(rivals, { prefix: "P", suffix: "S" }), [null, "ambiguous"]);
-  const bound = selectUnique([rivals[0] ?? exact("a", null, null)], {});
-  assert.deepEqual(bound.corroboration, { structure: true, heading: true });
 });
 
 test("a single contains candidate binds, and two are ambiguous", () => {
@@ -91,8 +83,7 @@ test("a single candidate binds even when its context has changed entirely", () =
     reason: "unique",
     failureCode: null,
     considered: 1,
-    survivors: 1,
-    corroboration: { structure: false, heading: false }
+    survivors: 1
   });
 });
 

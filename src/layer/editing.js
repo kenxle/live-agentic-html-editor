@@ -4307,12 +4307,17 @@
         }
       }
       var items = store.read(reviewId);
-      for (i = 0; i < items.length; i += 1) {
-        var item = items[i];
-        if (!isEditKind(item)) continue;
-        if (releasedBlock(item)) continue;
-        if (elementFor(item) === el) return item;
-      }
+      // Every edit record is found on the same page, so they share one reading.
+      var own = anchor.withPageReading(doc, function () {
+        for (var j = 0; j < items.length; j += 1) {
+          var item = items[j];
+          if (!isEditKind(item)) continue;
+          if (releasedBlock(item)) continue;
+          if (elementFor(item) === el) return item;
+        }
+        return null;
+      });
+      if (own) return own;
       // A run block belongs to the record whose run it is (plan Task 2.1:
       // itemFor maps any run block back through blocks.runElementsFor).
       var holding = runRecordHolding(el);

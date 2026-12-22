@@ -246,6 +246,33 @@ test.describe("a large review stays responsive", () => {
     expect(elements, "elements in the reviewed document").toBeGreaterThanOrEqual(10000);
   });
 
+  test("finding every record again reads the page once, not once per record", async ({ page }) => {
+    await seedLargeReview(page, "large-resolve", pages);
+    const counted = await page.evaluate(() => {
+      const anchor = window.LAHE.anchor;
+      const refs = window.__laheEdits
+        .items()
+        .map((item) => item.region && item.region.ref)
+        .filter(Boolean);
+      const getAttribute = Element.prototype.getAttribute;
+      let calls = 0;
+      let bound = 0;
+      Element.prototype.getAttribute = function (name) {
+        calls += 1;
+        return getAttribute.call(this, name);
+      };
+      // The body, not the document: the root a replay pass works from.
+      anchor.withPageReading(document.body, () => {
+        for (const ref of refs) if (anchor.resolve(ref, document.body).bound) bound += 1;
+      });
+      Element.prototype.getAttribute = getAttribute;
+      return { calls, bound, records: refs.length, elements: document.getElementsByTagName("*").length };
+    });
+    expect(counted.records, "stored references").toBeGreaterThan(DONE_COMMENTS);
+    expect(counted.bound, "references found again").toBeGreaterThan(DONE_COMMENTS);
+    expect(counted.calls, "attributes read").toBeLessThanOrEqual(counted.elements * 12);
+  });
+
   test("loading a large review has no task near the old freeze", async ({ page }) => {
     await seedLargeReview(page, "large-load", pages);
     const tasks = await longTasksSinceLoad(page);

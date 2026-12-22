@@ -223,7 +223,7 @@ test("closing keeps the draft; only the reviewer's own delete removes it", () =>
 // memory audit, retention issue 3).
 test("deleting an item lets go of the node it was made on", () => {
   const { comments } = surface();
-  const element = { nodeType: 1, tagName: "FIGURE", getAttribute: () => null, textContent: "" };
+  const element = { nodeType: 1, tagName: "FIGURE", getAttribute: () => null, textContent: "", children: [], attributes: [], parentElement: null, ownerDocument: { body: null } };
   const box = comments.openBox({ quote: "a chart with no words in it", element: element });
   box.type("what is this axis?");
   assert.deepEqual(comments.createdOnIds(), [box.id], "the creation node is remembered while the item lives");
@@ -495,7 +495,8 @@ function node(tag, opts) {
     tagName: String(tag).toUpperCase(),
     children: [],
     parentElement: null,
-    ownText: typeof options.text === "string" ? options.text : ""
+    ownText: typeof options.text === "string" ? options.text : "",
+    getAttribute: () => null
   };
   Object.defineProperty(el, "textContent", {
     get() {
@@ -637,24 +638,20 @@ test("a page with no heading above the element reports none", () => {
   assert.equal(commentsModule.headingTextFor(null, page.doc), null);
 });
 
-test("the walk is capped, so a huge page cannot stall a click", () => {
-  // One earlier sibling holding more nodes than the cap, with the heading at the
-  // very front of it: reaching it would mean inspecting every node in between.
-  const deep = [node("h2", { text: "Too far back" })];
-  for (let i = 0; i < commentsModule.HEADING_SCAN_CAP + 50; i += 1) {
-    deep.push(node("p", { text: "filler " + i }));
-  }
+test("a heading far back is still found, and the search looks at no element twice", () => {
+  const deep = [node("h2", { text: "A long way back" })];
+  for (let i = 0; i < 2050; i += 1) deep.push(node("p", { text: "filler " + i }));
   const wrap = node("div", { text: "A paragraph." });
   const page = pageOf([node("div", { children: deep }), wrap]);
+  let reads = 0;
+  for (const each of deep) {
+    const read = each.getAttribute;
+    each.getAttribute = function (name) {
+      reads += 1;
+      return read.call(this, name);
+    };
+  }
 
-  assert.equal(commentsModule.HEADING_SCAN_CAP, 2000);
-  assert.equal(commentsModule.headingTextFor(wrap, page.doc), null);
-
-  // The same page under the cap does find it, so the null above is the cap
-  // talking and not a broken walk.
-  const few = [node("h2", { text: "In reach" })];
-  for (let i = 0; i < 10; i += 1) few.push(node("p", { text: "filler " + i }));
-  const near = node("div", { text: "A paragraph." });
-  const small = pageOf([node("div", { children: few }), near]);
-  assert.equal(commentsModule.headingTextFor(near, small.doc), "In reach");
+  assert.equal(commentsModule.headingTextFor(wrap, page.doc), "A long way back");
+  assert.ok(reads <= deep.length * 3, reads + " attributes read on " + deep.length + " elements");
 });

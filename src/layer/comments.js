@@ -352,12 +352,6 @@
 
 
   // ---------------------------------------------------------------------------
-  // Heading context
-  // ---------------------------------------------------------------------------
-  // Shared with the anchor engine so context and labels describe the same panel.
-  var HEADING_SCAN_CAP = anchor.HEADING_SCAN_CAP;
-
-  // ---------------------------------------------------------------------------
   // The element a selection is about
   // ---------------------------------------------------------------------------
   //
@@ -3453,7 +3447,6 @@
     soleIndexOf: soleIndexOf,
     paintableSize: paintableSize,
     // The heading walk's pure half, exported for test/unit/comments_surface.test.js.
-    HEADING_SCAN_CAP: HEADING_SCAN_CAP,
     headingTextFor: headingTextFor,
     selectionElementOf: selectionElementOf,
     createComments: createComments

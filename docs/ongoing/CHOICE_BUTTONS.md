@@ -80,7 +80,7 @@ The contract paragraph in review.json, the skill's component table and COMPONENT
 | The gesture | `src/shared/gestures.js` |
 | The tag attribute | `src/shared/protocol.js`, `src/service/page_routes.js` |
 | Arming, minting, the chip | `src/browser/review-layer/review/choices.ts` |
-| The rung | `src/layer/anchor.js` |
+| The rung | `src/browser/review-layer/anchoring/anchor.ts` |
 | The hold | `src/layer/sync.js`, `splitForFloor` |
 | The paint | `src/layer/replay.js` |
 | The cards | `src/layer/tab_active.js`, `tab_done.js`, `overlay.js` |

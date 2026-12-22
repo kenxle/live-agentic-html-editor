@@ -4,13 +4,11 @@ read-when: Checking where the TypeScript migration stands, what it waits on, or 
 
 # Progress: TypeScript migration
 
-**Resumed by Ken on 2026-12-22.** 10 of 37 slices are merged: Wave 0 (S0a, S0b, S0c), the whole shared core (C1 to C5), and the first files of the page (B1) and the server (SV1).
+**Resumed by Ken on 2026-12-22.** 11 of 37 slices are merged: Wave 0 (S0a, S0b, S0c), the whole shared core (C1 to C5), the page's first files and its storage (B1, B2), and the server's first files (SV1).
 
-**Now:** the running helper is answering slowly on Ken's Mac, so that comes first. Two fixes are under way (see Decisions and events, 2026-12-22 13:18). Two slices are being built, B2 and B3. The specs for SV2 and B13 are done; their builders start when the Mac is less busy. The full three-browser suite still has to run once, alone, on main. That closes checkpoint 1.
+**Now:** Ken ran `lahe install` on 2026-12-22 at 14:22, and the helper now gets its normal share of the processor. The fix for the helper's own slow work is still being built, and so are three slices: B3, B13 and SV2b. SV2a waits for that fix, because both change the same files. The full three-browser suite still has to run once, alone, on main. That closes checkpoint 1.
 
 ## Attention needed
-
-**One command for Ken, ready now:** run `lahe install` once in your own terminal. It gives the helper its normal share of the processor, and nothing changes on your Mac until you do. It restarts the helper, which took about 40 seconds last time. It is also the first real run of the rewritten install code, which has only been tested against a stand-in for macOS's service manager, so please say what it prints if it fails.
 
 Nothing needs an answer now. Your three answers from this morning:
 
@@ -50,13 +48,14 @@ Nothing needs an answer now. Your three answers from this morning:
 | C3 Record | Sonnet builders | merged | PR #116; gate:unit 3870 tests, 0 failed, with PR #115; 42 browser specs 409 passed; about 290,000-call old-against-new run for each of 3 seeds; 94 old cases carried, 0 dropped | none |
 | C5 Rules | Sonnet builder | merged | PR #117; gate:unit 3917 tests, 0 failed; 18 browser specs 130 passed; 184,016-call old-against-new run for each of 4 seeds; 62 old cases moved, 2 dropped | none |
 | Checkpoint 1 | orchestrator | fixes merged | PRs #121 to #124; every branch gate:unit with 0 failed and CI pass | gate:all alone on main, when no builder is running |
-| SV1 Server leaves | Sonnet builder | merged | PR #126; gate:unit 4,224 tests, 0 failed; 94 Chromium tests passed, 0 failed; CI pass; the real macOS service manager not tested | Ken runs `lahe install` once |
+| SV1 Server leaves | Sonnet builder | merged | PR #126; gate:unit 4,224 tests, 0 failed; 94 Chromium tests passed, 0 failed; CI pass; the install code worked on a real Mac on 2026-12-22 | none |
 | B1 Browser leaves | Sonnet builder | merged | PR #125; gate:unit 4,129 tests, 0 failed; browser specs 263 passed, 1 failed (a click that missed; then 9 of 9); 0 old cases dropped | none |
-| B2 Page storage and the style button | Sonnet builder | building | branch `ts/b2-storage`; [spec](slices/B2-spec.md) | review when it reports |
+| B2 Page storage and the style button | Sonnet builder | merged | PR #128; gate:unit 4,277 tests, 0 failed; 24 Chromium specs, 121 passed, 0 failed; 107 old cases: 77 moved, 26 stay, 4 dropped; about 122,000 old-against-new operations | none |
 | B3 Finding a comment's place | Sonnet builder | building | branch `ts/b3-anchor` | review when it reports |
-| SV2 Server, second layer | two Sonnet builders | spec approved | branch `ts/sv2-second-layer` | start the builders when the load falls |
-| B13 Library page | Sonnet builder | spec approved | branch `ts/b13-library-page` | start the builder when the load falls |
-| Helper's share of the processor | orchestrator | merged | PR #127; gate:unit 4,229 tests, 0 failed; CI pass; not yet tried on the real login item | Ken runs `lahe install` |
+| SV2a Log, wake feed, self-stop, addresses | Sonnet builder | spec approved | branch `ts/sv2-second-layer` | start after the slow-start fix |
+| SV2b Links, styles, menu bar | Sonnet builder | building | branch `ts/sv2b-links-styles-menubar` | review when it reports |
+| B13 Library page | Sonnet builder | building | branch `ts/b13-library-page` | review when it reports |
+| Helper's share of the processor | orchestrator | merged | PR #127; gate:unit 4,229 tests, 0 failed; CI pass; installed on Ken's Mac, running as an interactive program | none |
 | Helper stalls with many reviews | Opus builder | building | branch `fix/start-cost` | review when it reports |
 
 ## Decisions and events
@@ -99,3 +98,6 @@ Nothing needs an answer now. Your three answers from this morning:
 - **2026-12-22 13:18.** The live helper took 6 to 35 seconds to answer small requests, and commands timed out. Two causes. First, macOS gives a login item that does not say what kind of program it is much less processor time: with the Mac at a load of 105, a test loop got 0.6 seconds in 12, against 8.4 for the same loop marked interactive. The fix marks the helper interactive, and it takes effect at the next `lahe install`. Second, some of the helper's own work seems to grow with the number of reviews and sites on the machine. That one is being measured now. The last restart left about 40 seconds with no helper.
 - **2026-12-22 13:30.** The SV2 spec writer found that the priority fix would have made every installed menu bar icon look like another folder's, so it would never be rebuilt, shown or removed. The unit gate had passed without noticing. Fixed with a test that failed first. The gate is running again on the final commit.
 - **2026-12-22 13:40.** The priority fix merged as PR #127. It takes effect when Ken runs `lahe install`.
+- **2026-12-22 14:06.** B2 merged as PR #128. What a person will notice: a style preview stays on while Lahe restarts; "Review here instead" answers about 1.5 seconds sooner; a duplicated tab learns it is read-only after 5 seconds, not 1.5, so a slow reload is less often mistaken for a second window.
+- **2026-12-22 14:22.** Ken ran `lahe install`, the first real run of the rewritten install code. It worked over the existing install and kept the port 80 setting. The helper was back in about 2 seconds, against 71 at the previous restart. At a load of about 60 to 70, ten small requests took 0.01 to 0.17 seconds, except one of 2.9 seconds. No command has timed out since, but only two minutes were watched.
+- **2026-12-22 14:35.** A check I ran made the helper busier. A plain `lahe status` puts every review on a list the helper re-checks each second, and nothing leaves that list until a restart (a known board row, LAHE-global-status-watches-every-review). Afterwards the helper used about 28% of one processor core while mostly idle, and two of five small requests took 1.7 and 3.5 seconds. It ends at the next restart. The cure is being added to the slow-work fix.

@@ -1369,15 +1369,14 @@
      */
     function repaintHighlights(merged) {
       // Every open highlight is found again against the same page, so they
-      // share one reading of its text (anchor.withSharedTextMemo).
-      ns.anchor.withSharedTextMemo(doc, function (pageMayHaveChanged) {
+      // share one reading of its text (anchor.withPageReading).
+      ns.anchor.withPageReading(doc, function () {
         merged.forEach(function (item) {
           if (PAINTED_KINDS.indexOf(item[record.FIELD.KIND]) === -1) return;
           if (item[record.FIELD.STATE] === record.STATE.HANDLED) return;
           var id = item[record.FIELD.ID];
           if (comments.boxFor(id)) return;
           comments.repaint(id);
-          pageMayHaveChanged();
         });
       });
     }

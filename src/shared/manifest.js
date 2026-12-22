@@ -204,9 +204,19 @@ var LAYER_FILES = [
     why: "browser storage, synchronous on every keystroke, keyed by review id: records, outbox, delivery marks, preferences, chips, follow-up drafts and the one-window claim, in twelve modules of storage/. Needs protocol, record, failures and elapsed, which it imports"
   },
   {
-    path: "src/layer/anchor.js",
-    owner: "1C",
-    why: "mint and resolve. Pure, no DOM ownership"
+    path: "src/browser/review-layer/anchoring/anchor.ts",
+    owner: "TypeScript B3",
+    registers: ["anchor"],
+    modules: [
+      "src/browser/review-layer/anchoring/anchor.ts",
+      "src/browser/review-layer/anchoring/mint-reference.ts",
+      "src/browser/review-layer/anchoring/describe.ts",
+      "src/browser/review-layer/anchoring/element-readers.ts",
+      "src/browser/review-layer/anchoring/page-tree.ts",
+      "src/browser/review-layer/anchoring/reading-session.ts",
+      "src/browser/review-layer/anchoring/reference.ts"
+    ],
+    why: "mint, resolve and describe, in seven modules registered as one name. Pure, no DOM ownership"
   },
   {
     path: "src/layer/pointing.js",
@@ -465,6 +475,11 @@ var FORWARDERS = [
     path: "src/layer/conflict_toast.js",
     owner: "TypeScript B1",
     why: "forwards to src/browser/review-layer/rail/conflict-toast.ts, for the layer's Node branches"
+  },
+  {
+    path: "src/layer/anchor.js",
+    owner: "TypeScript B3",
+    why: "forwards to the seven registered modules of src/browser/review-layer/anchoring/, for the layer's Node branches and tests"
   },
   {
     path: "src/layer/store.js",

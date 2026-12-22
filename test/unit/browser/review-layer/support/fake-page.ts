@@ -9,9 +9,57 @@ const VOID_TAGS: ReadonlySet<string> = new Set(["br", "img", "hr", "input"]);
 
 export type FakeChild = FakeNode | string;
 
+export interface PageCalls {
+  getAttribute: number;
+  children: number;
+  firstChild: number;
+  textContent: number;
+}
+
+export interface FakeChange {
+  readonly type: string;
+  readonly attributeName: string | null;
+}
+
+export class FakeObserver {
+  private pending: FakeChange[] = [];
+  private readonly watchers: Set<FakeObserver>;
+
+  constructor(watchers: Set<FakeObserver>) {
+    this.watchers = watchers;
+  }
+
+  observe(): void {
+    this.watchers.add(this);
+  }
+
+  record(change: FakeChange): void {
+    this.pending.push(change);
+  }
+
+  takeRecords(): readonly FakeChange[] {
+    const taken = this.pending;
+    this.pending = [];
+    return taken;
+  }
+
+  disconnect(): void {
+    this.watchers.delete(this);
+  }
+}
+
+export interface FakeView {
+  readonly MutationObserver: new (callback: () => void) => FakeObserver;
+}
+
+function textUnder(node: FakeNode): string {
+  if (node.nodeType === TEXT) return node.data;
+  return node.childNodes.map((child) => (child.nodeType === COMMENT ? "" : textUnder(child))).join("");
+}
+
 export class FakeNode {
   readonly nodeType: number;
-  readonly data: string;
+  data: string;
   readonly childNodes: FakeNode[] = [];
   parentNode: FakeElement | null = null;
 
@@ -22,6 +70,10 @@ export class FakeNode {
 
   get firstChild(): FakeNode | null {
     return this.childNodes[0] ?? null;
+  }
+
+  get nodeValue(): string | null {
+    return this.nodeType === ELEMENT ? null : this.data;
   }
 
   get nextSibling(): FakeNode | null {
@@ -35,8 +87,7 @@ export class FakeNode {
   }
 
   get textContent(): string {
-    if (this.nodeType === TEXT) return this.data;
-    return this.childNodes.map((child) => (child.nodeType === COMMENT ? "" : child.textContent)).join("");
+    return textUnder(this);
   }
 
   serialize(): string {
@@ -47,6 +98,7 @@ export class FakeNode {
 
 export class FakeElement extends FakeNode {
   readonly tagName: string;
+  readonly localName: string;
   readonly ownerDocument: FakeDocument;
   readonly attributeMap: Map<string, string>;
 
@@ -54,6 +106,7 @@ export class FakeElement extends FakeNode {
     super(ELEMENT, "");
     this.ownerDocument = document;
     this.tagName = tag.toUpperCase();
+    this.localName = tag;
     this.attributeMap = new Map(Object.entries(attributes));
   }
 
@@ -62,7 +115,39 @@ export class FakeElement extends FakeNode {
   }
 
   getAttribute(name: string): string | null {
+    this.ownerDocument.calls.getAttribute += 1;
     return this.attributeMap.get(name) ?? null;
+  }
+
+  override get firstChild(): FakeNode | null {
+    this.ownerDocument.calls.firstChild += 1;
+    return this.childNodes[0] ?? null;
+  }
+
+  override get textContent(): string {
+    this.ownerDocument.calls.textContent += 1;
+    return textUnder(this);
+  }
+
+  get children(): FakeElement[] {
+    this.ownerDocument.calls.children += 1;
+    return this.elements;
+  }
+
+  get attributes(): { readonly name: string; readonly value: string }[] {
+    return [...this.attributeMap].map(([name, value]) => ({ name, value }));
+  }
+
+  setText(text: string): void {
+    this.childNodes.splice(0).forEach((child) => {
+      child.parentNode = null;
+    });
+    this.append(text);
+  }
+
+  writeText(node: FakeNode, text: string): void {
+    node.data = text;
+    this.ownerDocument.changed({ type: "characterData", attributeName: null });
   }
 
   hasAttribute(name: string): boolean {
@@ -71,10 +156,12 @@ export class FakeElement extends FakeNode {
 
   setAttribute(name: string, value: string): void {
     this.attributeMap.set(name, value);
+    this.ownerDocument.changed({ type: "attributes", attributeName: name });
   }
 
   removeAttribute(name: string): void {
     this.attributeMap.delete(name);
+    this.ownerDocument.changed({ type: "attributes", attributeName: name });
   }
 
   get elements(): FakeElement[] {
@@ -108,13 +195,23 @@ export class FakeElement extends FakeNode {
       node.parentNode?.remove(node);
       node.parentNode = this;
       this.childNodes.push(node);
+      this.ownerDocument.changed({ type: "childList", attributeName: null });
     }
+  }
+
+  insert(child: FakeElement, at: number): void {
+    child.parentNode?.remove(child);
+    child.parentNode = this;
+    const before = this.elements[at];
+    this.childNodes.splice(before === undefined ? this.childNodes.length : this.childNodes.indexOf(before), 0, child);
+    this.ownerDocument.changed({ type: "childList", attributeName: null });
   }
 
   remove(child: FakeNode): void {
     const at = this.childNodes.indexOf(child);
     if (at !== -1) this.childNodes.splice(at, 1);
     child.parentNode = null;
+    this.ownerDocument.changed({ type: "childList", attributeName: null });
   }
 
   matches(selector: string): boolean {
@@ -166,10 +263,43 @@ export class FakeRange {
 }
 
 export class FakeDocument {
+  readonly calls: PageCalls = { getAttribute: 0, children: 0, firstChild: 0, textContent: 0 };
+  readonly watchers: Set<FakeObserver> = new Set<FakeObserver>();
   readonly body: FakeElement;
+  defaultView: FakeView | null = null;
 
   constructor() {
     this.body = new FakeElement(this, "body", {});
+  }
+
+  get firstElementChild(): FakeElement {
+    return this.body;
+  }
+
+  withWindow(): this {
+    const watchers = this.watchers;
+    this.defaultView = {
+      MutationObserver: class extends FakeObserver {
+        constructor() {
+          super(watchers);
+        }
+      }
+    };
+    return this;
+  }
+
+  changed(change: FakeChange): void {
+    for (const watcher of this.watchers) watcher.record(change);
+  }
+
+  pageCalls(run: () => void): number {
+    const before = this.total();
+    run();
+    return this.total() - before;
+  }
+
+  private total(): number {
+    return this.calls.getAttribute + this.calls.children + this.calls.firstChild + this.calls.textContent;
   }
 
   createRange(): FakeRange {
@@ -180,6 +310,10 @@ export class FakeDocument {
     const made = new FakeElement(this, tag, attributes);
     made.append(...children);
     return made;
+  }
+
+  text(text: string): FakeNode {
+    return new FakeNode(TEXT, text);
   }
 
   comment(text: string): FakeNode {
