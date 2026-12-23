@@ -368,11 +368,6 @@ var NON_BUNDLE_FILES = [
     why: "the only reader and writer of catalog.json (stars, row and session names). Never overwrites a corrupt file"
   },
   {
-    path: "src/service/catalog_requests.js",
-    owner: "Library 1.4",
-    why: "the helper-written request queue, catalog-requests.jsonl: append, answer, expire, pending"
-  },
-  {
     path: "src/service/catalog_launch.js",
     owner: "Library direct launch",
     why: "the helper opening a new Terminal window running the agent's command line for Launch a new agent, with no shell string; the launch folder and the hand-off message the drain and the helper both build from"
@@ -693,6 +688,11 @@ var FORWARDERS = [
     path: "src/service/agent_sessions.js",
     owner: "TypeScript SV3",
     why: "forwards to the five session modules of src/server/sessions/, for the service, the CLI and tests"
+  },
+  {
+    path: "src/service/catalog_requests.js",
+    owner: "TypeScript SV5a",
+    why: "forwards to the requests and attach modules of src/server/library/"
   }
 ];
 

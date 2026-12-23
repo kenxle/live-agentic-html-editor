@@ -318,8 +318,7 @@ test("with the queue full, Open still opens, with not_asked queue_full", async (
 });
 
 test("with a dead attached agent, Open opens with not_asked no_agent and request returns PROTO_NO_AGENT", async (t) => {
-  const w = await world(t);
-  w.clock.now = T0 + protocol.MONITOR.HEARTBEAT_FRESH_MS + 1;
+  const w = await world(t, { serve: { pidAlive: () => false } });
   const open = await api(w, "catalog.open", { review: "r_page", handoff: true });
   assert.equal(open.status, 200, open.text);
   assert.equal(open.json.not_asked, "no_agent");
@@ -364,7 +363,7 @@ test("catalog.request with extra title, text, path and url fields stores none of
   assert.match(res.json.request_id, /^cq_/);
   const lines = queueLines(w.dir);
   assert.equal(lines.length, 1);
-  assert.deepEqual(Object.keys(lines[0]), catalogRequests.REQUEST_KEYS);
+  assert.deepEqual(Object.keys(lines[0]), ["id", "at", "action", "review", "session", "for"]);
   const bytes = fs.readFileSync(stateDir.catalogRequestsPath(w.dir), "utf8");
   for (const marker of ["TITLE-MARKER", "TEXT-MARKER", "PATH-MARKER", "URL-MARKER"]) assert.equal(bytes.indexOf(marker), -1, marker);
   const bad = await api(w, "catalog.request", { review: "r_page", action: "delete" });
