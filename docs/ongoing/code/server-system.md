@@ -5,7 +5,7 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 # `src/server/system/`: the helper and the computer it runs on
 
-This folder holds what ties the helper to the machine: its login item, the service manager, the install record, the stop hold, the macOS admin steps, the quiet moment before a restart, the source-age check, self-stop and the state folder's token.
+This folder holds what ties the helper to the machine: its login item, the service manager, the install record, the stop hold, the macOS admin steps, the quiet moment before a restart, the source-age check, self-stop, the state folder's token, the listening ports, the 15-second timer and the check for a second server.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
@@ -100,3 +100,35 @@ A random token, not the folder's inode: Linux readily gives a new folder the old
 A 5 second timer that fires 2 seconds or more late means the process could not run: a loaded machine, a stop signal, or a computer that slept. It tells the holders how late it was. A jump of the clock forward looks the same and is treated the same.
 
 Each request looks at the clock too. After a computer sleeps the timer can come up to 5 seconds after it wakes, and a second window that asked in between was given the review of a page that never left.
+
+## `listeners.ts`
+
+A browser tries `::1` first for a `.localhost` name, so each port is bound there too. A machine with no `::1` is served on `127.0.0.1` alone. A `::1` port that another program holds stops the start: the browser would load that program at a Lahe address.
+
+The four ports are bound one after the other, and a failure gives back those that were bound. An error of a port that is open, such as no file handles for a new connection, is a log line. With no listener for it, the second one would end the process.
+
+`close` ends every connection. A page asks on connections that stay open, and a server that waited for them to end by themselves never stopped.
+
+## `pages-port.ts`
+
+A server asked for any free port is a test's. It takes a free pages port too, so that a test never binds the real one.
+
+## `one-server.ts`
+
+Two servers on one folder write the same logs, and each gives out the same numbers. The port kept them apart until somebody named another port.
+
+It refuses only what it can prove, because a refusal that is wrong leaves a person with no server at all. The proof is: `service.json` is this folder's and names another process, that process is there, and the port in the file answers `health` with this folder's id and the start time in the file. The answer has to come twice. A server that was told to stop closes its ports before it can answer a second time, so one that is just ending is never the reason. Everything else lets the start go on: no answer within a second, a server that is still starting, a number that another program has now, a server too old to say these things. A process that this account may not signal is not this folder's server either: otherwise another account could answer on the old port with the old values, which `health` tells any local program, and keep a person from starting on any port.
+
+So two servers can still start together on two ports, when neither has written the file yet. That is as it was. On one port the port decides.
+
+A login item that is refused is started again by the system: launchd after ten seconds, systemd after two, Windows within a minute.
+
+## `beat.ts`
+
+One flag said "running" and was put back only when everything went well. One moment without file handles ended three jobs until the next restart. Each step stands by itself now, with one log line for each reason. A stopped beat begins no further step.
+
+## `health-probe.ts`
+
+It asks a port that any program may hold. So it follows no redirect, which would let that program choose who answers, and stops reading after 64 KB, which is far more than `health` ever says.
+
+For a loop that waits for a start. It has a limit, because a port that takes a connection and never answers once held a wait for a day. A command that has to know whether there is a server asks in another way (`src/cli/ask_helper.js`), which tells "none" from "busy".

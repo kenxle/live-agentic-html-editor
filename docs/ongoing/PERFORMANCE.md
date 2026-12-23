@@ -45,7 +45,7 @@ once from helper start, about 30 ms at a time, each `read()` does at most
 
 How the helper keeps to it:
 
-- **It listens before it reads** (`src/service/index.js`). The ports are bound
+- **It listens before it reads** (`src/server/main.ts`). The ports are bound
   first. Then the reviews, the old page-server records, the sites and the window
   table are read, the reviews and records 50 at a time. Until that is done a
   command's plain `health` hears `starting: true`, and every other request waits
@@ -65,9 +65,10 @@ How the helper keeps to it:
   symlink, is found by looking at 32 reviews on each ask and 200 on the
   15-second timer: about ten minutes to go round 7,300.
 - **A step of the 15-second beat costs only itself when it fails.** The Library's
-  sweep, the look at 200 reviews and the icon's rebuild check run one after the
-  other, each caught by itself with one log line for each reason, and the next
-  beat runs all of them (`beat_steps.test.js`).
+  sweep, the look at 200 reviews, the look at `service.json` and the icon's rebuild
+  check run one after the other, each caught by itself with one log line for each
+  reason, and the next beat runs all of them (`src/server/system/beat.ts`).
+  `service.json` holds every review, so it is read only when it has changed.
 - **Where a recorded path leads is remembered** (`src/server/store/real-paths.ts`),
   and only narrows the list. The disk is asked about each path that is left.
 - **A file's site is found through an index** (`src/server/sites/site-index.ts`): one

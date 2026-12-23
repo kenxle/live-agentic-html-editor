@@ -31,7 +31,7 @@ const routes = require("../../src/service/routes.js");
 const { pollUntil } = require("../helpers/poll.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
-const ENTRY = path.join(REPO_ROOT, "src", "service", "index.js");
+const ENTRY = path.join(REPO_ROOT, "src", "server", "direct-start.ts");
 const REVIEW = "review-1";
 const EVENTS_PATH = protocol.route("events.append").path;
 

@@ -1106,7 +1106,7 @@ Read from the code, and each refusal seen.
 | # | Change | Looser or tighter | Recommendation |
 | --- | --- | --- | --- |
 | 1 (D2) | A body over the limit is answered, and a registered origin may read it. Up to 8 MiB more are read and thrown away before the cut | Looser by one answer | **Yes** |
-| 2 (D5, N3) | A new server believes the last one's proof of `.lahe`, until its own first check, at most 15 s later. A stranger gains only if, while the server was down, somebody with the admin password pointed `.lahe` elsewhere and left Lahe's marked file in place | Looser, for seconds | **Yes.** It is a commit of its own. Refused: every restart says "not registered" on `.lahe` pages for some seconds |
+| 2 (D5, N3) | A new server believes the last one's proof of `.lahe`, until its own first check, at most 15 s later, or 30 s with the port-80 forward. A stranger gains only if `.lahe` was sent elsewhere while the server was down and Lahe's marked file was left in place. On a Mac that takes the admin password. On Linux it also happens when the computer stops using systemd-resolved | Looser, for seconds | **Yes.** It is a commit of its own. Refused: every restart says "not registered" on `.lahe` pages for some seconds |
 | 3 (D5, N2) | `.lahe` goes off after three silent checks, not one | Looser, in time | Yes: the port-80 forward does so |
 | 4 (D5, H3) | `health` says nothing in place of "not registered" when it cannot tell | Neither | Yes |
 | 5 (D6) | A second server on a folder refuses | Tighter | Yes |
