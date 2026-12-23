@@ -250,7 +250,7 @@ export function createKeptParts(options: KeptPartsOptions): KeptParts {
         listed = true;
         ids = [...(found ?? [])];
         known = new Set(ids);
-        for (const id of ids) touched.delete(id);
+        touched.clear();
         ordering = { ids: [...ids], timed: [] };
         return;
       }
