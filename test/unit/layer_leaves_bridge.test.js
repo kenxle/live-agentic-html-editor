@@ -67,6 +67,14 @@ const EXPORTS = {
     "sampleSwipeVelocity", "setTurnTime", "shouldDismissSwipe", "standsBefore", "statusView", "timestampLabel",
     "toastSwipeThreshold", "unfinishedSentence", "waitsOnAgent"
   ],
+  doneWords: [
+    "NEGLECT_MS", "PROOFREAD", "aboutLine", "agentName", "agentText", "agentTurn", "answeredProofread", "clip",
+    "createContinuing", "createReadMarks", "createRecordKeeper", "createRecordMemory", "createReplyToasts",
+    "createVisits", "earlierWords", "foldReply", "foldedRoundCount", "followUpNotice", "forgetPageLife",
+    "keepMineRecord", "lifeOf", "marksAfter", "noticeOf", "proofreadOffer", "readPolledEvent", "reviewerWords",
+    "roundStartsExpanded", "sameRecord", "staleNotice", "threadView", "toastLabel", "toastText", "unreadByTab",
+    "waitingSentence"
+  ],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
   store: ["createStore", "shared"],
   zoom: [
@@ -109,6 +117,10 @@ test("each old path is a plain writable object with exactly the new modules' nam
     assert.equal(old[first], "replaced", name);
     old[first] = kept;
   }
+});
+
+test("the Done tab carries only its maker: the unread rule is the domain's, for the rail and the helper alike", () => {
+  assert.deepEqual(Object.keys(require("../../src/layer/tab_done.js")), ["createDoneTab"]);
 });
 
 test("in a page each name holds the same exports, and export and exporter are one object", async () => {
