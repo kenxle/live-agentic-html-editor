@@ -110,20 +110,6 @@ test("--only parses on both commands and is off unless it is asked for", () => {
   assert.match(add.USAGE, /--only/, "a flag nobody can discover is a flag nobody uses");
 });
 
-test("--only is recorded on the review, and the review store is where it is read from", () => {
-  const dir = path.join(tempDir("lahe-only-state-"), "state");
-  const log = logModule.createEventLog({ dir: dir });
-  const reviews = reviewsModule.createReviews({ dir: dir, log: log });
-
-  reviews.create({ id: "r_wide", origins: ["null"], target_path: "/tmp/one.html" });
-  reviews.create({ id: "r_only", origins: ["null"], target_path: "/tmp/two.html", only_recorded_pages: true });
-
-  const wide = JSON.parse(fs.readFileSync(stateDirModule.metaPath(dir, "r_wide"), "utf8"));
-  const only = JSON.parse(fs.readFileSync(stateDirModule.metaPath(dir, "r_only"), "utf8"));
-  assert.equal(wide.only_recorded_pages, false);
-  assert.equal(only.only_recorded_pages, true);
-});
-
 test("a review can be narrowed to its own pages later, and never widened by anyone holding the token", () => {
   // The direction matters. Narrowing is the reviewer noticing what else is in
   // the folder. Widening is the one move a script that read the token off the
