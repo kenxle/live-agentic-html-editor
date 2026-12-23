@@ -264,6 +264,29 @@ test("hammering unknown review ids does not rescan the disk every time", () => {
   assert.ok(helperSide.ensureKnown("r-hammered"), "and the interval later, one look, which finds it");
 });
 
+test("a review the server comes to hold, and its origins, are in service.json before the request is answered", async () => {
+  const dir = tempDir();
+  const log = logModule.createEventLog({ dir: dir });
+  const reviews = reviewsModule.createReviews({ dir: dir, log: log });
+  reviews.writeReadyFile({ port: 7817 });
+  const ready = () => JSON.parse(fs.readFileSync(path.join(dir, "service.json"), "utf8")).reviews;
+  const created = reviews.create({ id: REVIEW, origins: ["http://127.0.0.1:3000"] });
+  assert.equal(ready()[REVIEW].token, created.token, "written before create returns");
+  assert.deepEqual(ready()[REVIEW].origins, ["http://127.0.0.1:3000"]);
+
+  const other = reviewsModule.createReviews({ dir: dir, log: log });
+  other.create({ id: "review-2" });
+  assert.equal(ready()["review-2"], undefined, "a command's own registry writes no readiness file");
+  reviews.ensureKnown("review-2");
+  assert.equal(typeof ready()["review-2"].token, "string", "learned from disk, and written before the answer");
+
+  reviews.registerOrigin(REVIEW, "http://127.0.0.1:3001");
+  reviews.registerOrigin(REVIEW, "http://127.0.0.1:3002");
+  await Promise.resolve();
+  assert.deepEqual(ready()[REVIEW].origins.length, 3);
+  reviews.stop();
+});
+
 test("serve is idempotent: a second one reports the running helper and exits 0", async () => {
   const dir = tempDir();
   const first = await service.serve({ port: 0, stateDir: dir, reviews: [REVIEW], quiet: true });

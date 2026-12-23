@@ -58,6 +58,7 @@ var catalogRequests = require("./catalog_requests.js");
 var catalogActions = require("./catalog_actions.js");
 var summaryModule = require("./summary.js");
 var catalogSites = require("./catalog_sites.js");
+var stallClockModule = require("../server/system/stall-clock.ts");
 var staticServers = require("./static_servers.js");
 var selfStopModule = require("./self_stop.js");
 var loginItemModule = require("./login_item.js");
@@ -509,11 +510,6 @@ async function serve(options) {
     sites.load();
     await nextTurn();
     sitesModule.ensureCliSecret(dir);
-    // The window sessions the LAST helper was holding. A helper is replaced
-    // whenever the code on disk is newer than the running process, and without
-    // this every replacement threw the reviewer's open page out of its own review
-    // (see the session table note in reviews.js).
-    reviews.loadSessions();
   } catch (err) {
     reviewFiles.release(dir);
     await closeListeners();
@@ -1309,7 +1305,12 @@ async function serve(options) {
   // end it. Every other start refused above while the marker stood, and the
   // menu's Start and `lahe install` remove it themselves.
   if (atLogin) loginItemModule.clearStopMarker(dir);
+  // The windows the LAST helper was holding, read here so their 30 seconds
+  // start when requests do (window-holders.ts).
+  reviews.loadSessions();
   door.open();
+  var stallClock = stallClockModule.createStallClock({ onStall: function (late) { reviews.stalled(late); } });
+  stallClock.start();
   log.helperLog(
     "serving on http://" + host + ":" + boundPort + ", state directory " + dir + ", reviews " + reviewsHeld(reviews.list())
   );
@@ -1393,10 +1394,11 @@ async function serve(options) {
       if (closing) return closing;
       if (!opts.schedule) clearInterval(sweepTimer);
       selfStop.stop();
+      stallClock.stop();
       summary.stop();
       pageRoutesModule.deactivate(dir);
       reviewFiles.release(dir);
-      closing = Promise.all([closeListeners(), addresses ? addresses.close() : null]).then(function () {});
+      closing = Promise.all([closeListeners(), addresses ? addresses.close() : null]).then(function () { reviews.stop(); });
       return closing;
     },
     // The address options' proofs (addresses.js), for tests to run by hand.
