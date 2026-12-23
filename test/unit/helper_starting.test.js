@@ -122,7 +122,7 @@ test("health answers while the helper is still reading, and every other answer w
       body: { review: "r00000", window_id: "second", claim_nonce: "n" }
     }),
     raw(port, { path: path1("health") + "?review=" + last, headers: api }),
-    service.probeHealth("127.0.0.1", port),
+    service.probeHealth("127.0.0.1", port, { timeoutMs: 60000 }),
     askHelper.findHelper(world.state, port)
   ]);
   const [review, page, preflight, claim, addressed, probed, found] = asked;

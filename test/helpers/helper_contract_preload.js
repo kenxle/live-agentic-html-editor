@@ -22,7 +22,7 @@ const service = require(path.join(__dirname, "..", "..", "src", "service", "inde
 const askHelper = require(path.join(__dirname, "..", "..", "src", "cli", "ask_helper.js"));
 const skew = Number(process.env.LAHE_TEST_HELPER_CONTRACT_SKEW || 0);
 const probeHealth = service.probeHealth;
-const findHelper = askHelper.findHelper;
+const { findHelper, findAnswering } = askHelper;
 
 function skewed(health) {
   return health ? Object.assign({}, health, { service_contract: protocol.SERVICE_CONTRACT + skew }) : health;
@@ -33,3 +33,4 @@ askHelper.findHelper = async (dir, port, options) => {
   const found = await findHelper(dir, port, options);
   return Object.assign({}, found, { live: skewed(found.live) });
 };
+askHelper.findAnswering = async (dir, port) => skewed(await findAnswering(dir, port));
