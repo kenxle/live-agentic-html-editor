@@ -65,7 +65,9 @@ export function createRail(options: RailOptions = {}): BuiltRail {
   const parts = (): RailParts | null => drawn;
   const clipboard = (): ClipboardPort | null => options.clipboard ?? pageClipboard(doc);
   const act = (action: RailAction): unknown => actions.get(action)?.() ?? null;
-  const size = createRailSize(memory, parts, () => highlights.surface().host);
+  const size = createRailSize(memory, parts, () => highlights.surface().host, () => {
+    cards.widthChanged();
+  });
   const refresh = createRefresh(
     () => heldNow(store, reviewId),
     (what) => {
@@ -106,7 +108,7 @@ export function createRail(options: RailOptions = {}): BuiltRail {
   });
   const failures: FailureBook = createFailureList(store && reviewId ? { store, reviewId } : null, {
     chips: () => drawn?.chips.draw(failures.list()),
-    standing: messages.drawStatus
+    standing: messages.standingChanged
   });
   const cards: CardList = createCardList({
     memory,
@@ -202,12 +204,13 @@ export function createRail(options: RailOptions = {}): BuiltRail {
       cards.focusLeft();
       drawTally();
     });
+    page.addEventListener("resize", cards.widthChanged);
     refresh.batch(() => {
       cards.mount(frame.shadow, frame.panes, popovers);
     });
     search.mount(page, frame.panes, frame.heads, memory.read().filter);
     frame.chips.draw(failures.list());
-    draw.rebuilt();
+    draw.holdAndEverySend();
     messages.drawStatus();
     drawTally();
     view.drawCollapsed();
@@ -248,6 +251,7 @@ export function createRail(options: RailOptions = {}): BuiltRail {
       drawn?.end.drop();
       toasts.unmount();
       drawn?.pill.release();
+      win?.removeEventListener("resize", cards.widthChanged);
       cards.unmount();
       drawn?.host.remove();
       drawn = null;

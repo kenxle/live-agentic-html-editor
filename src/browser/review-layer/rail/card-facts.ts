@@ -11,6 +11,7 @@ import type { CardNode } from "./card-node.ts";
 import { paneForItem } from "./card-place.ts";
 import { drawnState } from "./card-view.ts";
 import type { DrawnState } from "./card-view.ts";
+import { waitsOnAgent } from "./card-wait.ts";
 import { isQuietDraft } from "./card-words.ts";
 import { TAB } from "./rail-names.ts";
 import type { TabName } from "./rail-names.ts";
@@ -81,7 +82,8 @@ export function recount(tally: CardTally, old: CardTally, next: CardTally): Card
 
 export function followsTheAgent(card: Card): boolean {
   const state = stateOf(card);
-  return state === STATE.READY || state === "held" || (card.named !== null && card.named !== displayState(card.item));
+  if (state === STATE.READY || state === "held" || waitsOnAgent(card.item)) return true;
+  return card.named !== null && card.named !== displayState(card.item);
 }
 
 export function messageOf(reply: StoredReply): CardMessage {

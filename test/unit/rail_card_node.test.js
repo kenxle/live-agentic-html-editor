@@ -197,6 +197,14 @@ test("the menu closes when the card stops being closeable, and when it is told t
   assert.equal(part(".statemenu").hidden, true);
 });
 
+test("a draft that begins to show has its passage measured then", () => {
+  const { card, heard } = world();
+  card.draw({ ...VIEW, quiet: true }, TODAY);
+  heard.length = 0;
+  card.draw(VIEW, TODAY);
+  assert.deepEqual(heard, ["quote About the plan"]);
+});
+
 test("folding writes the card's mark and the chevron's words", () => {
   const { card, part } = world();
   card.draw(VIEW, TODAY);

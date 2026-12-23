@@ -15,7 +15,7 @@ export interface RailSize extends WidthPort {
   allowance(): number;
 }
 
-export function createRailSize(memory: RailMemory, parts: () => RailParts | null, surfaceHost: () => HTMLElement | null): RailSize {
+export function createRailSize(memory: RailMemory, parts: () => RailParts | null, surfaceHost: () => HTMLElement | null, settled: () => void): RailSize {
   let chosen = memory.read().width;
 
   function viewport(): number | null {
@@ -66,7 +66,9 @@ export function createRailSize(memory: RailMemory, parts: () => RailParts | null
     set: (width, keep) => {
       chosen = width;
       apply();
-      if (keep) memory.change({ width });
+      if (!keep) return;
+      memory.change({ width });
+      settled();
     },
     show: (collapsed) => {
       const drawn = parts();

@@ -112,11 +112,14 @@ export function createRailView(host: RailViewHost): RailView {
     if (!FILTERS.includes(filter)) throw new Error("setActiveFilter: unknown filter " + filter);
     if (memory.read().filter !== filter) memory.change({ filter });
     host.drawTally();
+    host.cards().paneShown();
     return filter;
   }
 
   function setSearch(name: TabName | "edits", text: string | null): string {
-    return search.set(tabNamed(name, "setSearch"), text ?? "", memory.read().filter);
+    const now = search.set(tabNamed(name, "setSearch"), text ?? "", memory.read().filter);
+    host.cards().paneShown();
+    return now;
   }
 
   function focusCard(id: string | null | undefined): string | null {

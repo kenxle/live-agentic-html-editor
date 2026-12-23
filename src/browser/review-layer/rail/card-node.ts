@@ -29,6 +29,7 @@ export interface CardNode {
   readonly node: HTMLElement;
   readonly body: HTMLElement;
   readonly continuation: HTMLElement;
+  readonly quote: HTMLElement;
   draw(view: CardView, today: string): boolean;
   drawWait(wait: CardWait): boolean;
   isCloseable(): boolean;
@@ -220,11 +221,11 @@ export function createCardNode(
     if (!can) popover.close("other");
   }
 
-  function drawQuote(words: string): void {
+  function drawQuote(words: string, appears: boolean): void {
     if (quote.style.display !== (words ? "" : "none")) quote.style.display = words ? "" : "none";
-    if (!setText(quote, words)) return;
-    closeQuote(quote);
-    if (words) on.quoteChanged(quote);
+    const changed = setText(quote, words);
+    if (changed) closeQuote(quote);
+    if (words && (changed || appears)) on.quoteChanged(quote);
   }
 
   function drawFold(view: CardView): void {
@@ -270,6 +271,7 @@ export function createCardNode(
     node,
     body,
     continuation,
+    quote,
     draw: (view, today) => {
       const newDay = today !== day;
       if (drawn && !newDay && sameView(drawn, view)) return false;
@@ -279,7 +281,7 @@ export function createCardNode(
       setAttribute(node, "data-state", view.state);
       setAttribute(node, "data-lahe-blank", view.quiet ? "true" : null);
       setAttribute(node, HAND_EDIT_ATTR, view.handEdit ? "true" : null);
-      drawQuote(view.quote);
+      drawQuote(view.quote, drawn?.quiet === true && !view.quiet);
       drawBadges(view.badges);
       drawTurns(view);
       if (newDay) for (const turn of [...turns.earlier, ...turns.reply]) setTurnTime(turn.time, turn.at);

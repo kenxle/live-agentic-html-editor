@@ -48,6 +48,7 @@ export interface CardList extends Omit<RailCards, "batchCards" | "revealCard"> {
   unmount(): void;
   focusLeft(): void;
   paneShown(): void;
+  readonly widthChanged: () => void;
 }
 
 interface Frame {
@@ -114,7 +115,10 @@ export function createCardList(host: CardListHost): CardList {
       return;
     }
     const pane = paneForItem(card.item);
-    if (card.stands !== null && card.stands !== pane) frame.orders[card.stands].drop(node);
+    if (card.stands !== null && card.stands !== pane) {
+      frame.orders[card.stands].drop(node);
+      frame.quotes.shown();
+    }
     frame.orders[pane].place({ node, at: activityAt(card.item), sequence: card.sequence });
     card.stands = pane;
     moves.delete(card);
@@ -339,8 +343,10 @@ export function createCardList(host: CardListHost): CardList {
           drawWait(card, refusalOf(card.id) !== null);
           continue;
         }
+        const { open } = tally;
         settle(card);
         draw(card);
+        if (tally.open !== open) host.changed("tally");
       }
     },
     mount: (shadow, panes, popovers) => {
@@ -375,6 +381,9 @@ export function createCardList(host: CardListHost): CardList {
         card.drawn = null;
         card.stands = null;
       }
+    },
+    widthChanged: () => {
+      for (const card of cards.values()) if (card.drawn) frame?.quotes.changed(card.drawn.quote);
     },
     focusLeft: placeWaiting,
     paneShown: () => {

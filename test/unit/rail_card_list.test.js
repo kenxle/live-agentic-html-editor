@@ -229,6 +229,17 @@ test("a changed answer visits the open cards and no done one", () => {
   assert.equal(list.cardWait("itm_none").overdue, false);
 });
 
+test("a card the tool holds for the agent is followed too, though it stands in Done", () => {
+  const { list, state } = world();
+  const waiting = item(12);
+  waiting.region = { ...waiting.region, check_reopen: { rev: waiting.rev, at: iso(12), stamp: "s", tool: "page_check_stamp" } };
+  list.upsertCard(waiting);
+  assert.equal(list.getCard(waiting.id).pane, "done");
+  state.facts = { status: "stored", answer: readAgentAnswer({ state: "waiting" }), now: NOW };
+  list.drawWaiting();
+  assert.equal(list.cardNode(waiting.id).getAttribute("data-lahe-late"), "true");
+});
+
 test("Hold draws a ready card held and gives it back, and naming ready does not undo it", () => {
   const { list, state } = world();
   const [held, sent] = [item(12), item(12)];
@@ -436,6 +447,22 @@ test("the card with the focus is found from the focused element", () => {
   field(page, list, items[1].id);
   assert.equal(list.focusedCardId(), items[1].id);
   assert.deepEqual([list.holdsFocus(items[1].id), list.holdsFocus(items[0].id)], [true, false]);
+});
+
+test("a passage is measured again when the rail's width changed, and by no refresh", () => {
+  const { page, list } = world();
+  const only = item(1, { context: { quote: "a long passage" } });
+  list.upsertCard(only);
+  const quote = list.cardNode(only.id).querySelector(".card__quote");
+  Object.assign(quote, { scrollHeight: 36, clientHeight: 36 });
+  page.frame();
+  assert.equal(quote.getAttribute("data-lahe-more"), null);
+  quote.scrollHeight = 80;
+  list.upsertCard({ ...only });
+  assert.equal(page.frames.length, 0);
+  list.widthChanged();
+  page.frame();
+  assert.equal(quote.getAttribute("data-lahe-more"), "true");
 });
 
 test("taking the rail down leaves nothing listening on the page", () => {

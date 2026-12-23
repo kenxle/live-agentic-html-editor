@@ -62,6 +62,7 @@ export interface RailSpeech
   readonly copyFromDot: () => Promise<CopyResult> | null;
   readonly flipHold: () => void;
   readonly drawStatus: () => void;
+  readonly standingChanged: () => void;
   rebuilt(): void;
   mounted(yes: boolean): void;
 }
@@ -80,6 +81,10 @@ export function createRailMessages(host: MessagesHost): RailSpeech {
       host.draw().hold();
       host.cards().drawWaiting();
     });
+  }
+
+  function standingChanged(): void {
+    status.standingChanged(parts());
   }
 
   function setHeld(next: boolean): boolean {
@@ -105,7 +110,7 @@ export function createRailMessages(host: MessagesHost): RailSpeech {
 
   function showRefusal(info: RefusalInfo): boolean {
     refusal.set(info);
-    drawStatus();
+    standingChanged();
     const drawn = parts();
     if (!drawn) return false;
     drawn.refusal.show(info);
@@ -114,7 +119,7 @@ export function createRailMessages(host: MessagesHost): RailSpeech {
   }
 
   function closeRefusal(): boolean {
-    drawStatus();
+    standingChanged();
     const drawn = parts();
     if (!drawn) return false;
     drawn.refusal.hide();
@@ -127,7 +132,7 @@ export function createRailMessages(host: MessagesHost): RailSpeech {
     choose: (key: SendKey): void => {
       store?.writeSendKey(key);
       parts()?.shortcuts.draw();
-      host.draw().sends();
+      host.draw().holdAndEverySend();
       sendKeys.tell(key);
     }
   };
@@ -135,6 +140,7 @@ export function createRailMessages(host: MessagesHost): RailSpeech {
   return {
     sendKey,
     drawStatus,
+    standingChanged,
     setHeld,
     copyHandoff,
     showRefusal,

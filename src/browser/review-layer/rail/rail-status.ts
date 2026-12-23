@@ -33,6 +33,7 @@ export interface RailStatus {
   setLimit(text: string | null): void;
   setCopied(result: CopyResult): void;
   draw(parts: RailParts | null, presenting: boolean): void;
+  standingChanged(parts: RailParts | null): void;
   mounted(yes: boolean): void;
 }
 
@@ -95,6 +96,9 @@ export function createRailStatus(
     },
     setCopied: (result) => {
       copied = result;
+    },
+    standingChanged: (parts) => {
+      if (status === STATUS.KEPT_LOCALLY) parts?.dot.draw(view());
     },
     draw: (parts, presenting) => {
       const line = view();

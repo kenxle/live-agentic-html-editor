@@ -6,7 +6,9 @@ import type { Highlights } from "../protection/highlight.ts";
 import type { ActiveFilter } from "../storage/preferences.ts";
 import type { CardTally } from "./card-facts.ts";
 import { setAttribute } from "./elements.ts";
+import { PILL_TITLE } from "./head-words.ts";
 import type { HeldNow } from "./held-queue.ts";
+import type { PillView } from "./pill.ts";
 import type { RailParts } from "./rail-frame.ts";
 import { TABS } from "./rail-names.ts";
 import type { TabName } from "./rail-names.ts";
@@ -25,37 +27,50 @@ export interface DrawnFacts {
   readonly fresh: FreshCounts;
 }
 export interface RailDraw {
-  rebuilt(): void;
   tally(): void;
   hold(): void;
-  sends(): void;
+  holdAndEverySend(): void;
 }
 
 export function createRailDraw(facts: DrawnFacts): RailDraw {
   let painted: boolean | null = null;
+  let waiting: Pick<PillView, "held" | "late" | "title"> = { held: 0, late: null, title: PILL_TITLE };
 
   function drawPill(parts: RailParts): void {
-    const held = facts.held().count;
     const { open, total } = facts.tally();
-    const wait = facts.pillWait();
-    const title = held > 0 ? String(held) + " held. Nothing sends to the agent until you release Hold." : wait.title;
     const fresh = TABS.reduce((sum, tab) => sum + facts.fresh[tab], 0);
-    parts.pill.draw({ held, late: wait.late ? wait.text : null, title, open, total, fresh });
+    parts.pill.draw({ ...waiting, open, total, fresh });
   }
 
-  function sends(): void {
+  function waitingOn(held: number): typeof waiting {
+    if (held > 0) return { held, late: null, title: String(held) + " held. Nothing sends to the agent until you release Hold." };
+    const { late, text, title } = facts.pillWait();
+    return { held, late: late ? text : null, title };
+  }
+
+  function paintSends(parts: RailParts, held: boolean): void {
+    if (painted === held) return;
+    painted = held;
+    const surface = facts.surface();
+    paintSendButtons(parts.shadow, held);
+    paintSendButtons(surface.root ?? surface.host, held);
+  }
+
+  function hold(): void {
     const parts = facts.parts();
     if (!parts) return;
-    painted = facts.held().on;
-    const surface = facts.surface();
-    paintSendButtons(parts.shadow, painted);
-    paintSendButtons(surface.root ?? surface.host, painted);
+    const held = facts.held();
+    parts.hold.draw(held);
+    paintSends(parts, held.on);
+    waiting = waitingOn(held.count);
+    drawPill(parts);
   }
 
   return {
-    sends,
-    rebuilt: () => {
+    hold,
+    holdAndEverySend: () => {
       painted = null;
+      hold();
     },
     tally: () => {
       const parts = facts.parts();
@@ -68,14 +83,6 @@ export function createRailDraw(facts: DrawnFacts): RailDraw {
         setAttribute(parts.panes[name], "data-lahe-filter", filter);
         parts.heads[name].drawFilter(filter);
       }
-      drawPill(parts);
-    },
-    hold: () => {
-      const parts = facts.parts();
-      if (!parts) return;
-      const held = facts.held();
-      parts.hold.draw(held);
-      if (painted !== held.on) sends();
       drawPill(parts);
     }
   };
