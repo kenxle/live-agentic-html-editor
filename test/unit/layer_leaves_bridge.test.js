@@ -1,4 +1,4 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, choices, export, store or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, choices, comments, export, store or style switch modules, or when one of these tests fails.
 
 "use strict";
 
@@ -52,6 +52,10 @@ const EXPORTS = {
     "runElementsFor", "startPointIn", "swapTag", "writeBlock"
   ],
   conflictToast: ["SEEN_PREFIX", "bodyFor", "createConflictToasts", "titleFor"],
+  comments: [
+    "POPOVER_DELAY_MS", "POPOVER_KEYS", "createComments", "createPillOffer", "createSelectionPill", "elementForPick",
+    "headingTextFor", "offeredSelection", "spotFor", "targetOfElement", "targetOfSelection"
+  ],
   railParts: [
     "CARD_ASKING_ATTR", "CARD_COLLAPSED_ATTR", "CARD_LATE_ATTR", "CARD_UNREAD_ATTR", "CARD_UNSEEN_ATTR",
     "CHEVRON_ICON", "COLLAPSED_LINE_MAX", "DOT_WORDS", "END_REVIEW", "EXIT_ICON", "EXIT_ICON_PATH", "FILTER",
@@ -102,7 +106,8 @@ const FORWARDED = {
   store: "store",
   styleSwitch: "style_switch",
   zoom: "zoom",
-  exporter: "export"
+  exporter: "export",
+  comments: "comments"
 };
 
 test.after(() => build.stop());

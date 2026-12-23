@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+3642f15970b9
+ * version 0.4.0+db2d5f5e8400
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+3642f15970b9";
+  g.LAHE.version = "0.4.0+db2d5f5e8400";
 })();
 (() => {
   var __create = Object.create;
@@ -8932,1658 +8932,6 @@
     }
   });
 
-  // src/layer/comments.js
-  var require_comments = __commonJS({
-    "src/layer/comments.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.comments = factory(
-            root.LAHE.markers,
-            root.LAHE.record,
-            root.LAHE.store,
-            root.LAHE.gestures,
-            root.LAHE.anchor,
-            root.LAHE.highlight,
-            root.LAHE.listeners,
-            root.LAHE.commentWords
-          );
-        } else {
-          module.exports = factory(
-            __require("../shared/markers.js"),
-            __require("../shared/record.js"),
-            __require("./store.js"),
-            __require("../shared/gestures.js"),
-            __require("./anchor.js"),
-            __require("./highlight.js"),
-            __require("./listeners.js"),
-            Object.assign(
-              {},
-              __require("../browser/review-layer/review/comment-records.ts"),
-              __require("../browser/review-layer/review/comment-session.ts"),
-              __require("../browser/review-layer/review/comment-target.ts"),
-              __require("../browser/review-layer/review/selection-region.ts"),
-              __require("../browser/review-layer/review/slide-context.ts"),
-              __require("../browser/review-layer/review/quote-text.ts"),
-              __require("../browser/review-layer/review/repaint-range.ts")
-            )
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, record, storeModule, gestures, anchor, highlightModule, listeners2, commentWords) {
-        "use strict";
-        var BOX_CLASS = "lahe-comment-box";
-        var INPUT_CLASS = "lahe-comment-input";
-        var MIRROR_CLASS = "lahe-comment-mirror";
-        var OUTLINE_CLASS = "lahe-pick-outline";
-        var PILL_CLASS = "lahe-sel-pill";
-        var PILL_BTN_CLASS = "lahe-sel-act";
-        var PILL_TIP_CLASS = "lahe-sel-tip";
-        var LISTENER_GROUP = listeners2.GROUP.COMMENTS;
-        function hintReady(sendKey) {
-          return gestures.hintFor(gestures.GESTURE.MARK_READY, sendKey);
-        }
-        var EDITABLE_PLAIN = "plaintext-only";
-        var EDITABLE_ANY = "true";
-        function editableValue(doc) {
-          if (!doc || typeof doc.createElement !== "function") return EDITABLE_ANY;
-          try {
-            var probe = doc.createElement("div");
-            probe.setAttribute("contenteditable", EDITABLE_PLAIN);
-            return probe.contentEditable === EDITABLE_PLAIN ? EDITABLE_PLAIN : EDITABLE_ANY;
-          } catch (err) {
-            return EDITABLE_ANY;
-          }
-        }
-        function plainTextOf(node) {
-          if (!node) return "";
-          var out = "";
-          var children = node.childNodes || [];
-          for (var i = 0; i < children.length; i += 1) {
-            var child = children[i];
-            if (child.nodeType === 3) {
-              out += child.nodeValue;
-            } else if (child.nodeType === 1) {
-              var tag = String(child.tagName || "").toUpperCase();
-              if (tag === "BR") {
-                out += "\n";
-              } else {
-                if (out && !/\n$/.test(out)) out += "\n";
-                out += plainTextOf(child);
-              }
-            }
-          }
-          return out;
-        }
-        var POPOVER_DELAY_MS = 150;
-        var POPOVER_GAP = 8;
-        function isMacPlatform() {
-          var nav = typeof navigator !== "undefined" ? navigator : null;
-          if (!nav) return false;
-          var uaData = nav.userAgentData;
-          var name = uaData && uaData.platform || nav.platform || nav.userAgent || "";
-          return /mac/i.test(String(name));
-        }
-        var IS_MAC = isMacPlatform();
-        var PRIMARY_CAP = IS_MAC ? "\u2318" : "Ctrl";
-        var SHIFT_CAP = IS_MAC ? "\u21E7" : "Shift";
-        var POPOVER_KEYS = {
-          comment: [PRIMARY_CAP, SHIFT_CAP, "C"],
-          edit: [PRIMARY_CAP, SHIFT_CAP, "E"]
-        };
-        var POPOVER_ACTIONS = [
-          { action: "comment", label: "Comment", keys: POPOVER_KEYS.comment, aria: "Comment on this selection" },
-          { action: "edit", label: "Edit", keys: POPOVER_KEYS.edit, aria: "Edit the block holding this selection" }
-        ];
-        var PILL_STYLE = [
-          "." + PILL_CLASS + " {",
-          "  position: fixed;",
-          "  display: none;",
-          "  align-items: center;",
-          "  gap: 2px;",
-          "  padding: 3px;",
-          "  border-radius: 999px;",
-          "  border: 1px solid rgba(17, 17, 17, 0.12);",
-          "  background: #ffffff;",
-          "  box-shadow: 0 6px 20px rgba(17, 17, 17, 0.16), 0 1px 2px rgba(17, 17, 17, 0.08);",
-          "  font: 12.5px/1 ui-sans-serif, system-ui, -apple-system, sans-serif;",
-          "  color: #15171c;",
-          "  pointer-events: auto;",
-          // Not selectable, and not something a drag can extend a selection into. The
-          // reviewer dragging upward crosses the pill's own rectangle; without this
-          // the browser treats it as text and the selection runs away to the end of
-          // the page.
-          "  user-select: none;",
-          "  -webkit-user-select: none;",
-          "  z-index: 3;",
-          "}",
-          "." + PILL_CLASS + "[data-lahe-shown='true'] { display: flex; }",
-          // Belt and braces for the rule above: while a button is held, a drag passes
-          // straight through the pill even if one is somehow on screen.
-          "." + PILL_CLASS + "[data-lahe-drag='true'] { pointer-events: none; }",
-          "." + PILL_BTN_CLASS + " {",
-          "  border: 0;",
-          "  background: transparent;",
-          "  border-radius: 999px;",
-          "  padding: 6px 12px;",
-          "  font: inherit;",
-          "  font-weight: 550;",
-          "  color: inherit;",
-          "  cursor: pointer;",
-          "  white-space: nowrap;",
-          // Said again on the button: a form control carries its own UA rule for this
-          // and does not always take the one it inherits.
-          "  user-select: none;",
-          "  -webkit-user-select: none;",
-          "}",
-          "." + PILL_BTN_CLASS + ":hover { background: rgba(60, 86, 165, 0.10); color: #2c3f7d; }",
-          "." + PILL_BTN_CLASS + ":focus-visible { outline: 2px solid #3c56a5; outline-offset: -1px; }",
-          ".lahe-sel-sep { width: 1px; height: 15px; background: rgba(17, 17, 17, 0.12); flex: none; }",
-          // The tooltip. Never over the passage: it goes on the far side of the pill
-          // from the selection, which is what the placement attribute decides.
-          "." + PILL_TIP_CLASS + " {",
-          "  position: absolute;",
-          "  display: none;",
-          "  align-items: center;",
-          "  gap: 3px;",
-          "  padding: 5px 7px;",
-          "  border-radius: 8px;",
-          "  border: 1px solid rgba(17, 17, 17, 0.12);",
-          "  background: #ffffff;",
-          "  box-shadow: 0 4px 14px rgba(17, 17, 17, 0.14);",
-          "  transform: translateX(-50%);",
-          "  white-space: nowrap;",
-          "  pointer-events: none;",
-          "}",
-          "." + PILL_TIP_CLASS + "[data-lahe-shown='true'] { display: flex; }",
-          "." + PILL_CLASS + "[data-lahe-placement='above'] ." + PILL_TIP_CLASS + " { bottom: calc(100% + 6px); }",
-          "." + PILL_CLASS + "[data-lahe-placement='below'] ." + PILL_TIP_CLASS + " { top: calc(100% + 6px); }",
-          // The rail's keycap, value for value.
-          ".lahe-sel-cap {",
-          "  font-family: inherit;",
-          "  font-size: 11px;",
-          "  font-weight: 600;",
-          "  color: #15171c;",
-          "  background: #eef0f4;",
-          "  border: 1px solid #e2e5eb;",
-          "  border-bottom-width: 2px;",
-          "  border-radius: 5px;",
-          "  padding: 1px 5px;",
-          "  letter-spacing: 0.01em;",
-          "}",
-          ":host([data-lahe-scheme='dark']) ." + PILL_CLASS + " { background: #1c2028; color: #e9ebf0;",
-          "  border-color: rgba(255,255,255,0.16);",
-          "  box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.45); }",
-          ":host([data-lahe-scheme='dark']) ." + PILL_BTN_CLASS + ":hover { background: rgba(147, 167, 234, 0.18);",
-          "  color: #b7c4f2; }",
-          ":host([data-lahe-scheme='dark']) .lahe-sel-sep { background: rgba(255,255,255,0.16); }",
-          ":host([data-lahe-scheme='dark']) ." + PILL_TIP_CLASS + " { background: #1c2028;",
-          "  border-color: rgba(255,255,255,0.16); }",
-          ":host([data-lahe-scheme='dark']) .lahe-sel-cap { background: #0f1216; border-color: #2c313b;",
-          "  color: #e9ebf0; }"
-        ].join("\n");
-        var BOX_STYLE = [
-          ":host, * { box-sizing: border-box; }",
-          "." + BOX_CLASS + " {",
-          "  position: fixed;",
-          "  width: 288px;",
-          "  max-width: calc(100vw - 32px);",
-          "  pointer-events: auto;",
-          "  display: flex;",
-          "  flex-direction: column;",
-          "  gap: 8px;",
-          "  padding: 12px;",
-          "  border-radius: 10px;",
-          "  border: 1px solid rgba(17, 17, 17, 0.12);",
-          "  background: #ffffff;",
-          "  box-shadow: 0 8px 28px rgba(17, 17, 17, 0.16), 0 1px 2px rgba(17, 17, 17, 0.08);",
-          "  font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;",
-          "  color: #111111;",
-          "}",
-          "." + BOX_CLASS + "[data-lahe-placement='inline'] {",
-          "  position: static;",
-          "  width: auto;",
-          "  box-shadow: none;",
-          "  border-color: rgba(17, 17, 17, 0.16);",
-          "}",
-          // The drag strip. The rail's dotted idiom, quiet enough to read as texture
-          // until the reviewer wants to move the box.
-          ".lahe-comment-grip {",
-          "  height: 10px;",
-          "  margin: -4px -4px 0 -4px;",
-          "  border-radius: 6px;",
-          "  cursor: grab;",
-          "  touch-action: none;",
-          "  user-select: none;",
-          "  -webkit-user-select: none;",
-          "  background-image: radial-gradient(rgba(17,17,17,0.28) 1px, transparent 1px);",
-          "  background-size: 5px 5px;",
-          "  background-position: center;",
-          "  background-repeat: repeat-x;",
-          "}",
-          "." + BOX_CLASS + "[data-lahe-placement='inline'] .lahe-comment-grip { display: none; }",
-          "." + BOX_CLASS + "[data-lahe-dragging='true'] { user-select: none; -webkit-user-select: none; }",
-          "." + BOX_CLASS + "[data-lahe-dragging='true'] .lahe-comment-grip { cursor: grabbing; }",
-          // The two controls, in the rail's own card-action register: small, outlined,
-          // under the reviewer's sentence and never competing with it.
-          ".lahe-comment-acts {",
-          "  display: flex;",
-          "  align-items: center;",
-          "  justify-content: space-between;",
-          "  gap: 8px;",
-          "}",
-          // Send always sits at the right, whether or not Delete is beside it.
-          ".lahe-comment-act[data-lahe-act='send'] { margin-left: auto; }",
-          ".lahe-comment-act {",
-          "  font: inherit;",
-          "  font-size: 11.5px;",
-          "  font-weight: 550;",
-          "  color: rgba(17, 17, 17, 0.62);",
-          "  border: 1px solid rgba(17, 17, 17, 0.12);",
-          "  border-radius: 7px;",
-          "  padding: 3px 9px;",
-          "  background: #ffffff;",
-          "  cursor: pointer;",
-          "}",
-          ".lahe-comment-act:hover { color: #111111; background: rgba(17, 17, 17, 0.04); }",
-          ".lahe-comment-act:focus-visible { outline: 2px solid rgba(60, 86, 165, 0.9); outline-offset: 1px; }",
-          ".lahe-comment-act[disabled] { opacity: 0.45; cursor: default; }",
-          ".lahe-comment-act--quiet { border-color: transparent; background: none; padding: 3px 5px; }",
-          ".lahe-comment-act--quiet:hover { background: rgba(17, 17, 17, 0.04);",
-          "  border-color: rgba(17, 17, 17, 0.08); }",
-          ".lahe-comment-quote {",
-          "  margin: 0;",
-          "  padding-left: 8px;",
-          // The accent, not the amber. Amber means "this needs you" everywhere else in
-          // the product, and a quote of the passage being commented on needs nobody.
-          "  border-left: 2px solid rgba(60, 86, 165, 0.75);",
-          "  color: rgba(17, 17, 17, 0.62);",
-          "  font-size: 12px;",
-          "  max-height: 3.2em;",
-          "  overflow: hidden;",
-          "}",
-          "." + INPUT_CLASS + " {",
-          "  width: 100%;",
-          "  min-height: 66px;",
-          // No native grabber. It is the one place the box looked like a form control
-          // dropped on the page instead of a surface, and the box already grows.
-          "  resize: none;",
-          "  border: 1px solid rgba(17, 17, 17, 0.16);",
-          "  border-radius: 6px;",
-          "  padding: 7px 8px;",
-          "  font: inherit;",
-          "  color: inherit;",
-          "  background: #ffffff;",
-          "}",
-          // The measuring twin. Out of flow and invisible, so it costs the box no
-          // layout and the reviewer never sees it. Everything about how text wraps in
-          // it is copied from the textarea at measure time; what is here is only what
-          // keeps it out of the way.
-          "." + MIRROR_CLASS + " {",
-          "  position: absolute;",
-          "  top: 0;",
-          "  left: -99999px;",
-          "  visibility: hidden;",
-          "  pointer-events: none;",
-          "  height: auto;",
-          "  overflow: hidden;",
-          "  white-space: pre-wrap;",
-          "  overflow-wrap: break-word;",
-          "  word-break: break-word;",
-          "}",
-          "." + INPUT_CLASS + ":focus-visible, ." + INPUT_CLASS + ":focus {",
-          "  outline: 2px solid rgba(60, 86, 165, 0.9);",
-          "  outline-offset: 1px;",
-          "  border-color: transparent;",
-          "}",
-          // Pick mode is the reviewer choosing something, not the tool warning them,
-          // so the outline is the one accent rather than a saturated orange. It was
-          // the loudest colour moment anywhere in the product and it meant "normal".
-          "." + OUTLINE_CLASS + " {",
-          "  position: fixed;",
-          "  pointer-events: none;",
-          "  border-radius: 4px;",
-          "  outline: 2px solid rgba(60, 86, 165, 0.95);",
-          "  outline-offset: 2px;",
-          "  background: rgba(60, 86, 165, 0.10);",
-          "  z-index: 1;",
-          "  display: none;",
-          "}",
-          // The PAGE picks the scheme, not the OS: a black comment card floating on a
-          // white page is the loudest possible way to be a polite overlay.
-          // highlight.js samples the page's background and stamps the surface host.
-          ":host([data-lahe-scheme='dark']) ." + BOX_CLASS + " { background: #1b1b1d; color: #f2f2f2; border-color: rgba(255,255,255,0.16); }",
-          ":host([data-lahe-scheme='dark']) ." + INPUT_CLASS + " { background: #111113; color: inherit; border-color: rgba(255,255,255,0.18); }",
-          ":host([data-lahe-scheme='dark']) ." + OUTLINE_CLASS + " { outline-color: rgba(147, 167, 234, 0.95);",
-          "  background: rgba(147, 167, 234, 0.12); }",
-          ":host([data-lahe-scheme='dark']) .lahe-comment-quote { color: rgba(242,242,242,0.66);",
-          "  border-left-color: rgba(147, 167, 234, 0.8); }",
-          ":host([data-lahe-scheme='dark']) .lahe-comment-grip {",
-          "  background-image: radial-gradient(rgba(255,255,255,0.3) 1px, transparent 1px); }",
-          ":host([data-lahe-scheme='dark']) .lahe-comment-act { color: rgba(242,242,242,0.66);",
-          "  background: #1b1b1d; border-color: rgba(255,255,255,0.16); }",
-          ":host([data-lahe-scheme='dark']) .lahe-comment-act:hover { color: #f2f2f2;",
-          "  background: rgba(255,255,255,0.06); }",
-          ":host([data-lahe-scheme='dark']) .lahe-comment-act--quiet { border-color: transparent; background: none; }",
-          PILL_STYLE,
-          ".lahe-comment-act[hidden] { display: none; }",
-          highlightModule.SEND_TIP_CSS
-        ].join("\n");
-        var BOX_WIDTH = 288;
-        var INPUT_MIN_HEIGHT = 66;
-        var BOX_MAX_VIEWPORT_SHARE = 0.4;
-        var BOX_WIDTH_CAP = 480;
-        var BOX_WIDTH_STEP = 24;
-        var BOX_EDGE = 16;
-        var SHRINK_BAND = 24;
-        function clamp(value, low, high) {
-          if (high < low) return low;
-          if (value < low) return low;
-          if (value > high) return high;
-          return value;
-        }
-        function growthFor(m) {
-          var g = m || {};
-          var vw = g.viewportWidth > 0 ? g.viewportWidth : 1024;
-          var vh = g.viewportHeight > 0 ? g.viewportHeight : 768;
-          var lineHeight = g.lineHeight > 0 ? g.lineHeight : 20;
-          var chrome = g.chromeHeight > 0 ? g.chromeHeight : 0;
-          var baseWidth = g.baseWidth > 0 ? g.baseWidth : BOX_WIDTH;
-          var restHeight = Math.max(INPUT_MIN_HEIGHT, g.restHeight > 0 ? g.restHeight : INPUT_MIN_HEIGHT);
-          var boxCap = Math.round(vh * BOX_MAX_VIEWPORT_SHARE);
-          var inputCap = Math.max(restHeight, boxCap - chrome);
-          var wanted = g.contentHeight > 0 ? Math.ceil(g.contentHeight) : restHeight;
-          var allowShrink = g.allowShrink !== false;
-          var inputHeight = clamp(wanted, restHeight, inputCap);
-          var capped = wanted > inputCap;
-          var raw = 1 + Math.max(0, Math.ceil((wanted - restHeight) / lineHeight));
-          var held = g.heldLines > 0 ? Math.round(g.heldLines) : 1;
-          var lines = raw;
-          if (raw < held) {
-            var won = restHeight + (held - 2) * lineHeight;
-            var band = Math.max(lineHeight, SHRINK_BAND);
-            if (!allowShrink || wanted > won - band) lines = held;
-          }
-          if (!allowShrink && g.heldHeight > 0) {
-            inputHeight = clamp(Math.max(inputHeight, g.heldHeight), restHeight, inputCap);
-          }
-          var widthCap = Math.min(Math.round(baseWidth * 1.5), BOX_WIDTH_CAP);
-          var roomy = Math.max(baseWidth, vw - BOX_EDGE * 2);
-          var width = clamp(baseWidth + BOX_WIDTH_STEP * (lines - 1), baseWidth, Math.min(widthCap, roomy));
-          var boxHeight = inputHeight + chrome;
-          var left = typeof g.left === "number" ? g.left : BOX_EDGE;
-          var top = typeof g.top === "number" ? g.top : BOX_EDGE;
-          left = clamp(left, BOX_EDGE, Math.max(BOX_EDGE, vw - BOX_EDGE - width));
-          top = clamp(top, BOX_EDGE, Math.max(BOX_EDGE, vh - BOX_EDGE - boxHeight));
-          return {
-            width,
-            inputHeight,
-            boxHeight,
-            lines,
-            top,
-            left,
-            capped
-          };
-        }
-        function dragTo(m) {
-          var g = m || {};
-          var vw = g.viewportWidth > 0 ? g.viewportWidth : 1024;
-          var vh = g.viewportHeight > 0 ? g.viewportHeight : 768;
-          return {
-            left: clamp(g.left || 0, BOX_EDGE, Math.max(BOX_EDGE, vw - BOX_EDGE - (g.width || 0))),
-            top: clamp(g.top || 0, BOX_EDGE, Math.max(BOX_EDGE, vh - BOX_EDGE - (g.height || 0)))
-          };
-        }
-        function createComments(options) {
-          var opts = options || {};
-          var store = opts.store || storeModule.shared;
-          var reviewId = opts.reviewId || null;
-          var hasDoc = Object.prototype.hasOwnProperty.call(opts, "document");
-          var doc = hasDoc ? opts.document : typeof document !== "undefined" ? document : null;
-          var win = opts.window || (typeof window !== "undefined" ? window : null);
-          var isRealDocument = doc && typeof document !== "undefined" && doc === document;
-          var highlights = opts.highlights || (isRealDocument ? highlightModule.shared : doc ? highlightModule.createHighlights({ document: doc }) : null);
-          var defaultPage = opts.page || null;
-          var onFailure = typeof opts.onFailure === "function" ? opts.onFailure : null;
-          var records = commentWords.createCommentRecords({
-            store,
-            reviewId: reviewId || "",
-            onFailure
-          });
-          var onLeave = typeof opts.onLeave === "function" ? opts.onLeave : null;
-          function left() {
-            if (onLeave) onLeave();
-          }
-          var open3 = /* @__PURE__ */ Object.create(null);
-          var listenerHandles = [];
-          var pick = { active: false, element: null };
-          var RAIL_ALLOWANCE_DEFAULT = 340;
-          var outlineNode = null;
-          var surfaceRoot = null;
-          var pill = null;
-          var pillTimer = null;
-          var pillShown = false;
-          var pillPlacement = "above";
-          var pillTipFor = null;
-          var pointerHeld = false;
-          var noteEditors = /* @__PURE__ */ Object.create(null);
-          var gesturesBound = false;
-          var EDITABLE = editableValue(doc);
-          function requireReview2() {
-            if (!reviewId) throw new Error("comments: a reviewId is required before a comment can be stored");
-            return reviewId;
-          }
-          function surface() {
-            if (!doc || !highlights) return null;
-            var cachedHost = surfaceRoot ? surfaceRoot.host || surfaceRoot : null;
-            if (surfaceRoot && cachedHost && cachedHost.isConnected) return surfaceRoot;
-            surfaceRoot = null;
-            var got = highlights.surface();
-            surfaceRoot = got.root || got.host;
-            highlights.addSurfaceStyle("comments", BOX_STYLE);
-            return surfaceRoot;
-          }
-          function railAllowance() {
-            if (!doc || !win || typeof win.getComputedStyle !== "function") return RAIL_ALLOWANCE_DEFAULT;
-            var host = doc.getElementById(highlightModule.SURFACE_ID);
-            if (!host) return RAIL_ALLOWANCE_DEFAULT;
-            var raw = win.getComputedStyle(host).getPropertyValue(highlightModule.RAIL_ALLOWANCE_PROP);
-            var px = parseFloat(raw);
-            if (!isFinite(px) || px < 0) return RAIL_ALLOWANCE_DEFAULT;
-            return px;
-          }
-          var styledRoots = [];
-          function ensureBoxStyleIn(host) {
-            if (!doc || !host || typeof host.getRootNode !== "function") return null;
-            var rootNode = host.getRootNode();
-            if (!rootNode || rootNode === doc) return null;
-            if (styledRoots.indexOf(rootNode) !== -1) return null;
-            styledRoots.push(rootNode);
-            var style = doc.createElement("style");
-            style.textContent = BOX_STYLE;
-            rootNode.appendChild(style);
-            return style;
-          }
-          function elementOfRange(range) {
-            var node = range && range.commonAncestorContainer;
-            if (node && node.nodeType !== 1) node = node.parentElement;
-            return node || null;
-          }
-          function openBox(input) {
-            var src = input || {};
-            var page = src.page || defaultPage || {};
-            requireReview2();
-            var item;
-            if (src.kind === record.KIND.NOTE) {
-              item = records.mintNote(page);
-            } else {
-              item = records.mint(
-                src.target || {
-                  region: record.emptyRegion(),
-                  context: Object.assign(record.emptyContext(), { quote: src.quote || null }),
-                  element: elementOfRange(src.range)
-                },
-                page
-              );
-            }
-            if (!src.deferred) records.save(item, "opened");
-            hidePopover();
-            var handle = buildHandle(item, src);
-            open3[item[record.FIELD.ID]] = handle;
-            if (src.range && highlights) {
-              highlights.paint(item[record.FIELD.ID], src.range, highlightModule.NAME.ACTIVE, record.paintQuoteOf(item));
-            }
-            return handle;
-          }
-          function reopen(id, options2) {
-            var where = options2 || {};
-            if (open3[id]) return open3[id];
-            var item = records.current(id);
-            if (!item) throw new Error("comments.reopen: no item " + String(id) + " in review " + requireReview2());
-            var handle = buildHandle(item, {
-              quote: item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null,
-              range: highlights ? highlights.rangeFor(id) : null,
-              host: where.host || null,
-              placement: where.host ? where.placement || "inline" : "anchored"
-            });
-            open3[id] = handle;
-            return handle;
-          }
-          function buildHandle(item, src) {
-            var id = item[record.FIELD.ID];
-            var session = commentWords.createCommentSession({
-              item,
-              records,
-              slide: src && src.captureSlide ? function() {
-                return commentWords.slideContextOf(doc);
-              } : null
-            });
-            var node = null;
-            var inputEl = null;
-            var gripEl = null;
-            var sendEl = null;
-            var deleteEl = null;
-            var dragPos = null;
-            var dragFrom = null;
-            var restHeight = null;
-            var mirrorEl = null;
-            var heldLines = 1;
-            var heldHeight = 0;
-            var lastLength = null;
-            var inNote = src && src.inputNode || null;
-            var placement = inNote ? "in-note" : src && src.placement === "inline" ? "inline" : "anchored";
-            var sessionOff = [];
-            if (inNote) {
-              node = inNote;
-              inputEl = inNote;
-              sessionOff.push(listenOn(inNote, "input", onInput));
-              sessionOff.push(listenOn(inNote, "keydown", onKeydown2));
-              sessionOff.push(listenOn(inNote, "focusout", onFocusOut));
-            } else if (doc) {
-              var host = src && src.host || surface();
-              ensureBoxStyleIn(host);
-              node = doc.createElement("div");
-              node.className = BOX_CLASS;
-              markers.markChrome(node);
-              node.setAttribute("data-lahe-item", id);
-              node.setAttribute("data-lahe-placement", placement);
-              gripEl = doc.createElement("div");
-              gripEl.className = "lahe-comment-grip";
-              gripEl.setAttribute("data-lahe-grip", "");
-              gripEl.setAttribute("aria-hidden", "true");
-              gripEl.setAttribute("title", "Drag to move this box");
-              markers.markChrome(gripEl);
-              node.appendChild(gripEl);
-              var quote = item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null;
-              if (quote) {
-                var quoteEl = doc.createElement("p");
-                quoteEl.className = "lahe-comment-quote";
-                quoteEl.textContent = quote;
-                node.appendChild(quoteEl);
-              }
-              inputEl = doc.createElement("textarea");
-              inputEl.className = INPUT_CLASS;
-              inputEl.setAttribute("spellcheck", "false");
-              inputEl.setAttribute("rows", "3");
-              inputEl.setAttribute(
-                "placeholder",
-                item[record.FIELD.KIND] === record.KIND.NOTE ? "Not tied to any passage" : "What should change here?"
-              );
-              inputEl.value = item[record.FIELD.NOTE] || "";
-              node.appendChild(inputEl);
-              mirrorEl = doc.createElement("div");
-              mirrorEl.className = MIRROR_CLASS;
-              mirrorEl.setAttribute("aria-hidden", "true");
-              markers.markChrome(mirrorEl);
-              node.appendChild(mirrorEl);
-              var acts = doc.createElement("div");
-              acts.className = "lahe-comment-acts";
-              deleteEl = actionButton("Delete", "lahe-comment-act lahe-comment-act--quiet", "delete", discardDraft);
-              sendEl = actionButton("Send", "lahe-comment-act", "send", commitFromControl);
-              highlightModule.paintSendButton(sendEl, store.isHeld(requireReview2()), "Send");
-              acts.appendChild(deleteEl);
-              acts.appendChild(sendEl);
-              node.appendChild(acts);
-              inputEl.addEventListener("input", onInput);
-              inputEl.addEventListener("keydown", onKeydown2);
-              inputEl.addEventListener("blur", function() {
-                grow({ allowShrink: true });
-                left();
-              });
-              bindGrip();
-              if (host) host.appendChild(node);
-              if (placement === "anchored") positionAt(node, src && src.range ? src.range : null);
-              paintSendable();
-              grow();
-            }
-            function actionButton(label, className, act, run) {
-              var button = doc.createElement("button");
-              button.type = "button";
-              button.className = className;
-              button.setAttribute("data-lahe-act", act);
-              button.textContent = label;
-              markers.markChrome(button);
-              button.addEventListener("mousedown", function(event) {
-                event.preventDefault();
-              });
-              button.addEventListener("click", function(event) {
-                event.preventDefault();
-                event.stopPropagation();
-                run();
-              });
-              return button;
-            }
-            function readInput() {
-              if (!inputEl) return "";
-              return inNote ? plainTextOf(inputEl) : String(inputEl.value || "");
-            }
-            function writeInput(text2) {
-              if (!inputEl) return;
-              if (inNote) {
-                if (plainTextOf(inputEl) !== text2) inputEl.textContent = text2;
-                return;
-              }
-              if (inputEl.value !== text2) inputEl.value = text2;
-            }
-            function onInput() {
-              type(readInput());
-            }
-            function measureText(text2, boxWidth, inputWidth) {
-              if (!mirrorEl || !win || !win.getComputedStyle) return 0;
-              var from = win.getComputedStyle(inputEl);
-              var style = mirrorEl.style;
-              style.boxSizing = from.boxSizing;
-              style.font = from.font;
-              style.fontFamily = from.fontFamily;
-              style.fontSize = from.fontSize;
-              style.fontWeight = from.fontWeight;
-              style.lineHeight = from.lineHeight;
-              style.letterSpacing = from.letterSpacing;
-              style.padding = from.padding;
-              style.borderStyle = "solid";
-              style.borderWidth = from.borderWidth;
-              style.minHeight = from.minHeight;
-              var inset = Math.max(0, boxWidth - inputWidth);
-              style.width = Math.max(1, BOX_WIDTH - inset) + "px";
-              mirrorEl.textContent = String(text2 == null ? "" : text2) + "\n";
-              return mirrorEl.scrollHeight;
-            }
-            function grow(options2) {
-              if (!node || !inputEl || inNote || !win || !node.isConnected) return null;
-              var boxRect = node.getBoundingClientRect();
-              var inputRect = inputEl.getBoundingClientRect();
-              var chrome = Math.max(0, boxRect.height - inputRect.height);
-              var lineHeight = 20;
-              if (win.getComputedStyle) {
-                var parsed2 = parseFloat(win.getComputedStyle(inputEl).lineHeight);
-                if (parsed2 > 0) lineHeight = parsed2;
-              }
-              if (restHeight === null) restHeight = measureText("", boxRect.width, inputRect.width);
-              var text2 = readInput();
-              var content = measureText(text2, boxRect.width, inputRect.width);
-              var forced = !!(options2 && options2.allowShrink);
-              var deleted = lastLength !== null && text2.length < lastLength;
-              lastLength = text2.length;
-              var size = growthFor({
-                restHeight,
-                contentHeight: content,
-                lineHeight,
-                chromeHeight: chrome,
-                baseWidth: BOX_WIDTH,
-                heldLines,
-                heldHeight,
-                allowShrink: forced || deleted,
-                top: dragPos ? dragPos.top : boxRect.top,
-                left: dragPos ? dragPos.left : boxRect.left,
-                viewportWidth: win.innerWidth,
-                viewportHeight: win.innerHeight
-              });
-              heldLines = size.lines;
-              heldHeight = size.inputHeight;
-              inputEl.style.height = size.inputHeight + "px";
-              inputEl.style.overflowY = size.capped ? "auto" : "hidden";
-              if (placement !== "anchored") return size;
-              node.style.width = size.width + "px";
-              node.style.top = Math.round(size.top) + "px";
-              node.style.left = Math.round(size.left) + "px";
-              if (dragPos) dragPos = { top: size.top, left: size.left };
-              return size;
-            }
-            function bindGrip() {
-              if (!gripEl) return null;
-              gripEl.addEventListener("pointerdown", onGripDown);
-              gripEl.addEventListener("pointermove", onGripMove);
-              gripEl.addEventListener("pointerup", onGripUp);
-              gripEl.addEventListener("pointercancel", onGripUp);
-              return gripEl;
-            }
-            function onGripDown(event) {
-              if (placement !== "anchored" || !node || !win) return;
-              if (typeof event.button === "number" && event.button !== 0) return;
-              event.preventDefault();
-              var rect = node.getBoundingClientRect();
-              dragFrom = {
-                dx: event.clientX - rect.left,
-                dy: event.clientY - rect.top,
-                width: rect.width,
-                height: rect.height
-              };
-              node.setAttribute("data-lahe-dragging", "true");
-              if (typeof gripEl.setPointerCapture === "function" && event.pointerId !== void 0) {
-                try {
-                  gripEl.setPointerCapture(event.pointerId);
-                } catch (err) {
-                  dragFrom.captured = false;
-                }
-              }
-            }
-            function onGripMove(event) {
-              if (!dragFrom || !node || !win) return;
-              event.preventDefault();
-              var placed = dragTo({
-                left: event.clientX - dragFrom.dx,
-                top: event.clientY - dragFrom.dy,
-                width: dragFrom.width,
-                height: dragFrom.height,
-                viewportWidth: win.innerWidth,
-                viewportHeight: win.innerHeight
-              });
-              dragPos = placed;
-              node.style.top = Math.round(placed.top) + "px";
-              node.style.left = Math.round(placed.left) + "px";
-            }
-            function onGripUp(event) {
-              if (!dragFrom) return;
-              dragFrom = null;
-              if (node) node.removeAttribute("data-lahe-dragging");
-              if (gripEl && typeof gripEl.releasePointerCapture === "function" && event.pointerId !== void 0) {
-                try {
-                  gripEl.releasePointerCapture(event.pointerId);
-                } catch (err) {
-                }
-              }
-            }
-            function commitFromControl() {
-              var next = session.send();
-              if (!next) return null;
-              if (!inNote || !isFocused(inputEl)) close();
-              return next;
-            }
-            function discardDraft() {
-              if (records.current(id) || session.item()[record.FIELD.NOTE]) return remove(id);
-              writeInput("");
-              close();
-              return false;
-            }
-            function paintSendable() {
-              if (!sendEl) return null;
-              var empty = !readInput().trim();
-              sendEl.disabled = empty;
-              if (deleteEl && item[record.FIELD.KIND] === record.KIND.NOTE) deleteEl.hidden = empty;
-              return sendEl;
-            }
-            function onFocusOut() {
-              close();
-            }
-            function onKeydown2(event) {
-              var got = gestures.gestureFor({
-                type: "keydown",
-                key: event.key,
-                metaKey: event.metaKey,
-                ctrlKey: event.ctrlKey,
-                shiftKey: event.shiftKey,
-                altKey: event.altKey,
-                // keyCode 229 is how Safari reports a key an input method took.
-                isComposing: event.isComposing === true || event.keyCode === 229,
-                sendKey: store.readSendKey(),
-                inCommentBox: true
-              });
-              if (got.gesture === gestures.GESTURE.MARK_READY) {
-                if (got.preventDefault) event.preventDefault();
-                if (!readInput().trim()) return;
-                commitFromControl();
-              } else if (got.gesture === gestures.GESTURE.CANCEL) {
-                if (got.preventDefault) event.preventDefault();
-                if (pick.active) exitPickMode();
-                else if (inNote) leaveNote();
-                else if (src && src.standing) inputEl.blur();
-                else close();
-              } else if (got.gesture === gestures.GESTURE.ENTER_ELEMENT_PICK) {
-                if (got.preventDefault) event.preventDefault();
-                if (inNote) leaveNote();
-                enterPickMode();
-              }
-            }
-            function leaveNote() {
-              if (!session.leave()) return null;
-              drop();
-              if (inputEl && typeof inputEl.blur === "function") inputEl.blur();
-              return handleItem();
-            }
-            function type(text2) {
-              var words = String(text2);
-              writeInput(words);
-              var next = session.type(words);
-              paintSendable();
-              grow();
-              return next;
-            }
-            function discard() {
-              sessionOff.forEach(function(off) {
-                off();
-              });
-              sessionOff = [];
-              if (!inNote && node && node.parentNode) node.parentNode.removeChild(node);
-              delete open3[id];
-              if (highlights) highlights.setActive(id, false);
-              return true;
-            }
-            function drop() {
-              discard();
-              records.tell(handleItem(), "closed");
-              left();
-              return handleItem();
-            }
-            function close() {
-              return session.settle() ? drop() : null;
-            }
-            function takeDown() {
-              session.settle();
-              return drop();
-            }
-            function focus() {
-              if (inputEl && typeof inputEl.focus === "function") inputEl.focus();
-              if (inNote) caretToEnd(inputEl);
-              return inputEl;
-            }
-            function handleItem() {
-              return session.item();
-            }
-            return {
-              id,
-              get item() {
-                return handleItem();
-              },
-              node,
-              input: inputEl,
-              grip: gripEl,
-              send: sendEl,
-              placement,
-              focus,
-              type,
-              markReady: session.send,
-              // What the box measures to right now, for a caller that cannot reach
-              // into the closed root: the specs' way in.
-              size: function() {
-                if (!node || !node.isConnected) return null;
-                var rect = node.getBoundingClientRect();
-                var grip = gripEl ? gripEl.getBoundingClientRect() : null;
-                var field = inputEl && inputEl.getBoundingClientRect ? inputEl.getBoundingClientRect() : null;
-                return {
-                  width: rect.width,
-                  height: rect.height,
-                  top: rect.top,
-                  left: rect.left,
-                  dragged: !!dragPos,
-                  sendDisabled: sendEl ? !!sendEl.disabled : null,
-                  input: field ? { width: field.width, height: field.height } : null,
-                  grip: grip ? { x: grip.x, y: grip.y, width: grip.width, height: grip.height } : null
-                };
-              },
-              grow,
-              commit: commitFromControl,
-              discardDraft,
-              discard,
-              // Ending a rewording session without closing the box. Cmd-Enter and
-              // close both go through it; this is the same seam for a caller that has
-              // neither.
-              commitReword: session.settle,
-              close,
-              takeDown,
-              // Put an anchored box back beside its passage. A box is placed only
-              // when it opens, so anything that moves the page's text under it (a
-              // document style switch, style_switch.js) asks for this. A box the
-              // reviewer dragged stays where they put it, and a box with no passage
-              // has nothing to follow.
-              replace: function() {
-                if (placement !== "anchored" || dragPos || !node || !node.isConnected) return false;
-                var range = highlights && highlights.rangeFor(id) || src && src.range || null;
-                if (!range) return false;
-                positionAt(node, range);
-                return true;
-              }
-            };
-          }
-          var GUTTER_GAP = 14;
-          var BOX_HEIGHT_ESTIMATE = 180;
-          function positionAt(node, range) {
-            if (!node || !win) return node;
-            var vw = win.innerWidth || 1024;
-            var vh = win.innerHeight || 768;
-            var rect = range && typeof range.getBoundingClientRect === "function" ? range.getBoundingClientRect() : null;
-            var rightLimit = Math.max(16, vw - BOX_WIDTH - 16 - railAllowance());
-            var top;
-            var left2;
-            var columnRight = columnEdge(range, rect);
-            if (columnRight !== null && columnRight + GUTTER_GAP <= rightLimit) {
-              left2 = columnRight + GUTTER_GAP;
-              top = rect.top;
-            } else {
-              top = rect ? rect.bottom + 10 : 24;
-              left2 = rect ? rect.left : 24;
-            }
-            if (left2 > rightLimit) left2 = rightLimit;
-            if (left2 < 16) left2 = 16;
-            if (top > vh - BOX_HEIGHT_ESTIMATE) top = Math.max(16, (rect ? rect.top : vh) - BOX_HEIGHT_ESTIMATE);
-            if (top < 16) top = 16;
-            top = nudgeOffEditBar(node, top, left2);
-            node.style.top = Math.round(top) + "px";
-            node.style.left = Math.round(left2) + "px";
-            return node;
-          }
-          function columnEdge(range, rect) {
-            if (!rect) return null;
-            var node = range && range.commonAncestorContainer;
-            var element = node && node.nodeType === 1 ? node : node && node.parentElement;
-            if (!element || typeof element.getBoundingClientRect !== "function") return rect.right;
-            var block = element.getBoundingClientRect();
-            return Math.max(rect.right, block.right);
-          }
-          function nudgeOffEditBar(node, top, left2) {
-            var root = surfaceRoot;
-            if (!root || typeof root.querySelector !== "function") return top;
-            var bar = root.querySelector(".lahe-edit-bar");
-            if (!bar || !bar.getBoundingClientRect) return top;
-            if (bar.style && bar.style.display === "none") return top;
-            var b = bar.getBoundingClientRect();
-            if (!b.width || !b.height) return top;
-            var overlapsX = left2 < b.right && b.left < left2 + BOX_WIDTH;
-            var overlapsY = top < b.bottom && b.top < top + BOX_HEIGHT_ESTIMATE;
-            if (!overlapsX || !overlapsY) return top;
-            return b.bottom + 10;
-          }
-          function commentOnSelection(input) {
-            var src = input || {};
-            var selection = src.selection || (win && win.getSelection ? win.getSelection() : null);
-            var target = commentWords.targetOfSelection(selection, doc);
-            if (!target) return null;
-            var handle = openBox({ page: src.page, range: target.range, target });
-            if (selection.removeAllRanges) selection.removeAllRanges();
-            handle.focus();
-            return handle;
-          }
-          function enterPickMode() {
-            if (!doc) return pickState();
-            hidePopover();
-            pick.active = true;
-            pick.element = null;
-            showOutline(null);
-            return pickState();
-          }
-          function exitPickMode() {
-            pick.active = false;
-            pick.element = null;
-            showOutline(null);
-            return pickState();
-          }
-          function pickState() {
-            return {
-              active: pick.active,
-              outlining: pick.element ? pick.element.id || pick.element.tagName : null,
-              element: pick.element
-            };
-          }
-          function commentOnElement(element, input) {
-            var src = input || {};
-            if (!element) return null;
-            var target = commentWords.targetOfElement(element, doc);
-            var handle = openBox({ page: src.page, range: target.range, target });
-            handle.focus();
-            return handle;
-          }
-          function openNote(input) {
-            var src = input || {};
-            var handle = openBox({
-              page: src.page,
-              kind: record.KIND.NOTE,
-              captureSlide: true,
-              standing: !!src.host,
-              host: src.host,
-              placement: src.host ? "inline" : "anchored",
-              deferred: src.deferred !== false
-            });
-            if (src.focus !== false) handle.focus();
-            return handle;
-          }
-          function ensureOutline() {
-            var host = surface();
-            if (!host) return null;
-            if (outlineNode && outlineNode.parentNode) return outlineNode;
-            outlineNode = doc.createElement("div");
-            outlineNode.className = OUTLINE_CLASS;
-            markers.markChrome(outlineNode);
-            host.appendChild(outlineNode);
-            return outlineNode;
-          }
-          function showOutline(element) {
-            var el = ensureOutline();
-            if (!el) return null;
-            if (!element) {
-              el.style.display = "none";
-              return el;
-            }
-            var r = element.getBoundingClientRect();
-            el.style.display = "block";
-            el.style.top = r.top + "px";
-            el.style.left = r.left + "px";
-            el.style.width = r.width + "px";
-            el.style.height = r.height + "px";
-            return el;
-          }
-          function ensurePill() {
-            if (!doc) return null;
-            if (pill && pill.node && pill.node.isConnected) return pill;
-            var host = surface();
-            if (!host) return null;
-            var node = doc.createElement("div");
-            node.className = PILL_CLASS;
-            node.setAttribute("role", "toolbar");
-            node.setAttribute("aria-label", "What to do with this selection");
-            node.setAttribute("data-lahe-placement", "above");
-            node.setAttribute("data-lahe-drag", pointerHeld ? "true" : "false");
-            markers.markChrome(node);
-            var tip = doc.createElement("span");
-            tip.className = PILL_TIP_CLASS;
-            markers.markChrome(tip);
-            var buttons = [];
-            POPOVER_ACTIONS.forEach(function(spec, index2) {
-              if (index2 > 0) {
-                var sep = doc.createElement("span");
-                sep.className = "lahe-sel-sep";
-                markers.markChrome(sep);
-                node.appendChild(sep);
-              }
-              var button = doc.createElement("button");
-              button.type = "button";
-              button.className = PILL_BTN_CLASS;
-              button.setAttribute("data-lahe-action", spec.action);
-              button.setAttribute("aria-label", spec.aria + " (" + spec.keys.join("") + ")");
-              button.textContent = spec.label;
-              markers.markChrome(button);
-              button.addEventListener("mousedown", function(event) {
-                event.preventDefault();
-                event.stopPropagation();
-              });
-              button.addEventListener("click", function(event) {
-                event.preventDefault();
-                event.stopPropagation();
-                runPopoverAction(spec.action);
-              });
-              button.addEventListener("mouseenter", function() {
-                showTip(spec);
-              });
-              button.addEventListener("mouseleave", function() {
-                hideTip();
-              });
-              button.addEventListener("focus", function() {
-                showTip(spec);
-              });
-              button.addEventListener("blur", function() {
-                hideTip();
-              });
-              node.appendChild(button);
-              buttons.push({ spec, node: button });
-            });
-            node.appendChild(tip);
-            host.appendChild(node);
-            pill = { node, tip, buttons };
-            return pill;
-          }
-          function showTip(spec) {
-            if (!pill || !pillShown) return null;
-            pillTipFor = spec.action;
-            pill.tip.textContent = "";
-            spec.keys.forEach(function(key) {
-              var cap = doc.createElement("kbd");
-              cap.className = "lahe-sel-cap";
-              cap.textContent = key;
-              pill.tip.appendChild(cap);
-            });
-            var button = pill.buttons.filter(function(b) {
-              return b.spec.action === spec.action;
-            })[0];
-            if (button) {
-              var pillRect = pill.node.getBoundingClientRect();
-              var btnRect = button.node.getBoundingClientRect();
-              pill.tip.style.left = Math.round(btnRect.left + btnRect.width / 2 - pillRect.left) + "px";
-            }
-            pill.tip.setAttribute("data-lahe-shown", "true");
-            return pill.tip;
-          }
-          function hideTip() {
-            pillTipFor = null;
-            if (pill && pill.tip) pill.tip.setAttribute("data-lahe-shown", "false");
-            return null;
-          }
-          function runPopoverAction(action) {
-            if (action === "comment") {
-              hidePopover();
-              return commentOnSelection({});
-            }
-            if (action === "edit") {
-              var sent = pressEditGesture();
-              hidePopover();
-              return sent;
-            }
-            return null;
-          }
-          function pressEditGesture() {
-            if (!doc || !win || typeof win.KeyboardEvent !== "function") return false;
-            var event = new win.KeyboardEvent("keydown", {
-              key: "e",
-              code: "KeyE",
-              metaKey: IS_MAC,
-              ctrlKey: !IS_MAC,
-              shiftKey: true,
-              bubbles: true,
-              cancelable: true,
-              composed: true
-            });
-            doc.dispatchEvent(event);
-            return true;
-          }
-          function selectionWorthOffering() {
-            if (!doc || !win || !win.getSelection) return null;
-            if (pick.active) return null;
-            if (focusedBox()) return null;
-            var selection = win.getSelection();
-            if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
-            if (!String(selection.toString()).trim()) return null;
-            var range = selection.getRangeAt(0);
-            var node = range.commonAncestorContainer;
-            var element = node && node.nodeType === 1 ? node : node && node.parentElement;
-            if (!element) return null;
-            if (markers.isInsideOverlay(element)) return null;
-            if (typeof element.closest === "function" && element.closest("[contenteditable='true']")) return null;
-            return range;
-          }
-          function evaluatePopover() {
-            pillTimer = null;
-            var range = selectionWorthOffering();
-            if (!range) return hidePopover();
-            return showPopover(range);
-          }
-          function schedulePopover() {
-            if (!win) return null;
-            if (pillTimer) win.clearTimeout(pillTimer);
-            if (!selectionWorthOffering()) return hidePopover();
-            if (pointerHeld) return null;
-            pillTimer = win.setTimeout(evaluatePopover, POPOVER_DELAY_MS);
-            return pillTimer;
-          }
-          function showPopover(range) {
-            if (pointerHeld) return null;
-            var made = ensurePill();
-            if (!made) return null;
-            made.node.setAttribute("data-lahe-shown", "true");
-            pillShown = true;
-            hideTip();
-            positionPill(range);
-            return made.node;
-          }
-          function hidePopover() {
-            if (win && pillTimer) {
-              win.clearTimeout(pillTimer);
-              pillTimer = null;
-            }
-            pillShown = false;
-            hideTip();
-            if (pill && pill.node) pill.node.setAttribute("data-lahe-shown", "false");
-            return null;
-          }
-          function focusAtRangeStart() {
-            if (!doc || !win || !win.getSelection) return false;
-            var selection = win.getSelection();
-            if (!selection || !selection.anchorNode || !selection.focusNode) return false;
-            if (typeof doc.createRange !== "function") return false;
-            try {
-              var probe = doc.createRange();
-              probe.setStart(selection.anchorNode, selection.anchorOffset);
-              probe.setEnd(selection.anchorNode, selection.anchorOffset);
-              if (typeof probe.comparePoint !== "function") return false;
-              return probe.comparePoint(selection.focusNode, selection.focusOffset) < 0;
-            } catch (err) {
-              return false;
-            }
-          }
-          function positionPill(range) {
-            if (!pill || !win) return null;
-            var rects = typeof range.getClientRects === "function" ? range.getClientRects() : null;
-            var upward = focusAtRangeStart();
-            var end;
-            if (rects && rects.length) end = upward ? rects[0] : rects[rects.length - 1];
-            else end = range.getBoundingClientRect();
-            var size = pill.node.getBoundingClientRect();
-            var vw = win.innerWidth || 1024;
-            var vh = win.innerHeight || 768;
-            var placement = "above";
-            var top = end.top - size.height - POPOVER_GAP;
-            if (top < POPOVER_GAP) {
-              placement = "below";
-              top = end.bottom + POPOVER_GAP;
-            }
-            if (top > vh - size.height - POPOVER_GAP) top = Math.max(POPOVER_GAP, vh - size.height - POPOVER_GAP);
-            var left2 = (upward ? end.left : end.right) - size.width / 2;
-            var railLimit = vw - railAllowance() - size.width - POPOVER_GAP;
-            var rightLimit = railLimit > POPOVER_GAP ? railLimit : vw - size.width - POPOVER_GAP;
-            if (left2 > rightLimit) left2 = rightLimit;
-            if (left2 < POPOVER_GAP) left2 = POPOVER_GAP;
-            pillPlacement = placement;
-            pill.node.setAttribute("data-lahe-placement", placement);
-            pill.node.style.top = Math.round(top) + "px";
-            pill.node.style.left = Math.round(left2) + "px";
-            return pill.node;
-          }
-          function selectionPopover() {
-            var node = pill && pill.node ? pill.node : null;
-            var visible = !!(pillShown && node && node.isConnected);
-            var rect = visible ? node.getBoundingClientRect() : { x: 0, y: 0, width: 0, height: 0 };
-            var tipRect = visible && pillTipFor ? pill.tip.getBoundingClientRect() : null;
-            return {
-              visible,
-              placement: pillPlacement,
-              rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-              buttons: !visible ? [] : pill.buttons.map(function(b) {
-                var r = b.node.getBoundingClientRect();
-                return {
-                  action: b.spec.action,
-                  label: b.spec.label,
-                  keys: b.spec.keys.slice(),
-                  rect: { x: r.x, y: r.y, width: r.width, height: r.height }
-                };
-              }),
-              tooltip: {
-                visible: !!(visible && pillTipFor),
-                for: visible ? pillTipFor : null,
-                keys: visible && pillTipFor ? keysFor(pillTipFor) : null,
-                text: tipRect ? String(pill.tip.textContent) : null
-              }
-            };
-          }
-          function selectionPopoverStyles() {
-            var node = pill && pill.node ? pill.node : null;
-            if (!node || !win || typeof win.getComputedStyle !== "function") {
-              return { userSelect: null, drag: null, buttons: [] };
-            }
-            var read2 = function(el) {
-              var style = win.getComputedStyle(el);
-              return style.userSelect || style.webkitUserSelect || null;
-            };
-            return {
-              userSelect: read2(node),
-              drag: node.getAttribute("data-lahe-drag"),
-              buttons: pill.buttons.map(function(b) {
-                return read2(b.node);
-              })
-            };
-          }
-          function keysFor(action) {
-            var spec = POPOVER_ACTIONS.filter(function(s) {
-              return s.action === action;
-            })[0];
-            return spec ? spec.keys.slice() : null;
-          }
-          function listenOn(node, type, fn) {
-            node.addEventListener(type, fn);
-            return function() {
-              node.removeEventListener(type, fn);
-            };
-          }
-          function caretToEnd(node) {
-            if (!doc || !win || !node || typeof win.getSelection !== "function") return null;
-            try {
-              var range = doc.createRange();
-              range.selectNodeContents(node);
-              range.collapse(false);
-              var selection = win.getSelection();
-              if (!selection) return null;
-              selection.removeAllRanges();
-              selection.addRange(range);
-              return range;
-            } catch (err) {
-              return null;
-            }
-          }
-          function setNoteEditable(entry, editable) {
-            if (!entry || !entry.node) return null;
-            var wanted = editable ? EDITABLE : "false";
-            if (entry.node.getAttribute("contenteditable") !== wanted) {
-              entry.node.setAttribute("contenteditable", wanted);
-            }
-            return entry.node;
-          }
-          function attachNoteEditor(id, node) {
-            if (!doc || !node) return null;
-            detachNoteEditor(id);
-            var entry = { node, off: [] };
-            node.setAttribute("data-lahe-note-editor", "");
-            node.setAttribute("role", "textbox");
-            node.setAttribute("aria-multiline", "true");
-            node.setAttribute("aria-label", noteLabel());
-            node.setAttribute("spellcheck", "false");
-            entry.off.push(
-              listenOn(node, "focus", function() {
-                var current2 = records.current(id);
-                if (current2 && current2[record.FIELD.REPLY]) return;
-                editInPlace(id, node);
-              })
-            );
-            noteEditors[id] = entry;
-            setNoteEditable(entry, gesturesBound);
-            return entry;
-          }
-          function setNoteEditorEnabled(id, enabled) {
-            var entry = noteEditors[id];
-            if (!entry) return null;
-            return setNoteEditable(entry, !!enabled && gesturesBound);
-          }
-          function detachNoteEditor(id) {
-            var entry = noteEditors[id];
-            if (!entry) return false;
-            if (open3[id] && open3[id].placement === "in-note") open3[id].takeDown();
-            entry.off.forEach(function(off) {
-              off();
-            });
-            delete noteEditors[id];
-            return true;
-          }
-          function noteLabel() {
-            return "Your comment. " + hintReady(store.readSendKey());
-          }
-          function refreshSendKeyLabels() {
-            eachNoteEditor(function(entry) {
-              entry.node.setAttribute("aria-label", noteLabel());
-            });
-          }
-          function eachNoteEditor(fn) {
-            Object.keys(noteEditors).forEach(function(id) {
-              fn(noteEditors[id], id);
-            });
-          }
-          function editInPlace(id, node) {
-            var target = node || (noteEditors[id] ? noteEditors[id].node : null);
-            if (!target || !gesturesBound) return null;
-            if (open3[id]) return open3[id];
-            var item = records.current(id);
-            if (!item) throw new Error("comments.editInPlace: no item " + String(id) + " in review " + requireReview2());
-            hidePopover();
-            var handle = buildHandle(item, { inputNode: target });
-            open3[id] = handle;
-            return handle;
-          }
-          function noteEditor(id) {
-            var entry = noteEditors[id];
-            if (!entry) return null;
-            return {
-              id,
-              node: entry.node,
-              editable: entry.node.getAttribute("contenteditable") !== "false",
-              editing: !!(open3[id] && open3[id].placement === "in-note")
-            };
-          }
-          function appendToNote(id, text2) {
-            var addition = String(text2 == null ? "" : text2).trim();
-            if (!addition) return null;
-            var current2 = records.current(id);
-            if (!current2 || current2[record.FIELD.REPLY]) return null;
-            if (open3[id] && !open3[id].close()) return null;
-            return records.append(id, addition);
-          }
-          function remove(id) {
-            if (open3[id]) open3[id].discard();
-            var removed = records.remove(id);
-            if (removed && highlights) highlights.clear(id);
-            return removed;
-          }
-          function unpaint(id) {
-            if (!highlights) return false;
-            return highlights.clear(id);
-          }
-          function repaint(id) {
-            if (!highlights || !doc) return false;
-            return anchor.withPageReading(doc, function() {
-              var item = records.current(id);
-              var ref = item && item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
-              if (!ref) return false;
-              var verdict = anchor.resolve(ref, doc);
-              if (!verdict || !verdict.element) return false;
-              var range = commentWords.repaintRange(verdict.element, item, doc);
-              if (!range) return false;
-              return !!highlights.paint(id, range, highlightModule.NAME.COMMENT, record.paintQuoteOf(item));
-            });
-          }
-          function openBoxes() {
-            return Object.keys(open3).map(function(id) {
-              return open3[id];
-            });
-          }
-          function closeAll() {
-            openBoxes().forEach(function(handle) {
-              handle.takeDown();
-            });
-          }
-          function replaceOpenBoxes() {
-            var moved = 0;
-            openBoxes().forEach(function(handle) {
-              if (typeof handle.replace === "function" && handle.replace()) moved += 1;
-            });
-            return moved;
-          }
-          function mintReadyNote(words, page) {
-            requireReview2();
-            return records.mintReadyNote(words, page || defaultPage || {});
-          }
-          function boxFor(id) {
-            return open3[id] || null;
-          }
-          function focusedBox() {
-            return openBoxes().filter(function(handle) {
-              return handle.node && handle.input && isFocused(handle.input);
-            })[0] || null;
-          }
-          function busyBoxes() {
-            var busy = openBoxes().filter(function(handle) {
-              if (!handle.node || !handle.input) return false;
-              if (isFocused(handle.input)) return true;
-              var text2 = typeof handle.input.value === "string" ? handle.input.value : handle.input.textContent || "";
-              return text2.trim().length > 0;
-            });
-            records.unsaved().forEach(function(id) {
-              if (!busy.some(function(handle) {
-                return handle.id === id;
-              })) busy.push(open3[id] || { id });
-            });
-            return busy;
-          }
-          function isFocused(el) {
-            var rootNode = el.getRootNode ? el.getRootNode() : doc;
-            return rootNode && rootNode.activeElement === el;
-          }
-          function bind2(input) {
-            var src = input || {};
-            var target = src.document || doc;
-            if (!target) return { bound: false, reason: "no document" };
-            if (src.page) defaultPage = src.page;
-            releaseListeners2();
-            listenerHandles.push(listeners2.on(target, "keydown", onKeydown, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "mousemove", onMouseMove, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "click", onClick, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "selectionchange", onSelectionChange, false, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "pointerdown", onPointerDown, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "pointerup", onPointerUp, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "pointercancel", onPointerLost, true, LISTENER_GROUP));
-            listenerHandles.push(listeners2.on(target, "mouseup", onPointerUp, true, LISTENER_GROUP));
-            if (win) {
-              listenerHandles.push(listeners2.on(win, "scroll", onScroll, true, LISTENER_GROUP));
-              listenerHandles.push(listeners2.on(win, "blur", onPointerLost, false, LISTENER_GROUP));
-            }
-            schedulePopover();
-            gesturesBound = true;
-            eachNoteEditor(function(entry) {
-              setNoteEditable(entry, true);
-            });
-            return { bound: true, listeners: listenerHandles.length };
-          }
-          function releaseListeners2() {
-            listenerHandles.forEach(function(handle) {
-              handle.off();
-            });
-            listenerHandles = [];
-            setPointerHeld(false);
-            hidePopover();
-          }
-          function unbind() {
-            releaseListeners2();
-            gesturesBound = false;
-            eachNoteEditor(function(entry) {
-              setNoteEditable(entry, false);
-            });
-          }
-          function describe3(event) {
-            var selection = win && win.getSelection ? win.getSelection() : null;
-            return {
-              type: event.type,
-              key: event.key,
-              metaKey: event.metaKey === true,
-              ctrlKey: event.ctrlKey === true,
-              shiftKey: event.shiftKey === true,
-              hasSelection: !!(selection && selection.rangeCount > 0 && !selection.isCollapsed),
-              inOverlay: markers.isInsideOverlay(event.target),
-              pickMode: pick.active === true,
-              inCommentBox: !!focusedBox()
-            };
-          }
-          function onSelectionChange() {
-            schedulePopover();
-          }
-          function onScroll() {
-            hidePopover();
-          }
-          function setPointerHeld(held) {
-            pointerHeld = held === true;
-            if (pill && pill.node) pill.node.setAttribute("data-lahe-drag", pointerHeld ? "true" : "false");
-            return pointerHeld;
-          }
-          function onPointerDown(event) {
-            if (markers.isInsideOverlay(event.target)) return;
-            setPointerHeld(true);
-            hidePopover();
-          }
-          function onPointerUp() {
-            if (!pointerHeld) return;
-            setPointerHeld(false);
-            schedulePopover();
-          }
-          function onPointerLost() {
-            onPointerUp();
-          }
-          function onKeydown(event) {
-            if (markers.isInsideOverlay(event.target)) return;
-            if (event.key === "Escape") hidePopover();
-            var got = gestures.gestureFor(describe3(event));
-            if (got.gesture === gestures.GESTURE.COMMENT_ON_SELECTION) {
-              if (got.preventDefault) event.preventDefault();
-              commentOnSelection({});
-            } else if (got.gesture === gestures.GESTURE.ENTER_ELEMENT_PICK) {
-              if (got.preventDefault) event.preventDefault();
-              enterPickMode();
-            } else if (got.gesture === gestures.GESTURE.CANCEL) {
-              if (got.preventDefault) event.preventDefault();
-              if (pick.active) exitPickMode();
-            }
-          }
-          function onMouseMove(event) {
-            if (!pick.active) return;
-            var el = commentWords.elementForPick(event.target);
-            if (!el || markers.isInsideOverlay(el)) return;
-            if (el === doc.documentElement || el === doc.body) {
-              pick.element = null;
-              showOutline(null);
-              return;
-            }
-            pick.element = el;
-            showOutline(el);
-          }
-          function onClick(event) {
-            if (markers.isInsideOverlay(event.target)) return;
-            var got = gestures.gestureFor(describe3(event));
-            if (got.gesture !== gestures.GESTURE.PICK_ELEMENT) return;
-            if (got.preventDefault) event.preventDefault();
-            event.stopPropagation();
-            var element = pick.element || commentWords.elementForPick(event.target);
-            exitPickMode();
-            if (element) commentOnElement(element, {});
-          }
-          function teardown() {
-            unbind();
-            closeAll();
-            Object.keys(noteEditors).forEach(detachNoteEditor);
-            if (highlights) highlights.teardown();
-            surfaceRoot = null;
-            outlineNode = null;
-            pill = null;
-          }
-          return {
-            BOX_CLASS,
-            INPUT_CLASS,
-            OUTLINE_CLASS,
-            PILL_CLASS,
-            POPOVER_KEYS,
-            hintReady,
-            refreshSendKeyLabels,
-            onChange: records.onChange,
-            openBox,
-            openNote,
-            reopen,
-            attachNoteEditor,
-            detachNoteEditor,
-            setNoteEditorEnabled,
-            editInPlace,
-            appendToNote,
-            noteEditor,
-            remove,
-            unpaint,
-            repaint,
-            outstanding: records.outstanding,
-            boxFor,
-            openBoxes,
-            busyBoxes,
-            closeAll,
-            replaceOpenBoxes,
-            mintReadyNote,
-            focusedBox,
-            commentOnSelection,
-            commentOnElement,
-            enterPickMode,
-            exitPickMode,
-            pickMode: pickState,
-            selectionPopover,
-            selectionPopoverStyles,
-            hideSelectionPopover: hidePopover,
-            highlights,
-            bind: bind2,
-            unbind,
-            teardown
-          };
-        }
-        return {
-          BOX_CLASS,
-          INPUT_CLASS,
-          OUTLINE_CLASS,
-          PILL_CLASS,
-          PILL_BTN_CLASS,
-          PILL_TIP_CLASS,
-          POPOVER_KEYS,
-          POPOVER_ACTIONS,
-          POPOVER_DELAY_MS,
-          hintReady,
-          BOX_STYLE,
-          BOX_WIDTH,
-          BOX_WIDTH_CAP,
-          BOX_MAX_VIEWPORT_SHARE,
-          INPUT_MIN_HEIGHT,
-          BOX_EDGE,
-          SHRINK_BAND,
-          growthFor,
-          dragTo,
-          headingTextFor: commentWords.headingTextFor,
-          createComments
-        };
-      });
-    }
-  });
-
   // src/layer/editing.js
   var require_editing = __commonJS({
     "src/layer/editing.js"(exports, module) {
@@ -15129,7 +13477,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+3642f15970b9";
+        var VERSION = "0.4.0+db2d5f5e8400";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -17292,11 +15640,11 @@
       parts.push(preDepth > 0 ? protectPreformatted(data) : collapseSpaces(data));
       return;
     }
-    const isElement10 = type === NODE_TYPE.ELEMENT;
-    if (!isElement10 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
+    const isElement14 = type === NODE_TYPE.ELEMENT;
+    if (!isElement14 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
     let childDepth = preDepth;
     let isBlock = false;
-    if (isElement10) {
+    if (isElement14) {
       if (skip(node)) return;
       const tag = node.tagName?.toLowerCase() ?? "";
       if (isDroppedSubtreeTag(tag)) return;
@@ -26515,7 +24863,7 @@
     let latest2 = 0;
     let settled = 0;
     let picked = null;
-    let onScreen = null;
+    let onScreen2 = null;
     let loading = null;
     let removed = null;
     const settledListeners = [];
@@ -26551,7 +24899,7 @@
       cancelLoading();
       latest2 += 1;
       page.showDocument();
-      onScreen = null;
+      onScreen2 = null;
       picked = null;
       kept.clear();
       return settle(latest2, position);
@@ -26562,9 +24910,9 @@
     }
     async function failed(mine, id, position) {
       if (mine !== latest2) return SUPERSEDED;
-      if (onScreen) {
-        picked = onScreen;
-        kept.write(onScreen.id, onScreen.name);
+      if (onScreen2) {
+        picked = onScreen2;
+        kept.write(onScreen2.id, onScreen2.name);
         settled = mine;
         tell(changeListeners);
         return { ok: false, failed: id };
@@ -26586,7 +24934,7 @@
       kept.write(id, pick.name);
       if (id === RESERVED_ID) {
         page.show(null);
-        onScreen = { id, name: nameOrNull(RESERVED_NAME) };
+        onScreen2 = { id, name: nameOrNull(RESERVED_NAME) };
         tell(changeListeners);
         return settle(mine, position);
       }
@@ -26596,7 +24944,7 @@
           loading = null;
           if (loaded) {
             page.show(sheet);
-            onScreen = pick;
+            onScreen2 = pick;
             resolve2(settle(mine, position));
           } else {
             sheet.drop();
@@ -28638,9 +26986,9 @@
     function sweep() {
       if (port.isQuiet()) return 0;
       isDue = false;
-      const onScreen = new Set(rail.toastInfo().toasts.map((toast) => itemOfKey(toast.key)));
+      const onScreen2 = new Set(rail.toastInfo().toasts.map((toast) => itemOfKey(toast.key)));
       const unread = new Map(port.unread().map((item) => [item.id, item]));
-      const left = [...life.neglected].flatMap((id) => onScreen.has(id) ? [] : unread.get(id) ?? []);
+      const left = [...life.neglected].flatMap((id) => onScreen2.has(id) ? [] : unread.get(id) ?? []);
       tellWaiting(left);
       return left.length;
     }
@@ -30330,11 +28678,896 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.choices = converted29;
 
-  // src/browser/review-layer/review/comment-records.ts
-  var comment_records_exports = {};
-  __export(comment_records_exports, {
-    createCommentRecords: () => createCommentRecords
+  // src/browser/review-layer/review/comments.ts
+  var comments_exports = {};
+  __export(comments_exports, {
+    createComments: () => createComments
   });
+
+  // src/browser/review-layer/review/pill-styles.ts
+  var PILL_CLASS = "lahe-sel-pill";
+  var PILL_BTN_CLASS = "lahe-sel-act";
+  var PILL_TIP_CLASS = "lahe-sel-tip";
+  var PILL_STYLE = [
+    "." + PILL_CLASS + " {",
+    "  position: fixed;",
+    "  display: none;",
+    "  align-items: center;",
+    "  gap: 2px;",
+    "  padding: 3px;",
+    "  border-radius: 999px;",
+    "  border: 1px solid rgba(17, 17, 17, 0.12);",
+    "  background: #ffffff;",
+    "  box-shadow: 0 6px 20px rgba(17, 17, 17, 0.16), 0 1px 2px rgba(17, 17, 17, 0.08);",
+    "  font: 12.5px/1 ui-sans-serif, system-ui, -apple-system, sans-serif;",
+    "  color: #15171c;",
+    "  pointer-events: auto;",
+    "  user-select: none;",
+    "  -webkit-user-select: none;",
+    "  z-index: 3;",
+    "}",
+    "." + PILL_CLASS + "[data-lahe-shown='true'] { display: flex; }",
+    "." + PILL_CLASS + "[data-lahe-drag='true'] { pointer-events: none; }",
+    "." + PILL_BTN_CLASS + " {",
+    "  border: 0;",
+    "  background: transparent;",
+    "  border-radius: 999px;",
+    "  padding: 6px 12px;",
+    "  font: inherit;",
+    "  font-weight: 550;",
+    "  color: inherit;",
+    "  cursor: pointer;",
+    "  white-space: nowrap;",
+    "  user-select: none;",
+    "  -webkit-user-select: none;",
+    "}",
+    "." + PILL_BTN_CLASS + ":hover { background: rgba(60, 86, 165, 0.10); color: #2c3f7d; }",
+    "." + PILL_BTN_CLASS + ":focus-visible { outline: 2px solid #3c56a5; outline-offset: -1px; }",
+    ".lahe-sel-sep { width: 1px; height: 15px; background: rgba(17, 17, 17, 0.12); flex: none; }",
+    "." + PILL_TIP_CLASS + " {",
+    "  position: absolute;",
+    "  display: none;",
+    "  align-items: center;",
+    "  gap: 3px;",
+    "  padding: 5px 7px;",
+    "  border-radius: 8px;",
+    "  border: 1px solid rgba(17, 17, 17, 0.12);",
+    "  background: #ffffff;",
+    "  box-shadow: 0 4px 14px rgba(17, 17, 17, 0.14);",
+    "  transform: translateX(-50%);",
+    "  white-space: nowrap;",
+    "  pointer-events: none;",
+    "}",
+    "." + PILL_TIP_CLASS + "[data-lahe-shown='true'] { display: flex; }",
+    "." + PILL_CLASS + "[data-lahe-placement='above'] ." + PILL_TIP_CLASS + " { bottom: calc(100% + 6px); }",
+    "." + PILL_CLASS + "[data-lahe-placement='below'] ." + PILL_TIP_CLASS + " { top: calc(100% + 6px); }",
+    ".lahe-sel-cap {",
+    "  font-family: inherit;",
+    "  font-size: 11px;",
+    "  font-weight: 600;",
+    "  color: #15171c;",
+    "  background: #eef0f4;",
+    "  border: 1px solid #e2e5eb;",
+    "  border-bottom-width: 2px;",
+    "  border-radius: 5px;",
+    "  padding: 1px 5px;",
+    "  letter-spacing: 0.01em;",
+    "}",
+    ":host([data-lahe-scheme='dark']) ." + PILL_CLASS + " { background: #1c2028; color: #e9ebf0;",
+    "  border-color: rgba(255,255,255,0.16);",
+    "  box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.45); }",
+    ":host([data-lahe-scheme='dark']) ." + PILL_BTN_CLASS + ":hover { background: rgba(147, 167, 234, 0.18);",
+    "  color: #b7c4f2; }",
+    ":host([data-lahe-scheme='dark']) .lahe-sel-sep { background: rgba(255,255,255,0.16); }",
+    ":host([data-lahe-scheme='dark']) ." + PILL_TIP_CLASS + " { background: #1c2028;",
+    "  border-color: rgba(255,255,255,0.16); }",
+    ":host([data-lahe-scheme='dark']) .lahe-sel-cap { background: #0f1216; border-color: #2c313b;",
+    "  color: #e9ebf0; }"
+  ].join("\n");
+
+  // src/browser/review-layer/review/box-styles.ts
+  var BOX_CLASS = "lahe-comment-box";
+  var INPUT_CLASS = "lahe-comment-input";
+  var MIRROR_CLASS = "lahe-comment-mirror";
+  var OUTLINE_CLASS = "lahe-pick-outline";
+  var BOX_STYLE = [
+    ":host, * { box-sizing: border-box; }",
+    "." + BOX_CLASS + " {",
+    "  position: fixed;",
+    "  width: 288px;",
+    "  max-width: calc(100vw - 32px);",
+    "  pointer-events: auto;",
+    "  display: flex;",
+    "  flex-direction: column;",
+    "  gap: 8px;",
+    "  padding: 12px;",
+    "  border-radius: 10px;",
+    "  border: 1px solid rgba(17, 17, 17, 0.12);",
+    "  background: #ffffff;",
+    "  box-shadow: 0 8px 28px rgba(17, 17, 17, 0.16), 0 1px 2px rgba(17, 17, 17, 0.08);",
+    "  font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;",
+    "  color: #111111;",
+    "}",
+    "." + BOX_CLASS + "[data-lahe-placement='inline'] {",
+    "  position: static;",
+    "  width: auto;",
+    "  box-shadow: none;",
+    "  border-color: rgba(17, 17, 17, 0.16);",
+    "}",
+    ".lahe-comment-grip {",
+    "  height: 10px;",
+    "  margin: -4px -4px 0 -4px;",
+    "  border-radius: 6px;",
+    "  cursor: grab;",
+    "  touch-action: none;",
+    "  user-select: none;",
+    "  -webkit-user-select: none;",
+    "  background-image: radial-gradient(rgba(17,17,17,0.28) 1px, transparent 1px);",
+    "  background-size: 5px 5px;",
+    "  background-position: center;",
+    "  background-repeat: repeat-x;",
+    "}",
+    "." + BOX_CLASS + "[data-lahe-placement='inline'] .lahe-comment-grip { display: none; }",
+    "." + BOX_CLASS + "[data-lahe-dragging='true'] { user-select: none; -webkit-user-select: none; }",
+    "." + BOX_CLASS + "[data-lahe-dragging='true'] .lahe-comment-grip { cursor: grabbing; }",
+    ".lahe-comment-acts {",
+    "  display: flex;",
+    "  align-items: center;",
+    "  justify-content: space-between;",
+    "  gap: 8px;",
+    "}",
+    ".lahe-comment-act[data-lahe-act='send'] { margin-left: auto; }",
+    ".lahe-comment-act {",
+    "  font: inherit;",
+    "  font-size: 11.5px;",
+    "  font-weight: 550;",
+    "  color: rgba(17, 17, 17, 0.62);",
+    "  border: 1px solid rgba(17, 17, 17, 0.12);",
+    "  border-radius: 7px;",
+    "  padding: 3px 9px;",
+    "  background: #ffffff;",
+    "  cursor: pointer;",
+    "}",
+    ".lahe-comment-act:hover { color: #111111; background: rgba(17, 17, 17, 0.04); }",
+    ".lahe-comment-act:focus-visible { outline: 2px solid rgba(60, 86, 165, 0.9); outline-offset: 1px; }",
+    ".lahe-comment-act[disabled] { opacity: 0.45; cursor: default; }",
+    ".lahe-comment-act--quiet { border-color: transparent; background: none; padding: 3px 5px; }",
+    ".lahe-comment-act--quiet:hover { background: rgba(17, 17, 17, 0.04);",
+    "  border-color: rgba(17, 17, 17, 0.08); }",
+    ".lahe-comment-quote {",
+    "  margin: 0;",
+    "  padding-left: 8px;",
+    "  border-left: 2px solid rgba(60, 86, 165, 0.75);",
+    "  color: rgba(17, 17, 17, 0.62);",
+    "  font-size: 12px;",
+    "  max-height: 3.2em;",
+    "  overflow: hidden;",
+    "}",
+    "." + INPUT_CLASS + " {",
+    "  width: 100%;",
+    "  min-height: 66px;",
+    "  resize: none;",
+    "  border: 1px solid rgba(17, 17, 17, 0.16);",
+    "  border-radius: 6px;",
+    "  padding: 7px 8px;",
+    "  font: inherit;",
+    "  color: inherit;",
+    "  background: #ffffff;",
+    "}",
+    "." + MIRROR_CLASS + " {",
+    "  position: absolute;",
+    "  top: 0;",
+    "  left: -99999px;",
+    "  visibility: hidden;",
+    "  pointer-events: none;",
+    "  height: auto;",
+    "  overflow: hidden;",
+    "  white-space: pre-wrap;",
+    "  overflow-wrap: break-word;",
+    "  word-break: break-word;",
+    "}",
+    "." + INPUT_CLASS + ":focus-visible, ." + INPUT_CLASS + ":focus {",
+    "  outline: 2px solid rgba(60, 86, 165, 0.9);",
+    "  outline-offset: 1px;",
+    "  border-color: transparent;",
+    "}",
+    "." + OUTLINE_CLASS + " {",
+    "  position: fixed;",
+    "  pointer-events: none;",
+    "  border-radius: 4px;",
+    "  outline: 2px solid rgba(60, 86, 165, 0.95);",
+    "  outline-offset: 2px;",
+    "  background: rgba(60, 86, 165, 0.10);",
+    "  z-index: 1;",
+    "  display: none;",
+    "}",
+    ":host([data-lahe-scheme='dark']) ." + BOX_CLASS + " { background: #1b1b1d; color: #f2f2f2; border-color: rgba(255,255,255,0.16); }",
+    ":host([data-lahe-scheme='dark']) ." + INPUT_CLASS + " { background: #111113; color: inherit; border-color: rgba(255,255,255,0.18); }",
+    ":host([data-lahe-scheme='dark']) ." + OUTLINE_CLASS + " { outline-color: rgba(147, 167, 234, 0.95);",
+    "  background: rgba(147, 167, 234, 0.12); }",
+    ":host([data-lahe-scheme='dark']) .lahe-comment-quote { color: rgba(242,242,242,0.66);",
+    "  border-left-color: rgba(147, 167, 234, 0.8); }",
+    ":host([data-lahe-scheme='dark']) .lahe-comment-grip {",
+    "  background-image: radial-gradient(rgba(255,255,255,0.3) 1px, transparent 1px); }",
+    ":host([data-lahe-scheme='dark']) .lahe-comment-act { color: rgba(242,242,242,0.66);",
+    "  background: #1b1b1d; border-color: rgba(255,255,255,0.16); }",
+    ":host([data-lahe-scheme='dark']) .lahe-comment-act:hover { color: #f2f2f2;",
+    "  background: rgba(255,255,255,0.06); }",
+    ":host([data-lahe-scheme='dark']) .lahe-comment-act--quiet { border-color: transparent; background: none; }",
+    PILL_STYLE,
+    ".lahe-comment-act[hidden] { display: none; }",
+    SEND_TIP_CSS
+  ].join("\n");
+
+  // src/browser/review-layer/review/note-text.ts
+  var ELEMENT = 1;
+  var TEXT = 3;
+  function isElement6(node) {
+    return node.nodeType === ELEMENT;
+  }
+  function plainTextOf(node) {
+    if (!node) return "";
+    let words = "";
+    for (const child of node.childNodes) {
+      if (child.nodeType === TEXT) {
+        words += child.nodeValue ?? "";
+      } else if (isElement6(child)) {
+        if (child.tagName.toUpperCase() === "BR") {
+          words += "\n";
+        } else {
+          if (words && !words.endsWith("\n")) words += "\n";
+          words += plainTextOf(child);
+        }
+      }
+    }
+    return words;
+  }
+  function caretToEnd(node, view) {
+    const selection = view.getSelection();
+    if (!selection) return;
+    const range = node.ownerDocument.createRange();
+    range.selectNodeContents(node);
+    range.collapse(false);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  function editableValue(page) {
+    const probe = page.createElement("div");
+    try {
+      probe.setAttribute("contenteditable", "plaintext-only");
+      return probe.contentEditable === "plaintext-only" ? "plaintext-only" : "true";
+    } catch {
+      return "true";
+    }
+  }
+
+  // src/browser/review-layer/review/card-notes.ts
+  function createCardNotes(options) {
+    const page = options.document;
+    const editable = page ? editableValue(page) : "true";
+    const notes = /* @__PURE__ */ new Map();
+    let allowed = false;
+    const paint2 = (note) => {
+      const wanted = allowed && note.enabled ? editable : "false";
+      if (note.node.getAttribute("contenteditable") !== wanted) note.node.setAttribute("contenteditable", wanted);
+    };
+    const detach = (id) => {
+      const note = notes.get(id);
+      if (!note) return false;
+      notes.delete(id);
+      note.stop();
+      options.onDetach(id);
+      return true;
+    };
+    return {
+      attach: (id, node) => {
+        if (!page) return;
+        detach(id);
+        node.setAttribute("data-lahe-note-editor", "");
+        node.setAttribute("role", "textbox");
+        node.setAttribute("aria-multiline", "true");
+        node.setAttribute("aria-label", options.label());
+        node.setAttribute("spellcheck", "false");
+        const focused = () => {
+          if (!options.isAnswered(id)) options.onFocus(id, node);
+        };
+        node.addEventListener("focus", focused);
+        const note = {
+          node,
+          stop: () => {
+            node.removeEventListener("focus", focused);
+          },
+          enabled: true
+        };
+        notes.set(id, note);
+        paint2(note);
+      },
+      detach,
+      nodeOf: (id) => notes.get(id)?.node ?? null,
+      setEnabled: (id, enabled) => {
+        const note = notes.get(id);
+        if (!note) return;
+        note.enabled = enabled;
+        paint2(note);
+      },
+      setAllowed: (next) => {
+        allowed = next;
+        for (const note of notes.values()) paint2(note);
+      },
+      isAllowed: () => allowed,
+      relabel: () => {
+        for (const note of notes.values()) note.node.setAttribute("aria-label", options.label());
+      },
+      detachAll: () => {
+        for (const id of [...notes.keys()]) detach(id);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/box-size.ts
+  var BOX_WIDTH = 288;
+  var INPUT_MIN_HEIGHT = 66;
+  var BOX_MAX_VIEWPORT_SHARE = 0.4;
+  var BOX_WIDTH_CAP = 480;
+  var BOX_EDGE = 16;
+  var SHRINK_BAND = 24;
+  var WIDTH_STEP = 24;
+  function clamp(value, low, high) {
+    if (high < low) return low;
+    return Math.min(Math.max(value, low), high);
+  }
+  function onScreen(corner, box2, viewport) {
+    return {
+      top: clamp(corner.top, BOX_EDGE, viewport.height - BOX_EDGE - box2.height),
+      left: clamp(corner.left, BOX_EDGE, viewport.width - BOX_EDGE - box2.width)
+    };
+  }
+  function linesFor(wanted, rest, measure) {
+    const lines = 1 + Math.max(0, Math.ceil((wanted - rest) / measure.lineHeight));
+    if (lines >= measure.heldLines) return lines;
+    const wonAt = rest + (measure.heldLines - 2) * measure.lineHeight;
+    const band = Math.max(measure.lineHeight, SHRINK_BAND);
+    return !measure.mayShrink || wanted > wonAt - band ? measure.heldLines : lines;
+  }
+  function sizeFor(measure) {
+    const { viewport, chromeHeight } = measure;
+    const rest = Math.max(INPUT_MIN_HEIGHT, measure.restHeight);
+    const inputCap = Math.max(rest, Math.round(viewport.height * BOX_MAX_VIEWPORT_SHARE) - chromeHeight);
+    const wanted = measure.contentHeight > 0 ? Math.ceil(measure.contentHeight) : rest;
+    const fitted = clamp(wanted, rest, inputCap);
+    const inputHeight = measure.mayShrink ? fitted : clamp(Math.max(fitted, measure.heldHeight), rest, inputCap);
+    const lines = linesFor(wanted, rest, measure);
+    const widest = Math.min(Math.round(BOX_WIDTH * 1.5), BOX_WIDTH_CAP, Math.max(BOX_WIDTH, viewport.width - BOX_EDGE * 2));
+    const width = clamp(BOX_WIDTH + WIDTH_STEP * (lines - 1), BOX_WIDTH, widest);
+    const corner = onScreen(measure.corner, { width, height: inputHeight + chromeHeight }, viewport);
+    return { ...corner, width, inputHeight, lines, capped: wanted > inputCap };
+  }
+  function dragTo(corner, box2, viewport) {
+    return onScreen(corner, box2, viewport);
+  }
+
+  // src/browser/review-layer/review/box-drag.ts
+  var DRAGGING = "data-lahe-dragging";
+  function createBoxDrag(options) {
+    const { box: box2, grip } = options;
+    const view = options.window;
+    let from = null;
+    const captured = (change) => {
+      try {
+        change();
+      } catch {
+        return;
+      }
+    };
+    const release2 = (event) => {
+      if (!from) return;
+      from = null;
+      box2.removeAttribute(DRAGGING);
+      captured(() => {
+        grip.releasePointerCapture(event.pointerId);
+      });
+    };
+    grip.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      const rect = box2.getBoundingClientRect();
+      from = { dx: event.clientX - rect.left, dy: event.clientY - rect.top, width: rect.width, height: rect.height };
+      box2.setAttribute(DRAGGING, "true");
+      captured(() => {
+        grip.setPointerCapture(event.pointerId);
+      });
+    });
+    grip.addEventListener("pointermove", (event) => {
+      if (!from) return;
+      event.preventDefault();
+      const corner = dragTo(
+        { top: event.clientY - from.dy, left: event.clientX - from.dx },
+        from,
+        { width: view.innerWidth, height: view.innerHeight }
+      );
+      box2.style.top = String(Math.round(corner.top)) + "px";
+      box2.style.left = String(Math.round(corner.left)) + "px";
+      options.onMove(corner);
+    });
+    grip.addEventListener("pointerup", release2);
+    grip.addEventListener("pointercancel", release2);
+  }
+
+  // src/browser/review-layer/review/box-fit.ts
+  var LINE_HEIGHT_DEFAULT = 20;
+  function createBoxFit(options) {
+    const { box: box2, field } = options;
+    const view = options.window;
+    const mirror = box2.ownerDocument.createElement("div");
+    mirror.className = MIRROR_CLASS;
+    mirror.setAttribute("aria-hidden", "true");
+    markChrome(mirror);
+    let lineHeight = null;
+    let restHeight = null;
+    let heldLines = 1;
+    let heldHeight = 0;
+    let lastLength = null;
+    const copyStyle = () => {
+      const from = view.getComputedStyle(field);
+      const style = mirror.style;
+      style.boxSizing = from.boxSizing;
+      style.font = from.font;
+      style.fontFamily = from.fontFamily;
+      style.fontSize = from.fontSize;
+      style.fontWeight = from.fontWeight;
+      style.lineHeight = from.lineHeight;
+      style.letterSpacing = from.letterSpacing;
+      style.padding = from.padding;
+      style.borderStyle = "solid";
+      style.borderWidth = from.borderWidth;
+      style.minHeight = from.minHeight;
+      const parsed2 = parseFloat(from.lineHeight);
+      return parsed2 > 0 ? parsed2 : LINE_HEIGHT_DEFAULT;
+    };
+    const heightOf = (words) => {
+      mirror.textContent = words + "\n";
+      return mirror.scrollHeight;
+    };
+    return {
+      mirror,
+      fit: ({ mayShrink, corner }) => {
+        if (!box2.isConnected) return null;
+        const outer = box2.getBoundingClientRect();
+        const inner = field.getBoundingClientRect();
+        lineHeight ??= copyStyle();
+        const width = String(Math.max(1, BOX_WIDTH - Math.max(0, outer.width - inner.width))) + "px";
+        if (mirror.style.width !== width) mirror.style.width = width;
+        restHeight ??= heightOf("");
+        const words = field.value;
+        const deleted = lastLength !== null && words.length < lastLength;
+        lastLength = words.length;
+        const size = sizeFor({
+          contentHeight: heightOf(words),
+          restHeight,
+          lineHeight,
+          chromeHeight: Math.max(0, outer.height - inner.height),
+          heldLines,
+          heldHeight,
+          mayShrink: mayShrink || deleted,
+          corner: corner ?? { top: outer.top, left: outer.left },
+          viewport: { width: view.innerWidth, height: view.innerHeight }
+        });
+        heldLines = size.lines;
+        heldHeight = size.inputHeight;
+        field.style.height = String(size.inputHeight) + "px";
+        field.style.overflowY = size.capped ? "auto" : "hidden";
+        if (options.moves) {
+          box2.style.width = String(size.width) + "px";
+          box2.style.top = String(Math.round(size.top)) + "px";
+          box2.style.left = String(Math.round(size.left)) + "px";
+        }
+        return size;
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/box-place.ts
+  var RAIL_ROOM_DEFAULT = 340;
+  var MARGIN2 = 16;
+  var GUTTER_GAP = 14;
+  var BELOW_GAP = 10;
+  var UNPLACED = 24;
+  var HEIGHT_ESTIMATE = 180;
+  function beside(facts, rightLimit) {
+    const { passage, columnRight } = facts;
+    if (!passage) return { top: UNPLACED, left: UNPLACED };
+    if (columnRight !== null && columnRight + GUTTER_GAP <= rightLimit) {
+      return { top: passage.top, left: columnRight + GUTTER_GAP };
+    }
+    return { top: passage.bottom + BELOW_GAP, left: passage.left };
+  }
+  function clearOf(bar, corner) {
+    if (!bar) return corner.top;
+    const overlapsX = corner.left < bar.right && bar.left < corner.left + BOX_WIDTH;
+    const overlapsY = corner.top < bar.bottom && bar.top < corner.top + HEIGHT_ESTIMATE;
+    return overlapsX && overlapsY ? bar.bottom + BELOW_GAP : corner.top;
+  }
+  function cornerFor(facts) {
+    const { viewport, passage } = facts;
+    const rightLimit = Math.max(MARGIN2, viewport.width - BOX_WIDTH - MARGIN2 - facts.railRoom);
+    const wanted = beside(facts, rightLimit);
+    const left = Math.max(MARGIN2, Math.min(wanted.left, rightLimit));
+    let top = wanted.top;
+    if (top > viewport.height - HEIGHT_ESTIMATE) {
+      top = Math.max(MARGIN2, (passage ? passage.top : viewport.height) - HEIGHT_ESTIMATE);
+    }
+    top = Math.max(MARGIN2, top);
+    return { top: clearOf(facts.editBar, { top, left }), left };
+  }
+  function railRoomOf(page, view) {
+    const host = page?.getElementById(SURFACE_ID);
+    if (!host || !view) return RAIL_ROOM_DEFAULT;
+    const room = parseFloat(view.getComputedStyle(host).getPropertyValue(RAIL_ALLOWANCE_PROP));
+    return Number.isFinite(room) && room >= 0 ? room : RAIL_ROOM_DEFAULT;
+  }
+  function isElement7(node) {
+    return node.nodeType === 1;
+  }
+  function elementAround(range) {
+    const node = range.commonAncestorContainer;
+    return isElement7(node) ? node : node.parentElement;
+  }
+  function barIn(surface) {
+    const bar = surface.querySelector(".lahe-edit-bar");
+    if (!bar || bar.style.display === "none") return null;
+    const box2 = bar.getBoundingClientRect();
+    return box2.width && box2.height ? box2 : null;
+  }
+  function placeBeside(box2, range, surface, view) {
+    const passage = range?.getBoundingClientRect() ?? null;
+    const around = range ? elementAround(range) : null;
+    const columnRight = passage ? Math.max(passage.right, around?.getBoundingClientRect().right ?? passage.right) : null;
+    const corner = cornerFor({
+      passage,
+      columnRight,
+      editBar: barIn(surface),
+      railRoom: railRoomOf(box2.ownerDocument, view),
+      viewport: { width: view.innerWidth, height: view.innerHeight }
+    });
+    box2.style.top = String(Math.round(corner.top)) + "px";
+    box2.style.left = String(Math.round(corner.left)) + "px";
+  }
+
+  // src/browser/review-layer/review/box-nodes.ts
+  var STYLE_MARK = "data-lahe-box-style";
+  function styleOwnRoot(page, inside) {
+    const root = inside.getRootNode();
+    if (root === page || !(root instanceof ShadowRoot)) return;
+    if (root.querySelector("style[" + STYLE_MARK + "]")) return;
+    const style = page.createElement("style");
+    style.setAttribute(STYLE_MARK, "");
+    style.textContent = BOX_STYLE;
+    root.append(style);
+  }
+  function actionButton(page, label, className, act, run) {
+    const button = page.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.setAttribute("data-lahe-act", act);
+    button.textContent = label;
+    markChrome(button);
+    button.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+    });
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      run();
+    });
+    return button;
+  }
+  function boxNodes(page, item, placement) {
+    const node = page.createElement("div");
+    node.className = BOX_CLASS;
+    markChrome(node);
+    node.setAttribute("data-lahe-item", item.id);
+    node.setAttribute("data-lahe-placement", placement);
+    const grip = page.createElement("div");
+    grip.className = "lahe-comment-grip";
+    grip.setAttribute("data-lahe-grip", "");
+    grip.setAttribute("aria-hidden", "true");
+    grip.setAttribute("title", "Drag to move this box");
+    markChrome(grip);
+    node.append(grip);
+    const quoted = item.context.quote;
+    if (quoted) {
+      const quote = page.createElement("p");
+      quote.className = "lahe-comment-quote";
+      quote.textContent = quoted;
+      node.append(quote);
+    }
+    const input = page.createElement("textarea");
+    input.className = INPUT_CLASS;
+    input.setAttribute("spellcheck", "false");
+    input.setAttribute("rows", "3");
+    input.setAttribute("placeholder", item.kind === KIND.NOTE ? "Not tied to any passage" : "What should change here?");
+    input.value = item.note ?? "";
+    node.append(input);
+    return { node, grip, input };
+  }
+  function boxButtons(page, box2, run) {
+    const row2 = page.createElement("div");
+    row2.className = "lahe-comment-acts";
+    const remove = actionButton(page, "Delete", "lahe-comment-act lahe-comment-act--quiet", "delete", run.remove);
+    const send = actionButton(page, "Send", "lahe-comment-act", "send", run.send);
+    row2.append(remove, send);
+    box2.append(row2);
+    return { remove, send };
+  }
+
+  // src/browser/review-layer/review/comment-box.ts
+  var INPUT_METHOD_KEY_CODE = 229;
+  function keyHandler(host, field, actions) {
+    return (event) => {
+      const got = gestureFor({
+        type: "keydown",
+        key: event.key,
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        isComposing: event.isComposing || event.keyCode === INPUT_METHOD_KEY_CODE,
+        sendKey: host.sendKey(),
+        inCommentBox: true
+      });
+      const { gesture } = got;
+      if (gesture !== GESTURE.MARK_READY && gesture !== GESTURE.CANCEL && gesture !== GESTURE.ENTER_ELEMENT_PICK) return;
+      if (got.preventDefault) event.preventDefault();
+      if (gesture === GESTURE.MARK_READY) {
+        if (field().read().trim()) actions.commit();
+      } else if (gesture === GESTURE.ENTER_ELEMENT_PICK) {
+        actions.pick();
+      } else if (host.pick.isActive()) {
+        host.pick.stop();
+      } else {
+        actions.escape();
+      }
+    };
+  }
+  function detachedField(placement) {
+    return {
+      node: null,
+      input: null,
+      placement,
+      read: () => "",
+      write: () => void 0,
+      refit: () => void 0,
+      removeNodes: () => void 0,
+      report: () => null,
+      replace: () => false
+    };
+  }
+  function sizeReport(node, input, extras) {
+    if (!node.isConnected) return null;
+    const { width, height, top, left } = node.getBoundingClientRect();
+    const field = input.getBoundingClientRect();
+    const strip2 = extras?.grip.getBoundingClientRect();
+    return {
+      width,
+      height,
+      top,
+      left,
+      dragged: extras?.dragged ?? false,
+      sendDisabled: extras?.send.disabled ?? null,
+      input: { width: field.width, height: field.height },
+      grip: strip2 ? { x: strip2.x, y: strip2.y, width: strip2.width, height: strip2.height } : null
+    };
+  }
+  function drawBox(page, view, drawing) {
+    const { item, host, range, inside, actions } = drawing;
+    const placement = inside ? "inline" : "anchored";
+    const surface = inside ? null : host.surface();
+    const parent = inside ?? surface;
+    if (inside) styleOwnRoot(page, inside);
+    const { node, grip, input } = boxNodes(page, item, placement);
+    const fitting = createBoxFit({ box: node, field: input, moves: placement === "anchored", window: view });
+    node.append(fitting.mirror);
+    const { send, remove } = boxButtons(page, node, { remove: drawing.remove, send: actions.commit });
+    paintSendButton(send, host.isHeld(), "Send");
+    let dragged = null;
+    const fit = (mayShrink) => {
+      const size = fitting.fit({ mayShrink, corner: dragged });
+      if (size && dragged) dragged = { top: size.top, left: size.left };
+    };
+    const paintSendable = () => {
+      const empty = !input.value.trim();
+      send.disabled = empty;
+      if (item.kind === KIND.NOTE) remove.hidden = empty;
+    };
+    input.addEventListener("input", () => {
+      actions.type(input.value);
+    });
+    input.addEventListener("keydown", keyHandler(host, () => drawn, actions));
+    input.addEventListener("blur", () => {
+      fit(true);
+      host.left();
+    });
+    if (placement === "anchored") {
+      createBoxDrag({
+        box: node,
+        grip,
+        window: view,
+        onMove: (corner) => {
+          dragged = corner;
+        }
+      });
+    }
+    parent?.append(node);
+    if (surface) placeBeside(node, range, surface, view);
+    const drawn = {
+      node,
+      input,
+      placement,
+      read: () => input.value,
+      write: (words) => {
+        if (input.value !== words) input.value = words;
+      },
+      refit: () => {
+        paintSendable();
+        fit(false);
+      },
+      removeNodes: () => {
+        node.remove();
+      },
+      report: () => sizeReport(node, input, { grip, send, dragged: dragged !== null }),
+      replace: () => {
+        if (placement !== "anchored" || dragged || !node.isConnected) return false;
+        const passage = host.passage(item.id) ?? range;
+        const root = host.surface();
+        if (!passage || !root) return false;
+        placeBeside(node, passage, root, view);
+        return true;
+      }
+    };
+    drawn.refit();
+    return drawn;
+  }
+  function handleOver(session, host, field, close) {
+    const { input } = field;
+    const id = session.item().id;
+    const holdsFocus = () => {
+      if (!input) return false;
+      const root = input.getRootNode();
+      return (root instanceof ShadowRoot || root instanceof Document) && root.activeElement === input;
+    };
+    const type = (words) => {
+      field.write(words);
+      const next = session.type(words);
+      field.refit();
+      return next;
+    };
+    const commit = () => {
+      const next = session.send();
+      if (!next) return null;
+      if (field.placement !== "in-note" || !holdsFocus()) close();
+      return next;
+    };
+    return {
+      id,
+      get item() {
+        return session.item();
+      },
+      node: field.node,
+      input,
+      placement: field.placement,
+      focus: () => {
+        input?.focus();
+        if (input && field.placement === "in-note" && host.window) caretToEnd(input, host.window);
+        return input;
+      },
+      type,
+      markReady: session.send,
+      commit,
+      commitReword: session.settle,
+      close,
+      size: field.report,
+      takeDown: () => {
+        if (field.placement === "in-note") field.removeNodes();
+        session.settle();
+        field.removeNodes();
+        host.closed(id);
+        host.left();
+      },
+      discard: field.removeNodes,
+      replace: field.replace,
+      holdsFocus,
+      words: field.read
+    };
+  }
+  function closer(session, host, field) {
+    return () => {
+      if (!session.settle()) return null;
+      const id = session.item().id;
+      field().removeNodes();
+      host.closed(id);
+      host.left();
+      return session.item();
+    };
+  }
+  function openCommentBox(options) {
+    const { session, host, range, inside } = options;
+    const item = session.item();
+    const close = closer(session, host, () => field);
+    const actions = {
+      type: (words) => handle.type(words),
+      commit: () => handle.commit(),
+      escape: () => {
+        if (field.placement === "inline") field.input?.blur();
+        else close();
+      },
+      pick: () => {
+        host.pick.start();
+      }
+    };
+    const field = host.document && host.window ? drawBox(host.document, host.window, {
+      item,
+      host,
+      range,
+      inside,
+      actions,
+      remove: () => {
+        host.remove(item.id);
+      }
+    }) : detachedField(inside ? "inline" : "anchored");
+    const handle = handleOver(session, host, field, close);
+    return handle;
+  }
+  function openNoteSession(options) {
+    const { session, host, note } = options;
+    const off = [];
+    const field = {
+      ...detachedField("in-note"),
+      node: note,
+      input: note,
+      report: () => sizeReport(note, note, null),
+      read: () => plainTextOf(note),
+      write: (words) => {
+        if (plainTextOf(note) !== words) note.textContent = words;
+      },
+      removeNodes: () => {
+        for (const stop of off.splice(0)) stop();
+      }
+    };
+    const close = closer(session, host, () => field);
+    const leaveNote = () => {
+      if (!session.leave()) return;
+      field.removeNodes();
+      host.closed(session.item().id);
+      host.left();
+      note.blur();
+    };
+    const actions = {
+      type: (words) => handle.type(words),
+      commit: () => handle.commit(),
+      escape: leaveNote,
+      pick: () => {
+        leaveNote();
+        host.pick.start();
+      }
+    };
+    const handle = handleOver(session, host, field, close);
+    const listen = (type, run) => {
+      note.addEventListener(type, run);
+      off.push(() => {
+        note.removeEventListener(type, run);
+      });
+    };
+    listen("input", () => {
+      handle.type(plainTextOf(note));
+    });
+    listen("keydown", keyHandler(host, () => field, actions));
+    listen("focusout", () => {
+      close();
+    });
+    return handle;
+  }
+
+  // src/browser/review-layer/review/comment-records.ts
   function laidOver2(stored, waiting) {
     const slide = waiting.item.context.slide;
     return {
@@ -30484,10 +29717,6 @@
   }
 
   // src/browser/review-layer/review/comment-session.ts
-  var comment_session_exports = {};
-  __export(comment_session_exports, {
-    createCommentSession: () => createCommentSession
-  });
   function createCommentSession(options) {
     const { records } = options;
     let last2 = options.item;
@@ -30568,11 +29797,6 @@
   });
 
   // src/browser/review-layer/review/selection-region.ts
-  var selection_region_exports = {};
-  __export(selection_region_exports, {
-    WHOLE_SELECTION_SHARE: () => WHOLE_SELECTION_SHARE,
-    selectionElementOf: () => selectionElementOf
-  });
   var WHOLE_SELECTION_SHARE = 0.9;
   function isTextNode(node) {
     return node.nodeType === 3;
@@ -30633,13 +29857,13 @@
     while (back && back !== first && !isSelectedText(back, range)) back = preceding(back);
     return { first, last: back && isTextNode(back) ? back : first };
   }
-  function elementAround(node) {
+  function elementAround2(node) {
     let current2 = node;
     while (current2 && !isElementNode(current2)) current2 = current2.parentNode;
     return current2 && isElementNode(current2) ? current2 : null;
   }
   function innermostBlockOf(node) {
-    let element = elementAround(node);
+    let element = elementAround2(node);
     while (element) {
       if (isBlockTag(element.tagName.toLowerCase())) return element;
       element = element.parentElement;
@@ -30699,11 +29923,11 @@
   function selectionElementOf(range) {
     if (!range) return null;
     const ends = selectedEnds(range);
-    if (!ends) return elementAround(range.commonAncestorContainer);
+    if (!ends) return elementAround2(range.commonAncestorContainer);
     const tight = ends.first.ownerDocument.createRange();
     tight.setStart(ends.first, 0);
     tight.setEnd(ends.last, 0);
-    const holder = elementAround(tight.commonAncestorContainer);
+    const holder = elementAround2(tight.commonAncestorContainer);
     if (!holder) return null;
     const firstBlock = innermostBlockOf(ends.first);
     const lastBlock = innermostBlockOf(ends.last);
@@ -30717,7 +29941,7 @@
   function isNode2(value) {
     return typeof value === "object" && value !== null && "nodeType" in value && "parentNode" in value;
   }
-  function isElement6(node) {
+  function isElement8(node) {
     return node.nodeType === 1;
   }
   function headingTextFor(element, page) {
@@ -30725,8 +29949,8 @@
   }
   function elementForPick(node) {
     let current2 = isNode2(node) ? node : null;
-    while (current2 && !isElement6(current2)) current2 = current2.parentNode;
-    if (!current2 || !isElement6(current2)) return null;
+    while (current2 && !isElement8(current2)) current2 = current2.parentNode;
+    if (!current2 || !isElement8(current2)) return null;
     const picked = current2;
     let outermostDrawing = null;
     for (let element = picked; element; element = element.parentElement) {
@@ -30780,67 +30004,265 @@
     });
   }
 
-  // src/browser/review-layer/review/slide-context.ts
-  var slide_context_exports = {};
-  __export(slide_context_exports, {
-    slideContextOf: () => slideContextOf
-  });
-  function isNotes(element) {
-    return element.tagName.toLowerCase() === "aside" && element.classList.contains("notes");
+  // src/browser/review-layer/review/element-pick.ts
+  function createElementPick(options) {
+    const page = options.document;
+    let active = false;
+    let element = null;
+    let outline = null;
+    let drawn = "";
+    const made = () => {
+      if (outline?.parentNode) return outline;
+      const surface = options.surface();
+      if (!page || !surface) return null;
+      outline = page.createElement("div");
+      outline.className = OUTLINE_CLASS;
+      markChrome(outline);
+      surface.append(outline);
+      drawn = "";
+      return outline;
+    };
+    const show2 = (over) => {
+      const node = made();
+      if (!node) return;
+      if (!over) {
+        node.style.display = "none";
+        drawn = "";
+        return;
+      }
+      const rect = over.getBoundingClientRect();
+      const place = [rect.top, rect.left, rect.width, rect.height].join(" ");
+      if (place === drawn) return;
+      drawn = place;
+      node.style.display = "block";
+      node.style.top = String(rect.top) + "px";
+      node.style.left = String(rect.left) + "px";
+      node.style.width = String(rect.width) + "px";
+      node.style.height = String(rect.height) + "px";
+    };
+    const state = () => ({
+      active,
+      outlining: element ? element.id || element.tagName : null,
+      element
+    });
+    const turn = (on2) => {
+      active = on2;
+      element = null;
+      show2(null);
+      return state();
+    };
+    return {
+      start: () => turn(true),
+      stop: () => turn(false),
+      state,
+      isActive: () => active,
+      over: (target) => {
+        if (!active || !page) return;
+        const over = elementForPick(target);
+        if (!over || isInsideOverlay(over)) return;
+        element = over === page.documentElement || over === page.body ? null : over;
+        show2(element);
+      },
+      take: (target) => {
+        const taken2 = element?.isConnected ? element : elementForPick(target);
+        turn(false);
+        return taken2;
+      },
+      forget: () => {
+        outline = null;
+      }
+    };
   }
-  function isElementSource(node) {
+
+  // src/browser/review-layer/review/page-gestures.ts
+  function createPageGestures(options) {
+    const page = options.document;
+    const view = options.window;
+    const { pick, offer } = options;
+    let bound = [];
+    const inOverlay = (target) => target instanceof Node && isInsideOverlay(target);
+    const stateAt = (target) => {
+      const selection = view?.getSelection();
+      return {
+        hasSelection: !!selection && selection.rangeCount > 0 && !selection.isCollapsed,
+        inOverlay: inOverlay(target),
+        pickMode: pick.isActive(),
+        inCommentBox: options.isTyping()
+      };
+    };
+    const decide = (event, input) => {
+      const got = gestureFor(input);
+      if (got.preventDefault) event.preventDefault();
+      return got;
+    };
+    const keydown = (event) => {
+      if (inOverlay(event.target)) return;
+      if (event.key === "Escape") offer.withdraw();
+      const got = decide(event, {
+        ...stateAt(event.target),
+        type: "keydown",
+        key: event.key,
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey
+      });
+      if (got.gesture === GESTURE.COMMENT_ON_SELECTION) {
+        options.commentOnSelection();
+      } else if (got.gesture === GESTURE.ENTER_ELEMENT_PICK) {
+        offer.withdraw();
+        pick.start();
+      } else if (got.gesture === GESTURE.CANCEL && pick.isActive()) {
+        pick.stop();
+      }
+    };
+    const click = (event) => {
+      if (inOverlay(event.target)) return;
+      const got = gestureFor({
+        ...stateAt(event.target),
+        type: "click",
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey
+      });
+      if (got.gesture !== GESTURE.PICK_ELEMENT) return;
+      if (got.preventDefault) event.preventDefault();
+      event.stopPropagation();
+      const element = pick.take(event.target);
+      if (element) options.commentOnElement(element);
+    };
+    const release2 = () => {
+      for (const handle of bound) handle.off();
+      bound = [];
+    };
+    const releasedPointer = () => {
+      offer.released();
+    };
+    return {
+      bind: () => {
+        release2();
+        offer.withdraw();
+        const listen = (type, run, capture) => on(page, type, run, capture, GROUP.COMMENTS);
+        const handles = [
+          listen("keydown", keydown, true),
+          listen("mousemove", (event) => {
+            pick.over(event.target);
+          }, true),
+          listen("click", click, true),
+          listen("selectionchange", () => {
+            offer.selectionMoved();
+          }, false),
+          listen("pointerdown", (event) => {
+            if (!inOverlay(event.target)) offer.pressed();
+          }, true),
+          listen("pointermove", (event) => {
+            offer.pointerMoved(event.buttons);
+          }, true),
+          listen("pointerup", releasedPointer, true),
+          listen("pointercancel", releasedPointer, true),
+          listen("mouseup", releasedPointer, true)
+        ];
+        if (view) {
+          handles.push(
+            on(view, "scroll", () => {
+              offer.withdraw();
+            }, true, GROUP.COMMENTS)
+          );
+        }
+        bound = handles;
+        offer.selectionMoved();
+        return handles.length;
+      },
+      release: release2
+    };
+  }
+
+  // src/browser/review-layer/review/pill-offer.ts
+  var pill_offer_exports = {};
+  __export(pill_offer_exports, {
+    POPOVER_DELAY_MS: () => POPOVER_DELAY_MS,
+    createPillOffer: () => createPillOffer,
+    offeredSelection: () => offeredSelection
+  });
+  var POPOVER_DELAY_MS = 150;
+  function isElement9(node) {
     return node.nodeType === 1;
   }
-  function headingWordsOf(slide) {
-    for (const heading of slide.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
-      if (heading.closest("aside.notes") || isToolNode(heading)) continue;
-      const words = wordsOf2(heading).slice(0, NEAR_MAX);
-      if (words) return words;
+  function draggedUpward(page, selection) {
+    const { anchorNode, focusNode, anchorOffset, focusOffset } = selection;
+    if (!anchorNode || !focusNode) return false;
+    try {
+      const anchor = page.createRange();
+      anchor.setStart(anchorNode, anchorOffset);
+      anchor.setEnd(anchorNode, anchorOffset);
+      return anchor.comparePoint(focusNode, focusOffset) < 0;
+    } catch {
+      return false;
     }
-    return null;
   }
-  function textOfSlide(slide) {
-    const text2 = blockTextFromNode(slide, {
-      skip: (node) => {
-        if (node === slide || !isElementSource(node)) return false;
-        return isToolNode(node) || Object.hasOwn(SKIP_TAGS, node.tagName.toLowerCase()) || isNotes(node);
+  function offeredSelection(page, view) {
+    const selection = view.getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+    if (!selection.toString().trim()) return null;
+    const range = selection.getRangeAt(0);
+    const node = range.commonAncestorContainer;
+    const element = isElement9(node) ? node : node.parentElement;
+    if (!element || isInsideOverlay(element) || element.closest("[contenteditable='true']")) return null;
+    return { range, upward: draggedUpward(page, selection) };
+  }
+  function createPillOffer(options) {
+    const { clock, pill } = options;
+    let held = false;
+    let timer = null;
+    const stopWaiting = () => {
+      if (timer !== null) clock.clearTimeout(timer);
+      timer = null;
+    };
+    const withdraw = () => {
+      stopWaiting();
+      if (pill.isShown()) pill.hide();
+    };
+    const offer = () => {
+      timer = null;
+      const found = options.isBusy() ? null : options.offered();
+      if (found) pill.show(found.range, found.upward);
+      else withdraw();
+    };
+    const selectionMoved = () => {
+      if (!options.isSelected() || options.isBusy()) {
+        withdraw();
+        return;
       }
-    });
-    return normalizeText(text2).slice(0, NEAR_MAX) || null;
-  }
-  function slideContextOf(page) {
-    if (!page) return null;
-    let found = null;
-    for (const deck of page.querySelectorAll(".reveal .slides")) {
-      const leaves = [...deck.querySelectorAll("section:not(.stack)")];
-      const slides = leaves.filter((slide) => slide.getAttribute("data-visibility") !== "uncounted");
-      const present = leaves.filter((slide) => slide.classList.contains("present"));
-      const [current2, second] = present;
-      if (!current2 || second) continue;
-      if (found) return null;
-      const uncounted = current2.getAttribute("data-visibility") === "uncounted";
-      found = {
-        index: uncounted ? null : slides.indexOf(current2) + 1,
-        total: slides.length,
-        uncounted,
-        id: current2.getAttribute("id"),
-        heading: headingWordsOf(current2),
-        text: textOfSlide(current2)
-      };
-    }
-    return found;
+      stopWaiting();
+      if (!held) timer = clock.setTimeout(offer, POPOVER_DELAY_MS);
+    };
+    const hold = (next) => {
+      held = next;
+      pill.setDragging(next);
+    };
+    const released = () => {
+      if (!held) return;
+      hold(false);
+      selectionMoved();
+    };
+    return {
+      selectionMoved,
+      pressed: () => {
+        hold(true);
+        withdraw();
+      },
+      released,
+      pointerMoved: (buttons) => {
+        if (buttons === 0) released();
+      },
+      withdraw,
+      reset: () => {
+        hold(false);
+        withdraw();
+      }
+    };
   }
 
   // src/browser/review-layer/review/quote-text.ts
-  var quote_text_exports = {};
-  __export(quote_text_exports, {
-    PAINT_MAX_TEXT_RATIO: () => PAINT_MAX_TEXT_RATIO,
-    collapseForMatch: () => collapseForMatch,
-    paintableSize: () => paintableSize,
-    rawIndexOfCollapsed: () => rawIndexOfCollapsed,
-    soleIndexOf: () => soleIndexOf,
-    tailBegins: () => tailBegins
-  });
   var PAINT_MAX_TEXT_RATIO = 2;
   var INVISIBLES2 = "\u200B\u200C\u200D\u2060";
   function collapseWalk(raw, stopAt) {
@@ -30892,10 +30314,6 @@
   }
 
   // src/browser/review-layer/review/repaint-range.ts
-  var repaint_range_exports = {};
-  __export(repaint_range_exports, {
-    repaintRange: () => repaintRange
-  });
   var scansByReading = /* @__PURE__ */ new WeakMap();
   function isTextNode2(node) {
     return node.nodeType === 3;
@@ -30998,13 +30416,557 @@
     return paintableSize(typeof saved === "string" ? saved : null, scan.text) ? wholeContentsOf(element, page) : null;
   }
 
-  // lahe-register:src/browser/review-layer/review/comment-records.ts
-  var converted30 = Object.assign({}, comment_records_exports, comment_session_exports, comment_target_exports, selection_region_exports, slide_context_exports, quote_text_exports, repaint_range_exports);
+  // src/browser/review-layer/review/selection-pill.ts
+  var selection_pill_exports = {};
+  __export(selection_pill_exports, {
+    POPOVER_KEYS: () => POPOVER_KEYS,
+    createSelectionPill: () => createSelectionPill,
+    spotFor: () => spotFor
+  });
+  function platformName() {
+    if (typeof navigator === "undefined") return "";
+    const hints = "userAgentData" in navigator ? navigator.userAgentData : null;
+    if (typeof hints === "object" && hints !== null && "platform" in hints && typeof hints.platform === "string") {
+      if (hints.platform) return hints.platform;
+    }
+    const names = navigator;
+    return names.platform || names.userAgent;
+  }
+  var IS_MAC = /mac/i.test(platformName());
+  var PRIMARY_CAP = IS_MAC ? "\u2318" : "Ctrl";
+  var SHIFT_CAP = IS_MAC ? "\u21E7" : "Shift";
+  var POPOVER_KEYS = {
+    comment: [PRIMARY_CAP, SHIFT_CAP, "C"],
+    edit: [PRIMARY_CAP, SHIFT_CAP, "E"]
+  };
+  var OFFERS = [
+    { action: "comment", label: "Comment", aria: "Comment on this selection" },
+    { action: "edit", label: "Edit", aria: "Edit the block holding this selection" }
+  ];
+  var GAP = 8;
+  function spotFor(facts) {
+    const { end, size, viewport } = facts;
+    let placement = "above";
+    let top = end.top - size.height - GAP;
+    if (top < GAP) {
+      placement = "below";
+      top = end.bottom + GAP;
+    }
+    if (top > viewport.height - size.height - GAP) top = Math.max(GAP, viewport.height - size.height - GAP);
+    const clearOfRail = viewport.width - facts.railRoom - size.width - GAP;
+    const rightLimit = clearOfRail > GAP ? clearOfRail : viewport.width - size.width - GAP;
+    const centred = (facts.upward ? end.left : end.right) - size.width / 2;
+    return { top, left: Math.max(GAP, Math.min(centred, rightLimit)), placement };
+  }
+  function pixels(node) {
+    const rect = node.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  }
+  var NOWHERE = { x: 0, y: 0, width: 0, height: 0 };
+  function createSelectionPill(options) {
+    const page = options.document;
+    const view = options.window;
+    let built = null;
+    let shown = false;
+    let dragging = false;
+    let placement = "above";
+    let tipFor = null;
+    const pressEditChord = (within) => {
+      if (!view) return;
+      within.dispatchEvent(
+        new view.KeyboardEvent("keydown", {
+          key: "e",
+          code: "KeyE",
+          metaKey: IS_MAC,
+          ctrlKey: !IS_MAC,
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+          composed: true
+        })
+      );
+    };
+    const hideTip = () => {
+      tipFor = null;
+      built?.tip.setAttribute("data-lahe-shown", "false");
+    };
+    const showTip = (within, action) => {
+      if (!built || !shown) return;
+      tipFor = action;
+      const { node, tip, buttons } = built;
+      tip.textContent = "";
+      for (const key of POPOVER_KEYS[action]) {
+        const cap = within.createElement("kbd");
+        cap.className = "lahe-sel-cap";
+        cap.textContent = key;
+        tip.append(cap);
+      }
+      const button = buttons.find((each) => each.offer.action === action);
+      if (button) {
+        const pill = node.getBoundingClientRect();
+        const own = button.node.getBoundingClientRect();
+        tip.style.left = String(Math.round(own.left + own.width / 2 - pill.left)) + "px";
+      }
+      tip.setAttribute("data-lahe-shown", "true");
+    };
+    const buttonFor = (within, offer) => {
+      const button = within.createElement("button");
+      button.type = "button";
+      button.className = PILL_BTN_CLASS;
+      button.setAttribute("data-lahe-action", offer.action);
+      button.setAttribute("aria-label", offer.aria + " (" + POPOVER_KEYS[offer.action].join("") + ")");
+      button.textContent = offer.label;
+      markChrome(button);
+      button.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (offer.action === "edit") pressEditChord(within);
+        options.run(offer.action);
+      });
+      const tipHere = () => {
+        showTip(within, offer.action);
+      };
+      button.addEventListener("mouseenter", tipHere);
+      button.addEventListener("mouseleave", hideTip);
+      button.addEventListener("focus", tipHere);
+      button.addEventListener("blur", hideTip);
+      return button;
+    };
+    const made = () => {
+      if (built?.node.isConnected) return built;
+      const surface = page ? options.surface() : null;
+      if (!page || !surface) return null;
+      const node = page.createElement("div");
+      node.className = PILL_CLASS;
+      node.setAttribute("role", "toolbar");
+      node.setAttribute("aria-label", "What to do with this selection");
+      node.setAttribute("data-lahe-placement", "above");
+      node.setAttribute("data-lahe-drag", String(dragging));
+      markChrome(node);
+      const tip = page.createElement("span");
+      tip.className = PILL_TIP_CLASS;
+      markChrome(tip);
+      const buttons = OFFERS.map((offer, index2) => {
+        if (index2 > 0) {
+          const separator = page.createElement("span");
+          separator.className = "lahe-sel-sep";
+          markChrome(separator);
+          node.append(separator);
+        }
+        const button = buttonFor(page, offer);
+        node.append(button);
+        return { offer, node: button };
+      });
+      node.append(tip);
+      surface.append(node);
+      built = { node, tip, buttons };
+      return built;
+    };
+    const place = (node, range, upward, within) => {
+      const rects = range.getClientRects();
+      const end = (upward ? rects[0] : rects[rects.length - 1]) ?? range.getBoundingClientRect();
+      const spot = spotFor({
+        end,
+        upward,
+        size: node.getBoundingClientRect(),
+        railRoom: railRoomOf(page, within),
+        viewport: { width: within.innerWidth, height: within.innerHeight }
+      });
+      placement = spot.placement;
+      node.setAttribute("data-lahe-placement", placement);
+      node.style.top = String(Math.round(spot.top)) + "px";
+      node.style.left = String(Math.round(spot.left)) + "px";
+    };
+    const visible = () => shown && built?.node.isConnected ? built : null;
+    return {
+      show: (range, upward) => {
+        const pill = made();
+        if (!pill || !view) return;
+        pill.node.setAttribute("data-lahe-shown", "true");
+        shown = true;
+        hideTip();
+        place(pill.node, range, upward, view);
+      },
+      hide: () => {
+        shown = false;
+        hideTip();
+        built?.node.setAttribute("data-lahe-shown", "false");
+      },
+      isShown: () => shown,
+      setDragging: (next) => {
+        dragging = next;
+        built?.node.setAttribute("data-lahe-drag", String(next));
+      },
+      report: () => {
+        const pill = visible();
+        const tipped = pill ? tipFor : null;
+        return {
+          visible: pill !== null,
+          placement,
+          rect: pill ? pixels(pill.node) : NOWHERE,
+          buttons: (pill?.buttons ?? []).map(({ offer, node }) => ({
+            action: offer.action,
+            label: offer.label,
+            keys: [...POPOVER_KEYS[offer.action]],
+            rect: pixels(node)
+          })),
+          tooltip: {
+            visible: tipped !== null,
+            for: tipped,
+            keys: tipped ? [...POPOVER_KEYS[tipped]] : null,
+            text: tipped && pill ? pill.tip.textContent : null
+          }
+        };
+      },
+      styles: () => {
+        if (!built || !view) return { userSelect: null, drag: null, buttons: [] };
+        const read2 = (node) => {
+          const style = view.getComputedStyle(node);
+          return style.userSelect || style.getPropertyValue("-webkit-user-select") || null;
+        };
+        return {
+          userSelect: read2(built.node),
+          drag: built.node.getAttribute("data-lahe-drag"),
+          buttons: built.buttons.map((button) => read2(button.node))
+        };
+      },
+      forget: () => {
+        built = null;
+        shown = false;
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/slide-context.ts
+  function isNotes(element) {
+    return element.tagName.toLowerCase() === "aside" && element.classList.contains("notes");
+  }
+  function isElementSource(node) {
+    return node.nodeType === 1;
+  }
+  function headingWordsOf(slide) {
+    for (const heading of slide.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
+      if (heading.closest("aside.notes") || isToolNode(heading)) continue;
+      const words = wordsOf2(heading).slice(0, NEAR_MAX);
+      if (words) return words;
+    }
+    return null;
+  }
+  function textOfSlide(slide) {
+    const text2 = blockTextFromNode(slide, {
+      skip: (node) => {
+        if (node === slide || !isElementSource(node)) return false;
+        return isToolNode(node) || Object.hasOwn(SKIP_TAGS, node.tagName.toLowerCase()) || isNotes(node);
+      }
+    });
+    return normalizeText(text2).slice(0, NEAR_MAX) || null;
+  }
+  function slideContextOf(page) {
+    if (!page) return null;
+    let found = null;
+    for (const deck of page.querySelectorAll(".reveal .slides")) {
+      const leaves = [...deck.querySelectorAll("section:not(.stack)")];
+      const slides = leaves.filter((slide) => slide.getAttribute("data-visibility") !== "uncounted");
+      const present = leaves.filter((slide) => slide.classList.contains("present"));
+      const [current2, second] = present;
+      if (!current2 || second) continue;
+      if (found) return null;
+      const uncounted = current2.getAttribute("data-visibility") === "uncounted";
+      found = {
+        index: uncounted ? null : slides.indexOf(current2) + 1,
+        total: slides.length,
+        uncounted,
+        id: current2.getAttribute("id"),
+        heading: headingWordsOf(current2),
+        text: textOfSlide(current2)
+      };
+    }
+    return found;
+  }
+
+  // src/browser/review-layer/review/comments.ts
+  var NOTE_LABEL = "Your comment. ";
+  function isElement10(node) {
+    return node.nodeType === 1;
+  }
+  function elementAround3(range) {
+    const node = range?.commonAncestorContainer;
+    if (!node) return null;
+    return isElement10(node) ? node : node.parentElement;
+  }
+  function createComments(options) {
+    const store = options.store ?? shared2;
+    const { reviewId, onLeave } = options;
+    const view = typeof window === "undefined" ? null : window;
+    const page = options.document !== void 0 ? options.document : view?.document ?? null;
+    const highlights = options.highlights ?? (page ? page === view?.document ? shared4 : createHighlights({ document: page }) : null);
+    let defaultPage = options.page ?? {};
+    const open3 = /* @__PURE__ */ new Map();
+    const records = createCommentRecords({ store, reviewId, onFailure: options.onFailure ?? null });
+    const surface = () => {
+      if (!page || !highlights) return null;
+      const { root } = highlights.surface();
+      if (root) highlights.addSurfaceStyle("comments", BOX_STYLE);
+      return root;
+    };
+    const boxes = () => [...open3.values()];
+    const focused = () => boxes().find((box2) => box2.node && box2.holdsFocus()) ?? null;
+    const pick = createElementPick({ document: page, surface });
+    const pill = createSelectionPill({
+      document: page,
+      window: view,
+      surface,
+      run: (action) => {
+        offer.withdraw();
+        if (action === "comment") commentOnSelection();
+      }
+    });
+    const offer = createPillOffer({
+      clock: {
+        setTimeout: (run, ms) => view?.setTimeout(run, ms) ?? 0,
+        clearTimeout: (timer) => view?.clearTimeout(timer)
+      },
+      pill,
+      isSelected: () => {
+        const selection = view?.getSelection();
+        return !!page && !!selection && selection.rangeCount > 0 && !selection.isCollapsed;
+      },
+      offered: () => page && view ? offeredSelection(page, view) : null,
+      isBusy: () => pick.isActive() || focused() !== null
+    });
+    const enterPickMode = () => {
+      if (!page) return pick.state();
+      offer.withdraw();
+      return pick.start();
+    };
+    const unmount = (id) => {
+      open3.delete(id);
+      highlights?.setActive(id, false);
+    };
+    const host = {
+      document: page,
+      window: view,
+      sendKey: () => store.readSendKey(),
+      isHeld: () => store.isHeld(reviewId),
+      surface,
+      passage: (id) => highlights?.rangeFor(id) ?? null,
+      remove: (id) => remove(id),
+      closed: (id) => {
+        const box2 = open3.get(id);
+        if (!box2) return;
+        const { item } = box2;
+        unmount(id);
+        records.tell(item, "closed");
+      },
+      left: () => onLeave?.(),
+      pick: {
+        isActive: pick.isActive,
+        start: () => {
+          enterPickMode();
+        },
+        stop: () => {
+          pick.stop();
+        }
+      }
+    };
+    const sessionFor = (item, slide) => createCommentSession({ item, records, slide: slide ? () => slideContextOf(page) : null });
+    const known = (id, what) => {
+      const item = records.current(id);
+      if (!item) throw new Error("comments." + what + ": no item " + id + " in review " + reviewId);
+      return item;
+    };
+    const show2 = (item, range, inside, slide) => {
+      offer.withdraw();
+      const box2 = openCommentBox({ session: sessionFor(item, slide), host, range, inside });
+      open3.set(item.id, box2);
+      if (range && highlights) highlights.paint(item.id, range, NAME.ACTIVE, paintQuoteOf(item));
+      return box2;
+    };
+    const needReview = () => {
+      if (!reviewId) throw new Error("comments: a reviewId is required before a comment can be stored");
+    };
+    const comment = (target, range, at) => {
+      needReview();
+      const item = records.mint(target, at);
+      records.save(item, "opened");
+      return show2(item, range, null, false);
+    };
+    const commentOnSelection = () => {
+      const selection = view?.getSelection() ?? null;
+      const target = page ? targetOfSelection(selection, page) : null;
+      if (!target) return null;
+      const box2 = comment(target, target.range, defaultPage);
+      selection?.removeAllRanges();
+      box2.focus();
+      return box2;
+    };
+    const commentOnElement = (element) => {
+      if (!element || !page) return null;
+      const target = targetOfElement(element, page);
+      const box2 = comment(target, target.range, defaultPage);
+      box2.focus();
+      return box2;
+    };
+    const editInPlace = (id, note) => {
+      const target = note ?? cardNotes.nodeOf(id);
+      if (!target || !cardNotes.isAllowed()) return null;
+      const already = open3.get(id);
+      if (already?.placement === "in-note") return already;
+      already?.takeDown();
+      const item = known(id, "editInPlace");
+      offer.withdraw();
+      const box2 = openNoteSession({ session: sessionFor(item, false), host, note: target });
+      open3.set(id, box2);
+      return box2;
+    };
+    const cardNotes = createCardNotes({
+      document: page,
+      label: () => NOTE_LABEL + (hintFor(GESTURE.MARK_READY, store.readSendKey()) ?? ""),
+      isAnswered: (id) => !!records.current(id)?.reply,
+      onFocus: (id, node) => {
+        editInPlace(id, node);
+      },
+      onDetach: (id) => {
+        const box2 = open3.get(id);
+        if (box2?.placement === "in-note") box2.takeDown();
+      }
+    });
+    const gestures = page ? createPageGestures({
+      document: page,
+      window: view,
+      pick,
+      offer,
+      isTyping: () => focused() !== null,
+      commentOnSelection: () => {
+        commentOnSelection();
+      },
+      commentOnElement: (element) => {
+        commentOnElement(element);
+      }
+    }) : null;
+    function remove(id) {
+      const box2 = open3.get(id);
+      if (box2) {
+        box2.discard();
+        unmount(id);
+      }
+      const removed = records.remove(id);
+      if (removed) highlights?.clear(id);
+      return removed;
+    }
+    const unbind = () => {
+      gestures?.release();
+      offer.reset();
+      cardNotes.setAllowed(false);
+    };
+    const closeAll = () => {
+      for (const box2 of boxes()) box2.takeDown();
+    };
+    return {
+      highlights,
+      onChange: records.onChange,
+      bind: (bindOptions) => {
+        if (!gestures) return { bound: false, listeners: 0 };
+        if (bindOptions?.page) defaultPage = bindOptions.page;
+        const listeners2 = gestures.bind();
+        cardNotes.setAllowed(true);
+        return { bound: true, listeners: listeners2 };
+      },
+      unbind,
+      teardown: () => {
+        unbind();
+        closeAll();
+        cardNotes.detachAll();
+        highlights?.teardown();
+        pick.forget();
+        pill.forget();
+      },
+      commentOnSelection,
+      commentOnElement,
+      openBox: (input) => {
+        const context2 = { ...emptyContext(), quote: input?.quote ?? null };
+        const target = { region: emptyRegion(), context: context2, element: elementAround3(input?.range) };
+        return comment(target, input?.range ?? null, input?.page ?? defaultPage);
+      },
+      openNote: (input) => {
+        needReview();
+        const box2 = show2(records.mintNote(defaultPage), null, input?.host ?? null, true);
+        if (input?.focus !== false) box2.focus();
+        return box2;
+      },
+      reopen: (id) => {
+        const already = open3.get(id);
+        if (already) return already;
+        const box2 = openCommentBox({
+          session: sessionFor(known(id, "reopen"), false),
+          host,
+          range: highlights?.rangeFor(id) ?? null,
+          inside: null
+        });
+        open3.set(id, box2);
+        return box2;
+      },
+      editInPlace,
+      attachNoteEditor: cardNotes.attach,
+      detachNoteEditor: cardNotes.detach,
+      setNoteEditorEnabled: cardNotes.setEnabled,
+      refreshSendKeyLabels: cardNotes.relabel,
+      appendToNote: (id, words) => {
+        const addition = words.trim();
+        const current2 = addition ? records.current(id) : null;
+        if (!current2 || current2.reply) return null;
+        const box2 = open3.get(id);
+        if (box2 && !box2.close()) return null;
+        return records.append(id, addition);
+      },
+      mintReadyNote: (words, at) => {
+        needReview();
+        return records.mintReadyNote(words, at ?? defaultPage);
+      },
+      remove,
+      unpaint: (id) => highlights?.clear(id) ?? false,
+      repaint: (id) => {
+        if (!highlights || !page) return false;
+        return withPageReading(page, () => {
+          const item = records.current(id);
+          const element = item?.region.ref ? resolve(item.region.ref, page).element : null;
+          const range = item && element ? repaintRange(element, item, page) : null;
+          return !!item && !!range && !!highlights.paint(id, range, NAME.COMMENT, paintQuoteOf(item));
+        });
+      },
+      outstanding: records.outstanding,
+      boxFor: (id) => open3.get(id) ?? null,
+      openBoxes: boxes,
+      focusedBox: focused,
+      busyBoxes: () => {
+        const busy = boxes().filter(
+          (box2) => box2.node && (box2.holdsFocus() || box2.words().trim().length > 0)
+        );
+        for (const id of records.unsaved()) {
+          if (!busy.some((box2) => box2.id === id)) busy.push(open3.get(id) ?? { id });
+        }
+        return busy;
+      },
+      closeAll,
+      replaceOpenBoxes: () => boxes().filter((box2) => box2.replace()).length,
+      enterPickMode,
+      exitPickMode: pick.stop,
+      pickMode: pick.state,
+      selectionPopover: pill.report,
+      selectionPopoverStyles: pill.styles
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/review/comments.ts
+  var converted30 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.commentWords = converted30;
+  globalThis.LAHE.comments = converted30;
 
   // lahe-entry.js
-  var import_comments = __toESM(require_comments());
   var import_editing = __toESM(require_editing());
 
   // src/browser/review-layer/rail/zoom.ts
@@ -31018,7 +30980,7 @@
   __export(zoom_rules_exports, {
     BUTTON_SIZE: () => BUTTON_SIZE,
     KEY_ZOOM: () => KEY_ZOOM,
-    MARGIN: () => MARGIN2,
+    MARGIN: () => MARGIN3,
     MAX_SCALE: () => MAX_SCALE,
     MIN_SCALE: () => MIN_SCALE,
     PAN_STEP: () => PAN_STEP,
@@ -31030,7 +30992,7 @@
     wheelFactor: () => wheelFactor,
     zoomAbout: () => zoomAbout
   });
-  var MARGIN2 = 48;
+  var MARGIN3 = 48;
   var MIN_SCALE = 0.1;
   var MAX_SCALE = 20;
   var KEY_ZOOM = 1.25;
@@ -31071,7 +31033,7 @@
   }
   function fitView(window2, picture) {
     const scale = clampScale(
-      Math.min((window2.width - 2 * MARGIN2) / picture.width, (window2.height - 2 * MARGIN2) / picture.height)
+      Math.min((window2.width - 2 * MARGIN3) / picture.width, (window2.height - 2 * MARGIN3) / picture.height)
     );
     return { scale, x: (window2.width - picture.width * scale) / 2, y: (window2.height - picture.height * scale) / 2 };
   }
@@ -31233,7 +31195,7 @@
   var PX = /^(\d+(?:\.\d+)?|\.\d+)(px)?$/i;
   var RGB2 = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
   var tagOf3 = (element) => element.tagName.toLowerCase();
-  var isElement7 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isElement11 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
   var isSvg = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
   var isImage = (element) => tagOf3(element) === "img";
   function pxOf(svg, name) {
@@ -31256,7 +31218,7 @@
     return box2 === null ? null : { ...box2, viewBox: true };
   }
   function pictureOf(node) {
-    if (!isElement7(node) || isInsideOverlay(node)) return null;
+    if (!isElement11(node) || isInsideOverlay(node)) return null;
     if (isImage(node)) return node;
     let found = null;
     for (let current2 = node; current2 !== null; current2 = current2.parentElement) {
@@ -31594,7 +31556,7 @@
   }
 
   // src/browser/review-layer/rail/zoom.ts
-  var isElement8 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isElement12 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
   var canFocus3 = (node) => "focus" in node;
   function createZoom(options) {
     const page = options.document;
@@ -31625,7 +31587,7 @@
       const taken2 = parseFloat(win.getComputedStyle(host).getPropertyValue(RAIL_ALLOWANCE_PROP));
       return Number.isFinite(taken2) && taken2 > 0 ? win.innerWidth - taken2 : null;
     };
-    const spotFor = (picture) => buttonSpot(picture.getBoundingClientRect(), { width: win.innerWidth, height: win.innerHeight }, railLeft());
+    const spotFor2 = (picture) => buttonSpot(picture.getBoundingClientRect(), { width: win.innerWidth, height: win.innerHeight }, railLeft());
     const ensureBuilt = () => {
       if (built?.host.isConnected) return built;
       built?.button.hide();
@@ -31641,7 +31603,7 @@
       fenceTypingKeys(shadow);
       const style = page.createElement("style");
       style.textContent = ZOOM_CSS;
-      const button = createZoomButton({ document: page, window: win, spot: spotFor, open: (picture) => open3(picture) });
+      const button = createZoomButton({ document: page, window: win, spot: spotFor2, open: (picture) => open3(picture) });
       const view = createZoomView({ document: page, window: win, closed: () => {
         giveBack();
       } });
@@ -31712,7 +31674,7 @@
     };
     const onFocusIn = (event) => {
       const node = event.target;
-      if (isViewing() || isBlocked() || !isElement8(node) || isInsideOverlay(node)) return;
+      if (isViewing() || isBlocked() || !isElement12(node) || isInsideOverlay(node)) return;
       const own = pictureOf(node);
       const picture = own !== null && earnsButton(own, win) ? own : onlyPictureIn(node, win);
       waiting = null;
@@ -33132,12 +33094,12 @@
   });
   var ELEMENT_NODE12 = 1;
   var TEXT_NODES = /* @__PURE__ */ new Set([3, 4]);
-  function isElement9(node) {
+  function isElement13(node) {
     return node.nodeType === ELEMENT_NODE12;
   }
   function nextBlock(element) {
     for (let node = element.nextSibling; node; node = node.nextSibling) {
-      if (isElement9(node)) {
+      if (isElement13(node)) {
         if (!isToolNode(node)) return node;
       } else if (TEXT_NODES.has(node.nodeType) && node.nodeValue?.trim()) {
         return null;
@@ -33162,7 +33124,7 @@
     const wanted = fold ? foldedWords(piece) : piece;
     const runs = [];
     for (let child = parent.firstChild; child; child = child.nextSibling) {
-      if (!isElement9(child) || isToolNode(child)) continue;
+      if (!isElement13(child) || isToolNode(child)) continue;
       const text2 = blockTextFromNode(child);
       const words = normalizeText(textOf(text2));
       if (!(fold ? foldedWords(words) : words).includes(wanted)) continue;

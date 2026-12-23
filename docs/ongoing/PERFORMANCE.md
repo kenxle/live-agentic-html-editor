@@ -154,7 +154,8 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   attributes read for each element, and paints 300 comments with one add to the
   highlight registry each. It repaints 300 comments whose words changed, at
   most ten child nodes read for each, and makes one comment over three sections,
-  at most two attribute reads an element. A key in an edit of forty blocks reads
+  at most two attribute reads an element. A drag of twenty selection changes
+  builds the selected text not once. A key in an edit of forty blocks reads
   the markup of one. A commit reads each leaf block's words once and no
   container's. Fifty edits put back onto a rebuilt page read each text at
   most twice, twenty runs in place read at most ten blocks each, and twenty lost
