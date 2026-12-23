@@ -249,6 +249,9 @@
       if (!thisPage.moved()) return;
       page = thisPage.now();
       if (handle) handle.page = page;
+      // As at a start, the open rows go on a new card before Done's question does.
+      tab.refresh();
+      editsTab.refresh();
     }
 
     // This page's records only. The rail, sync, Copy and Export get the whole

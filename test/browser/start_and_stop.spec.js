@@ -368,6 +368,22 @@ test.describe("moving inside an app", () => {
     expect(await page.evaluate(() => window.__lahe.handle.doneTab().rowCount())).toBe(1);
   });
 
+  test("coming back to a page draws an agent's question below the words it asks about", async ({ page }) => {
+    await open(page);
+    const asked = await comment(page, "#p1", "Name the week.");
+    const words = () => page.evaluate((id) => window.__lahe.rail.cardNode(id).textContent, asked);
+    await page.evaluate((event) => {
+      window.__lahe.handle.doneTab().applyReplies([event]);
+    }, answered(asked, { state: "ready", reply: { status: "question", agent: "claude", text: "Which week?", files: [] } }));
+    await page.evaluate(() => {
+      const home = location.pathname;
+      history.pushState({}, "", "/another-page");
+      history.pushState({}, "", home);
+    });
+    expect(await cards(page)).toEqual([asked]);
+    expect((await words()).indexOf("Which week?")).toBeGreaterThan((await words()).indexOf("Name the week."));
+  });
+
   test("a saved edit is back on a swapped body, now and after a later change", async ({ page }) => {
     await open(page);
     const server = article(PARAGRAPHS);
