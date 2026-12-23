@@ -293,6 +293,26 @@ test("a first edit a crash cut off is committed by the next load, and shows", as
   expect(item).toMatchObject({ state: "ready", rev: 1 });
 });
 
+test("a window that lost the review leaves its words and its answers to the one that holds it", async ({ page }) => {
+  await reword(page, "#first", REWORDED);
+  const [edit] = await edits(page);
+  await undo(page, edit.id);
+  await open(page, "#last", 0);
+  await page.keyboard.type("Always w");
+  await page.evaluate(() => {
+    window.__lahe.handle.sync.isReadOnly = () => true;
+    window.__lahe.handle.editing.teardown();
+  });
+  expect((await stored(page))[0], "nothing this window can no longer send").toMatchObject({ state: "draft" });
+  const answer = () => page.evaluate((id) => window.__lahe.handle.editing.replyAfterUndo(id, 1, "handled"), edit.id);
+  expect(await answer()).toBe(null);
+  await page.reload();
+  await ready(page);
+  expect(await page.evaluate(() => window.__lahe.handle.editing.recoverWithdrawn().length)).toBe(1);
+  expect((await stored(page))[0]).toMatchObject({ state: "ready", rev: 1, after: "Always wWarm up for ten minutes." });
+  expect(await answer(), "the answer is still owed a take-back").toMatch(/^itm_/);
+});
+
 test("an answer that comes after an undo and a reload asks for the words back", async ({ page }) => {
   await reword(page, "#first", REWORDED);
   const [edit] = await edits(page);

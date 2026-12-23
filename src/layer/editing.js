@@ -4647,7 +4647,10 @@
       deleteBlock: deleteBlock,
       format: format,
       undo: takeBack.undo,
-      replyAfterUndo: takeBack.answeredAfterUndo,
+      replyAfterUndo: function (itemId, rev, status) {
+        // A window that lost the review cannot send the take-back.
+        return hasLostReview() ? null : takeBack.answeredAfterUndo(itemId, rev, status);
+      },
       retire: takeBack.retire,
       recoverWithdrawn: recoverWithdrawn,
       capture: capture,
