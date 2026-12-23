@@ -111,6 +111,10 @@ export class TreeDocument {
     return this;
   }
 
+  querySelector(selector: string): TreeElement | null {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+
   querySelectorAll(selector: string): TreeElement[] {
     this.reads.queries += 1;
     const parts = selector.split(",");
