@@ -82,12 +82,12 @@ const DOT_WORDS: Readonly<Record<AgentLineState | "helper_down", string>> = {
     "You may need to check your agent isn't stuck. " +
     COPY_HINT,
   no_agent: "Nobody has picked this up, {age}. " + COPY_HINT,
-  helper_down: "Lahe isn't answering. Your work is kept in this browser and will send when it's back. " + COPY_HINT
+  helper_down: "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + COPY_HINT
 };
 
-const HELPER_CHECK_MESSAGE: string =
-  "Lahe isn't answering my review page, so it cannot save my comments. " +
-  "Please check it with: lahe status. If it is not running, start it with: lahe serve";
+const HELPER_RESTART_MESSAGE: string =
+  "The Lahe helper on my computer is down, so my review page cannot save my comments. " +
+  "Please restart it by running: lahe serve";
 
 const HANDOFF_STATES: readonly AgentLineState[] = ["absent", "waiting", "no_agent"];
 
@@ -161,7 +161,7 @@ function known(standing: Standing | null): Standing | null {
 }
 
 export function standingMessage(standing: Standing | null): string {
-  return known(standing)?.copy ?? HELPER_CHECK_MESSAGE;
+  return known(standing)?.copy ?? HELPER_RESTART_MESSAGE;
 }
 
 function hoverLine(facts: StatusFacts, line: AgentLine | null): string {
@@ -191,7 +191,7 @@ function dotTip(facts: StatusFacts, line: AgentLine | null, text: string, title:
   if (facts.status === STATUS.KEPT_LOCALLY) {
     const standing = known(facts.standing);
     if (standing) return standing.copy === null ? standing.message : standing.message + " " + COPY_HINT;
-    return DOT_WORDS.helper_down;
+    return DOT_WORDS.helper_down + "\n\n" + title;
   }
   if (facts.status !== STATUS.STORED) return title;
   return (line ? lineTip(line) : text) + "\n\n" + title;

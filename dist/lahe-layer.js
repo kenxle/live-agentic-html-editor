@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+a5447ba1fc55
+ * version 0.4.0+0da0329976cc
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+a5447ba1fc55";
+  g.LAHE.version = "0.4.0+0da0329976cc";
 })();
 (() => {
   var __create = Object.create;
@@ -6681,7 +6681,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+a5447ba1fc55";
+        var VERSION = "0.4.0+0da0329976cc";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -19522,9 +19522,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     absent: "No agent listening. Your edits are saved in the browser but not in your files. " + COPY_HINT,
     waiting: "No response, {age}. Your edits are saved in the browser but not in your files. You may need to check your agent isn't stuck. " + COPY_HINT,
     no_agent: "Nobody has picked this up, {age}. " + COPY_HINT,
-    helper_down: "Lahe isn't answering. Your work is kept in this browser and will send when it's back. " + COPY_HINT
+    helper_down: "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + COPY_HINT
   };
-  var HELPER_CHECK_MESSAGE = "Lahe isn't answering my review page, so it cannot save my comments. Please check it with: lahe status. If it is not running, start it with: lahe serve";
+  var HELPER_RESTART_MESSAGE = "The Lahe helper on my computer is down, so my review page cannot save my comments. Please restart it by running: lahe serve";
   var HANDOFF_STATES = ["absent", "waiting", "no_agent"];
   function ageLabel(ms) {
     const seconds = Math.max(0, Math.round(ms / 1e3));
@@ -19587,7 +19587,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return standing?.code === NOT_ANSWERING ? null : standing;
   }
   function standingMessage(standing) {
-    return known(standing)?.copy ?? HELPER_CHECK_MESSAGE;
+    return known(standing)?.copy ?? HELPER_RESTART_MESSAGE;
   }
   function hoverLine(facts, line) {
     const detail = AGENT_LIVENESS.DETAIL;
@@ -19614,7 +19614,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     if (facts.status === STATUS2.KEPT_LOCALLY) {
       const standing = known(facts.standing);
       if (standing) return standing.copy === null ? standing.message : standing.message + " " + COPY_HINT;
-      return DOT_WORDS.helper_down;
+      return DOT_WORDS.helper_down + "\n\n" + title;
     }
     if (facts.status !== STATUS2.STORED) return title;
     return (line ? lineTip(line) : text2) + "\n\n" + title;
