@@ -58,6 +58,11 @@ interface Json {
   readonly mtimeMs: number;
 }
 
+interface Kept<T> {
+  readonly key: string;
+  readonly value: T;
+}
+
 const LEGACY = "legacy";
 const NEWLINE = 0x0a;
 const WEB_ORIGIN = /^https?:\/\//;
@@ -83,11 +88,13 @@ function lookAt(file: string): Looked {
   return stat.isSymbolicLink() ? { state: "damaged" } : { state: "there", stat };
 }
 
+function keyFrom({ mtimeMs, size, ino }: fs.Stats): string {
+  return String(mtimeMs) + ":" + String(size) + ":" + String(ino);
+}
+
 function keyPart(file: string): string {
   const looked = lookAt(file);
-  if (looked.state !== "there") return looked.state;
-  const { mtimeMs, size, ino } = looked.stat;
-  return String(mtimeMs) + ":" + String(size) + ":" + String(ino);
+  return looked.state === "there" ? keyFrom(looked.stat) : looked.state;
 }
 
 function folderOf(dir: string, id: string): { readonly folder: string } | "damaged" | "unreadable" {
@@ -186,6 +193,11 @@ export function createReviewReader(options: ReviewReaderOptions): ReviewReader {
   const { dir, ownPages } = options;
   const readFile: ReadText = options.readFile ?? ((file, encoding) => fs.readFileSync(file, encoding));
 
+  const metas = new Map<string, Kept<ReviewMeta | null>>();
+  const jsons = new Map<string, Kept<Projected | null>>();
+  const folds = new Map<string, Kept<Projected | null>>();
+  const works = new Map<string, Kept<number | null>>();
+
   function exists(file: string): boolean {
     return fs.existsSync(file);
   }
@@ -211,12 +223,21 @@ export function createReviewReader(options: ReviewReaderOptions): ReviewReader {
 
     let meta = held;
     if (meta === null && folder !== null) {
-      const found = findOwnJson(path.join(folder, FILES.meta), readFile);
-      if (found.state === "unreadable") certain = false;
-      else if (found.state === "read") {
-        const token = textOrNull(found.value["token"]) ?? "";
-        meta = parseMeta(id, { ...found.value, token } satisfies JsonObject);
-      } else damaged = true;
+      const file = path.join(folder, FILES.meta);
+      const looked = lookAt(file);
+      const before = looked.state === "there" ? metas.get(file) : undefined;
+      if (looked.state === "there" && before?.key === keyFrom(looked.stat)) {
+        meta = before.value;
+        damaged = damaged || meta === null;
+      } else {
+        const found = findOwnJson(file, readFile);
+        if (found.state === "unreadable") certain = false;
+        else if (found.state === "read") {
+          const token = textOrNull(found.value["token"]) ?? "";
+          meta = parseMeta(id, { ...found.value, token } satisfies JsonObject);
+        } else damaged = true;
+        if (looked.state === "there" && found.state !== "unreadable") metas.set(file, { key: keyFrom(looked.stat), value: meta });
+      }
     }
 
     const events = folder === null ? null : lookAt(path.join(folder, FILES.events));
@@ -226,22 +247,33 @@ export function createReviewReader(options: ReviewReaderOptions): ReviewReader {
 
     let stored: Json | null = null;
     if (folder !== null && json?.state === "there") {
-      try {
-        const value = projectedOf(JSON.parse(readFile(path.join(folder, FILES.review), "utf8")));
-        if (value === null) damaged = true;
-        else stored = { value, mtimeMs: json.stat.mtimeMs };
-      } catch (error) {
-        const code = error instanceof Error && "code" in error ? error.code : null;
-        if (code === null || code === "EISDIR") damaged = true;
-        else certain = false;
+      const file = path.join(folder, FILES.review);
+      const key = keyFrom(json.stat);
+      let known = jsons.get(file);
+      if (known?.key !== key) {
+        try {
+          known = { key, value: projectedOf(JSON.parse(readFile(file, "utf8"))) };
+        } catch (error) {
+          const code = error instanceof Error && "code" in error ? error.code : null;
+          if (code === null || code === "EISDIR") known = { key, value: null };
+          else certain = false;
+        }
+        if (known?.key === key) jsons.set(file, known);
+      }
+      if (known?.key === key) {
+        if (known.value === null) damaged = true;
+        else stored = { value: known.value, mtimeMs: json.stat.mtimeMs };
       }
     }
 
     const log = folder !== null && events?.state === "there" ? { file: path.join(folder, FILES.events), stat: events.stat } : null;
     let workMs: number | null = null;
     if (log !== null) {
+      const key = keyFrom(log.stat);
+      const known = works.get(log.file);
       try {
-        workMs = newestWorkIn(log.file, log.stat.size);
+        workMs = known?.key === key ? known.value : newestWorkIn(log.file, log.stat.size);
+        works.set(log.file, { key, value: workMs });
       } catch {
         certain = false;
       }
@@ -253,11 +285,17 @@ export function createReviewReader(options: ReviewReaderOptions): ReviewReader {
     const logIsNewer = log !== null && (stored === null || log.stat.mtimeMs > stored.mtimeMs);
     let projected: Projected | null = null;
     if (log !== null && logIsNewer && log.stat.size <= CATALOG.REPROJECT_MAX_BYTES) {
-      try {
-        const fold = yield* foldedInPieces(log.file, log.stat.size);
-        projected = projectedOf(projectFold(id, fold));
-      } catch {
-        certain = false;
+      const key = keyFrom(log.stat);
+      const known = folds.get(log.file);
+      if (known?.key === key) projected = known.value;
+      else {
+        try {
+          const fold = yield* foldedInPieces(log.file, log.stat.size);
+          projected = projectedOf(projectFold(id, fold));
+          folds.set(log.file, { key, value: projected });
+        } catch {
+          certain = false;
+        }
       }
     }
 

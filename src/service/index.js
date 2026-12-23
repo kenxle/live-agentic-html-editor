@@ -265,10 +265,12 @@ async function serve(options) {
   // The summary (below) keeps its answer in memory: every append the helper
   // makes is how it learns which review to rebuild.
   var summary = null;
+  var catalogReaderInstance = null;
   var log = logModule.createEventLog({
     dir: dir,
     onAppend: function (reviewId) {
       if (summary) summary.touched(reviewId);
+      if (catalogReaderInstance) catalogReaderInstance.touched(reviewId);
     }
   });
   var reviews = reviewsModule.createReviews({ dir: dir, log: log });
@@ -662,11 +664,12 @@ async function serve(options) {
     port: function () { return addresses ? addresses.printedPort() : boundPagesPort; },
     log: function (line) { log.helperLog(line); }
   });
-  var catalogReaderInstance = catalogReader.createReader(Object.assign({
+  catalogReaderInstance = catalogReader.createReader({
     dir: dir,
     pidAlive: opts.pidAlive,
-    pages: catalogSiteTools
-  }, catalogReader.queueInputs(catalogQueue)));
+    pages: catalogSiteTools,
+    queue: catalogQueue
+  });
   var catalogActionsInstance = catalogActions.createCatalogActions({
     dir: dir,
     reader: catalogReaderInstance,

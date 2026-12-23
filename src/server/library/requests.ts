@@ -77,7 +77,6 @@ export interface RequestQueue {
   confirms(requestId: unknown, sessionId: string, nowMs: number): boolean;
   pending(nowMs: number): RequestLine[];
   pendingFor(sessionId: string, nowMs: number): RequestLine[];
-  requestFor(reviewId: string, nowMs: number): ListedRequest | null;
   requestsAt(nowMs: number): RequestLookup;
   readAttached(nowMs: number): AttachedNow | null;
 }
@@ -276,7 +275,6 @@ export function createQueue(options: QueueOptions): RequestQueue {
     confirms,
     pending,
     pendingFor: (sessionId, nowMs) => pending(nowMs).filter((request) => request.for === sessionId),
-    requestFor: (reviewId, nowMs) => requestsAt(nowMs)(reviewId),
     requestsAt,
     readAttached
   };

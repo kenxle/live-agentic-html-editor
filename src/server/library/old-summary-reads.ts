@@ -20,10 +20,9 @@ const NEWLINE = 0x0a;
 
 export function menuText(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
-  const clean = value.replace(MENU_UNSAFE_CHARS, " ").replace(/\s+/g, " ").trim();
-  if (clean === "") return null;
-  const characters = Array.from(clean);
-  return characters.length > max ? characters.slice(0, max).join("").trim() : clean;
+  let clean = value.replace(MENU_UNSAFE_CHARS, "");
+  if (clean.length > max) clean = Array.from(clean).slice(0, max).join("");
+  return clean.trim() || null;
 }
 
 interface Kept {

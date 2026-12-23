@@ -40,6 +40,7 @@ export interface SessionsSeen {
   ids(): readonly string[] | null;
   failed(): boolean;
   look(ids: Iterable<string>): void;
+  again(id: string): void;
   factsOf(id: string): SessionFacts;
   agentOn(id: string, nowMs: number): AgentOnSession;
   sessionAt(id: string, nowMs: number): SeenNow;
@@ -49,6 +50,7 @@ export interface SessionsSeen {
 export interface SessionsSeenOptions {
   readonly dir: string;
   readonly pidAlive?: ((pid: unknown) => boolean) | undefined;
+  readonly folderMoved?: ((id: string) => void) | undefined;
 }
 
 interface SessionRecord {
@@ -148,6 +150,7 @@ export function createSessionsSeen(options: SessionsSeenOptions): SessionsSeen {
     const key = keyFrom(stat);
     const held = snaps.get(id);
     if (held !== undefined && held.key === key && held.settled) return held;
+    if (held !== undefined && held.key !== key) options.folderMoved?.(id);
     const lookedMs = Date.now();
     let missed = false;
     const at = folder ?? path.join(agentSessionsRoot(dir), id);
@@ -317,6 +320,9 @@ export function createSessionsSeen(options: SessionsSeenOptions): SessionsSeen {
     ids,
     failed: () => listFailed,
     look,
+    again: (id) => {
+      if (onDisk(id)) read(id);
+    },
     factsOf,
     agentOn,
     sessionAt,

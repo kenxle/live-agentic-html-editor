@@ -440,11 +440,6 @@ var NON_BUNDLE_FILES = [
 
   // --- the Library (docs/features/20260922.02_lahe_library).
   {
-    path: "src/service/catalog_reader.js",
-    owner: "Library 1.1",
-    why: "builds catalog.list from the state dir, and describeReview, which the drain calls too"
-  },
-  {
     path: "src/service/catalog_actions.js",
     owner: "Library 2.1",
     why: "what list, open, star and request do after the checks, and the sweep of the Library's own idle sessions: joins the reader, store, queue and site tools"
@@ -885,6 +880,11 @@ var FORWARDERS = [
     path: "src/service/reviews.js",
     owner: "TypeScript SV5b",
     why: "forwards to the reviews and window-table modules of src/server/store/"
+  },
+  {
+    path: "src/service/catalog_reader.js",
+    owner: "TypeScript SV6",
+    why: "forwards to src/server/library/reader.ts"
   }
 ];
 

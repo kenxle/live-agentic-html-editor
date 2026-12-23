@@ -228,7 +228,7 @@ test("lahe library answer marks the request answered", async () => {
   const out = await run(answerArgs(w, w.request.id));
   assert.equal(out.code, protocol.CLI_EXIT.OK, out.stderr);
   assert.match(out.stdout, new RegExp("answered " + w.request.id + ": done"));
-  const state = w.queue.requestFor("r_doc", Date.now());
+  const state = w.queue.requestsAt(Date.now())("r_doc");
   assert.equal(state.state, "done");
   assert.equal(state.text, "watching it");
 });
@@ -247,7 +247,7 @@ test("lahe library answer refuses a --session that is not the request's `for`", 
   const out = await run(args);
   assert.equal(out.code, protocol.CLI_EXIT.BAD_USAGE);
   assert.match(out.stderr, /for agent session s_agent, not s_other/);
-  assert.equal(w.queue.requestFor("r_doc", Date.now()).state, "waiting");
+  assert.equal(w.queue.requestsAt(Date.now())("r_doc").state, "waiting");
 });
 
 test("lahe library answer refuses an expired request", async () => {
@@ -292,7 +292,7 @@ test("lahe library answer needs its id, --session, --status and --text", async (
     const out = await run(argv);
     assert.equal(out.code, protocol.CLI_EXIT.BAD_USAGE, argv.join(" "));
   }
-  assert.equal(w.queue.requestFor("r_doc", Date.now()).state, "waiting");
+  assert.equal(w.queue.requestsAt(Date.now())("r_doc").state, "waiting");
 });
 
 test("lahe library closes the session it just created when service.json names no port", async (t) => {

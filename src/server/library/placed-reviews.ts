@@ -5,8 +5,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { isSafeId } from "../../contract/safe-id.ts";
+import { isMissing } from "../store/found-file.ts";
 import { isHeld, metaOnDisk, worldOf } from "../store/review-files.ts";
-import type { ReviewFiles, ReviewMeta } from "../store/review-files.ts";
+import type { ReviewMeta } from "../store/review-files.ts";
+import { FILES, reviewsRoot } from "../store/state-dir.ts";
 import type { PlacedReview } from "./listed-parts.ts";
 import type { OldServers, OldServersSeen } from "./old-servers.ts";
 import { placeReview } from "./placing.ts";
@@ -19,7 +22,7 @@ export const NEAR_REVIEWS = 200;
 export const TURN_REVIEWS = 200;
 export const TURN_MS = 20;
 
-const FILL_REVIEWS = 50;
+const TURN_PLACED = 20;
 
 function nextTurn(): Promise<void> {
   return new Promise((resolve) => {
@@ -52,6 +55,7 @@ interface Entry {
   meta: ReviewMeta | null;
   certain: boolean;
   readonly keys: string;
+  readonly metaKey: string;
   readonly document: DocumentNow;
   readonly session: SessionFacts["state"];
   readonly servers: OldServers;
@@ -95,20 +99,55 @@ export function createPlacedReviews(options: PlacedReviewsOptions): PlacedReview
   const entries = new Map<string, Entry>();
   const written = new Set<string>();
   const changes = createSiteChanges(sites);
-  let world: ReviewFiles | null = null;
+  let listed: readonly string[] | null = null;
+  let listFailed = false;
   let turnFrom = 0;
 
-  function files(): ReviewFiles {
-    world = worldOf(dir);
-    return world;
+  function folders(): readonly string[] | null {
+    let found: fs.Dirent[];
+    try {
+      found = fs.readdirSync(reviewsRoot(dir), { withFileTypes: true });
+    } catch (error) {
+      if (!isMissing(error)) {
+        listFailed = true;
+        return listed;
+      }
+      found = [];
+    }
+    listFailed = false;
+    listed = found
+      .filter((entry) => entry.isDirectory() && isSafeId(entry.name))
+      .map((entry) => entry.name)
+      .sort();
+    return listed;
   }
 
-  function* place(id: string, meta: ReviewMeta | null): Generator<undefined, PlacedReview> {
+  function ids(): readonly string[] | null {
+    if (!isHeld(dir)) return folders();
+    const world = worldOf(dir);
+    listed = world.ids();
+    listFailed = world.listFailed();
+    return listed;
+  }
+
+  function metaKeyOf(id: string): string {
+    if (isHeld(dir)) return "";
+    const stat = statOrNull(path.join(reviewsRoot(dir), id, FILES.meta));
+    return stat === null ? "-" : String(stat.mtimeMs) + ":" + String(stat.size) + ":" + String(stat.ino);
+  }
+
+  function heldMeta(id: string): ReviewMeta | null {
+    return isHeld(dir) ? worldOf(dir).held(id) : null;
+  }
+
+  function* place(id: string, meta: ReviewMeta | null, fresh: boolean): Generator<undefined, PlacedReview> {
     written.delete(id);
     changes.note();
     const keys = reader.keyOf(id);
+    const metaKey = metaKeyOf(id);
     const read = yield* reader.reading(id, meta);
     const sessionId = read.facts.sessionId;
+    if (fresh) sessions.again(sessionId);
     const session = sessions.factsOf(sessionId).state;
     const found = servers.of(sessionId);
     const placed = placeReview(read.facts, { session, servers: found }, sites);
@@ -119,13 +158,13 @@ export function createPlacedReviews(options: PlacedReviewsOptions): PlacedReview
       return before.placed;
     }
     const kept = before !== undefined && isDeepStrictEqual(before.placed, placed) ? before.placed : placed;
-    entries.set(id, { placed: kept, meta, certain, keys, document: documentNow(kept, meta), session, servers: found });
+    entries.set(id, { placed: kept, meta, certain, keys, metaKey, document: documentNow(kept, meta), session, servers: found });
     return kept;
   }
 
   function now(id: string): PlacedReview {
-    const meta = isHeld(dir) ? worldOf(dir).of(id) : metaOnDisk(dir, id);
-    const steps = place(id, meta);
+    const meta = isHeld(dir) ? worldOf(dir).of(id) : null;
+    const steps = place(id, meta, true);
     let step = steps.next();
     while (step.done !== true) step = steps.next();
     return step.value;
@@ -149,6 +188,7 @@ export function createPlacedReviews(options: PlacedReviewsOptions): PlacedReview
   function outOfDate(id: string, entry: Entry, meta: ReviewMeta | null, roots: readonly string[], looked: boolean): boolean {
     if (!entry.certain || written.has(id)) return true;
     if (meta !== entry.meta && !isDeepStrictEqual(meta, entry.meta)) return true;
+    if (metaKeyOf(id) !== entry.metaKey) return true;
     const { sessionId } = entry.placed.info;
     if (sessions.factsOf(sessionId).state !== entry.session || servers.of(sessionId) !== entry.servers) return true;
     if (entry.document.paths.some((file) => under(file, roots))) return true;
@@ -159,45 +199,43 @@ export function createPlacedReviews(options: PlacedReviewsOptions): PlacedReview
 
   async function* look(near: Iterable<string>): AsyncGenerator<undefined, ReadonlyMap<string, PlacedReview>> {
     let turnAt = clock();
-    const over = (): boolean => clock() - turnAt >= TURN_MS;
-    const current = files();
-    if (!isHeld(dir)) {
-      const filling = current.filling(FILL_REVIEWS);
-      while (filling.next().done !== true) {
-        if (!over()) continue;
-        yield;
-        await nextTurn();
+    let placedThisTurn = 0;
+    const over = (): boolean => clock() - turnAt >= TURN_MS || placedThisTurn >= TURN_PLACED;
+    const turn = (): Promise<void> => {
+      placedThisTurn = 0;
+      return nextTurn().then(() => {
         turnAt = clock();
-      }
-    }
-    const ids = current.ids();
-    if (ids === null) throw new Error("the reviews folder could not be listed");
+      });
+    };
+    const found = ids();
+    if (found === null) throw new Error("the reviews folder could not be listed");
     sessions.look([...entries.values()].map((entry) => entry.placed.info.sessionId));
     changes.note();
     const { roots, portMoved } = changes.take();
-    const looked = toLook(ids, near);
+    const looked = toLook(found, near);
     const out = new Map<string, PlacedReview>();
-    for (const id of ids) {
+    for (const id of found) {
       const entry = entries.get(id);
-      const meta = current.held(id);
+      const meta = heldMeta(id);
       if (entry !== undefined && !(portMoved && entry.placed.site !== null) && !outOfDate(id, entry, meta, roots, looked.has(id))) {
         entry.meta = meta;
         out.set(id, entry.placed);
       } else {
-        const steps = place(id, meta);
+        const steps = place(id, meta, false);
         let step = steps.next();
         while (step.done !== true) {
-          yield;
-          await nextTurn();
-          turnAt = clock();
+          if (over()) {
+            yield;
+            await turn();
+          }
           step = steps.next();
         }
         out.set(id, step.value);
+        placedThisTurn += 1;
       }
       if (!over()) continue;
       yield;
-      await nextTurn();
-      turnAt = clock();
+      await turn();
     }
     for (const id of entries.keys()) if (!out.has(id)) entries.delete(id);
     return out;
@@ -207,9 +245,9 @@ export function createPlacedReviews(options: PlacedReviewsOptions): PlacedReview
     touched: (id) => {
       written.add(id);
     },
-    ids: () => files().ids(),
-    listFailed: () => (world ?? files()).listFailed(),
-    metaOf: (id) => (world ?? files()).held(id),
+    ids,
+    listFailed: () => listFailed,
+    metaOf: (id) => (isHeld(dir) ? worldOf(dir).held(id) : metaOnDisk(dir, id)),
     now,
     held: (id) => entries.get(id)?.placed ?? null,
     certain: (id) => entries.get(id)?.certain ?? false,
@@ -217,7 +255,7 @@ export function createPlacedReviews(options: PlacedReviewsOptions): PlacedReview
   };
 }
 
-export function statOrNull(file: string): fs.Stats | null {
+function statOrNull(file: string): fs.Stats | null {
   try {
     return fs.statSync(file);
   } catch {

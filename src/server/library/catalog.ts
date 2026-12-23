@@ -36,6 +36,7 @@ interface Answered {
 }
 
 const LEGACY = "legacy";
+const TURN_ROWS = 200;
 
 function nextTurn(): Promise<void> {
   return new Promise((resolve) => {
@@ -121,6 +122,7 @@ export function createCatalog(options: CatalogOptions): Catalog {
     const kept = new Map<string, Answered>();
     const out: ListedSession[] = [];
     let turnAt = performance.now();
+    let built = 0;
     for (const session of folded.sessions) {
       const reviews: ListedReview[] = [];
       for (const row of session.rows) {
@@ -129,11 +131,13 @@ export function createCatalog(options: CatalogOptions): Catalog {
         const before = answered.get(id);
         const same = before !== undefined && sameRow(before.row, row) && isDeepStrictEqual(before.request, request);
         const answer = same ? before.answer : rowAnswer(row, request, projects);
+        built += 1;
         kept.set(id, { row, request, answer });
         reviews.push(answer);
-        if (performance.now() - turnAt < TURN_MS) continue;
+        if (built < TURN_ROWS && performance.now() - turnAt < TURN_MS) continue;
         await nextTurn();
         turnAt = performance.now();
+        built = 0;
       }
       out.push(sessionAnswer(session, reviews, nowMs));
     }

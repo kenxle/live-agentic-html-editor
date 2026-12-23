@@ -728,7 +728,7 @@ test("a session file swapped for a symlink after the first read reads as bad, an
   state.sessions.create({ id: "s_swap", name: "inside name" });
   state.review("r_a", { session: "s_swap", title: "A" });
   assert.equal(reader.reviewPart("r_a").unreadable, false);
-  assert.equal(reader.sessionsAt(Date.now()).find((s) => s.id === "s_swap").name, "inside name");
+  assert.equal(reader.sessionIds().map((id) => reader.sessionAt(id, Date.now())).find((s) => s.id === "s_swap").name, "inside name");
   const file = stateDir.agentSessionPath(state.dir, "s_swap");
   const outside = path.join(state.root, "outside-session.json");
   const held = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -736,7 +736,7 @@ test("a session file swapped for a symlink after the first read reads as bad, an
   fs.unlinkSync(file);
   fs.symlinkSync(outside, file);
   assert.equal(reader.reviewPart("r_a").unreadable, true, "the session reads as bad");
-  const sessions = reader.sessionsAt(Date.now());
+  const sessions = reader.sessionIds().map((id) => reader.sessionAt(id, Date.now()));
   assert.equal(JSON.stringify(sessions).includes("OUTSIDE NAME"), false);
 });
 

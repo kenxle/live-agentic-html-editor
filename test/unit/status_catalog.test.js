@@ -382,7 +382,7 @@ for (const [label, tail] of [
       dir: w.dir,
       pidAlive: () => true,
       probe: async () => false
-    }, catalogReader.queueInputs(queue)));
+    }, { queue }));
     const list = await reader.list(T0 + 1000);
     const rows = [];
     list.sessions.forEach((s) => s.reviews.forEach((r) => rows.push(r)));

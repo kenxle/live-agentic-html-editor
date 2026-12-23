@@ -9,8 +9,16 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import type { ListedReview } from "../../../../src/contract/library-list.ts";
-import { createReader } from "../../../../src/server/library/reader.ts";
-import type { LibraryReader } from "../../../../src/server/library/reader.ts";
+import { createCatalog } from "../../../../src/server/library/catalog.ts";
+import type { Catalog } from "../../../../src/server/library/catalog.ts";
+import { createOldServers } from "../../../../src/server/library/old-servers.ts";
+import { createOwnPages } from "../../../../src/server/library/own-page.ts";
+import { createPlacedReviews } from "../../../../src/server/library/placed-reviews.ts";
+import type { PlacedReviews } from "../../../../src/server/library/placed-reviews.ts";
+import { createProjects } from "../../../../src/server/library/projects.ts";
+import { createReviewReader } from "../../../../src/server/library/review-facts.ts";
+import { createSessionsSeen } from "../../../../src/server/library/sessions-seen.ts";
+import { createCatalogStore } from "../../../../src/server/library/store.ts";
 import { createCatalogSites } from "../../../../src/server/library/sites.ts";
 import { createSites } from "../../../../src/server/sites/sites.ts";
 import type { Sites } from "../../../../src/server/sites/sites.ts";
@@ -21,9 +29,9 @@ const NOW = Date.parse("2026-12-01T00:00:00.000Z");
 interface World {
   readonly dir: string;
   readonly home: string;
-  readonly reader: LibraryReader;
+  readonly reader: Catalog & Pick<PlacedReviews, "touched">;
   readonly sites: Sites;
-  readonly reads: string[];
+  readonly placings: string[];
   meta(id: string, fields?: object): void;
   doc(id: string): string;
   rows(): Promise<Map<string, ListedReview>>;
@@ -80,22 +88,42 @@ function world(t: TestContext, count: number): World {
   const sites = createSites({ dir, home });
   sites.load();
   sites.bind({ root: path.join(home, "p"), mode: "folder", entry: "index.html" });
-  const reads: string[] = [];
-  const reader = createReader({
+  const placings: string[] = [];
+  const reviews = createReviewReader({ dir, ownPages: createOwnPages() });
+  const sessions = createSessionsSeen({ dir });
+  const placed = createPlacedReviews({
     dir,
-    home,
-    pages: createCatalogSites({ dir, sites, reviews: null, port: () => 1483 }),
-    readFile: (file, encoding) => {
-      reads.push(file);
-      return fs.readFileSync(file, encoding);
-    }
+    reader: {
+      keyOf: (id) => reviews.keyOf(id),
+      reading: (id, meta) => {
+        placings.push(id);
+        return reviews.reading(id, meta);
+      }
+    },
+    sessions,
+    servers: createOldServers(dir),
+    sites: createCatalogSites({ dir, sites, reviews: null, port: () => 1483 })
   });
+  const store = createCatalogStore({ dir });
+  const catalog = createCatalog({
+    placed,
+    sessions,
+    projects: createProjects(home),
+    names: () => store.read(),
+    queue: { requestsAt: () => () => null, readAttached: () => null }
+  });
+  const reader = {
+    list: (nowMs: number) => catalog.list(nowMs),
+    touched: (id: string) => {
+      placed.touched(id);
+    }
+  };
   return {
     dir,
     home,
     reader,
     sites,
-    reads,
+    placings,
     meta,
     doc,
     settle,
@@ -106,26 +134,26 @@ function world(t: TestContext, count: number): World {
   };
 }
 
-function placedAgain(reads: readonly string[]): string[] {
-  return reads.filter((file) => file.endsWith("review.json")).map((file) => path.basename(path.dirname(file))).sort();
+function placedAgain(placings: readonly string[]): string[] {
+  return [...placings].sort();
 }
 
 test("with nothing changed nothing is placed again, and the same rows are the same objects", async (t) => {
   const w = world(t, 30);
   const first = await w.rows();
-  w.reads.length = 0;
+  w.placings.length = 0;
   const again = await w.rows();
-  assert.deepEqual(placedAgain(w.reads), []);
+  assert.deepEqual(placedAgain(w.placings), []);
   for (const [id, row] of again) assert.equal(row, first.get(id), id);
 });
 
 test("a touched review is placed again, and no other", async (t) => {
   const w = world(t, 30);
   await w.rows();
-  w.reads.length = 0;
+  w.placings.length = 0;
   w.reader.touched(idOf(3));
   await w.rows();
-  assert.deepEqual(placedAgain(w.reads), [idOf(3)]);
+  assert.deepEqual(placedAgain(w.placings), [idOf(3)]);
 });
 
 test("a review whose meta.json changed is placed again", async (t) => {
@@ -133,9 +161,9 @@ test("a review whose meta.json changed is placed again", async (t) => {
   await w.rows();
   w.meta(idOf(4), { agent_session_id: "s4", retired_at: "2026-11-01T00:00:00.000Z" });
   wrote(w.dir, idOf(4));
-  w.reads.length = 0;
+  w.placings.length = 0;
   const rows = await w.rows();
-  assert.deepEqual(placedAgain(w.reads), [idOf(4)]);
+  assert.deepEqual(placedAgain(w.placings), [idOf(4)]);
   assert.equal(rows.get(idOf(4))?.retired, true);
 });
 
@@ -144,9 +172,9 @@ test("a new site places the reviews under its root again, and no others", async 
   await w.rows();
   const root = path.dirname(w.doc(idOf(7)));
   w.sites.bind({ root, mode: "folder", entry: "a.html" });
-  w.reads.length = 0;
+  w.placings.length = 0;
   const rows = await w.rows();
-  assert.deepEqual(placedAgain(w.reads), [idOf(7)]);
+  assert.deepEqual(placedAgain(w.placings), [idOf(7)]);
   assert.match(rows.get(idOf(7))?.address ?? "", /\/a\.html$/);
 });
 
@@ -162,9 +190,9 @@ test("a site's mounts changed in place are seen", async (t) => {
     else process.env["LAHE_HOME_DIR"] = before;
   });
   assert.equal(w.sites.addMounts(bound.name, { "/.lahe-source/ab/": root }), true);
-  w.reads.length = 0;
+  w.placings.length = 0;
   await w.rows();
-  assert.deepEqual(placedAgain(w.reads), [idOf(2)]);
+  assert.deepEqual(placedAgain(w.placings), [idOf(2)]);
 });
 
 test("a document that goes away shows within one list when its row is near, and in turn when not", async (t) => {

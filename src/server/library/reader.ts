@@ -56,8 +56,14 @@ export function createReader(options: LibraryReaderOptions): LibraryReader {
   if (!dir) throw new Error("createReader: dir is required");
   const home = options.home === undefined || options.home === "" ? os.homedir() : path.resolve(options.home);
   const sites = options.pages ?? readOnly(dir);
-  const sessions = createSessionsSeen({ dir, pidAlive: options.pidAlive });
   const servers = createOldServers(dir);
+  const sessions = createSessionsSeen({
+    dir,
+    pidAlive: options.pidAlive,
+    folderMoved: (id) => {
+      servers.again(id);
+    }
+  });
   const projects = createProjects(home);
   const store = createCatalogStore({ dir, readFile: options.readFile });
   const reviews = createReviewReader({ dir, ownPages: createOwnPages(), readFile: options.readFile });
