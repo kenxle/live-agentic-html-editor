@@ -2,8 +2,9 @@
  * read-when: Changing when a replay pass runs, or what it does before and after the records.
  */
 
-import { isChoice } from "../../../contract/record.ts";
+import { hasRunFields, isChoice } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
+import type { ResolveOptions } from "../anchoring/anchor.ts";
 import { keepPageReading, pageStampOf } from "../anchoring/kept-reading.ts";
 import { withPageReading } from "../anchoring/reading-session.ts";
 import { readReference } from "../anchoring/reference.ts";
@@ -23,9 +24,10 @@ import { onPageWrite } from "./page-write.ts";
 import { pageClock, quietClock } from "./page-clock.ts";
 import { createPassSchedule } from "./pass-schedule.ts";
 import { guessedIds, letGoOfGuess, pointAt, probableElement } from "./probable-place.ts";
-import { bindings, endPlacesPass, groupOf, placeOf } from "./record-place.ts";
+import { bindings, endPlacesPass, findPlace, groupOf, placeOf } from "./record-place.ts";
 import { counters, replaying, resultOf } from "./replay-context.ts";
 import type { Outcome, PageWatch, PassSummary, RecordResult, ReplayOverrides, Replaying } from "./replay-context.ts";
+import { runAnchorView } from "./run-view.ts";
 import { createSettling } from "./settling.ts";
 
 export const REASON: {
@@ -272,6 +274,11 @@ export function locate(id: string, overrides: ReplayOverrides = {}): Element | n
   const bound = bindings.live(id);
   if (bound) return bound;
   const place = placeOf(item, on);
+  return place.kind === "certain" ? place.element : null;
+}
+
+export function elementOf(item: Item, root: Document | Element, options?: ResolveOptions): Element | null {
+  const place = findPlace(hasRunFields(item) ? runAnchorView(item) : item, { root }, options);
   return place.kind === "certain" ? place.element : null;
 }
 

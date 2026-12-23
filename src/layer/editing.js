@@ -1027,15 +1027,14 @@
 
     // One session entry as the record's block, or none when it has no words.
     function entryBlocks(r) {
-      var tag = tagOf(r.el);
-      var whole = runBlockHtml(r.el);
-      if (whole === null) return [];
-      if (!r.fromAnchor || !r.moved) return [{ tag: tag, html: whole }];
+      var block = runBlockOf(r.el);
+      if (block === null) return [];
+      if (!r.fromAnchor || !r.moved) return [block];
       var raw = String(r.el.textContent || "");
       var f = foldText(raw);
       var moved = r.moved;
-      if (f.text === moved) return [{ tag: tag, html: whole, from_anchor: true }];
-      return [{ tag: tag, html: whole }];
+      if (f.text === moved) return [Object.assign(block, { from_anchor: true })];
+      return [block];
     }
 
     function liveRange() {
@@ -1239,11 +1238,19 @@
     /**
      * One run block as the record stores it: exactly what cleanBlock returns,
      * or null when the block has no words (an empty new paragraph, a list of
-     * empty items), which never reaches the record.
+     * empty items), which never reaches the record. A block with words that
+     * cleanBlock refuses is stored as a paragraph of those words, because a
+     * block the record does not hold is taken off the page.
      */
-    function runBlockHtml(el) {
-      var cleaned = normalize.cleanBlock(tagOf(el), inlineMarkup(el));
-      return typeof cleaned.html === "string" ? cleaned.html : null;
+    function runBlockOf(el) {
+      var tag = tagOf(el);
+      var cleaned = normalize.cleanBlock(tag, inlineMarkup(el));
+      if (typeof cleaned.html === "string") return { tag: tag, html: cleaned.html };
+      if (isEmptyUnit(el)) return null;
+      var words = textNodes(el)
+        .map(function (node) { return node.nodeValue.trim(); })
+        .filter(Boolean);
+      return { tag: "p", html: normalize.cleanBlock("p", words.map(escapeText).join("<br>")).html };
     }
 
     function anchorMarkup() {
@@ -1684,6 +1691,13 @@
       return ensureLine(doc.createElement("p"));
     }
 
+    // The tag of the second half of a split. A block that cannot be written as
+    // a new block (h1, a quote, pre) is split into itself and a paragraph: a
+    // second one of its kind is refused by the record, and its words were lost.
+    function tailTagFor(unit) {
+      return normalize.isWritableBlockTag(tagOf(unit)) ? tagOf(unit) : "p";
+    }
+
     function extractTail(range, unit, tag) {
       var tail = doc.createElement(tag);
       var rest = doc.createRange();
@@ -1731,6 +1745,8 @@
         lastItem: inItem && !unit.nextElementSibling,
         runAllowed: true
       });
+      // A new block can only follow the anchor, so a title cannot be pushed down.
+      if (intent === gestures.ENTER.SPLIT && !normalize.isWritableBlockTag(tagOf(unit)) && atUnitStart(range, unit)) return true;
       var grows = intent === gestures.ENTER.SIBLING || intent === gestures.ENTER.SPLIT || intent === gestures.ENTER.END_LIST;
       if (grows && overCeiling(1, 0)) {
         refuseAtCeiling();
@@ -1773,7 +1789,7 @@
           insertAfterBlock(block, sib, false);
           setCaret(sib, 0);
         } else {
-          var tail = extractTail(range, unit, tagOf(unit));
+          var tail = extractTail(range, unit, tailTagFor(unit));
           insertAfterBlock(block, tail, isFromAnchor(block));
           markSplit(block, tail);
           setCaret(tail, 0);
@@ -1963,7 +1979,7 @@
           setCaret(p, 0);
           return;
         }
-        var tail = extractTail(range, unit, tagOf(unit));
+        var tail = extractTail(range, unit, tailTagFor(unit));
         insertAfterBlock(block, tail, isFromAnchor(block));
         markSplit(block, tail);
         setCaret(tail, 0);
@@ -4402,14 +4418,16 @@
       return kind === record.KIND.EDIT || kind === record.KIND.FORMAT_ONLY || kind === record.KIND.DELETE;
     }
 
+    // Found as replay finds it, by each wording the record is known by. The
+    // reference alone holds the first words, and a rewording has replaced them:
+    // Undo then refused the edit, and a reload gave the block a second record.
     function elementFor(item) {
       var region = item[record.FIELD.REGION];
       if (!region || !region.ref || !doc) return null;
-      var verdict = anchor.resolve(region.ref, doc, {
+      return replayRef().elementOf(item, doc, {
         placement: item[record.FIELD.PLACEMENT] || null,
         tagAfter: item[record.FIELD.ANCHOR_TAG_AFTER] || null
       });
-      return verdict && verdict.bound ? verdict.element : null;
     }
 
     function regionFor(element) {

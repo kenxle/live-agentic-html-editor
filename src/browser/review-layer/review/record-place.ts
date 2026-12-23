@@ -65,7 +65,7 @@ export function placeOf(item: Item, on: Replaying, options?: ResolveOptions): Pl
   return remembered(item, on, options, () => findPlace(item, on, options));
 }
 
-function findPlace(item: Item, on: Replaying, options: ResolveOptions | undefined): Place {
+export function findPlace(item: Item, on: Pick<Replaying, "root">, options?: ResolveOptions): Place {
   const { ref } = item.region;
   if (!ref) return { kind: "no reference" };
   let refusal: Refusal | null = null;

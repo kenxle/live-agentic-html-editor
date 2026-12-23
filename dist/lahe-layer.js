@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+97af3728f163
+ * version 0.4.0+1d97d7295f03
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+97af3728f163";
+  g.LAHE.version = "0.4.0+1d97d7295f03";
 })();
 (() => {
   var __create = Object.create;
@@ -5606,7 +5606,8 @@
             root.LAHE.failures,
             root.LAHE.record,
             root.LAHE.overlay,
-            root.LAHE.reloadParts
+            root.LAHE.reloadParts,
+            root.LAHE.syncParts
           );
         } else {
           module.exports = factory(
@@ -5614,10 +5615,11 @@
             __require("../shared/failures.js"),
             __require("../shared/record.js"),
             __require("./overlay.js"),
-            __require("./reload_parts.js")
+            __require("./reload_parts.js"),
+            __require("./sync_parts.js")
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(protocol, failures, record, overlay, reloadParts) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(protocol, failures, record, overlay, reloadParts, syncParts) {
         "use strict";
         var STATE2 = {
           IDLE: "idle",
@@ -5627,36 +5629,24 @@
           // a policy refusal. Stops posting; the queue is kept
         };
         var BACKOFF_MS = [250, 500, 1e3, 2e3, 5e3, 1e4, 3e4];
-        var REQUEST_TIMEOUT_MS = 3e4;
+        var REQUEST_TIMEOUT_MS2 = syncParts.REQUEST_TIMEOUT_MS;
         var DRAIN_ATTEMPTS = 3;
         var CLAIM_MISSES_BEFORE_READ_ONLY = 3;
         var CLAIM_RETRY_MS = 1200;
-        var OUTAGE_GRACE_MS = 1e4;
+        var OUTAGE_GRACE_MS2 = syncParts.OUTAGE_GRACE_MS;
         var SLOW_ANSWER_MS = 5e3;
         var ADDRESS_CONFIRM_MS = 5e3;
-        var POLL_INTERVAL_MS = 1e3;
-        var VISIBLE_POLL_INTERVAL_MS = 3e4;
-        var ATTENTION = { FOCUSED: "focused", VISIBLE: "visible", HIDDEN: "hidden" };
-        function attentionOf(doc) {
-          if (!doc) return ATTENTION.FOCUSED;
-          if (doc.hidden === true) return ATTENTION.HIDDEN;
-          if (typeof doc.hasFocus !== "function") return ATTENTION.FOCUSED;
-          try {
-            return doc.hasFocus() === false ? ATTENTION.VISIBLE : ATTENTION.FOCUSED;
-          } catch (error) {
-            return ATTENTION.FOCUSED;
-          }
-        }
+        var ATTENTION2 = syncParts.ATTENTION;
+        var POLL_INTERVAL_MS2 = syncParts.POLL_INTERVAL_MS;
+        var VISIBLE_POLL_INTERVAL_MS2 = syncParts.VISIBLE_POLL_INTERVAL_MS;
+        var RETURN_EVENTS2 = syncParts.RETURN_EVENTS;
+        var attentionOf2 = syncParts.attentionOf;
         function isAway(doc) {
-          return attentionOf(doc) !== ATTENTION.FOCUSED;
+          return attentionOf2(doc) !== ATTENTION2.FOCUSED;
         }
-        function pollIntervalFor(doc) {
-          var attention = attentionOf(doc);
-          if (attention === ATTENTION.HIDDEN) return null;
-          return attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+        function pollIntervalFor2(doc) {
+          return syncParts.pollIntervalFor(attentionOf2(doc));
         }
-        var RETURN_EVENTS = ["keydown", "pointerdown", "pointermove"];
-        var RETURN_LISTENER_OPTIONS = { capture: true, passive: true };
         function nowMs() {
           return Date.now();
         }
@@ -5665,7 +5655,7 @@
           if (f.cspRefused) return "CSP_REFUSED";
           if (f.status === 401) return "SYNC_UNAUTHORIZED";
           if (f.status === 403 || f.addressKnown === false) return "SYNC_ORIGIN_NOT_ALLOWED";
-          if (f.turnedAway) return f.addressKnown === true ? "SYNC_UNAUTHORIZED" : "SYNC_ORIGIN_NOT_ALLOWED";
+          if (f.turnedAway) return "SYNC_UNAUTHORIZED";
           return "HELPER_UNREACHABLE";
         }
         function createSync(options) {
@@ -5705,6 +5695,10 @@
           var status = null;
           var started = false;
           var cspRefused = false;
+          var retired = false;
+          var lastPostRefused = false;
+          var postSilentSince = null;
+          var notStoredTimer = null;
           var lastFailure = null;
           var helperReachable = null;
           var backoffIndex = 0;
@@ -5718,14 +5712,13 @@
           var gap = null;
           var standing = null;
           var postFailingSince = null;
-          var waiting = [];
           var lastAcceptedAt = 0;
           var heartbeatTimer = null;
           var livenessTimer = null;
           var heartbeatMs = 1e4;
           var quietHeartbeatMs = null;
           var toldQuiet = false;
-          var attention = ATTENTION.FOCUSED;
+          var attention = ATTENTION2.FOCUSED;
           var pollInFlight = false;
           var lastPollAt = 0;
           var firstPollTimer = null;
@@ -5734,9 +5727,24 @@
           var flushInFlight = null;
           var draftSentAt = /* @__PURE__ */ Object.create(null);
           var runDraftItems = /* @__PURE__ */ Object.create(null);
-          var refusedRuns = /* @__PURE__ */ Object.create(null);
           var onItemRefused = typeof opts.onItemRefused === "function" ? opts.onItemRefused : function() {
           };
+          var requests = syncParts.createRequests({
+            review: review || "",
+            token,
+            helperOrigin,
+            fetch: fetchImpl,
+            isLeaving: function() {
+              return unloading;
+            }
+          });
+          var itemEvents = syncParts.createItemEvents(review || "", store);
+          var refusals = syncParts.createRefusals({
+            review: review || "",
+            store,
+            onFailure,
+            onItemRefused
+          });
           var onAcknowledged = typeof opts.onAcknowledged === "function" ? opts.onAcknowledged : function() {
           };
           var debounceDue = null;
@@ -5760,9 +5768,8 @@
           var stampCarriable = null;
           var repliesSeen = [];
           var REPLIES_KEPT = 50;
-          var seenItems = /* @__PURE__ */ Object.create(null);
           var lock = { checked: false, acquired: null, holder: null, reason: null, unchecked: false };
-          var counters3 = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, timeouts: 0, recordsRead: 0 };
+          var counters3 = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, recordsRead: 0 };
           function requireReview2() {
             if (!review) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
             return review;
@@ -5816,7 +5823,7 @@
                 scheduleFlush(0);
               }
             }
-            if (!postsStuck()) {
+            if (!postsStuck() && !retired) {
               lastFailure = null;
               if (standing && standing !== "CSP_REFUSED") {
                 var ended = standing;
@@ -5827,105 +5834,28 @@
             recomputeStatus();
             return helperReachable;
           }
-          function eventTypeFor(item, existing) {
-            if (existing) return protocol.EVENT.ITEM_CONTENT;
-            if (item[record.FIELD.STATE] === record.STATE.READY) return protocol.EVENT.ITEM_READY;
-            if (!seenItems[item[record.FIELD.ID]]) return protocol.EVENT.ITEM_CREATED;
-            return protocol.EVENT.ITEM_CONTENT;
-          }
           function eventFor(item, options2) {
-            var type = eventTypeFor(item, !!(options2 && options2.existing));
-            seenItems[item[record.FIELD.ID]] = true;
-            return protocol.newEvent({
-              event: type,
-              event_id: record.randomId("evt"),
-              review: requireReview2(),
-              item: item[record.FIELD.ID],
-              rev: item[record.FIELD.REV],
-              page_path: item[record.FIELD.PAGE_PATH],
-              page_title: item[record.FIELD.PAGE_TITLE],
-              page_seq: item[record.FIELD.PAGE_SEQ],
-              source_hint: item[record.FIELD.SOURCE_HINT],
-              payload: {
-                // Drafts flow to the helper marked draft, and never appear as
-                // actionable in what the agent reads (D5, R7).
-                draft: record.isDraft(item),
-                record: item
-              }
-            });
-          }
-          function helperHeardOf(id) {
-            if (seenItems[id]) return true;
-            if (typeof store.acknowledgedRev === "function" && store.acknowledgedRev(requireReview2(), id) !== null) return true;
-            return store.pendingEvents(requireReview2()).some(function(event) {
-              return event[protocol.EVENT_FIELD.ITEM] === id;
-            });
+            requireReview2();
+            return itemEvents.written(item, !!(options2 && options2.existing));
           }
           function deleteItem(item) {
+            return queueNow(item ? itemEvents.deleted : null, item);
+          }
+          function queueNow(make, item) {
             if (readOnly || !item) return null;
-            var id = item[record.FIELD.ID];
-            if (!id || !helperHeardOf(id)) return null;
-            delete seenItems[id];
-            var event = protocol.newEvent({
-              event: protocol.EVENT.ITEM_DELETED,
-              event_id: record.randomId("evt"),
-              review: requireReview2(),
-              item: id,
-              rev: item[record.FIELD.REV],
-              page_path: item[record.FIELD.PAGE_PATH],
-              page_title: item[record.FIELD.PAGE_TITLE],
-              page_seq: item[record.FIELD.PAGE_SEQ],
-              source_hint: item[record.FIELD.SOURCE_HINT],
-              payload: { record: item }
-            });
+            requireReview2();
+            var event = make(item);
+            if (!event) return null;
             store.queueEvent(requireReview2(), event);
             scheduleFlush(0);
             recomputeStatus();
             return event;
           }
           function closeItem2(item) {
-            if (readOnly || !item) return null;
-            var id = item[record.FIELD.ID];
-            if (!id || !helperHeardOf(id)) return null;
-            var event = protocol.newEvent({
-              event: protocol.EVENT.ITEM_CLOSED,
-              event_id: record.randomId("evt"),
-              review: requireReview2(),
-              item: id,
-              rev: item[record.FIELD.REV],
-              ts: item[record.FIELD.CLOSED_AT] || void 0,
-              page_path: item[record.FIELD.PAGE_PATH],
-              page_title: item[record.FIELD.PAGE_TITLE],
-              page_seq: item[record.FIELD.PAGE_SEQ],
-              source_hint: item[record.FIELD.SOURCE_HINT]
-            });
-            store.queueEvent(requireReview2(), event);
-            scheduleFlush(0);
-            recomputeStatus();
-            return event;
+            return queueNow(item ? itemEvents.closed : null, item);
           }
           function markReplySeen(item) {
-            if (readOnly || !item) return null;
-            var id = item[record.FIELD.ID];
-            var stamp2 = record.replyStamp(item);
-            if (!id || !stamp2) return null;
-            var event = protocol.newEvent({
-              event: protocol.EVENT.REPLY_SEEN,
-              event_id: record.randomId("evt"),
-              review: requireReview2(),
-              item: id,
-              // THE ITEM AND THE STAMP, NOTHING ELSE. No revision: the stamp already
-              // names the reply, and an accepted event carrying a rev marks the item
-              // acknowledged at it (flush), which would let the store's copy win
-              // over a follow-up the reviewer is typing at that same revision. No
-              // page fields either: every window's reply poll receives this event,
-              // and the helper refuses one that carries more (log.js).
-              payload: { stamp: stamp2 }
-            });
-            store.queueEvent(requireReview2(), event);
-            scheduleFlush(0);
-            recomputeStatus();
-            return event;
+            return queueNow(item ? itemEvents.replySeen : null, item);
           }
           function recordItem(item, options2) {
             if (readOnly) return null;
@@ -5956,43 +5886,6 @@
             }
             recomputeStatus();
             return event;
-          }
-          function refuseEvents(sent, rejected2, accepted) {
-            var byId = /* @__PURE__ */ Object.create(null);
-            sent.forEach(function(ev) {
-              byId[ev.event_id] = ev;
-            });
-            accepted.forEach(function(id) {
-              var ev = byId[id];
-              var itemId = ev && ev[protocol.EVENT_FIELD.ITEM];
-              if (itemId && refusedRuns[itemId]) delete refusedRuns[itemId];
-              if (itemId && typeof store.clearRefused === "function") {
-                failures.tolerateStorageQuota(function() {
-                  store.clearRefused(requireReview2(), itemId);
-                }, onFailure);
-              }
-            });
-            var ids = [];
-            rejected2.forEach(function(entry) {
-              var ev = entry ? byId[entry.event_id] : null;
-              if (!ev) return;
-              ids.push(entry.event_id);
-              var itemId = ev[protocol.EVENT_FIELD.ITEM];
-              if (!itemId || ev[protocol.EVENT_FIELD.EVENT] === protocol.EVENT.REPLY_SEEN) return;
-              var raised = failures.failure("RUN_EVENT_REFUSED", {
-                item: itemId,
-                helper_code: typeof entry.code === "string" ? entry.code : null,
-                reason: typeof entry.reason === "string" ? entry.reason : null
-              });
-              refusedRuns[itemId] = raised;
-              if (typeof store.markRefused === "function") {
-                failures.tolerateStorageQuota(function() {
-                  store.markRefused(requireReview2(), itemId, raised);
-                }, onFailure);
-              }
-              onItemRefused(itemId, raised);
-            });
-            return ids;
           }
           var pressHold = { firstAt: null, lastAt: null };
           var choiceItems = /* @__PURE__ */ Object.create(null);
@@ -6025,12 +5918,12 @@
               draftsOnly[id] = (draftsOnly[id] === void 0 ? true : draftsOnly[id]) && isDraftEvent;
             });
             var waitUntil = null;
-            var waiting2 = /* @__PURE__ */ Object.create(null);
+            var waiting = /* @__PURE__ */ Object.create(null);
             Object.keys(draftsOnly).forEach(function(id) {
               if (!draftsOnly[id]) return;
               var due = draftDueAt(id);
               if (due > now) {
-                waiting2[id] = true;
+                waiting[id] = true;
                 if (waitUntil === null || due < waitUntil) waitUntil = due;
               }
             });
@@ -6038,73 +5931,18 @@
             if (pressDue > now) {
               events.forEach(function(event) {
                 var id = event[protocol.EVENT_FIELD.ITEM];
-                if (!id || waiting2[id] || !isChoiceEvent(event)) return;
-                waiting2[id] = true;
+                if (!id || waiting[id] || !isChoiceEvent(event)) return;
+                waiting[id] = true;
                 if (waitUntil === null || pressDue < waitUntil) waitUntil = pressDue;
               });
             }
             return {
               send: events.filter(function(event) {
-                return !waiting2[event[protocol.EVENT_FIELD.ITEM]];
+                return !waiting[event[protocol.EVENT_FIELD.ITEM]];
               }),
               waitUntil,
               draftsOnly
             };
-          }
-          function url(routeName, query) {
-            var base = helperOrigin + protocol.route(routeName).path;
-            if (!query) return base;
-            var parts = Object.keys(query).map(function(key) {
-              return encodeURIComponent(key) + "=" + encodeURIComponent(query[key]);
-            });
-            return base + "?" + parts.join("&");
-          }
-          function headersFor(routeName) {
-            var out = {};
-            out[protocol.HEADER.CLIENT] = protocol.CLIENT_LAYER;
-            out[protocol.HEADER.TOKEN] = token;
-            if (protocol.route(routeName).mutating) out[protocol.HEADER.CONTENT_TYPE] = protocol.JSON_CONTENT_TYPE;
-            return out;
-          }
-          function send(target, config, onStillWaiting) {
-            if (!fetchImpl) return Promise.resolve({ ok: false, error: new Error("no fetch in this environment") });
-            var controller = typeof AbortController === "function" ? new AbortController() : null;
-            var timedOut = false;
-            var ask = { at: nowMs(), mark: null };
-            waiting.push(ask);
-            if (onStillWaiting) {
-              ask.mark = setTimeout(function() {
-                ask.mark = null;
-                onStillWaiting(ask.at);
-              }, OUTAGE_GRACE_MS);
-            }
-            var limit = !controller ? null : setTimeout(function() {
-              timedOut = true;
-              counters3.timeouts += 1;
-              controller.abort();
-            }, REQUEST_TIMEOUT_MS);
-            if (controller) config.signal = controller.signal;
-            return new Promise(function(resolve2) {
-              resolve2(fetchImpl(target, config));
-            }).then(function(response) {
-              return response.json().catch(function(error) {
-                if (timedOut) throw error;
-                return null;
-              }).then(function(body) {
-                return { ok: response.ok, status: response.status, body };
-              });
-            }).catch(function(error) {
-              return { ok: false, error, timedOut };
-            }).then(function(result) {
-              if (ask.mark) clearTimeout(ask.mark);
-              if (limit) clearTimeout(limit);
-              waiting.splice(waiting.indexOf(ask), 1);
-              return result;
-            });
-          }
-          function request(routeName, init, onStillWaiting) {
-            var config = Object.assign({}, init, { headers: headersFor(routeName) });
-            return send(url(routeName, init && init.query), config, onStillWaiting);
           }
           function flush(flushOptions) {
             var fo = flushOptions || {};
@@ -6115,7 +5953,7 @@
               };
               return Promise.resolve({ sent: 0, remaining: pendingCount(), busy: true });
             }
-            if (cspRefused) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
+            if (cspRefused || retired) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
             var held = !fo.force && typeof store.isHeld === "function" && store.isHeld(requireReview2());
             var leaving = !!fo.unload || unloading;
             var queued = store.pendingEvents(requireReview2()).filter(function(event) {
@@ -6158,40 +5996,44 @@
               floorBefore[id] = draftSentAt[id];
               draftSentAt[id] = now;
             });
-            var init = { method: "POST", body };
-            if (leaving) init.keepalive = true;
+            var ask = { body, keepalive: leaving, onStillWaiting: noteStillWaiting, personWaits: false };
             var firstUntaken = postFailingSince === null;
             if (firstUntaken) postFailingSince = now;
-            var posted = request("events.append", init, noteStillWaiting).then(function(result) {
+            if (postSilentSince === null) postSilentSince = now;
+            var posted = requests.send("events.append", ask).then(function(result) {
               flushing = false;
               events.forEach(function(event) {
                 delete sending[event.event_id];
               });
-              if (result.ok) {
-                var accepted = result.body && result.body.accepted || [];
-                var refusedIds = refuseEvents(events, result.body && result.body.rejected || [], accepted);
+              var answered2 = result.kind === "ok" ? syncParts.parsePostAnswer(result.body) : null;
+              if (answered2 && !syncParts.namesAny(events, answered2)) {
+                answered2 = null;
+                result = { kind: "refused", status: result.status, body: { error: { message: "the answer names none of the events sent" } } };
+              }
+              if (answered2) {
+                var accepted = answered2.accepted;
+                var refusedIds = refusals.settle(events, answered2);
                 failures.tolerateStorageQuota(function() {
                   store.acknowledge(requireReview2(), accepted.concat(refusedIds));
                 }, onFailure);
-                if (typeof store.markAcknowledged === "function" && accepted.length) {
-                  var acceptedIds = /* @__PURE__ */ Object.create(null);
-                  accepted.forEach(function(id) {
-                    acceptedIds[id] = true;
+                if (accepted.length) {
+                  var acceptedIds = new Set(accepted);
+                  var marks = [];
+                  events.forEach(function(ev) {
+                    if (!acceptedIds.has(ev.event_id)) return;
+                    var itemId = ev[protocol.EVENT_FIELD.ITEM];
+                    var rev = ev[protocol.EVENT_FIELD.REV];
+                    if (itemId && typeof rev === "number") marks.push({ id: itemId, rev });
                   });
                   failures.tolerateStorageQuota(function() {
-                    events.forEach(function(ev) {
-                      if (!acceptedIds[ev.event_id]) return;
-                      var itemId = ev[protocol.EVENT_FIELD.ITEM];
-                      var rev = ev[protocol.EVENT_FIELD.REV];
-                      if (itemId && typeof rev === "number") {
-                        store.markAcknowledged(requireReview2(), itemId, rev);
-                      }
-                    });
+                    store.markAcknowledged(requireReview2(), marks);
                   }, onFailure);
                 }
                 deliveredOnce = true;
                 counters3.acknowledged += accepted.length;
                 postFailingSince = null;
+                lastPostRefused = false;
+                postSilentSince = null;
                 markReachable();
                 backoffIndex = 0;
                 state = STATE2.IDLE;
@@ -6212,16 +6054,25 @@
               rerun = null;
               if (abortedByTeardown(result)) {
                 if (firstUntaken) postFailingSince = null;
+                postSilentSince = null;
                 state = STATE2.IDLE;
                 recomputeStatus();
                 return { sent: 0, remaining: pendingCount(), aborted: true };
               }
               counters3.postsFailed += 1;
               state = STATE2.RETRYING;
-              noteFailedRequest(result, now);
+              lastPostRefused = result.kind === "refused";
+              if (lastPostRefused) postSilentSince = null;
+              noteFailedRequest(result, now, "post");
               recomputeStatus();
-              if (!leaving) scheduleRetry();
-              return { sent: 0, remaining: pendingCount(), failed: true, timedOut: result.timedOut === true };
+              if (!leaving && !retired) scheduleRetry();
+              return {
+                sent: 0,
+                remaining: pendingCount(),
+                failed: true,
+                timedOut: result.kind === "timed_out",
+                waitedMs: result.kind === "timed_out" ? result.waitedMs : null
+              };
             });
             flushInFlight = posted;
             return posted;
@@ -6259,16 +6110,8 @@
             });
           }
           function abortedByTeardown(result) {
-            if (result.timedOut) return false;
-            if (unloading) return true;
-            var error = result.error;
-            return !!error && error.name === "AbortError";
-          }
-          function describe3(result) {
-            if (result.timedOut) return "the helper accepted the connection and did not answer within " + (result.waitedMs || REQUEST_TIMEOUT_MS) + "ms";
-            if (result.error) return result.error.message || String(result.error);
-            if (result.body && result.body.error) return result.body.error.message || result.body.error.code;
-            return result.status ? "HTTP " + result.status : null;
+            if (result.kind === "left") return true;
+            return unloading && result.kind !== "ok" && result.kind !== "timed_out";
           }
           function pendingCount() {
             if (!store) return 0;
@@ -6320,10 +6163,10 @@
             var owed = owedRecords;
             if (!owed || owed.asking || nowMs() < owed.dueAt) return;
             owed.asking = true;
-            request("records.read", { method: "GET", query: { review: requireReview2(), page_path: owed.pagePath } }).then(
+            requests.send("records.read", { query: { review: requireReview2(), page_path: owed.pagePath } }).then(
               function(result) {
                 owed.asking = false;
-                var body = result.ok ? result.body : null;
+                var body = result.kind === "ok" ? result.body : null;
                 if (!body || !Array.isArray(body.records)) {
                   owed.dueAt = nowMs() + BACKOFF_MS[Math.min(owed.tries, BACKOFF_MS.length - 1)];
                   owed.tries += 1;
@@ -6344,11 +6187,11 @@
             var query = { review: requireReview2(), since: cursor };
             var pagePath2 = pagePathNow();
             if (pagePath2) query.page_path = pagePath2;
-            return request("replies.poll", { method: "GET", query }, noteStillWaiting).then(
+            return requests.send("replies.poll", { query, onStillWaiting: noteStillWaiting }).then(
               function(result) {
-                if (!result.ok) {
+                if (result.kind !== "ok") {
                   if (abortedByTeardown(result)) return { events: [] };
-                  return noteFailedRequest(result, askedAt).then(function() {
+                  return noteFailedRequest(result, askedAt, "poll").then(function() {
                     recomputeStatus();
                     return { events: [] };
                   });
@@ -6405,8 +6248,8 @@
           function schedulePoll() {
             if (pollTimer) clearTimeout(pollTimer);
             pollTimer = null;
-            if (!started || attention === ATTENTION.HIDDEN) return null;
-            var wait = attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+            if (!started || attention === ATTENTION2.HIDDEN) return null;
+            var wait = attention === ATTENTION2.VISIBLE ? VISIBLE_POLL_INTERVAL_MS2 : POLL_INTERVAL_MS2;
             pollTimer = setTimeout(runPoll, wait);
             return pollTimer;
           }
@@ -6427,36 +6270,30 @@
             return schedulePoll();
           }
           function pollNow() {
-            if (!started || pollInFlight || attention === ATTENTION.HIDDEN) return null;
-            if (lastPollAt && nowMs() - lastPollAt < POLL_INTERVAL_MS) return null;
+            if (!started || pollInFlight || attention === ATTENTION2.HIDDEN) return null;
+            if (lastPollAt && nowMs() - lastPollAt < POLL_INTERVAL_MS2) return null;
             if (pollTimer) clearTimeout(pollTimer);
             pollTimer = null;
             return runPoll();
           }
-          function onAttention(event) {
-            if (!started) return;
-            var type = event && event.type;
-            if (type === "visibilitychange" && doc && doc.hidden === true) flushNow("hide");
-            var next = attentionOf(doc);
-            if (next === attention) return;
-            var was = attention;
+          function onAttention(next, was) {
             attention = next;
-            if (next === ATTENTION.HIDDEN) {
+            if (next === ATTENTION2.HIDDEN) {
               goHidden();
               return;
             }
-            var wake = next === ATTENTION.FOCUSED || was === ATTENTION.HIDDEN;
-            if (was === ATTENTION.HIDDEN && waiting.length) openGap(nowMs());
+            var wake = next === ATTENTION2.FOCUSED || was === ATTENTION2.HIDDEN;
+            if (was === ATTENTION2.HIDDEN && requests.oldestWaiting() !== null) openGap(nowMs());
             if (wake) pollNow();
             if (!pollInFlight) schedulePoll();
-            if (next === ATTENTION.FOCUSED && heartbeatTimer && toldQuiet) {
+            if (next === ATTENTION2.FOCUSED && heartbeatTimer && toldQuiet) {
               clearTimeout(heartbeatTimer);
               heartbeatTimer = null;
               postHeartbeat();
               scheduleHeartbeat();
             }
             if (readOnly) {
-              if (next === ATTENTION.FOCUSED) pollLiveness();
+              if (next === ATTENTION2.FOCUSED) pollLiveness();
               scheduleLiveness();
             }
           }
@@ -6467,10 +6304,18 @@
             if (livenessTimer) clearTimeout(livenessTimer);
             livenessTimer = null;
           }
-          function onReturnEvent(event) {
-            if (unloading && !gone && !(event && event.isTrusted === false)) staysOpen();
-            if (attention !== ATTENTION.FOCUSED) onAttention(null);
-          }
+          var watch = syncParts.createAttentionWatch({
+            document: doc && typeof doc.addEventListener === "function" ? doc : null,
+            window: win && typeof win.addEventListener === "function" ? win : null,
+            onHide: function() {
+              flushNow("hide");
+            },
+            // A person at a page that said it may leave shows that it stayed.
+            onPersonActed: function() {
+              if (unloading && !gone) staysOpen();
+            },
+            onChange: onAttention
+          });
           function pageHref() {
             var where = win && win.location || doc && doc.location || null;
             return where && where.href ? String(where.href) : "this page";
@@ -6479,46 +6324,29 @@
             var where = win && win.location || doc && doc.location || null;
             return where && where.origin ? String(where.origin) : "this page's origin";
           }
-          function connectionDetail(code, said2) {
-            var id = review || "(unknown)";
-            if (code === "SYNC_ORIGIN_NOT_ALLOWED") {
-              return "My Lahe review page " + pageHref() + " says its address is not registered. Register the origin " + pageOrigin() + " for review " + id + ", then tell me to reload.";
-            }
-            if (code === "SYNC_UNAUTHORIZED") {
-              return "My Lahe review page " + pageHref() + " is refused by Lahe at " + helperOrigin + ": the token on this copy of the page is not the one for review " + id + ". Run lahe review on the document again, then tell me to reload.";
-            }
-            if (code === "CSP_REFUSED") {
-              return "My Lahe review page " + pageHref() + " cannot reach Lahe, because the page's content security policy blocks it. Add " + helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + id + ".";
-            }
-            return "No answer from " + helperOrigin + " for review " + id + (said2 ? ": " + said2 : "") + ".";
+          function connectionDetail2(code, said2) {
+            return syncParts.connectionDetail(
+              code,
+              { review: review || "(unknown)", href: pageHref(), origin: pageOrigin(), helperOrigin },
+              said2 || null
+            );
           }
           function postsStuck() {
-            if (postFailingSince === null || nowMs() - postFailingSince < OUTAGE_GRACE_MS) return false;
+            if (postFailingSince === null || nowMs() - postFailingSince < OUTAGE_GRACE_MS2) return false;
             if (readOnly || pendingCount() === 0) return false;
             return !(store && typeof store.isHeld === "function" && store.isHeld(requireReview2()));
           }
-          var healthAsk = null;
-          var NO_ANSWER = { answered: false, addressKnown: void 0 };
-          function askHealth() {
-            if (healthAsk) return healthAsk;
-            healthAsk = send(url("health", { review: requireReview2() }), { method: "GET" }).then(function(result) {
-              healthAsk = null;
-              if (!result.ok || !result.body) return NO_ANSWER;
-              var said2 = result.body[protocol.HEALTH_FIELD.ADDRESS_KNOWN];
-              return { answered: true, addressKnown: typeof said2 === "boolean" ? said2 : void 0 };
-            });
-            return healthAsk;
-          }
+          var NO_ANSWER = { answered: false, addressKnown: null };
           function armGapTimer(at) {
             if (gap.timer) clearTimeout(gap.timer);
             gap.timer = setTimeout(checkGap, Math.max(0, at - nowMs()));
           }
           function checkGap() {
-            if (!gap || cspRefused || standing === "HELPER_UNREACHABLE") return;
+            if (!gap || cspRefused || retired || standing === "HELPER_UNREACHABLE") return;
             gap.timer = null;
             var now = nowMs();
-            var oldest = waiting.length ? waiting[0].at : null;
-            var due = Math.max(gap.since + OUTAGE_GRACE_MS, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
+            var oldest = requests.oldestWaiting();
+            var due = Math.max(gap.since + OUTAGE_GRACE_MS2, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
             if (now < due) {
               armGapTimer(due);
               return;
@@ -6527,7 +6355,7 @@
               noAnswerSince(oldest);
               return;
             }
-            askHealth().then(function(health) {
+            requests.askHealth().then(function(health) {
               if (!gap || cspRefused) return;
               if (gap.timer) clearTimeout(gap.timer);
               gap.timer = null;
@@ -6537,42 +6365,79 @@
             armGapTimer(now + SLOW_ANSWER_MS);
           }
           function noAnswerSince(askedAt) {
-            gap.last = { timedOut: true, waitedMs: Math.round((nowMs() - askedAt) / 1e3) * 1e3 };
+            gap.last = { kind: "timed_out", waitedMs: Math.round((nowMs() - askedAt) / 1e3) * 1e3 };
             judgeGap(NO_ANSWER);
           }
           function openGap(askedAt) {
             if (gap) return;
-            gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { timedOut: true }, wasUp: false, silent: false, unknownSince: null };
-            armGapTimer(gap.since + OUTAGE_GRACE_MS);
+            gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { kind: "timed_out", waitedMs: REQUEST_TIMEOUT_MS2 }, wasUp: false, silent: false, unknownSince: null };
+            armGapTimer(gap.since + OUTAGE_GRACE_MS2);
           }
           function noteStillWaiting(askedAt) {
-            if (cspRefused || unloading || attention === ATTENTION.HIDDEN) return;
+            if (cspRefused || retired || unloading || attention === ATTENTION2.HIDDEN) return;
             openGap(askedAt);
             if (postsStuck()) noAnswerSince(askedAt);
             else checkGap();
           }
-          function noteFailedRequest(result, askedAt) {
-            if (cspRefused || unloading) return Promise.resolve(null);
-            if (result.status === 401 || result.status === 403) {
-              var code = decideFailureCode({ status: result.status });
-              return Promise.resolve(raiseConnection(code, connectionDetail(code)));
-            }
+          function noteFailedRequest(result, askedAt, from) {
+            if (cspRefused || retired || unloading) return Promise.resolve(null);
+            if (result.kind === "refused") return Promise.resolve(noteErrorStatus(result, from));
             openGap(askedAt);
             gap.last = result;
-            return askHealth().then(function(health) {
-              return gap && !cspRefused ? judgeGap(health) : null;
+            return requests.askHealth().then(function(health) {
+              return gap && !cspRefused && !retired ? judgeGap(health) : null;
             });
+          }
+          function noteErrorStatus(result, from) {
+            if (from === "post" && syncParts.codeOf(result) === "PROTO_REVIEW_RETIRED") return retireReview();
+            if (result.status === 401 || result.status === 403) {
+              var code = decideFailureCode({ status: result.status });
+              return raiseConnection(code, connectionDetail2(code));
+            }
+            endGap();
+            if (standing === "HELPER_UNREACHABLE") {
+              standing = null;
+              lastFailure = null;
+              onRecovered("HELPER_UNREACHABLE");
+            }
+            if (from === "post") judgeNotStored(syncParts.saidBy(result));
+            return null;
+          }
+          function judgeNotStored(said2) {
+            if (notStoredTimer) clearTimeout(notStoredTimer);
+            notStoredTimer = null;
+            if (cspRefused || retired || !lastPostRefused || postFailingSince === null) return;
+            var due = postFailingSince + OUTAGE_GRACE_MS2;
+            if (nowMs() < due) {
+              notStoredTimer = setTimeout(function() {
+                notStoredTimer = null;
+                judgeNotStored(said2);
+              }, due - nowMs());
+              return;
+            }
+            if (postsStuck()) raiseConnection("SYNC_NOT_STORED", connectionDetail2("SYNC_NOT_STORED", said2));
+          }
+          function retireReview() {
+            retired = true;
+            state = STATE2.REFUSED;
+            endGap();
+            if (debounceTimer) clearTimeout(debounceTimer);
+            debounceTimer = null;
+            if (retryTimer) clearTimeout(retryTimer);
+            retryTimer = null;
+            return raiseConnection("PROTO_REVIEW_RETIRED", connectionDetail2("PROTO_REVIEW_RETIRED"));
           }
           function judgeGap(health) {
             var now = nowMs();
             if (!health.answered) {
               gap.silent = true;
               if (gap.wasUp && standing && standing !== "HELPER_UNREACHABLE") {
-                gap.since = waiting.length ? Math.max(waiting[0].at, lastAcceptedAt) : now;
-                armGapTimer(gap.since + OUTAGE_GRACE_MS);
+                var oldest = requests.oldestWaiting();
+                gap.since = oldest === null ? now : Math.max(oldest, lastAcceptedAt);
+                armGapTimer(gap.since + OUTAGE_GRACE_MS2);
               }
             }
-            var failedAtOnce = !gap.last.timedOut && gap.last.status === void 0;
+            var failedAtOnce = gap.last.kind === "failed";
             var turnedAway = health.answered && gap.wasUp && failedAtOnce;
             var justBack = health.answered && !gap.wasUp && failedAtOnce;
             gap.wasUp = health.answered;
@@ -6581,12 +6446,14 @@
               if (now - gap.unknownSince < ADDRESS_CONFIRM_MS) return null;
             } else {
               gap.unknownSince = null;
-              if (justBack || now - gap.since < OUTAGE_GRACE_MS && !postsStuck()) return null;
+              var stuckSilently = postSilentSince !== null && now - postSilentSince >= OUTAGE_GRACE_MS2 && postsStuck();
+              if (justBack || now - gap.since < OUTAGE_GRACE_MS2 && !stuckSilently) return null;
             }
             var code = decideFailureCode({ addressKnown: health.addressKnown, turnedAway });
-            return raiseConnection(code, connectionDetail(code, describe3(gap.last)));
+            return raiseConnection(code, connectionDetail2(code, syncParts.saidBy(gap.last)));
           }
           function onPolicyViolation(event) {
+            if (event.disposition === "report") return;
             var directive = String(event.effectiveDirective || event.violatedDirective || "");
             if (directive.indexOf("connect-src") !== 0) return;
             var blocked = String(event.blockedURI || "");
@@ -6595,7 +6462,7 @@
             state = STATE2.REFUSED;
             endGap();
             if (helperReachable === false) helperReachable = null;
-            raiseConnection("CSP_REFUSED", connectionDetail("CSP_REFUSED"));
+            raiseConnection("CSP_REFUSED", connectionDetail2("CSP_REFUSED"));
           }
           function loadPersistedSecret() {
             if (store && typeof store.sessionSecretFor === "function") {
@@ -6624,26 +6491,21 @@
             loadPersistedSecret();
             if (doc && typeof doc.addEventListener === "function") {
               doc.addEventListener("securitypolicyviolation", onPolicyViolation);
-              doc.addEventListener("visibilitychange", onAttention);
-              RETURN_EVENTS.forEach(function(name) {
-                doc.addEventListener(name, onReturnEvent, RETURN_LISTENER_OPTIONS);
-              });
             }
             if (win && typeof win.addEventListener === "function") {
               win.addEventListener("pagehide", commitOnUnload);
               win.addEventListener("beforeunload", mayLeave);
               win.addEventListener("pageshow", staysOpen);
-              win.addEventListener("focus", onAttention);
-              win.addEventListener("blur", onAttention);
             }
-            attention = attentionOf(doc);
+            watch.start();
+            attention = watch.now();
             firstPollTimer = setTimeout(function() {
               firstPollTimer = null;
               if (lastPollAt || pollInFlight) return;
               if (pollTimer) clearTimeout(pollTimer);
               pollTimer = null;
               runPoll();
-            }, POLL_INTERVAL_MS);
+            }, POLL_INTERVAL_MS2);
             return checkHelperContract().then(function(older) {
               if (older) return lock;
               flush();
@@ -6675,60 +6537,39 @@
           function claimRequest(body) {
             claimSeq += 1;
             var seq = claimSeq;
-            var quiet = attention !== ATTENTION.FOCUSED && quietHeartbeatMs !== null;
+            var quiet = attention !== ATTENTION2.FOCUSED && quietHeartbeatMs !== null;
             body.quiet = quiet;
             body.claim_nonce = claimNonce;
-            return request("window.claim", { method: "POST", body: JSON.stringify(body) }).then(parseClaim).then(function(parsed2) {
+            return requests.send("window.claim", { body: JSON.stringify(body), personWaits: body.takeover === true }).then(readClaim).then(function(parsed2) {
               parsed2.seq = seq;
-              if (parsed2.granted || parsed2.refused) {
-                quietHeartbeatMs = parsed2.quietHeartbeatSeconds ? parsed2.quietHeartbeatSeconds * 1e3 : null;
-              }
-              if (parsed2.granted && seq === claimSeq) toldQuiet = quiet;
+              if (parsed2.kind !== "no_answer") quietHeartbeatMs = parsed2.quietBeatMs;
+              if (parsed2.kind === "granted" && seq === claimSeq) toldQuiet = quiet;
               return parsed2;
             });
           }
-          function parseClaim(result) {
-            if (result.ok) {
+          function readClaim(answer2) {
+            var claim = syncParts.parseClaimAnswer(answer2);
+            claim = Object.assign(
+              { granted: claim.kind === "granted", refused: claim.kind === "refused", body: answer2.body || {} },
+              claim
+            );
+            if (claim.kind === "granted") {
               markReachable();
               onRecovered("SECOND_WINDOW_REFUSED");
-              var b = result.body || {};
-              return {
-                granted: true,
-                refused: false,
-                tookOver: b.took_over === true,
-                sessionSecret: b.session_secret || null,
-                heartbeatSeconds: typeof b.heartbeat_seconds === "number" ? b.heartbeat_seconds : null,
-                quietHeartbeatSeconds: typeof b.quiet_heartbeat_seconds === "number" ? b.quiet_heartbeat_seconds : null,
-                body: b
-              };
+              return claim;
             }
-            var body = result.body || {};
-            var code = body.error && body.error.code;
-            var refused2 = body.granted === false || code === "PROTO_SECOND_WINDOW";
+            var refused2 = claim.kind === "refused";
             if (refused2) {
               endGap();
               lastAcceptedAt = nowMs();
               helperReachable = true;
-              if (standing && standing !== "CSP_REFUSED") {
+              if (standing && standing !== "CSP_REFUSED" && !retired) {
                 var ended = standing;
                 standing = null;
                 onRecovered(ended);
               }
             }
-            return {
-              granted: false,
-              refused: refused2,
-              // The one refusal the page acts on immediately: a person in another
-              // window pressed Review here instead. Everything else is waited out.
-              deposed: body.deposed === true,
-              quietHeartbeatSeconds: typeof body.quiet_heartbeat_seconds === "number" ? body.quiet_heartbeat_seconds : null,
-              body,
-              error: result.error
-            };
-          }
-          function reasonFromBody(body) {
-            body = body || {};
-            return "The helper says " + (body.reason || body.error && body.error.detail || "this review is already open in another window.");
+            return claim;
           }
           function claimWithHelper() {
             return claimRequest({
@@ -6737,16 +6578,16 @@
               session_secret: sessionSecret || void 0,
               takeover: false
             }).then(function(parsed2) {
-              if (parsed2.granted) {
+              if (parsed2.kind === "granted") {
                 lock.helperGranted = true;
-                rememberSecret(parsed2.sessionSecret, parsed2.seq);
-                if (parsed2.heartbeatSeconds) heartbeatMs = parsed2.heartbeatSeconds * 1e3;
+                rememberSecret(parsed2.secret, parsed2.seq);
+                if (parsed2.beatMs) heartbeatMs = parsed2.beatMs;
                 return lock;
               }
-              if (parsed2.refused) {
+              if (parsed2.kind === "refused") {
                 lock.acquired = false;
                 lock.refusedBy = "helper";
-                lock.reason = reasonFromBody(parsed2.body);
+                lock.reason = parsed2.reason;
                 raise(failures.failure("SECOND_WINDOW_REFUSED", lock.reason));
                 return lock;
               }
@@ -6756,11 +6597,9 @@
           }
           var contractRefused = null;
           function checkHelperContract() {
-            return send(helperOrigin + protocol.route("health").path, { method: "GET" }).then(function(result) {
-              var health = result.ok ? result.body : null;
-              if (!health || !Number.isInteger(health.service_contract)) return false;
-              if (protocol.helperContractVerdict(health) !== protocol.CONTRACT_VERDICT.OLDER) return false;
-              refuseOlderHelper(health.service_contract);
+            return requests.askHealth().then(function(health) {
+              if (health.olderThanPage === null) return false;
+              refuseOlderHelper(health.olderThanPage);
               return true;
             });
           }
@@ -6794,8 +6633,8 @@
             if (contractRefused) return;
             readOnly = false;
             claimMisses = 0;
-            rememberSecret(parsed2.sessionSecret, parsed2.seq);
-            if (parsed2.heartbeatSeconds) heartbeatMs = parsed2.heartbeatSeconds * 1e3;
+            rememberSecret(parsed2.secret, parsed2.seq);
+            if (parsed2.beatMs) heartbeatMs = parsed2.beatMs;
             lock.acquired = true;
             lock.helperGranted = true;
             lock.refusedBy = null;
@@ -6810,22 +6649,24 @@
           function takeover() {
             if (contractRefused) return Promise.resolve({ ok: false, reason: contractRefused.message });
             return claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: true }).then(function(parsed2) {
-              if (parsed2.granted) {
+              if (parsed2.kind === "granted") {
                 becomeHolder(parsed2);
                 return { ok: true };
               }
-              return { ok: false, reason: parsed2.refused ? reasonFromBody(parsed2.body) : "the helper could not be reached" };
+              return { ok: false, reason: parsed2.kind === "refused" ? parsed2.reason : "the helper could not be reached" };
             });
           }
           function endReview() {
             return drainOutbox().then(function(drained) {
               var unsent = drained && drained.remaining || 0;
               if (drained && drained.timedOut) {
-                return { ok: false, endedAt: null, outstandingKept: null, unsent, reason: describe3(drained) };
+                var waited = syncParts.saidBy({ kind: "timed_out", waitedMs: drained.waitedMs });
+                return { ok: false, endedAt: null, outstandingKept: null, unsent, reason: waited };
               }
-              return request("review.end", { method: "POST", body: JSON.stringify({ review: requireReview2() }) }).then(
+              var ask = { body: JSON.stringify({ review: requireReview2() }), personWaits: true };
+              return requests.send("review.end", ask).then(
                 function(result) {
-                  if (result.ok) {
+                  if (result.kind === "ok") {
                     markReachable();
                     var body = result.body || {};
                     return {
@@ -6844,7 +6685,7 @@
                     endedAt: null,
                     outstandingKept: null,
                     unsent,
-                    reason: describe3(result) || "the helper could not be reached"
+                    reason: syncParts.saidBy(result) || "the helper could not be reached"
                   };
                 }
               );
@@ -6855,7 +6696,7 @@
             return scheduleHeartbeat();
           }
           function heartbeatDelay() {
-            if (attention !== ATTENTION.FOCUSED && toldQuiet && quietHeartbeatMs !== null) return quietHeartbeatMs;
+            if (attention !== ATTENTION2.FOCUSED && toldQuiet && quietHeartbeatMs !== null) return quietHeartbeatMs;
             return heartbeatMs;
           }
           var heartbeatGen = 0;
@@ -6912,23 +6753,23 @@
               session_secret: sessionSecret,
               takeover: false
             }).then(function(parsed2) {
-              if (parsed2.granted) {
+              if (parsed2.kind === "granted") {
                 lock.helperGranted = true;
                 claimMisses = 0;
-                if (parsed2.sessionSecret) rememberSecret(parsed2.sessionSecret, parsed2.seq);
+                if (parsed2.secret) rememberSecret(parsed2.secret, parsed2.seq);
                 onLimit(null);
                 return parsed2;
               }
-              if (parsed2.refused && parsed2.deposed) {
+              if (parsed2.kind === "refused" && parsed2.deposed) {
                 claimMisses = 0;
-                loseTheReview(reasonFromBody(parsed2.body));
+                loseTheReview(parsed2.reason);
                 return parsed2;
               }
               claimMisses += 1;
-              if (parsed2.refused) {
+              if (parsed2.kind === "refused") {
                 if (claimMisses >= CLAIM_MISSES_BEFORE_READ_ONLY) {
                   claimMisses = 0;
-                  loseTheReview(reasonFromBody(parsed2.body));
+                  loseTheReview(parsed2.reason);
                   return parsed2;
                 }
                 retryHeartbeatSoon();
@@ -6936,7 +6777,7 @@
               }
               lock.helperGranted = false;
               onLimit(overlay.LIMIT_SEPARATE_STORAGE_NO_HELPER);
-              if (attention === ATTENTION.FOCUSED) retryHeartbeatSoon();
+              if (attention === ATTENTION2.FOCUSED) retryHeartbeatSoon();
               return parsed2;
             });
           }
@@ -6947,7 +6788,7 @@
           function scheduleLiveness() {
             if (livenessTimer) clearTimeout(livenessTimer);
             livenessTimer = null;
-            if (attention !== ATTENTION.FOCUSED) return null;
+            if (attention !== ATTENTION2.FOCUSED) return null;
             livenessTimer = setTimeout(function() {
               livenessTimer = null;
               pollLiveness();
@@ -6965,7 +6806,7 @@
             livenessInFlight = true;
             claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: false }).then(function(parsed2) {
               livenessInFlight = false;
-              if (parsed2.granted) becomeHolder(parsed2);
+              if (parsed2.kind === "granted") becomeHolder(parsed2);
             });
           }
           function releaseOnUnload() {
@@ -6975,7 +6816,7 @@
             stopLiveness();
             var body = JSON.stringify({ review: requireReview2(), session_secret: sessionSecret });
             sessionSecret = null;
-            return request("window.release", { method: "POST", body, keepalive: true });
+            return requests.send("window.release", { body, keepalive: true });
           }
           function mayLeave() {
             unloading = true;
@@ -6984,10 +6825,7 @@
           function commitOnUnload() {
             gone = true;
             var flushed = mayLeave();
-            var released = releaseOnUnload();
-            var settled = released && typeof released.catch === "function" ? released.catch(function() {
-              return null;
-            }) : released;
+            var settled = releaseOnUnload();
             return Promise.all([flushed, settled]).then(function(both) {
               return both[0];
             });
@@ -7005,10 +6843,10 @@
             firstPollTimer = null;
             reloader.stop();
             endGap();
-            waiting.forEach(function(ask) {
-              if (ask.mark) clearTimeout(ask.mark);
-              ask.mark = null;
-            });
+            requests.stop();
+            watch.stop();
+            if (notStoredTimer) clearTimeout(notStoredTimer);
+            notStoredTimer = null;
             stopHeartbeat();
             stopLiveness();
             debounceTimer = null;
@@ -7016,17 +6854,11 @@
             pollTimer = null;
             if (doc && typeof doc.removeEventListener === "function") {
               doc.removeEventListener("securitypolicyviolation", onPolicyViolation);
-              doc.removeEventListener("visibilitychange", onAttention);
-              RETURN_EVENTS.forEach(function(name) {
-                doc.removeEventListener(name, onReturnEvent, RETURN_LISTENER_OPTIONS);
-              });
             }
             if (win && typeof win.removeEventListener === "function") {
               win.removeEventListener("pagehide", commitOnUnload);
               win.removeEventListener("beforeunload", mayLeave);
               win.removeEventListener("pageshow", staysOpen);
-              win.removeEventListener("focus", onAttention);
-              win.removeEventListener("blur", onAttention);
             }
             if (store) store.releaseWindow(review);
             started = false;
@@ -7047,14 +6879,14 @@
               toldQuiet,
               cspRefused,
               lastFailure: lastFailure ? lastFailure.code : null,
-              counters: Object.assign({}, counters3)
+              counters: Object.assign({ timeouts: requests.timeouts() }, counters3)
             });
           }
           return {
             STATE: STATE2,
             BACKOFF_MS,
-            REQUEST_TIMEOUT_MS,
-            POLL_INTERVAL_MS,
+            REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS2,
+            POLL_INTERVAL_MS: POLL_INTERVAL_MS2,
             start,
             stop,
             recordItem,
@@ -7067,10 +6899,8 @@
             markReplySeen,
             /** The RUN_EVENT_REFUSED failure an item carries, or null. */
             refusalFor: function(itemId) {
-              if (refusedRuns[itemId]) return refusedRuns[itemId];
-              var stored = store && typeof store.refusedFor === "function" ? store.refusedFor(requireReview2(), itemId) : null;
-              if (stored) refusedRuns[itemId] = stored;
-              return stored || null;
+              requireReview2();
+              return refusals.refusalFor(itemId);
             },
             eventFor,
             flush,
@@ -7109,15 +6939,15 @@
         return Object.assign({}, reloadParts, {
           STATE: STATE2,
           BACKOFF_MS,
-          REQUEST_TIMEOUT_MS,
-          OUTAGE_GRACE_MS,
-          POLL_INTERVAL_MS,
-          RETURN_EVENTS,
-          VISIBLE_POLL_INTERVAL_MS,
-          ATTENTION,
-          attentionOf,
+          REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS2,
+          OUTAGE_GRACE_MS: OUTAGE_GRACE_MS2,
+          POLL_INTERVAL_MS: POLL_INTERVAL_MS2,
+          RETURN_EVENTS: RETURN_EVENTS2,
+          VISIBLE_POLL_INTERVAL_MS: VISIBLE_POLL_INTERVAL_MS2,
+          ATTENTION: ATTENTION2,
+          attentionOf: attentionOf2,
           isAway,
-          pollIntervalFor,
+          pollIntervalFor: pollIntervalFor2,
           decideFailureCode,
           createSync
         });
@@ -7654,15 +7484,14 @@
             entry.moved = parent.moved;
           }
           function entryBlocks(r) {
-            var tag = tagOf4(r.el);
-            var whole = runBlockHtml(r.el);
-            if (whole === null) return [];
-            if (!r.fromAnchor || !r.moved) return [{ tag, html: whole }];
+            var block = runBlockOf(r.el);
+            if (block === null) return [];
+            if (!r.fromAnchor || !r.moved) return [block];
             var raw = String(r.el.textContent || "");
             var f = foldText(raw);
             var moved = r.moved;
-            if (f.text === moved) return [{ tag, html: whole, from_anchor: true }];
-            return [{ tag, html: whole }];
+            if (f.text === moved) return [Object.assign(block, { from_anchor: true })];
+            return [block];
           }
           function liveRange() {
             if (!win || typeof win.getSelection !== "function") return null;
@@ -7824,9 +7653,15 @@
             }
             return out;
           }
-          function runBlockHtml(el) {
-            var cleaned = normalize.cleanBlock(tagOf4(el), inlineMarkup(el));
-            return typeof cleaned.html === "string" ? cleaned.html : null;
+          function runBlockOf(el) {
+            var tag = tagOf4(el);
+            var cleaned = normalize.cleanBlock(tag, inlineMarkup(el));
+            if (typeof cleaned.html === "string") return { tag, html: cleaned.html };
+            if (isEmptyUnit(el)) return null;
+            var words = textNodes(el).map(function(node) {
+              return node.nodeValue.trim();
+            }).filter(Boolean);
+            return { tag: "p", html: normalize.cleanBlock("p", words.map(escapeText2).join("<br>")).html };
           }
           function anchorMarkup() {
             if (session.container) return "";
@@ -8173,6 +8008,9 @@
           function newParagraph() {
             return ensureLine(doc.createElement("p"));
           }
+          function tailTagFor(unit) {
+            return normalize.isWritableBlockTag(tagOf4(unit)) ? tagOf4(unit) : "p";
+          }
           function extractTail(range, unit, tag) {
             var tail = doc.createElement(tag);
             var rest = doc.createRange();
@@ -8211,6 +8049,7 @@
               lastItem: inItem && !unit.nextElementSibling,
               runAllowed: true
             });
+            if (intent === gestures.ENTER.SPLIT && !normalize.isWritableBlockTag(tagOf4(unit)) && atUnitStart(range, unit)) return true;
             var grows = intent === gestures.ENTER.SIBLING || intent === gestures.ENTER.SPLIT || intent === gestures.ENTER.END_LIST;
             if (grows && overCeiling(1, 0)) {
               refuseAtCeiling();
@@ -8253,7 +8092,7 @@
                 insertAfterBlock(block, sib, false);
                 setCaret(sib, 0);
               } else {
-                var tail = extractTail(range, unit, tagOf4(unit));
+                var tail = extractTail(range, unit, tailTagFor(unit));
                 insertAfterBlock(block, tail, isFromAnchor(block));
                 markSplit(block, tail);
                 setCaret(tail, 0);
@@ -8421,7 +8260,7 @@
                 setCaret(p, 0);
                 return;
               }
-              var tail = extractTail(range, unit, tagOf4(unit));
+              var tail = extractTail(range, unit, tailTagFor(unit));
               insertAfterBlock(block, tail, isFromAnchor(block));
               markSplit(block, tail);
               setCaret(tail, 0);
@@ -9752,8 +9591,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted33 = convertResets(command, authors);
-            if (converted33) return true;
+            var converted34 = convertResets(command, authors);
+            if (converted34) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -9763,7 +9602,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted33 = 0;
+            var converted34 = 0;
             var last2 = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -9778,11 +9617,11 @@
               } else {
                 marker3.appendChild(el);
               }
-              converted33 += 1;
+              converted34 += 1;
               last2 = marker3;
             }
             if (last2) selectContents(last2);
-            return converted33;
+            return converted34;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -10075,11 +9914,10 @@
           function elementFor(item) {
             var region = item[record.FIELD.REGION];
             if (!region || !region.ref || !doc) return null;
-            var verdict = anchor.resolve(region.ref, doc, {
+            return replayRef().elementOf(item, doc, {
               placement: item[record.FIELD.PLACEMENT] || null,
               tagAfter: item[record.FIELD.ANCHOR_TAG_AFTER] || null
             });
-            return verdict && verdict.bound ? verdict.element : null;
           }
           function regionFor2(element) {
             var region = record.emptyRegion();
@@ -11670,7 +11508,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+97af3728f163";
+        var VERSION = "0.4.0+1d97d7295f03";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -14828,6 +14666,7 @@
     "CSP_REFUSED",
     "SYNC_UNAUTHORIZED",
     "SYNC_ORIGIN_NOT_ALLOWED",
+    "SYNC_NOT_STORED",
     "STORAGE_QUOTA",
     "SECOND_WINDOW_REFUSED",
     "ANCHOR_NO_TEXT_MATCH",
@@ -14929,6 +14768,14 @@
       "Lahe doesn't know this page's address, so nothing can be sent from here yet. Your work is kept in this browser.",
       "Your agent can fix this by registering the address.",
       { standing: true, folded: true, offer: COPY_OFFER }
+    ),
+    SYNC_NOT_STORED: row(
+      SEVERITY.WARNING,
+      true,
+      SURFACE.FAILURES_LIST,
+      "Lahe isn't answering. Your work is kept in this browser and will send when it's back.",
+      "If this stays up, ask your agent to run lahe serve.",
+      { standing: true, folded: true }
     ),
     STORAGE_QUOTA: row(
       SEVERITY.BLOCKING,
@@ -15146,10 +14993,11 @@
     ),
     PROTO_REVIEW_RETIRED: row(
       SEVERITY.BLOCKING,
-      false,
-      SURFACE.CLI,
+      true,
+      SURFACE.FAILURES_LIST,
       "This review was retired, so it takes no more comments.",
-      "Reload the page: it now answers with the file's current review, if it has one."
+      "Reload the page: it now answers with the file's current review, if it has one.",
+      { standing: true, folded: true }
     ),
     PROTO_NOT_OWNER: row(
       SEVERITY.BLOCKING,
@@ -20311,9 +20159,8 @@
       pendingCount: outbox.count,
       queueEvent: outbox.queue,
       acknowledge: outbox.acknowledge,
-      markAcknowledged: (reviewId, id, rev) => {
-        const item = items.readItem(reviewId, id);
-        if (item && item.rev === rev) marks.confirm(reviewId, [item]);
+      markAcknowledged: (reviewId, marked) => {
+        marks.confirm(reviewId, marked.filter((mark2) => items.readItem(reviewId, mark2.id)?.rev === mark2.rev));
       },
       acknowledgedRev: marks.confirmedRev,
       markRefused: marks.refuse,
@@ -29280,6 +29127,405 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.reloadParts = converted28;
 
+  // src/browser/review-layer/review/sync/attention.ts
+  var attention_exports = {};
+  __export(attention_exports, {
+    ATTENTION: () => ATTENTION,
+    POLL_INTERVAL_MS: () => POLL_INTERVAL_MS,
+    RETURN_EVENTS: () => RETURN_EVENTS,
+    VISIBLE_POLL_INTERVAL_MS: () => VISIBLE_POLL_INTERVAL_MS,
+    attentionOf: () => attentionOf,
+    createAttentionWatch: () => createAttentionWatch,
+    pollIntervalFor: () => pollIntervalFor
+  });
+  var ATTENTION = { FOCUSED: "focused", VISIBLE: "visible", HIDDEN: "hidden" };
+  var POLL_INTERVAL_MS = 1e3;
+  var VISIBLE_POLL_INTERVAL_MS = 3e4;
+  var RETURN_EVENTS = ["keydown", "pointerdown", "pointermove"];
+  var RETURN_OPTIONS = { capture: true, passive: true };
+  function attentionOf(doc) {
+    if (doc === null) return ATTENTION.FOCUSED;
+    if (doc.hidden === true) return ATTENTION.HIDDEN;
+    if (typeof doc.hasFocus !== "function") return ATTENTION.FOCUSED;
+    try {
+      return doc.hasFocus() ? ATTENTION.FOCUSED : ATTENTION.VISIBLE;
+    } catch {
+      return ATTENTION.FOCUSED;
+    }
+  }
+  function pollIntervalFor(attention) {
+    if (attention === ATTENTION.HIDDEN) return null;
+    return attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+  }
+  function createAttentionWatch(options) {
+    const { document: doc, window: win } = options;
+    let current2 = ATTENTION.FOCUSED;
+    function look() {
+      const next = attentionOf(doc);
+      if (next === current2) return;
+      const was = current2;
+      current2 = next;
+      options.onChange(next, was);
+    }
+    function changed(event) {
+      if (event.type === "visibilitychange" && doc?.hidden === true) options.onHide();
+      look();
+    }
+    function acted(event) {
+      if (event.isTrusted) options.onPersonActed();
+      if (current2 !== ATTENTION.FOCUSED) look();
+    }
+    return {
+      now: () => current2,
+      start: () => {
+        doc?.addEventListener("visibilitychange", changed);
+        for (const type of RETURN_EVENTS) doc?.addEventListener(type, acted, RETURN_OPTIONS);
+        win?.addEventListener("focus", changed);
+        win?.addEventListener("blur", changed);
+        current2 = attentionOf(doc);
+      },
+      stop: () => {
+        doc?.removeEventListener("visibilitychange", changed);
+        for (const type of RETURN_EVENTS) doc?.removeEventListener(type, acted, RETURN_OPTIONS);
+        win?.removeEventListener("focus", changed);
+        win?.removeEventListener("blur", changed);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/requests.ts
+  var requests_exports = {};
+  __export(requests_exports, {
+    OUTAGE_GRACE_MS: () => OUTAGE_GRACE_MS,
+    REQUEST_TIMEOUT_MAX_MS: () => REQUEST_TIMEOUT_MAX_MS,
+    REQUEST_TIMEOUT_MS: () => REQUEST_TIMEOUT_MS,
+    codeOf: () => codeOf,
+    createRequests: () => createRequests,
+    saidBy: () => saidBy
+  });
+  var REQUEST_TIMEOUT_MS = 3e4;
+  var REQUEST_TIMEOUT_MAX_MS = 12e4;
+  var OUTAGE_GRACE_MS = 1e4;
+  var NO_HEALTH = { answered: false, addressKnown: null, olderThanPage: null };
+  function healthFrom(answer2) {
+    if (answer2.kind !== "ok" || !answer2.body) return NO_HEALTH;
+    const body = isJsonObject(answer2.body) ? answer2.body : {};
+    const known = body["address_known"];
+    const contract = body["service_contract"];
+    const older = typeof contract === "number" && Number.isInteger(contract) && helperContractVerdict(body) === CONTRACT_VERDICT.OLDER;
+    return { answered: true, addressKnown: typeof known === "boolean" ? known : null, olderThanPage: older ? contract : null };
+  }
+  function errorSaid(body) {
+    const error = isJsonObject(body) ? body["error"] : null;
+    if (!isJsonObject(error)) return null;
+    for (const said2 of [error["message"], error["code"]]) {
+      if (typeof said2 === "string" && said2 !== "") return said2;
+    }
+    return null;
+  }
+  function codeOf(answer2) {
+    const error = answer2.kind === "refused" && isJsonObject(answer2.body) ? answer2.body["error"] : null;
+    const code = isJsonObject(error) ? error["code"] : null;
+    return typeof code === "string" ? code : null;
+  }
+  function saidBy(answer2) {
+    switch (answer2.kind) {
+      case "timed_out":
+        return "the helper accepted the connection and did not answer within " + String(answer2.waitedMs) + "ms";
+      case "failed":
+        return answer2.reason;
+      case "refused":
+        return errorSaid(answer2.body) ?? "HTTP " + String(answer2.status);
+      case "ok":
+      case "left":
+        return null;
+    }
+  }
+  function createRequests(options) {
+    const { review, token, helperOrigin, fetch: fetchPort, isLeaving } = options;
+    const waiting = /* @__PURE__ */ new Set();
+    const limits = /* @__PURE__ */ new Map();
+    let timedOutCount = 0;
+    let healthAsked = null;
+    function address(path, query) {
+      const parts = Object.entries(query ?? {}).map(
+        ([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(value)
+      );
+      return helperOrigin + path + (parts.length ? "?" + parts.join("&") : "");
+    }
+    function withoutToken(text2) {
+      return token === "" ? text2 : text2.split(token).join("(token)");
+    }
+    function bodyWithoutToken(body) {
+      return JSON.parse(JSON.stringify(body, (...[, value]) => typeof value === "string" ? withoutToken(value) : value));
+    }
+    async function exchange(kind, url, init, ask) {
+      if (fetchPort === null) return { kind: "failed", reason: "no fetch in this environment" };
+      const limit = ask.personWaits === true ? REQUEST_TIMEOUT_MS : limits.get(kind) ?? REQUEST_TIMEOUT_MS;
+      const controller = new AbortController();
+      const out = { timedOut: false };
+      const entry = {
+        at: Date.now(),
+        keepaliveBytes: init.keepalive === true && typeof init.body === "string" ? utf8ByteLength(init.body) : 0,
+        mark: null
+      };
+      waiting.add(entry);
+      const report = ask.onStillWaiting;
+      if (report) {
+        entry.mark = setTimeout(() => {
+          entry.mark = null;
+          report(entry.at);
+        }, OUTAGE_GRACE_MS);
+      }
+      const giveUp = setTimeout(() => {
+        out.timedOut = true;
+        timedOutCount += 1;
+        limits.set(kind, Math.max(limits.get(kind) ?? REQUEST_TIMEOUT_MS, Math.min(limit * 2, REQUEST_TIMEOUT_MAX_MS)));
+        controller.abort();
+      }, limit);
+      try {
+        const response = await fetchPort(url, { ...init, redirect: "error", signal: controller.signal });
+        let body = null;
+        try {
+          body = await response.json();
+        } catch (error) {
+          if (out.timedOut) throw error;
+        }
+        limits.delete(kind);
+        return response.ok ? { kind: "ok", status: response.status, body } : { kind: "refused", status: response.status, body: bodyWithoutToken(body) };
+      } catch (error) {
+        if (out.timedOut) return { kind: "timed_out", waitedMs: limit };
+        if (isLeaving() || error instanceof Error && error.name === "AbortError") return { kind: "left" };
+        return { kind: "failed", reason: withoutToken(error instanceof Error ? error.message : String(error)) };
+      } finally {
+        if (entry.mark !== null) clearTimeout(entry.mark);
+        clearTimeout(giveUp);
+        waiting.delete(entry);
+      }
+    }
+    return {
+      send: (name, ask = {}) => {
+        const { method, path, mutating } = route(name);
+        const headers = { [HEADER.CLIENT]: CLIENT_LAYER, [HEADER.TOKEN]: token };
+        if (mutating) headers[HEADER.CONTENT_TYPE] = JSON_CONTENT_TYPE;
+        const init = { method, headers };
+        if (ask.body !== void 0) init.body = ask.body;
+        if (ask.keepalive === true) init.keepalive = true;
+        return exchange(name, address(path, ask.query), init, ask);
+      },
+      askHealth: () => {
+        healthAsked ??= exchange("health", address(route("health").path, { review }), { method: "GET" }, {}).then(
+          (answer2) => {
+            healthAsked = null;
+            return healthFrom(answer2);
+          }
+        );
+        return healthAsked;
+      },
+      oldestWaiting: () => waiting.values().next().value?.at ?? null,
+      keepaliveInFlight: () => [...waiting].reduce((sum, entry) => sum + entry.keepaliveBytes, 0),
+      timeouts: () => timedOutCount,
+      stop: () => {
+        for (const entry of waiting) {
+          if (entry.mark !== null) clearTimeout(entry.mark);
+          entry.mark = null;
+        }
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/item-events.ts
+  var item_events_exports = {};
+  __export(item_events_exports, {
+    createItemEvents: () => createItemEvents
+  });
+  function pageFields(item) {
+    return {
+      item: item.id,
+      rev: item.rev,
+      page_path: item.page_path,
+      page_title: item.page_title,
+      page_seq: item.page_seq,
+      source_hint: typeof item.source_hint === "string" ? item.source_hint : null
+    };
+  }
+  function createItemEvents(review, store) {
+    const seen = /* @__PURE__ */ new Set();
+    function event(type, fields) {
+      if (!isSafeId(review)) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
+      return newEvent({ ...fields, event: type, event_id: randomId("evt"), review });
+    }
+    function heardOf(id) {
+      if (seen.has(id)) return true;
+      if (store.acknowledgedRev(review, id) !== null) return true;
+      return store.pendingEvents(review).some((queued) => queued["item"] === id);
+    }
+    function typeFor(item, existing) {
+      if (existing) return EVENT.ITEM_CONTENT;
+      if (item.state === STATE.READY) return EVENT.ITEM_READY;
+      return seen.has(item.id) ? EVENT.ITEM_CONTENT : EVENT.ITEM_CREATED;
+    }
+    return {
+      written: (item, existing) => {
+        const type = typeFor(item, existing);
+        seen.add(item.id);
+        return event(type, { ...pageFields(item), payload: { draft: isDraft(item), record: item } });
+      },
+      deleted: (item) => {
+        if (!item.id || !heardOf(item.id)) return null;
+        seen.delete(item.id);
+        return event(EVENT.ITEM_DELETED, { ...pageFields(item), payload: { record: item } });
+      },
+      closed: (item) => {
+        if (!item.id || !heardOf(item.id)) return null;
+        const at = item.closed_at;
+        return event(EVENT.ITEM_CLOSED, { ...pageFields(item), ...at ? { ts: at } : {} });
+      },
+      replySeen: (item) => {
+        const stamp2 = replyStamp(item);
+        if (!item.id || !stamp2) return null;
+        return event(EVENT.REPLY_SEEN, { item: item.id, payload: { stamp: stamp2 } });
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/refusals.ts
+  var refusals_exports = {};
+  __export(refusals_exports, {
+    createRefusals: () => createRefusals,
+    namesAny: () => namesAny,
+    parsePostAnswer: () => parsePostAnswer
+  });
+  function textOrNull4(value) {
+    return typeof value === "string" ? value : null;
+  }
+  function listIn(body, key) {
+    const list = isJsonObject(body) ? body[key] : null;
+    return Array.isArray(list) ? list : [];
+  }
+  function parsePostAnswer(body) {
+    const rejected2 = [];
+    for (const entry of listIn(body, "rejected")) {
+      if (!isJsonObject(entry)) continue;
+      const id = entry["event_id"];
+      if (typeof id !== "string") continue;
+      rejected2.push({ event_id: id, code: textOrNull4(entry["code"]), reason: textOrNull4(entry["reason"]) });
+    }
+    return { accepted: listIn(body, "accepted").filter((id) => typeof id === "string"), rejected: rejected2 };
+  }
+  function namesAny(sent, answer2) {
+    const named = /* @__PURE__ */ new Set([...answer2.accepted, ...answer2.rejected.map((entry) => entry.event_id)]);
+    return sent.some((event) => named.has(event.event_id));
+  }
+  function createRefusals(options) {
+    const { review, store, onFailure, onItemRefused } = options;
+    const known = /* @__PURE__ */ new Map();
+    function itemOf(event) {
+      return textOrNull4(event["item"]) || null;
+    }
+    function refuse5(event, code, reason) {
+      const itemId = itemOf(event);
+      if (itemId === null || event["event"] === EVENT.REPLY_SEEN) return;
+      const raised = failure("RUN_EVENT_REFUSED", { item: itemId, helper_code: code, reason });
+      known.set(itemId, raised);
+      tolerateStorageQuota(() => {
+        store.markRefused(review, itemId, raised);
+      }, onFailure);
+      try {
+        onItemRefused(itemId, raised);
+      } catch {
+        return;
+      }
+    }
+    return {
+      settle: (sent, answer2) => {
+        const byId = new Map(sent.map((event) => [event.event_id, event]));
+        for (const id of answer2.accepted) {
+          const event = byId.get(id);
+          const itemId = event ? itemOf(event) : null;
+          if (itemId === null) continue;
+          known.delete(itemId);
+          tolerateStorageQuota(() => {
+            store.clearRefused(review, itemId);
+          }, onFailure);
+        }
+        const refused2 = [];
+        for (const entry of answer2.rejected) {
+          const event = byId.get(entry.event_id);
+          if (!event) continue;
+          refused2.push(entry.event_id);
+          refuse5(event, entry.code, entry.reason);
+        }
+        return refused2;
+      },
+      tooBig: (event) => {
+        refuse5(event, null, null);
+      },
+      refusalFor: (itemId) => {
+        const held = known.get(itemId) ?? store.refusedFor(review, itemId);
+        if (held) known.set(itemId, held);
+        return held;
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/claim-answer.ts
+  var claim_answer_exports = {};
+  __export(claim_answer_exports, {
+    parseClaimAnswer: () => parseClaimAnswer
+  });
+  var SHORTEST_BEAT_SECONDS = 1;
+  var LONGEST_BEAT_SECONDS = 86400;
+  function msOf(seconds) {
+    if (typeof seconds !== "number") return null;
+    return seconds >= SHORTEST_BEAT_SECONDS && seconds <= LONGEST_BEAT_SECONDS ? seconds * 1e3 : null;
+  }
+  function beatsIn(body) {
+    return { beatMs: msOf(body["heartbeat_seconds"]), quietBeatMs: msOf(body["quiet_heartbeat_seconds"]) };
+  }
+  function textOf4(value) {
+    return typeof value === "string" && value !== "" ? value : null;
+  }
+  function parseClaimAnswer(answer2) {
+    if (answer2.kind !== "ok" && answer2.kind !== "refused") return { kind: "no_answer" };
+    const body = isJsonObject(answer2.body) ? answer2.body : {};
+    if (answer2.kind === "ok" && body["granted"] !== false) {
+      return { kind: "granted", secret: textOf4(body["session_secret"]), tookOver: body["took_over"] === true, ...beatsIn(body) };
+    }
+    const error = isJsonObject(body["error"]) ? body["error"] : {};
+    if (body["granted"] !== false && error["code"] !== "PROTO_SECOND_WINDOW") return { kind: "no_answer" };
+    const said2 = textOf4(body["reason"]) ?? textOf4(error["detail"]) ?? "this review is already open in another window.";
+    return { kind: "refused", deposed: body["deposed"] === true, reason: "The helper says " + said2, ...beatsIn(body) };
+  }
+
+  // src/browser/review-layer/review/sync/connection-words.ts
+  var connection_words_exports = {};
+  __export(connection_words_exports, {
+    connectionDetail: () => connectionDetail
+  });
+  function connectionDetail(code, page, said2) {
+    const { review, href, origin, helperOrigin } = page;
+    switch (code) {
+      case "SYNC_ORIGIN_NOT_ALLOWED":
+        return "My Lahe review page " + href + " says its address is not registered. Register the origin " + origin + " for review " + review + ", then tell me to reload.";
+      case "SYNC_UNAUTHORIZED":
+        return "My Lahe review page " + href + " is refused by Lahe at " + helperOrigin + ": the token on this copy of the page is not the one for review " + review + ". Run lahe review on the document again, then tell me to reload.";
+      case "CSP_REFUSED":
+        return "My Lahe review page " + href + " cannot reach Lahe, because the page's content security policy blocks it. Add " + helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + review + ".";
+      case "SYNC_NOT_STORED":
+        return "Lahe at " + helperOrigin + " answered my review page " + href + " but did not store its work for review " + review + (said2 ? ": " + said2 : "") + ". Look at Lahe's log.";
+      case "PROTO_REVIEW_RETIRED":
+        return "My Lahe review page " + href + " says that Lahe at " + helperOrigin + " has retired review " + review + ". If the file has a current review, reloading the page opens it.";
+      case "HELPER_UNREACHABLE":
+        return "No answer from " + helperOrigin + " for review " + review + (said2 ? ": " + said2 : "") + ".";
+    }
+  }
+
+  // lahe-register:src/browser/review-layer/review/sync/attention.ts
+  var converted29 = Object.assign({}, attention_exports, requests_exports, item_events_exports, refusals_exports, claim_answer_exports, connection_words_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.syncParts = converted29;
+
   // lahe-entry.js
   var import_sync = __toESM(require_sync());
 
@@ -29305,14 +29551,14 @@
   var INERT_CODE = "CHOICE_GROUP_INERT";
   var ELEMENT_NODE11 = 1;
   var GROUP_SELECTOR = "." + CHOICE_MARKUP.GROUP_CLASS;
-  function textOf4(node) {
+  function textOf5(node) {
     return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
   }
   function clip2(text2, max) {
     return text2.length <= max ? text2 : text2.slice(0, max - 1) + "\u2026";
   }
   function questionOf(group2) {
-    return textOf4(group2.querySelector("." + CHOICE_MARKUP.QUESTION_CLASS)) || null;
+    return textOf5(group2.querySelector("." + CHOICE_MARKUP.QUESTION_CLASS)) || null;
   }
   function judge(group2, counts) {
     const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
@@ -29337,7 +29583,7 @@
       const value = button.getAttribute("value");
       if (!isChoiceToken(value)) {
         const has = value === null || value === "" ? "no value" : 'the value "' + clip2(value, 40) + '", which is not ' + CHOICE_TOKEN_RULE;
-        return refuse5(REFUSAL.BAD_VALUE, 'the button "' + clip2(textOf4(button), 40) + '" has ' + has);
+        return refuse5(REFUSAL.BAD_VALUE, 'the button "' + clip2(textOf5(button), 40) + '" has ' + has);
       }
       if (seen.has(value)) return refuse5(REFUSAL.SAME_VALUE, "two buttons have the value " + value);
       seen.add(value);
@@ -29519,9 +29765,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/choices.ts
-  var converted29 = Object.assign({}, choices_exports);
+  var converted30 = Object.assign({}, choices_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.choices = converted29;
+  globalThis.LAHE.choices = converted30;
 
   // src/browser/review-layer/review/comments.ts
   var comments_exports = {};
@@ -31807,9 +32053,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/comments.ts
-  var converted30 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
+  var converted31 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.comments = converted30;
+  globalThis.LAHE.comments = converted31;
 
   // lahe-entry.js
   var import_editing = __toESM(require_editing());
@@ -32649,9 +32895,9 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/zoom.ts
-  var converted31 = Object.assign({}, zoom_exports, zoom_rules_exports);
+  var converted32 = Object.assign({}, zoom_exports, zoom_rules_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.zoom = converted31;
+  globalThis.LAHE.zoom = converted32;
 
   // src/browser/review-layer/review/replay.ts
   var replay_exports = {};
@@ -32661,6 +32907,7 @@
     bindElement: () => bindElement,
     boundIds: () => boundIds,
     cancelQuietPass: () => cancelQuietPass,
+    elementOf: () => elementOf,
     isSettling: () => isSettling,
     lastPass: () => lastPass,
     locate: () => locate,
@@ -34857,6 +35104,10 @@
     const place2 = placeOf(item, on2);
     return place2.kind === "certain" ? place2.element : null;
   }
+  function elementOf(item, root, options) {
+    const place2 = findPlace(hasRunFields(item) ? runAnchorView(item) : item, { root }, options);
+    return place2.kind === "certain" ? place2.element : null;
+  }
   function bindElement(id, element) {
     if (element) bindings.bind(id, element);
   }
@@ -34949,9 +35200,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/replay.ts
-  var converted32 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
+  var converted33 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.replay = converted32;
+  globalThis.LAHE.replay = converted33;
 
   // lahe-entry.js
   var import_inject = __toESM(require_inject());

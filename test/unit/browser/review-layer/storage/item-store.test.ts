@@ -61,7 +61,7 @@ test("a new record writes its key, then the index, then the stamp", () => {
 test("a keystroke writes one item key and the review's stamp, at any size of review", () => {
   const measured = [1, 500].map((count) => {
     const { storage, store, last } = filled(count);
-    store.markAcknowledged(REVIEW, last.id, last.rev);
+    store.markAcknowledged(REVIEW, [last]);
     const spent = cost(storage, () => {
       store.write(REVIEW, { ...last, note: "typed" });
     });
@@ -437,7 +437,7 @@ test("every loud operation needs a review id", () => {
     () => store.pendingCount(""),
     () => { store.queueEvent("", event); },
     () => { store.acknowledge("", ["e1"]); },
-    () => { store.markAcknowledged("", "a", 1); },
+    () => { store.markAcknowledged("", [{ id: "a", rev: 1 }]); },
     () => store.acknowledgedRev("", "a"),
     () => { store.markRefused("", "a", refusal); },
     () => { store.clearRefused("", "a"); },

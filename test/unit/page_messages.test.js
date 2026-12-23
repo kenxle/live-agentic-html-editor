@@ -78,6 +78,9 @@ function rig(t, options) {
     delayMs: o.delayMs || 0,
     stalledRoute: null,
     appendStatus: 200,
+    appendCode: "X",
+    blank: false,
+    pollStatus: 200,
     recordsStatus: 200,
     records: [],
     replies: [],
@@ -109,7 +112,8 @@ function rig(t, options) {
       return answer(200, body);
     }
     if (kind === "/events") {
-      if (helper.appendStatus !== 200) return answer(helper.appendStatus, { error: { code: "X", message: "no" } });
+      if (helper.appendStatus !== 200) return answer(helper.appendStatus, { error: { code: helper.appendCode, message: "no" } });
+      if (helper.blank) return answer(200, {});
       const events = JSON.parse(config.body).events;
       events.forEach((e) => {
         helper.received.push(e.event_id);
@@ -141,6 +145,7 @@ function rig(t, options) {
       return answer(200, { ended_at: "now", outstanding_kept: 0 });
     }
     helper.polledSince.push(new URL(url).searchParams.get("since"));
+    if (helper.pollStatus !== 200) return answer(helper.pollStatus, { error: { code: "X", message: "no" } });
     return answer(200, { events: helper.replies.splice(0), seq: helper.seq });
   }
 
@@ -257,6 +262,8 @@ function rig(t, options) {
 const DOWN = "HELPER_UNREACHABLE";
 const ADDRESS = "SYNC_ORIGIN_NOT_ALLOWED";
 const TOKEN = "SYNC_UNAUTHORIZED";
+const NOT_STORED = "SYNC_NOT_STORED";
+const RETIRED = "PROTO_REVIEW_RETIRED";
 
 // ---------------------------------------------------------------------------
 // A short gap is quiet
@@ -359,9 +366,9 @@ test("a helper that answers polls but will not take the reviewer's words is not 
   r.helper.appendStatus = 500;
   r.write("never taken");
   await r.advance(60000);
-  assert.deepEqual(r.chips(), [DOWN], "the chip stands; the healthy polls in between do not blink it away");
+  assert.deepEqual(r.chips(), [NOT_STORED], "the chip stands; the healthy polls in between do not blink it away");
   assert.equal(r.sync.status().status, overlay.STATUS.KEPT_LOCALLY, "and it never claims the words are stored");
-  assert.deepEqual(r.seen, [DOWN]);
+  assert.deepEqual(r.seen, [NOT_STORED]);
   r.helper.appendStatus = 200;
   await r.advance(31000);
   assert.deepEqual(r.helper.stored, ["never taken"]);
@@ -686,13 +693,13 @@ test("Lahe knows the address and still turns every request away: the page's copy
   assert.deepEqual(r.seen, [TOKEN]);
 });
 
-test("a helper from before address_known: repeated refusals with health answering are read as the address", async (t) => {
+test("a helper from before address_known: repeated refusals are never read as the address", async (t) => {
   const r = rig(t, { mode: "refusing", known: undefined });
   await r.start();
   await r.advance(9000);
   assert.deepEqual(r.chips(), []);
   await r.advance(5000);
-  assert.deepEqual(r.seen, [ADDRESS]);
+  assert.deepEqual(r.seen, [TOKEN]);
 });
 
 // ---------------------------------------------------------------------------
@@ -803,4 +810,142 @@ test("a page that really leaves gives the review back once", async (t) => {
   r.leave();
   await r.advance(500);
   assert.equal(r.helper.released, 1);
+});
+
+// ---------------------------------------------------------------------------
+// An answer is an answer
+// ---------------------------------------------------------------------------
+
+for (const status of [500, 503, 413, 404]) {
+  test("posts answered " + status + " for ten seconds say the work was not stored, never that Lahe is silent", async (t) => {
+    const r = rig(t);
+    await r.start();
+    await r.advance(3000);
+    r.helper.appendStatus = status;
+    r.write("never taken");
+    await r.advance(9500);
+    assert.deepEqual(r.seen, []);
+    await r.advance(1000);
+    assert.deepEqual(r.seen, [NOT_STORED]);
+    await r.advance(60000);
+    assert.deepEqual(r.seen, [NOT_STORED]);
+    assert.equal(r.sync.status().queued, 1);
+  });
+}
+
+test("polls answered with an error status say nothing", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.pollStatus = 500;
+  await r.advance(60000);
+  assert.deepEqual(r.seen, []);
+  assert.equal(r.sync.status().status, overlay.STATUS.STORED);
+});
+
+test("a helper that stops after refusing a post is called silent only after ten silent seconds", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.appendStatus = 500;
+  r.write("never taken");
+  await r.advance(15000);
+  r.helper.mode = "down";
+  await r.advance(5000);
+  assert.deepEqual(r.seen, [NOT_STORED]);
+  await r.advance(20000);
+  assert.deepEqual(r.seen, [NOT_STORED, DOWN]);
+});
+
+test("a retired review says so at once, keeps the words, and posts no more", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.appendStatus = 410;
+  r.helper.appendCode = RETIRED;
+  r.write("too late");
+  await r.advance(500);
+  assert.deepEqual(r.seen, [RETIRED]);
+  const posts = r.helper.asked["/events"];
+  r.write("later still");
+  await r.advance(120000);
+  assert.equal(r.helper.asked["/events"], posts);
+  assert.deepEqual(r.chips(), [RETIRED], "answered polls and claims do not clear it");
+  assert.equal(r.sync.status().queued, 2);
+  assert.equal(r.sync.status().status, overlay.STATUS.KEPT_LOCALLY);
+});
+
+test("a 410 that is not the server's word on this review is an error like any other", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.pollStatus = 410;
+  await r.advance(5000);
+  r.helper.appendStatus = 410;
+  r.write("taken later");
+  await r.advance(3000);
+  assert.deepEqual(r.seen, [], "nobody said that the review was retired");
+  r.helper.pollStatus = 200;
+  r.helper.appendStatus = 200;
+  await r.advance(30000);
+  assert.equal(r.sync.status().queued, 0, "the words were posted");
+});
+
+test("a post whose answer names none of its events was not stored, and is tried again with a pause", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.blank = true;
+  r.write("never named");
+  const before = r.helper.asked["/events"] || 0;
+  await r.advance(12000);
+  assert.ok(r.helper.asked["/events"] - before < 20, "posts in 12 seconds: " + (r.helper.asked["/events"] - before));
+  assert.deepEqual(r.seen, [NOT_STORED]);
+  assert.equal(r.sync.status().status, overlay.STATUS.KEPT_LOCALLY);
+  r.helper.blank = false;
+  await r.advance(60000);
+  assert.deepEqual(r.chips(), []);
+  assert.equal(r.sync.status().queued, 0);
+});
+
+test("a policy that only reports is not a block", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(1500);
+  r.doc.fire("securitypolicyviolation", { effectiveDirective: "connect-src", blockedURI: HELPER, disposition: "report" });
+  r.write("still sent");
+  await r.advance(3000);
+  assert.deepEqual(r.seen, []);
+  assert.deepEqual(r.helper.stored, ["still sent"]);
+});
+
+test("a helper that needs 31 seconds for every answer is heard in the end", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.delayMs = 31000;
+  r.write("slow but stored");
+  await r.advance(130000);
+  assert.equal(r.sync.status().queued, 0);
+  assert.ok(r.helper.asked["/events"] <= 3, "asked " + r.helper.asked["/events"]);
+});
+
+test("a beat still answers in the shape its callers read", async (t) => {
+  const r = rig(t);
+  await r.start();
+  let held = null;
+  r.sync.heartbeat().then((answer) => {
+    held = answer;
+  });
+  await r.advance(200);
+  assert.equal(held.granted, true);
+  assert.equal(held.refused, false);
+  assert.equal(held.body.session_secret, "s");
+  r.helper.mode = "down";
+  let missed = null;
+  r.sync.heartbeat().then((answer) => {
+    missed = answer;
+  });
+  await r.advance(200);
+  assert.deepEqual([missed.granted, missed.refused], [false, false]);
 });
