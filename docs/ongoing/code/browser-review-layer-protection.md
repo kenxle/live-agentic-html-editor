@@ -17,7 +17,7 @@ The veto covers any element that contains the block. Morphing a frame above it d
 
 A whole block is never written to. The caret in use is right and the copy is out of date: `selectionchange` arrives as a task, a page change as a microtask, so a change in between once put the caret back where it had been, and a typed sentence went in at the front of the paragraph.
 
-What the page tried to say is kept before it is written over. Otherwise an agent that rewrote this very block is swallowed: the page holds the reviewer's words, the record holds the same, and nothing says the source moved. A block the page built new is not a change to this block; it is the server's own version.
+What the page tried to say is kept before it is written over. Otherwise an agent that rewrote this very block is swallowed: the page holds the reviewer's words, the record holds the same, and nothing says the source moved. A block that is whole and only lost its caret is put back too, and nothing is kept: the page said nothing new. A block the page built new is not a change to this block; it is the server's own version.
 
 Protection does not know replay. It tells whoever listens that an edit was released, and throws if nobody does, because the commit pass is what puts the words into the page for good. The old path `src/layer/protect.js` loads replay for that reason, so a unit test that loads only the editor still has a listener. The hand-over waits until no write is open; a pass asked for during a write is refused.
 
@@ -35,7 +35,7 @@ If the edit is off the page and cannot be found, its copy is kept and each page 
 
 A rebuild makes a new element, so a block is remembered by an attribute the page's own markup carries, and the caret by a number of characters. A name Lahe had to make itself does not come back with a rebuild; then the editor's own `refind` looks for the block by its words. A value with a quote in it is passed over, because escaping it in a selector differs between browsers.
 
-A caret that sits in an element and not in its text counts as the end of the text. That is how it has always been; it matters only for a caret set by a script.
+A caret may sit in an element and not in its text, beside a `br` or a bold word. It counts the text before it.
 
 ### `block-snapshot.ts`, `run-snapshot.ts`
 

@@ -79,9 +79,17 @@ function metaFileOf(dir: string, id: string): string | null {
   }
 }
 
-function parsedFile(file: string): unknown {
+function textOf(file: string): string | null {
   try {
-    return JSON.parse(fs.readFileSync(file, "utf8"));
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
   } catch {
     return null;
   }
@@ -119,9 +127,10 @@ function createWorld(dir: string, serving: boolean): ReviewFiles {
     const stat = file === null ? null : statOrNull(file);
     const key = stat === null ? null : String(stat.mtimeMs) + ":" + String(stat.size) + ":" + String(stat.ino);
     if (before !== undefined && before.key === key && key !== null) return;
-    const meta = file === null || stat === null ? null : parseMeta(id, parsedFile(file));
+    const text = file === null || stat === null ? null : textOf(file);
+    const meta = text === null ? null : parseMeta(id, parsed(text));
     if (meta !== null || (before !== undefined && before.meta !== null)) out = null;
-    held.set(id, { key, meta });
+    held.set(id, { key: text === null ? null : key, meta });
   }
 
   function list(): string[] {
