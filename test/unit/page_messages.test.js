@@ -236,7 +236,7 @@ function rig(t, options) {
       }
     },
     /** The computer sleeps: the clock jumps, and every timer due meanwhile fires late, at once. */
-    async sleep(ms) {
+    async clockJumps(ms) {
       t.mock.timers.tick(ms);
       await drain();
     },
@@ -986,11 +986,11 @@ test("a computer that slept says nothing when Lahe is there, with a request open
   const r = rig(t);
   await r.start();
   await r.advance(3000);
-  await r.sleep(3600000);
+  await r.clockJumps(3600000);
   await r.advance(20000);
   r.helper.delayMs = 3000;
   await r.advance(1500);
-  await r.sleep(3600000);
+  await r.clockJumps(3600000);
   await r.advance(40000);
   assert.deepEqual(r.seen, []);
   assert.equal(r.sync.status().status, overlay.STATUS.STORED);
