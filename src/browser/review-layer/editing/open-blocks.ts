@@ -81,9 +81,9 @@ export function createOpenBlocks(options: {
 
   const unitAt = (from: Node | null): Element | null => {
     const block = blockAt(from);
-    if (!block || unitsOf(block)[0] === block) return block;
+    if (!isList(block)) return block;
     for (let node = from; node && node !== block; node = node.parentNode) if (node.parentNode === block && isItem(node)) return node;
-    return null;
+    return unitsOf(block)[0] === block ? block : null;
   };
 
   const touchAll = (): void => {

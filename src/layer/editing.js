@@ -76,44 +76,15 @@
 // forty revisions and makes every agent reply stale on arrival.
 //
 // ---------------------------------------------------------------------------
-// The formatting mechanism decision (kept from the file this reworks)
+// ---------------------------------------------------------------------------
+// Where the rules live
 // ---------------------------------------------------------------------------
 //
-// DECIDED: document.execCommand, with normalization on capture.
-//
-//  - execCommand is deprecated and still implemented in every target engine,
-//    and it handles the selection cases that are the actual work: a selection
-//    that starts inside a <strong> and ends outside it, a partial selection
-//    across an inline boundary. Manual range surgery is a week of edge cases,
-//    and the ones it gets wrong are silent.
-//  - Its known defect is dirty markup: <b> where you wanted <strong>, nested
-//    spans, inline styles. cleanMarkup already normalizes every one of those,
-//    because it has to normalize the page author's markup anyway.
-//  - The one setting that matters: document.execCommand("styleWithCSS", false,
-//    false) once per document, so tags are emitted rather than style
-//    attributes. R35 forbids the tool writing a style attribute onto a reviewed
-//    element, and styleWithCSS true would do exactly that on every bold.
-//
-// AMENDED 2026-08-23, and the amendment is the same one Enter got. The layer
-// now says WHICH WAY the button is going before the engine touches anything
-// (gestures.formatIntentFor), and writes the reset itself. styleWithCSS off is
-// not enough on its own: it decides how bold is APPLIED, and there is no tag
-// for the other direction, so taking bold off words a page stylesheet made bold
-// got a style attribute out of all three engines anyway. The record could keep
-// none of it and the change was thrown away in silence (Ken, 2026-08-23). What
-// the engine is still trusted with is the tag surgery it was chosen for; what
-// it no longer decides is what the gesture meant. See FORMAT_SHAPE.
-//
-// What changed from the file this reworks: its Chromium-only reasoning (the
-// tool ships on three engines now) and its entry gesture. Click-to-edit is
-// dead. It fought the page for every click, which is the inversion this design
-// exists to remove.
-//
-// Composition events are deferred to composition end, so a post during IME
-// composition cannot ship half-composed text as the reviewer's exact wording.
-// IME itself is a MANUAL CHECK on the acceptance walk (4A): composition is not
-// reliably drivable from Playwright, and a test that drove it would be
-// asserting the harness rather than the browser.
+// What each key means, the edit's own undo, and every write to an open block
+// are in src/browser/review-layer/editing/ (key-rules.ts, step-history.ts,
+// block-writes.ts, block-types.ts, format-words.ts), and the why is in
+// docs/ongoing/code/browser-review-layer-editing.md. This file listens, asks
+// them, and draws.
 //
 // Dual-environment module. See docs/CONTRACTS.md, "How a shared module loads".
 (function (root, factory) {
@@ -164,7 +135,15 @@
         require("../browser/review-layer/editing/draft-clock.ts"),
         require("../browser/review-layer/editing/edit-origin.ts"),
         require("../browser/review-layer/editing/record-finder.ts"),
-        require("../browser/review-layer/editing/take-back.ts")
+        require("../browser/review-layer/editing/take-back.ts"),
+        require("../browser/review-layer/editing/key-rules.ts"),
+        require("../browser/review-layer/editing/step-history.ts"),
+        require("../browser/review-layer/editing/open-blocks.ts"),
+        require("../browser/review-layer/editing/edit-caret.ts"),
+        require("../browser/review-layer/editing/block-reading.ts"),
+        require("../browser/review-layer/editing/block-writes.ts"),
+        require("../browser/review-layer/editing/block-types.ts"),
+        require("../browser/review-layer/editing/format-words.ts")
       ),
       function () {
         return require("./replay.js");
@@ -188,38 +167,10 @@
 ) {
   "use strict";
 
-  var FORMATTING_MECHANISM = "execCommand";
-
   var FRAME_CLASS = "lahe-edit-frame";
   var BAR_CLASS = "lahe-edit-bar";
   // The registry group, from the one place both this file and inject.js read it.
   var LISTENER_GROUP = listeners.GROUP.EDITING;
-
-  // The commands R24 allows for v1, closed to bold and italic (the
-  // architecture's list). An enum rather than a pass-through string, so a
-  // builder cannot reach a command this tool never decided to support.
-  var COMMANDS = {
-    bold: "bold",
-    italic: "italic"
-  };
-
-  // Run once per document, before any formatting command.
-  var BOOT_COMMANDS = [
-    { command: "styleWithCSS", value: false, why: "emit tags, never style attributes. R35" },
-    { command: "defaultParagraphSeparator", value: "p", why: "Enter makes a paragraph, not a div" }
-  ];
-
-  // Set on the block in edit state. The platform must not be able to rewrite a
-  // word and have it recorded as the reviewer's intent (D4).
-  var EDITABLE_ATTRS = {
-    contenteditable: "true",
-    spellcheck: "false",
-    autocorrect: "off",
-    autocapitalize: "off",
-    // Honored by Chromium on contenteditable, and it removes the third-party
-    // format bar that would otherwise appear over the reviewed page.
-    "data-gramm": "false"
-  };
 
   // Ken's copy, one spelling, used on the frame.
   var LABEL_EDITING = "Editing";
@@ -250,20 +201,6 @@
   };
   // How many of the anchor's words the screen reader line quotes.
   var FIRST_WORDS = 6;
-  // Session undo steps kept, changed blocks only.
-  var SESSION_HISTORY_MAX = 100;
-  // The pause that ends a typing burst, which is one undo step.
-  var TYPING_BURST_IDLE_MS = 1000;
-  // And a cap on what the session history holds, in characters of block
-  // markup. Steps share every block they did not change (stateNow), so this
-  // is a guard for a pathological session, not the everyday limit.
-  var SESSION_HISTORY_MAX_CHARS = 4000000;
-
-  // Counters the draft-cost script and the specs read. blocksCaptured counts
-  // run blocks rebuilt through cleanBlock, so a spec can prove a keystroke
-  // rebuilds only the caret's block.
-  var counters = { blocksCaptured: 0, refused: 0 };
-
   // The frame's look. Quiet on purpose: the reviewer is reading their own
   // sentence, not the tool. One accent, the rail's, used for the outline and
   // the bar; a wash light enough to leave the page's own text the loudest thing
@@ -385,117 +322,6 @@
   ].join("\n");
 
   // ---------------------------------------------------------------------------
-  // The break the reviewer typed
-  // ---------------------------------------------------------------------------
-  //
-  // gestures.breakIntentFor says WHICH break Enter meant. This says what that
-  // break is spelled as in the block, and it is the whole reason the three
-  // engines now record the same thing: the layer cancels the engine's own
-  // insertion and writes this shape instead.
-  //
-  // The vocabulary is the normalizer's, not a new one (D9's one normalizer):
-  //
-  //   paragraph  a real block boundary, so blockTextFromNode reads a blank
-  //              line off the STRUCTURE rather than off a newline count. <p>
-  //              because BOOT_COMMANDS already decided that Enter makes a
-  //              paragraph and not a div.
-  //   line       a <br>, which is the one tag the normalizer reads as a single
-  //              newline.
-  //
-  // Both shapes were measured byte-for-byte identical in Chromium, Firefox and
-  // WebKit on 2026-08-23, typed into and left alone, which is what the engines
-  // themselves are not.
-  var BREAK_SHAPE = {};
-  BREAK_SHAPE[gestures.BREAK.PARAGRAPH] = { tag: "p", text: normalize.PARAGRAPH_BREAK };
-  BREAK_SHAPE[gestures.BREAK.LINE] = { tag: "br", text: normalize.LINE_BREAK };
-
-  /**
-   * The markup shape one break writes, or null when the intent is not a break.
-   *
-   * @param {string} intent a gestures.BREAK value
-   * @returns {({tag: string, text: string}|null)}
-   */
-  function breakShapeFor(intent) {
-    return Object.prototype.hasOwnProperty.call(BREAK_SHAPE, intent) ? BREAK_SHAPE[intent] : null;
-  }
-
-  // ---------------------------------------------------------------------------
-  // The formatting the reviewer asked for
-  // ---------------------------------------------------------------------------
-  //
-  // gestures.formatIntentFor says WHICH WAY the B or I button is going. This
-  // says what that is spelled as, and it is the same move the break shapes
-  // above make: the vocabulary is the normalizer's, so the record reads back
-  // through the one comparison that decides whether anything changed.
-  //
-  //   apply   <strong> or <em>, which is what execCommand emits anyway once
-  //           styleWithCSS is off, so the engine still does the hard part
-  //           (splitting a selection that starts inside a tag and ends outside)
-  //   remove  <not-bold> or <not-italic> when the words would still look bold
-  //           or italic after the tags come off, because the page's own
-  //           stylesheet says so. HTML has no tag for that and every engine
-  //           reaches for a style attribute, which is the one thing R35 forbids
-  //           the tool putting on a reviewed element. The reset tags are the
-  //           normalizer's answer; see the mint note in normalize.js.
-  //
-  // A removal that has a tag to take off needs no marker at all: taking the
-  // <strong> away IS the change, and the structural comparison sees it.
-  var FORMAT_SHAPE = { bold: {}, italic: {} };
-  FORMAT_SHAPE.bold[gestures.FORMAT.APPLY] = "strong";
-  FORMAT_SHAPE.bold[gestures.FORMAT.REMOVE] = normalize.RESET_TAGS.bold;
-  FORMAT_SHAPE.italic[gestures.FORMAT.APPLY] = "em";
-  FORMAT_SHAPE.italic[gestures.FORMAT.REMOVE] = normalize.RESET_TAGS.italic;
-
-  /**
-   * The tag one formatting gesture writes, or null when the pair is not one
-   * this tool has.
-   *
-   * @param {string} command one of COMMANDS
-   * @param {string} intent a gestures.FORMAT value
-   * @returns {(string|null)}
-   */
-  function formatShapeFor(command, intent) {
-    var shape = Object.prototype.hasOwnProperty.call(FORMAT_SHAPE, command) ? FORMAT_SHAPE[command] : null;
-    if (!shape) return null;
-    return Object.prototype.hasOwnProperty.call(shape, intent) ? shape[intent] : null;
-  }
-
-  // ---------------------------------------------------------------------------
-  // Capture
-  // ---------------------------------------------------------------------------
-
-  /**
-   * A region's text and markup, as a record carries them.
-   *
-   * The text is the block's own words, exactly as it READS: the breaks the
-   * reviewer typed are in it, and the whitespace the source happens to carry
-   * because someone wrapped a line is not. Nothing else about the wording is
-   * touched. R3's named failure is helpfulness that changes a reviewer's words,
-   * and neither half of this does that.
-   *
-   * textContent is deliberately NOT the text here, and this is the bug Ken
-   * reported on 2026-08-20. Press Enter in the middle of a paragraph and Chrome
-   * writes "Hello<p>&nbsp;world.</p>" into the block. textContent reads that as
-   * "Hello world.", character for character what the block said before, so the
-   * commit compares equal to its own before, the edit is dropped as a no-op,
-   * and the break the reviewer is looking at is gone at the next rebuild.
-   * normalize.blockText reads the break off the markup instead, so the record
-   * says "Hello\n\nworld." and the agent can see there are two paragraphs.
-   *
-   * The markup goes through cleanMarkup, which is the one direction that is
-   * required rather than forbidden: it is what stops anything the library added
-   * from reaching a record (R23, R33).
-   *
-   * @param {Element} regionEl
-   * @returns {{text: (string|null), html: (string|null)}}
-   */
-  function capture(regionEl) {
-    if (!regionEl) return { text: null, html: null };
-    if (typeof regionEl.innerHTML === "string") return editRules.versionOfMarkup(regionEl.innerHTML);
-    return { text: typeof regionEl.textContent === "string" ? normalize.blockTextFromNode(regionEl) : null, html: null };
-  }
-
-  // ---------------------------------------------------------------------------
   // The surface
   // ---------------------------------------------------------------------------
 
@@ -524,7 +350,7 @@
     // of it: a second Cmd-Shift-E commits the first.
     var session = null;
     var listenerHandles = [];
-    var booted = false;
+    var commandsReady = false;
     var frameNode = null;
     var barNode = null;
     var frameRaf = null;
@@ -589,12 +415,6 @@
     //   block  the anchor, or one run element (p, h2, h3, h4, ul, ol)
     //   unit   one line the caret can be on: a block, or one li of a list block
 
-    var LIST_TAGS = { ul: 1, ol: 1 };
-    var TYPE_LABELS = {};
-    gestures.BLOCK_TYPES.forEach(function (t) {
-      TYPE_LABELS[t.tag] = t.label;
-    });
-
     function tagOf(el) {
       return el && typeof el.tagName === "string" ? el.tagName.toLowerCase() : "";
     }
@@ -603,358 +423,71 @@
       return !!session && session.mode === MODE.RUN;
     }
 
-    // The anchor, unless it is a container (main or body on an empty page),
-    // then every run block, in document order.
+    // The block the edit was opened on: the anchor, or the single block.
+    function openBlock() {
+      return session.blocks.anchor();
+    }
+
+    // Every block of the open edit, in document order.
     function sessionBlocks() {
-      if (!isRun()) return session ? [session.block] : [];
-      var out = session.container ? [] : [session.anchor];
-      session.run.forEach(function (r) {
-        out.push(r.el);
-      });
-      return out;
-    }
-
-    function unitsOf(block) {
-      if (LIST_TAGS[tagOf(block)]) {
-        var items = [];
-        for (var c = block.firstElementChild; c; c = c.nextElementSibling) if (tagOf(c) === "li") items.push(c);
-        return items.length ? items : [block];
-      }
-      return [block];
-    }
-
-    function sessionUnits() {
-      var out = [];
-      sessionBlocks().forEach(function (b) {
-        out.push.apply(out, unitsOf(b));
-      });
-      return out;
-    }
-
-    function contains(el, node) {
-      return !!el && !!node && (el === node || (typeof el.contains === "function" && el.contains(node)));
+      return session ? session.blocks.all() : [];
     }
 
     function inSession(node) {
-      if (!session || !node) return false;
-      var list = sessionBlocks();
-      for (var i = 0; i < list.length; i += 1) if (contains(list[i], node)) return true;
-      return false;
+      return !!session && !!node && session.blocks.blockAt(node) !== null;
     }
 
-    function blockOf(node) {
-      var list = sessionBlocks();
-      for (var i = 0; i < list.length; i += 1) if (contains(list[i], node)) return list[i];
-      return null;
-    }
-
-    function unitOf(node) {
-      var units = sessionUnits();
-      for (var i = 0; i < units.length; i += 1) if (contains(units[i], node)) return units[i];
-      return null;
-    }
-
-    // What Delete item takes when the caret is at `node`: the nearest list item
-    // around it, when its list holds another item. A lone nested item takes its
-    // nested list with it. Null when the caret is not in a bullet, or that bullet
-    // is the only one in a session block (then the whole block goes).
-    function deletableItemAt(node) {
-      if (!session || !node) return null;
-      var blocks = sessionBlocks();
-      var el = node.nodeType === 1 ? node : node.parentNode;
-      while (el && tagOf(el) !== "li") {
-        if (blocks.indexOf(el) !== -1) return null;
-        el = el.parentNode;
-      }
-      if (!el || !inSession(el)) return null;
-      var list = el.parentNode;
-      if (!list || !LIST_TAGS[tagOf(list)]) return null;
-      if (unitsOf(list).length > 1) return el;
-      if (blocks.indexOf(list) === -1 && tagOf(list.parentNode) === "li") return list;
-      return null;
-    }
-
-    function runEntryOf(el) {
-      for (var i = 0; i < session.run.length; i += 1) if (session.run[i].el === el) return session.run[i];
-      return null;
-    }
-
-    // ---- which words moved (flow walk: the from_anchor bug) ---------------------
-    //
-    // A block split off the anchor with Enter holds the page's own words, which
-    // the agent must not add again. But the reviewer can then type into that
-    // tail, or press Enter inside it again, and before this fix every block of
-    // that lineage kept from_anchor: a literal agent dropped the reviewer's own
-    // sentence. So a lineage entry remembers `moved`, the page's words it
-    // carried at the split, and the record's rules decide from the words
-    // (moved-words.ts, run-fields.ts).
-    //
-    // The whole tail as new is right for a literal agent: anchor_after_html
-    // already leaves the moved words out of the anchor, so adding the tail as
-    // one new block puts every word back exactly once, and the page keeps the
-    // one paragraph the reviewer wrote (coordinator decision on the split
-    // trade-off; splitting it in two made two paragraphs after the rebuild).
-
-    // What a split tail carries, decided at the split.
-    function markSplit(block, tail) {
-      var entry = runEntryOf(tail);
-      if (!entry) return;
-      if (block === session.anchor) {
-        entry.moved = editRules.movedOffAnchor(session.before.text, tail.textContent);
-        return;
-      }
-      var parent = runEntryOf(block);
-      var halves = editRules.movedOnSplit(parent ? parent.moved : null, block.textContent, tail.textContent);
-      if (parent) parent.moved = halves.head;
-      entry.moved = halves.tail;
+    // A single block is one unit, whatever is in it.
+    function unitAt(node) {
+      return isRun() ? session.blocks.unitAt(node) : session.blocks.blockAt(node);
     }
 
     function liveRange() {
-      if (!win || typeof win.getSelection !== "function") return null;
-      var sel = win.getSelection();
-      if (!sel || sel.rangeCount === 0) return null;
-      return sel.getRangeAt(0);
+      return win ? editRules.liveRange(win) : null;
     }
 
-    function setCaret(node, offset) {
-      if (!win || !doc) return null;
-      var r = doc.createRange();
-      r.setStart(node, offset);
-      r.collapse(true);
-      var sel = win.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(r);
-      return r;
-    }
-
-    function textNodes(el) {
-      var out = [];
-      if (!el) return out;
-      var walker = doc.createTreeWalker(el, 4, null);
-      for (var n = walker.nextNode(); n; n = walker.nextNode()) out.push(n);
-      return out;
-    }
-
-    // A caret as {block index, unit index, character offset}: the measurement
-    // that survives any node the layer rebuilds.
-    function caretSpot(node, offset) {
-      var unit = unitOf(node);
-      if (!unit) return null;
-      var units = sessionUnits();
-      var r = doc.createRange();
-      r.selectNodeContents(unit);
-      try {
-        r.setEnd(node, offset);
-      } catch (err) {
-        return { unit: units.indexOf(unit), offset: 0 };
-      }
-      return { unit: units.indexOf(unit), offset: r.toString().length };
-    }
-
-    function saveCaret() {
+    // Where the caret is, or was before the bar took the focus.
+    function caretUnit() {
       var range = liveRange();
-      if (!range) return null;
-      var start = caretSpot(range.startContainer, range.startOffset);
-      var end = caretSpot(range.endContainer, range.endOffset);
-      return start ? { start: start, end: end || start } : null;
+      var unit = range ? unitAt(range.startContainer) : null;
+      if (unit) return unit;
+      return session.caretUnit && session.caretUnit.isConnected ? session.caretUnit : null;
     }
 
-    function pointAt(spot) {
-      var units = sessionUnits();
-      var unit = units[Math.max(0, Math.min(units.length - 1, spot.unit))];
-      if (!unit) return null;
-      var nodes = textNodes(unit);
-      var left = spot.offset;
-      for (var i = 0; i < nodes.length; i += 1) {
-        var len = nodes[i].nodeValue.length;
-        if (left <= len) return { node: nodes[i], offset: left };
-        left -= len;
-      }
-      if (nodes.length) return { node: nodes[nodes.length - 1], offset: nodes[nodes.length - 1].nodeValue.length };
-      return { node: unit, offset: 0 };
+    function noteCaretUnit() {
+      var range = liveRange();
+      var unit = range ? unitAt(range.startContainer) : null;
+      if (unit) session.caretUnit = unit;
     }
 
-    function restoreCaret(saved) {
-      if (!saved || !win) return false;
-      var a = pointAt(saved.start);
-      var b = pointAt(saved.end);
-      if (!a) return false;
-      var r = doc.createRange();
-      r.setStart(a.node, a.offset);
-      if (b) {
-        try {
-          r.setEnd(b.node, b.offset);
-        } catch (err) {
-          r.collapse(true);
-        }
-      }
-      var sel = win.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(r);
-      return true;
+    // The blocks the browser itself changed: the ones the selection touches, or
+    // all of them when it does not say.
+    function touchSelected() {
+      var range = liveRange();
+      var first = range && unitAt(range.startContainer);
+      var last = range && unitAt(range.endContainer);
+      if (!first || !last) return session.blocks.touchAll();
+      session.blocks.touch(first);
+      session.blocks.touch(last);
+      if (first !== last) session.blocks.unitsBetween(first, last).forEach(session.blocks.touch);
     }
 
-    // An element with nothing in it is not a line the caret can be on, so
-    // every empty block or item gets the placeholder break the engines use.
-    // It normalizes away.
-    function ensureLine(el) {
-      if (!hasAnyContent(el)) el.appendChild(doc.createElement("br"));
-      return el;
-    }
-
-    function isEmptyUnit(el) {
-      return String(el.textContent || "").replace(/[\s ​]/g, "") === "";
-    }
-
-    // Is there any word after (or before) the caret inside this unit?
-    function atUnitEnd(range, unit) {
-      var r = doc.createRange();
-      r.setStart(range.endContainer, range.endOffset);
-      r.setEnd(unit, unit.childNodes.length);
-      return r.toString() === "";
-    }
-
-    function atUnitStart(range, unit) {
-      var r = doc.createRange();
-      r.setStart(unit, 0);
-      r.setEnd(range.startContainer, range.startOffset);
-      return r.toString() === "";
-    }
-
-    // Where a new run block after `block` goes. After the anchor it is the one
-    // insert-point rule (blocks.insertPointAfter climbs out of a sheet-head);
-    // after a run block it is right after that block.
-    function insertAfterBlock(block, el, moved) {
-      var point;
-      var index;
-      if (block === session.anchor) {
-        point = session.container ? blocks.startPointIn(session.anchor) : blocks.insertPointAfter(session.anchor);
-        index = 0;
-      } else {
-        point = { parent: block.parentNode, before: block.nextSibling };
-        var entry = runEntryOf(block);
-        index = session.run.indexOf(entry) + 1;
-      }
-      point.parent.insertBefore(el, point.before);
-      session.run.splice(index, 0, { el: el, moved: moved || null, stored: null, dirty: true });
-      return el;
-    }
-
-    function removeRunBlock(el) {
-      var entry = runEntryOf(el);
-      if (entry) session.run.splice(session.run.indexOf(entry), 1);
-      if (el.parentNode) el.parentNode.removeChild(el);
-    }
-
-    function markAllDirty() {
-      session.run.forEach(function (r) {
-        r.dirty = true;
-      });
-      session.anchorDirty = true;
-    }
-
-    function markDirtyAt(node) {
-      var block = blockOf(node);
-      if (!block) return;
-      if (block === session.anchor) session.anchorDirty = true;
-      var entry = runEntryOf(block);
-      if (entry) entry.dirty = true;
-    }
-
-    // One structural change: written inside a write epoch, then everything that
-    // reads the blocks catches up at once (protection, the record, the frame).
-    function structural(label, fn) {
-      var result = epoch.write("editing.run:" + label, fn);
-      afterStructural();
-      return result;
-    }
-
-    function afterStructural() {
-      markAllDirty();
-      if (protect && typeof protect.snapshot === "function") protect.snapshot();
-      // A block change is written at once.
-      if (session && isRun()) captureRunTyping({ now: true });
-      else captureTyping();
+    // After a write of ours: protection, the record and the bar catch up. A
+    // cancelled event sends no input event, so nothing else would tell them.
+    function afterWrite() {
+      showProtection();
+      captureTyping({ now: true });
       refreshBar();
     }
 
-    // ---- capture ------------------------------------------------------------
-
-    function escapeText(text) {
-      return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    }
-
-
-    // The markup a run block's words carry, spelled only with what cleanBlock
-    // keeps: text, strong, em, br and the reset tags, and li in a list. Any
-    // other element (a link in a split tail) gives up its tag and keeps its
-    // words. cleanBlock then has the last word.
-    function inlineMarkup(node) {
-      var out = "";
-      for (var child = node.firstChild; child; child = child.nextSibling) {
-        if (child.nodeType === 3 || child.nodeType === 4) {
-          out += escapeText(child.nodeValue);
-          continue;
-        }
-        if (child.nodeType !== 1 || markers.isInsideOverlay(child)) continue;
-        var tag = tagOf(child);
-        var inline = normalize.inlineTagFor(tag);
-        if (tag === "br") out += "<br>";
-        else if (tag === "li") out += "<li>" + inlineMarkup(child) + "</li>";
-        else if (inline) out += "<" + inline + ">" + inlineMarkup(child) + "</" + inline + ">";
-        else if (tag !== "script" && tag !== "style" && tag !== "template") out += inlineMarkup(child);
-      }
-      return out;
-    }
-
-    // The words of a block, with a line for each block or break inside it.
-    function wordsIn(node) {
-      var out = "";
-      for (var child = node.firstChild; child; child = child.nextSibling) {
-        if (child.nodeType === 3 || child.nodeType === 4) {
-          out += child.nodeValue.replace(/\s+/g, " ");
-          continue;
-        }
-        if (child.nodeType !== 1 || markers.isInsideOverlay(child)) continue;
-        var tag = tagOf(child);
-        if (tag === "br") out += "\n";
-        else if (tag === "script" || tag === "style" || tag === "template") continue;
-        else out += normalize.isBlockTag(tag) ? "\n" + wordsIn(child) + "\n" : wordsIn(child);
-      }
-      return out;
-    }
-
-    function anchorVersion() {
-      if (session.container) return { text: "", html: "" };
-      if (session.anchorDirty || !session.anchorNow) {
-        session.anchorNow = capture(session.anchor);
-        session.anchorDirty = false;
-      }
-      return session.anchorNow;
-    }
-
-    // The sitting as the record's rules take it. Reading rebuilds only the
-    // blocks marked dirty: on a keystroke that is the caret's block, and only a
-    // structural change marks them all.
-    function readSitting() {
-      if (!isRun()) {
-        return { anchor: capture(session.block), anchorTagAfter: null, blocks: [], placement: record.PLACEMENT.AFTER_ANCHOR };
-      }
-      session.run.forEach(function (r) {
-        if (!r.dirty) return;
-        r.stored = editRules.storedBlock({ tag: tagOf(r.el), markup: inlineMarkup(r.el), words: wordsIn(r.el), moved: r.moved });
-        r.dirty = false;
-        counters.blocksCaptured += 1;
+    // Protection reads the blocks that changed since it last looked, and no other.
+    function showProtection() {
+      var changed = session.unprotected;
+      session.blocks.touched().forEach(changed.add, changed);
+      session.unprotected = new Set();
+      protect.snapshotAfterTyping(session.host.element, function () {
+        return changed;
       });
-      var tag = tagOf(session.anchor);
-      return {
-        anchor: anchorVersion(),
-        anchorTagAfter: !session.container && tag !== session.anchorTag ? tag : null,
-        blocks: session.run.flatMap(function (r) {
-          return r.stored ? [r.stored] : [];
-        }),
-        placement: session.placement
-      };
     }
 
     // ---- the ceiling ---------------------------------------------------------
@@ -963,18 +496,20 @@
     // measures it.
     function measureCommitted() {
       var item = session.record.item();
-      var committed = editRules.committedEdit(item, readSitting(), "run", editRules.wasCommitted(item));
+      var committed = editRules.committedEdit(item, session.reader.read(), "run", editRules.wasCommitted(item));
       return record.recordBytes(committed || item);
     }
 
-    function noteSize(sitting) {
-      session.bytes = record.blocksBytes(sitting.blocks);
-      session.size.note({ blocks: sitting.blocks.length, bytes: session.bytes });
+    function noteSize() {
+      session.blocks.touched().forEach(session.unprotected.add, session.unprotected);
+      var size = session.reader.size();
+      if (isRun()) session.size.note(size);
+      return size;
     }
 
     // Would this much more (blocks, bytes) take the run over a ceiling?
     function overCeiling(moreBlocks, moreBytes) {
-      return !session.size.allows({ blocks: moreBlocks, bytes: moreBytes });
+      return isRun() && !session.size.allows({ blocks: moreBlocks, bytes: moreBytes });
     }
 
     function refuseAtCeiling() {
@@ -983,9 +518,7 @@
     }
 
     function utf8Length(text) {
-      var s = String(text || "");
-      if (typeof TextEncoder === "function") return new TextEncoder().encode(s).length;
-      return s.length;
+      return new TextEncoder().encode(text).length;
     }
 
     // ---- the live region -----------------------------------------------------
@@ -1018,25 +551,52 @@
 
     // ---- opening --------------------------------------------------------------
 
-    /**
-     * The block a gesture on `el` anchors a sitting on: the whole list for a
-     * list item, otherwise the block itself.
-     */
-    function anchorBlockFor(el) {
-      var node = el;
-      while (node && node.nodeType === 1) {
-        if (LIST_TAGS[tagOf(node)]) return node;
-        if (tagOf(node) === "li") {
-          node = node.parentElement;
-          continue;
-        }
-        break;
-      }
-      return el;
-    }
-
     function isContainerTag(el) {
       return blocks.isContainerAnchor(el);
+    }
+
+    /**
+     * What both kinds of session hold. `run` is false for a single block.
+     */
+    function startSession(item, options) {
+      var open = editRules.createOpenBlocks({
+        anchor: options.anchor,
+        placement: options.placement,
+        added: options.added || []
+      });
+      var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
+      var reader = editRules.createSittingReader(open, options.anchorTag);
+      var at = { blocks: open, view: win, anchorBefore: before.text };
+      session = {
+        mode: options.mode,
+        blocks: open,
+        reader: reader,
+        at: at,
+        host: null,
+        itemId: item[record.FIELD.ID],
+        before: before,
+        composing: false,
+        stray: null,
+        // The last key seen while this block was open. An input event carries no
+        // modifier state, and WebKit reports Shift-Enter with the same
+        // inputType as a bare Enter.
+        lastKey: null,
+        caretUnit: null,
+        isFormatting: false,
+        wasNew: options.isNew,
+        unprotected: new Set(),
+        ceilingRefused: false,
+        history: editRules.createStepHistory({
+          clock: draftClock,
+          take: function () {
+            return Object.assign({ caret: editRules.caretIn(open, liveRange()) }, reader.markup());
+          },
+          put: function (step) {
+            editRules.writeStep(at, reader.markup(), step);
+          }
+        })
+      };
+      return reader.read();
     }
 
     /**
@@ -1051,66 +611,47 @@
       var placement = o.placement || (isContainerTag(anchorEl) ? record.PLACEMENT.START_OF_CONTAINER : record.PLACEMENT.AFTER_ANCHOR);
       var container = placement === record.PLACEMENT.START_OF_CONTAINER;
       var saved = liveRange() ? liveRange().cloneRange() : null;
-      bootCommands();
+      prepareCommands();
 
       var item = existing;
       if (!item) {
-        item = editRules.openedEdit(container ? { text: "", html: "" } : capture(anchorEl), originFor(anchorEl));
+        item = editRules.openedEdit(container ? { text: "", html: "" } : editRules.versionOf(anchorEl), originFor(anchorEl));
         records.open(item);
       }
-      var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
 
       var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
       var mintedTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf(anchorEl);
-      var host = blocks.hostFor(anchorEl, placement);
-
-      session = {
+      var opened = startSession(item, {
         mode: MODE.RUN,
-        block: anchorEl,
         anchor: anchorEl,
-        anchorTag: container ? tagOf(anchorEl) : mintedTag,
-        container: container,
         placement: placement,
-        host: host,
-        run: (o.added || []).map(function (block) {
-          return { el: block.element, moved: block.moved, stored: null, dirty: true };
-        }),
-        itemId: item[record.FIELD.ID],
-        before: before,
-        composing: false,
-        lastKey: null,
-        wasNew: !existing,
-        anchorDirty: true,
-        anchorNow: null,
-        bytes: 0,
-        ceilingRefused: false,
-        history: { undo: [], redo: [], burst: null },
-        hostAttrs: {},
-        startedAt: Date.now()
-      };
-      var opened = readSitting();
+        added: o.added,
+        anchorTag: container ? tagOf(anchorEl) : mintedTag,
+        isNew: !existing
+      });
       session.record = editRules.createEditSession({
         item: item,
         isNew: !existing,
         start: {
-          before: before,
-          anchorTag: session.anchorTag,
+          before: session.before,
+          anchorTag: container ? tagOf(anchorEl) : mintedTag,
           isContainer: container,
           hadRunFields: !!existing && record.hasRunFields(existing),
-          hasUnseenRun: !!existing && record.isRunRecord(existing) && !session.run.length
+          hasUnseenRun: !!existing && record.isRunRecord(existing) && !session.blocks.added().length
         },
         opened: opened,
         records: records
       });
       session.openedAnchorHtml = opened.anchor.html;
       session.size = editRules.createSizeLimit(measureCommitted);
-      noteSize(opened);
+      noteSize();
       var owner = session;
       session.draft = editRules.createDraftClock(draftClock, function () {
-        if (session === owner) owner.record.key(readSitting());
+        if (session === owner) owner.record.key(owner.reader.read());
       });
 
-      applyHostAttrs(host);
+      var host = session.blocks.host();
+      session.host = editRules.makeEditable(host, { isRunHost: true });
       protect.mark(anchorEl, {
         reason: "edit",
         item: item[record.FIELD.ID],
@@ -1118,7 +659,7 @@
           return sessionBlocks();
         },
         host: function () {
-          return session ? session.host : null;
+          return session ? session.host.element : null;
         },
         // A repaint that rebuilt the anchor without an attribute protection
         // can find it by: the anchor engine finds it by its words.
@@ -1138,17 +679,15 @@
           host.focus();
         }
       }
-      if (o.caretEl) setCaret(o.caretEl, 0);
+      if (o.caretEl) editRules.caretTo(win, o.caretEl, 0);
       else if (saved && inSession(saved.startContainer)) {
         var sel = win.getSelection();
         sel.removeAllRanges();
         sel.addRange(saved);
       } else if (!container) {
-        var last = textNodes(anchorEl).pop();
-        if (last) setCaret(last, last.nodeValue.length);
-        else setCaret(anchorEl, 0);
+        editRules.caretToEnd(win, anchorEl);
       }
-      if (protect && typeof protect.snapshot === "function") protect.snapshot();
+      protect.snapshot();
       announce(
         container ? ANNOUNCE.START_OF_PAGE : ANNOUNCE.AFTER.replace("{words}", firstWords(anchorEl.textContent))
       );
@@ -1157,624 +696,182 @@
     }
 
     function rememberSession() {
-      if (!session) return;
-      finder.remember(
-        session.itemId,
-        session.block,
-        (session.run || []).map(function (r) {
-          return r.el;
-        })
-      );
+      finder.remember(session.itemId, openBlock(), addedElements());
     }
 
-    function applyHostAttrs(host) {
-      epoch.write("editing.enter", function () {
-        var all = Object.assign({}, EDITABLE_ATTRS);
-        all[markers.EDIT_HOST_ATTR] = "true";
-        Object.keys(all).forEach(function (name) {
-          if (!Object.prototype.hasOwnProperty.call(session.hostAttrs, name)) {
-            session.hostAttrs[name] = host.hasAttribute(name) ? host.getAttribute(name) : null;
-          }
-          host.setAttribute(name, all[name]);
-        });
+    function addedElements() {
+      return session.blocks.added().map(function (block) {
+        return block.element;
       });
     }
 
-    function clearHostAttrs(open) {
-      var host = open.host;
-      if (!host) return;
-      epoch.write("editing.leave", function () {
-        Object.keys(open.hostAttrs).forEach(function (name) {
-          var was = open.hostAttrs[name];
-          if (was === null) host.removeAttribute(name);
-          else host.setAttribute(name, was);
-        });
-      });
-    }
+    // ---- Enter, joins, and plain text ---------------------------------------------
 
-    // ---- Enter -------------------------------------------------------------------
-
-    function newParagraph() {
-      return ensureLine(doc.createElement("p"));
-    }
-
-    // The tag of the second half of a split. A block that cannot be written as
-    // a new block (h1, a quote, pre) is split into itself and a paragraph: a
-    // second one of its kind is refused by the record, and its words were lost.
-    function tailTagFor(unit) {
-      return normalize.isWritableBlockTag(tagOf(unit)) ? tagOf(unit) : "p";
-    }
-
-    function extractTail(range, unit, tag) {
-      var tail = doc.createElement(tag);
-      var rest = doc.createRange();
-      rest.setStart(range.endContainer, range.endOffset);
-      rest.setEnd(unit, unit.childNodes.length);
-      tail.appendChild(rest.extractContents());
-      // The space at a split point goes with the split, as in every editor:
-      // the head does not end in one and the tail does not start with one.
-      trimEdgeSpace(unit, false);
-      trimEdgeSpace(tail, true);
-      ensureLine(tail);
-      ensureLine(unit);
-      return tail;
-    }
-
-    function trimEdgeSpace(el, leading) {
-      var nodes = textNodes(el);
-      if (!nodes.length) return;
-      var n = leading ? nodes[0] : nodes[nodes.length - 1];
-      n.nodeValue = leading ? n.nodeValue.replace(/^[ \u00a0]+/, "") : n.nodeValue.replace(/[ \u00a0]+$/, "");
-    }
-
-    /**
-     * Enter inside a run session, decided by gestures.enterIntentFor.
-     *
-     * @returns {boolean} true when the layer wrote the change
-     */
-    function runEnter(shiftKey) {
+    function pressEnter(isLine) {
       var range = liveRange();
-      if (!range) return false;
-      var unit = unitOf(range.startContainer);
-      if (!unit || unit !== unitOf(range.endContainer)) {
-        if (!deleteSpan()) return false;
+      if (!isRun()) {
+        session.history.change();
+        breakBlock(range, isLine);
+        afterWrite();
+        return;
+      }
+      var spans = unitAt(range.startContainer) !== unitAt(range.endContainer);
+      if (spans) {
+        session.history.change();
+        editRules.deleteSpan(session.at, range);
         range = liveRange();
-        unit = unitOf(range.startContainer);
-        if (!unit) return false;
       }
-      var block = blockOf(unit);
-      var inItem = tagOf(unit) === "li";
-      var intent = gestures.enterIntentFor({
-        shiftKey: shiftKey,
-        atEnd: atUnitEnd(range, unit),
-        inListItem: inItem,
-        itemEmpty: inItem && isEmptyUnit(unit),
-        lastItem: inItem && !unit.nextElementSibling,
-        runAllowed: true
-      });
-      // A new block can only follow the anchor, so a title cannot be pushed down.
-      if (intent === gestures.ENTER.SPLIT && !normalize.isWritableBlockTag(tagOf(unit)) && atUnitStart(range, unit)) return true;
-      var grows = intent === gestures.ENTER.SIBLING || intent === gestures.ENTER.SPLIT || intent === gestures.ENTER.END_LIST;
-      if (grows && overCeiling(1, 0)) {
+      var intent = enterIntent(range, isLine);
+      if (intent && editRules.growsEdit(intent) && overCeiling(1, 0)) {
         refuseAtCeiling();
-        return true;
+        intent = null;
       }
-      pushHistory();
-      if (intent === gestures.ENTER.LINE) {
-        epoch.write("editing.run:line", function () {
-          range.deleteContents();
-          var caret = writeLineBreak(range, unit);
-          win.getSelection().removeAllRanges();
-          win.getSelection().addRange(caret);
-        });
-        markDirtyAt(unit);
-        afterStructural();
-        return true;
+      if (intent) {
+        if (!spans) session.history.change();
+        editRules.writeEnter(session.at, range, intent);
       }
-      structural("enter", function () {
-        range.deleteContents();
-        if (intent === gestures.ENTER.NEW_ITEM) {
-          var li = extractTail(range, unit, "li");
-          unit.parentNode.insertBefore(li, unit.nextSibling);
-          setCaret(li, 0);
-        } else if (intent === gestures.ENTER.END_LIST) {
-          var list = unit.parentNode;
-          list.removeChild(unit);
-          var p = newParagraph();
-          if (!list.firstElementChild && list !== session.anchor) {
-            list.parentNode.replaceChild(p, list);
-            var entry = runEntryOf(list);
-            entry.el = p;
-            entry.moved = null;
-          } else {
-            insertAfterBlock(list, p);
-          }
-          setCaret(p, 0);
-        } else if (intent === gestures.ENTER.SIBLING) {
-          var sib = newParagraph();
-          insertAfterBlock(block, sib);
-          setCaret(sib, 0);
-        } else {
-          var tail = extractTail(range, unit, tailTagFor(unit));
-          insertAfterBlock(block, tail);
-          markSplit(block, tail);
-          setCaret(tail, 0);
-        }
-      });
-      return true;
+      if (intent || spans) afterWrite();
     }
 
-    // ---- deletes across a block edge ----------------------------------------------
-
-    // Merge unit `b` into the end of unit `a`, and remove `b` (and its block,
-    // when that leaves the block with nothing).
-    function mergeUnits(a, b) {
-      var at = textNodes(a).pop();
-      var spot = at ? { node: at, offset: at.nodeValue.length } : null;
-      // A trailing placeholder break in `a` goes: the words after it are real.
-      var lastEl = a.lastChild;
-      while (lastEl && lastEl.nodeType === 3 && lastEl.nodeValue === "") lastEl = lastEl.previousSibling;
-      if (lastEl && tagOf(lastEl) === "br") a.removeChild(lastEl);
-      var firstMoved = null;
-      while (b.firstChild) {
-        var child = b.firstChild;
-        if (!firstMoved) firstMoved = child;
-        if (tagOf(child) === "br" && !child.nextSibling) {
-          b.removeChild(child);
-          continue;
-        }
-        a.appendChild(child);
-      }
-      var bBlock = blockOf(b) || b;
-      if (bBlock === b) removeRunBlock(b);
-      else {
-        b.parentNode.removeChild(b);
-        if (!bBlock.firstElementChild && bBlock !== session.anchor) removeRunBlock(bBlock);
-      }
-      ensureLine(a);
-      if (spot && spot.node.parentNode) setCaret(spot.node, spot.offset);
-      else setCaret(a, 0);
+    function enterIntent(range, isLine) {
+      var unit = unitAt(range.startContainer);
+      return editRules.enterFor({
+        isLine: isLine,
+        tag: tagOf(unit),
+        atStart: editRules.isAtStart(range, unit),
+        atEnd: editRules.isAtEnd(range, unit),
+        isEmpty: !editRules.hasWords(unit),
+        isLastItem: !unit.nextElementSibling
+      });
     }
 
-    // Delete a selection that spans units, keeping the head of the first and
-    // the tail of the last as one unit. Every unit in between goes.
-    function deleteSpan() {
-      var range = liveRange();
-      if (!range || range.collapsed) return false;
-      var first = unitOf(range.startContainer);
-      var last = unitOf(range.endContainer);
-      if (!first || !last) return false;
-      if (first === last) {
-        epoch.write("editing.run:delete", function () {
-          range.deleteContents();
-          ensureLine(first);
-        });
-        markDirtyAt(first);
-        return true;
+    // Enter as a single block and a paste use it: no step of its own, no limit asked.
+    function breakBlock(range, isLine) {
+      if (!isRun()) {
+        editRules.writeBreakIn(openBlock(), range, isLine, win);
+        session.blocks.touchAll();
+        return;
       }
-      var units = sessionUnits();
-      var from = units.indexOf(first);
-      var to = units.indexOf(last);
-      epoch.write("editing.run:delete_span", function () {
-        var head = doc.createRange();
-        head.setStart(range.startContainer, range.startOffset);
-        head.setEnd(first, first.childNodes.length);
-        head.deleteContents();
-        var tail = doc.createRange();
-        tail.setStart(last, 0);
-        tail.setEnd(range.endContainer, range.endOffset);
-        tail.deleteContents();
-        for (var i = from + 1; i < to; i += 1) {
-          var u = units[i];
-          var ub = blockOf(u);
-          if (ub === u) removeRunBlock(u);
-          else {
-            u.parentNode.removeChild(u);
-            if (!ub.firstElementChild && ub !== session.anchor) removeRunBlock(ub);
-          }
-        }
-        mergeUnits(first, last);
-      });
-      afterStructural();
-      return true;
+      var unit = unitAt(range.startContainer);
+      var splits = editRules.isAtEnd(range, unit) ? gestures.ENTER.SIBLING : gestures.ENTER.SPLIT;
+      var intent = tagOf(unit) === "li" ? gestures.ENTER.NEW_ITEM : splits;
+      editRules.writeEnter(session.at, range, isLine ? gestures.ENTER.LINE : intent);
     }
 
-    function runEdgeDelete(key) {
-      var range = liveRange();
-      if (!range) return null;
-      var unit = unitOf(range.startContainer);
-      if (!unit) return null;
-      var units = sessionUnits();
-      var index = units.indexOf(unit);
-      var spans = !range.collapsed && unitOf(range.endContainer) !== unit;
-      var intent = gestures.edgeDeleteFor({
-        key: key,
-        collapsed: range.collapsed,
-        spansBlocks: spans,
-        atBlockStart: range.collapsed && atUnitStart(range, unit),
-        atBlockEnd: range.collapsed && atUnitEnd(range, unit),
-        firstBlock: index === 0,
-        lastBlock: index === units.length - 1
-      });
-      if (!intent) return null;
-      if (intent === gestures.EDGE.REFUSE) return intent;
-      pushHistory();
-      if (intent === gestures.EDGE.DELETE_SELECTION) {
-        deleteSpan();
-        return intent;
-      }
-      structural("merge", function () {
-        if (intent === gestures.EDGE.MERGE_PREVIOUS) mergeUnits(units[index - 1], unit);
-        else mergeUnits(unit, units[index + 1]);
-      });
-      return intent;
+    function join(side) {
+      var unit = unitAt(liveRange().startContainer);
+      var beside = session.blocks.unitBeside(unit, side);
+      session.history.change();
+      if (side === "previous") editRules.mergeUnits(session.at, beside, unit);
+      else editRules.mergeUnits(session.at, unit, beside);
+      afterWrite();
     }
 
-    // ---- plain text in: typing over a span, paste, drop -------------------------
+    function deleteSelected() {
+      session.history.change();
+      editRules.deleteSpan(session.at, liveRange());
+    }
 
-    function insertTextAtCaret(text) {
-      var range = liveRange();
-      if (!range) return false;
-      var node = doc.createTextNode(text);
-      range.deleteContents();
-      range.insertNode(node);
-      // A placeholder break right after the new words is no longer needed.
-      var next = node.nextSibling;
-      if (next && tagOf(next) === "br" && !next.nextSibling && text) next.parentNode.removeChild(next);
-      setCaret(node, node.nodeValue.length);
-      markDirtyAt(node);
-      return true;
+    function typeOver(words) {
+      deleteSelected();
+      if (words) editRules.writeText(session.at, liveRange(), words);
+      afterWrite();
     }
 
     /**
-     * Plain text into the session at the caret: a blank line starts a new
-     * paragraph, a single newline is a line break. Rich paste waits on board
-     * row LAHE-rich-paste.
+     * Plain text at the caret: a blank line starts a new block, a line end is
+     * a line break. What the limit has no room for is left out.
      */
     function insertPlain(text) {
-      var paragraphs = String(text || "").replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/);
-      pushHistory();
-      if (liveRange() && !liveRange().collapsed) deleteSpan();
-      for (var i = 0; i < paragraphs.length; i += 1) {
-        if (i > 0) {
-          if (overCeiling(1, 0)) {
-            refuseAtCeiling();
-            break;
-          }
-          runEnterRaw();
-        }
-        var lines = paragraphs[i].split("\n");
-        for (var l = 0; l < lines.length; l += 1) {
-          if (l > 0) {
-            var r = liveRange();
-            epoch.write("editing.run:paste_line", function () {
-              var caret = writeLineBreak(r, unitOf(r.startContainer));
-              win.getSelection().removeAllRanges();
-              win.getSelection().addRange(caret);
-            });
-          }
-          if (!lines[l]) continue;
-          if (overCeiling(0, utf8Length(lines[l]))) {
-            refuseAtCeiling();
-            i = paragraphs.length;
-            break;
-          }
-          epoch.write("editing.run:paste", insertTextAtCaret.bind(null, lines[l]));
-          noteSize(readSitting());
-        }
-      }
-      afterStructural();
-      return true;
+      session.history.change();
+      if (isRun() && !liveRange().collapsed) editRules.deleteSpan(session.at, liveRange());
+      writePieces(editRules.plainPieces(text));
+      afterWrite();
     }
 
-    // Enter as paste uses it: no history step of its own, no ceiling check.
-    function runEnterRaw() {
-      var range = liveRange();
-      var unit = unitOf(range.startContainer);
-      var block = blockOf(unit);
-      epoch.write("editing.run:paste_break", function () {
-        if (tagOf(unit) === "li") {
-          var li = extractTail(range, unit, "li");
-          unit.parentNode.insertBefore(li, unit.nextSibling);
-          setCaret(li, 0);
-          return;
+    function writePieces(pieces) {
+      for (var i = 0; i < pieces.length; i += 1) {
+        if (i > 0) {
+          if (overCeiling(1, 0)) return refuseAtCeiling();
+          breakBlock(liveRange(), false);
+          noteSize();
         }
-        if (atUnitEnd(range, unit)) {
-          var p = newParagraph();
-          insertAfterBlock(block, p);
-          setCaret(p, 0);
-          return;
+        for (var l = 0; l < pieces[i].length; l += 1) {
+          if (l > 0) breakBlock(liveRange(), true);
+          var line = pieces[i][l];
+          if (!line) continue;
+          if (overCeiling(0, utf8Length(line))) return refuseAtCeiling();
+          editRules.writeText(session.at, liveRange(), line);
+          noteSize();
         }
-        var tail = extractTail(range, unit, tailTagFor(unit));
-        insertAfterBlock(block, tail);
-        markSplit(block, tail);
-        setCaret(tail, 0);
-      });
-      markDirtyAt(unit);
-      noteSize(readSitting());
+      }
     }
 
     // ---- block types -------------------------------------------------------------
 
-    /**
-     * What the menu, the hotkeys and the shortcuts may do for the caret's unit.
-     *
-     * @returns {{label: string, other: boolean, enabled: Object}}
-     */
+    /** What the menu, the hotkeys and the shortcuts may do for the caret's unit. */
     function typeState() {
-      var enabled = {};
-      gestures.BLOCK_TYPES.forEach(function (t) {
-        enabled[t.tag] = false;
-      });
-      if (!isRun()) return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled: enabled, tag: null };
-      var range = liveRange();
-      var unit = range ? unitOf(range.startContainer) : null;
-      if (!unit && session.caretUnit && session.caretUnit.isConnected) unit = session.caretUnit;
-      if (!unit) return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled: enabled, tag: null };
-      var block = blockOf(unit);
-      var tag = tagOf(block);
-      if (!Object.prototype.hasOwnProperty.call(TYPE_LABELS, tag)) {
-        return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled: enabled, tag: tag };
-      }
-      if (LIST_TAGS[tag]) {
-        enabled.ul = true;
-        enabled.ol = true;
-        enabled.p = tagOf(unit) === "li" && !unit.nextElementSibling;
-      } else {
-        Object.keys(enabled).forEach(function (k) {
-          enabled[k] = true;
-        });
-      }
-      return { label: TYPE_LABELS[tag], other: false, enabled: enabled, tag: tag };
-    }
-
-    function replaceBlock(oldEl, nextEl) {
-      if (oldEl === session.anchor) {
-        session.anchor = nextEl;
-        session.block = nextEl;
-        if (protect && typeof protect.rebindTo === "function") protect.rebindTo(nextEl);
-      } else {
-        var entry = runEntryOf(oldEl);
-        if (entry) entry.el = nextEl;
-      }
-      rememberSession();
-      return nextEl;
+      return editRules.typeStateAt(session.at, isRun() ? caretUnit() : null);
     }
 
     /**
-     * The one function every block type goes through. The menu, the hotkeys
-     * and the Markdown shortcuts each call typeActions[tag], which lands here.
+     * The one function every block type goes through: the menu, the hotkeys and
+     * the Markdown shortcuts.
      *
      * @returns {boolean} true when the block changed
      */
-    function applyType(tag) {
+    function setBlockType(tag) {
+      if (!isRun()) return false;
       var state = typeState();
-      if (state.other || !state.enabled[tag]) return false;
-      var range = liveRange();
-      var unit = range ? unitOf(range.startContainer) : session.caretUnit;
-      if (!unit) return false;
-      var block = blockOf(unit);
-      var current = tagOf(block);
-      if (current === tag && !(tag === "p" && tagOf(unit) === "li")) return false;
-      var caret = saveCaret();
-      pushHistory();
-      var caretBlockIndex = sessionBlocks().indexOf(block);
-      var moved = null;
-      structural("type:" + tag, function () {
-        if (LIST_TAGS[current] && LIST_TAGS[tag]) {
-          replaceBlock(block, blocks.swapTag(block, tag));
-        } else if (LIST_TAGS[current] && tag === "p") {
-          var items = unitsOf(block);
-          if (items.length === 1) {
-            var p = replaceBlock(block, blocks.swapTag(block, "p"));
-            var only = p.firstElementChild;
-            while (only.firstChild) p.insertBefore(only.firstChild, only);
-            p.removeChild(only);
-            ensureLine(p);
-          } else {
-            var para = doc.createElement("p");
-            while (unit.firstChild) para.appendChild(unit.firstChild);
-            ensureLine(para);
-            block.removeChild(unit);
-            insertAfterBlock(block, para);
-            markSplit(block, para);
-            moved = para;
-          }
-        } else if (LIST_TAGS[tag]) {
-          var list = replaceBlock(block, blocks.swapTag(block, tag));
-          var li = doc.createElement("li");
-          while (list.firstChild) li.appendChild(list.firstChild);
-          ensureLine(li);
-          list.appendChild(li);
-        } else {
-          replaceBlock(block, blocks.swapTag(block, tag));
-        }
-      });
-      if (moved) setCaret(moved, 0);
-      else if (caret) {
-        void caretBlockIndex;
-        restoreCaret(caret);
-      }
-      if (protect && typeof protect.snapshot === "function") protect.snapshot();
-      announce(TYPE_LABELS[tag]);
-      refreshBar();
+      if (!state.allowed.has(tag) || state.tag === tag) return false;
+      session.history.change();
+      writeBlockType(tag);
       return true;
     }
 
-    var typeActions = {};
-    gestures.BLOCK_TYPES.forEach(function (t) {
-      typeActions[t.tag] = function () {
-        return applyType(t.tag);
-      };
-    });
+    function writeBlockType(tag) {
+      movingAnchor(function () {
+        editRules.writeType(session.at, caretUnit(), tag);
+      });
+      afterWrite();
+      announce(gestures.blockTypeLabel(tag));
+    }
 
-    // "# " and the rest, typed at the start of a block. Its own history step,
-    // so Cmd-Z gives back the typed characters (brief R6).
+    // A type change or an undo step can put a new element in the anchor's place.
+    function movingAnchor(change) {
+      var was = openBlock();
+      var result = change();
+      if (openBlock() !== was) protect.rebindTo(openBlock());
+      noteCaretUnit();
+      rememberSession();
+      return result;
+    }
+
+    // "# " and the rest, typed at the start of a block. Its own step, so one
+    // Cmd-Z gives back the typed characters.
     function maybeShortcut() {
       var range = liveRange();
-      if (!range || !range.collapsed) return false;
-      var unit = unitOf(range.startContainer);
-      if (!unit || tagOf(unit) === "li") return false;
+      var unit = range && range.collapsed ? unitAt(range.startContainer) : null;
+      if (!isRun() || !unit || tagOf(unit) === "li") return false;
       var head = doc.createRange();
       head.setStart(unit, 0);
       head.setEnd(range.startContainer, range.startOffset);
-      var tag = gestures.markdownShortcutFor(head.toString().replace(/ /g, " "));
-      if (!tag || !typeState().enabled[tag]) return false;
-      closeBurst();
-      pushHistory(true);
-      epoch.write("editing.run:shortcut", function () {
-        head.deleteContents();
-        ensureLine(unit);
-      });
-      setCaret(unit.firstChild && unit.firstChild.nodeType === 3 ? unit.firstChild : unit, 0);
-      markDirtyAt(unit);
-      var changed = applyTypeNoHistory(tag);
-      return changed;
+      var tag = gestures.markdownShortcutFor(head.toString());
+      var state = typeState();
+      if (!tag || !state.allowed.has(tag)) return false;
+      session.history.change();
+      editRules.deleteSpan(session.at, head);
+      editRules.caretTo(win, unit.firstChild.nodeType === 3 ? unit.firstChild : unit, 0);
+      if (state.tag === tag) afterWrite();
+      else writeBlockType(tag);
+      return true;
     }
 
-    function applyTypeNoHistory(tag) {
-      var saved = session.history.suspend;
-      session.history.suspend = true;
-      try {
-        return applyType(tag);
-      } finally {
-        session.history.suspend = saved;
-      }
-    }
-
-    // ---- session history (Task 2.4) --------------------------------------------
-
-    // One step of the session history. Each block's markup is SHARED with
-    // the step before it when that block did not change: the new string is
-    // compared, then dropped in favour of the one already held, so a step
-    // costs only the blocks it changed (code_lead 11). `cost` is what this
-    // step added.
-    function stateNow() {
-      var h = session.history;
-      var prev = h.undo.length ? h.undo[h.undo.length - 1] : null;
-      var cost = 0;
-      function share(held, now) {
-        if (typeof held === "string" && held === now) return held;
-        cost += now ? now.length : 0;
-        return now;
-      }
-      var anchorHtml = session.container ? null : share(prev && prev.anchorHtml, session.anchor.innerHTML);
-      var run = session.run.map(function (r, i) {
-        var was = prev && prev.run[i];
-        return { tag: tagOf(r.el), html: share(was && was.html, r.el.innerHTML), moved: r.moved };
-      });
-      return {
-        anchorTag: session.container ? null : tagOf(session.anchor),
-        anchorHtml: anchorHtml,
-        run: run,
-        caret: saveCaret(),
-        cost: cost
-      };
-    }
-
-    // Keep the undo stack within SESSION_HISTORY_MAX steps and, as a guard,
-    // SESSION_HISTORY_MAX_CHARS of markup. The newest step always stays.
-    function trimHistory(h) {
-      var total = 0;
-      h.undo.forEach(function (st) {
-        total += st.cost || 0;
-      });
-      while (h.undo.length > 1 && (h.undo.length > SESSION_HISTORY_MAX || total > SESSION_HISTORY_MAX_CHARS)) {
-        total -= h.undo.shift().cost || 0;
-      }
-    }
-
-    /** The characters of markup the session history holds, each string once. */
-    function historyChars() {
-      if (!session || !session.history) return 0;
-      var seen = new Set();
-      var total = 0;
-      function add(str) {
-        if (typeof str !== "string" || seen.has(str)) return;
-        seen.add(str);
-        total += str.length;
-      }
-      session.history.undo.concat(session.history.redo).forEach(function (st) {
-        add(st.anchorHtml);
-        st.run.forEach(function (b) {
-          add(b.html);
-        });
-      });
-      return total;
-    }
-
-    function pushHistory(force) {
-      if (!isRun() || session.history.suspend) return;
-      var h = session.history;
-      if (h.burst && !force) closeBurst();
-      h.undo.push(stateNow());
-      trimHistory(h);
-      h.redo = [];
-    }
-
-    // A typing burst is one step: its state before the first keystroke goes on
-    // the stack, and a pause of TYPING_BURST_IDLE_MS ends it.
-    function noteTyping() {
-      if (!isRun() || session.history.suspend) return;
-      var h = session.history;
-      if (!h.burst) {
-        h.undo.push(stateNow());
-        trimHistory(h);
-        h.redo = [];
-        h.burst = { timer: null };
-      }
-      if (h.burst.timer && win) win.clearTimeout(h.burst.timer);
-      if (win) {
-        h.burst.timer = win.setTimeout(function () {
-          if (session && session.history === h) closeBurst();
-        }, TYPING_BURST_IDLE_MS);
-      }
-    }
-
-    function closeBurstOf(open) {
-      if (open && open.history && open.history.burst && open.history.burst.timer && win) win.clearTimeout(open.history.burst.timer);
-    }
-
-    function closeBurst() {
-      if (!session) return;
-      var h = session.history;
-      if (h.burst && h.burst.timer && win) win.clearTimeout(h.burst.timer);
-      h.burst = null;
-    }
-
-    function applyState(state) {
-      epoch.write("editing.run:history", function () {
-        if (!session.container) {
-          if (tagOf(session.anchor) !== state.anchorTag) replaceBlock(session.anchor, blocks.swapTag(session.anchor, state.anchorTag));
-          session.anchor.innerHTML = state.anchorHtml;
-        }
-        session.run.slice().forEach(function (r) {
-          removeRunBlock(r.el);
-        });
-        var prev = session.anchor;
-        state.run.forEach(function (b) {
-          var el = doc.createElement(b.tag);
-          el.innerHTML = b.html;
-          insertAfterBlock(prev, el, b.moved);
-          prev = el;
-        });
-      });
-      rememberSession();
-      restoreCaret(state.caret);
-      afterStructural();
-    }
+    // ---- the edit's own undo -------------------------------------------------------
 
     function historyStep(intent) {
-      if (!isRun()) return false;
-      closeBurst();
-      var h = session.history;
-      var from = intent === gestures.HISTORY.UNDO ? h.undo : h.redo;
-      var to = intent === gestures.HISTORY.UNDO ? h.redo : h.undo;
-      if (!from.length) return false;
-      var target = from.pop();
-      to.push(stateNow());
-      applyState(target);
-      return true;
+      var didStep = movingAnchor(intent === gestures.HISTORY.UNDO ? session.history.undo : session.history.redo);
+      if (didStep) afterWrite();
     }
 
     // ---- the guard --------------------------------------------------------------
@@ -1792,114 +889,102 @@
       return liveRange();
     }
 
-    var ALLOWED_FORMATS = { formatBold: 1, formatItalic: 1 };
+    // Firefox names a selection of whole blocks by their place in the host, or
+    // by the blank text beside them, which is outside every block. What the
+    // target covers is asked then.
+    function isTargetInSession(target) {
+      return (
+        (inSession(target.startContainer) || inSession(nodeAt(target.startContainer, target.startOffset, "nextSibling"))) &&
+        (inSession(target.endContainer) || inSession(nodeAt(target.endContainer, target.endOffset - 1, "previousSibling")))
+      );
+    }
+
+    function nodeAt(container, index, onward) {
+      var node = container.nodeType === 1 ? container.childNodes[index] : container;
+      while (node && node.nodeType === 3 && !/\S/.test(node.data)) node = node[onward];
+      return node;
+    }
+
+    // What the rules ask about one input event (key-rules.ts).
+    function inputFacts(event) {
+      var range = liveRange();
+      var target = targetRange(event);
+      var facts = {
+        inputType: String(event.inputType || ""),
+        isComposing: session.composing,
+        isInSession: rangeInSession(range) && (range.collapsed ? rangeInSession(target) : isTargetInSession(target)),
+        isShiftEnter: !!(session.lastKey && session.lastKey.key === "Enter" && session.lastKey.shiftKey),
+        spansUnits: false,
+        isCollapsed: !range || range.collapsed,
+        atUnitStart: false,
+        atUnitEnd: false,
+        isFirstUnit: true,
+        isLastUnit: true
+      };
+      if (facts.isComposing || !facts.isInSession) return facts;
+      var unit = unitAt(range.startContainer);
+      var last = unitAt(range.endContainer);
+      if (!unit || !last) return Object.assign(facts, { isInSession: false });
+      // Left to the browser, a target outside the blocks would take the block itself.
+      facts.spansUnits = last !== unit || !rangeInSession(target);
+      facts.atUnitStart = editRules.isAtStart(range, unit);
+      facts.atUnitEnd = editRules.isAtEnd(range, unit);
+      if (isRun()) {
+        facts.isFirstUnit = !session.blocks.unitBeside(unit, "previous");
+        facts.isLastUnit = !session.blocks.unitBeside(unit, "next");
+      }
+      return facts;
+    }
 
     /**
-     * Every edit in the host comes through here first. Anything outside the
-     * anchor and the run is refused; anything that crosses a block edge is
-     * cancelled and written by the layer.
+     * Every change the browser is about to make in the open edit comes through
+     * here first, and key-rules.ts says whose it is.
      */
-    function onRunBeforeInput(event) {
-      if (!isRun() || markers.isInsideOverlay(event.target)) return;
-      var type = String(event.inputType || "");
-      if (session.composing || type === "insertCompositionText") return;
-      var refuse = function () {
-        if (typeof event.preventDefault === "function") event.preventDefault();
-        counters.refused += 1;
-      };
-      var sel = liveRange();
-      if (!rangeInSession(sel) || !rangeInSession(targetRange(event))) {
-        // A Backspace at the anchor's start reaches into the page block before
-        // it; that is the refused edge, not a guard hit worth more than that.
-        refuse();
+    function onBeforeInput(event) {
+      if (!session || markers.isInsideOverlay(event.target)) return;
+      var facts = inputFacts(event);
+      var decision = editRules.decideInput(facts);
+      var words = typeof event.data === "string" ? event.data : "";
+      if (decision.kind === "browser") {
+        if (!facts.isComposing && /^format/.test(facts.inputType) && !facts.isCollapsed && !session.isFormatting) session.history.change();
         return;
       }
-      if (type === "historyUndo" || type === "historyRedo") {
-        refuse();
-        historyStep(type === "historyUndo" ? gestures.HISTORY.UNDO : gestures.HISTORY.REDO);
+      var isTyped = decision.kind === "typing" || decision.kind === "type over";
+      if (isTyped && words && overCeiling(0, utf8Length(words))) {
+        event.preventDefault();
+        refuseAtCeiling();
         return;
       }
-      if (type === "insertParagraph" || type === "insertLineBreak") {
-        refuse();
-        var shift =
-          type === "insertLineBreak" ||
-          !!(session.lastKey && session.lastKey.key === "Enter" && session.lastKey.shiftKey);
-        runEnter(shift);
+      if (decision.kind === "typing") {
+        session.history.key();
+        session.blocks.touch(targetRange(event).startContainer);
         return;
       }
-      if (/^delete/.test(type)) {
-        var key = /Forward$/.test(type) ? "Delete" : "Backspace";
-        var spans = sel && !sel.collapsed && unitOf(sel.startContainer) !== unitOf(sel.endContainer);
-        if (spans) {
-          refuse();
-          pushHistory();
-          deleteSpan();
-          return;
-        }
-        if (type === "deleteContentBackward" || type === "deleteContentForward") {
-          var edge = runEdgeDelete(key);
-          if (edge) refuse();
-          else noteTyping();
-        } else noteTyping();
-        return;
-      }
-      if (type === "insertFromPaste" || type === "insertFromDrop" || type === "insertFromPasteAsQuotation" || type === "insertFromYank") {
-        refuse();
-        var data = event.dataTransfer && typeof event.dataTransfer.getData === "function" ? event.dataTransfer.getData("text/plain") : null;
-        if (data === null || data === undefined) data = typeof event.data === "string" ? event.data : "";
-        if (data && !session.pasteHandled) insertPlain(data);
-        session.pasteHandled = false;
-        return;
-      }
-      if (/^format/.test(type)) {
-        if (!ALLOWED_FORMATS[type]) refuse();
-        return;
-      }
-      if (type === "insertText" || type === "insertReplacementText") {
-        var text = typeof event.data === "string" ? event.data : "";
-        if (text && overCeiling(0, utf8Length(text))) {
-          refuse();
-          refuseAtCeiling();
-          return;
-        }
-        if (sel && !sel.collapsed && unitOf(sel.startContainer) !== unitOf(sel.endContainer)) {
-          refuse();
-          pushHistory();
-          deleteSpan();
-          if (text) {
-            epoch.write("editing.run:type_over", insertTextAtCaret.bind(null, text));
-            afterStructural();
-          }
-          return;
-        }
-        noteTyping();
-        return;
-      }
-      // Anything else an engine may send (insertOrderedList, insertHorizontalRule,
-      // and the rest): not a gesture this tool has, so it does nothing.
-      if (/^insert/.test(type) && type !== "insertText") refuse();
+      event.preventDefault();
+      if (decision.kind === "history") historyStep(decision.step);
+      else if (decision.kind === "enter") pressEnter(decision.isLine);
+      else if (decision.kind === "merge") join(decision.with);
+      else if (decision.kind === "delete span") typeOver("");
+      else if (decision.kind === "type over") typeOver(words);
+      else if (decision.kind === "insert plain") insertPlain(plainTextOf(event.dataTransfer) || words);
     }
 
-    function onRunPaste(event) {
-      if (!isRun() || markers.isInsideOverlay(event.target)) return;
-      if (typeof event.preventDefault === "function") event.preventDefault();
-      if (!rangeInSession(liveRange())) return;
-      var cd = event.clipboardData;
-      var text = cd && typeof cd.getData === "function" ? cd.getData("text/plain") : "";
-      session.pasteHandled = true;
-      if (text) insertPlain(text);
-      if (win) {
-        win.setTimeout(function () {
-          if (session) session.pasteHandled = false;
-        }, 0);
-      }
+    // Only the plain text of a clipboard or a drop is ever asked for.
+    function plainTextOf(transfer) {
+      return transfer ? transfer.getData("text/plain") : "";
     }
 
-    function onRunDrop(event) {
-      if (!isRun() || markers.isInsideOverlay(event.target)) return;
-      if (typeof event.preventDefault === "function") event.preventDefault();
-      var dt = event.dataTransfer;
-      var text = dt && typeof dt.getData === "function" ? dt.getData("text/plain") : "";
+    function onPaste(event) {
+      if (!session || markers.isInsideOverlay(event.target)) return;
+      event.preventDefault();
+      var text = plainTextOf(event.clipboardData);
+      if (text && rangeInSession(liveRange())) insertPlain(text);
+    }
+
+    function onDrop(event) {
+      if (!session || markers.isInsideOverlay(event.target)) return;
+      event.preventDefault();
+      var text = plainTextOf(event.dataTransfer);
       var point = null;
       if (typeof doc.caretRangeFromPoint === "function") point = doc.caretRangeFromPoint(event.clientX, event.clientY);
       else if (typeof doc.caretPositionFromPoint === "function") {
@@ -1910,27 +995,21 @@
         }
       }
       if (!point || !inSession(point.startContainer) || !text) return;
-      setCaret(point.startContainer, point.startOffset);
-      session.pasteHandled = true;
+      editRules.caretTo(win, point.startContainer, point.startOffset);
       insertPlain(text);
-      if (win) {
-        win.setTimeout(function () {
-          if (session) session.pasteHandled = false;
-        }, 0);
-      }
     }
 
     // A cut that reaches outside the session copies nothing and deletes
     // nothing; one inside it is deleted by the guard like any spanning delete.
-    function onRunCut(event) {
-      if (!isRun() || markers.isInsideOverlay(event.target)) return;
-      if (!rangeInSession(liveRange()) && typeof event.preventDefault === "function") event.preventDefault();
+    function onCut(event) {
+      if (!session || markers.isInsideOverlay(event.target)) return;
+      if (!rangeInSession(liveRange())) event.preventDefault();
     }
 
     // A composition cannot be cancelled. One that starts outside the session
     // has the block it lands in put back when it ends.
-    function onRunCompositionStart(event) {
-      if (!isRun()) return;
+    function onCompositionStart() {
+      if (!session) return;
       var range = liveRange();
       if (range && !inSession(range.startContainer)) {
         var el = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
@@ -1938,60 +1017,49 @@
         session.stray = { el: block, html: block.innerHTML };
         return;
       }
+      session.history.key();
       session.composing = true;
     }
 
-    function onRunCompositionEnd() {
-      if (!isRun()) return;
+    function onCompositionEnd() {
+      if (!session) return;
       if (session.stray) {
         var stray = session.stray;
         session.stray = null;
-        epoch.write("editing.run:stray_composition", function () {
+        epoch.write("editing.stray_composition", function () {
           stray.el.innerHTML = stray.html;
         });
         commit({ reason: "composition outside" });
         return;
       }
       session.composing = false;
-      markDirtyAt(liveRange() ? liveRange().startContainer : null);
-      if (protect && typeof protect.snapshot === "function") protect.snapshot();
+      touchSelected();
+      showProtection();
       captureTyping();
     }
 
-    function onRunInput(event) {
-      if (!isRun()) return;
+    function onInput(event) {
+      if (!session || session.isFormatting) return;
+      touchSelected();
       if (session.composing) {
-        keepUnfinishedWord();
+        // A word an input method has not finished is kept in this browser only: a
+        // crash loses nothing, and nobody is sent half a word.
+        session.record.keyWhileComposing(session.reader.read());
         return;
       }
-      var type = String((event && event.inputType) || "");
-      var range = liveRange();
-      if (range) markDirtyAt(range.startContainer);
-      if (type === "insertText" && event.data === " " && maybeShortcut()) return;
+      if (event.inputType === "insertText" && event.data === " " && maybeShortcut()) return;
       captureTyping();
+      // Protection heard this event before we did.
+      session.unprotected.clear();
       refreshBar();
-    }
-
-    // A word an input method has not finished is kept in this browser only: a
-    // crash loses nothing, and nobody is sent half a word.
-    function keepUnfinishedWord() {
-      var range = liveRange();
-      if (isRun() && range) markDirtyAt(range.startContainer);
-      session.record.keyWhileComposing(readSitting());
     }
 
     // Cmd-A inside a session selects the session, not the host.
     function selectSession() {
-      var units = sessionUnits();
-      if (!units.length) return false;
-      var r = doc.createRange();
-      r.setStart(units[0], 0);
-      var last = units[units.length - 1];
-      r.setEnd(last, last.childNodes.length);
-      var sel = win.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(r);
-      return true;
+      var list = sessionBlocks();
+      if (!list.length) return;
+      var last = editRules.unitsOf(list[list.length - 1]);
+      editRules.selectFrom(win, editRules.unitsOf(list[0])[0], last[last.length - 1]);
     }
 
     function platform() {
@@ -2001,13 +1069,12 @@
     }
 
     /**
-     * The run session's own keys, asked before the gesture table. True when
-     * the key was the session's.
+     * The open edit's own keys, asked before the gesture table. True when the
+     * key was the edit's.
      */
-    function onRunKeydown(event) {
-      if (!isRun()) return false;
+    function onEditKeydown(event) {
       var mod = event.metaKey === true || event.ctrlKey === true;
-      var chord = gestures.blockTypeChord({
+      var chord = isRun() && gestures.blockTypeChord({
         code: event.code,
         key: event.key,
         metaKey: event.metaKey === true,
@@ -2019,7 +1086,7 @@
       });
       if (chord) {
         event.preventDefault();
-        typeActions[chord]();
+        setBlockType(chord);
         return true;
       }
       var history = gestures.historyIntentFor({
@@ -2037,6 +1104,7 @@
         historyStep(history);
         return true;
       }
+      if (!isRun()) return false;
       if (mod && !event.shiftKey && !event.altKey && (event.code === "KeyA" || String(event.key).toLowerCase() === "a")) {
         event.preventDefault();
         selectSession();
@@ -2065,11 +1133,7 @@
     function onRunSelectionChange() {
       notePageCaret();
       if (!isRun()) return;
-      var range = liveRange();
-      if (range) {
-        var unit = unitOf(range.startContainer);
-        if (unit) session.caretUnit = unit;
-      }
+      noteCaretUnit();
       if (win && !session.barRaf && win.requestAnimationFrame) {
         session.barRaf = win.requestAnimationFrame(function () {
           if (session) session.barRaf = null;
@@ -2082,14 +1146,13 @@
     // Entering edit state
     // ------------------------------------------------------------------------
 
-    function bootCommands() {
-      if (booted || !doc || typeof doc.execCommand !== "function") return false;
-      booted = true;
+    function prepareCommands() {
+      if (commandsReady || typeof doc.execCommand !== "function") return;
+      commandsReady = true;
       // The library's one page-level stylesheet says what <not-bold> means, and
       // it is otherwise only installed the first time a comment is painted. A
       // reviewer who un-bolds something before commenting on anything would
-      // then get a record and no visible change, so it is asked for here, where
-      // the first formatting command in this document goes through.
+      // then get a record and no visible change, so it is asked for here.
       if (highlights && typeof highlights.ensureStylesheet === "function") {
         try {
           highlights.ensureStylesheet();
@@ -2099,18 +1162,7 @@
           void err;
         }
       }
-      BOOT_COMMANDS.forEach(function (row) {
-        try {
-          doc.execCommand(row.command, false, row.value);
-        } catch (err) {
-          // Not every engine implements every boot command, and none of them
-          // is load-bearing on its own: styleWithCSS is a preference about the
-          // markup execCommand emits, and cleanMarkup canonicalizes the output
-          // either way.
-          void err;
-        }
-      });
-      return true;
+      editRules.prepareCommands(doc);
     }
 
     /**
@@ -2140,7 +1192,7 @@
      */
     function editBlock(block, options) {
       if (!block || markers.isInsideOverlay(block)) return null;
-      if (session && (session.block === block || (isRun() && inSession(block)))) return sessionInfo();
+      if (session && (inSession(block) || openBlock() === block)) return sessionInfo();
       if (session) commit({ reason: "another block" });
       if (session) return null;
       leaveEditState();
@@ -2159,7 +1211,7 @@
           caretEl: caretEl
         });
       }
-      var anchorEl = found ? found.anchor : anchorBlockFor(block);
+      var anchorEl = found ? found.anchor : editRules.anchorBlockFor(block);
       if (!blocks.canHoldRun(anchorEl)) return openLegacy(block, existing);
       return openRun(anchorEl, { existing: existing, caretEl: caretEl });
     }
@@ -2167,50 +1219,42 @@
     // The outstanding edit a block belongs to: its own, or its whole list's.
     function editOn(block) {
       if (!reviewId || !block) return null;
-      var whole = anchorBlockFor(block);
+      var whole = editRules.anchorBlockFor(block);
       return finder.editOn(block) || (whole === block ? null : finder.editOn(whole));
     }
 
-    /** Today's single-block session. */
+    /** One block that takes no new blocks: a table cell, a caption, an old record. */
     function openLegacy(block, existing) {
-      bootCommands();
+      prepareCommands();
       // RE-ENTRY. `before` comes off the record, never off the page: the page
       // now says the reviewer's last committed wording, and capturing it here
       // is exactly the drift R29 forbids.
       var item = existing;
       if (!item) {
-        item = editRules.openedEdit(capture(block), originFor(block));
+        item = editRules.openedEdit(editRules.versionOf(block), originFor(block));
         // The draft exists the moment edit state does, so the first keystroke
         // is not the first durable thing. It is removed again if the reviewer
         // leaves without changing anything.
         records.open(item);
       }
-      var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
-
-      session = {
+      var opened = startSession(item, {
         mode: MODE.LEGACY,
-        block: block,
-        itemId: item[record.FIELD.ID],
-        before: before,
-        composing: false,
-        // The last key seen while this block was open. onBeforeInput reads it
-        // because an input event carries no modifier state and WebKit reports
-        // Shift-Enter with the same inputType as a bare Enter.
-        lastKey: null,
-        wasNew: !existing,
-        startedAt: Date.now()
-      };
+        anchor: block,
+        placement: record.PLACEMENT.AFTER_ANCHOR,
+        anchorTag: tagOf(block),
+        isNew: !existing
+      });
       // No tag: a single block never writes the fields of an edit with blocks.
       session.record = editRules.createEditSession({
         item: item,
         isNew: !existing,
-        start: { before: before, anchorTag: "", isContainer: false, hadRunFields: false, hasUnseenRun: false },
-        opened: readSitting(),
+        start: { before: session.before, anchorTag: "", isContainer: false, hadRunFields: false, hasUnseenRun: false },
+        opened: opened,
         records: records
       });
       rememberSession();
 
-      applyEditableAttrs(block);
+      session.host = editRules.makeEditable(block, { isRunHost: false });
       announce(ANNOUNCE.AFTER.replace("{words}", firstWords(block.textContent)));
       // The record goes on the mark. Protection is then able to answer "which
       // record is the reviewer in" for replay, instead of replay inferring it
@@ -2220,22 +1264,6 @@
       drawFrame(block);
       if (typeof block.focus === "function") block.focus();
       return sessionInfo();
-    }
-
-    function applyEditableAttrs(block) {
-      epoch.write("editing.enter", function () {
-        Object.keys(EDITABLE_ATTRS).forEach(function (name) {
-          block.setAttribute(name, EDITABLE_ATTRS[name]);
-        });
-      });
-    }
-
-    function clearEditableAttrs(block) {
-      epoch.write("editing.leave", function () {
-        Object.keys(EDITABLE_ATTRS).forEach(function (name) {
-          block.removeAttribute(name);
-        });
-      });
     }
 
     /**
@@ -2255,44 +1283,16 @@
      */
     function rebind(el) {
       if (!session || !el) return false;
-      if (isRun()) return rebindRun(el);
-      if (session.block === el) return false; // same node, same listeners
-      session.block = el;
-      applyEditableAttrs(el);
-      bindBlock(el);
-      rememberSession();
-      positionFrame();
-      return true;
-    }
-
-    /**
-     * Protection rebuilt the run after a repaint: the session moves onto the
-     * blocks it built, and the host (which the repaint may have replaced) is
-     * made editable again.
-     */
-    function rebindRun(el) {
-      var built = protect && typeof protect.protectedBlocks === "function" ? protect.protectedBlocks() : null;
-      if (!built) {
-        if (el !== session.anchor && !session.container) {
-          session.anchor = el;
-          session.block = el;
-        }
-      } else {
-        session.anchor = built.anchor;
-        session.block = built.anchor;
-        var old = session.run;
-        session.run = built.run.map(function (b, i) {
-          return { el: b, moved: (old[i] && old[i].moved) || null, stored: null, dirty: true };
-        });
-      }
-      var host = blocks.hostFor(session.anchor, session.placement);
-      if (host !== session.host || !host.hasAttribute(markers.EDIT_HOST_ATTR)) {
-        session.host = host;
-        session.hostAttrs = {};
-        applyHostAttrs(host);
+      var built = isRun() ? protect.protectedBlocks() : null;
+      var isSame = !built && openBlock() === el;
+      if (built) session.blocks.adopt(built.anchor, built.run);
+      else session.blocks.adopt(session.blocks.isContainer ? openBlock() : el, addedElements());
+      if (!isRun() && isSame) return false; // same node, same listeners
+      var host = isRun() ? session.blocks.host() : el;
+      if (host !== session.host.element || (isRun() && !host.hasAttribute(markers.EDIT_HOST_ATTR))) {
+        session.host = editRules.makeEditable(host, { isRunHost: isRun() });
         bindBlock(host);
       }
-      markAllDirty();
       rememberSession();
       positionFrame();
       return true;
@@ -2306,24 +1306,26 @@
         open: true,
         mode: session.mode,
         itemId: session.itemId,
-        blockId: session.block.id || null,
+        blockId: openBlock().id || null,
         before: session.before ? session.before.text : null,
         editState: false
       };
       if (isRun()) {
         var t = typeState();
-        info.anchorTag = session.container ? null : tagOf(session.anchor);
-        info.placement = session.placement;
-        info.runTags = session.run.map(function (r) {
-          return tagOf(r.el);
-        });
+        info.anchorTag = session.blocks.isContainer ? null : tagOf(openBlock());
+        info.placement = session.blocks.placement;
+        info.runTags = addedElements().map(tagOf);
         info.menuLabel = t.label;
-        info.menuDisabled = t.other;
-        info.enabledTypes = t.enabled;
+        info.menuDisabled = t.allowed.size === 0;
+        info.enabledTypes = {};
+        gestures.BLOCK_TYPES.forEach(function (type) {
+          info.enabledTypes[type.tag] = t.allowed.has(type.tag);
+        });
         info.ceilingRatio = session.size.ratio();
-        info.historyDepth = session.history.undo.length;
-        info.redoDepth = session.history.redo.length;
-        info.historyChars = historyChars();
+        var steps = session.history.report();
+        info.historyDepth = steps.undo;
+        info.redoDepth = steps.redo;
+        info.historyChars = steps.chars;
       }
       return info;
     }
@@ -2344,21 +1346,12 @@
       blockHandles.push(listeners.on(block, "beforeinput", askReveal, false, LISTENER_GROUP));
       blockHandles.push(listeners.on(block, "input", askReveal, false, LISTENER_GROUP));
       blockHandles.push(listeners.on(block, "paste", askReveal, false, LISTENER_GROUP));
-      if (isRun()) {
-        blockHandles.push(listeners.on(block, "beforeinput", onRunBeforeInput, false, LISTENER_GROUP));
-        blockHandles.push(listeners.on(block, "input", onRunInput, false, LISTENER_GROUP));
-        blockHandles.push(listeners.on(block, "paste", onRunPaste, false, LISTENER_GROUP));
-        blockHandles.push(listeners.on(block, "drop", onRunDrop, false, LISTENER_GROUP));
-        blockHandles.push(listeners.on(block, "cut", onRunCut, false, LISTENER_GROUP));
-        blockHandles.push(listeners.on(block, "compositionstart", onRunCompositionStart, false, LISTENER_GROUP));
-        blockHandles.push(listeners.on(block, "compositionend", onRunCompositionEnd, false, LISTENER_GROUP));
-        return;
-      }
-      // beforeinput comes FIRST because it is the only one of these that can
-      // still say no. The break the reviewer typed is written by this file, not
-      // by the engine: see onBeforeInput.
+      // beforeinput is the only one of these that can still say no.
       blockHandles.push(listeners.on(block, "beforeinput", onBeforeInput, false, LISTENER_GROUP));
       blockHandles.push(listeners.on(block, "input", onInput, false, LISTENER_GROUP));
+      blockHandles.push(listeners.on(block, "paste", onPaste, false, LISTENER_GROUP));
+      blockHandles.push(listeners.on(block, "drop", onDrop, false, LISTENER_GROUP));
+      blockHandles.push(listeners.on(block, "cut", onCut, false, LISTENER_GROUP));
       blockHandles.push(listeners.on(block, "compositionstart", onCompositionStart, false, LISTENER_GROUP));
       blockHandles.push(listeners.on(block, "compositionend", onCompositionEnd, false, LISTENER_GROUP));
       // Deliberately NO blur handler. A commit is the reviewer leaving the
@@ -2372,209 +1365,25 @@
       blockHandles = [];
     }
 
-    function onCompositionStart() {
-      if (session) session.composing = true;
-    }
-
-    function onCompositionEnd() {
-      if (!session) return;
-      session.composing = false;
-      captureTyping();
-    }
-
-    function onInput() {
-      // During IME composition the block holds half-composed text. Recording it
-      // would ship it as the reviewer's exact wording, so the capture waits for
-      // compositionend, which is one event away.
-      if (!session) return;
-      if (session.composing) keepUnfinishedWord();
-      else captureTyping();
-    }
-
-    /**
-     * Enter, before the engine gets it.
-     *
-     * THE BUG THIS EXISTS FOR. A reviewer put a paragraph into edit state, put
-     * the caret mid-sentence and pressed Enter meaning "new paragraph". The
-     * record said line break. Not always: only in Firefox. A <p> cannot legally
-     * contain a <p>, so every engine improvises, and they improvise differently
-     * (the measurements are in gestures.breakIntentFor). Left alone, which
-     * break reached the agent depended on which browser the reviewer opened.
-     *
-     * The normalizer is not the place to paper over this. A nested block really
-     * is a paragraph break and a <br> really is a line break, and the contract,
-     * AGENTS.md and the Markdown writing rules all lean on that holding. What
-     * was missing was upstream: the layer never said what Enter meant, so each
-     * engine decided. It says so here.
-     *
-     * Nothing else is intercepted. Every other inputType is the engine's, the
-     * way typing has always been.
-     */
-    function onBeforeInput(event) {
-      // Mid-composition the IME owns the block, and Enter there is the IME
-      // accepting a candidate rather than the reviewer asking for a break.
-      if (!session || session.composing) return;
-      var intent = gestures.breakIntentFor({
-        inputType: event.inputType,
-        // WebKit calls Shift-Enter `insertParagraph` too, so the input event
-        // cannot tell the two apart on its own. The Enter keydown that produced
-        // it can, and onKeydown parked it on the session one event ago.
-        shiftKey: !!(session.lastKey && session.lastKey.key === "Enter" && session.lastKey.shiftKey)
-      });
-      if (!intent) return;
-      if (typeof event.preventDefault === "function") event.preventDefault();
-      if (!insertBreak(intent)) return;
-      // TWO THINGS THE ENGINE'S OWN `input` EVENT WOULD HAVE DONE, AND CANNOT
-      // NOW: cancelling beforeinput cancels the input event with it.
-      //
-      //  1. Protection's layer three snapshots the block on every input and
-      //     keyup, which is what keeps its mutation observer from reading the
-      //     reviewer's own typing as a repaint and restoring it away. Without
-      //     this line the break goes in, the observer fires one microtask
-      //     later, and layer three writes the unbroken paragraph back over it.
-      //     Synchronously, and before the capture, for that ordering.
-      //  2. The record is written on every keystroke (R1: every keystroke is
-      //     durable). Without this the break is on the page and in no record.
-      if (protect && typeof protect.snapshot === "function") protect.snapshot(session.block);
-      captureTyping();
-    }
-
-    /**
-     * Writes one break into the open block and leaves the caret after it.
-     *
-     * @param {string} intent a gestures.BREAK value
-     * @returns {boolean} true when the block changed
-     */
-    function insertBreak(intent) {
-      var shape = breakShapeFor(intent);
-      if (!shape || !session || !win || !doc) return false;
-      if (typeof win.getSelection !== "function" || typeof doc.createRange !== "function") return false;
-      var sel = win.getSelection();
-      if (!sel || sel.rangeCount === 0) return false;
-      var range = sel.getRangeAt(0);
-      var block = session.block;
-      var inside = range.commonAncestorContainer;
-      if (inside !== block && !(typeof block.contains === "function" && block.contains(inside))) return false;
-
-      range.deleteContents();
-      var caret = shape.tag === "br" ? writeLineBreak(range, block) : writeParagraphBreak(range, block, shape.tag);
-      if (!caret) return false;
-      sel.removeAllRanges();
-      sel.addRange(caret);
-      return true;
-    }
-
-    /**
-     * A line break: one <br>, plus the padding <br> the engines all insist on.
-     *
-     * A <br> that ends a block has no line of its own to sit on, so every
-     * engine writes a second one behind it and eats that second one again on
-     * the next character typed. Doing the same thing here is what makes the
-     * reviewer's new line visible at all, and it costs nothing in the record:
-     * a trailing break normalizes away.
-     */
-    function writeLineBreak(range, block) {
-      var br = doc.createElement("br");
-      range.insertNode(br);
-      if (atEndOfBlock(br, block)) {
-        br.parentNode.insertBefore(doc.createElement("br"), br.nextSibling);
-      }
-      var caret = doc.createRange();
-      caret.setStartAfter(br);
-      caret.collapse(true);
-      return caret;
-    }
-
-    /**
-     * A paragraph break: the words from the caret to the end of the block the
-     * caret is in move into a new block of their own.
-     *
-     * The block the caret is in, not the region: a second Enter inside a
-     * paragraph this file already split has to split THAT paragraph, or every
-     * break nests one level deeper than the last.
-     *
-     * An empty side gets a <br> for the same reason writeLineBreak does: an
-     * empty block is not a line the caret can be on. It normalizes away too, so
-     * an Enter with nothing typed after it is still not a change to the
-     * document.
-     */
-    function writeParagraphBreak(range, block, tag) {
-      var container = nearestBlockIn(range.startContainer, block);
-      var tail = doc.createElement(tag);
-      var rest = doc.createRange();
-      rest.setStart(range.startContainer, range.startOffset);
-      rest.setEnd(container, container.childNodes.length);
-      tail.appendChild(rest.extractContents());
-      if (!hasAnyContent(tail)) tail.appendChild(doc.createElement("br"));
-      if (!hasAnyContent(container)) container.appendChild(doc.createElement("br"));
-      if (container === block) block.appendChild(tail);
-      else container.parentNode.insertBefore(tail, container.nextSibling);
-      var caret = doc.createRange();
-      caret.setStart(tail, 0);
-      caret.collapse(true);
-      return caret;
-    }
-
-    // The nearest block-level element the node sits in, stopping at the region.
-    // The tag vocabulary is the normalizer's, because the normalizer is what
-    // reads the result back as a paragraph break (D9's one normalizer).
-    function nearestBlockIn(node, region) {
-      var el = node && node.nodeType === 1 ? node : node ? node.parentNode : null;
-      while (el && el !== region) {
-        var tag = typeof el.tagName === "string" ? el.tagName.toLowerCase() : "";
-        if (normalize.isBlockTag(tag)) return el;
-        el = el.parentNode;
-      }
-      return region;
-    }
-
-    // Is there anything after this node, anywhere up to the region's edge?
-    // An empty text node is not anything: inserting into the middle of a text
-    // node splits it and leaves one behind.
-    function atEndOfBlock(node, block) {
-      var walk = node;
-      while (walk && walk !== block) {
-        for (var sib = walk.nextSibling; sib; sib = sib.nextSibling) {
-          if (isContentNode(sib)) return false;
-        }
-        walk = walk.parentNode;
-      }
-      return true;
-    }
-
-    function hasAnyContent(el) {
-      for (var child = el.firstChild; child; child = child.nextSibling) {
-        if (isContentNode(child)) return true;
-      }
-      return false;
-    }
-
-    function isContentNode(node) {
-      if (!node) return false;
-      if (node.nodeType === 3 || node.nodeType === 4) return String(node.nodeValue || "") !== "";
-      return node.nodeType === 1;
-    }
-
     // Every keystroke, synchronously, before anything else. What a key does to
-    // the record's state is edit-session.ts.
-    function captureTyping() {
-      if (!session) return;
-      if (isRun()) captureRunTyping();
-      else session.record.key(readSitting());
-      positionFrame();
-    }
-
-    // The run session's keystroke: the whole sitting into the record, every
-    // time, with only the dirty blocks rebuilt. A long run's keystroke is
-    // written on a pause (draft-clock.ts); a block change, and the keystroke
-    // that takes a ready record back, write at once.
-    function captureRunTyping(options) {
+    // the record's state is edit-session.ts. A long run's keystroke is written
+    // on a pause (draft-clock.ts); a block change, and the keystroke that takes
+    // a ready record back, write at once.
+    function captureTyping(options) {
+      if (!isRun()) {
+        session.record.key(session.reader.read());
+        positionFrame();
+        return;
+      }
       var isBlockChange = !!(options && options.now);
-      // A block change measures the record afresh; a key only estimates.
-      if (isBlockChange) session.size = editRules.createSizeLimit(measureCommitted);
-      noteSize(readSitting());
+      var size = noteSize();
+      // Near a limit, what a deletion freed counts at once.
+      if (isBlockChange && session.size.ratio() >= editRules.CEILING_WARN_RATIO) {
+        session.size = editRules.createSizeLimit(measureCommitted);
+        noteSize();
+      }
       var isSent = session.record.item()[record.FIELD.STATE] === record.STATE.READY;
-      session.draft.key(session.bytes, isBlockChange || isSent);
+      session.draft.key(size.bytes, isBlockChange || isSent);
       positionFrame();
     }
 
@@ -2620,7 +1429,7 @@
       var reason = (options || {}).reason;
       var isLeaving = reason === "navigation" || reason === "teardown";
       var open = session;
-      var sitting = readSitting();
+      var sitting = open.reader.read();
       if (open.draft) open.draft.cancel();
       session = null;
       var outcome = open.record.commit(sitting, { isLeaving: isLeaving });
@@ -2629,45 +1438,27 @@
         refreshBar();
         return null;
       }
-      closeBurstOf(open);
+      open.history.endBurst();
       if (open.barRaf && win && win.cancelAnimationFrame) win.cancelAnimationFrame(open.barRaf);
       unbindBlock();
-      if (open.mode === MODE.RUN) {
-        clearHostAttrs(open);
-        removeEmptyBlocks(open);
-        hidePlaceholder();
-      } else clearEditableAttrs(open.block);
+      open.host.restore();
+      if (open.mode === MODE.RUN) editRules.takeOutEmpty(open.blocks);
+      hidePlaceholder();
       hideFrame();
       if (outcome.kind === "unchanged" && open.wasNew) finder.forget(open.itemId);
       else {
         finder.remember(
           open.itemId,
-          open.block,
-          (open.run || []).flatMap(function (r) {
-            return r.el.parentNode ? [r.el] : [];
+          open.blocks.anchor(),
+          open.blocks.added().flatMap(function (block) {
+            return block.element.parentNode ? [block.element] : [];
           })
         );
       }
       records.retry();
       if (outcome.kind === "committed" && open.mode === MODE.RUN) announce(ANNOUNCE.COMMIT);
-      protect.release(open.block);
+      protect.release(open.blocks.anchor());
       return outcome.kind === "committed" ? outcome.item : null;
-    }
-
-    // Nothing the layer added stays on the page without words: an empty new
-    // block, and an empty item in a list, never reached the record.
-    function removeEmptyBlocks(open) {
-      epoch.write("editing.run:tidy", function () {
-        open.run.forEach(function (r) {
-          if (!r.el.parentNode) return;
-          if (LIST_TAGS[tagOf(r.el)]) {
-            unitsOf(r.el).forEach(function (li) {
-              if (tagOf(li) === "li" && isEmptyUnit(li)) li.parentNode.removeChild(li);
-            });
-          }
-          if (r.stored === null) r.el.parentNode.removeChild(r.el);
-        });
-      });
     }
 
     // ------------------------------------------------------------------------
@@ -2687,45 +1478,31 @@
         // the run. On the anchor it is today's delete, and only while the run
         // is empty: a deleted anchor has nowhere for the run to go.
         var range = liveRange();
-        var unit = range ? unitOf(range.startContainer) : session.caretUnit;
+        var unit = caretUnit();
         // A bullet with others beside it: only that bullet goes. The list is
         // one block, so taking the block would take every bullet with it.
-        var item = deletableItemAt(range ? range.startContainer : unit);
+        var item = session.blocks.itemToDelete(range && unitAt(range.startContainer) ? range.startContainer : unit);
         if (item) {
-          pushHistory();
-          var nested = tagOf(item) !== "li";
-          var above = nested ? item.parentNode : item.previousElementSibling;
-          var below = nested ? null : item.nextElementSibling;
-          structural("delete_item", function () {
-            item.parentNode.removeChild(item);
-          });
-          var tail = above ? textNodes(above).pop() : null;
-          if (tail) setCaret(tail, tail.nodeValue.length);
-          else if (above) setCaret(above, above.childNodes.length);
-          else if (below) setCaret(below, 0);
-          var after = liveRange();
-          session.caretUnit = (after && unitOf(after.startContainer)) || session.caretUnit;
+          session.history.change();
+          editRules.deleteItem(session.at, item);
+          noteCaretUnit();
+          afterWrite();
           return null;
         }
-        var target = unit ? blockOf(unit) : null;
-        if (target && target !== session.anchor) {
-          pushHistory();
-          var prev = sessionBlocks()[sessionBlocks().indexOf(target) - 1];
-          structural("delete_block", function () {
-            removeRunBlock(target);
-          });
-          var last = prev ? textNodes(prev).pop() : null;
-          if (last) setCaret(last, last.nodeValue.length);
-          else if (prev) setCaret(prev, 0);
+        var target = session.blocks.blockAt(unit);
+        if (target && target !== openBlock()) {
+          session.history.change();
+          editRules.deleteAdded(session.at, target);
+          afterWrite();
           return null;
         }
-        if (session.run.length || session.container) return null;
+        if (session.blocks.added().length || session.blocks.isContainer) return null;
       }
       if (!reviewId) return null;
-      var el = block || (session ? session.block : null);
+      var el = block || (session ? openBlock() : null);
       if (!el) return null;
-      if (session && session.block === el) {
-        if (isRun() && (session.run.length || session.container)) return null;
+      if (session && openBlock() === el) {
+        if (session.blocks.added().length || session.blocks.isContainer) return null;
         // Leaving edit state without committing an edit: the deletion IS the
         // record. What waits is saved first, for a delete that is refused.
         if (session.draft) session.draft.flush();
@@ -2735,344 +1512,27 @@
     }
 
     // ------------------------------------------------------------------------
-    // Formatting (R24, R31)
+    // Formatting (R24, R31): format-words.ts
     // ------------------------------------------------------------------------
 
     /**
-     * Applies one formatting command inside a write epoch. The wrapper is not
-     * optional: execCommand mutates the DOM, and an unwrapped mutation
-     * schedules a replay pass that then sees its own change.
+     * Bold or italic, on or off, on the selected words of the open edit.
      *
-     * THE BUG THIS WAS REWORKED FOR. A reviewer selected a phrase that is bold
-     * through the page's own stylesheet and pressed B. Every engine wrote
-     * <span style="font-weight: normal">, cleanMarkup dropped the style
-     * attribute on the way into the record, the leftover bare span is not a
-     * structural difference, and the commit compared equal to its own before.
-     * The page changed under the reviewer's cursor and no row appeared in the
-     * rail (Ken, 2026-08-23). Widening the comparison to keep the style
-     * attribute is not available: replay would then write one back onto the
-     * reviewer's page, which is what R35 exists to prevent.
-     *
-     * So the layer says which way the button is going and writes the markup
-     * itself, exactly as it now does for Enter. What the engine is still
-     * trusted with is the tag surgery it was chosen for: splitting a selection
-     * that starts inside a <strong> and ends outside it.
-     *
-     * @param {string} command one of COMMANDS
-     * @returns {Object} {command, applied, intent}
+     * @param {string} command one of gestures.FORMAT_COMMANDS
+     * @returns {(Object|null)} {command, applied, intent}, or null with no edit open
      */
-    function format(command, value) {
-      if (!Object.prototype.hasOwnProperty.call(COMMANDS, command)) {
-        throw new Error("editing.format: " + String(command) + " is not one of the commands R24 allows");
-      }
-      if (!doc || typeof doc.execCommand !== "function") {
-        return { command: command, applied: false, reason: "no execCommand in this environment" };
-      }
-      bootCommands();
-      // Read BEFORE anything moves: after the command has run, "is it bold" is
-      // a question about the result rather than about what the reviewer meant.
-      var intent = gestures.formatIntentFor({ command: command, active: commandActive(command) });
-      var applied = epoch.write("editing.format:" + command, function () {
-        if (intent === gestures.FORMAT.REMOVE) return removeFormat(command, value);
-        return applyFormat(command, value);
-      });
-      // A formatting change is a change, so it is captured the same way a
-      // keystroke is: the record's markup moves, its text does not, and the
-      // commit reads that as kind format_only.
-      if (isRun()) {
-        markAllDirty();
-        if (protect && typeof protect.snapshot === "function") protect.snapshot();
-      }
-      captureTyping();
-      return { command: command, applied: applied === true, intent: intent };
-    }
-
-    /**
-     * Does the selection already carry this format?
-     *
-     * queryCommandState answers off the COMPUTED style, so it says yes for text
-     * that is bold through a <strong> and for text that is bold through a rule
-     * in the page's stylesheet. That is the right question: the reviewer is
-     * looking at the words, not at the markup. Measured true in all three
-     * engines for both, on 2026-08-23.
-     */
-    // The block a formatting command acts in: the open block, or in a run
-    // session the unit the caret is in.
-    function formatScope() {
+    function format(command) {
       if (!session) return null;
-      if (!isRun()) return session.block;
       var range = liveRange();
-      return (range && unitOf(range.startContainer)) || session.caretUnit || session.anchor;
-    }
-
-    function commandActive(command) {
-      if (!doc || typeof doc.queryCommandState !== "function") return false;
-      try {
-        return doc.queryCommandState(command) === true;
-      } catch (err) {
-        // Some engines throw rather than answer when there is no selection to
-        // ask about. No selection is not "already formatted".
-        return false;
-      }
-    }
-
-    /**
-     * Bold, on words that are not bold yet.
-     *
-     * A reset the reviewer put there earlier is them having said these words
-     * are NOT bold. Asking for bold again is them taking that back, and taking
-     * it back is the whole change: the words go straight back to inheriting
-     * whatever the page says, and the markup returns to what it was before the
-     * un-bold. So bold, un-bold, bold leaves no record, which is right, because
-     * nothing about the document is different.
-     *
-     * Only when there is no marker to take back does the engine get the job.
-     * It is still the right tool for it: a selection that starts inside a
-     * <strong> and ends outside it is the case this file kept execCommand for.
-     *
-     * @returns {boolean} true when the block changed
-     */
-    function applyFormat(command, value) {
-      if (unwrapResets(command)) return true;
-      return doc.execCommand(command, false, value === undefined ? null : value) === true;
-    }
-
-    /**
-     * Removes every reset marker for this command that the selection touches.
-     *
-     * @returns {boolean} true when one was there
-     */
-    function unwrapResets(command) {
-      var tag = formatShapeFor(command, gestures.FORMAT.REMOVE);
-      var block = formatScope();
-      if (!tag || !block || typeof block.querySelectorAll !== "function") return false;
-      var range = selectionRange(block);
-      if (!range) return false;
-      var found = block.querySelectorAll(tag);
-      var changed = false;
-      for (var i = found.length - 1; i >= 0; i -= 1) {
-        if (!coversContents(range, found[i])) continue;
-        if (unwrap(found[i])) changed = true;
-      }
-      return changed;
-    }
-
-    /**
-     * Does the selection cover ALL of this element's words?
-     *
-     * All of them, deliberately. Taking the marker out is taking back a
-     * statement about the whole run, so it is only the right answer when the
-     * reviewer selected the whole run. A selection of half a marked phrase
-     * falls through to the engine instead, which nests the emphasis inside the
-     * marker, and that reads correctly both ways: the marked run is still not
-     * bold, and the half inside it now is.
-     */
-    function coversContents(range, el) {
-      if (typeof range.compareBoundaryPoints !== "function") return false;
-      var contents = doc.createRange();
-      contents.selectNodeContents(el);
-      // Down to the same kind of boundary a selection has, which is a position
-      // inside a text node. selectNodeContents leaves the boundary on the
-      // element, and "before the first child" sorts BEFORE "at character 0 of
-      // that child", so an untouched comparison reports a selection of exactly
-      // these words as not covering them.
-      var first = edgeNode(el, "firstChild");
-      var last = edgeNode(el, "lastChild");
-      if (first) contents.setStart(first, 0);
-      if (last) contents.setEnd(last, endOffsetOf(last));
-      try {
-        return (
-          range.compareBoundaryPoints(range.START_TO_START, contents) <= 0 &&
-          range.compareBoundaryPoints(range.END_TO_END, contents) >= 0
-        );
-      } catch (err) {
-        // Two ranges in different documents cannot be compared. Neither can be
-        // this one and a marker in the block the session is open on.
-        return false;
-      }
-    }
-
-    // The deepest first or last descendant, so a boundary can be put where a
-    // selection would put one.
-    function edgeNode(el, which) {
-      var node = el;
-      while (node && node[which]) node = node[which];
-      return node === el ? null : node;
-    }
-
-    function endOffsetOf(node) {
-      if (node.nodeType === 3 || node.nodeType === 4) return String(node.nodeValue || "").length;
-      return node.childNodes ? node.childNodes.length : 0;
-    }
-
-    // The reviewer's selection, when it is inside the block. Null otherwise:
-    // a command with nothing selected has nothing to act on.
-    function selectionRange(block) {
-      if (!win || typeof win.getSelection !== "function") return null;
-      var sel = win.getSelection();
-      if (!sel || sel.rangeCount === 0) return null;
-      var range = sel.getRangeAt(0);
-      var inside = range.commonAncestorContainer;
-      if (inside !== block && !(typeof block.contains === "function" && block.contains(inside))) return null;
-      return range;
-    }
-
-    /**
-     * Bold, on words that already look bold. Whatever the engine reached for,
-     * the page and the record get this tool's one spelling.
-     *
-     * Two things have to be true when this returns, and the engines leave
-     * neither of them true on their own:
-     *
-     *  1. No style attribute is on the reviewed element (R35). Chromium,
-     *     Firefox and WebKit all write one here, because HTML has no tag that
-     *     means "not bold".
-     *  2. Something in the markup SAYS the words are not bold, or the commit
-     *     compares equal to its own before and the reviewer's change is thrown
-     *     away. Firefox writes nothing at all when it is italic that has to
-     *     come off text a stylesheet made italic, so the marker is the only
-     *     thing that records that gesture at all.
-     *
-     * @returns {boolean} true when the block changed
-     */
-    function removeFormat(command, value) {
-      // Whose style attribute is whose. A page author may already have written
-      // one of these on their own markup, and this tool does not rewrite markup
-      // nobody touched; taking the list first is what tells the engine's new
-      // ones from theirs, exactly rather than by guessing.
-      var authors = resetStyled(command);
-      var ran = doc.execCommand(command, false, value === undefined ? null : value) === true;
-      var converted = convertResets(command, authors);
-      if (converted) return true;
-      // Nothing to convert: either the engine took a tag off (a real change the
-      // structural comparison can already see) or it did nothing. Either way,
-      // if the words STILL look bold, the page's stylesheet is what is doing it
-      // and only the marker can say otherwise.
-      if (!commandActive(command)) return ran;
-      return wrapSelection(command) || ran;
-    }
-
-    /**
-     * The engine's <span style="font-weight: normal"> becomes <not-bold>.
-     *
-     * The declaration is read off the element and then removed, so the page
-     * never keeps a style attribute this tool's command caused. A span that
-     * said nothing else is replaced outright; one that carries a class of the
-     * page author's own keeps its tag inside the marker, because nothing here
-     * is allowed to throw away the page's markup.
-     *
-     * @returns {number} how many elements were converted
-     */
-    function convertResets(command, skip) {
-      var tag = formatShapeFor(command, gestures.FORMAT.REMOVE);
-      var block = formatScope();
-      if (!tag) return 0;
-      var styled = resetStyled(command);
-      var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-      var converted = 0;
-      var last = null;
-      for (var i = 0; i < styled.length; i += 1) {
-        var el = styled[i];
-        if (skip && skip.indexOf(el) !== -1) continue;
-        el.style.removeProperty(property);
-        if (!String(el.getAttribute("style") || "").trim()) el.removeAttribute("style");
-        var marker = doc.createElement(tag);
-        el.parentNode.insertBefore(marker, el);
-        if (el.tagName.toLowerCase() === "span" && el.attributes.length === 0) {
-          while (el.firstChild) marker.appendChild(el.firstChild);
-          el.parentNode.removeChild(el);
-        } else {
-          marker.appendChild(el);
-        }
-        converted += 1;
-        last = marker;
-      }
-      // Moving nodes leaves the selection where the engine put it in some
-      // engines and collapses it in others. The words the reviewer just changed
-      // are what they expect to still be selected.
-      if (last) selectContents(last);
-      return converted;
-    }
-
-    // Every element in the block whose own style attribute says this format is
-    // off, in document order.
-    function resetStyled(command) {
-      var block = formatScope();
-      if (!block || typeof block.querySelectorAll !== "function") return [];
-      var styled = block.querySelectorAll("[style]");
-      var out = [];
-      for (var i = 0; i < styled.length; i += 1) {
-        if (declaresReset(styled[i], command)) out.push(styled[i]);
-      }
-      return out;
-    }
-
-    // Does this element's own style attribute say the format is off?
-    function declaresReset(el, command) {
-      if (!el || !el.style) return false;
-      if (command === COMMANDS.bold) return normalize.isNotBoldWeight(el.style.fontWeight);
-      return normalize.isNotItalicStyle(el.style.fontStyle);
-    }
-
-    /**
-     * Wraps the selection in the reset tag. The last resort, and the only thing
-     * that records the gesture when the engine declined to do anything.
-     *
-     * extractContents rather than surroundContents: a selection that starts
-     * inside an <em> and ends outside it is not surroundable, and it is exactly
-     * the selection execCommand was kept for. It is the same technique the
-     * paragraph break above uses.
-     *
-     * @returns {boolean} true when the block changed
-     */
-    function wrapSelection(command) {
-      var tag = formatShapeFor(command, gestures.FORMAT.REMOVE);
-      var block = formatScope();
-      if (!tag || !block || !doc) return false;
-      var range = selectionRange(block);
-      if (!range || range.collapsed) return false;
-      // Already marked, by a conversion a moment ago or by an earlier gesture.
-      // A second marker around the first would change nothing and read as
-      // noise in the markup the agent is handed.
-      if (closestTag(range.commonAncestorContainer, tag, block)) return false;
-      var marker = doc.createElement(tag);
-      marker.appendChild(range.extractContents());
-      range.insertNode(marker);
-      selectContents(marker);
-      return true;
-    }
-
-    // The nearest ancestor with this tag name, stopping at the region's edge.
-    function closestTag(node, tag, block) {
-      var el = node && node.nodeType === 1 ? node : node ? node.parentNode : null;
-      while (el) {
-        if (typeof el.tagName === "string" && el.tagName.toLowerCase() === tag) return el;
-        if (el === block) return null;
-        el = el.parentNode;
-      }
-      return null;
-    }
-
-    // The element's children take its place. Returns false when there was
-    // nothing to unwrap.
-    function unwrap(el) {
-      if (!el || !el.parentNode) return false;
-      var parent = el.parentNode;
-      while (el.firstChild) parent.insertBefore(el.firstChild, el);
-      parent.removeChild(el);
-      if (typeof parent.normalize === "function") parent.normalize();
-      return true;
-    }
-
-    function selectContents(el) {
-      if (!win || !doc || typeof win.getSelection !== "function") return false;
-      var sel = win.getSelection();
-      if (!sel) return false;
-      var range = doc.createRange();
-      range.selectNodeContents(el);
-      sel.removeAllRanges();
-      sel.addRange(range);
-      return true;
+      if (range && !range.collapsed) session.history.change();
+      touchSelected();
+      // The engine's own events for this command are part of it, not a change of their own.
+      session.isFormatting = true;
+      var result = editRules.writeFormat(win, caretUnit() || openBlock(), command);
+      session.isFormatting = false;
+      touchSelected();
+      afterWrite();
+      return result;
     }
 
     // ------------------------------------------------------------------------
@@ -3087,12 +1547,11 @@
       if (!session) return null;
       var open = session;
       session = null;
-      closeBurstOf(open);
+      open.history.endBurst();
       if (open.draft) open.draft.cancel();
       unbindBlock();
-      if (open.mode === MODE.RUN) clearHostAttrs(open);
-      else clearEditableAttrs(open.block);
-      protect.release(open.block);
+      open.host.restore();
+      protect.release(open.blocks.anchor());
       hideFrame();
       hidePlaceholder();
       return open;
@@ -3393,22 +1852,17 @@
       if (!block || !block.isConnected) return null;
       var info = editBlock(block);
       if (!info || !isRun()) return info;
-      var holder = inSession(block) ? blockOf(block) : session.anchor;
-      pushHistory();
-      var p = newParagraph();
-      structural("write_here", function () {
-        insertAfterBlock(holder, p);
-        setCaret(p, 0);
-      });
-      setCaret(p, 0);
-      refreshBar();
+      var holder = session.blocks.blockAt(block) || openBlock();
+      session.history.change();
+      session.caretUnit = editRules.addParagraphAfter(session.at, holder);
+      afterWrite();
       return sessionInfo();
     }
 
     // The placeholder is drawn in the layer's own root over the empty block,
     // never in the page, and it goes on the first keystroke.
     function updatePlaceholder(unit) {
-      var show = !!session && isRun() && !!unit && unit !== session.anchor && blockOf(unit) !== session.anchor && isEmptyUnit(unit);
+      var show = !!unit && session.blocks.blockAt(unit) !== openBlock() && !editRules.hasWords(unit);
       if (!show) return hidePlaceholder();
       var host = surface();
       if (!host) return;
@@ -3471,12 +1925,8 @@
 
     function openAtStart(container) {
       openRun(container, { placement: record.PLACEMENT.START_OF_CONTAINER });
-      var p = newParagraph();
-      structural("start_of_page", function () {
-        insertAfterBlock(container, p);
-      });
-      setCaret(p, 0);
-      refreshBar();
+      session.caretUnit = editRules.addParagraphAfter(session.at, container);
+      afterWrite();
       return sessionInfo();
     }
 
@@ -3580,7 +2030,7 @@
         row.addEventListener("click", function () {
           if (row.getAttribute("aria-disabled") === "true") return;
           closeMenu(true);
-          typeActions[t.tag]();
+          setBlockType(t.tag);
         });
         menu.appendChild(row);
         return row;
@@ -3606,7 +2056,7 @@
       bar.appendChild(typeSep);
 
       var formatButtons = [];
-      Object.keys(COMMANDS).forEach(function (command) {
+      gestures.FORMAT_COMMANDS.forEach(function (command) {
         var button = doc.createElement("button");
         button.type = "button";
         button.className = "lahe-edit-bar__btn";
@@ -3687,13 +2137,13 @@
       var oneItem = false;
       if (run) {
         var t = typeState();
+        var isOther = t.allowed.size === 0;
         barParts.typeBtn.textContent = t.label;
-        barParts.typeBtn.disabled = t.other;
-        barParts.typeBtn.setAttribute("aria-disabled", t.other ? "true" : "false");
+        barParts.typeBtn.disabled = isOther;
+        barParts.typeBtn.setAttribute("aria-disabled", isOther ? "true" : "false");
         barParts.rows.forEach(function (row) {
           var tag = row.getAttribute("data-lahe-type");
-          var on = !!t.enabled[tag];
-          row.setAttribute("aria-disabled", on ? "false" : "true");
+          row.setAttribute("aria-disabled", t.allowed.has(tag) ? "false" : "true");
           row.setAttribute("aria-checked", tag === t.tag ? "true" : "false");
         });
         var ratio = session.size.ratio();
@@ -3705,10 +2155,10 @@
           notice = true;
         }
         var range = liveRange();
-        var unit = range ? unitOf(range.startContainer) : null;
-        var inAnchor = unit && blockOf(unit) === session.anchor;
-        oneItem = !!deletableItemAt(range ? range.startContainer : null);
-        barParts.remove.disabled = !!inAnchor && session.run.length > 0 && !oneItem;
+        var unit = range ? unitAt(range.startContainer) : null;
+        var inAnchor = unit && session.blocks.blockAt(unit) === openBlock();
+        oneItem = !!session.blocks.itemToDelete(range ? range.startContainer : null);
+        barParts.remove.disabled = !!inAnchor && session.blocks.added().length > 0 && !oneItem;
         updatePlaceholder(unit);
       }
       // Outside a run session Delete always takes the whole block.
@@ -3756,7 +2206,7 @@
     // menu opened on.
     function returnFocusToCaret() {
       if (!session || !isRun()) return false;
-      var host = session.host;
+      var host = session.host.element;
       if (host && typeof host.focus === "function") {
         try {
           host.focus({ preventScroll: true });
@@ -3807,40 +2257,63 @@
       }
     }
 
-    // The blocks the frame wraps: every block the sitting created or changed,
-    // plus the caret's block. An untouched anchor stays outside it.
+    // The blocks the frame wraps, in document order: every block the sitting
+    // created or changed, plus the caret's block. An untouched anchor stays
+    // outside it.
     function framedElements() {
       if (!session) return [];
-      if (!isRun()) return [session.block];
-      var out = [];
-      var anchorChanged =
-        !session.container &&
-        (tagOf(session.anchor) !== session.anchorTag || anchorVersion().html !== session.openedAnchorHtml);
-      if (anchorChanged) out.push(session.anchor);
-      session.run.forEach(function (r) {
-        out.push(r.el);
-      });
+      var added = addedElements();
+      if (session.blocks.isContainer) return added;
       var range = liveRange();
-      var unit = range ? unitOf(range.startContainer) : null;
-      var caretBlock = unit ? blockOf(unit) : null;
-      if (!caretBlock && !out.length && !session.container) caretBlock = session.anchor;
-      if (caretBlock && out.indexOf(caretBlock) === -1) out.push(caretBlock);
-      return out;
+      var isFramed = !added.length || (!!range && session.blocks.blockAt(range.startContainer) === openBlock()) || isAnchorChanged();
+      return isFramed ? [openBlock()].concat(added) : added;
     }
 
+    function isAnchorChanged() {
+      var sitting = session.reader.read();
+      return sitting.anchorTagAfter !== null || sitting.anchor.html !== session.openedAnchorHtml;
+    }
+
+    // The box round the framed blocks. The ones between the first and the last
+    // move with them, so while the list stays the same only its ends and the
+    // caret's block are measured: an edit can hold hundreds.
     function unionRect(list) {
-      var box = null;
-      list.forEach(function (el) {
-        if (!el || typeof el.getBoundingClientRect !== "function") return;
-        var r = el.getBoundingClientRect();
-        if (!box) box = { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
-        else {
-          box.top = Math.min(box.top, r.top);
-          box.left = Math.min(box.left, r.left);
-          box.right = Math.max(box.right, r.right);
-          box.bottom = Math.max(box.bottom, r.bottom);
-        }
+      if (!list.length) return null;
+      var first = list[0].getBoundingClientRect();
+      var last = list[list.length - 1].getBoundingClientRect();
+      if (!session.extent || !extentStands(session.extent, list, first, last)) session.extent = measureExtent(list, first, last);
+      var kept = session.extent;
+      if (!kept.isStacked) return kept;
+      var range = liveRange();
+      var typedIn = range ? session.blocks.blockAt(range.startContainer) : null;
+      var own = typedIn ? typedIn.getBoundingClientRect() : first;
+      return { top: first.top, bottom: last.bottom, left: Math.min(kept.left, own.left), right: Math.max(kept.right, own.right) };
+    }
+
+    function extentStands(kept, list, first, last) {
+      if (!kept.isStacked || kept.list.length !== list.length) return false;
+      if (kept.first.left !== first.left || kept.first.right !== first.right) return false;
+      if (kept.last.left !== last.left || kept.last.right !== last.right) return false;
+      return kept.list.every(function (el, i) {
+        return el === list[i];
       });
+    }
+
+    // Blocks in columns do not stand one under the other, and are measured each time.
+    function measureExtent(list, first, last) {
+      var boxes = [first, last].concat(
+        list.slice(1, -1).map(function (el) {
+          return el.getBoundingClientRect();
+        })
+      );
+      var box = { list: list, first: first, last: last, top: Infinity, left: Infinity, right: -Infinity, bottom: -Infinity };
+      boxes.forEach(function (each) {
+        box.top = Math.min(box.top, each.top);
+        box.left = Math.min(box.left, each.left);
+        box.right = Math.max(box.right, each.right);
+        box.bottom = Math.max(box.bottom, each.bottom);
+      });
+      box.isStacked = box.top === first.top && box.bottom === last.bottom;
       return box;
     }
 
@@ -3856,7 +2329,8 @@
         revealPending = false;
         revealCaret();
       }
-      var rect = unionRect(framedElements()) || session.block.getBoundingClientRect();
+      var framed = framedElements();
+      var rect = unionRect(framed) || openBlock().getBoundingClientRect();
       var pad = 6;
       frameNode.style.top = rect.top - pad + "px";
       frameNode.style.left = rect.left - pad + "px";
@@ -3874,7 +2348,7 @@
       var barHeight = barNode.getBoundingClientRect().height || BAR_ROOM;
       var frameTop = rect.top - pad;
       var frameBottom = rect.bottom + pad;
-      var above = contentBottomAbove(framedElements(), frameTop);
+      var above = contentBottomAbove(framed, frameTop);
       var ceiling = Math.max(0, above === null ? 0 : above);
       var room = frameTop - ceiling;
       var left = Math.round(Math.max(8, rect.left - pad));
@@ -3887,7 +2361,7 @@
         // Below the frame. When the space under it is empty (the end of the
         // page, or a tall gap), the bar leaves the first line of that space to
         // "+ Write here", so writing one more block below is still in reach.
-        var below = contentTopBelow(framedElements(), frameBottom);
+        var below = contentTopBelow(framed, frameBottom);
         var spaceBelow = below === null ? Infinity : below - frameBottom;
         var skip = spaceBelow >= LINE_HALF * 2 + barHeight + BAR_GAP * 3 ? LINE_HALF * 2 + BAR_GAP : 0;
         var barTop = Math.max(0, Math.min(frameBottom + BAR_GAP + skip, viewport - barHeight - BAR_GAP));
@@ -4037,9 +2511,6 @@
     function contentBottomAbove(list, top) {
       if (!doc || !doc.body || !list.length) return null;
       var first = list[0];
-      for (var i = 1; i < list.length; i += 1) {
-        if (list[i] && first.compareDocumentPosition(list[i]) & 2) first = list[i];
-      }
       var walker = doc.createTreeWalker(doc.body, 4, null);
       walker.currentNode = first;
       var looked = 0;
@@ -4066,10 +2537,7 @@
     // null when there is none.
     function contentTopBelow(list, bottom) {
       if (!doc || !doc.body || !list.length) return null;
-      var last = list[0];
-      for (var i = 1; i < list.length; i += 1) {
-        if (list[i] && last.compareDocumentPosition(list[i]) & 4) last = list[i];
-      }
+      var last = list[list.length - 1];
       var walker = doc.createTreeWalker(doc.body, 4, null);
       walker.currentNode = last;
       var looked = 0;
@@ -4263,7 +2731,7 @@
       // and the open block's own input handlers are in that group. Without this
       // line the reviewer's block is still contenteditable and still on screen
       // after a morph, and every keystroke into it is recorded nowhere.
-      if (session && session.block) bindBlock(isRun() ? session.host : session.block);
+      if (session) bindBlock(session.host.element);
       records.retry();
       scheduleEmptyPage();
       return { bound: true, listeners: listenerHandles.length };
@@ -4343,10 +2811,7 @@
         editState: !!editState && !session,
         blockMenuOpen: menuOpen,
         inBlock: event.type === "keydown" && !session ? caretInBlock() : undefined,
-        inEditedBlock:
-          !!session &&
-          !!event.target &&
-          (isRun() ? inSession(event.target) : session.block === event.target || session.block.contains(event.target))
+        inEditedBlock: inSession(event.target)
       };
     }
 
@@ -4388,8 +2853,7 @@
       }
       if (session) {
         // An edit is already open: the chord goes back into it.
-        if (session.host && typeof session.host.focus === "function") session.host.focus({ preventScroll: true });
-        else if (session.block && typeof session.block.focus === "function") session.block.focus({ preventScroll: true });
+        session.host.element.focus({ preventScroll: true });
         return true;
       }
       if (caretInBlock()) {
@@ -4410,7 +2874,7 @@
     function onKeydown(event) {
       // An input method's key is its own: Escape closes its list of words, and
       // Enter takes one. WebKit says 229 for the key that ended the word.
-      if (event.isComposing || event.keyCode === 229) return;
+      if (editRules.isInputMethodKey(event)) return;
       if (markers.isInsideOverlay(event.target)) {
         chordFromRail(event);
         return;
@@ -4420,7 +2884,7 @@
       // earlier press cannot turn a later paragraph break into a line break.
       if (session) session.lastKey = { key: event.key, shiftKey: event.shiftKey === true };
       if (session && !event.metaKey && !event.ctrlKey && !event.altKey) askReveal();
-      if (isRun() && onRunKeydown(event)) return;
+      if (session && onEditKeydown(event)) return;
       var got = gestures.gestureFor(describe(event));
       if (got.gesture === gestures.GESTURE.EDIT_BLOCK) {
         if (got.preventDefault) event.preventDefault();
@@ -4629,8 +3093,6 @@
       BAR_CLASS: BAR_CLASS,
       LABEL_EDITING: LABEL_EDITING,
       HINT_FINISH: HINT_FINISH,
-      EDITABLE_ATTRS: EDITABLE_ATTRS,
-      COMMANDS: COMMANDS,
       setPage: setPage,
       setNotes: setNotes,
       isNotes: function () {
@@ -4653,7 +3115,6 @@
       },
       retire: takeBack.retire,
       recoverWithdrawn: recoverWithdrawn,
-      capture: capture,
       itemFor: itemFor,
       elementFor: finder.placeOf,
       isEditing: function () {
@@ -4687,12 +3148,7 @@
         return openMenu(0);
       },
       closeMenu: closeMenu,
-      setBlockType: function (tag) {
-        return typeActions[tag] ? typeActions[tag]() : false;
-      },
-      typeActions: typeActions,
-      historyStep: historyStep,
-      counters: counters,
+      setBlockType: setBlockType,
       items: function () {
         return store.read(reviewId);
       }
@@ -4700,13 +3156,9 @@
   }
 
   return {
-    FORMATTING_MECHANISM: FORMATTING_MECHANISM,
     FRAME_CLASS: FRAME_CLASS,
     BAR_CLASS: BAR_CLASS,
     FRAME_STYLE: FRAME_STYLE,
-    COMMANDS: COMMANDS,
-    BOOT_COMMANDS: BOOT_COMMANDS,
-    EDITABLE_ATTRS: EDITABLE_ATTRS,
     LABEL_EDITING: LABEL_EDITING,
     HINT_FINISH: HINT_FINISH,
     MODE: MODE,
@@ -4717,16 +3169,7 @@
     CEILING_FULL: CEILING_FULL,
     ANNOUNCE: ANNOUNCE,
     FIRST_WORDS: FIRST_WORDS,
-    SESSION_HISTORY_MAX: SESSION_HISTORY_MAX,
-    TYPING_BURST_IDLE_MS: TYPING_BURST_IDLE_MS,
-    SESSION_HISTORY_MAX_CHARS: SESSION_HISTORY_MAX_CHARS,
-    counters: counters,
     TOOL_ATTR: markers.TOOL_ATTR,
-    BREAK_SHAPE: BREAK_SHAPE,
-    breakShapeFor: breakShapeFor,
-    FORMAT_SHAPE: FORMAT_SHAPE,
-    formatShapeFor: formatShapeFor,
-    capture: capture,
     createEditing: createEditing
   };
 });

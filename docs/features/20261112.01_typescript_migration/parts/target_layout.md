@@ -117,6 +117,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `comments.js`, the words and places | `browser/review-layer/review/`: `comment-records.ts`, `comment-session.ts`, `comment-target.ts`, `selection-region.ts`, `slide-context.ts`, `quote-text.ts`, `repaint-range.ts` | B10a |
 | `comments.js`, the rest | `browser/review-layer/review/`: `comments.ts`, `comment-box.ts`, `box-nodes.ts`, `box-size.ts`, `box-fit.ts`, `box-place.ts`, `box-drag.ts`, `box-styles.ts`, `pill-styles.ts`, `note-text.ts`, `card-notes.ts`, `element-pick.ts`, `selection-pill.ts`, `pill-offer.ts`, `page-gestures.ts` | B10b |
 | `editing.js`, the words and the records | `browser/review-layer/editing/`: `run-fields.ts`, `edit-record.ts`, `edit-records.ts`, `edit-session.ts`, `draft-clock.ts`, `moved-words.ts`, `size-limit.ts`, `edit-origin.ts`, `record-finder.ts`, `take-back.ts`; `storage/undone-edits.ts`; `review/taken-blocks.ts` | B11a |
+| `editing.js`, writing on the page | `browser/review-layer/editing/`: `key-rules.ts`, `step-history.ts`, `open-blocks.ts`, `edit-caret.ts`, `block-reading.ts`, `block-writes.ts`, `block-types.ts`, `format-words.ts` | B11b |
 | `editing.js` | `browser/review-layer/editing/editing.ts` | B11 |
 | `inject.js` | `browser/review-layer/boot/inject.ts`, `route-hooks.ts`; `browser/review-layer/review/reload/owed-scan.ts` | B11 |
 | `index.js` | `browser/review-layer/main.ts` | B12 |

@@ -61,11 +61,19 @@ const EXPORTS = {
     "headingTextFor", "offeredSelection", "placeOfElement", "spotFor", "targetOfElement", "targetOfSelection"
   ],
   editRules: [
-    "CEILING_WARN_RATIO", "DRAFT_DEFER_BYTES", "DRAFT_IDLE_MS", "DRAFT_MAX_WAIT_MS", "RUN_BLOCK_OVERHEAD", "RUN_BYTES_FACTOR",
-    "UNDO_ALREADY_TAKEN_BACK", "committedEdit", "compareVersions", "createDraftClock", "createEditRecords", "createEditSession",
-    "createRecordFinder", "createSizeLimit", "createTakeBack", "deletedBlock", "draftEdit", "foldWords", "isNestedShape",
-    "isOnlyMovedWords", "isSameSitting", "letsGoOfBlock", "movedOffAnchor", "movedOnSplit", "openedEdit", "originOf",
-    "recoveredEdit", "shapeOf", "sittingIn", "storedBlock", "verdictOf", "versionOfMarkup", "wasCommitted"
+    "CEILING_WARN_RATIO", "DRAFT_DEFER_BYTES", "DRAFT_IDLE_MS", "DRAFT_MAX_WAIT_MS", "EDITABLE_ATTRS",
+    "RUN_BLOCK_OVERHEAD", "RUN_BYTES_FACTOR", "SESSION_HISTORY_MAX", "SESSION_HISTORY_MAX_CHARS",
+    "TYPING_BURST_IDLE_MS", "UNDO_ALREADY_TAKEN_BACK", "addParagraphAfter", "allowedTypes", "anchorBlockFor",
+    "caretIn", "caretTo", "caretToEnd", "committedEdit", "compareVersions", "createDraftClock", "createEditRecords",
+    "createEditSession", "createOpenBlocks", "createRecordFinder", "createSittingReader", "createSizeLimit",
+    "createStepHistory", "createTakeBack", "decideInput", "deleteAdded", "deleteItem", "deleteSpan", "deletedBlock",
+    "draftEdit", "ensureLine", "enterFor", "escaped", "foldWords", "growsEdit", "hasWords", "isAtEnd", "isAtStart",
+    "isInputMethodKey", "isNestedShape", "isOnlyMovedWords", "isSameSitting", "letsGoOfBlock", "liveRange",
+    "makeEditable", "mergeUnits", "movedOffAnchor", "movedOnSplit", "openedEdit", "originOf", "placeAfter",
+    "placeCaretIn", "placeSplit", "plainPieces", "prepareCommands", "recoveredEdit", "selectFrom", "shapeOf",
+    "sittingIn", "storedBlock", "tailTagFor", "takeOutEmpty", "textsIn", "typeStateAt", "unitsOf", "verdictOf",
+    "versionOf", "versionOfMarkup", "wasCommitted", "writeBreakIn", "writeEnter", "writeFormat", "writeStep",
+    "writeText", "writeType", "writtenBlock"
   ],
   overlay: [
     "CARD_ASKING_ATTR", "CARD_COLLAPSED_ATTR", "CARD_LATE_ATTR", "CARD_UNREAD_ATTR", "CARD_UNSEEN_ATTR",
