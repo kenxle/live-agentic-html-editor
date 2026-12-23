@@ -3,7 +3,7 @@
  */
 
 import { STATE } from "../../../../contract/record.ts";
-import type { Item } from "../../../../contract/record.ts";
+import type { ArchivedReply, FoldedReply, Item } from "../../../../contract/record.ts";
 import { isClosedByReviewer, isDraft } from "../../../../domain/item-status.ts";
 import { replyApplies } from "../../../../domain/lifecycle.ts";
 import { retainReplies, threadOf } from "../../../../domain/thread.ts";
@@ -25,6 +25,13 @@ function isKnown(item: Item, event: FoldedEvent): boolean {
   );
 }
 
+function isSameAnswer(earlier: ArchivedReply, reply: FoldedReply): boolean {
+  return (
+    earlier.at !== null && earlier.at === reply.at && earlier.status === reply.status &&
+    earlier.text === reply.text && earlier.reason === reply.reason
+  );
+}
+
 export function foldReply(item: Item, event: FoldedEvent): Fold {
   if (isClosedByReviewer(item)) return NOTHING;
   if (!event.accepted || !replyApplies(item, event.rev)) {
@@ -34,6 +41,7 @@ export function foldReply(item: Item, event: FoldedEvent): Fold {
   if (isDraft(item)) return { kind: "wait" };
   const held = item.reply;
   if (held?.at && event.reply.at && event.reply.at < held.at) return NOTHING;
+  if (held?.previous?.some((earlier) => isSameAnswer(earlier, event.reply))) return NOTHING;
   const next: Item = {
     ...item,
     state: event.state ?? item.state,

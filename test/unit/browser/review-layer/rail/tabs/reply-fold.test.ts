@@ -75,6 +75,15 @@ test("the same answers delivered again change nothing, the older one included", 
   assert.equal(foldReply(held, foldedEvent(item, second)).kind, "nothing");
 });
 
+test("two answers with one time are each held once, however often a load delivers them", () => {
+  const item = comment();
+  const first = flagged({ text: "first" });
+  const second = flagged({ text: "second" });
+  const held = folded(folded(item, first), second);
+  assert.equal(foldReply(held, foldedEvent(item, first)).kind, "nothing");
+  assert.equal(foldReply(held, foldedEvent(item, second)).kind, "nothing");
+});
+
 test("a card the reviewer closed takes no answer, accepted or not", () => {
   const closed = closeItem(comment(), FIRST_AT);
   assert.equal(foldReply(closed, foldedEvent(closed, answer())).kind, "nothing");

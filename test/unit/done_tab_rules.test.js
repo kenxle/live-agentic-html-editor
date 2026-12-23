@@ -236,6 +236,19 @@ test("a follow-up whose record storage refused is shown as sent, and a second pr
   assert.equal(card.notice, "Follow-up sent. It is back in front of the agent.");
 });
 
+test("a tool round's card still says Done after the Active tab drew it as open", () => {
+  const item = comment();
+  let rail = null;
+  const world = setup([item], { onContinued: (next) => rail && rail.setCardState(next.id, "ready") });
+  rail = world.rail;
+  world.done.applyReplies([answerTo(item)]);
+  world.done.reopen(item.id, { note: record.PAGE_CHECK_STAMP_NOTE, notice: null, tool: "page_check_stamp", pageCheck: true });
+  assert.equal(world.rail.getCard(item.id).state, "handled");
+  world.rail.setCardState(item.id, "ready");
+  world.done.refresh();
+  assert.equal(world.rail.getCard(item.id).state, "handled");
+});
+
 // --- an answer that waits for a rewording to end -----------------------------------------
 
 function rewording() {

@@ -763,7 +763,8 @@
       refresh();
       if (!sent.quiet) showNotice(id, sent.notice);
       onContinued(next);
-      if (page.refused[id]) refresh();
+      // The Active tab has just named states from storage alone (isDrawnOver).
+      refresh();
       // A tool round ends here: there is nothing for the reviewer to look at.
       if (sent.quiet) return;
       if (comments && typeof comments.repaint === "function") comments.repaint(id);
@@ -896,15 +897,23 @@
       return isInSight(item) && !rail.isCardCollapsed(item.id);
     }
 
+    // In the order they came, because each one newly read is posted.
     function markArrived(applied) {
       if (isReadOnly()) return;
-      var read = Object.create(null);
+      var read = new Map();
       applied.forEach(function (one) {
-        if (one.kind === "folded") read[one.item] = one.read;
+        if (one.kind === "folded") read.set(one.item, one.read);
       });
-      if (!Object.keys(read).length) return;
-      marks.read(records.items(), function (item) {
-        return read[item.id] === true;
+      if (!read.size) return;
+      var came = new Map(Array.from(read.keys()).map(function (id, at) { return [id, at]; }));
+      var place = function (item) {
+        return came.has(item.id) ? came.get(item.id) : came.size;
+      };
+      var items = records.items().sort(function (a, b) {
+        return place(a) - place(b);
+      });
+      marks.read(items, function (item) {
+        return read.get(item.id) === true;
       });
     }
 
