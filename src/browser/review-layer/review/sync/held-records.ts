@@ -12,9 +12,9 @@ export interface HeldRecords {
 }
 
 export interface RecordsReader {
-  read(): Promise<HeldRecords>;
-  askIfDue(): void;
-  reads(): number;
+  read: () => Promise<HeldRecords>;
+  askIfDue: () => void;
+  reads: () => number;
 }
 
 interface Owed {

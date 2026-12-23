@@ -20,18 +20,18 @@ export interface PollBody {
 }
 
 export interface ReplyPoll {
-  start(): void;
-  now(): Promise<unknown>;
-  soon(): void;
-  pace(): void;
-  noteAgentLiveness(value: unknown): boolean;
-  agentLiveness(): JsonObject | null;
-  stampCarriable(): boolean | null;
-  cursor(): number;
-  polls(): number;
-  repliesSeen(): readonly PolledEvent[];
-  isPolling(): boolean;
-  stop(): void;
+  start: () => void;
+  now: () => Promise<unknown>;
+  soon: () => void;
+  pace: () => void;
+  noteAgentLiveness: (value: unknown) => boolean;
+  agentLiveness: () => JsonObject | null;
+  stampCarriable: () => boolean | null;
+  cursor: () => number;
+  polls: () => number;
+  repliesSeen: () => readonly PolledEvent[];
+  isPolling: () => boolean;
+  stop: () => void;
 }
 
 const REPLIES_KEPT = 50;

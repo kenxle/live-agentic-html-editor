@@ -41,20 +41,20 @@ export interface LockState {
 export type BeatAnswer = ClaimAnswer & { readonly granted: boolean; readonly refused: boolean; readonly body: unknown };
 
 export interface WindowHold {
-  start(): Promise<LockState>;
-  takeover(): Promise<TakeoverAnswer>;
-  beat(): Promise<BeatAnswer | null>;
-  attention(next: Attention): void;
-  serverIsBack(): void;
-  goodbye(): Promise<unknown> | null;
-  resume(): Promise<LockState>;
-  state(): HoldState;
-  isReadOnly(): boolean;
-  lockState(): LockState;
-  refusals(): number;
-  nextBeatMs(): number | null;
-  toldQuiet(): boolean;
-  stop(): void;
+  start: () => Promise<LockState>;
+  takeover: () => Promise<TakeoverAnswer>;
+  beat: () => Promise<BeatAnswer | null>;
+  attention: (next: Attention) => void;
+  serverIsBack: () => void;
+  goodbye: () => Promise<unknown> | null;
+  resume: () => Promise<LockState>;
+  state: () => HoldState;
+  isReadOnly: () => boolean;
+  lockState: () => LockState;
+  refusals: () => number;
+  nextBeatMs: () => number | null;
+  toldQuiet: () => boolean;
+  stop: () => void;
 }
 
 export function createWindowHold(options: {

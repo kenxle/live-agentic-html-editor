@@ -5945,8 +5945,8 @@
       // anything the helper never acknowledged.
       // beforeunload only says the page may leave: a click on a mail or download
       // link fires it and the page stays, still holding the review.
-      if (sync && event && event.type === "beforeunload" && typeof sync.mayLeave === "function") sync.mayLeave();
-      else if (sync && typeof sync.commitOnUnload === "function") sync.commitOnUnload();
+      // The goodbye itself is sync's, which hears pagehide for itself.
+      if (sync && typeof sync.sendBeforeLeaving === "function") sync.sendBeforeLeaving();
       return committed;
     }
 

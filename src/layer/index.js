@@ -902,7 +902,9 @@
             (claimed && claimed.acquired === false && claimed.reason) ||
             "The review is still open in another window.";
           if (readOnlyActive) rail.showRefusal({ reason: reason, tried: true });
-          else rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
+          // No answer says nothing about who holds the review, and this window
+          // still does. A chip here once said that another window had it.
+          else if (!result || result.why !== "no_answer") rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
           return result;
         });
       });

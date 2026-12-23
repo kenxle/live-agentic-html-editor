@@ -47,18 +47,18 @@ export interface PosterCounters {
 }
 
 export interface Poster {
-  flush(reason?: Reason): Promise<FlushResult>;
-  flushNow(reason: ImmediateFlushReason): Promise<FlushResult>;
-  schedule(delayMs: number, reason?: Reason): void;
-  drain(): Promise<FlushResult>;
-  pollAnswered(): void;
-  reachableAgain(): void;
-  noteWrite(): void;
-  untakenSince(): number | null;
-  dueSince(): number | null;
-  counters(): PosterCounters;
-  state(): "idle" | "in_flight" | "retrying" | "refused";
-  stop(): void;
+  flush: (reason?: Reason) => Promise<FlushResult>;
+  flushNow: (reason: ImmediateFlushReason) => Promise<FlushResult>;
+  schedule: (delayMs: number, reason?: Reason) => void;
+  drain: () => Promise<FlushResult>;
+  pollAnswered: () => void;
+  reachableAgain: () => void;
+  noteWrite: () => void;
+  untakenSince: () => number | null;
+  dueSince: () => number | null;
+  counters: () => PosterCounters;
+  state: () => "idle" | "in_flight" | "retrying" | "refused";
+  stop: () => void;
 }
 
 type Resting = { readonly kind: "empty" | "held" } | { readonly kind: "wait"; readonly until: number };

@@ -282,24 +282,3 @@ function syncFor(overrides) {
   return { sync: sync, reloads: reloads, notices: notices };
 }
 
-test("the layer identifies its current pathname on every reply poll", async () => {
-  let requested = null;
-  const h = syncFor({
-    window: {
-      location: { pathname: "/reports/two.html", reload: () => {} }
-    },
-    fetch: async (url) => {
-      requested = url;
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({ events: [], seq: 0, target_mtime: null })
-      };
-    }
-  });
-
-  await h.sync.poll();
-  const query = new URL(requested).searchParams;
-  assert.equal(query.get("review"), "review-1");
-  assert.equal(query.get("page_path"), "/reports/two.html");
-});

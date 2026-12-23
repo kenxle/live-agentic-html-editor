@@ -14,18 +14,18 @@ import type { Answer, HealthAnswer, Requests } from "./requests.ts";
 export type AskedBy = "poll" | "post";
 
 export interface Connection {
-  accepted(): void;
-  answered(answer: Answer, sentAt: number, from: AskedBy): Promise<void>;
-  stillWaiting(sentAt: number, from: AskedBy): void;
-  healthSaid(health: HealthAnswer): void;
-  hidden(): void;
-  shownAgain(): void;
-  blockedByPolicy(): void;
-  isBlocked(): boolean;
-  isRetired(): boolean;
-  standing(): ConnectionCode | null;
-  heard(): boolean;
-  stop(): void;
+  accepted: () => void;
+  answered: (answer: Answer, sentAt: number, from: AskedBy) => Promise<void>;
+  stillWaiting: (sentAt: number, from: AskedBy) => void;
+  healthSaid: (health: HealthAnswer) => void;
+  hidden: () => void;
+  shownAgain: () => void;
+  blockedByPolicy: () => void;
+  isBlocked: () => boolean;
+  isRetired: () => boolean;
+  standing: () => ConnectionCode | null;
+  heard: () => boolean;
+  stop: () => void;
 }
 
 export interface PolicyEvent {

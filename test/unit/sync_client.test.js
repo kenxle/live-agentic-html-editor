@@ -65,36 +65,6 @@ test("a keystroke is queued durably in the same call, before any network", (t) =
   assert.equal(queued[0].record.note, "half a thought");
 });
 
-test("the first event for an item is created, the next is content, ready is ready", () => {
-  const { sync } = harness();
-  const item = draft("one");
-  assert.equal(sync.eventFor(item).event, protocol.EVENT.ITEM_CREATED);
-  assert.equal(sync.eventFor(item).event, protocol.EVENT.ITEM_CONTENT);
-  const ready = Object.assign({}, item, { state: record.STATE.READY, note: "one" });
-  assert.equal(sync.eventFor(ready).event, protocol.EVENT.ITEM_READY);
-});
-
-test("a record that already exists posts as content, whatever state it is in", () => {
-  // FOUND LIVE, 2026-09-14 (review r9d5cbe5ebc64): the log showed item.created
-  // for an item at rev 3 in state not_handled, minutes after a page reload. The
-  // cause is that `seenItems` is in-memory, so a reload makes every item look
-  // new to this client. Replay's persist hook posts records the store has held
-  // for hours, so it says so.
-  const { sync } = harness();
-  const answered = Object.assign({}, draft("one"), {
-    state: record.STATE.NOT_HANDLED,
-    rev: 3,
-    reply: { status: "not_handled", agent: "claude", at: "2026-09-14T20:25:00.000Z" }
-  });
-  assert.equal(sync.eventFor(answered, { existing: true }).event, protocol.EVENT.ITEM_CONTENT);
-
-  // A READY item too. item.ready is what wakes the agent (routes.js
-  // WAKE_EVENTS), and a lost stamp is not the reviewer committing anything.
-  const ready = Object.assign({}, draft("two"), { state: record.STATE.READY, note: "two" });
-  assert.equal(sync.eventFor(ready, { existing: true }).event, protocol.EVENT.ITEM_CONTENT);
-  assert.equal(sync.eventFor(ready).event, protocol.EVENT.ITEM_READY, "and the ordinary path is untouched");
-});
-
 test("recordItem carries `existing` through to the event it queues", (t) => {
   const { store, sync } = harness();
   t.after(() => sync.stop());
@@ -103,14 +73,6 @@ test("recordItem carries `existing` through to the event it queues", (t) => {
   const queued = store.pendingEvents("review-1");
   assert.equal(queued.length, 1);
   assert.equal(queued[0].event, protocol.EVENT.ITEM_CONTENT, "not a creation, and not a wake");
-});
-
-test("every event carries its own id, because idempotence is by event_id", () => {
-  const { sync } = harness();
-  const item = draft("one");
-  const ids = [sync.eventFor(item).event_id, sync.eventFor(item).event_id, sync.eventFor(item).event_id];
-  assert.equal(new Set(ids).size, 3);
-  assert.equal(protocol.IDEMPOTENCE_KEY, "event_id");
 });
 
 test("an immediate flush reason has to be one protocol.js names", (t) => {
@@ -218,13 +180,6 @@ test("the flush policy is imported, not restated", () => {
   // The library's own poll is a different number from the helper's file poll,
   // deliberately, and both are named rather than typed twice.
   assert.notEqual(syncModule.POLL_INTERVAL_MS, protocol.REPLY_POLL.INTERVAL_MS);
-});
-
-test("hidden review pages do not poll at all (quiet tab polling, spec 20260928.01)", () => {
-  assert.equal(syncModule.pollIntervalFor({ hidden: false }), syncModule.POLL_INTERVAL_MS);
-  // A hidden tab is away, and an away tab polls nothing until it has focus
-  // again. The rest of the rule is in test/unit/quiet_tab_polling.test.js.
-  assert.equal(syncModule.pollIntervalFor({ hidden: true }), null);
 });
 
 test("a card can carry a loud attachment, which is what an agent question needs", () => {

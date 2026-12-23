@@ -16,7 +16,6 @@ const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const projectionModule = require("../../src/service/projection.js");
 const record = require("../../src/shared/record.js");
-const syncModule = require("../../src/layer/sync.js");
 const overlay = require("../../src/layer/overlay.js");
 
 const watchersModule = require("../../src/service/watchers.js");

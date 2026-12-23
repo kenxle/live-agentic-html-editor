@@ -354,10 +354,26 @@ var LAYER_FILES = [
     why: "copy and export, calling the one human-readable formatter"
   },
   {
-    path: "src/browser/review-layer/review/reload/tab-memory.ts",
-    owner: "TypeScript B9a",
-    registers: ["reloadParts"],
+    path: "src/browser/review-layer/review/sync/sync.ts",
+    owner: "TypeScript B9c",
+    registers: ["sync"],
     modules: [
+      "src/browser/review-layer/review/sync/sync.ts",
+      "src/browser/review-layer/review/sync/attention.ts",
+      "src/browser/review-layer/review/sync/requests.ts",
+      "src/browser/review-layer/review/sync/item-events.ts",
+      "src/browser/review-layer/review/sync/refusals.ts",
+      "src/browser/review-layer/review/sync/claim-answer.ts",
+      "src/browser/review-layer/review/sync/connection-words.ts",
+      "src/browser/review-layer/review/sync/post-plan.ts",
+      "src/browser/review-layer/review/sync/poster.ts",
+      "src/browser/review-layer/review/sync/connection-judge.ts",
+      "src/browser/review-layer/review/sync/connection.ts",
+      "src/browser/review-layer/review/sync/storage-status.ts",
+      "src/browser/review-layer/review/sync/reply-poll.ts",
+      "src/browser/review-layer/review/sync/held-records.ts",
+      "src/browser/review-layer/review/sync/window-hold.ts",
+      "src/browser/review-layer/review/sync/page-leaving.ts",
       "src/browser/review-layer/review/reload/tab-memory.ts",
       "src/browser/review-layer/review/reload/block-scan.ts",
       "src/browser/review-layer/review/reload/changed-blocks.ts",
@@ -367,26 +383,7 @@ var LAYER_FILES = [
       "src/browser/review-layer/review/reload/page-version.ts",
       "src/browser/review-layer/review/reload/page-reloader.ts"
     ],
-    why: "reloading a rebuilt page, in eight modules registered as one name for sync.js; B9c moves them under sync. Needs markers, normalize and selection"
-  },
-  {
-    path: "src/browser/review-layer/review/sync/attention.ts",
-    owner: "TypeScript B9b",
-    registers: ["syncParts"],
-    modules: [
-      "src/browser/review-layer/review/sync/attention.ts",
-      "src/browser/review-layer/review/sync/requests.ts",
-      "src/browser/review-layer/review/sync/item-events.ts",
-      "src/browser/review-layer/review/sync/refusals.ts",
-      "src/browser/review-layer/review/sync/claim-answer.ts",
-      "src/browser/review-layer/review/sync/connection-words.ts"
-    ],
-    why: "requests, events and words for sync.js, in six modules registered as one name; B9c moves them under sync"
-  },
-  {
-    path: "src/layer/sync.js",
-    owner: "1B",
-    why: "post per record, re-post unacknowledged, and the reply poll loop"
+    why: "how the page talks to the server: posting, the poll, the window, the connection, and reloading a rebuilt page, in twenty-four modules registered as one name. Needs the rail's words and the store, which it imports"
   },
   {
     path: "src/browser/review-layer/review/choices.ts",
@@ -600,14 +597,19 @@ var FORWARDERS = [
     why: "forwards to the eight registered modules of protection/ and rail/, for the layer's Node branches and tests"
   },
   {
+    path: "src/layer/sync.js",
+    owner: "TypeScript B9c",
+    why: "forwards to the twenty-four registered modules of review/sync/ and review/reload/"
+  },
+  {
     path: "src/layer/reload_parts.js",
-    owner: "TypeScript B9a",
-    why: "forwards to the eight registered modules of review/reload/, for sync.js in Node; goes in B9c"
+    owner: "TypeScript B9c",
+    why: "an empty stub that nothing loads; delete the file and this entry together"
   },
   {
     path: "src/layer/sync_parts.js",
-    owner: "TypeScript B9b",
-    why: "forwards to the six registered modules of review/sync/, for sync.js in Node; goes in B9c"
+    owner: "TypeScript B9c",
+    why: "an empty stub that nothing loads; delete the file and this entry together"
   },
   {
     path: "src/layer/rail_parts.js",

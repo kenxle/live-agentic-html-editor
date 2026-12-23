@@ -25,9 +25,9 @@ export function storageStatus({ now, shown, connectionFailed, heard, queued, due
 }
 
 export interface StatusLine {
-  refresh(): void;
-  now(): StorageStatus | null;
-  stop(): void;
+  refresh: () => void;
+  now: () => StorageStatus | null;
+  stop: () => void;
 }
 
 export function createStatusLine(options: {

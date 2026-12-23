@@ -8,11 +8,11 @@ export interface LeavingWindow {
 }
 
 export interface PageLeaving {
-  isLeaving(): boolean;
-  personActed(): void;
-  leave(): void;
-  start(): void;
-  stop(): void;
+  isLeaving: () => boolean;
+  personActed: () => void;
+  leave: () => void;
+  start: () => void;
+  stop: () => void;
 }
 
 export function createPageLeaving(options: {
