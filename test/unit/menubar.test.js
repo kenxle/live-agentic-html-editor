@@ -8,16 +8,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const menubar = require("../../src/service/menubar.js");
-
 test("the helper's 15-second beat runs menubar.tick for an always-on helper only", async (t) => {
-  // src/service/index.js calls the module's tick on its one timer; a stand-in
-  // records the calls, and `schedule` hands the test the timer's callback.
+  // The check reads install.json before anything else, on a Mac, and only then.
   const service = require("../../src/service/index.js");
-  const real = menubar.tick;
+  const own = Object.getOwnPropertyDescriptor(process, "platform");
+  t.after(() => Object.defineProperty(process, "platform", own));
   const ticked = [];
-  menubar.tick = (env) => { ticked.push(env.stateDir); return Promise.resolve({ rebuilt: false, reason: "test" }); };
-  t.after(() => { menubar.tick = real; });
   const dirs = {};
   for (const alwaysOn of [false, true]) {
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lahe-menubar-beat-")));
@@ -31,8 +27,14 @@ test("the helper's 15-second beat runs menubar.tick for an always-on helper only
     t.after(() => helper.close());
     dirs[alwaysOn] = helper.dir;
     assert.equal(typeof beat, "function", "the helper scheduled its beat");
+    const reads = t.mock.method(fs, "readFileSync");
+    Object.defineProperty(process, "platform", Object.assign({}, own, { value: "darwin" }));
     await beat();
     await beat();
+    Object.defineProperty(process, "platform", own);
+    reads.mock.calls.map((call) => String(call.arguments[0])).filter((file) => file.endsWith("install.json"))
+      .forEach((file) => ticked.push(path.dirname(file)));
+    reads.mock.restore();
   }
   assert.deepEqual(ticked, [dirs[true], dirs[true]], "two beats of the always-on helper tick; the on-demand helper's never do");
 });
