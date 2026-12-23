@@ -180,6 +180,7 @@ export function createAddresses(options: AddressOptions): Addresses {
   let abandon: (() => void) | null = null;
   let overdueLookups = 0;
   let forwardSilences = 0;
+  let nameSilences = 0;
   let unanswered = 0;
   let scheduling = false;
   let timer: NodeJS.Timeout | null = null;
@@ -373,11 +374,15 @@ export function createAddresses(options: AddressOptions): Addresses {
     if (isClosed()) return false;
     switch (answer.is) {
       case "proved":
+        nameSilences = 0;
         return setLaheNames(true, null);
       case "refuted":
+        nameSilences = 0;
         return setLaheNames(false, answer.reason);
       case "no-answer":
+        nameSilences += 1;
         unanswered += 1;
+        if (laheNames.verified && nameSilences < SILENCES_TO_OFF) return false;
         return setLaheNames(false, "the .lahe check got no answer in time; it runs again soon");
     }
   }

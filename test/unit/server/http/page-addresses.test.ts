@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { siteOrigin } from "../../../../src/contract/site-addresses.ts";
 import { createPageAddresses } from "../../../../src/server/http/page-addresses.ts";
 import type { PageAddresses } from "../../../../src/server/http/page-addresses.ts";
+import type { AddressReport } from "../../../../src/server/sites/addresses.ts";
 import { rig } from "./support/rig.ts";
 
 const PAGES_PORT = 1483;
@@ -21,7 +22,12 @@ interface Made {
   readonly retire: () => void;
 }
 
-function made(t: TestContext, lahe: boolean): Made {
+function reported(on: boolean, verified: boolean): AddressReport {
+  const off = { on: false, verified: false, reason: "not set up" };
+  return { port_free: off, lahe_names: { on, verified, reason: null } };
+}
+
+function made(t: TestContext, lahe: boolean, on: boolean = lahe): Made {
   const world = rig(t);
   const folder = path.join(world.root, "docs");
   fs.mkdirSync(folder);
@@ -35,7 +41,7 @@ function made(t: TestContext, lahe: boolean): Made {
     reviews: world.deps.reviews,
     sites: world.deps.sites,
     pagesPort: PAGES_PORT,
-    addresses: { laheNamesVerified: () => lahe }
+    addresses: { laheNamesVerified: () => lahe, report: () => reported(on, lahe) }
   });
   return {
     addresses,
@@ -88,4 +94,17 @@ test("only the address a retired review would answer at is told that it is retir
   assert.deepEqual(addresses.about("r_here", origin, false), { known: false, retired: true });
   assert.deepEqual(addresses.about("r_here", "https://evil.example", false), { known: false, retired: false });
   assert.deepEqual(addresses.about("r_elsewhere", origin, false), { known: false, retired: false });
+});
+
+test("while .lahe is set up and not proved, a .lahe page is told nothing, and every other page what is so", (t) => {
+  const waiting = made(t, false, true);
+  assert.deepEqual(waiting.addresses.about("r_here", waiting.short, false), { known: null, retired: false });
+  assert.deepEqual(waiting.addresses.about("r_nobody", waiting.short, false), { known: null, retired: false }, "nor which ids are real");
+  assert.deepEqual(waiting.addresses.about("r_here", waiting.origin, false), { known: false, retired: false });
+  assert.deepEqual(waiting.addresses.about("r_here", "https://evil.example", false), { known: false, retired: false });
+  assert.deepEqual(waiting.addresses.about("r_here", waiting.short, true), { known: true, retired: false });
+  const off = made(t, false, false);
+  assert.deepEqual(off.addresses.about("r_here", off.short, false), { known: false, retired: false }, "not set up is known");
+  const proved = made(t, true);
+  assert.deepEqual(proved.addresses.about("r_elsewhere", proved.short, false), { known: false, retired: false });
 });
