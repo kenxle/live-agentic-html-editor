@@ -73,7 +73,7 @@ The page's words must contain the saved ones, never the reverse. A fragment of t
 
 The innermost match is the candidate, or every wrapper up to `body` would be one too. The climb afterwards exists for `<p><em>A</em></p>`: replay writes into the element bound, and binding the `em` put the reviewer's plain words back inside the italics they had just removed. The climb never makes a match unique.
 
-The refusal sentences are part of the contract: `replay.js` writes them into a lost record's reason and the agent reads them.
+The refusal sentences are part of the contract: `lost-state.ts` writes them into a lost record's reason and the agent reads them.
 
 ## `mint-reference.ts`, `reference.ts`, `identity.ts`: what is saved
 

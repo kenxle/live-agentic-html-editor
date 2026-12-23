@@ -93,3 +93,45 @@ test("a placed list a later record added an item to: the placed run raises no cl
   }));
   expect(got).toEqual({ conflicts: [], lists: 1, first: 1, third: 1, para: 1 });
 });
+
+// The place a lost block is guessed at may be a whole section. Keep mine writes
+// the reviewer's paragraph over the place the card asks about, so a section is
+// never one: the record says it is lost, as it does with no guess at all.
+for (const [where, blocks, conflicts] of [
+  ["a whole section is no place for a reworded paragraph", 3, 0],
+  ["one block with other words is, and its card asks", 1, 1]
+]) {
+  test(where, async ({ page }) => {
+    await openReplayPage(page, server, "free_writing/blog.html");
+    const item = stamped(
+      fixtures.createFixtures({ seed: "b5b-section" }).runItem({
+        before: "Words that are gone.",
+        before_html: "Words that are gone.",
+        anchor_after_html: "The reviewer's own words.",
+        new_blocks: [{ tag: "p", html: "A new paragraph." }]
+      }),
+      "s-gone",
+      "p"
+    );
+    await setItems(page, [item]);
+    const got = await page.evaluate(
+      ([id, count]) => {
+        const guessed = document.createElement("div");
+        for (let at = 0; at < count; at += 1) {
+          const p = document.createElement("p");
+          p.textContent = "Paragraph " + at + " of a section the page's author wrote, with words of its own.";
+          guessed.append(p);
+        }
+        document.getElementById("post").append(guessed);
+        window.LAHE.replay.configure({ pointing: { bestGuess: () => ({ element: guessed, via: "position" }) } });
+        window.LAHE.replay.noteSettling(0);
+        window.__pass();
+        const asked = window.LAHE.replay.conflictIds().length;
+        window.LAHE.replay.resolveConflict(id, "keep_mine");
+        return { asked: asked, paragraphs: guessed.querySelectorAll("p").length, said: guessed.textContent.includes("reviewer's own") };
+      },
+      [item.id, blocks]
+    );
+    expect(got).toEqual(conflicts ? { asked: 1, paragraphs: 0, said: true } : { asked: 0, paragraphs: 3, said: false });
+  });
+}
