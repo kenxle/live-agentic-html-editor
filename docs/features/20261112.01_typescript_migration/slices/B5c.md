@@ -94,6 +94,7 @@ Taken out: the walk over every element for each saved text, the second observer 
 - **After a client-side move that swaps the body, replay stays on the old one.** `index.js` hands `doc.body` over once, at boot, and its own observer watches the same node. This was so before. The new code does not keep a reading of such a page. Handing over `doc` instead would be one line, but it changes what a person sees, so I left it.
 - **Two changes to one container before anybody asked** made the whole container count as changed, in my first version. A test of my own that did not fail with its rule left out showed it. Fixed.
 - **A commit at teardown runs one more pass**, after the layer let go of the page. It now lets go again. Before, a lost comment in that pass left an observer behind.
+- **One browser test fails on the starting commit too:** "keys typed into each of the rail's four fields never reach the deck" in `reveal_deck.spec.js`. The reply it folds in is not accepted. It failed 3 of 3 times on `21127e17` in a clone, and each time here. I did not look for the cause.
 - **The first comment after a load** reads the text of each heading once (559 on the large page), for the label's number. The ones after it do not.
 
 ## Counts
@@ -151,6 +152,8 @@ The records here were not made by hand as in `B5b-check.md`. One real comment wa
 
 ## Line counts
 
+"Before" is `21127e17`.
+
 | File | Before | After |
 | --- | --- | --- |
 | `anchoring/candidates.ts` | 109 | 77 |
@@ -198,3 +201,47 @@ The records here were not made by hand as in `B5b-check.md`. One real comment wa
 
 - `test-results/`: Playwright output.
 - Nothing else in the repo. The comparison, the measuring scripts and the copies with a rule left out are in the session's scratch folder, outside it.
+
+## Proof
+
+The code did not change after `b3aa2997`; only docs did. Everything below ran on that code, except where it says otherwise. The bundle of the browser runs is byte for byte the one that was compared and timed.
+
+| Check | Result |
+| --- | --- |
+| `gate:unit` before any change | lint passed; 5,030 tests: 4,986 passed, 2 failed, 36 skipped, 6 to do. `lint` and `test:unit` ran side by side |
+| `gate:unit` on the final code | lint passed; 5,090 tests: 5,046 passed, the same 2 failed, 36 skipped, 6 to do; 208 s; no helper left running |
+| The two failures | files with no permissions, which root can read: `heal.test.ts` ("a page that cannot be read once stable") and `sites_styles.test.js` ("an error while answering a style") |
+| The specs of `B5-spec.md` section 8 (B5b and B5a lists) and the ones the brief adds, plus `best_guess_speed`, Chromium, eight commands of up to ten files, three workers | 457 passed, 1 failed, 2 skipped |
+| The failure | in `reveal_deck`; it fails on the starting commit too (Findings) |
+| The two skipped | the persisted restore in `bfcache_restore`, which this Chromium refuses, and the screenshots of `choice_style` |
+| `large_review` and `typing_cost`, part of the above | 21 passed, 0 failed |
+| `lahe.js serve` processes before and after | 0, 0 |
+
+**The old bundle against the new**, outside the repo, in Chromium. Each run drives two pages with the same random steps and a stand-in rail. After each step it compares: every record's place and reason, with its stamp and without; two new references with label and subject; the best guesses; the page; the records; the cards, marks and conflicts; the pass's results; every replay counter. A pass runs in the task that changed the page in most steps, and 3 steps in 10 end the task first.
+
+| Page | Runs | States compared | Differences |
+| --- | --- | --- | --- |
+| small, about 13 sections of mixed blocks, up to 60 records | 170 | 34,000 | 0 |
+| the large fixture's 560 sections with 3 mixed ones, 30 to 60 records | 30 | 6,000 | 0 |
+
+Half the runs work from the document and replace the body element, half from `body`. On the large page, guesses are compared for the first four records and the page by a hash.
+
+**With a rule left out**, 16 small runs each, up to 60 steps:
+
+| Rule | Runs that differ |
+| --- | --- |
+| a second copy | all 16 |
+| a changed stamp | all 16 |
+| the edge of a changed stretch | 1 |
+
+The edge is rare in a page of real blocks. The unit comparison below hits it 244 times in 300 seeds, and two unit tests hold it alone.
+
+**A renewed reading against a fresh one**, in Node, on random pages of the test's fake page: about 7.7 million answers in the last 900 seeds of 25 rounds, 0 different. The fresh side asks every element for a saved text; it does not use the new search. The same with the margin cut to its least, the saved text and two characters: 2.5 million, 0 different.
+
+**Each rule taken out, one at a time** (36 of them, in copies outside the repo): a unit test fails for each, but for one: a margin two characters shorter than the text, which only the random comparison sees (46 differences in 300 seeds). For one other, the observer's waiting changes not taken, the test file dies while it prints the difference, so it names no test.
+
+**Seen failing first.** The five new browser cases fail on the old bundle, and the teardown case failed before its fix. The unit tests of the kept facts were written after the code, not before it, and proved by taking each rule out. The brief asked for the test first; for those I did not do it.
+
+**Not run:** Firefox and WebKit, the rest of the browser suite, `check:layer`, `check:menubar`, anything on a Mac, and nobody used a page by hand. The committed `dist/` is the old one, as builders do not commit it, so `check:layer` fails on this branch until it is rebuilt.
+
+**Less sure of:** a page whose own scripts change it during a pass through custom elements. Each question asks the observer first, so it should be seen, but no test here has one.
