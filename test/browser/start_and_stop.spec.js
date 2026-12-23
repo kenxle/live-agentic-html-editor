@@ -297,12 +297,14 @@ test.describe("a page that takes the host away", () => {
     const rounds = await page.evaluate(
       () =>
         new Promise((done) => {
-          setTimeout(() => done(window.__rounds), 0);
+          const turn = new MessageChannel();
+          turn.port1.onmessage = () => done(window.__rounds);
+          turn.port2.postMessage(null);
           window.__fight = true;
           document.body.append(document.createElement("i"));
         })
     );
-    expect(rounds, "rounds before one timer of the page could run").toBeLessThanOrEqual(6);
+    expect(rounds, "rounds before the page had a turn of its own").toBeLessThanOrEqual(6);
     await pollPage(page, (was) => window.__rounds > was, rounds, { message: "Lahe to try again after its wait" });
     await page.evaluate(() => {
       window.__fight = false;
@@ -456,32 +458,30 @@ test.describe("what a load says", () => {
   });
 
   test("a style that lands late moves the reader once it has landed, and not before", async ({ page }) => {
-    const { doc, before } = await styledPage(page);
+    const { doc, before, land } = await styledPage(page);
     await page.goto(doc.url, { waitUntil: "commit" });
     await booted(page);
-    await page.waitForTimeout(1900);
+    await settled(page);
     expect(await page.evaluate(() => window.scrollY), "still at the top while the style is on its way").toBe(0);
+    land();
     await pollPage(page, () => window.__lahe.style().settled && window.__lahe.style().previewing, undefined, { message: "the style to land" });
     await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("s20").getBoundingClientRect().top))).toBe(before);
   });
 
   test("a reader who scrolled while the style was on its way stays there", async ({ page }) => {
-    const { doc } = await styledPage(page);
+    const { doc, land } = await styledPage(page);
     await page.goto(doc.url, { waitUntil: "commit" });
     await booted(page);
     await page.mouse.move(200, 200);
     await page.mouse.wheel(0, 40);
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    await page.waitForTimeout(200);
-    const at = await page.evaluate(() => window.scrollY);
-    expect(at, "where the wheel went, not the mark").toBeLessThanOrEqual(40);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(40);
+    land();
     await pollPage(page, () => window.__lahe.style().settled && window.__lahe.style().previewing, undefined, { message: "the style to land" });
-    await page.waitForTimeout(400);
-    expect(await page.evaluate(() => window.scrollY)).toBe(at);
+    expect(await page.evaluate(() => window.scrollY)).toBe(40);
     expect(await page.evaluate(() => sessionStorage.getItem("lahe.viewport.v1")), "and the next load is not moved either").toBe(null);
   });
 
-  /** A page of thirty paragraphs with a kept style that takes 3 seconds, and a mark that says where the reader was. */
+  /** A page of thirty paragraphs with a kept style that lands when `land` is called, and a mark that says where the reader was. */
   async function styledPage(page) {
     const words = Array.from({ length: 30 }, (unused, at) => "Paragraph number " + at + " of a long page.");
     const doc = putDoc({
@@ -495,8 +495,10 @@ test.describe("what a load says", () => {
       response.end(body);
     };
     site.files["/.lahe-doc-style.css"] = (response) => css(response, "p { margin: 10px 0; }");
+    let answer = null;
+    const land = () => css(answer, "p { margin: 30px 0; }");
     site.files["/.lahe-styles/sample/style.css"] = (response) => {
-      setTimeout(() => css(response, "p { margin: 30px 0; }"), 3000);
+      answer = response;
     };
     site.files["/.lahe-styles/index.json"] = (response) => {
       response.writeHead(200, { "Content-Type": "application/json" });
@@ -512,7 +514,7 @@ test.describe("what a load says", () => {
       },
       { url: doc.url, review: doc.config.review, where: doc.where, block: words[20], offset: before }
     );
-    return { doc, before };
+    return { doc, before, land };
   }
 
   test("a window that was refused runs the page check when it gets the review", async ({ page }) => {
@@ -729,7 +731,7 @@ test.describe("going away and starting again", () => {
       answer();
       await polled;
     }, answered(id));
-    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => typeof window.__lahe)).toBe("undefined");
     expect(errors).toEqual([]);
   });
 });
