@@ -89,7 +89,7 @@ test("the hover text carries everything the tool knows about the connection", ()
   assert.equal(
     bare,
     "The helper is answering this page, so comments and edits reach it as you make them. " +
-      "Whether an agent has this review open cannot be checked on this computer. " +
+      "Lahe cannot tell whether an agent has this review open. " +
       "The agent has not replied on this review yet. " +
       "Your comments and edits are stored in this browser and in the helper's log on disk."
   );
