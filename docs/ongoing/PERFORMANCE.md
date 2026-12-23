@@ -100,7 +100,10 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
    `rail.batchCards`; a refresh that touches every card runs inside it.
 4. **Do not write the DOM when nothing changed.** A write the browser has to
    restyle costs the same whether or not the value moved. Compare first
-   (`setTextIfChanged`, `paintSendButton`).
+   (`setTextIfChanged`, `paintSendButton`). A tab that refreshes draws only the
+   cards whose record changed: the Done tab remembers the record each card shows
+   (`rail/tabs/record-memory.ts`). That memory compares top-level fields, so
+   never change a nested object of a record in place.
 5. **Resolves against one page share one reading of it.** Finding a record's
    place reads the text of every element. Several resolves in a row (a replay
    pass, a highlight repaint) run inside `anchor.withPageReading`. The engine
@@ -164,6 +167,10 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 - **Count work, not just milliseconds.** A count does not flake on a busy
   machine, and it names what grew. Timing checks stay as a backstop for work
   nobody thought to count.
+- **`test/unit/done_tab_rules.test.js`** counts the Done tab's work at two sizes:
+  a refresh with nothing changed calls the rail for no card and writes nothing,
+  one answer draws one card, a batch reads and writes the read marks once, and
+  answers the page already holds write nothing.
 - **`test/unit/page_messages.test.js`** counts what a page asks of a slow
   helper: never two requests of a kind at once, and fewer requests a minute than
   of a quick one. The page waits for a slow answer; giving up and asking again
@@ -183,6 +190,19 @@ Chromium on Ken's Mac, `test/browser/large_review.spec.js`.
 | Typing 10 characters in a comment box | 430 card repaints | 20 card repaints, no long task |
 | Committing one edit | 2.1 s | about 0.2 s |
 | Loading the review | four tasks of 1.4 to 2.5 s | one of about 0.7 s |
+
+The Done tab, on 560 records (160 open, 400 done, a third of those with a
+thread) of the large-review page. One Linux machine, Chromium, single runs, so
+the milliseconds only show the size. The numbers take in what the old Active tab
+still draws after an answer or a commit.
+
+| Path | Before | After |
+| --- | --- | --- |
+| A refresh with nothing changed | 2,404 rail calls, 46,026 page writes, 377 ms | no call for a card, no write, 4 ms |
+| A load's 400 known answers | 1,200 storage writes, 5.7 million characters, one task of 2.2 s | no storage write, 43 ms |
+| One answer arrives | 53,680 page writes, 431 ms | 7,517 page writes, 49 ms |
+| A follow-up sent | 55,856 page writes, 489 ms | 9,735 page writes, 178 ms |
+| Committing an edit | 50,644 page writes, 587 ms | 4,575 page writes, 312 ms |
 
 In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 
@@ -255,11 +275,12 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
 - **A recorded folder that becomes a symlink** can take ten minutes to be
   noticed; until then its page may load without its review.
 
-- **A commit repaints every Done card** (about 0.2 s with 320 done). The Done
-  tab's refresh repaints each card it holds; it could skip a card whose record
-  has not changed since it was drawn.
+- **A commit** is still over 50 ms, though it no longer draws a Done card. What
+  is left is replay, the reading of the page's blocks in `index.js`, and the
+  Active tab.
+- **A follow-up** is over 50 ms: finding the passage again, and the Active tab.
 - **The load** (about 0.7 s): the boot draws every card and finds every open
-  record once.
+  record once. The answers that come after it no longer cost a task of their own.
 - **The quiet replay pass after typing** (about 60 ms with 42 open records):
   each resolve still walks the page's elements once, with a memo lookup per
   element.

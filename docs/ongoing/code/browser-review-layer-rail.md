@@ -80,6 +80,36 @@ The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../..
 
 **`toast-swipe.ts`.** A flick is a shortcut past the full throw, not a way to lose a message with a twitch. Speed is read over 12 ms, because WebKit and Firefox deliver several moves in one millisecond.
 
+## `tabs/`: the Done tab's rules
+
+What an agent's answer does, says and marks, with no page behind it ([B7 and B8 spec](../../features/20261112.01_typescript_migration/slices/B7-B8-spec.md), part B8a). `src/layer/tab_done.js` calls these modules as `LAHE.doneWords`, or by path in Node, and still makes and writes every node. Part B8b moves the cards here.
+
+**The tabs draw what changed (`record-memory.ts`).** Every event of a review ends in a refresh of a tab, and every load delivers every answer again. Drawing all cards each time cost 0.4 s for the Done tab with 400 handled records, and 2 s for a load's answers. So a card remembers the record it shows. The store hands out one-level copies, so comparing the top-level fields is enough: a record nobody wrote keeps its nested objects. Whoever changes a nested object in place breaks this. What a card shows that is not on its record (the day, a choice button's words, the lock of a proofreading question) is compared beside it. Two kinds of card are drawn again when the rail shows another state than the record's: a tool round, and a record storage refused. Another tab names their state from storage alone.
+
+**`reply-events.ts`** reads one event of the poll from `unknown`, once. An event it cannot read is dropped and cannot stop the ones after it.
+
+**`reply-fold.ts`.** An answer belongs to the revision it names. An answer to a comment that is being reworded waits: the server took it before it heard of the first key. An older answer to the same revision, delivered again, is not news; an agent once answered twice, 15 seconds apart, and each load told the first answer again. Two answers can also carry one time, and then neither is older: each replaced the other at every load, and the record grew. So an answer already kept under the current one is not news either. A handled fix is expected to change its passage, so its "could not be matched" goes with it. The "older version" notice is for an answer that the reviewer has not seen; about one that is already in the thread it was false.
+
+**`record-keeper.ts`.** The poll has moved on by the time an answer is applied, so an answer that cannot be stored must be kept, or it is gone until a reload. A kept answer never covers what was written since. If the reviewer started rewording, the stored words are shown and the answer waits; at a newer revision it is dropped, and the next load delivers it again. While storage stays full a refresh tries one record and moves it to the back, so many kept records do not make a refresh slow.
+
+**What outlives a remount.** The poll delivers an answer to a page once. So the answers that wait and the records that are kept are held by the store object in `tab_done.js` (`pageFor`), not by the tab. A client-side move or a taken root builds a new tab and must not lose them. An answer that waits for a record of another page of the review is kept until that page is back.
+
+**When a waiting answer is applied.** The comments tell this tab that a rewording ended before `index.js` has posted the record and drawn its card. An answer applied inside that telling would be drawn over by the older record. So the tab refreshes in the microtask after it.
+
+**`read-marks.ts`.** Marks are read once and written once for a batch, and each newly read answer is posted after the write, in the order the answers came. One write for each answer made a load's work grow with the square of the review.
+
+**`visits.ts`.** The badge clears on arrival, and the cards keep their mark for the visit: the badge said four, and the reviewer has to see which four. Opening the rail on the tab it was on is a visit too. A folded card is not read, its words are off the screen. A refused window opens the rail by itself, so that is not a visit, and such a window writes no mark: the marks are shared with the window that holds the review.
+
+**`reply-words.ts`** holds every sentence. `noticeOf` answers `undefined` for a record that asks for no line, so a line another file set stays, and `null` for one whose line must go.
+
+**`reply-toasts.ts`.** The message, not a count: a count costs the same interruption and says nothing. Running out of time is not reading. What was told is kept outside the tab (`lifeOf`), because a client-side move builds the tab again and once told everything again. When one of the answers a count names is read, the count is false, so it goes and the rest wait for the next sweep. A sweep that comes due in a read-only or hidden window is remembered and run later, never dropped.
+
+**`thread-view.ts`.** Only the start of a thread folds, so what is below the line reads in order. A round that needs an answer is never folded.
+
+**`proofread.ts`.** The proofreading question has exactly two answers, so it gets two buttons. The fixes shown are the ones the button applies.
+
+**`continuing.ts`.** The event is queued before the record is written, because the event holds the whole record: whatever fails after it, the agent gets the words. There is no Reopen button. Sending words is what reopens an item, and now always says why.
+
 ## `zoom.ts` and its parts
 
 The button and not the click, because on an app page a picture is often a link. The page's DOM is only read. The copy lives in a closed root, where the ids that Mermaid styles by cannot meet the original's. It is laid out at its zoomed size and not scaled, so the browser draws the lines again. Keys are caught on the window, before the layer's own chords: the edit chord over an open view once started an edit behind it.

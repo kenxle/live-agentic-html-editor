@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+0db199ae289d
+ * version 0.4.0+db2d5f5e8400
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+0db199ae289d";
+  g.LAHE.version = "0.4.0+db2d5f5e8400";
 })();
 (() => {
   var __create = Object.create;
@@ -105,10 +105,10 @@
         function searchEmptyText(query) {
           return "Nothing here matches \u201C" + query + "\u201D.";
         }
-        function searchMatches(text, query) {
+        function searchMatches(text2, query) {
           var q = String(query || "").replace(/\s+/g, " ").trim().toLowerCase();
           if (!q) return true;
-          return String(text || "").replace(/\s+/g, " ").toLowerCase().indexOf(q) !== -1;
+          return String(text2 || "").replace(/\s+/g, " ").toLowerCase().indexOf(q) !== -1;
         }
         var HAND_EDIT_ATTR2 = parts.HAND_EDIT_ATTR;
         var isHandEditKind = record.isHandEdit;
@@ -327,10 +327,10 @@
           var pendingPlacement = /* @__PURE__ */ Object.create(null);
           var press = null;
           var pressWatch = null;
-          function el(tag, className, text) {
+          function el(tag, className, text2) {
             var node = doc.createElement(tag);
             if (className) node.className = className;
-            if (text !== void 0 && text !== null) node.textContent = text;
+            if (text2 !== void 0 && text2 !== null) node.textContent = text2;
             return node;
           }
           function mount(mountOptions) {
@@ -1090,8 +1090,8 @@
             if (name === TAB2.ACTIVE) return "No unanswered or active threads. Check the done tab, or select some text and press Cmd-Shift-C.";
             return "Nothing done yet.";
           }
-          function setTextIfChanged(node, text) {
-            if (node.textContent !== text) node.textContent = text;
+          function setTextIfChanged(node, text2) {
+            if (node.textContent !== text2) node.textContent = text2;
           }
           function paintFilter() {
             if (!dom || !dom.filterButtons) return;
@@ -1258,10 +1258,10 @@
               searchObserver.observe(dom.panes[name], { childList: true, subtree: true, characterData: true });
             });
           }
-          function setSearch(tab, text) {
+          function setSearch(tab, text2) {
             if (tab === LEGACY_EDITS_TAB) tab = TAB2.ACTIVE;
             if (TABS2.indexOf(tab) === -1) throw new Error("setSearch: unknown tab " + String(tab));
-            var typed = text === null || text === void 0 ? "" : String(text);
+            var typed = text2 === null || text2 === void 0 ? "" : String(text2);
             searchQueries[tab] = typed.trim() ? typed : "";
             if (dom && dom.searchInputs && dom.searchInputs[tab].value !== typed) dom.searchInputs[tab].value = typed;
             syncSearchObserver();
@@ -2164,7 +2164,7 @@
             }
             delete cards[id];
             delete pendingPlacement[id];
-            railChanged(false);
+            railChanged(true);
             return true;
           }
           function releaseCard(id, tab) {
@@ -2260,9 +2260,9 @@
             paintCard(cards[id]);
             return handleFor(id);
           }
-          function setCardNotice(id, text) {
+          function setCardNotice(id, text2) {
             if (!cards[id]) return null;
-            cards[id].notice = text ? String(text) : null;
+            cards[id].notice = text2 ? String(text2) : null;
             paintCard(cards[id]);
             return handleFor(id);
           }
@@ -2345,8 +2345,8 @@
             dom.chipList.textContent = "";
             chips.forEach(function(chip) {
               var row2 = el("div", "chip");
-              var text = el("div", "chip__text");
-              text.appendChild(el("span", null, chip.message || chip.code));
+              var text2 = el("div", "chip__text");
+              text2.appendChild(el("span", null, chip.message || chip.code));
               var more = null;
               if (failuresModule.isFolded(chip.code)) {
                 more = fillDetails(detailsBlock(), [chip.remedy, chip.detail]);
@@ -2355,8 +2355,8 @@
                   detailsOpen[chip.code] = more.open;
                 });
               } else {
-                if (chip.remedy) text.appendChild(el("span", "chip__remedy", chip.remedy));
-                if (chip.detail) text.appendChild(el("span", "chip__remedy", chip.detail));
+                if (chip.remedy) text2.appendChild(el("span", "chip__remedy", chip.remedy));
+                if (chip.detail) text2.appendChild(el("span", "chip__remedy", chip.detail));
               }
               var action = failuresModule.chipAction(chip.code);
               if (action) {
@@ -2375,7 +2375,7 @@
                   if (ran && typeof ran.then === "function") ran.then(done, done);
                   else done();
                 });
-                text.appendChild(actionBtn);
+                text2.appendChild(actionBtn);
               }
               if (chip.detail && failuresModule.isCopyable(chip.code)) {
                 var copy = el("button", "chip__copy", "Copy for your agent");
@@ -2392,10 +2392,10 @@
                     }
                   );
                 });
-                text.appendChild(copy);
+                text2.appendChild(copy);
               }
-              if (more) text.appendChild(more);
-              row2.appendChild(text);
+              if (more) text2.appendChild(more);
+              row2.appendChild(text2);
               if (chip.count > 1) row2.appendChild(el("span", "chip__count", "\xD7" + chip.count));
               var x = el("button", "chip__x", "\xD7");
               x.setAttribute("aria-label", "Dismiss");
@@ -2547,8 +2547,8 @@
           function agentLine2() {
             return parts.agentLine(agentAnswer, now());
           }
-          function copiedNote(text) {
-            var words = String(text || "").replace(/\s+/g, " ").trim();
+          function copiedNote(text2) {
+            var words = String(text2 || "").replace(/\s+/g, " ").trim();
             var start = words.length > 70 ? words.slice(0, 70).replace(/\s+\S*$/, "") + "..." : words;
             return "Message copied to clipboard: " + start;
           }
@@ -2705,17 +2705,17 @@
             dom.lateMessage.textContent = banner.message;
             dom.lateMessage.setAttribute("data-shown", handoffFailed ? "true" : "");
           }
-          function copyText(text) {
+          function copyText(text2) {
             var target = clipboardTarget();
             var write2 = target && typeof target.writeText === "function" ? Promise.resolve().then(function() {
-              return target.writeText(text);
+              return target.writeText(text2);
             }) : Promise.reject(new Error("this browser gave the page no clipboard to write to"));
             return write2.then(
               function() {
-                return { ok: true, text };
+                return { ok: true, text: text2 };
               },
               function(error) {
-                return { ok: false, text, error: String(error && error.message || error) };
+                return { ok: false, text: text2, error: String(error && error.message || error) };
               }
             );
           }
@@ -2726,23 +2726,23 @@
             return null;
           }
           function copyHandoff() {
-            var text = waitBanner().message;
+            var text2 = waitBanner().message;
             var target = clipboardTarget();
             var write2 = target && typeof target.writeText === "function" ? Promise.resolve().then(function() {
-              return target.writeText(text);
+              return target.writeText(text2);
             }) : Promise.reject(new Error("this browser gave the page no clipboard to write to"));
             return write2.then(
               function() {
                 handoffNote = AGENT_PROMINENT.COPIED;
                 handoffFailed = false;
                 renderStatus();
-                return { ok: true, text };
+                return { ok: true, text: text2 };
               },
               function(error) {
                 handoffNote = AGENT_PROMINENT.COPY_FAILED;
                 handoffFailed = true;
                 renderStatus();
-                return { ok: false, text, error: String(error && error.message || error) };
+                return { ok: false, text: text2, error: String(error && error.message || error) };
               }
             );
           }
@@ -2850,8 +2850,8 @@
               })()
             };
           }
-          function setLimitNote(text) {
-            limitText = text || null;
+          function setLimitNote(text2) {
+            limitText = text2 || null;
             renderStatus();
             return limitText;
           }
@@ -3582,8 +3582,8 @@
             else dom.styleBtn.removeAttribute("data-indicator");
             var title = indicator && indicator.text ? STYLE_WORDS.TITLE + ": " + indicator.text : STYLE_WORDS.TITLE;
             if (dom.styleBtn.title !== title) dom.styleBtn.title = title;
-            var text = view.status || "";
-            if (dom.styleStatus.textContent !== text) dom.styleStatus.textContent = text;
+            var text2 = view.status || "";
+            if (dom.styleStatus.textContent !== text2) dom.styleStatus.textContent = text2;
             dom.styleAsk.hidden = !view.ask;
             if (view.ask && dom.styleAsk.textContent !== view.ask) dom.styleAsk.textContent = view.ask;
             var backShown = view.back === true;
@@ -5258,10 +5258,10 @@
             var got = highlights.surface();
             return got.root || got.host;
           }
-          function el(tag, className, text) {
+          function el(tag, className, text2) {
             var node = doc.createElement(tag);
             if (className) node.className = className;
-            if (text !== void 0 && text !== null) node.textContent = text;
+            if (text2 !== void 0 && text2 !== null) node.textContent = text2;
             markers.markChrome(node);
             return node;
           }
@@ -5509,9 +5509,9 @@
                 nudgeRefusal();
                 return;
               }
-              var text = input.value;
-              if (!text.trim()) return;
-              var next = comments.appendToNote(id, text);
+              var text2 = input.value;
+              if (!text2.trim()) return;
+              var next = comments.appendToNote(id, text2);
               if (!next) return;
               if (keepsDrafts()) {
                 try {
@@ -5671,9 +5671,9 @@
               quote.hidden = !quoteText;
             }
             var note = row2.querySelector(".lahe-rail-note");
-            var text = item[record.FIELD.NOTE];
-            if (!isBeingEdited(note)) note.textContent = text ? text : "";
-            note.setAttribute("data-empty", text ? "false" : "true");
+            var text2 = item[record.FIELD.NOTE];
+            if (!isBeingEdited(note)) note.textContent = text2 ? text2 : "";
+            note.setAttribute("data-empty", text2 ? "false" : "true");
             comments.setNoteEditorEnabled(item[record.FIELD.ID], !item[record.FIELD.REPLY]);
             var add = row2.querySelector(".lahe-rail-add");
             if (add) {
@@ -5684,7 +5684,7 @@
             var del = row2.querySelector('[data-lahe-act="delete"]');
             if (del && hosted) del.hidden = !!item[record.FIELD.REPLY];
             if (hosted) {
-              var wantSend = item[record.FIELD.STATE] === record.STATE.DRAFT && !!String(text || "").trim();
+              var wantSend = item[record.FIELD.STATE] === record.STATE.DRAFT && !!String(text2 || "").trim();
               var sendBtn = row2.querySelector('[data-lahe-act="send"]');
               if (wantSend && !sendBtn) {
                 var id = item[record.FIELD.ID];
@@ -5919,161 +5919,42 @@
           root.LAHE.tabDone = factory(
             root.LAHE.markers,
             root.LAHE.record,
-            root.LAHE.lifecycle,
             root.LAHE.protocol,
             root.LAHE.failures,
-            root.LAHE.review_format,
             root.LAHE.overlay,
-            root.LAHE.gestures
+            root.LAHE.gestures,
+            root.LAHE.doneWords
           );
         } else {
           module.exports = factory(
             __require("../shared/markers.js"),
             __require("../shared/record.js"),
-            __require("../shared/lifecycle.js"),
             __require("../shared/protocol.js"),
             __require("../shared/failures.js"),
-            __require("../shared/review_format.js"),
             __require("./overlay.js"),
-            __require("../shared/gestures.js")
+            __require("../shared/gestures.js"),
+            Object.assign(
+              {},
+              __require("../browser/review-layer/rail/tabs/reply-fold.ts"),
+              __require("../browser/review-layer/rail/tabs/reply-events.ts"),
+              __require("../browser/review-layer/rail/tabs/record-keeper.ts"),
+              __require("../browser/review-layer/rail/tabs/read-marks.ts"),
+              __require("../browser/review-layer/rail/tabs/visits.ts"),
+              __require("../browser/review-layer/rail/tabs/reply-words.ts"),
+              __require("../browser/review-layer/rail/tabs/reply-toasts.ts"),
+              __require("../browser/review-layer/rail/tabs/thread-view.ts"),
+              __require("../browser/review-layer/rail/tabs/proofread.ts"),
+              __require("../browser/review-layer/rail/tabs/continuing.ts"),
+              __require("../browser/review-layer/rail/tabs/record-memory.ts")
+            )
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, record, lifecycle, protocol, failures, reviewFormat, overlayModule, gestures) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, record, protocol, failures, overlayModule, gestures, doneWords) {
         "use strict";
         var ROW_CLASS = "lahe-done-row";
         var ASK_CLASS = "lahe-ask";
         var ASKING_ATTR = overlayModule.CARD_ASKING_ATTR;
         var UNSEEN_ATTR = overlayModule.CARD_UNSEEN_ATTR;
-        var UNREAD_ATTR = overlayModule.CARD_UNREAD_ATTR;
-        function replyStamp2(item) {
-          return record.replyStamp(item);
-        }
-        var needsToSeeReply2 = record.needsToSeeReply;
-        var hasWords3 = record.hasWords;
-        function roundStartsExpanded(round, index2, total) {
-          if (index2 === total - 1) return true;
-          if (total <= 2) return true;
-          var agent = round && round.agent || {};
-          if (agent.status === record.REPLY_STATUS.QUESTION) return true;
-          if (agent.status === record.REPLY_STATUS.NOT_HANDLED) return true;
-          return false;
-        }
-        function foldedRoundCount(rounds) {
-          var list = rounds || [];
-          var count3 = 0;
-          while (count3 < list.length && !roundStartsExpanded(list[count3], count3, list.length)) count3 += 1;
-          return count3;
-        }
-        var STATUS_WORDS = {
-          handled: "Did this.",
-          not_handled: "Did not do this.",
-          question: "Asked a question."
-        };
-        var unseenReplyIds2 = record.unseenReplyIds;
-        function unseenByTab(items, marks, paneOf) {
-          var byId = /* @__PURE__ */ Object.create(null);
-          (items || []).forEach(function(item) {
-            byId[item[record.FIELD.ID]] = item;
-          });
-          var out = {};
-          unseenReplyIds2(items, marks).forEach(function(id) {
-            var tab = paneOf(byId[id]);
-            if (!out[tab]) out[tab] = [];
-            out[tab].push(id);
-          });
-          return out;
-        }
-        var NEGLECT_MS = 12e4;
-        var pageLife = /* @__PURE__ */ Object.create(null);
-        function lifeFor(reviewId) {
-          var key = String(reviewId);
-          if (!pageLife[key]) {
-            pageLife[key] = {
-              // id -> true, every reply this page has already put on screen
-              announced: /* @__PURE__ */ Object.create(null),
-              // id -> true, toasted and then ignored until it timed out
-              neglected: /* @__PURE__ */ Object.create(null),
-              // the standing count, so a new one can replace it rather than join it
-              summaryToast: null
-            };
-          }
-          return pageLife[key];
-        }
-        function forgetPageLife(reviewId) {
-          if (reviewId === void 0) pageLife = /* @__PURE__ */ Object.create(null);
-          else delete pageLife[String(reviewId)];
-          return true;
-        }
-        var TOAST_LABEL = {
-          question: "Question",
-          not_handled: "Not done",
-          says: " says"
-        };
-        var TOAST_TEXT_MAX = 1200;
-        var TOAST_ABOUT_MAX = 120;
-        function toastLabelFor(reply) {
-          var status = reply && reply.status;
-          if (status === record.REPLY_STATUS.QUESTION) return TOAST_LABEL.question;
-          if (status === record.REPLY_STATUS.NOT_HANDLED) return TOAST_LABEL.not_handled;
-          return (reply && reply.agent || "agent") + TOAST_LABEL.says;
-        }
-        function clip2(text, max) {
-          var value = String(text === void 0 || text === null ? "" : text).replace(/\s+/g, " ").trim();
-          if (value.length <= max) return value;
-          var cut2 = value.slice(0, max);
-          var space = cut2.lastIndexOf(" ");
-          if (space > max * 0.6) cut2 = cut2.slice(0, space);
-          return cut2 + "...";
-        }
-        function shouldToastReply(options) {
-          var o = options || {};
-          if (o.readOnly === true) return false;
-          if (o.known === true) return false;
-          if (o.watching === true) return false;
-          return needsToSeeReply2(o.reply);
-        }
-        function replyWaitCounts(items, marks) {
-          var byId = /* @__PURE__ */ Object.create(null);
-          (items || []).forEach(function(item) {
-            byId[item[record.FIELD.ID]] = item;
-          });
-          var counts = { total: 0, questions: 0 };
-          unseenReplyIds2(items, marks).forEach(function(id) {
-            var reply = byId[id] && byId[id][record.FIELD.REPLY];
-            counts.total += 1;
-            if (reply && reply.status === record.REPLY_STATUS.QUESTION) counts.questions += 1;
-          });
-          return counts;
-        }
-        function waitingSentence(counts) {
-          var c = counts || {};
-          var total = c.total || 0;
-          var questions = c.questions || 0;
-          if (total < 1) return "";
-          if (total === 1) {
-            return questions ? "1 reply is waiting, and it is a question." : "1 reply is waiting.";
-          }
-          var head = String(total) + " replies are waiting";
-          if (!questions) return head + ".";
-          if (questions === 1) return head + ", 1 of them is a question.";
-          if (questions === total) return head + ", and they are all questions.";
-          return head + ", " + String(questions) + " of them are questions.";
-        }
-        function seenMarksFor(items, prior, includes) {
-          var had = prior && typeof prior === "object" ? prior : {};
-          var next = {};
-          (items || []).forEach(function(item) {
-            var stamp2 = replyStamp2(item);
-            if (!stamp2) return;
-            var id = item[record.FIELD.ID];
-            if (!includes || includes(item)) next[id] = stamp2;
-            else if (Object.prototype.hasOwnProperty.call(had, id)) next[id] = had[id];
-          });
-          return next;
-        }
-        var STALE_NOTICE = "answered an older version of this, so it is still open. Nothing was lost.";
-        var NOT_ON_PAGE_NOTICE = "says this is done, but I could not find the change on your page. It is still open.";
-        var CLOSED_NOTICE = "You marked this done.";
         var SHEET_KEY = "tab_done";
         var STYLE2 = [
           "." + ROW_CLASS + "{display:flex;flex-direction:column;gap:8px}",
@@ -6145,7 +6026,7 @@
           // that folded while the reviewer was looking at another tab is the only
           // sign they get that an answer arrived, so the card carries one: its own
           // border, on all four sides, turns the accent color. Not a stripe down the
-          // left edge: Ken (2026-10-14) called that one-sided colored edge, curving
+          // left edge: the owner called that one-sided colored edge, curving
           // round the card's corner, slop. It costs no layout, and a card that is
           // also a question already wears the same accent border.
           //
@@ -6155,65 +6036,19 @@
           // tab it sends them to has no way of saying which four.
           ".card[" + UNSEEN_ATTR + "='true']{border-color:var(--accent)}"
         ].join("");
-        var PROOFREAD = {
-          USE_LABEL: "Use the fixes",
-          USE_TEXT: "Use the fixes you listed. Change nothing else.",
-          KEEP_LABEL: "Keep mine",
-          KEEP_TEXT: "Keep mine as written. No changes.",
-          // What the card says after either answer, until the agent replies. It
-          // never says the fixes were applied before the agent says so.
-          WAITING: "Waiting on the agent"
-        };
-        function isProofreadQuestion(item) {
-          var reply = item && item[record.FIELD.REPLY];
-          return !!reply && reply.status === record.REPLY_STATUS.QUESTION && reply.proofread === true && record.isRunRecord(item);
-        }
-        function answerOnto(item, base, text) {
-          var F = record.FIELD;
-          if (typeof record.continueOnto === "function") return record.continueOnto(item, base, { note: text });
-          var turn = {
-            note: text,
-            change: typeof base[F.CHANGE] === "string" ? base[F.CHANGE] : typeof item[F.CHANGE] === "string" ? item[F.CHANGE] : null
-          };
-          var next = record.continueThread(item, turn);
-          if (base === item) return next;
-          var moved = {};
-          moved[F.REV] = moved[F.THREAD] = moved[F.NOTE] = moved[F.CHANGE] = moved[F.STATE] = moved[F.REPLY] = true;
-          moved[F.UPDATED_AT] = true;
-          Object.keys(base).forEach(function(key) {
-            if (moved[key] || base[key] === item[key]) return;
-            next[key] = base[key];
-          });
-          return next;
-        }
-        function keepMineRecord(item) {
-          return answerOnto(item, item, PROOFREAD.KEEP_TEXT);
-        }
-        function touchesAnchorTail(item, suggestions) {
-          var blocks = item[record.FIELD.NEW_BLOCKS] || [];
-          return suggestions.some(function(sg) {
-            var b = sg && blocks[sg.block];
-            return !!b && b.from_anchor === true;
-          });
-        }
-        function proofreadOffer(item) {
-          if (!isProofreadQuestion(item)) return null;
-          var suggestions = item[record.FIELD.REPLY].suggestions;
-          var useFixes = null;
-          if (Array.isArray(suggestions) && suggestions.length && !touchesAnchorTail(item, suggestions)) {
-            var fixed = record.applySuggestions(item, suggestions);
-            if (fixed && !fixed.code) useFixes = answerOnto(item, fixed, PROOFREAD.USE_TEXT);
+        var pages = /* @__PURE__ */ new WeakMap();
+        function pageFor(store, reviewId) {
+          if (!pages.has(store)) pages.set(store, /* @__PURE__ */ Object.create(null));
+          var reviews = pages.get(store);
+          if (!reviews[reviewId]) {
+            var page = { waiting: [], refused: /* @__PURE__ */ Object.create(null), report: function() {
+            } };
+            page.records = doneWords.createRecordKeeper(store, reviewId, function(failure2) {
+              page.report(failure2);
+            });
+            reviews[reviewId] = page;
           }
-          return { keepMine: true, useFixes };
-        }
-        function answeredProofread(item) {
-          var F = record.FIELD;
-          if (!item || item[F.REPLY] || item[F.STATE] !== record.STATE.READY) return false;
-          var thread = record.threadOf(item);
-          if (!thread.length) return false;
-          var lastAgent = thread[thread.length - 1] && thread[thread.length - 1].agent;
-          if (!lastAgent || lastAgent.proofread !== true) return false;
-          return item[F.NOTE] === PROOFREAD.USE_TEXT || item[F.NOTE] === PROOFREAD.KEEP_TEXT;
+          return reviews[reviewId];
         }
         function createDoneTab(options) {
           var opts = options || {};
@@ -6239,367 +6074,269 @@
           var rows = /* @__PURE__ */ Object.create(null);
           var asks = /* @__PURE__ */ Object.create(null);
           var threads = /* @__PURE__ */ Object.create(null);
-          var roundState = /* @__PURE__ */ Object.create(null);
           var composers = /* @__PURE__ */ Object.create(null);
-          var counters3 = { folded: 0, refused: 0, rejected: 0, reopened: 0, questions: 0 };
-          var waitingAnswers = [];
-          var unseenNow = /* @__PURE__ */ Object.create(null);
-          var freshNow = /* @__PURE__ */ Object.create(null);
-          var freshTab = null;
-          var markedNow = /* @__PURE__ */ Object.create(null);
-          var dropTabWatch = null;
-          var dropCollapseWatch = null;
-          var dropCardCollapseWatch = null;
-          var life = lifeFor(reviewId);
-          var neglectMs = NEGLECT_MS;
-          var neglectTimer = null;
-          function el(tag, className, text) {
+          var roundState = /* @__PURE__ */ Object.create(null);
+          var counters3 = { refused: 0 };
+          var unwatch = [];
+          var page = pageFor(store, reviewId);
+          page.report = function(failure2) {
+            rail.failures.add(failure2);
+          };
+          var memory2 = doneWords.createRecordMemory();
+          var marks = doneWords.createReadMarks(store, reviewId, function(item) {
+            var client = typeof sync === "function" ? sync() : sync;
+            if (!client || typeof client.markReplySeen !== "function") return;
+            failures.tolerateStorageQuota(function() {
+              client.markReplySeen(item);
+            }, page.report);
+          });
+          var visits = doneWords.createVisits(rail, marks);
+          var records = {
+            items: page.records.items,
+            item: page.records.item,
+            retry: page.records.retry,
+            keep: function(item) {
+              var kept = page.records.keep(item);
+              if (kept === "kept") page.refused[item.id] = true;
+              else delete page.refused[item.id];
+              return kept;
+            }
+          };
+          var toasts = doneWords.createReplyToasts({
+            rail,
+            life: doneWords.lifeOf(reviewId),
+            item: records.item,
+            unread: function() {
+              var items = records.items();
+              var ids = record.unseenReplyIds(items, marks.marks());
+              return items.filter(function(item) {
+                return ids.indexOf(item.id) !== -1;
+              });
+            },
+            isQuiet,
+            isWatching: isInSight,
+            open: jumpToCard,
+            openTabOf: openTabFor,
+            read: readOne,
+            now: function() {
+              return Date.now();
+            },
+            timers: doc && doc.defaultView || null
+          });
+          var continuing = doneWords.createContinuing({
+            records,
+            post: postReady,
+            readDraft: function(id) {
+              return store.readFollowupDraft(reviewId, id);
+            },
+            clearDraft: function(id) {
+              failures.tolerateStorageQuota(function() {
+                store.clearFollowupDraft(reviewId, id);
+              }, page.report);
+            },
+            isReadOnly
+          });
+          function el(tag, className, text2) {
             var node = doc.createElement(tag);
             if (className) node.className = className;
-            if (text !== void 0 && text !== null) node.textContent = text;
+            if (text2 !== void 0 && text2 !== null) node.textContent = text2;
             markers.markChrome(node);
             return node;
           }
-          function ensureStyle(node) {
-            if (!doc) return;
-            if (styleNode && styleNode.isConnected) return;
-            if (rail && typeof rail.ensureStyleSheet === "function") {
-              styleNode = rail.ensureStyleSheet(SHEET_KEY, STYLE2);
-              if (styleNode) return;
-            }
-            if (!node) return;
-            var style = doc.createElement("style");
-            style.setAttribute("data-lahe-sheet", SHEET_KEY);
-            style.textContent = STYLE2;
-            node.appendChild(style);
-            styleNode = style;
+          function isQuiet() {
+            return isReadOnly() || isHidden();
           }
-          function itemsNow() {
-            return store.read(reviewId);
+          function isInSight(item) {
+            return !isHidden() && visits.isWatching(overlayModule.paneForItem(item));
           }
-          function itemById(id) {
-            return store.readItem(reviewId, id);
+          function ensureStyle() {
+            if (!doc || styleNode && styleNode.isConnected) return;
+            styleNode = rail.ensureStyleSheet(SHEET_KEY, STYLE2);
           }
           function mount() {
             if (mounted) return api;
             mounted = true;
-            if (!dropTabWatch && typeof rail.onTabSelect === "function") {
-              dropTabWatch = rail.onTabSelect(function(tab) {
-                visitTab(tab);
-              });
-            }
-            if (!dropCollapseWatch && typeof rail.onCollapse === "function") {
-              dropCollapseWatch = rail.onCollapse(function(collapsed) {
-                if (collapsed === false) {
-                  if (!isReadOnly()) visitTab(rail.currentTab());
-                  return;
-                }
-                clearFresh();
-              });
-            }
-            if (!dropCardCollapseWatch && typeof rail.onCardCollapse === "function") {
-              dropCardCollapseWatch = rail.onCardCollapse(function(id, folded) {
-                if (folded) {
-                  if (!unseenNow[id]) delete freshNow[id];
-                  paintUnseen();
-                  return;
-                }
-                if (isReadOnly() || isHidden()) return;
-                markOneSeen(id);
-              });
+            unwatch = [
+              rail.onTabSelect(function(tab) {
+                if (isQuiet()) endVisit();
+                else visit(tab);
+              }),
+              // Opening the rail on the tab it was already on is a visit too. A
+              // refused window has it forced open, which is the tool talking.
+              rail.onCollapse(function(collapsed) {
+                if (collapsed) endVisit();
+                else if (!isQuiet()) visit(rail.currentTab());
+              }),
+              rail.onCardCollapse(function(id, folded) {
+                if (!folded && isQuiet()) return;
+                marks.batch(function() {
+                  var items = records.items();
+                  if (folded) visits.folded(id, items);
+                  else visits.opened(id, items);
+                  paintUnseen(items);
+                });
+              })
+            ];
+            if (comments && typeof comments.onChange === "function") {
+              unwatch.push(
+                comments.onChange(function(item, event) {
+                  if (event !== "ready" && event !== "reworded" && event !== "closed") return;
+                  if (page.waiting.some(function(held) {
+                    return held.item === item.id;
+                  })) refreshAfterThisTask();
+                })
+              );
             }
             refresh();
-            if (!isReadOnly() && !isHidden() && typeof rail.isCollapsed === "function" && rail.isCollapsed() !== true) {
-              visitTab(rail.currentTab());
-            }
-            toastWaiting();
-            if (Object.keys(life.neglected).length) scheduleNeglect();
+            if (!isQuiet() && !rail.isCollapsed()) visit(rail.currentTab());
+            toasts.waiting();
+            toasts.start();
             return api;
           }
-          function readSeen() {
-            return typeof store.readSeenReplies === "function" ? store.readSeenReplies(reviewId) : {};
-          }
-          function writeSeen(marks) {
-            var before = readSeen();
-            if (typeof store.writeSeenReplies === "function") store.writeSeenReplies(reviewId, marks);
-            postReadMarks(before, marks);
-            return marks;
-          }
-          function postReadMarks(before, after) {
-            var client = typeof sync === "function" ? sync() : sync;
-            if (!client || typeof client.markReplySeen !== "function") return 0;
-            var posted = 0;
-            itemsNow().forEach(function(item) {
-              var id = item[record.FIELD.ID];
-              var stamp2 = after[id];
-              if (!stamp2 || before[id] === stamp2) return;
-              if (!record.isUnreadReply(item, before[id])) return;
-              if (client.markReplySeen(item)) posted += 1;
+          function refreshAfterThisTask() {
+            Promise.resolve().then(function() {
+              if (mounted) refresh();
             });
-            return posted;
           }
-          function adoptReadMark(event) {
-            var id = event[protocol.EVENT_FIELD.ITEM];
-            var item = id ? itemById(id) : null;
-            var stamp2 = event.stamp;
-            if (!item || typeof stamp2 !== "string" || replyStamp2(item) !== stamp2) return null;
-            var marks = readSeen();
-            if (marks[id] === stamp2) return null;
-            marks[id] = stamp2;
-            if (typeof store.writeSeenReplies === "function") store.writeSeenReplies(reviewId, marks);
-            delete life.neglected[id];
-            return { kind: "seen", item: id, toast: false };
+          function paintUnseen(items) {
+            toasts.settled(visits.paint(items));
           }
-          function markUnseenCard(id, marked, unread) {
-            var node = rail.cardNode(id);
-            if (!node) return false;
-            if (marked) node.setAttribute(UNSEEN_ATTR, "true");
-            else node.removeAttribute(UNSEEN_ATTR);
-            if (marked && unread) node.setAttribute(UNREAD_ATTR, "true");
-            else node.removeAttribute(UNREAD_ATTR);
-            return true;
-          }
-          function paneOf(item) {
-            if (!item) return overlayModule.TAB.DONE;
-            if (typeof rail.paneForItem === "function") return rail.paneForItem(item);
-            var card = typeof rail.getCard === "function" ? rail.getCard(item[record.FIELD.ID]) : null;
-            return card && card.pane || overlayModule.TAB.DONE;
-          }
-          function paintUnseen() {
-            var grouped = unseenByTab(itemsNow(), readSeen(), paneOf);
-            var ids = [];
-            var next = /* @__PURE__ */ Object.create(null);
-            Object.keys(grouped).forEach(function(tab) {
-              grouped[tab].forEach(function(id) {
-                ids.push(id);
-                next[id] = true;
-              });
+          function visit(tab) {
+            marks.batch(function() {
+              var items = records.items();
+              visits.arrive(tab, items);
+              paintUnseen(items);
             });
-            var marked = /* @__PURE__ */ Object.create(null);
-            ids.forEach(function(id) {
-              marked[id] = true;
-            });
-            Object.keys(freshNow).forEach(function(id) {
-              marked[id] = true;
-            });
-            Object.keys(markedNow).forEach(function(id) {
-              if (!marked[id]) markUnseenCard(id, false, false);
-            });
-            Object.keys(marked).forEach(function(id) {
-              markUnseenCard(id, true, next[id] === true);
-            });
-            markedNow = marked;
-            unseenNow = next;
-            if (typeof rail.setTabNewCount === "function") {
-              overlayModule.TABS.forEach(function(tab) {
-                rail.setTabNewCount(tab, (grouped[tab] || []).length);
-              });
-            }
-            if (!ids.length && life.summaryToast && typeof rail.dismissToast === "function") {
-              rail.dismissToast(life.summaryToast, "replaced");
-            }
-            dismissReadWaiting(next);
-            return ids;
           }
-          function dismissReadWaiting(unread) {
-            if (typeof rail.toastInfo !== "function" || typeof rail.dismissToast !== "function") return 0;
-            var gone = 0;
-            rail.toastInfo().toasts.forEach(function(toast) {
-              var parts = String(toast.key || "").split(":");
-              if (parts[0] !== "reply" || parts[parts.length - 1] !== "waiting") return;
-              if (unread[parts[1]]) return;
-              rail.dismissToast(toast.id, "replaced");
-              gone += 1;
+          function endVisit() {
+            visits.leave();
+            paintUnseen(records.items());
+          }
+          function readOne(id) {
+            if (isReadOnly()) return;
+            marks.batch(function() {
+              var items = records.items();
+              visits.opened(id, items);
+              paintUnseen(items);
             });
-            return gone;
-          }
-          function visitTab(tab) {
-            var arriving = unseenByTab(itemsNow(), readSeen(), paneOf)[tab] || [];
-            freshNow = /* @__PURE__ */ Object.create(null);
-            freshTab = tab;
-            arriving.forEach(function(id) {
-              freshNow[id] = true;
-            });
-            return markRepliesSeen(tab);
-          }
-          function clearFresh() {
-            if (!freshTab && !Object.keys(freshNow).length) return false;
-            freshNow = /* @__PURE__ */ Object.create(null);
-            freshTab = null;
-            paintUnseen();
-            return true;
-          }
-          function markRepliesSeen(tab) {
-            var read2 = function(item) {
-              if (cardIsFolded(item[record.FIELD.ID])) return false;
-              if (!tab) return true;
-              return paneOf(item) === tab;
-            };
-            writeSeen(seenMarksFor(itemsNow(), readSeen(), read2));
-            return paintUnseen();
-          }
-          function cardIsFolded(id) {
-            return typeof rail.isCardCollapsed === "function" ? rail.isCardCollapsed(id) === true : false;
-          }
-          function watchingTab(tab) {
-            if (typeof rail.currentTab !== "function") return false;
-            if (rail.currentTab() !== tab) return false;
-            return typeof rail.isCollapsed === "function" ? rail.isCollapsed() !== true : true;
           }
           function refresh() {
-            applyWaitingAnswers();
-            return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
+            if (!mounted) return api;
+            var told2 = marks.batch(function() {
+              var due = applyWaitingAnswers();
+              if (!isReadOnly()) {
+                records.retry().forEach(function(item) {
+                  delete page.refused[item.id];
+                });
+              }
+              rail.batchCards(refreshNow);
+              return due;
+            });
+            tell(told2);
+            return api;
           }
           function refreshNow() {
-            if (!mounted) return api;
             forgetGoneItems();
-            if (!doc) {
-              paintUnseen();
-              return api;
-            }
-            ensureStyle(null);
-            var seen = /* @__PURE__ */ Object.create(null);
-            itemsNow().forEach(function(item) {
-              var tool = record.toolRoundOf(item);
-              if (record.threadOf(item).length || item[record.FIELD.REPLY]) {
-                rail.upsertCard(item);
-                rail.setCardState(item[record.FIELD.ID], shownState(item));
+            ensureStyle();
+            var items = records.items();
+            var live = /* @__PURE__ */ Object.create(null);
+            var day = (/* @__PURE__ */ new Date()).toDateString();
+            items.forEach(function(item) {
+              var id = item.id;
+              live[id] = true;
+              var also = besideRecord(item, day);
+              if (memory2.isDrawn(item, rail.cardNode(id), also) && !isDrawnOver(item)) {
+                setNotice(item);
+                return;
               }
-              if (record.threadOf(item).length) drawThread(item);
-              else clearThread(item[record.FIELD.ID]);
-              if (answeredProofread(item)) rail.setCardNotice(item[record.FIELD.ID], PROOFREAD.WAITING);
-              if (tool) {
-                rail.setAgentMessage(item[record.FIELD.ID], null);
-                clearQuestion(item[record.FIELD.ID]);
-                rail.setCardNotice(item[record.FIELD.ID], toolRoundNotice(item));
-              } else if (item[record.FIELD.REPLY]) {
-                drawComposer(item);
-                if (item[record.FIELD.HANDLED_NOT_ON_PAGE] === true) {
-                  rail.setCardNotice(
-                    item[record.FIELD.ID],
-                    agentName(item[record.FIELD.REPLY]) + " " + NOT_ON_PAGE_NOTICE
-                  );
-                }
-                if (item[record.FIELD.REPLY].status === record.REPLY_STATUS.QUESTION) {
-                  rail.setAgentMessage(item[record.FIELD.ID], null);
-                  drawQuestion(item);
-                } else {
-                  rail.setAgentMessage(item[record.FIELD.ID], agentMessageFor(item));
-                }
-              } else {
-                clearComposer(item[record.FIELD.ID]);
-                clearQuestion(item[record.FIELD.ID]);
-              }
-              if (shownState(item) !== record.STATE.HANDLED) return;
-              var id = item[record.FIELD.ID];
-              seen[id] = true;
-              rail.upsertCard(item);
-              rail.setCardState(id, record.STATE.HANDLED);
-              if (record.isClosedByReviewer(item)) rail.setCardNotice(id, CLOSED_NOTICE);
-              unpaintHandled(id);
-              if (item[record.FIELD.REPLY] && !tool) rail.setAgentMessage(id, agentMessageFor(item));
-              if (!rows[id]) {
-                rows[id] = buildRow(item);
-                ensureStyle(rows[id]);
-                rail.attachCardNode(id, rows[id]);
-              }
-              updateRow(rows[id], item);
+              drawItem(item);
+              memory2.drew(item, rail.cardNode(id), also);
+            });
+            memory2.ids().forEach(function(id) {
+              if (!live[id]) memory2.forget(id);
             });
             Object.keys(rows).forEach(function(id) {
-              if (seen[id]) return;
-              dropRow(id);
+              if (!live[id]) dropRow(id);
             });
-            paintUnseen();
-            return api;
+            paintUnseen(items);
+          }
+          function besideRecord(item, day) {
+            if (record.isChoice(item)) return day + "\n" + overlayModule.choiceAnswerText(item, doc);
+            if (item.reply && item.reply.proofread === true) return day + "\n" + String(isReadOnly());
+            return day;
+          }
+          function isDrawnOver(item) {
+            if (!page.refused[item.id] && !record.toolRoundOf(item)) return false;
+            var card = rail.getCard(item.id);
+            return !!card && (card.state === "held" ? record.STATE.READY : card.state) !== record.displayState(item);
+          }
+          function drawItem(item) {
+            var id = item.id;
+            var tool = record.toolRoundOf(item);
+            var handled = record.displayState(item) === record.STATE.HANDLED;
+            var thread = doneWords.threadView(item);
+            if (thread || item.reply || handled) rail.upsertCard(item);
+            if (thread) drawThread(id, thread);
+            else clearThread(id);
+            setNotice(item);
+            if (!item.reply) clearComposer(id);
+            else if (!tool) drawComposer(id);
+            if (item.reply && !tool && item.reply.status === record.REPLY_STATUS.QUESTION) drawQuestion(item);
+            else clearQuestion(id);
+            var turn = doneWords.agentTurn(item);
+            var card = rail.getCard(id);
+            if (card && (turn || card.agentMessage)) rail.setAgentMessage(id, turn);
+            if (!handled) {
+              dropRow(id);
+              return;
+            }
+            if (comments && typeof comments.unpaint === "function") comments.unpaint(id);
+            drawRow(item);
+          }
+          function setNotice(item) {
+            var line = doneWords.noticeOf(item);
+            if (line !== void 0) showNotice(item.id, line);
+          }
+          function showNotice(id, line) {
+            var card = rail.getCard(id);
+            if (card && card.notice !== line) rail.setCardNotice(id, line);
+          }
+          function drawRow(item) {
+            if (!doc) return;
+            var id = item.id;
+            if (!rows[id]) {
+              var row2 = el("div", ROW_CLASS);
+              row2.setAttribute("data-lahe-item", id);
+              var turn = el("div", "lahe-done-turn");
+              overlayModule.fillTurn(turn, el, {
+                side: "you",
+                who: "You",
+                at: reviewerAt(item),
+                bubble: el("div", "lahe-done-said", "")
+              });
+              row2.appendChild(turn);
+              rows[id] = row2;
+              rail.attachCardNode(id, row2);
+            }
+            rows[id].querySelector(".lahe-done-said").textContent = doneWords.reviewerWords(item, doc);
+            var cap = rows[id].querySelector(".turn__cap");
+            var time = cap.querySelector(".turn__time");
+            if (reviewerAt(item) && !time) {
+              time = el("time", "turn__time", "");
+              cap.appendChild(time);
+            }
+            overlayModule.setTurnTime(time, reviewerAt(item));
           }
           function dropRow(id) {
             var row2 = rows[id];
             if (row2 && row2.parentNode) row2.parentNode.removeChild(row2);
             delete rows[id];
           }
-          function buildRow(item) {
-            var row2 = el("div", ROW_CLASS);
-            row2.setAttribute("data-lahe-item", item[record.FIELD.ID]);
-            var turn = el("div", "lahe-done-turn");
-            overlayModule.fillTurn(turn, el, {
-              side: "you",
-              who: "You",
-              at: reviewerAt(item),
-              bubble: el("div", "lahe-done-said", "")
-            });
-            row2.appendChild(turn);
-            return row2;
-          }
-          function saidBy(item) {
-            var note = record.reviewerNote(item);
-            if (record.isChoice(item)) {
-              var answer2 = overlayModule.choiceAnswerText(item, doc);
-              return note ? answer2 + "\n" + note : answer2;
-            }
-            if (record.isHandEdit(item)) return note || "";
-            var change = item[record.FIELD.CHANGE];
-            if (note && change && note !== change) return note + "\n" + change;
-            return note || change || item[record.FIELD.AFTER] || "";
-          }
-          function updateRow(row2, item) {
-            row2.querySelector(".lahe-done-said").textContent = saidBy(item);
-            var cap = row2.querySelector(".turn__cap");
-            var time = cap && cap.querySelector(".turn__time");
-            var at = reviewerAt(item);
-            if (at && !time && cap) {
-              time = el("time", "turn__time", "");
-              cap.appendChild(time);
-            }
-            overlayModule.setTurnTime(time, at);
-          }
           function reviewerAt(item) {
-            return item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
+            return item.updated_at || item.created_at || null;
           }
-          function toolRoundNotice(item) {
-            if (!record.toolRoundOf(item)) return null;
-            var reply = item[record.FIELD.REPLY];
-            if (!reply || reply.status !== record.REPLY_STATUS.NOT_HANDLED) return null;
-            var why = hasWords3(reply.reason) ? reply.reason : hasWords3(reply.text) ? reply.text : null;
-            if (!why) return "The agent could not carry the id into the source.";
-            return "The agent could not carry the id into the source: " + boundedText(why);
-          }
-          function shownState(item) {
-            return record.displayState(item);
-          }
-          function agentMessageFor(item) {
-            var reply = item[record.FIELD.REPLY];
-            if (!reply) return null;
-            var said2 = reply.text || reply.reason;
-            if (!said2 && item[record.FIELD.HANDLED_NOT_ON_PAGE] === true) return null;
-            return {
-              status: reply.status || null,
-              // Agent name and reason are agent-controlled and reach the rail, so they
-              // are bounded here the way reply.text already is (finding 22).
-              agent: reviewFormat.boundData(agentName(reply), reviewFormat.CONTEXT_MAX),
-              // The reply's own fields are kept as they came, so nothing reading the
-              // card's model loses what the agent actually said in which field. Only
-              // `text` is what gets DRAWN, which is what makes it one carrier.
-              reason: reviewFormat.boundData(reply.reason, reviewFormat.REPLY_TEXT_MAX),
-              // The wordless fallback is kind-aware: "made this change" was written
-              // for hand edits and read strangely under a handled COMMENT, where the
-              // agent made a change the card never shows (Ken, 2026-08-18).
-              text: said2 ? boundedText(said2) : agentName(reply) + (record.isHandEdit(item) ? " carried this change into the source." : " did this."),
-              files: Array.isArray(reply.files) ? reply.files : [],
-              at: reply.at || null
-            };
-          }
-          function unpaintHandled(id) {
-            if (comments && typeof comments.unpaint === "function") comments.unpaint(id);
-          }
-          function repaintReopened(id) {
-            if (comments && typeof comments.repaint === "function") comments.repaint(id);
-          }
-          function agentName(reply) {
-            return reply && reply.agent || "agent";
-          }
-          function drawThread(item) {
-            var id = item[record.FIELD.ID];
-            if (!doc) return null;
+          function drawThread(id, view) {
+            if (!doc) return;
             if (!threads[id]) {
               threads[id] = el("section", "lahe-thread");
               threads[id].setAttribute("aria-label", "Earlier exchanges");
@@ -6607,36 +6344,28 @@
             }
             var node = threads[id];
             while (node.firstChild) node.removeChild(node.firstChild);
-            ensureStyle(node);
-            var rounds = record.chronologicalThread(item).filter(function(round) {
-              return !record.isToolRound(round);
-            });
-            if (!roundState[id] || roundState[id].total !== rounds.length) {
-              roundState[id] = { total: rounds.length, earlierOpen: false };
+            if (!roundState[id] || roundState[id].total !== view.rounds.length) {
+              roundState[id] = { total: view.rounds.length, earlierOpen: false };
             }
-            var folded = foldedRoundCount(rounds);
-            var built = rounds.map(function(round, index2) {
-              return buildRound(id, round, index2);
-            });
-            if (folded > 0) {
-              var hidden = 0;
-              built.slice(0, folded).forEach(function(pair) {
-                hidden += pair.querySelectorAll(".lahe-thread-turn").length;
+            if (view.folded > 0) node.appendChild(buildEarlier(id, node, view));
+            view.rounds.forEach(function(turns, index2) {
+              var pair = el("div", "lahe-thread-round");
+              pair.setAttribute("data-lahe-round", String(index2));
+              var host = el("div", "lahe-round-turns");
+              turns.forEach(function(turn) {
+                appendTurn(host, turn);
               });
-              node.appendChild(buildEarlier(id, node, hidden, folded));
-            }
-            built.forEach(function(pair, index2) {
+              pair.appendChild(host);
               node.appendChild(pair);
-              applyRound(pair, index2 >= folded || roundState[id].earlierOpen === true);
+              openRound(pair, index2 >= view.folded || roundState[id].earlierOpen);
             });
-            if (answeredProofread(item)) {
+            if (view.pending) {
               var pending = el("div", "lahe-thread-pending");
-              appendTurn(pending, "You", item[record.FIELD.NOTE], item[record.FIELD.UPDATED_AT] || null, "reviewer");
+              appendTurn(pending, view.pending);
               node.appendChild(pending);
             }
-            return node;
           }
-          function buildEarlier(id, thread, hidden, folded) {
+          function buildEarlier(id, thread, view) {
             var button = el("button", "lahe-thread-earlier");
             button.setAttribute("type", "button");
             var chev = el("span", "lahe-thread-earlier-chev");
@@ -6646,62 +6375,34 @@
             button.appendChild(label);
             var paint2 = function(open3) {
               button.setAttribute("aria-expanded", open3 ? "true" : "false");
-              label.textContent = open3 ? "Hide earlier messages" : hidden === 1 ? "Show 1 earlier message" : "Show " + hidden + " earlier messages";
+              label.textContent = doneWords.earlierWords(open3, view.hiddenTurns);
             };
-            paint2(roundState[id].earlierOpen === true);
+            paint2(roundState[id].earlierOpen);
             button.addEventListener("click", function() {
-              var open3 = roundState[id].earlierOpen !== true;
+              var open3 = !roundState[id].earlierOpen;
               roundState[id].earlierOpen = open3;
               Array.prototype.forEach.call(thread.querySelectorAll(".lahe-thread-round"), function(pair, index2) {
-                if (index2 < folded) applyRound(pair, open3);
+                if (index2 < view.folded) openRound(pair, open3);
               });
               paint2(open3);
             });
             return button;
           }
-          function buildRound(id, round, index2) {
-            var pair = el("div", "lahe-thread-round");
-            pair.setAttribute("data-lahe-round", String(index2));
-            var turns = el("div", "lahe-round-turns");
-            var reviewer = round.reviewer || {};
-            var runCard = !!overlayModule.runSummary(itemById(id));
-            var said2 = [];
-            if (reviewer.note) said2.push(reviewer.note);
-            if (reviewer.change && !runCard && reviewer.change !== reviewer.note) said2.push(reviewer.change);
-            if (said2.length) appendTurn(turns, "You", said2.join("\n"), reviewer.at, "reviewer");
-            appendPrevious(turns, round.agent);
-            var agent = round.agent || {};
-            var name = agent.agent || "agent";
-            var answer2 = [];
-            if (agent.text) answer2.push(agent.text);
-            if (agent.reason && agent.reason !== agent.text) answer2.push(agent.reason);
-            if (!answer2.length) answer2.push(STATUS_WORDS[agent.status] || agent.status || "");
-            appendTurn(turns, name, answer2.join("\n\n"), agent.at, "agent", agent.files);
-            pair.appendChild(turns);
-            return pair;
-          }
-          function applyRound(pair, open3) {
+          function openRound(pair, open3) {
             pair.setAttribute("data-lahe-open", open3 ? "true" : "false");
-            return open3;
           }
-          function appendPrevious(host, reply) {
-            (reply && reply.previous || []).forEach(function(prior) {
-              var words = [prior.text, prior.reason !== prior.text ? prior.reason : null].filter(Boolean).join("\n\n");
-              appendTurn(host, prior.agent || "agent", words || STATUS_WORDS[prior.status] || prior.status || "", prior.at, "agent", prior.files);
-            });
-          }
-          function appendTurn(host, who, text, at, side, files) {
-            var turn = el("div", "lahe-thread-turn");
-            turn.setAttribute("data-lahe-turn", side === "agent" ? "agent" : "reviewer");
-            overlayModule.fillTurn(turn, el, {
-              side: side === "agent" ? "agent" : "you",
-              who,
-              at: at || null,
-              text: String(text || ""),
-              files,
+          function appendTurn(host, turn) {
+            var node = el("div", "lahe-thread-turn");
+            node.setAttribute("data-lahe-turn", turn.side === "agent" ? "agent" : "reviewer");
+            overlayModule.fillTurn(node, el, {
+              side: turn.side,
+              who: turn.who,
+              at: turn.at,
+              text: turn.text,
+              files: turn.files,
               names: { cap: "lahe-thread-head", time: "lahe-thread-time", text: "lahe-thread-text" }
             });
-            host.appendChild(turn);
+            host.appendChild(node);
           }
           function clearThread(id) {
             var node = threads[id];
@@ -6709,77 +6410,70 @@
             delete threads[id];
             delete roundState[id];
           }
-          function drawComposer(item) {
-            var id = item[record.FIELD.ID];
+          function drawComposer(id) {
             if (!doc) return null;
-            if (!composers[id]) {
-              var node = el("section", "lahe-followup");
-              node.setAttribute("data-lahe-followup", id);
-              var input = el("textarea", "lahe-followup-input");
-              input.id = "lahe-followup-" + id;
-              input.setAttribute("aria-label", "Follow up");
-              input.setAttribute("rows", "3");
-              input.setAttribute("placeholder", "Add a new message");
-              input.value = store.readFollowupDraft(reviewId, id);
-              input.addEventListener("input", function() {
-                if (isReadOnly()) return;
-                store.writeFollowupDraft(reviewId, id, input.value);
-                paintComposer(node);
-              });
-              input.addEventListener("keydown", function(event) {
-                if (isReadOnly()) {
-                  if (overlayModule.isTypingKey(event)) nudgeRefusal();
-                  return;
-                }
-                if (gestures.isSendEvent(event, store && store.readSendKey ? store.readSendKey() : void 0)) {
-                  event.preventDefault();
-                  submitFollowup(id, input.value);
-                }
-              });
-              node.addEventListener("pointerdown", function() {
-                if (isReadOnly()) nudgeRefusal();
-              });
-              node.appendChild(input);
-              var actions = el("div", "cardacts");
-              var send = el("button", "cardact", "Send");
-              send.setAttribute("type", "button");
-              overlayModule.paintSendButton(send, !!(store && typeof store.isHeld === "function" && store.isHeld(reviewId)), "Send");
-              send.addEventListener("click", function() {
-                submitFollowup(id, input.value);
-              });
-              actions.appendChild(send);
-              node.appendChild(actions);
-              composers[id] = node;
-              paintComposer(node);
-              ensureStyle(node);
-              rail.attachCardContinuation(id, node);
-            } else {
+            if (composers[id]) {
               var saved = store.readFollowupDraft(reviewId, id);
               var field = composers[id].querySelector("textarea");
-              if (field && field !== field.getRootNode().activeElement && field.value !== saved) field.value = saved;
+              if (field !== field.getRootNode().activeElement && field.value !== saved) field.value = saved;
               paintComposer(composers[id]);
+              return composers[id];
             }
-            return composers[id];
+            var node = el("section", "lahe-followup");
+            node.setAttribute("data-lahe-followup", id);
+            var input = el("textarea", "lahe-followup-input");
+            input.id = "lahe-followup-" + id;
+            input.setAttribute("aria-label", "Follow up");
+            input.setAttribute("rows", "3");
+            input.setAttribute("placeholder", "Add a new message");
+            input.value = store.readFollowupDraft(reviewId, id);
+            input.addEventListener("input", function() {
+              if (isReadOnly()) return;
+              store.writeFollowupDraft(reviewId, id, input.value);
+              paintComposer(node);
+            });
+            input.addEventListener("keydown", function(event) {
+              if (isReadOnly()) {
+                if (overlayModule.isTypingKey(event)) rail.nudgeRefusal();
+                return;
+              }
+              if (gestures.isSendEvent(event, store.readSendKey())) {
+                event.preventDefault();
+                submitFollowup(id, input.value);
+              }
+            });
+            node.addEventListener("pointerdown", function() {
+              if (isReadOnly()) rail.nudgeRefusal();
+            });
+            node.appendChild(input);
+            var actions = el("div", "cardacts");
+            var send = el("button", "cardact", "Send");
+            send.setAttribute("type", "button");
+            overlayModule.paintSendButton(send, store.isHeld(reviewId), "Send");
+            send.addEventListener("click", function() {
+              submitFollowup(id, input.value);
+            });
+            actions.appendChild(send);
+            node.appendChild(actions);
+            composers[id] = node;
+            paintComposer(node);
+            rail.attachCardContinuation(id, node);
+            return node;
           }
           function paintComposer(node) {
-            if (!node) return;
             var field = node.querySelector("textarea");
             var send = node.querySelector("button");
-            if (!field || !send) return;
             var locked = isReadOnly();
             overlayModule.setLocked(field, locked);
             overlayModule.setLocked(send, locked);
             overlayModule.paintSendForField(send, field, false);
           }
-          function nudgeRefusal() {
-            if (rail && typeof rail.nudgeRefusal === "function") rail.nudgeRefusal();
-          }
           function focusComposer(id) {
             if (isReadOnly()) return null;
-            var item = itemById(id);
-            var node = composers[id] || (item && item[record.FIELD.REPLY] ? drawComposer(item) : null);
+            var item = records.item(id);
+            var node = composers[id] || (item && item.reply ? drawComposer(id) : null);
             var input = node && node.querySelector("textarea");
-            if (input && typeof input.focus === "function") input.focus();
+            if (input) input.focus();
             return input || null;
           }
           function clearComposer(id) {
@@ -6787,560 +6481,255 @@
             if (node) rail.detachCardNode(id, node);
             delete composers[id];
           }
-          function continueItem(item, next, notice, options2) {
-            if (isReadOnly() || !next || next === item) return item;
-            var event = postReady(next);
-            if (!event) return item;
-            store.write(reviewId, next);
-            try {
-              store.clearFollowupDraft(reviewId, item[record.FIELD.ID]);
-            } catch (err) {
-              if (err && err.failure) rail.failures.add(err.failure);
-            }
-            var quiet = !!(options2 && options2.quiet);
-            rail.upsertCard(next);
-            rail.setCardState(next[record.FIELD.ID], quiet ? record.STATE.HANDLED : record.STATE.READY);
-            rail.setAgentMessage(next[record.FIELD.ID], null);
-            rail.setCardNotice(next[record.FIELD.ID], quiet ? null : notice || null);
-            clearQuestion(next[record.FIELD.ID]);
-            clearComposer(next[record.FIELD.ID]);
+          function showContinued(sent, stays) {
+            if (sent.kind === "refused") return;
+            var next = sent.next;
+            var id = next.id;
+            refresh();
+            if (!sent.quiet) showNotice(id, sent.notice);
             onContinued(next);
             refresh();
-            if (quiet) return next;
-            repaintReopened(next[record.FIELD.ID]);
-            rail.selectTab(options2 && options2.stayInPane ? overlayModule.paneForItem(next) : rail.TAB.ACTIVE);
-            if (typeof rail.revealCard === "function") rail.revealCard(next[record.FIELD.ID]);
-            var card = rail.cardNode(next[record.FIELD.ID]);
-            if (card && typeof card.focus === "function") {
-              card.tabIndex = -1;
-              card.focus();
-            }
-            return next;
+            if (sent.quiet) return;
+            if (comments && typeof comments.repaint === "function") comments.repaint(id);
+            rail.selectTab(stays ? overlayModule.paneForItem(next) : rail.TAB.ACTIVE);
+            rail.revealCard(id);
+            focusCard(rail.cardNode(id));
           }
-          function submitFollowup(id, text) {
-            var item = itemById(id);
-            if (isReadOnly()) {
-              nudgeRefusal();
-              return item;
-            }
-            if (!item || !item[record.FIELD.REPLY] || !String(text || "").trim()) return item;
-            lifecycle.assertTransition(item[record.FIELD.STATE], record.STATE.READY, lifecycle.ACTOR.REVIEWER);
-            return continueItem(item, record.followUp(item, String(text)), "Follow-up sent. It is back in front of the agent.");
+          function focusCard(card) {
+            if (!card) return;
+            card.tabIndex = -1;
+            card.focus();
           }
-          function boundedText(text) {
-            return reviewFormat.boundData(text, reviewFormat.REPLY_TEXT_MAX);
+          function submitFollowup(id, text2) {
+            if (isReadOnly()) rail.nudgeRefusal();
+            showContinued(continuing.followUp(id, String(text2 || "")), false);
+            return records.item(id);
+          }
+          function answerProofread(id, which) {
+            showContinued(continuing.answerProofread(id, which), true);
           }
           function reopenItem(id, options2) {
-            var opts2 = options2 || {};
-            var item = itemById(id);
-            if (!item) return null;
-            if (isReadOnly()) return item;
-            var draft = store.readFollowupDraft(reviewId, id);
-            if (draft && draft.trim()) return item;
-            lifecycle.assertTransition(item[record.FIELD.STATE], record.STATE.READY, lifecycle.ACTOR.REVIEWER);
-            var reopened;
-            if (opts2.pageCheck) {
-              reopened = record.pageCheckReopenOf(item, opts2.note, null, opts2.tool || null);
-            } else {
-              reopened = record.reopenIssue(item);
-              if (typeof opts2.note === "string" && opts2.note.trim()) {
-                reopened[record.FIELD.NOTE] = record.appendNoteOnce(reopened[record.FIELD.NOTE], opts2.note);
-              }
-            }
-            counters3.reopened += 1;
-            var quiet = !!record.toolRoundOf(reopened);
-            return continueItem(
-              item,
-              reopened,
-              opts2.notice || "Issue reopened. The unchanged request is back in front of the agent.",
-              { quiet }
-            );
+            showContinued(continuing.reopen(id, options2 || {}), false);
+            return records.item(id);
           }
           function postReady(item) {
             var client = typeof sync === "function" ? sync() : sync;
             if (client && typeof client.recordItem === "function") {
-              return client.recordItem(item, { immediate: "ready" });
+              return !!client.recordItem(item, { immediate: "ready" });
             }
-            if (!store || typeof store.queueEvent !== "function") return null;
-            var event = protocol.newEvent({
-              event: protocol.EVENT.ITEM_READY,
-              event_id: record.randomId("evt"),
-              review: reviewId,
-              item: item[record.FIELD.ID],
-              rev: item[record.FIELD.REV],
-              page_path: item[record.FIELD.PAGE_PATH],
-              page_title: item[record.FIELD.PAGE_TITLE],
-              page_seq: item[record.FIELD.PAGE_SEQ],
-              payload: { record: item }
-            });
-            store.queueEvent(reviewId, event);
-            if (client && typeof client.flush === "function") client.flush();
-            return event;
-          }
-          function mustWait(event) {
-            var item = itemById(event[protocol.EVENT_FIELD.ITEM]);
-            return !!item && record.isDraft(item) && event.accepted === true;
-          }
-          function applyWaitingAnswers() {
-            if (!waitingAnswers.length) return;
-            var due = waitingAnswers.filter(function(event) {
-              return !mustWait(event);
-            });
-            if (!due.length) return;
-            waitingAnswers = waitingAnswers.filter(mustWait);
-            due.map(foldedReply).forEach(function(result) {
-              if (result && result.toast === true) toastReply(result.item);
-            });
+            store.queueEvent(
+              reviewId,
+              protocol.newEvent({
+                event: protocol.EVENT.ITEM_READY,
+                event_id: record.randomId("evt"),
+                review: reviewId,
+                item: item.id,
+                rev: item.rev,
+                page_path: item.page_path,
+                page_title: item.page_title,
+                page_seq: item.page_seq,
+                payload: { record: item }
+              })
+            );
+            return true;
           }
           function applyReplies(events) {
             var applied = [];
-            (events || []).forEach(function(event) {
-              var type = event[protocol.EVENT_FIELD.EVENT];
-              if (type === protocol.EVENT.REPLY_REJECTED) {
-                applied.push(rejectedLine(event));
-                return;
-              }
-              if (type === protocol.EVENT.REPLY_SEEN) {
-                applied.push(adoptReadMark(event));
-                return;
-              }
-              if (type !== protocol.EVENT.REPLY_FOLDED) return;
-              if (mustWait(event)) {
-                waitingAnswers.push(event);
-                return;
-              }
-              applied.push(foldedReply(event));
+            marks.batch(function() {
+              applied = (Array.isArray(events) ? events : []).map(doneWords.readPolledEvent).map(applyEvent).filter(Boolean);
+              markArrived(applied);
+              refresh();
             });
-            refresh();
-            var settled = applied.filter(Boolean);
-            settled.forEach(function(result) {
-              if (result.toast === true) toastReply(result.item);
-            });
-            return settled;
+            return tell(applied);
           }
-          function canToast() {
-            return typeof rail.showToast === "function" && !isReadOnly() && !isHidden();
-          }
-          function aboutWords(item) {
-            if (!item) return "";
-            var context2 = item[record.FIELD.CONTEXT] || {};
-            var run = overlayModule.runSummary(item);
-            if (run) return run.first;
-            if (record.isHandEdit(item)) return item[record.FIELD.CHANGE] || context2.quote || "";
-            return context2.quote || item[record.FIELD.NOTE] || item[record.FIELD.CHANGE] || "";
-          }
-          function toastText(item) {
-            var reply = item[record.FIELD.REPLY] || {};
-            var said2 = reply.text || reply.reason;
-            if (hasWords3(said2)) return clip2(boundedText(said2), TOAST_TEXT_MAX);
-            if (reply.status === record.REPLY_STATUS.QUESTION) return agentName(reply) + " has a question about this.";
-            if (reply.status === record.REPLY_STATUS.NOT_HANDLED) return agentName(reply) + " did not do this one.";
-            return agentName(reply) + " answered this.";
-          }
-          function toastReply(id, options2) {
-            if (!canToast()) return null;
-            var o = options2 || {};
-            var item = itemById(id);
-            if (!item || !item[record.FIELD.REPLY]) return null;
-            var reply = item[record.FIELD.REPLY];
-            var shown = rail.showToast({
-              key: "reply:" + id + ":" + String(replyStamp2(item)) + (o.keySuffix || ""),
-              label: toastLabelFor(reply),
-              text: toastText(item),
-              about: clip2(aboutWords(item), TOAST_ABOUT_MAX),
-              // A QUESTION WAITS. An agent asking is an agent stopped, so the one
-              // thing on screen that says so does not time out. So does a reply the
-              // reviewer has already let time out once: see showWaiting.
-              sticky: o.sticky === true || reply.status === record.REPLY_STATUS.QUESTION,
-              onOpen: function() {
-                jumpToCard(id);
-              },
-              onGone: function(why) {
-                if (why === "timeout") noteNeglected(id);
-                else if (why === "user") markOneSeen(id);
-              }
-            });
-            if (shown) life.announced[id] = true;
-            return shown;
-          }
-          function showWaiting(ids) {
-            if (!canToast() || !ids || !ids.length) return null;
-            if (ids.length > toastRoom()) return showSummary(ids);
-            ids.forEach(function(id) {
-              toastReply(id, { sticky: true, keySuffix: ":waiting" });
-            });
-            return ids.length;
-          }
-          function toastRoom() {
-            return typeof overlayModule.TOAST_MAX === "number" ? overlayModule.TOAST_MAX : 3;
-          }
-          function showSummary(ids) {
-            if (!canToast() || !ids || !ids.length) return null;
-            var wanted = /* @__PURE__ */ Object.create(null);
-            ids.forEach(function(id) {
-              wanted[id] = true;
-            });
-            var counts = { total: 0, questions: 0 };
-            itemsNow().forEach(function(item) {
-              if (!wanted[item[record.FIELD.ID]]) return;
-              var reply = item[record.FIELD.REPLY];
-              counts.total += 1;
-              if (reply && reply.status === record.REPLY_STATUS.QUESTION) counts.questions += 1;
-            });
-            if (!counts.total) return null;
-            if (life.summaryToast && typeof rail.dismissToast === "function") {
-              rail.dismissToast(life.summaryToast, "replaced");
+          function applyEvent(event) {
+            if (!event) return null;
+            if (event.kind === "rejected") {
+              rail.failures.add(failures.failure("REPLY_LINE_MALFORMED", event.detail));
+              return { kind: "rejected", item: null, toast: false };
             }
-            life.summaryToast = rail.showToast({
-              label: "Waiting",
-              text: waitingSentence(counts),
-              about: "Open the review to read them.",
-              // IT DOES NOT TIME OUT. This toast exists because a message already
-              // timed out unread; letting the reminder do the same thing is the tool
-              // forgetting on the reviewer's behalf. It carries an X, and reading the
-              // replies takes it away (see paintUnseen).
-              sticky: true,
-              onOpen: function() {
-                openTabFor(ids);
-              },
-              onGone: function() {
-                life.summaryToast = null;
-              }
-            });
-            return life.summaryToast;
-          }
-          function toastWaiting() {
-            if (!canToast()) return null;
-            var now = Date.now();
-            var recent = [];
-            var stale = [];
-            unseenReplyIds2(itemsNow(), readSeen()).forEach(function(id) {
-              if (life.announced[id]) return;
-              var item = itemById(id);
-              if (!item || watchingTab(paneOf(item))) return;
-              if (replyAge(item, now) >= neglectMs) stale.push(id);
-              else recent.push(id);
-            });
-            recent.forEach(function(id) {
-              toastReply(id);
-            });
-            if (stale.length) {
-              stale.forEach(function(id) {
-                life.announced[id] = true;
-              });
-              showWaiting(stale);
-            }
-            return recent.length + (stale.length ? 1 : 0);
-          }
-          function replyAge(item, atMs) {
-            var reply = item && item[record.FIELD.REPLY];
-            var at = reply && reply.at ? Date.parse(reply.at) : NaN;
-            if (isNaN(at)) return 0;
-            return Math.max(0, atMs - at);
-          }
-          function forgetGoneItems() {
-            if (!allStore || typeof allStore.read !== "function") return false;
-            var live = /* @__PURE__ */ Object.create(null);
-            allStore.read(reviewId).forEach(function(item) {
-              live[item[record.FIELD.ID]] = true;
-            });
-            Object.keys(life.announced).forEach(function(id) {
-              if (!live[id]) delete life.announced[id];
-            });
-            Object.keys(life.neglected).forEach(function(id) {
-              if (!live[id]) delete life.neglected[id];
-            });
-            return true;
-          }
-          function noteNeglected(id) {
-            life.neglected[id] = true;
-            return scheduleNeglect();
-          }
-          function scheduleNeglect() {
-            var view = doc && doc.defaultView;
-            if (!view || typeof view.setTimeout !== "function") return null;
-            if (neglectTimer) return neglectTimer;
-            neglectTimer = view.setTimeout(function() {
-              neglectTimer = null;
-              sweepNeglected();
-            }, neglectMs);
-            return neglectTimer;
-          }
-          function sweepNeglected() {
-            if (!canToast()) return null;
-            var unread = unseenReplyIds2(itemsNow(), readSeen());
-            var onScreen2 = toastedIdsOnScreen();
-            var ids = Object.keys(life.neglected).filter(function(id) {
-              return unread.indexOf(id) !== -1 && onScreen2.indexOf(id) === -1;
-            });
-            if (!ids.length) return null;
-            return showWaiting(ids);
-          }
-          function toastedIdsOnScreen() {
-            if (typeof rail.toastInfo !== "function") return [];
-            return rail.toastInfo().toasts.reduce(function(out, toast) {
-              var parts = String(toast.key || "").split(":");
-              if (parts[0] === "reply" && parts[1]) out.push(parts[1]);
-              return out;
-            }, []);
-          }
-          function markOneSeen(id) {
-            writeSeen(
-              seenMarksFor(itemsNow(), readSeen(), function(candidate) {
-                return candidate[record.FIELD.ID] === id;
-              })
-            );
-            delete life.neglected[id];
-            paintUnseen();
-            return true;
-          }
-          function jumpToCard(id) {
-            var item = itemById(id);
-            if (!item) return false;
-            var tab = paneOf(item);
-            if (typeof rail.collapse === "function") rail.collapse(false);
-            if (typeof rail.selectTab === "function") rail.selectTab(tab);
-            if (typeof rail.revealCard === "function") rail.revealCard(id);
-            if (typeof rail.setCardCollapsed === "function") rail.setCardCollapsed(id, false);
-            var node = rail.cardNode(id);
-            if (node) {
-              if (typeof node.scrollIntoView === "function") node.scrollIntoView({ block: "nearest" });
-              node.tabIndex = -1;
-              if (typeof node.focus === "function") node.focus();
-            }
-            markRepliesSeen(tab);
-            return true;
-          }
-          function openTabFor(ids) {
-            var grouped = /* @__PURE__ */ Object.create(null);
-            (ids || []).forEach(function(id) {
-              var item = itemById(id);
-              if (!item) return;
-              var tab = paneOf(item);
-              grouped[tab] = (grouped[tab] || 0) + 1;
-            });
-            var best = null;
-            Object.keys(grouped).forEach(function(tab) {
-              if (!best || grouped[tab] > grouped[best]) best = tab;
-            });
-            if (typeof rail.collapse === "function") rail.collapse(false);
-            if (best && typeof rail.selectTab === "function") rail.selectTab(best);
-            return best;
-          }
-          function rejectedLine(event) {
-            counters3.rejected += 1;
-            var detail = String(event.file || "a reply file") + " line " + String(event.line === void 0 || event.line === null ? "?" : event.line) + ": " + String(event.reason || "unreadable");
-            rail.failures.add(failures.failure("REPLY_LINE_MALFORMED", detail));
-            return { kind: "rejected", detail };
-          }
-          function forgetLostAnchor(item) {
-            var region = item[record.FIELD.REGION];
-            if (!region || !region.lost) return false;
-            var nextRegion = Object.assign({}, region);
-            nextRegion.lost = null;
-            item[record.FIELD.REGION] = nextRegion;
-            return true;
-          }
-          function clearAnchorBadges(id) {
-            if (typeof rail.clearCardBadge !== "function") return;
-            failures.ANCHOR_FAILURE_CODES.forEach(function(code) {
-              rail.clearCardBadge(id, code);
-            });
-          }
-          function foldedReply(event) {
-            var id = event[protocol.EVENT_FIELD.ITEM];
-            var item = id ? itemById(id) : null;
+            var item = records.item(event.item);
             if (!item) return null;
-            var reply = event.reply || {};
-            var replyRev = event[protocol.EVENT_FIELD.REV];
-            if (record.isClosedByReviewer(item)) {
-              return { kind: "closed", item: id, state: item[record.FIELD.STATE], toast: false };
+            if (event.kind === "seen") {
+              return marks.adopt(item, event.stamp) ? { kind: "seen", item: item.id, toast: false } : null;
             }
-            if (event.accepted !== true || !lifecycle.replyApplies(item, replyRev)) {
+            return applyAnswer(item, event);
+          }
+          function applyAnswer(item, event) {
+            var fold = doneWords.foldReply(item, event);
+            if (fold.kind === "nothing") return null;
+            if (fold.kind === "wait") {
+              page.waiting = page.waiting.filter(function(held) {
+                return held.item !== event.item || held.reply.at !== event.reply.at;
+              }).concat(event);
+              return null;
+            }
+            if (fold.kind === "stale") {
               counters3.refused += 1;
-              rail.upsertCard(item);
-              rail.setCardNotice(id, agentName(reply) + " " + STALE_NOTICE);
-              return { kind: "refused", item: id, state: item[record.FIELD.STATE] };
+              if (!rail.getCard(item.id)) rail.upsertCard(item);
+              showNotice(item.id, doneWords.staleNotice(doneWords.agentName(event.reply)));
+              return { kind: "refused", item: item.id, toast: false };
             }
-            counters3.folded += 1;
-            var hadStamp = replyStamp2(item);
-            var heldReply = item[record.FIELD.REPLY];
-            var foldAt = event[protocol.EVENT_FIELD.TS] || null;
-            if (heldReply && heldReply.at && foldAt && Number(replyRev) === Number(item[record.FIELD.REV]) && foldAt < heldReply.at) {
-              return { kind: "superseded", item: id, state: item[record.FIELD.STATE], toast: false };
-            }
-            var next = Object.assign({}, item);
-            next[record.FIELD.STATE] = event.state || item[record.FIELD.STATE];
-            next[record.FIELD.REPLY] = {
-              status: reply.status || null,
-              agent: reply.agent || null,
-              reason: reply.reason || null,
-              text: reply.text || null,
-              files: Array.isArray(reply.files) ? reply.files.slice() : [],
-              at: event[protocol.EVENT_FIELD.TS] || null,
-              user_needs_to_see_reply: reply.user_needs_to_see_reply === true
-            };
-            if (reply.proofread === true) {
-              next[record.FIELD.REPLY].proofread = true;
-              next[record.FIELD.REPLY].suggestions = Array.isArray(reply.suggestions) ? reply.suggestions.map(function(sg) {
-                return { block: sg.block, from: sg.from, to: sg.to };
-              }) : [];
-            }
-            next[record.FIELD.REPLY] = record.retainReplies(item, next[record.FIELD.REPLY]);
-            var notOnPage = event.handled_not_on_page === true;
-            next[record.FIELD.HANDLED_NOT_ON_PAGE] = notOnPage;
-            delete next[record.FIELD.CLOSED_BY];
-            delete next[record.FIELD.CLOSED_AT];
-            if (next[record.FIELD.STATE] === record.STATE.HANDLED) forgetLostAnchor(next);
-            store.write(reviewId, next);
-            rail.upsertCard(next);
-            rail.setCardState(id, shownState(next));
-            rail.setCardNotice(id, notOnPage ? agentName(reply) + " " + NOT_ON_PAGE_NOTICE : null);
-            if (next[record.FIELD.STATE] === record.STATE.HANDLED) clearAnchorBadges(id);
-            var toolAnswer = !!record.toolRoundOf(next);
-            if (toolAnswer) {
-              rail.setAgentMessage(id, null);
-              clearQuestion(id);
-              rail.setCardNotice(id, toolRoundNotice(next));
-            } else if (reply.status === record.REPLY_STATUS.QUESTION) {
-              rail.setAgentMessage(id, null);
-              drawQuestion(next);
-            } else {
-              rail.setAgentMessage(id, agentMessageFor(next));
-              clearQuestion(id);
-            }
-            var watching = watchingTab(paneOf(next));
-            var watchingOpen = watching && !cardIsFolded(id);
-            if (watchingOpen || toolAnswer || !needsToSeeReply2(next[record.FIELD.REPLY])) {
-              writeSeen(
-                seenMarksFor(itemsNow(), readSeen(), function(candidate) {
-                  return candidate[record.FIELD.ID] === id;
-                })
-              );
+            var next = fold.next;
+            records.keep(next);
+            showNotice(next.id, doneWords.noticeOf(next) || null);
+            if (next.state === record.STATE.HANDLED) {
+              failures.ANCHOR_FAILURE_CODES.forEach(function(code) {
+                rail.clearCardBadge(next.id, code);
+              });
             }
             return {
               kind: "folded",
-              item: id,
-              state: next[record.FIELD.STATE],
-              status: reply.status,
-              // Decided here, where the "was the reviewer watching" answer is true,
-              // and acted on in applyReplies once every event in the batch is folded.
-              toast: shouldToastReply({
-                reply: next[record.FIELD.REPLY],
-                // A tool round is never toasted, whatever the agent put on its reply.
-                watching: watching || toolAnswer,
-                readOnly: isReadOnly(),
-                known: hadStamp === replyStamp2(next)
-              })
+              item: next.id,
+              toast: record.replyStamp(item) !== record.replyStamp(next),
+              read: isReadOnArrival(next)
             };
           }
+          function isReadOnArrival(item) {
+            if (record.toolRoundOf(item) || !record.needsToSeeReply(item.reply)) return true;
+            return isInSight(item) && !rail.isCardCollapsed(item.id);
+          }
+          function markArrived(applied) {
+            if (isReadOnly()) return;
+            var read2 = /* @__PURE__ */ new Map();
+            applied.forEach(function(one) {
+              if (one.kind === "folded") read2.set(one.item, one.read);
+            });
+            if (!read2.size) return;
+            var came = new Map(Array.from(read2.keys()).map(function(id, at) {
+              return [id, at];
+            }));
+            var place = function(item) {
+              return came.has(item.id) ? came.get(item.id) : came.size;
+            };
+            var items = records.items().sort(function(a, b) {
+              return place(a) - place(b);
+            });
+            marks.read(items, function(item) {
+              return read2.get(item.id) === true;
+            });
+          }
+          function tell(applied) {
+            return applied.map(function(one) {
+              return { kind: one.kind, item: one.item, toast: one.toast && toasts.arrived(one.item) !== null };
+            });
+          }
+          function applyWaitingAnswers() {
+            if (!page.waiting.length) return [];
+            var due = [];
+            page.waiting = page.waiting.filter(function(event) {
+              var item = records.item(event.item);
+              if (!item) return isInReview(event.item);
+              if (doneWords.foldReply(item, event).kind === "wait") return true;
+              due.push(event);
+              return false;
+            });
+            var applied = due.map(applyEvent).filter(Boolean);
+            markArrived(applied);
+            return applied;
+          }
+          function isInReview(id) {
+            return !!allStore && !!allStore.readItem(reviewId, id);
+          }
+          function forgetGoneItems() {
+            var life = doneWords.lifeOf(reviewId);
+            if (!allStore || life.announced.size + life.neglected.size === 0) return;
+            toasts.forget(new Set(Array.from(life.announced).concat(Array.from(life.neglected)).filter(isInReview)));
+          }
+          function jumpToCard(id) {
+            var item = records.item(id);
+            if (!item) return;
+            rail.collapse(false);
+            rail.selectTab(overlayModule.paneForItem(item));
+            rail.revealCard(id);
+            rail.setCardCollapsed(id, false);
+            var node = rail.cardNode(id);
+            if (node) node.scrollIntoView({ block: "nearest" });
+            focusCard(node);
+            readOne(id);
+          }
+          function openTabFor(ids) {
+            var most = /* @__PURE__ */ Object.create(null);
+            ids.map(records.item).forEach(function(item) {
+              if (!item) return;
+              var tab = overlayModule.paneForItem(item);
+              most[tab] = (most[tab] || 0) + 1;
+            });
+            var tabs = Object.keys(most).sort(function(a, b) {
+              return most[b] - most[a];
+            });
+            rail.collapse(false);
+            if (tabs.length) rail.selectTab(tabs[0]);
+          }
           function drawQuestion(item) {
-            var id = item[record.FIELD.ID];
-            var reply = item[record.FIELD.REPLY] || {};
-            if (!doc) return null;
+            if (!doc) return;
+            var id = item.id;
+            var reply = item.reply;
             if (!asks[id]) {
               asks[id] = buildQuestion(id);
-              ensureStyle(asks[id]);
               rail.attachCardNode(id, asks[id]);
-              counters3.questions += 1;
             }
             var node = asks[id];
-            node.querySelector(".lahe-ask-name").textContent = agentName(reply) + " is asking";
-            var time = node.querySelector(".lahe-ask-time");
-            if (reply.at) {
-              time.textContent = overlayModule.captionTimeLabel(reply.at);
-              time.setAttribute("datetime", reply.at);
-              time.setAttribute("title", new Date(reply.at).toLocaleString());
-            } else {
-              time.textContent = "";
-              time.removeAttribute("datetime");
-              time.removeAttribute("title");
-            }
-            node.querySelector(".lahe-ask-text").textContent = boundedText(reply.text || "");
-            paintProofread(node, item);
+            node.querySelector(".lahe-ask-name").textContent = doneWords.agentName(reply) + " is asking";
+            overlayModule.setTurnTime(node.querySelector(".lahe-ask-time"), reply.at);
+            node.querySelector(".lahe-ask-text").textContent = doneWords.agentText(reply.text);
+            paintProofread(node, id, doneWords.proofreadOffer(item));
             markCard(id, true);
-            return node;
           }
-          function paintProofread(node, item) {
+          function paintProofread(node, id, offer) {
             var acts = node.querySelector("[data-lahe-proofread]");
-            var offer = proofreadOffer(item);
             if (!offer) {
               if (acts) acts.parentNode.removeChild(acts);
-              return null;
+              return;
             }
-            paintFixes(node, item);
+            paintFixes(node, acts, offer.fixes);
             if (!acts) {
               acts = el("div", "cardacts lahe-ask-acts");
               acts.setAttribute("data-lahe-proofread", "");
-              var use = el("button", "cardact", PROOFREAD.USE_LABEL);
-              use.setAttribute("type", "button");
-              use.setAttribute("data-lahe-act", "use-fixes");
-              use.addEventListener("click", function() {
-                answerProofread(item[record.FIELD.ID], "use");
+              [
+                ["use-fixes", doneWords.PROOFREAD.USE_LABEL, "use"],
+                ["keep-mine", doneWords.PROOFREAD.KEEP_LABEL, "keep"]
+              ].forEach(function(one) {
+                var button = el("button", "cardact", one[1]);
+                button.setAttribute("type", "button");
+                button.setAttribute("data-lahe-act", one[0]);
+                button.addEventListener("click", function() {
+                  answerProofread(id, one[2]);
+                });
+                acts.appendChild(button);
               });
-              var keep = el("button", "cardact", PROOFREAD.KEEP_LABEL);
-              keep.setAttribute("type", "button");
-              keep.setAttribute("data-lahe-act", "keep-mine");
-              keep.addEventListener("click", function() {
-                answerProofread(item[record.FIELD.ID], "keep");
-              });
-              acts.appendChild(use);
-              acts.appendChild(keep);
               node.appendChild(acts);
             }
-            var useBtn = acts.querySelector("[data-lahe-act='use-fixes']");
-            useBtn.hidden = !offer.useFixes;
-            var readOnly = isReadOnly();
-            useBtn.disabled = readOnly;
-            acts.querySelector("[data-lahe-act='keep-mine']").disabled = readOnly;
-            return acts;
+            var use = acts.querySelector("[data-lahe-act='use-fixes']");
+            use.hidden = !offer.useFixes;
+            use.disabled = isReadOnly();
+            acts.querySelector("[data-lahe-act='keep-mine']").disabled = isReadOnly();
           }
-          function paintFixes(node, item) {
+          function paintFixes(node, acts, fixes) {
             var list = node.querySelector(".lahe-ask-fixes");
-            var suggestions = item[record.FIELD.REPLY].suggestions;
-            if (!Array.isArray(suggestions) || !suggestions.length) {
+            if (!fixes.length) {
               if (list) list.parentNode.removeChild(list);
-              return null;
+              return;
             }
             if (!list) {
               list = el("ol", "lahe-ask-fixes");
               list.setAttribute("data-lahe-fixes", "");
-              var anchorNode = node.querySelector("[data-lahe-proofread]");
-              node.insertBefore(list, anchorNode);
+              node.insertBefore(list, acts);
             }
             while (list.firstChild) list.removeChild(list.firstChild);
-            var blocks = item[record.FIELD.NEW_BLOCKS] || [];
-            suggestions.forEach(function(sg) {
+            fixes.forEach(function(fix) {
               var row2 = el("li", "lahe-fix");
               row2.setAttribute("data-lahe-fix", "");
-              var block = blocks[sg.block];
-              var start = block && typeof block.html === "string" ? plainStart(block.html) : "";
-              row2.appendChild(el("span", "lahe-fix-where", "Block " + (Number(sg.block) + 1) + (start ? ": " + start : "")));
-              var from = el("span", "lahe-fix-from", boundedText(String(sg.from)));
+              row2.appendChild(el("span", "lahe-fix-where", fix.where));
+              var from = el("span", "lahe-fix-from", fix.from);
               from.setAttribute("data-lahe-fix-from", "");
-              var to = el("span", "lahe-fix-to", boundedText(String(sg.to)));
+              var to = el("span", "lahe-fix-to", fix.to);
               to.setAttribute("data-lahe-fix-to", "");
               row2.appendChild(from);
               row2.appendChild(doc.createTextNode(" \u2192 "));
               row2.appendChild(to);
               list.appendChild(row2);
             });
-            return list;
-          }
-          function plainStart(html) {
-            var probe = doc.createElement("template");
-            probe.innerHTML = String(html).slice(0, 2e3);
-            var text = (probe.content.textContent || "").replace(/\s+/g, " ").trim();
-            return text.length > 40 ? text.slice(0, 40) + "..." : text;
-          }
-          function answerProofread(id, which) {
-            var item = itemById(id);
-            var offer = item ? proofreadOffer(item) : null;
-            if (!offer || isReadOnly()) return item;
-            var next = which === "use" ? offer.useFixes : keepMineRecord(item);
-            if (!next) return item;
-            lifecycle.assertTransition(item[record.FIELD.STATE], record.STATE.READY, lifecycle.ACTOR.REVIEWER);
-            return continueItem(item, next, PROOFREAD.WAITING, { stayInPane: true });
           }
           function buildQuestion(id) {
             var node = el("aside", ASK_CLASS);
@@ -7362,53 +6751,29 @@
             if (node && node.parentNode) node.parentNode.removeChild(node);
             delete asks[id];
             markCard(id, false);
-            return true;
           }
           function markCard(id, asking) {
             var node = rail.cardNode(id);
-            if (!node) return false;
+            if (!node || node.getAttribute(ASKING_ATTR) === "true" === asking) return;
             if (asking) node.setAttribute(ASKING_ATTR, "true");
             else node.removeAttribute(ASKING_ATTR);
-            return true;
           }
           function unmount() {
-            if (dropTabWatch) dropTabWatch();
-            dropTabWatch = null;
-            if (dropCollapseWatch) dropCollapseWatch();
-            dropCollapseWatch = null;
-            if (dropCardCollapseWatch) dropCardCollapseWatch();
-            dropCardCollapseWatch = null;
-            if (neglectTimer && doc && doc.defaultView && typeof doc.defaultView.clearTimeout === "function") {
-              doc.defaultView.clearTimeout(neglectTimer);
-            }
-            neglectTimer = null;
-            Object.keys(markedNow).forEach(function(id) {
-              markUnseenCard(id, false, false);
+            unwatch.forEach(function(stop) {
+              stop();
             });
-            unseenNow = /* @__PURE__ */ Object.create(null);
-            freshNow = /* @__PURE__ */ Object.create(null);
-            freshTab = null;
-            markedNow = /* @__PURE__ */ Object.create(null);
+            unwatch = [];
+            toasts.stop();
+            visits.drop();
+            memory2.clear();
             Object.keys(rows).forEach(dropRow);
             Object.keys(asks).forEach(clearQuestion);
             Object.keys(threads).forEach(clearThread);
-            roundState = /* @__PURE__ */ Object.create(null);
             Object.keys(composers).forEach(clearComposer);
-            rows = /* @__PURE__ */ Object.create(null);
-            asks = /* @__PURE__ */ Object.create(null);
-            threads = /* @__PURE__ */ Object.create(null);
-            composers = /* @__PURE__ */ Object.create(null);
             styleNode = null;
             mounted = false;
-            return true;
           }
           var api = {
-            ROW_CLASS,
-            ASK_CLASS,
-            ASKING_ATTR,
-            UNSEEN_ATTR,
-            STALE_NOTICE,
-            NOT_ON_PAGE_NOTICE,
             mount,
             unmount,
             refresh,
@@ -7420,6 +6785,8 @@
               Object.keys(composers).forEach(function(id) {
                 paintComposer(composers[id]);
               });
+              toasts.waiting();
+              toasts.start();
             },
             followup: function(id) {
               return composers[id] || null;
@@ -7433,84 +6800,37 @@
             questionIds: function() {
               return Object.keys(asks);
             },
-            unseenIds: function() {
-              return Object.keys(unseenNow);
-            },
-            /** The ids still pointed out on screen: unseen, or fresh this visit. */
-            markedIds: function() {
-              return Object.keys(markedNow);
-            },
-            /** The ids that were unread when the reviewer arrived on the open tab. */
-            freshIds: function() {
-              return Object.keys(freshNow);
-            },
-            freshTab: function() {
-              return freshTab;
-            },
-            clearFresh,
-            /** tab -> the unseen ids badged on it, as the last paint worked them out. */
-            unseenByTab: function() {
-              return unseenByTab(itemsNow(), readSeen(), paneOf);
-            },
-            markRepliesSeen,
-            // The toast seams, for boot and for a spec: what a load found waiting,
-            // the jump a pressed toast makes, and the neglect sweep.
-            toastWaiting,
-            jumpToCard,
-            sweepNeglected,
-            /** Read the neglect delay, or set it. A test shortens it; nothing else does. */
-            neglectDelay: function(ms) {
-              if (typeof ms === "number" && ms > 0) neglectMs = ms;
-              return neglectMs;
-            },
-            /** What this page has already put on screen, for a spec that asks. */
-            announcedIds: function() {
-              return Object.keys(life.announced);
-            },
-            neglectedIds: function() {
-              return Object.keys(life.neglected);
-            },
             rowCount: function() {
               return Object.keys(rows).length;
             },
-            isMounted: function() {
-              return mounted;
+            unseenIds: function() {
+              var unseen = visits.unseen();
+              return overlayModule.TABS.reduce(function(ids, tab) {
+                return ids.concat(unseen[tab] || []);
+              }, []);
+            },
+            unseenByTab: visits.unseen,
+            markedIds: visits.marked,
+            freshIds: function() {
+              return visits.fresh().ids;
+            },
+            freshTab: function() {
+              return visits.fresh().tab;
+            },
+            toastWaiting: toasts.waiting,
+            sweepNeglected: toasts.sweep,
+            neglectDelay: toasts.delay,
+            announcedIds: function() {
+              return Array.from(doneWords.lifeOf(reviewId).announced);
+            },
+            neglectedIds: function() {
+              return Array.from(doneWords.lifeOf(reviewId).neglected);
             },
             counters: counters3
           };
           return api;
         }
-        return {
-          ROW_CLASS,
-          ASK_CLASS,
-          ASKING_ATTR,
-          UNSEEN_ATTR,
-          STALE_NOTICE,
-          NOT_ON_PAGE_NOTICE,
-          CLOSED_NOTICE,
-          PROOFREAD,
-          proofreadOffer,
-          keepMineRecord,
-          STYLE: STYLE2,
-          TOAST_LABEL,
-          NEGLECT_MS,
-          forgetPageLife,
-          TOAST_TEXT_MAX,
-          TOAST_ABOUT_MAX,
-          toastLabelFor,
-          shouldToastReply,
-          replyWaitCounts,
-          waitingSentence,
-          clip: clip2,
-          replyStamp: replyStamp2,
-          needsToSeeReply: needsToSeeReply2,
-          roundStartsExpanded,
-          foldedRoundCount,
-          unseenReplyIds: unseenReplyIds2,
-          unseenByTab,
-          seenMarksFor,
-          createDoneTab
-        };
+        return { createDoneTab };
       });
     }
   });
@@ -7747,10 +7067,10 @@
           var lastExport = null;
           var lastExportPromise = null;
           var lastUndo = null;
-          function el(tag, className, text) {
+          function el(tag, className, text2) {
             var node = doc.createElement(tag);
             if (className) node.className = className;
-            if (text !== void 0 && text !== null) node.textContent = text;
+            if (text2 !== void 0 && text2 !== null) node.textContent = text2;
             markers.markChrome(node);
             return node;
           }
@@ -7896,14 +7216,14 @@
             refresh();
             return lastUndo;
           }
-          function sayFailed(row2, text) {
+          function sayFailed(row2, text2) {
             if (!row2) return null;
             var said2 = row2.querySelector("[data-lahe-undo-failed]");
-            if (said2) said2.textContent = text || "";
+            if (said2) said2.textContent = text2 || "";
             return said2;
           }
           function updateRow(row2, item) {
-            var text = rowText(item);
+            var text2 = rowText(item);
             var summary = overlayModule.runSummary(item);
             row2.setAttribute("data-kind", item[record.FIELD.KIND]);
             var before = row2.querySelector("." + ROW_CLASS + "__before");
@@ -7916,13 +7236,13 @@
               after.setAttribute("data-empty", "false");
               pair.hidden = !anchorPair;
             } else {
-              var focused = focusPair(text.before, text.after);
+              var focused = focusPair(text2.before, text2.after);
               before.textContent = focused.before;
               after.textContent = focused.after;
-              after.setAttribute("data-empty", text.emptyAfter ? "true" : "false");
+              after.setAttribute("data-empty", text2.emptyAfter ? "true" : "false");
               pair.hidden = false;
             }
-            row2.querySelector("." + ROW_CLASS + "__structure").textContent = summary ? "" : text.structure;
+            row2.querySelector("." + ROW_CLASS + "__structure").textContent = summary ? "" : text2.structure;
             row2.querySelector("." + ROW_CLASS + "__said").textContent = summary ? "" : item[record.FIELD.CHANGE] || "";
             paintRun(row2, summary);
             paintUndoButton(row2.querySelector("[data-lahe-act='undo']"));
@@ -8028,13 +7348,13 @@
             // caller reaching into a closed shadow root to read it.
             rows: function() {
               return handEdits().reverse().map(function(item) {
-                var text = rowText(item);
+                var text2 = rowText(item);
                 return {
                   id: item[record.FIELD.ID],
                   kind: item[record.FIELD.KIND],
-                  before: text.before,
-                  after: text.after,
-                  structure: text.structure,
+                  before: text2.before,
+                  after: text2.after,
+                  structure: text2.structure,
                   said: item[record.FIELD.CHANGE] || null,
                   run: overlayModule.runSummary(item)
                 };
@@ -8444,7 +7764,7 @@
             recomputeStatus();
             return event;
           }
-          function refuseEvents(sent, rejected, accepted) {
+          function refuseEvents(sent, rejected2, accepted) {
             var byId = /* @__PURE__ */ Object.create(null);
             sent.forEach(function(ev) {
               byId[ev.event_id] = ev;
@@ -8460,7 +7780,7 @@
               }
             });
             var ids = [];
-            rejected.forEach(function(entry) {
+            rejected2.forEach(function(entry) {
               var ev = entry ? byId[entry.event_id] : null;
               if (!ev) return;
               ids.push(entry.event_id);
@@ -9901,8 +9221,8 @@
         function capture(regionEl) {
           if (!regionEl) return { text: null, html: null };
           var html = typeof regionEl.innerHTML === "string" ? normalize.cleanMarkup(regionEl.innerHTML) : null;
-          var text = html !== null ? normalize.blockText(html) : typeof regionEl.textContent === "string" ? normalize.blockTextFromNode(regionEl) : null;
-          return { text, html };
+          var text2 = html !== null ? normalize.blockText(html) : typeof regionEl.textContent === "string" ? normalize.blockTextFromNode(regionEl) : null;
+          return { text: text2, html };
         }
         function kindFor(before, after) {
           var textSame = normalize.equalsInMode(normalize.COMPARISON_MODE.TEXT, String(before.text || ""), String(after.text || ""));
@@ -10291,8 +9611,8 @@
             else captureTyping();
             refreshBar();
           }
-          function escapeText2(text) {
-            return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          function escapeText2(text2) {
+            return String(text2).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
           }
           function inlineMarkup(node) {
             var out = "";
@@ -10421,18 +9741,18 @@
             session.ceilingRefused = true;
             refreshBar();
           }
-          function utf8Length(text) {
-            var s = String(text || "");
+          function utf8Length(text2) {
+            var s = String(text2 || "");
             if (typeof TextEncoder === "function") return new TextEncoder().encode(s).length;
             return s.length;
           }
           var liveNode = null;
           var announced = [];
-          function announce(text) {
-            announced.push(text);
+          function announce(text2) {
+            announced.push(text2);
             if (announced.length > 50) announced.shift();
             var host = surface();
-            if (!host) return text;
+            if (!host) return text2;
             if (!liveNode) {
               liveNode = doc.createElement("div");
               liveNode.className = "lahe-edit-live";
@@ -10442,11 +9762,11 @@
               host.appendChild(liveNode);
             }
             liveNode.textContent = "";
-            liveNode.textContent = text;
-            return text;
+            liveNode.textContent = text2;
+            return text2;
           }
-          function firstWords2(text) {
-            return normalize.firstWords(text, FIRST_WORDS3);
+          function firstWords2(text2) {
+            return normalize.firstWords(text2, FIRST_WORDS3);
           }
           function anchorBlockFor(el) {
             var node = el;
@@ -10844,20 +10164,20 @@
             });
             return intent;
           }
-          function insertTextAtCaret(text) {
+          function insertTextAtCaret(text2) {
             var range = liveRange();
             if (!range) return false;
-            var node = doc.createTextNode(text);
+            var node = doc.createTextNode(text2);
             range.deleteContents();
             range.insertNode(node);
             var next = node.nextSibling;
-            if (next && tagOf4(next) === "br" && !next.nextSibling && text) next.parentNode.removeChild(next);
+            if (next && tagOf4(next) === "br" && !next.nextSibling && text2) next.parentNode.removeChild(next);
             setCaret(node, node.nodeValue.length);
             markDirtyAt(node);
             return true;
           }
-          function insertPlain(text) {
-            var paragraphs = String(text || "").replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/);
+          function insertPlain(text2) {
+            var paragraphs = String(text2 || "").replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/);
             pushHistory();
             if (liveRange() && !liveRange().collapsed) deleteSpan();
             for (var i = 0; i < paragraphs.length; i += 1) {
@@ -11223,8 +10543,8 @@
               return;
             }
             if (type === "insertText" || type === "insertReplacementText") {
-              var text = typeof event.data === "string" ? event.data : "";
-              if (text && overCeiling(0, utf8Length(text))) {
+              var text2 = typeof event.data === "string" ? event.data : "";
+              if (text2 && overCeiling(0, utf8Length(text2))) {
                 refuse5();
                 refuseAtCeiling();
                 return;
@@ -11233,8 +10553,8 @@
                 refuse5();
                 pushHistory();
                 deleteSpan();
-                if (text) {
-                  epoch2.write("editing.run:type_over", insertTextAtCaret.bind(null, text));
+                if (text2) {
+                  epoch2.write("editing.run:type_over", insertTextAtCaret.bind(null, text2));
                   afterStructural();
                 }
                 return;
@@ -11249,9 +10569,9 @@
             if (typeof event.preventDefault === "function") event.preventDefault();
             if (!rangeInSession(liveRange())) return;
             var cd = event.clipboardData;
-            var text = cd && typeof cd.getData === "function" ? cd.getData("text/plain") : "";
+            var text2 = cd && typeof cd.getData === "function" ? cd.getData("text/plain") : "";
             session.pasteHandled = true;
-            if (text) insertPlain(text);
+            if (text2) insertPlain(text2);
             if (win) {
               win.setTimeout(function() {
                 if (session) session.pasteHandled = false;
@@ -11262,7 +10582,7 @@
             if (!isRun() || markers.isInsideOverlay(event.target)) return;
             if (typeof event.preventDefault === "function") event.preventDefault();
             var dt = event.dataTransfer;
-            var text = dt && typeof dt.getData === "function" ? dt.getData("text/plain") : "";
+            var text2 = dt && typeof dt.getData === "function" ? dt.getData("text/plain") : "";
             var point = null;
             if (typeof doc.caretRangeFromPoint === "function") point = doc.caretRangeFromPoint(event.clientX, event.clientY);
             else if (typeof doc.caretPositionFromPoint === "function") {
@@ -11272,10 +10592,10 @@
                 point.setStart(pos.offsetNode, pos.offset);
               }
             }
-            if (!point || !inSession(point.startContainer) || !text) return;
+            if (!point || !inSession(point.startContainer) || !text2) return;
             setCaret(point.startContainer, point.startOffset);
             session.pasteHandled = true;
-            insertPlain(text);
+            insertPlain(text2);
             if (win) {
               win.setTimeout(function() {
                 if (session) session.pasteHandled = false;
@@ -12239,8 +11559,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted32 = convertResets(command, authors);
-            if (converted32) return true;
+            var converted33 = convertResets(command, authors);
+            if (converted33) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -12250,7 +11570,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted32 = 0;
+            var converted33 = 0;
             var last2 = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -12265,11 +11585,11 @@
               } else {
                 marker3.appendChild(el);
               }
-              converted32 += 1;
+              converted33 += 1;
               last2 = marker3;
             }
             if (last2) selectContents(last2);
-            return converted32;
+            return converted33;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -12672,11 +11992,11 @@
               markers.markChrome(lineNode);
               var rule = doc.createElement("span");
               rule.className = "lahe-insert-line__rule";
-              var text = doc.createElement("span");
-              text.className = "lahe-insert-line__label";
-              text.textContent = INSERT_LINE_LABEL;
+              var text2 = doc.createElement("span");
+              text2.className = "lahe-insert-line__label";
+              text2.textContent = INSERT_LINE_LABEL;
               lineNode.appendChild(rule);
-              lineNode.appendChild(text);
+              lineNode.appendChild(text2);
               lineNode.addEventListener("mousedown", function(event) {
                 event.preventDefault();
               });
@@ -14157,7 +13477,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+0db199ae289d";
+        var VERSION = "0.4.0+db2d5f5e8400";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -14534,8 +13854,8 @@
             onRecovered: function(code) {
               rail.failures.clear(code);
             },
-            onLimit: function(text) {
-              rail.setLimitNote(text);
+            onLimit: function(text2) {
+              rail.setLimitNote(text2);
             },
             // A choice group shows "kept" until the helper stores its press, and
             // "open" from then on.
@@ -15762,8 +15082,8 @@
   function foldTypography(input) {
     return normalizeText(input).replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u201F\u2033]/g, '"').replace(/[\u2010-\u2015\u2212]/g, "-").replace(/-{2,}/g, "-").replace(/\u2026/g, "...");
   }
-  function firstWords(text, max, more = "") {
-    const words = normalizeText(text ?? "").split(" ").filter((word) => word !== "");
+  function firstWords(text2, max, more = "") {
+    const words = normalizeText(text2 ?? "").split(" ").filter((word) => word !== "");
     return words.length > max ? words.slice(0, max).join(" ") + more : words.join(" ");
   }
 
@@ -15888,8 +15208,8 @@
     if (name === "br") return LINE_BREAK;
     return isBlockTag(name) ? PARAGRAPH_BREAK : "";
   }
-  function decodeEntities(text) {
-    return text.replace(REFERENCE, (whole, body) => {
+  function decodeEntities(text2) {
+    return text2.replace(REFERENCE, (whole, body) => {
       if (body.startsWith("#")) {
         const hex = body.charAt(1) === "x" || body.charAt(1) === "X";
         const code = hex ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
@@ -15898,8 +15218,8 @@
       return NAMED_ENTITIES.get(body.toLowerCase()) ?? whole;
     });
   }
-  function nbspToSpace(text) {
-    return text.replace(NBSP_SPELLING, " ");
+  function nbspToSpace(text2) {
+    return text2.replace(NBSP_SPELLING, " ");
   }
   function escapeAttrValue(value) {
     return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -16132,9 +15452,9 @@
     const stack = [];
     let dropDepth = 0;
     let preDepth = 0;
-    function emitText(text) {
-      if (dropDepth > 0 || text === "") return;
-      const characters = cleanCharacters(text);
+    function emitText(text2) {
+      if (dropDepth > 0 || text2 === "") return;
+      const characters = cleanCharacters(text2);
       if (keepWhitespace) {
         out.push(characters);
         return;
@@ -16243,10 +15563,10 @@
   }
   function embeddedName(value) {
     if (!isEmbeddedValue(value)) return value;
-    const text = value.replace(/^\s+/, "");
-    const comma = text.indexOf(",");
-    const media = comma === -1 ? "" : text.slice(DATA_SCHEME_LENGTH, comma);
-    return "embedded:" + media + ":" + String(text.length) + ":" + digestOf(text);
+    const text2 = value.replace(/^\s+/, "");
+    const comma = text2.indexOf(",");
+    const media = comma === -1 ? "" : text2.slice(DATA_SCHEME_LENGTH, comma);
+    return "embedded:" + media + ":" + String(text2.length) + ":" + digestOf(text2);
   }
 
   // src/domain/block-text.ts
@@ -16262,11 +15582,11 @@
   var PRE_SPACE = "\uE000";
   var PRE_NEWLINE = "\uE001";
   var PRE_TAB = "\uE002";
-  function protectPreformatted(text) {
-    return text.replace(/ /g, PRE_SPACE).replace(/\n/g, PRE_NEWLINE).replace(/\t/g, PRE_TAB);
+  function protectPreformatted(text2) {
+    return text2.replace(/ /g, PRE_SPACE).replace(/\n/g, PRE_NEWLINE).replace(/\t/g, PRE_TAB);
   }
-  function restorePreformatted(text) {
-    return text.replaceAll(PRE_SPACE, " ").replaceAll(PRE_NEWLINE, "\n").replaceAll(PRE_TAB, "	");
+  function restorePreformatted(text2) {
+    return text2.replaceAll(PRE_SPACE, " ").replaceAll(PRE_NEWLINE, "\n").replaceAll(PRE_TAB, "	");
   }
   function finishText(parts) {
     return restorePreformatted(normalizeBlockText(parts.join("")));
@@ -16300,8 +15620,8 @@
     for (const token of tokenizeMarkup(value)) {
       if (token.kind === "text") {
         if (dropDepth > 0) continue;
-        const text = nbspToSpace(token.text);
-        parts.push(preDepth > 0 ? protectPreformatted(text) : text);
+        const text2 = nbspToSpace(token.text);
+        parts.push(preDepth > 0 ? protectPreformatted(text2) : text2);
         continue;
       }
       if (isDroppedSubtreeTag(token.tag.name) && (token.tag.kind === "end" || !token.tag.selfClosing)) {
@@ -16544,8 +15864,8 @@
     const givenReason = parsed2[REPLY_FIELD.REASON];
     const givenText = parsed2[REPLY_FIELD.TEXT];
     const reason = nonBlankText(givenReason);
-    const text = nonBlankText(givenText);
-    const found = { item, rev, status, reason, text };
+    const text2 = nonBlankText(givenText);
+    const found = { item, rev, status, reason, text: text2 };
     const missing = REQUIRED[status].filter((field) => found[field] === null);
     const incomplete = () => malformed("status " + status + " needs " + REQUIRED[status].join(", ") + "; missing or wrong type: " + missing.join(", "));
     if (missing.length > 0 || item === null || rev === null) return incomplete();
@@ -16579,10 +15899,10 @@
       case "not_handled":
         return reason === null ? incomplete() : { ok: true, reply: { ...common, status: "not_handled", reason }, reason: null };
       case "question":
-        if (text === null) return incomplete();
+        if (text2 === null) return incomplete();
         return {
           ok: true,
-          reply: proofread === null ? { ...common, status: "question", text } : { ...common, status: "question", text, proofread: true, suggestions: proofread },
+          reply: proofread === null ? { ...common, status: "question", text: text2 } : { ...common, status: "question", text: text2, proofread: true, suggestions: proofread },
           reason: null
         };
     }
@@ -16752,8 +16072,8 @@
     }
   }
   function finishRun(runs, run) {
-    const text = normalizeText(run.text);
-    if (text !== "") runs.push({ tag: run.tag, text });
+    const text2 = normalizeText(run.text);
+    if (text2 !== "") runs.push({ tag: run.tag, text: text2 });
   }
   function emphasisRuns(html) {
     const open3 = [];
@@ -16812,8 +16132,8 @@
   function refuse(reason) {
     return { code: RUN_BLOCK_REFUSED, reason };
   }
-  function escapeText(text) {
-    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function escapeText(text2) {
+    return text2.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
   function cleanText(raw) {
     return collapseSpaces(cleanCharacters(decodeEntities(raw)));
@@ -18128,9 +17448,9 @@
     return String(page.origin) + "|" + String(page.path);
   }
   function identityOrigin(origin) {
-    const text = String(origin);
-    const match = SITE_ORIGIN.exec(text);
-    return match?.[1] === void 0 ? text : "lahe-site:" + match[1];
+    const text2 = String(origin);
+    const match = SITE_ORIGIN.exec(text2);
+    return match?.[1] === void 0 ? text2 : "lahe-site:" + match[1];
   }
   function pageIdentityKey(item) {
     if (!isJsonObject(item)) throw new TypeError("pageIdentityKey expects an item");
@@ -18517,8 +17837,8 @@
     next.reply = null;
     return next;
   }
-  function followUp(item, text) {
-    const note = stringOrNull(text) ?? "";
+  function followUp(item, text2) {
+    const note = stringOrNull(text2) ?? "";
     if (note.trim() === "") return item;
     return continueThread(item, { note, change: item.change });
   }
@@ -18625,7 +17945,7 @@
     if (!isJsonObject(value)) return value;
     const note = value["note"];
     if (typeof note !== "string") return value;
-    const collapsed = PAGE_CHECK_NOTES.reduce((text, sentence) => collapseSentence(text, sentence), note);
+    const collapsed = PAGE_CHECK_NOTES.reduce((text2, sentence) => collapseSentence(text2, sentence), note);
     return collapsed === note ? value : { ...value, note: collapsed };
   }
   function reviewerNote(item) {
@@ -18652,11 +17972,11 @@
     const list = region.accepted_page_texts;
     return isTextList(list) ? list : [];
   }
-  function acceptPageText(item, text) {
-    if (!item || typeof text !== "string" || text === "") return acceptedPageTexts(item);
+  function acceptPageText(item, text2) {
+    if (!item || typeof text2 !== "string" || text2 === "") return acceptedPageTexts(item);
     const region = isJsonObject(item.region) ? item.region : emptyRegion();
     const list = [...acceptedPageTexts(item)];
-    if (!list.includes(text)) list.push(text);
+    if (!list.includes(text2)) list.push(text2);
     const kept = list.slice(Math.max(0, list.length - ACCEPTED_PAGE_TEXTS_MAX));
     item.region = { ...region, accepted_page_texts: kept };
     return kept;
@@ -18750,8 +18070,8 @@
     }
     return null;
   }
-  function quoteLead(text) {
-    const folded = text.replace(/\s+/g, " ").trim();
+  function quoteLead(text2) {
+    const folded = text2.replace(/\s+/g, " ").trim();
     if (folded.length <= QUOTE_LEAD_MAX) return folded;
     let cut2 = folded.slice(0, QUOTE_LEAD_MAX);
     const space = cut2.lastIndexOf(" ");
@@ -18771,11 +18091,11 @@
     }
     return counts;
   }
-  function takeOne(counts, tag, text) {
+  function takeOne(counts, tag, text2) {
     const byText = counts.get(tag);
-    const left = byText?.get(text) ?? 0;
+    const left = byText?.get(text2) ?? 0;
     if (byText === void 0 || left === 0) return false;
-    byText.set(text, left - 1);
+    byText.set(text2, left - 1);
     return true;
   }
   function formattingChangeText(beforeHtml, afterHtml) {
@@ -18811,7 +18131,7 @@
     }
     const span = changedSpan(before, after);
     const breakLine = breakSentence(span);
-    const fold = (text) => breakLine === "" ? text : text.replace(/\s+/g, " ").trim();
+    const fold = (text2) => breakLine === "" ? text2 : text2.replace(/\s+/g, " ").trim();
     const added = fold(span.added);
     const removed = fold(span.removed);
     let words = "";
@@ -18851,13 +18171,13 @@
   // src/contract/utf8.ts
   var isHighSurrogate = (unit) => unit >= 55296 && unit < 56320;
   var isLowSurrogate = (unit) => unit >= 56320 && unit < 57344;
-  function utf8ByteLength(text) {
-    let bytes = text.length;
-    for (let at = 0; at < text.length; at += 1) {
-      const unit = text.charCodeAt(at);
+  function utf8ByteLength(text2) {
+    let bytes = text2.length;
+    for (let at = 0; at < text2.length; at += 1) {
+      const unit = text2.charCodeAt(at);
       if (unit < 128) continue;
       bytes += unit < 2048 ? 1 : 2;
-      if (isHighSurrogate(unit) && isLowSurrogate(text.charCodeAt(at + 1))) at += 1;
+      if (isHighSurrogate(unit) && isLowSurrogate(text2.charCodeAt(at + 1))) at += 1;
     }
     return bytes;
   }
@@ -19142,11 +18462,11 @@
   });
   var USE_FIXES_CHANGE = "The reviewer took your proofreading fixes, {n} in all. In the source, replace each fix's from words with its to words in the block you already placed, in place, so it matches new_blocks; do not add any block again. The fixes are listed as block, from and to under suggestions in the thread's last agent turn.";
   var TAG_SEGMENT = /^<\/?[a-z-]+>$/;
-  function decodeBasic(text) {
-    return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  function decodeBasic(text2) {
+    return text2.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
   }
-  function encodeBasic(text) {
-    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function encodeBasic(text2) {
+    return text2.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
   function rewordBlock(html, from, replacement) {
     const parts = html.split(/(<\/?[a-z-]+>)/).filter((part) => part !== "");
@@ -19154,9 +18474,9 @@
     let joined = "";
     parts.forEach((part, index2) => {
       if (TAG_SEGMENT.test(part)) return;
-      const text = decodeBasic(part);
-      pieces.push({ index: index2, start: joined.length, text });
-      joined += text;
+      const text2 = decodeBasic(part);
+      pieces.push({ index: index2, start: joined.length, text: text2 });
+      joined += text2;
     });
     const found = joined.indexOf(from);
     if (found === -1 || joined.indexOf(from, found + 1) !== -1) return null;
@@ -19969,13 +19289,13 @@
     return null;
   }
   var NO_BREAK_SPACE = "\xA0";
-  function hasShortcut(shortcuts, text) {
-    return shortcuts.includes(text);
+  function hasShortcut(shortcuts, text2) {
+    return shortcuts.includes(text2);
   }
   function markdownShortcutFor(textBeforeCaret) {
-    const text = textBeforeCaret.replaceAll(NO_BREAK_SPACE, " ");
+    const text2 = textBeforeCaret.replaceAll(NO_BREAK_SPACE, " ");
     for (const row2 of BLOCK_TYPES) {
-      if (hasShortcut(row2.shortcuts, text)) return row2.tag;
+      if (hasShortcut(row2.shortcuts, text2)) return row2.tag;
     }
     return null;
   }
@@ -20726,8 +20046,8 @@
     return JSON.stringify(value);
   }
   function fitsKeepalive(body) {
-    const text = typeof body === "string" ? body : jsonOf(body) ?? "";
-    return utf8ByteLength(text) <= FLUSH.KEEPALIVE_MAX_BYTES;
+    const text2 = typeof body === "string" ? body : jsonOf(body) ?? "";
+    return utf8ByteLength(text2) <= FLUSH.KEEPALIVE_MAX_BYTES;
   }
 
   // src/contract/script-tag.ts
@@ -21041,12 +20361,12 @@
   function truncationMarker(n) {
     return TRUNCATION_MARKER.replace("{n}", String(n));
   }
-  function cut(text, max) {
-    return text.length <= max ? text : text.slice(0, max) + " " + truncationMarker(text.length - max);
+  function cut(text2, max) {
+    return text2.length <= max ? text2 : text2.slice(0, max) + " " + truncationMarker(text2.length - max);
   }
   function boundData(value, max = BEFORE_MAX) {
-    const text = String(value);
-    return value === null || value === void 0 ? null : cut(text, max);
+    const text2 = String(value);
+    return value === null || value === void 0 ? null : cut(text2, max);
   }
   function boundFiles(files) {
     const list = Array.isArray(files) ? files : [];
@@ -21272,14 +20592,14 @@
     const uncounted = "uncounted" in slide && slide.uncounted === true;
     const position = typeof index2 === "number" && Number.isInteger(index2) && index2 >= 1 && index2 <= total ? index2 : null;
     if (uncounted ? index2 !== null : position === null) return null;
-    const text = (value) => typeof value === "string" ? boundData(value, CONTEXT_MAX) : null;
+    const text2 = (value) => typeof value === "string" ? boundData(value, CONTEXT_MAX) : null;
     return {
       index: position,
       total,
       uncounted,
-      id: text("id" in slide ? slide.id : null),
-      heading: text("heading" in slide ? slide.heading : null),
-      text: text("text" in slide ? slide.text : null)
+      id: text2("id" in slide ? slide.id : null),
+      heading: text2("heading" in slide ? slide.heading : null),
+      text: text2("text" in slide ? slide.text : null)
     };
   }
   function countItems(review) {
@@ -21503,9 +20823,9 @@
   }
   function blockLine(block) {
     const { tag } = block;
-    let text = blockText(typeof block.html === "string" ? block.html : "");
-    if (tag === "ul" || tag === "ol") text = text.split(/\n{2,}/).join("; ");
-    return "    " + typeName(tag) + (block.from_anchor === true ? " (moved from the anchor)" : "") + ": " + wrapped(text);
+    let text2 = blockText(typeof block.html === "string" ? block.html : "");
+    if (tag === "ul" || tag === "ol") text2 = text2.split(/\n{2,}/).join("; ");
+    return "    " + typeName(tag) + (block.from_anchor === true ? " (moved from the anchor)" : "") + ": " + wrapped(text2);
   }
   function runLines(item) {
     const atStart = item.placement === PLACEMENT.START_OF_CONTAINER;
@@ -21989,8 +21309,8 @@
   ]);
   var TAG_SPLIT = /(<\/?[a-z-]+>)/;
   var TAG_PART = /^<(\/?)([a-z-]+)>$/;
-  function decodeText(text) {
-    return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  function decodeText(text2) {
+    return text2.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
   }
   function writeBlock(tag, html, doc) {
     const name = tag.toLowerCase();
@@ -22103,9 +21423,9 @@
       throw new Error("store: " + key + " is not readable JSON (" + messageOf(err) + ")");
     }
   }
-  function writeText(storage, key, text) {
+  function writeText(storage, key, text2) {
     try {
-      storage.setItem(key, text);
+      storage.setItem(key, text2);
     } catch (err) {
       throw new StorageRefused(key, err);
     }
@@ -22193,11 +21513,11 @@
     }
     return {
       readFollowupDraft: (reviewId, itemId) => {
-        const text = drafts(reviewId)[itemId];
-        return typeof text === "string" ? text : "";
+        const text2 = drafts(reviewId)[itemId];
+        return typeof text2 === "string" ? text2 : "";
       },
-      writeFollowupDraft: (reviewId, itemId, text) => {
-        writeJson(storage, DRAFTS_PREFIX + reviewId, { ...drafts(reviewId), [itemId]: text });
+      writeFollowupDraft: (reviewId, itemId, text2) => {
+        writeJson(storage, DRAFTS_PREFIX + reviewId, { ...drafts(reviewId), [itemId]: text2 });
       },
       clearFollowupDraft: (reviewId, itemId) => {
         const held = drafts(reviewId);
@@ -22845,8 +22165,8 @@
     return probe.kind === "words" ? reading2.words(element) : reading2.signature(element, probe.spelling);
   }
   function holdsProbe(reading2, element, probe) {
-    const text = probeText(probe);
-    return text !== "" && contentOf(reading2, element, probe).includes(text);
+    const text2 = probeText(probe);
+    return text2 !== "" && contentOf(reading2, element, probe).includes(text2);
   }
   function innermostByWords(reading2, element, probe, found) {
     if (!holdsProbe(reading2, element, probe)) return false;
@@ -22891,13 +22211,13 @@
     };
   }
   function candidatesAmong(reading2, found, probe, context2) {
-    const text = probeText(probe);
+    const text2 = probeText(probe);
     const rivals = found.length > 1;
     return found.map((element) => {
       const sides = rivals ? sidesAt(reading2, element, context2) : null;
       return {
         key: element,
-        match: contentOf(reading2, element, probe) === text ? MATCH.EXACT : MATCH.CONTAINS,
+        match: contentOf(reading2, element, probe) === text2 ? MATCH.EXACT : MATCH.CONTAINS,
         prefix: sides ? sides.before : null,
         suffix: sides ? sides.after : null
       };
@@ -23138,9 +22458,9 @@
     }
     if (tag === "svg") {
       for (const described of ["title", "desc"]) {
-        const text = describedIn(element, described);
-        if (text !== "") said2 = true;
-        parts.push(described + "=" + text);
+        const text2 = describedIn(element, described);
+        if (text2 !== "") said2 = true;
+        parts.push(described + "=" + text2);
       }
       const drawn = drawnText(element);
       if (drawn !== "") said2 = true;
@@ -23183,23 +22503,23 @@
   function joinedLine(texts) {
     const pieces = [];
     const endBefore = [0];
-    const startOf = [];
+    const startOf2 = [];
     let length = 0;
-    for (const text of texts) {
-      if (text === "") {
-        startOf.push(-1);
+    for (const text2 of texts) {
+      if (text2 === "") {
+        startOf2.push(-1);
       } else {
         if (length > 0) length += 1;
-        startOf.push(length);
-        length += text.length;
-        pieces.push(text);
+        startOf2.push(length);
+        length += text2.length;
+        pieces.push(text2);
       }
       endBefore.push(length);
     }
     const startFrom = [length];
     let next = length;
-    for (let i = startOf.length - 1; i >= 0; i -= 1) {
-      const start = startOf[i];
+    for (let i = startOf2.length - 1; i >= 0; i -= 1) {
+      const start = startOf2[i];
       if (start !== void 0 && start >= 0) next = start;
       startFrom.push(next);
     }
@@ -23275,7 +22595,7 @@
     const words = (node) => cached(facts.words, node, () => {
       if (isWordless(node)) return "";
       const read2 = partsOf(node).map((part) => typeof part === "string" ? part : words(part));
-      return read2.filter((text) => text !== "").join(" ");
+      return read2.filter((text2) => text2 !== "").join(" ");
     });
     const children = (element) => cached(facts.children, element, () => Array.from(element.children));
     const inner = (element) => cached(facts.inner, element, () => children(element).filter((child) => !skipped2(child)));
@@ -23453,10 +22773,10 @@
     return typeof value === "string" ? value : null;
   }
   function probeIn(probe, kind) {
-    const text = normalizeText(textIn(probe) ?? "");
-    if (text === "") return { kind: "none" };
-    if (kind === PROBE.ELEMENT) return { kind: "signature", signature: text, spelling: spellingOf(text) };
-    return { kind: "words", words: text };
+    const text2 = normalizeText(textIn(probe) ?? "");
+    if (text2 === "") return { kind: "none" };
+    if (kind === PROBE.ELEMENT) return { kind: "signature", signature: text2, spelling: spellingOf(text2) };
+    return { kind: "words", words: text2 };
   }
   function readReference(stored) {
     const fields = isJsonObject(stored) ? stored : {};
@@ -24021,8 +23341,8 @@
     );
   }
   function wasRemoved(reading2, saved, standing) {
-    const text = textOf3(reading2, standing);
-    return text !== "" && (text === saved.wordsBefore || text === saved.wordsAfter);
+    const text2 = textOf3(reading2, standing);
+    return text2 !== "" && (text2 === saved.wordsBefore || text2 === saved.wordsAfter);
   }
   function bestGuess(stored, root) {
     const saved = readIdentity(stored);
@@ -24076,8 +23396,8 @@
 
   // src/browser/review-layer/protection/caret-offset.ts
   var SHOW_TEXT = 4;
-  function lengthOf(text) {
-    return text.nodeValue?.length ?? 0;
+  function lengthOf(text2) {
+    return text2.nodeValue?.length ?? 0;
   }
   function textNodesIn(element) {
     const walker = element.ownerDocument.createTreeWalker(element, SHOW_TEXT);
@@ -24085,23 +23405,23 @@
     for (let node = walker.nextNode(); node; node = walker.nextNode()) found.push(node);
     return found;
   }
-  function isBeforeSpot(text, node, offset) {
+  function isBeforeSpot(text2, node, offset) {
     const next = node.childNodes[offset];
-    if (next) return (next.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
-    return node.contains(text) || (node.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+    if (next) return (next.compareDocumentPosition(text2) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+    return node.contains(text2) || (node.compareDocumentPosition(text2) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
   }
   function offsetWithin(element, node, offset) {
     if (!element.contains(node)) return null;
     let total = 0;
-    for (const text of textNodesIn(element)) {
-      if (text === node) return total + offset;
-      if (!isBeforeSpot(text, node, offset)) return total;
-      total += lengthOf(text);
+    for (const text2 of textNodesIn(element)) {
+      if (text2 === node) return total + offset;
+      if (!isBeforeSpot(text2, node, offset)) return total;
+      total += lengthOf(text2);
     }
     return total;
   }
   function textLengthOf(element) {
-    return textNodesIn(element).reduce((total, text) => total + lengthOf(text), 0);
+    return textNodesIn(element).reduce((total, text2) => total + lengthOf(text2), 0);
   }
   function liveCaretIn(element) {
     const range = currentRange();
@@ -25247,12 +24567,12 @@
     setIfChanged(button, SEND_ATTR, "");
     if (button.title !== "") button.title = "";
     const tip = held ? HELD_TIP : sendTip;
-    const text = held ? HELD_LABEL : own;
+    const text2 = held ? HELD_LABEL : own;
     if (held) setIfChanged(button, "data-lahe-held", "true");
     else if (button.getAttribute("data-lahe-held") !== null) button.removeAttribute("data-lahe-held");
     setIfChanged(button, "data-lahe-tip", tip);
     setIfChanged(button, "aria-description", tip);
-    if (button.textContent !== text) button.textContent = text;
+    if (button.textContent !== text2) button.textContent = text2;
   }
   function paintSendButtons(root, held) {
     if (!root) return 0;
@@ -26652,12 +25972,12 @@
     if (line?.speaking) parts.push(detail.save);
     return parts.join(" ");
   }
-  function dotTip(facts, line, text, title) {
+  function dotTip(facts, line, text2, title) {
     if (facts.status === STATUS2.KEPT_LOCALLY) {
       if (facts.standing) return facts.standing.message + " " + COPY_HINT;
       return DOT_WORDS.helper_down + "\n\n" + title;
     }
-    const headline = line ? withAge(DOT_WORDS[line.state], line.waitedMs ?? 0) : text;
+    const headline = line ? withAge(DOT_WORDS[line.state], line.waitedMs ?? 0) : text2;
     return headline + "\n\n" + title;
   }
   function copiesFor(status, line) {
@@ -26668,17 +25988,17 @@
     const status = facts.status;
     const storage = status === null ? STATUS_SHORT.kept_unconfirmed : STATUS_SHORT[status];
     const line = status === STATUS2.STORED ? agentLine(facts.answer, facts.now) : null;
-    const text = line ? storage + " \xB7 " + line.text : storage;
+    const text2 = line ? storage + " \xB7 " + line.text : storage;
     const title = hoverLine(facts, line);
     return {
       status,
       agentState: line?.state ?? null,
-      text,
+      text: text2,
       title,
       loud: line?.loud ?? false,
       speaking: line?.speaking ?? false,
       agedMs: line?.waitedMs ?? null,
-      tip: dotTip(facts, line, text, title),
+      tip: dotTip(facts, line, text2, title),
       copies: copiesFor(status, line)
     };
   }
@@ -26850,8 +26170,8 @@
   function oneLine(value) {
     return (value ?? "").replace(/\s+/g, " ").trim();
   }
-  function clipAtWord(text, max = COLLAPSED_LINE_MAX) {
-    const value = oneLine(text);
+  function clipAtWord(text2, max = COLLAPSED_LINE_MAX) {
+    const value = oneLine(text2);
     const limit = max > 0 ? max : COLLAPSED_LINE_MAX;
     if (value.length <= limit) return value;
     const space = value.slice(0, limit + 1).lastIndexOf(" ");
@@ -27095,6 +26415,774 @@
   // lahe-entry.js
   var import_overlay = __toESM(require_overlay());
   var import_tab_active = __toESM(require_tab_active());
+
+  // src/browser/review-layer/rail/tabs/reply-fold.ts
+  var reply_fold_exports = {};
+  __export(reply_fold_exports, {
+    foldReply: () => foldReply
+  });
+  var NOTHING2 = { kind: "nothing" };
+  function isKnown(item, event) {
+    return threadOf(item).some(
+      (round) => round.rev === event.rev && [round.agent, ...round.agent.previous ?? []].some((reply) => reply.at === event.reply.at)
+    );
+  }
+  function isSameAnswer(earlier, reply) {
+    return earlier.at !== null && earlier.at === reply.at && earlier.status === reply.status && earlier.text === reply.text && earlier.reason === reply.reason;
+  }
+  function foldReply(item, event) {
+    if (isClosedByReviewer(item)) return NOTHING2;
+    if (!event.accepted || !replyApplies(item, event.rev)) {
+      const waiting = item.state !== STATE.HANDLED && !item.reply;
+      return waiting && !isKnown(item, event) ? { kind: "stale" } : NOTHING2;
+    }
+    if (isDraft(item)) return { kind: "wait" };
+    const held = item.reply;
+    if (held?.at && event.reply.at && event.reply.at < held.at) return NOTHING2;
+    if (held?.previous?.some((earlier) => isSameAnswer(earlier, event.reply))) return NOTHING2;
+    const next = {
+      ...item,
+      state: event.state ?? item.state,
+      reply: retainReplies(item, event.reply),
+      handled_not_on_page: event.notOnPage
+    };
+    delete next.closed_by;
+    delete next.closed_at;
+    if (next.state === STATE.HANDLED && next.region.lost) next.region = { ...next.region, lost: null };
+    const same = next.reply === held && next.state === item.state && next.region === item.region && next.handled_not_on_page === item.handled_not_on_page && item.closed_by === void 0 && item.closed_at === void 0;
+    return same ? NOTHING2 : { kind: "folded", next };
+  }
+
+  // src/browser/review-layer/rail/tabs/reply-events.ts
+  var reply_events_exports = {};
+  __export(reply_events_exports, {
+    readPolledEvent: () => readPolledEvent
+  });
+  var text = (value) => typeof value === "string" && value !== "" ? value : null;
+  function suggestionsOf(value) {
+    const list = Array.isArray(value) ? value : [];
+    return list.flatMap((entry) => {
+      if (!isJsonObject(entry)) return [];
+      const { block, from, to } = entry;
+      return typeof block === "number" && typeof from === "string" && typeof to === "string" ? [{ block, from, to }] : [];
+    });
+  }
+  function replyOf(value, at) {
+    const reply = isJsonObject(value) ? value : {};
+    const status = REPLY_STATUSES.find((known) => known === reply["status"]);
+    if (status === void 0) return null;
+    const files = Array.isArray(reply["files"]) ? reply["files"] : [];
+    return {
+      status,
+      agent: text(reply["agent"]),
+      reason: text(reply["reason"]),
+      text: text(reply["text"]),
+      files: [...files],
+      at,
+      user_needs_to_see_reply: reply["user_needs_to_see_reply"] === true,
+      ...reply["proofread"] === true ? { proofread: true, suggestions: suggestionsOf(reply["suggestions"]) } : {}
+    };
+  }
+  function rejected(event) {
+    const line = event["line"];
+    const where = typeof line === "number" || typeof line === "string" ? String(line) : "?";
+    return {
+      kind: "rejected",
+      detail: (text(event["file"]) ?? "a reply file") + " line " + where + ": " + (text(event["reason"]) ?? "unreadable")
+    };
+  }
+  function readPolledEvent(value) {
+    if (!isJsonObject(value)) return null;
+    if (value["event"] === "reply.rejected") return rejected(value);
+    const item = text(value["item"]);
+    if (item === null) return null;
+    if (value["event"] === "reply.seen") {
+      const stamp2 = text(value["stamp"]);
+      return stamp2 === null ? null : { kind: "seen", item, stamp: stamp2 };
+    }
+    if (value["event"] !== "reply.folded") return null;
+    const reply = replyOf(value["reply"], text(value["ts"]));
+    const rev = value["rev"];
+    if (reply === null || typeof rev !== "number") return null;
+    const state = value["state"];
+    return {
+      kind: "folded",
+      item,
+      rev,
+      reply,
+      accepted: value["accepted"] === true,
+      state: isItemState(state) ? state : null,
+      notOnPage: value["handled_not_on_page"] === true
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/record-keeper.ts
+  var record_keeper_exports = {};
+  __export(record_keeper_exports, {
+    createRecordKeeper: () => createRecordKeeper
+  });
+  function answerOf(item) {
+    return JSON.stringify([item.state, item.reply, item.handled_not_on_page, item.region]);
+  }
+  function isOver(stored, { base, next }) {
+    if (stored.rev > (base?.rev ?? 0) && stored.rev >= next.rev) return true;
+    return stored.rev === next.rev && answerOf(stored) === answerOf(next);
+  }
+  function laidOver(stored, kept) {
+    const { base, next } = kept;
+    if (stored === null) return base === null ? next : null;
+    if (base === null || isOver(stored, kept)) return stored;
+    if (stored.rev !== base.rev || stored.state !== base.state) return stored;
+    if (next.rev !== base.rev) return next;
+    return {
+      ...stored,
+      state: next.state,
+      reply: next.reply,
+      handled_not_on_page: next.handled_not_on_page,
+      region: next.region === base.region ? stored.region : next.region
+    };
+  }
+  function createRecordKeeper(store, reviewId, onFailure) {
+    const waiting = /* @__PURE__ */ new Map();
+    const write2 = (item2, report) => tolerateStorageQuota(() => {
+      store.write(reviewId, item2);
+    }, report) === null;
+    const item = (id) => {
+      const stored = store.readItem(reviewId, id);
+      const kept = waiting.get(id);
+      return kept === void 0 ? stored : laidOver(stored, kept);
+    };
+    return {
+      item,
+      items: () => {
+        const stored = store.read(reviewId);
+        if (waiting.size === 0) return stored;
+        const held = new Set(stored.map((one) => one.id));
+        const unlisted = [...waiting].filter(([id, kept]) => kept.base === null && !held.has(id)).map(([, kept]) => kept.next);
+        return [
+          ...stored.map((one) => {
+            const kept = waiting.get(one.id);
+            return kept === void 0 ? one : laidOver(one, kept) ?? one;
+          }),
+          ...unlisted
+        ];
+      },
+      keep: (next) => {
+        const base = store.readItem(reviewId, next.id);
+        if (write2(next, onFailure)) {
+          waiting.delete(next.id);
+          return "stored";
+        }
+        waiting.set(next.id, { base, next });
+        return "kept";
+      },
+      retry: () => {
+        const landed = [];
+        for (const [id, kept] of [...waiting]) {
+          const stored = store.readItem(reviewId, id);
+          if (stored !== null && isOver(stored, kept)) {
+            waiting.delete(id);
+            continue;
+          }
+          const next = laidOver(stored, kept);
+          if (next === null || next === stored) continue;
+          waiting.delete(id);
+          if (!write2(next, null)) {
+            waiting.set(id, kept);
+            break;
+          }
+          landed.push(next);
+        }
+        return landed;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/read-marks.ts
+  var read_marks_exports = {};
+  __export(read_marks_exports, {
+    createReadMarks: () => createReadMarks,
+    marksAfter: () => marksAfter,
+    unreadByTab: () => unreadByTab
+  });
+  function markOf(marks, id) {
+    return Object.hasOwn(marks, id) ? marks[id] : void 0;
+  }
+  function saysTheSame2(first, second) {
+    const ids = Object.keys(first);
+    return ids.length === Object.keys(second).length && ids.every((id) => markOf(first, id) === markOf(second, id));
+  }
+  function marksAfter(items, prior, read2) {
+    const next = [];
+    for (const item of items) {
+      const stamp2 = replyStamp(item);
+      if (stamp2 === null) continue;
+      const mark2 = read2(item) ? stamp2 : markOf(prior, item.id);
+      if (mark2 !== void 0) next.push([item.id, mark2]);
+    }
+    return Object.fromEntries(next);
+  }
+  function unreadByTab(items, marks) {
+    const unread = new Set(unseenReplyIds(items, marks));
+    const tabs = {};
+    for (const item of items) if (unread.has(item.id)) (tabs[paneForItem(item)] ??= []).push(item.id);
+    return tabs;
+  }
+  function createReadMarks(store, reviewId, post) {
+    let held = null;
+    function batch(run) {
+      if (held !== null) return run();
+      const before = store.readSeenReplies(reviewId);
+      const mine = { before, now: before, read: /* @__PURE__ */ new Map() };
+      held = mine;
+      try {
+        return run();
+      } finally {
+        held = null;
+        if (!saysTheSame2(before, mine.now)) store.writeSeenReplies(reviewId, Object.fromEntries(marksIn(mine.now)));
+        for (const item of mine.read.values()) post(item);
+      }
+    }
+    return {
+      batch,
+      marks: () => held?.now ?? store.readSeenReplies(reviewId),
+      read: (items, covers2) => {
+        batch(() => {
+          if (held === null) return;
+          const before = held.now;
+          held.now = marksAfter(items, before, covers2);
+          for (const item of items) {
+            if (markOf(held.now, item.id) !== replyStamp(item)) continue;
+            if (isUnreadReply(item, markOf(before, item.id))) held.read.set(item.id, item);
+          }
+        });
+      },
+      adopt: (item, stamp2) => batch(() => {
+        if (held === null || item === null || replyStamp(item) !== stamp2 || markOf(held.now, item.id) === stamp2) return false;
+        held.now = { ...held.now, [item.id]: stamp2 };
+        return true;
+      })
+    };
+  }
+  function marksIn(marks) {
+    return Object.entries(marks).flatMap(([id, mark2]) => mark2 === void 0 ? [] : [[id, mark2]]);
+  }
+
+  // src/browser/review-layer/rail/tabs/visits.ts
+  var visits_exports = {};
+  __export(visits_exports, {
+    createVisits: () => createVisits
+  });
+  function setMark(node, name, on2) {
+    if (node.getAttribute(name) === "true" === on2) return;
+    if (on2) node.setAttribute(name, "true");
+    else node.removeAttribute(name);
+  }
+  function createVisits(rail, marks) {
+    let unseen = {};
+    let visited = null;
+    let fresh = /* @__PURE__ */ new Set();
+    let marked = /* @__PURE__ */ new Set();
+    function wear(id, seen, unread) {
+      const card = rail.cardNode(id);
+      if (card === null) return;
+      setMark(card, CARD_UNSEEN_ATTR, seen);
+      setMark(card, CARD_UNREAD_ATTR, unread);
+    }
+    function leave() {
+      visited = null;
+      fresh = /* @__PURE__ */ new Set();
+    }
+    return {
+      arrive: (tab, items) => {
+        visited = tab;
+        fresh = new Set(unreadByTab(items, marks.marks())[tab] ?? []);
+        marks.read(items, (item) => paneForItem(item) === tab && !rail.isCardCollapsed(item.id));
+      },
+      leave,
+      opened: (id, items) => {
+        marks.read(items, (item) => item.id === id);
+      },
+      folded: (id, items) => {
+        const unread = Object.values(unreadByTab(items, marks.marks())).some((ids) => ids.includes(id));
+        if (!unread) fresh.delete(id);
+      },
+      paint: (items) => {
+        unseen = unreadByTab(items, marks.marks());
+        const unread = new Set(TABS.flatMap((tab) => unseen[tab] ?? []));
+        const wearing = /* @__PURE__ */ new Set([...unread, ...fresh]);
+        for (const id of marked) if (!wearing.has(id)) wear(id, false, false);
+        for (const id of wearing) wear(id, true, unread.has(id));
+        marked = wearing;
+        for (const tab of TABS) rail.setTabNewCount(tab, unseen[tab]?.length ?? 0);
+        return unread;
+      },
+      isWatching: (tab) => rail.currentTab() === tab && !rail.isCollapsed(),
+      unseen: () => unseen,
+      fresh: () => ({ tab: visited, ids: [...fresh] }),
+      marked: () => [...marked],
+      drop: () => {
+        for (const id of marked) wear(id, false, false);
+        marked = /* @__PURE__ */ new Set();
+        unseen = {};
+        leave();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/reply-words.ts
+  var reply_words_exports = {};
+  __export(reply_words_exports, {
+    aboutLine: () => aboutLine,
+    agentName: () => agentName,
+    agentText: () => agentText,
+    agentTurn: () => agentTurn,
+    clip: () => clip,
+    followUpNotice: () => followUpNotice,
+    noticeOf: () => noticeOf,
+    reviewerWords: () => reviewerWords,
+    staleNotice: () => staleNotice,
+    toastLabel: () => toastLabel,
+    toastText: () => toastText,
+    waitingSentence: () => waitingSentence
+  });
+
+  // src/browser/review-layer/rail/tabs/proofread.ts
+  var proofread_exports2 = {};
+  __export(proofread_exports2, {
+    PROOFREAD: () => PROOFREAD,
+    answeredProofread: () => answeredProofread,
+    keepMineRecord: () => keepMineRecord,
+    proofreadOffer: () => proofreadOffer
+  });
+  var PROOFREAD = {
+    USE_LABEL: "Use the fixes",
+    USE_TEXT: "Use the fixes you listed. Change nothing else.",
+    KEEP_LABEL: "Keep mine",
+    KEEP_TEXT: "Keep mine as written. No changes.",
+    WAITING: "Waiting on the agent"
+  };
+  var HTML_READ_MAX = 2e3;
+  var START_MAX = 40;
+  function startOf(html) {
+    const text2 = blockText(html.slice(0, HTML_READ_MAX)).replace(/\s+/g, " ").trim();
+    return text2.length > START_MAX ? text2.slice(0, START_MAX) + "..." : text2;
+  }
+  function fixView(item, fix) {
+    const block = listOf(item.new_blocks)[fix.block];
+    const start = block === void 0 ? "" : startOf(block.html);
+    return {
+      where: "Block " + String(fix.block + 1) + (start === "" ? "" : ": " + start),
+      from: boundData(fix.from, REPLY_TEXT_MAX) ?? "",
+      to: boundData(fix.to, REPLY_TEXT_MAX) ?? ""
+    };
+  }
+  function withFixes(item, fixes) {
+    if (fixes.length === 0) return null;
+    const fixed = applySuggestions(item, fixes);
+    return "code" in fixed ? null : continueOnto(item, fixed, { note: PROOFREAD.USE_TEXT });
+  }
+  function proofreadOffer(item) {
+    const reply = item.reply;
+    if (reply?.status !== REPLY_STATUS.QUESTION || reply.proofread !== true || !isRunRecord(item)) return null;
+    const fixes = listOf(reply.suggestions);
+    return { useFixes: withFixes(item, fixes), fixes: fixes.map((fix) => fixView(item, fix)) };
+  }
+  function keepMineRecord(item) {
+    return continueOnto(item, item, { note: PROOFREAD.KEEP_TEXT });
+  }
+  function answeredProofread(item) {
+    if (item.reply || item.state !== STATE.READY) return false;
+    if (threadOf(item).at(-1)?.agent.proofread !== true) return false;
+    return item.note === PROOFREAD.USE_TEXT || item.note === PROOFREAD.KEEP_TEXT;
+  }
+
+  // src/browser/review-layer/rail/tabs/reply-words.ts
+  var NOT_ON_PAGE = " says this is done, but I could not find the change on your page. It is still open.";
+  var CLOSED = "You marked this done.";
+  var ID_REFUSED = "The agent could not carry the id into the source";
+  var TOAST_TEXT_MAX = 1200;
+  var TOAST_ABOUT_MAX = 120;
+  function agentText(text2) {
+    return boundData(text2, REPLY_TEXT_MAX) ?? "";
+  }
+  function agentName(reply) {
+    return boundData(reply?.agent || "agent", CONTEXT_MAX) ?? "agent";
+  }
+  function agentTurn(item) {
+    const reply = item.reply;
+    if (!reply || reply.status === REPLY_STATUS.QUESTION || toolRoundOf(item) !== null) return null;
+    const said2 = reply.text || reply.reason;
+    if (!said2 && item.handled_not_on_page) return null;
+    const agent = agentName(reply);
+    const did = isHandEdit(item) ? " carried this change into the source." : " did this.";
+    return {
+      status: reply.status,
+      agent,
+      reason: boundData(reply.reason, REPLY_TEXT_MAX),
+      text: said2 ? agentText(said2) : agent + did,
+      files: reply.files,
+      at: reply.at
+    };
+  }
+  function reviewerWords(item, page) {
+    const note = reviewerNote(item);
+    if (isChoice(item)) {
+      const pressed = choiceAnswerText(item, page);
+      return note ? pressed + "\n" + note : pressed;
+    }
+    if (isHandEdit(item)) return note ?? "";
+    if (note && item.change && note !== item.change) return note + "\n" + item.change;
+    return note || item.change || item.after || "";
+  }
+  function toolRoundNotice(reply) {
+    if (reply?.status !== REPLY_STATUS.NOT_HANDLED) return null;
+    const why = [reply.reason, reply.text].find(hasWords2);
+    return why === void 0 ? ID_REFUSED + "." : ID_REFUSED + ": " + agentText(why);
+  }
+  function noticeOf(item) {
+    if (isClosedByReviewer(item)) return CLOSED;
+    if (toolRoundOf(item) !== null) return toolRoundNotice(item.reply);
+    if (item.reply && item.handled_not_on_page) return agentName(item.reply) + NOT_ON_PAGE;
+    return answeredProofread(item) ? PROOFREAD.WAITING : void 0;
+  }
+  function staleNotice(agent) {
+    return agent + " answered an older version of this, so it is still open. Nothing was lost.";
+  }
+  function followUpNotice() {
+    return "Follow-up sent. It is back in front of the agent.";
+  }
+  function toastLabel(reply) {
+    if (reply.status === REPLY_STATUS.QUESTION) return "Question";
+    if (reply.status === REPLY_STATUS.NOT_HANDLED) return "Not done";
+    return agentName(reply) + " says";
+  }
+  function toastText(reply) {
+    const said2 = reply.text || reply.reason;
+    if (hasWords2(said2)) return clip(agentText(said2), TOAST_TEXT_MAX);
+    if (reply.status === REPLY_STATUS.QUESTION) return agentName(reply) + " has a question about this.";
+    if (reply.status === REPLY_STATUS.NOT_HANDLED) return agentName(reply) + " did not do this one.";
+    return agentName(reply) + " answered this.";
+  }
+  function aboutWords(item) {
+    const run = runSummary(item);
+    if (run) return run.first;
+    if (isHandEdit(item)) return item.change || item.context.quote;
+    return item.context.quote || item.note || item.change;
+  }
+  function aboutLine(item) {
+    return clip(aboutWords(item), TOAST_ABOUT_MAX);
+  }
+  function clip(text2, max) {
+    const line = (text2 ?? "").replace(/\s+/g, " ").trim();
+    if (line.length <= max) return line;
+    const cut2 = line.slice(0, max);
+    const space = cut2.lastIndexOf(" ");
+    return (space > max * 0.6 ? cut2.slice(0, space) : cut2) + "...";
+  }
+  function waitingSentence(counts) {
+    const { total, questions } = counts;
+    if (total < 1) return "";
+    if (total === 1) return questions > 0 ? "1 reply is waiting, and it is a question." : "1 reply is waiting.";
+    const head = String(total) + " replies are waiting";
+    if (questions < 1) return head + ".";
+    if (questions === 1) return head + ", 1 of them is a question.";
+    if (questions === total) return head + ", and they are all questions.";
+    return head + ", " + String(questions) + " of them are questions.";
+  }
+
+  // src/browser/review-layer/rail/tabs/reply-toasts.ts
+  var reply_toasts_exports = {};
+  __export(reply_toasts_exports, {
+    NEGLECT_MS: () => NEGLECT_MS,
+    createReplyToasts: () => createReplyToasts,
+    forgetPageLife: () => forgetPageLife,
+    lifeOf: () => lifeOf
+  });
+  var NEGLECT_MS = 12e4;
+  var KEY_START = "reply:";
+  var WAITING_END = ":waiting";
+  var lives = /* @__PURE__ */ new Map();
+  function lifeOf(reviewId) {
+    const known = lives.get(reviewId);
+    if (known !== void 0) return known;
+    const life = { announced: /* @__PURE__ */ new Set(), neglected: /* @__PURE__ */ new Set(), count: null };
+    lives.set(reviewId, life);
+    return life;
+  }
+  function forgetPageLife(reviewId) {
+    if (reviewId === void 0) lives.clear();
+    else lives.delete(reviewId);
+  }
+  function itemOfKey(key) {
+    if (!key.startsWith(KEY_START)) return null;
+    const end = key.indexOf(":", KEY_START.length);
+    return end === -1 ? null : key.slice(KEY_START.length, end);
+  }
+  function createReplyToasts(port) {
+    const { rail, life } = port;
+    let wait = NEGLECT_MS;
+    let timer = null;
+    let isDue = false;
+    function schedule2() {
+      if (timer !== null || port.timers === null) return;
+      timer = port.timers.setTimeout(() => {
+        timer = null;
+        isDue = true;
+        if (!port.isQuiet()) sweep();
+      }, wait);
+    }
+    function tell(item, isWaiting2) {
+      const reply = item.reply;
+      if (!reply) return null;
+      const shown = rail.showToast({
+        key: KEY_START + item.id + ":" + (replyStamp(item) ?? "") + (isWaiting2 ? WAITING_END : ""),
+        label: toastLabel(reply),
+        text: toastText(reply),
+        about: aboutLine(item),
+        sticky: isWaiting2 || reply.status === REPLY_STATUS.QUESTION,
+        onOpen: () => {
+          port.open(item.id);
+        },
+        onGone: (why) => {
+          if (why === TOAST_GONE.USER) port.read(item.id);
+          if (why !== TOAST_GONE.TIMEOUT) return;
+          life.neglected.add(item.id);
+          schedule2();
+        }
+      });
+      if (shown !== null) life.announced.add(item.id);
+      return shown;
+    }
+    function takeCountDown() {
+      const count3 = life.count;
+      life.count = null;
+      if (count3 !== null) rail.dismissToast(count3.toast, TOAST_GONE.REPLACED);
+    }
+    function tellCount(items) {
+      takeCountDown();
+      const ids = items.map((item) => item.id);
+      const toast = rail.showToast({
+        label: "Waiting",
+        text: waitingSentence({
+          total: items.length,
+          questions: items.filter((item) => item.reply?.status === REPLY_STATUS.QUESTION).length
+        }),
+        about: "Open the review to read them.",
+        sticky: true,
+        onOpen: () => {
+          port.openTabOf(ids);
+        },
+        onGone: () => {
+          if (life.count?.toast === toast) life.count = null;
+        }
+      });
+      if (toast !== null) life.count = { toast, ids };
+    }
+    function tellWaiting(items) {
+      if (items.length > TOAST_MAX) tellCount(items);
+      else for (const item of items) tell(item, true);
+    }
+    function sweep() {
+      if (port.isQuiet()) return 0;
+      isDue = false;
+      const onScreen2 = new Set(rail.toastInfo().toasts.map((toast) => itemOfKey(toast.key)));
+      const unread = new Map(port.unread().map((item) => [item.id, item]));
+      const left = [...life.neglected].flatMap((id) => onScreen2.has(id) ? [] : unread.get(id) ?? []);
+      tellWaiting(left);
+      return left.length;
+    }
+    const age = (item) => {
+      const at = Date.parse(item.reply?.at ?? "");
+      return Number.isNaN(at) ? 0 : port.now() - at;
+    };
+    const isRead = (id, unread) => !unread.has(id) && port.item(id) !== null;
+    return {
+      sweep,
+      arrived: (id) => {
+        const item = port.item(id);
+        if (port.isQuiet() || item === null || toolRoundOf(item) !== null) return null;
+        return needsToSeeReply(item.reply) && !port.isWatching(item) ? tell(item, false) : null;
+      },
+      waiting: () => {
+        if (port.isQuiet()) return 0;
+        const untold = port.unread().filter((item) => !life.announced.has(item.id) && !port.isWatching(item));
+        const old = untold.filter((item) => age(item) >= wait);
+        for (const item of untold) if (!old.includes(item)) tell(item, false);
+        for (const item of old) life.announced.add(item.id);
+        tellWaiting(old);
+        return untold.length;
+      },
+      settled: (unread) => {
+        const count3 = life.count;
+        if (count3 !== null && (unread.size === 0 || count3.ids.some((id) => isRead(id, unread)))) {
+          takeCountDown();
+          for (const id of count3.ids) life.neglected.add(id);
+          schedule2();
+        }
+        for (const id of life.neglected) if (isRead(id, unread)) life.neglected.delete(id);
+        for (const toast of rail.toastInfo().toasts) {
+          const id = toast.key.endsWith(WAITING_END) ? itemOfKey(toast.key) : null;
+          if (id !== null && !unread.has(id)) rail.dismissToast(toast.id, TOAST_GONE.REPLACED);
+        }
+      },
+      forget: (live) => {
+        for (const ids of [life.announced, life.neglected]) for (const id of ids) if (!live.has(id)) ids.delete(id);
+      },
+      delay: (ms) => {
+        if (ms !== void 0 && ms > 0) wait = ms;
+        return wait;
+      },
+      start: () => {
+        if (isDue) sweep();
+        else if (life.neglected.size > 0) schedule2();
+      },
+      stop: () => {
+        if (timer !== null) port.timers?.clearTimeout(timer);
+        timer = null;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/thread-view.ts
+  var thread_view_exports = {};
+  __export(thread_view_exports, {
+    earlierWords: () => earlierWords,
+    foldedRoundCount: () => foldedRoundCount,
+    roundStartsExpanded: () => roundStartsExpanded,
+    threadView: () => threadView
+  });
+  var SHORT_THREAD = 2;
+  var DID = {
+    handled: "Did this.",
+    not_handled: "Did not do this.",
+    question: "Asked a question."
+  };
+  function roundStartsExpanded(agent, index2, total) {
+    if (index2 === total - 1 || total <= SHORT_THREAD) return true;
+    return agent?.status === REPLY_STATUS.QUESTION || agent?.status === REPLY_STATUS.NOT_HANDLED;
+  }
+  function foldedRoundCount(rounds) {
+    const firstOpen = rounds.findIndex((round, index2) => roundStartsExpanded(round.agent, index2, rounds.length));
+    return Math.max(0, firstOpen);
+  }
+  function yourTurn(text2, at) {
+    return { side: "you", who: "You", at: at || null, text: text2, files: [] };
+  }
+  function agentsTurn(reply) {
+    const words = [reply.text, reply.reason === reply.text ? null : reply.reason].filter(Boolean).join("\n\n");
+    return {
+      side: "agent",
+      who: agentName({ agent: reply.agent ?? null }),
+      at: reply.at || null,
+      text: words ? boundData(words, REPLY_TEXT_MAX) ?? "" : reply.status ? DID[reply.status] : "",
+      files: listOf(reply.files).filter((file) => typeof file === "string" && file !== "")
+    };
+  }
+  function turnsOf(round, isRun) {
+    const { note, change, at } = round.reviewer ?? {};
+    const said2 = [note, isRun || change === note ? null : change].filter(Boolean).join("\n");
+    const agent = round.agent ?? {};
+    return [...said2 ? [yourTurn(said2, at)] : [], ...listOf(agent.previous).map(agentsTurn), agentsTurn(agent)];
+  }
+  function threadView(item) {
+    if (threadOf(item).length === 0) return null;
+    const isRun = runSummary(item) !== null;
+    const exchanges = chronologicalThread(item).filter((round) => !isToolRound(round));
+    const rounds = exchanges.map((round) => turnsOf(round, isRun));
+    const folded = foldedRoundCount(exchanges);
+    return {
+      rounds,
+      folded,
+      hiddenTurns: rounds.slice(0, folded).reduce((sum, turns) => sum + turns.length, 0),
+      pending: answeredProofread(item) ? yourTurn(item.note ?? "", item.updated_at) : null
+    };
+  }
+  function earlierWords(open3, hiddenTurns) {
+    if (open3) return "Hide earlier messages";
+    return hiddenTurns === 1 ? "Show 1 earlier message" : "Show " + String(hiddenTurns) + " earlier messages";
+  }
+
+  // src/browser/review-layer/rail/tabs/continuing.ts
+  var continuing_exports = {};
+  __export(continuing_exports, {
+    createContinuing: () => createContinuing
+  });
+  var REFUSED = { kind: "refused" };
+  function reopened(item, options) {
+    const note = options.note ?? "";
+    if (options.pageCheck) return pageCheckReopenOf(item, note, null, options.tool ?? null);
+    const next = reopenIssue(item);
+    return note.trim() === "" ? next : { ...next, note: appendNoteOnce(next.note, note) };
+  }
+  function createContinuing(port) {
+    function send(item, next, notice) {
+      assertTransition(item.state, STATE.READY, ACTOR.REVIEWER);
+      if (!port.post(next)) return REFUSED;
+      port.records.keep(next);
+      port.clearDraft(next.id);
+      const quiet = toolRoundOf(next) !== null;
+      return { kind: "sent", next, quiet, notice: quiet ? null : notice };
+    }
+    const answerable = (id) => port.isReadOnly() ? null : port.records.item(id);
+    return {
+      followUp: (id, words) => {
+        const item = answerable(id);
+        if (!item?.reply || words.trim() === "") return REFUSED;
+        return send(item, followUp(item, words), followUpNotice());
+      },
+      answerProofread: (id, answer2) => {
+        const item = answerable(id);
+        const offer = item && proofreadOffer(item);
+        if (!item || !offer) return REFUSED;
+        const next = answer2 === "use" ? offer.useFixes : keepMineRecord(item);
+        return next === null ? REFUSED : send(item, next, PROOFREAD.WAITING);
+      },
+      reopen: (id, options) => {
+        const item = answerable(id);
+        if (!item || port.readDraft(id).trim() !== "") return REFUSED;
+        return send(item, reopened(item, options), options.notice || followUpNotice());
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/record-memory.ts
+  var record_memory_exports = {};
+  __export(record_memory_exports, {
+    createRecordMemory: () => createRecordMemory,
+    sameRecord: () => sameRecord
+  });
+  function sameRecord(first, second) {
+    const a = Object.entries(first);
+    const b = new Map(Object.entries(second));
+    return a.length === b.size && a.every(([field, value]) => b.has(field) && Object.is(b.get(field), value));
+  }
+  function createRecordMemory() {
+    const drawn = /* @__PURE__ */ new Map();
+    return {
+      isDrawn: (item, card, also) => {
+        const last2 = drawn.get(item.id);
+        return last2 !== void 0 && last2.card === card && last2.also === also && sameRecord(last2.item, item);
+      },
+      drew: (item, card, also) => {
+        drawn.set(item.id, { item: { ...item }, card, also });
+      },
+      forget: (id) => {
+        drawn.delete(id);
+      },
+      ids: () => [...drawn.keys()],
+      clear: () => {
+        drawn.clear();
+      }
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/tabs/reply-fold.ts
+  var converted25 = Object.assign({}, reply_fold_exports, reply_events_exports, record_keeper_exports, read_marks_exports, visits_exports, reply_words_exports, reply_toasts_exports, thread_view_exports, proofread_exports2, continuing_exports, record_memory_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.doneWords = converted25;
+
+  // lahe-entry.js
   var import_tab_done = __toESM(require_tab_done());
   var import_tab_edits = __toESM(require_tab_edits());
 
@@ -27127,10 +27215,10 @@
   function stringsIn2(value) {
     return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
   }
-  function parseNotices(text) {
+  function parseNotices(text2) {
     let parsed2 = null;
     try {
-      parsed2 = JSON.parse(text ?? "null");
+      parsed2 = JSON.parse(text2 ?? "null");
     } catch {
       parsed2 = null;
     }
@@ -27269,9 +27357,9 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/conflict-toast.ts
-  var converted25 = Object.assign({}, conflict_toast_exports);
+  var converted26 = Object.assign({}, conflict_toast_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.conflictToast = converted25;
+  globalThis.LAHE.conflictToast = converted26;
 
   // src/browser/review-layer/review/export.ts
   var export_exports = {};
@@ -27325,8 +27413,8 @@
     const body = renderText({ id: review, items: records, title: input.title ?? null });
     return scope === SCOPE.FULL ? body : SLICE_LABEL + "\n\n" + body;
   }
-  function safeName(text) {
-    return text.replace(/[^A-Za-z0-9._-]+/g, "-");
+  function safeName(text2) {
+    return text2.replace(/[^A-Za-z0-9._-]+/g, "-");
   }
   function stamp(at) {
     const two = (n) => String(n).padStart(2, "0");
@@ -27376,13 +27464,13 @@
     if (!("navigator" in globalThis) || !("clipboard" in navigator)) return null;
     return navigator.clipboard;
   }
-  function saveFile(doc, win, text, filename) {
+  function saveFile(doc, win, text2, filename) {
     const urls = win.URL ?? ("URL" in globalThis ? URL : null);
     const blobClass = win.Blob ?? ("Blob" in globalThis ? Blob : null);
     if (urls === null || !canMakeUrls(urls) || blobClass === null) {
       throw new Error("this browser gave the page no way to save a file");
     }
-    const href = urls.createObjectURL(new blobClass([text], { type: FILE_TYPE }));
+    const href = urls.createObjectURL(new blobClass([text2], { type: FILE_TYPE }));
     const anchor = doc.createElement("a");
     anchor.href = href;
     anchor.download = filename;
@@ -27462,14 +27550,14 @@
     function render(records, scope) {
       return renderReviewText({ records, scope, review: requireReview2(), title: pageTitle() });
     }
-    async function writeClipboard(text) {
+    async function writeClipboard(text2) {
       const clipboard = options.clipboard ?? win?.navigator?.clipboard ?? ambientClipboard();
       if (clipboard === null) throw new Error("this browser gave the page no clipboard to write to");
-      await clipboard.writeText(text);
+      await clipboard.writeText(text2);
     }
-    function download(text, filename) {
-      if (win !== null && given !== null) saveFile(given, win, text, filename);
-      else if (win !== null && ambient !== null) saveFile(ambient, win, text, filename);
+    function download(text2, filename) {
+      if (win !== null && given !== null) saveFile(given, win, text2, filename);
+      else if (win !== null && ambient !== null) saveFile(ambient, win, text2, filename);
       else throw new Error("export: there is no page here to download from");
     }
     function raise(code, error) {
@@ -27484,42 +27572,42 @@
     return {
       async copyReview() {
         let scope = null;
-        let text = null;
+        let text2 = null;
         try {
           const got = await gather();
           scope = got.scope;
-          text = render(got.records, scope);
-          await writeClipboard(text);
-          return remember2({ ok: true, action: "copy", scope, text, characters: text.length });
+          text2 = render(got.records, scope);
+          await writeClipboard(text2);
+          return remember2({ ok: true, action: "copy", scope, text: text2, characters: text2.length });
         } catch (error) {
           const message = raise("COPY_FAILED", error);
-          return remember2({ ok: false, action: "copy", scope, text, code: "COPY_FAILED", error: message });
+          return remember2({ ok: false, action: "copy", scope, text: text2, code: "COPY_FAILED", error: message });
         }
       },
       async exportReview() {
         let scope = null;
-        let text = null;
+        let text2 = null;
         let filename = null;
         try {
           const got = await gather();
           scope = got.scope;
-          text = render(got.records, scope);
+          text2 = render(got.records, scope);
           filename = filenameFor({ review: requireReview2(), scope, title: pageTitle() });
-          download(text, filename);
-          return remember2({ ok: true, action: "export", scope, text, filename });
+          download(text2, filename);
+          return remember2({ ok: true, action: "export", scope, text: text2, filename });
         } catch (error) {
           const message = raise("EXPORT_FAILED", error);
-          return remember2({ ok: false, action: "export", scope, text, filename, code: "EXPORT_FAILED", error: message });
+          return remember2({ ok: false, action: "export", scope, text: text2, filename, code: "EXPORT_FAILED", error: message });
         }
       },
       async exportRecords(records, how = {}) {
         try {
           const scope = how.scope ?? (await gather()).scope;
-          const text = render(records, scope);
+          const text2 = render(records, scope);
           const filename = how.filename || filenameFor({ review: requireReview2(), scope, label: how.label ?? null, title: pageTitle() });
           const wantsFile = how.download !== false;
-          if (wantsFile) download(text, filename);
-          return remember2({ ok: true, action: "export_records", scope, text, filename: wantsFile ? filename : null });
+          if (wantsFile) download(text2, filename);
+          return remember2({ ok: true, action: "export_records", scope, text: text2, filename: wantsFile ? filename : null });
         } catch (error) {
           const message = raise("EXPORT_FAILED", error);
           return remember2({
@@ -27550,10 +27638,10 @@
   }
 
   // lahe-register:src/browser/review-layer/review/export.ts
-  var converted26 = Object.assign({}, export_exports);
+  var converted27 = Object.assign({}, export_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.exporter = converted26;
-  globalThis.LAHE.export = converted26;
+  globalThis.LAHE.exporter = converted27;
+  globalThis.LAHE.export = converted27;
 
   // src/browser/review-layer/review/reload/tab-memory.ts
   var tab_memory_exports = {};
@@ -27716,9 +27804,9 @@
       const el = tags[i];
       if (el === void 0 || isInsideOverlay(el) || inRegion(el)) continue;
       if (following2 !== null && el.contains(following2)) continue;
-      const text = wordsOf3(el);
-      if (text === "") continue;
-      leaves.push({ el, text });
+      const text2 = wordsOf3(el);
+      if (text2 === "") continue;
+      leaves.push({ el, text: text2 });
       following2 = el;
     }
     return leaves.reverse().slice(0, MAX_BLOCKS_SCANNED + 1);
@@ -27851,23 +27939,23 @@
   function diffBlockTexts(before, after) {
     if (before === null || before.texts.length === 0) return [];
     const unmatched = /* @__PURE__ */ new Map();
-    for (const text of before.texts) unmatched.set(text, (unmatched.get(text) ?? 0) + 1);
+    for (const text2 of before.texts) unmatched.set(text2, (unmatched.get(text2) ?? 0) + 1);
     const changed = [];
-    after.forEach((text, index2) => {
-      const left = unmatched.get(text) ?? 0;
-      if (left > 0) unmatched.set(text, left - 1);
+    after.forEach((text2, index2) => {
+      const left = unmatched.get(text2) ?? 0;
+      if (left > 0) unmatched.set(text2, left - 1);
       else changed.push(index2);
     });
     return changed;
   }
-  function looksLikeACounter(text) {
-    if (text === "" || text.length >= COUNTER_TEXT_MAX || !/\d/.test(text)) return false;
-    return text.replace(/of/gi, "").replace(/[\d\s:/%.,-]/g, "") === "";
+  function looksLikeACounter(text2) {
+    if (text2 === "" || text2.length >= COUNTER_TEXT_MAX || !/\d/.test(text2)) return false;
+    return text2.replace(/of/gi, "").replace(/[\d\s:/%.,-]/g, "") === "";
   }
-  function isExcludedBlock(before, text, path) {
-    if (looksLikeACounter(text)) return true;
+  function isExcludedBlock(before, text2, path) {
+    if (looksLikeACounter(text2)) return true;
     if (before === null) return false;
-    return before.excludedTexts.has(text) || path !== "" && before.excludedPaths.has(path);
+    return before.excludedTexts.has(text2) || path !== "" && before.excludedPaths.has(path);
   }
 
   // src/browser/review-layer/review/reload/reading-place.ts
@@ -27935,9 +28023,9 @@
     }
     return null;
   }
-  function findUniqueBlock(blocks, text) {
-    if (text === "") return null;
-    const found = blocks.filter((block) => block.text === text);
+  function findUniqueBlock(blocks, text2) {
+    if (text2 === "") return null;
+    const found = blocks.filter((block) => block.text === text2);
     return found.length === 1 ? found[0]?.el ?? null : null;
   }
   function visibleBlock(win, blocks) {
@@ -27966,13 +28054,13 @@
     return false;
   }
   function land(win, place) {
-    const { blockText: text, blockOffset: offset } = place;
-    if (text !== void 0 && offset !== void 0) {
-      const el = findUniqueBlock(blockCandidates(win.document), text);
+    const { blockText: text2, blockOffset: offset } = place;
+    if (text2 !== void 0 && offset !== void 0) {
+      const el = findUniqueBlock(blockCandidates(win.document), text2);
       const top = el === null ? NaN : win.scrollY + el.getBoundingClientRect().top - offset;
       if (Number.isFinite(top)) {
         win.scrollTo?.({ left: place.x, top: Math.max(0, Math.round(top)), behavior: "instant" });
-        return { byBlock: true, text, offset };
+        return { byBlock: true, text: text2, offset };
       }
     }
     win.scrollTo?.({ left: place.x, top: place.y, behavior: "instant" });
@@ -28343,9 +28431,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/reload/tab-memory.ts
-  var converted27 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports);
+  var converted28 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.reloadParts = converted27;
+  globalThis.LAHE.reloadParts = converted28;
 
   // lahe-entry.js
   var import_sync = __toESM(require_sync());
@@ -28375,8 +28463,8 @@
   function textOf4(node) {
     return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
   }
-  function clip(text, max) {
-    return text.length <= max ? text : text.slice(0, max - 1) + "\u2026";
+  function clip2(text2, max) {
+    return text2.length <= max ? text2 : text2.slice(0, max - 1) + "\u2026";
   }
   function questionOf(group2) {
     return textOf4(group2.querySelector("." + CHOICE_MARKUP.QUESTION_CLASS)) || null;
@@ -28386,7 +28474,7 @@
     const refuse5 = (refusal2, detail) => ({ group: group2, name, refusal: refusal2, detail });
     if (name === null || name === "") return refuse5(REFUSAL.NO_NAME, "it has no data-choice name");
     if (!isChoiceToken(name)) {
-      return refuse5(REFUSAL.BAD_NAME, 'its name "' + clip(name, 40) + '" is not ' + CHOICE_TOKEN_RULE);
+      return refuse5(REFUSAL.BAD_NAME, 'its name "' + clip2(name, 40) + '" is not ' + CHOICE_TOKEN_RULE);
     }
     const named = counts.get(name) ?? 0;
     if (named > 1) return refuse5(REFUSAL.DUPLICATE, String(named) + " groups on this page are named " + name);
@@ -28403,8 +28491,8 @@
     for (const button of buttons) {
       const value = button.getAttribute("value");
       if (!isChoiceToken(value)) {
-        const has = value === null || value === "" ? "no value" : 'the value "' + clip(value, 40) + '", which is not ' + CHOICE_TOKEN_RULE;
-        return refuse5(REFUSAL.BAD_VALUE, 'the button "' + clip(textOf4(button), 40) + '" has ' + has);
+        const has = value === null || value === "" ? "no value" : 'the value "' + clip2(value, 40) + '", which is not ' + CHOICE_TOKEN_RULE;
+        return refuse5(REFUSAL.BAD_VALUE, 'the button "' + clip2(textOf4(button), 40) + '" has ' + has);
       }
       if (seen.has(value)) return refuse5(REFUSAL.SAME_VALUE, "two buttons have the value " + value);
       seen.add(value);
@@ -28416,7 +28504,7 @@
   function labelOf(verdict) {
     if (isChoiceToken(verdict.name)) return "The choice " + verdict.name;
     const question = questionOf(verdict.group);
-    return question === null ? "A choice with no name or question" : 'The choice asking "' + clip(question, 60) + '"';
+    return question === null ? "A choice with no name or question" : 'The choice asking "' + clip2(question, 60) + '"';
   }
   function chipDetail(refused2) {
     const lines = refused2.flatMap((verdict) => verdict.refusal === null ? [] : [labelOf(verdict) + ": " + verdict.detail + "."]);
@@ -28586,9 +28674,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/choices.ts
-  var converted28 = Object.assign({}, choices_exports);
+  var converted29 = Object.assign({}, choices_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.choices = converted28;
+  globalThis.LAHE.choices = converted29;
 
   // src/browser/review-layer/review/comments.ts
   var comments_exports = {};
@@ -29480,7 +29568,7 @@
   }
 
   // src/browser/review-layer/review/comment-records.ts
-  function laidOver(stored, waiting) {
+  function laidOver2(stored, waiting) {
     const slide = waiting.item.context.slide;
     return {
       ...stored,
@@ -29507,7 +29595,7 @@
       const stored = store.readItem(reviewId, id);
       const held = waiting.get(id);
       if (!held) return stored;
-      return stored ? laidOver(stored, held) : held.item;
+      return stored ? laidOver2(stored, held) : held.item;
     };
     const tell = (item, event, note) => {
       const element = madeOn.get(item.id) ?? null;
@@ -29612,7 +29700,7 @@
         const ids = new Set(stored.map((item) => item.id));
         const merged = stored.map((item) => {
           const held = waiting.get(item.id);
-          return held ? laidOver(item, held) : item;
+          return held ? laidOver2(item, held) : item;
         });
         for (const [id, held] of waiting) if (!ids.has(id) && !written.has(id)) merged.push(held.item);
         return newestFirst(merged.filter((item) => item.state !== STATE.HANDLED));
@@ -29791,8 +29879,8 @@
     }
     return outermost;
   }
-  function countedChars(text) {
-    return text.replace(/\s+/g, "").length;
+  function countedChars(text2) {
+    return text2.replace(/\s+/g, "").length;
   }
   function countBetween(from, stop, count3) {
     let node = from;
@@ -29820,8 +29908,8 @@
     if (selected === 0) return false;
     let outside = 0;
     const stillNearlyAll = () => selected >= (selected + outside) * WHOLE_SELECTION_SHARE;
-    const countOutside = (text) => {
-      outside += countedChars(text);
+    const countOutside = (text2) => {
+      outside += countedChars(text2);
       return stillNearlyAll();
     };
     if (!skippedFirst && ends.first === range.startContainer) countOutside(ends.first.data.slice(0, range.startOffset));
@@ -30178,7 +30266,7 @@
   var PAINT_MAX_TEXT_RATIO = 2;
   var INVISIBLES2 = "\u200B\u200C\u200D\u2060";
   function collapseWalk(raw, stopAt) {
-    let text = "";
+    let text2 = "";
     let lastWasSpace = true;
     for (let i = 0; i < raw.length; i += 1) {
       const ch = raw.charAt(i);
@@ -30186,15 +30274,15 @@
       if (/\s/.test(ch)) {
         if (lastWasSpace) continue;
         lastWasSpace = true;
-        text += " ";
+        text2 += " ";
       } else {
         lastWasSpace = false;
-        text += ch;
+        text2 += ch;
       }
-      if (stopAt >= 0 && text.length - 1 === stopAt) return { text, at: i };
+      if (stopAt >= 0 && text2.length - 1 === stopAt) return { text: text2, at: i };
     }
-    if (text.endsWith(" ")) text = text.slice(0, -1);
-    return { text, at: -1 };
+    if (text2.endsWith(" ")) text2 = text2.slice(0, -1);
+    return { text: text2, at: -1 };
   }
   function collapseForMatch(raw) {
     return collapseWalk(raw ?? "", -1).text;
@@ -30202,19 +30290,19 @@
   function rawIndexOfCollapsed(raw, index2) {
     return index2 < 0 ? -1 : collapseWalk(raw, index2).at;
   }
-  function soleIndexOf(text, words) {
-    if (!text || !words) return -1;
-    const first = text.indexOf(words);
-    if (first === -1 || text.indexOf(words, first + 1) !== -1) return -1;
+  function soleIndexOf(text2, words) {
+    if (!text2 || !words) return -1;
+    const first = text2.indexOf(words);
+    if (first === -1 || text2.indexOf(words, first + 1) !== -1) return -1;
     return first;
   }
-  function tailBegins(text, quote) {
+  function tailBegins(text2, quote) {
     const head = quote.charAt(0);
     if (!head) return false;
-    let at = text.indexOf(head, Math.max(0, text.length - quote.length));
+    let at = text2.indexOf(head, Math.max(0, text2.length - quote.length));
     while (at !== -1) {
-      if (quote.startsWith(text.slice(at))) return true;
-      at = text.indexOf(head, at + 1);
+      if (quote.startsWith(text2.slice(at))) return true;
+      at = text2.indexOf(head, at + 1);
     }
     return false;
   }
@@ -30569,13 +30657,13 @@
     return null;
   }
   function textOfSlide(slide) {
-    const text = blockTextFromNode(slide, {
+    const text2 = blockTextFromNode(slide, {
       skip: (node) => {
         if (node === slide || !isElementSource(node)) return false;
         return isToolNode(node) || Object.hasOwn(SKIP_TAGS, node.tagName.toLowerCase()) || isNotes(node);
       }
     });
-    return normalizeText(text).slice(0, NEAR_MAX) || null;
+    return normalizeText(text2).slice(0, NEAR_MAX) || null;
   }
   function slideContextOf(page) {
     if (!page) return null;
@@ -30874,9 +30962,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/comments.ts
-  var converted29 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
+  var converted30 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.comments = converted29;
+  globalThis.LAHE.comments = converted30;
 
   // lahe-entry.js
   var import_editing = __toESM(require_editing());
@@ -31227,14 +31315,14 @@
   function createZoomView(options) {
     const page = options.document;
     const win = options.window;
-    const element = (tag, className, text) => {
+    const element = (tag, className, text2) => {
       const made = page.createElement(tag);
       made.className = className;
-      if (text !== void 0) made.textContent = text;
+      if (text2 !== void 0) made.textContent = text2;
       return made;
     };
-    const control = (label, text) => {
-      const made = element("button", "zv__btn", text);
+    const control = (label, text2) => {
+      const made = element("button", "zv__btn", text2);
       made.type = "button";
       made.setAttribute("aria-label", label);
       made.title = label;
@@ -31716,9 +31804,9 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/zoom.ts
-  var converted30 = Object.assign({}, zoom_exports, zoom_rules_exports);
+  var converted31 = Object.assign({}, zoom_exports, zoom_rules_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.zoom = converted30;
+  globalThis.LAHE.zoom = converted31;
 
   // src/browser/review-layer/review/replay.ts
   var replay_exports = {};
@@ -31845,11 +31933,11 @@
     while (tail < most - head && a.charAt(a.length - 1 - tail) === b.charAt(b.length - 1 - tail)) tail += 1;
     return { head: a.slice(0, head), tail: a.slice(a.length - tail) };
   }
-  function fillSide(node, side, text, other) {
+  function fillSide(node, side, text2, other) {
     const body = node.querySelector('[data-lahe-conflict-side="' + side + '"] [data-lahe-conflict-text]');
     if (!body) return;
-    const { head, tail } = commonEnds(text, other);
-    const middle = text.slice(head.length, text.length - tail.length);
+    const { head, tail } = commonEnds(text2, other);
+    const middle = text2.slice(head.length, text2.length - tail.length);
     const mark2 = node.ownerDocument.createElement("span");
     mark2.setAttribute("data-lahe-conflict-diff", "");
     mark2.textContent = middle;
@@ -31934,12 +32022,12 @@
   function piecesOf(value) {
     return textOf(value).split("\n").map(normalizeText).filter((line) => line !== "");
   }
-  function foldedWords(text) {
-    const known = foldMemo.get(text);
+  function foldedWords(text2) {
+    const known = foldMemo.get(text2);
     if (known !== void 0) return known;
     if (foldMemo.size >= FOLD_MEMO_MAX) foldMemo.clear();
-    const words = foldTypography(text);
-    foldMemo.set(text, words);
+    const words = foldTypography(text2);
+    foldMemo.set(text2, words);
     return words;
   }
   function samePiece(a, b, fold) {
@@ -32005,17 +32093,17 @@
     if (!item.after_html || typeof item.after !== "string") return false;
     return blockText(item.after_html) === normalizeBlockText(item.after);
   }
-  function covers(have, tag, text) {
-    return have.some((run) => run.tag === tag && run.text.includes(text));
+  function covers(have, tag, text2) {
+    return have.some((run) => run.tag === tag && run.text.includes(text2));
   }
   function missingEmphasis(afterHtml, html) {
     const wanted = emphasisRuns(afterHtml);
     if (wanted.length === 0) return false;
     const have = emphasisRuns(html);
-    return wanted.some(({ tag, text }) => {
-      if (tag === "not-bold") return covers(have, "strong", text);
-      if (tag === "not-italic") return covers(have, "em", text);
-      return !covers(have, tag, text);
+    return wanted.some(({ tag, text: text2 }) => {
+      if (tag === "not-bold") return covers(have, "strong", text2);
+      if (tag === "not-italic") return covers(have, "em", text2);
+      return !covers(have, tag, text2);
     });
   }
   function formattingLost(item, html) {
@@ -32549,8 +32637,8 @@
       "replay: a probable place never receives a write. The point ladder serves the reviewer, the write ladder serves the agent, and this record is still lost for the agent."
     );
   }
-  function writeText2(element, text) {
-    const [first = "", ...rest] = text.split("\n");
+  function writeText2(element, text2) {
+    const [first = "", ...rest] = text2.split("\n");
     element.textContent = first;
     for (const line of rest) {
       element.appendChild(element.ownerDocument.createElement("br"));
@@ -32778,7 +32866,7 @@
       ...acceptedPageTexts(item),
       isJsonObject(ref) ? ref["probe"] : null
     ];
-    const texts = known.map((value) => typeof value === "string" ? textOf(value) : "").filter((text) => text !== "");
+    const texts = known.map((value) => typeof value === "string" ? textOf(value) : "").filter((text2) => text2 !== "");
     return [...new Set(texts)];
   }
   function placeOf(item, on2, options) {
@@ -32845,7 +32933,7 @@
   }
   function clashAccepted(item, clash) {
     const words = foldTypography(leafText(clash.element));
-    return acceptedPageTexts(item).some((text) => foldTypography(text) === words);
+    return acceptedPageTexts(item).some((text2) => foldTypography(text2) === words);
   }
   function holdRun(item, view, { element, theirs, displaced }, on2) {
     const shown = !runClashFor(on2.laterRun(item).item, element.ownerDocument, element);
@@ -33024,12 +33112,12 @@
     for (let block = nextBlock(element); block && texts.length < count3; block = nextBlock(block)) texts.push(blockTextFromNode(block));
     return texts;
   }
-  function runAt(element, text, pieces, fold) {
-    const [first] = piecesOf(text);
+  function runAt(element, text2, pieces, fold) {
+    const [first] = piecesOf(text2);
     const [piece] = pieces;
     if (first === void 0 || piece === void 0 || !samePiece(first, piece, fold)) return null;
     const following2 = followingTexts(element, pieces.length - 1);
-    return blocksSpell([text, ...following2], pieces, fold) ? { element, following: following2 } : null;
+    return blocksSpell([text2, ...following2], pieces, fold) ? { element, following: following2 } : null;
   }
   function runsInside(parent, pieces, fold) {
     const [piece = ""] = pieces;
@@ -33037,10 +33125,10 @@
     const runs = [];
     for (let child = parent.firstChild; child; child = child.nextSibling) {
       if (!isElement13(child) || isToolNode(child)) continue;
-      const text = blockTextFromNode(child);
-      const words = normalizeText(textOf(text));
+      const text2 = blockTextFromNode(child);
+      const words = normalizeText(textOf(text2));
       if (!(fold ? foldedWords(words) : words).includes(wanted)) continue;
-      const run = runAt(child, text, pieces, fold);
+      const run = runAt(child, text2, pieces, fold);
       if (run) runs.push(run);
       else runs.push(...runsInside(child, pieces, fold));
     }
@@ -33215,7 +33303,7 @@
     resolveConflict: () => resolveConflict
   });
   var KEEP_MINE_PARTIAL_MESSAGE = "Part of your version is still missing from the page. The page holds those paragraphs in its own blocks, so nothing was written over them. Your agent has your full version.";
-  var NOT_ON_PAGE = "the region this record points at is not on the page";
+  var NOT_ON_PAGE2 = "the region this record points at is not on the page";
   function refused(choice, reason) {
     return { resolved: false, choice, reason };
   }
@@ -33252,7 +33340,7 @@
   function keepMine(item, theirs, on2) {
     accept(item, theirs, on2);
     const place = placeNow(item, item, on2);
-    if (!place) return refused("keep_mine", NOT_ON_PAGE);
+    if (!place) return refused("keep_mine", NOT_ON_PAGE2);
     const plan = splitWritePlan(item, place.element);
     if (plan.kind === "first") counters2.regionsWroteMissingPiece += 1;
     if (plan.kind !== "nothing") {
@@ -33271,7 +33359,7 @@
   function answerRun(item, choice, { theirs, blockClash }, on2) {
     const view = runAnchorView(item);
     const place = placeNow(item, view, on2);
-    if (!place) return refused(choice, NOT_ON_PAGE);
+    if (!place) return refused(choice, NOT_ON_PAGE2);
     let target = item;
     let { element } = place;
     const clash = blockClash ? runClashFor(item, element.ownerDocument, element) : null;
@@ -33463,10 +33551,10 @@
   var SETTLE_MS = 2e3;
   var SETTLE_AFTER_CHANGE_MS = 500;
   var SETTLE_MAX_MS = 1e4;
-  var CLOSED = { state: "closed" };
+  var CLOSED2 = { state: "closed" };
   function createSettling(clock, recheck) {
     const listeners2 = /* @__PURE__ */ new Set();
-    let current2 = CLOSED;
+    let current2 = CLOSED2;
     let timer = null;
     let isOwed = false;
     const stopTimer = () => {
@@ -33475,7 +33563,7 @@
     };
     const end = () => {
       stopTimer();
-      current2 = CLOSED;
+      current2 = CLOSED2;
       const isCheckOwed = isOwed;
       isOwed = false;
       if (isCheckOwed) recheck();
@@ -33540,7 +33628,7 @@
       },
       cancel() {
         stopTimer();
-        current2 = CLOSED;
+        current2 = CLOSED2;
         isOwed = false;
         listeners2.clear();
       }
@@ -33831,9 +33919,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/replay.ts
-  var converted31 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
+  var converted32 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.replay = converted31;
+  globalThis.LAHE.replay = converted32;
 
   // lahe-entry.js
   var import_inject = __toESM(require_inject());
