@@ -246,21 +246,6 @@ test("a refresh never writes to the box, and a full storage says why and still l
   assert.equal(w.inCard(item.id, ".lahe-followup"), null);
 });
 
-test("a sent follow-up says what is true of it: on its way, or held", () => {
-  for (const [held, line] of [
-    [false, "Follow-up saved. It is on its way to the agent."],
-    [true, "Follow-up saved. It waits with your other held messages."]
-  ] as const) {
-    const item = asked();
-    const w = world([item]);
-    w.rail.held = held;
-    w.tab.mount();
-    w.type(item.id, "this one");
-    w.send(item.id).fire("click");
-    assert.equal(w.rail.facts(item.id)?.notice, line);
-  }
-});
-
 test("a sent follow-up leaves no draft for the next box to show", () => {
   const item = asked();
   const w = world([item]);

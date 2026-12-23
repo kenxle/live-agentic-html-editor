@@ -29,7 +29,6 @@ interface World {
   readonly posted: Item[];
   readonly steps: string[];
   readOnly: boolean;
-  held: boolean;
   taken: boolean;
 }
 
@@ -48,7 +47,7 @@ function world(...items: readonly Item[]): World {
     }
   };
   const records = createRecordKeeper(written, REVIEW, () => undefined);
-  const made = { storage, store, records, posted, steps, readOnly: false, held: false, taken: true };
+  const made = { storage, store, records, posted, steps, readOnly: false, taken: true };
   const continuing = createContinuing({
     records,
     post: (item) => {
@@ -61,8 +60,7 @@ function world(...items: readonly Item[]): World {
       steps.push("draft");
       store.clearFollowupDraft(REVIEW, id);
     },
-    isReadOnly: () => made.readOnly,
-    isHeld: () => made.held
+    isReadOnly: () => made.readOnly
   });
   return Object.assign(made, { continuing });
 }
@@ -74,7 +72,7 @@ test("a follow-up archives the answer, moves the revision once and is ready agai
   const sent = continuing.followUp(item.id, "Use docs/source.md.");
   assert.ok(sent.kind === "sent");
   assert.equal(sent.quiet, false);
-  assert.equal(sent.notice, "Follow-up saved. It is on its way to the agent.");
+  assert.equal(sent.notice, "Follow-up sent. It is back in front of the agent.");
   const stored = store.readItem(REVIEW, item.id);
   assert.equal(stored?.rev, item.rev + 1);
   assert.equal(stored.state, STATE.READY);
@@ -124,8 +122,7 @@ test("when queueing fails, the answer, the draft and the record stay", () => {
     clearDraft: (id) => {
       store.clearFollowupDraft(REVIEW, id);
     },
-    isReadOnly: () => false,
-    isHeld: () => false
+    isReadOnly: () => false
   });
   assert.throws(() => broken.followUp(item.id, "durable draft"), /outbox full/);
   assert.deepEqual(store.readItem(REVIEW, item.id), item);
@@ -146,8 +143,7 @@ test("a record write that fails for another reason is thrown, with the event que
     clearDraft: (id) => {
       store.clearFollowupDraft(REVIEW, id);
     },
-    isReadOnly: () => false,
-    isHeld: () => false
+    isReadOnly: () => false
   });
   assert.throws(() => broken.followUp(item.id, "queued even so"), /record broken/);
   assert.equal(posted[0]?.note, "queued even so");
@@ -201,7 +197,7 @@ test("a reopen carries the same words back, with the caller's line or the follow
   assert.equal(toolRoundOf(said.next), null);
   const plain = world(item).continuing.reopen(item.id, { note: "Put my wording back." });
   assert.ok(plain.kind === "sent");
-  assert.equal(plain.notice, "Follow-up saved. It is on its way to the agent.");
+  assert.equal(plain.notice, "Follow-up sent. It is back in front of the agent.");
   assert.equal(plain.next.note, "shorten this heading\n\nPut my wording back.");
 });
 
@@ -243,13 +239,4 @@ test("the answer the reviewer went past cannot close the item again", () => {
   assert.ok(sent.kind === "sent");
   assert.equal(foldReply(sent.next, foldedEvent(item, answer())).kind, "nothing");
   assert.equal(foldReply(sent.next, foldedEvent(item, question({ at: "2026-08-19T10:30:00.000Z" }))).kind, "stale");
-});
-
-test("with Hold on, a follow-up says that it waits with the other held messages", () => {
-  const item = answered(comment(), question());
-  const w = world(item);
-  w.held = true;
-  const sent = w.continuing.followUp(item.id, "this one");
-  assert.ok(sent.kind === "sent");
-  assert.equal(sent.notice, "Follow-up saved. It waits with your other held messages.");
 });
