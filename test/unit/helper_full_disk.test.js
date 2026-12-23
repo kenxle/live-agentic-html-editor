@@ -193,6 +193,8 @@ test("on a full disk every request is answered, the server lives, and a page can
   assert.equal(posted.headers.get("access-control-allow-origin"), ORIGIN);
   const body = await posted.text();
   assert.equal(JSON.parse(body).error.code, "PROTO_SERVER_ERROR");
+  assert.equal(JSON.parse(body).error.message, "Lahe could not do this just now.");
+  assert.equal(JSON.parse(body).error.detail, "Lahe's log has the reason.");
   assert.equal(body.includes(dir), false, "no path");
   assert.equal(body.includes("ENOSPC"), false, "no error text");
   t.mock.restoreAll();

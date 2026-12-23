@@ -380,7 +380,7 @@ async function serve(options) {
 
   /** A 500 says nothing of what failed: the reason can name a path, and it is in the log. */
   function serverError(requestId) {
-    return protocol.errorBody("PROTO_SERVER_ERROR", null, requestId, null);
+    return protocol.errorBody("PROTO_SERVER_ERROR", "Lahe's log has the reason.", requestId, null);
   }
 
   /** The origin that may read a fault: the one the preflight would let ask. */
