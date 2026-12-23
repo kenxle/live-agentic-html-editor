@@ -111,7 +111,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `tab_active.js` | `browser/review-layer/rail/tabs/active.ts`, with `active-types.ts`, `active-row.ts`, `choice-row.ts`, `row-parts.ts`, `filed-elsewhere.ts`, `message-box.ts`, `record-memory.ts`, `held-chip.ts`, `active-css.ts` | B7 |
 | `tab_edits.js` | `browser/review-layer/rail/tabs/edits.ts`, with `edit-view.ts`, `edit-row.ts`, `edit-wash.ts`, `edit-css.ts` | B7 |
 | `tab_done.js`, the rules | `browser/review-layer/rail/tabs/`: `reply-events.ts`, `reply-fold.ts`, `record-keeper.ts`, `read-marks.ts`, `visits.ts`, `reply-words.ts`, `reply-toasts.ts`, `thread-view.ts`, `proofread.ts`, `continuing.ts`, `record-memory.ts` | B8a |
-| `tab_done.js`, the cards | `browser/review-layer/rail/tabs/done.ts` | B8b |
+| `tab_done.js`, the cards | `browser/review-layer/rail/tabs/done.ts`, with `arrivals.ts`, `done-cards.ts`, `thread-node.ts`, `question-node.ts`, `turn-time.ts`, `done-types.ts`, `done-css.ts` | B8b |
 | `sync.js` | `browser/review-layer/review/sync.ts` | B9 |
 | `comments.js`, the words and places | `browser/review-layer/review/`: `comment-records.ts`, `comment-session.ts`, `comment-target.ts`, `selection-region.ts`, `slide-context.ts`, `quote-text.ts`, `repaint-range.ts` | B10a |
 | `comments.js`, the rest | `browser/review-layer/review/`: `comments.ts`, `comment-box.ts`, `box-nodes.ts`, `box-size.ts`, `box-fit.ts`, `box-place.ts`, `box-drag.ts`, `box-styles.ts`, `pill-styles.ts`, `note-text.ts`, `card-notes.ts`, `element-pick.ts`, `selection-pill.ts`, `pill-offer.ts`, `page-gestures.ts` | B10b |

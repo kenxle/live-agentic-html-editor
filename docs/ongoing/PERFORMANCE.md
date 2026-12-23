@@ -97,7 +97,7 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 2. **Know which paths are hot.** These run constantly:
    - every keystroke in an edit or a comment box (`editing` and `comments`
      emit `typed`; `index.js`, `rail/tabs/active.ts`, `rail/tabs/edits.ts`
-     and `tab_done.js` listen);
+     and `rail/tabs/done.ts` listen);
    - every page change the observer sees (`replay.noteMutations`);
    - every poll tick (`sync.js`);
    - mouse movement and hover.
@@ -159,7 +159,9 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   the markup of one. A commit reads each leaf block's words once and no
   container's. Opening, sending and closing a comment draws that one card, and
   a refresh of the Active tab and the edit rows with nothing changed calls the
-  rail for no card. Fifty edits put back onto a rebuilt page read each text at
+  rail for no card. For the Done tab: a refresh with nothing changed and 320
+  answers the page already holds write nothing at all, one answer draws one
+  card, and a commit draws no Done card. Fifty edits put back onto a rebuilt page read each text at
   most twice, twenty runs in place read at most ten blocks each, and twenty lost
   comments on an unchanged page ask for no guess and repaint no card. A new hot
   path gets a case here.
@@ -176,7 +178,8 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 - **Count work, not just milliseconds.** A count does not flake on a busy
   machine, and it names what grew. Timing checks stay as a backstop for work
   nobody thought to count.
-- **`test/unit/done_tab_rules.test.js`** counts the Done tab's work at two sizes:
+- **`test/unit/done_tab_rules.test.js`**, and `done.test.ts` beside the other tab
+  suites with every node write counted, count the Done tab's work at two sizes:
   a refresh with nothing changed calls the rail for no card and writes nothing,
   one answer draws one card, a batch reads and writes the read marks once, and
   answers the page already holds write nothing.
@@ -202,16 +205,16 @@ Chromium on Ken's Mac, `test/browser/large_review.spec.js`.
 
 The Done tab, on 560 records (160 open, 400 done, a third of those with a
 thread) of the large-review page. One Linux machine, Chromium, single runs, so
-the milliseconds only show the size. The numbers take in what the old Active tab
-still draws after an answer or a commit.
+the milliseconds only show the size. The "After" of the last three rows is with
+the new Active tab too.
 
 | Path | Before | After |
 | --- | --- | --- |
 | A refresh with nothing changed | 2,404 rail calls, 46,026 page writes, 377 ms | no call for a card, no write, 4 ms |
 | A load's 400 known answers | 1,200 storage writes, 5.7 million characters, one task of 2.2 s | no storage write, 43 ms |
-| One answer arrives | 53,680 page writes, 431 ms | 7,517 page writes, 49 ms |
-| A follow-up sent | 55,856 page writes, 489 ms | 9,735 page writes, 178 ms |
-| Committing an edit | 50,644 page writes, 587 ms | 4,575 page writes, 312 ms |
+| One answer arrives | 53,680 page writes, 431 ms | 123 page writes, 9 ms |
+| A follow-up sent | 55,856 page writes, 489 ms | 1,973 page writes, 122 ms |
+| Committing an edit | 50,644 page writes, 587 ms | 422 page writes, 222 ms |
 
 In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 
@@ -289,20 +292,18 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   noticed; until then its page may load without its review.
 
 - **A commit** is still over 50 ms, though it no longer draws a Done card. What
-  is left is replay, the reading of the page's blocks in `index.js`, and the
-  Active tab.
-- **A follow-up** is over 50 ms: finding the passage again, and the Active tab.
+  is left is replay and the reading of the page's blocks in `index.js`.
+- **A follow-up** is over 50 ms: mostly finding the passage again.
 - **The load** (about 0.7 s): the boot draws every card and finds every open
   record once. The answers that come after it no longer cost a task of their own.
+  The first drawing of the Done tab is about 220 ms of it at 400 done records
+  (16,000 nodes), for a pane that is mostly hidden then.
 - **The quiet replay pass after typing** (about 60 ms with 42 open records):
   each resolve still walks the page's elements once, with a memo lookup per
   element.
 
 - **Opening a comment** costs one `mint`, about 75 ms on 10,000 elements,
   because it looks at every element to see that the words are there once.
-- **The rail on a comment event.** Every event but `typed` repaints every card
-  of the Active tab, twice for a Send. Opening a box and Send were about 270
-  and 230 ms with 301 open comments, about half of it the rail.
 
 ## History
 

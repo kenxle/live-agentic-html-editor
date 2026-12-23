@@ -21,7 +21,7 @@ read-when: Writing anything user-facing, or choosing the words the product uses.
 - [LIBRARY.md](LIBRARY.md)
 - [DIAGRAMS_PLAN.md](DIAGRAMS_PLAN.md)
 - [CLAUDE.md](../../CLAUDE.md)
-- the rail's own strings in the `*-words.ts` modules of [rail/](../../src/browser/review-layer/rail/) and in [overlay.js](../../src/layer/overlay.js), [active-row.ts](../../src/browser/review-layer/rail/tabs/active-row.ts), [tab_done.js](../../src/layer/tab_done.js) and [reply-words.ts](../../src/browser/review-layer/rail/tabs/reply-words.ts), [conflict-toast.ts](../../src/browser/review-layer/rail/conflict-toast.ts) and the Library page's [wording.ts](../../src/browser/library-page/wording.ts)
+- the rail's own strings in the `*-words.ts` modules of [rail/](../../src/browser/review-layer/rail/) and in [overlay.js](../../src/layer/overlay.js), [active-row.ts](../../src/browser/review-layer/rail/tabs/active-row.ts), [message-box.ts](../../src/browser/review-layer/rail/tabs/message-box.ts) and [reply-words.ts](../../src/browser/review-layer/rail/tabs/reply-words.ts), [conflict-toast.ts](../../src/browser/review-layer/rail/conflict-toast.ts) and the Library page's [wording.ts](../../src/browser/library-page/wording.ts)
 
 No research report in the repo backs the brand. The one research file, [element fingerprinting](../research/20260826_element_fingerprinting.md), is technical. The next step is a `research-report` run on how people who review documents with a coding agent describe the problem and the tools they use now.
 

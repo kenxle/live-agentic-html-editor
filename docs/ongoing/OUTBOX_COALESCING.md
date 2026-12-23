@@ -43,7 +43,7 @@ seventeen lines saying every prefix of it.
   line in the log that says a thing happened, and `item.ready` is what wakes the
   agent (`src/service/routes.js` WAKE_EVENTS). `item.reopened` is in the same
   rule but the layer never mints one: reopening posts `item.ready` at a new
-  revision (`rail/tabs/continuing.ts`, posted by `tab_done.js` `postReady`), and `item.reopened` exists on the
+  revision (`rail/tabs/continuing.ts`, posted by `postReady` in `rail/tabs/done.ts`), and `item.reopened` exists on the
   helper's side of the wire only.
 - **Every revision.** Revision is part of the match, so a content event at
   revision 2 joins a queued one at revision 1 rather than replacing it. See "Why
