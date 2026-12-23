@@ -1173,3 +1173,65 @@ test("the archived tool round travels marked, so history draws nothing for it ei
     "which is the one round the rail draws"
   );
 });
+
+// --- an answer that lands while the reviewer is rewording ---------------------
+
+/** The reviewer has started typing in a sent comment: a draft, same revision. */
+function reword(store, item, note) {
+  const draft = Object.assign({}, item, { state: record.STATE.DRAFT, note: note });
+  store.write(REVIEW, draft);
+  return draft;
+}
+
+const HELD_ANSWERS = [
+  ["a handled answer", (item) => foldEvent(item)],
+  ["a question", (item) => questionFoldEvent(item)],
+  ["a refusal", (item) => refusalFoldEvent(item)]
+];
+
+HELD_ANSWERS.forEach(([name, answer]) => {
+  test(name + " that lands during a rewording leaves the words, the state and the revision alone", () => {
+    const { store, done } = setup();
+    const item = readyItem();
+    store.write(REVIEW, item);
+    reword(store, item, "shorten this heading, and");
+
+    done.applyReplies([answer(item)]);
+
+    const held = store.readItem(REVIEW, item.id);
+    assert.equal(held.state, record.STATE.DRAFT);
+    assert.equal(held.note, "shorten this heading, and");
+    assert.equal(held.rev, item.rev);
+    assert.equal(held.reply || null, null);
+  });
+});
+
+test("the answer that waited is applied when the old words are typed back", () => {
+  const { store, done } = setup();
+  const item = readyItem();
+  store.write(REVIEW, item);
+  reword(store, item, "shorten");
+  done.applyReplies([foldEvent(item)]);
+
+  store.write(REVIEW, item);
+  done.refresh();
+
+  assert.equal(store.readItem(REVIEW, item.id).state, record.STATE.HANDLED);
+});
+
+test("the answer that waited never closes the new words", () => {
+  const { store, done } = setup();
+  const item = readyItem();
+  store.write(REVIEW, item);
+  const draft = reword(store, item, "shorten this heading, and make it a question");
+  done.applyReplies([foldEvent(item)]);
+
+  store.write(REVIEW, Object.assign(record.bumpRev(draft, {}), { state: record.STATE.READY }));
+  done.refresh();
+  done.refresh();
+
+  const sent = store.readItem(REVIEW, item.id);
+  assert.equal(sent.state, record.STATE.READY);
+  assert.equal(sent.rev, item.rev + 1);
+  assert.equal(done.counters.refused, 1, "it is told once that the answer was for the older words");
+});

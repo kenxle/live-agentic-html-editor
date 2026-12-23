@@ -90,9 +90,9 @@
       root.LAHE.highlight,
       root.LAHE.protocol,
       root.LAHE.gestures,
-      root.LAHE.normalize,
       root.LAHE.blocks,
-      root.LAHE.styleSwitch
+      root.LAHE.styleSwitch,
+      root.LAHE.railParts
     );
   } else {
     module.exports = factory(
@@ -102,9 +102,9 @@
       require("./highlight.js"),
       require("../shared/protocol.js"),
       require("../shared/gestures.js"),
-      require("../shared/normalize.js"),
       require("./blocks.js"),
-      require("./style_switch.js")
+      require("./style_switch.js"),
+      require("./rail_parts.js")
     );
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, function (
@@ -114,17 +114,17 @@
   highlightModule,
   protocol,
   gestures,
-  normalize,
   blocksModule,
-  styleSwitchModule
+  styleSwitchModule,
+  parts
 ) {
   "use strict";
 
   // Two tabs: what still needs work, and what is finished. Hand edits sit in
   // Active as cards beside the comments, and the Active pane's filter is how a
   // reviewer sees only one or the other.
-  var TAB = { ACTIVE: "active", DONE: "done" };
-  var TABS = [TAB.ACTIVE, TAB.DONE];
+  var TAB = parts.TAB;
+  var TABS = parts.TABS;
   var TAB_LABEL = { active: "Active", done: "Done" };
   // The name of the hand-edit tab the rail used to have. selectTab answers it
   // with Active rather than throwing, so an old caller lands somewhere sensible.
@@ -132,7 +132,7 @@
 
   // What the Active pane shows. A view and nothing else: the tab counts, the
   // pill and every card's place are the same whichever one is picked.
-  var FILTER = { ALL: "all", COMMENTS: "comments", EDITS: "edits" };
+  var FILTER = parts.FILTER;
   var FILTERS = [FILTER.ALL, FILTER.COMMENTS, FILTER.EDITS];
   var FILTER_LABEL = { all: "All", comments: "Comments", edits: "Edits" };
   // What the pane says when the pick hides every card it holds. Without it the
@@ -163,102 +163,13 @@
 
   // The card attribute the filter reads. paintCard sets it from the record's
   // kind, so no tab file has to say what a card is.
-  var HAND_EDIT_ATTR = "data-lahe-hand-edit";
+  var HAND_EDIT_ATTR = parts.HAND_EDIT_ATTR;
+  var isHandEditKind = record.isHandEdit;
+  var paneForItem = parts.paneForItem;
+  var STATUS = parts.STATUS;
+  var STATUS_TEXT = parts.STATUS_TEXT;
+  var STATUS_SHORT = parts.STATUS_SHORT;
 
-  // Edit, delete and format_only: what the reviewer made with their hands,
-  // which the Active filter calls "Edits". From the kind alone, so a hand edit
-  // waiting on a proofreading answer filters the same as every other one.
-  function isHandEditKind(item) {
-    var kind = item && item[record.FIELD.KIND];
-    return kind === record.KIND.EDIT || kind === record.KIND.FORMAT_ONLY || kind === record.KIND.DELETE;
-  }
-
-  /**
-   * Which pane a card belongs in, from the record alone.
-   *
-   * Module scope, and on both the module and every rail, because it is the ONE
-   * pane rule. The Done tab has to know which tab a card sits in to badge that
-   * tab rather than always Done, and a second copy of this rule in that file is
-   * how the two drift apart. Pure: item in, tab name out, no card required, so
-   * it answers for an item the rail has never been handed.
-   */
-  function paneForItem(item) {
-    // The state the REVIEWER is shown, which is the state their card is placed
-    // by. While a TOOL ROUND is open the record says ready and the reviewer is
-    // not part of it, so the card stays in Done where they left it
-    // (record.displayState, and Ken on 2026-09-15).
-    var state = record.displayState(item);
-    if (state === record.STATE.HANDLED) return TAB.DONE;
-    // Everything else is still work, comments and hand edits alike, so it is
-    // Active. A proofreading question on a run is here too, which is where it
-    // has to be: it waits on the reviewer's answer.
-    return TAB.ACTIVE;
-  }
-
-  // R12. The status line has states, not strings, so a test asserts the
-  // TRANSITIONS rather than the presence of a sentence. The sentences live here
-  // so two builders cannot write two wordings for the same state.
-  var STATUS = {
-    // Something FAILED: a request the helper refused, could not take, or never
-    // answered. Saying the helper is away is a fact here.
-    KEPT_LOCALLY: "kept_locally",
-    // Nothing has failed and the helper has not confirmed anything yet. The work
-    // is in this browser, which is true, and no outage is asserted, because
-    // asserting one before a single request has failed is an invention (the
-    // status line lied on every freshly loaded page; walkers, 2026-08-14).
-    KEPT_UNCONFIRMED: "kept_unconfirmed",
-    // STORED IS ABOUT STORAGE, and that is all this state machine decides. There
-    // used to be a fourth state, `agent_connected`, which read "Stored · agent
-    // reading" the moment the first reply of the session arrived. It never aged
-    // out, so it kept saying an agent was reading for the rest of the session,
-    // sitting directly above a second line that read "No agent watching · oldest
-    // item 6m" (Ken, live, 2026-08-23). The page cannot know whether an agent is
-    // reading; the helper can, from the machine. So the storage half stops here,
-    // and the agent half is added by the one renderer below, from the helper's
-    // answer.
-    STORED: "stored",
-    // R36: the agent rebuilt the page and the library is about to reload it.
-    // A moment long, and it exists so the reload is something the reviewer was
-    // told about rather than something that happened to them.
-    PAGE_RELOADING: "page_reloading"
-  };
-  var STATUS_TEXT = {
-    kept_locally: "Kept in this browser. Nothing is lost; it will be stored when the helper is back.",
-    kept_unconfirmed: "Kept in this browser. It is stored the moment the helper confirms it.",
-    stored: "Stored.",
-    page_reloading: "Page updated. Reloading, your comments and edits come with it."
-  };
-  // The short form, for the one line that is always on screen. The long form
-  // above is the title attribute, so the plain statement is never truncated
-  // away entirely.
-  var STATUS_SHORT = {
-    kept_locally: "Kept in this browser",
-    kept_unconfirmed: "Kept in this browser",
-    stored: "Stored",
-    page_reloading: "Page updated. Reloading..."
-  };
-
-  // Has anything come back from the agent? GROUND TRUTH FROM THE HELPER, which
-  // reads it off the machine: the replies on this review, and whether anything
-  // on this computer is holding the session's wake feed open. Never something an
-  // agent said about itself. A reviewer used to be told "monitoring is active"
-  // in a chat while seven items sat unanswered, and nothing on screen could
-  // contradict it.
-  //
-  // IT IS HALF OF ONE LINE, not a line of its own. The rail had two, and they
-  // contradicted each other in front of the reviewer: "Stored · agent reading"
-  // over "No agent watching · oldest item 6m", both at once, while an agent was
-  // demonstrably replying. One line cannot disagree with itself.
-  //
-  // WHAT IT SAYS IS AN ELAPSED TIME, in a reviewer's words. Either the agent
-  // answered and it says how long ago, or work is waiting and it says how long
-  // it has waited. It never mentions monitors, heartbeats or wake feeds: that is
-  // our plumbing, and a reviewer cannot do anything with it.
-  //
-  // THE WORDS COME FROM protocol.js, which is already above this file in the
-  // bundle. They used to be hand-copied here, which is two spellings of one wire
-  // value: rename a state on the helper and the rail silently stopped
-  // recognising it, which looks exactly like a healthy rail with nothing to say.
   var AGENT_STATE = protocol.AGENT_LIVENESS.STATE;
   var AGENT_FIELD = protocol.AGENT_LIVENESS.FIELD;
   // How often the line re-reads its own clock. The number on it is the one thing
@@ -269,16 +180,6 @@
   // the helper at all.
   var AGENT_AGE_TICK_MS = 30000;
   var AGENT_TEXT = protocol.AGENT_LIVENESS.TEXT;
-  var AGENT_CONNECTION = protocol.AGENT_LIVENESS.CONNECTION;
-  var AGENT_DETAIL = protocol.AGENT_LIVENESS.DETAIL;
-  // Under AGENT_QUIET_MS the line says nothing about a wait; past the overdue
-  // rule below it is loud about one. Both live in protocol.js beside the
-  // states, for the same reason the words do.
-  var AGENT_QUIET_MS = protocol.AGENT_LIVENESS.QUIET_MS;
-  // THE ONE RULE for an overdue wait, and the words that go with it. The footer
-  // going loud, a late card turning amber and the banner at the top of the rail
-  // all read agentOverdue, so the three cannot disagree about when to speak up.
-  var agentOverdue = protocol.livenessOverdue;
   var AGENT_PROMINENT = protocol.AGENT_LIVENESS.PROMINENT;
   // Ken's words for a page pandoc could not draw (2026-10-17). Exactly this.
   var RENDER_NOTE_TEXT = "Ask your agent to install pandoc to get the correct styles";
@@ -300,16 +201,8 @@
   // The chip on an open thread whose agent is asking the reviewer something.
   var QUESTION_CHIP = "Question";
   // MARK AS DONE (docs/features/20261012.01_rail_cleanup). The reviewer closes
-  // an outstanding card themselves from its state chip. One spelling for the
-  // menu item, the tip on the chip, and the chip a closed card wears.
-  var MARK_DONE = {
-    ACTION: "done",
-    LABEL: "Mark as done",
-    TIP: "Mark this thread as done without waiting for the agent",
-    // The chip on a card the reviewer closed. The same word as an agent's
-    // handled chip; the card's own line says who closed it.
-    CLOSED_CHIP: "Done"
-  };
+  // an outstanding card themselves from its state chip.
+  var MARK_DONE = parts.MARK_DONE;
   // The display states a card can be closed from. Held is ready waiting on the
   // reviewer's own Hold, and a refused item never reached the helper.
   var CLOSEABLE_CHIP_STATES = ["ready", "not_handled"];
@@ -337,190 +230,18 @@
     choice: "Choice"
   };
 
-  /**
-   * What a choice card says the reviewer answered: the pressed button's own
-   * label, read off the page, so the card uses the words the reviewer clicked.
-   * The record stores only the value (the agent knows its own labels), so with
-   * no single group of that name on the page it falls back to the value.
-   *
-   * @param {object} item a choice record
-   * @param {Document} [doc]
-   * @returns {string}
-   */
+  // The page a choice card reads its button's words from.
   function choiceAnswerText(item, doc) {
-    var press = item && item[record.FIELD.CHOICE];
-    if (!press || typeof press.answer !== "string") return "";
-    var d = doc || (typeof document !== "undefined" ? document : null);
-    var M = record.CHOICE_MARKUP;
-    if (d && typeof d.querySelectorAll === "function" && record.isChoiceToken(press.group)) {
-      var groups = d.querySelectorAll("." + M.GROUP_CLASS + "[" + M.NAME_ATTR + '="' + press.group + '"]');
-      if (groups.length === 1) {
-        var buttons = groups[0].querySelectorAll("button");
-        for (var i = 0; i < buttons.length; i += 1) {
-          if (buttons[i].getAttribute("value") !== press.answer) continue;
-          var words = String(buttons[i].textContent || "").replace(/\s+/g, " ").trim();
-          if (words) return words;
-        }
-      }
-    }
-    return press.answer;
+    var page = doc || (typeof document !== "undefined" ? document : null);
+    return parts.choiceAnswerText(item, page && typeof page.getElementsByClassName === "function" ? page : null);
   }
 
-  // Built once and reused. Building an Intl.DateTimeFormat is the expensive
-  // part, and every card paint asks for several labels: per call, it was most
-  // of a Done-tab refresh on a review with 300 done cards
-  // (docs/ongoing/PERFORMANCE.md).
-  var dateFormats = Object.create(null);
+  var timestampLabel = parts.timestampLabel;
+  var captionTimeLabel = parts.captionTimeLabel;
+  var fillTurn = parts.fillTurn;
+  var setTurnTime = parts.setTurnTime;
 
-  function formatWith(name, options, date, fallback) {
-    try {
-      if (!dateFormats[name]) dateFormats[name] = new Intl.DateTimeFormat(undefined, options);
-      return dateFormats[name].format(date);
-    } catch (err) {
-      return fallback();
-    }
-  }
-
-  function timestampLabel(value) {
-    if (!value) return "";
-    var date = new Date(value);
-    if (!Number.isFinite(date.getTime())) return "";
-    return formatWith("stamp", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }, date, function () {
-      return date.toLocaleString();
-    });
-  }
-
-  /**
-   * The time on a turn's caption: just the time for today, the date as well
-   * for anything older. The card head keeps the full date; repeating "Oct 12"
-   * over every bubble of a conversation was noise to scan past. The full date
-   * and time are always on the caption's hover.
-   *
-   * @param {string} value ISO time
-   * @param {Date} [now] for tests
-   */
-  function captionTimeLabel(value, now) {
-    if (!value) return "";
-    var date = new Date(value);
-    if (!Number.isFinite(date.getTime())) return "";
-    var today = now instanceof Date ? now : new Date();
-    var sameDay =
-      date.getFullYear() === today.getFullYear() &&
-      date.getMonth() === today.getMonth() &&
-      date.getDate() === today.getDate();
-    if (!sameDay) return timestampLabel(value);
-    return formatWith("time", { hour: "numeric", minute: "2-digit" }, date, function () {
-      return date.toLocaleTimeString();
-    });
-  }
-
-  // Each file tip gets its own id, so the name that shows it can point at it
-  // with aria-describedby inside the rail's one shadow root.
-  var turnFilesSeq = 0;
-
-  /**
-   * One turn of a card's conversation: a caption (who, then when) over a
-   * bubble. The one builder for every turn on every card, so the reviewer's
-   * words and the agent's look the same wherever they are drawn.
-   *
-   * @param {Element} host the element that becomes the turn
-   * @param {function(string, string=, string=): Element} make the caller's own
-   *   element factory, so the nodes carry that caller's chrome marker
-   * @param {object} opts
-   *   side    "you" (the reviewer, on the right) or "agent" (on the left)
-   *   who     the caption's name
-   *   at      ISO time, or null for none
-   *   text    the words, set as text, never markup
-   *   bubble  an existing node to use as the bubble instead of a new one (the
-   *           Active tab's editable note is its own bubble)
-   *   files   paths the agent changed, shown under a hover on the name
-   *   names   extra class names for {cap, who, time, text, files, file}, so
-   *           older selectors keep finding the parts they always found
-   * @returns {{cap: Element, who: Element, time: Element|null, bubble: Element, files: Element|null}}
-   */
-  function fillTurn(host, make, opts) {
-    var o = opts || {};
-    var names = o.names || {};
-    var withName = function (base, extra) {
-      return extra ? base + " " + extra : base;
-    };
-    var side = o.side === "agent" ? "agent" : "you";
-    host.classList.add("turn");
-    host.setAttribute("data-side", side);
-    var cap = make("div", withName("turn__cap", names.cap));
-    var files = Array.isArray(o.files)
-      ? o.files.filter(function (one) {
-          return typeof one === "string" && one !== "";
-        })
-      : [];
-    var who;
-    if (files.length) {
-      who = make("button", withName("turn__who turn__who--files", names.who), o.who || "");
-      who.setAttribute("type", "button");
-    } else {
-      who = make("span", withName("turn__who", names.who), o.who || "");
-    }
-    cap.appendChild(who);
-    var time = null;
-    if (o.at) {
-      time = make("time", withName("turn__time", names.time), captionTimeLabel(o.at));
-      time.setAttribute("datetime", o.at);
-      var when = new Date(o.at);
-      if (Number.isFinite(when.getTime())) time.setAttribute("title", when.toLocaleString());
-    }
-    if (time) cap.appendChild(time);
-    var list = null;
-    if (files.length) {
-      turnFilesSeq += 1;
-      list = make("div", withName("turn__files", names.files));
-      list.id = "lahe-turn-files-" + turnFilesSeq;
-      list.setAttribute("role", "tooltip");
-      list.appendChild(
-        make("div", "turn__fileshead", files.length === 1 ? "Changed 1 file" : "Changed " + files.length + " files")
-      );
-      files.forEach(function (name) {
-        list.appendChild(make("div", withName("turn__file", names.file), name));
-      });
-      cap.appendChild(list);
-      who.setAttribute("aria-describedby", list.id);
-    }
-    host.appendChild(cap);
-    var bubble = o.bubble || make("div", withName("bubble", names.text), o.text === undefined ? "" : String(o.text));
-    if (o.bubble) {
-      bubble.classList.add("bubble");
-      if (names.text) bubble.classList.add(names.text);
-    }
-    host.appendChild(bubble);
-    return { cap: cap, who: who, time: time, bubble: bubble, files: list };
-  }
-
-  /**
-   * Rewrite a caption's time in place, for a turn whose node outlives one
-   * paint (the Active tab's note is never rebuilt under the reviewer's caret).
-   */
-  function setTurnTime(time, at) {
-    if (!time) return;
-    time.textContent = captionTimeLabel(at);
-    if (at) {
-      time.setAttribute("datetime", at);
-      var when = new Date(at);
-      if (Number.isFinite(when.getTime())) time.setAttribute("title", when.toLocaleString());
-      else time.removeAttribute("title");
-    } else {
-      time.removeAttribute("datetime");
-      time.removeAttribute("title");
-    }
-  }
-
-  // The named limit from D5, said on the status line rather than claimed as
-  // covered: two windows in separate storage with no helper running cannot be
-  // refused by anything, so the rail says so out loud.
-  // It is SHOWN ONLY IN THE STATE IT DESCRIBES (see renderStatus): a caveat
-  // about there being no helper, printed under a status line that says the
-  // helper is storing and an agent is reading, contradicts the line above it and
-  // teaches the reviewer to stop reading the footer.
-  var LIMIT_SEPARATE_STORAGE_NO_HELPER =
-    "A second window in a separate browser profile cannot be detected.";
+  var LIMIT_SEPARATE_STORAGE_NO_HELPER = parts.LIMIT_SEPARATE_STORAGE_NO_HELPER;
 
   // How a tab module's sheet names itself inside the rail's closed root, so
   // ensureStyleSheet can find the one it already put there instead of adding a
@@ -544,63 +265,15 @@
   // position:fixed inside a closed root, so its width is not part of any layout
   // the page can see.
 
-  // The default width, as three numbers rather than a CSS string, so the one
-  // place it is spelled is here and the stylesheet is built from it. A rail
-  // nobody has dragged carries no inline width at all and wears this.
-  var RAIL_DEFAULT_MIN = 320;
-  var RAIL_DEFAULT_VW = 26;
-  var RAIL_DEFAULT_MAX = 392;
-
-  // The narrowest useful rail. Below this the cards' own controls start
-  // wrapping, so there is nothing to gain by letting the drag go further.
-  var RAIL_MIN_WIDTH = 280;
-  // The widest, as a share of the viewport. A rail past this is not a panel
-  // beside the page, it IS the page, and the reviewer can no longer see what
-  // they are reviewing.
-  var RAIL_MAX_FRACTION = 0.7;
-  // ...and never closer than this to the left edge, which is what keeps the
-  // fraction sane on a narrow window: 70% of a 480px phone would leave 144px of
-  // page, and this leaves a usable strip instead.
-  var RAIL_MAX_MARGIN = 48;
-  // The gap the rail keeps from the right edge of the viewport. It matches the
-  // `right` in the .rail rule, and it is the difference between the rail's own
-  // width and the allowance everything else keeps clear of.
-  var RAIL_EDGE_GAP = 16;
+  var RAIL_MIN_WIDTH = parts.RAIL_MIN_WIDTH;
+  var RAIL_EDGE_GAP = parts.RAIL_EDGE_GAP;
   // One press of an arrow key. Small enough to tune with, large enough that the
   // rail visibly moves.
   var RAIL_KEY_STEP = 16;
   // What the grip says it is, to a screen reader and to a test.
   var RAIL_GRIP_LABEL = "Resize the review panel";
 
-  /**
-   * The width the rail may actually take, given the viewport it is in.
-   *
-   * Pure, and exported, because this is the whole of the resize policy: a test
-   * can state the rule without a browser, and the drag, the keyboard and the
-   * restore-from-storage path all clamp through this ONE function rather than
-   * each having its own idea of the bounds.
-   *
-   * The minimum wins a fight with the maximum. On a viewport too narrow for
-   * both, a rail clamped to something under RAIL_MIN_WIDTH is a rail whose
-   * cards have started wrapping, and a reviewer on a small window is better
-   * served by a readable panel that covers more of the page.
-   *
-   * @param {number} width          the width being asked for, in CSS pixels
-   * @param {number} [viewportWidth] the viewport's width, when there is one
-   * @returns {number|null} the width to use, rounded, or null for "not a width"
-   */
-  function clampRailWidth(width, viewportWidth) {
-    var want = Number(width);
-    if (!isFinite(want) || want <= 0) return null;
-    var view = Number(viewportWidth);
-    var max = null;
-    if (isFinite(view) && view > 0) {
-      max = Math.max(RAIL_MIN_WIDTH, Math.min(view * RAIL_MAX_FRACTION, view - RAIL_MAX_MARGIN));
-    }
-    if (want < RAIL_MIN_WIDTH) want = RAIL_MIN_WIDTH;
-    if (max !== null && want > max) want = max;
-    return Math.round(want);
-  }
+  var clampRailWidth = parts.clampRailWidth;
 
   // ---------------------------------------------------------------------------
   // Folding a card down to one line
@@ -624,25 +297,17 @@
   // These four are declared above the stylesheet because the stylesheet is built
   // from them, and a var read before its line runs is `undefined` in a selector.
 
-  // The plain chevron the disclosure controls wear, in the card head and on a
-  // thread round. Drawn rather than vendored: it is two strokes, and shipping a
-  // second icon file to say "there is more under here" is not worth the
-  // provenance note it would need.
-  var CHEVRON_ICON =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
-    '<path d="M9 5l7 7-7 7"/>' +
-    "</svg>";
+  var CHEVRON_ICON = parts.CHEVRON_ICON;
 
   // The card attribute that says it is folded. On the CARD rather than on a
   // child, so one attribute puts away every block the rail and the three tab
   // owners draw inside it, and nothing has to be told.
-  var CARD_COLLAPSED_ATTR = "data-lahe-collapsed";
+  var CARD_COLLAPSED_ATTR = parts.CARD_COLLAPSED_ATTR;
   // The marks a folded card still has to show. tab_done.js SETS all three of
   // these; the rail only reads them, which is what lets a folded card say "1
   // new" without this file knowing what a reply is. Spelled here so there is one
   // spelling: tab_done.js takes its own constants from these.
-  var CARD_UNSEEN_ATTR = "data-lahe-unseen";
+  var CARD_UNSEEN_ATTR = parts.CARD_UNSEEN_ATTR;
   // The narrower of the two: a reply nobody has read yet, and nothing else.
   // CARD_UNSEEN_ATTR also stays on a card for the rest of the visit that
   // brought the reviewer to it, so the badge's "which ones?" has an answer on
@@ -650,901 +315,14 @@
   // and folded again never says "1 new" (Ken, 2026-10-12: "I can read
   // something and then close that card with the accordion and it still says
   // new").
-  var CARD_UNREAD_ATTR = "data-lahe-unread";
-  var CARD_ASKING_ATTR = "data-lahe-asking";
+  var CARD_UNREAD_ATTR = parts.CARD_UNREAD_ATTR;
+  var CARD_ASKING_ATTR = parts.CARD_ASKING_ATTR;
   // A ready card nobody has picked up, past the overdue rule. Set by the rail
   // alone, off the item and the helper's liveness answer.
-  var CARD_LATE_ATTR = "data-lahe-late";
+  var CARD_LATE_ATTR = parts.CARD_LATE_ATTR;
 
-  // How much of what a card is about fits on its folded line. Long enough to
-  // recognize the passage, short enough that every folded card is one row at
-  // rail width.
-  var COLLAPSED_LINE_MAX = 60;
-
-  var CSS = [
-    // all: initial stops every inheritable property of the host page (font,
-    // color, line-height, letter-spacing) from reaching the rail. A closed
-    // shadow root blocks the page's SELECTORS, never its inheritance.
-    ":host{all:initial;position:fixed;z-index:2147483000;top:0;right:0;bottom:0;width:0;height:0;",
-    "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
-    "--ink:#15171c;--ink-soft:#565e6d;--ink-faint:#868f9f;--paper:#fff;--surface:#f6f7f9;",
-    "--sunken:#eef0f4;--line:#e2e5eb;--line-soft:#eceef2;--accent:#3c56a5;--accent-ink:#2c3f7d;",
-    "--accent-wash:rgba(60,86,165,.09);--warn:#8d5715;--warn-wash:rgba(180,120,30,.12);--bad:#c4372c;",
-    "--good:#2c6f52;--shadow:0 1px 2px rgba(18,20,26,.06),0 14px 34px rgba(18,20,26,.13);",
-    // THE CARD'S STATE IS A COLOR AS WELL AS A WORD. A draft the reviewer has
-    // not submitted wears a quiet warm wash, and a card an agent has HANDLED
-    // wears green, because green means done. A card that is sent and waiting is
-    // not done, so it is not green (Ken, 2026-09-16: a waiting card "is green,
-    // signifying success"): it is the plain card with the accent border. They
-    // are washes over the card's paper, not fills: the reviewer's own sentence
-    // stays the strongest thing on the card.
-    "--draft-wash:#fdf8ef;--draft-line:#ecdcbe;",
-    // The reviewer's own chat bubble: the accent mixed into the card's paper,
-    // opaque so it reads the same on a draft, a ready and a handled card.
-    "--you-wash:color-mix(in srgb,var(--accent) 9%,var(--paper));",
-    "--radius:14px;--radius-sm:10px}",
-    // THE PAGE PICKS THE SCHEME, NOT THE OS. highlight.js samples the reviewed
-    // page's own background and stamps data-lahe-scheme on this rail's host, so
-    // a dark-mode OS over a light page leaves the rail light and the tool stays
-    // a quiet object on someone else's page instead of a black slab.
-    ":host([data-lahe-scheme='dark']){",
-    // Dark keeps the same relationship light has: the card and the rail are the
-    // lit surface, the pane behind them is the ground. Inverting that is what
-    // makes a dark UI read as a stack of holes.
-    "--ink:#e9ebf0;--ink-soft:#a8b0be;--ink-faint:#7b8496;--paper:#1c2028;--surface:#14171c;",
-    "--sunken:#0f1216;--line:#2c313b;--line-soft:#242932;--accent:#93a7ea;",
-    // Raised from .14: at the lower alpha the question block was barely
-    // separable from the card behind it, so the block's loudness rested on the
-    // rule alone and D10's promise (a question cannot be scrolled past) was
-    // thinner in dark than in light. Same relationship, not the same alpha.
-    "--accent-ink:#b7c4f2;--accent-wash:rgba(147,167,234,.22);--warn:#dfae6a;--bad:#ef7a6f;",
-    "--warn-wash:rgba(223,174,106,.14);--good:#7fc4a2;",
-    // The same two washes, derived the way every other dark token here is: the
-    // same relationship to the card's paper, not the same numbers. A light tint
-    // carried into dark reads as a lit panel; these are the dark paper with the
-    // hue mixed into it.
-    "--draft-wash:#26221b;--draft-line:#3b3327;",
-    "--you-wash:color-mix(in srgb,var(--accent) 17%,var(--paper));",
-    "--shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45)}",
-    "*{box-sizing:border-box;margin:0;padding:0;font:inherit;color:inherit}",
-    "button{background:none;border:0;cursor:pointer;font:inherit;color:inherit}",
-    ":focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}",
-
-    // --- the rail -----------------------------------------------------------
-    // pointer-events comes back on here: the ONE page-level host is
-    // pointer-events:none so the page stays clickable through it, and the two
-    // things the rail actually draws turn it back on.
-    ".rail{position:fixed;top:16px;right:" + RAIL_EDGE_GAP + "px;bottom:16px;",
-    "width:clamp(" + RAIL_DEFAULT_MIN + "px," + RAIL_DEFAULT_VW + "vw," + RAIL_DEFAULT_MAX + "px);",
-    "pointer-events:auto;",
-    "display:flex;flex-direction:column;background:var(--paper);color:var(--ink);",
-    "border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);",
-    "overflow:hidden;font-size:13px;line-height:1.45;letter-spacing:.005em}",
-    ".rail[hidden]{display:none}",
-
-    // --- the resize grip ------------------------------------------------------
-    // The rail is fixed to the right edge, so its LEFT edge is the one that
-    // moves. The grip is an 8px hit area along that edge: wide enough to catch
-    // with a mouse, narrow enough that it is not stealing presses from the
-    // cards beside it.
-    //
-    // Inside the rail rather than straddling its border, because .rail is
-    // overflow:hidden and anything hanging outside it would simply be clipped.
-    // The visible affordance is the 2px line, which is what the reviewer aims
-    // at, and it only appears on hover, focus or during a drag: a permanent
-    // line down the inside edge would read as a second border.
-    //
-    // NO TRANSITION ON WIDTH anywhere. A rail that eases toward the pointer
-    // feels broken while you are dragging it.
-    ".grip{position:absolute;left:0;top:0;bottom:0;width:8px;z-index:6;",
-    "cursor:col-resize;touch-action:none;background:none;border:0;padding:0}",
-    ".grip::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:transparent}",
-    ".grip:hover::after,.grip:focus-visible::after{background:var(--line)}",
-    ".grip[data-lahe-dragging]::after{background:var(--accent)}",
-    // The drag must not select the words it passes over, and it must not land a
-    // press on a card when the pointer is released. The grip itself keeps its
-    // events: it is the thing being dragged.
-    ".rail[data-lahe-resizing]{-webkit-user-select:none;user-select:none}",
-    ".rail[data-lahe-resizing]>*:not(.grip){pointer-events:none}",
-
-    // position/z-index so the head's menu can hang over the panes below it.
-    ".head{position:relative;z-index:3;display:flex;align-items:center;gap:10px;padding:13px 14px 12px;",
-    "border-bottom:1px solid var(--line-soft)}",
-    // THE STATUS DOT. The head's dot is the status line's dot: one reading of
-    // "is my work stored, and is an agent on it", drawn where the eye starts.
-    // Shape as well as color, so it reads without color vision:
-    //   circle         stored, and an agent is listening or nothing is waiting
-    //   circle + halo  an agent is working on it
-    //   ring           stored, but no agent is listening
-    //   square         kept in this browser, not stored yet
-    //   triangle       work has waited too long; the rail also says so in words
-    // The words live in the dot's title and in the screen-reader status row.
-    // Its words show at once on hover, drawn here rather than as a title,
-    // which the browser shows late.
-    ".markwrap{position:relative;display:flex;align-items:center;justify-content:center;",
-    "width:17px;height:17px;margin:-4px;flex:none}",
-    ".markwrap[data-lahe-copy='true']{cursor:pointer}",
-    ".markwrap[data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;left:0;",
-    "top:calc(100% + 6px);width:260px;padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
-    "font-size:11.5px;font-weight:500;line-height:1.45;white-space:pre-line;z-index:10;",
-    "box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}",
-    ".mark{width:9px;height:9px;border-radius:50%;background:var(--ink-faint);flex:none;",
-    "box-sizing:border-box;cursor:default}",
-    ".mark[data-status='stored']{background:var(--good)}",
-    ".mark[data-status='kept_unconfirmed']{border-radius:2px;width:8px;height:8px}",
-    // The helper is down: a red octagon, the one stop sign on the rail.
-    // A white bar across it, like a stop sign, so it does not read as a dot.
-    ".mark[data-status='kept_locally']{background:linear-gradient(#fff,#fff) center/62% 2px no-repeat,var(--bad);",
-    "border-radius:0;width:12px;height:12px;",
-    "clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}",
-    // Working pulses: a halo that swells and fades while the agent is on it.
-    ".mark[data-agent='working']{background:var(--accent);animation:lahe-mark-pulse 1.6s ease-out infinite}",
-    "@keyframes lahe-mark-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}",
-    "70%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 0%,transparent)}",
-    "100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent)}}",
-    "@media (prefers-reduced-motion:reduce){.mark[data-agent='working']{animation:none;",
-    "box-shadow:0 0 0 3px var(--accent-wash)}}",
-    ".mark[data-agent='absent'],.mark[data-agent='no_agent']{background:transparent;border:1.5px solid var(--ink-faint)}",
-    ".mark[data-loud='true']{background:var(--warn);border:0;border-radius:0;width:11px;height:10px;",
-    "clip-path:polygon(50% 0,100% 100%,0 100%)}",
-    ".title{font-size:13px;font-weight:600;letter-spacing:-.005em}",
-    ".head .spacer{flex:1}",
-    ".iconbtn{width:26px;height:26px;border-radius:7px;color:var(--ink-soft);",
-    "display:flex;align-items:center;justify-content:center;font-size:14px}",
-    ".iconbtn:hover{background:var(--surface);color:var(--ink)}",
-    ".iconbtn[aria-expanded='true']{background:var(--surface);color:var(--ink)}",
-    // The PDF button: the swatch's twin in size, drawn the same way.
-    ".pdfwrap{position:relative;display:flex;flex:none}",
-    ".pdfbtn svg{width:16px;height:16px;display:block}",
-    ".pdfbtn:disabled{opacity:.4;cursor:default;background:none;color:var(--ink-soft)}",
-
-    // --- the head's menu ------------------------------------------------------
-    // Copy and Export are HERE now, not standing in the footer (D10, revised
-    // from Ken's real use): reachable in one click, in the reviewer's face
-    // never. The button is the collapse arrow's twin, same hit area and same
-    // quiet register, so the head reads as two controls rather than as one
-    // control and one advertisement.
-    ".menuwrap{position:relative;display:flex;flex:none}",
-    ".menu{position:absolute;top:calc(100% + 7px);right:0;min-width:172px;z-index:4;",
-    "display:flex;flex-direction:column;gap:1px;padding:5px;background:var(--paper);",
-    "border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:var(--shadow)}",
-    ".menu[hidden]{display:none}",
-    ".menuitem{display:block;width:100%;text-align:left;white-space:nowrap;font-size:12.5px;",
-    "font-weight:500;color:var(--ink);padding:7px 10px;border-radius:7px}",
-    ".menuitem:hover{background:var(--surface)}",
-    ".menuitem[hidden]{display:none}",
-    // A group flies out to the side on hover, the way a desktop menu does. To
-    // the LEFT, because the rail is against the window's right edge.
-    ".menugroup{position:relative}",
-    ".menuitem--group{display:flex;align-items:center;justify-content:space-between;gap:12px}",
-    ".menuitem--group::after{content:'›';font-size:14px;line-height:1;color:var(--ink-faint)}",
-    ".menuitem--group[aria-expanded='true']{background:var(--surface)}",
-    // Fixed, and placed by setMenuGroupOpen from the group's own rect: the rail
-    // clips what overflows it, and a fly-out has to stand outside the rail.
-    ".submenu{position:fixed;top:auto;right:auto;min-width:190px}",
-    // A bridge over the gap between the group and its fly-out, so a pointer
-    // crossing it never counts as leaving.
-    ".submenu::before{content:'';position:absolute;top:0;bottom:0;right:-12px;width:12px}",
-    ".submenu:not(:has(> .menuitem:not([hidden]))){display:none}",
-
-    // --- tabs ---------------------------------------------------------------
-    ".tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line-soft)}",
-    ".tab{position:relative;padding:6px 10px 10px;font-size:12px;font-weight:500;",
-    "color:var(--ink-soft);display:flex;align-items:center;gap:6px}",
-    ".tab:hover{color:var(--ink)}",
-    ".tab[aria-selected='true']{color:var(--ink);font-weight:600}",
-    ".tab[aria-selected='true']::after{content:'';position:absolute;left:8px;right:8px;bottom:-1px;",
-    "height:2px;background:var(--accent);border-radius:2px}",
-    ".count{font-variant-numeric:tabular-nums;font-size:11px;color:var(--ink-faint);",
-    "background:var(--surface);border-radius:999px;padding:1px 6px;min-width:20px;text-align:center}",
-    ".tab[aria-selected='true'] .count{color:var(--accent-ink);background:var(--accent-wash)}",
-    // The unseen badge, next to (never instead of) the total count. The count
-    // says how much is in the tab; this says how much of it is NEW since the
-    // reviewer last looked. Accent-filled so it reads at a glance, small enough
-    // that a question card is still the loudest thing in the rail.
-    ".newmark{font-variant-numeric:tabular-nums;font-size:10px;font-weight:700;line-height:1;",
-    "color:#fff;background:var(--accent);border-radius:999px;padding:2px 5px;min-width:14px;text-align:center}",
-    ":host([data-lahe-scheme='dark']) .newmark{color:#12151a}",
-    ".newmark[hidden]{display:none}",
-
-    // --- panes --------------------------------------------------------------
-    ".panes{flex:1;overflow:hidden;display:flex;background:var(--surface)}",
-    ".pane{flex:1;overflow-y:auto;padding:12px;display:none;flex-direction:column;gap:10px}",
-    ".pane[data-current='true']{display:flex}",
-    ".empty{color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center}",
-    ".pane:not(:has(.card:not([data-lahe-blank]))) .empty{display:block}",
-    ".pane:has(.card:not([data-lahe-blank])) .empty{display:none}",
-    ".card[data-lahe-blank]{display:none}",
-    // The empty-page lines: read left to right like the card text they stand in
-    // for, with the first line as a small heading.
-    ".empty[data-lahe-empty='page']{text-align:left;padding:14px 6px;flex-direction:column;gap:7px}",
-    ".pane:not(:has(.card:not([data-lahe-blank]))) .empty[data-lahe-empty='page']{display:flex}",
-    ".empty__title{margin:0;font-size:13px;font-weight:600;color:var(--ink)}",
-    ".empty__line{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
-
-    // --- the pane head: the Active filter and the search box ------------------
-    // One row above the cards (order -1, so a card placed before it never lands
-    // on top). Not drawn on a pane with no cards, where it would narrow nothing
-    // and push the "how to start" lines down.
-    ".panehead{order:-1;flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-    ".pane:not(:has(.card:not([data-lahe-blank]))) .panehead{display:none}",
-    // The kind filter: a small segmented control in the tab strip's quiet
-    // register. The picked segment is a paper chip on a sunken track, the rest
-    // are plain text.
-    // The kind filter: one small button beside the search box, so the box
-    // takes most of the row (Ken, 2026-10-12). It opens a popover holding the
-    // three picks; a pick other than All shows its name on the button.
-    ".filterwrap{position:relative;flex:none}",
-    ".filterbtn{display:flex;align-items:center;gap:5px;font:inherit;font-size:11.5px;font-weight:550;",
-    "line-height:1.3;color:var(--ink-soft);background:var(--paper);border:1px solid var(--line);",
-    "border-radius:7px;padding:4px 7px;cursor:pointer}",
-    ".filterbtn svg{width:13px;height:13px;flex:none}",
-    ".filterbtn:hover{color:var(--ink)}",
-    ".filterbtn[data-lahe-filtering='true']{color:var(--accent-ink);border-color:var(--accent);",
-    "background:var(--accent-wash)}",
-    ".filterbtn:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
-    ".filterbtn__label:empty{display:none}",
-    ".filter{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;",
-    "gap:1px;padding:4px;min-width:124px;background:var(--paper);border:1px solid var(--line);",
-    "border-radius:8px;box-shadow:0 6px 18px rgba(18,20,26,.12)}",
-    ".filter[hidden]{display:none}",
-    ".filter__opt{font-size:12px;font-weight:500;color:var(--ink);padding:5px 10px;text-align:left;",
-    "border-radius:5px;line-height:1.3;background:transparent;border:0;font-family:inherit;cursor:pointer}",
-    ".filter__opt:hover,.filter__opt:focus-visible{background:var(--sunken);outline:0}",
-    ".filter__opt[aria-pressed='true']{color:var(--accent-ink);font-weight:600}",
-    ".filter__opt[aria-pressed='true']::before{content:'\\2713\\00a0';}",
-    // The search box: the card-action outline at the card-action size, taking
-    // whatever the row leaves after the filter.
-    ".search{flex:1 1 110px;min-width:0;box-sizing:border-box;font:inherit;font-size:11.5px;",
-    "line-height:1.3;color:var(--ink);background:var(--paper);border:1px solid var(--line);",
-    "border-radius:7px;padding:4px 8px;margin:0}",
-    ".search::placeholder{color:var(--ink-faint)}",
-    ".search:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
-    // A card whose words do not contain the search is not drawn. Set by the
-    // search pass, never by a tab owner.
-    ".card[data-lahe-search-miss],.lahe-rail-othercard[data-lahe-search-miss]{display:none}",
-    ".searchempty{color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center;",
-    "overflow-wrap:anywhere}",
-    ".searchempty[hidden]{display:none}",
-    // The pick hides cards and the filed-elsewhere comments with them. It never
-    // touches what a card holds, only whether the card is drawn.
-    ".pane[data-lahe-filter='edits'] .card:not([" + HAND_EDIT_ATTR + "]),",
-    ".pane[data-lahe-filter='edits'] [data-lahe-others],",
-    ".pane[data-lahe-filter='comments'] .card[" + HAND_EDIT_ATTR + "]{display:none}",
-    // Said only when the pane HAS cards and the pick hides all of them. An empty
-    // pane keeps its own "nothing here" line instead.
-    ".filterempty{display:none;color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center}",
-    ".pane[data-lahe-filter='edits']:has(.card:not([data-lahe-blank]))",
-    ":not(:has(.card[" + HAND_EDIT_ATTR + "]:not([data-lahe-blank]))) .filterempty,",
-    ".pane[data-lahe-filter='comments']:has(.card:not([data-lahe-blank]))",
-    ":not(:has(.card:not([" + HAND_EDIT_ATTR + "]):not([data-lahe-blank]))) .filterempty{display:block}",
-    // While a search is typed, the search's own line speaks for an empty pane,
-    // so the two are never stacked.
-    ".pane[data-lahe-searching] .filterempty{display:none !important}",
-
-    // --- cards --------------------------------------------------------------
-    ".card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-sm);",
-    "padding:11px 12px 12px;display:flex;flex-direction:column;gap:8px;",
-    "box-shadow:0 1px 1px rgba(18,20,26,.03)}",
-    // The state, in color. Draft is a quiet warm wash: unsent, and only the
-    // reviewer can see it. Ready is the plain card with the accent border: sent,
-    // and not done yet. Handled is the plain card with the plain border: the
-    // green HANDLED chip says done. A green wash under the grey captions and
-    // grey agent bubbles made the two fight (Ken, 2026-10-14).
-    ".card[data-state='draft']{background:var(--draft-wash);border-color:var(--draft-line)}",
-    ".card[data-state='ready']{background:var(--paper);border-color:var(--accent)}",
-    ".card[data-state='handled']{background:var(--paper);border-color:var(--line)}",
-    // HELD (docs/features/20260917.01_hold_toggle). Not a fifth meaning added to
-    // the three colors above: green stays "handled", the warm wash stays
-    // "draft", so held is neutral, built only from tokens this rail already
-    // has (--surface, --line). A dashed line is the whole signal; no accent
-    // stripe layered on top (Ken flagged exactly that pattern as a banned
-    // single-side colored border on the overdue banner, commit 51bfd2a: this
-    // rail's own border already carries the meaning, on all four sides).
-    ".card[data-state='held']{background:var(--surface);border-color:var(--line);border-style:dashed}",
-    // A READY CARD NOBODY HAS PICKED UP, past the overdue rule. The signal is a
-    // strong amber border (drawn two pixels wide with a ring, so nothing moves)
-    // and the "waiting 12m" label, on the plain card. It is deliberately NOT a
-    // wash: a warm wash is what a draft wears, and the two must not blur. After
-    // the state rules so it wins over the ready accent, and it goes the moment a
-    // reply lands, because the reply takes the item out of waiting.
-    ".card[" + CARD_LATE_ATTR + "='true']{background:var(--paper);border-color:var(--warn);",
-    "box-shadow:0 0 0 1px var(--warn)}",
-    ".card__wait{display:none;font-size:10px;font-weight:600;color:var(--warn);white-space:nowrap;",
-    "font-variant-numeric:tabular-nums}",
-    ".card[" + CARD_LATE_ATTR + "='true'] .card__wait{display:inline}",
-    // The wait takes the timestamp's place rather than sitting beside it: at
-    // rail width both together pushed the state chip off the card. The exact
-    // time is still one hover away on the wait itself.
-    ".card[" + CARD_LATE_ATTR + "='true'] .card__time{display:none}",
-    ".card:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-wash)}",
-    ".card__top{display:flex;align-items:center;gap:8px}",
-    ".card__kind{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;",
-    "color:var(--ink-faint)}",
-
-    // --- folding a card to one line -----------------------------------------
-    //
-    // The chevron is the same quiet weight as the head it sits in, and its TAP
-    // TARGET IS 44px while its drawn box is not: the negative margins pull the
-    // hit area out over the card's own padding, which is space nothing else
-    // wants, so a thumb gets a real target and the head keeps its height.
-    ".carddisclose{flex:none;position:relative;z-index:1;display:inline-flex;",
-    "align-items:center;justify-content:center;width:44px;height:44px;",
-    "margin:-12px -10px -12px -12px;padding:0;border:0;background:none;",
-    "color:var(--ink-faint);cursor:pointer}",
-    ".carddisclose:hover{color:var(--ink-soft)}",
-    ".carddisclose:focus-visible{outline:2px solid var(--accent);outline-offset:-10px;border-radius:7px}",
-    // Pointing right when the card is folded, a quarter turn down when it is
-    // open. 120ms, which is long enough to read as a turn and short enough that
-    // it never delays the reading underneath it.
-    ".carddisclose svg{width:13px;height:13px;transform:rotate(90deg);",
-    "transition:transform 120ms ease}",
-    ".card[" + CARD_COLLAPSED_ATTR + "='true'] .carddisclose svg{transform:rotate(0deg)}",
-    "@media (prefers-reduced-motion:reduce){.carddisclose svg{transition:none}}",
-    // The folded line itself. Drawn always, shown only when the card is folded,
-    // so nothing is built at the moment of the click.
-    ".card__line{display:none;align-items:baseline;gap:7px;min-width:0}",
-    ".card[" + CARD_COLLAPSED_ATTR + "='true'] .card__line{display:flex}",
-    ".card__linetext{flex:1;min-width:0;font-size:12.5px;color:var(--ink-soft);",
-    "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    // The tag that keeps a folded card honest: something on it is worth reading
-    // and the words for it are off the screen. Driven entirely by the two marks
-    // tab_done already sets on the card, so it can never disagree with them.
-    ".card__tag{flex:none;display:none;font-size:10px;font-weight:700;line-height:1;",
-    "letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 6px;",
-    "color:#fff;background:var(--accent)}",
-    ":host([data-lahe-scheme='dark']) .card__tag{color:#12151a}",
-    ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_UNREAD_ATTR + "='true'] .card__tag--new{display:inline-block}",
-    ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_ASKING_ATTR + "='true'] .card__tag--ask{display:inline-block}",
-    // A card that is both is a question, which is the louder of the two.
-    ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_ASKING_ATTR + "='true'] .card__tag--new{display:none}",
-    // Everything a folded card puts away. The card keeps its head (kind, time,
-    // state chip) and gains the line above; the reading goes.
-    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__quote,",
-    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__body,",
-    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__badges,",
-    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .agent,",
-    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__continuation,",
-    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__notice{display:none}",
-    ".card[" + CARD_COLLAPSED_ATTR + "='true']{gap:6px;padding-bottom:10px}",
-    ".card__top .spacer{flex:1}",
-    ".card__time,.agent__time{font-size:10px;color:var(--ink-faint);font-variant-numeric:tabular-nums;white-space:nowrap}",
-    ".card__state{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;",
-    "padding:2px 7px;border-radius:999px;background:var(--surface);color:var(--ink-soft)}",
-    ".card__state[data-state='ready']{background:var(--accent-wash);color:var(--accent-ink)}",
-    ".card__state[data-state='handled']{color:var(--good);background:transparent;",
-    "border:1px solid currentColor}",
-    ".card__state[data-state='not_handled']{color:var(--warn);background:var(--warn-wash)}",
-    ".card__state[data-state='refused']{color:var(--warn);background:var(--warn-wash)}",
-    // The chip is a button on an outstanding card: it opens the card's own
-    // one-item menu, "Mark as done". The tip is the status dot's, anchored to
-    // the right because the chip sits at the card's right edge.
-    ".statewrap{position:relative;display:inline-flex;flex:none}",
-    ".card__state[role='button']{cursor:pointer}",
-    ".card__state[role='button']:hover,.card__state[aria-expanded='true']{box-shadow:inset 0 0 0 1px currentColor}",
-    ".card__state[role='button']:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
-    ".statewrap[data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;right:0;",
-    "top:calc(100% + 6px);width:200px;padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
-    "font-size:11.5px;font-weight:500;line-height:1.45;white-space:pre-line;z-index:10;text-transform:none;",
-    "letter-spacing:normal;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}",
-    ".statewrap[data-lahe-open='true']::after{display:none}",
-    ".statemenu{min-width:150px;z-index:11}",
-    // A quote rule, which is what a quote has looked like since print. It is
-    // decoration, not a signal: it says "these are the page's words, not the
-    // reviewer's," and it never means anything is new or unread.
-    ".card__quote{font-size:12px;color:var(--ink-soft);border-left:3px solid var(--ink-faint);",
-    "padding-left:9px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
-    // A passage longer than two lines can be opened out: the quote itself is
-    // the control, so there is no extra row on a card whose passage is short.
-    ".card__quote[data-lahe-more='true']{cursor:pointer}",
-    ".card__quote[data-lahe-more='true']:hover{color:var(--ink)}",
-    ".card__quote[data-lahe-more='true']:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}",
-    ".card__quote[data-lahe-quote-open='true']{display:block;-webkit-line-clamp:unset;overflow:visible}",
-    ".card__body{font-size:13.5px;line-height:1.5;color:var(--ink);display:flex;",
-    "flex-direction:column;gap:8px}",
-    ".card__body:empty{display:none}",
-    ".card__continuation:empty{display:none}",
-    // A text box a tab owner hosts in a card reads as part of the card rather
-    // than as a form control dropped into one. 1D owns the box; the rail owns
-    // how anything inside its own surface looks, and specificity this low is
-    // overridable by the owner.
-    ".card__body textarea,.card__body input[type='text']{width:100%;border:0;background:transparent;",
-    "resize:none;min-height:3.2em;font:inherit;font-size:13.5px;line-height:1.5;color:var(--ink);",
-    "outline:0;padding:0}",
-    ".card__body textarea::placeholder{color:var(--ink-faint)}",
-    // THE ONE QUIET ACTION REGISTER FOR ANYTHING INSIDE A CARD. Every tab owner
-    // that puts a control on a card uses it, so the rail has one button voice
-    // rather than one per file. It is deliberately small and outlined: these sit
-    // under the reviewer's own sentence and must not compete with it.
-    ".cardacts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}",
-    ".cardacts:not(:has(> :not([hidden]))){display:none}",
-    ".cardact[hidden]{display:none}",
-    // Send sits at the right end, like every other send in the rail, so its
-    // held tip (anchored right) stays inside the card.
-    ".cardact[data-lahe-act='send']{margin-left:auto}",
-    ".cardacts:empty{display:none}",
-    ".cardact{font-size:11.5px;font-weight:550;color:var(--ink-soft);border:1px solid var(--line);",
-    "border-radius:7px;padding:3px 9px;background:var(--paper)}",
-    ".cardact:hover{color:var(--ink);background:var(--surface)}",
-    ".cardact--quiet{border-color:transparent;background:none;padding:3px 5px}",
-    ".cardact--quiet:hover{background:var(--surface);border-color:var(--line-soft)}",
-
-    // A HANDLED CARD IS NOT AN ACTIVE ONE, AND IT SAYS EACH THING ONCE. The
-    // Active tab's row stays attached to a card that moved to Done (withdrawing
-    // it would re-parent a node the reviewer may be in, which is the rail's own
-    // law), so the pane it landed in decides what shows. On a handled card the
-    // Done row carries the reviewer's words and Reopen, the rail's own .agent
-    // block carries what the agent said and the files, and the Active row's copy
-    // of the note and its Reword/Delete are not drawn.
-    ".card[data-state='handled'] .card__body > [data-lahe-active-row]{display:none}",
-
-    ".card__badges{display:flex;flex-direction:column;gap:5px}",
-    ".card__badges:empty{display:none}",
-    ".badge{font-size:12px;color:var(--warn);background:var(--warn-wash);border-radius:7px;",
-    "padding:6px 8px}",
-    ".card__notice{font-size:12px;color:var(--ink-faint)}",
-    ".card__notice:empty{display:none}",
-
-    // --- the conversation ------------------------------------------------------
-    //
-    // Ken, 2026-10-12: the threaded cards had been "designed by accretion of
-    // new features". A card's exchange now reads like a chat: the reviewer's
-    // turns sit on the right in a tinted bubble, the agent's on the left in a
-    // plain one, each under one small caption (who, then when). Every turn on
-    // every card is drawn by fillTurn (beside timestampLabel), in the Active and Done tabs alike,
-    // so there is one bubble, one caption and one spacing step.
-    //
-    // THE SPACING SCALE. 3px from a caption to its bubble, and the card's own
-    // 8px between one turn and the next, wherever the two turns live. Nothing
-    // in a turn adds a margin of its own.
-    //
-    // THE GRAY RULE. Gray is for the caption and for the quoted page text, the
-    // two things that are about the words rather than the words. Both the
-    // reviewer's and the agent's words are full ink at the same size.
-    //
-    // A turn is 88% of the card wide and pushed to its own side; the bubble in
-    // it is as wide as its words. The caption stretches the turn's width so the
-    // file tip under the agent's name can be as wide as the card.
-    ".turn{display:flex;flex-direction:column;gap:3px;width:88%;min-width:0}",
-    ".turn[data-side='you']{align-self:flex-end;align-items:flex-end}",
-    ".turn[data-side='agent']{align-self:flex-start;align-items:flex-start}",
-    ".turn__cap{align-self:stretch;position:relative;display:flex;align-items:baseline;gap:6px;",
-    "min-width:0;padding:0 2px;font-size:11px;line-height:1.35;color:var(--ink-faint)}",
-    ".turn[data-side='you'] .turn__cap{justify-content:flex-end}",
-    ".turn__who{font-weight:600;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
-    "min-width:0}",
-    ".turn__time{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}",
-    ".bubble{display:block;max-width:100%;min-width:0;padding:7px 11px;border-radius:12px;",
-    "border:1px solid transparent;font-size:13.5px;line-height:1.5;color:var(--ink);",
-    "white-space:pre-wrap;overflow-wrap:anywhere}",
-    // The corner nearest the speaker is the tail, the way chat bubbles point.
-    ".turn[data-side='you'] .bubble{background:var(--you-wash);border-bottom-right-radius:4px}",
-    // Grey, not white: a white bubble reads as a box to type into, and the
-    // follow-up box right below it is white. (Ken, 2026-10-12.)
-    ".turn[data-side='agent'] .bubble{background:var(--sunken);",
-    "border-bottom-left-radius:4px}",
-    // THE FILES ARE ONE HOVER AWAY. The agent's name is a button when it
-    // changed files: hovering it, focusing it, or clicking it (which focuses it,
-    // so a touch screen gets it too) shows the list. The dotted underline is the
-    // only sign that there is something under the name. The list stays in the
-    // DOM, so a screen reader hears it through aria-describedby.
-    ".turn__who--files{font-weight:600;color:var(--ink-soft);cursor:help;padding:0;",
-    "text-decoration:underline dotted;text-decoration-color:var(--ink-faint);text-underline-offset:2px}",
-    ".turn__who--files:hover,.turn__who--files:focus{color:var(--ink)}",
-    ".turn__files{display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:6;",
-    "width:max-content;max-width:calc(100% / .88);flex-direction:column;gap:3px;",
-    "padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
-    "box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none;",
-    "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.4}",
-    ":host([data-lahe-scheme='dark']) .turn__files{background:#0b0d11;border:1px solid var(--line)}",
-    ".turn__who--files:hover~.turn__files,.turn__who--files:focus~.turn__files{display:flex}",
-    ".turn__fileshead{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;",
-    "font-size:10.5px;font-weight:600;color:rgba(255,255,255,.65)}",
-    // One path per line, and it breaks: repo paths have no natural break
-    // points, and the longest one still has to fit inside the card.
-    ".turn__file{overflow-wrap:anywhere;word-break:break-word}",
-
-    // The rail's own carrier for the agent's current answer is a turn like
-    // any other. A loud one (an agent message the reviewer has not dealt with)
-    // wears the accent on its bubble, all the way round.
-    ".agent:empty{display:none}",
-    ".agent.is-loud .bubble{background:var(--accent-wash);border:2px solid var(--accent)}",
-    ".agent.is-loud .turn__who{color:var(--accent-ink)}",
-
-    // --- the missing-pandoc line ---------------------------------------------
-    //
-    // A rendered Markdown page whose fenced divs (::: blocks) show as plain
-    // text because the machine has no pandoc carries a meta tag
-    // (markers.RENDER_NOTE_NAME). The rail says why, once, in quiet words under
-    // the head. The text is the rail's own (RENDER_NOTE_TEXT); the page only
-    // says that it happened. Ken's wording, docs/features/20261017.02_pandoc_render.
-    ".render-note{margin:10px 10px 0;padding:9px 12px;border-radius:var(--radius-sm);",
-    "background:var(--sunken);border:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--ink-soft)}",
-    ".render-note[hidden]{display:none}",
-
-    // --- the overdue banner ---------------------------------------------------
-    //
-    // At the top of the rail, under the head, where it is read before any card.
-    // Shown exactly while the footer line is loud, and gone when it is not.
-    // A full border on --warn carries the signal on all four sides, matching
-    // the late card's own ring (see CARD_LATE_ATTR below). No accent stripe on
-    // one side alone: that reads as a single-side colored border, which this
-    // rail's own style rules ban the same way the document style guide does.
-    ".late{display:none;flex-direction:column;gap:7px;margin:10px 10px 0;padding:11px 12px;",
-    "border-radius:var(--radius-sm);background:var(--warn-wash);border:1px solid var(--warn)}",
-    ".late[data-shown='true']{display:flex}",
-    ".late__title{font-size:12.5px;font-weight:700;color:var(--ink);line-height:1.4}",
-    ".late__check{font-size:12px;color:var(--ink-soft);line-height:1.45}",
-    ".late__btn{align-self:flex-start;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;",
-    "background:var(--accent);border:1px solid var(--accent);color:#fff;cursor:pointer}",
-    ":host([data-lahe-scheme='dark']) .late__btn{color:#12151a}",
-    ".late__btn:hover{filter:brightness(1.06)}",
-    ".late__note{font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
-    ".late__note:empty{display:none}",
-    ".late__message{display:none;font-size:11px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;",
-    "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--paper);",
-    "border:1px solid var(--line);border-radius:7px;padding:7px 8px;user-select:text;-webkit-user-select:text}",
-    ".late__message[data-shown='true']{display:block}",
-
-    // --- the Document style button and its dropdown ---------------------------
-    // The button is the head's third icon button, the menu's twin in size and
-    // register: a swatch glyph, because a word does not fit beside "Review"
-    // at the rail's narrowest and a palette is what the control changes.
-    // While a preview is on (or a removed style is still to be read about),
-    // a small dot sits on its corner, ringed in the rail's paper so it reads on
-    // either scheme: accent for a preview, warn for a removed style. It says
-    // the page is not in its own style with the dropdown closed.
-    ".stylewrap{display:flex;flex:none}",
-    ".stylewrap[hidden]{display:none}",
-    ".stylebtn{position:relative}",
-    ".stylebtn svg{width:16px;height:16px;display:block}",
-    ".stylebtn[data-indicator]{color:var(--ink)}",
-    ".stylebtn__dot{display:none;position:absolute;top:3px;right:3px;width:7px;height:7px;",
-    "border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--paper)}",
-    ".stylebtn[data-indicator] .stylebtn__dot{display:block}",
-    ".stylebtn[data-indicator='removed'] .stylebtn__dot{background:var(--warn)}",
-    // The dropdown hangs from the head under the button, on the menu's
-    // surface, and over the panes below it. Open, it is a title row, the status
-    // line with its actions, the list and its notes. The buttons are the rail's
-    // own: .refusal__btn for the one primary action, .endpanel__no for Back and
-    // Close. Nothing animates. Its height is held inside the rail, which clips.
-    ".stylepanel{display:none;position:absolute;top:calc(100% - 4px);right:10px;z-index:4;",
-    "width:min(340px,calc(100% - 20px));max-height:calc(100vh - 110px);overflow-y:auto;",
-    "flex-direction:column;gap:9px;padding:11px 12px;",
-    "border-radius:var(--radius-sm);background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow)}",
-    ".stylepanel[data-shown='open']{display:flex}",
-    ".keyspanel__list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}",
-    ".keyspanel__row{display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:1.45;color:var(--ink-soft)}",
-    ".keyspanel__row kbd{align-self:flex-start}",
-    // Which key sends a comment: a two-part switch above the list, on a sunken
-    // track with the picked part a paper chip.
-    ".keyspanel__send{display:flex;align-items:center;justify-content:space-between;gap:8px;",
-    "font-size:12px;color:var(--ink-soft);padding-bottom:10px;border-bottom:1px solid var(--line)}",
-    ".sendkey{display:flex;gap:2px;padding:2px;border-radius:7px;background:var(--sunken)}",
-    ".sendkey__opt{font:inherit;font-size:11.5px;font-weight:550;line-height:1.3;color:var(--ink-soft);",
-    "background:transparent;border:0;border-radius:5px;padding:3px 9px;cursor:pointer}",
-    ".sendkey__opt:hover{color:var(--ink)}",
-    ".sendkey__opt[aria-pressed='true']{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(18,20,26,.14)}",
-    ".sendkey__opt:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
-    ".stylepanel__head{display:flex;align-items:center;justify-content:space-between;gap:8px}",
-    ".stylepanel__title{font-size:12.5px;font-weight:700;color:var(--ink)}",
-    // A column: the line, then its buttons. The words wrap rather than clip,
-    // because the waiting sentence is the one a reviewer most needs to read
-    // whole, and Back beside it left no room for it.
-    ".stylepanel__line{display:flex;flex-direction:column;align-items:flex-start;gap:8px}",
-    ".stylepanel__status{font-size:12px;color:var(--ink-soft);line-height:1.45;overflow-wrap:anywhere}",
-    ".stylepanel__status:empty{display:none}",
-    ".stylepanel__acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}",
-    ".stylepanel__acts[hidden]{display:none}",
-    ".stylepanel .refusal__btn{align-self:auto}",
-    // Past eight rows the list scrolls. A name wraps; it is never clipped.
-    ".stylepanel__list{display:flex;flex-direction:column;gap:1px;max-height:250px;overflow-y:auto;",
-    "margin:0 -6px;padding:1px 6px}",
-    ".stylepanel__row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;",
-    "cursor:pointer;font-size:12.5px;color:var(--ink)}",
-    ".stylepanel__row:hover{background:var(--sunken)}",
-    ".stylepanel__row:has(input:checked){background:var(--accent-wash)}",
-    ".stylepanel__radio{flex:none;margin:0;width:14px;height:14px;accent-color:var(--accent);cursor:pointer}",
-    ".stylepanel__label{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 7px}",
-    ".stylepanel__name{font-weight:550;overflow-wrap:anywhere}",
-    ".stylepanel__row:has(input:checked) .stylepanel__name{font-weight:650}",
-    ".stylepanel__doc{font-size:11px;color:var(--ink-faint)}",
-    ".stylepanel__doc[hidden]{display:none}",
-    // Six 10px squares, right-aligned in a fixed width, so every row's strip
-    // lines up and a style with no palette leaves the space empty.
-    ".stylepanel__strip{flex:none;width:70px;display:flex;justify-content:flex-end;gap:2px}",
-    ".stylepanel__swatch{width:10px;height:10px;border:1px solid var(--line);border-radius:2px}",
-    ".stylepanel__notes{display:flex;flex-direction:column;gap:6px}",
-    ".stylepanel__notes:empty{display:none}",
-    ".stylepanel__note{font-size:11.5px;color:var(--ink-soft);line-height:1.55}",
-    ".stylepanel__note code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;",
-    "color:var(--ink)}",
-    ".stylepanel__link{color:var(--accent-ink);font-weight:600;text-decoration:underline;",
-    "text-underline-offset:2px}",
-    ".stylepanel__link:hover{color:var(--accent)}",
-
-    // --- footer -------------------------------------------------------------
-    ".foot{border-top:1px solid var(--line-soft);background:var(--paper);",
-    "padding:10px 12px 11px;display:flex;align-items:stretch;gap:10px}",
-    ".chips{display:flex;flex-direction:column;gap:6px}",
-    ".chips:empty{display:none}",
-    ".chip{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.4;",
-    "background:var(--warn-wash);color:var(--ink);border-radius:8px;padding:7px 8px 7px 10px}",
-    // min-width:0 and the wrap rules are load bearing: a chip is a flex item, a
-    // flex item will not shrink below its content, and one long unbroken path in
-    // the detail line pushed the whole chip wider than the rail so the first
-    // sentence was clipped off the side, unreadable (Ken, live, 2026-08-18).
-    ".chip__text{flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-word}",
-    // pre-line, so a detail that names several things one per line (the
-    // broken choice groups) keeps its lines; a one-line detail is unchanged.
-    ".chip__remedy{display:block;color:var(--ink-soft);font-size:11.5px;margin-top:2px;",
-    "overflow-wrap:anywhere;word-break:break-word;white-space:pre-line}",
-    // DETAILS. The technical half of a problem (addresses, ids, the browser's
-    // error), closed until asked for, so the sentence above it stays short.
-    ".details{margin-top:5px;font-size:11.5px;color:var(--ink-soft)}",
-    ".details__label{cursor:pointer;width:fit-content}",
-    ".details__label:hover{color:var(--ink)}",
-    ".details__line{margin-top:3px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}",
-    ".refusal .details{margin-top:0}",
-    ".chip__copy{display:block;margin-top:5px;padding:2px 8px;border-radius:6px;font-size:11.5px;",
-    "background:var(--ink);color:var(--paper,#fff);cursor:pointer}",
-    ".chip__action{display:block;margin-top:6px;padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;",
-    "background:var(--accent);color:var(--paper,#fff);cursor:pointer}",
-    ".chip__action[disabled]{opacity:.6;cursor:default}",
-    ".chip__x{width:20px;height:20px;border-radius:5px;color:var(--ink-soft);flex:none;",
-    "display:flex;align-items:center;justify-content:center;font-size:13px}",
-    ".chip__x:hover{background:rgba(0,0,0,.06);color:var(--ink)}",
-    ".chip__count{font-variant-numeric:tabular-nums;color:var(--ink-faint);font-size:11px}",
-
-    // THE ONE STATUS LINE: is the work stored, and has anything come back. Two
-    // rows here used to answer those separately and could contradict each other
-    // in front of the reviewer. Calm by default, because the healthy reading is
-    // most of the reviewer's session and a rail that shouts through it is a rail
-    // nobody reads by the third comment.
-    // The row is for screen readers now: the head's dot is what the eye reads,
-    // and the row's words are the dot's title. Kept as a live region so a
-    // change is still announced.
-    ".statusline{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;",
-    "clip:rect(0 0 0 0);white-space:nowrap;border:0}",
-    ".status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-soft);flex:1;min-width:0}",
-    // LOUD IS THE WAIT'S DOING. Last, so it wins over the calm rules above it:
-    // an item nobody has answered in ten minutes, or one the machine can see
-    // nothing has picked up, is the one thing on this line worth interrupting
-    // for.
-    ".status[data-loud='true']{color:var(--warn-ink,var(--ink));font-weight:600}",
-    ".status__text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-
-    // THE HOLD TOGGLE (docs/features/20260917.01_hold_toggle). Beside the
-    // status line, not a new zone: this is already the rail's place for "state
-    // of the conversation with the agent," and Hold is exactly that. A real
-    // switch, drawn with the rail's own neutral tokens: pressed reads as a
-    // filled pill on --sunken, the same surface the end-review panel's buttons
-    // use for their own pressed state, never a new hue.
-    // One full-width button that names what pressing it does: "Hold sending
-    // messages", then, while held, "Send N held messages", drawn as the
-    // primary action because that is the thing left to do.
-    ".holdrow{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}",
-    ".holdbtn{display:flex;align-items:center;justify-content:center;width:100%;",
-    "font-size:12px;font-weight:600;color:var(--ink-soft);padding:7px 10px;border-radius:var(--radius-sm);",
-    "border:1px solid var(--line);background:var(--paper)}",
-    ".holdbtn:hover{background:var(--surface);color:var(--ink)}",
-    ".holdbtn[aria-pressed='true']{background:var(--accent);border-color:var(--accent);color:#fff}",
-    ".holdbtn[aria-pressed='true']:hover{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff}",
-    // The count is said on the button now; this stays as the screen-reader
-    // announcement of a change.
-    ".holdcount{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);",
-    "white-space:nowrap;border:0}",
-    ".holdcount:empty{display:none}",
-
-    ".limit{font-size:11.5px;color:var(--ink-faint);line-height:1.4}",
-    ".limit:empty{display:none}",
-
-    // The refusal panel (D5): shown when this window lost the claim and is
-    // read-only. It carries the reason and the one control that undoes it,
-    // "Review here instead", which moves the review to this window.
-    ".refusal{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:var(--radius-sm);",
-    "background:var(--warn-wash);border:1px solid rgba(180,120,30,.28);margin-bottom:2px}",
-    ".refusal[data-shown='true']{display:flex}",
-    ".refusal__title{font-size:12px;font-weight:700;color:var(--warn);line-height:1.4;",
-    "display:flex;align-items:flex-start;justify-content:space-between;gap:8px}",
-    ".refusal__x{border:0;background:transparent;color:var(--ink-soft);font-size:14px;line-height:1;",
-    "cursor:pointer;padding:0 2px}",
-    ".refusal__x:hover{color:var(--ink)}",
-    ".refusal__reason{font-size:11.5px;color:var(--ink-soft);line-height:1.45;",
-    "overflow-wrap:anywhere;white-space:pre-wrap}",
-    ".refusal__btn{align-self:flex-start;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;",
-    "background:var(--accent);border:1px solid var(--accent);color:#fff;cursor:pointer}",
-    ":host([data-lahe-scheme='dark']) .refusal__btn{color:#12151a}",
-    ".refusal__btn:hover{filter:brightness(1.06)}",
-    ".refusal__btn[disabled]{opacity:.6;cursor:default}",
-    ".refusal__btn[hidden]{display:none}",
-    // THE NUDGE. A click or keypress on a locked box in a read-only window
-    // answers at once: the panel comes back if it was dismissed, and its
-    // button pulses twice so the eye lands on the way out (board row
-    // LAHE-readonly-click-feedback). One attribute, set for the length of the
-    // animation and then taken off, so the next nudge can run it again.
-    ".refusal[data-nudge='true']{animation:lahe-refusal-nudge .9s ease-out}",
-    ".refusal[data-nudge='true'] .refusal__btn{animation:lahe-refusal-btn-nudge .9s ease-out}",
-    "@keyframes lahe-refusal-nudge{0%,100%{box-shadow:0 0 0 0 rgba(180,120,30,0)}",
-    "20%,60%{box-shadow:0 0 0 3px rgba(180,120,30,.45)}40%,80%{box-shadow:0 0 0 1px rgba(180,120,30,.2)}}",
-    "@keyframes lahe-refusal-btn-nudge{0%,100%{transform:scale(1)}20%,60%{transform:scale(1.06)}40%,80%{transform:scale(1)}}",
-    "@media (prefers-reduced-motion:reduce){.refusal[data-nudge='true'],.refusal[data-nudge='true'] .refusal__btn{animation:none}}",
-
-    // The confirm before the door. There is no window.confirm anywhere in this
-    // library: a browser dialog is the page's chrome, not the rail's, and it
-    // cannot say what is unfinished. This can, which is the entire point of
-    // asking (D10: ending is a deliberate act, and the reviewer should know
-    // what they are ending on top of).
-    ".endpanel{display:none;flex-direction:column;gap:7px;padding:11px 12px;border-radius:var(--radius-sm);",
-    "background:var(--surface);border:1px solid var(--line);margin-bottom:2px}",
-    ".endpanel[data-shown='true']{display:flex}",
-    ".endpanel__title{font-size:12.5px;font-weight:700;color:var(--ink)}",
-    ".endpanel__what{font-size:11.5px;color:var(--ink-soft);line-height:1.45}",
-    ".endpanel__kept{font-size:11.5px;color:var(--ink-faint);line-height:1.45}",
-    ".endpanel__kept:empty{display:none}",
-    ".endpanel__acts{display:flex;align-items:center;gap:8px}",
-    ".endpanel__go,.endpanel__no{font-size:12px;font-weight:550;padding:5px 11px;border-radius:7px;",
-    "border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}",
-    ".endpanel__go:hover,.endpanel__no:hover{background:var(--sunken)}",
-    ".endpanel__go[disabled],.endpanel__no[disabled]{opacity:.6;cursor:default}",
-    ".endpanel__go[hidden],.endpanel__no[hidden]{display:none}",
-
-    "kbd{font-family:inherit;font-size:11px;font-weight:600;color:var(--ink);",
-    "background:var(--sunken);border:1px solid var(--line);border-bottom-width:2px;",
-    "border-radius:5px;padding:1px 5px;letter-spacing:.01em}",
-
-    // THE DOOR, BESIDE THE HINTS. Ending a review is the one control that
-    // closes the session, so it is standing UI rather than a menu item: a
-    // reviewer looking for the way out should not have to open a menu to find
-    // it. The row keeps the hints on flex:1 so they wrap exactly as they did,
-    // and the button is a narrow strip beside them, spanning both hint rows.
-    // Its register is deliberately quiet, and never readable as a submit
-    // button under the reviewer's own words.
-    // The door is as tall as the whole bottom bar, not just the hints. Ken asked
-    // for that and it is also what makes it read as a way OUT rather than one more
-    // control in a row of them: it is the full height of the thing it closes.
-    // .foot is the row now and .footmain is the column that used to be .foot, so
-    // everything the footer stacks keeps stacking and the door sits beside all of
-    // it. align-items:stretch is what gives the button its height.
-    ".footmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}",
-    ".endbtn{flex:none;width:38px;display:flex;align-items:center;justify-content:center;",
-    "border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink-soft);cursor:pointer}",
-    ".endbtn:hover{background:var(--surface);color:var(--ink)}",
-    ".endbtn[disabled]{opacity:.55;cursor:default}",
-    ".endbtn svg{width:18px;height:18px;display:block}",
-
-    // --- the collapsed pill --------------------------------------------------
-    // It never overlaps the open rail because it only exists while the rail is
-    // hidden. Two elements that are never on screen together cannot overlap.
-    // right/bottom are the DEFAULT corner, not the only one. A reviewer can drag
-    // the pill off it (see "Moving the pill out of the page's way"), and the
-    // inline offsets that lands write over these.
-    //
-    // touch-action:none is what makes that possible on the device that needs it.
-    // Without it the browser claims a finger drag as a scroll before the layer
-    // sees a second pointermove, so the pill cannot be moved on a phone at all,
-    // which is the only place anyone wanted to move it.
-    ".pill{position:fixed;right:16px;bottom:16px;pointer-events:auto;display:flex;align-items:center;gap:8px;",
-    "height:38px;padding:0 14px;border-radius:999px;background:var(--paper);color:var(--ink);",
-    "border:1px solid var(--line);box-shadow:var(--shadow);font-size:12.5px;font-weight:550;",
-    "touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}",
-    ".pill[data-lahe-dragging]{cursor:grabbing;box-shadow:var(--shadow),0 0 0 1px var(--accent)}",
-    ".pill[hidden]{display:none}",
-    ".pill:hover{background:var(--surface)}",
-    // The pill's dot is the head's status dot, same shapes and colors (.mark),
-    // so the rail closed says what the rail open says.
-    ".pill__count{font-variant-numeric:tabular-nums;color:var(--ink-faint);font-weight:500}",
-    ".pill__count[hidden]{display:none}",
-    // THE PILL, LATE. The rail can be closed for most of a session, and the
-    // banner is inside it. So the pill wears the late card's signal: the amber
-    // border and ring, an amber dot, and the wait. No motion and no sound.
-    ".pill__wait{display:none;font-variant-numeric:tabular-nums;font-weight:650;color:var(--warn)}",
-    ".pill[data-lahe-late='true']{border-color:var(--warn);box-shadow:var(--shadow),0 0 0 1px var(--warn)}",
-    ".pill[data-lahe-late='true'] .pill__wait{display:inline}",
-    // THE PILL, HELD (docs/features/20260917.01_hold_toggle). Neutral, on the
-    // same tokens as the held card, and never at the same time as late above:
-    // renderStatus shows held whenever it applies, because held is the more
-    // actionable of the two ("you did this on purpose") and a card only ever
-    // reads as held while Hold suppresses it from the overdue clock entirely.
-    ".pill[data-lahe-held='true']{border-color:var(--line);box-shadow:var(--shadow),0 0 0 1px var(--line)}",
-    ".pill[data-lahe-held='true'] .pill__wait{display:inline;color:var(--ink-soft)}",
-    // THE JEWEL: the same number the Done tab badge carries, on the one surface
-    // that is still on screen once the rail is put away. A reviewer works with
-    // the rail collapsed, and a question or a refusal was badging a tab strip
-    // nobody could see. Same accent, same size, same restraint as .newmark: no
-    // motion, no pulsing, and nothing at all when the count is zero.
-    ".pill__jewel{font-variant-numeric:tabular-nums;font-size:10px;font-weight:700;line-height:1;",
-    "color:#fff;background:var(--accent);border-radius:999px;padding:2px 5px;min-width:14px;text-align:center}",
-    ":host([data-lahe-scheme='dark']) .pill__jewel{color:#12151a}",
-    ".pill__jewel[hidden]{display:none}",
-
-    // --- the toast ------------------------------------------------------------
-    // TOP RIGHT. Bottom-left was where it started and Ken kept nearly missing
-    // it: the eye is not down there, and a notification that has to be hunted
-    // for is a notification that gets hunted for later, which is the whole
-    // problem this exists to solve. Top right is where a person looks for one.
-    // right:16px here is the COLLAPSED case, which is the one the toast exists
-    // for: nothing else is on screen, so the corner is free. With the rail open
-    // the column is moved left of it from JS (placeToasts), because a rail the
-    // reviewer can drag to most of the window is no longer something a toast
-    // can politely sit on top of for a few seconds. The collapsed pill is
-    // bottom-right, so there is nothing to collide with either way.
-    //
-    // It borrows nothing new: the card's own paper, the card's own border. No
-    // accent stripe down one edge on top of that. A stripe is how the layer
-    // says "you have not seen this yet," and a toast does not need to say it:
-    // it slides in, which is the loudest attention signal the layer has. Ken:
-    // "the pop-up toast should not have it because that's gonna be seen
-    // already by virtue of its movement, its animation."
-    ".toasts{position:fixed;top:16px;right:16px;pointer-events:none;display:flex;",
-    "flex-direction:column;align-items:flex-end;gap:8px;",
-    "width:min(560px,calc(100vw - 32px))}",
-    ".toasts[hidden]{display:none}",
-    ".toast{pointer-events:auto;width:100%;display:flex;align-items:flex-start;gap:8px;",
-    "padding:10px 11px;background:var(--paper);color:var(--ink);text-align:left;",
-    "border:1px solid var(--line);",
-    "border-radius:var(--radius-sm);box-shadow:var(--shadow);cursor:pointer;",
-    // SWIPED, NOT SELECTED. Ken: "because the toasts slide in like a Mac
-    // notification, my inclination is to grab them with the mouse and slide
-    // them back away ... of course that just highlights text and then opens the
-    // card instead." A toast is chrome, nobody has ever wanted to copy half of
-    // one, and a press that starts a text selection is a press that cannot
-    // start a gesture. touch-action keeps vertical scrolling the page's, and
-    // takes the horizontal axis for the swipe.
-    "-webkit-user-select:none;user-select:none;touch-action:pan-y}",
-    ".toast:hover{background:var(--surface)}",
-    ".toast[data-lahe-dragging='true']{cursor:grabbing;box-shadow:var(--shadow),0 0 0 1px var(--accent)}",
-
-    // THE MOVEMENT IS THE POINT. A toast that fades in place is a thing that was
-    // always there; a toast that arrives from the edge is a thing that just
-    // happened, and the reviewer's eye goes to it without being asked to. It
-    // slides in from the right, which is the edge it is anchored to, so the
-    // motion reads as "this came in" rather than as decoration.
-    //
-    // Transform and opacity only: neither one costs a layout, so a page with its
-    // own scroll and resize handlers is untouched by a toast arriving.
-    "@keyframes lahe-toast-in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}",
-    "@keyframes lahe-toast-fade{from{opacity:0}to{opacity:1}}",
-    ".toast{animation:lahe-toast-in 200ms cubic-bezier(.2,.7,.3,1) both}",
-    // Going: shorter than arriving, and pointer-events off the moment it starts,
-    // so a half-faded toast can never eat a click meant for the page under it.
-    // The node itself is removed when the fade ends (see dismissToast); this
-    // never leaves a transparent box sitting over the page.
-    ".toast[data-lahe-leaving='true']{opacity:0;transform:translateX(24px);pointer-events:none;",
-    "transition:opacity 120ms ease-in,transform 120ms ease-in}",
-    // Someone who asked their machine for less motion gets a plain fade, and
-    // nothing slides. The toast still arrives and still leaves.
-    "@media (prefers-reduced-motion:reduce){",
-    ".toast{animation:lahe-toast-fade 160ms ease-out both}",
-    ".toast[data-lahe-leaving='true']{transform:none;transition:opacity 120ms ease-in}}",
-    ".toast__body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}",
-    ".toast__label{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;",
-    "color:var(--accent-ink)}",
-    // The whole answer, not the first two lines of it. Ken's first day with the
-    // toast: a clamped answer sent him to the rail anyway, which is the trip the
-    // toast exists to save. The box grows down to fit; tab_done's TOAST_TEXT_MAX
-    // is the ceiling that keeps an essay from becoming a wall.
-    // 15px, up from 13: Ken read toasts from a laptop on his lap and had to
-    // pull the screen to his face. A toast is read from farther away than the
-    // rail, so it is set a size larger than the card text (2026-09-11).
-    ".toast__text{font-size:15px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere;",
-    "white-space:pre-line}",
-    // One line, quieter: this is what the answer is ABOUT, not the answer.
-    // The passage the reply is about, drawn as the cards draw a quote: the
-    // same rule down its left, so it reads as the page's words and not a dek.
-    ".toast__about{font-size:12.5px;line-height:1.35;color:var(--ink-soft);",
-    "border-left:3px solid var(--ink-faint);padding-left:9px;margin-top:2px;",
-    "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    ".toast__about:empty{display:none}",
-    ".toast__x{flex:none;width:20px;height:20px;border-radius:6px;color:var(--ink-faint);",
-    "display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1}",
-    ".toast__x:hover{background:var(--sunken);color:var(--ink)}",
-    // pointer-events STAYS off: it is a count, there is nothing to press on it,
-    // and a line of text that swallows clicks is exactly the kind of guest this
-    // tool must not be on someone else's page.
-    ".toast__more{pointer-events:none;font-size:11px;color:var(--ink-faint);padding:0 4px}",
-    ".toast__more[hidden]{display:none}"
-  ].join("");
+  var COLLAPSED_LINE_MAX = parts.COLLAPSED_LINE_MAX;
+  var CSS = parts.RAIL_CSS;
 
   // How long a toast that is not a question stays on screen. ONE number, named
   // once: everything that auto-dismisses reads it, and a test shortens it
@@ -1553,7 +331,7 @@
   // How many stand at once before the rest collapse into a count. Four toasts
   // stacked up the side of a page is a second rail, which is the thing the
   // reviewer already closed.
-  var TOAST_MAX = 3;
+  var TOAST_MAX = parts.TOAST_MAX;
   // The gap the toast column keeps from the open rail's left edge, and the
   // narrowest the column may be squeezed to on the way to making that gap.
   var TOAST_RAIL_GAP = 8;
@@ -1567,7 +345,7 @@
   var TOAST_OUT_MS = 120;
   // Why a toast left, told to whoever put it up. The reviewer pressing the X is
   // a decision about that message; the clock running out is not.
-  var TOAST_GONE = { USER: "user", TIMEOUT: "timeout", REPLACED: "replaced" };
+  var TOAST_GONE = parts.TOAST_GONE;
 
   // ---------------------------------------------------------------------------
   // Swipe to dismiss: the numbers, and the one decision
@@ -1578,95 +356,15 @@
   // same thing the X means, or it is a trap: the reviewer thinks they have
   // dealt with the message and the tool thinks they have not.
 
-  // How far a pointer travels before this is a drag rather than a press. Small
-  // enough that a deliberate push is recognized at once, large enough that the
-  // shake in a click still opens the card.
-  var TOAST_SWIPE_SLOP = 6;
-  // The far end of the throw: the smaller of a share of the toast's own width
-  // and a flat ceiling, so a narrow toast is not harder to dismiss than a wide
-  // one and a very wide one does not demand an arm's length of travel.
-  var TOAST_SWIPE_FRACTION = 0.4;
-  var TOAST_SWIPE_MAX_PX = 120;
-  // A flick: rightward pixels per millisecond at the moment of release. Half a
-  // pixel per millisecond is 500px a second, which is a deliberate throw and
-  // not a slow drag that changed its mind.
-  var TOAST_FLING_SPEED = 0.5;
-  // And how far it has to have gone before speed is allowed to decide anything.
-  //
-  // The flick is a shortcut past the full throw, not a way to dismiss a message
-  // with a twitch. A hand that moves twenty pixels and stops has changed its
-  // mind, however fast those twenty pixels were, and reading that as a throw
-  // loses an answer the reviewer never saw. Four times the dead zone is the
-  // distance at which a push is plainly a push.
-  var TOAST_FLING_MIN_PX = 24;
-  // The shortest stretch of travel a speed can honestly be read off.
-  //
-  // Pointer moves do not arrive one per frame. They are coalesced, and how they
-  // are coalesced is the engine's business: WebKit and Firefox both deliver
-  // several inside the same millisecond. Dividing one of those deltas by the
-  // millisecond it took says 4px per ms for a hand that moved 20px in total and
-  // then stopped, which is how a drag a reviewer changed their mind about got
-  // read as a throw. Measuring across a frame's worth of time instead makes the
-  // number mean what it says, and a gesture too short to hold a frame simply
-  // has no speed: the distance decides it, which is the honest answer.
-  var SWIPE_VELOCITY_WINDOW_MS = 12;
+  var TOAST_SWIPE_SLOP = parts.TOAST_SWIPE_SLOP;
+
   // The slide off the edge, matched to TOAST_OUT_MS so the node is taken out of
   // the DOM exactly as it finishes leaving.
   var TOAST_SPRING_MS = 160;
 
-  /**
-   * Fold one pointer move into the running speed of a swipe.
-   *
-   * Pure apart from the sampler it is handed: it keeps the last sample that was
-   * far enough back in time to divide by, and leaves the speed alone until the
-   * next one is. A sampler is { lastX, lastAt, velocity }.
-   *
-   * @param {object} sampler  carried across the moves of one gesture
-   * @param {number} x        where the pointer is now, in client px
-   * @param {number} at       when, in ms
-   * @returns {number} the speed to judge the gesture by, px per ms
-   */
-  function sampleSwipeVelocity(sampler, x, at) {
-    if (!sampler) return 0;
-    var since = at - sampler.lastAt;
-    if (!(since >= SWIPE_VELOCITY_WINDOW_MS)) return sampler.velocity || 0;
-    sampler.velocity = (x - sampler.lastX) / since;
-    sampler.lastX = x;
-    sampler.lastAt = at;
-    return sampler.velocity;
-  }
-
-  /** How far this toast has to travel to count as thrown away. */
-  function toastSwipeThreshold(width) {
-    var w = typeof width === "number" && width > 0 ? width : 0;
-    return Math.max(TOAST_SWIPE_SLOP, Math.min(TOAST_SWIPE_MAX_PX, w * TOAST_SWIPE_FRACTION));
-  }
-
-  /**
-   * Did that gesture mean "get rid of this"?
-   *
-   * Pure, and the whole of the decision, so the feel can be argued about in a
-   * unit test rather than by dragging things in a browser. Two ways to say yes,
-   * because two hands say it differently: the patient one drags it most of the
-   * way across, and the quick one flicks it and lets go early.
-   *
-   * Rightward only. The toast came from the right edge and goes back to it;
-   * a leftward drag is not a dismissal in any direction anyone means.
-   *
-   * @param {object} gesture
-   * @param {number} gesture.dx        how far right of where it started, px
-   * @param {number} gesture.velocity  px per ms at release, rightward positive
-   * @param {number} gesture.width     the toast's own width
-   */
-  function shouldDismissSwipe(gesture) {
-    var g = gesture || {};
-    var dx = typeof g.dx === "number" ? g.dx : 0;
-    if (dx <= TOAST_SWIPE_SLOP) return false;
-    if (dx >= toastSwipeThreshold(g.width)) return true;
-    if (dx < TOAST_FLING_MIN_PX) return false;
-    var velocity = typeof g.velocity === "number" ? g.velocity : 0;
-    return velocity >= TOAST_FLING_SPEED;
-  }
+  var sampleSwipeVelocity = parts.sampleSwipeVelocity;
+  var toastSwipeThreshold = parts.toastSwipeThreshold;
+  var shouldDismissSwipe = parts.shouldDismissSwipe;
 
   // The review-level actions, in the head's menu. They are the same two the
   // footer used to stand up as buttons, and they run through the same
@@ -1676,20 +374,8 @@
   // work for boot to do, so it is handled where it is drawn (see the menu item
   // click, and setPresenting). Its label carries the chord, because pressing it
   // takes every surface off the screen and the chord is the way back.
-  var PRESENT = {
-    ACTION: "present",
-    KEYS: "Cmd-Shift-X",
-    LABEL: "Hide for presenting",
-    // What the rail's own footer teaches. The chord is the ONLY way back, and
-    // the reviewer has to know that before they use it, not after.
-    MENU_LABEL: "Hide chat bar for presenting (Cmd-Shift-X)"
-  };
-
-  // What the collapsed pill says on hover. It carries the chord for the same
-  // reason the Present menu item does: the pill is the one control a reviewer
-  // sees when the panel is away, so it is where they find out there is a key
-  // for it.
-  var PILL_TITLE = "Open the review panel (Cmd-Shift-1)";
+  var PRESENT = parts.PRESENT;
+  var PILL_TITLE = parts.PILL_TITLE;
 
   // Folding every card at once, like Present below, is the rail acting on
   // ITSELF: there is no work for boot to do and no action for a caller to
@@ -1697,28 +383,9 @@
   // tab that is open, because that is the list the reviewer is looking at.
   var FOLD_ALL = { COLLAPSE: "collapse-cards", EXPAND: "expand-cards" };
 
-  // THE STATUS DOT'S FIRST LINE, in Ken's words (the rail mockup's Status dot
-  // section). The dot's shape already says the work is stored, so these drop
-  // the "Stored ·" the footer line used to lead with. Where something may be
-  // wrong, the dot copies a hand-off message when clicked, and says so.
-  var DOT_COPY_HINT = "Click to copy a message you can send to an agent.";
-  var DOT_WORDS = {
-    connected: "Agent listening",
-    working: "Agent is working, {age}",
-    absent: "No agent listening. Your edits are saved in the browser but not in your files. " + DOT_COPY_HINT,
-    waiting:
-      "No response, {age}. Your edits are saved in the browser but not in your files. " +
-      "You may need to check your agent isn't stuck. " + DOT_COPY_HINT,
-    no_agent: "Nobody has picked this up, {age}. " + DOT_COPY_HINT,
-    helper_down:
-      "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + DOT_COPY_HINT
-  };
+  var DOT_WORDS = parts.DOT_WORDS;
   // What the dot copies when the helper is down: a request an agent can act on.
-  var HELPER_RESTART_MESSAGE =
-    "The Lahe helper on my computer is down, so my review page cannot save my comments. " +
-    "Please restart it by running: lahe serve";
-  // The states where clicking the dot copies the hand-off message.
-  var DOT_COPIES = { absent: true, waiting: true, no_agent: true };
+  var HELPER_RESTART_MESSAGE = parts.HELPER_RESTART_MESSAGE;
   var EXPORT_GROUP = "export-review";
   var MENU_LEAVE_GRACE_MS = 300;
   var VIEW_GROUP = "view";
@@ -1747,23 +414,7 @@
     { action: SHORTCUTS.ACTION, label: SHORTCUTS.LABEL }
   ];
 
-  // The style button's glyph: Heroicons 2.2.0 `swatch`, MIT, vendored under
-  // vendor/heroicons beside the exit door, inlined the same way and for the
-  // same reasons (see EXIT_ICON_PATH below). A swatch fan says "colours and
-  // look" at 16 pixels, where a text label would crowd "Review" off the head
-  // of a narrow rail.
-  var STYLE_ICON_PATH =
-    "M4.09835 19.9017C5.56282 21.3661 7.93719 21.3661 9.40165 19.9017L15.8033 13.5M6.75 21C4.67893 21 3 " +
-    "19.3211 3 17.25V4.125C3 3.50368 3.50368 3 4.125 3H9.375C9.99632 3 10.5 3.50368 10.5 4.125V8.1967M6.75 " +
-    "21C8.82107 21 10.5 19.3211 10.5 17.25V8.1967M6.75 21H19.875C20.4963 21 21 20.4963 21 19.875V14.625C21 " +
-    "14.0037 20.4963 13.5 19.875 13.5H15.8033M10.5 8.1967L13.3791 5.31757C13.8185 4.87823 14.5308 4.87823 " +
-    "14.9701 5.31757L18.6824 9.02988C19.1218 9.46922 19.1218 10.1815 18.6824 10.6209L15.8033 13.5M6.75 " +
-    "17.25H6.7575V17.2575H6.75V17.25Z";
-  var STYLE_ICON =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
-    '<path d="' + STYLE_ICON_PATH + '"/>' +
-    "</svg>";
+  var STYLE_ICON = parts.STYLE_ICON;
 
   // The PDF button (docs/features/20261008.01_pdf_button). It does not make a
   // PDF: it opens a small tray whose one item sends the agent the request a
@@ -1771,397 +422,26 @@
   // that they can. What the item DOES is boot's (the runAction seam, like Copy
   // and Export); the rail draws the button and its tray, and turns the button
   // off while the window is read-only.
-  var PDF = {
-    ACTION: "pdf",
-    TITLE: "Ask the agent for a PDF",
-    ITEM: "Save as PDF",
-    // The note the agent gets, in the words a reviewer would type themselves.
-    REQUEST: "Make a PDF of this page."
-  };
-
-  // Its glyph: Heroicons 2.2.0 `document-arrow-down`, MIT, vendored under
-  // vendor/heroicons and inlined for the same reasons as the swatch above.
-  var PDF_ICON_PATH =
-    "M19.5 14.25V11.625C19.5 9.76104 17.989 8.25 16.125 8.25H14.625C14.0037 8.25 13.5 7.74632 13.5 " +
-    "7.125V5.625C13.5 3.76104 11.989 2.25 10.125 2.25H8.25M9 14.25L12 17.25M12 17.25L15 14.25M12 " +
-    "17.25L12 11.25M10.5 2.25H5.625C5.00368 2.25 4.5 2.75368 4.5 3.375V20.625C4.5 21.2463 5.00368 " +
-    "21.75 5.625 21.75H18.375C18.9963 21.75 19.5 21.2463 19.5 20.625V11.25C19.5 6.27944 15.4706 " +
-    "2.25 10.5 2.25Z";
-  var PDF_ICON =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
-    '<path d="' + PDF_ICON_PATH + '"/>' +
-    "</svg>";
+  var PDF = parts.PDF;
+  var PDF_ICON = parts.PDF_ICON;
 
   // ---------------------------------------------------------------------------
   // The way out (D10: a review ends when the reviewer chooses End review)
   // ---------------------------------------------------------------------------
   //
-  // The words live here with the rest of the rail's words, so a test can read
-  // them without a browser and nothing spells them twice.
-  //
-  // The register is quiet, not a submit button. Ending a review is a
-  // deliberate act, and the rail's job at that moment is to say what is
-  // still unfinished, not to hurry the reviewer through it.
-  var END_REVIEW = {
-    // Both the tooltip and the accessible name, deliberately the same sentence.
-    LABEL: "End this review, close it and show your hand edits",
-    TITLE: "End this review?",
-    ENDED_TITLE: "Review ended",
-    NOTHING_PENDING: "Nothing is waiting on an agent.",
-    // Always under the count, because the reviewer's real question at the door
-    // is whether ending costs them anything.
-    KEPT: "Your work is kept either way. Ending closes the review and shows your hand edits.",
-    CONFIRM: "End review",
-    CANCEL: "Keep reviewing",
-    CLOSE: "Close",
-    WORKING: "Ending…",
-    // The heading already says "Review ended", so these do not repeat it. A panel
-    // whose first two words restate its own title reads as filler and costs the
-    // reviewer the one line that could have told them something (Ken, 2026-08-24).
-    ENDED: "Your work is saved.",
-    ENDED_WITH_LIST: "Your hand edits are listed under Active, and saved to a file.",
-    ENDED_NO_EDITS: "You made no hand edits this session.",
-    UNSENT:
-      "Some of your typing had not reached the helper yet. It is kept in this browser and goes out on the next load.",
-    FAILED: "The review was not ended: "
-  };
+  var END_REVIEW = parts.END_REVIEW;
+  var END_ICON = parts.EXIT_ICON;
+  var endReviewCounts = parts.endReviewCounts;
+  var unfinishedSentence = parts.unfinishedSentence;
+  var clipAtWord = parts.clipAtWord;
+  var runSummary = parts.runSummary;
+  var emptyPageLines = parts.emptyPageLines;
+  var isBlankStartDraft = parts.isBlankStartDraft;
+  var isUnchangedDraft = parts.isUnchangedDraft;
+  var isQuietDraft = parts.isQuietDraft;
 
-  // The exit sign, drawn rather than typed: a figure stepping through a
-  // doorway. An emoji would be the page's font at the page's size and reads
-  // differently on every platform; this is the rail's own stroke weight and
-  // the rail's own colour, and it is the one piece of iconography in the
-  // footer, so it has to say what it is with no label beside it.
-  // Heroicons 2.2.0 `arrow-right-start-on-rectangle`, MIT, vendored under
-  // vendor/heroicons with its licence and the file the path came from. It is the
-  // set's own exit glyph: a doorway with an arrow leaving through it.
-  //
-  // The path is inlined rather than loaded, because the library is one built file
-  // with no runtime fetches, and it is a copy rather than a drawing so the next
-  // person can diff it against a newer Heroicons release. The stroke is left to
-  // the rail (currentColor, and the rail's own weight) instead of Heroicons'
-  // slate, so the door matches the footer it sits in.
-  var EXIT_ICON_PATH =
-    "M15.75 9V5.25C15.75 4.00736 14.7426 3 13.5 3L7.5 3C6.25736 3 5.25 4.00736 " +
-    "5.25 5.25L5.25 18.75C5.25 19.9926 6.25736 21 7.5 21H13.5C14.7426 21 15.75 " +
-    "19.9926 15.75 18.75V15M18.75 15L21.75 12M21.75 12L18.75 9M21.75 12L9 12";
-  var END_ICON =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
-    '<path d="' + EXIT_ICON_PATH + '"/>' +
-    "</svg>";
-
-  /** One line: no newlines, no runs of spaces, nothing on either end. */
-  function oneLine(value) {
-    return String(value === null || value === undefined ? "" : value)
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
-  /**
-   * Cut a sentence to length, at a word.
-   *
-   * At a word because the alternative reads as a typo: "cut this to one senten"
-   * looks like something went wrong, and the reviewer stops to work out what.
-   * A single word longer than the whole line still has to end somewhere, so that
-   * one case is cut where it lands.
-   *
-   * @param {string} text
-   * @param {number} max the most characters to keep, before the ellipsis
-   * @returns {string}
-   */
-  function clipAtWord(text, max) {
-    var value = oneLine(text);
-    var limit = typeof max === "number" && max > 0 ? max : COLLAPSED_LINE_MAX;
-    if (value.length <= limit) return value;
-    var head = value.slice(0, limit + 1);
-    var space = head.lastIndexOf(" ");
-    var kept = space > 0 ? head.slice(0, space) : value.slice(0, limit);
-    return kept.replace(/[\s,.;:!?-]+$/, "") + "…";
-  }
-
-  // ---------------------------------------------------------------------------
-  // A free-writing record, read the way a reviewer reads it
-  // ---------------------------------------------------------------------------
-  //
-  // A run record's `change` is written for the agent ("Added 3 blocks after this
-  // paragraph: h2, p, ul. Their words are in new_blocks."). The reviewer gets
-  // the plan's pinned two lines instead: where the new text went, and its shape
-  // by count. Both lines are counted by code, never typed by hand. Module scope
-  // and pure, because the folded line (here) and the Edits row (tab_edits.js)
-  // must say the same thing.
-
-  // The first few words of a block on a card, as replay's card notes cut them.
-  var RUN_FIRST_WORDS = 6;
-  // A heading is named in full up to this many words.
-  var RUN_HEADING_WORDS = 8;
-
-  function wordsOfHtml(html) {
-    return normalize.normalizeText(normalize.textOf(typeof html === "string" ? html : ""));
-  }
-
-  function firstWordsOf(text, max) {
-    return normalize.firstWords(text, max, "...");
-  }
-
-  // The block menu's own labels, from gestures.js, so the card and the menu
-  // cannot name a type two ways.
-  function blockLabel(tag) {
-    var types = gestures.BLOCK_TYPES;
-    for (var i = 0; i < types.length; i += 1) if (types[i].tag === tag) return types[i].label;
-    return gestures.OTHER_BLOCK_LABEL;
-  }
-
-  function listItemCount(html) {
-    var found = String(html || "").match(/<li[\s>]/gi);
-    return found ? found.length : 0;
-  }
-
-  // One block as a phrase in the shape line. Headings carry their words, a
-  // list its item count; paragraphs are grouped by the caller.
-  function shapePhrase(block) {
-    var tag = block.tag;
-    if (tag === "h1" || tag === "h2" || tag === "h3" || tag === "h4") {
-      // The menu's own names (gestures.BLOCK_TYPES); h1 reads as a heading.
-      var name = blockLabel(tag === "h1" ? "h2" : tag).toLowerCase();
-      return "a " + name + ", '" + firstWordsOf(wordsOfHtml(block.html), RUN_HEADING_WORDS) + "'";
-    }
-    if (tag === "ul" || tag === "ol") {
-      return "a " + listItemCount(block.html) + "-item " + (tag === "ol" ? "numbered list" : "list");
-    }
-    return "a block";
-  }
-
-  function shapeLine(list) {
-    var parts = [];
-    var i = 0;
-    while (i < list.length) {
-      var b = list[i];
-      if (b.from_anchor === true) {
-        parts.push("a " + blockLabel(b.tag).toLowerCase() + " moved out of it");
-        i += 1;
-        continue;
-      }
-      if (b.tag === "p") {
-        var n = 0;
-        while (i < list.length && list[i].tag === "p" && list[i].from_anchor !== true) {
-          n += 1;
-          i += 1;
-        }
-        parts.push(n === 1 ? "a paragraph" : n + " paragraphs");
-        continue;
-      }
-      parts.push(shapePhrase(b));
-      i += 1;
-    }
-    if (!parts.length) return "";
-    var head = parts[0].charAt(0).toUpperCase() + parts[0].slice(1);
-    if (parts.length === 1) return head + ".";
-    var rest = parts.slice(1);
-    var tail = rest.length === 1 ? rest[0] : rest.slice(0, -1).join(", ") + " and " + rest[rest.length - 1];
-    return head + ", then " + tail + ".";
-  }
-
-  /**
-   * The pinned two-line summary of a run record, and its blocks by type.
-   *
-   * @param {Object} item a record
-   * @returns {{first: string, second: string, blocks: Array<{label: string,
-   *   moved: boolean, text: string}>}|null} null for a record with no
-   *   new_blocks, whose row stays as it always was
-   */
-  function runSummary(item) {
-    var F = record.FIELD;
-    if (!item || !Array.isArray(item[F.NEW_BLOCKS]) || !item[F.NEW_BLOCKS].length) return null;
-    var list = item[F.NEW_BLOCKS];
-    var added = list.filter(function (b) {
-      return b && b.from_anchor !== true;
-    });
-    var first;
-    if (item[F.PLACEMENT] === record.PLACEMENT.START_OF_CONTAINER) {
-      first = "New text at the start of the page";
-    } else {
-      var beforeHtml = typeof item[F.BEFORE_HTML] === "string" ? item[F.BEFORE_HTML] : item[F.BEFORE] || "";
-      var anchorAfter = typeof item[F.ANCHOR_AFTER_HTML] === "string" ? item[F.ANCHOR_AFTER_HTML] : beforeHtml;
-      var tagAfter = item[F.ANCHOR_TAG_AFTER];
-      // A split changes the anchor: its paragraph is shorter than it was.
-      var changed = wordsOfHtml(anchorAfter) !== wordsOfHtml(beforeHtml) || (typeof tagAfter === "string" && !!tagAfter);
-      var quoted = "'" + firstWordsOf(wordsOfHtml(beforeHtml), RUN_FIRST_WORDS) + "'";
-      if (!changed) first = "New text after " + quoted;
-      else first = "Edit of " + quoted + (added.length ? " plus new text" : "");
-    }
-    return {
-      first: first,
-      second: shapeLine(list),
-      blocks: list.map(function (b) {
-        return {
-          label: blockLabel(b.tag),
-          moved: b.from_anchor === true,
-          // A list's items one to a line, not a blank line apart.
-          text: normalize
-            .blockText(typeof b.html === "string" ? "<" + b.tag + ">" + b.html + "</" + b.tag + ">" : "")
-            .replace(/\n{2,}/g, "\n")
-        };
-      })
-    };
-  }
-
-  // ---------------------------------------------------------------------------
-  // The empty page
-  // ---------------------------------------------------------------------------
-  //
-  // An empty page opens ready to type (PQ1), and the session persists its
-  // draft at open. That draft holds no words yet, and a card for it would hide
-  // the lines below behind a card that says nothing. So a draft at the start of
-  // the page with no words in it is not drawn and not counted, until the
-  // reviewer types.
-  function isBlankStartDraft(item) {
-    var F = record.FIELD;
-    if (!item || item[F.STATE] !== record.STATE.DRAFT) return false;
-    if (item[F.PLACEMENT] !== record.PLACEMENT.START_OF_CONTAINER) return false;
-    var list = Array.isArray(item[F.NEW_BLOCKS]) ? item[F.NEW_BLOCKS] : [];
-    for (var i = 0; i < list.length; i += 1) if (wordsOfHtml(list[i] && list[i].html)) return false;
-    return !normalize.normalizeText(String(item[F.AFTER] || ""));
-  }
-
-  /**
-   * A draft that changes nothing yet: the reviewer opened a block and has not
-   * typed. Its card showed the whole block struck through, which reads as a
-   * deletion, and moved the hand-edit count before anything was typed (flow walk,
-   * design problem 6). Such a draft is not drawn and not counted, like the
-   * blank draft an empty page opens with. It is still a draft in the store;
-   * the first keystroke that changes something draws its card.
-   */
-  function isUnchangedDraft(item) {
-    var F = record.FIELD;
-    if (!item || item[F.STATE] !== record.STATE.DRAFT) return false;
-    if (item[F.KIND] !== record.KIND.EDIT && item[F.KIND] !== record.KIND.FORMAT_ONLY) return false;
-    if (item[F.ANCHOR_TAG_AFTER]) return false;
-    var list = Array.isArray(item[F.NEW_BLOCKS]) ? item[F.NEW_BLOCKS] : [];
-    for (var i = 0; i < list.length; i += 1) if (list[i] && wordsOfHtml(list[i].html)) return false;
-    if (Array.isArray(item[F.REMOVE_BLOCKS]) && item[F.REMOVE_BLOCKS].length) return false;
-    // A draft persisted the moment a block opens has no after yet.
-    var noAfter = item[F.AFTER] === null || item[F.AFTER] === undefined;
-    var noAfterHtml = item[F.AFTER_HTML] === null || item[F.AFTER_HTML] === undefined;
-    if (noAfter && noAfterHtml && typeof item[F.ANCHOR_AFTER_HTML] !== "string") return true;
-    var before = normalize.normalizeText(String(item[F.BEFORE] || ""));
-    var after = normalize.normalizeText(String(item[F.AFTER] || ""));
-    if (before !== after) return false;
-    var bh = typeof item[F.BEFORE_HTML] === "string" ? item[F.BEFORE_HTML] : null;
-    var ah = typeof item[F.ANCHOR_AFTER_HTML] === "string" ? item[F.ANCHOR_AFTER_HTML] : typeof item[F.AFTER_HTML] === "string" ? item[F.AFTER_HTML] : null;
-    if (bh === null || ah === null) return bh === ah;
-    return JSON.stringify(normalize.emphasisRuns(bh)) === JSON.stringify(normalize.emphasisRuns(ah));
-  }
-
-  /** A draft the rail does not draw or count: blank, or changing nothing yet. */
-  function isQuietDraft(item) {
-    return isBlankStartDraft(item) || isUnchangedDraft(item);
-  }
-  //
-  // A page with no content blocks (a brand-new notes page from `lahe write`)
-  // has nothing for the Active tab to list, and a plain "nothing here" says
-  // nothing about what to do. These are the plan's pinned lines. The file name is the
-  // text of the marked file-name title; a page without one gets the
-  // instruction alone.
-  function emptyPageLines(fileName) {
-    var name = typeof fileName === "string" ? fileName.trim() : "";
-    return [
-      "Nothing written yet",
-      name ? "Start typing. Your notes go to " + name + "." : "Start typing.",
-      "Each time you stop writing, everything you wrote in that sitting becomes one thread here, and the agent places it in the file.",
-      "The agent only places your words. It organizes the notes when you ask it to."
-    ];
-  }
-
-  /**
-   * What a folded card says it is about, from the record alone.
-   *
-   * ONE SOURCE PER KIND, and the reason is that the reviewer is scanning:
-   *
-   *   a comment      the QUOTE. The passage is what they are looking for; their
-   *                  own note is what they wrote about it, and they already know
-   *                  what they wrote
-   *   an edit        the CHANGE sentence, which is the edit said in words. The
-   *                  before-and-after is the detail, and detail is what folding
-   *                  puts away
-   *   a page note    the NOTE, because a note tethered to nothing has no quote
-   *                  to stand in for it
-   *
-   * Each falls through to the others rather than to nothing: a card with an
-   * empty line is a card the reviewer cannot tell from the one above it.
-   *
-   * Pure: item in, one line out, no card and no document required.
-   *
-   * @param {object} item the record
-   * @param {number} [max] characters, before the ellipsis
-   * @returns {string}
-   */
   function collapsedLineText(item, max) {
-    if (!item) return "";
-    // A run's change text is written for the agent; the reviewer's line is the
-    // summary's first line.
-    var run = runSummary(item);
-    if (run) return clipAtWord(run.first, max);
-    var kind = item[record.FIELD.KIND];
-    var context = item[record.FIELD.CONTEXT] || {};
-    var quote = oneLine(context.quote);
-    var change = oneLine(item[record.FIELD.CHANGE]);
-    // The reviewer's own words, never the tool's: see record.reviewerNote.
-    var note = oneLine(record.reviewerNote(item));
-    var picked;
-    // A choice's line is the answer, not the question: every group on a
-    // decision page may ask the same question, and the answer is what tells
-    // two cards apart.
-    if (kind === record.KIND.CHOICE) picked = oneLine(choiceAnswerText(item)) || quote;
-    else if (kind === record.KIND.NOTE) picked = note || quote || change;
-    else if (kind === record.KIND.EDIT || kind === record.KIND.FORMAT_ONLY || kind === record.KIND.DELETE) {
-      picked = change || quote || note;
-    } else picked = quote || note || change;
-    return clipAtWord(picked, max);
-  }
-
-  /**
-   * What is unfinished, counted off the reviewer's own records.
-   *
-   * Two numbers, because they are two different problems. An UNANSWERED item is
-   * work an agent has not come back on. A DRAFT is worse in a quieter way: it
-   * is invisible to every agent (R7), so a review that ends with drafts in it
-   * ends with work nobody will ever see.
-   */
-  function endReviewCounts(items) {
-    var out = { unanswered: 0, drafts: 0 };
-    (items || []).forEach(function (item) {
-      if (!item) return;
-      if (item[record.FIELD.STATE] === record.STATE.DRAFT) out.drafts += 1;
-      else if (record.isUnansweredReady(item)) out.unanswered += 1;
-    });
-    return out;
-  }
-
-  function plural(n, one, many) {
-    return n === 1 ? one : many;
-  }
-
-  /** The one sentence the confirm panel leads with. Never silent about a count. */
-  function unfinishedSentence(counts) {
-    var c = counts || {};
-    var unanswered = c.unanswered || 0;
-    var drafts = c.drafts || 0;
-    var waiting =
-      unanswered +
-      " " +
-      plural(unanswered, "thread is", "threads are") +
-      " still waiting on an agent";
-    var unsent =
-      drafts +
-      " " +
-      plural(drafts, "draft has", "drafts have") +
-      " not been marked ready, so no agent has seen " +
-      plural(drafts, "it", "them");
-    if (unanswered && drafts) return waiting + ", and " + unsent + ".";
-    if (unanswered) return waiting + ".";
-    if (drafts) return unsent[0].toUpperCase() + unsent.slice(1) + ".";
-    return END_REVIEW.NOTHING_PENDING;
+    return parts.collapsedLineText(item, max, typeof document !== "undefined" ? document : null);
   }
 
   /**
@@ -2331,6 +611,8 @@
     // line wants the oldest item's age too, and because that age is recomputed
     // on every paint rather than frozen into the text once.
     var agentLiveness = null;
+    // The same answer, read once into the fields the rail draws from.
+    var agentAnswer = null;
     // The slow repaint for that age, running only while an age is on screen.
     var agentAgeTimer = null;
     // The refusal is STATE, not a one-shot paint. A Turbo app remounts the rail
@@ -2389,6 +671,10 @@
     // Cards whose pane changed while they held focus. Re-parenting a focused
     // element blurs it, so the move waits for focus to leave.
     var pendingPlacement = Object.create(null);
+    // Set while a mouse button or finger is down on a card, and the listener
+    // that hears it come up. See placeCard.
+    var press = null;
+    var pressWatch = null;
 
     // -------------------------------------------------------------------------
     // Mount
@@ -2808,7 +1094,6 @@
       // The kind filter: one popover per pane, behind a button beside the
       // search box. The pick is one value for both panes: Done holds handled
       // hand edits too, and a reviewer reading only edits wants that on both.
-      var FUNNEL = "M3 5h18l-7 8v5l-4 2v-7L3 5z";
       var filterButtons = Object.create(null);
       var filterToggles = Object.create(null);
       var filterPops = Object.create(null);
@@ -2839,10 +1124,7 @@
         toggle.setAttribute("aria-label", "Filter: show all, comments, or edits");
         toggle.title = "Show all, only comments, or only hand edits";
         toggle.setAttribute("data-lahe-filter-toggle", name);
-        toggle.innerHTML =
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' +
-          FUNNEL +
-          '"></path></svg>';
+        toggle.innerHTML = parts.FILTER_ICON;
         var toggleLabel = el("span", "filterbtn__label", "");
         toggle.appendChild(toggleLabel);
         toggle.addEventListener("click", function () {
@@ -3163,10 +1445,12 @@
         pillView.addEventListener("orientationchange", viewportClamp.handler);
       }
 
-      // A held pane move lands the moment focus leaves the card.
+      // A held pane move lands the moment focus leaves the card, unless a press
+      // is what moved the focus: then it lands when the press is over.
       shadow.addEventListener("focusout", function () {
         flushPendingPlacements();
       });
+      watchCardPresses(shadow);
 
       dom = {
         host: host,
@@ -3665,6 +1949,7 @@
       // The viewport clamp is about a pill that is about to stop existing, and
       // mount binds it again for the pill that replaces it.
       releaseViewportClamp();
+      releasePressWatch();
       if (dom && dom.host && dom.host.parentNode) dom.host.parentNode.removeChild(dom.host);
       Object.keys(cards).forEach(function (id) {
         cards[id].node = null;
@@ -4631,13 +2916,19 @@
     // focus is NEVER re-parented: moving a focused element blurs it in every
     // engine, which would be this file's own law broken by its own tidying.
     //
-    // There is no early return for a card already in its pane: newest activity
-    // sits on top, and a reply or a reworded note changes a card's place inside
-    // a pane it never left.
+    // Nor does any card move while a press is down on one. A browser sends no
+    // click to a button whose card left the page between the press and the
+    // release, and putting a node back where it already is counts as leaving. A
+    // neighbor that moves slides the button out from under the pointer, which
+    // loses the click just the same. Only a card not on the page yet goes in.
+    //
+    // Being in the right pane is not enough to stay put: newest activity sits
+    // on top, and a reply or a reworded note changes a card's place inside a
+    // pane it never left. A card already in its exact place is not written.
     function placeCard(card) {
       if (!dom || !card.node) return;
       var pane = dom.panes[card.pane];
-      if (holdsFocus(card.id)) {
+      if ((press && card.node.parentNode) || holdsFocus(card.id)) {
         pendingPlacement[card.id] = true;
         return;
       }
@@ -4645,29 +2936,54 @@
       // stamps an inline flex order on a card, so a hand edit and a comment
       // sort by the same newest-activity rule below.
       var before = null;
-      var at = activityAt(card.item);
+      var placed = { at: parts.activityAt(card.item), sequence: card.sequence };
       Array.prototype.some.call(pane.children, function (node) {
         var other = cards[node.getAttribute && node.getAttribute("data-card-id")];
         if (!other || other === card) return false;
-        var otherAt = activityAt(other.item);
-        if (at > otherAt || (at === otherAt && card.sequence > other.sequence)) {
+        if (parts.standsBefore(placed, { at: parts.activityAt(other.item), sequence: other.sequence })) {
           before = node;
           return true;
         }
         return false;
       });
-      if (before !== card.node) pane.insertBefore(card.node, before);
+      if (card.node.parentNode !== pane || card.node.nextSibling !== before) pane.insertBefore(card.node, before);
       delete pendingPlacement[card.id];
     }
 
-    function activityAt(item) {
-      if (!item) return -Infinity;
-      var reply = item[record.FIELD.REPLY] || {};
-      var parsed = Date.parse(reply.at || item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || "");
-      return Number.isFinite(parsed) ? parsed : -Infinity;
+    // The release is heard on the document, because a press can end anywhere.
+    // The click follows it in the same turn of the event loop, so the held move
+    // waits for the next one.
+    function watchCardPresses(shadow) {
+      shadow.addEventListener("pointerdown", function (event) {
+        var onCard = event.button === 0 && event.target.closest && event.target.closest("[data-card-id]");
+        press = onCard ? {} : null;
+      }, true);
+      if (!doc) return;
+      var released = function () {
+        var ended = press;
+        if (!ended) return;
+        setTimeout(function () {
+          // A second press may already be down on a slow machine; it is its own.
+          if (press !== ended) return;
+          press = null;
+          if (dom) flushPendingPlacements();
+        }, 0);
+      };
+      pressWatch = released;
+      doc.addEventListener("pointerup", released, true);
+      doc.addEventListener("pointercancel", released, true);
+    }
+
+    function releasePressWatch() {
+      if (!pressWatch) return;
+      doc.removeEventListener("pointerup", pressWatch, true);
+      doc.removeEventListener("pointercancel", pressWatch, true);
+      pressWatch = null;
+      press = null;
     }
 
     function flushPendingPlacements() {
+      if (press) return;
       Object.keys(pendingPlacement).forEach(function (id) {
         if (!cards[id]) {
           delete pendingPlacement[id];
@@ -5422,6 +3738,7 @@
      */
     function setAgentLiveness(liveness) {
       agentLiveness = liveness && typeof liveness === "object" ? liveness : null;
+      agentAnswer = parts.readAgentAnswer(agentLiveness);
       renderAgent();
       return agentLiveness;
     }
@@ -5432,144 +3749,9 @@
         : null;
     }
 
-    /** "12m" for a timestamp, or null. The rail's units, not a clock. */
-    function agentAge(iso, atMs) {
-      if (typeof iso !== "string" || !iso) return null;
-      var then = Date.parse(iso);
-      if (Number.isNaN(then)) return null;
-      var seconds = Math.max(0, Math.round(((typeof atMs === "number" ? atMs : now()) - then) / 1000));
-      if (seconds < 60) return seconds + "s";
-      if (seconds < 3600) return Math.round(seconds / 60) + "m";
-      if (seconds < 86400) return Math.round(seconds / 3600) + "h";
-      return Math.round(seconds / 86400) + "d";
-    }
-
-    /** Milliseconds since a timestamp on the liveness object, or null. */
-    function sinceMs(field, atMs) {
-      var iso = agentLiveness ? agentLiveness[field] : null;
-      if (typeof iso !== "string" || !iso) return null;
-      var then = Date.parse(iso);
-      if (Number.isNaN(then)) return null;
-      return Math.max(0, (typeof atMs === "number" ? atMs : now()) - then);
-    }
-
-    /**
-     * The agent half of the status line: a quiet indicator most of the time, and
-     * one escalation when the reviewer's feedback has gone unanswered.
-     *
-     * THE QUIET HALF is a convenience, and it is deliberately two words with no
-     * verb in them. A reviewer looks at it twice: when they start ("will my
-     * comments actually reach the agent?") and when they come back from a break
-     * ("did anything die while I was away?"). Both are the same question, is the
-     * chain intact, so it gets a glanceable answer and nothing more. Everything
-     * else the tool knows about the connection is in the hover text.
-     *
-     * THE ESCALATION is the part that matters, and its job is to hand the
-     * reviewer a way OUT rather than to diagnose anything. Feedback that has sat
-     * unanswered past QUIET_MS gets: what has happened (nothing), how long, and
-     * the export path right there beside it, because the reviewer's real problem
-     * at that moment is getting their work to an agent some other way.
-     *
-     * THE NUMBER IS COMPUTED HERE, on every paint, from the timestamp. The
-     * helper repeats an unchanged payload for as long as nothing changes, so a
-     * number baked in by the helper would sit there saying 1m an hour later.
-     */
+    /** The agent half of the status line, or null when there is nothing to say. */
     function agentLine() {
-      var state = getAgentState();
-      var waitedMs = sinceMs(AGENT_FIELD.OLDEST_UNANSWERED_AT);
-      // Speaking: something the reviewer submitted has gone unanswered long
-      // enough to be worth saying. A state we do not recognise never speaks: it
-      // comes off the wire, and a rail that invents a sentence for an unfamiliar
-      // string is worse than a rail that stays quiet.
-      var speaking =
-        !!state &&
-        Object.prototype.hasOwnProperty.call(AGENT_TEXT, state) &&
-        waitedMs !== null &&
-        waitedMs >= AGENT_QUIET_MS;
-      if (speaking) {
-        return {
-          state: state,
-          text: fillAge(AGENT_TEXT[state], waitedMs),
-          // LOUD IS THE WAIT'S DOING, and only where the wait means something is
-          // wrong. An agent that is mid-task stays calm however long the queue
-          // behind it has grown, because the wait is explained. Nothing coming
-          // back for ten minutes is not, and neither is nobody having picked it
-          // up: a file tail can be armed all afternoon over an agent that
-          // stopped reading, so no amount of listening buys quiet here.
-          loud: agentOverdue(state, waitedMs),
-          speaking: true,
-          waitedMs: waitedMs
-        };
-      }
-      // Quiet: the connection, in two words, or nothing at all when the machine
-      // cannot be asked. A shrug is not a status.
-      var listening = agentLiveness ? agentLiveness[AGENT_FIELD.LISTENING] : null;
-      if (listening !== true && listening !== false) return null;
-      return {
-        state: listening ? "connected" : "absent",
-        text: listening ? AGENT_CONNECTION.connected : AGENT_CONNECTION.absent,
-        loud: false,
-        speaking: false,
-        waitedMs: waitedMs
-      };
-    }
-
-    /**
-     * The hover text: everything the tool actually knows about the connection.
-     *
-     * Assembled rather than picked, so a reviewer who is curious or worried gets
-     * the whole picture in one place while the line itself stays short. The
-     * order is the order someone would ask: is the helper there, is an agent on
-     * this, when did it last say anything, how long has my thing been sitting,
-     * and where is my work.
-     */
-    function statusTitle(line) {
-      var parts = [];
-      parts.push(status === STATUS.STORED ? AGENT_DETAIL.helper_up : AGENT_DETAIL.helper_down);
-      if (status === STATUS.STORED) {
-        var listening = agentLiveness ? agentLiveness[AGENT_FIELD.LISTENING] : null;
-        if (listening === true) parts.push(AGENT_DETAIL.agent_connected);
-        else if (listening === false) parts.push(AGENT_DETAIL.agent_absent);
-        else parts.push(AGENT_DETAIL.agent_unknown);
-        var agentName = sessionName();
-        if (agentName) parts.push(fillName(AGENT_DETAIL.agent_named, agentName));
-
-        var repliedMs = sinceMs(AGENT_FIELD.LAST_REPLY_AT);
-        parts.push(
-          repliedMs === null
-            ? AGENT_DETAIL.never_replied
-            : AGENT_DETAIL.replied.replace("{reply}", ageLabel(repliedMs))
-        );
-
-        var waitedMs = sinceMs(AGENT_FIELD.OLDEST_UNANSWERED_AT);
-        if (waitedMs !== null) parts.push(fillAge(AGENT_DETAIL.waiting, waitedMs));
-      }
-      parts.push(AGENT_DETAIL.stored);
-      if (line && line.speaking) parts.push(AGENT_DETAIL.save);
-      return parts.join(" ");
-    }
-
-    /** "40s", "6m", "2h". The rail's units, not a clock. */
-    function ageLabel(ms) {
-      var seconds = Math.max(0, Math.round(ms / 1000));
-      if (seconds < 60) return seconds + "s";
-      if (seconds < 3600) return Math.round(seconds / 60) + "m";
-      if (seconds < 86400) return Math.round(seconds / 3600) + "h";
-      return Math.round(seconds / 86400) + "d";
-    }
-
-    function fillAge(template, ms) {
-      return String(template).replace("{age}", ageLabel(ms));
-    }
-
-    /** The dot's first line: DOT_WORDS for the agent state, else the storage word. */
-    function dotHeadline(line) {
-      if (line && line.status === STATUS.KEPT_LOCALLY) {
-        return pageRefused ? pageRefused.message + " " + DOT_COPY_HINT : DOT_WORDS.helper_down;
-      }
-      var words = line && line.agentState ? DOT_WORDS[line.agentState] : null;
-      if (!words) return line ? line.text : "";
-      return words.indexOf("{age}") === -1 ? words : fillAge(words, line.agedMs || 0);
+      return parts.agentLine(agentAnswer, now());
     }
 
     // "Message copied to clipboard:" and the message's first words, so the
@@ -5620,43 +3802,29 @@
     }
 
     /** Is this card late, and how long has it waited? Works with no document. */
-    function cardWaitFor(card, agentState) {
+    function cardWaitFor(card) {
       var item = card && card.item;
       var none = { overdue: false, waitedMs: null, text: "" };
-      if (!item || status !== STATUS.STORED || !record.isUnansweredReady(item)) return none;
-      // Refused by the helper: the agent has not seen it, so no clock runs.
-      if (refusalOf(item[record.FIELD.ID])) return none;
-      // AN ANSWER THE PAGE DID NOT BEAR OUT IS STILL AN ANSWER. An item the
-      // handled check held open counts as unanswered above, because it belongs
-      // on the agent's drain list. It must not also run this clock: the card
-      // would go amber, then loud, and offer to hand the work to another agent,
-      // on a card that says in the line below that the agent reported it done.
-      // That contradiction is the thing this whole change exists to remove.
-      // Nobody is being slow here; the answer arrived and did not land.
-      if (item[record.FIELD.HANDLED_NOT_ON_PAGE] === true) return none;
-      // R4: a held item never turns amber. This clock is computed off the
-      // item's OWN local timestamp, not off anything the helper has said, so
-      // an item that has never reached the helper would otherwise start
-      // counting anyway. isItemHeld is the one thing standing between "the
-      // helper has never heard of this" and a client clock that does not know
-      // that.
-      if (isItemHeld(item[record.FIELD.ID])) return none;
-      var at = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
-      var then = typeof at === "string" ? Date.parse(at) : NaN;
-      if (Number.isNaN(then)) return none;
-      var waitedMs = Math.max(0, now() - then);
-      var state = agentState === undefined ? getAgentState() : agentState;
-      if (!agentOverdue(state, waitedMs)) return { overdue: false, waitedMs: waitedMs, text: "" };
-      return { overdue: true, waitedMs: waitedMs, text: fillAge(AGENT_PROMINENT.CARD, waitedMs) };
+      // Asked in this order so that a card which cannot be late costs nothing:
+      // asking whether it is held reads the whole outbox.
+      if (!item || status !== STATUS.STORED || !parts.waitsOnAgent(item)) return none;
+      var id = item[record.FIELD.ID];
+      return parts.cardWait(item, {
+        status: status,
+        answer: agentAnswer,
+        refused: !!refusalOf(id),
+        held: isItemHeld(id),
+        now: now()
+      });
     }
 
     function cardWait(id) {
       return cardWaitFor(cards[id]);
     }
 
-    function paintCardWait(card, agentState) {
+    function paintCardWait(card) {
       if (!dom || !card || !card.node || !card.parts) return;
-      var wait = cardWaitFor(card, agentState);
+      var wait = cardWaitFor(card);
       if (wait.overdue) card.node.setAttribute(CARD_LATE_ATTR, "true");
       else card.node.removeAttribute(CARD_LATE_ATTR);
       card.parts.wait.textContent = wait.text;
@@ -5667,37 +3835,7 @@
 
     /** What the banner says, and whether it is up. Works with no document. */
     function waitBanner(line) {
-      var current = line || statusLine();
-      var sessionId = agentLiveness ? agentLiveness[AGENT_FIELD.SESSION_ID] : null;
-      // A name read off a page's title is shown on the rail but never put in the
-      // hand-off message: that text is a new agent's first prompt.
-      var name = agentLiveness && agentLiveness[AGENT_FIELD.NAME_FROM_PAGE] === true ? null : sessionName();
-      var message = protocol.handoffMessage({
-        from: "rail",
-        sessionId: typeof sessionId === "string" ? sessionId : null,
-        name: name,
-        stateDirFlagNeeded: !!(agentLiveness && agentLiveness[AGENT_FIELD.STATE_DIR_FLAG] === true)
-      });
-      var shown = !!current.loud;
-      var state = shown ? current.agentState : null;
-      var template =
-        state && AGENT_PROMINENT.BANNER[state] ? AGENT_PROMINENT.BANNER[state] : AGENT_PROMINENT.BANNER.waiting;
-      return {
-        shown: shown,
-        state: state,
-        text: shown ? fillAge(template, current.agedMs || 0) : "",
-        check: name ? fillName(AGENT_PROMINENT.CHECK_NAMED, name) : AGENT_PROMINENT.CHECK,
-        agedMs: current.agedMs || 0,
-        name: name,
-        button: AGENT_PROMINENT.HANDOFF_BUTTON,
-        message: message
-      };
-    }
-
-    /** The human's name for the owning session, off the wire, or null. */
-    function sessionName() {
-      var value = agentLiveness ? agentLiveness[AGENT_FIELD.NAME] : null;
-      return typeof value === "string" && value.trim() ? value.trim() : null;
+      return parts.bannerView(line || statusLine(), agentAnswer);
     }
 
     /**
@@ -5710,7 +3848,7 @@
       if (!b.shown) return { late: false, text: "", title: PILL_TITLE };
       return {
         late: true,
-        text: ageLabel(b.agedMs),
+        text: parts.ageLabel(b.agedMs),
         title: b.text + " " + b.check + " " + PILL_TITLE
       };
     }
@@ -5735,9 +3873,9 @@
       var was = overdueShown;
       overdueShown = banner.shown;
       if (!banner.shown || was) return null;
-      var itemId = agentLiveness ? agentLiveness[AGENT_FIELD.OLDEST_ITEM] : null;
-      var waitStart = agentLiveness ? agentLiveness[AGENT_FIELD.OLDEST_UNANSWERED_AT] : null;
-      if (typeof itemId !== "string" || !itemId || typeof waitStart !== "string" || !waitStart) return null;
+      var itemId = agentAnswer ? agentAnswer.oldestItem : null;
+      var waitStart = agentAnswer ? agentAnswer.oldestUnansweredText : null;
+      if (!itemId || !waitStart) return null;
       var key = "overdue:" + String(reviewId || "") + ":" + itemId + ":" + waitStart;
       if (overdueSeen(key)) return null;
       rememberOverdue(key);
@@ -5950,29 +4088,15 @@
       };
     }
 
-    /**
-     * ONE LINE, and this is where the two halves become it.
-     *
-     * Storage first, because a reviewer whose work is not stored yet does not
-     * need to hear about agents: nothing has reached one. Then the agent half,
-     * which is only ever added to "Stored", because that is the only state in
-     * which an agent could have had the work at all.
-     */
+    /** The standing refusal as the status words read it, or null. */
+    function standingNow() {
+      if (!pageRefused) return null;
+      return { code: pageRefused.code, message: pageRefused.message, copy: pageRefused.detail || null };
+    }
+
+    /** One reading of the storage status, the agent's answer and the clock. */
     function statusLine() {
-      var storage = status ? STATUS_SHORT[status] : "Kept in this browser";
-      // The agent half only rides a line that says the work IS stored. A
-      // reviewer whose work has not reached the helper does not need to hear
-      // about agents: nothing has reached one.
-      var agent = status === STATUS.STORED ? agentLine() : null;
-      return {
-        status: status,
-        agentState: agent ? agent.state : null,
-        text: agent ? storage + " · " + agent.text : storage,
-        title: statusTitle(agent),
-        loud: !!(agent && agent.loud),
-        speaking: !!(agent && agent.speaking),
-        agedMs: agent ? agent.waitedMs : null
-      };
+      return parts.statusView({ status: status, answer: agentAnswer, standing: standingNow(), now: now() });
     }
 
     function renderAgent() {
@@ -6021,7 +4145,7 @@
     function waitingSoon() {
       var state = getAgentState();
       if (!state || !Object.prototype.hasOwnProperty.call(AGENT_TEXT, state)) return false;
-      return sinceMs(AGENT_FIELD.OLDEST_UNANSWERED_AT) !== null;
+      return !!agentAnswer && agentAnswer.oldestUnansweredAt !== null;
     }
 
     /**
@@ -6174,6 +4298,12 @@
       refusalInfo = null;
       dismissedRefusal = null;
       if (!dom) return false;
+      // The button that was just pressed still has focus, and a browser takes
+      // focus off a hidden control only at its next drawing. Until then every
+      // key counts as the rail's own, so Cmd-Shift-C on words the reviewer had
+      // selected was dropped.
+      var active = dom.shadow.activeElement;
+      if (active && dom.refusal.contains(active)) active.blur();
       dom.refusal.removeAttribute("data-shown");
       dom.refusalMore.open = false;
       // Reset the button out of its "Moving the review here…" pending state,
@@ -6418,23 +4548,15 @@
         dot.setAttribute("data-agent", line.agentState || "");
         dot.setAttribute("data-loud", line.loud ? "true" : "");
       });
-      var headline = dotHeadline(line);
-      // A refused page's own sentence is the whole of it: the storage line under
-      // it would say the work goes "when the helper is back".
-      var under = pageRefused && line.status === STATUS.KEPT_LOCALLY ? "" : line.title;
-      if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", under ? headline + "\n\n" + under : headline);
-      dom.statusDotWrap.setAttribute(
-        "data-lahe-copy",
-        DOT_COPIES[line.agentState] || line.status === STATUS.KEPT_LOCALLY ? "true" : "false"
-      );
+      if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", line.tip);
+      dom.statusDotWrap.setAttribute("data-lahe-copy", line.copies ? "true" : "false");
       // The banner and the late cards run off the same clock and the same
       // liveness answer as this line, so they are repainted with it.
       renderWaitBanner(banner);
       repaintHoldChrome();
-      var agentState = getAgentState();
       Object.keys(cards).forEach(function (id) {
         paintCardHeld(cards[id]);
-        paintCardWait(cards[id], agentState);
+        paintCardWait(cards[id]);
       });
       // ONLY IN THE STATE IT DESCRIBES. The limit is about there being no helper
       // to see across two storage buckets, so it is on screen exactly while the
@@ -7798,13 +5920,6 @@
       }
     }
 
-    /** The default width, in pixels, for a viewport. The stylesheet's clamp. */
-    function defaultRailWidth(viewWidth) {
-      if (!isFinite(viewWidth) || viewWidth <= 0) return RAIL_DEFAULT_MAX;
-      var want = (viewWidth * RAIL_DEFAULT_VW) / 100;
-      return Math.min(RAIL_DEFAULT_MAX, Math.max(RAIL_DEFAULT_MIN, want));
-    }
-
     /** The viewport width the rail is in, or null with nothing on screen. */
     function railViewWidth() {
       var view = dom ? viewportOf(dom.rail) : null;
@@ -7826,7 +5941,7 @@
       }
       var view = railViewWidth();
       var chosen = clampRailWidth(railWidth, view);
-      return chosen === null ? defaultRailWidth(view === null ? NaN : view) : chosen;
+      return chosen === null ? parts.defaultRailWidth(view) : chosen;
     }
 
     /**
@@ -9019,12 +7134,12 @@
     // Swipe to dismiss: the numbers, and the one decision, pure so the feel can
     // be argued about in a unit test rather than by dragging things.
     TOAST_SWIPE_SLOP: TOAST_SWIPE_SLOP,
-    TOAST_FLING_MIN_PX: TOAST_FLING_MIN_PX,
-    SWIPE_VELOCITY_WINDOW_MS: SWIPE_VELOCITY_WINDOW_MS,
+    TOAST_FLING_MIN_PX: parts.TOAST_FLING_MIN_PX,
+    SWIPE_VELOCITY_WINDOW_MS: parts.SWIPE_VELOCITY_WINDOW_MS,
     sampleSwipeVelocity: sampleSwipeVelocity,
-    TOAST_SWIPE_FRACTION: TOAST_SWIPE_FRACTION,
-    TOAST_SWIPE_MAX_PX: TOAST_SWIPE_MAX_PX,
-    TOAST_FLING_SPEED: TOAST_FLING_SPEED,
+    TOAST_SWIPE_FRACTION: parts.TOAST_SWIPE_FRACTION,
+    TOAST_SWIPE_MAX_PX: parts.TOAST_SWIPE_MAX_PX,
+    TOAST_FLING_SPEED: parts.TOAST_FLING_SPEED,
     toastSwipeThreshold: toastSwipeThreshold,
     shouldDismissSwipe: shouldDismissSwipe,
     END_REVIEW: END_REVIEW,
@@ -9032,8 +7147,8 @@
     unfinishedSentence: unfinishedSentence,
     SHEET_ATTR: SHEET_ATTR,
     RAIL_MIN_WIDTH: RAIL_MIN_WIDTH,
-    RAIL_MAX_FRACTION: RAIL_MAX_FRACTION,
-    RAIL_MAX_MARGIN: RAIL_MAX_MARGIN,
+    RAIL_MAX_FRACTION: parts.RAIL_MAX_FRACTION,
+    RAIL_MAX_MARGIN: parts.RAIL_MAX_MARGIN,
     RAIL_EDGE_GAP: RAIL_EDGE_GAP,
     RAIL_KEY_STEP: RAIL_KEY_STEP,
     RAIL_GRIP_LABEL: RAIL_GRIP_LABEL,

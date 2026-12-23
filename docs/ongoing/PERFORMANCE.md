@@ -56,16 +56,16 @@ How the helper keeps to it:
   reviewer's last words as its tab closes. A post's body is read as soon as it
   arrives and waits in memory for its turn, so a stall costs up to 8 MB for each
   waiting post (4 KB for a menu bar post).
-- **Every `meta.json` is read once and kept** (`src/service/review_files.js`).
+- **Every `meta.json` is read once and kept** (`src/server/store/review-files.ts`).
   A write by the helper marks the review. A write by a command that no helper
   shares a process with adds the review's id to `meta-writes.log`, and each ask
   stats that one file. A new review moves the reviews folder's own time. What
   announces nothing, a file changed by hand or a recorded folder that became a
   symlink, is found by looking at 32 reviews on each ask and 200 on the
   15-second timer: about ten minutes to go round 7,300.
-- **Where a recorded path leads is remembered** (`src/service/real_paths.js`),
+- **Where a recorded path leads is remembered** (`src/server/store/real-paths.ts`),
   and only narrows the list. The disk is asked about each path that is left.
-- **A file's site is found through an index** (`src/service/site_index.js`): one
+- **A file's site is found through an index** (`src/server/sites/site-index.ts`): one
   lookup for each folder above the file, not a walk over the sites. The rules
   for which site wins did not change.
 - **The Library's list is built in slices from what moved**
@@ -142,11 +142,13 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   reads no delivery marks and writes only its one record and the outbox. It
   also guesses a place for 100 lost records inside one reading, at most sixteen
   attributes read for each element, and paints 300 comments with one add to the
-  highlight registry each. A key in an edit of forty blocks reads the markup
-  of one. Fifty edits put back onto a rebuilt page read each text at most twice,
-  twenty runs in place read at most ten blocks each, and twenty lost comments on
-  an unchanged page ask for no guess and repaint no card. A new hot path gets a
-  case here.
+  highlight registry each. It repaints 300 comments whose words changed, at
+  most ten child nodes read for each, and makes one comment over three sections,
+  at most two attribute reads an element. A key in an edit of forty blocks reads
+  the markup of one. Fifty edits put back onto a rebuilt page read each text at
+  most twice, twenty runs in place read at most ten blocks each, and twenty lost
+  comments on an unchanged page ask for no guess and repaint no card. A new hot
+  path gets a case here.
 - **Painting one mark touches one range.** Rebuilding a whole highlight name for
   each paint made the work grow with the square of the marks.
 - **The Library page** has its own two size tests,
@@ -182,6 +184,7 @@ In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 | The menu bar's first summary after a restart | one task of 11 to 18 s, about 30 s in the live helper with its reply folds | `warm()` in slices over about 10 s; the longest stall about 100 ms; a read during it about 35 ms |
 | `review.read`, on every page's poll: the alias map over every site | about 46 ms a call, most of the helper's time live (8.4 s of a 10 s profile) | about 0.5 ms; no file system call once built |
 | The Library's session sweep, every 15 s | about 85 ms reading 624 session files, about 0.6 s more for every review's meta.json while a Library session is open | reads only files that moved |
+| The queue's part of the Library's poll, at 3,000 requests ever and 300 sessions | (Generated data.) About 24,000 file calls and 1.6 MB, growing with every request ever made | about 110 calls and 4 KB with nothing changed; `requests.test.ts` pins that 300 old requests cost what 10 do |
 
 On a generated state folder of 7,300 reviews, 4,500 sites and 640 sessions, on
 a Mac at a load average of 50 to 75. CPU is the main thread's. "Calls" are
@@ -253,6 +256,12 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
 - **The quiet replay pass after typing** (about 60 ms with 42 open records):
   each resolve still walks the page's elements once, with a memo lookup per
   element.
+
+- **Opening a comment** costs one `mint`, about 75 ms on 10,000 elements,
+  because it looks at every element to see that the words are there once.
+- **The rail on a comment event.** Every event but `typed` repaints every card
+  of the Active tab, twice for a Send. Opening a box and Send were about 270
+  and 230 ms with 301 open comments, about half of it the rail.
 
 ## History
 

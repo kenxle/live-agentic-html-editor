@@ -248,7 +248,8 @@ agent attached to the Library: the one that ran `lahe library --session`, or the
 session plain `lahe library` started for it. The request reaches that agent in its
 drain, in `catalog_requests`, and wakes its monitor once. The agent acts on it
 and answers with `lahe library answer`, and the answer shows on the Library
-row. A request expires if the agent's monitor stops, another agent attaches, or
+row. A request expires if the agent stops listening (its monitor's process is
+gone and it has run no `lahe` command for ten minutes), another agent attaches, or
 30 minutes pass. After a pick-up the agent owns two sessions, so it watches both
 with one monitor: `lahe monitor --session <its own> --session <the document's>`.
 The skill has the steps for each kind of request.

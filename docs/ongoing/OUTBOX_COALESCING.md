@@ -65,7 +65,7 @@ it, and that the browser wins on content until the helper acknowledges.
 
 The log is still the truth. What changed is how many lines one wording costs on
 the way there, not what the log means. The projection
-(`src/service/projection.js`, `itemsFrom`) takes the newest record for each item
+(`src/server/store/review-fold.ts`, `itemsFrom`) takes the newest record for each item
 and has no field-level event vocabulary: the record rides whole inside the
 event. A dropped intermediate content event is therefore a record that a later
 record in the same queue already supersedes, and the projection would have
@@ -77,7 +77,7 @@ the browser holds, exactly as before.
 ## Why revision is part of the match
 
 The audit proposed "same item and revision" and this follows it, which is
-narrower than "same item". The reason is in `projection.js` `itemsFrom`: when a
+narrower than "same item". The reason is in `review-fold.ts` `itemsFrom`: when a
 record arrives at `prev.rev + 1` carrying one more thread round than the helper
 holds, the helper writes its own deterministic winner into the archived round
 rather than letting the browser's snapshot erase it. Dropping the event that
@@ -85,7 +85,7 @@ carried a revision would make the next revision arrive against a revision two
 back, and that composition would not run.
 
 This costs the saving nothing. Keystrokes never move the revision: it is a
-committed wording, stated in `comments.js` `type()` and `editing.js`
+committed wording, stated in `review/comment-session.ts` and `editing.js`
 `captureTyping` and enforced by `record.bumpRev` being the only thing that moves
 it. All 1,515 events on the worst item sat at one revision.
 
@@ -225,7 +225,7 @@ the typing paths now tolerate it. `failures.js` has the one question
 (`isStorageQuota`) and the one wrapper (`tolerateStorageQuota`): a quota failure
 is reported and swallowed, and every other error is rethrown, because a silently
 dropped bug in the write path is worse than the quota was. `editing.js` `persist`
-and `comments.js` `type()` use it, and `index.js` hands both surfaces an
+and `review/comment-records.ts` use it, and `index.js` hands both surfaces an
 `onFailure` that adds a chip to the rail's failure list.
 
 The report is guarded too, and only against the same failure. The rail remembers
@@ -245,15 +245,17 @@ STALE record still on disk beats the newer one the reviewer typed.
 
 So a keystroke whose record write was refused posts nothing. `durably` returns the
 failure, and both surfaces read it: `editing.js` skips `sync.recordItem`, and
-`comments.js` skips the emit that `index.js` posts from. Nothing is lost by
-waiting, because the surface has been holding the reviewer's words all along and
-the next keystroke that does land carries them.
+`review/comment-records.ts` tells its listeners nothing, so `index.js` has
+nothing to post. Nothing is lost by waiting: the comment records hold the
+refused words and try them again with the next key, Send, close or any other
+save that lands, and `busyBoxes()` names them so the page does not reload over
+them.
 
 Two more writes were on the same footing and are now guarded. `flush` drops the
 accepted events and stamps the item acknowledged inside a promise chain with no
 catch, so a full storage there was an unhandled rejection raised after `flushing`
 had gone back to false: the client looked idle and the only sign was a console
-error. And `comments.js` emits to its listeners one at a time, each guarded on
+error. And `review/comment-records.ts` tells its listeners one at a time, each guarded on
 its own, because `index.js`'s listener is the one that writes and a failure
 swallowed around the whole loop would skip every listener after it.
 

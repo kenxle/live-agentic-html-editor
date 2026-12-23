@@ -15,6 +15,7 @@ const assert = require("node:assert/strict");
 
 const failuresModule = require("../../src/shared/failures.js");
 const overlay = require("../../src/layer/overlay.js");
+const protocol = require("../../src/shared/protocol.js");
 const record = require("../../src/shared/record.js");
 const storeModule = require("../../src/layer/store.js");
 const syncModule = require("../../src/layer/sync.js");
@@ -82,6 +83,10 @@ function rig(t, options) {
     replies: [],
     stored: [],
     received: [],
+    seq: 1,
+    refuse: null,
+    polledSince: [],
+    released: 0,
     ended: 0,
     asked: Object.create(null),
     working: Object.create(null),
@@ -110,7 +115,18 @@ function rig(t, options) {
         helper.received.push(e.event_id);
         helper.stored.push(e.record && e.record.note);
       });
-      return answer(200, { accepted: events.map((e) => e.event_id), seq: 1 });
+      if (helper.refuse) {
+        return answer(200, {
+          accepted: [],
+          rejected: events.map((e) => Object.assign({ event_id: e.event_id }, helper.refuse)),
+          seq: helper.seq
+        });
+      }
+      return answer(200, { accepted: events.map((e) => e.event_id), seq: helper.seq });
+    }
+    if (url.includes(protocol.route("window.release").path)) {
+      helper.released += 1;
+      return answer(200, { released: true });
     }
     if (kind === "/window") {
       // One holder, known by the secret its first claim was answered with.
@@ -124,7 +140,8 @@ function rig(t, options) {
       helper.ended += 1;
       return answer(200, { ended_at: "now", outstanding_kept: 0 });
     }
-    return answer(200, { events: helper.replies.splice(0), seq: 1 });
+    helper.polledSince.push(new URL(url).searchParams.get("since"));
+    return answer(200, { events: helper.replies.splice(0), seq: helper.seq });
   }
 
   let held = [];
@@ -194,6 +211,7 @@ function rig(t, options) {
     rail,
     sync,
     doc,
+    win,
     statuses,
     seen,
     replies,
@@ -717,4 +735,72 @@ test("the rail being rebuilt inside one page keeps the chip that is standing", a
   r.rail.mount();
   await r.advance(3000);
   assert.deepEqual(r.chips(), [DOWN]);
+});
+
+// ---------------------------------------------------------------------------
+// Work, answers and the review itself are not given away
+// ---------------------------------------------------------------------------
+
+test("answers that came while the page was closed are asked for, though a post is answered before the first poll", async (t) => {
+  const r = rig(t);
+  r.helper.seq = 40;
+  r.helper.stalledRoute = "/replies";
+  await r.start();
+  r.write("written before the first poll came back");
+  await r.advance(2000);
+  assert.equal(r.helper.stored.length, 1, "the post was answered first");
+  r.helper.polledSince.length = 0;
+  r.helper.stalledRoute = null;
+  r.helper.mode = "down";
+  await r.advance(200);
+  r.helper.mode = "up";
+  await r.advance(5000);
+  assert.equal(r.helper.polledSince[0], "0", "only a poll's own answer says how far this page has read");
+});
+
+test("an event Lahe refuses is posted once, and its card says the agent has not seen it", async (t) => {
+  const r = rig(t);
+  r.helper.refuse = { reason: "unknown event type" };
+  await r.start();
+  r.write("refused");
+  await r.advance(30000);
+  assert.equal(r.helper.received.length, 1, "posted once, not again and again");
+  const [item] = r.store.read(REVIEW);
+  assert.equal(r.sync.refusalFor(item.id).code, "RUN_EVENT_REFUSED");
+  assert.equal(item.note, "refused", "the words stay on the page");
+});
+
+test("a click on a mail or download link does not give the review away", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(1000);
+  r.win.fire("beforeunload");
+  await r.advance(1000);
+  assert.equal(r.helper.released, 0);
+  const beats = r.helper.asked["/window"];
+  await r.advance(12000);
+  assert.ok(r.helper.asked["/window"] > beats, "the page still says it is here");
+});
+
+test("a page that stayed after all goes back to posting and to saying when Lahe is down", async (t) => {
+  const r = rig(t);
+  await r.start();
+  r.win.fire("beforeunload");
+  r.doc.fire("pointermove", { type: "pointermove", isTrusted: true });
+  r.helper.mode = "down";
+  r.write("after the click");
+  await r.advance(14000);
+  assert.deepEqual(r.chips(), [DOWN]);
+  r.helper.mode = "up";
+  await r.advance(31000);
+  assert.deepEqual(r.helper.stored, ["after the click"]);
+});
+
+test("a page that really leaves gives the review back once", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(1000);
+  r.leave();
+  await r.advance(500);
+  assert.equal(r.helper.released, 1);
 });

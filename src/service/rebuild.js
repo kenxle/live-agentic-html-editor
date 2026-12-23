@@ -5,7 +5,7 @@
 // LAHE re-renders a Markdown review's page itself.
 //
 // Owner: 3A. Read with src/service/reviews.js (the mtime stat this hangs off)
-// and src/service/markdown.js (the render it calls).
+// and src/server/rendering/artifact.ts (the render it calls).
 //
 // THE FAILURE THIS REMOVES. `lahe review notes.md` renders the Markdown into an
 // artifact HTML file and puts the review on THAT file. The reload trigger stats

@@ -5,6 +5,7 @@
 import type { JSSyntaxElement, Rule } from "eslint";
 
 const JS_FILE = /\.[cm]?jsx?$/;
+const VENDORED_WITH_ITS_OWN_TYPES = "../../../vendor/marked/marked.cjs";
 
 function isRelative(specifier: string): boolean {
   return specifier.startsWith("./") || specifier.startsWith("../") || specifier.startsWith("/");
@@ -30,7 +31,7 @@ export const noJsImports: Rule.RuleModule = {
   },
   create(context) {
     function check(source: ImportSource): void {
-      if (source.type !== "Literal" || !importsJs(source.value)) return;
+      if (source.type !== "Literal" || source.value === VENDORED_WITH_ITS_OWN_TYPES || !importsJs(source.value)) return;
       context.report({ node: source, messageId: "jsImport", data: { specifier: source.value } });
     }
     return {

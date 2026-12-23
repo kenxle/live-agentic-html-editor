@@ -19,8 +19,8 @@ Read this before touching `src/service/catalog_*.js`, `src/browser/library-page/
 
 ## Where it lives
 
-- The page: `src/service/catalog_page.js` renders the HTML, its one inline style and its content policy. The browser code is `src/browser/library-page/`: the rules have no DOM, and `main.ts` joins them to the drawing. It is built into one file, `dist/lahe-library.js`, which the `catalog.asset` route serves. How it works, and its traps, are in [code/browser-library-page.md](code/browser-library-page.md).
-- The service: `catalog_reader.js` builds the list, `catalog_actions.js` handles each POST, `catalog_sites.js` is the Library's side of the site registry (a row's site and address, and how Open binds), `catalog_requests.js` is the queue, and `catalog_store.js` is the only code that touches `catalog.json`.
+- The page: `src/server/library/page.ts` renders the HTML, its one inline style and its content policy. The browser code is `src/browser/library-page/`: the rules have no DOM, and `main.ts` joins them to the drawing. It is built into one file, `dist/lahe-library.js`, which the `catalog.asset` route serves. How it works, and its traps, are in [code/browser-library-page.md](code/browser-library-page.md).
+- The service: `catalog_reader.js` builds the list, `catalog_actions.js` handles each POST, `catalog_sites.js` is the Library's side of the site registry (a row's site and address, and how Open binds), `src/server/library/requests.ts` is the queue, `src/server/library/store.ts` is the only code that touches `catalog.json`, and `src/server/library/launch.ts` opens a new agent. How `src/server/library/` works is in [code/server-library.md](code/server-library.md).
 - Copy: the Copy button calls `src/browser/library-page/copy-text.ts`, the one copy function. It uses the clipboard API when the page has one, and otherwise a hidden field and the browser's copy command, so it works on a page the browser does not call secure.
 - The routes are `catalog.page`, `catalog.asset`, `catalog.list`, `catalog.open`, `catalog.star`, `catalog.rename` and `catalog.request` in `src/shared/protocol.js`. Their handlers are in `src/service/routes.js`.
 - The CLI: `lahe library` (attach), `lahe library serve` and `lahe library answer`, in `src/cli/commands/library.js`. Flags are in `docs/CLI.md`.
@@ -58,7 +58,7 @@ Read this before touching `src/service/catalog_*.js`, `src/browser/library-page/
 
 ## Stars and renames
 
-- Both live in `<state>/catalog.json`, written only by the helper through `catalog_store.js`. The file holds `stars`, `names` (per review) and `session_names`. An old file may carry a `reopened` map from before Open stopped reopening sessions; it is ignored and gone from the next write.
+- Both live in `<state>/catalog.json`, written only by the helper through `src/server/library/store.ts`. The file holds `stars`, `names` (per review) and `session_names`. An old file may carry a `reopened` map from before Open stopped reopening sessions; it is ignored and gone from the next write.
 - A corrupt `catalog.json` is never overwritten. Writes are refused with `PROTO_CATALOG_UNREADABLE`, and the list shows no stars with a notice.
 - Renames are cut to 80 characters with control and invisible characters removed, by the session-name rule. The list carries them as `custom_name` beside the unchanged `display_name` or session `name`.
 - On the page the name is the rename control. Enter or clicking outside saves. Escape cancels. An empty or unchanged value changes nothing, and typing the original back clears the rename.
@@ -69,17 +69,17 @@ Read this before touching `src/service/catalog_*.js`, `src/browser/library-page/
 The flows are "Key Flows" in the architecture doc; the hand-over picture is the second diagram in `docs/diagrams/session_ownership.md`.
 
 - **Open** names the document's site and opens its stable address in a new tab. It restarts nothing and reopens no session. A review in a closed session opens as it is, and the session stays closed.
-  - One review per file, as `lahe review` has it. A file's review is the one `page_routes.holderOfFile` names (a review that recorded the file, else a folder review or a linking review that holds a committed comment on it; newest within a tier; a retired review never). Open goes to the address where that review answers and never makes a review or a second address for a file that has one.
+  - One review per file, as `lahe review` has it. A file's review is the one `holderOfFile` (`src/server/sites/file-review.ts`) names (a review that recorded the file, else a folder review or a linking review that holds a committed comment on it; newest within a tier; a retired review never). Open goes to the address where that review answers and never makes a review or a second address for a file that has one.
   - If the row's review is the file's review, or the file has none, Open stamps it as re-served so it answers on its page. If another review holds the file, in any session, open or closed, Open goes to the address where that review answers, stamps nothing, and the row says which review holds the file (`held_by`). The holder's own site is used when it has one that holds the file.
   - A retired review answers on no page. Open still opens the file's address, never stamps it, and says it is retired (`retired: true`, and a "review retired" badge on the row). The file's live review, if it has one, is the holder as above.
   - Same file, same address: a file reviewed on its own is bound the way `lahe review` binds it, into the deepest registered folder site that already holds it, at its path there (`sites.deepestFolderSite`). A folder review names its own folder.
   - It never serves a path the helper did not serve before. A review's recorded paths are page text, so Open names a site only for a root that something a page cannot write has already served: a site in the registry, an old page server's record, or, for Markdown, the rendered copy the CLI wrote into the state folder (`catalog_sites.js`, `vouched`).
   - With an attached agent it also queues a pick-up.
   - A row nothing vouches for (legacy, dev server, a file Lahe cannot serve) is `via-agent`: Open queues a pick-up and the agent re-serves it.
-  - A moved document (its worktree is gone, and its main copy passes the move rule in `page_routes.js`) is an ordinary `static` row at the main copy, with `moved: true` and a "Moved from a worktree that is gone" note. Open, Pick this up and Launch first give the main copy its address and, when no other review holds it, stamp the review and record the main path. The row's recorded path is page text, so it is vouched only under a registry site's own root, and a new site is named only inside that site's twin in the main checkout. The owner check runs on the main copy and the plan's root.
+  - A moved document (its worktree is gone, and its main copy passes the move rule in `src/server/sites/gone-worktree.ts`) is an ordinary `static` row at the main copy, with `moved: true` and a "Moved from a worktree that is gone" note. Open, Pick this up and Launch first give the main copy its address and, when no other review holds it, stamp the review and record the main path. The row's recorded path is page text, so it is vouched only under a registry site's own root, and a new site is named only inside that site's twin in the main checkout. The owner check runs on the main copy and the plan's root.
   - A worktree row whose main copy fails the move rule is `worktree`; one the registry never saw is `worktree` and `via-agent`.
 - **Pick this up** queues a request for the agent attached with `lahe library`. Requests carry ids only.
-- **Launch a new agent** opens a new Terminal window running `claude` (or `codex`, with `LAHE_LAUNCH_HOST=codex` in the helper's environment) in the document's project folder, with the hand-off message as its first prompt. On a Mac the helper does this itself (`src/service/catalog_launch.js`): it needs no attached agent, the request is queued `for` the helper so no agent's drain sees it, and the helper answers it the moment the window opens. The new agent's `lahe session takeover <session> --request <id>` is honored until that request's own expiry (`catalog_requests.confirms`). The command is fixed `osascript` arguments with no shell string; the message and folder go through files under `<state>/launches/`. On Linux or Windows the request goes to the attached agent as before, which follows the skill's recipe.
+- **Launch a new agent** opens a new Terminal window running `claude` (or `codex`, with `LAHE_LAUNCH_HOST=codex` in the helper's environment) in the document's project folder, with the hand-off message as its first prompt. On a Mac the helper does this itself (`src/server/library/launch.ts`): it needs no attached agent, the request is queued `for` the helper so no agent's drain sees it, and the helper answers it the moment the window opens. The new agent's `lahe session takeover <session> --request <id>` is honored until that request's own expiry (`confirms` in `src/server/library/requests.ts`). The command is fixed `osascript` arguments with no shell string; the message and folder go through files under `<state>/launches/`. On Linux or Windows the request goes to the attached agent as before, which follows the skill's recipe.
   - Launch works on a static row and on a worktree row whose main-repo copy passed the reader's checks (the hand-off adds the `lahe review <copy> --session <session>` line). It is refused on a legacy row (no session to take over) and on a worktree row with no copy (`PROTO_NO_LAUNCH`).
 - **The confirm step.** When another agent is listening on, or working in, the document's session, the page asks first, naming that agent and the reviews that would move. The helper refuses an unconfirmed hand-over with `PROTO_CONFIRM_NEEDED`.
 
@@ -87,10 +87,11 @@ The flows are "Key Flows" in the architecture doc; the hand-over picture is the 
 
 `<state>/catalog-requests.jsonl`. Only the helper appends requests and expiries; only `lahe library answer` appends answers.
 
-- A request expires when:
-  - the attached agent's monitor is dead, under the queue's rule (no live heartbeat and no lahe command in 10 minutes);
-  - another agent attaches;
+- A request expires for the first of these that is true:
+  - another agent attaches, or the attach record is gone;
+  - the attached agent's session is closed, or it is not listening: no heartbeat with a live process, however old, and no lahe command in 10 minutes;
   - 30 minutes pass.
+- A launch the helper runs itself expires only by the 30 minutes.
 - At most five requests wait across the whole Library. Past that, Open still opens and says no agent was asked.
 - The drain lists pending requests as `catalog_requests` on its last line, with the document's name, path and hand-off message added and marked as data.
 

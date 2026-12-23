@@ -28,6 +28,7 @@ const { test, expect } = require("@playwright/test");
 const service = require("../../src/service/index.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
 const markdown = require("../../src/service/markdown.js");
+const { gotoLibrary, libraryOpened, openedTabHeading } = require("./support/library_page");
 
 const SHOT_DIR = process.env.LAHE_SCREENSHOT_DIR || null;
 const PAGE_HTML = (title) =>
@@ -107,12 +108,12 @@ function scene() {
 
 test("V43: the Library loads at library.lahe.localhost with its rows, and at 127.0.0.1 as before", async ({ page }) => {
   const s = scene();
-  await page.goto(libraryUrl());
+  await gotoLibrary(page, libraryUrl());
   await loaded(page);
   expect(await page.evaluate(() => window.isSecureContext)).toBe(true);
   await expect(rowOf(page, s.a.id)).toBeVisible();
 
-  await page.goto("http://127.0.0.1:" + world.helper.port + "/catalog");
+  await gotoLibrary(page, "http://127.0.0.1:" + world.helper.port + "/catalog");
   await loaded(page);
   await expect(rowOf(page, s.a.id)).toBeVisible();
 });
@@ -130,14 +131,14 @@ test("a link to the Library on a page from another origin opens it with its list
   );
   await page.goto("http://other-site.example/notes");
   await page.locator("#same").click();
-  await page.waitForURL(library);
+  await libraryOpened(page, library);
   await expect(page.locator("#lahe-catalog-main .lib-section").first()).toBeVisible();
   await expect(rowOf(page, s.a.id)).toBeVisible();
 
   // target=_blank: the Library opens, and the page that linked to it has no handle on it.
   await page.goto("http://other-site.example/notes");
   const [popup] = await Promise.all([context.waitForEvent("page"), page.locator("#blank").click()]);
-  await popup.waitForURL(library);
+  await libraryOpened(popup, library);
   await expect(popup.locator("#lahe-catalog-main .lib-section").first()).toBeVisible();
   await expect(rowOf(popup, s.a.id)).toBeVisible();
   expect(await popup.evaluate(() => window.opener), "COOP cuts the opener off").toBeNull();
@@ -155,7 +156,7 @@ test("V43: a document's own address never shows the Library", async ({ page }) =
 
 test("V39: Open on an old row binds its site, opens the stable address in a new tab, and that page has the review's rail", async ({ page, context }) => {
   const s = scene();
-  await page.goto(libraryUrl());
+  await gotoLibrary(page, libraryUrl());
   await loaded(page);
   // The row for the Markdown review has no name yet: its address comes from Open.
   const row = rowOf(page, s.c.id);
@@ -166,7 +167,7 @@ test("V39: Open on an old row binds its site, opens the stable address in a new 
   const bound = world.helper.sites.byRoot(fs.realpathSync(path.dirname(s.md)), "folder");
   expect(bound, "Open named the site").toBeTruthy();
   expect(popup.url()).toBe("http://" + bound.name + ".lahe.localhost:" + world.helper.pagesPort + "/LIBRARY.md");
-  await expect(popup.locator("h1")).toHaveText("The Library");
+  await openedTabHeading(popup, "The Library");
   await expect
     .poll(() => popup.evaluate(() => !!(window.__lahe && window.__lahe.booted)), { message: "the layer to boot on the opened page" })
     .toBe(true);
@@ -191,7 +192,7 @@ test("V40: Open on an older row leaves a newer open review's rail alone, and the
   const newer = review("s_new", file, { id: "r-b-newer" });
   world.helper.sites.bind({ root: fs.realpathSync(repo), mode: "folder", entry: "shared.html" });
 
-  await page.goto(libraryUrl());
+  await gotoLibrary(page, libraryUrl());
   await loaded(page);
   const row = rowOf(page, older.id);
   await expect(row).toBeVisible();
@@ -216,7 +217,7 @@ test("V44: the Library's Copy button works with the clipboard API removed", asyn
       window.__copied.push(el && typeof el.value === "string" ? el.value.slice(el.selectionStart, el.selectionEnd) : String(window.getSelection()));
     }, true);
   });
-  await page.goto(libraryUrl());
+  await gotoLibrary(page, libraryUrl());
   await loaded(page);
   expect(await page.evaluate(() => typeof navigator.clipboard), "the control: the page really has no clipboard API").toBe("undefined");
 
@@ -242,7 +243,7 @@ test("screenshots: the Library with stable addresses, light and dark", async ({ 
   await page.setViewportSize({ width: 1180, height: 900 });
   for (const scheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.goto(libraryUrl());
+    await gotoLibrary(page, libraryUrl());
     await loaded(page);
     await expect(rowOf(page, s.a.id).locator(".lib-address a")).toBeVisible();
     fs.mkdirSync(SHOT_DIR, { recursive: true });

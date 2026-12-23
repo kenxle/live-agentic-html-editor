@@ -34,6 +34,7 @@ const service = require("../../src/service/index.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
 const protocol = require("../../src/shared/protocol.js");
 const record = require("../../src/shared/record.js");
+const { gotoLibrary } = require("./support/library_page");
 
 const SHOT_DIR = process.env.LAHE_SCREENSHOT_DIR || null;
 const FIRST = "The first paragraph the reviewer read closely.";
@@ -249,7 +250,7 @@ test("a main copy whose text changed under one card: that card cannot find its w
 test("the Library shows the moved document once, marked as moved, and Open lands on the main copy with its cards", async ({ page }) => {
   const w = await reviewedInWorktree(page);
   w.remove();
-  await page.goto("http://library.lahe.localhost:" + world.helper.pagesPort + "/catalog");
+  await gotoLibrary(page, "http://library.lahe.localhost:" + world.helper.pagesPort + "/catalog");
   const note = page.getByText("Moved from a worktree that is gone. Your comments came with it.");
   await expect(note).toHaveCount(1);
   if (SHOT_DIR) {

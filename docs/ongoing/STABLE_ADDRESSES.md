@@ -168,7 +168,7 @@ not hold, as cards. They are not posted back. An old Markdown review's page was 
 When a worktree is removed, a document reviewed in it keeps its review in the main checkout.
 The spec is [01_spec_review_follows_document.md](../features/20261015.02_review_follows_document/01_spec_review_follows_document.md).
 
-- **The rule lives in one place,** `page_routes.js` (the move). A gone worktree file is the same
+- **The rule lives in one place,** `src/server/sites/gone-worktree.ts` (the move). A gone worktree file is the same
   document as the file at the same path in its main checkout when:
   - git agrees the worktree is gone: its admin folder is missing, or names a `.git` file that is not there;
   - the main checkout's real path still matches the one the site saved at bind;
@@ -195,7 +195,7 @@ The spec is [01_spec_comments_follow_moved_file.md](../features/20261017.01_comm
 
 - **Gone:** no file is at the old path, or its real path leaves the root of the site that served it.
   A symlink left at the old folder that points out of the site counts as gone.
-- **The pair rule lives in one place,** `pairOf` in `page_routes.js`. A gone page pairs with a later
+- **The pair rule lives in one place,** `pairOf` in `src/server/sites/moved-page.ts`. A gone page pairs with a later
   page of the same review, from the same list (targets, or Markdown sources). The new file must be a
   regular file, outside the state folder, under a site's root. Then either:
   - the old path, through its symlinks, is the new file; or

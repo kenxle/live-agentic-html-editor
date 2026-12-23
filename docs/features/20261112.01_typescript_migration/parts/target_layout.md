@@ -66,16 +66,19 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `wake_feed.js` | `server/sessions/wake-feed.ts` | SV2 |
 | `agent_sessions.js` | `server/sessions/`: `agent-sessions.ts`, `session-names.ts`, `monitor-files.ts`, `liveness.ts`, `command-block.ts` | SV3 |
 | `auth.js` | `server/http/`: `auth.ts`, `check-parts.ts`, `catalog-check.ts`, `site-check.ts`, `proof.ts` | SV3 |
-| `markdown.js` | `server/rendering/markdown.ts` | SV3 |
-| `sites.js` | `server/sites/sites.ts` | SV3 |
+| `markdown.js` | `server/rendering/markdown.ts`, `markdown-source.ts`, `frontmatter.ts`, `marked-body.ts`, `pandoc-body.ts`, `link-html.ts`, `heading-ids.ts`, `entities.ts`, `doc-style.ts`, `artifact.ts`, `place-beside.ts` | SV3 |
+| `sites.js` | `server/sites/sites.ts`, `site-entry.ts`, `site-names.ts`, `registry-files.ts`, `worktree.ts`, `cli-secret.ts` | SV3 |
+| `site_index.js` | `server/sites/site-index.ts` | SV3 |
 | `replies.js` | `server/store/replies.ts` | SV4 (import cycle, converted together) |
-| `projection.js` | `server/store/projection.ts` | SV4 |
-| `page_routes.js` | `server/sites/page-routes.ts` | SV4 |
+| `projection.js` | `server/store/review-fold.ts` (SV4a), `projection.ts`, `projector.ts`, `review-projection.ts` | SV4 |
+| `page_routes.js` | `server/sites/site-registry.ts`, `page-paths.ts`, `recorded-files.ts`, `gone-worktree.ts`, `moved-page.ts`, `old-origins.ts`, `page-files.ts`, `file-review.ts`, `page-records.ts`, `named-files.ts` (SV4a), `page-routes.ts` and the drawing modules (SV4b) | SV4 |
+| `real_paths.js` | `server/store/real-paths.ts` | SV4a |
+| `review_files.js` | `server/store/review-files.ts` | SV4a |
 | `rebuild.js` | `server/sites/rebuild.ts` | SV4 |
 | `handled_check.js` | `server/store/handled-check.ts` | SV4 |
-| `catalog_launch.js` | `server/library/launch.ts` | SV5 |
-| `catalog_page.js` | `server/library/page.ts` | SV5 |
-| `catalog_requests.js` | `server/library/requests.ts` | SV5 |
+| `catalog_launch.js` | `server/library/launch.ts`, `launch-handoff.ts` | SV5 |
+| `catalog_page.js` | `server/library/page.ts`, `page-style.ts` | SV5 |
+| `catalog_requests.js` | `server/library/requests.ts`, `request-file.ts`, `attach.ts` | SV5 |
 | `catalog_store.js` | `server/library/store.ts` | SV5 |
 | `catalog_sites.js` | `server/library/sites.ts` | SV5 |
 | `routes.js` | `server/http/routes.ts` | SV5 |
@@ -108,7 +111,8 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `tab_edits.js` | `browser/review-layer/rail/tabs/edits.ts` | B7 |
 | `tab_done.js` | `browser/review-layer/rail/tabs/done.ts` | B8 |
 | `sync.js` | `browser/review-layer/review/sync.ts` | B9 |
-| `comments.js` | `browser/review-layer/review/comments.ts` | B10 |
+| `comments.js`, the words and places | `browser/review-layer/review/`: `comment-records.ts`, `comment-session.ts`, `comment-target.ts`, `selection-region.ts`, `slide-context.ts`, `quote-text.ts`, `repaint-range.ts` | B10a |
+| `comments.js`, the rest | `browser/review-layer/review/comments.ts` | B10b |
 | `editing.js` | `browser/review-layer/editing/editing.ts` | B11 |
 | `inject.js` | `browser/review-layer/boot/inject.ts` | B11 |
 | `index.js` | `browser/review-layer/main.ts` | B12 |

@@ -3,7 +3,7 @@
  */
 
 // A helper under test never opens a real Terminal window for Launch a new
-// agent (src/service/catalog_launch.js reads this).
+// agent (src/server/library/launch.ts reads this).
 process.env.LAHE_DIRECT_LAUNCH = "off";
 // Playwright config.
 //

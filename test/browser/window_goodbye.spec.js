@@ -146,6 +146,38 @@ test.describe("closing the window hands the review back", () => {
     await first.context.close();
   });
 
+  test("a click on a link that leaves the page open keeps the review", async ({ browser }) => {
+    const first = await openHoldingWindow(browser, url);
+    // An empty answer fires beforeunload and the page stays, as a mail link and
+    // a download do.
+    await first.page.route("**/nothing-here", (route) => route.fulfill({ status: 204 }));
+    await first.page.evaluate(() => {
+      window.addEventListener("beforeunload", () => {
+        window.mayHaveLeft = true;
+      });
+      const link = document.createElement("a");
+      link.href = "/nothing-here";
+      link.id = "stays";
+      link.textContent = "a link that goes nowhere";
+      document.querySelector("main").append(link);
+    });
+    await first.page.click("#stays");
+    await pollPage(first.page, () => window.mayHaveLeft === true, undefined, { message: "beforeunload to fire" });
+
+    const second = await browser.newContext();
+    const page = await second.newPage();
+    await page.goto(url);
+    await pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, {
+      message: "the second window's layer to boot"
+    });
+    const answer = await helperAnswered(page);
+    expect(answer.granted, "the first window is open, and holds the review").toBe(false);
+
+    await handBackTheReview(first.page);
+    await second.close();
+    await first.context.close();
+  });
+
   test("the goodbye is answered before commitOnUnload resolves, not merely sent", async ({ browser }) => {
     const first = await openHoldingWindow(browser, url);
     // The page's own goodbye, awaited, and nothing else. The next window opens

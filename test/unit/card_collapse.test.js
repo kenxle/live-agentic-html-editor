@@ -7,11 +7,10 @@
 // individual comments in a thread collapsible, so I can close them down to a
 // single line when I'm doing a lot of chatting across lots of different things."
 //
-// Three rules live here because all three are pure, and a rule that can be
-// argued about without a browser should be:
+// Two rules live here because both are pure, and a rule that can be argued
+// about without a browser should be (the folded line itself is in
+// test/unit/browser/review-layer/rail/card-words.test.ts):
 //
-//   THE FOLDED LINE   what a one-line card says it is about, per kind, cut at a
-//                     word
 //   THE ROUND RULE    which rounds of a thread start open
 //   THE PREFERENCE    a fold survives a reload, per review and per card id
 //
@@ -62,80 +61,6 @@ function itemOf(overrides) {
   );
 }
 
-// --- the folded line ---------------------------------------------------------
-
-test("a folded card says what it is about, and which words those are depends on the kind", () => {
-  // A COMMENT points at a passage, so the passage is what the reviewer is
-  // scanning for. Their own note is what they already know they wrote.
-  assert.equal(
-    overlay.collapsedLineText(
-      itemOf({ kind: record.KIND.COMMENT, note: "cut this", context: { quote: "The lede runs long" } })
-    ),
-    "The lede runs long"
-  );
-
-  // AN EDIT is the change said in words. The before-and-after is the detail,
-  // and detail is exactly what folding puts away.
-  assert.equal(
-    overlay.collapsedLineText(
-      itemOf({
-        kind: record.KIND.EDIT,
-        change: "made the heading sentence case",
-        context: { quote: "Our Mission Statement" },
-        before: "Our Mission Statement",
-        after: "Our mission statement"
-      })
-    ),
-    "made the heading sentence case"
-  );
-
-  // A PAGE NOTE is tethered to nothing, so there is no quote to stand in for it.
-  assert.equal(
-    overlay.collapsedLineText(itemOf({ kind: record.KIND.NOTE, note: "the whole page needs a pass" })),
-    "the whole page needs a pass"
-  );
-});
-
-test("a card with nothing in its usual place falls through rather than showing a blank line", () => {
-  // A blank line is a card the reviewer cannot tell from the one above it.
-  assert.equal(
-    overlay.collapsedLineText(itemOf({ kind: record.KIND.COMMENT, note: "no quote came with this one" })),
-    "no quote came with this one"
-  );
-  assert.equal(
-    overlay.collapsedLineText(
-      itemOf({ kind: record.KIND.EDIT, change: "", context: { quote: "the passage that was edited" } })
-    ),
-    "the passage that was edited"
-  );
-});
-
-test("the folded line is cut at a word, never mid-word", () => {
-  // "cut this to one senten" reads as something having gone wrong, and the
-  // reviewer stops to work out what.
-  const long = "The quick brown fox jumps over the lazy dog and then keeps running";
-  const cut = overlay.collapsedLineText(itemOf({ context: { quote: long } }));
-
-  assert.ok(cut.endsWith("…"), "it says there is more: " + cut);
-  assert.ok(cut.length <= overlay.COLLAPSED_LINE_MAX + 1, "it fits the line: " + cut);
-  const words = cut.slice(0, -1).split(" ");
-  assert.ok(long.split(" ").includes(words[words.length - 1]), "the last word is a whole word: " + cut);
-
-  // Nothing is cut that already fits, and no ellipsis is added to it.
-  assert.equal(overlay.collapsedLineText(itemOf({ context: { quote: "short enough" } })), "short enough");
-
-  // Newlines and runs of spaces collapse: a folded card is one row.
-  assert.equal(
-    overlay.collapsedLineText(itemOf({ context: { quote: "two\n\nlines   and   spaces" } })),
-    "two lines and spaces"
-  );
-
-  // One word longer than the whole line still has to end somewhere.
-  const oneWord = "x".repeat(120);
-  const cutWord = overlay.collapsedLineText(itemOf({ context: { quote: oneWord } }));
-  assert.equal(cutWord, "x".repeat(overlay.COLLAPSED_LINE_MAX) + "…");
-});
-
 // --- which rounds of a thread start open -------------------------------------
 
 test("the newest round is open, older ones fold once a thread is worth scrolling", () => {
@@ -183,18 +108,6 @@ test("a long thread folds its older rounds behind one line, and only a leading r
   const asking = round(record.REPLY_STATUS.QUESTION);
   assert.equal(tabDone.foldedRoundCount([round(), asking, round(), round()]), 1);
   assert.equal(tabDone.foldedRoundCount([asking, round(), round()]), 0);
-});
-
-test("a turn's caption says just the time for today and the date as well for older days", () => {
-  const now = new Date(2026, 9, 12, 15, 0, 0);
-  const today = new Date(2026, 9, 12, 11, 38, 0).toISOString();
-  const older = new Date(2026, 9, 10, 11, 38, 0).toISOString();
-  const short = overlay.captionTimeLabel(today, now);
-  assert.ok(short.length > 0);
-  assert.ok(!/Oct/.test(short), "no date on today's caption: " + short);
-  assert.equal(overlay.captionTimeLabel(older, now), overlay.timestampLabel(older));
-  assert.equal(overlay.captionTimeLabel(null, now), "");
-  assert.equal(overlay.captionTimeLabel("not a time", now), "");
 });
 
 // --- the preference ----------------------------------------------------------
