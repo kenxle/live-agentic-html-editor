@@ -363,24 +363,11 @@
   var PRESENT = parts.PRESENT;
   var PILL_TITLE = parts.PILL_TITLE;
 
-  // Folding every card at once, like Present below, is the rail acting on
-  // ITSELF: there is no work for boot to do and no action for a caller to
-  // register, so these two are handled where they are drawn. They act on the
-  // tab that is open, because that is the list the reviewer is looking at.
-  var FOLD_ALL = { COLLAPSE: "collapse-cards", EXPAND: "expand-cards" };
+  var FOLD_ALL = parts.FOLD_ALL;
 
   var DOT_WORDS = parts.DOT_WORDS;
   // What the dot copies when the helper is down: a request an agent can act on.
   var HELPER_RESTART_MESSAGE = parts.HELPER_RESTART_MESSAGE;
-  var EXPORT_GROUP = "export-review";
-  var MENU_LEAVE_GRACE_MS = 300;
-  var VIEW_GROUP = "view";
-
-  // The keyboard shortcuts, behind the menu rather than standing in the pane.
-  // The menu item opens a panel that lists every gesture in gestures.js.
-  var SHORTCUTS = { ACTION: "shortcuts", LABEL: "Keyboard shortcuts", CLOSE: "Close" };
-  var SEND_KEY_WORDS = { LABEL: "Send a comment with" };
-
   // The Document style button (docs/features/20260930.01_style_switcher). It
   // has its own place in the head, beside the menu, and exists only on a page
   // that uses the house style, so it is built hidden and shown by
@@ -388,19 +375,6 @@
   var STYLE_WORDS = styleSwitchModule.WORDS;
   var DOCUMENT_STYLE = { LABEL: STYLE_WORDS.TITLE };
 
-  var MENU_ITEMS = [
-    // Copy and Export sit under one "Export review" item that opens in place.
-    { action: EXPORT_GROUP, label: "Export review", group: true },
-    { action: "copy", label: "Copy review to clipboard", parent: EXPORT_GROUP },
-    { action: "export", label: "Export review to file", parent: EXPORT_GROUP },
-    { action: VIEW_GROUP, label: "View", group: true },
-    { action: FOLD_ALL.COLLAPSE, label: "Collapse all threads", parent: VIEW_GROUP },
-    { action: FOLD_ALL.EXPAND, label: "Expand all threads", parent: VIEW_GROUP },
-    { action: PRESENT.ACTION, label: PRESENT.MENU_LABEL, parent: VIEW_GROUP },
-    { action: SHORTCUTS.ACTION, label: SHORTCUTS.LABEL }
-  ];
-
-  var STYLE_ICON = parts.STYLE_ICON;
 
   // The PDF button (docs/features/20261008.01_pdf_button). It does not make a
   // PDF: it opens a small tray whose one item sends the agent the request a
@@ -409,7 +383,6 @@
   // and Export); the rail draws the button and its tray, and turns the button
   // off while the window is read-only.
   var PDF = parts.PDF;
-  var PDF_ICON = parts.PDF_ICON;
 
   // ---------------------------------------------------------------------------
   // The way out (D10: a review ends when the reviewer chooses End review)
@@ -518,8 +491,7 @@
     var cardCloseHandlers = [];
     // The one open state-chip menu: the card id, or null. One at a time.
     var stateMenuId = null;
-    var stateMenuOutside = null;
-    var stateMenuShadow = null;
+    var stateMenu = null;
     // id -> true for the cards the reviewer folded to one line. Only the folded
     // ones are held; an absent id is an open card, which is also the right
     // answer for a card that does not exist yet. Read from the review's own
@@ -608,33 +580,14 @@
     var endRun = null;
     var endRunning = false;
     var actionHandlers = Object.create(null);
-    // The head menu is OPEN or not, and open is a moment rather than a piece of
-    // rail state: the button is chrome and comes back with every mount, the
-    // open menu does not, which is what a transient overlay should do.
-    var menuOpen = false;
-    // Removed the moment the menu closes, so the page carries no listener of
-    // ours while nothing is open.
-    var menuOutsideListener = null;
-    var menuShadowListener = null;
-    // The Document style button and its dropdown. Whether the page uses the
-    // house style, and what the dropdown shows, are STATE: a remount draws them
-    // again, the way the refusal is drawn again. Open is a moment, like the
-    // menu: a remount or a reload closes it, and what stays is the dot on the
-    // button, which is state. The two listeners are the menu's pattern: on
-    // while the dropdown is open, off the moment it closes.
+    // The Document style button's facts. What is drawn from them is
+    // rail/style-dropdown.ts; a remount draws them again.
     var styleAvailable = false;
     var styleView = null;
     var pdfEnabled = true;
-    var pdfTrayOpen = false;
-    var pdfOutsideListener = null;
-    var pdfShadowListener = null;
-    var stylePanelOpen = false;
-    var shortcutsOpen = false;
-    var shortcutsOutsideListener = null;
-    var shortcutsShadowListener = null;
     var styleHandlers = {};
-    var styleOutsideListener = null;
-    var styleShadowListener = null;
+    // Everything that hangs over the rail, so that one rule closes it.
+    var popovers = parts.createPopovers();
 
     // The DOM, all of it, or all nulls when there is no document (Node).
     var dom = null;
@@ -667,13 +620,8 @@
     function mount(mountOptions) {
       var mo = mountOptions || {};
       if (mounted) {
-        // A remount over a rail that is already up still puts the menu away: a
-        // menu is a moment, and the page under it has just been rebuilt. So is
-        // the style dropdown.
-        closeMenu(false);
-        closeStylePanel(false);
-        closeShortcuts(false);
-        closePdfTray(false);
+        // The page under the rail was rebuilt, so nothing keeps hanging.
+        popovers.closeAll();
         return { rootId: markers.OVERLAY_ROOT_ID, remounted: false };
       }
       mounted = true;
@@ -747,249 +695,25 @@
       // No review id in the head: it only ever showed a hash, never a name.
       head.appendChild(el("span", "spacer"));
 
-      // THE DOCUMENT STYLE BUTTON, and the dropdown that hangs from it. Built
-      // once and drawn from state by renderStylePanel; the list rows are kept
-      // by id and updated in place, so an arrow key that previews a style never
-      // loses the focus it is moving. The dropdown is a group, not a menu: it
-      // holds radios and buttons, and a screen reader walks it as such.
-      var styleWrap = el("div", "stylewrap");
-      styleWrap.hidden = !styleAvailable;
-      var styleBtn = el("button", "iconbtn stylebtn");
-      styleBtn.setAttribute("type", "button");
-      styleBtn.setAttribute("aria-label", STYLE_WORDS.TITLE);
-      styleBtn.setAttribute("aria-expanded", "false");
-      styleBtn.title = STYLE_WORDS.TITLE;
-      styleBtn.innerHTML = STYLE_ICON;
-      var styleDot = el("span", "stylebtn__dot");
-      styleDot.setAttribute("aria-hidden", "true");
-      styleBtn.appendChild(styleDot);
-      styleBtn.addEventListener("click", function () {
-        toggleStylePanel();
+      var styles = parts.createStyleDropdown(doc, shadow, popovers, function () {
+        return styleHandlers;
       });
-      var stylePanel = el("div", "stylepanel");
-      stylePanel.setAttribute("role", "group");
-      stylePanel.setAttribute("aria-label", STYLE_WORDS.TITLE);
-      stylePanel.setAttribute("data-shown", "closed");
-      var stylePanelId = "lahe-style-panel";
-      stylePanel.id = stylePanelId;
-      styleBtn.setAttribute("aria-controls", stylePanelId);
-      var styleHead = el("div", "stylepanel__head");
-      styleHead.appendChild(el("div", "stylepanel__title", STYLE_WORDS.TITLE));
-      var styleClose = el("button", "endpanel__no", STYLE_WORDS.CLOSE);
-      styleClose.setAttribute("type", "button");
-      styleClose.addEventListener("click", function () {
-        closeStylePanel(true);
-      });
-      styleHead.appendChild(styleClose);
-      var styleLine = el("div", "stylepanel__line");
-      var styleStatus = el("div", "stylepanel__status", "");
-      // Each preview and the waiting state are announced.
-      styleStatus.setAttribute("aria-live", "polite");
-      styleStatus.setAttribute("role", "status");
-      var styleActs = el("div", "stylepanel__acts");
-      var styleAsk = el("button", "refusal__btn", "");
-      styleAsk.setAttribute("type", "button");
-      styleAsk.addEventListener("click", function () {
-        var view = styleView || {};
-        if (view.askId && typeof styleHandlers.ask === "function") styleHandlers.ask(view.askId);
-      });
-      var styleBack = el("button", "endpanel__no", STYLE_WORDS.BACK);
-      styleBack.setAttribute("type", "button");
-      styleBack.addEventListener("click", function () {
-        if (typeof styleHandlers.back === "function") styleHandlers.back();
-      });
-      styleActs.appendChild(styleAsk);
-      styleActs.appendChild(styleBack);
-      styleLine.appendChild(styleStatus);
-      styleLine.appendChild(styleActs);
-      var styleList = el("div", "stylepanel__list");
-      styleList.setAttribute("role", "radiogroup");
-      styleList.setAttribute("aria-label", STYLE_WORDS.TITLE);
-      var styleNotes = el("div", "stylepanel__notes");
-      stylePanel.appendChild(styleHead);
-      stylePanel.appendChild(styleLine);
-      stylePanel.appendChild(styleList);
-      stylePanel.appendChild(styleNotes);
-      styleWrap.appendChild(styleBtn);
-      styleWrap.appendChild(stylePanel);
-      head.appendChild(styleWrap);
+      head.appendChild(styles.node);
 
-      // The PDF button and its tray, between the style button and the menu.
-      // Shown on every page: asking for a PDF does not depend on the page's
-      // style. The tray is the menu's twin, with one item.
-      var pdfWrap = el("div", "pdfwrap");
-      var pdfBtn = el("button", "iconbtn pdfbtn");
-      pdfBtn.setAttribute("type", "button");
-      pdfBtn.setAttribute("aria-label", PDF.TITLE);
-      pdfBtn.setAttribute("aria-haspopup", "menu");
-      pdfBtn.setAttribute("aria-expanded", "false");
-      pdfBtn.title = PDF.TITLE;
-      pdfBtn.innerHTML = PDF_ICON;
-      pdfBtn.disabled = !pdfEnabled;
-      var pdfTray = el("div", "menu");
-      pdfTray.setAttribute("role", "menu");
-      pdfTray.setAttribute("aria-label", PDF.TITLE);
-      pdfTray.hidden = true;
-      var pdfItem = el("button", "menuitem", PDF.ITEM);
-      pdfItem.setAttribute("type", "button");
-      pdfItem.setAttribute("role", "menuitem");
-      pdfItem.setAttribute("data-action", PDF.ACTION);
-      pdfItem.addEventListener("click", function () {
-        closePdfTray(true);
-        if (!pdfEnabled) return;
+      var pdf = parts.createPdfTray(doc, shadow, popovers, function () {
         runAction(PDF.ACTION);
       });
-      pdfTray.appendChild(pdfItem);
-      pdfBtn.addEventListener("click", function () {
-        if (pdfTrayOpen) closePdfTray(true);
-        else openPdfTray();
-      });
-      pdfWrap.appendChild(pdfBtn);
-      pdfWrap.appendChild(pdfTray);
-      head.appendChild(pdfWrap);
+      head.appendChild(pdf.node);
 
-      // The review's own actions, behind one quiet control beside the collapse
-      // arrow. Nothing here decides what Copy or Export DO: each item runs the
-      // same runAction seam the footer's buttons ran, so boot's wiring is
-      // untouched by the move.
-      var menuWrap = el("div", "menuwrap");
-      var menuBtn = el("button", "iconbtn", "⋯");
-      menuBtn.setAttribute("type", "button");
-      menuBtn.setAttribute("aria-label", "More actions");
-      menuBtn.setAttribute("aria-haspopup", "menu");
-      menuBtn.setAttribute("aria-expanded", "false");
-      menuBtn.title = "More actions";
-      var menuList = el("div", "menu");
-      menuList.setAttribute("role", "menu");
-      menuList.setAttribute("aria-label", "More actions");
-      menuList.hidden = true;
-      var menuGroups = {};
-      var menuItems = MENU_ITEMS.map(function (entry) {
-        var item = el("button", "menuitem", entry.label);
-        item.setAttribute("type", "button");
-        item.setAttribute("role", "menuitem");
-        item.setAttribute("data-action", entry.action);
-        item.tabIndex = -1;
-        if (entry.group) {
-          item.className = "menuitem menuitem--group";
-          item.setAttribute("aria-expanded", "false");
-          item.setAttribute("aria-haspopup", "menu");
-          var groupWrap = el("div", "menugroup");
-          var sub = el("div", "menu submenu");
-          sub.setAttribute("role", "menu");
-          sub.setAttribute("aria-label", entry.label);
-          groupWrap.appendChild(item);
-          groupWrap.appendChild(sub);
-          menuGroups[entry.action] = sub;
-          // A click opens it rather than toggling: the pointer that clicked
-          // has already opened it by hovering.
-          item.addEventListener("click", function () {
-            setMenuGroupOpen(entry.action, true);
-          });
-          // Hover opens it and leaving the group shuts it. The fly-out is inside
-          // the wrap, so moving onto it does not count as leaving.
-          // Leaving shuts it after a short grace, the way desktop menus do,
-          // so a pointer on its way to the fly-out does not lose it.
-          var leaveTimer = null;
-          groupWrap.addEventListener("mouseenter", function () {
-            if (leaveTimer) clearTimeout(leaveTimer);
-            leaveTimer = null;
-            Object.keys(menuGroups).forEach(function (other) {
-              if (other !== entry.action) setMenuGroupOpen(other, false);
-            });
-            setMenuGroupOpen(entry.action, true);
-          });
-          groupWrap.addEventListener("mouseleave", function () {
-            if (leaveTimer) clearTimeout(leaveTimer);
-            leaveTimer = setTimeout(function () {
-              leaveTimer = null;
-              setMenuGroupOpen(entry.action, false);
-            }, MENU_LEAVE_GRACE_MS);
-          });
-          menuList.appendChild(groupWrap);
-          return item;
-        }
-        if (entry.parent) {
-          item.setAttribute("data-parent", entry.parent);
-          item.hidden = true;
-        }
-        item.addEventListener("click", function () {
-          // Closed first, so the reviewer's click leaves nothing hanging over
-          // the rail while the work runs, and the focus goes back where they
-          // left it.
-          closeMenu(true);
-          // Present is the rail putting ITSELF away, so there is no action for
-          // a caller to register and none to forget: the two review-level items
-          // beside it are work only boot knows how to do, and this one is not.
-          if (entry.action === PRESENT.ACTION) {
-            setPresenting(true);
-            return;
-          }
-          if (entry.action === SHORTCUTS.ACTION) {
-            openShortcuts();
-            return;
-          }
-          if (entry.action === FOLD_ALL.COLLAPSE || entry.action === FOLD_ALL.EXPAND) {
-            setCardsCollapsed(currentTab(), entry.action === FOLD_ALL.COLLAPSE);
-            return;
-          }
-          runAction(entry.action);
-        });
-        (entry.parent ? menuGroups[entry.parent] : menuList).appendChild(item);
-        return item;
+      // The review's own actions. Copy and Export run boot's handlers; the
+      // rest is the rail acting on itself.
+      var menu = parts.createHeadMenu(doc, shadow, popovers, chooseFromMenu);
+      head.appendChild(menu.node);
+      var shortcuts = parts.createShortcutsPanel(doc, shadow, popovers, menu.node.firstChild, {
+        read: readSendKey,
+        choose: setSendKey
       });
-      var keysPanel = el("div", "stylepanel keyspanel");
-      keysPanel.setAttribute("role", "group");
-      keysPanel.setAttribute("aria-label", SHORTCUTS.LABEL);
-      keysPanel.setAttribute("data-shown", "closed");
-      var keysHead = el("div", "stylepanel__head");
-      keysHead.appendChild(el("div", "stylepanel__title", SHORTCUTS.LABEL));
-      var keysClose = el("button", "endpanel__no", SHORTCUTS.CLOSE);
-      keysClose.setAttribute("type", "button");
-      keysClose.addEventListener("click", function () {
-        closeShortcuts(true);
-      });
-      keysHead.appendChild(keysClose);
-      keysPanel.appendChild(keysHead);
-      // Which key sends a comment. The reviewer's own setting, kept by the
-      // store; picking one rewrites the list below and every send button's tip.
-      var sendRow = el("div", "keyspanel__send");
-      sendRow.appendChild(el("span", "keyspanel__sendlabel", SEND_KEY_WORDS.LABEL));
-      var sendSwitch = el("div", "sendkey");
-      sendSwitch.setAttribute("role", "group");
-      sendSwitch.setAttribute("aria-label", SEND_KEY_WORDS.LABEL);
-      var sendKeyButtons = {};
-      [gestures.SEND_KEY.ENTER, gestures.SEND_KEY.MOD_ENTER].forEach(function (key) {
-        var opt = el("button", "sendkey__opt", gestures.sendKeyLabel(key));
-        opt.setAttribute("type", "button");
-        opt.setAttribute("data-lahe-send-key", key);
-        opt.addEventListener("click", function () {
-          setSendKey(key);
-        });
-        sendKeyButtons[key] = opt;
-        sendSwitch.appendChild(opt);
-      });
-      sendRow.appendChild(sendSwitch);
-      keysPanel.appendChild(sendRow);
-      var keysList = el("ul", "keyspanel__list");
-      keysPanel.appendChild(keysList);
-
-      menuBtn.addEventListener("click", function () {
-        toggleMenu();
-      });
-      menuBtn.addEventListener("keydown", function (event) {
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-          event.preventDefault();
-          openMenu(event.key === "ArrowUp" ? -1 : 0);
-        }
-      });
-      menuList.addEventListener("keydown", function (event) {
-        onMenuKey(event);
-      });
-      menuWrap.appendChild(menuBtn);
-      menuWrap.appendChild(menuList);
-      head.appendChild(menuWrap);
-      head.appendChild(keysPanel);
+      head.appendChild(shortcuts.node);
 
       var collapseBtn = el("button", "iconbtn", "→");
       collapseBtn.setAttribute("aria-label", "Collapse the chat bar");
@@ -1476,29 +1200,10 @@
         refusalMore: refusalMore,
         refusalDetails: refusalDetails,
         refusalBtn: refusalBtn,
-        menuBtn: menuBtn,
-        menuList: menuList,
-        keysPanel: keysPanel,
-        keysList: keysList,
-        sendKeyButtons: sendKeyButtons,
-        menuItems: menuItems,
-        menuWrap: menuWrap,
-        styleWrap: styleWrap,
-        styleBtn: styleBtn,
-        pdfWrap: pdfWrap,
-        pdfBtn: pdfBtn,
-        pdfTray: pdfTray,
-        pdfItem: pdfItem,
-        styleDot: styleDot,
-        stylePanel: stylePanel,
-        styleClose: styleClose,
-        styleStatus: styleStatus,
-        styleActs: styleActs,
-        styleAsk: styleAsk,
-        styleBack: styleBack,
-        styleList: styleList,
-        styleNotes: styleNotes,
-        styleRows: Object.create(null),
+        menu: menu,
+        shortcuts: shortcuts,
+        styles: styles,
+        pdf: pdf,
         collapseBtn: collapseBtn,
         pill: pill,
         pillCount: pillCount,
@@ -1519,11 +1224,11 @@
       renderAgent();
       renderTabs();
       renderCollapsed();
-      // A remount closes the dropdown (open is a moment) and keeps the dot on
-      // the button, which says the page is not in the document's own style.
-      stylePanelOpen = false;
-      renderStylePanel();
-      renderShortcuts();
+      // Open is a moment, so each comes up closed; the style button keeps its
+      // dot, which says the page is not in the document's own style.
+      styles.draw(styleAvailable, styleView);
+      pdf.setEnabled(pdfEnabled);
+      shortcuts.draw();
       // The surface exists now, so a rail mounted while the reviewer is
       // presenting comes up hidden rather than flashing onto the projector for
       // a frame. Remounts reach this too, which is the case that matters: a
@@ -1890,14 +1595,8 @@
     // a remount (2D's, on navigation) cheap and lossless. Chips that were
     // dismissed stay dismissed because dismissal is state, not markup.
     function unmount() {
-      // Before the dom goes: the document-level listener the open menu installed
-      // belongs to a menu that is about to stop existing. The style dropdown's
-      // listeners go the same way.
-      closeMenu(false);
-      closeStateMenu(false);
-      closeStylePanel(false);
-      closeShortcuts(false);
-      closePdfTray(false);
+      // Before the dom goes: an open piece listens on the document.
+      popovers.closeAll();
       // The search watcher watches panes that are about to go. The typed words
       // stay in searchQueries, and mount watches the new panes.
       if (searchObserver) searchObserver.disconnect();
@@ -1985,13 +1684,9 @@
      */
     function refreshScheme() {
       if (!dom) return null;
-      // Called on every remount, which is the moment the page under the rail was
-      // rebuilt. A menu the reviewer opened before a navigation is not something
-      // they still want open after it, so it goes away with the page it belonged
-      // to. The BUTTON is chrome and stays; the open menu is a moment. The PDF
-      // tray is the same kind of moment.
-      closeMenu(false);
-      closePdfTray(false);
+      // What hangs open belonged to the page as it was drawn. The style list is
+      // the exception: its own preview is what changed the scheme.
+      if (!dom.styles.isOpen()) popovers.closeAll();
       var next = highlights.refreshScheme();
       dom.host.setAttribute(highlightModule.SCHEME_ATTR, next);
       return next;
@@ -2579,58 +2274,37 @@
     }
 
     function openStateMenu(id, focusItem) {
-      closeStateMenu(false);
       var card = cards[id];
       if (!dom || !card || !card.parts || !canCloseCard(card)) return false;
-      stateMenuId = id;
-      card.parts.stateMenu.hidden = false;
-      card.parts.state.setAttribute("aria-expanded", "true");
-      card.parts.stateWrap.setAttribute("data-lahe-open", "true");
-      if (focusItem) card.parts.stateDone.focus();
-      // The head menu's two listeners, for the head menu's reason: the root is
-      // closed, so a click inside it reaches the document retargeted.
-      stateMenuOutside = function (event) {
-        if (event.type === "keydown") {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          closeStateMenu(true);
-          return;
+      var p = card.parts;
+      var popover = popovers.add({
+        doc: doc,
+        shadow: dom.shadow,
+        owner: p.stateWrap,
+        button: p.state,
+        show: function () {
+          stateMenuId = id;
+          p.stateMenu.hidden = false;
+          p.state.setAttribute("aria-expanded", "true");
+          p.stateWrap.setAttribute("data-lahe-open", "true");
+        },
+        hide: function (by) {
+          stateMenuId = null;
+          stateMenu = null;
+          p.stateMenu.hidden = true;
+          p.stateWrap.removeAttribute("data-lahe-open");
+          if (p.state.getAttribute("role") === "button") p.state.setAttribute("aria-expanded", "false");
+          if (by === "button" || by === "escape") p.state.focus();
         }
-        if (fromOurTree(event)) return;
-        closeStateMenu(false);
-      };
-      stateMenuShadow = function (event) {
-        var open = stateMenuId && cards[stateMenuId];
-        if (open && open.parts && open.parts.stateWrap.contains(event.target)) return;
-        closeStateMenu(false);
-      };
-      doc.addEventListener("pointerdown", stateMenuOutside, true);
-      doc.addEventListener("keydown", stateMenuOutside, true);
-      dom.shadow.addEventListener("pointerdown", stateMenuShadow, true);
+      });
+      popover.open();
+      stateMenu = popover;
+      if (focusItem) p.stateDone.focus();
       return true;
     }
 
     function closeStateMenu(returnFocus) {
-      if (stateMenuOutside) {
-        doc.removeEventListener("pointerdown", stateMenuOutside, true);
-        doc.removeEventListener("keydown", stateMenuOutside, true);
-        stateMenuOutside = null;
-      }
-      if (stateMenuShadow) {
-        if (dom) dom.shadow.removeEventListener("pointerdown", stateMenuShadow, true);
-        stateMenuShadow = null;
-      }
-      if (!stateMenuId) return false;
-      var card = cards[stateMenuId];
-      stateMenuId = null;
-      if (card && card.parts && card.parts.stateMenu) {
-        card.parts.stateMenu.hidden = true;
-        card.parts.stateWrap.removeAttribute("data-lahe-open");
-        if (card.parts.state.getAttribute("role") === "button") card.parts.state.setAttribute("aria-expanded", "false");
-        if (returnFocus) card.parts.state.focus();
-      }
-      return true;
+      return stateMenu ? stateMenu.close(returnFocus ? "button" : "other") : false;
     }
 
     function chooseCardClose(id, action) {
@@ -4187,7 +3861,7 @@
         title: dom.endBtn.title,
         text: (dom.endBtn.textContent || "").trim(),
         icon: !!dom.endBtn.querySelector("svg"),
-        inMenu: dom.menuItems.some(function (node) {
+        inMenu: menuItems().some(function (node) {
           return node.getAttribute("data-action") === "end";
         }),
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom },
@@ -4403,23 +4077,6 @@
       return store && typeof store.readSendKey === "function" ? store.readSendKey() : gestures.SEND_KEY.ENTER;
     }
 
-    // The list and the switch, as the reviewer's send key spells them.
-    function renderShortcuts() {
-      if (!dom || !dom.keysList) return;
-      var current = readSendKey();
-      Object.keys(dom.sendKeyButtons).forEach(function (key) {
-        dom.sendKeyButtons[key].setAttribute("aria-pressed", key === current ? "true" : "false");
-      });
-      while (dom.keysList.firstChild) dom.keysList.removeChild(dom.keysList.firstChild);
-      gestures.panelLines(current).forEach(function (line) {
-        var row = el("li", "keyspanel__row");
-        row.appendChild(el("kbd", null, line.keys));
-        row.appendChild(el("span", null, line.hint));
-        dom.keysList.appendChild(row);
-      });
-      highlightModule.setSendTip(gestures.sendKeyLabel(current));
-    }
-
     /**
      * Change which key sends a comment. Every box reads the setting on each
      * key press, so nothing else needs telling; what is drawn (this panel and
@@ -4427,7 +4084,7 @@
      */
     function setSendKey(key) {
       var next = store && typeof store.writeSendKey === "function" ? store.writeSendKey(key) : gestures.normalizeSendKey(key);
-      renderShortcuts();
+      if (dom) dom.shortcuts.draw();
       repaintHoldChrome();
       sendKeyHandlers.slice().forEach(function (fn) {
         try {
@@ -4439,220 +4096,40 @@
       return next;
     }
 
-    // The keyboard shortcuts panel. It hangs from the head like the style
-    // dropdown and closes the same ways: Close, Esc, or a click anywhere else.
-    function openShortcuts() {
-      if (!dom) return false;
-      if (shortcutsOpen) return true;
-      closeMenu(false);
-      closeStylePanel(false);
-      closePdfTray(false);
-      // Drawn fresh: another window of this document may have changed the key.
-      renderShortcuts();
-      shortcutsOpen = true;
-      dom.keysPanel.setAttribute("data-shown", "open");
-      shortcutsOutsideListener = function (event) {
-        if (event.type === "keydown") {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          closeShortcuts(true);
-          return;
-        }
-        if (fromOurTree(event)) return;
-        closeShortcuts(false);
-      };
-      shortcutsShadowListener = function (event) {
-        if (dom.keysPanel.contains(event.target)) return;
-        closeShortcuts(false);
-      };
-      doc.addEventListener("pointerdown", shortcutsOutsideListener, true);
-      doc.addEventListener("keydown", shortcutsOutsideListener, true);
-      dom.shadow.addEventListener("pointerdown", shortcutsShadowListener, true);
-      return true;
-    }
+    // -------------------------------------------------------------------------
+    // The head's menu, the PDF button and the style list
+    // -------------------------------------------------------------------------
 
-    function closeShortcuts(returnFocus) {
-      if (shortcutsOutsideListener) {
-        doc.removeEventListener("pointerdown", shortcutsOutsideListener, true);
-        doc.removeEventListener("keydown", shortcutsOutsideListener, true);
-        shortcutsOutsideListener = null;
-      }
-      if (shortcutsShadowListener) {
-        if (dom) dom.shadow.removeEventListener("pointerdown", shortcutsShadowListener, true);
-        shortcutsShadowListener = null;
-      }
-      if (!shortcutsOpen) return false;
-      shortcutsOpen = false;
-      if (dom) dom.keysPanel.setAttribute("data-shown", "closed");
-      if (returnFocus && dom) dom.menuBtn.focus();
-      return true;
+    function chooseFromMenu(choice) {
+      if (choice === PRESENT.ACTION) setPresenting(true);
+      else if (choice === "shortcuts") dom.shortcuts.open();
+      else if (choice === FOLD_ALL.COLLAPSE || choice === FOLD_ALL.EXPAND) {
+        setCardsCollapsed(currentTab(), choice === FOLD_ALL.COLLAPSE);
+      } else runAction(choice);
     }
 
     function openMenu(index) {
-      if (!dom || menuOpen) return menuOpen;
-      // One thing hangs from the head at a time.
-      closeStylePanel(false);
-      closeShortcuts(false);
-      closePdfTray(false);
-      menuOpen = true;
-      dom.menuList.hidden = false;
-      dom.menuBtn.setAttribute("aria-expanded", "true");
-      focusMenuItem(index || 0);
-      // TWO listeners, because the root is CLOSED. A closed root hides its own
-      // nodes from composedPath(), so a click on a menu item arrives at the
-      // document retargeted to the host and looks exactly like a click on the
-      // page: the document listener alone closed the menu before the item's own
-      // click handler ever ran, and Export silently did nothing.
-      //
-      // So the document listener only handles what really came from outside our
-      // tree, and the listener inside the shadow root, which can see real
-      // targets, decides for everything within it.
-      menuOutsideListener = function (event) {
-        if (event.type === "keydown") {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          closeMenu(true);
-          return;
-        }
-        if (fromOurTree(event)) return;
-        closeMenu(false);
-      };
-      menuShadowListener = function (event) {
-        if (dom.menuWrap.contains(event.target)) return;
-        closeMenu(false);
-      };
-      doc.addEventListener("pointerdown", menuOutsideListener, true);
-      doc.addEventListener("keydown", menuOutsideListener, true);
-      dom.shadow.addEventListener("pointerdown", menuShadowListener, true);
-      return menuOpen;
-    }
-
-    /**
-     * Did this event start inside the library's own (closed) tree?
-     *
-     * A closed root retargets everything to its host, and the rail lives inside
-     * a second closed root (the highlight surface's), so the honest test is the
-     * chain of hosts from the rail's own host outwards.
-     */
-    function fromOurTree(event) {
       if (!dom) return false;
-      var path = typeof event.composedPath === "function" ? event.composedPath() : [];
-      if (path.indexOf(dom.menuWrap) !== -1) return true;
-      var node = dom.host;
-      while (node) {
-        if (node === event.target || path.indexOf(node) !== -1) return true;
-        var root = typeof node.getRootNode === "function" ? node.getRootNode() : null;
-        node = root && root.host ? root.host : null;
-      }
-      return false;
+      dom.menu.open(index < 0 ? "last" : "first");
+      return dom.menu.isOpen();
     }
 
-    function closeMenu(returnFocus) {
-      if (menuOutsideListener) {
-        doc.removeEventListener("pointerdown", menuOutsideListener, true);
-        doc.removeEventListener("keydown", menuOutsideListener, true);
-        menuOutsideListener = null;
-      }
-      if (menuShadowListener) {
-        if (dom) dom.shadow.removeEventListener("pointerdown", menuShadowListener, true);
-        menuShadowListener = null;
-      }
-      if (!menuOpen) return false;
-      menuOpen = false;
-      if (!dom) return true;
-      dom.menuList.hidden = true;
-      dom.menuBtn.setAttribute("aria-expanded", "false");
-      setMenuGroupOpen(EXPORT_GROUP, false);
-      setMenuGroupOpen(VIEW_GROUP, false);
-      if (returnFocus) dom.menuBtn.focus();
+    function closeMenu() {
+      if (!dom || !dom.menu.isOpen()) return false;
+      dom.menu.close();
       return true;
     }
 
-    // Open or shut a group inside the menu: its own items show under it.
-    function setMenuGroupOpen(group, open) {
-      if (!dom) return false;
-      var groupNode = null;
-      dom.menuItems.forEach(function (node) {
-        if (node.getAttribute("data-action") === group) {
-          groupNode = node;
-          node.setAttribute("aria-expanded", open ? "true" : "false");
-        }
-        if (node.getAttribute("data-parent") === group) node.hidden = !open;
-      });
-      var sub = groupNode && groupNode.parentNode ? groupNode.parentNode.querySelector(".submenu") : null;
-      var subView = doc && doc.defaultView;
-      if (open && sub && subView) {
-        var r = groupNode.getBoundingClientRect();
-        sub.style.top = Math.max(8, r.top - 6) + "px";
-        sub.style.right = Math.max(8, subView.innerWidth - r.left + 2) + "px";
-      }
-      return open;
-    }
-
-    function toggleMenu() {
-      return menuOpen ? closeMenu(true) : openMenu(0);
-    }
-
-    // The items on screen. The keys walk past any item that is hidden.
-    function visibleMenuItems() {
-      if (!dom) return [];
-      return dom.menuItems.filter(function (node) {
-        return !node.hidden;
-      });
-    }
-
-    function focusMenuItem(index) {
-      var items = visibleMenuItems();
-      if (!items.length) return -1;
-      var count = items.length;
-      var next = ((index % count) + count) % count;
-      items[next].focus();
-      return next;
-    }
-
-    function focusedMenuIndex() {
-      if (!dom) return -1;
-      var active = dom.shadow.activeElement;
-      return visibleMenuItems().indexOf(active);
-    }
-
-    function onMenuKey(event) {
-      if (!dom) return;
-      var index = focusedMenuIndex();
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        focusMenuItem(index + 1);
-      } else if (event.key === "ArrowUp") {
-        event.preventDefault();
-        focusMenuItem(index - 1);
-      } else if (event.key === "Home") {
-        event.preventDefault();
-        focusMenuItem(0);
-      } else if (event.key === "End") {
-        event.preventDefault();
-        focusMenuItem(-1);
-      } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-        // Into and out of a group, the way a submenu works.
-        var focused = visibleMenuItems()[index];
-        if (!focused) return;
-        var group = focused.getAttribute("aria-expanded") !== null ? focused.getAttribute("data-action") : focused.getAttribute("data-parent");
-        if (!group) return;
-        event.preventDefault();
-        setMenuGroupOpen(group, event.key === "ArrowRight");
-        var items = visibleMenuItems();
-        var groupNode = items.filter(function (node) {
-          return node.getAttribute("data-action") === group;
-        })[0];
-        focusMenuItem(items.indexOf(groupNode) + (event.key === "ArrowRight" ? 1 : 0));
-      } else if (event.key === "Tab") {
-        closeMenu(false);
-      }
-    }
-
     function menuIsOpen() {
-      return menuOpen;
+      return !!dom && dom.menu.isOpen();
+    }
+
+    function menuButton() {
+      return dom.menu.node.firstChild;
+    }
+
+    function menuItems() {
+      return dom ? Array.prototype.slice.call(dom.menu.node.querySelectorAll(".menuitem")) : [];
     }
 
     /**
@@ -4663,20 +4140,24 @@
      * way the refusal button's does.
      */
     function menuInfo() {
-      if (!dom || !dom.menuBtn) return { present: false, open: false, items: [] };
-      var rect = dom.menuBtn.getBoundingClientRect();
+      if (!dom) return { present: false, open: false, items: [] };
+      var button = menuButton();
+      var rect = button.getBoundingClientRect();
       var collapse = dom.collapseBtn.getBoundingClientRect();
+      var shown = menuItems().filter(function (node) {
+        return !node.hidden;
+      });
       return {
         present: true,
-        label: dom.menuBtn.getAttribute("aria-label"),
-        title: dom.menuBtn.title,
-        expanded: dom.menuBtn.getAttribute("aria-expanded"),
-        open: menuOpen,
-        buttonFocused: dom.shadow.activeElement === dom.menuBtn,
-        focusedIndex: focusedMenuIndex(),
+        label: button.getAttribute("aria-label"),
+        title: button.title,
+        expanded: button.getAttribute("aria-expanded"),
+        open: menuIsOpen(),
+        buttonFocused: dom.shadow.activeElement === button,
+        focusedIndex: shown.indexOf(dom.shadow.activeElement),
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right },
         collapseRect: { x: collapse.x, y: collapse.y, width: collapse.width, height: collapse.height },
-        items: visibleMenuItems().map(function (node) {
+        items: shown.map(function (node) {
           var r = node.getBoundingClientRect();
           return {
             action: node.getAttribute("data-action"),
@@ -4687,90 +4168,31 @@
       };
     }
 
-    // -------------------------------------------------------------------------
-    // The PDF button and its tray
-    // -------------------------------------------------------------------------
-
     // Off while the window cannot write to the review: a note sent from there
     // would be refused, so the tray does not open and an open one closes.
     function setPdfEnabled(enabled) {
       pdfEnabled = enabled !== false;
-      if (!pdfEnabled) closePdfTray(false);
-      if (dom && dom.pdfBtn) dom.pdfBtn.disabled = !pdfEnabled;
+      if (dom) dom.pdf.setEnabled(pdfEnabled);
       return pdfEnabled;
-    }
-
-    // The menu's open and close, for the one-item tray, with the menu's two
-    // listeners for the same reason (see openMenu): the root is closed.
-    function openPdfTray() {
-      if (!dom || !pdfEnabled || pdfTrayOpen) return pdfTrayOpen;
-      // One thing hangs from the head at a time.
-      closeMenu(false);
-      closeStylePanel(false);
-      closeShortcuts(false);
-      pdfTrayOpen = true;
-      dom.pdfTray.hidden = false;
-      dom.pdfBtn.setAttribute("aria-expanded", "true");
-      dom.pdfItem.focus();
-      pdfOutsideListener = function (event) {
-        if (event.type === "keydown") {
-          // Tab moves focus off the one item, so the tray goes, as the menu does.
-          if (event.key === "Tab") {
-            closePdfTray(false);
-            return;
-          }
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          closePdfTray(true);
-          return;
-        }
-        if (fromOurTree(event)) return;
-        closePdfTray(false);
-      };
-      pdfShadowListener = function (event) {
-        if (dom.pdfWrap.contains(event.target)) return;
-        closePdfTray(false);
-      };
-      doc.addEventListener("pointerdown", pdfOutsideListener, true);
-      doc.addEventListener("keydown", pdfOutsideListener, true);
-      dom.shadow.addEventListener("pointerdown", pdfShadowListener, true);
-      return true;
-    }
-
-    function closePdfTray(returnFocus) {
-      if (pdfOutsideListener) {
-        doc.removeEventListener("pointerdown", pdfOutsideListener, true);
-        doc.removeEventListener("keydown", pdfOutsideListener, true);
-        pdfOutsideListener = null;
-      }
-      if (pdfShadowListener) {
-        if (dom) dom.shadow.removeEventListener("pointerdown", pdfShadowListener, true);
-        pdfShadowListener = null;
-      }
-      if (!pdfTrayOpen) return false;
-      pdfTrayOpen = false;
-      if (!dom) return true;
-      dom.pdfTray.hidden = true;
-      dom.pdfBtn.setAttribute("aria-expanded", "false");
-      if (returnFocus) dom.pdfBtn.focus();
-      return true;
     }
 
     // The PDF button, as the specs read it from outside the closed root.
     function pdfInfo() {
-      if (!dom || !dom.pdfBtn) return { present: false };
-      var rect = dom.pdfBtn.getBoundingClientRect();
+      if (!dom) return { present: false };
+      var button = dom.pdf.node.firstChild;
+      var tray = dom.pdf.node.querySelector(".menu");
+      var rect = button.getBoundingClientRect();
       return {
         present: true,
-        label: dom.pdfBtn.getAttribute("aria-label"),
-        title: dom.pdfBtn.title,
-        disabled: !!dom.pdfBtn.disabled,
-        expanded: dom.pdfBtn.getAttribute("aria-expanded"),
-        open: pdfTrayOpen,
+        label: button.getAttribute("aria-label"),
+        title: button.title,
+        disabled: !!button.disabled,
+        expanded: button.getAttribute("aria-expanded"),
+        open: !tray.hidden,
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-        items: pdfTrayOpen
-          ? [dom.pdfItem].map(function (node) {
+        items: tray.hidden
+          ? []
+          : Array.prototype.map.call(tray.children, function (node) {
               var r = node.getBoundingClientRect();
               return {
                 action: node.getAttribute("data-action"),
@@ -4778,35 +4200,21 @@
                 rect: { x: r.x, y: r.y, width: r.width, height: r.height }
               };
             })
-          : []
       };
     }
 
-    // -------------------------------------------------------------------------
-    // The Document style button and its dropdown
-    // -------------------------------------------------------------------------
-    //
-    // The rail draws; it decides nothing. What the dropdown says, and what the
-    // button's dot means, come whole from style_switch.panelView, handed in by
-    // boot through setStyleView, and every press goes back out through
-    // onStylePanel's handlers: open (fetch the list), pick (preview), back, ask
-    // (the keep request), dismiss, close.
-    //
-    // The dropdown closes the way the menu does: the button again, Esc, Close,
-    // a click anywhere else (on the page or elsewhere in the rail), the menu
-    // opening, collapsing, presenting, and unmounting. It does NOT close when a
-    // pick lands, so arrows and clicks can walk the list.
-
+    // The rail draws the style list and decides nothing: what it says comes
+    // whole from style_switch.panelView, and every press goes back out through
+    // onStylePanel's handlers.
     function setStyleAvailable(available) {
       styleAvailable = available === true;
-      if (!styleAvailable) closeStylePanel(false);
-      renderStylePanel();
+      if (dom) dom.styles.draw(styleAvailable, styleView);
       return styleAvailable;
     }
 
     function setStyleView(view) {
       styleView = view || null;
-      renderStylePanel();
+      if (dom) dom.styles.draw(styleAvailable, styleView);
       return styleView;
     }
 
@@ -4818,200 +4226,17 @@
     }
 
     function openStylePanel() {
-      if (!dom || !styleAvailable) return false;
-      if (stylePanelOpen) return true;
-      closeMenu(false);
-      closePdfTray(false);
-      stylePanelOpen = true;
-      renderStylePanel();
-      // The menu's two listeners, for the same reason: the root is closed, so
-      // the document sees a click in the rail as a click on the host, and only
-      // the listener inside the root can tell the dropdown from the rest.
-      styleOutsideListener = function (event) {
-        if (event.type === "keydown") {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          closeStylePanel(true, true);
-          return;
-        }
-        if (fromOurTree(event)) return;
-        closeStylePanel(false);
-      };
-      styleShadowListener = function (event) {
-        if (dom.styleWrap.contains(event.target)) return;
-        closeStylePanel(false);
-      };
-      doc.addEventListener("pointerdown", styleOutsideListener, true);
-      doc.addEventListener("keydown", styleOutsideListener, true);
-      dom.shadow.addEventListener("pointerdown", styleShadowListener, true);
-      if (typeof styleHandlers.open === "function") styleHandlers.open();
-      focusCheckedStyle();
-      return true;
+      return !!dom && dom.styles.open();
     }
 
-    function closeStylePanel(returnFocus, byKeyboard) {
-      if (styleOutsideListener) {
-        doc.removeEventListener("pointerdown", styleOutsideListener, true);
-        doc.removeEventListener("keydown", styleOutsideListener, true);
-        styleOutsideListener = null;
-      }
-      if (styleShadowListener) {
-        if (dom) dom.shadow.removeEventListener("pointerdown", styleShadowListener, true);
-        styleShadowListener = null;
-      }
-      if (!stylePanelOpen) return false;
-      stylePanelOpen = false;
-      // The removed line has been read in the open dropdown, so closing it is
-      // the acknowledgement, and the warn dot goes with it.
-      var shownRemoved = styleView && styleView.indicator && styleView.indicator.state === "removed";
-      renderStylePanel();
-      if (shownRemoved && typeof styleHandlers.dismiss === "function") styleHandlers.dismiss();
-      if (typeof styleHandlers.close === "function") styleHandlers.close();
-      // After Esc the ring has to show. Firefox does not count a focus move made
-      // by script as keyboard focus (:focus-visible stays false), so ask for it.
-      // A click on the button must not draw one, so only Esc asks.
-      if (returnFocus && dom) dom.styleBtn.focus(byKeyboard ? { focusVisible: true } : undefined);
-      return true;
-    }
-
-    function toggleStylePanel() {
-      return stylePanelOpen ? closeStylePanel(true) : openStylePanel();
-    }
-
-    /** Opening the panel puts focus on the checked radio. */
-    function focusCheckedStyle() {
-      if (!dom || !stylePanelOpen) return false;
-      var radios = Array.prototype.slice.call(dom.styleList.querySelectorAll("input"));
-      var target =
-        radios.filter(function (input) {
-          return input.checked;
-        })[0] || radios[0];
-      if (!target) return false;
-      target.focus();
-      return true;
-    }
-
-    function stylePanelMode() {
-      if (!dom || !styleAvailable) return "closed";
-      return stylePanelOpen ? "open" : "closed";
+    function stylePanelOpen() {
+      return !!dom && styleAvailable && dom.styles.isOpen();
     }
 
     /** The button's mark: null, or "preview", "waiting" or "removed". */
     function styleIndicator() {
       if (!styleAvailable || !styleView || !styleView.indicator) return null;
       return styleView.indicator;
-    }
-
-    function renderStylePanel() {
-      if (!dom || !dom.stylePanel) return;
-      var mode = stylePanelMode();
-      var view = styleView || { status: "", indicator: null, ask: null, back: false, rows: [], notes: [] };
-      dom.styleWrap.hidden = !styleAvailable;
-      dom.stylePanel.setAttribute("data-shown", mode);
-      dom.styleBtn.setAttribute("aria-expanded", mode === "open" ? "true" : "false");
-      // The dot, and the hover line that says what it means. The accessible
-      // name stays "Document style"; the hover line is its description.
-      var indicator = styleIndicator();
-      if (indicator) dom.styleBtn.setAttribute("data-indicator", indicator.state);
-      else dom.styleBtn.removeAttribute("data-indicator");
-      var title = indicator && indicator.text ? STYLE_WORDS.TITLE + ": " + indicator.text : STYLE_WORDS.TITLE;
-      if (dom.styleBtn.title !== title) dom.styleBtn.title = title;
-      var text = view.status || "";
-      // Written only when it changes, so the live region announces a change
-      // and not every repaint.
-      if (dom.styleStatus.textContent !== text) dom.styleStatus.textContent = text;
-      dom.styleAsk.hidden = !view.ask;
-      if (view.ask && dom.styleAsk.textContent !== view.ask) dom.styleAsk.textContent = view.ask;
-      var backShown = view.back === true;
-      dom.styleBack.hidden = !backShown;
-      dom.styleActs.hidden = !view.ask && !backShown;
-      renderStyleRows(view.rows || []);
-      renderStyleNotes(view.notes || []);
-    }
-
-    function swatchesKey(palette) {
-      return (palette || []).join(",");
-    }
-
-    function buildStyleRow(id) {
-      var row = el("label", "stylepanel__row");
-      row.setAttribute("data-style-id", id);
-      var input = el("input", "stylepanel__radio");
-      input.type = "radio";
-      input.name = "lahe-document-style";
-      input.value = id;
-      input.addEventListener("change", function () {
-        if (input.checked && typeof styleHandlers.pick === "function") styleHandlers.pick(id);
-      });
-      var label = el("span", "stylepanel__label");
-      var name = el("span", "stylepanel__name", "");
-      var inDoc = el("span", "stylepanel__doc", STYLE_WORDS.IN_DOCUMENT);
-      label.appendChild(name);
-      label.appendChild(inDoc);
-      var strip = el("span", "stylepanel__strip");
-      strip.setAttribute("aria-hidden", "true");
-      row.appendChild(input);
-      row.appendChild(label);
-      row.appendChild(strip);
-      return { node: row, input: input, name: name, inDoc: inDoc, strip: strip, swatches: null };
-    }
-
-    function renderStyleRows(rows) {
-      var known = dom.styleRows;
-      var wanted = Object.create(null);
-      rows.forEach(function (entry, index) {
-        wanted[entry.id] = true;
-        var row = known[entry.id] || (known[entry.id] = buildStyleRow(entry.id));
-        // Names and descriptions reach the rail as text, never as markup.
-        if (row.name.textContent !== entry.name) row.name.textContent = entry.name;
-        row.node.title = entry.description || "";
-        row.inDoc.hidden = entry.inDocument !== true;
-        if (row.input.checked !== (entry.checked === true)) row.input.checked = entry.checked === true;
-        var key = swatchesKey(entry.palette);
-        if (row.swatches !== key) {
-          while (row.strip.firstChild) row.strip.removeChild(row.strip.firstChild);
-          (entry.palette || []).forEach(function (colour) {
-            // Checked again here, so nothing but a colour ever reaches a style.
-            if (!styleSwitchModule.isHexColour(colour)) return;
-            var swatch = el("span", "stylepanel__swatch");
-            swatch.style.backgroundColor = colour;
-            row.strip.appendChild(swatch);
-          });
-          row.swatches = key;
-        }
-        var at = dom.styleList.children[index] || null;
-        if (at !== row.node) dom.styleList.insertBefore(row.node, at);
-      });
-      Object.keys(known).forEach(function (id) {
-        if (wanted[id]) return;
-        if (known[id].node.parentNode) known[id].node.parentNode.removeChild(known[id].node);
-        delete known[id];
-      });
-    }
-
-    function renderStyleNotes(notes) {
-      var key = JSON.stringify(notes);
-      if (dom.styleNotes.getAttribute("data-key") === key) return;
-      dom.styleNotes.setAttribute("data-key", key);
-      while (dom.styleNotes.firstChild) dom.styleNotes.removeChild(dom.styleNotes.firstChild);
-      notes.forEach(function (parts) {
-        var line = el("div", "stylepanel__note");
-        (parts || []).forEach(function (part) {
-          if (part.link) {
-            // A link out of the rail: the styles page. Opened in a new tab so
-            // the review page stays where it is.
-            var out = el("a", "stylepanel__link", String(part.text || part.link));
-            out.setAttribute("href", part.link);
-            out.setAttribute("target", "_blank");
-            out.setAttribute("rel", "noopener noreferrer");
-            line.appendChild(out);
-          } else if (part.kbd) line.appendChild(el("kbd", null, part.kbd));
-          else if (part.code) line.appendChild(el("code", null, part.code));
-          else line.appendChild(doc.createTextNode(String(part.text || "")));
-        });
-        dom.styleNotes.appendChild(line);
-      });
     }
 
     function rectOf(node) {
@@ -5027,62 +4252,73 @@
      * keys; it cannot reach in.
      */
     function stylePanelInfo() {
-      if (!dom || !dom.stylePanel) return { present: false, available: styleAvailable, mode: "closed" };
+      if (!dom) return { present: false, available: styleAvailable, mode: "closed" };
       var active = dom.shadow.activeElement;
-      var rows = Array.prototype.slice.call(dom.styleList.children).map(function (node) {
+      var found = function (selector) {
+        return dom.styles.node.querySelector(selector);
+      };
+      var styleBtn = found(".stylebtn");
+      var styleDot = found(".stylebtn__dot");
+      var styleClose = found(".stylepanel__head .endpanel__no");
+      var styleStatus = found(".stylepanel__status");
+      var styleAsk = found(".stylepanel__acts .refusal__btn");
+      var styleBack = found(".stylepanel__acts .endpanel__no");
+      var styleList = found(".stylepanel__list");
+      var rows = Array.prototype.slice.call(styleList.children).map(function (node) {
         var id = node.getAttribute("data-style-id");
-        var row = dom.styleRows[id];
+        var input = node.querySelector("input");
+        var name = node.querySelector(".stylepanel__name");
         return {
           id: id,
-          name: row.name.textContent,
-          inDocument: !row.inDoc.hidden,
-          checked: row.input.checked,
-          focused: active === row.input,
-          palette: Array.prototype.slice.call(row.strip.children).map(function (swatch) {
+          name: name.textContent,
+          inDocument: !node.querySelector(".stylepanel__doc").hidden,
+          checked: input.checked,
+          focused: active === input,
+          palette: Array.prototype.slice.call(node.querySelector(".stylepanel__strip").children).map(function (swatch) {
             return swatch.style.backgroundColor;
           }),
           rect: rectOf(node),
-          nameRect: rectOf(row.name)
+          nameRect: rectOf(name)
         };
       });
       var lateRect = rectOf(dom.late);
       var view = doc.defaultView;
-      var btnStyle = view ? view.getComputedStyle(dom.styleBtn) : null;
-      var dotStyle = view ? view.getComputedStyle(dom.styleDot) : null;
+      var btnStyle = view ? view.getComputedStyle(styleBtn) : null;
+      var dotStyle = view ? view.getComputedStyle(styleDot) : null;
       var indicator = styleIndicator();
       return {
         present: true,
         // The button in the head, measured from the rail itself so a spec
         // clicks where it really is.
         button: {
-          shown: !dom.styleWrap.hidden && !!rectOf(dom.styleBtn),
-          rect: rectOf(dom.styleBtn),
-          label: dom.styleBtn.getAttribute("aria-label"),
-          title: dom.styleBtn.title,
-          expanded: dom.styleBtn.getAttribute("aria-expanded"),
-          controls: dom.styleBtn.getAttribute("aria-controls"),
-          focused: active === dom.styleBtn,
+          shown: !dom.styles.node.hidden && !!rectOf(styleBtn),
+          rect: rectOf(styleBtn),
+          label: styleBtn.getAttribute("aria-label"),
+          title: styleBtn.title,
+          expanded: styleBtn.getAttribute("aria-expanded"),
+          controls: styleBtn.getAttribute("aria-controls"),
+          focused: active === styleBtn,
           outline: btnStyle ? { style: btnStyle.outlineStyle, width: btnStyle.outlineWidth, color: btnStyle.outlineColor } : null,
           indicator: indicator ? indicator.state : null,
           dot: {
             shown: !!dotStyle && dotStyle.display !== "none",
             colour: dotStyle ? dotStyle.backgroundColor : null,
-            rect: rectOf(dom.styleDot)
+            rect: rectOf(styleDot)
           }
         },
-        menuItemActions: dom.menuItems.map(function (node) {
+        menuItemActions: menuItems().map(function (node) {
           return node.getAttribute("data-action");
         }),
         available: styleAvailable,
-        mode: stylePanelMode(),
-        open: stylePanelOpen,
-        status: dom.styleStatus.textContent,
-        statusLive: dom.styleStatus.getAttribute("aria-live"),
-        ask: { shown: !dom.styleAsk.hidden && !!rectOf(dom.styleAsk), label: dom.styleAsk.textContent, rect: rectOf(dom.styleAsk) },
-        back: { shown: !dom.styleBack.hidden && !!rectOf(dom.styleBack), label: dom.styleBack.textContent, rect: rectOf(dom.styleBack) },
-        close: { rect: rectOf(dom.styleClose), focused: active === dom.styleClose },
+        mode: stylePanelOpen() ? "open" : "closed",
+        open: stylePanelOpen(),
+        status: styleStatus.textContent,
+        statusLive: styleStatus.getAttribute("aria-live"),
+        ask: { shown: !styleAsk.hidden && !!rectOf(styleAsk), label: styleAsk.textContent, rect: rectOf(styleAsk) },
+        back: { shown: !styleBack.hidden && !!rectOf(styleBack), label: styleBack.textContent, rect: rectOf(styleBack) },
+        close: { rect: rectOf(styleClose), focused: active === styleClose },
         rows: rows,
-        notes: Array.prototype.slice.call(dom.styleNotes.children).map(function (line) {
+        notes: Array.prototype.slice.call(found(".stylepanel__notes").children).map(function (line) {
           return line.textContent;
         }),
         focusedId: (function () {
@@ -5091,12 +4327,12 @@
           })[0];
           return hit ? hit.id : null;
         })(),
-        buttonFocused: active === dom.styleBtn,
-        menuOpen: menuOpen,
-        rect: rectOf(dom.stylePanel),
-        statusRect: rectOf(dom.styleStatus),
-        listRect: rectOf(dom.styleList),
-        listScrolls: dom.styleList.scrollHeight > dom.styleList.clientHeight + 1,
+        buttonFocused: active === styleBtn,
+        menuOpen: menuIsOpen(),
+        rect: rectOf(found(".stylepanel")),
+        statusRect: rectOf(styleStatus),
+        listRect: rectOf(styleList),
+        listScrolls: styleList.scrollHeight > styleList.clientHeight + 1,
         lateRect: lateRect,
         scheme: dom.host.getAttribute(highlightModule.SCHEME_ATTR)
       };
@@ -5274,12 +4510,7 @@
       }
       // A menu hanging where the rail used to be is the reviewer's page wearing
       // a fragment of a tool they just put away.
-      if (collapsed) {
-        closeMenu(false);
-        closeStylePanel(false);
-        closeShortcuts(false);
-        closePdfTray(false);
-      }
+      if (collapsed) popovers.closeAll();
       renderCollapsed();
       // Opening copies the rail once it is laid out, so the copy is what grows
       // and the real rail is never measured mid-animation at the wrong size.
@@ -5387,10 +4618,7 @@
       // A menu hanging over the page while the rail goes invisible is a
       // fragment of a tool the reviewer just put away.
       if (presenting) {
-        closeMenu(false);
-        closeStylePanel(false);
-        closeShortcuts(false);
-        closePdfTray(false);
+        popovers.closeAll();
         // Let go of the keyboard. A reviewer who chose Present mode from the
         // menu has the focus on a control in the rail, and hiding the rail does
         // not move it: the browser takes the focus off a hidden control at its
@@ -6192,14 +5420,12 @@
       setStyleView: setStyleView,
       onStylePanel: onStylePanel,
       openStylePanel: openStylePanel,
-      closeStylePanel: closeStylePanel,
-      toggleStylePanel: toggleStylePanel,
       stylePanelInfo: stylePanelInfo,
       // The primary button, pressed even while it is hidden, for a caller
       // proving a second press sends nothing (V13).
       clickStyleAsk: function () {
-        if (!dom || !dom.styleAsk) return null;
-        dom.styleAsk.click();
+        if (!dom) return null;
+        dom.styles.node.querySelector(".stylepanel__acts .refusal__btn").click();
         return true;
       },
       // End review (D10). promptEndReview is what boot calls once it knows what

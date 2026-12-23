@@ -287,7 +287,11 @@ var LAYER_FILES = [
       "src/browser/review-layer/rail/failure-list.ts",
       "src/browser/review-layer/rail/chip-rows.ts",
       "src/browser/review-layer/rail/toast-stack.ts",
-      "src/browser/review-layer/rail/toast-screen.ts"
+      "src/browser/review-layer/rail/toast-screen.ts",
+      "src/browser/review-layer/rail/head-menu.ts",
+      "src/browser/review-layer/rail/shortcuts-panel.ts",
+      "src/browser/review-layer/rail/pdf-tray.ts",
+      "src/browser/review-layer/rail/style-dropdown.ts"
     ],
     why: "the rail's words, rules and styles, in sixteen modules registered as one name for overlay.js and zoom.js; B6c moves them under overlay. Needs record, normalize, protocol and gestures"
   },

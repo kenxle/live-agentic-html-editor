@@ -28,5 +28,9 @@ module.exports = Object.assign(
   require("../browser/review-layer/rail/failure-list.ts"),
   require("../browser/review-layer/rail/chip-rows.ts"),
   require("../browser/review-layer/rail/toast-stack.ts"),
-  require("../browser/review-layer/rail/toast-screen.ts")
+  require("../browser/review-layer/rail/toast-screen.ts"),
+  require("../browser/review-layer/rail/head-menu.ts"),
+  require("../browser/review-layer/rail/shortcuts-panel.ts"),
+  require("../browser/review-layer/rail/pdf-tray.ts"),
+  require("../browser/review-layer/rail/style-dropdown.ts")
 );
