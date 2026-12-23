@@ -31,6 +31,7 @@ const path = require("node:path");
 const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const routes = require("../../src/service/routes.js");
+const { routeDeps } = require("../helpers/route_deps.js");
 const markdown = require("../../src/service/markdown.js");
 const record = require("../../src/shared/record.js");
 
@@ -99,7 +100,7 @@ function editSource(setup, body) {
 function pollBody(setup) {
   return routes.handlerFor("replies.poll")(
     { review: "review-md", query: { since: 0 } },
-    { log: setup.log, reviews: setup.reviews }
+    routeDeps({ log: setup.log, reviews: setup.reviews })
   ).body;
 }
 
@@ -200,7 +201,7 @@ test("a review whose page is not LAHE's own render is never rewritten", () => {
   fs.writeFileSync(source, "# Notes\n\n## One\n\nTheir new words.\n");
   fs.utimesSync(source, later, later);
   now += 5000;
-  routes.handlerFor("replies.poll")({ review: "review-theirs", query: { since: 0 } }, { log: log, reviews: reviews });
+  routes.handlerFor("replies.poll")({ review: "review-theirs", query: { since: 0 } }, routeDeps({ log: log, reviews: reviews }));
 
   assert.equal(fs.readFileSync(built, "utf8"), bytes, "their build output is theirs");
 });

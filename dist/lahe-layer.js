@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+20812aeda416
+ * version 0.4.0+1791048e061b
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+20812aeda416";
+  g.LAHE.version = "0.4.0+1791048e061b";
 })();
 (() => {
   var __create = Object.create;
@@ -4462,7 +4462,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+20812aeda416";
+        var VERSION = "0.4.0+1791048e061b";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -7677,6 +7677,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     "PROTO_CONFIRM_NEEDED",
     "PROTO_NO_LAUNCH",
     "PROTO_CATALOG_UNREADABLE",
+    "PROTO_SERVER_ERROR",
     "CLI_PATH_REFUSED",
     "COPY_FAILED",
     "EXPORT_FAILED"
@@ -8043,6 +8044,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       SURFACE.CLI,
       "The Library's saved stars file cannot be read, so stars cannot change. Lahe leaves the file as it is.",
       "Fix or move aside catalog.json in the Lahe state folder, then try again."
+    ),
+    PROTO_SERVER_ERROR: row(
+      SEVERITY.BLOCKING,
+      false,
+      SURFACE.CLI,
+      "The request was malformed.",
+      null
     ),
     CLI_PATH_REFUSED: row(
       SEVERITY.BLOCKING,
@@ -10932,6 +10940,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     PROTO_CONFIRM_NEEDED: 409,
     PROTO_NO_LAUNCH: 409,
     PROTO_CATALOG_UNREADABLE: 500,
+    PROTO_SERVER_ERROR: 500,
     AUTH_REFUSED: 401,
     SUMMARY_VERSION: 409
   };

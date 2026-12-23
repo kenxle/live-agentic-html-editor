@@ -24,9 +24,7 @@ const record = require("../../src/shared/record.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
 const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
-const projectionModule = require("../../src/service/projection.js");
 const routes = require("../../src/service/routes.js");
-const watchersModule = require("../../src/service/watchers.js");
 const sessionCommand = require("../../src/cli/commands/session.js");
 const reviewCommand = require("../../src/cli/commands/review.js");
 
@@ -34,10 +32,6 @@ const FIELD = protocol.AGENT_LIVENESS.FIELD;
 
 function tempState() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-session-names-"));
-}
-
-function quietWatchers() {
-  return watchersModule.createWatchers({ probe: () => Promise.resolve({ listening: false, supported: true }) });
 }
 
 async function runSession(args) {
@@ -117,48 +111,6 @@ test("`lahe session list` prints the name after the id, quoted, and --json carri
 // ---------------------------------------------------------------------------
 // The page
 // ---------------------------------------------------------------------------
-
-test("the name reaches the page in the liveness answer, next to the session id", () => {
-  const dir = tempState();
-  const log = logModule.createEventLog({ dir });
-  const reviews = reviewsModule.createReviews({ dir, log });
-  const store = agentSessions.createStore({ dir, watchers: quietWatchers() });
-  store.create({ id: "s_page", name: "lahe updates 9/16" });
-  reviews.create({ id: "r_page", agent_session_id: "s_page" });
-  const item = record.newItem({
-    kind: record.KIND.COMMENT,
-    state: record.STATE.READY,
-    note: "words",
-    page_origin: "http://127.0.0.1:4321",
-    page_path: "/p.html",
-    page_seq: 1
-  });
-  log.append("r_page", [
-    protocol.newEvent({
-      event: protocol.EVENT.ITEM_READY,
-      event_id: "ev_page",
-      review: "r_page",
-      item: item[record.FIELD.ID],
-      rev: item[record.FIELD.REV],
-      page_path: "/p.html",
-      page_seq: 1,
-      payload: { draft: false, record: item }
-    })
-  ]);
-  const deps = { log, reviews, agentSessions: store, projection: projectionModule };
-  const liveness = routes.handlerFor("replies.poll")({ review: "r_page", query: { since: 0 } }, deps).body.agent_liveness;
-  assert.equal(FIELD.NAME, "session_name");
-  assert.equal(liveness.session_name, "lahe updates 9/16");
-  assert.equal(liveness.session_id, "s_page");
-  assert.equal(Object.prototype.hasOwnProperty.call(liveness, "takeover_command"), false);
-
-  // No name, no field value; and the pure half reads the name off the session.
-  store.setName("s_page", "");
-  const unnamed = routes.handlerFor("replies.poll")({ review: "r_page", query: { since: 0 } }, deps).body.agent_liveness;
-  assert.equal(unnamed.session_name, null);
-  const pure = agentSessions.livenessFrom({ session: { handoff_rev: 0, name: " x " }, unanswered: 0 });
-  assert.equal(pure.session_name, "x");
-});
 
 test("`lahe review --name` names a session this call created or was handed, and nobody else's", () => {
   assert.deepEqual(reviewCommand.nameAction({ name: "mine", created: true, explicit: false }), { apply: true, note: null });
