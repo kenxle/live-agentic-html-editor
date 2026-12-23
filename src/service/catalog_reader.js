@@ -827,12 +827,14 @@ function createReader(options) {
     if (!stat || (cutoff !== null && stat.mtimeMs < cutoff)) return out;
     // The folders are checked for a symlink again before the log is read.
     file = stateDir.eventsPath(dir, reviewId);
+    // A log that cannot be read is not a log with nothing unread: the caller
+    // hears it, leaves the review out and looks again (summary.partOf).
     var items;
     try {
       items = projection.itemsOf(keptFold(file, stat).fold);
     } catch (err) {
       delete unreadFolds[file];
-      return out;
+      throw err;
     }
     var newestMs = null;
     items.forEach(function (item) {

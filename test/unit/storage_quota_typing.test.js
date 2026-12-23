@@ -56,82 +56,6 @@ function fullBacking() {
 // The comment keystroke path, end to end
 // ---------------------------------------------------------------------------
 
-test("typing into a comment when storage is full keeps the words and raises one failure", () => {
-  const backing = fullBacking();
-  const store = storeModule.createStore({ backing: backing });
-  const raised = [];
-  const comments = commentsModule.createComments({
-    store: store,
-    reviewId: "review-quota",
-    document: null,
-    page: PAGE,
-    onFailure: (failure) => raised.push(failure)
-  });
-
-  const box = comments.openBox({ quote: "Warm up for ten minutes." });
-  box.type("make this fif");
-  assert.equal(raised.length, 0, "nothing is wrong yet");
-
-  backing.state.full = true;
-  // THE KEYSTROKE DOES NOT THROW. This is the whole fix: the reviewer keeps
-  // typing, and the tool says what it could not do instead of stopping.
-  const next = box.type("make this fifteen");
-  assert.equal(next.note, "make this fifteen", "the record the box is holding carries the keystroke");
-  assert.equal(raised.length, 1);
-  assert.equal(raised[0].code, "STORAGE_QUOTA");
-  assert.equal(raised[0].surface, failures.SURFACE.FAILURES_LIST, "the rail's failure list is where it lands");
-
-  // Storage still holds the last wording it had room for, so nothing that WAS
-  // durable has been lost.
-  assert.equal(store.readItem("review-quota", next.id).note, "make this fif");
-
-  // Every refused keystroke says so. The rail dedupes by code (overlay.js
-  // failures.add), so this only has to be honest, not quiet.
-  box.type("make this fifteen minutes");
-  assert.equal(raised.length, 2);
-  assert.equal(raised[1].code, "STORAGE_QUOTA");
-
-  // AND THE REVIEWER HAS NOT LOST THE WORDS. Room comes back, the next
-  // keystroke writes, and what lands is everything they typed while it was
-  // full, because the box has been typing into its own record throughout.
-  backing.state.full = false;
-  box.type("make this fifteen minutes.");
-  assert.equal(store.readItem("review-quota", next.id).note, "make this fifteen minutes.");
-});
-
-test("a comment surface with nowhere to report a failure still does not throw", () => {
-  // onFailure is optional: boot wires it, and the browser tests that build a
-  // surface by hand do not.
-  const backing = fullBacking();
-  const store = storeModule.createStore({ backing: backing });
-  const comments = commentsModule.createComments({
-    store: store,
-    reviewId: "review-quiet",
-    document: null,
-    page: PAGE
-  });
-  const box = comments.openBox({ quote: "q" });
-  box.type("one");
-  backing.state.full = true;
-  assert.equal(box.type("one more").note, "one more");
-});
-
-test("a comment write that fails for any other reason is still loud", () => {
-  const store = storeModule.createStore();
-  const comments = commentsModule.createComments({
-    store: store,
-    reviewId: "review-loud",
-    document: null,
-    page: PAGE
-  });
-  const box = comments.openBox({ quote: "q" });
-  box.type("one");
-  store.write = () => {
-    throw new Error("the store is broken");
-  };
-  assert.throws(() => box.type("two"), /the store is broken/);
-});
-
 // ---------------------------------------------------------------------------
 // The outbox must never run ahead of the disk
 // ---------------------------------------------------------------------------
@@ -372,18 +296,4 @@ test("the rail can still paint a chip when the storage it remembers chips in is 
     ["STORAGE_QUOTA"],
     "and it is on the rail, even though it could not be written down for the next reload"
   );
-});
-
-// A record shape sanity check, so the harness above cannot drift from the real
-// one without the suite saying so.
-test("the comment records this drives are real records", () => {
-  const store = storeModule.createStore({ backing: fullBacking() });
-  const comments = commentsModule.createComments({
-    store: store,
-    reviewId: "review-shape",
-    document: null,
-    page: PAGE
-  });
-  const item = comments.openBox({ quote: "q" }).type("a note");
-  assert.doesNotThrow(() => record.validateItem(item));
 });

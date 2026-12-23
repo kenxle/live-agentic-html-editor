@@ -1,0 +1,32 @@
+/*
+ * read-when: Changing how a test picks a port for the helper it starts, or when a helper in a test finds its port taken.
+ */
+
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { freePort, portInUse } = require("../helpers/free_port.js");
+
+// The systems hand out ports by themselves from 32768 (Linux) or 49152 (macOS,
+// Windows) upward, for every connection a program opens.
+const FIRST_HANDED_OUT = 32768;
+
+test("a free port is one the system never hands out by itself", async () => {
+  for (let i = 0; i < 50; i += 1) {
+    const port = await freePort();
+    assert.ok(port >= 20000 && port < FIRST_HANDED_OUT, "port " + port);
+    assert.equal(await portInUse(port), false);
+  }
+});
+
+test("a port in use is not given", async (t) => {
+  const net = require("node:net");
+  const taken = await freePort();
+  const server = net.createServer();
+  await new Promise((resolve) => server.listen(taken, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const offered = [taken, taken + 1];
+  const port = await freePort(() => offered.shift());
+  assert.equal(port, taken + 1);
+});

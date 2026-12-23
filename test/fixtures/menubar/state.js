@@ -17,6 +17,7 @@ var record = require("../../../src/shared/record.js");
 var stateDir = require("../../../src/service/state_dir.js");
 var logModule = require("../../../src/service/log.js");
 var projection = require("../../../src/service/projection.js");
+var reviewWriter = require("../../../src/service/review_writer.js");
 var agentSessions = require("../../../src/service/agent_sessions.js");
 var catalogReader = require("../../../src/service/catalog_reader.js");
 
@@ -185,7 +186,7 @@ function createState() {
   }
 
   function regenerate(reviewId) {
-    projection.regenerate({ dir: dir, log: log, review: reviewId });
+    reviewWriter.writeReviewJson(projection.project(reviewId, log.read(reviewId)), { dir: dir, review: reviewId });
   }
 
   /** The day-one cutoff, as the first summary.read would have written it. */

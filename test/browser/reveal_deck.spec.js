@@ -420,7 +420,17 @@ function focusRailField(page, which, itemId) {
       }
       const active = root.activeElement;
       if (!field || active !== field) {
-        return { focused: false, wanted: args.which, active: active ? active.tagName : null };
+        // What stood in the way, so a rare failure says why.
+        const pane = node.closest('[role="tabpanel"], .pane');
+        return {
+          focused: false,
+          wanted: args.which,
+          active: active ? active.tagName + "." + active.className : null,
+          field: field ? { shown: field.getClientRects().length > 0, disabled: field.disabled } : null,
+          card: { folded: h.rail.isCardCollapsed(args.id), pane: pane ? pane.className + " " + pane.id : null, inPage: node.isConnected },
+          tab: h.rail.currentTab(),
+          railCollapsed: h.rail.isCollapsed()
+        };
       }
       return { focused: true };
     },
@@ -611,8 +621,15 @@ test.describe("a real reveal.js deck under review", () => {
     const folded = await foldReply(page, item.id);
     expect(folded.map((entry) => entry.kind)).toEqual(["folded"]);
 
+    // The card's note still has the focus, and a card with the focus is not moved
+    // to another tab. The answer locks the note, and the browser takes the focus
+    // away at its next frame. Only then does the card go to Done.
+    await expect
+      .poll(() => page.evaluate((id) => window.__h.rail.cardNode(id).parentElement.getAttribute("data-pane"), item.id))
+      .toBe("done");
+
     const followup = await focusRailField(page, "followup", item.id);
-    expect(followup.focused, "the follow-up composer takes focus").toBe(true);
+    expect(followup, "the follow-up composer takes focus").toEqual({ focused: true });
     for (const key of DECK_KEYS) await page.keyboard.press(key === " " ? "Space" : key);
     await page.keyboard.press("ArrowRight");
 

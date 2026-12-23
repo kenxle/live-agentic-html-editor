@@ -388,6 +388,36 @@ test.describe("a large review stays responsive", () => {
     expect(counted.calls, "attributes read").toBeLessThanOrEqual(counted.elements * 2);
   });
 
+  test("a drag of twenty selection changes never builds the selected text", async ({ page }) => {
+    await page.goto(url(pages, "large-drag"));
+    await booted(page);
+    const counted = await page.evaluate(async () => {
+      const toString = Selection.prototype.toString;
+      let calls = 0;
+      Selection.prototype.toString = function () {
+        calls += 1;
+        return toString.call(this);
+      };
+      const paragraph = document.querySelector("#s100p1");
+      paragraph.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, buttons: 1 }));
+      const changed = () => new Promise((resolve) => document.addEventListener("selectionchange", resolve, { once: true }));
+      for (let i = 1; i <= 20; i += 1) {
+        const range = document.createRange();
+        range.setStart(document.querySelector("#s100p1").firstChild, 0);
+        range.setEnd(document.querySelector("#s" + (100 + i) + "p1").firstChild, 3);
+        const heard = changed();
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        await heard;
+      }
+      const during = calls;
+      Selection.prototype.toString = toString;
+      paragraph.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+      return during;
+    });
+    expect(counted, "Selection.toString calls during the drag").toBe(0);
+  });
+
   test("loading a large review has no task near the old freeze", async ({ page }) => {
     await seedLargeReview(page, "large-load", pages);
     const tasks = await longTasksSinceLoad(page);

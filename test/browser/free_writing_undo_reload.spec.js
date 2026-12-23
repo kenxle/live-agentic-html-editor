@@ -24,7 +24,7 @@ const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const { test, expect, pollPage, pollUntil, placeCaret } = require("../helpers");
+const { test, expect, pollPage, pollUntil, placeCaret, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
@@ -134,12 +134,7 @@ test.describe("free writing: undo after a reload reaches the helper", () => {
       message: "the layer to boot",
       timeoutMs: 20000
     });
-    if (await page.evaluate(() => window.__lahe.handle.sync.status().readOnly)) {
-      await page.evaluate(() => window.__lahe.handle.sync.takeover());
-      await pollPage(page, () => window.__lahe.handle.sync.lockState().acquired === true, undefined, {
-        message: "this window to take over the review"
-      });
-    }
+    await claimReview(page);
   }
 
   test("a run committed, reloaded, then undone leaves review.json and stays gone", async ({ page }) => {
