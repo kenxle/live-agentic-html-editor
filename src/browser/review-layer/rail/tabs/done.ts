@@ -84,7 +84,8 @@ export function createDoneTab(options: DoneTabOptions): DoneTab {
         store.clearFollowupDraft(reviewId, id);
       }, kept.report);
     },
-    isReadOnly
+    isReadOnly,
+    isHeld: () => rail.isHeld()
   });
 
   const boxPort = (id: string): BoxPort => ({

@@ -42,6 +42,7 @@ export function createContinuing(port: {
   readonly readDraft: (id: string) => string;
   readonly clearDraft: (id: string) => void;
   readonly isReadOnly: () => boolean;
+  readonly isHeld: () => boolean;
 }): Continuing {
   function send(item: Item, next: Item, notice: string): Continued {
     assertTransition(item.state, STATE.READY, ACTOR.REVIEWER);
@@ -58,7 +59,7 @@ export function createContinuing(port: {
     followUp: (id, words) => {
       const item = answerable(id);
       if (!item?.reply || words.trim() === "") return REFUSED;
-      return send(item, followUp(item, words), followUpNotice());
+      return send(item, followUp(item, words), followUpNotice(port.isHeld()));
     },
     answerProofread: (id, answer) => {
       const item = answerable(id);
@@ -70,7 +71,7 @@ export function createContinuing(port: {
     reopen: (id, options) => {
       const item = answerable(id);
       if (!item || port.readDraft(id).trim() !== "") return REFUSED;
-      return send(item, reopened(item, options), options.notice || followUpNotice());
+      return send(item, reopened(item, options), options.notice || followUpNotice(port.isHeld()));
     }
   };
 }

@@ -103,7 +103,8 @@ test("a tool round takes the card's line away, and only a refusal of it is said"
 
 test("the notices for an older answer and for a sent follow-up", () => {
   assert.equal(staleNotice("claude"), "claude answered an older version of this, so it is still open. Nothing was lost.");
-  assert.equal(followUpNotice(), "Follow-up sent. It is back in front of the agent.");
+  assert.equal(followUpNotice(false), "Follow-up saved. It is on its way to the agent.");
+  assert.equal(followUpNotice(true), "Follow-up saved. It waits with your other held messages.");
 });
 
 test("the reviewer's words are their note, with the change of a comment that carries one", () => {

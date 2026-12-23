@@ -233,7 +233,7 @@ test("a follow-up whose record storage refused is shown as sent, and a second pr
   const card = world.rail.getCard(item.id);
   assert.equal(card.state, "ready");
   assert.equal(card.agentMessage, null);
-  assert.equal(card.notice, "Follow-up sent. It is back in front of the agent.");
+  assert.equal(card.notice, "Follow-up saved. It is on its way to the agent.");
 });
 
 test("a tool round's card still says Done after the Active tab drew it as open", () => {

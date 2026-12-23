@@ -74,8 +74,8 @@ export function staleNotice(agent: string): string {
   return agent + " answered an older version of this, so it is still open. Nothing was lost.";
 }
 
-export function followUpNotice(): string {
-  return "Follow-up sent. It is back in front of the agent.";
+export function followUpNotice(held: boolean): string {
+  return "Follow-up saved. " + (held ? "It waits with your other held messages." : "It is on its way to the agent.");
 }
 
 export function toastLabel(reply: FoldedReply): string {

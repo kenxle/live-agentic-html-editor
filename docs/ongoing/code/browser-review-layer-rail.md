@@ -150,7 +150,7 @@ What an agent's answer does, says and marks, with no page behind it ([B7 and B8 
 
 **`proofread.ts`.** The proofreading question has exactly two answers, so it gets two buttons. The fixes shown are the ones the button applies.
 
-**`continuing.ts`.** The event is queued before the record is written, because the event holds the whole record: whatever fails after it, the agent gets the words. There is no Reopen button. Sending words is what reopens an item, and now always says why.
+**`continuing.ts`.** The event is queued before the record is written, because the event holds the whole record: whatever fails after it, the agent gets the words. There is no Reopen button. Sending words is what reopens an item, and now always says why. The line on the card says only what is known when it is written: the words are saved, and on their way or held. The server may be slow or away.
 
 ## `tabs/`: the Done tab and its cards
 
