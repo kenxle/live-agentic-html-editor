@@ -172,4 +172,77 @@ test.describe("the rail updates in place", () => {
     await page.evaluate(() => window.__laheRail.showRefusal("Held by another window.", "holder"));
     expect((await page.evaluate(() => window.__laheRail.refusalButton())).visible).toBe(true);
   });
+
+  // A press is a press and a release with frames between them. The box's card is
+  // the newest the moment something is typed in it, so it is due at the top of
+  // the pane and waits for the focus to leave. The press on a button is what
+  // takes the focus, so a card that moved then would leave from under the
+  // pointer and no browser would send the click.
+  for (const [where, pressed] of [["the same card", "low"], ["a card the move would shift", "other"]]) {
+    test("a press on a button in " + where + " lands, and the waiting card moves after it", async ({ page }) => {
+      await page.goto(server.urlFor("test/fixtures/edits-tab-doc.html") + "?review=press-" + pressed);
+      await pollPage(page, () => !!window.__laheEdits && !!window.__laheEdits.rail, undefined, { message: "the real boot" });
+      const ids = await page.evaluate(() => {
+        const rail = window.__laheEdits.rail;
+        window.__pressed = [];
+        return Array.from({ length: 6 }, (unused, i) => {
+          const at = new Date(Date.UTC(2026, 0, 20 - i)).toISOString();
+          const item = Object.assign(
+            LAHE.record.newItem({ kind: "comment", state: "ready", note: "Card " + i, page_origin: location.origin, page_path: location.pathname }),
+            { created_at: at, updated_at: at }
+          );
+          const row = document.createElement("div");
+          const box = document.createElement("textarea");
+          const button = document.createElement("button");
+          button.textContent = "Press " + i;
+          button.addEventListener("click", () => window.__pressed.push(item.id));
+          box.addEventListener("input", () => {
+            rail.upsertCard(Object.assign({}, item, { note: box.value, updated_at: new Date().toISOString() }));
+          });
+          row.append(box, button);
+          rail.upsertCard(item);
+          rail.attachCardNode(item.id, row);
+          return item.id;
+        });
+      });
+      const spot = (id, tag) =>
+        page.evaluate(
+          ([card, name]) => {
+            const node = window.__laheEdits.rail.cardNode(card).querySelector(name === "button" ? ".card__body button" : name);
+            node.scrollIntoView({ block: "center" });
+            const box = node.getBoundingClientRect();
+            return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+          },
+          [id, tag]
+        );
+      const order = () =>
+        page.evaluate(() =>
+          [...window.__laheEdits.rail.tabBody("active").querySelectorAll("[data-card-id]")].map((node) => node.getAttribute("data-card-id"))
+        );
+      const low = ids[3];
+      const target = pressed === "low" ? low : ids[1];
+      const box = await spot(low, "textarea");
+      await page.mouse.click(box.x, box.y);
+      await page.keyboard.type("newer", { delay: 5 });
+      expect(await page.evaluate((id) => window.__laheEdits.rail.holdsFocus(id), low)).toBe(true);
+      expect((await order()).indexOf(low), "the card waits where it was").toBe(3);
+
+      const at = await spot(target, "button");
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect((await order()).indexOf(low), "no card moves while the press is down").toBe(3);
+      await page.mouse.up();
+
+      expect(await page.evaluate(() => window.__pressed), "the button heard its click").toEqual([target]);
+      await page.evaluate(() => document.activeElement && document.activeElement.blur());
+      await page.evaluate((id) => {
+        const rail = window.__laheEdits.rail;
+        if (rail.holdsFocus(id)) rail.releaseFocus();
+      }, low);
+      await pollPage(page, (id) => window.__laheEdits.rail.tabBody("active").querySelector("[data-card-id]").getAttribute("data-card-id") === id, low, {
+        message: "the waiting card to move to the top once the press is over"
+      });
+    });
+  }
 });
