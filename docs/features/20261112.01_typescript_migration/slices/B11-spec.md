@@ -214,7 +214,7 @@ Tried in Chromium, Firefox and WebKit: 96 cases, equal in all three except Shift
 - **T4. A run's own blocks go:** the ones this page remembers, and the ones matched from the insert point on with none skipped. A page block with the same words stays. The anchor gets its old tag and markup, cleaned.
 - **T5. A deleted block** goes back beside the neighbor it had, as the same node. **New** (D7): after a reload too, because replay hands over what it takes out. Today that undo fails. Shown.
 - **T6. Save first, then the page. New** (D14). When the record cannot be removed or the take-back not saved, the page stays as it is and the row says why. The same for deleting a block. Today a refused delete takes the block off the page with no record and no way back. Shown.
-- **T7. An answer that comes after the undo** makes the take-back that undo would have made, for the undone revision only, and not for "not handled". **What was undone is kept in browser storage. New** (D7): only edits the helper may have seen, the newest 50 of a review.
+- **T7. An answer that comes after the undo** makes the take-back that undo would have made, for the undone revision only, and not for "not handled". **What was undone is kept in browser storage. New** (D7): only edits that were committed at least once, the newest 50 of a review.
 - **T8. `retire(id)`** removes the record and leaves the page alone (the conflict card's "Take the page's").
 
 ### When the page changes under an edit
@@ -1408,9 +1408,9 @@ export declare function createOwedScan(options: {
 **`record-finder.ts`.** Remembers one anchor element and the new blocks for each id. `placeOf(item)`: the remembered anchor while it is connected; else `placeOf` of `record-place.ts` with `placement` and `tagAfter`, which tries each text the record is known by. `editOn(block)` asks the remembered elements first, then all outstanding edits (O6) in one `withPageReading`: first the anchors, then the runs. An element taken off the page is forgotten.
 
 - **A tag change moves the memory** to the new element (`replace` in `open-blocks.ts` tells it).
-- It is not replay's `bindings`: those are filled only by a pass, and an edit just committed has none yet.
+- Replay keeps its own memory of places (`bindings`). The two are not joined: replay's is filled only by a pass, and an edit that is still open must not be in it.
 
-**`take-back.ts`.** Undo in this order: find the record; decide drop or take back; close an open edit of it without a commit; find the block; make the take-back or ask for the removal, and **save**; then write the page in one `write`; then `replay("undo")` in a microtask, after the write has closed. What is dropped and may have reached the helper goes to `keepUndone` first. "May have reached": `store.acknowledgedRev` is at or over its revision, or no such member is there to ask.
+**`take-back.ts`.** Undo in this order: find the record; decide drop or take back; close an open edit of it without a commit; find the block; make the take-back or ask for the removal, and **save**; then write the page in one `write`; then `replay("undo")` in a microtask, after the write has closed. What is dropped and may have reached the helper goes to `keepUndone` first. "May have reached": it was committed at least once (`wasCommitted`).
 
 - Restoring a plain edit writes `before_html` as it is today: it is the page's own markup, taken before the edit and cleaned then (R8). A run's anchor goes through `writeBlock` or `cleanMarkup`.
 - A deletion's place is `takenBlock(id)`, kept both by `deleteBlock` here and by replay's `writeRegion`. It goes when the record goes.
@@ -1448,4 +1448,145 @@ export declare function createOwedScan(options: {
 | d | `editing/editing.ts` at the old file's place; the two above go | `editing` | itself, `edit-words.ts`, `size-limit.ts`, `step-history.ts` |
 | e | `boot/inject.ts` at the old file's place | `inject` | itself |
 
-In Node the old file requires the `.ts` modules itself, as `comments.js` did in B10a. `src/layer/editing.js` and `src/layer/inject.js` end as forwarders with a `FORWARDERS` entry. `layer_leaves_bridge.test.js` pins the names. No two modules of one entry may export the same name: `sittingIn`, `createX` and the constants were checked for this in the type check's sources by eye, not by the build.
+In Node the old file requires the `.ts` modules itself, as `comments.js` did in B10a. `src/layer/editing.js` and `src/layer/inject.js` end as forwarders with a `FORWARDERS` entry. `layer_leaves_bridge.test.js` pins the names. No two modules of one entry may export the same name; a script found none among the values above.
+
+## 6. Tests
+
+### Old unit cases, accounted for
+
+By a script that lists every `test(` line in the files that load `editing.js` or `inject.js`, leaving out the cases that use neither.
+
+| Old file | Cases for this slice | Move | Stay | Dropped |
+| --- | --- | --- | --- | --- |
+| `editing_surface.test.js` | 22 | 20 | 0 | 2 |
+| `editing_run.test.js` | 5 | 4 | 0 | 1 |
+| `reopened_edit.test.js` | 9 | 8 | 1 | 0 |
+| `storage_quota_typing.test.js` | 2 of 5 | 2 | 0 | 0 |
+| `reword_not_handled_floor.test.js` | 3 | 0 | 3 | 0 |
+| `free_writing_f1_fixes.test.js` | 3 of 5 | 2 | 0 | 1 |
+| `remount_contract.test.js` | 7 of 10 | 4 | 0 | 3 |
+| **Total** | **51** | **40** | **4** | **7** |
+
+New files are under `test/unit/browser/review-layer/`, in the folder of the module.
+
+| Line | Case | Now | Covers |
+| --- | --- | --- | --- |
+| `editing_surface` 32, 43, 60, 76 | what capture reads: words, typed breaks, rewrapped lines, nothing | `block-reading.test.ts`, `versionOf` | R6, R8 |
+| 80, 89, 110 | an edit; markup alone; re-indented markup | `run-fields.test.ts` | R6 |
+| 121 | the commands are closed to two | dropped: `FormatCommand` is a type | `gestures.test.ts` |
+| 134, 179 | `styleWithCSS` off; the attributes of an editable element | `format-words.test.ts` | F3, V1 |
+| 140 | what each formatting gesture writes | dropped: the table is private | F3, by `formatting_toggle` in three engines |
+| 154, 167 | bold taken off styled text; the engine's own spelling | `run-fields.test.ts` | R6, F3 |
+| 187 | committing with nothing open | `editing.test.ts` | E2 |
+| 194, 257, 269, 288, 311 | undo: no such record; which states drop; twice; the helper's copy; a draft never sent | `take-back.test.ts` | T1, T2 |
+| 339, 362, 381 | a break read back; the change line; an empty break | `run-fields.test.ts`, with the markup written out | K2, K3, R6 |
+| `editing_run` 21, 25, 42 | the pinned words; the hint is the gesture table's | `edit-words.test.ts` | V4 |
+| 47 | the numbers | `step-history.test.ts`, `size-limit.test.ts` | K6, P7 |
+| 53 | protection offers two members | dropped: the compiler says so | |
+| `reopened_edit` 127, 140, 154, 166, 183 | opening alone; the first key; typed back; the commit; a first commit | `edit-session.test.ts` | S4, S6, E4, R7 |
+| 225 | a crash while reworded, as the server's file shows it | **stays**: it joins the forwarder to the server's code | E7 |
+| 256 | recovery leaves a first draft alone, and the open edit | `edit-record.test.ts`; the open edit in `editing.test.ts`. **The first half turns round** (D6) | E7 |
+| 286, 302 | a run draft is committed; an empty one is not | `edit-record.test.ts` | E7 |
+| `storage_quota_typing` 191, 218 | a commit with storage full; any other error | `edit-records.test.ts`. **191 changes:** the edit stays open (D4) | S7 |
+| `reword_not_handled_floor` 252, 272, 282 | typing over a refused edit | **stay**: they join `sync.js` and the server | O6 |
+| `free_writing_f1_fixes` 78, 99 | the size estimate is never too small | `size-limit.test.ts`, with `recordBytes(committedEdit(...))` | P7 |
+| 117 | the source spells no placement | dropped for `editing.js`: take it out of the list and drop line 135. The rest of the case stays | |
+| `remount_contract` 66, 76, 88 | the list of triggers; the morph names; the written order | dropped: they test constants. Three behavior cases take their place | J2, J3 |
+| 93, 112, 152, 178 | the groups; clear before bind, 100 times; the host only when gone; `pageshow` | `inject.test.ts` | J2 to J4 |
+
+`editing_surface` and `editing_run` end up empty; the builder lists them for removal.
+
+### New unit files
+
+| File | Proves |
+| --- | --- |
+| `edit-records.test.ts` | S1, S7, S8 (a listener that commits inside `typed`: the queue ends with the committed record), the retry |
+| `edit-session.test.ts` | S4 to S6, E4, E5, P4, an answer folded in while open |
+| `edit-record.test.ts`, `run-fields.test.ts`, `moved-words.test.ts` | R1 to R7, E7 |
+| `take-back.test.ts` | T1, T2, T6, T7 over a new store on the same storage; storage refusing |
+| `undone-edits.test.ts` | the 50; bad stored values are left out |
+| `draft-clock.test.ts`, `step-history.test.ts`, `size-limit.test.ts` | S3, K6, P7, each on a fake clock |
+| `key-rules.test.ts` | the whole table of K1 to K14 and P1 to P5 as facts in, decision out |
+| `bar-place.test.ts` | V3, V5, V6 |
+| `inject.test.ts`, `route-hooks.test.ts`, `owed-scan.test.ts` | J2 to J7, J9, J10; the scan |
+
+A module that writes to the page is proved in the browser. Do not build a second DOM.
+
+### New browser spec
+
+`test/browser/edit_words_kept.spec.js`, on the free writing fixtures and `edits-tab-doc.html` with the real boot. One case for each, all of which fail on the old bundle except the last two:
+
+1. Enter in the middle of `h1`, `h5`, quote, `pre`, `div`: both halves on the page and in the record, also after Escape and a reload.
+2. "Paragraph" on an item with a nested list keeps the inner words.
+3. Undo of a word changed in the middle, of a heading, of an edit with a new block; from the row.
+4. Reworded, reloaded, reworded again: one record, revision 2, the first `before`.
+5. Storage refused at the open, then taken again: the next key saves.
+6. Storage refused for the last keys, then Escape: the edit stays open; storage back, Escape: committed whole.
+7. A client-side move with an edit open, more keys, Escape: ready, for the first page.
+8. Present mode in the middle of a first edit: committed. A crash in the middle of one: committed by the next load.
+9. An undo, a reload, then the late answer: a take-back.
+10. A deletion, a reload, undo: the block is back beside its neighbor.
+11. Escape during a composition (through the protocol): the edit is open.
+12. A rich paste in a table cell: plain, and no request for the picture.
+13. Tab in a cell, then Escape: back in the cell. A comment sent over an open edit, then letters: they are in the edit.
+14. Undo, delete and a commit without a change while storage refuses: nothing half done, protection lifted, no error on the console.
+15. A page that calls `replaceState` 20 times: no remount. A second copy of the script: an edit still comes back.
+16. A page listener that rewrites, or replaces, the block on the ending key.
+17. The table of K2 to K10 as one loop, 96 cases, expected values written out.
+
+Engines: 1, 11, 12, 13 and 17 in all three; the rest in Chromium.
+
+### Browser specs to run, by name
+
+Run with no other browser run open. A script checked that each exists.
+
+- **Every part, the editing list (36):** `free_writing_bottom_room`, `free_writing_capture`, `free_writing_empty`, `free_writing_flow_fix`, `free_writing_flow_fix_rail`, `free_writing_host`, `free_writing_line_lifecycle`, `free_writing_r14`, `free_writing_repaint`, `free_writing_seams`, `free_writing_types`, `free_writing_undo`, `free_writing_undo_reload`, `f1_editing_fixes`, `editing_before_pinned`, `editing_change_intent`, `editing_commit_outside`, `editing_navigation`, `editing_two_regions`, `editing_undo`, `edits_tab`, `edits_undo_rows`, `paragraph_break`, `formatting_toggle`, `formatting_survives`, `italic_sticks`, `delete_list_item`, `typing_caret_vs_repaint`, `typing_cost`, `restore_keeps_spaces`, `protection_layers`, `cp2_mid`, `undo_reaches_helper`, `no_duplicate_text`, `split_not_conflict`, `restructured_run_stays`.
+- **Also with them (6):** `keep_mine_live_page`, `conflict_toast`, `present_mode`, `takeover_walk`, `reverted_edit`, `living_in_the_page`.
+- **Part d:** `ac1_walk`, `ac2_walk`, `ac3_walk`, `cp2_walk`, `auto_reload`, `card_click_jump`, `change_highlight`, `choice_buttons`, `copy_export`, `end_review`, `graceful_failure`, `live_chart_observer`, `mark_done`, `probable_place`, `rail_design`, `send_key`, `status_truth`, `style_switcher`, `zoom_viewer`, `selection_popover`, `comment_words_kept`, `print`, `replay_run_anchor`, `replay_run_insert`, `replay_run_fix_round`, `replay_run_flow_fix`, `bundle_registration`, `window_goodbye`.
+- **Part e:** `living_in_the_page`, `bfcache_restore`, `framed_boot`, `csp_refusal`, `app_fixture`, `multi_page_review`, `linked_docs_rail`, `change_highlight`, `auto_reload`, `steady_reload`, `bundle_registration`, `restore_keeps_spaces`, `typing_caret_vs_repaint`, `free_writing_repaint`.
+- **Cost:** `large_review`, after each part.
+
+The first two lists, 327 cases, took 5.7 minutes with four workers here.
+
+## 7. Deliberate differences
+
+"Shown" means that the old behavior was reproduced by running it. "Tried" means that the change was made in a scratch copy of the old file and the first two lists of section 6 passed with it: 324 passed, 2 skipped, 1 failed. The failure ("crash mid-sitting, sigkill") waited too long for the page check; it passed 12 of 12 alone with the change and 12 of 12 without. It is a known flake (`LAHE-list-edit-reload-page-check`). Trying does not test the builder's code.
+
+| # | Old | New | Noticed? |
+| --- | --- | --- | --- |
+| D1 | **Enter in the middle of `h1`, `h5`, `h6`, a quote, `pre` or `div`: the second half left the page and the record.** The agent was told to delete it. The same for an item with a nested list made a paragraph. Shown | The rest is a paragraph; a block with words is always stored (K2, R4). The split tried | **yes**, both |
+| D2 | **Undo refused most rewordings:** "Could not undo this". Shown | It works (T3). Tried | **yes**, a person |
+| D3 | **After a reload the same block got a second record,** with the first edit's words as `before`. Shown | One record, next revision (O5). Tried | **yes**, both |
+| D4 | **With storage full: an edit opened then saved nothing, ever; keys at the end were lost at Escape;** the page showed the words. Shown | The words are held and tried again; the edit stays open when its end cannot be saved (S5, S7, E4) | **yes**, a person |
+| D5 | **After a client-side move the edit saved nothing more** and stayed a draft of the old page. Shown | It goes on, for its own page (S5) | **yes**, both |
+| D6 | **Present mode, another window or a crash in a first edit left a draft for good.** The card has no Send. Shown | It is committed (E5, E7). Tried. The other way: a Send button on the card (the tabs') | **yes**, both |
+| D7 | An answer after undo and reload was dropped, so the words came back into the page. A deletion could not be undone after a reload. Shown | Both work (T5, T7) | **yes**, both |
+| D8 | Escape that closes an input method's list ended the edit; an unfinished word was in no record. Shown through the protocol | P4, P5. The keys tried | **yes**, who writes with one |
+| D9 | A rich paste in a table cell kept headings, links and remote pictures. Shown | Plain text (P1). Tried | **yes**, a person |
+| D10 | Tab in a cell left with the edit open; in a quote it did nothing; Escape on B did nothing. Shown | K7, K8 | **yes**, a person |
+| D11 | After sending a comment over an open edit, letters went nowhere. Shown | They go into the edit (K12) | **yes**, a person |
+| D12 | An edit answered while its block was open became a draft at the first key, and `ready` when typed back: the agent was asked again. Shown | The state stays until a commit (S6). Tried | an agent |
+| D13 | A passage lost while storage is full threw to the console. Shown | A chip (S9) | hardly |
+| D14 | With storage full a refused delete took the block away with no record; a refused undo changed the page first; a commit without a change threw and left the block protected, so replay skipped it. The first and last shown | T6, E3 | **yes**, a person |
+| D15 | Listeners heard before the queue was written. Shown with a made listener | S8 | no |
+| D16 | A redraw dropped a space at the edge of a new block, and could send the caret back one move. Read only | Q5, Q6 | a person |
+| D17 | Undo in a table cell did not undo Enter. Shown | K14 | a person |
+| D18 | Deleting a word at a block's start left an empty paragraph. Shown | K4 | hardly |
+| D19 | `replaceState` while scrolling froze the page: about 70 ms each. Shown | J6 | **yes**, as speed |
+| D20 | The panel promised an outline that never was there | The words, below | a person |
+| D21 | A second copy of the script stopped replay. Shown | J8. Tried by hand on two pages, not with the specs | **yes**, on such a page |
+| D22 | Hovering read the page each frame; so did an open edit its blocks | Section 4. In 5 of 7,500 points at a column's edge the line shows elsewhere or not | as speed |
+| D23 | Names nobody reads | gone | no |
+
+**If one is refused,** keep the old outcome by leaving out: D1 nothing, it cannot be kept; D3 the texts in `editOn`; D4 the "refused" branch of `commit`; D6 the first-draft branch of `recoveredEdit` and the commit in `teardown`; D9 the paste rule of `cell-edit.ts`; D10 to D12, D17 and D18 one line each in `key-rules.ts` or the session; D16 the two lines in `protection/`; D19 the comparison in `inject.ts`; D21 the guard. The rest are repairs with no other side.
+
+### Words, for the owner
+
+| Where | Old | New |
+| --- | --- | --- |
+| Shortcuts panel, Cmd-Shift-E with no selection (`gestures.ts` 131) | "As you hover, editable areas will be outlined. Click an area to hand edit it. Esc to finish." | "Click a block to edit it, or + Write here to add text. Esc to finish." |
+| The bar, when the end of an edit could not be saved | nothing | "Not saved yet: this browser's storage is full. Keep this page open." |
+| Undo refused because storage is full (the row adds "Could not undo this: ") | an error on the console | "this browser's storage is full" |
+| Undo, block not found | "the region this record points at is not on the page", "the anchor this record points at is not on the page" | "its passage is not on this page" |
+
+No other word changes. The panel's line can also be made true by drawing the outline; that is a feature and not here.
