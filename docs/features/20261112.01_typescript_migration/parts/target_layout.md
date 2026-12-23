@@ -71,7 +71,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `site_index.js` | `server/sites/site-index.ts` | SV3 |
 | `replies.js` | `server/store/replies.ts` | SV4 (import cycle, converted together) |
 | `projection.js` | `server/store/review-fold.ts` (SV4a), `projection.ts`, `projector.ts`, `review-projection.ts` | SV4 |
-| `page_routes.js` | `server/sites/site-registry.ts`, `page-paths.ts`, `recorded-files.ts`, `gone-worktree.ts`, `moved-page.ts`, `old-origins.ts`, `page-files.ts`, `file-review.ts`, `page-records.ts`, `named-files.ts` (SV4a), `page-routes.ts` and the drawing modules (SV4b) | SV4 |
+| `page_routes.js` | `server/sites/site-registry.ts`, `page-paths.ts`, `recorded-files.ts`, `gone-worktree.ts`, `moved-page.ts`, `old-origins.ts`, `page-files.ts`, `file-review.ts`, `page-records.ts`, `named-files.ts` (SV4a), `page-routes.ts`, `own-address.ts`, `page-render.ts`, `site-render.ts`, `served-tag.ts`, `page-answers.ts`, `lahe-pages.ts` (SV4b) | SV4 |
 | `real_paths.js` | `server/store/real-paths.ts` | SV4a |
 | `review_files.js` | `server/store/review-files.ts` | SV4a |
 | `rebuild.js` | `server/sites/rebuild.ts` | SV4 |
@@ -104,7 +104,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `pointing.js` | `browser/review-layer/anchoring/`: `pointing.ts`, `likeness.ts`, `saved-identity.ts` | B4 |
 | `highlight.js` | `browser/review-layer/protection/`: `highlight.ts`, `highlight-names.ts`, `surface-names.ts`, `whole-paint.ts`, `passing-marks.ts`, `typing-fence.ts`, `painted-ranges.ts`, `page-stylesheet.ts`, `surface.ts`, `page-scheme.ts`; `browser/review-layer/rail/`: `send-button.ts`, `locked-controls.ts` | B4 |
 | `protect.js` | `browser/review-layer/protection/`: `protect.ts`, `page-guard.ts`, `morph-frameworks.ts`, `region-key.ts`, `caret-offset.ts`, `block-snapshot.ts`, `run-snapshot.ts` | B5a |
-| `replay.js` | `browser/review-layer/review/replay.ts` | B5 |
+| `replay.js` | `browser/review-layer/review/`: `replay.ts`, `replay-context.ts`, `settling.ts`, `mutation-gate.ts`, `record-compare.ts`, `split-region.ts`, `conflicts.ts`, `conflict-answer.ts`, `apply-record.ts`, `page-check.ts`, `pass-schedule.ts`, `page-clock.ts`, `page-changes.ts`, `split-pieces.ts`, `bindings.ts`, `record-place.ts`, `lost-state.ts`, `probable-place.ts`, `page-write.ts`, `conflict-card.ts`, `card-marks.ts`, `run-view.ts`, `apply-run.ts`, `place-run.ts`, `run-conflict.ts`, `swappable-block.ts`, `leaf-index.ts`, `choice-paint.ts` | B5b |
 | `overlay.js` | `browser/review-layer/rail/overlay.ts` | B6 |
 | `zoom.js` | `browser/review-layer/rail/zoom.ts` | B7 |
 | `tab_active.js` | `browser/review-layer/rail/tabs/active.ts` | B7 |
