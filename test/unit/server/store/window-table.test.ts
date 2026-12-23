@@ -33,7 +33,7 @@ function entry(lastSeen: number, stalledMs = 0): TableEntry {
       quiet: false,
       deposed_secret: null,
       unconfirmed: false,
-      claim_nonce: "kept only while unconfirmed"
+      claim_nonce: null
     }
   };
 }
@@ -57,7 +57,7 @@ test("the table's bytes, and what reading it gives back", (t) => {
   writeTable(dir, new Map([["r1", entry(AT)]]), AT + 5);
   const text = fs.readFileSync(path.join(dir, "windows.json"), "utf8");
   assert.ok(text.startsWith('{\n  "version": 1,\n  "saved_at": "2026-09-11T03:30:00.005Z",\n  "sessions": {\n    "r1": {\n      "window_id": "win-a",'));
-  assert.ok(text.endsWith('"claim_nonce": null\n    }\n  }\n}\n'), "no stalled_ms when nothing stood still, and no tag once proven");
+  assert.ok(text.endsWith('"claim_nonce": null\n    }\n  }\n}\n'), "no stalled_ms when nothing stood still");
   const table = readTable(dir);
   assert.equal(table.savedAt, AT + 5);
   assert.equal(table.holders.get("r1")?.holder.session_secret, "secret");

@@ -25,6 +25,7 @@ const stateDirModule = require("../../src/service/state_dir.js");
 const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const service = require("../../src/service/index.js");
+const routes = require("../../src/service/routes.js");
 // The one place a poll interval is allowed to live. Nothing in the suite waits a
 // while and hopes; every wait below names the condition it is waiting for.
 const { pollUntil } = require("../helpers/poll.js");
@@ -285,6 +286,22 @@ test("a review the server comes to hold, and its origins, are in service.json be
   await Promise.resolve();
   assert.deepEqual(ready()[REVIEW].origins.length, 3);
   reviews.stop();
+});
+
+test("three origins in one review.write are one write of service.json", async (t) => {
+  const dir = tempDir();
+  const log = logModule.createEventLog({ dir: dir });
+  const reviews = reviewsModule.createReviews({ dir: dir, log: log });
+  reviews.writeReadyFile({ port: 7817 });
+  reviews.create({ id: REVIEW });
+  const spy = t.mock.method(fs, "writeFileSync");
+  const writes = () => spy.mock.calls.filter((call) => String(call.arguments[0]).includes("service.json")).length;
+  const origins = ["http://127.0.0.1:3000", "http://127.0.0.1:3001", "http://127.0.0.1:3002"];
+  routes.handlerFor("review.write")({ review: REVIEW, query: {}, body: { origins: origins } }, { log: log, reviews: reviews });
+  await Promise.resolve();
+  assert.equal(writes(), 1);
+  reviews.stop();
+  assert.equal(writes(), 1);
 });
 
 test("serve is idempotent: a second one reports the running helper and exits 0", async () => {

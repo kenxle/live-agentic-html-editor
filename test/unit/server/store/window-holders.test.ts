@@ -98,6 +98,7 @@ test("once the holder has beaten with its secret, the same window without it is 
   const first = granted(r.claim({ window_id: "win_1", claim_nonce: NONCE }));
   r.at.ms += 10000;
   r.claim({ window_id: "win_1", session_secret: first.session_secret });
+  assert.ok(!fs.readFileSync(windowsFile(r.dir), "utf8").includes(NONCE), "the tag is forgotten");
   r.at.ms += 1000;
   refused(r.claim({ window_id: "win_1", claim_nonce: NONCE }));
 });

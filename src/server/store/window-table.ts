@@ -114,7 +114,7 @@ function written({ holder, stalledMs }: TableEntry): JsonObject {
     quiet: holder.quiet,
     deposed_secret: holder.deposed_secret,
     unconfirmed: holder.unconfirmed,
-    claim_nonce: holder.unconfirmed ? holder.claim_nonce : null,
+    claim_nonce: holder.claim_nonce,
     ...(stalledMs > 0 ? { stalled_ms: stalledMs } : {})
   };
 }
