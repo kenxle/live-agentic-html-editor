@@ -1838,3 +1838,12 @@ Hand back, besides the usual: section 5's table with what happened at each row; 
 **Proved by running today's code:** D1, D2 and the tag of D3, both halves of D5, D6, D7, D8, D9 (a real server exited with code 1), the counts in section 2, the 61 broken checks. The new signatures type-check, pass ESLint and hold no circle.
 
 **Only read:** D4, the lost wake line through a failed tick, the other rows of section 12's tables, the callers' arguments. The figures at several thousand reviews are `PERFORMANCE.md`'s. No new module was built, so D1's and D2's design is untried. No browser spec and no full suite was run.
+
+## 14. Settled by the orchestrator
+
+This section wins over earlier ones.
+
+1. **All recommendations of section 11 are accepted.** Question 4 (judge a held answer again when the page changes) and question 8 (a reply file rewritten longer) go on the board. Question 5 stays the owner's.
+2. **The rail's two sentences (D3) go to slice B6,** which is under way. SV4b writes the tag's new values and leaves `overlay.js` alone. Today's rail shows its one sentence for any value, so nothing breaks in between.
+3. **D9 is on main already,** as a small fix of its own (PR #140): the timer's loop in `projection.js`, with two cases in `reviews_leave_the_watch.test.js`. SV4c carries it, and still builds B131.
+4. **The cut stands:** SV4a, SV4b, SV4c, one after the other, each from the merge of the one before.
