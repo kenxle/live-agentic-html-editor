@@ -20,13 +20,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
-const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const { pollUntil } = require("../helpers/poll.js");
 const protocol = require("../../src/shared/protocol.js");
 const service = require("../../src/service/index.js");
+const { freePort, onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const BIN = path.join(REPO_ROOT, "bin", "lahe.js");
@@ -46,20 +46,6 @@ const PAGE = [
 /** A throwaway directory. Left in the OS temp; nothing here deletes. */
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix || "lahe-3b-"));
-}
-
-/** A port nothing is listening on right now. */
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
 }
 
 /**
@@ -271,9 +257,11 @@ test("src is the helper's URL, wherever the page sits and whatever is beside it"
   const nearPage = path.join(near, "report.html");
   fs.writeFileSync(nearPage, PAGE);
   const nearState = path.join(tempDir(), "state");
-  const nearPort = await freePort();
   try {
-    const run = runAdd([nearPage, "--port", String(nearPort), "--state-dir", nearState]);
+    const { port: nearPort, result: run } = await onFreePort(
+      (p) => runAdd([nearPage, "--port", String(p), "--state-dir", nearState]),
+      (result) => result.code !== 0
+    );
     assert.equal(run.code, 0, run.stdout + run.stderr);
     const src = /src="([^"]+)"/.exec(fs.readFileSync(nearPage, "utf8"))[1];
     assert.equal(src, "http://127.0.0.1:" + nearPort + "/lahe-layer.js");
@@ -299,9 +287,11 @@ test("src is the helper's URL, wherever the page sits and whatever is beside it"
   fs.writeFileSync(assetsPage, PAGE);
   fs.mkdirSync(path.join(withAssets, "assets"));
   const assetsState = path.join(tempDir(), "state");
-  const assetsPort = await freePort();
   try {
-    const run = runAdd([assetsPage, "--port", String(assetsPort), "--state-dir", assetsState]);
+    const { port: assetsPort, result: run } = await onFreePort(
+      (p) => runAdd([assetsPage, "--port", String(p), "--state-dir", assetsState]),
+      (result) => result.code !== 0
+    );
     assert.equal(run.code, 0, run.stdout + run.stderr);
     const src = /src="([^"]+)"/.exec(fs.readFileSync(assetsPage, "utf8"))[1];
     assert.equal(src, "http://127.0.0.1:" + assetsPort + "/lahe-layer.js");
@@ -411,19 +401,21 @@ test("a dev server target prints a commented snippet that requires the framework
   fs.mkdirSync(path.join(project, "public"));
 
   const stateDir = path.join(tempDir(), "state");
-  const port = await freePort();
   try {
-    const run = runAdd([
-      project,
-      "--port",
-      String(port),
-      "--state-dir",
-      stateDir,
-      "--origin",
-      "http://localhost:4321",
-      "--source",
-      "app/views/layouts/application.html.erb"
-    ]);
+    const { port, result: run } = await onFreePort(
+      (port) => runAdd([
+        project,
+        "--port",
+        String(port),
+        "--state-dir",
+        stateDir,
+        "--origin",
+        "http://localhost:4321",
+        "--source",
+        "app/views/layouts/application.html.erb"
+      ]),
+      (result) => result.code !== 0
+    );
     assert.equal(run.code, 0, run.stdout + run.stderr);
 
     assert.equal(
@@ -561,9 +553,11 @@ test("a brand-new --origin on a held review goes through review.write, not a res
   const project = tempDir();
   fs.mkdirSync(path.join(project, "public"), { recursive: true });
   const stateDir = path.join(tempDir(), "state");
-  const port = await freePort();
   try {
-    const first = runAdd([project, "--port", String(port), "--state-dir", stateDir, "--origin", "http://localhost:4321"]);
+    const { port, result: first } = await onFreePort(
+      (p) => runAdd([project, "--port", String(p), "--state-dir", stateDir, "--origin", "http://localhost:4321"]),
+      (result) => result.code !== 0
+    );
     assert.equal(first.code, 0, first.stdout + first.stderr);
     const review = /data-lahe-review="([^"]+)"/.exec(first.stdout)[1];
     const before = JSON.parse(fs.readFileSync(path.join(stateDir, "service.json"), "utf8"));

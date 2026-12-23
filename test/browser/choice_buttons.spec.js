@@ -36,13 +36,13 @@ read-when: Changing choice buttons on a document, or when a press, its state or 
 
 const fs = require("node:fs");
 const os = require("node:os");
-const net = require("node:net");
 const path = require("node:path");
 const { execFileSync, spawn } = require("node:child_process");
 
 const { test, expect, pollPage, pollUntil, placeCaret, claimDecided, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { withLayer } = require("./support/with_layer");
+const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const CLI = path.join(REPO_ROOT, "bin", "lahe.js");
@@ -70,19 +70,6 @@ const REVEAL = "lesson-reveal-timer";
 const MONITOR = "lesson-monitor-setting";
 const PANDOC = "lesson-pandoc-section";
 
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
-}
-
 function labelled(output, label) {
   const match = new RegExp("^\\s*" + label + "\\s+(\\S+)", "m").exec(output);
   return match ? match[1] : null;
@@ -101,12 +88,15 @@ async function openWorld(fixture) {
   fs.copyFileSync(path.join(FIXTURES, fixture), source);
   const env = Object.assign({}, process.env, { LAHE_STATE_DIR: stateDir });
   delete env.XDG_STATE_HOME;
-  const world = { root, stateDir, source, env, port: await freePort() };
-  const output = execFileSync(process.execPath, [CLI, "review", source, "--port", String(world.port)], {
-    cwd: REPO_ROOT,
-    env: env,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"]
+  const world = { root, stateDir, source, env };
+  const { result: output } = await onFreePort((port) => {
+    world.port = port;
+    return execFileSync(process.execPath, [CLI, "review", source, "--port", String(world.port)], {
+      cwd: REPO_ROOT,
+      env: env,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"]
+    });
   });
   world.session = labelled(output, "session");
   world.review = labelled(output, "review");

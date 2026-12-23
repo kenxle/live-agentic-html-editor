@@ -27,19 +27,9 @@ const loginItem = require("../../src/service/login_item.js");
 const installCommand = require("../../src/cli/commands/install.js");
 const menubar = require("../../src/service/menubar.js");
 const { fakeMac, writeMenubarSources } = require("../helpers/fake_mac.js");
-const { freePort, ownHelper } = require("../helpers/free_port.js");
-const dgram = require("node:dgram");
+const { freePort, freeUdpPort, ownHelper } = require("../helpers/free_port.js");
 const net = require("node:net");
 
-function freeUdpPort() {
-  return new Promise((resolve) => {
-    const socket = dgram.createSocket("udp4");
-    socket.bind(0, "127.0.0.1", () => {
-      const port = socket.address().port;
-      socket.close(() => resolve(port));
-    });
-  });
-}
 const { pollUntil } = require("../helpers/poll.js");
 const { trackSpawned } = require("../helpers/spawned.js");
 

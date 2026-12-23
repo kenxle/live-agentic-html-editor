@@ -31,7 +31,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
@@ -40,6 +39,7 @@ const protocol = require("../../src/shared/protocol.js");
 const record = require("../../src/shared/record.js");
 const logModule = require("../../src/service/log.js");
 const projectionModule = require("../../src/service/projection.js");
+const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const BIN = path.join(REPO_ROOT, "bin", "lahe.js");
@@ -52,19 +52,6 @@ function eventId() {
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
 }
 
 /** One `lahe review` run, through the real entry point. */
@@ -131,9 +118,7 @@ test("lahe review on a plain static file prints exactly one openable URL and no 
   const state = path.join(tempDir("lahe-review-plain-state-"), "state");
   const target = path.join(root, "report.html");
   fs.writeFileSync(target, "<html><body><h1>Report</h1></body></html>");
-  const port = await freePort();
-
-  const run = runReview([target, "--state-dir", state, "--port", String(port)]);
+  const { port, result: run } = await onFreePort((p) => runReview([target, "--state-dir", state, "--port", String(p)]), (result) => result.code !== 0);
   assert.equal(run.code, 0, run.stdout + run.stderr);
   const sessionId = run.stdout.match(/^\s*session\s+(s_[a-f0-9]+)/m)[1];
 
@@ -187,9 +172,7 @@ test("lahe review writes nothing into the reviewed page's folder, and a plain ad
   const onDisk = "<!doctype html>\n<html><body><h1>Report</h1></body></html>\n";
   fs.writeFileSync(target, onDisk);
   const sibling = path.join(root, "lahe-layer.js");
-  const port = await freePort();
-
-  const run = runReview([target, "--state-dir", state, "--port", String(port)]);
+  const { port, result: run } = await onFreePort((p) => runReview([target, "--state-dir", state, "--port", String(p)]), (result) => result.code !== 0);
   assert.equal(run.code, 0, run.stdout + run.stderr);
   const sessionId = run.stdout.match(/^\s*session\s+(s_[a-f0-9]+)/m)[1];
   const reviewId = run.stdout.match(/^\s*review\s+(r[a-f0-9]+)/m)[1];
@@ -230,9 +213,7 @@ test("lahe review on a Markdown file records the source, and an agent reads it a
   const state = path.join(tempDir("lahe-review-md-state-"), "state");
   const source = path.join(root, "guide.md");
   fs.writeFileSync(source, "# Guide\n\nSome text.\n");
-  const port = await freePort();
-
-  const run = runReview([source, "--state-dir", state, "--port", String(port)]);
+  const { port, result: run } = await onFreePort((p) => runReview([source, "--state-dir", state, "--port", String(p)]), (result) => result.code !== 0);
   assert.equal(run.code, 0, run.stdout + run.stderr);
   const sessionId = run.stdout.match(/^\s*session\s+(s_[a-f0-9]+)/m)[1];
 

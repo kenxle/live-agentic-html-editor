@@ -13,7 +13,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
@@ -25,22 +24,12 @@ const reviewsModule = require("../../src/service/reviews.js");
 const catalogRequests = require("../../src/service/catalog_requests.js");
 const library = require("../../src/cli/commands/library.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
+const { freePort } = require("../helpers/free_port.js");
 
 const BIN = path.join(__dirname, "..", "..", "bin", "lahe.js");
 
 function tempDir(prefix) {
   return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix || "lahe-library-serve-")));
-}
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const port = server.address().port;
-      server.close(() => resolve(port));
-    });
-  });
 }
 
 function lahe(args, cwd) {

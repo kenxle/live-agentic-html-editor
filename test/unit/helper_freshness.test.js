@@ -35,7 +35,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
@@ -44,6 +43,7 @@ const { pollUntil } = require("../helpers/poll.js");
 const service = require("../../src/service/index.js");
 const sourceStamp = require("../../src/service/source_stamp.js");
 const sessionCommand = require("../../src/cli/commands/session.js");
+const { onFreePort } = require("../helpers/free_port.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
 const BIN = path.join(REPO_ROOT, "bin", "lahe.js");
@@ -59,19 +59,6 @@ const PAGE = [
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
-
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
 }
 
 function run(command, args, env) {
@@ -153,11 +140,13 @@ test("a current helper is left exactly where it is, and a stale one is restarted
   fs.writeFileSync(page, PAGE);
   const stateDir = path.join(tempDir("lahe-stale-state-"), "state");
   const source = scratchSource();
-  const port = await freePort();
   const env = { LAHE_SOURCE_DIR: source.dir };
 
   try {
-    const first = run("add", [page, "--port", String(port), "--state-dir", stateDir], env);
+    const { port, result: first } = await onFreePort(
+      (p) => run("add", [page, "--port", String(p), "--state-dir", stateDir], env),
+      (result) => result.code !== 0
+    );
     assert.equal(first.code, 0, first.stdout + first.stderr);
     const boot = readyFile(stateDir);
     const review = /data-lahe-review="([^"]+)"/.exec(fs.readFileSync(page, "utf8"))[1];
@@ -215,12 +204,11 @@ test("a current helper is left exactly where it is, and a stale one is restarted
 test("session reopen replaces a stale helper and says why", async () => {
   const stateDir = path.join(tempDir("lahe-stale-session-"), "state");
   const source = scratchSource();
-  const port = await freePort();
   const previous = process.env.LAHE_SOURCE_DIR;
   process.env.LAHE_SOURCE_DIR = source.dir;
 
   try {
-    const boot = await sessionCommand.startHelper(stateDir, port);
+    const { port, result: boot } = await onFreePort((p) => sessionCommand.startHelper(stateDir, p));
     assert.deepEqual(
       boot,
       { started: true, stale: false, keptForReviewer: null },

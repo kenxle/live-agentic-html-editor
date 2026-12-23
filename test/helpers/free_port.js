@@ -17,6 +17,7 @@ read-when: A test that starts a helper on its own port, or a start fails because
 
 "use strict";
 
+const dgram = require("node:dgram");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
@@ -28,11 +29,32 @@ const LAST_PORT = 31999;
 
 const anyPort = () => FIRST_PORT + Math.floor(Math.random() * (LAST_PORT - FIRST_PORT + 1));
 
-async function freePort(pick = anyPort) {
+function freePort(pick = anyPort) {
+  return firstUnused(portInUse, pick);
+}
+
+/** The same for a UDP port, which a test gives the helper's name server. */
+function freeUdpPort(pick = anyPort) {
+  return firstUnused(udpPortInUse, pick);
+}
+
+async function firstUnused(inUse, pick) {
   for (;;) {
     const port = pick();
-    if (!(await portInUse(port))) return port;
+    if (!(await inUse(port))) return port;
   }
+}
+
+function udpPortInUse(port) {
+  return new Promise((resolve, reject) => {
+    const socket = dgram.createSocket("udp4");
+    socket.once("error", (err) => {
+      socket.close();
+      if (err && err.code === "EADDRINUSE") resolve(true);
+      else reject(err);
+    });
+    socket.bind(port, "127.0.0.1", () => socket.close(() => resolve(false)));
+  });
 }
 
 /** Is something listening on this loopback port now? True on EADDRINUSE. */
@@ -93,4 +115,4 @@ async function ownHelper(dir, port) {
   return live && live.started_at === ready.started_at ? live : null;
 }
 
-module.exports = { freePort, portInUse, onFreePort, ownHelper };
+module.exports = { freePort, freeUdpPort, portInUse, onFreePort, ownHelper };
