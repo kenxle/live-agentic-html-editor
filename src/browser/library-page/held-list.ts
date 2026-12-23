@@ -50,7 +50,7 @@ export function joinList(held: HeldList | null, value: unknown): Joined {
     if (typeof stamp === "string" && isWhole(value)) return { kind: "new", held: { stamp, top, value } };
     return { kind: "new", held: { stamp: null, top, value } };
   }
-  if (!isChanges(value)) return { kind: "unreadable" };
+  if (!isChanges(value)) return { kind: "ask-whole" };
   if (held === null || held.stamp === null || held.stamp !== value.since) return { kind: "ask-whole" };
   const { attached, notice, state_dir: stateDir, launch, stamp } = value;
   if (value.sessions.length === 0 && value.gone.length === 0 && top === held.top) return { kind: "same", held: { ...held, stamp } };

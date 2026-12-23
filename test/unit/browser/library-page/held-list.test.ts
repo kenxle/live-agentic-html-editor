@@ -9,7 +9,7 @@ import type { HeldList, Joined } from "../../../../src/browser/library-page/held
 
 const row = (id: string): object => ({ id, last: "2026-01-01" });
 const whole = (stamp: string | undefined, sessions: unknown): object => ({ attached: null, notice: null, state_dir: null, launch: { direct: false, host: null }, stamp, sessions });
-const changes = (since: string, stamp: string, sessions: object[] = [], gone: string[] = [], over: object = {}): object => ({
+const changes = (since: string, stamp: string, sessions: unknown[] = [], gone: string[] = [], over: object = {}): object => ({
   attached: null,
   notice: null,
   state_dir: null,
@@ -20,7 +20,7 @@ const changes = (since: string, stamp: string, sessions: object[] = [], gone: st
   gone,
   ...over
 });
-const changed = (id: string, reviews: object[]): object => ({ id, last: "2026-01-02", reviews, gone_reviews: [] });
+const changed = (id: string, reviews: unknown[]): object => ({ id, last: "2026-01-02", reviews, gone_reviews: [] });
 
 function heldOf(joined: Joined): HeldList {
   assert.ok(joined.kind === "new" || joined.kind === "same", joined.kind);
@@ -45,8 +45,14 @@ test("a whole list with no stamp is held with none, and so is one with a record 
 });
 
 test("what is no list is unreadable", () => {
-  for (const value of [null, 7, "x", [], {}, { sessions: 3 }, changes("a.1", "a.2", [{ id: "s_1" }])]) {
+  for (const value of [null, 7, "x", [], {}, { sessions: 3 }]) {
     assert.deepEqual(joinList(first("a.1"), value), { kind: "unreadable" }, JSON.stringify(value));
+  }
+});
+
+test("changes with a damaged record ask for the whole list, so that one record does not stop every later poll", () => {
+  for (const sessions of [[1], [{ id: "s_1" }], [changed("s_1", [null])]]) {
+    assert.deepEqual(joinList(first("a.1"), changes("a.1", "a.2", sessions)), { kind: "ask-whole" }, JSON.stringify(sessions));
   }
 });
 

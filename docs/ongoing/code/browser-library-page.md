@@ -18,7 +18,7 @@ A closed card has no rows in the page. The browser's own find cannot see into it
 
 The page sends the stamp of the list it holds, and the server answers with what changed since (`held-list.ts`, over `src/domain/library-changes.ts`). The answer may be lost, late, repeated or older than one already taken, so changes are laid over a list only when they say they were made from that very stamp. Otherwise the page asks at once for the whole list. A whole list always wins, even an old one: its older stamp makes the next answer bring it up to date. The random runs in `test/unit/server/library/list-answers.test.ts` lose, delay and repeat answers.
 
-A list with no stamp is kept as it always was. A list with a record changes could not be laid over is held with no stamp, so the next ask is for the whole one, and one bad record still costs only itself.
+A list with no stamp is kept as it always was. A list with a record changes could not be laid over is held with no stamp, so the next ask is for the whole one, and one bad record still costs only itself. Changes with a bad record in them ask for the whole list too.
 
 A session that did not change is the same object from one held list to the next, and `library.ts` keeps what it read of it: its cards and reviews. So a poll reads only the sessions that moved, and a row that did not change is not drawn again. All of it is thrown away when a live agent comes or goes, because a row's "needs an agent" note rests on that.
 
