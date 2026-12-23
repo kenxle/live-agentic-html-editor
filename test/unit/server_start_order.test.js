@@ -41,6 +41,16 @@ async function world() {
   return { root, dir, port, last, options, has: (name) => fs.existsSync(path.join(dir, name)), text: (name) => fs.readFileSync(path.join(dir, name), "utf8") };
 }
 
+/** `count` reviews, with nothing else about them on the disk. */
+function withReviews(dir, count) {
+  for (let i = 0; i < count; i += 1) {
+    const id = "r" + String(i).padStart(4, "0");
+    fs.mkdirSync(path.join(dir, "reviews", id), { recursive: true });
+    fs.writeFileSync(path.join(dir, "reviews", id, "meta.json"), JSON.stringify({ id, token: "t" + i, origins: ["null"], created_at: "2026-10-01T00:00:00.000Z" }));
+    fs.writeFileSync(path.join(dir, "reviews", id, "events.jsonl"), "");
+  }
+}
+
 test("the state folder's files are made and taken away in the order of the start", async (t) => {
   const w = await world();
   const order = [];
@@ -115,6 +125,7 @@ test("a folder inside a checkout, and an origin that no review was named for, ar
 test("the folder has its id before the first answer, so a command is never told of a helper without one", async (t) => {
   const root = tempRoot("lahe-order-");
   const dir = path.join(root, "state");
+  withReviews(dir, 1000);
   const port = await freePort();
   const start = service.serve({ port, pagesPort: 0, stateDir: dir, sitesHome: root, quiet: true });
   t.after(async () => (await start).close());
@@ -122,6 +133,7 @@ test("the folder has its id before the first answer, so a command is never told 
   while (first === null) {
     first = await raw(port, { path: protocol.route("health").path, headers: { host: "127.0.0.1:" + port } }).catch(() => null);
   }
+  assert.equal(first.json.starting, true);
   assert.equal(first.json.state_id, fs.readFileSync(path.join(dir, "state-id"), "utf8").trim());
 });
 
@@ -141,12 +153,7 @@ test("a name server that cannot start is no reason not to serve", async (t) => {
 test("a start with 300 reviews reads each meta.json once and no review's log", async (t) => {
   const root = tempRoot("lahe-order-");
   const dir = path.join(root, "state");
-  for (let i = 0; i < 300; i += 1) {
-    const id = "r" + String(i).padStart(4, "0");
-    fs.mkdirSync(path.join(dir, "reviews", id), { recursive: true });
-    fs.writeFileSync(path.join(dir, "reviews", id, "meta.json"), JSON.stringify({ id, token: "t" + i, origins: ["null"], created_at: "2026-10-01T00:00:00.000Z" }));
-    fs.writeFileSync(path.join(dir, "reviews", id, "events.jsonl"), "");
-  }
+  withReviews(dir, 300);
   const read = [];
   const real = fs.readFileSync;
   const open = fs.openSync;

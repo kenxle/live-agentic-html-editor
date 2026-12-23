@@ -173,3 +173,19 @@ test("a beat that waits its turn when the stop begins is in the window table aft
   await stopped;
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "windows.json"), "utf8")).sessions[REVIEW].window_id, "moved");
 });
+
+test("a wish to stop when quiet stops a helper started on demand, and never one that always runs", async (t) => {
+  for (const alwaysOn of [false, true]) {
+    const dir = path.join(tempRoot("lahe-stop-"), "state");
+    const reasons = [];
+    const helper = await service.serve({
+      port: 0, pagesPort: 0, stateDir: dir, quiet: true, alwaysOn, selfStopGraceMs: 0, onSelfStop: (reason) => reasons.push(reason)
+    });
+    t.after(() => helper.close());
+    fs.writeFileSync(path.join(dir, "stop-when-quiet.json"), JSON.stringify({ asked_at: new Date().toISOString() }));
+    assert.equal(helper.checkSelfStop(), alwaysOn ? null : "quiet");
+    if (alwaysOn) continue;
+    await pollUntil(() => reasons.length > 0, { message: "the helper to say that it stopped" });
+    assert.equal(await portInUse(helper.port), false, "it says so once its ports are closed");
+  }
+});
