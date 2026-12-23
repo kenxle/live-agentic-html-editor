@@ -198,7 +198,8 @@ function fakePage() {
       style.getPropertyValue = (name) => style[name] || "";
       return style;
     },
-    setTimeout(run) {
+    // The viewer's clock, run by hand with runTimers(): nothing here waits.
+    setTimeout: (run) => {
       timers.set((nextId += 1), run);
       return nextId;
     },
