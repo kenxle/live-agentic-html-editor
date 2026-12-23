@@ -311,7 +311,7 @@ Agents learn these from the lahe skill's document runbook, which matches content
 
 ### The Library page
 
-The Library page (`src/service/catalog_page.js`) is the house style plus one inline `<style>` (`PAGE_STYLE`). It follows the operating system's light and dark setting.
+The Library page (`src/server/library/page.ts`) is the house style plus one inline `<style>` (`PAGE_STYLE`, in `page-style.ts` beside it). It follows the operating system's light and dark setting.
 
 - **Its colors are `--lib-*` names that point at the shared tokens.** The shared tokens are never redefined, and dark is the same names pointed elsewhere.
 - **Two status colors only: attention (`--lib-attn`, refused, needs an agent, waiting on you) and quiet.** Every dot has a word beside it.
@@ -336,5 +336,5 @@ These are places where the code does not follow the rules above. They are record
 
 - `src/layer/tab_active.js` has a standalone panel stylesheet (`PANEL_STYLE`) with literal colors (`#ffffff`, `#111111`, an amber quote bar `rgba(255,178,26,.9)`) instead of rail tokens. It draws only when the tab is used outside the rail.
 - `src/layer/comments.js` draws the comment box on the page with its own literal indigo (`rgba(60,86,165,.75)` bar, `rgba(147,167,234,.8)` in dark) rather than rail tokens.
-- `src/layer/zoom.js` and `src/service/catalog_page.js` copy the rail's accent by value. A change to `--accent` has to touch all three.
+- `src/layer/zoom.js` and `src/server/library/page-style.ts` copy the rail's accent by value. A change to `--accent` has to touch all three.
 - `README.md` in the style folder says the renderer's dark palette is gone. That is true of documents. The Library page does keep a dark palette.
