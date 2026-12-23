@@ -3,6 +3,8 @@
  */
 
 import { statusFor } from "../../contract/error-body.ts";
+import { EVENT } from "../../contract/events.ts";
+import type { EventType } from "../../contract/events.ts";
 import { SERVICE_CONTRACT, API_VERSION } from "../../contract/service-contract.ts";
 import { STATE } from "../../contract/record.ts";
 import { currentItems, tickReview } from "../store/projection.ts";
@@ -10,6 +12,15 @@ import { parseClaim, parseEvents, parseRelease } from "./request-bodies.ts";
 import { badRequest } from "./route-types.ts";
 import type { Failed, Handler, ReviewHandler } from "./route-types.ts";
 import { appendWakeLines, ownerSessionOf, wakeOnReviewEnd } from "./wake-lines.ts";
+
+const PAGE_EVENTS: readonly EventType[] = [
+  EVENT.ITEM_CREATED,
+  EVENT.ITEM_CONTENT,
+  EVENT.ITEM_READY,
+  EVENT.ITEM_DELETED,
+  EVENT.ITEM_CLOSED,
+  EVENT.REPLY_SEEN
+];
 
 export function retiredRefusal(review: string): Failed {
   return { status: statusFor("PROTO_REVIEW_RETIRED"), error: { code: "PROTO_REVIEW_RETIRED", detail: review } };
@@ -36,7 +47,7 @@ export const eventsAppend: ReviewHandler = (request, deps) => {
   if (deps.reviews.isRetired(request.review)) return retiredRefusal(request.review);
   const events = parseEvents(request.body);
   if (!events.ok) return badRequest(events.detail);
-  const result = deps.log.append(request.review, events.value);
+  const result = deps.log.append(request.review, events.value, PAGE_EVENTS);
   tickReview(deps, request.review);
   appendWakeLines(request, deps, events.value, result);
   if (result.rejected.length > 0) {

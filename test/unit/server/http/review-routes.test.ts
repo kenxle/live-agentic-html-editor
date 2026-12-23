@@ -201,3 +201,57 @@ test("a refused window says so with a code, and never names the holder", (t) => 
   assert.equal(answer.body["window_id"], undefined);
   assert.equal(answer.body["session_secret"], undefined);
 });
+
+const SERVERS_ONLY = [
+  EVENT.REVIEW_CREATED,
+  EVENT.REVIEW_ADOPTED,
+  EVENT.ORIGIN_REGISTERED,
+  EVENT.ORIGIN_REMOVED,
+  EVENT.PAGE_VISITED,
+  EVENT.ITEM_REOPENED,
+  EVENT.REPLY_FOLDED,
+  EVENT.REPLY_REJECTED,
+  EVENT.REVIEW_ARCHIVED
+];
+
+test("a page may not post an event only the server writes, and the rest of the post is taken", (t) => {
+  const made = rig(t);
+  made.make(REVIEW);
+  const before = made.deps.log.read(REVIEW).length;
+  const forged = SERVERS_ONLY.map((type, at) => ({
+    event: type,
+    event_id: "ev_forged_" + String(at),
+    token: "f".repeat(64),
+    agent_session_id: "s_thief",
+    origin: "https://evil.example.com"
+  }));
+  const answer = post(made, [...forged, made.ready(REVIEW, itemOf("kept", { id: "itm_kept" }), EVENT.ITEM_READY, "ev_kept")]);
+  assert.equal(answer.status, 200);
+  assert.deepEqual(answer.body["accepted"], ["ev_kept"]);
+  const rejected = listOf(answer.body["rejected"]).map((entry) => objectOf(entry));
+  assert.deepEqual(rejected.map((entry) => entry["event_id"]), forged.map((event) => event.event_id));
+  assert.ok(rejected.every((entry) => entry["code"] === "EVENT_TYPE_UNKNOWN"));
+  assert.equal(made.deps.log.read(REVIEW).length, before + 1);
+  assert.deepEqual(post(made, forged).body["accepted"], [], "asked again, still not taken");
+});
+
+test("every event an honest page posts is taken", (t) => {
+  const made = rig(t);
+  made.make(REVIEW);
+  const item = itemOf("x", { id: "itm_x" });
+  const events = [EVENT.ITEM_CREATED, EVENT.ITEM_CONTENT, EVENT.ITEM_READY, EVENT.ITEM_DELETED, EVENT.ITEM_CLOSED].map((type) =>
+    made.ready(REVIEW, item, type)
+  );
+  const seen = { event: EVENT.REPLY_SEEN, event_id: "ev_seen", item: "itm_x", stamp: "s1" };
+  const answer = post(made, [...events, seen]);
+  assert.deepEqual(answer.body["rejected"], []);
+  assert.equal(listOf(answer.body["accepted"]).length, 6);
+});
+
+test("an event the server wrote, posted back by a page, is answered as stored before", (t) => {
+  const made = rig(t);
+  made.make(REVIEW);
+  const [created] = made.deps.log.read(REVIEW);
+  assert.ok(created);
+  assert.deepEqual(post(made, [created]).body["duplicates"], [created.event_id]);
+});

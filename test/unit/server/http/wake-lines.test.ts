@@ -9,7 +9,8 @@ import type { TestContext } from "node:test";
 import { EVENT } from "../../../../src/contract/events.ts";
 import { STATE } from "../../../../src/contract/record.ts";
 import type { Item } from "../../../../src/contract/record.ts";
-import { itemOf, listOf, rig } from "./support/rig.ts";
+import { appendWakeLines } from "../../../../src/server/http/wake-lines.ts";
+import { itemOf, listOf, rig, safeId } from "./support/rig.ts";
 import type { Reply, Rig } from "./support/rig.ts";
 
 const REVIEW = "r_route";
@@ -164,4 +165,19 @@ test("a review with no session has no feed, and names no folder", (t) => {
   made.make(REVIEW, "legacy");
   post(made, [made.ready(REVIEW, itemOf("x", { id: "c_1" }))]);
   assert.equal(fs.existsSync(made.dir + "/agent-sessions/legacy"), false);
+});
+
+test("item.reopened wakes as item.ready does", (t) => {
+  const made = setup(t);
+  const reopened = made.ready(REVIEW, itemOf("not done", { id: "c_reopened", rev: 2 }), EVENT.ITEM_REOPENED, "ev_reopened");
+  const request = {
+    routeName: "events.append" as const,
+    review: safeId(REVIEW),
+    origin: null,
+    query: {},
+    body: null,
+    requestId: "q1"
+  };
+  appendWakeLines(request, made.deps, [reopened], { accepted: ["ev_reopened"], duplicates: [], rejected: [], seq: 1 });
+  assert.deepEqual(woken(made), ["c_reopened"]);
 });

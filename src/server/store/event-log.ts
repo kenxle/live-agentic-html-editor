@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import { validateChoice } from "../../contract/choice.ts";
 import { EVENT, EVENT_TYPES, encodeEventLine, parseEventLine } from "../../contract/events.ts";
-import type { LoggedEvent } from "../../contract/events.ts";
+import type { EventType, LoggedEvent } from "../../contract/events.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
 import { REPLY_STAMP_MAX } from "../../contract/record.ts";
@@ -43,7 +43,7 @@ export interface EventLogOptions {
 
 export interface EventLog {
   readonly dir: string;
-  readonly append: (reviewId: string, events: unknown) => AppendResult;
+  readonly append: (reviewId: string, events: unknown, allowed?: readonly EventType[]) => AppendResult;
   readonly has: (reviewId: string, eventId: string) => boolean;
   readonly read: (reviewId: string) => LoggedEvent[];
   readonly since: (reviewId: string, cursor?: number | null) => LoggedEvent[];
@@ -312,7 +312,7 @@ export function createEventLog(options: EventLogOptions): EventLog {
     return events;
   }
 
-  function append(reviewId: string, events: unknown): AppendResult {
+  function append(reviewId: string, events: unknown, allowed?: readonly EventType[]): AppendResult {
     const state = open(reviewId);
     const unfinished = catchUp(state);
     reportUnreadable(state);
@@ -344,6 +344,10 @@ export function createEventLog(options: EventLogOptions): EventLog {
       }
       if (state.ids.has(eventId) || batch.has(eventId)) {
         duplicates.push(eventId);
+        continue;
+      }
+      if (allowed !== undefined && !allowed.some((type) => type === event["event"])) {
+        rejected.push({ event_id: eventId, code: "EVENT_TYPE_UNKNOWN", reason: "a page may not post " + String(event["event"]) });
         continue;
       }
       const refusal = refusalOf(eventId, event);
