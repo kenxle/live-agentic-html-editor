@@ -5,20 +5,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SUMMARY_VERSION } from "../../../../src/contract/headers.ts";
-import { NOW, rig } from "./support/rig.ts";
+import { rig } from "./support/rig.ts";
 
 test("an asset is a name in a list, and anything else is a 404 with no bytes", (t) => {
   const made = rig(t);
   for (const name of ["../page.ts", "%2e%2e/page.ts", "../../lahe/v1/catalog/list", ""]) {
     assert.equal(made.call("catalog.asset", { assetName: name }).status, 404, name);
   }
-});
-
-test("only a list that was answered marks the Library as seen, at the helper's time", async (t) => {
-  const made = rig(t, { actions: { list: () => Promise.resolve({ status: 200, body: {} }) } });
-  assert.equal(made.call("health").body["catalog_seen_at"], null);
-  await made.later("catalog.list");
-  assert.equal(made.call("health").body["catalog_seen_at"], new Date(NOW).toISOString());
 });
 
 test("the list is asked for with the stamp the page sent, or with none", async (t) => {
