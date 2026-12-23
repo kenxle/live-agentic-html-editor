@@ -98,3 +98,16 @@ export interface LibraryList {
   readonly state_dir: string | null;
   readonly launch: { readonly direct: boolean; readonly host: string | null };
 }
+
+export interface ChangedSession extends ListedSession {
+  readonly gone_reviews: readonly string[];
+}
+
+export interface LibraryChanges extends Omit<LibraryList, "sessions"> {
+  readonly stamp: string;
+  readonly since: string;
+  readonly sessions: readonly ChangedSession[];
+  readonly gone: readonly string[];
+}
+
+export type LibraryListAnswer = (LibraryList & { readonly stamp: string }) | LibraryChanges;
