@@ -7,11 +7,12 @@ import { storedObject, tabStorageOf } from "./tab-memory.ts";
 import type { TabWindow } from "./tab-memory.ts";
 
 const RELOADED_FROM_KEY = "lahe:reloaded-from";
+const MAX_CATCH_UPS = 3;
 
 export interface VersionPage extends TabWindow {
   readonly document?: { querySelector(selector: string): { getAttribute(name: string): string | null } | null } | undefined;
   readonly performance?:
-    | { readonly timeOrigin?: number | undefined; getEntriesByType(type: string): readonly unknown[] }
+    | { now?(): number; getEntriesByType(type: string): readonly unknown[] }
     | undefined;
 }
 
@@ -31,25 +32,59 @@ function drawnFrom(win: VersionPage | null): string | null {
   }
 }
 
-function reloadedFrom(win: VersionPage | null): string | null {
-  if (!win) return null;
+interface LeftVersion {
+  readonly version: string | null;
+  readonly catchUps: number;
+}
+
+function leftVersion(win: VersionPage | null): LeftVersion {
+  const none = { version: null, catchUps: 0 };
+  if (!win) return none;
   try {
     const saved = storedObject(tabStorageOf(win)?.getItem(RELOADED_FROM_KEY) ?? "");
-    const version = saved?.["version"];
-    return saved?.["path"] === win.location?.pathname && typeof version === "string" ? version : null;
+    if (saved === null || saved["path"] !== win.location?.pathname) return none;
+    const version = typeof saved["version"] === "string" ? saved["version"] : null;
+    return { version, catchUps: typeof saved["catchUps"] === "number" ? saved["catchUps"] : 0 };
   } catch {
-    return null;
+    return none;
   }
+}
+
+function askedForAt(win: VersionPage | null): number | null {
+  const sinceAsked = win?.performance?.now?.();
+  return sinceAsked === undefined ? null : Date.now() - sinceAsked;
 }
 
 export function createPageVersion(win: VersionPage | null): PageVersion {
   const drawn = drawnFrom(win);
-  const left = reloadedFrom(win);
-  const askedAt = win?.performance?.timeOrigin;
-  let current = drawn && drawn !== left ? drawn : null;
+  const left = leftVersion(win);
+  const askedAt = askedForAt(win);
+  let current = drawn && drawn !== left.version ? drawn : null;
+  let catchUps = 0;
 
-  function alreadyBehind(fileTime: string): boolean {
-    return !drawn && fileTime !== left && askedAt !== undefined && Date.parse(fileTime) > askedAt;
+  function remember(version: string): boolean {
+    const storage = win ? tabStorageOf(win) : null;
+    if (storage === null) return false;
+    try {
+      storage.setItem(RELOADED_FROM_KEY, JSON.stringify({ path: win?.location?.pathname, version, catchUps }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function builtSinceAsked(fileTime: string): boolean {
+    return !drawn && askedAt !== null && Date.parse(fileTime) > askedAt;
+  }
+
+  function catchUp(fileTime: string): boolean {
+    if (!builtSinceAsked(fileTime)) {
+      if (left.catchUps > 0) remember(fileTime);
+      return false;
+    }
+    if (fileTime === left.version || left.catchUps >= MAX_CATCH_UPS) return false;
+    catchUps = left.catchUps + 1;
+    return remember(fileTime);
   }
 
   return {
@@ -58,16 +93,11 @@ export function createPageVersion(win: VersionPage | null): PageVersion {
       if (typeof fileTime !== "string" || fileTime === "" || fileTime === current) return "same";
       const first = current === null;
       current = fileTime;
-      return first && !alreadyBehind(fileTime) ? "first" : "newer";
+      return first && !catchUp(fileTime) ? "first" : "newer";
     },
     leaving() {
       const version = drawn || current;
-      if (!win || !version) return;
-      try {
-        tabStorageOf(win)?.setItem(RELOADED_FROM_KEY, JSON.stringify({ path: win.location?.pathname, version }));
-      } catch {
-        return;
-      }
+      if (version) remember(version);
     }
   };
 }

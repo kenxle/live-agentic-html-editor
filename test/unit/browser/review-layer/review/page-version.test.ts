@@ -68,6 +68,52 @@ test("a time in the future reloads once", () => {
   assert.equal(load(storage).see(future), "first");
 });
 
+test("a file written again at every request ends its reloads after three", () => {
+  const storage = tabStorage();
+  const seen: string[] = [];
+  for (let visit = 0; visit < 6; visit += 1) {
+    const page = load(storage, null, ASKED + visit * 10000);
+    const answer = page.see(new Date(ASKED + visit * 10000 + 500).toISOString());
+    seen.push(answer);
+    if (answer === "newer") page.leaving();
+  }
+  assert.deepEqual(seen, ["newer", "newer", "newer", "first", "first", "first"]);
+});
+
+test("a load that is up to date, or a rebuild seen by a poll, starts the count of three again", () => {
+  for (const between of ["up to date", "seen by a poll"]) {
+    const storage = tabStorage();
+    let at = ASKED;
+    const behind = (): string => {
+      at += 10000;
+      const page = load(storage, null, at);
+      const answer = page.see(new Date(at + 500).toISOString());
+      if (answer === "newer") page.leaving();
+      return answer;
+    };
+    assert.deepEqual([behind(), behind(), behind()], ["newer", "newer", "newer"]);
+    at += 10000;
+    const page = load(storage, null, at);
+    assert.equal(page.see(new Date(at - 500).toISOString()), "first");
+    if (between === "seen by a poll") {
+      assert.equal(page.see(new Date(at + 5000).toISOString()), "newer");
+      page.leaving();
+    }
+    assert.equal(behind(), "newer", between);
+  }
+});
+
+test("a tab that can remember nothing never reloads for a first time", () => {
+  assert.equal(load(tabStorage(true)).see(AFTER), "first");
+});
+
+test("a browser clock that stood still while the computer slept does not make an old file look new", () => {
+  const storage = tabStorage();
+  const threeHoursBehind = ASKED - 3 * 60 * 60 * 1000;
+  const page = createPageVersion(fakeTab({ storage, askedAt: ASKED, timeOrigin: threeHoursBehind }));
+  assert.equal(page.see(BEFORE), "first");
+});
+
 test("a tagged page that comes back at the version it reloaded from starts from the first time heard", () => {
   const storage = tabStorage();
   const first = load(storage, BEFORE);

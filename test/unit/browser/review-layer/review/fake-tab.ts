@@ -34,7 +34,7 @@ export function tabStorage(refuse = false): FakeTabStorage {
 export interface FakeTab {
   readonly location: { href: string; pathname: string; hash: string };
   readonly sessionStorage: FakeTabStorage;
-  readonly performance: { readonly timeOrigin?: number; getEntriesByType(type: string): readonly unknown[] };
+  readonly performance: { readonly timeOrigin?: number; now?(): number; getEntriesByType(type: string): readonly unknown[] };
 }
 
 export function fakeTab(
@@ -45,14 +45,16 @@ export function fakeTab(
     readonly refuse?: boolean;
     readonly storage?: FakeTabStorage;
     readonly askedAt?: number;
+    readonly timeOrigin?: number;
   } = {}
 ): FakeTab {
+  const { askedAt } = options;
   const entries = [{ type: options.navigationType ?? "reload" }];
   return {
     location: { href: options.href ?? "http://a.test/doc.html", pathname: "/doc.html", hash: options.hash ?? "" },
     sessionStorage: options.storage ?? tabStorage(options.refuse),
     performance: {
-      ...(options.askedAt === undefined ? {} : { timeOrigin: options.askedAt }),
+      ...(askedAt === undefined ? {} : { timeOrigin: options.timeOrigin ?? askedAt, now: () => Date.now() - askedAt }),
       getEntriesByType: () => entries
     }
   };
