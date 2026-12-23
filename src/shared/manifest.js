@@ -382,14 +382,10 @@ var NON_BUNDLE_FILES = [
 
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
-  { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
-  { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
-  { path: "src/service/replies.js", owner: "3A", why: "reply file discovery, byte-offset reading, folding, the conflict rule" },
-  { path: "src/service/handled_check.js", owner: "3A", why: "is a handled claim true on the built page; the one thing that stops an item retiring on a claim" },
 
   // --- the Library (docs/features/20260922.02_lahe_library).
   {
@@ -733,6 +729,26 @@ var FORWARDERS = [
     path: "src/service/rebuild.js",
     owner: "TypeScript SV4",
     why: "forwards to src/server/sites/rebuild.ts, for the service and tests"
+  },
+  {
+    path: "src/service/review_owners.js",
+    owner: "TypeScript SV4",
+    why: "forwards to src/server/store/review-owners.ts"
+  },
+  {
+    path: "src/service/projection.js",
+    owner: "TypeScript SV4",
+    why: "forwards to the projection modules of src/server/store/"
+  },
+  {
+    path: "src/service/replies.js",
+    owner: "TypeScript SV4",
+    why: "forwards to the reply modules of src/server/store/"
+  },
+  {
+    path: "src/service/handled_check.js",
+    owner: "TypeScript SV4",
+    why: "forwards to the handled check modules of src/server/store/"
   },
   {
     path: "src/service/catalog_requests.js",

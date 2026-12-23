@@ -191,7 +191,7 @@ function rig(t) {
     // generated_at: the exact comparison tickReview uses to skip a rewrite.
     reviewJson() {
       const got = projection.project(REVIEW, log, { generated_at: "2026-09-28T00:00:00.000Z" });
-      return projection.stringify(got);
+      return reviewFormat.stringifyReview(got);
     },
     items() {
       const got = projection.project(REVIEW, log, { generated_at: "2026-09-28T00:00:00.000Z" });
@@ -301,6 +301,7 @@ test("a refused edit left withdrawn by an older page still recovers on the next 
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const reviewFormat = require("../../src/shared/review_format.js");
 
 // A committed hand edit (it has history), as the browser holds it after commit.
 
