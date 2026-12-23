@@ -131,8 +131,8 @@ test.describe("failure chips", () => {
       "Lahe doesn't know this page's address, so nothing can be sent from here yet. Your work is kept in this browser."
     );
     expect(address.details.open, "closed until asked for").toBe(false);
-    expect(copy.details, "a chip about anything else keeps its lines on show").toBe(null);
-    expect(copy.shown).toContain("the clipboard refused");
+    expect(copy.shown, "a raw error waits behind Details on every chip").not.toContain("the clipboard refused");
+    expect(copy.details.text).toBe("the clipboard refused");
 
     const at = address.details.rect;
     await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
@@ -142,6 +142,29 @@ test.describe("failure chips", () => {
     // Any other chip coming or going rebuilds the list.
     await page.evaluate(() => window.__laheRail.dismissChip("COPY_FAILED"));
     expect((await read())[0].details.open, "and it stays open when the list is rebuilt").toBe(true);
+  });
+
+  // The whole list used to be rebuilt on any change, so a "Copied" answer on
+  // one chip was taken back when another chip came or went.
+  test("a chip that did not change keeps what the reviewer did to it", async ({ page, browserName }) => {
+    await page.goto(railUrl(pages));
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: () => Promise.resolve() }
+      });
+      window.__laheRail.addChip("SYNC_ORIGIN_NOT_ALLOWED", "Register the origin.");
+    });
+    const read = () => page.evaluate(() => window.__laheRail.chipControls());
+    const at = (await read())[0].details.rect;
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await page.keyboard.press(browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab");
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await read())[0].buttons).toEqual(["Copied"]);
+
+    await page.evaluate(() => window.__laheRail.addChip("COPY_FAILED", "another chip"));
+    await page.evaluate(() => window.__laheRail.dismissChip("COPY_FAILED"));
+    expect((await read())[0].buttons, "the answer is still on the button").toEqual(["Copied"]);
   });
 
   // Copy-for-your-agent went on EVERY chip that had a detail, which put it on

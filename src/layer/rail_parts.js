@@ -24,5 +24,7 @@ module.exports = Object.assign(
   require("../browser/review-layer/rail/toast-swipe.ts"),
   require("../browser/review-layer/rail/elements.ts"),
   require("../browser/review-layer/rail/popover.ts"),
-  require("../browser/review-layer/rail/clipboard.ts")
+  require("../browser/review-layer/rail/clipboard.ts"),
+  require("../browser/review-layer/rail/failure-list.ts"),
+  require("../browser/review-layer/rail/chip-rows.ts")
 );

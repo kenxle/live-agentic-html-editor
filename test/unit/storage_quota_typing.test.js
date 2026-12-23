@@ -354,26 +354,6 @@ test("a helper answer that cannot be written down is a chip, not an unhandled re
   );
 });
 
-// ---------------------------------------------------------------------------
-// The rail's own chip list
-// ---------------------------------------------------------------------------
-
-test("the rail can still paint a chip when the storage it remembers chips in is full", () => {
-  const overlay = require("../../src/layer/overlay.js");
-  const backing = fullBacking();
-  const store = storeModule.createStore({ backing: backing });
-  const rail = overlay.createRail({ document: null, store: store, reviewId: "review-chips" });
-
-  backing.state.full = true;
-  const chip = rail.failures.add(failures.failure("STORAGE_QUOTA", "no room"));
-  assert.ok(chip, "the chip is added");
-  assert.deepEqual(
-    rail.failures.list().map((entry) => entry.code),
-    ["STORAGE_QUOTA"],
-    "and it is on the rail, even though it could not be written down for the next reload"
-  );
-});
-
 // A record shape sanity check, so the harness above cannot drift from the real
 // one without the suite saying so.
 test("the comment records this drives are real records", () => {

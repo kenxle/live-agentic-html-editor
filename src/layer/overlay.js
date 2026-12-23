@@ -496,20 +496,10 @@
     // refusalFor, wired at boot). The refusal lives in sync, not on the record,
     // so the card asks every paint rather than being told once.
     var refusalSource = null;
-    var chips = [];
-    var dismissed = Object.create(null);
-    // Code -> true for each chip whose Details the reviewer opened. The list is
-    // rebuilt whenever any chip comes or goes, and that must not close them.
-    var detailsOpen = Object.create(null);
-    // The refusal that is standing (address, token or content policy), or null.
-    // The status dot reads it, so it and the chip give one answer. Kept apart
-    // from the chips because a dismissed chip leaves the refusal standing.
-    var pageRefused = null;
-    function setPageRefused(next) {
-      if (next === pageRefused) return;
-      pageRefused = next;
-      renderStatus();
-    }
+    // The problem chips, and their rows once a rail has been drawn. The rows
+    // outlive a remount, so an opened Details stays open.
+    var failures = parts.createFailureList(chipStorage(), { chips: renderChips, standing: renderStatus });
+    var chipRows = null;
     var status = null;
     var activeTab = TAB.ACTIVE;
     // tab -> how many things in it the reviewer has not looked at yet. Held as
@@ -700,7 +690,6 @@
         return { rootId: markers.OVERLAY_ROOT_ID, remounted: false };
       }
       mounted = true;
-      loadChips();
       if (!doc || !doc.body) return { rootId: markers.OVERLAY_ROOT_ID, headless: true };
 
       // The page-level host is highlight.js's, created once, id
@@ -1170,8 +1159,15 @@
 
       var foot = el("div", "foot");
       var footMain = el("div", "footmain");
-      var chipList = el("div", "chips");
-      footMain.appendChild(chipList);
+      chipRows =
+        chipRows ||
+        parts.createChipRows(doc, lateClipboard, {
+          act: runAction,
+          dismiss: function (code) {
+            failures.dismiss(code);
+          }
+        });
+      footMain.appendChild(chipRows.node);
 
       // The refusal panel (D5, finding 12). Hidden until this window is refused;
       // its button re-claims the review with a takeover.
@@ -1181,7 +1177,8 @@
       var refusalWords = el("span");
       refusalTitle.appendChild(refusalWords);
       var refusalReason = el("div", "refusal__reason", "");
-      var refusalMore = detailsBlock();
+      var refusalDetails = parts.createDetails(doc);
+      var refusalMore = refusalDetails.node;
       var refusalBtn = el("button", "refusal__btn", "Review here instead");
       refusalBtn.setAttribute("type", "button");
       refusalBtn.addEventListener("click", function () {
@@ -1470,7 +1467,8 @@
         filterEmpties: filterEmpties,
         searchInputs: searchInputs,
         searchEmpties: searchEmpties,
-        chipList: chipList,
+        chipList: chipRows.node,
+        chipRows: chipRows,
         foot: foot,
         statusRow: statusRow,
         statusText: statusText,
@@ -1500,6 +1498,7 @@
         refusalWords: refusalWords,
         refusalReason: refusalReason,
         refusalMore: refusalMore,
+        refusalDetails: refusalDetails,
         refusalBtn: refusalBtn,
         menuBtn: menuBtn,
         menuList: menuList,
@@ -2030,37 +2029,6 @@
       var next = highlights.refreshScheme();
       dom.host.setAttribute(highlightModule.SCHEME_ATTR, next);
       return next;
-    }
-
-    function setReview(id) {
-      if (id !== reviewId) chips = [];
-      reviewId = id;
-      preferredCollapsed = readCollapsedPreference();
-      pillSpot = readPillPreference();
-      railWidth = readWidthPreference();
-      collapsed = preferredCollapsed;
-      // A rail told which review it is showing reads that review's own choice
-      // about being hidden, the way it reads the other three.
-      presenting = readPresentPreference();
-      // Folds are per review as well, so a rail told it is showing a different
-      // review does not carry the last one's folded list onto these cards.
-      collapsedCards = readCardCollapsePreference();
-      // And the Active filter, so one review's pick does not hide another's cards.
-      activeFilter = readFilterPreference();
-      loadChips();
-      if (dom) {
-        renderChips();
-        renderCollapsed();
-        renderPresent();
-        paintFilter();
-        Object.keys(cards).forEach(function (id) {
-          applyCardCollapsed(cards[id]);
-        });
-        applyPillSpot();
-        applyRailWidth();
-        if (refusalInfo) setCollapsed(false, false);
-      }
-      return reviewId;
     }
 
     // -------------------------------------------------------------------------
@@ -3412,161 +3380,25 @@
       }).length;
     }
 
-    // -------------------------------------------------------------------------
-    // The dismissible failure chips (R11)
-    // -------------------------------------------------------------------------
-    //
-    // Chips and their dismissals live in browser storage, not in the DOM, so
-    // they survive a remount and a navigation (ranked test 33). DISMISSED STAYS
-    // DISMISSED: a code the reviewer waved away does not come back the next
-    // time the same thing fails, because a chip that reappears every poll is
-    // the reviewer's own dismissal not working. The underlying state is still
-    // on the status line, so dismissing hides the chip and never the truth.
-    //
-    // A STANDING CHIP IS NOT READ BACK. It says how things are now ("Lahe isn't
-    // answering"), and what storage holds is how they were on some other page
-    // load. Whoever raised it raises it again if it is still true. One left
-    // from last week used to greet the reviewer on a page that was working.
-    // One this rail already holds stays: that is a remount inside one page.
-
-    function loadChips() {
-      if (!store || !reviewId || typeof store.readChips !== "function") return;
-      var got = store.readChips(reviewId);
-      chips = chips
-        .filter(function (chip) { return failuresModule.isStanding(chip.code); })
-        .concat((got.chips || []).filter(function (chip) { return !failuresModule.isStanding(chip.code); }));
-      dismissed = Object.create(null);
-      (got.dismissed || []).forEach(function (code) {
-        dismissed[code] = true;
-      });
-    }
-
-    function saveChips() {
-      if (!store || !reviewId || typeof store.writeChips !== "function") return;
-      // A chip that survives a remount is the nice half. The chip ON SCREEN is
-      // the half that matters, and one of the codes this list carries is
-      // STORAGE_QUOTA: the write below is into the very storage that is full, so
-      // without this the rail throws while trying to say so and the reviewer
-      // sees nothing at all.
-      failuresModule.tolerateStorageQuota(function () {
-        store.writeChips(reviewId, { chips: chips, dismissed: Object.keys(dismissed) });
-      });
-    }
-
-    // -------------------------------------------------------------------------
-    // What a chip is allowed to offer
-    // -------------------------------------------------------------------------
-    //
-    // Two closed lists, both opt in by failure code, because the generic version
-    // (any chip with a detail gets a Copy button) put the wrong control on the
-    // wrong failure. They live in src/shared/failures.js, next to the code
-    // definitions, so a new code cannot be added without being asked what its
-    // chip may offer: failuresModule.chipAction and failuresModule.isCopyable.
-
-    /** A closed "Details" the reviewer can open. Its lines are set by fillDetails. */
-    function detailsBlock() {
-      var block = el("details", "details");
-      block.appendChild(el("summary", "details__label", "Details"));
-      return block;
-    }
-
-    function fillDetails(block, lines) {
-      while (block.children.length > 1) block.removeChild(block.lastChild);
-      var said = lines.filter(Boolean);
-      said.forEach(function (line) {
-        block.appendChild(el("div", "details__line", line));
-      });
-      block.hidden = said.length === 0;
-      return block;
+    // The chips keep themselves (rail/failure-list.ts); this is where the rail
+    // remembers them, and draws them.
+    function chipStorage() {
+      if (!store || !reviewId) return null;
+      return {
+        reviewId: reviewId,
+        store: {
+          readChips: function (id) {
+            return typeof store.readChips === "function" ? store.readChips(id) : { chips: [], dismissed: [] };
+          },
+          writeChips: function (id, value) {
+            if (typeof store.writeChips === "function") store.writeChips(id, value);
+          }
+        }
+      };
     }
 
     function renderChips() {
-      if (!dom) return;
-      dom.chipList.textContent = "";
-      chips.forEach(function (chip) {
-        var row = el("div", "chip");
-        var text = el("div", "chip__text");
-        text.appendChild(el("span", null, chip.message || chip.code));
-        // A FOLDED code's sentence says all a reviewer needs, so its remedy and
-        // its detail (addresses, ids, the error) wait behind Details. Every
-        // other chip shows both on their own lines.
-        var more = null;
-        if (failuresModule.isFolded(chip.code)) {
-          more = fillDetails(detailsBlock(), [chip.remedy, chip.detail]);
-          more.open = detailsOpen[chip.code] === true;
-          more.addEventListener("toggle", function () {
-            detailsOpen[chip.code] = more.open;
-          });
-        } else {
-          if (chip.remedy) text.appendChild(el("span", "chip__remedy", chip.remedy));
-          if (chip.detail) text.appendChild(el("span", "chip__remedy", chip.detail));
-        }
-        // The chip's OWN action, for the failures the reviewer fixes here rather
-        // than by asking an agent. A second window is the one that matters: the
-        // fix is one button, so the chip carries it.
-        var action = failuresModule.chipAction(chip.code);
-        if (action) {
-          var actionBtn = el("button", "chip__action", action.label);
-          actionBtn.setAttribute("type", "button");
-          actionBtn.addEventListener("click", function () {
-            // ONE CLAIM AT A TIME. A double-click posted two takeovers, and the
-            // out-of-order answer stored the older session secret, which the
-            // next heartbeat presented and the helper refused: the reviewer's
-            // own window locked out by pressing its own fix twice. The button
-            // says it is working and cannot be pressed again until the claim
-            // it started has answered.
-            if (actionBtn.disabled) return;
-            actionBtn.disabled = true;
-            var label = actionBtn.textContent;
-            actionBtn.textContent = "Working…";
-            var done = function () {
-              actionBtn.disabled = false;
-              actionBtn.textContent = label;
-            };
-            var ran = runAction(action.action);
-            if (ran && typeof ran.then === "function") ran.then(done, done);
-            else done();
-          });
-          text.appendChild(actionBtn);
-        }
-        // Copy-for-your-agent is OPT IN, per failure code, and never on a chip
-        // that has its own action. It went on every chip with a detail, which
-        // put it on the second-window chip and displaced the one button that
-        // actually fixes that failure (Ken, live, 2026-08-18). A copy button
-        // earns its place only where handing the line to an agent IS the
-        // remedy, which is what COPYABLE_CODES lists.
-        if (chip.detail && failuresModule.isCopyable(chip.code)) {
-          var copy = el("button", "chip__copy", "Copy for your agent");
-          copy.addEventListener("click", function () {
-            var nav = typeof navigator !== "undefined" ? navigator : null;
-            var wrote =
-              nav && nav.clipboard && nav.clipboard.writeText
-                ? nav.clipboard.writeText(chip.detail)
-                : Promise.reject(new Error("no clipboard"));
-            wrote.then(
-              function () {
-                copy.textContent = "Copied";
-              },
-              function () {
-                // No clipboard access: put the text on screen to select.
-                if (more) more.open = true;
-                copy.textContent = more ? "Select the text below" : "Select the line above";
-              }
-            );
-          });
-          text.appendChild(copy);
-        }
-        if (more) text.appendChild(more);
-        row.appendChild(text);
-        if (chip.count > 1) row.appendChild(el("span", "chip__count", "×" + chip.count));
-        var x = el("button", "chip__x", "×");
-        x.setAttribute("aria-label", "Dismiss");
-        x.addEventListener("click", function () {
-          failuresApi.dismiss(chip.code);
-        });
-        row.appendChild(x);
-        dom.chipList.appendChild(row);
-      });
+      if (dom) dom.chipRows.draw(failures.list());
     }
 
     /**
@@ -3584,6 +3416,7 @@
     function chipControls() {
       if (!dom) return [];
       var out = [];
+      var chips = failures.list();
       var rows = dom.chipList.children;
       for (var i = 0; i < rows.length; i += 1) {
         var buttons = [];
@@ -3614,85 +3447,6 @@
         rect: { x: label.x, y: label.y, width: label.width, height: label.height }
       };
     }
-
-    var failuresApi = {
-      add: function (failure) {
-        if (!failure || !failure.code) throw new TypeError("failures.add expects a failure object");
-        if (failuresModule.isFolded(failure.code) && failuresModule.isCopyable(failure.code)) setPageRefused(failure);
-        if (dismissed[failure.code]) return null;
-        var existing = chips.filter(function (f) {
-          return f.code === failure.code;
-        })[0];
-        if (existing) {
-          // A standing failure re-raised means "still true", never "again":
-          // its chip updates in place and never counts (failures.js STANDING).
-          // With nothing new to say it is left alone: a save and a rebuild of
-          // the list once a poll would be work for no change on screen.
-          if (failure.standing && existing.detail === failure.detail) return existing;
-          if (!failure.standing && !existing.standing) {
-            existing.count = (existing.count || 1) + 1;
-          }
-          existing.at = failure.at;
-          existing.detail = failure.detail;
-          saveChips();
-          renderChips();
-          return existing;
-        }
-        var entry = Object.assign({}, failure, { count: 1, dismissed: false });
-        chips.push(entry);
-        saveChips();
-        renderChips();
-        return entry;
-      },
-      dismiss: function (code) {
-        var n = chips.length;
-        chips = chips.filter(function (f) {
-          return f.code !== code;
-        });
-        dismissed[code] = true;
-        saveChips();
-        renderChips();
-        return chips.length !== n;
-      },
-      // Remove a chip because its condition ENDED, without the dismissed mark
-      // that would suppress the code forever. A window that just took the
-      // review over must not keep wearing "another window is reviewing this
-      // page", and a page whose helper just answered must not keep wearing "the
-      // local helper is not reachable"; the next real failure still gets a chip.
-      //
-      // With no code, every chip goes. It used to be TWO clear functions in this
-      // one object literal, so the no-argument one silently won and clearing one
-      // standing chip wiped the whole list.
-      //
-      // CLEARING NOTHING CHANGES NOTHING. A save is a browser-storage write and
-      // a render tears the whole chip list down and rebuilds it, so a caller
-      // that clears a code with no chip on it (the sync client does, on every
-      // successful poll) was destroying and recreating the OTHER chips' buttons
-      // once a second: the "Copy for your agent" button lost its "Copied"
-      // confirmation, and a click straddling a rebuild landed on a detached
-      // node (review, 2026-08-17).
-      clear: function (code) {
-        var every = code === undefined || code === null;
-        if (pageRefused && (every || pageRefused.code === code)) setPageRefused(null);
-        var n = chips.length;
-        chips = chips.filter(function (f) {
-          return every ? false : f.code !== code;
-        });
-        if (chips.length === n) return false;
-        saveChips();
-        renderChips();
-        return true;
-      },
-      isDismissed: function (code) {
-        return dismissed[code] === true;
-      },
-      list: function () {
-        return chips.slice();
-      },
-      count: function () {
-        return chips.length;
-      }
-    };
 
     // -------------------------------------------------------------------------
     // The rest of the chrome
@@ -3769,7 +3523,7 @@
       if (!dom || dom.statusDotWrap.getAttribute("data-lahe-copy") !== "true") return null;
       var copying =
         status === STATUS.KEPT_LOCALLY
-          ? copyText((pageRefused && pageRefused.detail) || HELPER_RESTART_MESSAGE)
+          ? copyText((failures.standing() && failures.standing().copy) || HELPER_RESTART_MESSAGE)
           : copyHandoff();
       return copying.then(function (result) {
         dotCopyNote = result.ok ? copiedNote(result.text) : AGENT_PROMINENT.COPY_FAILED;
@@ -3982,6 +3736,16 @@
       dom.lateMessage.setAttribute("data-shown", handoffFailed ? "true" : "");
     }
 
+    // The clipboard as it is at the moment of the press, for a piece that is
+    // made once and kept.
+    var lateClipboard = {
+      writeText: function (text) {
+        var target = clipboardTarget();
+        if (!target) throw new Error("this browser gave the page no clipboard to write to");
+        return target.writeText(text);
+      }
+    };
+
     /** Put text on the clipboard. No false success. */
     function copyText(text) {
       return parts.copyText(clipboardTarget(), text);
@@ -4058,15 +3822,9 @@
       };
     }
 
-    /** The standing refusal as the status words read it, or null. */
-    function standingNow() {
-      if (!pageRefused) return null;
-      return { code: pageRefused.code, message: pageRefused.message, copy: pageRefused.detail || null };
-    }
-
     /** One reading of the storage status, the agent's answer and the clock. */
     function statusLine() {
-      return parts.statusView({ status: status, answer: agentAnswer, standing: standingNow(), now: now() });
+      return parts.statusView({ status: status, answer: agentAnswer, standing: failures.standing(), now: now() });
     }
 
     function renderAgent() {
@@ -4191,7 +3949,7 @@
         : failuresModule.describe("SECOND_WINDOW_REFUSED").message;
       dom.refusalReason.textContent = older ? i.reason || "" : "";
       dom.refusalReason.hidden = !older;
-      fillDetails(dom.refusalMore, older ? [] : [i.reason]);
+      dom.refusalDetails.fill(older ? [] : [i.reason]);
       // Opened for the reviewer only when they pressed the button and it did
       // not work: then the reason is the answer to what they just did.
       if (i.tried) dom.refusalMore.open = true;
@@ -6913,7 +6671,6 @@
       isMounted: isMounted,
       ensureStyleSheet: ensureStyleSheet,
       refreshScheme: refreshScheme,
-      setReview: setReview,
       collapse: collapse,
       isCollapsed: isCollapsed,
       onCollapse: onCollapse,
@@ -6981,7 +6738,7 @@
       cardIds: cardIds,
       countFor: countFor,
       chipControls: chipControls,
-      failures: failuresApi,
+      failures: failures,
       onAction: onAction,
       menuInfo: menuInfo,
       menuIsOpen: menuIsOpen,
