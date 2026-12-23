@@ -4,6 +4,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
@@ -152,4 +153,21 @@ test("in a page each name holds the same exports, and export and exporter are on
     assert.deepEqual(Object.keys(page.LAHE[name]).sort(), [...names].sort(), name);
   }
   assert.equal(page.LAHE.export, page.LAHE.exporter);
+});
+
+test("every name an old layer file asks the namespace for is there in a page", async () => {
+  const code = await build.bundle({ root: REPO_ROOT, entries: manifest.LAYER_FILES, title: "the whole layer", namespace: true });
+  const page = { document: { readyState: "loading", addEventListener() {}, querySelector: () => null }, crypto: globalThis.crypto };
+  page.window = page;
+  vm.createContext(page);
+  vm.runInContext(code, page);
+  const missing = [];
+  for (const file of manifest.LAYER_FILES.map((entry) => entry.path).filter((name) => /^src\/layer\/.*\.js$/.test(name))) {
+    const text = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
+    for (const [asked, name, member] of text.matchAll(/\b(?:ns|LAHE)\.(\w+)(?:\.(\w+))?/g)) {
+      const found = page.LAHE[name];
+      if (found === undefined || (member !== undefined && !(member in found))) missing.push(file + ": " + asked);
+    }
+  }
+  assert.deepEqual(missing, []);
 });

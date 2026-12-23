@@ -952,7 +952,7 @@
     // The reading of the page's blocks that a commit, an undo or a deletion owes
     // (the handler below). It reads every block on the page, so it runs in its
     // own task, a moment after the last of them.
-    var owedScan = ns.reloadParts.createOwedScan({
+    var owedScan = ns.sync.createOwedScan({
       clock: win,
       scan: function () {
         ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));

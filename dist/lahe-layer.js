@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+1791048e061b
+ * version 0.4.0+d3a29c891e1b
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+1791048e061b";
+  g.LAHE.version = "0.4.0+d3a29c891e1b";
 })();
 (() => {
   var __create = Object.create;
@@ -4462,7 +4462,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+1791048e061b";
+        var VERSION = "0.4.0+d3a29c891e1b";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -4938,7 +4938,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           rail.onAction("hold-release", function() {
             return sync.flush({ force: true });
           });
-          var owedScan = ns.reloadParts.createOwedScan({
+          var owedScan = ns.sync.createOwedScan({
             clock: win,
             scan: function() {
               ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
