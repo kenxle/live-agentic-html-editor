@@ -31,3 +31,15 @@ export function ensureCliSecret(dir: string): string {
   writeAtomic(secretPath(dir), secret + "\n");
   return secret;
 }
+
+export function createHeldSecret(dir: string): () => string | null {
+  const file = secretPath(dir);
+  let held: { readonly key: string; readonly value: string | null } | null = null;
+  return () => {
+    const stat = fs.statSync(file, { throwIfNoEntry: false });
+    if (stat === undefined) return null;
+    const key = String(stat.size) + ":" + String(stat.mtimeMs) + ":" + String(stat.ino);
+    if (held?.key !== key) held = { key, value: readCliSecret(dir) };
+    return held.value;
+  };
+}
