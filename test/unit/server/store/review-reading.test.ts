@@ -99,6 +99,22 @@ test("no meta.json beside a log written to in the last minute is being made", (t
   assert.equal(readReview(dir, ID, NOW).state, "none");
 });
 
+test("no meta.json beside a log dated ahead of the clock is a review whose meta.json is gone", (t) => {
+  const { dir, events } = folder(t);
+  aged(events, -3600);
+  assert.equal(readReview(dir, ID, NOW).state, "damaged");
+  aged(events, -1);
+  assert.equal(readReview(dir, ID, NOW).state, "none", "written in this moment, by a clock a little ahead");
+});
+
+test("a damaged meta.json is reported without a word of what is in it", (t) => {
+  const { dir, meta } = folder(t);
+  fs.writeFileSync(meta, '{"id":"r1","token":a123456789abcdef0123456789abcdef}');
+  const found = readReview(dir, ID, NOW);
+  assert.ok(found.state === "damaged");
+  assert.equal(found.why, "its meta.json is corrupt");
+});
+
 test("no meta.json beside an older log is a review whose meta.json is gone", (t) => {
   const { dir, events } = folder(t);
   aged(events, 61);

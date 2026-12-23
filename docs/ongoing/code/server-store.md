@@ -139,7 +139,9 @@ A held review is frozen and a change makes a new one, so what is worked out from
 
 Not there, not readable and damaged were once one case, "make it again from the log". The log does not know the pages, the source, `--only` or a retirement. One moment without file handles was enough to lose them for good. So only a file that was read and makes no sense is made again, its bytes are kept beside it as `meta.json.damaged` first, and a file that cannot be read is left alone and read again when asked for. If the bytes cannot be kept, the file is not written over.
 
-A folder with no `meta.json`, and no log or a log written to in the last minute, is a review that a command is making right now: it writes the log first. A start says nothing of it.
+A folder with no `meta.json`, and no log or a log written to in the last minute, is a review that a command is making right now: it writes the log first. A start says nothing of it. A log dated more than a minute ahead of the clock is not one of these: every start would pass over it until that date, so the review is made again at once.
+
+A corrupt `meta.json` is reported without the parser's own message, which quotes the text around the fault, and that can be part of the token.
 
 The log gives the token, the session, the origins and the notes mark. A review made again from it answers on no page until a command records one, and a retired one comes back not retired; the log line says so.
 

@@ -44,7 +44,7 @@ function withoutMeta(dir: string, id: SafeId, nowMs: number): FoundReview {
   } catch (error) {
     return isMissing(error) ? { state: "none" } : { state: "unreadable", why: messageOf(error) };
   }
-  if (nowMs - writtenAt < MAKING_MS) return { state: "none" };
+  if (Math.abs(nowMs - writtenAt) < MAKING_MS) return { state: "none" };
   return { state: "damaged", why: "its " + FILES.meta + " is missing" };
 }
 
@@ -59,8 +59,8 @@ export function readReview(dir: string, id: SafeId, nowMs: number): FoundReview 
   let value: unknown;
   try {
     value = JSON.parse(bytes.toString("utf8"));
-  } catch (error) {
-    return { state: "damaged", why: "its " + FILES.meta + " is corrupt (" + messageOf(error) + ")" };
+  } catch {
+    return { state: "damaged", why: "its " + FILES.meta + " is corrupt" };
   }
   const meta = parseMeta(id, value);
   if (meta === null || meta.token === "") return { state: "damaged", why: "its " + FILES.meta + " carries no token" };

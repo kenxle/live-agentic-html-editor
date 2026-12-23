@@ -20,7 +20,7 @@ Both sides hand callers an ordinary, writable copy of the module's exports, not 
 
 ## `elapsed.ts`: how long something has been going on, in words
 
-One phrase, two callers. The server says it in the refusal it sends a second window that tries to take a review another window holds (`heldForPhrase` in `src/service/reviews.js`). The rail says it again on the chip it draws from that refusal (`src/browser/review-layer/storage/window-claim.ts`). Both used to spell it themselves, so a reviewer could read "for the last 4 minutes" from one and "since 2026-08-18T04:35:45.006Z" from the other about the same window. A raw ISO timestamp is machine output in a sentence written for a person. The wording now lives only here.
+One phrase, two callers. The server says it in the refusal it sends a second window that tries to take a review another window holds (`src/server/store/window-holders.ts`). The rail says it again on the chip it draws from that refusal (`src/browser/review-layer/storage/window-claim.ts`). Both used to spell it themselves, so a reviewer could read "for the last 4 minutes" from one and "since 2026-08-18T04:35:45.006Z" from the other about the same window. A raw ISO timestamp is machine output in a sentence written for a person. The wording now lives only here.
 
 The rule is the whole module:
 
