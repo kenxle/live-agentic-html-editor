@@ -37,8 +37,8 @@ read-when: Writing a test that starts the local service or kills it the way a li
 // stale path here would leave every "the log is still empty" assertion passing
 // forever against a helper that is writing happily somewhere else.
 //
-// Until src/service/index.js is a real server, point `entry` at
-// STUB_SERVICE_ENTRY, which honors the same contract.
+// SERVICE_ENTRY starts the server from its environment. STUB_SERVICE_ENTRY is a
+// stand-in that honors the same contract.
 
 "use strict";
 
@@ -51,7 +51,7 @@ const path = require("node:path");
 const { pollUntil } = require("./poll");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
-const SERVICE_ENTRY = path.join(REPO_ROOT, "src", "service", "index.js");
+const SERVICE_ENTRY = path.join(REPO_ROOT, "src", "server", "direct-start.ts");
 const STUB_SERVICE_ENTRY = path.join(REPO_ROOT, "test", "fixtures", "servers", "stub-service.js");
 const SERVICE_READY_FILE = "service.json";
 const DEFAULT_REVIEW_ID = "review-1";
@@ -197,7 +197,7 @@ async function startService(options = {}) {
     LAHE_REVIEWS: reviewIds.join(","),
     // {reviewId: agentSessionId}, test-only: a review named here gets a real
     // agent session (and therefore a real wake feed) instead of the synthetic
-    // "legacy" owner LAHE_REVIEWS alone produces. See src/service/index.js.
+    // "legacy" owner LAHE_REVIEWS alone produces. See src/server/direct-start.ts.
     LAHE_REVIEW_SESSIONS: options.reviewSessions ? JSON.stringify(options.reviewSessions) : ""
   }, options.env || {});
 

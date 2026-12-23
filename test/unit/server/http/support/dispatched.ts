@@ -33,6 +33,7 @@ export interface Dispatched {
 export interface Wanted {
   readonly actions?: Partial<LibraryActions>;
   readonly lahe?: boolean;
+  readonly laheOn?: boolean;
   readonly waiting?: boolean;
   readonly pageFails?: boolean;
   readonly deps?: (deps: RouteDeps) => Partial<RouteDeps>;
@@ -60,7 +61,13 @@ export async function dispatched(t: TestContext, wanted: Wanted = {}): Promise<D
     reviews: deps.reviews,
     sites: deps.sites,
     pagesPort: PAGES_PORT,
-    addresses: { laheNamesVerified: () => lahe }
+    addresses: {
+      laheNamesVerified: () => lahe,
+      report: () => ({
+        port_free: { on: false, verified: false, reason: null },
+        lahe_names: { on: wanted.laheOn ?? lahe, verified: lahe, reason: null }
+      })
+    }
   });
   const auth = createAuth({
     log: deps.log,
