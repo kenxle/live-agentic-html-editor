@@ -88,3 +88,47 @@ A record may be found in an element that only contains its words, because an age
 Both sides of every comparison collapse white space and drop invisible characters, and never run an NFC pass: it can change a string's length, and every character has to keep pointing at a place in the document.
 
 The ancestors are read only when the element's last words begin the quote. Without that check, 300 rewritten comments read the page 300 times and froze it for eleven seconds. An element's text is read once per page reading, for all records together.
+
+## `comments.ts`: the pieces together
+
+The one object boot and the rail talk to. It holds the open boxes by record id, and an id that has a box always gets the same node back: a box that is made again while it is typed in is the largest way the tool this one replaced undid a reviewer's work. Four rules hold across these modules: the box is never re-created while it holds focus; nothing Lahe adds ever reaches a record (every node is marked as Lahe's and lives in its closed surface); every keystroke is durable in its own task; nothing is written to the reviewed page, so the pick outline and the pill are drawn over it.
+
+Gestures are decided by the one table in `domain/gestures.ts`, so the rail's hint lines and these keys cannot drift apart.
+
+`unbind` makes the card notes read-only, because a window that lost the review must not offer a caret into it. `bind` never does that on the way: it only releases its own listeners and binds again. A browser throws the caret out of a node that stops being editable, and on a reveal deck the rest of the sentence once drove the slides. `bind` also reads the selection again, because a remount keeps the selection and no `selectionchange` will follow it.
+
+`busyBoxes()` is what holds off Lahe's own reload: boxes with focus or words, and records whose words a full storage refused. An open box alone does not count. The page note box is on screen all session, and counting it held the auto reload off on every page (2026-08-18: 90 reload checks, 0 reloads, nobody typing).
+
+## `comment-box.ts`, `box-nodes.ts` and the `box-*` files
+
+A box is never made again while it is open. Its size is measured on a hidden copy at the starting width; measured on the field itself, the box changed the width that decided its size, and shook at each key. Typing forward never makes it smaller; deleting text and leaving the box do, and giving a width step back needs a whole line below the height that won it. The copy takes the field's computed style once, when the box first has one.
+
+It opens beside the passage's block, because under the passage it hid the text the reviewer was writing about; a short selection ends in the middle of the column, so the column's edge is measured, not the selection's. It stays where it is when the page scrolls or redraws, and a box the reviewer dragged is never moved for them.
+
+A press on Send, Delete or the grip is stopped from taking focus. A card note ends its session when focus leaves, so without that the session was over before the click arrived. The box's stylesheet is put in the surface once, and copied into the rail's own root when a box stands there, because a shadow root's styles stop at its boundary. The passage lookup for the rail's width asks for the host by id, so asking a geometry question never creates the host.
+
+A card's note runs the same session as a box. The send key sends and leaves the caret in the note. Escape commits and never discards: a comment that was on the agent's desk goes back to it with its new words, and a draft stays a draft. A session that closes with words a full storage refused stays open; `takeDown` closes it anyway, and the records keep the words.
+
+## `card-notes.ts`, `note-text.ts`
+
+The words on the card are the field: one node, read and typed in. It is `contenteditable` and not a text area, so nothing is swapped under a caret and no height has to be computed twice. `plaintext-only` where the engine has it, so a paste cannot put markup into the reviewer's sentence. Its text is read node by node: `textContent` runs two typed lines together, and `innerText` is the rendered text, which a collapsed rail does not have.
+
+A note is forgotten before its session is ended. Ending it saves, a save repaints the tab, and the repaint drops the same row: with a key a full storage had refused and since taken, detaching it again recursed until the stack overflowed. For the same reason a note session stops listening before `takeDown` saves: the repaint removes the focused row, and its `focusout` would end the session a second time.
+
+A note whose record has an answer is read-only and stays so through a remount. It once turned editable again on every `bind`, while focus on it still started no session, so words typed there were saved nowhere.
+
+Focus on the note of a record whose box is open closes that box and starts the note's session. It once got the open box back, so nothing listened to what was typed in the note.
+
+## `pill-offer.ts`, `selection-pill.ts`, `page-gestures.ts`
+
+During a drag the pill stood in the hand's way, the selection flipped, and the passage could not be selected. So the pill waits for the release, is not selectable, and stands at the end of the selection the hand is not on: above the last line after a downward drag, at the first line after an upward one. Only a release ends a drag. A remount or a lost window focus once counted as one and brought the pill up under the hand. A release outside the window is seen at the next pointer move with no button down.
+
+While a button is held the selected text is not built at all: only the timer asks what is selected.
+
+The press on the pill's buttons is the one event Lahe takes while browsing, because it would clear the selection both buttons need. Edit presses the real edit chord on the document, so there is one way into edit state. The keycaps are the platform's: Command on a Mac, Ctrl elsewhere.
+
+A scroll and Escape hide the pill; Escape still reaches the page.
+
+## `element-pick.ts`
+
+The outline is a rectangle in Lahe's own surface. The page's element is never marked. The click that picks is the one click Lahe takes from the page, entered by a keystroke a moment earlier. An outlined element the page has since replaced is not used; the element clicked is.

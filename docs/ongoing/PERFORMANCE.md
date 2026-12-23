@@ -135,7 +135,8 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   attributes read for each element, and paints 300 comments with one add to the
   highlight registry each. It repaints 300 comments whose words changed, at
   most ten child nodes read for each, and makes one comment over three sections,
-  at most two attribute reads an element. A key in an edit of forty blocks reads
+  at most two attribute reads an element. A drag of twenty selection changes
+  builds the selected text not once. A key in an edit of forty blocks reads
   the markup of one. A new hot path gets a case here.
 - **Painting one mark touches one range.** Rebuilding a whole highlight name for
   each paint made the work grow with the square of the marks.
