@@ -99,7 +99,6 @@ export function afterOpen(state: PageState, library: Library, reviewId: string, 
   if (body["retired"] === true && !held) next = withNote(next, reviewId, { text: TEXT.OPENED_RETIRED, tone: "info" }, now);
   if (body["not_asked"] === "queue_full") return warn(next, reviewId, TEXT.OPENED_QUEUE_FULL, now);
   if (body["not_asked"] === "no_agent") return warn(next, reviewId, TEXT.OPENED_NO_AGENT, now);
-  if (body["not_asked"] === "not_written") return warn(next, reviewId, TEXT.OPENED_NOT_WRITTEN, now);
   const url = nonEmpty(body["url"]);
   const requestId = nonEmpty(body["request_id"]);
   if (body["not_asked"] === "request_pending" && url !== null) {

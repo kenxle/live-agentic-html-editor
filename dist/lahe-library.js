@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor Library page
- * version 0.4.0+1fd5c436ff35
+ * version 0.4.0+e30fdc4ff8e8
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -307,7 +307,6 @@
     OPENED: '"{name}" is open in a new tab.',
     OPENED_QUEUE_FULL: "Opened. No agent was asked: too many hand-overs are waiting.",
     OPENED_NO_AGENT: "Opened. No agent is attached to watch it.",
-    OPENED_NOT_WRITTEN: "Opened. No agent was asked: Lahe could not write the request down.",
     QUEUE_FULL: "No agent was asked: too many hand-overs are waiting.",
     URL_REFUSED: "Lahe answered with an address that is not on this computer, so the Library did not open it.",
     UNKNOWN_ERROR: "Something went wrong.",
@@ -689,7 +688,6 @@
     if (body["retired"] === true && !held) next = withNote(next, reviewId, { text: TEXT.OPENED_RETIRED, tone: "info" }, now);
     if (body["not_asked"] === "queue_full") return warn(next, reviewId, TEXT.OPENED_QUEUE_FULL, now);
     if (body["not_asked"] === "no_agent") return warn(next, reviewId, TEXT.OPENED_NO_AGENT, now);
-    if (body["not_asked"] === "not_written") return warn(next, reviewId, TEXT.OPENED_NOT_WRITTEN, now);
     const url = nonEmpty(body["url"]);
     const requestId = nonEmpty(body["request_id"]);
     if (body["not_asked"] === "request_pending" && url !== null) {

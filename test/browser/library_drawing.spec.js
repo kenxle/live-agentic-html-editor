@@ -16,9 +16,7 @@ const { pollPage } = require("../helpers/poll");
 const protocol = require("../../src/shared/protocol.js");
 const { gotoLibrary } = require("./support/library_page");
 
-const path = require("node:path");
 const LIST = require("../fixtures/catalog_list.json");
-const SHOTS = path.join(__dirname, "..", "..", "docs", "features", "20261112.01_typescript_migration", "slices", "shots");
 const NOW = "2026-09-28T16:00:00.000Z";
 const EPHEMERAL_PORT = ["--port", "0"];
 const DOCUMENT_URL = "http://127.0.0.1:59999/doc.html";
@@ -156,25 +154,6 @@ test.describe("the Library page's drawing", () => {
 
     await byKey(page, "r_brief:rename").click();
     expect(await byKey(page, "r_brief:rename-input").evaluate((n) => [n.selectionStart, n.selectionEnd === n.value.length])).toEqual([0, true]);
-  });
-
-  test("an Open whose request could not be written says so on the row", async ({ page, context, browserName }) => {
-    await context.route(DOCUMENT_URL, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<title>doc</title>" }));
-    const list = freshList();
-    await routeCatalog(page, { list: () => list, answers: { "catalog.open": () => ({ status: 200, body: { url: DOCUMENT_URL, request_id: null, not_asked: "not_written" } }) } });
-    await openLibrary(page, helper);
-    const popup = context.waitForEvent("page");
-    await byKey(page, "r_stale:open").click();
-    await (await popup).close();
-    await page.bringToFront();
-    const row = rowOf(page, "r_stale");
-    await expect(row).toContainText("Opened. No agent was asked: Lahe could not write the request down.");
-    if (process.env.LAHE_SHOTS === "1" && browserName === "chromium") {
-      for (const colorScheme of ["light", "dark"]) {
-        await page.emulateMedia({ colorScheme });
-        await row.screenshot({ path: path.join(SHOTS, "sv6d-not-written-" + colorScheme + ".png") });
-      }
-    }
   });
 
   test("after Open opens a tab, no focus is moved until the reader is back", async ({ page, context }) => {
