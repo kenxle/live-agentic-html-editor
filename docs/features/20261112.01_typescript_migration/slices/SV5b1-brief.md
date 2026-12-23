@@ -15,6 +15,7 @@ The spec is `SV5b-spec.md` beside this file. Read all of it. Build part SV5b1 on
 Section 15 of the spec holds the orchestrator's decisions and wins over earlier sections. For you they mean:
 
 - D5 is on main already. Skip step 1 of section 11, and leave `helper_full_disk.test.js` as it is.
+- D24's call in `status.js` is fixed already, with a test in `status_command.test.js`. What is left of D24 is the type: `found` can no longer be left out.
 - **W5 has a new rule** for how long a standstill protects a holder: as long again as the standstill lasted, at most 30 s. Section 4's code for `isStale` was written for the old rule.
 
 The person who uses this tool has been told "this review is open in another window" with one window open, on a computer under heavy load, again and again. This slice is to end that. So for each path that answers "refused", ask: can it be said to the only window there is? If you find one the spec does not name, write it down as a finding, with the steps.
