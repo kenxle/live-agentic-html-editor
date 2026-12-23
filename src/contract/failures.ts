@@ -13,6 +13,7 @@ export const CODE_NAMES = [
   "CSP_REFUSED",
   "SYNC_UNAUTHORIZED",
   "SYNC_ORIGIN_NOT_ALLOWED",
+  "SYNC_NOT_STORED",
   "STORAGE_QUOTA",
   "SECOND_WINDOW_REFUSED",
   "ANCHOR_NO_TEXT_MATCH",
@@ -186,6 +187,14 @@ export const CODES: { readonly [Code in FailureCode]: FailureDefinition } = {
     "Lahe doesn't know this page's address, so nothing can be sent from here yet. Your work is kept in this browser.",
     "Your agent can fix this by registering the address.",
     { standing: true, folded: true, offer: COPY_OFFER }
+  ),
+  SYNC_NOT_STORED: row(
+    SEVERITY.WARNING,
+    true,
+    SURFACE.FAILURES_LIST,
+    "Lahe isn't answering. Your work is kept in this browser and will send when it's back.",
+    "If this stays up, ask your agent to run lahe serve.",
+    { standing: true, folded: true }
   ),
   STORAGE_QUOTA: row(
     SEVERITY.BLOCKING,
@@ -403,10 +412,11 @@ export const CODES: { readonly [Code in FailureCode]: FailureDefinition } = {
   ),
   PROTO_REVIEW_RETIRED: row(
     SEVERITY.BLOCKING,
-    false,
-    SURFACE.CLI,
+    true,
+    SURFACE.FAILURES_LIST,
     "This review was retired, so it takes no more comments.",
-    "Reload the page: it now answers with the file's current review, if it has one."
+    "Reload the page: it now answers with the file's current review, if it has one.",
+    { standing: true, folded: true }
   ),
   PROTO_NOT_OWNER: row(
     SEVERITY.BLOCKING,

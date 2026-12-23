@@ -83,7 +83,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `catalog_store.js` | `server/library/store.ts` | SV5 |
 | `catalog_sites.js` | `server/library/sites.ts`, `site-plan.ts` | SV5b1 |
 | `routes.js` | `server/http/routes.ts` | SV5 |
-| `reviews.js` | `server/store/window-table.ts`, `window-holders.ts`, `ready-file.ts`, `server/system/stall-clock.ts` (SV5b1), `server/store/reviews.ts` and the rest (SV5b2) | SV5 |
+| `reviews.js` | `server/store/window-table.ts`, `window-holders.ts`, `ready-file.ts`, `server/system/stall-clock.ts` (SV5b1), `server/store/review-record.ts`, `review-reading.ts`, `review-shelf.ts`, `review-changes.ts`, `reviews.ts`, `server/sites/page-times.ts` (SV5b2) | SV5 |
 | `catalog_actions.js` | `server/library/actions.ts` | SV6 |
 | `catalog_reader.js` | `server/library/catalog.ts` | SV6 |
 | `summary.js` | `server/menu-bar/summary.ts` | SV6 |
@@ -108,15 +108,15 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `replay.js` | `browser/review-layer/review/`: `replay.ts`, `replay-context.ts`, `settling.ts`, `mutation-gate.ts`, `record-compare.ts`, `split-region.ts`, `conflicts.ts`, `conflict-answer.ts`, `apply-record.ts`, `page-check.ts`, `pass-schedule.ts`, `page-clock.ts`, `page-changes.ts`, `split-pieces.ts`, `bindings.ts`, `record-place.ts`, `lost-state.ts`, `probable-place.ts`, `page-write.ts`, `conflict-card.ts`, `card-marks.ts`, `run-view.ts`, `apply-run.ts`, `place-run.ts`, `run-conflict.ts`, `swappable-block.ts`, `leaf-index.ts`, `choice-paint.ts` | B5b |
 | `overlay.js` | `browser/review-layer/rail/`: `rail.ts`, `rail-types.ts`, `rail-names.ts`, `rail-options.ts`, `rail-view.ts`, `rail-messages.ts`, `rail-status.ts`, `rail-draw.ts`, `rail-refresh.ts`, `rail-pieces.ts`, `rail-frame.ts`, `rail-size.ts`, `rail-focus.ts`, `rail-search.ts`, `rail-refusal.ts`, `rail-memory.ts`, `rail-report.ts`, `style-report.ts`, `listener-list.ts`, `card-list.ts`, `card-facts.ts`, `card-view.ts`, `card-node.ts`, `card-attach.ts`, `card-click.ts`, `press-watch.ts`, `pane-order.ts`, `card-place.ts`, `card-wait.ts`, `card-words.ts`, `choice-answer.ts`, `run-summary.ts`, `quote-more.ts`, `held-queue.ts`, `hold-button.ts`, `status-dot.ts`, `status-words.ts`, `agent-answer.ts`, `wait-banner.ts`, `overdue-notice.ts`, `tab-strip.ts`, `empty-pane.ts`, `render-note.ts`, `head-menu.ts`, `head-words.ts`, `shortcuts-panel.ts`, `pdf-tray.ts`, `style-dropdown.ts`, `pane-head.ts`, `pane-search.ts`, `failure-list.ts`, `chip-rows.ts`, `clipboard.ts`, `end-panel.ts`, `end-review-words.ts`, `refusal-panel.ts`, `toast-stack.ts`, `toast-screen.ts`, `toast-swipe.ts`, `rail-grip.ts`, `rail-width.ts`, `rail-morph.ts`, `pill.ts`, `popover.ts`, `elements.ts`, `turn.ts`, `time-words.ts`, `icons.ts`, `rail-theme.ts`, `frame-css.ts`, `head-css.ts`, `card-css.ts`, `foot-css.ts`, `toast-css.ts` | B6 |
 | `zoom.js` | `browser/review-layer/rail/zoom.ts`, `zoom-rules.ts`, `zoom-picture.ts`, `zoom-css.ts`, `zoom-button.ts`, `zoom-view.ts`, `zoom-report.ts` | B7 |
-| `tab_active.js` | `browser/review-layer/rail/tabs/active.ts` | B7 |
-| `tab_edits.js` | `browser/review-layer/rail/tabs/edits.ts` | B7 |
+| `tab_active.js` | `browser/review-layer/rail/tabs/active.ts`, with `active-types.ts`, `active-row.ts`, `choice-row.ts`, `row-parts.ts`, `filed-elsewhere.ts`, `message-box.ts`, `record-memory.ts`, `held-chip.ts`, `active-css.ts` | B7 |
+| `tab_edits.js` | `browser/review-layer/rail/tabs/edits.ts`, with `edit-view.ts`, `edit-row.ts`, `edit-wash.ts`, `edit-css.ts` | B7 |
 | `tab_done.js`, the rules | `browser/review-layer/rail/tabs/`: `reply-events.ts`, `reply-fold.ts`, `record-keeper.ts`, `read-marks.ts`, `visits.ts`, `reply-words.ts`, `reply-toasts.ts`, `thread-view.ts`, `proofread.ts`, `continuing.ts`, `record-memory.ts` | B8a |
 | `tab_done.js`, the cards | `browser/review-layer/rail/tabs/done.ts` | B8b |
 | `sync.js` | `browser/review-layer/review/sync.ts` | B9 |
 | `comments.js`, the words and places | `browser/review-layer/review/`: `comment-records.ts`, `comment-session.ts`, `comment-target.ts`, `selection-region.ts`, `slide-context.ts`, `quote-text.ts`, `repaint-range.ts` | B10a |
 | `comments.js`, the rest | `browser/review-layer/review/`: `comments.ts`, `comment-box.ts`, `box-nodes.ts`, `box-size.ts`, `box-fit.ts`, `box-place.ts`, `box-drag.ts`, `box-styles.ts`, `pill-styles.ts`, `note-text.ts`, `card-notes.ts`, `element-pick.ts`, `selection-pill.ts`, `pill-offer.ts`, `page-gestures.ts` | B10b |
 | `editing.js` | `browser/review-layer/editing/editing.ts` | B11 |
-| `inject.js` | `browser/review-layer/boot/inject.ts` | B11 |
+| `inject.js` | `browser/review-layer/boot/inject.ts`, `route-hooks.ts`; `browser/review-layer/review/reload/owed-scan.ts` | B11 |
 | `index.js` | `browser/review-layer/main.ts` | B12 |
 | `catalog/view_model.js` | `browser/library-page/view-model.ts` | B13 |
 | `copy_text.js` | `browser/library-page/copy-text.ts` | B13 |

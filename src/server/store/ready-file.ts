@@ -6,16 +6,13 @@ import fs from "node:fs";
 import { isJsonObject } from "../../contract/json-object.ts";
 import { API_VERSION, SERVICE_CONTRACT } from "../../contract/service-contract.ts";
 import type { HelperLog } from "./helper-log.ts";
+import type { Review } from "./review-record.ts";
 import { ensureDir, readyPath, writeAtomic } from "./state-dir.ts";
 
 export const READY_SAVE_MS = 1000;
 
-export interface ReadyReview {
-  readonly id: string;
-  readonly token: string;
-  readonly origins: readonly string[];
-  readonly agent_session_id?: string | undefined;
-}
+export type ReadyReview = { readonly id: string } & Pick<Review, "token" | "origins"> &
+  Partial<Pick<Review, "agent_session_id">>;
 
 export interface ReadyDetails {
   readonly port: number;

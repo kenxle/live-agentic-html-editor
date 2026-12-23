@@ -233,3 +233,15 @@ Lahe's own files (the library, the house style, fonts, the diagram script, insta
 An agent that edits the Markdown and does nothing else used to leave the page as it was, and then the reviewer's edit disappeared. So the server draws the saved copy itself, when it is asked, with the same function `lahe review` uses. A look when asked and not a watcher: two looks cost nothing, and a watcher has a life of its own to manage. Nothing here may cost the reviewer their poll. Only Lahe's own saved copy is written, matched by its exact path; any other file belongs to someone's build.
 
 A copy this process drew is current only while the source has the time and size it was drawn from, so a save during the drawing is drawn by the next ask. A copy another process drew is current when it is not older than the source. A draw that failed is tried again when the source changes, or after a minute. There used to be a half second in which a second ask got no look, which lost a save and judged a fix inside it "not on the page".
+
+## `page-times.ts`: what makes an open page reload
+
+The page asks once a second for the time of its file and reloads when it moves. A look when asked and not a watcher: one stat is nothing, and a watcher has descriptors, renames and restarts to manage.
+
+A folder's own time is no use: it moves when a stray file appears and stands still when a page's text changes. So the page's own file inside the folder is looked at, strictly inside it. A folder page and a linked page never get a script line written: theirs goes into the response, and writing one would put a review id and a live token into the reviewer's own files.
+
+The saved copy is drawn before the time is read, or the page polls once more before it reloads and shows one beat behind. While a copy is still being drawn, the time is the version the page already shows.
+
+A recorded page's answer is kept half a second, keyed by the list of pages and the asking page: with one slot for each review, two pages of one folder read each other's answer.
+
+`null` means "say nothing": no record, no file, or several recorded pages and no one that fits the path. A wrong time reloads a page for another page's write.

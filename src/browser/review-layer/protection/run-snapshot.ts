@@ -81,7 +81,22 @@ export function runCaretIn(blocks: readonly Element[]): RunCaret | null {
   return start && { start, end: spotIn(blocks, range.endContainer, range.endOffset) ?? start };
 }
 
+function addEdgeSpaces(block: Element, text: string): void {
+  const doc = block.ownerDocument;
+  const isList = block.tagName === "UL" || block.tagName === "OL";
+  const lead = /^\s*/.exec(text)?.[0] ?? "";
+  const tail = /\s*$/.exec(text.slice(lead.length))?.[0] ?? "";
+  if (lead !== "") ((isList && block.firstElementChild) || block).prepend(doc.createTextNode(lead));
+  if (tail !== "") ((isList && block.lastElementChild) || block).append(doc.createTextNode(tail));
+}
+
 function rebuildBlock(entry: RunEntry, doc: Document): Element {
+  const block = builtBlock(entry, doc);
+  addEdgeSpaces(block, entry.text);
+  return block;
+}
+
+function builtBlock(entry: RunEntry, doc: Document): Element {
   const html = cleanMarkup(entry.html);
   const built = entry.text === "" ? null : writeBlock<Element, Text>(entry.tag, html, doc);
   if (built) return built;

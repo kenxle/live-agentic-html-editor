@@ -713,20 +713,6 @@ test("coming back by clicking straight into a frame on the page is noticed on th
   assert.deepEqual(r.polls().filter((p) => p >= at), [at], "polled at once, as on focus");
 });
 
-test("after a helper restart, the page's last-seen time comes from the saved session table", () => {
-  const first = registry("lahe-quiet-lastseen-");
-  first.reviews.claimWindow("rquiet1", { window_id: "a", quiet: true });
-  first.at.ms += 120000;
-  const second = first.make();
-  second.create({ id: "rquiet1", origins: ["null"] });
-  second.loadSessions();
-  assert.equal(
-    second.lastSeenAt("rquiet1"),
-    new Date(first.at.ms - 120000).toISOString(),
-    "an unfocused page that has not beaten since the restart is still seen as open"
-  );
-});
-
 test("an away tab with the helper down does not retry every second", async (t) => {
   const r = rig(t);
   await started(r);

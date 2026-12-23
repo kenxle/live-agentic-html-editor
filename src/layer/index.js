@@ -861,6 +861,9 @@
       // than a surprise. The reviewer's outstanding work is replayed onto the
       // new page by D7's pass, which is why this sentence can promise it.
       onPageChanged: function () {
+        // The reload saves its reading next, so a reading still owed is taken
+        // first, or the reviewer's own change would count as the page's.
+        owedScan.take();
         rail.setStatusLine(ns.overlay.STATUS.PAGE_RELOADING);
       }
     });
@@ -942,6 +945,16 @@
     // still see the old value if the store write and this read ever raced.
     rail.onAction("hold-release", function () {
       return sync.flush({ force: true });
+    });
+
+    // The reading of the page's blocks that a commit, an undo or a deletion owes
+    // (the handler below). It reads every block on the page, so it runs in its
+    // own task, a moment after the last of them.
+    var owedScan = ns.reloadParts.createOwedScan({
+      clock: win,
+      scan: function () {
+        ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
+      }
     });
 
     // The editing surface. It is handed sync, because a record is posted by the
@@ -1405,8 +1418,8 @@
       // Not per keystroke: this reads the text of every block on the page, and
       // on a large page that was a long task per key (docs/ongoing/PERFORMANCE.md).
       // While they type, their block is protected and the change painter skips
-      // it (blockIsBusy), and the commit that ends the edit takes the reading.
-      if (event !== "typed") ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
+      // it (blockIsBusy), and the commit that ends the edit owes the reading.
+      if (event !== "typed") owedScan.owe();
       // No sync call here: editing posts through the sync it was handed, on the
       // same act that wrote the record, and posts the delete on the act that
       // removes one (its unpersist, reached from undo and retire). And NO replay pass here either. The pass
@@ -2335,6 +2348,7 @@
         pageObserver = null;
         // And the quiet pass it may have left held (replay.noteMutations).
         ns.replay.cancelQuietPass();
+        owedScan.cancel();
         protect.uninstall();
         editing.teardown();
         zoom.teardown();

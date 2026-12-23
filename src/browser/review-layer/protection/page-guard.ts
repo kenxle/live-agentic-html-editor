@@ -85,7 +85,7 @@ export function install(options: GuardOptions = {}): PageGuard {
   const heard: (readonly [string, (event: Event) => void])[] = [];
   if (layers.includes(LAYER.VETO)) heard.push(...BEFORE_MORPH_EVENTS.map((name) => [name, onBeforeMorph] as const));
   if (layers.includes(LAYER.SNAPSHOT_RESTORE)) {
-    heard.push(["input", onTyping], ["keyup", onTyping], ["selectionchange", onCaretMoved]);
+    heard.push(["input", onTyping], ["keyup", onTyping], ["selectionchange", onCaretMoved], ["pointerup", onCaretMoved]);
     observer?.observe(doc.documentElement, { childList: true, characterData: true, subtree: true });
   }
   for (const [name, run] of heard) doc.addEventListener(name, run, true);

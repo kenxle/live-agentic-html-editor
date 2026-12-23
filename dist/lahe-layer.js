@@ -1,17 +1,22 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+aef89eaafbcb
+ * version 0.4.0+a5447ba1fc55
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
  *
  * Bundled by esbuild in the order given by src/shared/manifest.js.
  */
+if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarting) {
+  if (typeof document !== "undefined" && document.readyState === "loading") {
+    globalThis.__laheStarting = true;
+    document.addEventListener("DOMContentLoaded", function () { globalThis.__laheStarting = false; });
+  }
 (function () {
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+aef89eaafbcb";
+  g.LAHE.version = "0.4.0+a5447ba1fc55";
 })();
 (() => {
   var __create = Object.create;
@@ -53,4049 +58,6 @@
     isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
     mod
   ));
-
-  // src/layer/overlay.js
-  var require_overlay = __commonJS({
-    "src/layer/overlay.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.overlay = factory(
-            root.LAHE.markers,
-            root.LAHE.failures,
-            root.LAHE.record,
-            root.LAHE.highlight,
-            root.LAHE.protocol,
-            root.LAHE.gestures,
-            root.LAHE.blocks,
-            root.LAHE.styleSwitch,
-            root.LAHE.railParts
-          );
-        } else {
-          module.exports = factory(
-            __require("../shared/markers.js"),
-            __require("../shared/failures.js"),
-            __require("../shared/record.js"),
-            __require("./highlight.js"),
-            __require("../shared/protocol.js"),
-            __require("../shared/gestures.js"),
-            __require("./blocks.js"),
-            __require("./style_switch.js"),
-            __require("./rail_parts.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, failuresModule, record, highlightModule, protocol, gestures, blocksModule, styleSwitchModule, parts) {
-        "use strict";
-        var TAB2 = parts.TAB;
-        var TABS2 = parts.TABS;
-        var TAB_LABEL = { active: "Active", done: "Done" };
-        var LEGACY_EDITS_TAB = "edits";
-        var FILTER2 = parts.FILTER;
-        var FILTERS = [FILTER2.ALL, FILTER2.COMMENTS, FILTER2.EDITS];
-        var FILTER_LABEL2 = parts.FILTER_LABEL;
-        var FILTER_EMPTY2 = parts.FILTER_EMPTY;
-        var SEARCH_PLACEHOLDER2 = parts.SEARCH_PLACEHOLDER;
-        var searchEmptyText2 = parts.searchEmptyText;
-        var searchMatches2 = parts.searchMatches;
-        var HAND_EDIT_ATTR2 = parts.HAND_EDIT_ATTR;
-        var isHandEditKind = record.isHandEdit;
-        var paneForItem2 = parts.paneForItem;
-        var STATUS3 = parts.STATUS;
-        var STATUS_TEXT2 = parts.STATUS_TEXT;
-        var STATUS_SHORT2 = parts.STATUS_SHORT;
-        var AGENT_STATE = protocol.AGENT_LIVENESS.STATE;
-        var AGENT_FIELD = protocol.AGENT_LIVENESS.FIELD;
-        var AGENT_AGE_TICK_MS = 3e4;
-        var AGENT_TEXT = protocol.AGENT_LIVENESS.TEXT;
-        var AGENT_PROMINENT = protocol.AGENT_LIVENESS.PROMINENT;
-        var RENDER_NOTE_TEXT = "Ask your agent to install pandoc to get the correct styles";
-        var STATE_LABEL = {
-          draft: "Draft",
-          // The brand words (docs/ongoing/BRAND.md, Words we use): a thread is Open,
-          // Question or Done. A refused thread is still open: the reviewer answers it
-          // or marks it done, and its amber chip and the agent's reason say why.
-          ready: "Open",
-          handled: "Done",
-          not_handled: "Open",
-          // A rail-only display state (docs/features/20260917.01_hold_toggle): the
-          // item itself is still `ready` in the record (Hold gates delivery, not
-          // lifecycle); this is what the card shows while its ready event sits
-          // queued in the outbox with Hold on.
-          held: "Held"
-        };
-        var QUESTION_CHIP = "Question";
-        var MARK_DONE2 = parts.MARK_DONE;
-        var CLOSEABLE_CHIP_STATES = ["ready", "not_handled"];
-        var HOLD_LABEL = "Hold sending messages";
-        function holdReleaseLabel(n) {
-          if (n === 0) return "Send messages live";
-          return "Send " + n + " held message" + (n === 1 ? "" : "s");
-        }
-        var HOLD_ZERO_TEXT = "Holding \u2014 nothing sends until you release";
-        function holdCountText(n) {
-          return "Holding, " + n + " queued";
-        }
-        var NOT_SENT_LABEL = "Not sent";
-        var KIND_LABEL = {
-          comment: "Comment",
-          edit: "Edit",
-          delete: "Deletion",
-          format_only: "Formatting",
-          note: "Note",
-          choice: "Choice"
-        };
-        function choiceAnswerText2(item, doc) {
-          var page = doc || (typeof document !== "undefined" ? document : null);
-          return parts.choiceAnswerText(item, page && typeof page.getElementsByClassName === "function" ? page : null);
-        }
-        var timestampLabel2 = parts.timestampLabel;
-        var captionTimeLabel2 = parts.captionTimeLabel;
-        var fillTurn2 = parts.fillTurn;
-        var setTurnTime2 = parts.setTurnTime;
-        var LIMIT_SEPARATE_STORAGE_NO_HELPER2 = parts.LIMIT_SEPARATE_STORAGE_NO_HELPER;
-        var SHEET_ATTR = "data-lahe-sheet";
-        var RAIL_MIN_WIDTH2 = parts.RAIL_MIN_WIDTH;
-        var RAIL_EDGE_GAP2 = parts.RAIL_EDGE_GAP;
-        var RAIL_KEY_STEP2 = parts.RAIL_KEY_STEP;
-        var RAIL_GRIP_LABEL2 = parts.RAIL_GRIP_LABEL;
-        var clampRailWidth2 = parts.clampRailWidth;
-        var CHEVRON_ICON2 = parts.CHEVRON_ICON;
-        var CARD_COLLAPSED_ATTR2 = parts.CARD_COLLAPSED_ATTR;
-        var CARD_UNSEEN_ATTR2 = parts.CARD_UNSEEN_ATTR;
-        var CARD_UNREAD_ATTR2 = parts.CARD_UNREAD_ATTR;
-        var CARD_ASKING_ATTR2 = parts.CARD_ASKING_ATTR;
-        var CARD_LATE_ATTR2 = parts.CARD_LATE_ATTR;
-        var COLLAPSED_LINE_MAX2 = parts.COLLAPSED_LINE_MAX;
-        var CSS = parts.RAIL_CSS;
-        var TOAST_MS2 = parts.TOAST_MS;
-        var TOAST_MAX2 = parts.TOAST_MAX;
-        var TOAST_OUT_MS2 = parts.TOAST_OUT_MS;
-        var TOAST_GONE2 = parts.TOAST_GONE;
-        var TOAST_SWIPE_SLOP2 = parts.TOAST_SWIPE_SLOP;
-        var sampleSwipeVelocity2 = parts.sampleSwipeVelocity;
-        var toastSwipeThreshold2 = parts.toastSwipeThreshold;
-        var shouldDismissSwipe2 = parts.shouldDismissSwipe;
-        var PRESENT2 = parts.PRESENT;
-        var PILL_TITLE2 = parts.PILL_TITLE;
-        var FOLD_ALL2 = parts.FOLD_ALL;
-        var DOT_WORDS2 = parts.DOT_WORDS;
-        var HELPER_RESTART_MESSAGE2 = parts.HELPER_RESTART_MESSAGE;
-        var STYLE_WORDS = styleSwitchModule.WORDS;
-        var DOCUMENT_STYLE = { LABEL: STYLE_WORDS.TITLE };
-        var PDF2 = parts.PDF;
-        var END_REVIEW2 = parts.END_REVIEW;
-        var END_ICON = parts.EXIT_ICON;
-        var endReviewCounts2 = parts.endReviewCounts;
-        var unfinishedSentence2 = parts.unfinishedSentence;
-        var clipAtWord2 = parts.clipAtWord;
-        var runSummary2 = parts.runSummary;
-        var emptyPageLines2 = parts.emptyPageLines;
-        var isBlankStartDraft2 = parts.isBlankStartDraft;
-        var isUnchangedDraft2 = parts.isUnchangedDraft;
-        var isQuietDraft2 = parts.isQuietDraft;
-        function collapsedLineText2(item, max) {
-          return parts.collapsedLineText(item, max, typeof document !== "undefined" ? document : null);
-        }
-        function timersFrom(doc) {
-          var view = doc && doc.defaultView ? doc.defaultView : null;
-          if (!view || typeof view.setInterval !== "function") return null;
-          return {
-            setInterval: function(fn, ms) {
-              return view.setInterval(fn, ms);
-            },
-            clearInterval: function(handle) {
-              return view.clearInterval(handle);
-            }
-          };
-        }
-        function createRail(options) {
-          var opts = options || {};
-          var doc = opts.document || (typeof document !== "undefined" ? document : null);
-          var store = opts.store || null;
-          var reviewId = opts.reviewId || null;
-          var highlights = opts.highlights || highlightModule.shared;
-          var now = typeof opts.now === "function" ? opts.now : function() {
-            return Date.now();
-          };
-          var timers = opts.timers || timersFrom(doc);
-          var clipboardOverride = opts.clipboard || null;
-          var sessionStorageOverride = opts.sessionStorage || null;
-          var overdueShown = false;
-          var handoffNote = "";
-          var handoffFailed = false;
-          var cards = /* @__PURE__ */ Object.create(null);
-          var cardSequence = 0;
-          var refusalSource = null;
-          var failures = parts.createFailureList(chipStorage(), { chips: renderChips, standing: renderStatus });
-          var chipRows = null;
-          var toasts = parts.createToastStack(toastClock());
-          var status = null;
-          var activeTab = TAB2.ACTIVE;
-          var tabNewCounts = /* @__PURE__ */ Object.create(null);
-          var tabSelectHandlers = [];
-          var collapseHandlers = [];
-          var cardActivateHandlers = [];
-          var cardCollapseHandlers = [];
-          var cardCloseHandlers = [];
-          var stateMenuId = null;
-          var stateMenu = null;
-          var collapsedCards = readCardCollapsePreference();
-          var pressPoint = null;
-          var preferredCollapsed = readCollapsedPreference();
-          var collapsed = preferredCollapsed;
-          var presenting = opts.present === true || readPresentPreference();
-          var presentHandlers = [];
-          var sendKeyHandlers = [];
-          var railWidth = readWidthPreference();
-          var activeFilter = readFilterPreference();
-          var searchQueries = /* @__PURE__ */ Object.create(null);
-          var searchTyped = /* @__PURE__ */ Object.create(null);
-          var searchSays = /* @__PURE__ */ Object.create(null);
-          var searches = /* @__PURE__ */ Object.create(null);
-          var widthHandlers = [];
-          var mounted = false;
-          var limitText = null;
-          var agentLiveness = null;
-          var agentAnswer = null;
-          var agentAgeTimer = null;
-          var refusalInfo = null;
-          var actionHandlers = /* @__PURE__ */ Object.create(null);
-          var styleAvailable = false;
-          var styleView = null;
-          var pdfEnabled = true;
-          var styleHandlers = {};
-          var pillFacts = { held: 0, late: null, title: PILL_TITLE2, open: 0, total: 0, fresh: 0 };
-          var popovers = parts.createPopovers();
-          var dom = null;
-          var pendingPlacement = /* @__PURE__ */ Object.create(null);
-          var press = null;
-          var pressWatch = null;
-          function el(tag, className, text2) {
-            var node = doc.createElement(tag);
-            if (className) node.className = className;
-            if (text2 !== void 0 && text2 !== null) node.textContent = text2;
-            return node;
-          }
-          function mount(mountOptions) {
-            var mo = mountOptions || {};
-            if (mounted) {
-              popovers.closeAll();
-              return { rootId: markers.OVERLAY_ROOT_ID, remounted: false };
-            }
-            mounted = true;
-            failures.reload();
-            if (!doc || !doc.body) return { rootId: markers.OVERLAY_ROOT_ID, headless: true };
-            var surface = highlights.surface();
-            var surfaceRoot = surface.root || surface.host;
-            if (!surfaceRoot) return { rootId: markers.OVERLAY_ROOT_ID, headless: true };
-            var host = doc.createElement("div");
-            markers.markChrome(host);
-            host.setAttribute(highlightModule.SCHEME_ATTR, highlights.pageScheme());
-            var shadow = host.attachShadow({ mode: "closed" });
-            highlightModule.fenceTypingKeys(shadow);
-            var style = doc.createElement("style");
-            style.textContent = CSS + highlightModule.SEND_TIP_CSS;
-            shadow.appendChild(style);
-            var rail = el("aside", "rail");
-            rail.setAttribute("aria-label", "Review");
-            var grip = parts.createRailGrip(doc, shadow, rail, widthPort);
-            rail.appendChild(grip.node);
-            var head = el("div", "head");
-            var statusDotWrap = el("span", "markwrap");
-            statusDotWrap.addEventListener("click", function() {
-              copyFromDot();
-            });
-            statusDotWrap.addEventListener("mouseleave", function() {
-              if (!dotCopyNote) return;
-              dotCopyNote = null;
-              renderStatus();
-            });
-            var statusDot = el("span", "mark");
-            statusDot.setAttribute("aria-hidden", "true");
-            statusDotWrap.appendChild(statusDot);
-            head.appendChild(statusDotWrap);
-            head.appendChild(el("span", "title", "Lahe"));
-            head.appendChild(el("span", "spacer"));
-            var styles = parts.createStyleDropdown(doc, shadow, popovers, function() {
-              return styleHandlers;
-            });
-            head.appendChild(styles.node);
-            var pdf = parts.createPdfTray(doc, shadow, popovers, function() {
-              runAction(PDF2.ACTION);
-            });
-            head.appendChild(pdf.node);
-            var menu = parts.createHeadMenu(doc, shadow, popovers, chooseFromMenu);
-            head.appendChild(menu.node);
-            var shortcuts = parts.createShortcutsPanel(doc, shadow, popovers, menu.node.firstChild, {
-              read: readSendKey,
-              choose: setSendKey
-            });
-            head.appendChild(shortcuts.node);
-            var collapseBtn = el("button", "iconbtn", "\u2192");
-            collapseBtn.setAttribute("aria-label", "Collapse the chat bar");
-            collapseBtn.title = "Collapse the chat bar";
-            collapseBtn.addEventListener("click", function() {
-              collapse(true);
-            });
-            head.appendChild(collapseBtn);
-            rail.appendChild(head);
-            var renderNote = el("div", "render-note", RENDER_NOTE_TEXT);
-            renderNote.setAttribute("data-lahe-render-note", "true");
-            renderNote.hidden = !pageNeedsPandoc();
-            rail.appendChild(renderNote);
-            var late = el("div", "late");
-            late.setAttribute("role", "alert");
-            late.setAttribute("data-lahe-late-banner", "true");
-            var lateTitle = el("div", "late__title", "");
-            var lateCheck = el("div", "late__check", AGENT_PROMINENT.CHECK);
-            var lateBtn = el("button", "late__btn", AGENT_PROMINENT.HANDOFF_BUTTON);
-            lateBtn.setAttribute("type", "button");
-            lateBtn.addEventListener("click", function() {
-              copyHandoff();
-            });
-            var lateNote = el("div", "late__note", "");
-            lateNote.setAttribute("aria-live", "polite");
-            var lateMessage = el("div", "late__message", "");
-            late.appendChild(lateTitle);
-            late.appendChild(lateCheck);
-            late.appendChild(lateBtn);
-            late.appendChild(lateNote);
-            late.appendChild(lateMessage);
-            rail.appendChild(late);
-            var tabs = el("div", "tabs");
-            tabs.setAttribute("role", "tablist");
-            var tabButtons = /* @__PURE__ */ Object.create(null);
-            var counts = /* @__PURE__ */ Object.create(null);
-            var newmarks = /* @__PURE__ */ Object.create(null);
-            TABS2.forEach(function(name) {
-              var button = el("button", "tab");
-              button.setAttribute("role", "tab");
-              button.setAttribute("data-tab", name);
-              button.appendChild(el("span", null, TAB_LABEL[name]));
-              var count3 = el("span", "count", "0");
-              button.appendChild(count3);
-              var newmark = el("span", "newmark", "");
-              newmark.setAttribute("data-tab-new", name);
-              newmark.hidden = true;
-              button.appendChild(newmark);
-              button.addEventListener("click", function() {
-                selectTab(name);
-              });
-              tabs.appendChild(button);
-              tabButtons[name] = button;
-              counts[name] = count3;
-              newmarks[name] = newmark;
-            });
-            rail.appendChild(tabs);
-            var panes = el("div", "panes");
-            var paneNodes = /* @__PURE__ */ Object.create(null);
-            TABS2.forEach(function(name) {
-              var pane = el("div", "pane");
-              pane.setAttribute("data-pane", name);
-              pane.setAttribute("role", "tabpanel");
-              pane.appendChild(el("div", "empty", emptyTextFor(name)));
-              panes.appendChild(pane);
-              paneNodes[name] = pane;
-            });
-            rail.appendChild(panes);
-            var heads = /* @__PURE__ */ Object.create(null);
-            TABS2.forEach(function(name) {
-              var paneHead = parts.createPaneHead(doc, shadow, popovers, name, {
-                search: function(typed) {
-                  setSearch(name, typed);
-                },
-                filter: setActiveFilter
-              });
-              paneNodes[name].insertBefore(paneHead.node, paneNodes[name].firstChild);
-              paneHead.notes.forEach(function(note) {
-                paneNodes[name].appendChild(note);
-              });
-              heads[name] = paneHead;
-            });
-            var foot = el("div", "foot");
-            var footMain = el("div", "footmain");
-            chipRows = chipRows || parts.createChipRows(doc, lateClipboard, {
-              act: runAction,
-              dismiss: function(code) {
-                failures.dismiss(code);
-              }
-            });
-            footMain.appendChild(chipRows.node);
-            var refusal2 = parts.createRefusalPanel(doc, {
-              takeover: function() {
-                runAction("takeover");
-              },
-              dismiss: dismissRefusal
-            });
-            footMain.appendChild(refusal2.node);
-            var statusLineWrap = el("div", "statusline");
-            var statusRow = el("div", "status");
-            statusRow.setAttribute("role", "status");
-            var statusText2 = el("span", "status__text", "Kept in this browser");
-            statusRow.appendChild(statusText2);
-            statusLineWrap.appendChild(statusRow);
-            footMain.appendChild(statusLineWrap);
-            var holdRow = el("div", "holdrow");
-            var holdBtn = el("button", "holdbtn");
-            holdBtn.setAttribute("type", "button");
-            holdBtn.setAttribute("aria-pressed", "false");
-            holdBtn.setAttribute("aria-label", HOLD_LABEL);
-            holdBtn.title = HOLD_LABEL;
-            var holdLabel = el("span", "holdbtn__label", HOLD_LABEL);
-            holdBtn.appendChild(holdLabel);
-            holdBtn.addEventListener("click", function() {
-              toggleHeld();
-            });
-            holdRow.appendChild(holdBtn);
-            var holdCount = el("span", "holdcount", "");
-            holdCount.setAttribute("aria-live", "polite");
-            holdRow.appendChild(holdCount);
-            footMain.appendChild(holdRow);
-            var limit = el("div", "limit");
-            footMain.appendChild(limit);
-            var endPanel = parts.createEndPanel(doc, function(open3) {
-              setCollapsed(open3 ? false : preferredCollapsed, false);
-            });
-            footMain.appendChild(endPanel.node);
-            var endBtn = el("button", "endbtn");
-            endBtn.setAttribute("type", "button");
-            endBtn.setAttribute("aria-label", END_REVIEW2.LABEL);
-            endBtn.title = END_REVIEW2.LABEL;
-            endBtn.innerHTML = END_ICON;
-            endBtn.addEventListener("click", function() {
-              askEndReview();
-            });
-            foot.appendChild(footMain);
-            foot.appendChild(endBtn);
-            rail.appendChild(foot);
-            var pill = parts.createPill(doc, {
-              open: function() {
-                collapse(false);
-              },
-              moved: function(spot) {
-                pillSpot = spot;
-                pill.place(spot);
-                persistCollapsedPreference();
-              }
-            });
-            var toastColumn = parts.createToastColumn(doc, toasts);
-            shadow.appendChild(rail);
-            shadow.appendChild(pill.node);
-            shadow.appendChild(toastColumn.node);
-            surfaceRoot.appendChild(host);
-            shadow.addEventListener("focusout", function() {
-              flushPendingPlacements();
-            });
-            watchCardPresses(shadow);
-            dom = {
-              host,
-              // The library's ONE page-level host, kept because the rail's width is
-              // published on it as a custom property for the other surfaces to read.
-              surfaceHost: surface.host || null,
-              shadow,
-              rail,
-              grip,
-              tabButtons,
-              counts,
-              newmarks,
-              panes: paneNodes,
-              heads,
-              chipList: chipRows.node,
-              chipRows,
-              foot,
-              statusRow,
-              statusText: statusText2,
-              renderNote,
-              late,
-              lateTitle,
-              lateCheck,
-              lateBtn,
-              lateNote,
-              lateMessage,
-              statusDot,
-              statusDotWrap,
-              holdBtn,
-              holdLabel,
-              holdCount,
-              limit,
-              footMain,
-              endBtn,
-              end: endPanel,
-              refusal: refusal2,
-              menu,
-              shortcuts,
-              styles,
-              pdf,
-              collapseBtn,
-              pill,
-              toasts: toastColumn
-            };
-            Object.keys(cards).forEach(function(id) {
-              buildCardNode(cards[id]);
-              placeCard(cards[id]);
-              paintCard(cards[id]);
-            });
-            renderChips();
-            renderStatus();
-            renderAgent();
-            renderTabs();
-            renderCollapsed();
-            styles.draw(styleAvailable, styleView);
-            pdf.setEnabled(pdfEnabled);
-            shortcuts.draw();
-            renderPresent();
-            toasts.mount(toastColumn);
-            TABS2.forEach(function(tab) {
-              searchTyped[tab] = searchQueries[tab] || "";
-            });
-            watchSearches();
-            pillSpot = readPillPreference();
-            pill.place(pillSpot);
-            railWidth = readWidthPreference();
-            applyRailWidth();
-            if (mo.hidden) setCollapsed(true, false);
-            if (refusalInfo) showRefusal(refusalInfo);
-            return { rootId: markers.OVERLAY_ROOT_ID, remounted: false };
-          }
-          var pageHadContent = false;
-          function pageIsEmpty() {
-            if (pageHadContent || !doc || !doc.body || !blocksModule) return false;
-            var any = blocksModule.leafWalk(doc.body).some(function(node) {
-              return !markers.isInsideOverlay(node);
-            });
-            if (any) pageHadContent = true;
-            return !any;
-          }
-          function pageNeedsPandoc() {
-            if (!doc || typeof doc.querySelector !== "function") return false;
-            return !!doc.querySelector("meta[name='" + markers.RENDER_NOTE_NAME + "']");
-          }
-          function fileTitleText() {
-            if (!doc || typeof doc.querySelector !== "function") return null;
-            var node = doc.querySelector("[" + markers.FILE_TITLE_ATTR + "='" + markers.FILE_TITLE_VALUE + "']");
-            return node ? String(node.textContent || "").trim() || null : null;
-          }
-          function paintEmptyPanes() {
-            if (!dom) return;
-            var empty = pageIsEmpty();
-            [TAB2.ACTIVE].forEach(function(name) {
-              var node = dom.panes[name] && dom.panes[name].querySelector(".empty");
-              if (!node) return;
-              var want = empty ? "page" : "plain";
-              if (node.getAttribute("data-lahe-empty") === want) return;
-              node.setAttribute("data-lahe-empty", want);
-              node.textContent = "";
-              if (!empty) {
-                node.textContent = emptyTextFor(name);
-                return;
-              }
-              emptyPageLines2(fileTitleText()).forEach(function(line, i) {
-                var child = el(i === 0 ? "p" : "p", i === 0 ? "empty__title" : "empty__line", line);
-                child.setAttribute("data-lahe-empty-line", "");
-                node.appendChild(child);
-              });
-            });
-          }
-          function emptyTextFor(name) {
-            if (name === TAB2.ACTIVE) return "No unanswered or active threads. Check the done tab, or select some text and press Cmd-Shift-C.";
-            return "Nothing done yet.";
-          }
-          function setTextIfChanged(node, text2) {
-            if (node.textContent !== text2) node.textContent = text2;
-          }
-          function paintFilter() {
-            if (!dom) return;
-            TABS2.forEach(function(tab) {
-              dom.panes[tab].setAttribute("data-lahe-filter", activeFilter);
-              dom.heads[tab].drawFilter(activeFilter);
-              if (searches[tab]) searches[tab].filterChanged(activeFilter);
-            });
-          }
-          function filterPopoverIsOpen(tab) {
-            return !!dom && !!dom.heads[tab] && dom.heads[tab].isFilterOpen();
-          }
-          function setActiveFilter(name) {
-            if (FILTERS.indexOf(name) === -1) throw new Error("setActiveFilter: unknown filter " + String(name));
-            if (activeFilter !== name) {
-              activeFilter = name;
-              persistCollapsedPreference();
-            }
-            paintFilter();
-            return activeFilter;
-          }
-          function currentFilter() {
-            return activeFilter;
-          }
-          function revealCard(id) {
-            var card = cards[id];
-            if (!card) return activeFilter;
-            if (card.node && card.node.hasAttribute(parts.SEARCH_MISS_ATTR) && TABS2.indexOf(card.pane) !== -1) {
-              setSearch(card.pane, "");
-            }
-            if (TABS2.indexOf(card.pane) === -1 || activeFilter === FILTER2.ALL) return activeFilter;
-            var hand = isHandEditKind(card.item);
-            if (activeFilter === FILTER2.EDITS && !hand || activeFilter === FILTER2.COMMENTS && hand) {
-              setActiveFilter(FILTER2.ALL);
-            }
-            return activeFilter;
-          }
-          function drawSearch(tab) {
-            if (dom) dom.heads[tab].drawSearch(searchTyped[tab] || "", searchSays[tab] || "");
-          }
-          function watchSearches() {
-            var view = doc && doc.defaultView;
-            if (!view) return;
-            TABS2.forEach(function(tab) {
-              searches[tab] = parts.createPaneSearch(view, function(words) {
-                searchSays[tab] = words;
-                drawSearch(tab);
-              });
-              searches[tab].watch(dom.panes[tab]);
-              searches[tab].set(searchQueries[tab] || "", activeFilter);
-              drawSearch(tab);
-            });
-          }
-          function setSearch(tab, text2) {
-            if (tab === LEGACY_EDITS_TAB) tab = TAB2.ACTIVE;
-            if (TABS2.indexOf(tab) === -1) throw new Error("setSearch: unknown tab " + String(tab));
-            var typed = text2 === null || text2 === void 0 ? "" : String(text2);
-            searchQueries[tab] = typed.trim() ? typed : "";
-            searchTyped[tab] = typed;
-            drawSearch(tab);
-            if (searches[tab]) searches[tab].set(typed, activeFilter);
-            return searchQueries[tab];
-          }
-          function searchFor(tab) {
-            return searchQueries[tab] || "";
-          }
-          function readFilterPreference() {
-            if (!reviewId || !store || typeof store.readUiPreferences !== "function") return FILTER2.ALL;
-            try {
-              var got = store.readUiPreferences(reviewId).filter;
-              return FILTERS.indexOf(got) === -1 ? FILTER2.ALL : got;
-            } catch (err) {
-              return FILTER2.ALL;
-            }
-          }
-          function unmount() {
-            popovers.closeAll();
-            TABS2.forEach(function(tab) {
-              if (searches[tab]) searches[tab].stop();
-            });
-            searches = /* @__PURE__ */ Object.create(null);
-            if (dom) dom.end.drop();
-            toasts.unmount();
-            if (dom) dom.pill.release();
-            releasePressWatch();
-            if (dom && dom.host && dom.host.parentNode) dom.host.parentNode.removeChild(dom.host);
-            Object.keys(cards).forEach(function(id) {
-              cards[id].node = null;
-              cards[id].bodyNode = null;
-              cards[id].parts = null;
-            });
-            dom = null;
-            mounted = false;
-            armAgentAgeTick();
-          }
-          function isMounted() {
-            return mounted;
-          }
-          function ensureStyleSheet(key, css) {
-            if (!doc || !dom || !dom.shadow || !key) return null;
-            var found = dom.shadow.querySelector("style[" + SHEET_ATTR + "='" + key + "']");
-            if (found && found.isConnected) return found;
-            if (found && found.parentNode) found.parentNode.removeChild(found);
-            var style = doc.createElement("style");
-            style.setAttribute(SHEET_ATTR, key);
-            markers.markChrome(style);
-            style.textContent = css;
-            dom.shadow.appendChild(style);
-            return style;
-          }
-          function refreshScheme() {
-            if (!dom) return null;
-            if (!dom.styles.isOpen()) popovers.closeAll();
-            var next = highlights.refreshScheme();
-            dom.host.setAttribute(highlightModule.SCHEME_ATTR, next);
-            return next;
-          }
-          function isHeldNow() {
-            if (!store || !reviewId || typeof store.isHeld !== "function") return false;
-            try {
-              return store.isHeld(reviewId) === true;
-            } catch (err) {
-              return false;
-            }
-          }
-          function heldQueuedCount() {
-            if (!store || !reviewId) return 0;
-            if (typeof store.pendingEvents !== "function" || typeof store.readItem !== "function") return 0;
-            try {
-              var pending = store.pendingEvents(reviewId);
-              var seen = /* @__PURE__ */ Object.create(null);
-              var n = 0;
-              for (var i = 0; i < pending.length; i += 1) {
-                var itemId = pending[i] && pending[i].item;
-                if (!itemId || seen[itemId]) continue;
-                seen[itemId] = true;
-                var current2 = store.readItem(reviewId, itemId);
-                if (current2 && current2[record.FIELD.STATE] === record.STATE.READY) n += 1;
-              }
-              return n;
-            } catch (err) {
-              return 0;
-            }
-          }
-          function isItemHeld(id) {
-            if (!id || !isHeldNow()) return false;
-            if (!store || typeof store.pendingEvents !== "function") return false;
-            try {
-              var pending = store.pendingEvents(reviewId);
-              for (var i = 0; i < pending.length; i += 1) {
-                if (pending[i] && pending[i].item === id) return true;
-              }
-            } catch (err) {
-            }
-            return false;
-          }
-          function isAskingReviewer(card) {
-            var reply = card.item && card.item[record.FIELD.REPLY];
-            return card.state === record.STATE.READY && !!reply && reply.status === record.REPLY_STATUS.QUESTION && !record.toolRoundOf(card.item);
-          }
-          function cardDisplayState(item) {
-            var base = record.displayState(item);
-            if (base === record.STATE.READY && isItemHeld(item[record.FIELD.ID])) return "held";
-            return base;
-          }
-          function paintCardHeld(card) {
-            if (!card) return;
-            var next = cardDisplayState(card.item);
-            if (next === card.state) return;
-            card.state = next;
-            paintCard(card);
-          }
-          function renderHold() {
-            if (!dom || !dom.holdBtn) return;
-            var held = isHeldNow();
-            dom.holdBtn.setAttribute("aria-pressed", held ? "true" : "false");
-            var label = held ? holdReleaseLabel(heldQueuedCount()) : HOLD_LABEL;
-            dom.holdLabel.textContent = label;
-            dom.holdBtn.setAttribute("aria-label", label);
-            dom.holdBtn.title = "";
-            if (!held) {
-              dom.holdCount.textContent = "";
-              return;
-            }
-            var n = heldQueuedCount();
-            dom.holdCount.textContent = n === 0 ? HOLD_ZERO_TEXT : holdCountText(n);
-          }
-          function repaintHoldChrome() {
-            renderHold();
-            var heldNow = isHeldNow();
-            if (dom && dom.shadow) highlightModule.paintSendButtons(dom.shadow, heldNow);
-            var surfaceNow = highlights && highlights.surface ? highlights.surface() : null;
-            if (surfaceNow) highlightModule.paintSendButtons(surfaceNow.root || surfaceNow.host, heldNow);
-            var heldQueued = isHeldNow() ? heldQueuedCount() : 0;
-            pillFacts.held = heldQueued;
-            if (heldQueued > 0) {
-              pillFacts.late = null;
-              pillFacts.title = heldQueued + " held. Nothing sends to the agent until you release Hold.";
-            } else {
-              var pill = pillWait();
-              pillFacts.late = pill.late ? pill.text : null;
-              pillFacts.title = pill.title;
-            }
-            drawPill();
-          }
-          function drawPill() {
-            if (dom) dom.pill.draw(pillFacts);
-          }
-          function setHeldState(next) {
-            var want = !!next;
-            if (!store || !reviewId || typeof store.setHeld !== "function") return false;
-            try {
-              store.setHeld(reviewId, want);
-            } catch (err) {
-              return false;
-            }
-            renderStatus();
-            if (!want) runAction("hold-release");
-            return true;
-          }
-          function toggleHeld() {
-            return setHeldState(!isHeldNow());
-          }
-          function handleFor(id) {
-            return {
-              id,
-              node: cards[id] ? cards[id].node : null,
-              body: cards[id] ? cards[id].bodyNode : null,
-              holdsFocus: function() {
-                return holdsFocus(id);
-              }
-            };
-          }
-          function upsertCard(item) {
-            record.validateItem(item);
-            var id = item[record.FIELD.ID];
-            if (!cards[id]) {
-              cards[id] = {
-                id,
-                node: null,
-                bodyNode: null,
-                parts: null,
-                item,
-                state: cardDisplayState(item),
-                pane: paneForItem2(item),
-                badges: [],
-                agentMessage: null,
-                notice: null,
-                attached: [],
-                attachedBefore: [],
-                attachedContinuation: [],
-                sequence: cardSequence += 1,
-                created: true
-              };
-              buildCardNode(cards[id]);
-              placeCard(cards[id]);
-            } else {
-              cards[id].item = item;
-              cards[id].state = cardDisplayState(item);
-              cards[id].pane = paneForItem2(item);
-              placeCard(cards[id]);
-            }
-            paintCard(cards[id]);
-            railChanged(true);
-            return handleFor(id);
-          }
-          var batchDepth = 0;
-          var batchTabs = false;
-          var batchHold = false;
-          function railChanged(hold) {
-            if (batchDepth > 0) {
-              batchTabs = true;
-              if (hold) batchHold = true;
-              return;
-            }
-            renderTabs();
-            if (hold) repaintHoldChrome();
-          }
-          function batchCards(fn) {
-            batchDepth += 1;
-            try {
-              return fn();
-            } finally {
-              batchDepth -= 1;
-              if (batchDepth === 0 && (batchTabs || batchHold)) {
-                var hold = batchHold;
-                batchTabs = false;
-                batchHold = false;
-                renderTabs();
-                if (hold) repaintHoldChrome();
-              }
-            }
-          }
-          var CLICK_SKIP_TAGS = {
-            button: 1,
-            a: 1,
-            input: 1,
-            textarea: 1,
-            select: 1,
-            option: 1,
-            label: 1,
-            summary: 1
-          };
-          var CLICK_SLOP = 4;
-          function isInteractiveTarget(node, cardNodeEl) {
-            var current2 = node;
-            while (current2 && current2 !== cardNodeEl) {
-              if (current2.nodeType === 1) {
-                var tag = (current2.tagName || "").toLowerCase();
-                if (CLICK_SKIP_TAGS[tag]) return true;
-                if (current2.isContentEditable) return true;
-                if (current2.getAttribute && current2.getAttribute("data-lahe-no-jump") !== null) return true;
-              }
-              current2 = current2.parentNode;
-            }
-            return false;
-          }
-          function selectionInside(cardNodeEl) {
-            var roots = [];
-            var root = cardNodeEl.getRootNode ? cardNodeEl.getRootNode() : null;
-            if (root && typeof root.getSelection === "function") roots.push(root);
-            var doc2 = cardNodeEl.ownerDocument;
-            var view = doc2 && doc2.defaultView;
-            if (view && typeof view.getSelection === "function") {
-              roots.push({ getSelection: function() {
-                return view.getSelection();
-              } });
-            }
-            for (var i = 0; i < roots.length; i += 1) {
-              var selection = null;
-              try {
-                selection = roots[i].getSelection();
-              } catch (err) {
-                selection = null;
-              }
-              if (!selection || selection.isCollapsed) continue;
-              if (!String(selection).replace(/\s+/g, "")) continue;
-              var anchor = selection.anchorNode;
-              if (!anchor) continue;
-              if (anchor === cardNodeEl || cardNodeEl.contains(anchor)) return true;
-            }
-            return false;
-          }
-          function activateCard(id) {
-            cardActivateHandlers.forEach(function(fn) {
-              try {
-                fn(id);
-              } catch (err) {
-              }
-            });
-            return id;
-          }
-          function onCardActivate(fn) {
-            if (typeof fn !== "function") throw new TypeError("onCardActivate: a function is required");
-            cardActivateHandlers.push(fn);
-            return function() {
-              var at = cardActivateHandlers.indexOf(fn);
-              if (at !== -1) cardActivateHandlers.splice(at, 1);
-            };
-          }
-          function withinHead(node, cardNodeEl) {
-            var current2 = node;
-            while (current2 && current2 !== cardNodeEl) {
-              if (current2.nodeType === 1 && current2.getAttribute && current2.getAttribute("data-lahe-card-head") !== null) {
-                return true;
-              }
-              current2 = current2.parentNode;
-            }
-            return false;
-          }
-          function isCardCollapsed(id) {
-            return collapsedCards[id] === true;
-          }
-          function collapsedCardIds() {
-            return Object.keys(collapsedCards);
-          }
-          function applyCardCollapsed(card) {
-            if (!card || !card.node || !card.parts) return false;
-            var folded = isCardCollapsed(card.id);
-            if (folded) card.node.setAttribute(CARD_COLLAPSED_ATTR2, "true");
-            else card.node.removeAttribute(CARD_COLLAPSED_ATTR2);
-            card.parts.disclose.setAttribute("aria-expanded", folded ? "false" : "true");
-            var label = folded ? "Expand this thread" : "Collapse this thread";
-            card.parts.disclose.setAttribute("aria-label", label);
-            card.parts.disclose.title = label;
-            card.parts.lineText.textContent = collapsedLineText2(card.item, COLLAPSED_LINE_MAX2);
-            return folded;
-          }
-          function setCardCollapsed(id, collapsed2) {
-            if (!cards[id]) return null;
-            var want = collapsed2 === true;
-            if (isCardCollapsed(id) === want) return handleFor(id);
-            if (want) collapsedCards[id] = true;
-            else delete collapsedCards[id];
-            applyCardCollapsed(cards[id]);
-            persistCollapsedPreference();
-            cardCollapseHandlers.forEach(function(fn) {
-              try {
-                fn(id, want);
-              } catch (err) {
-              }
-            });
-            return handleFor(id);
-          }
-          function toggleCardCollapsed(id) {
-            return setCardCollapsed(id, !isCardCollapsed(id));
-          }
-          function setCardsCollapsed(tab, collapsed2) {
-            var changed = [];
-            Object.keys(cards).forEach(function(id) {
-              if (tab && cards[id].pane !== tab) return;
-              if (isCardCollapsed(id) === (collapsed2 === true)) return;
-              setCardCollapsed(id, collapsed2);
-              changed.push(id);
-            });
-            return changed;
-          }
-          function onCardCollapse(fn) {
-            if (typeof fn !== "function") throw new TypeError("onCardCollapse: a function is required");
-            cardCollapseHandlers.push(fn);
-            return function() {
-              var at = cardCollapseHandlers.indexOf(fn);
-              if (at !== -1) cardCollapseHandlers.splice(at, 1);
-            };
-          }
-          function markQuoteOverflow(quote) {
-            if (!quote.isConnected || quote.style.display === "none") return;
-            var open3 = quote.getAttribute("data-lahe-quote-open") === "true";
-            var more = open3 || quote.scrollHeight > quote.clientHeight + 1;
-            if (more) {
-              quote.setAttribute("data-lahe-more", "true");
-              quote.setAttribute("role", "button");
-              quote.setAttribute("tabindex", "0");
-              quote.setAttribute("aria-expanded", open3 ? "true" : "false");
-              quote.setAttribute("title", open3 ? "Click to shorten the passage" : "Click to show the whole passage");
-            } else {
-              quote.removeAttribute("data-lahe-more");
-              quote.removeAttribute("role");
-              quote.removeAttribute("tabindex");
-              quote.removeAttribute("aria-expanded");
-              quote.removeAttribute("title");
-            }
-          }
-          function toggleQuote(quote) {
-            if (quote.getAttribute("data-lahe-more") !== "true") return;
-            var open3 = quote.getAttribute("data-lahe-quote-open") === "true";
-            if (open3) quote.removeAttribute("data-lahe-quote-open");
-            else quote.setAttribute("data-lahe-quote-open", "true");
-            markQuoteOverflow(quote);
-          }
-          function canCloseCard(card) {
-            if (!card || !cards[card.id] || cardCloseHandlers.length === 0) return false;
-            if (refusalOf(card.id)) return false;
-            if (CLOSEABLE_CHIP_STATES.indexOf(card.state) === -1) return false;
-            var item = card.item;
-            if (!item) return false;
-            return record.isOutstanding(item) && record.displayState(item) !== record.STATE.HANDLED;
-          }
-          function paintStateChip(card) {
-            var p = card.parts;
-            if (!p || !p.stateWrap) return;
-            var can = canCloseCard(card);
-            if (can) {
-              p.state.setAttribute("role", "button");
-              p.state.setAttribute("tabindex", "0");
-              p.state.setAttribute("aria-haspopup", "menu");
-              p.state.setAttribute("aria-expanded", stateMenuId === card.id ? "true" : "false");
-              p.state.setAttribute("aria-label", (p.state.textContent || "") + ": thread actions");
-              p.state.setAttribute("data-lahe-no-jump", "");
-              p.stateWrap.setAttribute("data-lahe-tip", MARK_DONE2.TIP);
-              return;
-            }
-            ["role", "tabindex", "aria-haspopup", "aria-expanded", "aria-label", "data-lahe-no-jump"].forEach(function(name) {
-              p.state.removeAttribute(name);
-            });
-            p.stateWrap.removeAttribute("data-lahe-tip");
-            if (stateMenuId === card.id) closeStateMenu(false);
-          }
-          function openStateMenu(id, focusItem) {
-            var card = cards[id];
-            if (!dom || !card || !card.parts || !canCloseCard(card)) return false;
-            var p = card.parts;
-            var popover = popovers.add({
-              doc,
-              shadow: dom.shadow,
-              owner: p.stateWrap,
-              button: p.state,
-              show: function() {
-                stateMenuId = id;
-                p.stateMenu.hidden = false;
-                p.state.setAttribute("aria-expanded", "true");
-                p.stateWrap.setAttribute("data-lahe-open", "true");
-              },
-              hide: function(by) {
-                stateMenuId = null;
-                stateMenu = null;
-                p.stateMenu.hidden = true;
-                p.stateWrap.removeAttribute("data-lahe-open");
-                if (p.state.getAttribute("role") === "button") p.state.setAttribute("aria-expanded", "false");
-                if (by === "button" || by === "escape") p.state.focus();
-              }
-            });
-            popover.open();
-            stateMenu = popover;
-            if (focusItem) p.stateDone.focus();
-            return true;
-          }
-          function closeStateMenu(returnFocus) {
-            return stateMenu ? stateMenu.close(returnFocus ? "button" : "other") : false;
-          }
-          function chooseCardClose(id, action) {
-            var card = cards[id];
-            var can = canCloseCard(card);
-            closeStateMenu(false);
-            if (!can) return false;
-            cardCloseHandlers.slice().forEach(function(fn) {
-              fn(id, action);
-            });
-            return true;
-          }
-          function onCardClose(fn) {
-            if (typeof fn !== "function") throw new TypeError("onCardClose: a function is required");
-            cardCloseHandlers.push(fn);
-            if (dom) Object.keys(cards).forEach(function(id) {
-              paintStateChip(cards[id]);
-            });
-            return function() {
-              var at = cardCloseHandlers.indexOf(fn);
-              if (at !== -1) cardCloseHandlers.splice(at, 1);
-              if (dom) Object.keys(cards).forEach(function(id) {
-                paintStateChip(cards[id]);
-              });
-            };
-          }
-          function cardStateInfo(id) {
-            var card = cards[id];
-            if (!dom || !card || !card.parts) return { present: false };
-            var p = card.parts;
-            function rectOf2(node) {
-              var r = node.getBoundingClientRect();
-              return { x: r.x, y: r.y, width: r.width, height: r.height };
-            }
-            return {
-              present: true,
-              label: (p.state.textContent || "").trim(),
-              state: p.state.getAttribute("data-state"),
-              closedBy: p.state.getAttribute("data-lahe-closed-by"),
-              closeable: canCloseCard(card),
-              role: p.state.getAttribute("role"),
-              tip: p.stateWrap.getAttribute("data-lahe-tip"),
-              expanded: p.state.getAttribute("aria-expanded"),
-              focused: dom.shadow.activeElement === p.state,
-              open: stateMenuId === id && !p.stateMenu.hidden,
-              chipRect: rectOf2(p.state),
-              items: p.stateMenu.hidden ? [] : Array.prototype.map.call(p.stateMenu.querySelectorAll(".menuitem"), function(node) {
-                return {
-                  action: node.getAttribute("data-action"),
-                  label: (node.textContent || "").trim(),
-                  focused: dom.shadow.activeElement === node,
-                  rect: rectOf2(node)
-                };
-              })
-            };
-          }
-          function buildCardNode(card) {
-            if (!dom || card.node) return card.node;
-            var node = el("article", "card");
-            node.setAttribute("data-card-id", card.id);
-            markers.markChrome(node);
-            node.addEventListener("mousedown", function(event) {
-              pressPoint = { x: event.clientX, y: event.clientY };
-            });
-            node.addEventListener("click", function(event) {
-              var press2 = pressPoint;
-              pressPoint = null;
-              if (isInteractiveTarget(event.target, node)) return;
-              if (press2 && Math.abs(event.clientX - press2.x) + Math.abs(event.clientY - press2.y) > CLICK_SLOP) return;
-              if (selectionInside(node)) return;
-              if (withinHead(event.target, node)) {
-                toggleCardCollapsed(card.id);
-                return;
-              }
-              activateCard(card.id);
-            });
-            var top = el("div", "card__top");
-            top.setAttribute("data-lahe-card-head", "true");
-            var disclose = el("button", "carddisclose");
-            disclose.setAttribute("type", "button");
-            disclose.innerHTML = CHEVRON_ICON2;
-            disclose.addEventListener("click", function() {
-              toggleCardCollapsed(card.id);
-            });
-            top.appendChild(disclose);
-            var kind = el("span", "card__kind");
-            top.appendChild(kind);
-            top.appendChild(el("span", "spacer"));
-            var wait = el("span", "card__wait", "");
-            top.appendChild(wait);
-            var time = el("time", "card__time");
-            top.appendChild(time);
-            var stateWrap = el("span", "statewrap");
-            var state = el("span", "card__state");
-            stateWrap.appendChild(state);
-            var stateMenu2 = el("div", "menu statemenu");
-            stateMenu2.setAttribute("role", "menu");
-            stateMenu2.hidden = true;
-            var stateDone = el("button", "menuitem", MARK_DONE2.LABEL);
-            stateDone.setAttribute("type", "button");
-            stateDone.setAttribute("role", "menuitem");
-            stateDone.setAttribute("data-action", MARK_DONE2.ACTION);
-            stateDone.addEventListener("click", function() {
-              chooseCardClose(card.id, MARK_DONE2.ACTION);
-            });
-            stateMenu2.appendChild(stateDone);
-            stateWrap.appendChild(stateMenu2);
-            state.addEventListener("click", function() {
-              if (!canCloseCard(card)) return;
-              if (stateMenuId === card.id) closeStateMenu(false);
-              else openStateMenu(card.id, false);
-            });
-            state.addEventListener("keydown", function(event) {
-              if (event.key !== "Enter" && event.key !== " ") return;
-              if (!canCloseCard(card)) return;
-              event.preventDefault();
-              event.stopPropagation();
-              if (stateMenuId === card.id) closeStateMenu(true);
-              else openStateMenu(card.id, true);
-            });
-            top.appendChild(stateWrap);
-            node.appendChild(top);
-            var line = el("div", "card__line");
-            var lineText = el("span", "card__linetext");
-            line.appendChild(lineText);
-            line.appendChild(el("span", "card__tag card__tag--new", "1 new"));
-            line.appendChild(el("span", "card__tag card__tag--ask", "question"));
-            node.appendChild(line);
-            var quote = el("div", "card__quote");
-            quote.addEventListener("click", function() {
-              toggleQuote(quote);
-            });
-            quote.addEventListener("keydown", function(event) {
-              if (event.key !== "Enter" && event.key !== " ") return;
-              event.preventDefault();
-              toggleQuote(quote);
-            });
-            quote.addEventListener("mouseenter", function() {
-              markQuoteOverflow(quote);
-            });
-            node.appendChild(quote);
-            var body = el("div", "card__body");
-            node.appendChild(body);
-            var badges = el("div", "card__badges");
-            node.appendChild(badges);
-            var agent = el("div", "agent");
-            node.appendChild(agent);
-            var continuation = el("div", "card__continuation");
-            node.appendChild(continuation);
-            var notice = el("div", "card__notice");
-            notice.setAttribute("role", "status");
-            notice.setAttribute("aria-live", "polite");
-            node.appendChild(notice);
-            card.node = node;
-            card.bodyNode = body;
-            card.continuationNode = continuation;
-            card.parts = {
-              head: top,
-              disclose,
-              line,
-              lineText,
-              kind,
-              wait,
-              time,
-              state,
-              stateWrap,
-              stateMenu: stateMenu2,
-              stateDone,
-              quote,
-              badges,
-              agent,
-              continuation,
-              notice
-            };
-            applyCardCollapsed(card);
-            (card.attachedBefore || []).forEach(function(attachedNode) {
-              body.appendChild(attachedNode);
-            });
-            (card.attached || []).forEach(function(attachedNode) {
-              body.appendChild(attachedNode);
-            });
-            (card.attachedContinuation || []).forEach(function(attachedNode) {
-              continuation.appendChild(attachedNode);
-            });
-            return node;
-          }
-          function placeCard(card) {
-            if (!dom || !card.node) return;
-            var pane = dom.panes[card.pane];
-            if (press && card.node.parentNode || holdsFocus(card.id)) {
-              pendingPlacement[card.id] = true;
-              return;
-            }
-            var before = null;
-            var placed = { at: parts.activityAt(card.item), sequence: card.sequence };
-            Array.prototype.some.call(pane.children, function(node) {
-              var other = cards[node.getAttribute && node.getAttribute("data-card-id")];
-              if (!other || other === card) return false;
-              if (parts.standsBefore(placed, { at: parts.activityAt(other.item), sequence: other.sequence })) {
-                before = node;
-                return true;
-              }
-              return false;
-            });
-            if (card.node.parentNode !== pane || card.node.nextSibling !== before) pane.insertBefore(card.node, before);
-            delete pendingPlacement[card.id];
-          }
-          function watchCardPresses(shadow) {
-            shadow.addEventListener("pointerdown", function(event) {
-              var onCard = event.button === 0 && event.target.closest && event.target.closest("[data-card-id]");
-              press = onCard ? {} : null;
-            }, true);
-            if (!doc) return;
-            var released = function() {
-              var ended = press;
-              if (!ended) return;
-              setTimeout(function() {
-                if (press !== ended) return;
-                press = null;
-                if (dom) flushPendingPlacements();
-              }, 0);
-            };
-            pressWatch = released;
-            doc.addEventListener("pointerup", released, true);
-            doc.addEventListener("pointercancel", released, true);
-          }
-          function releasePressWatch() {
-            if (!pressWatch) return;
-            doc.removeEventListener("pointerup", pressWatch, true);
-            doc.removeEventListener("pointercancel", pressWatch, true);
-            pressWatch = null;
-            press = null;
-          }
-          function flushPendingPlacements() {
-            if (press) return;
-            Object.keys(pendingPlacement).forEach(function(id) {
-              if (!cards[id]) {
-                delete pendingPlacement[id];
-                return;
-              }
-              if (holdsFocus(id)) return;
-              delete pendingPlacement[id];
-              placeCard(cards[id]);
-            });
-            renderTabs();
-          }
-          function paintCard(card) {
-            if (!dom || !card.node) return;
-            var item = card.item;
-            var p = card.parts;
-            p.kind.textContent = KIND_LABEL[item[record.FIELD.KIND]] || item[record.FIELD.KIND];
-            var reviewerAt = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
-            p.time.textContent = timestampLabel2(reviewerAt);
-            if (reviewerAt) {
-              p.time.setAttribute("datetime", reviewerAt);
-              p.time.setAttribute("title", new Date(reviewerAt).toLocaleString());
-            } else {
-              p.time.removeAttribute("datetime");
-              p.time.removeAttribute("title");
-            }
-            var refused2 = refusalOf(card.id);
-            var closedByReviewer = card.state === record.STATE.HANDLED && record.isClosedByReviewer(item);
-            p.state.textContent = refused2 ? NOT_SENT_LABEL : closedByReviewer ? MARK_DONE2.CLOSED_CHIP : isAskingReviewer(card) ? QUESTION_CHIP : STATE_LABEL[card.state] || card.state;
-            p.state.setAttribute("data-state", refused2 ? "refused" : card.state);
-            if (closedByReviewer) p.state.setAttribute("data-lahe-closed-by", record.CLOSED_BY_REVIEWER);
-            else p.state.removeAttribute("data-lahe-closed-by");
-            paintStateChip(card);
-            card.node.setAttribute("data-state", card.state);
-            if (isQuietDraft2(item)) card.node.setAttribute("data-lahe-blank", "true");
-            else card.node.removeAttribute("data-lahe-blank");
-            if (isHandEditKind(item)) card.node.setAttribute(HAND_EDIT_ATTR2, "true");
-            else card.node.removeAttribute(HAND_EDIT_ATTR2);
-            paintCardWait(card);
-            var quote = item[record.FIELD.CONTEXT] && item[record.FIELD.CONTEXT].quote || "";
-            if (p.quote.textContent !== quote) {
-              p.quote.textContent = quote;
-              p.quote.removeAttribute("data-lahe-quote-open");
-            }
-            p.quote.style.display = quote ? "" : "none";
-            requestAnimationFrame(function() {
-              markQuoteOverflow(p.quote);
-            });
-            p.badges.textContent = "";
-            cardBadges(card.id).forEach(function(badge) {
-              var row2 = el("div", "badge", badge.message || badge.code);
-              p.badges.appendChild(row2);
-            });
-            if (!p.previousReplies) {
-              p.previousReplies = el("div", "agent-history");
-              p.agent.parentNode.insertBefore(p.previousReplies, p.agent);
-            }
-            p.previousReplies.textContent = "";
-            var currentReply = item[record.FIELD.REPLY];
-            (currentReply && currentReply.previous || []).forEach(function(prior) {
-              var turn = el("div", "agent");
-              fillTurn2(turn, el, { side: "agent", who: prior.agent || "agent", at: prior.at, text: [prior.text, prior.reason !== prior.text ? prior.reason : null].filter(Boolean).join("\n\n") || prior.status, files: prior.files });
-              p.previousReplies.appendChild(turn);
-            });
-            p.agent.textContent = "";
-            p.agent.className = "agent";
-            p.agent.removeAttribute("data-side");
-            if (card.agentMessage) {
-              var who = card.agentMessage.agent || "agent";
-              var label = card.agentMessage.status === record.REPLY_STATUS.QUESTION ? "Question from " + who : who;
-              fillTurn2(p.agent, el, {
-                side: "agent",
-                who: label,
-                at: card.agentMessage.at || null,
-                text: card.agentMessage.text || card.agentMessage.reason || "",
-                files: card.agentMessage.files,
-                names: { cap: "agent__head", who: "agent__who", time: "agent__time", files: "agent__files", file: "agent__file" }
-              });
-              if (card.agentMessage.loud) p.agent.classList.add("is-loud");
-            }
-            p.notice.textContent = card.notice || "";
-            applyCardCollapsed(card);
-          }
-          function getCard(id) {
-            return cards[id] || null;
-          }
-          function cardNode(id) {
-            return cards[id] ? cards[id].node : null;
-          }
-          function cardBody(id) {
-            return cards[id] ? cards[id].bodyNode : null;
-          }
-          function attachCardNode(id, node) {
-            if (!cards[id] || !node) return null;
-            var body = cards[id].bodyNode;
-            cards[id].attached = cards[id].attached || [];
-            if (cards[id].attached.indexOf(node) === -1) cards[id].attached.push(node);
-            if (!body) return handleFor(id);
-            if (node.parentNode === body) return handleFor(id);
-            if (holdsFocus(id) && nodeHoldsFocus(node)) return null;
-            body.appendChild(node);
-            return handleFor(id);
-          }
-          function nodeHoldsFocus(node) {
-            if (!dom) return false;
-            var active = dom.shadow.activeElement;
-            return !!active && (node === active || typeof node.contains === "function" && node.contains(active));
-          }
-          function prependCardNode(id, node) {
-            if (!cards[id] || !node) return null;
-            var card = cards[id];
-            card.attachedBefore = card.attachedBefore || [];
-            if (card.attachedBefore.indexOf(node) === -1) card.attachedBefore.push(node);
-            if (!card.bodyNode) return handleFor(id);
-            if (node.parentNode === card.bodyNode && node === card.bodyNode.firstChild) return handleFor(id);
-            card.bodyNode.insertBefore(node, card.bodyNode.firstChild);
-            return handleFor(id);
-          }
-          function attachCardContinuation(id, node) {
-            if (!cards[id] || !node) return null;
-            var card = cards[id];
-            card.attachedContinuation = card.attachedContinuation || [];
-            if (card.attachedContinuation.indexOf(node) === -1) card.attachedContinuation.push(node);
-            if (card.continuationNode && node.parentNode !== card.continuationNode) card.continuationNode.appendChild(node);
-            return handleFor(id);
-          }
-          function detachCardNode(id, node) {
-            if (!cards[id] || !node) return false;
-            ["attached", "attachedBefore", "attachedContinuation"].forEach(function(field) {
-              cards[id][field] = (cards[id][field] || []).filter(function(each) {
-                return each !== node;
-              });
-            });
-            if (node.parentNode) node.parentNode.removeChild(node);
-            return true;
-          }
-          function tabBody(tab) {
-            if (TABS2.indexOf(tab) === -1) throw new Error("tabBody: unknown tab " + String(tab));
-            return dom ? dom.panes[tab] : null;
-          }
-          function removeCard(id) {
-            if (!cards[id]) return false;
-            if (holdsFocus(id)) return false;
-            if (stateMenuId === id) closeStateMenu(false);
-            if (cards[id].node && cards[id].node.parentNode) {
-              cards[id].node.parentNode.removeChild(cards[id].node);
-            }
-            delete cards[id];
-            delete pendingPlacement[id];
-            railChanged(true);
-            return true;
-          }
-          function releaseCard(id, tab) {
-            if (TABS2.indexOf(tab) === -1) throw new Error("releaseCard: unknown tab " + String(tab));
-            if (!cards[id]) return false;
-            if (cards[id].pane === tab) return removeCard(id);
-            if (!itemIsStored(id)) return removeCard(id);
-            return false;
-          }
-          function itemIsStored(id) {
-            if (!store || !reviewId || typeof store.readItem !== "function") return true;
-            return !!store.readItem(reviewId, id);
-          }
-          function setCardState(id, state) {
-            if (record.STATES.indexOf(state) === -1) {
-              throw new Error("setCardState: unknown state " + String(state));
-            }
-            if (!cards[id]) return null;
-            cards[id].state = state === record.STATE.READY && isItemHeld(id) ? "held" : state;
-            cards[id].item = Object.assign({}, cards[id].item);
-            cards[id].item[record.FIELD.STATE] = state;
-            cards[id].pane = paneForItem2(cards[id].item);
-            placeCard(cards[id]);
-            paintCard(cards[id]);
-            railChanged(false);
-            return handleFor(id);
-          }
-          function refusalOf(id) {
-            if (typeof refusalSource !== "function") return null;
-            try {
-              var got = refusalSource(id);
-              return got && got.code ? got : null;
-            } catch (err) {
-              return null;
-            }
-          }
-          function setRefusalSource(fn) {
-            refusalSource = typeof fn === "function" ? fn : null;
-            Object.keys(cards).forEach(function(id) {
-              paintCard(cards[id]);
-            });
-          }
-          function refreshCard(id) {
-            if (!cards[id]) return null;
-            paintCard(cards[id]);
-            return handleFor(id);
-          }
-          function setCardBadge(id, failure2) {
-            if (!cards[id]) return null;
-            if (!failure2 || !failure2.code) throw new TypeError("setCardBadge expects a failure object");
-            clearCardBadge(id, failure2.code);
-            cards[id].badges.push(failure2);
-            paintCard(cards[id]);
-            return handleFor(id);
-          }
-          function clearCardBadge(id, code) {
-            if (!cards[id]) return false;
-            var before = cards[id].badges.length;
-            cards[id].badges = cards[id].badges.filter(function(b) {
-              return b.code !== code;
-            });
-            var changed = cards[id].badges.length !== before;
-            if (changed) paintCard(cards[id]);
-            return changed;
-          }
-          function cardBadges(id) {
-            if (!cards[id]) return [];
-            var out = cards[id].badges.slice();
-            var refused2 = refusalOf(id);
-            if (refused2 && !out.some(function(b) {
-              return b.code === refused2.code;
-            })) out.unshift(refused2);
-            return out;
-          }
-          function setAgentMessage(id, reply) {
-            if (!cards[id]) return null;
-            if (!reply) {
-              cards[id].agentMessage = null;
-              paintCard(cards[id]);
-              return handleFor(id);
-            }
-            cards[id].agentMessage = {
-              status: reply.status || null,
-              agent: reply.agent || "agent",
-              reason: reply.reason || null,
-              text: reply.text || null,
-              files: reply.files || [],
-              at: reply.at || null,
-              // A question is the loudest thing on the card. Stated as data so the
-              // treatment cannot quietly become a tinted label.
-              loud: reply.status === record.REPLY_STATUS.QUESTION
-            };
-            paintCard(cards[id]);
-            return handleFor(id);
-          }
-          function setCardNotice(id, text2) {
-            if (!cards[id]) return null;
-            cards[id].notice = text2 ? String(text2) : null;
-            paintCard(cards[id]);
-            return handleFor(id);
-          }
-          function holdsFocus(id) {
-            if (!dom || !cards[id] || !cards[id].node) return false;
-            var active = dom.shadow.activeElement;
-            if (!active) return false;
-            return cards[id].node === active || cards[id].node.contains(active);
-          }
-          function focusedCardId() {
-            if (!dom) return null;
-            var ids = Object.keys(cards);
-            for (var i = 0; i < ids.length; i += 1) {
-              if (holdsFocus(ids[i])) return ids[i];
-            }
-            return null;
-          }
-          function activeElementInfo() {
-            if (!dom) return { isCardInput: false, cardId: null, tag: null, selectionStart: null, value: null };
-            var active = dom.shadow.activeElement;
-            var id = focusedCardId();
-            var isInput = !!active && (active.tagName === "TEXTAREA" || active.tagName === "INPUT" || active.isContentEditable);
-            return {
-              isCardInput: isInput && !!id,
-              cardId: id,
-              tag: active ? active.tagName : null,
-              selectionStart: active && typeof active.selectionStart === "number" ? active.selectionStart : null,
-              value: active && typeof active.value === "string" ? active.value : null
-            };
-          }
-          function cardIds() {
-            return Object.keys(cards);
-          }
-          function countFor(tab) {
-            return Object.keys(cards).filter(function(id) {
-              return cards[id].pane === tab && !isQuietDraft2(cards[id].item);
-            }).length;
-          }
-          function countIncomplete() {
-            return Object.keys(cards).filter(function(id) {
-              if (isQuietDraft2(cards[id].item)) return false;
-              return cards[id].state !== record.STATE.HANDLED;
-            }).length;
-          }
-          function chipStorage() {
-            if (!store || !reviewId) return null;
-            return {
-              reviewId,
-              store: {
-                readChips: function(id) {
-                  return typeof store.readChips === "function" ? store.readChips(id) : { chips: [], dismissed: [] };
-                },
-                writeChips: function(id, value) {
-                  if (typeof store.writeChips === "function") store.writeChips(id, value);
-                }
-              }
-            };
-          }
-          function renderChips() {
-            if (dom) dom.chipRows.draw(failures.list());
-          }
-          function chipControls() {
-            if (!dom) return [];
-            var out = [];
-            var chips = failures.list();
-            var rows = dom.chipList.children;
-            for (var i = 0; i < rows.length; i += 1) {
-              var buttons = [];
-              var found = rows[i].querySelectorAll("button");
-              for (var b = 0; b < found.length; b += 1) {
-                if (found[b].className !== "chip__x") buttons.push(found[b].textContent);
-              }
-              out.push({
-                code: chips[i] ? chips[i].code : null,
-                buttons,
-                shown: Array.prototype.filter.call(rows[i].querySelectorAll(".chip__text > span"), function(line) {
-                  return line.checkVisibility();
-                }).map(function(line) {
-                  return line.textContent;
-                }).join("\n"),
-                details: detailsReading(rows[i].querySelector("details"))
-              });
-            }
-            return out;
-          }
-          function detailsReading(block) {
-            if (!block || block.hidden) return null;
-            var label = block.firstChild.getBoundingClientRect();
-            return {
-              open: block.open,
-              text: Array.prototype.slice.call(block.children, 1).map(function(line) {
-                return line.textContent;
-              }).join("\n"),
-              rect: { x: label.x, y: label.y, width: label.width, height: label.height }
-            };
-          }
-          function setStatusLine(state) {
-            if (state === null || state === void 0) {
-              status = null;
-              renderStatus();
-              return null;
-            }
-            if (!Object.prototype.hasOwnProperty.call(STATUS_TEXT2, state)) {
-              throw new Error(
-                "setStatusLine: unknown status " + String(state) + "; expected one of " + Object.keys(STATUS_TEXT2).join(", ")
-              );
-            }
-            status = state;
-            renderStatus();
-            return status;
-          }
-          function getStatusLine() {
-            return status;
-          }
-          function statusText() {
-            return status ? STATUS_TEXT2[status] : null;
-          }
-          function setAgentLiveness(liveness) {
-            agentLiveness = liveness && typeof liveness === "object" ? liveness : null;
-            agentAnswer = parts.readAgentAnswer(agentLiveness);
-            renderAgent();
-            return agentLiveness;
-          }
-          function getAgentState() {
-            return agentLiveness && typeof agentLiveness[AGENT_FIELD.STATE] === "string" ? agentLiveness[AGENT_FIELD.STATE] : null;
-          }
-          function agentLine2() {
-            return parts.agentLine(agentAnswer, now());
-          }
-          function copiedNote(text2) {
-            var words = String(text2 || "").replace(/\s+/g, " ").trim();
-            var start = words.length > 70 ? words.slice(0, 70).replace(/\s+\S*$/, "") + "..." : words;
-            return "Message copied to clipboard: " + start;
-          }
-          var dotCopyNote = null;
-          function copyFromDot() {
-            if (!dom || dom.statusDotWrap.getAttribute("data-lahe-copy") !== "true") return null;
-            var copying = status === STATUS3.KEPT_LOCALLY ? copyText2(failures.standing() && failures.standing().copy || HELPER_RESTART_MESSAGE2) : copyHandoff();
-            return copying.then(function(result) {
-              dotCopyNote = result.ok ? copiedNote(result.text) : AGENT_PROMINENT.COPY_FAILED;
-              if (dom) dom.statusDotWrap.setAttribute("data-lahe-tip", dotCopyNote);
-              return result;
-            });
-          }
-          function fillName(template, name) {
-            return String(template).replace("{name}", function() {
-              return name;
-            });
-          }
-          function cardWaitFor(card) {
-            var item = card && card.item;
-            var none = { overdue: false, waitedMs: null, text: "" };
-            if (!item || status !== STATUS3.STORED || !parts.waitsOnAgent(item)) return none;
-            var id = item[record.FIELD.ID];
-            return parts.cardWait(item, {
-              status,
-              answer: agentAnswer,
-              refused: !!refusalOf(id),
-              held: isItemHeld(id),
-              now: now()
-            });
-          }
-          function cardWait2(id) {
-            return cardWaitFor(cards[id]);
-          }
-          function paintCardWait(card) {
-            if (!dom || !card || !card.node || !card.parts) return;
-            var wait = cardWaitFor(card);
-            if (wait.overdue) card.node.setAttribute(CARD_LATE_ATTR2, "true");
-            else card.node.removeAttribute(CARD_LATE_ATTR2);
-            card.parts.wait.textContent = wait.text;
-            var sentAt = card.parts.time.getAttribute("title");
-            if (wait.overdue && sentAt) card.parts.wait.setAttribute("title", sentAt);
-            else card.parts.wait.removeAttribute("title");
-          }
-          function waitBanner(line) {
-            return parts.bannerView(line || statusLine(), agentAnswer);
-          }
-          function pillWait(banner) {
-            var b = banner || waitBanner();
-            if (!b.shown) return { late: false, text: "", title: PILL_TITLE2 };
-            return {
-              late: true,
-              text: parts.ageLabel(b.agedMs),
-              title: b.text + " " + b.check + " " + PILL_TITLE2
-            };
-          }
-          function raiseOverdueToast(banner) {
-            if (presenting) return null;
-            var was = overdueShown;
-            overdueShown = banner.shown;
-            if (!banner.shown || was) return null;
-            var itemId = agentAnswer ? agentAnswer.oldestItem : null;
-            var waitStart = agentAnswer ? agentAnswer.oldestUnansweredText : null;
-            if (!itemId || !waitStart) return null;
-            var key = "overdue:" + String(reviewId || "") + ":" + itemId + ":" + waitStart;
-            if (overdueSeen(key)) return null;
-            rememberOverdue(key);
-            var check = banner.name ? fillName(AGENT_PROMINENT.TOAST_CHECK_NAMED, banner.name) : AGENT_PROMINENT.TOAST_CHECK;
-            return showToast({
-              key,
-              label: AGENT_PROMINENT.TOAST_LABEL,
-              text: banner.text + " " + check + " " + AGENT_PROMINENT.TOAST_OPEN,
-              onOpen: function() {
-                collapse(false);
-              }
-            });
-          }
-          var OVERDUE_SEEN_PREFIX = "lahe:overdue-notices:";
-          var OVERDUE_SEEN_MAX = 50;
-          function overdueStorage() {
-            if (sessionStorageOverride) return sessionStorageOverride;
-            try {
-              var view = doc && doc.defaultView;
-              return view && view.sessionStorage ? view.sessionStorage : null;
-            } catch (err) {
-              return null;
-            }
-          }
-          function overdueSeenList() {
-            try {
-              var storage = overdueStorage();
-              if (!storage) return [];
-              var parsed2 = JSON.parse(storage.getItem(OVERDUE_SEEN_PREFIX + String(reviewId || "")) || "[]");
-              return Array.isArray(parsed2) ? parsed2 : [];
-            } catch (err) {
-              return [];
-            }
-          }
-          function overdueSeen(key) {
-            return overdueSeenList().indexOf(key) !== -1;
-          }
-          function rememberOverdue(key) {
-            try {
-              var storage = overdueStorage();
-              if (!storage) return false;
-              var list = overdueSeenList().concat([key]).slice(-OVERDUE_SEEN_MAX);
-              storage.setItem(OVERDUE_SEEN_PREFIX + String(reviewId || ""), JSON.stringify(list));
-              return true;
-            } catch (err) {
-              return false;
-            }
-          }
-          function pillWaitInfo() {
-            if (!dom) return { present: false };
-            var node = dom.pill.node;
-            var waitNode = node.querySelector(".pill__wait");
-            var view = node.ownerDocument ? node.ownerDocument.defaultView : null;
-            var computed = view ? view.getComputedStyle(node) : null;
-            var waitComputed = view ? view.getComputedStyle(waitNode) : null;
-            var box2 = node.getBoundingClientRect();
-            return {
-              present: true,
-              visible: !!computed && computed.display !== "none",
-              late: node.getAttribute("data-lahe-late") === "true",
-              held: node.getAttribute("data-lahe-held") === "true",
-              waitText: waitNode.textContent || "",
-              waitVisible: !!waitComputed && waitComputed.display !== "none",
-              border: computed ? computed.borderTopColor : null,
-              title: node.title || "",
-              box: { x: box2.left, y: box2.top, width: box2.width, height: box2.height }
-            };
-          }
-          function holdInfo() {
-            if (!dom || !dom.holdBtn) return { present: false };
-            var view = dom.holdBtn.ownerDocument ? dom.holdBtn.ownerDocument.defaultView : null;
-            var computed = view ? view.getComputedStyle(dom.holdBtn) : null;
-            return {
-              present: true,
-              visible: !!computed && computed.display !== "none",
-              pressed: dom.holdBtn.getAttribute("aria-pressed") === "true",
-              label: dom.holdBtn.getAttribute("aria-label") || "",
-              countText: dom.holdCount.textContent || "",
-              countLive: dom.holdCount.getAttribute("aria-live") || ""
-            };
-          }
-          function renderWaitBanner(banner) {
-            if (!dom || !dom.late) return;
-            dom.late.setAttribute("data-shown", banner.shown ? "true" : "");
-            dom.lateTitle.textContent = banner.text;
-            dom.lateCheck.textContent = banner.check;
-            if (!banner.shown) {
-              handoffNote = "";
-              handoffFailed = false;
-            }
-            dom.lateNote.textContent = handoffNote;
-            dom.lateMessage.textContent = banner.message;
-            dom.lateMessage.setAttribute("data-shown", handoffFailed ? "true" : "");
-          }
-          var lateClipboard = {
-            writeText: function(text2) {
-              var target = clipboardTarget();
-              if (!target) throw new Error("this browser gave the page no clipboard to write to");
-              return target.writeText(text2);
-            }
-          };
-          function copyText2(text2) {
-            return parts.copyText(clipboardTarget(), text2);
-          }
-          function clipboardTarget() {
-            if (clipboardOverride) return clipboardOverride;
-            var view = doc && doc.defaultView;
-            if (view && view.navigator && view.navigator.clipboard) return view.navigator.clipboard;
-            return null;
-          }
-          function copyHandoff() {
-            return copyText2(waitBanner().message).then(function(result) {
-              handoffNote = result.ok ? AGENT_PROMINENT.COPIED : AGENT_PROMINENT.COPY_FAILED;
-              handoffFailed = !result.ok;
-              renderStatus();
-              return result;
-            });
-          }
-          function waitBannerInfo() {
-            if (!dom || !dom.late) return { present: false };
-            var view = dom.late.ownerDocument ? dom.late.ownerDocument.defaultView : null;
-            var computed = view ? view.getComputedStyle(dom.late) : null;
-            var railBox = dom.rail.getBoundingClientRect();
-            var box2 = dom.late.getBoundingClientRect();
-            var tabsNode = dom.rail.querySelector(".tabs");
-            var tabsBox = tabsNode ? tabsNode.getBoundingClientRect() : null;
-            return {
-              present: true,
-              visible: !!computed && computed.display !== "none",
-              text: dom.lateTitle.textContent || "",
-              check: dom.lateCheck.textContent || "",
-              // Elements inside the check line. A name is text, so this stays 0 even
-              // for a name written as markup.
-              checkElements: dom.lateCheck.children.length,
-              buttonText: dom.lateBtn.textContent || "",
-              note: dom.lateNote.textContent || "",
-              background: computed ? computed.backgroundColor : null,
-              messageVisible: dom.lateMessage.getAttribute("data-shown") === "true",
-              // Where the button is, so a test can press it like a person would.
-              button: (function() {
-                var b = dom.lateBtn.getBoundingClientRect();
-                return { x: b.left, y: b.top, width: b.width, height: b.height };
-              })(),
-              railBox: { x: railBox.left, y: railBox.top, width: railBox.width, height: railBox.height },
-              topInRail: box2.top - railBox.top,
-              aboveTabs: !!tabsBox && box2.bottom <= tabsBox.top + 0.5
-            };
-          }
-          function cardWaitInfo(id) {
-            var card = cards[id];
-            if (!dom || !card || !card.node) return { present: false };
-            var view = card.node.ownerDocument ? card.node.ownerDocument.defaultView : null;
-            var computed = view ? view.getComputedStyle(card.node) : null;
-            var waitComputed = view ? view.getComputedStyle(card.parts.wait) : null;
-            return {
-              present: true,
-              late: card.node.getAttribute(CARD_LATE_ATTR2) === "true",
-              background: computed ? computed.backgroundColor : null,
-              border: computed ? computed.borderTopColor : null,
-              waitText: card.parts.wait.textContent || "",
-              waitVisible: !!waitComputed && waitComputed.display !== "none"
-            };
-          }
-          function statusLine() {
-            return parts.statusView({ status, answer: agentAnswer, standing: failures.standing(), now: now() });
-          }
-          function renderAgent() {
-            armAgentAgeTick();
-            renderStatus();
-          }
-          function armAgentAgeTick() {
-            var needed = mounted && waitingSoon();
-            if (needed === !!agentAgeTimer) return agentAgeTimer;
-            if (!needed) {
-              if (timers) timers.clearInterval(agentAgeTimer);
-              agentAgeTimer = null;
-              return null;
-            }
-            if (!timers) return null;
-            agentAgeTimer = timers.setInterval(function() {
-              renderStatus();
-              armAgentAgeTick();
-            }, AGENT_AGE_TICK_MS);
-            return agentAgeTimer;
-          }
-          function waitingSoon() {
-            var state = getAgentState();
-            if (!state || !Object.prototype.hasOwnProperty.call(AGENT_TEXT, state)) return false;
-            return !!agentAnswer && agentAnswer.oldestUnansweredAt !== null;
-          }
-          function statusRowCount() {
-            if (!dom || !dom.foot) return 0;
-            return dom.foot.querySelectorAll('[role="status"]').length;
-          }
-          function statusLineInfo() {
-            if (!dom) return { present: false };
-            var view = dom.statusRow.ownerDocument ? dom.statusRow.ownerDocument.defaultView : null;
-            var computed = view ? view.getComputedStyle(dom.statusRow) : null;
-            var dotComputed = view ? view.getComputedStyle(dom.statusDot) : null;
-            return {
-              present: true,
-              status: dom.statusRow.getAttribute("data-status") || "",
-              agentState: dom.statusRow.getAttribute("data-agent") || "",
-              loud: dom.statusRow.getAttribute("data-loud") === "true",
-              text: dom.statusText.textContent || "",
-              title: dom.statusRow.title || "",
-              display: dotComputed ? dotComputed.display : null,
-              visible: !!dotComputed && dotComputed.display !== "none",
-              weight: computed ? computed.fontWeight : null,
-              dotColor: dotComputed ? dotComputed.backgroundColor : null,
-              dotTip: dom.statusDotWrap.getAttribute("data-lahe-tip") || "",
-              dotCopies: dom.statusDotWrap.getAttribute("data-lahe-copy") === "true",
-              dotRect: (function() {
-                var r = dom.statusDotWrap.getBoundingClientRect();
-                return { x: r.x, y: r.y, width: r.width, height: r.height };
-              })()
-            };
-          }
-          function setLimitNote(text2) {
-            limitText = text2 || null;
-            renderStatus();
-            return limitText;
-          }
-          function showRefusal(info) {
-            var i = info || {};
-            refusalInfo = { reason: i.reason || null, refusedBy: i.refusedBy || null };
-            if (!dom) return false;
-            dom.refusal.show(i);
-            setCollapsed(false, false);
-            return true;
-          }
-          var dismissedRefusal = null;
-          function dismissRefusal() {
-            var kept = refusalInfo;
-            var out = hideRefusal();
-            dismissedRefusal = kept;
-            return out;
-          }
-          function nudgeRefusal() {
-            var info = refusalInfo || dismissedRefusal;
-            if (!info) return false;
-            if (!refusalInfo) showRefusal(info);
-            else setCollapsed(false, false);
-            if (dom) dom.refusal.nudge();
-            return true;
-          }
-          function hideRefusal() {
-            refusalInfo = null;
-            dismissedRefusal = null;
-            if (!dom) return false;
-            dom.refusal.hide();
-            setCollapsed(preferredCollapsed, false);
-            return true;
-          }
-          function markRefusalPending() {
-            if (!dom) return false;
-            dom.refusal.pending();
-            return true;
-          }
-          function refusalShown() {
-            return !!dom && dom.refusal.node.getAttribute("data-shown") === "true";
-          }
-          function renderNoteInfo() {
-            if (!dom || !dom.renderNote) return { present: false };
-            var rect = dom.renderNote.getBoundingClientRect();
-            return {
-              present: true,
-              text: dom.renderNote.textContent,
-              visible: !dom.renderNote.hidden && rect.width > 0 && rect.height > 0
-            };
-          }
-          function refusalWordsInfo() {
-            if (!refusalShown()) return null;
-            var panel = dom.refusal.node;
-            var reason = panel.querySelector(".refusal__reason");
-            return {
-              title: panel.querySelector(".refusal__title > span").textContent,
-              reason: reason.hidden ? "" : reason.textContent,
-              details: detailsReading(panel.querySelector("details"))
-            };
-          }
-          function refusalButtonInfo() {
-            if (!dom) return { present: false };
-            var button = dom.refusal.node.querySelector(".refusal__btn");
-            var rect = button.getBoundingClientRect();
-            return {
-              present: true,
-              label: button.textContent,
-              disabled: !!button.disabled,
-              visible: refusalShown() && rect.width > 0 && rect.height > 0,
-              rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
-            };
-          }
-          function askEndReview() {
-            if (dom && dom.end.isRunning()) return null;
-            return runAction("end");
-          }
-          function promptEndReview(options2) {
-            if (!dom) return Promise.resolve({ confirmed: false, result: null });
-            return dom.end.ask(options2 || {});
-          }
-          function endInfo() {
-            if (!dom) return { present: false };
-            var panel = dom.end.node;
-            var said2 = function(selector) {
-              return panel.querySelector(selector).textContent || "";
-            };
-            var rect = dom.endBtn.getBoundingClientRect();
-            var columnRect = dom.footMain.getBoundingClientRect();
-            var panelRect = panel.getBoundingClientRect();
-            return {
-              present: true,
-              label: dom.endBtn.getAttribute("aria-label"),
-              title: dom.endBtn.title,
-              text: (dom.endBtn.textContent || "").trim(),
-              icon: !!dom.endBtn.querySelector("svg"),
-              inMenu: menuItems().some(function(node) {
-                return node.getAttribute("data-action") === "end";
-              }),
-              rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom },
-              columnRect: {
-                x: columnRect.x,
-                y: columnRect.y,
-                width: columnRect.width,
-                height: columnRect.height,
-                right: columnRect.right,
-                bottom: columnRect.bottom
-              },
-              running: dom.end.isRunning(),
-              panel: {
-                open: panel.getAttribute("data-shown") === "true",
-                title: said2(".endpanel__title"),
-                what: said2(".endpanel__what"),
-                kept: said2(".endpanel__kept"),
-                details: detailsReading(panel.querySelector("details")),
-                rect: { x: panelRect.x, y: panelRect.y, width: panelRect.width, height: panelRect.height },
-                confirm: buttonReading(panel.querySelector(".endpanel__go")),
-                cancel: buttonReading(panel.querySelector(".endpanel__no"))
-              }
-            };
-          }
-          function buttonReading(node) {
-            var rect = node.getBoundingClientRect();
-            return {
-              label: (node.textContent || "").trim(),
-              disabled: !!node.disabled,
-              hidden: !!node.hidden,
-              rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
-            };
-          }
-          function renderStatus() {
-            var line = statusLine();
-            var banner = waitBanner(line);
-            raiseOverdueToast(banner);
-            if (!dom) return;
-            dom.statusRow.setAttribute("data-status", status || "");
-            dom.statusRow.setAttribute("data-agent", line.agentState || "");
-            dom.statusRow.setAttribute("data-loud", line.loud ? "true" : "");
-            dom.statusText.textContent = line.text;
-            dom.statusRow.title = line.title;
-            dom.statusDot.setAttribute("data-status", status || "");
-            dom.statusDot.setAttribute("data-agent", line.agentState || "");
-            dom.statusDot.setAttribute("data-loud", line.loud ? "true" : "");
-            dom.pill.drawDot(line);
-            if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", line.tip);
-            dom.statusDotWrap.setAttribute("data-lahe-copy", line.copies ? "true" : "false");
-            renderWaitBanner(banner);
-            repaintHoldChrome();
-            Object.keys(cards).forEach(function(id) {
-              paintCardHeld(cards[id]);
-              paintCardWait(cards[id]);
-            });
-            var showLimit = status === STATUS3.KEPT_LOCALLY;
-            dom.limit.textContent = showLimit && limitText ? limitText : "";
-          }
-          function renderTabs() {
-            if (!dom) return;
-            paintEmptyPanes();
-            paintFilter();
-            TABS2.forEach(function(name) {
-              dom.tabButtons[name].setAttribute("aria-selected", name === activeTab ? "true" : "false");
-              dom.panes[name].setAttribute("data-current", name === activeTab ? "true" : "false");
-              setTextIfChanged(dom.counts[name], String(countFor(name)));
-              var fresh = tabNewCounts[name] || 0;
-              setTextIfChanged(dom.newmarks[name], fresh ? String(fresh) : "");
-              dom.newmarks[name].hidden = fresh === 0;
-            });
-            var open3 = countIncomplete();
-            var total = Object.keys(cards).length;
-            pillFacts.open = open3;
-            pillFacts.total = total;
-            pillFacts.fresh = pillNewCount();
-            drawPill();
-          }
-          function pillNewCount() {
-            var total = 0;
-            TABS2.forEach(function(name) {
-              total += tabNewCounts[name] || 0;
-            });
-            return total;
-          }
-          function selectTab(tab) {
-            if (tab === LEGACY_EDITS_TAB) tab = TAB2.ACTIVE;
-            if (TABS2.indexOf(tab) === -1) throw new Error("selectTab: unknown tab " + String(tab));
-            activeTab = tab;
-            tabSelectHandlers.forEach(function(fn) {
-              try {
-                fn(tab);
-              } catch (err) {
-              }
-            });
-            renderTabs();
-            return activeTab;
-          }
-          function onTabSelect(fn) {
-            if (typeof fn !== "function") throw new TypeError("onTabSelect: a function is required");
-            tabSelectHandlers.push(fn);
-            return function() {
-              var at = tabSelectHandlers.indexOf(fn);
-              if (at !== -1) tabSelectHandlers.splice(at, 1);
-            };
-          }
-          function setTabNewCount(tab, count3) {
-            if (TABS2.indexOf(tab) === -1) throw new Error("setTabNewCount: unknown tab " + String(tab));
-            var n = typeof count3 === "number" && count3 > 0 ? Math.floor(count3) : 0;
-            if (tabNewCounts[tab] === n) return n;
-            tabNewCounts[tab] = n;
-            renderTabs();
-            return n;
-          }
-          function tabNewCount(tab) {
-            return tabNewCounts[tab] || 0;
-          }
-          function currentTab() {
-            return activeTab;
-          }
-          function onAction(name, fn) {
-            actionHandlers[name] = fn;
-            return function() {
-              delete actionHandlers[name];
-            };
-          }
-          function runAction(name) {
-            if (typeof actionHandlers[name] === "function") return actionHandlers[name]();
-            return null;
-          }
-          function readSendKey() {
-            return store && typeof store.readSendKey === "function" ? store.readSendKey() : gestures.SEND_KEY.ENTER;
-          }
-          function setSendKey(key) {
-            var next = store && typeof store.writeSendKey === "function" ? store.writeSendKey(key) : gestures.normalizeSendKey(key);
-            if (dom) dom.shortcuts.draw();
-            repaintHoldChrome();
-            sendKeyHandlers.slice().forEach(function(fn) {
-              try {
-                fn(next);
-              } catch (err) {
-              }
-            });
-            return next;
-          }
-          function chooseFromMenu(choice) {
-            if (choice === PRESENT2.ACTION) setPresenting(true);
-            else if (choice === "shortcuts") dom.shortcuts.open();
-            else if (choice === FOLD_ALL2.COLLAPSE || choice === FOLD_ALL2.EXPAND) {
-              setCardsCollapsed(currentTab(), choice === FOLD_ALL2.COLLAPSE);
-            } else runAction(choice);
-          }
-          function openMenu(index2) {
-            if (!dom) return false;
-            dom.menu.open(index2 < 0 ? "last" : "first");
-            return dom.menu.isOpen();
-          }
-          function closeMenu() {
-            if (!dom || !dom.menu.isOpen()) return false;
-            dom.menu.close();
-            return true;
-          }
-          function menuIsOpen() {
-            return !!dom && dom.menu.isOpen();
-          }
-          function menuButton() {
-            return dom.menu.node.firstChild;
-          }
-          function menuItems() {
-            return dom ? Array.prototype.slice.call(dom.menu.node.querySelectorAll(".menuitem")) : [];
-          }
-          function menuInfo() {
-            if (!dom) return { present: false, open: false, items: [] };
-            var button = menuButton();
-            var rect = button.getBoundingClientRect();
-            var collapse2 = dom.collapseBtn.getBoundingClientRect();
-            var shown = menuItems().filter(function(node) {
-              return !node.hidden;
-            });
-            return {
-              present: true,
-              label: button.getAttribute("aria-label"),
-              title: button.title,
-              expanded: button.getAttribute("aria-expanded"),
-              open: menuIsOpen(),
-              buttonFocused: dom.shadow.activeElement === button,
-              focusedIndex: shown.indexOf(dom.shadow.activeElement),
-              rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right },
-              collapseRect: { x: collapse2.x, y: collapse2.y, width: collapse2.width, height: collapse2.height },
-              items: shown.map(function(node) {
-                var r = node.getBoundingClientRect();
-                return {
-                  action: node.getAttribute("data-action"),
-                  label: (node.textContent || "").trim(),
-                  rect: { x: r.x, y: r.y, width: r.width, height: r.height }
-                };
-              })
-            };
-          }
-          function setPdfEnabled(enabled) {
-            pdfEnabled = enabled !== false;
-            if (dom) dom.pdf.setEnabled(pdfEnabled);
-            return pdfEnabled;
-          }
-          function pdfInfo() {
-            if (!dom) return { present: false };
-            var button = dom.pdf.node.firstChild;
-            var tray = dom.pdf.node.querySelector(".menu");
-            var rect = button.getBoundingClientRect();
-            return {
-              present: true,
-              label: button.getAttribute("aria-label"),
-              title: button.title,
-              disabled: !!button.disabled,
-              expanded: button.getAttribute("aria-expanded"),
-              open: !tray.hidden,
-              rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-              items: tray.hidden ? [] : Array.prototype.map.call(tray.children, function(node) {
-                var r = node.getBoundingClientRect();
-                return {
-                  action: node.getAttribute("data-action"),
-                  label: (node.textContent || "").trim(),
-                  rect: { x: r.x, y: r.y, width: r.width, height: r.height }
-                };
-              })
-            };
-          }
-          function setStyleAvailable(available) {
-            styleAvailable = available === true;
-            if (dom) dom.styles.draw(styleAvailable, styleView);
-            return styleAvailable;
-          }
-          function setStyleView(view) {
-            styleView = view || null;
-            if (dom) dom.styles.draw(styleAvailable, styleView);
-            return styleView;
-          }
-          function onStylePanel(handlers) {
-            styleHandlers = handlers || {};
-            return function() {
-              styleHandlers = {};
-            };
-          }
-          function openStylePanel() {
-            return !!dom && dom.styles.open();
-          }
-          function stylePanelOpen() {
-            return !!dom && styleAvailable && dom.styles.isOpen();
-          }
-          function styleIndicator() {
-            if (!styleAvailable || !styleView || !styleView.indicator) return null;
-            return styleView.indicator;
-          }
-          function rectOf(node) {
-            if (!node || node.hidden) return null;
-            var r = node.getBoundingClientRect();
-            if (!r.width && !r.height) return null;
-            return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
-          }
-          function stylePanelInfo() {
-            if (!dom) return { present: false, available: styleAvailable, mode: "closed" };
-            var active = dom.shadow.activeElement;
-            var found = function(selector) {
-              return dom.styles.node.querySelector(selector);
-            };
-            var styleBtn = found(".stylebtn");
-            var styleDot = found(".stylebtn__dot");
-            var styleClose = found(".stylepanel__head .endpanel__no");
-            var styleStatus = found(".stylepanel__status");
-            var styleAsk = found(".stylepanel__acts .refusal__btn");
-            var styleBack = found(".stylepanel__acts .endpanel__no");
-            var styleList = found(".stylepanel__list");
-            var rows = Array.prototype.slice.call(styleList.children).map(function(node) {
-              var id = node.getAttribute("data-style-id");
-              var input = node.querySelector("input");
-              var name = node.querySelector(".stylepanel__name");
-              return {
-                id,
-                name: name.textContent,
-                inDocument: !node.querySelector(".stylepanel__doc").hidden,
-                checked: input.checked,
-                focused: active === input,
-                palette: Array.prototype.slice.call(node.querySelector(".stylepanel__strip").children).map(function(swatch) {
-                  return swatch.style.backgroundColor;
-                }),
-                rect: rectOf(node),
-                nameRect: rectOf(name)
-              };
-            });
-            var lateRect = rectOf(dom.late);
-            var view = doc.defaultView;
-            var btnStyle = view ? view.getComputedStyle(styleBtn) : null;
-            var dotStyle = view ? view.getComputedStyle(styleDot) : null;
-            var indicator = styleIndicator();
-            return {
-              present: true,
-              // The button in the head, measured from the rail itself so a spec
-              // clicks where it really is.
-              button: {
-                shown: !dom.styles.node.hidden && !!rectOf(styleBtn),
-                rect: rectOf(styleBtn),
-                label: styleBtn.getAttribute("aria-label"),
-                title: styleBtn.title,
-                expanded: styleBtn.getAttribute("aria-expanded"),
-                controls: styleBtn.getAttribute("aria-controls"),
-                focused: active === styleBtn,
-                outline: btnStyle ? { style: btnStyle.outlineStyle, width: btnStyle.outlineWidth, color: btnStyle.outlineColor } : null,
-                indicator: indicator ? indicator.state : null,
-                dot: {
-                  shown: !!dotStyle && dotStyle.display !== "none",
-                  colour: dotStyle ? dotStyle.backgroundColor : null,
-                  rect: rectOf(styleDot)
-                }
-              },
-              menuItemActions: menuItems().map(function(node) {
-                return node.getAttribute("data-action");
-              }),
-              available: styleAvailable,
-              mode: stylePanelOpen() ? "open" : "closed",
-              open: stylePanelOpen(),
-              status: styleStatus.textContent,
-              statusLive: styleStatus.getAttribute("aria-live"),
-              ask: { shown: !styleAsk.hidden && !!rectOf(styleAsk), label: styleAsk.textContent, rect: rectOf(styleAsk) },
-              back: { shown: !styleBack.hidden && !!rectOf(styleBack), label: styleBack.textContent, rect: rectOf(styleBack) },
-              close: { rect: rectOf(styleClose), focused: active === styleClose },
-              rows,
-              notes: Array.prototype.slice.call(found(".stylepanel__notes").children).map(function(line) {
-                return line.textContent;
-              }),
-              focusedId: (function() {
-                var hit2 = rows.filter(function(r) {
-                  return r.focused;
-                })[0];
-                return hit2 ? hit2.id : null;
-              })(),
-              buttonFocused: active === styleBtn,
-              menuOpen: menuIsOpen(),
-              rect: rectOf(found(".stylepanel")),
-              statusRect: rectOf(styleStatus),
-              listRect: rectOf(styleList),
-              listScrolls: styleList.scrollHeight > styleList.clientHeight + 1,
-              lateRect,
-              scheme: dom.host.getAttribute(highlightModule.SCHEME_ATTR)
-            };
-          }
-          function readCollapsedPreference() {
-            if (!reviewId || !store || typeof store.readUiPreferences !== "function") return false;
-            try {
-              return store.readUiPreferences(reviewId).collapsed === true;
-            } catch (err) {
-              return false;
-            }
-          }
-          function readPresentPreference() {
-            if (!reviewId || !store || typeof store.readUiPreferences !== "function") return false;
-            try {
-              return store.readUiPreferences(reviewId).present === true;
-            } catch (err) {
-              return false;
-            }
-          }
-          function readCardCollapsePreference() {
-            var out = /* @__PURE__ */ Object.create(null);
-            if (!reviewId || !store || typeof store.readUiPreferences !== "function") return out;
-            try {
-              var got = store.readUiPreferences(reviewId).cards || {};
-              Object.keys(got).forEach(function(id) {
-                if (got[id] === true) out[id] = true;
-              });
-            } catch (err) {
-              return /* @__PURE__ */ Object.create(null);
-            }
-            return out;
-          }
-          function collapsedCardsValue() {
-            var out = {};
-            Object.keys(collapsedCards).forEach(function(id) {
-              out[id] = true;
-            });
-            return out;
-          }
-          function persistCollapsedPreference() {
-            if (!reviewId || !store || typeof store.writeUiPreferences !== "function") return false;
-            try {
-              store.writeUiPreferences(reviewId, {
-                collapsed: preferredCollapsed,
-                pill: pillSpot,
-                width: railWidth,
-                present: presenting,
-                cards: collapsedCardsValue(),
-                filter: activeFilter
-              });
-              return true;
-            } catch (err) {
-              return false;
-            }
-          }
-          var pillSpot = null;
-          function readPillPreference() {
-            if (!reviewId || !store || typeof store.readUiPreferences !== "function") return null;
-            try {
-              return store.readUiPreferences(reviewId).pill || null;
-            } catch (err) {
-              return null;
-            }
-          }
-          function setCollapsed(next, persist) {
-            var wasCollapsed = collapsed;
-            collapsed = next === void 0 ? !collapsed : !!next;
-            if (persist !== false) {
-              preferredCollapsed = collapsed;
-              persistCollapsedPreference();
-            }
-            if (collapsed) popovers.closeAll();
-            if (dom && collapsed !== wasCollapsed) parts.morph(dom.rail, dom.pill.node, renderCollapsed);
-            else renderCollapsed();
-            collapseHandlers.forEach(function(fn) {
-              try {
-                fn(collapsed);
-              } catch (err) {
-              }
-            });
-            return collapsed;
-          }
-          function setPresenting(next, persist) {
-            var want = next === void 0 ? !presenting : !!next;
-            if (want === presenting) return presenting;
-            presenting = want;
-            if (presenting) {
-              popovers.closeAll();
-              releaseFocus();
-            }
-            if (persist !== false) persistCollapsedPreference();
-            renderPresent();
-            presentHandlers.forEach(function(fn) {
-              try {
-                fn(presenting);
-              } catch (err) {
-              }
-            });
-            return presenting;
-          }
-          function isPresenting() {
-            return presenting;
-          }
-          function onSendKey(fn) {
-            if (typeof fn !== "function") throw new TypeError("onSendKey: a function is required");
-            sendKeyHandlers.push(fn);
-            return function() {
-              var at = sendKeyHandlers.indexOf(fn);
-              if (at !== -1) sendKeyHandlers.splice(at, 1);
-            };
-          }
-          function onPresent(fn) {
-            if (typeof fn !== "function") throw new TypeError("onPresent: a function is required");
-            presentHandlers.push(fn);
-            return function() {
-              var at = presentHandlers.indexOf(fn);
-              if (at !== -1) presentHandlers.splice(at, 1);
-            };
-          }
-          function renderPresent() {
-            if (typeof highlights.setHidden === "function") highlights.setHidden(presenting);
-          }
-          function onCollapse(fn) {
-            if (typeof fn !== "function") throw new TypeError("onCollapse: a function is required");
-            collapseHandlers.push(fn);
-            return function() {
-              var at = collapseHandlers.indexOf(fn);
-              if (at !== -1) collapseHandlers.splice(at, 1);
-            };
-          }
-          function collapse(next) {
-            return setCollapsed(next, true);
-          }
-          function renderCollapsed() {
-            if (!dom) return;
-            dom.rail.hidden = collapsed;
-            dom.pill.node.hidden = !collapsed;
-            publishRailAllowance();
-          }
-          function isCollapsed() {
-            return collapsed;
-          }
-          var FOCUSABLE = [
-            "a[href]",
-            "button:not([disabled])",
-            "input:not([disabled])",
-            "select:not([disabled])",
-            "textarea:not([disabled])",
-            '[contenteditable="true"]',
-            '[tabindex]:not([tabindex="-1"])'
-          ].join(",");
-          function isShown3(node) {
-            if (!node || node.hidden === true) return false;
-            if (typeof node.getClientRects !== "function") return true;
-            return node.getClientRects().length > 0;
-          }
-          function firstFocusableIn(root, skipFilter) {
-            if (!root || typeof root.querySelectorAll !== "function") return null;
-            var found = root.querySelectorAll(FOCUSABLE);
-            for (var i = 0; i < found.length; i += 1) {
-              if (skipFilter && typeof found[i].closest === "function" && found[i].closest(".panehead")) continue;
-              if (isShown3(found[i]) && typeof found[i].focus === "function") return found[i];
-            }
-            return null;
-          }
-          function focusFirstControl() {
-            if (!dom || collapsed || presenting) return false;
-            var pane = dom.panes ? dom.panes[activeTab] : null;
-            var node = firstFocusableIn(pane, true) || firstFocusableIn(dom.rail);
-            if (!node) return false;
-            try {
-              node.focus();
-            } catch (err) {
-              return false;
-            }
-            return dom.shadow.activeElement === node;
-          }
-          function releaseFocus() {
-            if (!dom || !dom.shadow) return false;
-            var node = dom.shadow.activeElement;
-            if (!node || typeof node.blur !== "function") return false;
-            try {
-              node.blur();
-            } catch (err) {
-              return false;
-            }
-            return dom.shadow.activeElement !== node;
-          }
-          function focusedControl() {
-            if (!dom || !dom.shadow) return null;
-            var node = dom.shadow.activeElement;
-            if (!node || !dom.rail.contains(node)) return null;
-            return {
-              tag: node.tagName,
-              className: typeof node.className === "string" ? node.className : "",
-              label: node.getAttribute ? node.getAttribute("aria-label") : null,
-              inPane: !!(dom.panes && dom.panes[activeTab] && dom.panes[activeTab].contains(node))
-            };
-          }
-          function readWidthPreference() {
-            if (!reviewId || !store || typeof store.readUiPreferences !== "function") return null;
-            try {
-              return store.readUiPreferences(reviewId).width || null;
-            } catch (err) {
-              return null;
-            }
-          }
-          function railViewWidth() {
-            var view = dom && doc.defaultView;
-            return view ? view.innerWidth : null;
-          }
-          function currentRailWidth() {
-            if (dom && !dom.rail.hidden) {
-              var rect = dom.rail.getBoundingClientRect();
-              if (rect && rect.width > 0) return rect.width;
-            }
-            var view = railViewWidth();
-            var chosen2 = clampRailWidth2(railWidth, view);
-            return chosen2 === null ? parts.defaultRailWidth(view) : chosen2;
-          }
-          function publishRailAllowance() {
-            if (!dom) return null;
-            var allowance = Math.round(currentRailWidth() + RAIL_EDGE_GAP2);
-            if (dom.surfaceHost && dom.surfaceHost.style) {
-              dom.surfaceHost.style.setProperty(highlightModule.RAIL_ALLOWANCE_PROP, allowance + "px");
-            }
-            placeToasts(allowance);
-            widthHandlers.forEach(function(fn) {
-              try {
-                fn(allowance);
-              } catch (err) {
-              }
-            });
-            return allowance;
-          }
-          function placeToasts(allowance) {
-            if (dom) dom.toasts.place(collapsed ? null : allowance);
-          }
-          function paintGrip() {
-            if (!dom || !dom.grip) return;
-            var view = railViewWidth();
-            var width2 = Math.round(currentRailWidth());
-            var max = clampRailWidth2(view === null ? RAIL_MIN_WIDTH2 : view, view);
-            dom.grip.draw(width2, max === null ? width2 : max);
-          }
-          function applyRailWidth() {
-            if (!dom) return null;
-            var want = clampRailWidth2(railWidth, railViewWidth());
-            dom.rail.style.width = want === null ? "" : want + "px";
-            publishRailAllowance();
-            paintGrip();
-            return want;
-          }
-          function setRailWidth(next, options2) {
-            var opts2 = options2 || {};
-            railWidth = next === null || next === void 0 ? null : clampRailWidth2(next, railViewWidth());
-            var applied = applyRailWidth();
-            if (opts2.persist !== false) persistCollapsedPreference();
-            return applied;
-          }
-          function width() {
-            return dom ? Math.round(currentRailWidth()) : null;
-          }
-          function railAllowance() {
-            return Math.round(currentRailWidth() + RAIL_EDGE_GAP2);
-          }
-          function onWidth(fn) {
-            if (typeof fn !== "function") throw new TypeError("onWidth: a function is required");
-            widthHandlers.push(fn);
-            return function() {
-              var at = widthHandlers.indexOf(fn);
-              if (at !== -1) widthHandlers.splice(at, 1);
-            };
-          }
-          var widthPort = {
-            current: currentRailWidth,
-            chosen: function() {
-              return railWidth;
-            },
-            set: function(next, keep) {
-              railWidth = next;
-              applyRailWidth();
-              if (keep) persistCollapsedPreference();
-            },
-            viewport: railViewWidth
-          };
-          function gripInfo() {
-            if (!dom) return { present: false, dragging: false, rect: null };
-            var node = dom.grip.node;
-            var rect = node.getBoundingClientRect();
-            return {
-              present: true,
-              dragging: node.hasAttribute("data-lahe-dragging"),
-              label: node.getAttribute("aria-label"),
-              role: node.getAttribute("role"),
-              orientation: node.getAttribute("aria-orientation"),
-              valueNow: Number(node.getAttribute("aria-valuenow")),
-              valueMin: Number(node.getAttribute("aria-valuemin")),
-              valueMax: Number(node.getAttribute("aria-valuemax")),
-              focused: dom.shadow.activeElement === node,
-              rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
-            };
-          }
-          function focusGrip() {
-            if (!dom) return false;
-            dom.grip.node.focus();
-            return dom.shadow.activeElement === dom.grip.node;
-          }
-          function toastClock() {
-            var view = doc && doc.defaultView;
-            if (!view || typeof view.setTimeout !== "function") return null;
-            return {
-              setTimeout: function(run, ms) {
-                return view.setTimeout(run, ms);
-              },
-              clearTimeout: function(timer) {
-                view.clearTimeout(timer);
-              }
-            };
-          }
-          function showToast(spec) {
-            var s = spec || {};
-            return toasts.show({
-              key: s.key ? String(s.key) : "",
-              label: String(s.label || ""),
-              text: String(s.text || ""),
-              about: String(s.about || ""),
-              sticky: s.sticky === true,
-              onOpen: typeof s.onOpen === "function" ? s.onOpen : void 0,
-              onGone: typeof s.onGone === "function" ? s.onGone : void 0
-            });
-          }
-          function dismissToast(id, reason) {
-            return toasts.dismiss(id, reason || TOAST_GONE2.USER);
-          }
-          function openToast(id) {
-            return toasts.open(id);
-          }
-          function toastInfo() {
-            var report = toasts.report();
-            return {
-              count: report.count,
-              more: report.more,
-              toasts: toasts.list().map(function(toast, index2) {
-                var boxes = dom ? dom.toasts.boxes(toast.id) : null;
-                return {
-                  closeRect: boxes ? boxes.closeRect : null,
-                  id: toast.id,
-                  key: toast.key,
-                  label: toast.label,
-                  text: toast.text,
-                  about: toast.about,
-                  sticky: toast.sticky,
-                  paused: toast.paused,
-                  armed: toast.armed,
-                  visible: index2 < TOAST_MAX2,
-                  rect: boxes ? boxes.rect : null
-                };
-              })
-            };
-          }
-          function toastDuration(ms) {
-            return toasts.duration(typeof ms === "number" ? ms : void 0);
-          }
-          function railState() {
-            var pane = dom && dom.panes ? dom.panes[activeTab] : null;
-            return {
-              collapsed,
-              tab: activeTab,
-              scroll: pane && typeof pane.scrollTop === "number" ? Math.round(pane.scrollTop) : 0,
-              focused: focusedCardId()
-            };
-          }
-          function applyRailState(state) {
-            var s = state || {};
-            var done = { collapsed: false, tab: null, scroll: false, focused: null };
-            if (typeof s.collapsed === "boolean") {
-              setCollapsed(s.collapsed, false);
-              done.collapsed = true;
-            }
-            if (s.tab && TABS2.indexOf(s.tab) !== -1) {
-              selectTab(s.tab);
-              done.tab = s.tab;
-            }
-            var pane = dom && dom.panes ? dom.panes[activeTab] : null;
-            if (pane && typeof s.scroll === "number" && s.scroll >= 0) {
-              pane.scrollTop = s.scroll;
-              done.scroll = true;
-            }
-            if (s.focused) {
-              var node = cardNode(s.focused);
-              if (node && typeof node.focus === "function") {
-                node.tabIndex = -1;
-                if (typeof node.scrollIntoView === "function") node.scrollIntoView({ block: "nearest" });
-                node.focus();
-                done.focused = s.focused;
-              }
-            }
-            return done;
-          }
-          function geometry() {
-            if (!dom) {
-              return {
-                railVisible: false,
-                pillVisible: false,
-                pillTitle: "",
-                pillCount: "",
-                pillJewel: "",
-                overlap: false,
-                rail: null,
-                pill: null
-              };
-            }
-            var railRect = dom.rail.hidden ? null : dom.rail.getBoundingClientRect();
-            var pill = dom.pill.node;
-            var count3 = pill.querySelector(".pill__count");
-            var jewel = pill.querySelector(".pill__jewel");
-            var pillRect = pill.hidden ? null : pill.getBoundingClientRect();
-            var overlap = false;
-            if (railRect && pillRect) {
-              overlap = railRect.left < pillRect.right && pillRect.left < railRect.right && railRect.top < pillRect.bottom && pillRect.top < railRect.bottom;
-            }
-            return {
-              railVisible: !!railRect,
-              pillVisible: !!pillRect,
-              // What the pill says on hover, which is where the chord is taught to a
-              // reviewer looking at a page with the panel away.
-              pillTitle: pill.title || "",
-              // The burn-down the pill shows, as the reviewer reads it: "3 (7)", or
-              // "" on a page nothing has been written on yet.
-              pillCount: count3.hidden ? "" : count3.textContent,
-              // The jewel, as the reviewer reads it: "2", or "" when there is nothing
-              // waiting. Empty is the honest answer for a hidden jewel and for a pill
-              // that is not on screen at all.
-              pillJewel: pill.hidden || jewel.hidden ? "" : jewel.textContent,
-              overlap,
-              rail: railRect ? { top: railRect.top, right: railRect.right, bottom: railRect.bottom, left: railRect.left } : null,
-              pill: pillRect ? { top: pillRect.top, right: pillRect.right, bottom: pillRect.bottom, left: pillRect.left } : null
-            };
-          }
-          return {
-            TAB: TAB2,
-            TABS: TABS2,
-            FILTER: FILTER2,
-            FILTERS,
-            setActiveFilter,
-            currentFilter,
-            filterPopoverIsOpen,
-            revealCard,
-            setSearch,
-            searchFor,
-            STATUS: STATUS3,
-            STATUS_TEXT: STATUS_TEXT2,
-            STATUS_SHORT: STATUS_SHORT2,
-            AGENT_STATE,
-            AGENT_TEXT,
-            setAgentLiveness,
-            agentState: getAgentState,
-            agentLine: agentLine2,
-            statusLine,
-            statusLineInfo,
-            // The overdue wait, made prominent: the banner, the late cards, and the
-            // one button that copies a handoff message for a new agent.
-            waitBanner: function() {
-              return waitBanner();
-            },
-            waitBannerInfo,
-            cardWait: cardWait2,
-            cardWaitInfo,
-            pillWait: function() {
-              return pillWait();
-            },
-            pillWaitInfo,
-            copyHandoff,
-            // Hold: queue several comments, release them to the agent at once
-            // (docs/features/20260917.01_hold_toggle). isHeld/setHeld read and
-            // write through the store, exactly like isCollapsed/collapse above;
-            // setHeld(false) is what runs the "hold-release" action a host wires to
-            // sync.flush({force: true}).
-            isHeld: isHeldNow,
-            setHeld: setHeldState,
-            heldCount: heldQueuedCount,
-            holdInfo,
-            statusRowCount,
-            LIMIT_SEPARATE_STORAGE_NO_HELPER: LIMIT_SEPARATE_STORAGE_NO_HELPER2,
-            SHEET_ATTR,
-            mount,
-            unmount,
-            isMounted,
-            ensureStyleSheet,
-            refreshScheme,
-            collapse,
-            isCollapsed,
-            onCollapse,
-            focusFirstControl,
-            focusedControl,
-            releaseFocus,
-            // Present mode: the whole library off the screen, and still working.
-            PRESENT: PRESENT2,
-            setPresenting,
-            isPresenting,
-            onPresent,
-            onSendKey,
-            // The rail's width, and the room everything else leaves for it.
-            width,
-            setWidth: setRailWidth,
-            railAllowance,
-            onWidth,
-            gripInfo,
-            focusGrip,
-            geometry,
-            // What is on screen, and putting it back after a reload the tool started.
-            railState,
-            applyRailState,
-            selectTab,
-            currentTab,
-            onTabSelect,
-            onCardActivate,
-            activateCard,
-            // Folding a card to one line, and the seam that says it happened.
-            isCardCollapsed,
-            setCardCollapsed,
-            toggleCardCollapsed,
-            setCardsCollapsed,
-            collapsedCardIds,
-            onCardCollapse,
-            onCardClose,
-            cardStateInfo,
-            setTabNewCount,
-            tabNewCount,
-            pillNewCount,
-            tabBody,
-            upsertCard,
-            batchCards,
-            paneForItem: paneForItem2,
-            getCard,
-            cardNode,
-            cardBody,
-            attachCardNode,
-            prependCardNode,
-            attachCardContinuation,
-            detachCardNode,
-            removeCard,
-            releaseCard,
-            setCardState,
-            setCardBadge,
-            setRefusalSource,
-            refreshCard,
-            clearCardBadge,
-            cardBadges,
-            setAgentMessage,
-            setCardNotice,
-            holdsFocus,
-            focusedCardId,
-            activeElementInfo,
-            cardIds,
-            countFor,
-            chipControls,
-            failures,
-            onAction,
-            menuInfo,
-            menuIsOpen,
-            // The Document style button and its dropdown
-            // (docs/features/20260930.01_style_switcher).
-            DOCUMENT_STYLE,
-            setStyleAvailable,
-            setPdfEnabled,
-            pdfInfo,
-            setStyleView,
-            onStylePanel,
-            openStylePanel,
-            stylePanelInfo,
-            // The primary button, pressed even while it is hidden, for a caller
-            // proving a second press sends nothing (V13).
-            clickStyleAsk: function() {
-              if (!dom) return null;
-              dom.styles.node.querySelector(".stylepanel__acts .refusal__btn").click();
-              return true;
-            },
-            // End review (D10). promptEndReview is what boot calls once it knows what
-            // is unfinished; the door on the rail runs the registered "end" action,
-            // which is what calls it.
-            promptEndReview,
-            endInfo,
-            // The toast surface. What is worth toasting is not decided here; see the
-            // Toasts section above.
-            showToast,
-            dismissToast,
-            openToast,
-            toastInfo,
-            toastDuration,
-            TOAST_MS: TOAST_MS2,
-            TOAST_MAX: TOAST_MAX2,
-            TOAST_OUT_MS: TOAST_OUT_MS2,
-            TOAST_GONE: TOAST_GONE2,
-            openMenu,
-            closeMenu,
-            showRefusal,
-            hideRefusal,
-            markRefusalPending,
-            refusalShown,
-            refusalButtonInfo,
-            refusalWordsInfo,
-            dismissRefusal,
-            nudgeRefusal,
-            // Self-report for the closed root: is the panel mid-nudge right now?
-            refusalNudged: function() {
-              return !!dom && dom.refusal.node.getAttribute("data-nudge") === "true";
-            },
-            renderNoteInfo,
-            setStatusLine,
-            getStatusLine,
-            statusText,
-            setLimitNote
-          };
-        }
-        var shared5 = createRail();
-        return {
-          PRESENT: PRESENT2,
-          PDF: PDF2,
-          MARK_DONE: MARK_DONE2,
-          // Folding a card to one line: the attributes the rule is written in, the
-          // icon both disclosures wear, and the pure line builder.
-          FOLD_ALL: FOLD_ALL2,
-          CARD_COLLAPSED_ATTR: CARD_COLLAPSED_ATTR2,
-          CARD_UNSEEN_ATTR: CARD_UNSEEN_ATTR2,
-          CARD_UNREAD_ATTR: CARD_UNREAD_ATTR2,
-          CARD_ASKING_ATTR: CARD_ASKING_ATTR2,
-          DOT_WORDS: DOT_WORDS2,
-          HELPER_RESTART_MESSAGE: HELPER_RESTART_MESSAGE2,
-          paintSendButton: highlightModule.paintSendButton,
-          paintSendForField: highlightModule.paintSendForField,
-          setLocked: highlightModule.setLocked,
-          isLocked: highlightModule.isLocked,
-          isTypingKey: highlightModule.isTypingKey,
-          COLLAPSED_LINE_MAX: COLLAPSED_LINE_MAX2,
-          CHEVRON_ICON: CHEVRON_ICON2,
-          collapsedLineText: collapsedLineText2,
-          runSummary: runSummary2,
-          emptyPageLines: emptyPageLines2,
-          isBlankStartDraft: isBlankStartDraft2,
-          isUnchangedDraft: isUnchangedDraft2,
-          isQuietDraft: isQuietDraft2,
-          clipAtWord: clipAtWord2,
-          TAB: TAB2,
-          TABS: TABS2,
-          FILTER: FILTER2,
-          FILTERS,
-          FILTER_LABEL: FILTER_LABEL2,
-          FILTER_EMPTY: FILTER_EMPTY2,
-          HAND_EDIT_ATTR: HAND_EDIT_ATTR2,
-          isHandEditKind,
-          choiceAnswerText: choiceAnswerText2,
-          SEARCH_PLACEHOLDER: SEARCH_PLACEHOLDER2,
-          searchMatches: searchMatches2,
-          searchEmptyText: searchEmptyText2,
-          STATUS: STATUS3,
-          STATUS_TEXT: STATUS_TEXT2,
-          STATUS_SHORT: STATUS_SHORT2,
-          AGENT_STATE,
-          AGENT_TEXT,
-          LIMIT_SEPARATE_STORAGE_NO_HELPER: LIMIT_SEPARATE_STORAGE_NO_HELPER2,
-          TOAST_MS: TOAST_MS2,
-          TOAST_MAX: TOAST_MAX2,
-          TOAST_OUT_MS: TOAST_OUT_MS2,
-          TOAST_GONE: TOAST_GONE2,
-          // Swipe to dismiss: the numbers, and the one decision, pure so the feel can
-          // be argued about in a unit test rather than by dragging things.
-          TOAST_SWIPE_SLOP: TOAST_SWIPE_SLOP2,
-          TOAST_FLING_MIN_PX: parts.TOAST_FLING_MIN_PX,
-          SWIPE_VELOCITY_WINDOW_MS: parts.SWIPE_VELOCITY_WINDOW_MS,
-          sampleSwipeVelocity: sampleSwipeVelocity2,
-          TOAST_SWIPE_FRACTION: parts.TOAST_SWIPE_FRACTION,
-          TOAST_SWIPE_MAX_PX: parts.TOAST_SWIPE_MAX_PX,
-          TOAST_FLING_SPEED: parts.TOAST_FLING_SPEED,
-          toastSwipeThreshold: toastSwipeThreshold2,
-          shouldDismissSwipe: shouldDismissSwipe2,
-          END_REVIEW: END_REVIEW2,
-          endReviewCounts: endReviewCounts2,
-          unfinishedSentence: unfinishedSentence2,
-          SHEET_ATTR,
-          RAIL_MIN_WIDTH: RAIL_MIN_WIDTH2,
-          RAIL_MAX_FRACTION: parts.RAIL_MAX_FRACTION,
-          RAIL_MAX_MARGIN: parts.RAIL_MAX_MARGIN,
-          RAIL_EDGE_GAP: RAIL_EDGE_GAP2,
-          RAIL_KEY_STEP: RAIL_KEY_STEP2,
-          RAIL_GRIP_LABEL: RAIL_GRIP_LABEL2,
-          clampRailWidth: clampRailWidth2,
-          timestampLabel: timestampLabel2,
-          captionTimeLabel: captionTimeLabel2,
-          fillTurn: fillTurn2,
-          setTurnTime: setTurnTime2,
-          paneForItem: paneForItem2,
-          createRail,
-          shared: shared5,
-          OVERLAY_ROOT_ID: markers.OVERLAY_ROOT_ID,
-          failureFor: failuresModule.failure
-        };
-      });
-    }
-  });
-
-  // src/layer/tab_active.js
-  var require_tab_active = __commonJS({
-    "src/layer/tab_active.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.tabActive = factory(
-            root.LAHE.markers,
-            root.LAHE.record,
-            root.LAHE.gestures,
-            root.LAHE.highlight,
-            root.LAHE.overlay
-          );
-        } else {
-          module.exports = factory(
-            __require("../shared/markers.js"),
-            __require("../shared/record.js"),
-            __require("../shared/gestures.js"),
-            __require("./highlight.js"),
-            __require("./overlay.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, record, gestures, highlightModule, overlayModule) {
-        "use strict";
-        var PANEL_CLASS = "lahe-rail";
-        var PANEL_ATTR = "data-lahe-rail";
-        var ROW_CLASS = "lahe-rail-row";
-        var PANEL_WIDTH = 320;
-        var PANEL_SHADOW_REACH = 48;
-        var PILL_SHADOW_REACH = 28;
-        var PANEL_STYLE = [
-          "." + PANEL_CLASS + " {",
-          "  position: fixed;",
-          "  top: 0;",
-          "  right: 0;",
-          "  bottom: 0;",
-          "  width: " + PANEL_WIDTH + "px;",
-          "  max-width: 92vw;",
-          "  pointer-events: auto;",
-          "  display: flex;",
-          "  flex-direction: column;",
-          "  background: #ffffff;",
-          "  border-left: 1px solid rgba(17, 17, 17, 0.12);",
-          "  box-shadow: -12px 0 32px rgba(17, 17, 17, 0.08);",
-          // Above the pick-mode outline, which is drawn over the page and must not
-          // paint across the rail.
-          "  z-index: 2;",
-          "  font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;",
-          "  color: #111111;",
-          "}",
-          "." + PANEL_CLASS + "[hidden] { display: none; }",
-          ".lahe-rail-head {",
-          "  display: flex;",
-          "  align-items: baseline;",
-          "  justify-content: space-between;",
-          "  gap: 8px;",
-          "  padding: 14px 16px 10px;",
-          "  border-bottom: 1px solid rgba(17, 17, 17, 0.08);",
-          "}",
-          ".lahe-rail-title { font-weight: 600; letter-spacing: 0.01em; }",
-          ".lahe-rail-count { color: rgba(17, 17, 17, 0.5); font-size: 12px; }",
-          ".lahe-rail-list { flex: 1 1 auto; overflow-y: auto; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }",
-          ".lahe-rail-empty { color: rgba(17, 17, 17, 0.45); font-size: 12px; padding: 8px 4px; }",
-          "." + ROW_CLASS + " {",
-          "  border: 1px solid rgba(17, 17, 17, 0.1);",
-          "  border-radius: 10px;",
-          "  padding: 10px;",
-          "  background: #ffffff;",
-          "  display: flex;",
-          "  flex-direction: column;",
-          "  gap: 6px;",
-          "}",
-          "." + ROW_CLASS + "[data-kind='note'] { border-style: dashed; }",
-          ".lahe-rail-quote {",
-          "  margin: 0;",
-          "  padding-left: 8px;",
-          "  border-left: 2px solid rgba(255, 178, 26, 0.9);",
-          "  color: rgba(17, 17, 17, 0.6);",
-          "  font-size: 12px;",
-          "  max-height: 3.2em;",
-          "  overflow: hidden;",
-          "}",
-          ".lahe-rail-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }",
-          ".lahe-rail-note[data-empty='true'] { color: rgba(17, 17, 17, 0.4); }",
-          // The note is the input (there is no Reword button), so it says so: a
-          // pointer that means text, a quiet hover, and a real focus ring when the
-          // reviewer is in it.
-          ".lahe-rail-note[data-lahe-note-editor] { cursor: text; border-radius: 6px;",
-          "  margin: 0 -4px; padding: 2px 4px; }",
-          ".lahe-rail-note[data-lahe-note-editor]:hover { background: rgba(17, 17, 17, 0.04); }",
-          ".lahe-rail-note[data-lahe-note-editor]:focus { outline: 2px solid rgba(60, 86, 165, 0.9);",
-          "  outline-offset: 1px; background: #ffffff; }",
-          ".lahe-rail-note[contenteditable='false'] { cursor: default; }",
-          ".lahe-rail-note[data-empty='true']::before { content: 'Empty draft'; }",
-          ".lahe-rail-rowfoot { display: flex; align-items: center; gap: 8px; font-size: 11px; color: rgba(17, 17, 17, 0.5); }",
-          ".lahe-rail-state { text-transform: none; }",
-          ".lahe-rail-btn {",
-          "  margin-left: auto;",
-          "  border: 0;",
-          "  background: none;",
-          "  padding: 2px 4px;",
-          "  font: inherit;",
-          "  color: rgba(17, 17, 17, 0.55);",
-          "  cursor: pointer;",
-          "  border-radius: 4px;",
-          "}",
-          ".lahe-rail-btn:hover { color: #111111; background: rgba(17, 17, 17, 0.06); }",
-          ".lahe-rail-foot { border-top: 1px solid rgba(17, 17, 17, 0.08); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }",
-          ".lahe-rail-footlabel { font-size: 11px; color: rgba(17, 17, 17, 0.5); }",
-          ".lahe-rail-hints { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: rgba(17, 17, 17, 0.55); }",
-          ".lahe-rail-hints li { display: flex; gap: 8px; }",
-          ".lahe-rail-keys { flex: 0 0 auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(17, 17, 17, 0.75); }",
-          ".lahe-rail-pill {",
-          "  position: fixed;",
-          "  right: 16px;",
-          "  bottom: 16px;",
-          "  pointer-events: auto;",
-          "  min-width: 44px;",
-          "  height: 32px;",
-          "  padding: 0 12px;",
-          "  border-radius: 999px;",
-          "  border: 1px solid rgba(17, 17, 17, 0.12);",
-          "  background: #ffffff;",
-          "  box-shadow: 0 6px 20px rgba(17, 17, 17, 0.16);",
-          "  font: 12px/32px ui-sans-serif, system-ui, -apple-system, sans-serif;",
-          "  color: #111111;",
-          "  cursor: pointer;",
-          "  z-index: 2;",
-          "}",
-          ".lahe-rail-pill[hidden] { display: none; }",
-          // The page picks the scheme, not the OS (highlight.js stamps the host).
-          ":host([data-lahe-scheme='dark']) ." + PANEL_CLASS + ",",
-          ":host([data-lahe-scheme='dark']) ." + ROW_CLASS + ",",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-pill { background: #1b1b1d; color: #f2f2f2; border-color: rgba(255,255,255,0.16); }",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-count,",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-quote,",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-rowfoot,",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-hints,",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-footlabel { color: rgba(242,242,242,0.6); }",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-keys { color: rgba(242,242,242,0.85); }"
-        ].join("\n");
-        var HOSTED_SHEET_KEY = "tab_active";
-        var HOSTED_STYLE = [
-          ".lahe-rail-foot{display:flex;flex-direction:column;gap:9px;padding:2px 0 0}",
-          ".lahe-rail-footlabel{font-size:10px;font-weight:600;letter-spacing:.08em;",
-          "text-transform:uppercase;color:var(--ink-faint)}",
-          // The hosted row is a column with real air in it. Without this the note and
-          // the action under it touched, which is worse now the note is a surface the
-          // reviewer clicks into: the click target ended where Delete began.
-          "[data-lahe-active-row]{display:flex;flex-direction:column;gap:8px}",
-          ".lahe-rail-note{white-space:pre-wrap;overflow-wrap:anywhere}",
-          // Delete is a small x at the right of the comment, not a word under it.
-          "[data-lahe-active-row]{position:relative}",
-          // The x sits at the right end of the reviewer's caption row, so the
-          // caption makes room for it.
-          "[data-lahe-active-row]:has(> .cardx:not([hidden])) .turn__cap{padding-right:24px}",
-          ".cardx{position:absolute;top:-3px;right:0;width:20px;height:20px;border-radius:5px;display:flex;",
-          "align-items:center;justify-content:center;font-size:15px;line-height:1;color:var(--ink-faint);",
-          "background:none;border:0;cursor:pointer}",
-          // Hovering the x shows what it would delete: the x and the whole comment
-          // turn the rail's stop red.
-          ".cardx:hover{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}",
-          ".card:has([data-lahe-active-row] > .cardx:hover){outline:1.5px solid var(--bad);outline-offset:-1px;",
-          "background:color-mix(in srgb,var(--bad) 6%,var(--paper))}",
-          ".cardx[hidden]{display:none}",
-          ".lahe-rail-note[data-empty='true']{color:var(--ink-faint)}",
-          // A CHOICE's answer is the reviewer's turn, fixed: they changed it by
-          // pressing another button on the page, never by typing here. So it carries
-          // none of the note's editing affordances. Words they add in the box below
-          // follow it in the same bubble, in the ordinary weight.
-          ".lahe-rail-answer{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;cursor:default}",
-          ".lahe-rail-answer__value{font-weight:600}",
-          ".lahe-rail-answer__note{display:block;margin-top:4px;font-weight:400}",
-          ".lahe-rail-answer__note[hidden]{display:none}",
-          // THE NOTE IS THE INPUT. Ken: "do we really need a button for 'reword'?
-          // before we could just edit a comment and the color would go from green to
-          // yellow and that was how we knew." So the words carry the affordance the
-          // button used to: a text cursor, a hover that lifts them off the card, and a
-          // focus ring while the reviewer is typing in them.
-          // The note is the reviewer's bubble, so the hover outlines the bubble
-          // rather than changing its color, and typing gets the accent ring.
-          ".lahe-rail-note[data-lahe-note-editor]{cursor:text;transition:border-color 90ms ease}",
-          ".lahe-rail-note[data-lahe-note-editor]:hover{border-color:var(--line)}",
-          ".lahe-rail-note[data-lahe-note-editor]:focus{outline:2px solid var(--accent);outline-offset:1px}",
-          // A window that may not write to the review reads as prose again.
-          ".lahe-rail-note[contenteditable='false']{cursor:default}",
-          ".lahe-rail-note[contenteditable='false']:hover{border-color:transparent}",
-          // The empty-draft label is drawn, not typed: text inside the node would be
-          // text the reviewer has to delete before writing their own sentence.
-          ".lahe-rail-note[data-empty='true']::before{content:'Empty draft'}",
-          // The one hint surface is the rail footer's keycaps. Every OTHER gesture is
-          // still reachable, and still rendered from the one gesture table (R43), but
-          // it is behind a disclosure instead of being an eight-line wall of prose
-          // that is the loudest thing in an empty rail.
-          ".lahe-rail-more{font-size:11.5px;color:var(--ink-soft)}",
-          ".lahe-rail-more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;",
-          "gap:5px;color:var(--ink-faint);font-size:11px;font-weight:550;letter-spacing:.01em}",
-          ".lahe-rail-more>summary::-webkit-details-marker{display:none}",
-          ".lahe-rail-more>summary::before{content:'\u203A';display:inline-block;font-size:13px;line-height:1;",
-          "transform:translateY(-1px);transition:transform 120ms ease}",
-          ".lahe-rail-more[open]>summary::before{transform:rotate(90deg) translateX(-1px)}",
-          ".lahe-rail-more>summary:hover{color:var(--ink-soft)}",
-          ".lahe-rail-hints{list-style:none;display:flex;flex-direction:column;gap:6px;",
-          "margin-top:8px;font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
-          ".lahe-rail-hints li{display:flex;gap:8px;align-items:baseline}",
-          // The same keycap the footer's hints use, so there is one hint language.
-          ".lahe-rail-keys{flex:0 0 auto;font-size:10.5px;font-weight:600;color:var(--ink);",
-          "background:var(--sunken);border:1px solid var(--line);border-bottom-width:2px;",
-          "border-radius:5px;padding:1px 5px;white-space:nowrap}",
-          ".lahe-rail-hint{flex:1}",
-          // F10: the note box is not in a .card__body, so it never picked up the
-          // rail's resize:none and wore the browser's diagonal grabber. It is the one
-          // place the rail looked like a form control instead of a surface.
-          ".lahe-rail-foot textarea{resize:none}",
-          // ADD ANOTHER MESSAGE, while the agent has not answered yet. Ken: "we
-          // should still be able to leave more comments in that thread, not being
-          // forced to wait for a response before leaving another comment."
-          //
-          // Quiet by default and only as tall as one line, because the note above it
-          // is the reviewer's actual comment and this must not compete with it. It
-          // grows when they click into it, which is the same bargain the note itself
-          // makes: the affordance is the surface, not a button beside it.
-          ".lahe-rail-add{display:flex;flex-direction:column;gap:6px}",
-          // ONE BOX PER CARD. updateRow hides this box once the agent has answered,
-          // because continuing an answered exchange is the follow-up composer's job.
-          // The display rule above beats the browser's own [hidden] rule, so without
-          // this line the box stayed on screen under the follow-up composer on every
-          // answered card that was not handled (a question, a not-handled reply).
-          ".lahe-rail-add[hidden]{display:none}",
-          ".lahe-rail-add textarea{resize:none;width:100%;box-sizing:border-box;",
-          "font:inherit;font-size:12.5px;line-height:1.45;color:var(--ink);",
-          // The same paper box as the follow-up composer, so the card has one kind
-          // of text box whether or not the agent has answered yet.
-          "background:var(--paper);border:1px solid var(--line);border-radius:7px;",
-          "padding:5px 8px;transition:background 90ms ease}",
-          ".lahe-rail-add textarea::placeholder{color:var(--ink-faint)}",
-          ".lahe-rail-add textarea:focus{outline:2px solid var(--accent);outline-offset:1px;",
-          "background:var(--paper)}",
-          ".lahe-rail-add textarea:disabled{opacity:.55}",
-          ".lahe-rail-addacts{display:flex;justify-content:flex-end}",
-          ".lahe-rail-send{font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:6px;",
-          "border:1px solid var(--line);background:var(--paper);color:var(--ink-soft);cursor:pointer}",
-          ".lahe-rail-send:hover{background:var(--surface);color:var(--ink)}",
-          ".lahe-rail-send[disabled]{opacity:.55;cursor:default}",
-          // A read-only window's box and Send: locked, not disabled, so a click still
-          // gets its answer (highlight.js setLocked).
-          ".lahe-rail-add [data-lahe-locked='true']{opacity:.55;cursor:not-allowed}",
-          // COMMENTS FILED IN ANOTHER REVIEW (each page carries its own comments,
-          // Part 3). Read-only: no input, no buttons, nothing that writes.
-          ".lahe-rail-others{display:flex;flex-direction:column;gap:10px;padding:4px 0 2px}",
-          ".lahe-rail-others[hidden]{display:none}",
-          ".lahe-rail-othergroup{display:flex;flex-direction:column;gap:8px}",
-          ".lahe-rail-otherfrom{font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
-          ".lahe-rail-othercard{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;",
-          "display:flex;flex-direction:column;gap:5px;background:var(--sunken)}",
-          ".lahe-rail-otherkind{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;",
-          "color:var(--ink-faint);display:flex;justify-content:space-between;gap:8px}",
-          ".lahe-rail-otherquote{font-size:12px;color:var(--ink-soft);border-left:2px solid var(--line);",
-          "padding-left:8px;overflow-wrap:anywhere}",
-          ".lahe-rail-othernote{font-size:12.5px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}"
-        ].join("");
-        function createActiveTab(options) {
-          var opts = options || {};
-          var comments = opts.comments || null;
-          if (!comments) throw new TypeError("createActiveTab: a comments surface is required");
-          var doc = Object.prototype.hasOwnProperty.call(opts, "document") ? opts.document : typeof document !== "undefined" ? document : null;
-          var rail = opts.overlay || overlayModule.shared;
-          var highlights = opts.highlights || comments.highlights || null;
-          var store = opts.store || null;
-          var reviewId = opts.reviewId || null;
-          var isReadOnly = typeof opts.isReadOnly === "function" ? opts.isReadOnly : function() {
-            return false;
-          };
-          var providedHost = opts.host || null;
-          var hosted = !!providedHost;
-          var panel = null;
-          var listEl = null;
-          var emptyEl = null;
-          var countEl = null;
-          var footEl = null;
-          var pill = null;
-          var noteHandle = null;
-          var collapsed = false;
-          var mounted = false;
-          var hostedStyleNode = null;
-          var unsubscribe = null;
-          var rows = /* @__PURE__ */ Object.create(null);
-          var othersEl = null;
-          var otherCards = /* @__PURE__ */ Object.create(null);
-          function surfaceRoot() {
-            if (providedHost) return providedHost;
-            if (!doc || !highlights) return null;
-            highlights.addSurfaceStyle("tab_active", PANEL_STYLE);
-            var got = highlights.surface();
-            return got.root || got.host;
-          }
-          function el(tag, className, text2) {
-            var node = doc.createElement(tag);
-            if (className) node.className = className;
-            if (text2 !== void 0 && text2 !== null) node.textContent = text2;
-            markers.markChrome(node);
-            return node;
-          }
-          function mount() {
-            if (mounted) return handle();
-            var host = surfaceRoot();
-            if (!host) {
-              mounted = true;
-              return handle();
-            }
-            if (hosted) return mountInRail(host);
-            panel = el("section", PANEL_CLASS);
-            panel.setAttribute(PANEL_ATTR, "");
-            panel.setAttribute("aria-label", "Review");
-            var head = el("header", "lahe-rail-head");
-            head.appendChild(el("span", "lahe-rail-title", "Active"));
-            countEl = el("span", "lahe-rail-count", "");
-            head.appendChild(countEl);
-            panel.appendChild(head);
-            listEl = el("div", "lahe-rail-list");
-            emptyEl = el("p", "lahe-rail-empty", "No unanswered or active threads. Check the done tab, or select some text and press Cmd-Shift-C.");
-            listEl.appendChild(emptyEl);
-            panel.appendChild(listEl);
-            footEl = el("footer", "lahe-rail-foot");
-            footEl.appendChild(el("span", "lahe-rail-footlabel", "Add a note on the whole page"));
-            panel.appendChild(footEl);
-            var hints = hintList();
-            if (hints) footEl.appendChild(hints);
-            pill = el("button", "lahe-rail-pill", "Lahe");
-            pill.setAttribute("type", "button");
-            pill.hidden = true;
-            pill.addEventListener("click", function() {
-              collapse(false);
-            });
-            host.appendChild(panel);
-            host.appendChild(pill);
-            openNoteBox();
-            unsubscribe = comments.onChange(function(item, event) {
-              onItemChanged(item, event);
-            });
-            mounted = true;
-            refresh();
-            return handle();
-          }
-          function mountInRail(host) {
-            footEl = el("footer", "lahe-rail-foot");
-            footEl.style.order = "9";
-            ensureHostedStyle(footEl);
-            footEl.appendChild(el("span", "lahe-rail-footlabel", "Add a note on the whole page"));
-            host.appendChild(footEl);
-            var hints = hintList();
-            if (hints) footEl.appendChild(hints);
-            openNoteBox();
-            unsubscribe = comments.onChange(function(item, event) {
-              onItemChanged(item, event);
-            });
-            mounted = true;
-            refresh();
-            return handle();
-          }
-          function openNoteBox() {
-            if (!footEl) return null;
-            noteHandle = comments.openNote({ host: footEl, focus: false });
-            var more = footEl.querySelector(".lahe-rail-more") || footEl.querySelector(".lahe-rail-hints");
-            if (more) footEl.appendChild(more);
-            return noteHandle;
-          }
-          function ensureNoteBox() {
-            if (noteHandle && comments.boxFor(noteHandle.id)) return noteHandle;
-            return openNoteBox();
-          }
-          function ensureHostedStyle(node) {
-            if (!hosted || !doc) return;
-            if (hostedStyleNode && hostedStyleNode.isConnected) return;
-            if (rail && typeof rail.ensureStyleSheet === "function") {
-              hostedStyleNode = rail.ensureStyleSheet(HOSTED_SHEET_KEY, HOSTED_STYLE);
-              if (hostedStyleNode) return;
-            }
-            if (!node) return;
-            var style = doc.createElement("style");
-            style.setAttribute("data-lahe-sheet", HOSTED_SHEET_KEY);
-            style.textContent = HOSTED_STYLE;
-            node.appendChild(style);
-            hostedStyleNode = style;
-          }
-          function hintList() {
-            var list = el("ul", "lahe-rail-hints");
-            gestures.hintLines(sendKeySetting()).forEach(function(line) {
-              var li = el("li");
-              li.appendChild(el("span", "lahe-rail-keys", line.keys));
-              li.appendChild(el("span", "lahe-rail-hint", line.hint));
-              list.appendChild(li);
-            });
-            if (!hosted) return list;
-            return null;
-          }
-          function hintText() {
-            var container = panel || footEl;
-            if (!container) {
-              return gestures.hintLines(sendKeySetting()).map(function(line) {
-                return line.keys + " " + line.hint;
-              }).join("\n");
-            }
-            var list = container.querySelector(".lahe-rail-hints");
-            if (list) return list.textContent;
-            return gestures.hintLines(sendKeySetting()).map(function(line) {
-              return line.keys + " " + line.hint;
-            }).join("\n");
-          }
-          function onItemChanged(item, event) {
-            if (!mounted) return;
-            if (event === "removed") {
-              dropRow(item.id);
-              if (noteHandle && item.id === noteHandle.id) openNoteBox();
-              refreshCount();
-              return;
-            }
-            if (event === "typed") {
-              if (noteHandle && item && item[record.FIELD.ID] === noteHandle.id && record.isDraft(item)) return;
-              if (refreshOne(item)) return;
-            }
-            if (noteHandle && item[record.FIELD.ID] === noteHandle.id && event === "ready") {
-              openNoteBox();
-            }
-            refresh();
-          }
-          function refresh() {
-            return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
-          }
-          function refreshNow() {
-            if (!mounted && !listEl) return handle();
-            if (!listEl && !hosted) return handle();
-            ensureHostedStyle(footEl);
-            var items = comments.outstanding().filter(drawnHere);
-            var seen = /* @__PURE__ */ Object.create(null);
-            items.forEach(function(item) {
-              seen[item[record.FIELD.ID]] = true;
-              paintRow(item);
-            });
-            Object.keys(rows).forEach(function(id) {
-              if (!seen[id]) dropRow(id);
-            });
-            if (emptyEl) {
-              emptyEl.hidden = items.length > 0;
-              if (emptyEl.parentNode !== listEl) listEl.appendChild(emptyEl);
-            }
-            refreshCount();
-            return handle();
-          }
-          function drawnHere(item) {
-            var kind = item[record.FIELD.KIND];
-            if (kind !== record.KIND.COMMENT && kind !== record.KIND.NOTE && kind !== record.KIND.CHOICE) return false;
-            return !noteHandle || item[record.FIELD.ID] !== noteHandle.id || !record.isDraft(item);
-          }
-          function paintRow(item) {
-            var id = item[record.FIELD.ID];
-            rail.upsertCard(item);
-            rail.setCardState(id, item[record.FIELD.STATE]);
-            if (!rows[id]) {
-              rows[id] = buildRow(item);
-              if (hosted) rail.attachCardNode(id, rows[id]);
-              else listEl.insertBefore(rows[id], listEl.firstChild);
-            }
-            updateRow(rows[id], item);
-          }
-          function refreshOne(item) {
-            if (!mounted || !item || !rows[item[record.FIELD.ID]]) return false;
-            if (!drawnHere(item) || item[record.FIELD.STATE] === record.STATE.HANDLED) return false;
-            paintRow(item);
-            return true;
-          }
-          function refreshCount() {
-            if (!countEl) return;
-            var n = Object.keys(rows).length;
-            countEl.textContent = n === 1 ? "1 open" : n + " open";
-          }
-          function buildRow(item) {
-            if (record.isChoice(item)) return buildChoiceRow(item);
-            var id = item[record.FIELD.ID];
-            var row2 = el("article", ROW_CLASS);
-            row2.setAttribute("data-lahe-item", id);
-            row2.setAttribute("data-kind", item[record.FIELD.KIND]);
-            if (hosted) row2.setAttribute("data-lahe-active-row", "");
-            if (!hosted) {
-              var quote = el("p", "lahe-rail-quote", "");
-              row2.appendChild(quote);
-            }
-            var note = el("p", "lahe-rail-note", "");
-            if (hosted) {
-              var turn = el("div", "lahe-rail-turn");
-              overlayModule.fillTurn(turn, el, {
-                side: "you",
-                who: "You",
-                at: item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null,
-                bubble: note
-              });
-              row2.appendChild(turn);
-            } else {
-              row2.appendChild(note);
-            }
-            comments.attachNoteEditor(id, note);
-            var actionClass = hosted ? "cardact cardact--quiet" : "lahe-rail-btn";
-            var foot = el("div", hosted ? "cardacts" : "lahe-rail-rowfoot");
-            if (!hosted) foot.appendChild(el("span", "lahe-rail-state", ""));
-            var del = el("button", hosted ? "cardx" : actionClass, hosted ? "\xD7" : "Delete");
-            del.setAttribute("data-lahe-act", "delete");
-            del.setAttribute("type", "button");
-            if (hosted) {
-              del.setAttribute("aria-label", "Delete this comment");
-              del.title = "Delete this comment";
-            }
-            del.addEventListener("click", function() {
-              comments.remove(id);
-            });
-            if (hosted) row2.appendChild(del);
-            else foot.appendChild(del);
-            row2.appendChild(foot);
-            row2.appendChild(buildAddBox(id));
-            return row2;
-          }
-          function sendKeys() {
-            return gestures.sendKeyLabel(sendKeySetting());
-          }
-          function sendKeySetting() {
-            return store && typeof store.readSendKey === "function" ? store.readSendKey() : void 0;
-          }
-          function isHeld() {
-            return !!(store && reviewId && typeof store.isHeld === "function" && store.isHeld(reviewId));
-          }
-          function keepsDrafts() {
-            return !!(store && reviewId && typeof store.readFollowupDraft === "function");
-          }
-          function buildAddBox(id) {
-            var box2 = el("section", "lahe-rail-add");
-            box2.setAttribute("data-lahe-add", id);
-            box2.hidden = true;
-            var input = el("textarea", "");
-            input.id = "lahe-add-" + id;
-            input.setAttribute("rows", "1");
-            input.setAttribute("aria-label", "Add another message to this comment");
-            input.setAttribute("placeholder", "Add another message");
-            input.value = keepsDrafts() ? store.readFollowupDraft(reviewId, id) : "";
-            function submit() {
-              if (isReadOnly()) {
-                nudgeRefusal();
-                return;
-              }
-              var text2 = input.value;
-              if (!text2.trim()) return;
-              var next = comments.appendToNote(id, text2);
-              if (!next) return;
-              if (keepsDrafts()) {
-                try {
-                  store.clearFollowupDraft(reviewId, id);
-                } catch (err) {
-                  if (err && err.failure && rail && rail.failures) rail.failures.add(err.failure);
-                }
-              }
-              input.value = "";
-              paintAddBox(box2);
-            }
-            input.addEventListener("input", function() {
-              if (isReadOnly()) return;
-              if (keepsDrafts()) store.writeFollowupDraft(reviewId, id, input.value);
-              paintAddBox(box2);
-            });
-            input.addEventListener("keydown", function(event) {
-              if (isReadOnly()) {
-                if (highlightModule.isTypingKey(event)) nudgeRefusal();
-                return;
-              }
-              if (gestures.isSendEvent(event, sendKeySetting())) {
-                event.preventDefault();
-                submit();
-              }
-            });
-            box2.addEventListener("pointerdown", function() {
-              if (isReadOnly()) nudgeRefusal();
-            });
-            var acts = el("div", "lahe-rail-addacts");
-            var send = el("button", "lahe-rail-send", "Send");
-            send.setAttribute("type", "button");
-            send.addEventListener("click", submit);
-            send.title = "Send this message (" + sendKeys() + ")";
-            highlightModule.paintSendButton(send, isHeld(), "Send");
-            acts.appendChild(send);
-            box2.appendChild(input);
-            box2.appendChild(acts);
-            paintAddBox(box2);
-            return box2;
-          }
-          function paintAddBox(box2) {
-            if (!box2) return;
-            var field = box2.querySelector("textarea");
-            var send = box2.querySelector(".lahe-rail-send");
-            if (!field || !send) return;
-            var answered2 = box2.getAttribute("data-answered") === "true";
-            var locked = isReadOnly();
-            highlightModule.setLocked(field, locked);
-            highlightModule.setLocked(send, locked);
-            field.disabled = !locked && answered2;
-            highlightModule.paintSendForField(send, field, answered2);
-          }
-          function nudgeRefusal() {
-            if (rail && typeof rail.nudgeRefusal === "function") rail.nudgeRefusal();
-          }
-          function setReadOnly() {
-            var root = listEl || panel || providedHost;
-            if (!root || typeof root.querySelectorAll !== "function") return 0;
-            var boxes = root.querySelectorAll(".lahe-rail-add");
-            for (var i = 0; i < boxes.length; i += 1) paintAddBox(boxes[i]);
-            return boxes.length;
-          }
-          function buildChoiceRow(item) {
-            var id = item[record.FIELD.ID];
-            var row2 = el("article", ROW_CLASS);
-            row2.setAttribute("data-lahe-item", id);
-            row2.setAttribute("data-kind", record.KIND.CHOICE);
-            if (hosted) row2.setAttribute("data-lahe-active-row", "");
-            if (!hosted) row2.appendChild(el("p", "lahe-rail-quote", ""));
-            var answer2 = el("p", "lahe-rail-answer", "");
-            answer2.setAttribute("data-lahe-choice-answer", "");
-            answer2.appendChild(el("span", "lahe-rail-answer__value", ""));
-            var said2 = el("span", "lahe-rail-answer__note", "");
-            said2.hidden = true;
-            answer2.appendChild(said2);
-            if (hosted) {
-              var turn = el("div", "lahe-rail-turn");
-              overlayModule.fillTurn(turn, el, {
-                side: "you",
-                who: "You",
-                at: item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null,
-                bubble: answer2
-              });
-              row2.appendChild(turn);
-            } else {
-              row2.appendChild(answer2);
-            }
-            var foot = el("div", hosted ? "cardacts" : "lahe-rail-rowfoot");
-            if (!hosted) foot.appendChild(el("span", "lahe-rail-state", ""));
-            var del = el("button", hosted ? "cardx" : "lahe-rail-btn", hosted ? "\xD7" : "Delete");
-            del.setAttribute("data-lahe-act", "delete");
-            del.setAttribute("type", "button");
-            if (hosted) {
-              del.setAttribute("aria-label", "Delete this answer");
-              del.title = "Delete this answer";
-            }
-            del.addEventListener("click", function() {
-              comments.remove(id);
-            });
-            if (hosted) row2.appendChild(del);
-            else foot.appendChild(del);
-            row2.appendChild(foot);
-            var box2 = buildAddBox(id);
-            var field = box2.querySelector("textarea");
-            if (field) {
-              field.setAttribute("placeholder", "Add a message");
-              field.setAttribute("aria-label", "Add a message to this answer");
-            }
-            row2.appendChild(box2);
-            return row2;
-          }
-          function updateChoiceRow(row2, item) {
-            var quote = row2.querySelector(".lahe-rail-quote");
-            if (quote) {
-              var quoteText = item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null;
-              quote.textContent = quoteText || "";
-              quote.hidden = !quoteText;
-            }
-            var value = row2.querySelector(".lahe-rail-answer__value");
-            if (value) value.textContent = overlayModule.choiceAnswerText(item, doc);
-            var said2 = row2.querySelector(".lahe-rail-answer__note");
-            if (said2) {
-              var words = record.reviewerNote(item) || "";
-              said2.textContent = words;
-              said2.hidden = !words;
-            }
-            var answered2 = !!item[record.FIELD.REPLY];
-            var add = row2.querySelector(".lahe-rail-add");
-            if (add) {
-              add.hidden = answered2 || item[record.FIELD.STATE] !== record.STATE.READY;
-              add.setAttribute("data-answered", answered2 ? "true" : "false");
-              paintAddBox(add);
-            }
-            var del = row2.querySelector('[data-lahe-act="delete"]');
-            if (del && hosted) del.hidden = answered2;
-            var cap = row2.querySelector(".lahe-rail-turn .turn__cap");
-            if (cap) {
-              var at = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
-              var time = cap.querySelector(".turn__time");
-              if (at && !time) {
-                time = el("time", "turn__time", "");
-                cap.appendChild(time);
-              }
-              overlayModule.setTurnTime(time, at);
-            }
-            var state = row2.querySelector(".lahe-rail-state");
-            if (state) state.textContent = stateLabel(item);
-            row2.setAttribute("data-state", item[record.FIELD.STATE]);
-          }
-          function updateRow(row2, item) {
-            if (record.isChoice(item)) return updateChoiceRow(row2, item);
-            var quote = row2.querySelector(".lahe-rail-quote");
-            if (quote) {
-              var quoteText = item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null;
-              quote.textContent = quoteText || "";
-              quote.hidden = !quoteText;
-            }
-            var note = row2.querySelector(".lahe-rail-note");
-            var text2 = item[record.FIELD.NOTE];
-            if (!isBeingEdited(note)) note.textContent = text2 ? text2 : "";
-            note.setAttribute("data-empty", text2 ? "false" : "true");
-            comments.setNoteEditorEnabled(item[record.FIELD.ID], !item[record.FIELD.REPLY]);
-            var add = row2.querySelector(".lahe-rail-add");
-            if (add) {
-              add.hidden = !!item[record.FIELD.REPLY] || item[record.FIELD.STATE] !== record.STATE.READY;
-              add.setAttribute("data-answered", item[record.FIELD.REPLY] ? "true" : "false");
-              paintAddBox(add);
-            }
-            var del = row2.querySelector('[data-lahe-act="delete"]');
-            if (del && hosted) del.hidden = !!item[record.FIELD.REPLY];
-            if (hosted) {
-              var wantSend = item[record.FIELD.STATE] === record.STATE.DRAFT && !!String(text2 || "").trim();
-              var sendBtn = row2.querySelector('[data-lahe-act="send"]');
-              if (wantSend && !sendBtn) {
-                var id = item[record.FIELD.ID];
-                sendBtn = el("button", "cardact", "Send");
-                sendBtn.setAttribute("data-lahe-act", "send");
-                sendBtn.setAttribute("type", "button");
-                highlightModule.paintSendButton(sendBtn, isHeld(), "Send");
-                sendBtn.addEventListener("click", function() {
-                  var handle2 = comments.boxFor(id) || comments.editInPlace(id, note);
-                  if (handle2 && typeof handle2.commit === "function") handle2.commit();
-                });
-                row2.querySelector(".cardacts").appendChild(sendBtn);
-              } else if (!wantSend && sendBtn) {
-                sendBtn.parentNode.removeChild(sendBtn);
-              }
-            }
-            var cap = row2.querySelector(".lahe-rail-turn .turn__cap");
-            if (cap) {
-              var at = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
-              var time = cap.querySelector(".turn__time");
-              if (at && !time) {
-                time = el("time", "turn__time", "");
-                cap.appendChild(time);
-              }
-              overlayModule.setTurnTime(time, at);
-            }
-            var state = row2.querySelector(".lahe-rail-state");
-            if (state) state.textContent = stateLabel(item);
-            row2.setAttribute("data-state", item[record.FIELD.STATE]);
-          }
-          function isBeingEdited(note) {
-            if (!note || typeof note.getRootNode !== "function") return false;
-            var rootNode = note.getRootNode();
-            return !!rootNode && rootNode.activeElement === note;
-          }
-          function stateLabel(item) {
-            var state = item[record.FIELD.STATE];
-            if (state === record.STATE.DRAFT) return "Draft, not sent";
-            if (state === record.STATE.READY || state === record.STATE.NOT_HANDLED) return "Open";
-            return "Done";
-          }
-          function dropRow(id) {
-            var row2 = rows[id];
-            delete rows[id];
-            comments.detachNoteEditor(id);
-            if (row2 && !rail.detachCardNode(id, row2) && row2.parentNode) {
-              row2.parentNode.removeChild(row2);
-            }
-            rail.releaseCard(id, overlayModule.TAB.ACTIVE);
-          }
-          function focusNote() {
-            if (!noteHandle) return null;
-            return noteHandle.focus();
-          }
-          function noteBox() {
-            return noteHandle;
-          }
-          function collapse(next) {
-            if (hosted) {
-              collapsed = rail.collapse(next);
-              return collapsed;
-            }
-            collapsed = next === void 0 ? !collapsed : !!next;
-            if (panel) panel.hidden = collapsed;
-            if (pill) pill.hidden = !collapsed;
-            return collapsed;
-          }
-          function isCollapsed() {
-            return hosted ? rail.isCollapsed() : collapsed;
-          }
-          function bounds() {
-            if (hosted) {
-              var geometry = rail.geometry();
-              var rect = geometry.rail || geometry.pill;
-              if (!rect) return { left: 0, top: 0, width: 0, height: 0 };
-              var railReach = geometry.rail ? PANEL_SHADOW_REACH : PILL_SHADOW_REACH;
-              return {
-                left: rect.left - railReach,
-                top: rect.top - railReach,
-                width: rect.right - rect.left + railReach,
-                height: rect.bottom - rect.top + railReach * 2,
-                right: rect.right,
-                bottom: rect.bottom + railReach
-              };
-            }
-            var node = collapsed ? pill : panel;
-            if (!node || !node.getBoundingClientRect) return { left: 0, top: 0, width: 0, height: 0 };
-            var reach = collapsed ? PILL_SHADOW_REACH : PANEL_SHADOW_REACH;
-            var r = node.getBoundingClientRect();
-            return {
-              left: r.left - reach,
-              top: r.top - reach,
-              width: r.width + reach,
-              height: r.height + reach * 2,
-              right: r.right,
-              bottom: r.bottom + reach
-            };
-          }
-          function unmount() {
-            if (unsubscribe) unsubscribe();
-            unsubscribe = null;
-            Object.keys(rows).forEach(function(id) {
-              comments.detachNoteEditor(id);
-            });
-            if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
-            if (pill && pill.parentNode) pill.parentNode.removeChild(pill);
-            if (footEl && footEl.parentNode) footEl.parentNode.removeChild(footEl);
-            if (othersEl && othersEl.parentNode) othersEl.parentNode.removeChild(othersEl);
-            othersEl = null;
-            otherCards = /* @__PURE__ */ Object.create(null);
-            panel = null;
-            pill = null;
-            listEl = null;
-            footEl = null;
-            countEl = null;
-            emptyEl = null;
-            noteHandle = null;
-            rows = /* @__PURE__ */ Object.create(null);
-            mounted = false;
-            hostedStyleNode = null;
-          }
-          function quoteOf2(item) {
-            var region = item && item.region;
-            if (region && typeof region.label === "string" && region.label) return region.label;
-            if (typeof item.before === "string" && item.before) return item.before;
-            return "";
-          }
-          function showOthers(groups) {
-            var host = hosted ? providedHost : listEl;
-            if (!doc || !host) return 0;
-            if (!othersEl) {
-              othersEl = el("section", "lahe-rail-others");
-              othersEl.setAttribute("data-lahe-others", "");
-              othersEl.setAttribute("aria-label", "Comments filed in another review");
-              othersEl.style.order = "8";
-              ensureHostedStyle(othersEl);
-              host.appendChild(othersEl);
-            }
-            while (othersEl.firstChild) othersEl.removeChild(othersEl.firstChild);
-            ensureHostedStyle(othersEl);
-            otherCards = /* @__PURE__ */ Object.create(null);
-            var shown = 0;
-            (Array.isArray(groups) ? groups : []).forEach(function(group2) {
-              var records = Array.isArray(group2 && group2.records) ? group2.records : [];
-              if (!records.length) return;
-              var box2 = el("div", "lahe-rail-othergroup");
-              box2.appendChild(el("span", "lahe-rail-footlabel", "Filed in another review"));
-              box2.appendChild(el(
-                "p",
-                "lahe-rail-otherfrom",
-                "Filed with \u201C" + String(group2.title || "another review") + "\u201D, worked by " + String(group2.agent || "an agent") + ". To work on these, ask your agent to pick that review up from the Library."
-              ));
-              records.forEach(function(item) {
-                if (!item || typeof item.id !== "string") return;
-                var card = el("div", "lahe-rail-othercard");
-                card.setAttribute("data-lahe-other-card", String(group2.key) + ":" + item.id);
-                var kind = el("div", "lahe-rail-otherkind");
-                kind.appendChild(el("span", null, String(item.kind || "comment")));
-                kind.appendChild(el("span", null, item.state ? stateLabel(item) : ""));
-                card.appendChild(kind);
-                var quote = quoteOf2(item);
-                if (quote) card.appendChild(el("div", "lahe-rail-otherquote", quote));
-                if (typeof item.note === "string" && item.note) card.appendChild(el("div", "lahe-rail-othernote", item.note));
-                box2.appendChild(card);
-                otherCards[String(group2.key) + "\0" + item.id] = card;
-                shown += 1;
-              });
-              othersEl.appendChild(box2);
-            });
-            othersEl.hidden = shown === 0;
-            return shown;
-          }
-          function isMounted() {
-            return mounted;
-          }
-          function handle() {
-            return api;
-          }
-          var api = {
-            PANEL_CLASS,
-            PANEL_ATTR,
-            ROW_CLASS,
-            mount,
-            unmount,
-            isMounted,
-            refresh,
-            rowCount: function() {
-              return Object.keys(rows).length;
-            },
-            hintText,
-            focusNote,
-            noteBox,
-            ensureNoteBox,
-            setReadOnly,
-            collapse,
-            isCollapsed,
-            bounds,
-            showOthers,
-            otherCardCount: function() {
-              return Object.keys(otherCards).length;
-            },
-            // What the read-only list says, and how many controls it holds (none).
-            othersText: function() {
-              return othersEl ? othersEl.textContent : "";
-            },
-            otherControlCount: function() {
-              return othersEl ? othersEl.querySelectorAll("button,textarea,input,[contenteditable='true']").length : 0;
-            }
-          };
-          return api;
-        }
-        return {
-          PANEL_CLASS,
-          PANEL_ATTR,
-          ROW_CLASS,
-          PANEL_WIDTH,
-          PANEL_STYLE,
-          createActiveTab
-        };
-      });
-    }
-  });
 
   // src/layer/tab_done.js
   var require_tab_done = __commonJS({
@@ -4267,6 +229,7 @@
           var roundState = /* @__PURE__ */ Object.create(null);
           var counters3 = { refused: 0 };
           var unwatch = [];
+          var turned = /* @__PURE__ */ Object.create(null);
           var page = pageFor(store, reviewId);
           page.report = function(failure2) {
             rail.failures.add(failure2);
@@ -4285,10 +248,10 @@
             item: page.records.item,
             retry: page.records.retry,
             keep: function(item) {
-              var kept = page.records.keep(item);
-              if (kept === "kept") page.refused[item.id] = true;
+              var kept2 = page.records.keep(item);
+              if (kept2 === "kept") page.refused[item.id] = true;
               else delete page.refused[item.id];
-              return kept;
+              return kept2;
             }
           };
           var toasts = doneWords.createReplyToasts({
@@ -4356,12 +319,25 @@
                 if (collapsed) endVisit();
                 else if (!isQuiet()) visit(rail.currentTab());
               }),
-              rail.onCardCollapse(function(id, folded) {
+              // "Collapse all" names every card and says which is the last, so the
+              // records are read once for all of them.
+              rail.onCardCollapse(function(id, folded, more) {
+                turned[id] = true;
+                if (more) return;
+                var ids = turned;
+                turned = /* @__PURE__ */ Object.create(null);
                 if (!folded && isQuiet()) return;
                 marks.batch(function() {
                   var items = records.items();
-                  if (folded) visits.folded(id, items);
-                  else visits.opened(id, items);
+                  if (folded) {
+                    visits.fresh().ids.forEach(function(each) {
+                      if (ids[each]) visits.folded(each, items);
+                    });
+                  } else {
+                    marks.read(items, function(item) {
+                      return ids[item.id] === true;
+                    });
+                  }
                   paintUnseen(items);
                 });
               })
@@ -4540,16 +516,16 @@
               roundState[id] = { total: view.rounds.length, earlierOpen: false };
             }
             if (view.folded > 0) node.appendChild(buildEarlier(id, node, view));
-            view.rounds.forEach(function(turns, index2) {
+            view.rounds.forEach(function(turns, index) {
               var pair = el("div", "lahe-thread-round");
-              pair.setAttribute("data-lahe-round", String(index2));
+              pair.setAttribute("data-lahe-round", String(index));
               var host = el("div", "lahe-round-turns");
               turns.forEach(function(turn) {
                 appendTurn(host, turn);
               });
               pair.appendChild(host);
               node.appendChild(pair);
-              openRound(pair, index2 >= view.folded || roundState[id].earlierOpen);
+              openRound(pair, index >= view.folded || roundState[id].earlierOpen);
             });
             if (view.pending) {
               var pending = el("div", "lahe-thread-pending");
@@ -4573,8 +549,8 @@
             button.addEventListener("click", function() {
               var open3 = !roundState[id].earlierOpen;
               roundState[id].earlierOpen = open3;
-              Array.prototype.forEach.call(thread.querySelectorAll(".lahe-thread-round"), function(pair, index2) {
-                if (index2 < view.folded) openRound(pair, open3);
+              Array.prototype.forEach.call(thread.querySelectorAll(".lahe-thread-round"), function(pair, index) {
+                if (index < view.folded) openRound(pair, open3);
               });
               paint2(open3);
             });
@@ -5028,571 +1004,6 @@
     }
   });
 
-  // src/layer/tab_edits.js
-  var require_tab_edits = __commonJS({
-    "src/layer/tab_edits.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.tabEdits = factory(
-            root,
-            root.LAHE.markers,
-            root.LAHE.record,
-            root.LAHE.normalize,
-            root.LAHE.overlay
-          );
-        } else {
-          module.exports = factory(
-            typeof globalThis !== "undefined" ? globalThis : this,
-            __require("../shared/markers.js"),
-            __require("../shared/record.js"),
-            __require("../shared/normalize.js"),
-            __require("./overlay.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(root, markers, record, normalize, overlayModule) {
-        "use strict";
-        var ROW_ATTR = "data-lahe-edit-row";
-        var ROW_CLASS = "lahe-edits";
-        var DELETED_TEXT = "Deleted";
-        var UNDO_LABEL = "Undo";
-        var UNDO_TITLE = "Put this region back the way the page had it, and drop this record.";
-        var UNDO_MISSING_TITLE = "Undo needs the editing surface, which is not on this page.";
-        var FOCUS_KEEP_WORDS = 6;
-        var FOCUS_MIN_CUT = 40;
-        function focusPair(before, after) {
-          var a = String(before || "");
-          var b = String(after || "");
-          var start = 0;
-          while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
-          var end = 0;
-          while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end += 1;
-          var lead = "";
-          var cutFront = 0;
-          if (start > FOCUS_MIN_CUT) {
-            var head = a.slice(0, start);
-            var words = head.split(/(\s+)/);
-            var kept = words.slice(-FOCUS_KEEP_WORDS * 2).join("");
-            cutFront = start - kept.length;
-            if (cutFront > 0) lead = "...";
-            else cutFront = 0;
-          }
-          var tail = "";
-          var cutBack = 0;
-          if (end > FOCUS_MIN_CUT) {
-            var shared5 = a.slice(a.length - end);
-            var parts = shared5.split(/(\s+)/);
-            var keep = parts.slice(0, FOCUS_KEEP_WORDS * 2).join("");
-            cutBack = end - keep.length;
-            if (cutBack > 0) tail = "...";
-            else cutBack = 0;
-          }
-          return {
-            before: lead + a.slice(cutFront, a.length - cutBack) + tail,
-            after: lead + b.slice(cutFront, b.length - cutBack) + tail
-          };
-        }
-        var EXPORT_MISSING = "The export module is not on this page, so the hand-edit list could not be saved.";
-        var STYLE2 = [
-          // The card's own 8px step, the same one between turns of a conversation.
-          "." + ROW_CLASS + "{display:flex;flex-direction:column;gap:8px}",
-          // The rule per pair stays, and so does the accent on an edit row. This is
-          // the row's new-versus-old signal: scanning a column of cards, the accent
-          // rule is what separates the reviewer's own edits from everything else.
-          // Drop it and the pane is one undifferentiated stack.
-          "." + ROW_CLASS + "__pair{display:flex;flex-direction:column;gap:4px;",
-          "border-left:2px solid var(--line);padding-left:9px}",
-          "." + ROW_CLASS + "[data-kind='edit'] ." + ROW_CLASS + "__pair{border-left-color:var(--accent)}",
-          // pre-wrap, because an edit's text can carry the breaks the reviewer typed.
-          // Without it the rail draws their new paragraph as one more space and the
-          // row says the change did not happen.
-          "." + ROW_CLASS + "__before,." + ROW_CLASS + "__after{font-size:12.5px;line-height:1.45;",
-          "white-space:pre-wrap;",
-          "display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",
-          "." + ROW_CLASS + "__before{color:var(--ink-faint);text-decoration:line-through;",
-          "text-decoration-thickness:1px}",
-          "." + ROW_CLASS + "__after{color:var(--ink)}",
-          // A deletion has no after text, so the line that would hold it says what
-          // happened instead, in the tab's quiet register rather than in red.
-          "." + ROW_CLASS + "__after[data-empty='true']{color:var(--ink-soft);font-style:italic}",
-          // Formatting-only: the words ONCE, plainly, because they did not change.
-          // Both lines exist in the DOM so the row's shape is the same for every kind;
-          // the second one is not drawn, because printing the same sentence twice is
-          // how a reviewer learns to skip the row.
-          "." + ROW_CLASS + "[data-kind='format_only'] ." + ROW_CLASS + "__before{",
-          "text-decoration:none;color:var(--ink)}",
-          "." + ROW_CLASS + "[data-kind='format_only'] ." + ROW_CLASS + "__after{display:none}",
-          "." + ROW_CLASS + "__structure{font-size:11.5px;color:var(--ink-soft);",
-          "font-family:ui-monospace,SFMono-Regular,Menlo,monospace}",
-          "." + ROW_CLASS + "__structure:empty{display:none}",
-          // The change summary heads the pair in the rail's one caption style.
-          "." + ROW_CLASS + "__said{font-size:11px;line-height:1.35;color:var(--ink-faint);margin-bottom:-5px}",
-          "." + ROW_CLASS + "__said:empty{display:none}",
-          // A run's two pinned lines: where the new text went, then its shape. The
-          // first reads as the row's header, the second as its quieter subtitle.
-          "." + ROW_CLASS + "__run{display:flex;flex-direction:column;gap:2px}",
-          "." + ROW_CLASS + "__run[hidden]{display:none}",
-          "." + ROW_CLASS + "__run-first{margin:0;font-size:13px;line-height:1.4;color:var(--ink);font-weight:550}",
-          "." + ROW_CLASS + "__run-second{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
-          // The blocks by type, under the card's disclosure. Each carries the accent
-          // rule an edit pair wears, because every block here is the reviewer's own
-          // new text; a moved tail wears the neutral rule, because it is not.
-          "." + ROW_CLASS + "__blocks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}",
-          "." + ROW_CLASS + "__blocks[hidden]{display:none}",
-          "." + ROW_CLASS + "__block{display:flex;flex-direction:column;gap:1px;",
-          "border-left:2px solid var(--accent);padding-left:9px}",
-          "." + ROW_CLASS + "__block[data-lahe-run-block='moved']{border-left-color:var(--line)}",
-          "." + ROW_CLASS + "__block-label{font-size:11px;line-height:1.35;font-weight:600;color:var(--ink-faint)}",
-          "." + ROW_CLASS + "__block-words{font-size:12.5px;line-height:1.45;color:var(--ink);white-space:pre-wrap;",
-          "display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",
-          "." + ROW_CLASS + "__pair[hidden]{display:none}",
-          // An undo that could not be carried out says so here, on the row it failed
-          // on, in the rail's warning color. Never a silent no-op.
-          "." + ROW_CLASS + "__failed{font-size:11.5px;color:var(--warn);",
-          "background:var(--warn-wash);border-radius:7px;padding:5px 8px;margin:0}",
-          "." + ROW_CLASS + "__failed:empty{display:none}"
-        ].join("");
-        function isHandEdit2(item) {
-          return record.isHandEdit(item);
-        }
-        function tagCounts(html) {
-          var counts = /* @__PURE__ */ Object.create(null);
-          var reduced = normalize.structureOf(String(html || ""));
-          var re = /<([a-z0-9-]+)>/g;
-          var found = re.exec(reduced);
-          while (found) {
-            counts[found[1]] = (counts[found[1]] || 0) + 1;
-            found = re.exec(reduced);
-          }
-          return counts;
-        }
-        var RESET_PHRASE = {};
-        RESET_PHRASE[normalize.NOT_BOLD_TAG] = { off: "took the bold off", back: "put the bold back" };
-        RESET_PHRASE[normalize.NOT_ITALIC_TAG] = { off: "took the italic off", back: "put the italic back" };
-        function structuralSummary(beforeHtml, afterHtml) {
-          var before = tagCounts(beforeHtml);
-          var after = tagCounts(afterHtml);
-          var names = {};
-          Object.keys(before).forEach(function(n) {
-            names[n] = true;
-          });
-          Object.keys(after).forEach(function(n) {
-            names[n] = true;
-          });
-          var added = [];
-          var removed = [];
-          var resets = [];
-          Object.keys(names).sort().forEach(function(name) {
-            var delta = (after[name] || 0) - (before[name] || 0);
-            if (delta === 0) return;
-            if (RESET_PHRASE[name]) {
-              resets.push(delta > 0 ? RESET_PHRASE[name].off : RESET_PHRASE[name].back);
-              return;
-            }
-            if (delta > 0) added.push("<" + name + ">" + (delta > 1 ? " x" + delta : ""));
-            if (delta < 0) removed.push("<" + name + ">" + (delta < -1 ? " x" + -delta : ""));
-          });
-          var parts = [];
-          if (added.length) parts.push("added " + added.join(" "));
-          if (removed.length) parts.push("removed " + removed.join(" "));
-          for (var r = 0; r < resets.length; r += 1) parts.push(resets[r]);
-          if (!parts.length) return "the markup changed";
-          return parts.join(", ");
-        }
-        function rowText(item) {
-          var kind = item[record.FIELD.KIND];
-          var before = item[record.FIELD.BEFORE];
-          var after = item[record.FIELD.AFTER];
-          if (kind === record.KIND.DELETE) {
-            return { before: typeof before === "string" ? before : "", after: DELETED_TEXT, emptyAfter: true, structure: "" };
-          }
-          if (kind === record.KIND.FORMAT_ONLY) {
-            return {
-              before: typeof after === "string" ? after : typeof before === "string" ? before : "",
-              after: typeof after === "string" ? after : typeof before === "string" ? before : "",
-              emptyAfter: false,
-              structure: structuralSummary(item[record.FIELD.BEFORE_HTML], item[record.FIELD.AFTER_HTML])
-            };
-          }
-          return {
-            before: typeof before === "string" ? before : "",
-            after: typeof after === "string" ? after : "",
-            emptyAfter: typeof after !== "string" || after === "",
-            structure: ""
-          };
-        }
-        function runWashIndexes(item) {
-          var list = item && Array.isArray(item[record.FIELD.NEW_BLOCKS]) ? item[record.FIELD.NEW_BLOCKS] : [];
-          var out = [];
-          list.forEach(function(b, i) {
-            if (b && b.from_anchor !== true) out.push(i);
-          });
-          return out;
-        }
-        function runAnchorPair(item) {
-          var F = record.FIELD;
-          var before = normalize.blockText(typeof item[F.BEFORE_HTML] === "string" ? item[F.BEFORE_HTML] : "");
-          var afterHtml = typeof item[F.ANCHOR_AFTER_HTML] === "string" ? item[F.ANCHOR_AFTER_HTML] : null;
-          if (afterHtml === null) return null;
-          var after = normalize.blockText(afterHtml);
-          var tagAfter = item[F.ANCHOR_TAG_AFTER];
-          if (normalize.normalizeText(before) === normalize.normalizeText(after) && !(typeof tagAfter === "string" && tagAfter)) {
-            return null;
-          }
-          return { before, after };
-        }
-        function createEditsTab(options) {
-          var opts = options || {};
-          var store = opts.store || null;
-          if (!store) throw new TypeError("createEditsTab: a store is required");
-          var reviewId = opts.reviewId || null;
-          if (!reviewId) throw new TypeError("createEditsTab: a reviewId is required");
-          var doc = Object.prototype.hasOwnProperty.call(opts, "document") ? opts.document : typeof document !== "undefined" ? document : null;
-          var rail = opts.overlay || overlayModule.shared;
-          var host = opts.host || null;
-          var editing = opts.editing || null;
-          var washModules = opts.washModules || null;
-          var mounted = false;
-          var unsubscribe = null;
-          var rows = /* @__PURE__ */ Object.create(null);
-          var lastExport = null;
-          var lastExportPromise = null;
-          var lastUndo = null;
-          function el(tag, className, text2) {
-            var node = doc.createElement(tag);
-            if (className) node.className = className;
-            if (text2 !== void 0 && text2 !== null) node.textContent = text2;
-            markers.markChrome(node);
-            return node;
-          }
-          function handEdits() {
-            return store.read(reviewId).filter(isHandEdit2).map(function(item, index2) {
-              return { item, index: index2 };
-            }).sort(function(a, b) {
-              var at = String(a.item[record.FIELD.CREATED_AT] || "");
-              var bt = String(b.item[record.FIELD.CREATED_AT] || "");
-              if (at !== bt) return at < bt ? -1 : 1;
-              return a.index - b.index;
-            }).map(function(row2) {
-              return row2.item;
-            });
-          }
-          function exportModule() {
-            if (opts.exportModule) return opts.exportModule;
-            var ns = root && root.LAHE ? root.LAHE : null;
-            if (ns && ns.export && typeof ns.export.exportRecords === "function") return ns.export;
-            return null;
-          }
-          function mount() {
-            if (mounted) return api;
-            mounted = true;
-            if (!doc || !host) return api;
-            addStyle();
-            if (editing && typeof editing.onChange === "function") {
-              unsubscribe = editing.onChange(function(item, event) {
-                if (event === "typed" && refreshOne(item)) return;
-                refresh();
-                if (event === "committed" && item) washCommitted(item);
-              });
-            }
-            refresh();
-            return api;
-          }
-          function addStyle() {
-            if (host.querySelector("style[data-lahe-edits-style]")) return;
-            var style = doc.createElement("style");
-            style.setAttribute("data-lahe-edits-style", "");
-            markers.markChrome(style);
-            style.textContent = STYLE2;
-            host.insertBefore(style, host.firstChild);
-          }
-          function refresh() {
-            return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
-          }
-          function refreshNow() {
-            if (!mounted || !doc || !host) return api;
-            var items = handEdits();
-            var seen = /* @__PURE__ */ Object.create(null);
-            items.forEach(function(item) {
-              var id = item[record.FIELD.ID];
-              seen[id] = true;
-              rail.upsertCard(item);
-              if (!rows[id]) {
-                rows[id] = buildRow(item);
-                rail.attachCardNode(id, rows[id]);
-              } else if (rows[id].parentNode === null) {
-                rail.attachCardNode(id, rows[id]);
-              }
-              updateRow(rows[id], item);
-            });
-            Object.keys(rows).forEach(function(id) {
-              if (!seen[id]) dropRow(id);
-            });
-            return api;
-          }
-          function refreshOne(item) {
-            if (!mounted || !doc || !host || !item || !isHandEdit2(item)) return false;
-            var id = item[record.FIELD.ID];
-            var row2 = rows[id];
-            if (!row2 || row2.parentNode === null) return false;
-            rail.upsertCard(item);
-            updateRow(row2, item);
-            return true;
-          }
-          function buildRow(item) {
-            var row2 = el("div", ROW_CLASS);
-            row2.setAttribute(ROW_ATTR, item[record.FIELD.ID]);
-            row2.setAttribute("data-kind", item[record.FIELD.KIND]);
-            row2.appendChild(el("p", ROW_CLASS + "__said", ""));
-            var run = el("div", ROW_CLASS + "__run");
-            var runFirst = el("p", ROW_CLASS + "__run-first", "");
-            runFirst.setAttribute("data-lahe-run-first", "");
-            var runSecond = el("p", ROW_CLASS + "__run-second", "");
-            runSecond.setAttribute("data-lahe-run-second", "");
-            run.appendChild(runFirst);
-            run.appendChild(runSecond);
-            run.hidden = true;
-            row2.appendChild(run);
-            var pair = el("div", ROW_CLASS + "__pair");
-            pair.appendChild(el("p", ROW_CLASS + "__before", ""));
-            pair.appendChild(el("p", ROW_CLASS + "__after", ""));
-            row2.appendChild(pair);
-            var blockList2 = el("ol", ROW_CLASS + "__blocks");
-            blockList2.setAttribute("aria-label", "New blocks");
-            blockList2.hidden = true;
-            row2.appendChild(blockList2);
-            row2.appendChild(el("p", ROW_CLASS + "__structure", ""));
-            var failed = el("p", ROW_CLASS + "__failed", "");
-            failed.setAttribute("data-lahe-undo-failed", "");
-            row2.appendChild(failed);
-            var foot = el("div", "cardacts");
-            var undoBtn = el("button", "cardact cardact--quiet", UNDO_LABEL);
-            undoBtn.setAttribute("type", "button");
-            undoBtn.setAttribute("data-lahe-act", "undo");
-            undoBtn.addEventListener("click", function() {
-              undoRow(item[record.FIELD.ID]);
-            });
-            foot.appendChild(undoBtn);
-            row2.appendChild(foot);
-            paintUndoButton(undoBtn);
-            return row2;
-          }
-          function editingSurface() {
-            if (editing && typeof editing.undo === "function") return editing;
-            var ns = root && root.LAHE ? root.LAHE : null;
-            if (ns && ns.editing && typeof ns.editing.undo === "function") return ns.editing;
-            return null;
-          }
-          function paintUndoButton(button) {
-            if (!button) return button;
-            var available = !!editingSurface();
-            button.disabled = !available;
-            button.title = available ? UNDO_TITLE : UNDO_MISSING_TITLE;
-            return button;
-          }
-          function undoRow(id) {
-            var surface = editingSurface();
-            var row2 = rows[id];
-            var pressed = row2 ? row2.querySelector("[data-lahe-act='undo']") : null;
-            if (pressed && typeof pressed.blur === "function") pressed.blur();
-            if (!surface) {
-              sayFailed(row2, UNDO_MISSING_TITLE);
-              lastUndo = { id, reverted: false, kind: null, reason: UNDO_MISSING_TITLE };
-              return lastUndo;
-            }
-            sayFailed(row2, "");
-            var result = surface.undo(id) || { reverted: false, kind: null, reason: "undo answered nothing" };
-            lastUndo = { id, reverted: !!result.reverted, kind: result.kind || null, reason: result.reason || null };
-            if (!result.reverted) sayFailed(row2, "Could not undo this: " + String(result.reason || "no reason given"));
-            refresh();
-            return lastUndo;
-          }
-          function sayFailed(row2, text2) {
-            if (!row2) return null;
-            var said2 = row2.querySelector("[data-lahe-undo-failed]");
-            if (said2) said2.textContent = text2 || "";
-            return said2;
-          }
-          function updateRow(row2, item) {
-            var text2 = rowText(item);
-            var summary = overlayModule.runSummary(item);
-            row2.setAttribute("data-kind", item[record.FIELD.KIND]);
-            var before = row2.querySelector("." + ROW_CLASS + "__before");
-            var after = row2.querySelector("." + ROW_CLASS + "__after");
-            var pair = row2.querySelector("." + ROW_CLASS + "__pair");
-            if (summary) {
-              var anchorPair = runAnchorPair(item);
-              before.textContent = anchorPair ? anchorPair.before : "";
-              after.textContent = anchorPair ? anchorPair.after : "";
-              after.setAttribute("data-empty", "false");
-              pair.hidden = !anchorPair;
-            } else {
-              var focused = focusPair(text2.before, text2.after);
-              before.textContent = focused.before;
-              after.textContent = focused.after;
-              after.setAttribute("data-empty", text2.emptyAfter ? "true" : "false");
-              pair.hidden = false;
-            }
-            row2.querySelector("." + ROW_CLASS + "__structure").textContent = summary ? "" : text2.structure;
-            row2.querySelector("." + ROW_CLASS + "__said").textContent = summary ? "" : item[record.FIELD.CHANGE] || "";
-            paintRun(row2, summary);
-            paintUndoButton(row2.querySelector("[data-lahe-act='undo']"));
-            return row2;
-          }
-          function paintRun(row2, summary) {
-            var run = row2.querySelector("." + ROW_CLASS + "__run");
-            var list = row2.querySelector("." + ROW_CLASS + "__blocks");
-            run.hidden = !summary;
-            list.hidden = !summary;
-            row2.querySelector("[data-lahe-run-first]").textContent = summary ? summary.first : "";
-            row2.querySelector("[data-lahe-run-second]").textContent = summary ? summary.second : "";
-            var key = summary ? JSON.stringify(summary.blocks) : "";
-            if (list.getAttribute("data-lahe-run-key") === key) return;
-            list.setAttribute("data-lahe-run-key", key);
-            while (list.firstChild) list.removeChild(list.firstChild);
-            if (!summary) return;
-            summary.blocks.forEach(function(b) {
-              var li = el("li", ROW_CLASS + "__block");
-              li.setAttribute("data-lahe-run-block", b.moved ? "moved" : "new");
-              var label = el("span", ROW_CLASS + "__block-label", b.moved ? b.label + ", moved" : b.label);
-              label.setAttribute("data-lahe-run-label", "");
-              var words = el("span", ROW_CLASS + "__block-words", b.text);
-              words.setAttribute("data-lahe-run-words", "");
-              li.appendChild(label);
-              li.appendChild(words);
-              list.appendChild(li);
-            });
-          }
-          function washCommitted(item) {
-            var ns = washModules || (root && root.LAHE ? root.LAHE : null);
-            if (!doc || !ns || !ns.anchor || !ns.blocks || !ns.highlight || !ns.highlight.shared) return 0;
-            var indexes = runWashIndexes(item);
-            if (!indexes.length) return 0;
-            var F = record.FIELD;
-            var ref = item[F.REGION] && item[F.REGION].ref;
-            if (!ref) return 0;
-            var marked = 0;
-            try {
-              var found = ns.anchor.resolve(ref, doc, { placement: item[F.PLACEMENT], tagAfter: item[F.ANCHOR_TAG_AFTER] });
-              if (!found || !found.element) return 0;
-              var run = ns.blocks.runElementsFor(item, doc, found.element);
-              run.blocks.forEach(function(b) {
-                if (b.status !== "whole" || indexes.indexOf(b.index) === -1 || !b.elements[0]) return;
-                var range = doc.createRange();
-                range.selectNodeContents(b.elements[0]);
-                if (ns.highlight.shared.markChanged("run:" + item[F.ID] + ":" + b.index, range)) marked += 1;
-              });
-            } catch (err) {
-              return marked;
-            }
-            return marked;
-          }
-          function dropRow(id) {
-            var row2 = rows[id];
-            if (row2 && row2.parentNode) row2.parentNode.removeChild(row2);
-            delete rows[id];
-          }
-          function exportList() {
-            var mod = exportModule();
-            var items = handEdits().reverse();
-            if (!mod) {
-              lastExport = { ok: false, reason: EXPORT_MISSING, text: null, count: items.length };
-              lastExportPromise = Promise.resolve(lastExport);
-              return lastExportPromise;
-            }
-            lastExportPromise = mod.exportRecords(items, { scope: mod.SCOPE.SLICE, label: "hand-edits" }).then(function(result) {
-              lastExport = {
-                ok: result.ok,
-                reason: null,
-                text: result.text,
-                count: items.length,
-                filename: result.filename
-              };
-              return lastExport;
-            }).catch(function(err) {
-              lastExport = { ok: false, reason: err.message, text: null, count: items.length };
-              return lastExport;
-            });
-            return lastExportPromise;
-          }
-          function unmount() {
-            if (unsubscribe) unsubscribe();
-            unsubscribe = null;
-            Object.keys(rows).forEach(function(id) {
-              dropRow(id);
-            });
-            mounted = false;
-          }
-          var api = {
-            ROW_ATTR,
-            ROW_CLASS,
-            mount,
-            unmount,
-            isMounted: function() {
-              return mounted;
-            },
-            refresh,
-            rowCount: function() {
-              return Object.keys(rows).length;
-            },
-            // The list as data, newest first: what the rows are showing, without a
-            // caller reaching into a closed shadow root to read it.
-            rows: function() {
-              return handEdits().reverse().map(function(item) {
-                var text2 = rowText(item);
-                return {
-                  id: item[record.FIELD.ID],
-                  kind: item[record.FIELD.KIND],
-                  before: text2.before,
-                  after: text2.after,
-                  structure: text2.structure,
-                  said: item[record.FIELD.CHANGE] || null,
-                  run: overlayModule.runSummary(item)
-                };
-              });
-            },
-            // R28, from the row. The button is what a reviewer presses; these are for
-            // a caller that cannot reach into the rail's closed root.
-            undoRow,
-            undoButton: function(id) {
-              var row2 = rows[id];
-              return row2 ? row2.querySelector("[data-lahe-act='undo']") : null;
-            },
-            lastUndo: function() {
-              return lastUndo;
-            },
-            exportList,
-            lastExport: function() {
-              return lastExport;
-            },
-            exportDone: function() {
-              return lastExportPromise;
-            }
-          };
-          return api;
-        }
-        return {
-          ROW_ATTR,
-          ROW_CLASS,
-          STYLE: STYLE2,
-          DELETED_TEXT,
-          focusPair,
-          EXPORT_MISSING,
-          UNDO_LABEL,
-          UNDO_TITLE,
-          UNDO_MISSING_TITLE,
-          isHandEdit: isHandEdit2,
-          structuralSummary,
-          rowText,
-          runWashIndexes,
-          createEditsTab
-        };
-      });
-    }
-  });
-
   // src/layer/sync.js
   var require_sync = __commonJS({
     "src/layer/sync.js"(exports, module) {
@@ -5606,7 +1017,8 @@
             root.LAHE.failures,
             root.LAHE.record,
             root.LAHE.overlay,
-            root.LAHE.reloadParts
+            root.LAHE.reloadParts,
+            root.LAHE.syncParts
           );
         } else {
           module.exports = factory(
@@ -5614,10 +1026,11 @@
             __require("../shared/failures.js"),
             __require("../shared/record.js"),
             __require("./overlay.js"),
-            __require("./reload_parts.js")
+            __require("./reload_parts.js"),
+            __require("./sync_parts.js")
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(protocol, failures, record, overlay, reloadParts) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(protocol, failures, record, overlay, reloadParts, syncParts) {
         "use strict";
         var STATE2 = {
           IDLE: "idle",
@@ -5627,36 +1040,24 @@
           // a policy refusal. Stops posting; the queue is kept
         };
         var BACKOFF_MS = [250, 500, 1e3, 2e3, 5e3, 1e4, 3e4];
-        var REQUEST_TIMEOUT_MS = 3e4;
+        var REQUEST_TIMEOUT_MS2 = syncParts.REQUEST_TIMEOUT_MS;
         var DRAIN_ATTEMPTS = 3;
         var CLAIM_MISSES_BEFORE_READ_ONLY = 3;
         var CLAIM_RETRY_MS = 1200;
-        var OUTAGE_GRACE_MS = 1e4;
+        var OUTAGE_GRACE_MS2 = syncParts.OUTAGE_GRACE_MS;
         var SLOW_ANSWER_MS = 5e3;
         var ADDRESS_CONFIRM_MS = 5e3;
-        var POLL_INTERVAL_MS = 1e3;
-        var VISIBLE_POLL_INTERVAL_MS = 3e4;
-        var ATTENTION = { FOCUSED: "focused", VISIBLE: "visible", HIDDEN: "hidden" };
-        function attentionOf(doc) {
-          if (!doc) return ATTENTION.FOCUSED;
-          if (doc.hidden === true) return ATTENTION.HIDDEN;
-          if (typeof doc.hasFocus !== "function") return ATTENTION.FOCUSED;
-          try {
-            return doc.hasFocus() === false ? ATTENTION.VISIBLE : ATTENTION.FOCUSED;
-          } catch (error) {
-            return ATTENTION.FOCUSED;
-          }
-        }
+        var ATTENTION2 = syncParts.ATTENTION;
+        var POLL_INTERVAL_MS2 = syncParts.POLL_INTERVAL_MS;
+        var VISIBLE_POLL_INTERVAL_MS2 = syncParts.VISIBLE_POLL_INTERVAL_MS;
+        var RETURN_EVENTS2 = syncParts.RETURN_EVENTS;
+        var attentionOf2 = syncParts.attentionOf;
         function isAway(doc) {
-          return attentionOf(doc) !== ATTENTION.FOCUSED;
+          return attentionOf2(doc) !== ATTENTION2.FOCUSED;
         }
-        function pollIntervalFor(doc) {
-          var attention = attentionOf(doc);
-          if (attention === ATTENTION.HIDDEN) return null;
-          return attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+        function pollIntervalFor2(doc) {
+          return syncParts.pollIntervalFor(attentionOf2(doc));
         }
-        var RETURN_EVENTS = ["keydown", "pointerdown", "pointermove"];
-        var RETURN_LISTENER_OPTIONS = { capture: true, passive: true };
         function nowMs() {
           return Date.now();
         }
@@ -5665,7 +1066,7 @@
           if (f.cspRefused) return "CSP_REFUSED";
           if (f.status === 401) return "SYNC_UNAUTHORIZED";
           if (f.status === 403 || f.addressKnown === false) return "SYNC_ORIGIN_NOT_ALLOWED";
-          if (f.turnedAway) return f.addressKnown === true ? "SYNC_UNAUTHORIZED" : "SYNC_ORIGIN_NOT_ALLOWED";
+          if (f.turnedAway) return "SYNC_UNAUTHORIZED";
           return "HELPER_UNREACHABLE";
         }
         function createSync(options) {
@@ -5705,6 +1106,10 @@
           var status = null;
           var started = false;
           var cspRefused = false;
+          var retired = false;
+          var lastPostRefused = false;
+          var postSilentSince = null;
+          var notStoredTimer = null;
           var lastFailure = null;
           var helperReachable = null;
           var backoffIndex = 0;
@@ -5718,14 +1123,13 @@
           var gap = null;
           var standing = null;
           var postFailingSince = null;
-          var waiting = [];
           var lastAcceptedAt = 0;
           var heartbeatTimer = null;
           var livenessTimer = null;
           var heartbeatMs = 1e4;
           var quietHeartbeatMs = null;
           var toldQuiet = false;
-          var attention = ATTENTION.FOCUSED;
+          var attention = ATTENTION2.FOCUSED;
           var pollInFlight = false;
           var lastPollAt = 0;
           var firstPollTimer = null;
@@ -5734,9 +1138,24 @@
           var flushInFlight = null;
           var draftSentAt = /* @__PURE__ */ Object.create(null);
           var runDraftItems = /* @__PURE__ */ Object.create(null);
-          var refusedRuns = /* @__PURE__ */ Object.create(null);
           var onItemRefused = typeof opts.onItemRefused === "function" ? opts.onItemRefused : function() {
           };
+          var requests = syncParts.createRequests({
+            review: review || "",
+            token,
+            helperOrigin,
+            fetch: fetchImpl,
+            isLeaving: function() {
+              return unloading;
+            }
+          });
+          var itemEvents = syncParts.createItemEvents(review || "", store);
+          var refusals = syncParts.createRefusals({
+            review: review || "",
+            store,
+            onFailure,
+            onItemRefused
+          });
           var onAcknowledged = typeof opts.onAcknowledged === "function" ? opts.onAcknowledged : function() {
           };
           var debounceDue = null;
@@ -5760,9 +1179,8 @@
           var stampCarriable = null;
           var repliesSeen = [];
           var REPLIES_KEPT = 50;
-          var seenItems = /* @__PURE__ */ Object.create(null);
           var lock = { checked: false, acquired: null, holder: null, reason: null, unchecked: false };
-          var counters3 = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, timeouts: 0, recordsRead: 0 };
+          var counters3 = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, recordsRead: 0 };
           function requireReview2() {
             if (!review) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
             return review;
@@ -5816,7 +1234,7 @@
                 scheduleFlush(0);
               }
             }
-            if (!postsStuck()) {
+            if (!postsStuck() && !retired) {
               lastFailure = null;
               if (standing && standing !== "CSP_REFUSED") {
                 var ended = standing;
@@ -5827,105 +1245,28 @@
             recomputeStatus();
             return helperReachable;
           }
-          function eventTypeFor(item, existing) {
-            if (existing) return protocol.EVENT.ITEM_CONTENT;
-            if (item[record.FIELD.STATE] === record.STATE.READY) return protocol.EVENT.ITEM_READY;
-            if (!seenItems[item[record.FIELD.ID]]) return protocol.EVENT.ITEM_CREATED;
-            return protocol.EVENT.ITEM_CONTENT;
-          }
           function eventFor(item, options2) {
-            var type = eventTypeFor(item, !!(options2 && options2.existing));
-            seenItems[item[record.FIELD.ID]] = true;
-            return protocol.newEvent({
-              event: type,
-              event_id: record.randomId("evt"),
-              review: requireReview2(),
-              item: item[record.FIELD.ID],
-              rev: item[record.FIELD.REV],
-              page_path: item[record.FIELD.PAGE_PATH],
-              page_title: item[record.FIELD.PAGE_TITLE],
-              page_seq: item[record.FIELD.PAGE_SEQ],
-              source_hint: item[record.FIELD.SOURCE_HINT],
-              payload: {
-                // Drafts flow to the helper marked draft, and never appear as
-                // actionable in what the agent reads (D5, R7).
-                draft: record.isDraft(item),
-                record: item
-              }
-            });
-          }
-          function helperHeardOf(id) {
-            if (seenItems[id]) return true;
-            if (typeof store.acknowledgedRev === "function" && store.acknowledgedRev(requireReview2(), id) !== null) return true;
-            return store.pendingEvents(requireReview2()).some(function(event) {
-              return event[protocol.EVENT_FIELD.ITEM] === id;
-            });
+            requireReview2();
+            return itemEvents.written(item, !!(options2 && options2.existing));
           }
           function deleteItem(item) {
+            return queueNow(item ? itemEvents.deleted : null, item);
+          }
+          function queueNow(make, item) {
             if (readOnly || !item) return null;
-            var id = item[record.FIELD.ID];
-            if (!id || !helperHeardOf(id)) return null;
-            delete seenItems[id];
-            var event = protocol.newEvent({
-              event: protocol.EVENT.ITEM_DELETED,
-              event_id: record.randomId("evt"),
-              review: requireReview2(),
-              item: id,
-              rev: item[record.FIELD.REV],
-              page_path: item[record.FIELD.PAGE_PATH],
-              page_title: item[record.FIELD.PAGE_TITLE],
-              page_seq: item[record.FIELD.PAGE_SEQ],
-              source_hint: item[record.FIELD.SOURCE_HINT],
-              payload: { record: item }
-            });
+            requireReview2();
+            var event = make(item);
+            if (!event) return null;
             store.queueEvent(requireReview2(), event);
             scheduleFlush(0);
             recomputeStatus();
             return event;
           }
           function closeItem2(item) {
-            if (readOnly || !item) return null;
-            var id = item[record.FIELD.ID];
-            if (!id || !helperHeardOf(id)) return null;
-            var event = protocol.newEvent({
-              event: protocol.EVENT.ITEM_CLOSED,
-              event_id: record.randomId("evt"),
-              review: requireReview2(),
-              item: id,
-              rev: item[record.FIELD.REV],
-              ts: item[record.FIELD.CLOSED_AT] || void 0,
-              page_path: item[record.FIELD.PAGE_PATH],
-              page_title: item[record.FIELD.PAGE_TITLE],
-              page_seq: item[record.FIELD.PAGE_SEQ],
-              source_hint: item[record.FIELD.SOURCE_HINT]
-            });
-            store.queueEvent(requireReview2(), event);
-            scheduleFlush(0);
-            recomputeStatus();
-            return event;
+            return queueNow(item ? itemEvents.closed : null, item);
           }
           function markReplySeen(item) {
-            if (readOnly || !item) return null;
-            var id = item[record.FIELD.ID];
-            var stamp2 = record.replyStamp(item);
-            if (!id || !stamp2) return null;
-            var event = protocol.newEvent({
-              event: protocol.EVENT.REPLY_SEEN,
-              event_id: record.randomId("evt"),
-              review: requireReview2(),
-              item: id,
-              // THE ITEM AND THE STAMP, NOTHING ELSE. No revision: the stamp already
-              // names the reply, and an accepted event carrying a rev marks the item
-              // acknowledged at it (flush), which would let the store's copy win
-              // over a follow-up the reviewer is typing at that same revision. No
-              // page fields either: every window's reply poll receives this event,
-              // and the helper refuses one that carries more (log.js).
-              payload: { stamp: stamp2 }
-            });
-            store.queueEvent(requireReview2(), event);
-            scheduleFlush(0);
-            recomputeStatus();
-            return event;
+            return queueNow(item ? itemEvents.replySeen : null, item);
           }
           function recordItem(item, options2) {
             if (readOnly) return null;
@@ -5956,43 +1297,6 @@
             }
             recomputeStatus();
             return event;
-          }
-          function refuseEvents(sent, rejected2, accepted) {
-            var byId = /* @__PURE__ */ Object.create(null);
-            sent.forEach(function(ev) {
-              byId[ev.event_id] = ev;
-            });
-            accepted.forEach(function(id) {
-              var ev = byId[id];
-              var itemId = ev && ev[protocol.EVENT_FIELD.ITEM];
-              if (itemId && refusedRuns[itemId]) delete refusedRuns[itemId];
-              if (itemId && typeof store.clearRefused === "function") {
-                failures.tolerateStorageQuota(function() {
-                  store.clearRefused(requireReview2(), itemId);
-                }, onFailure);
-              }
-            });
-            var ids = [];
-            rejected2.forEach(function(entry) {
-              var ev = entry ? byId[entry.event_id] : null;
-              if (!ev) return;
-              ids.push(entry.event_id);
-              var itemId = ev[protocol.EVENT_FIELD.ITEM];
-              if (!itemId || ev[protocol.EVENT_FIELD.EVENT] === protocol.EVENT.REPLY_SEEN) return;
-              var raised = failures.failure("RUN_EVENT_REFUSED", {
-                item: itemId,
-                helper_code: typeof entry.code === "string" ? entry.code : null,
-                reason: typeof entry.reason === "string" ? entry.reason : null
-              });
-              refusedRuns[itemId] = raised;
-              if (typeof store.markRefused === "function") {
-                failures.tolerateStorageQuota(function() {
-                  store.markRefused(requireReview2(), itemId, raised);
-                }, onFailure);
-              }
-              onItemRefused(itemId, raised);
-            });
-            return ids;
           }
           var pressHold = { firstAt: null, lastAt: null };
           var choiceItems = /* @__PURE__ */ Object.create(null);
@@ -6025,12 +1329,12 @@
               draftsOnly[id] = (draftsOnly[id] === void 0 ? true : draftsOnly[id]) && isDraftEvent;
             });
             var waitUntil = null;
-            var waiting2 = /* @__PURE__ */ Object.create(null);
+            var waiting = /* @__PURE__ */ Object.create(null);
             Object.keys(draftsOnly).forEach(function(id) {
               if (!draftsOnly[id]) return;
               var due = draftDueAt(id);
               if (due > now) {
-                waiting2[id] = true;
+                waiting[id] = true;
                 if (waitUntil === null || due < waitUntil) waitUntil = due;
               }
             });
@@ -6038,73 +1342,18 @@
             if (pressDue > now) {
               events.forEach(function(event) {
                 var id = event[protocol.EVENT_FIELD.ITEM];
-                if (!id || waiting2[id] || !isChoiceEvent(event)) return;
-                waiting2[id] = true;
+                if (!id || waiting[id] || !isChoiceEvent(event)) return;
+                waiting[id] = true;
                 if (waitUntil === null || pressDue < waitUntil) waitUntil = pressDue;
               });
             }
             return {
               send: events.filter(function(event) {
-                return !waiting2[event[protocol.EVENT_FIELD.ITEM]];
+                return !waiting[event[protocol.EVENT_FIELD.ITEM]];
               }),
               waitUntil,
               draftsOnly
             };
-          }
-          function url(routeName, query) {
-            var base = helperOrigin + protocol.route(routeName).path;
-            if (!query) return base;
-            var parts = Object.keys(query).map(function(key) {
-              return encodeURIComponent(key) + "=" + encodeURIComponent(query[key]);
-            });
-            return base + "?" + parts.join("&");
-          }
-          function headersFor(routeName) {
-            var out = {};
-            out[protocol.HEADER.CLIENT] = protocol.CLIENT_LAYER;
-            out[protocol.HEADER.TOKEN] = token;
-            if (protocol.route(routeName).mutating) out[protocol.HEADER.CONTENT_TYPE] = protocol.JSON_CONTENT_TYPE;
-            return out;
-          }
-          function send(target, config, onStillWaiting) {
-            if (!fetchImpl) return Promise.resolve({ ok: false, error: new Error("no fetch in this environment") });
-            var controller = typeof AbortController === "function" ? new AbortController() : null;
-            var timedOut = false;
-            var ask = { at: nowMs(), mark: null };
-            waiting.push(ask);
-            if (onStillWaiting) {
-              ask.mark = setTimeout(function() {
-                ask.mark = null;
-                onStillWaiting(ask.at);
-              }, OUTAGE_GRACE_MS);
-            }
-            var limit = !controller ? null : setTimeout(function() {
-              timedOut = true;
-              counters3.timeouts += 1;
-              controller.abort();
-            }, REQUEST_TIMEOUT_MS);
-            if (controller) config.signal = controller.signal;
-            return new Promise(function(resolve2) {
-              resolve2(fetchImpl(target, config));
-            }).then(function(response) {
-              return response.json().catch(function(error) {
-                if (timedOut) throw error;
-                return null;
-              }).then(function(body) {
-                return { ok: response.ok, status: response.status, body };
-              });
-            }).catch(function(error) {
-              return { ok: false, error, timedOut };
-            }).then(function(result) {
-              if (ask.mark) clearTimeout(ask.mark);
-              if (limit) clearTimeout(limit);
-              waiting.splice(waiting.indexOf(ask), 1);
-              return result;
-            });
-          }
-          function request(routeName, init, onStillWaiting) {
-            var config = Object.assign({}, init, { headers: headersFor(routeName) });
-            return send(url(routeName, init && init.query), config, onStillWaiting);
           }
           function flush(flushOptions) {
             var fo = flushOptions || {};
@@ -6115,7 +1364,7 @@
               };
               return Promise.resolve({ sent: 0, remaining: pendingCount(), busy: true });
             }
-            if (cspRefused) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
+            if (cspRefused || retired) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
             var held = !fo.force && typeof store.isHeld === "function" && store.isHeld(requireReview2());
             var leaving = !!fo.unload || unloading;
             var queued = store.pendingEvents(requireReview2()).filter(function(event) {
@@ -6158,40 +1407,44 @@
               floorBefore[id] = draftSentAt[id];
               draftSentAt[id] = now;
             });
-            var init = { method: "POST", body };
-            if (leaving) init.keepalive = true;
+            var ask = { body, keepalive: leaving, onStillWaiting: noteStillWaiting, personWaits: false };
             var firstUntaken = postFailingSince === null;
             if (firstUntaken) postFailingSince = now;
-            var posted = request("events.append", init, noteStillWaiting).then(function(result) {
+            if (postSilentSince === null) postSilentSince = now;
+            var posted = requests.send("events.append", ask).then(function(result) {
               flushing = false;
               events.forEach(function(event) {
                 delete sending[event.event_id];
               });
-              if (result.ok) {
-                var accepted = result.body && result.body.accepted || [];
-                var refusedIds = refuseEvents(events, result.body && result.body.rejected || [], accepted);
+              var answered2 = result.kind === "ok" ? syncParts.parsePostAnswer(result.body) : null;
+              if (answered2 && !syncParts.namesAny(events, answered2)) {
+                answered2 = null;
+                result = { kind: "refused", status: result.status, body: { error: { message: "the answer names none of the events sent" } } };
+              }
+              if (answered2) {
+                var accepted = answered2.accepted;
+                var refusedIds = refusals.settle(events, answered2);
                 failures.tolerateStorageQuota(function() {
                   store.acknowledge(requireReview2(), accepted.concat(refusedIds));
                 }, onFailure);
-                if (typeof store.markAcknowledged === "function" && accepted.length) {
-                  var acceptedIds = /* @__PURE__ */ Object.create(null);
-                  accepted.forEach(function(id) {
-                    acceptedIds[id] = true;
+                if (accepted.length) {
+                  var acceptedIds = new Set(accepted);
+                  var marks = [];
+                  events.forEach(function(ev) {
+                    if (!acceptedIds.has(ev.event_id)) return;
+                    var itemId = ev[protocol.EVENT_FIELD.ITEM];
+                    var rev = ev[protocol.EVENT_FIELD.REV];
+                    if (itemId && typeof rev === "number") marks.push({ id: itemId, rev });
                   });
                   failures.tolerateStorageQuota(function() {
-                    events.forEach(function(ev) {
-                      if (!acceptedIds[ev.event_id]) return;
-                      var itemId = ev[protocol.EVENT_FIELD.ITEM];
-                      var rev = ev[protocol.EVENT_FIELD.REV];
-                      if (itemId && typeof rev === "number") {
-                        store.markAcknowledged(requireReview2(), itemId, rev);
-                      }
-                    });
+                    store.markAcknowledged(requireReview2(), marks);
                   }, onFailure);
                 }
                 deliveredOnce = true;
                 counters3.acknowledged += accepted.length;
                 postFailingSince = null;
+                lastPostRefused = false;
+                postSilentSince = null;
                 markReachable();
                 backoffIndex = 0;
                 state = STATE2.IDLE;
@@ -6212,16 +1465,25 @@
               rerun = null;
               if (abortedByTeardown(result)) {
                 if (firstUntaken) postFailingSince = null;
+                postSilentSince = null;
                 state = STATE2.IDLE;
                 recomputeStatus();
                 return { sent: 0, remaining: pendingCount(), aborted: true };
               }
               counters3.postsFailed += 1;
               state = STATE2.RETRYING;
-              noteFailedRequest(result, now);
+              lastPostRefused = result.kind === "refused";
+              if (lastPostRefused) postSilentSince = null;
+              noteFailedRequest(result, now, "post");
               recomputeStatus();
-              if (!leaving) scheduleRetry();
-              return { sent: 0, remaining: pendingCount(), failed: true, timedOut: result.timedOut === true };
+              if (!leaving && !retired) scheduleRetry();
+              return {
+                sent: 0,
+                remaining: pendingCount(),
+                failed: true,
+                timedOut: result.kind === "timed_out",
+                waitedMs: result.kind === "timed_out" ? result.waitedMs : null
+              };
             });
             flushInFlight = posted;
             return posted;
@@ -6259,16 +1521,8 @@
             });
           }
           function abortedByTeardown(result) {
-            if (result.timedOut) return false;
-            if (unloading) return true;
-            var error = result.error;
-            return !!error && error.name === "AbortError";
-          }
-          function describe3(result) {
-            if (result.timedOut) return "the helper accepted the connection and did not answer within " + (result.waitedMs || REQUEST_TIMEOUT_MS) + "ms";
-            if (result.error) return result.error.message || String(result.error);
-            if (result.body && result.body.error) return result.body.error.message || result.body.error.code;
-            return result.status ? "HTTP " + result.status : null;
+            if (result.kind === "left") return true;
+            return unloading && result.kind !== "ok" && result.kind !== "timed_out";
           }
           function pendingCount() {
             if (!store) return 0;
@@ -6320,10 +1574,10 @@
             var owed = owedRecords;
             if (!owed || owed.asking || nowMs() < owed.dueAt) return;
             owed.asking = true;
-            request("records.read", { method: "GET", query: { review: requireReview2(), page_path: owed.pagePath } }).then(
+            requests.send("records.read", { query: { review: requireReview2(), page_path: owed.pagePath } }).then(
               function(result) {
                 owed.asking = false;
-                var body = result.ok ? result.body : null;
+                var body = result.kind === "ok" ? result.body : null;
                 if (!body || !Array.isArray(body.records)) {
                   owed.dueAt = nowMs() + BACKOFF_MS[Math.min(owed.tries, BACKOFF_MS.length - 1)];
                   owed.tries += 1;
@@ -6344,11 +1598,11 @@
             var query = { review: requireReview2(), since: cursor };
             var pagePath2 = pagePathNow();
             if (pagePath2) query.page_path = pagePath2;
-            return request("replies.poll", { method: "GET", query }, noteStillWaiting).then(
+            return requests.send("replies.poll", { query, onStillWaiting: noteStillWaiting }).then(
               function(result) {
-                if (!result.ok) {
+                if (result.kind !== "ok") {
                   if (abortedByTeardown(result)) return { events: [] };
-                  return noteFailedRequest(result, askedAt).then(function() {
+                  return noteFailedRequest(result, askedAt, "poll").then(function() {
                     recomputeStatus();
                     return { events: [] };
                   });
@@ -6405,8 +1659,8 @@
           function schedulePoll() {
             if (pollTimer) clearTimeout(pollTimer);
             pollTimer = null;
-            if (!started || attention === ATTENTION.HIDDEN) return null;
-            var wait = attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+            if (!started || attention === ATTENTION2.HIDDEN) return null;
+            var wait = attention === ATTENTION2.VISIBLE ? VISIBLE_POLL_INTERVAL_MS2 : POLL_INTERVAL_MS2;
             pollTimer = setTimeout(runPoll, wait);
             return pollTimer;
           }
@@ -6427,36 +1681,30 @@
             return schedulePoll();
           }
           function pollNow() {
-            if (!started || pollInFlight || attention === ATTENTION.HIDDEN) return null;
-            if (lastPollAt && nowMs() - lastPollAt < POLL_INTERVAL_MS) return null;
+            if (!started || pollInFlight || attention === ATTENTION2.HIDDEN) return null;
+            if (lastPollAt && nowMs() - lastPollAt < POLL_INTERVAL_MS2) return null;
             if (pollTimer) clearTimeout(pollTimer);
             pollTimer = null;
             return runPoll();
           }
-          function onAttention(event) {
-            if (!started) return;
-            var type = event && event.type;
-            if (type === "visibilitychange" && doc && doc.hidden === true) flushNow("hide");
-            var next = attentionOf(doc);
-            if (next === attention) return;
-            var was = attention;
+          function onAttention(next, was) {
             attention = next;
-            if (next === ATTENTION.HIDDEN) {
+            if (next === ATTENTION2.HIDDEN) {
               goHidden();
               return;
             }
-            var wake = next === ATTENTION.FOCUSED || was === ATTENTION.HIDDEN;
-            if (was === ATTENTION.HIDDEN && waiting.length) openGap(nowMs());
+            var wake = next === ATTENTION2.FOCUSED || was === ATTENTION2.HIDDEN;
+            if (was === ATTENTION2.HIDDEN && requests.oldestWaiting() !== null) openGap(nowMs());
             if (wake) pollNow();
             if (!pollInFlight) schedulePoll();
-            if (next === ATTENTION.FOCUSED && heartbeatTimer && toldQuiet) {
+            if (next === ATTENTION2.FOCUSED && heartbeatTimer && toldQuiet) {
               clearTimeout(heartbeatTimer);
               heartbeatTimer = null;
               postHeartbeat();
               scheduleHeartbeat();
             }
             if (readOnly) {
-              if (next === ATTENTION.FOCUSED) pollLiveness();
+              if (next === ATTENTION2.FOCUSED) pollLiveness();
               scheduleLiveness();
             }
           }
@@ -6467,10 +1715,18 @@
             if (livenessTimer) clearTimeout(livenessTimer);
             livenessTimer = null;
           }
-          function onReturnEvent(event) {
-            if (unloading && !gone && !(event && event.isTrusted === false)) staysOpen();
-            if (attention !== ATTENTION.FOCUSED) onAttention(null);
-          }
+          var watch = syncParts.createAttentionWatch({
+            document: doc && typeof doc.addEventListener === "function" ? doc : null,
+            window: win && typeof win.addEventListener === "function" ? win : null,
+            onHide: function() {
+              flushNow("hide");
+            },
+            // A person at a page that said it may leave shows that it stayed.
+            onPersonActed: function() {
+              if (unloading && !gone) staysOpen();
+            },
+            onChange: onAttention
+          });
           function pageHref() {
             var where = win && win.location || doc && doc.location || null;
             return where && where.href ? String(where.href) : "this page";
@@ -6479,46 +1735,29 @@
             var where = win && win.location || doc && doc.location || null;
             return where && where.origin ? String(where.origin) : "this page's origin";
           }
-          function connectionDetail(code, said2) {
-            var id = review || "(unknown)";
-            if (code === "SYNC_ORIGIN_NOT_ALLOWED") {
-              return "My Lahe review page " + pageHref() + " says its address is not registered. Register the origin " + pageOrigin() + " for review " + id + ", then tell me to reload.";
-            }
-            if (code === "SYNC_UNAUTHORIZED") {
-              return "My Lahe review page " + pageHref() + " is refused by Lahe at " + helperOrigin + ": the token on this copy of the page is not the one for review " + id + ". Run lahe review on the document again, then tell me to reload.";
-            }
-            if (code === "CSP_REFUSED") {
-              return "My Lahe review page " + pageHref() + " cannot reach Lahe, because the page's content security policy blocks it. Add " + helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + id + ".";
-            }
-            return "No answer from " + helperOrigin + " for review " + id + (said2 ? ": " + said2 : "") + ".";
+          function connectionDetail2(code, said2) {
+            return syncParts.connectionDetail(
+              code,
+              { review: review || "(unknown)", href: pageHref(), origin: pageOrigin(), helperOrigin },
+              said2 || null
+            );
           }
           function postsStuck() {
-            if (postFailingSince === null || nowMs() - postFailingSince < OUTAGE_GRACE_MS) return false;
+            if (postFailingSince === null || nowMs() - postFailingSince < OUTAGE_GRACE_MS2) return false;
             if (readOnly || pendingCount() === 0) return false;
             return !(store && typeof store.isHeld === "function" && store.isHeld(requireReview2()));
           }
-          var healthAsk = null;
-          var NO_ANSWER = { answered: false, addressKnown: void 0 };
-          function askHealth() {
-            if (healthAsk) return healthAsk;
-            healthAsk = send(url("health", { review: requireReview2() }), { method: "GET" }).then(function(result) {
-              healthAsk = null;
-              if (!result.ok || !result.body) return NO_ANSWER;
-              var said2 = result.body[protocol.HEALTH_FIELD.ADDRESS_KNOWN];
-              return { answered: true, addressKnown: typeof said2 === "boolean" ? said2 : void 0 };
-            });
-            return healthAsk;
-          }
+          var NO_ANSWER = { answered: false, addressKnown: null };
           function armGapTimer(at) {
             if (gap.timer) clearTimeout(gap.timer);
             gap.timer = setTimeout(checkGap, Math.max(0, at - nowMs()));
           }
           function checkGap() {
-            if (!gap || cspRefused || standing === "HELPER_UNREACHABLE") return;
+            if (!gap || cspRefused || retired || standing === "HELPER_UNREACHABLE") return;
             gap.timer = null;
             var now = nowMs();
-            var oldest = waiting.length ? waiting[0].at : null;
-            var due = Math.max(gap.since + OUTAGE_GRACE_MS, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
+            var oldest = requests.oldestWaiting();
+            var due = Math.max(gap.since + OUTAGE_GRACE_MS2, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
             if (now < due) {
               armGapTimer(due);
               return;
@@ -6527,7 +1766,7 @@
               noAnswerSince(oldest);
               return;
             }
-            askHealth().then(function(health) {
+            requests.askHealth().then(function(health) {
               if (!gap || cspRefused) return;
               if (gap.timer) clearTimeout(gap.timer);
               gap.timer = null;
@@ -6537,42 +1776,79 @@
             armGapTimer(now + SLOW_ANSWER_MS);
           }
           function noAnswerSince(askedAt) {
-            gap.last = { timedOut: true, waitedMs: Math.round((nowMs() - askedAt) / 1e3) * 1e3 };
+            gap.last = { kind: "timed_out", waitedMs: Math.round((nowMs() - askedAt) / 1e3) * 1e3 };
             judgeGap(NO_ANSWER);
           }
           function openGap(askedAt) {
             if (gap) return;
-            gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { timedOut: true }, wasUp: false, silent: false, unknownSince: null };
-            armGapTimer(gap.since + OUTAGE_GRACE_MS);
+            gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { kind: "timed_out", waitedMs: REQUEST_TIMEOUT_MS2 }, wasUp: false, silent: false, unknownSince: null };
+            armGapTimer(gap.since + OUTAGE_GRACE_MS2);
           }
           function noteStillWaiting(askedAt) {
-            if (cspRefused || unloading || attention === ATTENTION.HIDDEN) return;
+            if (cspRefused || retired || unloading || attention === ATTENTION2.HIDDEN) return;
             openGap(askedAt);
             if (postsStuck()) noAnswerSince(askedAt);
             else checkGap();
           }
-          function noteFailedRequest(result, askedAt) {
-            if (cspRefused || unloading) return Promise.resolve(null);
-            if (result.status === 401 || result.status === 403) {
-              var code = decideFailureCode({ status: result.status });
-              return Promise.resolve(raiseConnection(code, connectionDetail(code)));
-            }
+          function noteFailedRequest(result, askedAt, from) {
+            if (cspRefused || retired || unloading) return Promise.resolve(null);
+            if (result.kind === "refused") return Promise.resolve(noteErrorStatus(result, from));
             openGap(askedAt);
             gap.last = result;
-            return askHealth().then(function(health) {
-              return gap && !cspRefused ? judgeGap(health) : null;
+            return requests.askHealth().then(function(health) {
+              return gap && !cspRefused && !retired ? judgeGap(health) : null;
             });
+          }
+          function noteErrorStatus(result, from) {
+            if (from === "post" && syncParts.codeOf(result) === "PROTO_REVIEW_RETIRED") return retireReview();
+            if (result.status === 401 || result.status === 403) {
+              var code = decideFailureCode({ status: result.status });
+              return raiseConnection(code, connectionDetail2(code));
+            }
+            endGap();
+            if (standing === "HELPER_UNREACHABLE") {
+              standing = null;
+              lastFailure = null;
+              onRecovered("HELPER_UNREACHABLE");
+            }
+            if (from === "post") judgeNotStored(syncParts.saidBy(result));
+            return null;
+          }
+          function judgeNotStored(said2) {
+            if (notStoredTimer) clearTimeout(notStoredTimer);
+            notStoredTimer = null;
+            if (cspRefused || retired || !lastPostRefused || postFailingSince === null) return;
+            var due = postFailingSince + OUTAGE_GRACE_MS2;
+            if (nowMs() < due) {
+              notStoredTimer = setTimeout(function() {
+                notStoredTimer = null;
+                judgeNotStored(said2);
+              }, due - nowMs());
+              return;
+            }
+            if (postsStuck()) raiseConnection("SYNC_NOT_STORED", connectionDetail2("SYNC_NOT_STORED", said2));
+          }
+          function retireReview() {
+            retired = true;
+            state = STATE2.REFUSED;
+            endGap();
+            if (debounceTimer) clearTimeout(debounceTimer);
+            debounceTimer = null;
+            if (retryTimer) clearTimeout(retryTimer);
+            retryTimer = null;
+            return raiseConnection("PROTO_REVIEW_RETIRED", connectionDetail2("PROTO_REVIEW_RETIRED"));
           }
           function judgeGap(health) {
             var now = nowMs();
             if (!health.answered) {
               gap.silent = true;
               if (gap.wasUp && standing && standing !== "HELPER_UNREACHABLE") {
-                gap.since = waiting.length ? Math.max(waiting[0].at, lastAcceptedAt) : now;
-                armGapTimer(gap.since + OUTAGE_GRACE_MS);
+                var oldest = requests.oldestWaiting();
+                gap.since = oldest === null ? now : Math.max(oldest, lastAcceptedAt);
+                armGapTimer(gap.since + OUTAGE_GRACE_MS2);
               }
             }
-            var failedAtOnce = !gap.last.timedOut && gap.last.status === void 0;
+            var failedAtOnce = gap.last.kind === "failed";
             var turnedAway = health.answered && gap.wasUp && failedAtOnce;
             var justBack = health.answered && !gap.wasUp && failedAtOnce;
             gap.wasUp = health.answered;
@@ -6581,12 +1857,14 @@
               if (now - gap.unknownSince < ADDRESS_CONFIRM_MS) return null;
             } else {
               gap.unknownSince = null;
-              if (justBack || now - gap.since < OUTAGE_GRACE_MS && !postsStuck()) return null;
+              var stuckSilently = postSilentSince !== null && now - postSilentSince >= OUTAGE_GRACE_MS2 && postsStuck();
+              if (justBack || now - gap.since < OUTAGE_GRACE_MS2 && !stuckSilently) return null;
             }
             var code = decideFailureCode({ addressKnown: health.addressKnown, turnedAway });
-            return raiseConnection(code, connectionDetail(code, describe3(gap.last)));
+            return raiseConnection(code, connectionDetail2(code, syncParts.saidBy(gap.last)));
           }
           function onPolicyViolation(event) {
+            if (event.disposition === "report") return;
             var directive = String(event.effectiveDirective || event.violatedDirective || "");
             if (directive.indexOf("connect-src") !== 0) return;
             var blocked = String(event.blockedURI || "");
@@ -6595,7 +1873,7 @@
             state = STATE2.REFUSED;
             endGap();
             if (helperReachable === false) helperReachable = null;
-            raiseConnection("CSP_REFUSED", connectionDetail("CSP_REFUSED"));
+            raiseConnection("CSP_REFUSED", connectionDetail2("CSP_REFUSED"));
           }
           function loadPersistedSecret() {
             if (store && typeof store.sessionSecretFor === "function") {
@@ -6624,26 +1902,21 @@
             loadPersistedSecret();
             if (doc && typeof doc.addEventListener === "function") {
               doc.addEventListener("securitypolicyviolation", onPolicyViolation);
-              doc.addEventListener("visibilitychange", onAttention);
-              RETURN_EVENTS.forEach(function(name) {
-                doc.addEventListener(name, onReturnEvent, RETURN_LISTENER_OPTIONS);
-              });
             }
             if (win && typeof win.addEventListener === "function") {
               win.addEventListener("pagehide", commitOnUnload);
               win.addEventListener("beforeunload", mayLeave);
               win.addEventListener("pageshow", staysOpen);
-              win.addEventListener("focus", onAttention);
-              win.addEventListener("blur", onAttention);
             }
-            attention = attentionOf(doc);
+            watch.start();
+            attention = watch.now();
             firstPollTimer = setTimeout(function() {
               firstPollTimer = null;
               if (lastPollAt || pollInFlight) return;
               if (pollTimer) clearTimeout(pollTimer);
               pollTimer = null;
               runPoll();
-            }, POLL_INTERVAL_MS);
+            }, POLL_INTERVAL_MS2);
             return checkHelperContract().then(function(older) {
               if (older) return lock;
               flush();
@@ -6675,60 +1948,39 @@
           function claimRequest(body) {
             claimSeq += 1;
             var seq = claimSeq;
-            var quiet = attention !== ATTENTION.FOCUSED && quietHeartbeatMs !== null;
+            var quiet = attention !== ATTENTION2.FOCUSED && quietHeartbeatMs !== null;
             body.quiet = quiet;
             body.claim_nonce = claimNonce;
-            return request("window.claim", { method: "POST", body: JSON.stringify(body) }).then(parseClaim).then(function(parsed2) {
+            return requests.send("window.claim", { body: JSON.stringify(body), personWaits: body.takeover === true }).then(readClaim).then(function(parsed2) {
               parsed2.seq = seq;
-              if (parsed2.granted || parsed2.refused) {
-                quietHeartbeatMs = parsed2.quietHeartbeatSeconds ? parsed2.quietHeartbeatSeconds * 1e3 : null;
-              }
-              if (parsed2.granted && seq === claimSeq) toldQuiet = quiet;
+              if (parsed2.kind !== "no_answer") quietHeartbeatMs = parsed2.quietBeatMs;
+              if (parsed2.kind === "granted" && seq === claimSeq) toldQuiet = quiet;
               return parsed2;
             });
           }
-          function parseClaim(result) {
-            if (result.ok) {
+          function readClaim(answer2) {
+            var claim = syncParts.parseClaimAnswer(answer2);
+            claim = Object.assign(
+              { granted: claim.kind === "granted", refused: claim.kind === "refused", body: answer2.body || {} },
+              claim
+            );
+            if (claim.kind === "granted") {
               markReachable();
               onRecovered("SECOND_WINDOW_REFUSED");
-              var b = result.body || {};
-              return {
-                granted: true,
-                refused: false,
-                tookOver: b.took_over === true,
-                sessionSecret: b.session_secret || null,
-                heartbeatSeconds: typeof b.heartbeat_seconds === "number" ? b.heartbeat_seconds : null,
-                quietHeartbeatSeconds: typeof b.quiet_heartbeat_seconds === "number" ? b.quiet_heartbeat_seconds : null,
-                body: b
-              };
+              return claim;
             }
-            var body = result.body || {};
-            var code = body.error && body.error.code;
-            var refused2 = body.granted === false || code === "PROTO_SECOND_WINDOW";
+            var refused2 = claim.kind === "refused";
             if (refused2) {
               endGap();
               lastAcceptedAt = nowMs();
               helperReachable = true;
-              if (standing && standing !== "CSP_REFUSED") {
+              if (standing && standing !== "CSP_REFUSED" && !retired) {
                 var ended = standing;
                 standing = null;
                 onRecovered(ended);
               }
             }
-            return {
-              granted: false,
-              refused: refused2,
-              // The one refusal the page acts on immediately: a person in another
-              // window pressed Review here instead. Everything else is waited out.
-              deposed: body.deposed === true,
-              quietHeartbeatSeconds: typeof body.quiet_heartbeat_seconds === "number" ? body.quiet_heartbeat_seconds : null,
-              body,
-              error: result.error
-            };
-          }
-          function reasonFromBody(body) {
-            body = body || {};
-            return "The helper says " + (body.reason || body.error && body.error.detail || "this review is already open in another window.");
+            return claim;
           }
           function claimWithHelper() {
             return claimRequest({
@@ -6737,16 +1989,16 @@
               session_secret: sessionSecret || void 0,
               takeover: false
             }).then(function(parsed2) {
-              if (parsed2.granted) {
+              if (parsed2.kind === "granted") {
                 lock.helperGranted = true;
-                rememberSecret(parsed2.sessionSecret, parsed2.seq);
-                if (parsed2.heartbeatSeconds) heartbeatMs = parsed2.heartbeatSeconds * 1e3;
+                rememberSecret(parsed2.secret, parsed2.seq);
+                if (parsed2.beatMs) heartbeatMs = parsed2.beatMs;
                 return lock;
               }
-              if (parsed2.refused) {
+              if (parsed2.kind === "refused") {
                 lock.acquired = false;
                 lock.refusedBy = "helper";
-                lock.reason = reasonFromBody(parsed2.body);
+                lock.reason = parsed2.reason;
                 raise(failures.failure("SECOND_WINDOW_REFUSED", lock.reason));
                 return lock;
               }
@@ -6756,11 +2008,9 @@
           }
           var contractRefused = null;
           function checkHelperContract() {
-            return send(helperOrigin + protocol.route("health").path, { method: "GET" }).then(function(result) {
-              var health = result.ok ? result.body : null;
-              if (!health || !Number.isInteger(health.service_contract)) return false;
-              if (protocol.helperContractVerdict(health) !== protocol.CONTRACT_VERDICT.OLDER) return false;
-              refuseOlderHelper(health.service_contract);
+            return requests.askHealth().then(function(health) {
+              if (health.olderThanPage === null) return false;
+              refuseOlderHelper(health.olderThanPage);
               return true;
             });
           }
@@ -6794,8 +2044,8 @@
             if (contractRefused) return;
             readOnly = false;
             claimMisses = 0;
-            rememberSecret(parsed2.sessionSecret, parsed2.seq);
-            if (parsed2.heartbeatSeconds) heartbeatMs = parsed2.heartbeatSeconds * 1e3;
+            rememberSecret(parsed2.secret, parsed2.seq);
+            if (parsed2.beatMs) heartbeatMs = parsed2.beatMs;
             lock.acquired = true;
             lock.helperGranted = true;
             lock.refusedBy = null;
@@ -6810,22 +2060,24 @@
           function takeover() {
             if (contractRefused) return Promise.resolve({ ok: false, reason: contractRefused.message });
             return claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: true }).then(function(parsed2) {
-              if (parsed2.granted) {
+              if (parsed2.kind === "granted") {
                 becomeHolder(parsed2);
                 return { ok: true };
               }
-              return { ok: false, reason: parsed2.refused ? reasonFromBody(parsed2.body) : "the helper could not be reached" };
+              return { ok: false, reason: parsed2.kind === "refused" ? parsed2.reason : "the helper could not be reached" };
             });
           }
           function endReview() {
             return drainOutbox().then(function(drained) {
               var unsent = drained && drained.remaining || 0;
               if (drained && drained.timedOut) {
-                return { ok: false, endedAt: null, outstandingKept: null, unsent, reason: describe3(drained) };
+                var waited = syncParts.saidBy({ kind: "timed_out", waitedMs: drained.waitedMs });
+                return { ok: false, endedAt: null, outstandingKept: null, unsent, reason: waited };
               }
-              return request("review.end", { method: "POST", body: JSON.stringify({ review: requireReview2() }) }).then(
+              var ask = { body: JSON.stringify({ review: requireReview2() }), personWaits: true };
+              return requests.send("review.end", ask).then(
                 function(result) {
-                  if (result.ok) {
+                  if (result.kind === "ok") {
                     markReachable();
                     var body = result.body || {};
                     return {
@@ -6844,7 +2096,7 @@
                     endedAt: null,
                     outstandingKept: null,
                     unsent,
-                    reason: describe3(result) || "the helper could not be reached"
+                    reason: syncParts.saidBy(result) || "the helper could not be reached"
                   };
                 }
               );
@@ -6855,7 +2107,7 @@
             return scheduleHeartbeat();
           }
           function heartbeatDelay() {
-            if (attention !== ATTENTION.FOCUSED && toldQuiet && quietHeartbeatMs !== null) return quietHeartbeatMs;
+            if (attention !== ATTENTION2.FOCUSED && toldQuiet && quietHeartbeatMs !== null) return quietHeartbeatMs;
             return heartbeatMs;
           }
           var heartbeatGen = 0;
@@ -6912,23 +2164,23 @@
               session_secret: sessionSecret,
               takeover: false
             }).then(function(parsed2) {
-              if (parsed2.granted) {
+              if (parsed2.kind === "granted") {
                 lock.helperGranted = true;
                 claimMisses = 0;
-                if (parsed2.sessionSecret) rememberSecret(parsed2.sessionSecret, parsed2.seq);
+                if (parsed2.secret) rememberSecret(parsed2.secret, parsed2.seq);
                 onLimit(null);
                 return parsed2;
               }
-              if (parsed2.refused && parsed2.deposed) {
+              if (parsed2.kind === "refused" && parsed2.deposed) {
                 claimMisses = 0;
-                loseTheReview(reasonFromBody(parsed2.body));
+                loseTheReview(parsed2.reason);
                 return parsed2;
               }
               claimMisses += 1;
-              if (parsed2.refused) {
+              if (parsed2.kind === "refused") {
                 if (claimMisses >= CLAIM_MISSES_BEFORE_READ_ONLY) {
                   claimMisses = 0;
-                  loseTheReview(reasonFromBody(parsed2.body));
+                  loseTheReview(parsed2.reason);
                   return parsed2;
                 }
                 retryHeartbeatSoon();
@@ -6936,7 +2188,7 @@
               }
               lock.helperGranted = false;
               onLimit(overlay.LIMIT_SEPARATE_STORAGE_NO_HELPER);
-              if (attention === ATTENTION.FOCUSED) retryHeartbeatSoon();
+              if (attention === ATTENTION2.FOCUSED) retryHeartbeatSoon();
               return parsed2;
             });
           }
@@ -6947,7 +2199,7 @@
           function scheduleLiveness() {
             if (livenessTimer) clearTimeout(livenessTimer);
             livenessTimer = null;
-            if (attention !== ATTENTION.FOCUSED) return null;
+            if (attention !== ATTENTION2.FOCUSED) return null;
             livenessTimer = setTimeout(function() {
               livenessTimer = null;
               pollLiveness();
@@ -6965,7 +2217,7 @@
             livenessInFlight = true;
             claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: false }).then(function(parsed2) {
               livenessInFlight = false;
-              if (parsed2.granted) becomeHolder(parsed2);
+              if (parsed2.kind === "granted") becomeHolder(parsed2);
             });
           }
           function releaseOnUnload() {
@@ -6975,7 +2227,7 @@
             stopLiveness();
             var body = JSON.stringify({ review: requireReview2(), session_secret: sessionSecret });
             sessionSecret = null;
-            return request("window.release", { method: "POST", body, keepalive: true });
+            return requests.send("window.release", { body, keepalive: true });
           }
           function mayLeave() {
             unloading = true;
@@ -6984,10 +2236,7 @@
           function commitOnUnload() {
             gone = true;
             var flushed = mayLeave();
-            var released = releaseOnUnload();
-            var settled = released && typeof released.catch === "function" ? released.catch(function() {
-              return null;
-            }) : released;
+            var settled = releaseOnUnload();
             return Promise.all([flushed, settled]).then(function(both) {
               return both[0];
             });
@@ -7005,10 +2254,10 @@
             firstPollTimer = null;
             reloader.stop();
             endGap();
-            waiting.forEach(function(ask) {
-              if (ask.mark) clearTimeout(ask.mark);
-              ask.mark = null;
-            });
+            requests.stop();
+            watch.stop();
+            if (notStoredTimer) clearTimeout(notStoredTimer);
+            notStoredTimer = null;
             stopHeartbeat();
             stopLiveness();
             debounceTimer = null;
@@ -7016,17 +2265,11 @@
             pollTimer = null;
             if (doc && typeof doc.removeEventListener === "function") {
               doc.removeEventListener("securitypolicyviolation", onPolicyViolation);
-              doc.removeEventListener("visibilitychange", onAttention);
-              RETURN_EVENTS.forEach(function(name) {
-                doc.removeEventListener(name, onReturnEvent, RETURN_LISTENER_OPTIONS);
-              });
             }
             if (win && typeof win.removeEventListener === "function") {
               win.removeEventListener("pagehide", commitOnUnload);
               win.removeEventListener("beforeunload", mayLeave);
               win.removeEventListener("pageshow", staysOpen);
-              win.removeEventListener("focus", onAttention);
-              win.removeEventListener("blur", onAttention);
             }
             if (store) store.releaseWindow(review);
             started = false;
@@ -7047,14 +2290,14 @@
               toldQuiet,
               cspRefused,
               lastFailure: lastFailure ? lastFailure.code : null,
-              counters: Object.assign({}, counters3)
+              counters: Object.assign({ timeouts: requests.timeouts() }, counters3)
             });
           }
           return {
             STATE: STATE2,
             BACKOFF_MS,
-            REQUEST_TIMEOUT_MS,
-            POLL_INTERVAL_MS,
+            REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS2,
+            POLL_INTERVAL_MS: POLL_INTERVAL_MS2,
             start,
             stop,
             recordItem,
@@ -7067,10 +2310,8 @@
             markReplySeen,
             /** The RUN_EVENT_REFUSED failure an item carries, or null. */
             refusalFor: function(itemId) {
-              if (refusedRuns[itemId]) return refusedRuns[itemId];
-              var stored = store && typeof store.refusedFor === "function" ? store.refusedFor(requireReview2(), itemId) : null;
-              if (stored) refusedRuns[itemId] = stored;
-              return stored || null;
+              requireReview2();
+              return refusals.refusalFor(itemId);
             },
             eventFor,
             flush,
@@ -7109,15 +2350,15 @@
         return Object.assign({}, reloadParts, {
           STATE: STATE2,
           BACKOFF_MS,
-          REQUEST_TIMEOUT_MS,
-          OUTAGE_GRACE_MS,
-          POLL_INTERVAL_MS,
-          RETURN_EVENTS,
-          VISIBLE_POLL_INTERVAL_MS,
-          ATTENTION,
-          attentionOf,
+          REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS2,
+          OUTAGE_GRACE_MS: OUTAGE_GRACE_MS2,
+          POLL_INTERVAL_MS: POLL_INTERVAL_MS2,
+          RETURN_EVENTS: RETURN_EVENTS2,
+          VISIBLE_POLL_INTERVAL_MS: VISIBLE_POLL_INTERVAL_MS2,
+          ATTENTION: ATTENTION2,
+          attentionOf: attentionOf2,
           isAway,
-          pollIntervalFor,
+          pollIntervalFor: pollIntervalFor2,
           decideFailureCode,
           createSync
         });
@@ -7654,15 +2895,14 @@
             entry.moved = parent.moved;
           }
           function entryBlocks(r) {
-            var tag = tagOf4(r.el);
-            var whole = runBlockHtml(r.el);
-            if (whole === null) return [];
-            if (!r.fromAnchor || !r.moved) return [{ tag, html: whole }];
+            var block = runBlockOf(r.el);
+            if (block === null) return [];
+            if (!r.fromAnchor || !r.moved) return [block];
             var raw = String(r.el.textContent || "");
             var f = foldText(raw);
             var moved = r.moved;
-            if (f.text === moved) return [{ tag, html: whole, from_anchor: true }];
-            return [{ tag, html: whole }];
+            if (f.text === moved) return [Object.assign(block, { from_anchor: true })];
+            return [block];
           }
           function liveRange() {
             if (!win || typeof win.getSelection !== "function") return null;
@@ -7761,17 +3001,17 @@
           }
           function insertAfterBlock(block, el, fromAnchor, moved) {
             var point;
-            var index2;
+            var index;
             if (block === session.anchor) {
               point = session.container ? blocks.startPointIn(session.anchor) : blocks.insertPointAfter(session.anchor);
-              index2 = 0;
+              index = 0;
             } else {
               point = { parent: block.parentNode, before: block.nextSibling };
               var entry = runEntryOf(block);
-              index2 = session.run.indexOf(entry) + 1;
+              index = session.run.indexOf(entry) + 1;
             }
             point.parent.insertBefore(el, point.before);
-            session.run.splice(index2, 0, { el, fromAnchor: !!fromAnchor, moved: moved || null, html: null, dirty: true });
+            session.run.splice(index, 0, { el, fromAnchor: !!fromAnchor, moved: moved || null, html: null, dirty: true });
             return el;
           }
           function removeRunBlock(el) {
@@ -7824,9 +3064,15 @@
             }
             return out;
           }
-          function runBlockHtml(el) {
-            var cleaned = normalize.cleanBlock(tagOf4(el), inlineMarkup(el));
-            return typeof cleaned.html === "string" ? cleaned.html : null;
+          function runBlockOf(el) {
+            var tag = tagOf4(el);
+            var cleaned = normalize.cleanBlock(tag, inlineMarkup(el));
+            if (typeof cleaned.html === "string") return { tag, html: cleaned.html };
+            if (isEmptyUnit(el)) return null;
+            var words2 = textNodes(el).map(function(node) {
+              return node.nodeValue.trim();
+            }).filter(Boolean);
+            return { tag: "p", html: normalize.cleanBlock("p", words2.map(escapeText2).join("<br>")).html };
           }
           function anchorMarkup() {
             if (session.container) return "";
@@ -8142,7 +3388,7 @@
           }
           function rememberSession() {
             if (!session) return;
-            remember2(session.anchor, session.itemId);
+            remember3(session.anchor, session.itemId);
             session.run.forEach(function(r) {
               rememberAlso(r.el, session.itemId);
             });
@@ -8172,6 +3418,9 @@
           }
           function newParagraph() {
             return ensureLine(doc.createElement("p"));
+          }
+          function tailTagFor(unit) {
+            return normalize.isWritableBlockTag(tagOf4(unit)) ? tagOf4(unit) : "p";
           }
           function extractTail(range, unit, tag) {
             var tail = doc.createElement(tag);
@@ -8211,6 +3460,7 @@
               lastItem: inItem && !unit.nextElementSibling,
               runAllowed: true
             });
+            if (intent === gestures.ENTER.SPLIT && !normalize.isWritableBlockTag(tagOf4(unit)) && atUnitStart(range, unit)) return true;
             var grows = intent === gestures.ENTER.SIBLING || intent === gestures.ENTER.SPLIT || intent === gestures.ENTER.END_LIST;
             if (grows && overCeiling(1, 0)) {
               refuseAtCeiling();
@@ -8253,7 +3503,7 @@
                 insertAfterBlock(block, sib, false);
                 setCaret(sib, 0);
               } else {
-                var tail = extractTail(range, unit, tagOf4(unit));
+                var tail = extractTail(range, unit, tailTagFor(unit));
                 insertAfterBlock(block, tail, isFromAnchor(block));
                 markSplit(block, tail);
                 setCaret(tail, 0);
@@ -8333,7 +3583,7 @@
             var unit = unitOf(range.startContainer);
             if (!unit) return null;
             var units = sessionUnits();
-            var index2 = units.indexOf(unit);
+            var index = units.indexOf(unit);
             var spans = !range.collapsed && unitOf(range.endContainer) !== unit;
             var intent = gestures.edgeDeleteFor({
               key,
@@ -8341,8 +3591,8 @@
               spansBlocks: spans,
               atBlockStart: range.collapsed && atUnitStart(range, unit),
               atBlockEnd: range.collapsed && atUnitEnd(range, unit),
-              firstBlock: index2 === 0,
-              lastBlock: index2 === units.length - 1
+              firstBlock: index === 0,
+              lastBlock: index === units.length - 1
             });
             if (!intent) return null;
             if (intent === gestures.EDGE.REFUSE) return intent;
@@ -8352,8 +3602,8 @@
               return intent;
             }
             structural("merge", function() {
-              if (intent === gestures.EDGE.MERGE_PREVIOUS) mergeUnits(units[index2 - 1], unit);
-              else mergeUnits(unit, units[index2 + 1]);
+              if (intent === gestures.EDGE.MERGE_PREVIOUS) mergeUnits(units[index - 1], unit);
+              else mergeUnits(unit, units[index + 1]);
             });
             return intent;
           }
@@ -8421,7 +3671,7 @@
                 setCaret(p, 0);
                 return;
               }
-              var tail = extractTail(range, unit, tagOf4(unit));
+              var tail = extractTail(range, unit, tailTagFor(unit));
               insertAfterBlock(block, tail, isFromAnchor(block));
               markSplit(block, tail);
               setCaret(tail, 0);
@@ -8460,7 +3710,7 @@
               session.anchor = nextEl;
               session.block = nextEl;
               if (protect && typeof protect.rebindTo === "function") protect.rebindTo(nextEl);
-              remember2(nextEl, session.itemId);
+              remember3(nextEl, session.itemId);
             } else {
               var entry = runEntryOf(oldEl);
               if (entry) entry.el = nextEl;
@@ -9006,7 +4256,7 @@
                 context: contextFor2(block, editRegion)
               });
               persist(item, "opened");
-              remember2(block, item[record.FIELD.ID]);
+              remember3(block, item[record.FIELD.ID]);
             }
             session = {
               mode: MODE.LEGACY,
@@ -9067,7 +4317,7 @@
             session.block = el;
             applyEditableAttrs(el);
             bindBlock(el);
-            remember2(el, session.itemId);
+            remember3(el, session.itemId);
             positionFrame();
             return true;
           }
@@ -9464,7 +4714,7 @@
             );
             record.validateItem(committed);
             persist(committed, "committed", immediate);
-            remember2(block, committed[record.FIELD.ID]);
+            remember3(block, committed[record.FIELD.ID]);
             protect.release(block);
             return committed;
           }
@@ -9546,7 +4796,7 @@
             var committed = committedRecord(item, changes, open3.wasCommitted);
             record.validateItem(committed);
             persist(committed, "committed", immediate);
-            remember2(open3.anchor, committed[record.FIELD.ID]);
+            remember3(open3.anchor, committed[record.FIELD.ID]);
             open3.run.forEach(function(r) {
               if (r.el.parentNode) rememberAlso(r.el, committed[record.FIELD.ID]);
             });
@@ -9752,8 +5002,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted33 = convertResets(command, authors);
-            if (converted33) return true;
+            var converted37 = convertResets(command, authors);
+            if (converted37) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -9763,7 +5013,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted33 = 0;
+            var converted37 = 0;
             var last2 = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -9778,11 +5028,11 @@
               } else {
                 marker3.appendChild(el);
               }
-              converted33 += 1;
+              converted37 += 1;
               last2 = marker3;
             }
             if (last2) selectContents(last2);
-            return converted33;
+            return converted37;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -9865,7 +5115,7 @@
               var revert = record.revertOf(item, { region, context: contextFor2(restored2.element, region) });
               forget(itemId);
               delete deleted[itemId];
-              remember2(restored2.element, revert[record.FIELD.ID]);
+              remember3(restored2.element, revert[record.FIELD.ID]);
               persist(revert, "reverted", "ready");
               if (item[record.FIELD.STATE] !== record.STATE.HANDLED) {
                 store.remove(requireReview2(), itemId);
@@ -9894,7 +5144,7 @@
             if (status === record.REPLY_STATUS.NOT_HANDLED) return null;
             var revert = record.revertOf(undone.item, { region: undone.region, context: undone.context });
             var element = elementFor(revert);
-            if (element) remember2(element, revert[record.FIELD.ID]);
+            if (element) remember3(element, revert[record.FIELD.ID]);
             persist(revert, "reverted", "ready");
             scheduleReplay("undo");
             return revert[record.FIELD.ID];
@@ -10011,7 +5261,7 @@
             });
             return { element: node, reason: null };
           }
-          function remember2(el, id) {
+          function remember3(el, id) {
             forget(id);
             itemForElement.push({ el, id });
           }
@@ -10075,11 +5325,10 @@
           function elementFor(item) {
             var region = item[record.FIELD.REGION];
             if (!region || !region.ref || !doc) return null;
-            var verdict = anchor.resolve(region.ref, doc, {
+            return replayRef().elementOf(item, doc, {
               placement: item[record.FIELD.PLACEMENT] || null,
               tagAfter: item[record.FIELD.ANCHOR_TAG_AFTER] || null
             });
-            return verdict && verdict.bound ? verdict.element : null;
           }
           function regionFor2(element) {
             var region = record.emptyRegion();
@@ -10621,7 +5870,7 @@
             barParts.hint.setAttribute("data-lahe-notice", notice ? "true" : "false");
             barParts.hint.setAttribute("role", notice ? "status" : "presentation");
           }
-          function openMenu(index2) {
+          function openMenu(index) {
             if (!barParts || menuOpen || barParts.typeBtn.disabled) return false;
             var range = liveRange();
             if (range && inSession(range.startContainer)) menuSavedRange = range.cloneRange();
@@ -10632,13 +5881,13 @@
             var bar = barNode.getBoundingClientRect();
             var menuHeight = barParts.menu.getBoundingClientRect().height;
             if (win && bar.bottom + menuHeight + 8 > (win.innerHeight || 768)) barParts.menu.classList.add("lahe-edit-bar__menu--up");
-            focusRow(index2 || 0);
+            focusRow(index || 0);
             return true;
           }
-          function focusRow(index2) {
+          function focusRow(index) {
             var rows = barParts.rows;
             var n = rows.length;
-            var next = (index2 % n + n) % n;
+            var next = (index % n + n) % n;
             rows[next].focus();
             return next;
           }
@@ -10676,7 +5925,7 @@
           }
           function onMenuKey(event) {
             var root = barParts.menu.getRootNode();
-            var index2 = barParts.rows.indexOf(root.activeElement);
+            var index = barParts.rows.indexOf(root.activeElement);
             var got = gestures.gestureFor({ type: "keydown", key: event.key, blockMenuOpen: true, editing: true });
             if (got.gesture === gestures.GESTURE.CLOSE_MENU) {
               event.preventDefault();
@@ -10686,10 +5935,10 @@
             }
             if (event.key === "ArrowDown") {
               event.preventDefault();
-              focusRow(index2 + 1);
+              focusRow(index + 1);
             } else if (event.key === "ArrowUp") {
               event.preventDefault();
-              focusRow(index2 - 1);
+              focusRow(index - 1);
             } else if (event.key === "Home") {
               event.preventDefault();
               focusRow(0);
@@ -10985,8 +6234,8 @@
               deleteVisible: barParts.remove.style.display !== "none",
               menuOpen,
               menuUp: barParts.menu.classList.contains("lahe-edit-bar__menu--up"),
-              menuRect: menuOpen ? rectOf(barParts.menu) : null,
-              typeRect: rectOf(barParts.typeBtn),
+              menuRect: menuOpen ? rectOf2(barParts.menu) : null,
+              typeRect: rectOf2(barParts.typeBtn),
               focused: active === barParts.typeBtn ? "type" : barParts.rows.indexOf(active) !== -1 ? "row:" + barParts.rows[barParts.rows.indexOf(active)].getAttribute("data-lahe-type") : null,
               rows: barParts.rows.map(function(row2) {
                 return {
@@ -10995,12 +6244,12 @@
                   chord: row2.querySelector(".lahe-edit-bar__rowkey").textContent,
                   markdown: row2.querySelector(".lahe-edit-bar__rowmd").textContent,
                   disabled: row2.getAttribute("aria-disabled") === "true",
-                  rect: menuOpen ? rectOf(row2) : null
+                  rect: menuOpen ? rectOf2(row2) : null
                 };
               })
             };
           }
-          function rectOf(el) {
+          function rectOf2(el) {
             var r = el.getBoundingClientRect();
             return { x: r.x, y: r.y, width: r.width, height: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 };
           }
@@ -11390,244 +6639,6 @@
     }
   });
 
-  // src/layer/inject.js
-  var require_inject = __commonJS({
-    "src/layer/inject.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.inject = factory(
-            root.LAHE.listeners,
-            root.LAHE.replay,
-            root.LAHE.markers,
-            root.LAHE.failures,
-            root.LAHE.protect
-          );
-        } else {
-          module.exports = factory(
-            __require("./listeners.js"),
-            __require("./replay.js"),
-            __require("../shared/markers.js"),
-            __require("../shared/failures.js"),
-            __require("./protect.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(listeners2, replay, markers, failures, protect) {
-        "use strict";
-        var MORPH_EVENTS2 = protect && protect.MORPH_EVENTS || ["turbo:morph"];
-        var REMOUNT_TRIGGERS = MORPH_EVENTS2.map(function(name) {
-          return { event: name, on: "document", why: "a framework replaced part of the page" };
-        }).concat([
-          { event: "turbo:load", on: "document", why: "a Turbo Drive navigation finished" },
-          { event: "popstate", on: "window", why: "the reviewer went back or forward" },
-          { event: "pageshow", on: "window", why: "restored from the back/forward cache" },
-          { event: "mutation-fallback", on: "document.body", why: "a framework that fires none of the above still removes the root" }
-        ]);
-        var REMOUNT_ORDER = [
-          "listeners.offGroup(DOCUMENT) and offGroup(NAVIGATION)",
-          "re-create the overlay root if it is gone",
-          "re-register document and navigation handlers through the registry",
-          "merge the store, so a restored page is not reading a stale set of records",
-          "replay.schedule(REASON.REMOUNT)"
-        ];
-        var HISTORY_HOOKS = ["pushState", "replaceState"];
-        var CLEARED_GROUPS = [
-          listeners2.GROUP.DOCUMENT,
-          listeners2.GROUP.NAVIGATION,
-          listeners2.GROUP.COMMENTS,
-          listeners2.GROUP.EDITING
-        ];
-        var LOG_LIMIT = 50;
-        function noop() {
-        }
-        function install2(options) {
-          var opts = options || {};
-          var doc = opts.document || (typeof document !== "undefined" ? document : null);
-          var win = opts.window || (typeof window !== "undefined" ? window : null);
-          if (!doc) throw new Error("inject.install: a document is required");
-          var registry = opts.registry || listeners2.shared;
-          var ensureRoot = opts.ensureRoot || function() {
-            return false;
-          };
-          var rebind = opts.rebind || noop;
-          var merge = opts.merge || noop;
-          var onRemount = opts.onRemount || noop;
-          var groups = opts.groups || CLEARED_GROUPS;
-          var counters3 = {
-            remounts: 0,
-            rootsRecreated: 0,
-            handlersCleared: 0,
-            mutationFallbacks: 0,
-            bfcacheRestores: 0,
-            historyHooks: 0,
-            cspRefusals: 0
-          };
-          var byTrigger = /* @__PURE__ */ Object.create(null);
-          var log = [];
-          var observer = null;
-          var historyPatched = null;
-          var installed2 = false;
-          function rootMissing() {
-            return !doc.getElementById(markers.OVERLAY_ROOT_ID);
-          }
-          function note(detail) {
-            log.push(detail);
-            if (log.length > LOG_LIMIT) log.shift();
-            byTrigger[detail.reason] = (byTrigger[detail.reason] || 0) + 1;
-          }
-          function remount(reason, extra) {
-            var detail = { reason: reason || "manual", at: Date.now(), persisted: false, rootWasMissing: rootMissing() };
-            if (extra) {
-              Object.keys(extra).forEach(function(key) {
-                detail[key] = extra[key];
-              });
-            }
-            var cleared = 0;
-            groups.forEach(function(group2) {
-              cleared += registry.offGroup(group2);
-            });
-            counters3.handlersCleared += cleared;
-            detail.handlersCleared = cleared;
-            var created = false;
-            if (detail.rootWasMissing) {
-              created = ensureRoot() === true;
-              if (created) counters3.rootsRecreated += 1;
-            }
-            detail.rootRecreated = created;
-            rebind();
-            registerNavigation();
-            merge();
-            detail.replayScheduled = replay.schedule(replay.REASON.REMOUNT) === true;
-            counters3.remounts += 1;
-            note(detail);
-            onRemount(detail);
-            return detail;
-          }
-          function registerNavigation() {
-            var group2 = listeners2.GROUP.NAVIGATION;
-            MORPH_EVENTS2.forEach(function(name) {
-              registry.on(doc, name, function() {
-                remount(name);
-              }, false, group2);
-            });
-            registry.on(doc, "turbo:load", function() {
-              remount("turbo:load");
-            }, false, group2);
-            if (!win) return;
-            registry.on(win, "popstate", function() {
-              remount("popstate");
-            }, false, group2);
-            registry.on(win, "pageshow", function(event) {
-              var persisted = !!(event && event.persisted);
-              if (!persisted) return;
-              counters3.bfcacheRestores += 1;
-              remount("pageshow-persisted", { persisted: true });
-            }, false, group2);
-          }
-          function startObserver() {
-            if (observer || !win || typeof win.MutationObserver !== "function") return null;
-            observer = new win.MutationObserver(function() {
-              if (!rootMissing()) return;
-              counters3.mutationFallbacks += 1;
-              remount("mutation");
-            });
-            observer.observe(doc.documentElement, { childList: true, subtree: true });
-            return observer;
-          }
-          function patchHistory() {
-            if (historyPatched || !win || !win.history) return null;
-            var history = win.history;
-            var originals = {};
-            HISTORY_HOOKS.forEach(function(name) {
-              if (typeof history[name] !== "function") return;
-              originals[name] = history[name];
-              history[name] = function() {
-                var result = originals[name].apply(history, arguments);
-                counters3.historyHooks += 1;
-                remount("history:" + name);
-                return result;
-              };
-            });
-            historyPatched = { history, originals };
-            return historyPatched;
-          }
-          function unpatchHistory() {
-            if (!historyPatched) return;
-            Object.keys(historyPatched.originals).forEach(function(name) {
-              historyPatched.history[name] = historyPatched.originals[name];
-            });
-            historyPatched = null;
-          }
-          function watchForCspRefusal(watchOptions) {
-            var o = watchOptions || {};
-            var helperOrigin = o.helperOrigin || null;
-            var handler = function(event) {
-              var directive = String(event && (event.effectiveDirective || event.violatedDirective) || "");
-              if (directive.indexOf("connect-src") !== 0) return;
-              var blocked = String(event && event.blockedURI || "");
-              if (blocked && helperOrigin && blocked.indexOf(helperOrigin) !== 0) return;
-              counters3.cspRefusals += 1;
-            };
-            registry.on(doc, "securitypolicyviolation", handler, false, listeners2.GROUP.NETWORK);
-            return { watching: true, handler };
-          }
-          function start() {
-            if (installed2) return api;
-            installed2 = true;
-            registerNavigation();
-            startObserver();
-            patchHistory();
-            return api;
-          }
-          function teardown() {
-            if (observer) {
-              observer.disconnect();
-              observer = null;
-            }
-            unpatchHistory();
-            groups.forEach(function(group2) {
-              registry.offGroup(group2);
-            });
-            registry.offGroup(listeners2.GROUP.NETWORK);
-            installed2 = false;
-          }
-          var api = {
-            start,
-            remount,
-            teardown,
-            watchForCspRefusal,
-            counters: counters3,
-            byTrigger,
-            rootMissing,
-            isInstalled: function() {
-              return installed2;
-            },
-            log: function() {
-              return log.slice();
-            },
-            last: function() {
-              return log.length ? log[log.length - 1] : null;
-            },
-            registry
-          };
-          return api;
-        }
-        return {
-          REMOUNT_TRIGGERS,
-          MORPH_EVENTS: MORPH_EVENTS2,
-          REMOUNT_ORDER,
-          HISTORY_HOOKS,
-          CLEARED_GROUPS,
-          OVERLAY_ROOT_ID: markers.OVERLAY_ROOT_ID,
-          install: install2,
-          replayReason: replay.REASON.REMOUNT
-        };
-      });
-    }
-  });
-
   // src/layer/index.js
   var require_layer = __commonJS({
     "src/layer/index.js"(exports, module) {
@@ -11670,7 +6681,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+aef89eaafbcb";
+        var VERSION = "0.4.0+a5447ba1fc55";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -11824,10 +6835,10 @@
           });
           var restoredStyle = styleSwitch.restore();
           if (restoredStyle && restoredStyle.landed && typeof win.setTimeout === "function") {
-            var putBack = false;
+            var putBack2 = false;
             var putReaderBack = function() {
-              if (putBack) return;
-              putBack = true;
+              if (putBack2) return;
+              putBack2 = true;
               restoreReadingPosition();
             };
             restoredStyle.landed.then(putReaderBack, putReaderBack);
@@ -12102,6 +7113,7 @@
             // than a surprise. The reviewer's outstanding work is replayed onto the
             // new page by D7's pass, which is why this sentence can promise it.
             onPageChanged: function() {
+              owedScan.take();
               rail.setStatusLine(ns.overlay.STATUS.PAGE_RELOADING);
             }
           });
@@ -12144,6 +7156,12 @@
           rail.onAction("export", exporter.exportReview);
           rail.onAction("hold-release", function() {
             return sync.flush({ force: true });
+          });
+          var owedScan = ns.reloadParts.createOwedScan({
+            clock: win,
+            scan: function() {
+              ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
+            }
           });
           var editing = opts.editing || ns.editing.createEditing({
             store: scopedStore,
@@ -12290,13 +7308,13 @@
               drafts: counts.drafts,
               run: function() {
                 return sync.endReview().then(function(result) {
-                  var words = ns.overlay.END_REVIEW;
+                  var words2 = ns.overlay.END_REVIEW;
                   if (!result.ok) {
-                    return { ok: false, message: words.FAILED, detail: result.reason };
+                    return { ok: false, message: words2.FAILED, detail: result.reason };
                   }
                   return surfaceHandEdits().then(function(surfaced) {
-                    var message = surfaced.count === 0 ? words.ENDED_NO_EDITS : surfaced.saved ? words.ENDED_WITH_LIST : words.ENDED;
-                    if (result.unsent) message += " " + words.UNSENT;
+                    var message = surfaced.count === 0 ? words2.ENDED_NO_EDITS : surfaced.saved ? words2.ENDED_WITH_LIST : words2.ENDED;
+                    if (result.unsent) message += " " + words2.UNSENT;
                     return {
                       ok: true,
                       message,
@@ -12371,7 +7389,7 @@
           merge();
           var TOOK_BACK_NOTICE = "You took this back. The agent is asked to remove it from the source.";
           editing.onChange(function(item, event) {
-            if (event !== "typed") ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
+            if (event !== "typed") owedScan.owe();
             refreshItems();
             var id = item[record.FIELD.ID];
             var still = scopedStore.readItem(reviewId, id);
@@ -12466,9 +7484,9 @@
           function askForStyle(id) {
             if (id !== styleSwitch.shown()) return null;
             if (ns.styleSwitch.isWaiting(scopedStore.read(reviewId), id)) return null;
-            var words = ns.styleSwitch.noteWords(id, styleNameOf(id) || id);
-            if (!words) return null;
-            var asked = comments.mintReadyNote(words, page);
+            var words2 = ns.styleSwitch.noteWords(id, styleNameOf(id) || id);
+            if (!words2) return null;
+            var asked = comments.mintReadyNote(words2, page);
             refreshStylePanel();
             return asked;
           }
@@ -12678,15 +7696,15 @@
             });
             var changed = ns.sync.diffBlockTexts(before, texts);
             var marked = 0;
-            changed.forEach(function(index2) {
-              var el = entries[index2].el;
+            changed.forEach(function(index) {
+              var el = entries[index].el;
               if (!el || !el.isConnected) return;
-              if (ns.sync.isExcludedBlock(before, entries[index2].text, ns.sync.blockPath(el))) return;
+              if (ns.sync.isExcludedBlock(before, entries[index].text, ns.sync.blockPath(el))) return;
               if (ns.sync.isVisuallyHidden(el)) return;
               if (blockIsBusy(el)) return;
               var range = doc.createRange();
               range.selectNodeContents(el);
-              if (comments.highlights.markChanged(index2 + ":" + entries[index2].text, range)) marked += 1;
+              if (comments.highlights.markChanged(index + ":" + entries[index].text, range)) marked += 1;
             });
             ns.sync.noteStableBlocks(texts);
             counters3.changesPainted += marked;
@@ -12899,6 +7917,7 @@
               if (pageObserver) pageObserver.disconnect();
               pageObserver = null;
               ns.replay.cancelQuietPass();
+              owedScan.cancel();
               protect.uninstall();
               editing.teardown();
               zoom.teardown();
@@ -13281,8 +8300,8 @@
     return normalizeText(input).replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u201F\u2033]/g, '"').replace(/[\u2010-\u2015\u2212]/g, "-").replace(/-{2,}/g, "-").replace(/\u2026/g, "...");
   }
   function firstWords(text2, max, more = "") {
-    const words = normalizeText(text2 ?? "").split(" ").filter((word) => word !== "");
-    return words.length > max ? words.slice(0, max).join(" ") + more : words.join(" ");
+    const words2 = normalizeText(text2 ?? "").split(" ").filter((word) => word !== "");
+    return words2.length > max ? words2.slice(0, max).join(" ") + more : words2.join(" ");
   }
 
   // src/domain/html-syntax.ts
@@ -13621,18 +8640,18 @@
     return found;
   }
   function cleanAttributes(attributes) {
-    const kept = [];
+    const kept2 = [];
     for (const { name, value } of attributes) {
       if (isToolAttrName(name) || DROPPED_ATTRIBUTES.has(name) || name.startsWith("on")) continue;
       if (name === "class") {
         const tokens = value.split(/\s+/).filter((token) => token !== "" && !isToolClassToken(token));
-        if (tokens.length > 0) kept.push({ name, value: tokens.join(" ") });
+        if (tokens.length > 0) kept2.push({ name, value: tokens.join(" ") });
         continue;
       }
       if (URL_ATTRIBUTES.has(name) && !isSafeUrl(value)) continue;
-      kept.push({ name, value });
+      kept2.push({ name, value });
     }
-    return kept.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    return kept2.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   }
   function startTag(name, attributes) {
     let out = "<" + name;
@@ -13683,20 +8702,20 @@
       if (dropDepth > 0 || isDroppedSubtreeTag(name) || role === ROLE_CHROME) action = "drop";
       else if (role === ROLE_WRAP) action = "unwrap";
       const emitName = RENAMED_TAGS.get(name) ?? name;
-      const kept = cleanAttributes(attributes);
+      const kept2 = cleanAttributes(attributes);
       if (isVoidTag(name)) {
-        if (action === "keep") out.push(startTag(emitName, kept));
+        if (action === "keep") out.push(startTag(emitName, kept2));
         return;
       }
       const resets = action === "keep" ? resetTagsForStyle(lastValue(attributes, "style") ?? "") : [];
-      const keepsOwnTag = resets.length === 0 || kept.length > 0 || name !== "span";
+      const keepsOwnTag = resets.length === 0 || kept2.length > 0 || name !== "span";
       const emitNames = keepsOwnTag ? [...resets, emitName] : [...resets];
       if (action === "drop") dropDepth += 1;
       const preservesWhitespace = action === "keep" && isWhitespacePreservingTag(name);
       if (preservesWhitespace) preDepth += 1;
       if (action === "keep") {
-        emitNames.forEach((emitted, index2) => {
-          out.push(index2 === emitNames.length - 1 ? startTag(emitted, kept) : "<" + emitted + ">");
+        emitNames.forEach((emitted, index) => {
+          out.push(index === emitNames.length - 1 ? startTag(emitted, kept2) : "<" + emitted + ">");
         });
       }
       stack.push({ name, emitNames, action, preservesWhitespace });
@@ -13838,11 +8857,11 @@
       parts.push(preDepth > 0 ? protectPreformatted(data) : collapseSpaces(data));
       return;
     }
-    const isElement16 = type === NODE_TYPE.ELEMENT;
-    if (!isElement16 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
+    const isElement17 = type === NODE_TYPE.ELEMENT;
+    if (!isElement17 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
     let childDepth = preDepth;
     let isBlock = false;
-    if (isElement16) {
+    if (isElement17) {
       if (skip(node)) return;
       const tag = node.tagName?.toLowerCase() ?? "";
       if (isDroppedSubtreeTag(tag)) return;
@@ -14027,9 +9046,9 @@
       return { ok: false, reason: "suggestions holds " + String(list.length) + " fixes, more than " + String(SUGGESTIONS_MAX) };
     }
     const suggestions = [];
-    for (const [index2, entry] of list.entries()) {
+    for (const [index, entry] of list.entries()) {
       const candidate = entry;
-      const label = "suggestion " + String(index2);
+      const label = "suggestion " + String(index);
       if (!isJsonObject(candidate)) return { ok: false, reason: label + " must be an object" };
       const { block, from, to } = candidate;
       if (typeof block !== "number" || !Number.isInteger(block) || block < 0) {
@@ -14509,8 +9528,8 @@
     let total = 0;
     for (const block of blocks ?? []) {
       if (block.from_anchor === true) continue;
-      const words = normalizeText(decodeEntities(textOf(block.html)));
-      if (words !== "") total += words.split(" ").length;
+      const words2 = normalizeText(decodeEntities(textOf(block.html)));
+      if (words2 !== "") total += words2.split(" ").length;
     }
     return total;
   }
@@ -14670,8 +9689,8 @@
         const name = node.name;
         if (isBlockTag(name) && (name === "ul" || name === "ol" || !hasBlockInside(node))) {
           const inner = cleanMarkup(serializeTree(node.children));
-          const words = blockWords(inner);
-          if (words !== "") leaves.push({ tag: name, html: inner, words });
+          const words2 = blockWords(inner);
+          if (words2 !== "") leaves.push({ tag: name, html: inner, words: words2 });
           continue;
         }
         walk(node.children);
@@ -14686,20 +9705,20 @@
   function joinWords(parts) {
     return parts.filter((part) => part !== "").join(" ");
   }
-  function wordAt(list, index2) {
-    return list[index2] ?? "";
+  function wordAt(list, index) {
+    return list[index] ?? "";
   }
-  function wordTotal(words) {
-    return words === "" ? 0 : words.split(" ").length;
+  function wordTotal(words2) {
+    return words2 === "" ? 0 : words2.split(" ").length;
   }
-  function isWholeWordsInside(leafWords2, words) {
-    if (words === "" || leafWords2 === "" || leafWords2 === words || leafWords2.length <= words.length) return false;
+  function isWholeWordsInside(leafWords2, words2) {
+    if (words2 === "" || leafWords2 === "" || leafWords2 === words2 || leafWords2.length <= words2.length) return false;
     let from = 0;
     for (; ; ) {
-      const at = leafWords2.indexOf(words, from);
+      const at = leafWords2.indexOf(words2, from);
       if (at === -1) return false;
       const before = at === 0 ? "" : leafWords2.charAt(at - 1);
-      const after = leafWords2.charAt(at + words.length);
+      const after = leafWords2.charAt(at + words2.length);
       if ((before === "" || !WORD_CHARACTER.test(before)) && (after === "" || !WORD_CHARACTER.test(after))) return true;
       from = at + 1;
     }
@@ -14709,8 +9728,8 @@
     const leafList = leaves.map(wordsFor);
     const limit = Math.min(leafList.length, blockList2.length + RUN_WALK_SLACK);
     const result = [];
-    for (let index2 = 0; index2 < blockList2.length; index2 += 1) {
-      result.push({ index: index2, status: MATCH_STATUS.MISSING, leaves: [] });
+    for (let index = 0; index < blockList2.length; index += 1) {
+      result.push({ index, status: MATCH_STATUS.MISSING, leaves: [] });
     }
     function tryAt(blockIndex2, leafIndex2) {
       const target = wordAt(blockList2, blockIndex2);
@@ -14781,11 +9800,11 @@
       if (i > 0 && matches[i - 1]?.status === MATCH_STATUS.MISSING) continue;
       if (nextLeaf >= limit || used.has(nextLeaf)) continue;
       const leafWords2 = wordAt(leafList, nextLeaf);
-      const words = wordAt(blockList2, i);
-      if (nextLeaf === 0 && wordTotal(words) < SHORT_BLOCK_WORDS) continue;
-      if (!isWholeWordsInside(leafWords2, words)) continue;
+      const words2 = wordAt(blockList2, i);
+      if (nextLeaf === 0 && wordTotal(words2) < SHORT_BLOCK_WORDS) continue;
+      if (!isWholeWordsInside(leafWords2, words2)) continue;
       let count3 = 1;
-      let together = words;
+      let together = words2;
       for (let k = i + 1; k < matches.length && matches[k]?.status === MATCH_STATUS.MISSING; k += 1) {
         together = joinWords([together, wordAt(blockList2, k)]);
         if (!isWholeWordsInside(leafWords2, together)) break;
@@ -14828,6 +9847,7 @@
     "CSP_REFUSED",
     "SYNC_UNAUTHORIZED",
     "SYNC_ORIGIN_NOT_ALLOWED",
+    "SYNC_NOT_STORED",
     "STORAGE_QUOTA",
     "SECOND_WINDOW_REFUSED",
     "ANCHOR_NO_TEXT_MATCH",
@@ -14929,6 +9949,14 @@
       "Lahe doesn't know this page's address, so nothing can be sent from here yet. Your work is kept in this browser.",
       "Your agent can fix this by registering the address.",
       { standing: true, folded: true, offer: COPY_OFFER }
+    ),
+    SYNC_NOT_STORED: row(
+      SEVERITY.WARNING,
+      true,
+      SURFACE.FAILURES_LIST,
+      "Lahe isn't answering. Your work is kept in this browser and will send when it's back.",
+      "If this stays up, ask your agent to run lahe serve.",
+      { standing: true, folded: true }
     ),
     STORAGE_QUOTA: row(
       SEVERITY.BLOCKING,
@@ -15146,10 +10174,11 @@
     ),
     PROTO_REVIEW_RETIRED: row(
       SEVERITY.BLOCKING,
-      false,
-      SURFACE.CLI,
+      true,
+      SURFACE.FAILURES_LIST,
       "This review was retired, so it takes no more comments.",
-      "Reload the page: it now answers with the file's current review, if it has one."
+      "Reload the page: it now answers with the file's current review, if it has one.",
+      { standing: true, folded: true }
     ),
     PROTO_NOT_OWNER: row(
       SEVERITY.BLOCKING,
@@ -15510,8 +10539,8 @@
     if (thread === void 0) return [];
     if (!Array.isArray(thread)) return ["thread must be an array of completed exchanges"];
     const problems = [];
-    thread.forEach((round, index2) => {
-      const at = "thread[" + String(index2) + "]";
+    thread.forEach((round, index) => {
+      const at = "thread[" + String(index) + "]";
       if (!isJsonObject(round)) {
         problems.push(at + " must be an object");
         return;
@@ -15724,7 +10753,7 @@
   }
   function sourceCanCarryStamp(path) {
     const extension = extensionOf(path);
-    return STAMP_SOURCE_EXTENSIONS.some((known) => known === extension);
+    return STAMP_SOURCE_EXTENSIONS.some((known2) => known2 === extension);
   }
   function pageCanCarryStamp(page) {
     if (!isJsonObject(page)) return false;
@@ -15834,8 +10863,8 @@
   }
   function trimRunHistory(history) {
     const cut2 = history.length - RUN_HISTORY_KEEP;
-    return history.map((entry, index2) => {
-      if (index2 >= cut2) return entry;
+    return history.map((entry, index) => {
+      if (index >= cut2) return entry;
       return {
         rev: entry.rev,
         after: entry.after,
@@ -15962,7 +10991,7 @@
     return Date.parse(round?.reviewer?.at || round?.agent?.at || "");
   }
   function chronologicalThread(item) {
-    return threadOf(item).map((round, index2) => ({ round, index: index2, time: timeOf(round) })).sort((a, b) => {
+    return threadOf(item).map((round, index) => ({ round, index, time: timeOf(round) })).sort((a, b) => {
       const aKnown = Number.isFinite(a.time);
       const bKnown = Number.isFinite(b.time);
       if (aKnown && bKnown && a.time !== b.time) return a.time - b.time;
@@ -16175,9 +11204,9 @@
     const region = isJsonObject(item.region) ? item.region : emptyRegion();
     const list = [...acceptedPageTexts(item)];
     if (!list.includes(text2)) list.push(text2);
-    const kept = list.slice(Math.max(0, list.length - ACCEPTED_PAGE_TEXTS_MAX));
-    item.region = { ...region, accepted_page_texts: kept };
-    return kept;
+    const kept2 = list.slice(Math.max(0, list.length - ACCEPTED_PAGE_TEXTS_MAX));
+    item.region = { ...region, accepted_page_texts: kept2 };
+    return kept2;
   }
 
   // src/domain/subject.ts
@@ -16332,11 +11361,11 @@
     const fold = (text2) => breakLine === "" ? text2 : text2.replace(/\s+/g, " ").trim();
     const added = fold(span.added);
     const removed = fold(span.removed);
-    let words = "";
-    if (added !== "" && removed !== "") words = 'Changed "' + removed + '" to "' + added + '".';
-    else if (added !== "") words = 'Added "' + added + '".';
-    else if (removed !== "") words = 'Removed "' + removed + '".';
-    const parts = [breakLine, words, emphasis].filter((part) => part !== "");
+    let words2 = "";
+    if (added !== "" && removed !== "") words2 = 'Changed "' + removed + '" to "' + added + '".';
+    else if (added !== "") words2 = 'Added "' + added + '".';
+    else if (removed !== "") words2 = 'Removed "' + removed + '".';
+    const parts = [breakLine, words2, emphasis].filter((part) => part !== "");
     return parts.length > 0 ? parts.join(" ") : "Edited this block.";
   }
 
@@ -16445,8 +11474,8 @@
         tag: typeof other.anchor_tag_after === "string" && other.anchor_tag_after !== "" ? other.anchor_tag_after : null,
         html: stringOrNull(html)
       };
-      keys.forEach((one, index2) => {
-        if (one !== "" && one === key && !out[index2]) out[index2] = taken2;
+      keys.forEach((one, index) => {
+        if (one !== "" && one === key && !out[index]) out[index] = taken2;
       });
       if (anchorKey !== "" && anchorKey === key && !out.anchor) out.anchor = taken2;
     }
@@ -16586,8 +11615,8 @@
   }
   function parseBlocks(list) {
     const blocks = [];
-    for (const [index2, block] of list.entries()) {
-      const at = "block " + String(index2);
+    for (const [index, block] of list.entries()) {
+      const at = "block " + String(index);
       if (!isJsonObject(block)) return { refusal: at + " is not an object" };
       const fromAnchor = block["from_anchor"];
       if (fromAnchor !== void 0 && typeof fromAnchor !== "boolean") return { refusal: at + " from_anchor is not a boolean" };
@@ -16670,10 +11699,10 @@
     const parts = html.split(/(<\/?[a-z-]+>)/).filter((part) => part !== "");
     const pieces = [];
     let joined = "";
-    parts.forEach((part, index2) => {
+    parts.forEach((part, index) => {
       if (TAG_SEGMENT.test(part)) return;
       const text2 = decodeBasic(part);
-      pieces.push({ index: index2, start: joined.length, text: text2 });
+      pieces.push({ index, start: joined.length, text: text2 });
       joined += text2;
     });
     const found = joined.indexOf(from);
@@ -16716,19 +11745,19 @@
     for (const [i, raw] of list.entries()) {
       const suggestion = isJsonObject(raw) ? raw : {};
       const at = "suggestion " + String(i);
-      const index2 = suggestion["block"];
+      const index = suggestion["block"];
       const from = suggestion["from"];
       const to = suggestion["to"];
-      const block = typeof index2 === "number" ? blocks[index2] : void 0;
-      if (block === void 0 || typeof index2 !== "number" || typeof from !== "string" || from === "" || typeof to !== "string") {
+      const block = typeof index === "number" ? blocks[index] : void 0;
+      if (block === void 0 || typeof index !== "number" || typeof from !== "string" || from === "" || typeof to !== "string") {
         return notFound(at + " does not name a block and a from");
       }
-      if (block.from_anchor === true) return notFound(at + ": block " + String(index2) + " is marked from_anchor, the page's own words");
+      if (block.from_anchor === true) return notFound(at + ": block " + String(index) + " is marked from_anchor, the page's own words");
       const reworded = rewordBlock(block.html, from, to);
-      if (reworded === null) return notFound(at + ": from is not in block " + String(index2) + " exactly once");
+      if (reworded === null) return notFound(at + ": from is not in block " + String(index) + " exactly once");
       const cleaned = cleanBlock(block.tag, reworded);
-      if (!("html" in cleaned)) return notFound(at + " leaves block " + String(index2) + " empty or unsafe");
-      blocks[index2] = { ...block, html: cleaned.html };
+      if (!("html" in cleaned)) return notFound(at + " leaves block " + String(index) + " empty or unsafe");
+      blocks[index] = { ...block, html: cleaned.html };
     }
     const built = buildRunAfter(item.anchor_after_html, blocks);
     return bumpRev(item, {
@@ -16745,11 +11774,11 @@
     choiceStateOf: () => choiceStateOf,
     latestChoiceByGroup: () => latestChoiceByGroup
   });
-  function choiceStateOf(item, kept) {
+  function choiceStateOf(item, kept2) {
     const state = item?.state;
     if (state === STATE.HANDLED) return CHOICE_STATE.DONE;
     if (state === STATE.NOT_HANDLED) return CHOICE_STATE.NOT_HANDLED;
-    if (kept || state === STATE.DRAFT) return CHOICE_STATE.KEPT;
+    if (kept2 || state === STATE.DRAFT) return CHOICE_STATE.KEPT;
     return item?.reply?.status === REPLY_STATUS.QUESTION ? CHOICE_STATE.QUESTION : CHOICE_STATE.OPEN;
   }
   function latestChoiceByGroup(items) {
@@ -16831,7 +11860,7 @@
   }
   function applyReply(item, reply) {
     const refuse5 = (refusal2) => ({ accepted: false, state: item.state, refusal: refusal2 });
-    const status = REPLY_STATUSES.find((known) => known === reply.status);
+    const status = REPLY_STATUSES.find((known2) => known2 === reply.status);
     if (status === void 0) return refuse5("unknown reply status " + reply.status);
     if (isClosedByReviewer(item)) return refuse5("the reviewer marked this item done; it takes no reply");
     if (!replyApplies(item, reply.rev)) {
@@ -17378,8 +12407,8 @@
   }
   function rowFor(row2, sendKey) {
     if (row2.gesture !== GESTURE.MARK_READY) return row2;
-    const words = SEND_KEY_WORDS[normalizeSendKey(sendKey)];
-    return { ...row2, keys: words.keys, hint: words.hint, panelHint: words.panelHint };
+    const words2 = SEND_KEY_WORDS[normalizeSendKey(sendKey)];
+    return { ...row2, keys: words2.keys, hint: words2.hint, panelHint: words2.panelHint };
   }
   function hintFor(gesture, sendKey) {
     const row2 = TABLE.find((one) => one.gesture === gesture);
@@ -18052,8 +13081,8 @@
   function tokensEqual(presented, registered) {
     const longest = Math.max(presented.length, registered.length);
     let difference = presented.length === registered.length ? 0 : 1;
-    for (let index2 = 0; index2 < longest; index2 += 1) {
-      difference |= (presented.charCodeAt(index2) || 0) ^ (registered.charCodeAt(index2) || 0);
+    for (let index = 0; index < longest; index += 1) {
+      difference |= (presented.charCodeAt(index) || 0) ^ (registered.charCodeAt(index) || 0);
     }
     return difference === 0;
   }
@@ -18368,11 +13397,11 @@
   }
   function monitorCommand(sessions, stateDir, handoffRevisions) {
     const ids = typeof sessions === "string" ? [sessions] : sessions;
-    const watched2 = ids.map((id) => {
+    const watched3 = ids.map((id) => {
       const revision = handoffRevisions?.[id];
       return " --session " + id + (revision !== void 0 && Number.isInteger(revision) ? " --handoff-rev " + String(revision) : "");
     });
-    return "lahe monitor" + watched2.join("") + stateDirFlag(stateDir);
+    return "lahe monitor" + watched3.join("") + stateDirFlag(stateDir);
   }
   function takeoverCommand(sessionId, stateDir, requestId) {
     return "lahe session takeover " + sessionId + stateDirFlag(stateDir) + (isSafeId(requestId) ? " --request " + requestId : "");
@@ -18620,7 +13649,7 @@
     const table = aliases && typeof aliases === "object" ? aliases : {};
     const byKey = /* @__PURE__ */ new Map();
     const groups = [];
-    items.forEach((item, index2) => {
+    items.forEach((item, index) => {
       const aliased = Object.hasOwn(table, item.page_origin) && table[item.page_origin] || null;
       const key = aliased === null ? pageIdentityKey(item) : pageIdentityKeyFor({ origin: aliased, path: item.page_path });
       let group2 = byKey.get(key) ?? groups.find((other) => samePage(item, other));
@@ -18633,7 +13662,7 @@
           path: item.page_path,
           title: item.page_title || null,
           first_seq: seq,
-          arrival: index2,
+          arrival: index,
           hint,
           file_origin_seen: item.page_origin === FILE_ORIGIN,
           items: []
@@ -18785,11 +13814,11 @@
   }
   function slideContext(slide) {
     if (typeof slide !== "object" || slide === null || !("total" in slide) || !("index" in slide)) return null;
-    const { total, index: index2 } = slide;
+    const { total, index } = slide;
     if (typeof total !== "number" || !Number.isInteger(total) || total < 0) return null;
     const uncounted = "uncounted" in slide && slide.uncounted === true;
-    const position = typeof index2 === "number" && Number.isInteger(index2) && index2 >= 1 && index2 <= total ? index2 : null;
-    if (uncounted ? index2 !== null : position === null) return null;
+    const position = typeof index === "number" && Number.isInteger(index) && index >= 1 && index <= total ? index : null;
+    if (uncounted ? index !== null : position === null) return null;
     const text2 = (value) => typeof value === "string" ? boundData(value, CONTEXT_MAX) : null;
     return {
       index: position,
@@ -18875,7 +13904,7 @@
     const subject = context2.subject;
     const slide = slideContext(context2.slide);
     const run = isRunRecord(item);
-    const words = run ? runWords(item.new_blocks) : null;
+    const words2 = run ? runWords(item.new_blocks) : null;
     const sittingMax = run ? Infinity : BEFORE_MAX;
     const reply = item.reply;
     const lost2 = item.state !== "handled" ? item.region?.lost : null;
@@ -18917,8 +13946,8 @@
       remove_blocks: projectBlocks(item.remove_blocks),
       anchor_tag_after: typeof item.anchor_tag_after === "string" ? item.anchor_tag_after : null,
       placement: isPlacement(item.placement) ? item.placement : null,
-      run_words: words,
-      proofread: words !== null && words > PROOFREAD_MIN_WORDS && options?.notes !== true && !storedRounds(item).some((round) => round?.agent?.proofread === true),
+      run_words: words2,
+      proofread: words2 !== null && words2 > PROOFREAD_MIN_WORDS && options?.notes !== true && !storedRounds(item).some((round) => round?.agent?.proofread === true),
       region_label: boundData(item.region?.label || null, CONTEXT_MAX),
       region: regionFacts(item, source ?? null),
       after_history: boundHistory(item.after_history),
@@ -19578,7 +14607,7 @@
       get length() {
         return held.size;
       },
-      key: (index2) => [...held.keys()][index2] ?? null
+      key: (index) => [...held.keys()][index] ?? null
     };
   }
   function isStorage(value) {
@@ -19720,8 +14749,8 @@
       clearFollowupDraft: (reviewId, itemId) => {
         const held = drafts(reviewId);
         if (!Object.hasOwn(held, itemId)) return;
-        const kept = Object.entries(held).filter(([id]) => id !== itemId);
-        writeJson(storage, DRAFTS_PREFIX + reviewId, Object.fromEntries(kept));
+        const kept2 = Object.entries(held).filter(([id]) => id !== itemId);
+        writeJson(storage, DRAFTS_PREFIX + reviewId, Object.fromEntries(kept2));
       }
     };
   }
@@ -19763,7 +14792,7 @@
     function writeIndex(reviewId, ids, removed) {
       writeJson(storage, indexKey(reviewId), { ids, removed });
     }
-    function unlisted(reviewId, known, removed) {
+    function unlisted(reviewId, known2, removed) {
       if (scanned.has(reviewId) || typeof storage.key !== "function") return [];
       const prefix = itemKey(reviewId, "");
       const ids = [];
@@ -19773,15 +14802,15 @@
       }
       const found = [];
       for (const id of ids) {
-        if (!isId(id) || removed.has(id) || known.has(id)) continue;
+        if (!isId(id) || removed.has(id) || known2.has(id)) continue;
         const got = readJson(storage, itemKey(reviewId, id));
         if (isStoredItem(got, id)) found.push(collapsePageCheckNote(got));
       }
       return found.sort(byCreation);
     }
     function parse(reviewId, stamp2, legacyStamp) {
-      const index2 = readJson(storage, indexKey(reviewId));
-      const fields = isJsonObject(index2) ? index2 : {};
+      const index = readJson(storage, indexKey(reviewId));
+      const fields = isJsonObject(index) ? index : {};
       const removedList = idsIn(fields["removed"]);
       const removed = new Set(removedList);
       const items = /* @__PURE__ */ new Map();
@@ -19790,7 +14819,7 @@
         const got = readJson(storage, itemKey(reviewId, id));
         if (isStoredItem(got, id)) items.set(id, collapsePageCheckNote(got));
       }
-      const listed = new Set(items.keys());
+      const listed2 = new Set(items.keys());
       for (const item of unlisted(reviewId, items, removed)) items.set(item.id, item);
       const legacy = /* @__PURE__ */ new Set();
       const pending = /* @__PURE__ */ new Set();
@@ -19807,7 +14836,7 @@
         items.set(id, theirs);
         pending.add(id);
       }
-      return { items, legacy, pending, listed, removed: removedList, stamp: stamp2, legacyStamp };
+      return { items, legacy, pending, listed: listed2, removed: removedList, stamp: stamp2, legacyStamp };
     }
     function writeDownOldList(reviewId, held) {
       const ids = [...held.items.keys()];
@@ -19828,8 +14857,8 @@
       requireReviewId(reviewId);
       const stamp2 = stamps.current(indexKey(reviewId));
       const legacyStamp = stamps.current(oldListKey(reviewId));
-      const cached2 = cache.get(reviewId);
-      if (cached2 && cached2.stamp === stamp2 && cached2.legacyStamp === legacyStamp) return cached2;
+      const cached = cache.get(reviewId);
+      if (cached && cached.stamp === stamp2 && cached.legacyStamp === legacyStamp) return cached;
       const held = parse(reviewId, stamp2, legacyStamp);
       scanned.add(reviewId);
       cache.set(reviewId, held);
@@ -19922,8 +14951,8 @@
       requireReviewId(reviewId);
       const key = OUTBOX_PREFIX + reviewId;
       const stamp2 = stamps.current(key);
-      const cached2 = cache.get(reviewId);
-      if (cached2?.stamp === stamp2) return cached2.events;
+      const cached = cache.get(reviewId);
+      if (cached?.stamp === stamp2) return cached.events;
       const stored = readJson(storage, key);
       const events = Array.isArray(stored) ? stored.filter(isQueuedEvent) : [];
       cache.set(reviewId, { stamp: stamp2, events });
@@ -19938,8 +14967,8 @@
     function replaced(queue, event) {
       const at = queue.findIndex((queued) => queued.event_id === event.event_id);
       if (at !== -1) return queue.with(at, event);
-      const kept = isContent(event) ? queue.filter((queued) => !isContent(queued) || queued["item"] !== event["item"] || queued["rev"] !== event["rev"]) : queue;
-      return [...kept, event];
+      const kept2 = isContent(event) ? queue.filter((queued) => !isContent(queued) || queued["item"] !== event["item"] || queued["rev"] !== event["rev"]) : queue;
+      return [...kept2, event];
     }
     return {
       events: (reviewId) => [...load(reviewId)],
@@ -19952,8 +14981,8 @@
       acknowledge: (reviewId, eventIds) => {
         const accepted = new Set(eventIds);
         const queue = load(reviewId);
-        const kept = queue.filter((event) => !accepted.has(event.event_id));
-        if (kept.length !== queue.length) save(reviewId, kept);
+        const kept2 = queue.filter((event) => !accepted.has(event.event_id));
+        if (kept2.length !== queue.length) save(reviewId, kept2);
       }
     };
   }
@@ -20158,11 +15187,11 @@
         answer2(claim);
       }
       function keep() {
-        const kept = new Promise((release2) => {
+        const kept2 = new Promise((release2) => {
           releases.set(reviewId, release2);
         });
         settle(take(reviewId, false));
-        return kept;
+        return kept2;
       }
       function request(options, granted) {
         const unchecked = () => {
@@ -20311,9 +15340,8 @@
       pendingCount: outbox.count,
       queueEvent: outbox.queue,
       acknowledge: outbox.acknowledge,
-      markAcknowledged: (reviewId, id, rev) => {
-        const item = items.readItem(reviewId, id);
-        if (item && item.rev === rev) marks.confirm(reviewId, [item]);
+      markAcknowledged: (reviewId, marked) => {
+        marks.confirm(reviewId, marked.filter((mark2) => items.readItem(reviewId, mark2.id)?.rev === mark2.rev));
       },
       acknowledgedRev: marks.confirmedRev,
       markRefused: marks.refuse,
@@ -20362,39 +15390,10 @@
     if (probe.kind === "none") return "";
     return probe.kind === "words" ? reading2.words(element) : reading2.signature(element, probe.spelling);
   }
-  function holdsProbe(reading2, element, probe) {
-    const text2 = probeText(probe);
-    return text2 !== "" && contentOf(reading2, element, probe).includes(text2);
-  }
-  function innermostByWords(reading2, element, probe, found) {
-    if (!holdsProbe(reading2, element, probe)) return false;
-    let below = false;
-    for (const child of reading2.inner(element)) {
-      if (innermostByWords(reading2, child, probe, found)) below = true;
-    }
-    if (!below) found.push(element);
-    return true;
-  }
-  function contains(outer, inner) {
-    let current2 = inner.parentElement;
-    while (current2) {
-      if (current2 === outer) return true;
-      current2 = current2.parentElement;
-    }
-    return false;
-  }
   function elementsHolding(reading2, probe) {
     if (probe.kind === "none") return [];
-    if (probe.kind === "words") {
-      const found = [];
-      innermostByWords(reading2, reading2.scope, probe, found);
-      return found;
-    }
-    const holding = [reading2.scope, ...reading2.elements()].filter((element) => holdsProbe(reading2, element, probe));
-    return holding.filter((element, at) => {
-      const next = holding[at + 1];
-      return !next || !contains(element, next);
-    });
+    if (probe.kind === "words") return reading2.innermostWithWords(probe.words);
+    return reading2.innermostWithSignature(probe.signature, probe.spelling);
   }
   function sidesAt(reading2, element, context2) {
     const { prefix, suffix } = context2;
@@ -20423,11 +15422,11 @@
   }
   function climbToTag(reading2, bound, tags) {
     if (tags.size === 0 || tags.has(tagOf2(bound))) return bound;
-    const words = reading2.words(bound);
+    const words2 = reading2.words(bound);
     let hop = bound;
     while (hop !== reading2.scope) {
       const parent = hop.parentElement;
-      if (!parent || reading2.words(parent) !== words) return bound;
+      if (!parent || reading2.words(parent) !== words2) return bound;
       if (tags.has(tagOf2(parent))) return parent;
       hop = parent;
     }
@@ -20501,72 +15500,122 @@
     withPageReading: () => withPageReading
   });
 
-  // src/browser/review-layer/anchoring/page-headings.ts
-  var HEADING_TAGS = /* @__PURE__ */ new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
-  function createHeadings(facts) {
-    const own = /* @__PURE__ */ new Map();
-    const within2 = /* @__PURE__ */ new Map();
-    const behind = /* @__PURE__ */ new Map();
-    const ahead = /* @__PURE__ */ new Map();
-    const headingWords = (element) => {
-      const known = own.get(element);
-      if (known !== void 0) return known;
-      const read2 = HEADING_TAGS.has(tagOf2(element)) ? normalizeText(element.textContent ?? "") || null : null;
-      own.set(element, read2);
-      return read2;
+  // src/browser/review-layer/anchoring/found-places.ts
+  var MOST_CHANGED_PLACES = 1e3;
+  var CHANGES_KEPT_UNASKED = 8;
+  var NEVER_IN_WORDS = "\0";
+  var SMALLEST_MARGIN = 256;
+  function isSamePart(before, now) {
+    if (!before || !now) return false;
+    if (before.kind === "loose" || now.kind === "loose") return before.kind === now.kind;
+    return before.element === now.element;
+  }
+  function marginFor(text2) {
+    let margin = SMALLEST_MARGIN;
+    while (margin < text2.length + 2) margin *= 4;
+    return margin;
+  }
+  function createFoundPlaces(scope, facts, words2) {
+    const byText = /* @__PURE__ */ new Map();
+    const changed = /* @__PURE__ */ new Map();
+    let changes = 0;
+    const forget = (place2) => {
+      byText.delete(place2.text);
+      for (const element of place2.elements) facts.known(element)?.found?.delete(place2);
     };
-    const lastWithin = (element) => {
-      const known = within2.get(element);
-      if (known !== void 0) return known;
-      let found = null;
-      const inner = facts.inner(element);
-      for (let i = inner.length - 1; i >= 0 && !found; i -= 1) {
-        const child = inner[i];
-        if (child) found = lastWithin(child) ?? (headingWords(child) === null ? null : child);
+    const forgetAll = () => {
+      for (const place2 of [...byText.values()]) forget(place2);
+      changed.clear();
+    };
+    const note = (element, before) => {
+      if (byText.size === 0) return;
+      changed.set(element, before);
+      if (changed.size > MOST_CHANGED_PLACES) forgetAll();
+    };
+    const startOf2 = (element) => {
+      let start = 0;
+      let at = element;
+      while (at !== scope) {
+        const parent = at.parentElement;
+        const within2 = parent ? words2.layoutOf(parent).startOf.get(at) : void 0;
+        if (!parent || within2 === void 0) return null;
+        start += within2;
+        at = parent;
       }
-      within2.set(element, found);
+      return start;
+    };
+    const stretchesIn = (element, before) => {
+      const offset = startOf2(element);
+      if (offset === null) return [];
+      const { text: text2, parts, starts, ends } = words2.layoutOf(element);
+      if (!before) return [{ start: offset, end: offset + text2.length }];
+      const most = Math.min(before.length, parts.length);
+      let first = 0;
+      while (first < most && isSamePart(before[first], parts[first])) first += 1;
+      let last2 = 0;
+      while (last2 < most - first && isSamePart(before[before.length - 1 - last2], parts[parts.length - 1 - last2])) last2 += 1;
+      const joint = first > 0 ? ends[first - 1] ?? 0 : 0;
+      const found = [{ start: offset + joint, end: offset + (ends[parts.length - last2 - 1] ?? joint) }];
+      parts.forEach((part, at) => {
+        if (part.kind === "loose") found.push({ start: offset + (starts[at] ?? 0), end: offset + (ends[at] ?? 0) });
+      });
       return found;
     };
-    const nearestBehind = (list) => {
-      const known = behind.get(list);
-      if (known) return known;
-      const nearest = [];
-      let latest2 = null;
-      for (const sibling of list) {
-        latest2 = headingWords(sibling) === null ? lastWithin(sibling) ?? latest2 : sibling;
-        nearest.push(latest2);
-      }
-      behind.set(list, nearest);
-      return nearest;
-    };
-    const nextWorded = (list) => {
-      const known = ahead.get(list);
-      if (known) return known;
-      const stops = [];
-      let next = list.length;
-      for (let i = list.length - 1; i >= 0; i -= 1) {
-        const sibling = list[i];
-        if (sibling && (headingWords(sibling) !== null || facts.words(sibling) !== "")) next = i;
-        stops.push(next);
-      }
-      stops.reverse();
-      ahead.set(list, stops);
-      return stops;
-    };
-    return (element) => {
-      let current2 = element;
-      while (current2 && current2 !== facts.scope) {
-        const { list, at, after } = facts.siblings(current2);
-        if (after < list.length && facts.words(current2) === "") {
-          const stop = list[nextWorded(list)[after] ?? list.length];
-          const forward = stop ? headingWords(stop) : null;
-          if (forward !== null) return forward;
+    const textAround = (stretches, margin) => {
+      const page = words2.words(scope);
+      const pieces = [];
+      let from = -1;
+      let to = -1;
+      for (const { start, end } of stretches) {
+        const low = Math.max(0, start - margin);
+        if (low > to) {
+          if (to > from) pieces.push(page.slice(from, to));
+          from = low;
         }
-        const backward = at > 0 ? nearestBehind(list)[at - 1] : null;
-        if (backward) return headingWords(backward);
-        current2 = current2.parentElement;
+        to = Math.max(to, end + margin);
       }
-      return null;
+      if (to > from) pieces.push(page.slice(from, to));
+      return pieces.join(NEVER_IN_WORDS);
+    };
+    const settle = () => {
+      if (changed.size === 0) return;
+      const stretches = [...changed].flatMap(([element, before]) => stretchesIn(element, before)).sort((a, b) => a.start - b.start);
+      changed.clear();
+      changes += 1;
+      if (words2.hasOdd()) {
+        forgetAll();
+        return;
+      }
+      const around = /* @__PURE__ */ new Map();
+      for (const place2 of [...byText.values()]) {
+        const margin = marginFor(place2.text);
+        const text2 = around.get(margin) ?? textAround(stretches, margin);
+        around.set(margin, text2);
+        if (text2.includes(place2.text) || changes - place2.askedAt > CHANGES_KEPT_UNASKED) forget(place2);
+      }
+    };
+    return {
+      find: (text2) => {
+        settle();
+        const known2 = byText.get(text2);
+        if (known2) {
+          known2.askedAt = changes;
+          return known2.elements;
+        }
+        const place2 = { text: text2, elements: words2.innermostWith(text2), askedAt: changes };
+        byText.set(text2, place2);
+        for (const element of place2.elements) (facts.of(element).found ??= /* @__PURE__ */ new Set()).add(place2);
+        return place2.elements;
+      },
+      touched: ({ found }) => {
+        if (found) for (const place2 of [...found]) forget(place2);
+      },
+      partsChanged: (element, before) => {
+        if (!changed.has(element)) note(element, before ?? null);
+      },
+      cameAnew: (element) => {
+        note(element, null);
+      }
     };
   }
 
@@ -20643,6 +15692,7 @@
   // src/browser/review-layer/anchoring/signature.ts
   var IMAGE_ATTRIBUTES = ["src", "alt", "srcset"];
   var OTHER_ATTRIBUTES = ["aria-label", "id", "href", "value"];
+  var SIGNATURE_ATTRIBUTES = [...IMAGE_ATTRIBUTES, ...OTHER_ATTRIBUTES];
   var WHOLE_DATA_VALUE = /=\s*data:/i;
   var NAMED_DATA_VALUE = /=embedded:/;
   function signatureOfElement(element, spelling) {
@@ -20674,29 +15724,578 @@
     return WHOLE_DATA_VALUE.test(signature) && !NAMED_DATA_VALUE.test(signature) ? "raw" : "embedded";
   }
 
-  // src/browser/review-layer/anchoring/page-reading.ts
-  function countsAsChange(change) {
-    if (change.type !== "attributes" || change.attributeName === null) return true;
-    const name = change.attributeName;
-    return !isToolAttrName(name) || name === STAMP_ATTR || name === TOOL_ATTR;
-  }
+  // src/browser/review-layer/anchoring/page-change.ts
   var ELEMENT_NODE7 = 1;
-  var NAMING_ATTRIBUTES = [STAMP_ATTR, AUTHOR_REGION_ATTR, CHOICE_MARKUP.NAME_ATTR];
+  var NAMES = /* @__PURE__ */ new Set([STAMP_ATTR, AUTHOR_REGION_ATTR, CHOICE_MARKUP.NAME_ATTR]);
+  var SIGNATURES = new Set(SIGNATURE_ATTRIBUTES);
+  var LOOKS = /* @__PURE__ */ new Set(["class", "id", AUTHOR_REGION_ATTR, TOOL_ATTR]);
+  function isElementNode(node) {
+    return node.nodeType === ELEMENT_NODE7;
+  }
+  function isSvg(node) {
+    return node.tagName === "svg" || node.tagName === "SVG";
+  }
+  function useOfAttribute(name, isInDrawing) {
+    if (name === TOOL_ATTR) return "role";
+    if (NAMES.has(name)) return "name";
+    if (isToolAttrName(name)) return "none";
+    if (isInDrawing()) return "drawing";
+    if (name === "class") return "class";
+    return SIGNATURES.has(name) ? "signature" : "none";
+  }
+  function countsForAGuess({ type, attributeName }) {
+    return type !== "attributes" || attributeName === null || LOOKS.has(attributeName);
+  }
+
+  // src/browser/review-layer/anchoring/page-facts.ts
+  var NodeFacts = class {
+    tag = void 0;
+    skipped = void 0;
+    drawing = void 0;
+    children = void 0;
+    inner = void 0;
+    family = void 0;
+    parts = void 0;
+    layout = void 0;
+    line = void 0;
+    embedded = void 0;
+    raw = void 0;
+    names = void 0;
+    named = void 0;
+    text = void 0;
+    markup = void 0;
+    headingWords = void 0;
+    lastHeading = void 0;
+    headingsBehind = void 0;
+    wordedAhead = void 0;
+    found = void 0;
+  };
+  function createFacts(scope) {
+    const kept2 = /* @__PURE__ */ new WeakMap();
+    const keep = (node) => {
+      const made = new NodeFacts();
+      kept2.set(node, made);
+      return made;
+    };
+    const isUnderScope = (element) => {
+      const above = [];
+      let at = element;
+      while (at && at !== scope && !kept2.has(at)) {
+        above.push(at);
+        at = at.parentElement;
+      }
+      if (!at) return false;
+      if (!kept2.has(at)) keep(at);
+      for (const parent of above.slice(1)) keep(parent);
+      return true;
+    };
+    return {
+      of: (node) => {
+        const known2 = kept2.get(node);
+        if (known2) return known2;
+        return isElementNode(node) && isUnderScope(node) ? keep(node) : new NodeFacts();
+      },
+      known: (node) => kept2.get(node),
+      drop: (node) => {
+        kept2.delete(node);
+      }
+    };
+  }
+
+  // src/browser/review-layer/anchoring/page-headings.ts
+  var HEADING_TAGS = /* @__PURE__ */ new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+  function createHeadings(source) {
+    const { facts } = source;
+    const headingWords = (element) => {
+      const known2 = facts.of(element);
+      known2.headingWords ??= HEADING_TAGS.has(tagOf2(element)) ? normalizeText(element.textContent ?? "") : "";
+      return known2.headingWords || null;
+    };
+    const readLastWithin = (element) => {
+      for (const child of source.inner(element).toReversed()) {
+        const found = lastWithin(child) ?? (headingWords(child) === null ? null : child);
+        if (found) return found;
+      }
+      return null;
+    };
+    const lastWithin = (element) => {
+      const known2 = facts.of(element);
+      if (known2.lastHeading === void 0) known2.lastHeading = readLastWithin(element);
+      return known2.lastHeading;
+    };
+    const nearestBehind = (parent, list) => {
+      const known2 = facts.of(parent);
+      if (known2.headingsBehind) return known2.headingsBehind;
+      let latest2 = null;
+      known2.headingsBehind = list.map((sibling) => {
+        latest2 = headingWords(sibling) === null ? lastWithin(sibling) ?? latest2 : sibling;
+        return latest2;
+      });
+      return known2.headingsBehind;
+    };
+    const nextWorded = (parent, list) => {
+      const known2 = facts.of(parent);
+      if (known2.wordedAhead) return known2.wordedAhead;
+      const stops = [];
+      let next = list.length;
+      for (let i = list.length - 1; i >= 0; i -= 1) {
+        const sibling = list[i];
+        if (sibling && (headingWords(sibling) !== null || source.words(sibling) !== "")) next = i;
+        stops.push(next);
+      }
+      known2.wordedAhead = stops.reverse();
+      return known2.wordedAhead;
+    };
+    return (element) => {
+      let current2 = element;
+      while (current2 !== source.scope) {
+        const parent = current2.parentElement;
+        if (!parent) return null;
+        const { list, at, after } = source.siblings(current2);
+        if (after < list.length && source.words(current2) === "") {
+          const stop = list[nextWorded(parent, list)[after] ?? list.length];
+          const forward = stop ? headingWords(stop) : null;
+          if (forward !== null) return forward;
+        }
+        const backward = at > 0 ? nearestBehind(parent, list)[at - 1] : null;
+        if (backward) return headingWords(backward);
+        current2 = parent;
+      }
+      return null;
+    };
+  }
+
+  // src/browser/review-layer/anchoring/page-names.ts
+  var NOBODY = [];
+  function readNames(element) {
+    const name = element.getAttribute(CHOICE_MARKUP.NAME_ATTR);
+    const isGroup = name !== null && classesOf(element).includes(CHOICE_MARKUP.GROUP_CLASS);
+    return {
+      stamp: element.getAttribute(STAMP_ATTR) || null,
+      author: element.getAttribute(AUTHOR_REGION_ATTR),
+      group: isGroup ? name : null,
+      mayBeGroup: name !== null
+    };
+  }
+  function createNames({ scope, facts, children, skipped: skipped2, drawing }) {
+    let kept2 = null;
+    const namesOf = (element) => {
+      const known2 = facts.of(element);
+      known2.names ??= readNames(element);
+      return known2.names;
+    };
+    const namedUnder = (element) => {
+      const known2 = facts.of(element);
+      if (known2.named) return known2.named;
+      const { stamp: stamp2, author, group: group2 } = namesOf(element);
+      const isNamed = stamp2 !== null || author !== null || group2 !== null;
+      const found = isNamed ? [element] : [];
+      if (element === scope || !skipped2(element)) {
+        for (const child of children(element)) {
+          if (!skipped2(child) || drawing(child)) for (const named of namedUnder(child)) found.push(named);
+        }
+      }
+      known2.named = found.length > 0 ? found : NOBODY;
+      return known2.named;
+    };
+    const indexBy = (elements, nameIn) => {
+      const made = /* @__PURE__ */ new Map();
+      for (const element of elements) {
+        const name = nameIn(element);
+        if (name === null) continue;
+        const same = made.get(name);
+        if (same) same.push(element);
+        else made.set(name, [element]);
+      }
+      return made;
+    };
+    const indexes = () => {
+      const from = namedUnder(scope);
+      if (kept2?.from === from) return kept2;
+      kept2 = {
+        from,
+        by: {
+          stamp: indexBy(from, (element) => namesOf(element).stamp),
+          author: indexBy(from, (element) => element === scope || skipped2(element) ? null : namesOf(element).author),
+          group: indexBy(from, (element) => namesOf(element).group)
+        }
+      };
+      return kept2;
+    };
+    return {
+      withStamp: (stamp2) => indexes().by.stamp.get(stamp2) ?? NOBODY,
+      withAuthorName: (name) => indexes().by.author.get(name) ?? NOBODY,
+      choiceGroups: (name) => indexes().by.group.get(name) ?? NOBODY
+    };
+  }
+
+  // src/browser/review-layer/anchoring/page-words.ts
+  var JOINS_THE_LETTER_BEFORE = /[\p{M}\u1160-\u11FF]/u;
+  var NO_STARTS = /* @__PURE__ */ new Map();
+  function nameOf(node) {
+    return isElementNode(node) ? node.tagName.toLowerCase() : "";
+  }
+  function isWordless(node) {
+    const name = nameOf(node);
+    return name === "br" || isDroppedSubtreeTag(name);
+  }
+  function partAt(layout, position) {
+    let low = 0;
+    let high = layout.parts.length - 1;
+    while (low < high) {
+      const middle = low + high + 1 >> 1;
+      if ((layout.starts[middle] ?? 0) <= position) low = middle;
+      else high = middle - 1;
+    }
+    return low;
+  }
+  function createWords({ scope, facts, skipped: skipped2, inner }) {
+    let isAnyOdd = false;
+    const holdsOdd = (element) => layoutOf(element).parts.some((part) => part.kind === "loose" ? part.isOdd : holdsOdd(part.element));
+    const looseFrom = (raw, inline) => {
+      const text2 = normalizeText(normalizeText(raw));
+      if (text2 === "") return null;
+      const isOdd = inline.length > 0 && JOINS_THE_LETTER_BEFORE.test(raw) && inline.some((child) => !text2.includes(words2(child)) || holdsOdd(child));
+      if (isOdd) isAnyOdd = true;
+      return { kind: "loose", text: text2, inline, isOdd };
+    };
+    const readParts = (node) => {
+      const found = [];
+      let raw = "";
+      let inline = [];
+      const endLoose = () => {
+        const loose = raw === "" ? null : looseFrom(raw, inline);
+        if (loose) found.push(loose);
+        raw = "";
+        inline = [];
+      };
+      for (let child = node.firstChild; child; child = child.nextSibling) {
+        if (!isElementNode(child)) {
+          raw += rawTextOf(child, skipped2);
+        } else if (!skipped2(child)) {
+          if (isBlockTag(nameOf(child))) {
+            endLoose();
+            found.push({ kind: "block", element: child });
+          } else {
+            raw += rawTextOf(child, skipped2);
+            inline.push(child);
+          }
+        }
+      }
+      endLoose();
+      return found;
+    };
+    const partsOf = (node) => {
+      const known2 = facts.of(node);
+      known2.parts ??= isWordless(node) ? [] : readParts(node);
+      return known2.parts;
+    };
+    const layOut = (parts) => {
+      const texts = [];
+      const starts = [];
+      const ends = [];
+      let startOf2 = null;
+      let length = 0;
+      for (const part of parts) {
+        const text2 = part.kind === "loose" ? part.text : words2(part.element);
+        if (text2 !== "") {
+          if (length > 0) length += 1;
+          texts.push(text2);
+        }
+        starts.push(length);
+        if (part.kind === "block") (startOf2 ??= /* @__PURE__ */ new Map()).set(part.element, length);
+        length += text2.length;
+        ends.push(length);
+      }
+      return { text: texts.length === 1 ? texts[0] ?? "" : texts.join(" "), parts, starts, ends, startOf: startOf2 ?? NO_STARTS };
+    };
+    const layoutOf = (node) => {
+      const known2 = facts.of(node);
+      known2.layout ??= layOut(partsOf(node));
+      return known2.layout;
+    };
+    const words2 = (node) => layoutOf(node).text;
+    const childrenToAsk = (element, layout, text2, first) => {
+      if (layout.parts.some((part) => part.kind === "loose" && part.isOdd)) return inner(element);
+      const ask = [];
+      let hit2 = first;
+      while (hit2 !== -1) {
+        const at = partAt(layout, hit2);
+        const part = layout.parts[at];
+        const end = layout.ends[at] ?? 0;
+        const isWithin = hit2 + text2.length <= end;
+        if (part && isWithin) ask.push(...part.kind === "block" ? [part.element] : part.inline);
+        hit2 = layout.text.indexOf(text2, isWithin ? end - text2.length + 1 : hit2 + 1);
+      }
+      return ask;
+    };
+    const innermostWith = (text2) => {
+      const found = [];
+      const visit = (element) => {
+        const layout = layoutOf(element);
+        const first = layout.text.indexOf(text2);
+        if (first === -1) return false;
+        let isBelow = false;
+        for (const child of childrenToAsk(element, layout, text2, first)) if (visit(child)) isBelow = true;
+        if (!isBelow) found.push(element);
+        return true;
+      };
+      visit(scope);
+      return found;
+    };
+    return { words: words2, layoutOf, innermostWith, hasOdd: () => isAnyOdd };
+  }
+
+  // src/browser/review-layer/anchoring/page-renewal.ts
+  var COMMENT_NODE2 = 8;
+  function holderOf(node) {
+    return isElementNode(node) ? node : node.parentElement;
+  }
+  function forgetChanged(changes, scope, facts, found) {
+    const standings = /* @__PURE__ */ new Map();
+    const wordedSeen = /* @__PURE__ */ new Set();
+    const wordedUnseen = /* @__PURE__ */ new Set();
+    const named = /* @__PURE__ */ new Set();
+    const hidden = /* @__PURE__ */ new Map();
+    let isCounted = false;
+    let isMoved = false;
+    let isStructure = false;
+    let isSignature = false;
+    let isPlace = false;
+    const above = (element) => element === scope ? null : element.parentElement;
+    const standingOf = (element) => {
+      const known2 = standings.get(element);
+      if (known2) return known2;
+      const parent = above(element);
+      const around = parent && standingOf(parent);
+      const made = {
+        isInside: element === scope || (around?.isInside ?? false),
+        isInSvg: isSvg(element) || (around?.isInSvg ?? false),
+        isWritten: false
+      };
+      standings.set(element, made);
+      return made;
+    };
+    const isHidden = (element) => {
+      const known2 = hidden.get(element);
+      if (known2 !== void 0) return known2;
+      const parent = above(element);
+      const made = element !== scope && (facts.known(element)?.skipped ?? isSkipped(element)) || parent !== null && isHidden(parent);
+      hidden.set(element, made);
+      return made;
+    };
+    const forgetWritten = (start) => {
+      for (let at = start; at; at = above(at)) {
+        const standing = standingOf(at);
+        if (standing.isWritten) return;
+        standing.isWritten = true;
+        const known2 = facts.known(at);
+        if (known2) {
+          known2.text = void 0;
+          known2.markup = void 0;
+        }
+      }
+    };
+    const forgetNamed = (start) => {
+      for (let at = start; at && !named.has(at); at = above(at)) {
+        named.add(at);
+        const known2 = facts.known(at);
+        if (known2) known2.named = void 0;
+      }
+    };
+    const forgetSignature = (element) => {
+      const known2 = facts.known(element);
+      if (known2) {
+        known2.embedded = void 0;
+        known2.raw = void 0;
+      }
+      isSignature = true;
+      isPlace = true;
+    };
+    const forgetDrawing = (start) => {
+      for (let at = start; at; at = above(at)) if (isSvg(at)) forgetSignature(at);
+    };
+    const forgetWords = (start) => {
+      const isUnseen = isHidden(start);
+      if (isUnseen) forgetDrawing(start);
+      else isPlace = true;
+      const worded = isUnseen ? wordedUnseen : wordedSeen;
+      let below = null;
+      for (let at = start; at; at = above(at)) {
+        const known2 = facts.known(at);
+        if (known2) {
+          known2.headingWords = void 0;
+          known2.lastHeading = void 0;
+          known2.headingsBehind = void 0;
+          known2.wordedAhead = void 0;
+        }
+        if (!isUnseen || isHidden(at)) {
+          const isPartChanged = !below || !isBlockTag(nameOf(below));
+          if (isUnseen && isDrawing(at)) isPlace = true;
+          if (isPartChanged && !isUnseen) found.partsChanged(at, known2?.parts);
+          if (known2) {
+            if (isPartChanged) known2.parts = void 0;
+            known2.layout = void 0;
+            known2.line = void 0;
+            if (!isUnseen) found.touched(known2);
+          }
+        }
+        if (worded.has(at) || isUnseen && wordedSeen.has(at)) return;
+        worded.add(at);
+        below = at;
+      }
+    };
+    const eachKnown = (top, visit) => {
+      const waiting = [top];
+      for (let at = waiting.pop(); at; at = waiting.pop()) {
+        const known2 = facts.known(at);
+        if (!known2) continue;
+        found.touched(known2);
+        waiting.push(...Array.from(at.children));
+        visit(at);
+      }
+    };
+    const childrenChanged = ({ target, addedNodes, removedNodes }) => {
+      if (!isElementNode(target)) return;
+      const removed = Array.from(removedNodes).filter(isElementNode);
+      const isElementMoved = removed.length > 0 || Array.from(addedNodes).some(isElementNode);
+      for (const element of removed) {
+        eachKnown(element, facts.drop);
+        found.cameAnew(element);
+      }
+      if (!standingOf(target).isInside) return;
+      if (!isElementMoved && [...Array.from(addedNodes), ...Array.from(removedNodes)].every(({ nodeType }) => nodeType === COMMENT_NODE2)) return;
+      const known2 = facts.known(target);
+      if (known2 && isElementMoved) {
+        known2.children = void 0;
+        known2.inner = void 0;
+        known2.family = void 0;
+      }
+      forgetWords(target);
+      if (!isElementMoved) return;
+      isMoved = true;
+      if (!isHidden(target)) isStructure = true;
+      forgetNamed(target);
+    };
+    const roleChanged = (element) => {
+      eachKnown(element, () => void 0);
+      const known2 = facts.known(element);
+      if (known2) {
+        known2.skipped = void 0;
+        known2.drawing = void 0;
+      }
+      hidden.clear();
+      wordedSeen.clear();
+      wordedUnseen.clear();
+      found.cameAnew(element);
+      const parent = above(element);
+      if (!parent) return;
+      const around = facts.known(parent);
+      if (around) {
+        around.inner = void 0;
+        around.family = void 0;
+      }
+      forgetWords(parent);
+      forgetDrawing(element);
+      isMoved = true;
+      isStructure = true;
+      forgetNamed(parent);
+    };
+    const namesChanged = (element) => {
+      const known2 = facts.known(element);
+      if (known2) known2.names = void 0;
+      forgetNamed(element);
+      isPlace = true;
+    };
+    const attributeChanged = (element, name) => {
+      const use = useOfAttribute(name, () => standingOf(element).isInSvg);
+      if (use === "none") return;
+      isCounted = true;
+      if (use === "role") roleChanged(element);
+      else if (use === "name") {
+        namesChanged(element);
+        forgetDrawing(element);
+      } else if (use === "signature") forgetSignature(element);
+      else if (use === "drawing") {
+        forgetSignature(element);
+        forgetDrawing(element);
+      }
+      if (name === "class" && facts.known(element)?.names?.mayBeGroup) namesChanged(element);
+    };
+    for (const change of changes) {
+      if (change.type === "childList") childrenChanged(change);
+      const holder = holderOf(change.target);
+      if (!holder || !standingOf(holder).isInside) continue;
+      forgetWritten(holder);
+      if (change.type === "attributes") {
+        if (change.attributeName !== null) attributeChanged(holder, change.attributeName);
+        continue;
+      }
+      isCounted = true;
+      if (change.type !== "childList" && change.target.nodeType !== COMMENT_NODE2) forgetWords(holder);
+    }
+    return { isCounted, isMoved, isStructure, isSignature, isPlace };
+  }
+
+  // src/browser/review-layer/anchoring/signature-search.ts
+  var NEVER_IN_A_SIGNATURE = "\0";
+  function contains(outer, inner) {
+    let current2 = inner.parentElement;
+    while (current2) {
+      if (current2 === outer) return true;
+      current2 = current2.parentElement;
+    }
+    return false;
+  }
+  function holderAt({ ends }, position) {
+    let low = 0;
+    let high = ends.length - 1;
+    while (low < high) {
+      const middle = low + high >> 1;
+      if ((ends[middle] ?? 0) > position) high = middle;
+      else low = middle + 1;
+    }
+    return low;
+  }
+  function createSignatures(elements, signatureOf2) {
+    const joined = /* @__PURE__ */ new Map();
+    const join = (spelling) => {
+      const known2 = joined.get(spelling);
+      if (known2) return known2;
+      const said2 = elements.map((element) => ({ element, signature: signatureOf2(element, spelling) })).filter(({ signature }) => signature !== "");
+      let length = 0;
+      const made = {
+        text: said2.map(({ signature }) => signature + NEVER_IN_A_SIGNATURE).join(""),
+        elements: said2.map(({ element }) => element),
+        ends: said2.map(({ signature }) => length += signature.length + 1)
+      };
+      joined.set(spelling, made);
+      return made;
+    };
+    return {
+      innermostWith: (signature, spelling) => {
+        const all = join(spelling);
+        const holding = [];
+        let hit2 = all.text.indexOf(signature);
+        while (hit2 !== -1) {
+          const at = holderAt(all, hit2);
+          const element = all.elements[at];
+          if (element) holding.push(element);
+          hit2 = all.text.indexOf(signature, all.ends[at] ?? all.text.length);
+        }
+        return holding.filter((element, at) => {
+          const next = holding[at + 1];
+          return !next || !contains(element, next);
+        });
+      }
+    };
+  }
+
+  // src/browser/review-layer/anchoring/page-reading.ts
   var NO_SIBLINGS = { list: [], at: 0, after: 0 };
   var NO_SIDES = { before: "", after: "" };
-  function cached(map, key, work) {
-    const known = map.get(key);
-    if (known !== void 0) return known;
-    const made = work();
-    map.set(key, made);
-    return made;
-  }
-  function index(elements, keysOf) {
-    const made = /* @__PURE__ */ new Map();
-    for (const element of elements) {
-      for (const key of keysOf(element)) cached(made, key, () => []).push(element);
-    }
-    return made;
+  function emptyTree() {
+    return { rings: /* @__PURE__ */ new Map(), elements: null, tags: null };
   }
   function joinedLine(texts) {
     const pieces = [];
@@ -20724,238 +16323,297 @@
     startFrom.reverse();
     return { text: pieces.join(" "), endBefore, startFrom };
   }
-  function isElement3(node) {
-    return node.nodeType === ELEMENT_NODE7;
-  }
-  function nameOf(node) {
-    return isElement3(node) ? node.tagName?.toLowerCase() ?? "" : "";
-  }
-  function isWordless(node) {
-    const name = nameOf(node);
-    return name === "br" || isDroppedSubtreeTag(name);
-  }
-  function holdsName(node) {
-    if (NAMING_ATTRIBUTES.some((name) => (node.getAttribute?.(name) ?? null) !== null)) return true;
-    for (let child = node.firstChild; child; child = child.nextSibling) if (holdsName(child)) return true;
-    return false;
-  }
-  function forgetChildren(facts, parent) {
-    facts.children.delete(parent);
-    facts.inner.delete(parent);
-    facts.families.delete(parent);
-  }
-  function forgetWords(facts, changed) {
-    let below = null;
-    for (let node = changed; node; node = node.parentElement) {
-      facts.words.delete(node);
-      facts.lines.delete(node);
-      facts.signatures.embedded.delete(node);
-      facts.signatures.raw.delete(node);
-      if (!below || !isBlockTag(nameOf(below))) facts.parts.delete(node);
-      below = node;
-    }
-  }
   function readPage(scope) {
-    const facts = {
-      skipped: /* @__PURE__ */ new Map(),
-      drawings: /* @__PURE__ */ new Map(),
-      children: /* @__PURE__ */ new Map(),
-      inner: /* @__PURE__ */ new Map(),
-      families: /* @__PURE__ */ new Map(),
-      parts: /* @__PURE__ */ new Map(),
-      words: /* @__PURE__ */ new Map(),
-      lines: /* @__PURE__ */ new Map(),
-      signatures: { embedded: /* @__PURE__ */ new Map(), raw: /* @__PURE__ */ new Map() }
+    const facts = createFacts(scope);
+    let tree = emptyTree();
+    let signatures = null;
+    let stamp2 = { page: {}, places: {} };
+    const factsOf2 = facts.of;
+    const skipped2 = (node) => {
+      const known2 = factsOf2(node);
+      known2.skipped ??= isSkipped(node);
+      return known2.skipped;
     };
-    return readingOf(scope, facts, { rings: /* @__PURE__ */ new Map() }, {});
-  }
-  function readingOf(scope, facts, tree, names) {
-    const skipped2 = (node) => cached(facts.skipped, node, () => isSkipped(node));
-    const drawing = (element) => cached(facts.drawings, element, () => isDrawing(element));
-    const partsOf = (node) => cached(facts.parts, node, () => {
-      const found = [];
-      let loose = "";
-      const endLoose = () => {
-        found.push(normalizeText(normalizeText(loose)));
-        loose = "";
-      };
-      for (let child = node.firstChild; child; child = child.nextSibling) {
-        if (!isBlockTag(nameOf(child))) {
-          loose += rawTextOf(child, skipped2);
-        } else if (!skipped2(child)) {
-          endLoose();
-          found.push(child);
-        }
-      }
-      endLoose();
-      return found.filter((part) => part !== "");
-    });
-    const words = (node) => cached(facts.words, node, () => {
-      if (isWordless(node)) return "";
-      const read2 = partsOf(node).map((part) => typeof part === "string" ? part : words(part));
-      return read2.filter((text2) => text2 !== "").join(" ");
-    });
-    const children = (element) => cached(facts.children, element, () => Array.from(element.children));
-    const inner = (element) => cached(facts.inner, element, () => children(element).filter((child) => !skipped2(child)));
-    const family = (parent) => cached(facts.families, parent, () => {
+    const drawing = (element) => {
+      const known2 = factsOf2(element);
+      known2.drawing ??= isDrawing(element);
+      return known2.drawing;
+    };
+    const tag = (element) => {
+      const known2 = factsOf2(element);
+      known2.tag ??= tagOf2(element);
+      return known2.tag;
+    };
+    const children = (element) => {
+      const known2 = factsOf2(element);
+      known2.children ??= Array.from(element.children);
+      return known2.children;
+    };
+    const inner = (element) => {
+      const known2 = factsOf2(element);
+      known2.inner ??= children(element).filter((child) => !skipped2(child));
+      return known2.inner;
+    };
+    const readFamily = (parent) => {
       const list = [];
-      const places = /* @__PURE__ */ new Map();
+      const places2 = /* @__PURE__ */ new Map();
       const seen = /* @__PURE__ */ new Map();
       for (const child of children(parent)) {
-        const tag = tagOf2(child);
-        const tagOrdinal = (seen.get(tag) ?? 0) + 1;
-        seen.set(tag, tagOrdinal);
+        const name = tag(child);
+        const tagOrdinal = (seen.get(name) ?? 0) + 1;
+        seen.set(name, tagOrdinal);
         const hidden = skipped2(child);
         const at = list.length;
-        places.set(child, { at, after: hidden ? at : at + 1, tagOrdinal });
+        places2.set(child, { at, after: hidden ? at : at + 1, tagOrdinal });
         if (!hidden) list.push(child);
       }
-      return { list, places };
-    });
+      return { list, places: places2 };
+    };
+    const family = (parent) => {
+      const known2 = factsOf2(parent);
+      known2.family ??= readFamily(parent);
+      return known2.family;
+    };
+    const text2 = createWords({ scope, facts, skipped: skipped2, inner });
+    const { words: words2 } = text2;
+    const found = createFoundPlaces(scope, facts, text2);
     const siblings = (element) => {
       const parent = element.parentElement;
       if (!parent) return NO_SIBLINGS;
-      const { list, places } = family(parent);
-      const place2 = places.get(element);
+      const { list, places: places2 } = family(parent);
+      const place2 = places2.get(element);
       return place2 ? { list, at: place2.at, after: place2.after } : NO_SIBLINGS;
     };
     const hasNeighbours = (element) => {
       const { list, at, after } = siblings(element);
       return list.length + (at === after ? 1 : 0) > 1;
     };
-    const rings = (element) => cached(tree.rings, element, () => climb(element));
     const climb = (element) => {
-      const found = [];
+      const rings2 = [];
       let current2 = element;
       while (current2 !== scope) {
-        if (hasNeighbours(current2)) found.push(current2);
+        if (hasNeighbours(current2)) rings2.push(current2);
         const parent = current2.parentElement;
         if (!parent || parent === scope) break;
         current2 = parent;
       }
-      return found.length > 0 ? found : [element];
+      return rings2.length > 0 ? rings2 : [element];
+    };
+    const rings = (element) => {
+      const known2 = tree.rings.get(element);
+      if (known2) return known2;
+      const made = climb(element);
+      tree.rings.set(element, made);
+      return made;
     };
     const sides = (ring) => {
       const parent = ring.parentElement;
       if (ring === scope || !parent) return NO_SIDES;
       const { list, at, after } = siblings(ring);
-      const line = cached(facts.lines, parent, () => joinedLine(list.map((sibling) => normalizeText(words(sibling)))));
+      const known2 = factsOf2(parent);
+      known2.line ??= joinedLine(list.map((sibling) => normalizeText(words2(sibling))));
+      const { line } = known2;
       return { before: line.text.slice(0, line.endBefore[at]), after: line.text.slice(line.startFrom[after]) };
     };
-    const elements = () => {
-      if (tree.elements) return tree.elements;
-      const found = [];
+    const readElements = () => {
+      const all = [];
       const visit = (parent) => {
         for (const child of children(parent)) {
           const hidden = skipped2(child);
           if (hidden && !drawing(child)) continue;
-          found.push(child);
+          all.push(child);
           if (!hidden) visit(child);
         }
       };
       visit(scope);
-      tree.elements = found;
-      return found;
+      return all;
+    };
+    const elements = () => {
+      tree.elements ??= readElements();
+      return tree.elements;
     };
     const everything = () => [scope, ...elements()];
-    const named = (map, key) => map.get(key) ?? [];
-    const headings = createHeadings({ scope, words, siblings, inner });
-    return {
+    const signature = (element, spelling) => {
+      const known2 = factsOf2(element);
+      known2[spelling] ??= signatureOfElement(element, spelling);
+      return known2[spelling];
+    };
+    const answers = {
       scope,
-      words,
-      signature: (element, spelling) => cached(facts.signatures[spelling], element, () => signatureOfElement(element, spelling)),
+      words: words2,
+      signature,
+      innermostWithWords: found.find,
+      innermostWithSignature: (saved, spelling) => {
+        signatures ??= createSignatures(everything(), signature);
+        return signatures.innermostWith(saved, spelling);
+      },
       inner,
       siblings,
       rings,
       sides,
       elements,
-      heading: headings,
+      heading: createHeadings({ scope, facts, words: words2, siblings, inner }),
       tagOrdinal: (element) => {
         const parent = element.parentElement;
         return parent ? family(parent).places.get(element)?.tagOrdinal ?? 0 : 0;
       },
-      withTag: (tag) => {
-        tree.tags ??= index(everything(), (element) => [tagOf2(element)]);
-        return named(tree.tags, tag);
+      withTag: (name) => {
+        tree.tags ??= Map.groupBy(everything(), tag);
+        return tree.tags.get(name) ?? [];
       },
-      withStamp: (stamp2) => {
-        names.stamps ??= index(everything(), (element) => {
-          const value = element.getAttribute(STAMP_ATTR);
-          return value ? [value] : [];
-        });
-        return named(names.stamps, stamp2);
+      ...createNames({ scope, facts, children, skipped: skipped2, drawing }),
+      textIn: (element) => {
+        const known2 = factsOf2(element);
+        known2.text ??= blockTextFromNode(element);
+        return known2.text;
       },
-      withAuthorName: (name) => {
-        names.authors ??= index(elements(), (element) => {
-          const value = skipped2(element) ? null : element.getAttribute(AUTHOR_REGION_ATTR);
-          return value === null ? [] : [value];
-        });
-        return named(names.authors, name);
+      markupIn: (element) => {
+        const known2 = factsOf2(element);
+        known2.markup ??= element.innerHTML;
+        return known2.markup;
       },
-      choiceGroups: (name) => {
-        names.choices ??= index(everything(), (element) => {
-          const value = element.getAttribute(CHOICE_MARKUP.NAME_ATTR);
-          return value !== null && classesOf(element).includes(CHOICE_MARKUP.GROUP_CLASS) ? [value] : [];
-        });
-        return named(names.choices, name);
-      },
-      renew: (changes) => {
-        if (changes.some((change) => change.type === "attributes")) return null;
-        const moved = [];
-        for (const change of changes) {
-          const inList = change.type === "childList";
-          if (inList) forgetChildren(facts, change.target);
-          forgetWords(facts, inList ? change.target : change.target.parentElement);
-          moved.push(...[...Array.from(change.addedNodes), ...Array.from(change.removedNodes)].filter(isElement3));
-        }
-        return readingOf(
-          scope,
-          facts,
-          moved.length > 0 ? { rings: /* @__PURE__ */ new Map() } : { ...tree },
-          moved.some(holdsName) ? {} : { ...names }
-        );
-      }
+      stamp: () => stamp2
     };
+    const view = () => {
+      const reading2 = {
+        ...answers,
+        renew: (changes) => {
+          if (changes.length === 0) return reading2;
+          const change = forgetChanged(changes, scope, facts, found);
+          if (change.isMoved) tree = change.isStructure ? emptyTree() : { ...tree, rings: /* @__PURE__ */ new Map() };
+          if (change.isStructure || change.isSignature) signatures = null;
+          stamp2 = { page: {}, places: change.isPlace ? {} : stamp2.places };
+          return change.isCounted ? view() : reading2;
+        }
+      };
+      return reading2;
+    };
+    return view();
   }
 
-  // src/browser/review-layer/anchoring/reading-session.ts
+  // src/browser/review-layer/anchoring/kept-reading.ts
+  var EVERYTHING = {
+    childList: true,
+    characterData: true,
+    attributes: true,
+    subtree: true
+  };
   var open = null;
+  var kept = null;
   function reread(session) {
     session.reading = readPage(session.scope);
     return session.reading;
   }
   function current(session) {
-    const changes = session.watcher?.takeRecords().filter(countsAsChange) ?? [];
-    if (changes.length === 0) return session.reading;
-    session.reading = session.reading.renew(changes) ?? readPage(session.scope);
+    if (session.watcher) session.reading = session.reading.renew(session.watcher.takeRecords());
     return session.reading;
   }
-  function withPageReading(root, run) {
-    const scope = scopeOf(root);
-    if (!root || !scope) return run();
-    if (open?.scope === scope) {
-      if (!open.watcher) reread(open);
-      return run();
-    }
-    const view = root.defaultView ?? root.ownerDocument?.defaultView;
-    const watcher = view ? new view.MutationObserver(() => void 0) : null;
-    watcher?.observe(root, { childList: true, characterData: true, attributes: true, subtree: true });
+  function sessionFor(scope) {
+    if (open?.scope === scope) return open;
+    const standing = kept?.session();
+    return standing?.scope === scope ? standing : null;
+  }
+  function viewOf(root) {
+    return root.defaultView ?? root.ownerDocument?.defaultView ?? null;
+  }
+  function during(session, run) {
     const outer = open;
-    open = { scope, watcher, reading: readPage(scope) };
+    open = session;
     try {
       return run();
     } finally {
       open = outer;
+    }
+  }
+  function keepPageReading(root) {
+    const view = root ? viewOf(root) : null;
+    if (!root || !view) return null;
+    if (kept) kept.stop();
+    const listeners2 = [];
+    let session = null;
+    const hear = (changes) => {
+      if (changes.length > 0) for (const listener of listeners2) listener(changes);
+      return changes;
+    };
+    const observer = new view.MutationObserver((changes) => {
+      renew(hear(changes));
+    });
+    const watcher = { takeRecords: () => hear(observer.takeRecords()) };
+    const renew = (changes) => {
+      if (!session) return;
+      if (scopeOf(root) !== session.scope) session = null;
+      else session.reading = session.reading.renew(changes);
+    };
+    observer.observe(root, EVERYTHING);
+    const mine = {
+      session: () => {
+        const scope = scopeOf(root);
+        if (!scope) return null;
+        if (session?.scope !== scope) session = { scope, watcher, reading: readPage(scope) };
+        return session;
+      },
+      stop: () => {
+        observer.disconnect();
+        session = null;
+        if (kept === mine) kept = null;
+      }
+    };
+    kept = mine;
+    return {
+      onChanges: (listener) => {
+        listeners2.push(listener);
+      },
+      takeChanges: () => {
+        renew(watcher.takeRecords());
+      },
+      stop: mine.stop
+    };
+  }
+  function anySession() {
+    return open ?? kept?.session() ?? null;
+  }
+  function watchedReading() {
+    const session = anySession();
+    return session?.watcher ? current(session) : null;
+  }
+  function pageStampOf(root) {
+    const scope = scopeOf(root);
+    const session = scope ? sessionFor(scope) : null;
+    return session?.watcher ? current(session).stamp() : null;
+  }
+  function textAsCompared(element) {
+    return watchedReading()?.textIn(element) ?? blockTextFromNode(element);
+  }
+  function markupAsCompared(element) {
+    return watchedReading()?.markupIn(element) ?? element.innerHTML;
+  }
+
+  // src/browser/review-layer/anchoring/reading-session.ts
+  function withPageReading(root, run) {
+    const scope = scopeOf(root);
+    if (!root || !scope) return run();
+    const standing = sessionFor(scope);
+    if (standing) {
+      if (!standing.watcher) reread(standing);
+      return during(standing, run);
+    }
+    const view = viewOf(root);
+    const watcher = view ? new view.MutationObserver(() => void 0) : null;
+    watcher?.observe(root, EVERYTHING);
+    try {
+      return during({ scope, watcher, reading: readPage(scope) }, run);
+    } finally {
       watcher?.disconnect();
     }
   }
   function pageReadingOf(scope) {
-    if (open?.scope !== scope) return readPage(scope);
-    return open.watcher ? current(open) : reread(open);
+    const session = sessionFor(scope);
+    if (!session) return readPage(scope);
+    return session.watcher ? current(session) : reread(session);
   }
   function elementReadingOf(scope, options) {
-    if (!open || open.scope !== scope && !options?.anyScope) return readPage(scope);
-    return current(open);
+    const session = sessionFor(scope) ?? (options?.anyScope ? anySession() : null);
+    return session ? current(session) : readPage(scope);
   }
 
   // src/browser/review-layer/anchoring/reference.ts
@@ -21158,9 +16816,9 @@
     return hops.reverse().join(" > ");
   }
   function twinOrdinalIn(reading2, element) {
-    const words = reading2.words(element);
+    const words2 = reading2.words(element);
     const where = whereIn(reading2, element);
-    const twins = reading2.withTag(tagOf2(element)).filter((other) => other !== reading2.scope && reading2.words(other) === words && whereIn(reading2, other) === where);
+    const twins = reading2.withTag(tagOf2(element)).filter((other) => other !== reading2.scope && reading2.words(other) === words2 && whereIn(reading2, other) === where);
     return twins.length === 0 ? { index: 1, of: 1 } : { index: twins.indexOf(element) + 1 || 1, of: twins.length };
   }
 
@@ -21180,8 +16838,8 @@
     return stamp2;
   }
   function probeOf(reading2, element) {
-    const words = isDrawing(element) ? "" : reading2.words(element);
-    if (words !== "") return { probe: words, kind: PROBE.TEXT };
+    const words2 = isDrawing(element) ? "" : reading2.words(element);
+    if (words2 !== "") return { probe: words2, kind: PROBE.TEXT };
     return { probe: reading2.signature(element, "embedded"), kind: PROBE.ELEMENT };
   }
   function sidesWithin(reading2, ring, depth) {
@@ -21288,12 +16946,12 @@
     if (!ring || ring === reading2.scope) return null;
     const { list, at, after } = reading2.siblings(ring);
     for (const sibling of list.slice(after)) {
-      const words = reading2.words(sibling);
-      if (words !== "") return words.slice(0, NEAR_MAX);
+      const words2 = reading2.words(sibling);
+      if (words2 !== "") return words2.slice(0, NEAR_MAX);
     }
     for (const sibling of list.slice(0, at).reverse()) {
-      const words = reading2.words(sibling);
-      if (words !== "") return words.slice(0, NEAR_MAX);
+      const words2 = reading2.words(sibling);
+      if (words2 !== "") return words2.slice(0, NEAR_MAX);
     }
     return null;
   }
@@ -21388,15 +17046,15 @@
     const parentsOf = /* @__PURE__ */ new Map();
     const looks = /* @__PURE__ */ new Map();
     const hopOf2 = (element) => {
-      const known = hops.get(element);
-      if (known) return known;
+      const known2 = hops.get(element);
+      if (known2) return known2;
       const made = { tag: tagOf2(element), id: element.getAttribute("id") || null, classes: classesOf(element) };
       hops.set(element, made);
       return made;
     };
     const parents = (parent) => {
-      const known = parentsOf.get(parent);
-      if (known) return known;
+      const known2 = parentsOf.get(parent);
+      if (known2) return known2;
       const chain = [];
       let hop = parent;
       while (hop && chain.length < PARENT_LEVELS) {
@@ -21419,8 +17077,8 @@
     return [...looks.values()];
   }
   function keptFor(reading2) {
-    const known = readings.get(reading2);
-    if (known) return known;
+    const known2 = readings.get(reading2);
+    if (known2) return known2;
     const made = { looks: group(reading2), texts: /* @__PURE__ */ new Map() };
     readings.set(reading2, made);
     return made;
@@ -21430,8 +17088,8 @@
   }
   function textOf3(reading2, element) {
     const { texts } = keptFor(reading2);
-    const known = texts.get(element);
-    if (known !== void 0) return known;
+    const known2 = texts.get(element);
+    if (known2 !== void 0) return known2;
     const read2 = normalizeText(element.textContent ?? "");
     texts.set(element, read2);
     return read2;
@@ -21762,8 +17420,8 @@
     return { kind: "run", container, entries: blocks.map(entryOf), caret: runCaretIn(blocks) };
   }
   function rereadRun(snapshot2, blocks, touched) {
-    const known = new Map(snapshot2.entries.map((entry) => [entry.element, entry]));
-    const entries = blocks.map((block) => isTouched(touched, block) ? entryOf(block) : known.get(block) ?? entryOf(block));
+    const known2 = new Map(snapshot2.entries.map((entry) => [entry.element, entry]));
+    const entries = blocks.map((block) => isTouched(touched, block) ? entryOf(block) : known2.get(block) ?? entryOf(block));
     return { ...snapshot2, entries, caret: runCaretIn(blocks) };
   }
   function saysTheSame(entry, block) {
@@ -21790,7 +17448,20 @@
     const start = spotIn(blocks, range.startContainer, range.startOffset);
     return start && { start, end: spotIn(blocks, range.endContainer, range.endOffset) ?? start };
   }
+  function addEdgeSpaces(block, text2) {
+    const doc = block.ownerDocument;
+    const isList3 = block.tagName === "UL" || block.tagName === "OL";
+    const lead = /^\s*/.exec(text2)?.[0] ?? "";
+    const tail = /\s*$/.exec(text2.slice(lead.length))?.[0] ?? "";
+    if (lead !== "") (isList3 && block.firstElementChild || block).prepend(doc.createTextNode(lead));
+    if (tail !== "") (isList3 && block.lastElementChild || block).append(doc.createTextNode(tail));
+  }
   function rebuildBlock(entry, doc) {
+    const block = builtBlock(entry, doc);
+    addEdgeSpaces(block, entry.text);
+    return block;
+  }
+  function builtBlock(entry, doc) {
     const html = cleanMarkup(entry.html);
     const built = entry.text === "" ? null : writeBlock(entry.tag, html, doc);
     if (built) return built;
@@ -22014,8 +17685,8 @@
     return { text: element.textContent, html: element.innerHTML };
   }
   function repairBlock(edit, content, touched, onRestore) {
-    const { snapshot: kept } = content;
-    if (!kept) return false;
+    const { snapshot: kept2 } = content;
+    if (!kept2) return false;
     const isSame = edit.element.isConnected;
     const element = isSame ? edit.element : findRegion(edit.key, edit.element.ownerDocument);
     if (!element) {
@@ -22023,13 +17694,13 @@
       return false;
     }
     const isUntouched = isSame && touched !== "all" && !touched.has(element);
-    if ((isUntouched || blockIsWhole(kept, element)) && (adoptBlockCaret(content, element) || !kept.caret)) {
+    if ((isUntouched || blockIsWhole(kept2, element)) && (adoptBlockCaret(content, element) || !kept2.caret)) {
       edit.isUnsure = !isSame;
       return false;
     }
-    if (isSame && !blockIsWhole(kept, element)) edit.pageSaid = versionOf(element);
+    if (isSame && !blockIsWhole(kept2, element)) edit.pageSaid = versionOf(element);
     const placed = restoreDuring("protect_restore", () => {
-      const back = putBlockBack(kept, element);
+      const back = putBlockBack(kept2, element);
       if (!isSame) {
         edit.element = element;
         wearMarks(element);
@@ -22038,7 +17709,7 @@
     });
     count2(placed);
     onRestore(element);
-    edit.isUnsure = !blockIsWhole(kept, element);
+    edit.isUnsure = !blockIsWhole(kept2, element);
     return true;
   }
   function anchorOf(edit, content) {
@@ -22049,10 +17720,10 @@
     return main && !another ? main : doc.body;
   }
   function repairRun(edit, content, touched, onRestore) {
-    const { snapshot: kept } = content;
-    if (!kept) return false;
+    const { snapshot: kept2 } = content;
+    if (!kept2) return false;
     const blocks = content.blocks();
-    if (runIsWhole(kept, blocks, touched)) {
+    if (runIsWhole(kept2, blocks, touched)) {
       edit.isUnsure = false;
       adoptRunCaret(content, blocks);
       return false;
@@ -22062,13 +17733,13 @@
       counters.restoreFailures += 1;
       return false;
     }
-    const own = kept.entries[0];
-    if (own && !kept.container && anchor === edit.element) {
+    const own = kept2.entries[0];
+    if (own && !kept2.container && anchor === edit.element) {
       const said2 = versionOf(anchor);
       if (said2.text !== own.text || said2.html !== own.html) edit.pageSaid = said2;
     }
     const built = restoreDuring("protect_restore_run", () => {
-      const made = rebuildRun(kept, blocks, anchor);
+      const made = rebuildRun(kept2, blocks, anchor);
       edit.element = made.anchor;
       wearMarks(made.anchor);
       return made;
@@ -22081,7 +17752,7 @@
     }
     const host = content.host();
     if (host) focusOn(host, { preventScroll: true });
-    count2(placeRunCaret(kept.container ? built.run : [built.anchor, ...built.run], kept.caret));
+    count2(placeRunCaret(kept2.container ? built.run : [built.anchor, ...built.run], kept2.caret));
     if (open2 === edit) snapshot();
     return true;
   }
@@ -22106,7 +17777,7 @@
   function isNode(target) {
     return target !== null && "nodeType" in target;
   }
-  function isElement4(target) {
+  function isElement3(target) {
     return target !== null && "tagName" in target;
   }
   function touchedBy(changes) {
@@ -22133,7 +17804,7 @@
       }
     };
     const onBeforeMorph = (event) => {
-      if (isElement4(event.target)) veto(event.target, event);
+      if (isElement3(event.target)) veto(event.target, event);
     };
     const onTyping = (event) => {
       if (!isNode(event.target)) return;
@@ -22155,7 +17826,7 @@
     const heard = [];
     if (layers.includes(LAYER.VETO)) heard.push(...BEFORE_MORPH_EVENTS.map((name) => [name, onBeforeMorph]));
     if (layers.includes(LAYER.SNAPSHOT_RESTORE)) {
-      heard.push(["input", onTyping], ["keyup", onTyping], ["selectionchange", onCaretMoved]);
+      heard.push(["input", onTyping], ["keyup", onTyping], ["selectionchange", onCaretMoved], ["pointerup", onCaretMoved]);
       observer?.observe(doc.documentElement, { childList: true, characterData: true, subtree: true });
     }
     for (const [name, run] of heard) doc.addEventListener(name, run, true);
@@ -22552,8 +18223,8 @@
       addSurfaceStyle: (key, cssText) => {
         const made = current2();
         if (!doc || !made) return null;
-        const known = made.styles.get(key);
-        if (known?.getRootNode() === made.root) return known;
+        const known2 = made.styles.get(key);
+        if (known2?.getRootNode() === made.root) return known2;
         const style = doc.createElement("style");
         style.textContent = cssText;
         made.root.append(style);
@@ -22581,7 +18252,7 @@
   });
   var ELEMENT_NODE9 = 1;
   var MAX_TEXT_RATIO = 2;
-  function isElement5(node) {
+  function isElement4(node) {
     return node.nodeType === ELEMENT_NODE9;
   }
   function refusesWholeElement(element, quote) {
@@ -22591,7 +18262,7 @@
   }
   function refusesWholePaint(range, quote) {
     const start = range.startContainer;
-    if (start !== range.endContainer || !isElement5(start)) return false;
+    if (start !== range.endContainer || !isElement4(start)) return false;
     if (range.startOffset !== 0 || range.endOffset !== start.childNodes.length) return false;
     return refusesWholeElement(start, quote);
   }
@@ -22720,11 +18391,11 @@
   function setLocked(control, locked) {
     if (!control) return;
     const was = isLocked(control);
-    const isField = "readOnly" in control && typeof control.value === "string";
+    const isField2 = "readOnly" in control && typeof control.value === "string";
     if (locked && !was) {
       control.setAttribute(LOCKED_ATTR, "true");
       control.setAttribute("aria-disabled", "true");
-      if (!isField) return;
+      if (!isField2) return;
       control.setAttribute("title", LOCKED_TIP);
       control.setAttribute(PLACEHOLDER_KEPT, control.getAttribute("placeholder") ?? "");
       control.setAttribute("placeholder", LOCKED_PLACEHOLDER);
@@ -22732,7 +18403,7 @@
     } else if (!locked && was) {
       control.removeAttribute(LOCKED_ATTR);
       control.removeAttribute("aria-disabled");
-      if (!isField) return;
+      if (!isField2) return;
       control.removeAttribute("title");
       control.setAttribute("placeholder", control.getAttribute(PLACEHOLDER_KEPT) ?? "");
       control.removeAttribute(PLACEHOLDER_KEPT);
@@ -22751,8 +18422,8 @@
   var HELD_TIP = "Messages are being held until you release them to the agent in a batch.";
   var SEND_TIP_CSS = "[" + SEND_ATTR + "]{position:relative}[" + SEND_ATTR + "][data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;right:0;bottom:calc(100% + 6px);width:max-content;max-width:220px;padding:7px 9px;border-radius:7px;background:#15171c;color:#fff;font-size:11.5px;font-weight:500;line-height:1.4;text-align:left;white-space:normal;letter-spacing:0;text-transform:none;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:10;pointer-events:none}";
   var sendTip = "Enter";
-  function setSendTip(words) {
-    if (typeof words === "string" && words) sendTip = words;
+  function setSendTip(words2) {
+    if (typeof words2 === "string" && words2) sendTip = words2;
     return sendTip;
   }
   function setIfChanged(button, name, value) {
@@ -22818,8 +18489,8 @@
     return first.id < second.id ? -1 : 1;
   }
   function installedStylesFrom(json) {
-    const listed = isJsonObject(json) ? json["styles"] : void 0;
-    const entries = Array.isArray(listed) ? listed : [];
+    const listed2 = isJsonObject(json) ? json["styles"] : void 0;
+    const entries = Array.isArray(listed2) ? listed2 : [];
     const styles = /* @__PURE__ */ new Map();
     for (const entry of entries) {
       if (!isJsonObject(entry)) continue;
@@ -22942,8 +18613,8 @@
       const last2 = documentLinks().at(-1);
       return (last2 ? styleIdFromHref(last2.getAttribute("href")) : null) ?? RESERVED_ID;
     }
-    function setDocumentLinksDisabled(disabled) {
-      for (const link of documentLinks()) link.disabled = disabled;
+    function setDocumentLinksDisabled(disabled2) {
+      for (const link of documentLinks()) link.disabled = disabled2;
     }
     function dropPreviewLinks(keep) {
       for (const link of previewLinks()) if (link !== keep) link.remove();
@@ -23057,7 +18728,7 @@
   var NOT_AVAILABLE = { ok: false, reason: "not-available" };
   var nameOrNull = (name) => isStyleName(name) ? name : null;
   function createStylePreview(ports) {
-    const { page, positions, kept } = ports;
+    const { page, positions, kept: kept2 } = ports;
     let latest2 = 0;
     let settled = 0;
     let picked = null;
@@ -23099,7 +18770,7 @@
       page.showDocument();
       onScreen2 = null;
       picked = null;
-      kept.clear();
+      kept2.clear();
       return settle(latest2, position);
     }
     function back() {
@@ -23110,7 +18781,7 @@
       if (mine !== latest2) return SUPERSEDED;
       if (onScreen2) {
         picked = onScreen2;
-        kept.write(onScreen2.id, onScreen2.name);
+        kept2.write(onScreen2.id, onScreen2.name);
         settled = mine;
         tell(changeListeners);
         return { ok: false, failed: id };
@@ -23129,7 +18800,7 @@
       const pick = { id, name: nameOrNull(how.name) };
       removed = null;
       picked = pick;
-      kept.write(id, pick.name);
+      kept2.write(id, pick.name);
       if (id === RESERVED_ID) {
         page.show(null);
         onScreen2 = { id, name: nameOrNull(RESERVED_NAME) };
@@ -23165,9 +18836,9 @@
       back,
       restore: () => {
         if (!page.usesHouseStyle()) return { landed: null };
-        const reading2 = kept.read();
+        const reading2 = kept2.read();
         if (reading2.state !== "kept" || reading2.id === page.documentStyle()) {
-          if (reading2.state !== "none") kept.clear();
+          if (reading2.state !== "none") kept2.clear();
           return { landed: null };
         }
         return { landed: preview(reading2.id, { keepPosition: false, name: reading2.name }) };
@@ -23188,7 +18859,7 @@
         changeListeners.push(listener);
       },
       info: () => {
-        const reading2 = kept.read();
+        const reading2 = kept2.read();
         return {
           usesHouseStyle: page.usesHouseStyle(),
           documentId: page.documentStyle(),
@@ -23244,15 +18915,15 @@
   function panelView(state) {
     const { documentId, list, listLoaded, knownNames } = state;
     const installed2 = new Map(list.map((style) => [style.id, style]));
-    const known = (id) => Object.hasOwn(knownNames, id) ? knownNames[id] ?? null : null;
+    const known2 = (id) => Object.hasOwn(knownNames, id) ? knownNames[id] ?? null : null;
     let shown = state.shown;
     let removed = state.removed;
     if (shown !== documentId && shown !== RESERVED_ID && listLoaded && !installed2.has(shown)) {
-      removed ??= { id: shown, name: known(shown) };
+      removed ??= { id: shown, name: known2(shown) };
       shown = documentId;
     }
     const previewing = shown !== documentId;
-    const nameOf2 = (id) => id === RESERVED_ID ? RESERVED_NAME : installed2.get(id)?.name ?? known(id) ?? id;
+    const nameOf2 = (id) => id === RESERVED_ID ? RESERVED_NAME : installed2.get(id)?.name ?? known2(id) ?? id;
     const documentMissing = documentId !== RESERVED_ID && listLoaded && !installed2.has(documentId);
     const own = documentMissing ? RESERVED_ID : documentId;
     const checked = previewing ? shown : own;
@@ -23278,7 +18949,7 @@
     const notes = [];
     let removedText = null;
     if (removed) {
-      const name = removed.name ?? installed2.get(removed.id)?.name ?? known(removed.id);
+      const name = removed.name ?? installed2.get(removed.id)?.name ?? known2(removed.id);
       removedText = WORDS.removed(name ?? removed.id);
       notes.push(name ? [{ text: removedText }] : [{ code: removed.id }, { text: removedText.slice(removed.id.length) }]);
     }
@@ -23300,7 +18971,7 @@
     function mark2() {
       if (waiting) return { state: "waiting", text: status };
       if (previewing) {
-        const named = listLoaded || shown === RESERVED_ID || installed2.has(shown) || known(shown) !== null;
+        const named = listLoaded || shown === RESERVED_ID || installed2.has(shown) || known2(shown) !== null;
         return { state: "preview", text: named ? WORDS.indicator(nameOf2(shown)) : null };
       }
       return removedText === null ? null : { state: "removed", text: removedText };
@@ -23339,6 +19010,56 @@
   var converted23 = Object.assign({}, style_switch_exports, style_panel_exports, style_request_exports);
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.styleSwitch = converted23;
+
+  // src/browser/review-layer/rail/rail.ts
+  var rail_exports = {};
+  __export(rail_exports, {
+    createRail: () => createRail,
+    shared: () => shared5
+  });
+
+  // src/browser/review-layer/rail/card-attach.ts
+  function remember(nodes2, node) {
+    if (!nodes2.includes(node)) nodes2.push(node);
+  }
+  function putBack(card) {
+    card.drawn?.body.append(...card.before, ...card.attached);
+    card.drawn?.continuation.append(...card.after);
+  }
+  function attach(card, node, holdsFocus) {
+    remember(card.attached, node);
+    const body = card.drawn?.body;
+    if (!body || node.parentNode === body) return true;
+    if (holdsFocus(node)) return false;
+    body.appendChild(node);
+    return true;
+  }
+  function prepend(card, node) {
+    remember(card.before, node);
+    const body = card.drawn?.body;
+    if (body && body.firstChild !== node) body.insertBefore(node, body.firstChild);
+  }
+  function attachAfter(card, node) {
+    remember(card.after, node);
+    const last2 = card.drawn?.continuation;
+    if (last2 && node.parentNode !== last2) last2.appendChild(node);
+  }
+  function detach(card, node) {
+    for (const nodes2 of [card.before, card.attached, card.after]) {
+      const at = nodes2.indexOf(node);
+      if (at !== -1) nodes2.splice(at, 1);
+    }
+    node.remove();
+  }
+
+  // src/browser/review-layer/rail/card-place.ts
+  var card_place_exports = {};
+  __export(card_place_exports, {
+    activityAt: () => activityAt,
+    paneForItem: () => paneForItem,
+    placeIn: () => placeIn,
+    standsBefore: () => standsBefore
+  });
 
   // src/browser/review-layer/rail/rail-names.ts
   var rail_names_exports = {};
@@ -23386,13 +19107,2174 @@
     REPLACED: "replaced"
   };
 
-  // src/browser/review-layer/rail/rail-theme.ts
-  var rail_theme_exports = {};
-  __export(rail_theme_exports, {
-    RAIL_CSS: () => RAIL_CSS,
-    RAIL_TOKENS: () => RAIL_TOKENS,
-    RAIL_TOKENS_DARK: () => RAIL_TOKENS_DARK
+  // src/browser/review-layer/rail/card-place.ts
+  function paneForItem(item) {
+    return displayState(item) === STATE.HANDLED ? TAB.DONE : TAB.ACTIVE;
+  }
+  function activityAt(item) {
+    const at = Date.parse(item.reply?.at || item.updated_at || item.created_at || "");
+    return Number.isFinite(at) ? at : -Infinity;
+  }
+  function standsBefore(first, second) {
+    return first.at > second.at || first.at === second.at && first.sequence > second.sequence;
+  }
+  function placeIn(order2, card) {
+    let low = 0;
+    let high = order2.length;
+    while (low < high) {
+      const middle = low + high >> 1;
+      const other = order2[middle];
+      if (other !== void 0 && standsBefore(card, other)) high = middle;
+      else low = middle + 1;
+    }
+    return low;
+  }
+
+  // src/browser/review-layer/rail/card-words.ts
+  var card_words_exports = {};
+  __export(card_words_exports, {
+    COLLAPSED_LINE_MAX: () => COLLAPSED_LINE_MAX,
+    clipAtWord: () => clipAtWord,
+    collapsedLineText: () => collapsedLineText,
+    emptyPageLines: () => emptyPageLines,
+    isQuietDraft: () => isQuietDraft,
+    isUnchangedDraft: () => isUnchangedDraft
   });
+
+  // src/browser/review-layer/rail/choice-answer.ts
+  var choice_answer_exports = {};
+  __export(choice_answer_exports, {
+    choiceAnswerText: () => choiceAnswerText
+  });
+  function buttonWords(group2, answer2) {
+    for (const button of group2.getElementsByTagName("button")) {
+      if (button.getAttribute("value") !== answer2) continue;
+      const words2 = (button.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (words2) return words2;
+    }
+    return "";
+  }
+  function choiceAnswerText(item, page) {
+    const press = item?.choice;
+    if (!press || typeof press.answer !== "string") return "";
+    const name = press.group;
+    if (!page || !isChoiceToken(name)) return press.answer;
+    const groups = Array.from(page.getElementsByClassName(CHOICE_MARKUP.GROUP_CLASS)).filter(
+      (group2) => group2.getAttribute(CHOICE_MARKUP.NAME_ATTR) === name
+    );
+    const only = groups.length === 1 ? groups[0] : void 0;
+    return only && buttonWords(only, press.answer) || press.answer;
+  }
+
+  // src/browser/review-layer/rail/run-summary.ts
+  var run_summary_exports = {};
+  __export(run_summary_exports, {
+    runSummary: () => runSummary
+  });
+  var FIRST_WORDS = 6;
+  var HEADING_WORDS = 8;
+  var HEADING_TAGS2 = ["h1", "h2", "h3", "h4"];
+  function wordsOfHtml(html) {
+    return normalizeText(textOf(typeof html === "string" ? html : ""));
+  }
+  function quoteOf(words2, max) {
+    return "'" + firstWords(words2, max, "...") + "'";
+  }
+  function blockLabel(tag) {
+    return blockTypeLabel(tag) ?? OTHER_BLOCK_LABEL;
+  }
+  function listItemCount(html) {
+    return html.match(/<li[\s>]/gi)?.length ?? 0;
+  }
+  function shapePhrase(block) {
+    const tag = block.tag;
+    if (HEADING_TAGS2.includes(tag)) {
+      const name = blockLabel(tag === "h1" ? "h2" : tag).toLowerCase();
+      return "a " + name + ", " + quoteOf(wordsOfHtml(block.html), HEADING_WORDS);
+    }
+    if (tag === "ul" || tag === "ol") {
+      return "a " + String(listItemCount(block.html)) + "-item " + (tag === "ol" ? "numbered list" : "list");
+    }
+    return "a block";
+  }
+  function shapeParts(blocks) {
+    const parts = [];
+    let paragraphs = 0;
+    const closeParagraphs = () => {
+      if (paragraphs > 0) parts.push(paragraphs === 1 ? "a paragraph" : String(paragraphs) + " paragraphs");
+      paragraphs = 0;
+    };
+    for (const block of blocks) {
+      if (block.from_anchor === true) {
+        closeParagraphs();
+        parts.push("a " + blockLabel(block.tag).toLowerCase() + " moved out of it");
+      } else if (block.tag === "p") {
+        paragraphs += 1;
+      } else {
+        closeParagraphs();
+        parts.push(shapePhrase(block));
+      }
+    }
+    closeParagraphs();
+    return parts;
+  }
+  function shapeLine(blocks) {
+    const [first, ...rest] = shapeParts(blocks);
+    if (first === void 0) return "";
+    const head = first.charAt(0).toUpperCase() + first.slice(1);
+    const last2 = rest.pop();
+    if (last2 === void 0) return head + ".";
+    return head + ", then " + (rest.length === 0 ? last2 : rest.join(", ") + " and " + last2) + ".";
+  }
+  function whereItWent(item, added) {
+    if (item.placement === PLACEMENT.START_OF_CONTAINER) return "New text at the start of the page";
+    const before = typeof item.before_html === "string" ? item.before_html : item.before || "";
+    const after = typeof item.anchor_after_html === "string" ? item.anchor_after_html : before;
+    const tag = item.anchor_tag_after;
+    const changed = wordsOfHtml(after) !== wordsOfHtml(before) || typeof tag === "string" && tag !== "";
+    const quoted = quoteOf(wordsOfHtml(before), FIRST_WORDS);
+    if (!changed) return "New text after " + quoted;
+    return "Edit of " + quoted + (added > 0 ? " plus new text" : "");
+  }
+  function runSummary(item) {
+    const blocks = item?.new_blocks;
+    if (!item || !blocks || blocks.length === 0) return null;
+    const added = blocks.filter((block) => block.from_anchor !== true).length;
+    return {
+      first: whereItWent(item, added),
+      second: shapeLine(blocks),
+      blocks: blocks.map((block) => ({
+        label: blockLabel(block.tag),
+        moved: block.from_anchor === true,
+        text: blockText("<" + block.tag + ">" + block.html + "</" + block.tag + ">").replace(/\n{2,}/g, "\n")
+      }))
+    };
+  }
+
+  // src/browser/review-layer/rail/card-words.ts
+  var COLLAPSED_LINE_MAX = 60;
+  function oneLine(value) {
+    return (value ?? "").replace(/\s+/g, " ").trim();
+  }
+  function clipAtWord(text2, max = COLLAPSED_LINE_MAX) {
+    const value = oneLine(text2);
+    const limit = max > 0 ? max : COLLAPSED_LINE_MAX;
+    if (value.length <= limit) return value;
+    const space = value.slice(0, limit + 1).lastIndexOf(" ");
+    const kept2 = value.slice(0, space > 0 ? space : limit);
+    return kept2.replace(/[\s,.;:!?-]+$/, "") + "\u2026";
+  }
+  function collapsedLineText(item, max, page) {
+    if (!item) return "";
+    const run = runSummary(item);
+    if (run) return clipAtWord(run.first, max);
+    const quote = oneLine(item.context?.quote);
+    const change = oneLine(item.change);
+    const note = oneLine(reviewerNote({ note: stringOrNull(item.note) }));
+    const kind = item.kind;
+    if (kind === KIND.CHOICE) return clipAtWord(oneLine(choiceAnswerText(item, page)) || quote, max);
+    if (kind === KIND.NOTE) return clipAtWord(note || quote || change, max);
+    if (kind === KIND.EDIT || kind === KIND.FORMAT_ONLY || kind === KIND.DELETE) {
+      return clipAtWord(change || quote || note, max);
+    }
+    return clipAtWord(quote || note || change, max);
+  }
+  function wordsOfHtml2(html) {
+    return normalizeText(textOf(typeof html === "string" ? html : ""));
+  }
+  function hasNewWords(item) {
+    return (item.new_blocks ?? []).some((block) => wordsOfHtml2(block.html) !== "");
+  }
+  function isBlankStartDraft(item) {
+    if (!item || item.state !== STATE.DRAFT || item.placement !== PLACEMENT.START_OF_CONTAINER) return false;
+    return !hasNewWords(item) && normalizeText(item.after || "") === "";
+  }
+  function isUnchangedDraft(item) {
+    if (!item || item.state !== STATE.DRAFT) return false;
+    if (item.kind !== KIND.EDIT && item.kind !== KIND.FORMAT_ONLY) return false;
+    if (item.anchor_tag_after || hasNewWords(item) || (item.remove_blocks ?? []).length > 0) return false;
+    const noAfter = item.after === null || item.after === void 0;
+    const noAfterHtml = item.after_html === null || item.after_html === void 0;
+    if (noAfter && noAfterHtml && typeof item.anchor_after_html !== "string") return true;
+    if (normalizeText(item.before || "") !== normalizeText(item.after || "")) return false;
+    const before = stringOrNull(item.before_html);
+    const after = stringOrNull(item.anchor_after_html) ?? stringOrNull(item.after_html);
+    if (before === null || after === null) return before === after;
+    return JSON.stringify(emphasisRuns(before)) === JSON.stringify(emphasisRuns(after));
+  }
+  function isQuietDraft(item) {
+    return isBlankStartDraft(item) || isUnchangedDraft(item);
+  }
+  function emptyPageLines(fileName2) {
+    const name = fileName2?.trim() ?? "";
+    return [
+      "Nothing written yet",
+      name ? "Start typing. Your notes go to " + name + "." : "Start typing.",
+      "Each time you stop writing, everything you wrote in that sitting becomes one thread here, and the agent places it in the file.",
+      "The agent only places your words. It organizes the notes when you ask it to."
+    ];
+  }
+
+  // src/browser/review-layer/rail/head-words.ts
+  var head_words_exports = {};
+  __export(head_words_exports, {
+    MARK_DONE: () => MARK_DONE,
+    PDF: () => PDF,
+    PILL_TITLE: () => PILL_TITLE,
+    PRESENT: () => PRESENT
+  });
+  var PRESENT = {
+    ACTION: "present",
+    KEYS: "Cmd-Shift-X",
+    LABEL: "Hide for presenting",
+    MENU_LABEL: "Hide chat bar for presenting (Cmd-Shift-X)"
+  };
+  var PDF = {
+    ACTION: "pdf",
+    TITLE: "Ask the agent for a PDF",
+    ITEM: "Save as PDF",
+    REQUEST: "Make a PDF of this page."
+  };
+  var MARK_DONE = {
+    ACTION: "done",
+    LABEL: "Mark as done",
+    TIP: "Mark this thread as done without waiting for the agent",
+    CLOSED_CHIP: "Done"
+  };
+  var PILL_TITLE = "Open the review panel (Cmd-Shift-1)";
+
+  // src/browser/review-layer/rail/card-view.ts
+  var NOBODY2 = "agent";
+  var NOT_SENT = "Not sent";
+  var QUESTION = "Question";
+  var KIND_WORDS = {
+    [KIND.COMMENT]: "Comment",
+    [KIND.EDIT]: "Edit",
+    [KIND.DELETE]: "Deletion",
+    [KIND.FORMAT_ONLY]: "Formatting",
+    [KIND.NOTE]: "Note",
+    [KIND.CHOICE]: "Choice"
+  };
+  var STATE_WORDS = {
+    [STATE.DRAFT]: "Draft",
+    [STATE.READY]: "Open",
+    [STATE.HANDLED]: "Done",
+    [STATE.NOT_HANDLED]: "Open",
+    held: "Held"
+  };
+  function drawnState(item, named, held) {
+    const state = named ?? displayState(item) ?? item.state;
+    return state === STATE.READY && held ? "held" : state;
+  }
+  function withRefusal(badges, refusal2) {
+    return refusal2 === null || badges.some((badge) => badge.code === refusal2.code) ? badges : [refusal2, ...badges];
+  }
+  function asksReviewer(item, state) {
+    return state === STATE.READY && item.reply?.status === REPLY_STATUS.QUESTION && toolRoundOf(item) === null;
+  }
+  function chipView(inputs, state) {
+    const { item, refusal: refusal2 } = inputs;
+    const closedByReviewer = state === STATE.HANDLED && isClosedByReviewer(item);
+    if (refusal2) return { state: "refused", words: NOT_SENT, closedByReviewer, closeable: false };
+    const open3 = state === STATE.READY || state === STATE.NOT_HANDLED;
+    const words2 = closedByReviewer ? MARK_DONE.CLOSED_CHIP : asksReviewer(item, state) ? QUESTION : STATE_WORDS[state];
+    return {
+      state,
+      words: words2,
+      closedByReviewer,
+      closeable: inputs.closeable && open3 && isOutstanding(item) && displayState(item) !== STATE.HANDLED
+    };
+  }
+  function fileNames(files) {
+    return listOf(files).filter((file) => typeof file === "string" && file !== "");
+  }
+  function replyView(message) {
+    const loud = message.status === REPLY_STATUS.QUESTION;
+    const agent = message.agent || NOBODY2;
+    return {
+      who: loud ? "Question from " + agent : agent,
+      at: message.at || null,
+      text: message.text || message.reason || "",
+      files: fileNames(message.files),
+      loud
+    };
+  }
+  function earlierView(prior) {
+    const reason = prior.reason === prior.text ? null : prior.reason;
+    const said2 = [prior.text, reason].filter(Boolean).join("\n\n");
+    return {
+      who: prior.agent || NOBODY2,
+      at: prior.at || null,
+      text: said2 || (prior.status ?? ""),
+      files: fileNames(prior.files),
+      loud: false
+    };
+  }
+  function quoteOf2(item) {
+    return item.context?.quote ?? "";
+  }
+  function cardView(inputs) {
+    const { item, message } = inputs;
+    const state = drawnState(item, inputs.state, inputs.held);
+    return {
+      kind: KIND_WORDS[item.kind],
+      at: item.updated_at || item.created_at || null,
+      state,
+      chip: chipView(inputs, state),
+      quiet: isQuietDraft(item),
+      handEdit: isHandEdit(item),
+      quote: quoteOf2(item),
+      badges: withRefusal(inputs.badges, inputs.refusal).map((badge) => badge.message || badge.code),
+      earlier: listOf(item.reply?.previous).map(earlierView),
+      reply: message ? replyView(message) : null,
+      notice: inputs.notice ?? "",
+      line: collapsedLineText(item, COLLAPSED_LINE_MAX, inputs.page),
+      folded: inputs.folded
+    };
+  }
+  function sameFiles(first, second) {
+    return first.length === second.length && first.every((file, at) => file === second[at]);
+  }
+  function sameTurn(first, second) {
+    return second !== void 0 && first.who === second.who && first.at === second.at && first.text === second.text && first.loud === second.loud && sameFiles(first.files, second.files);
+  }
+  function sameTurns(first, second) {
+    return first.length === second.length && first.every((turn, at) => sameTurn(turn, second[at]));
+  }
+
+  // src/browser/review-layer/rail/agent-answer.ts
+  var STATES2 = Object.values(AGENT_LIVENESS.STATE);
+  function textOrNull3(value) {
+    return typeof value === "string" && value !== "" ? value : null;
+  }
+  function timeOrNull(value) {
+    const at = typeof value === "string" ? Date.parse(value) : NaN;
+    return Number.isNaN(at) ? null : at;
+  }
+  function latest(...times2) {
+    const known2 = times2.filter((time) => time !== null);
+    return known2.length === 0 ? null : Math.max(...known2);
+  }
+  function readAgentAnswer(value) {
+    if (!isJsonObject(value)) return null;
+    const field = AGENT_LIVENESS.FIELD;
+    const listening = value[field.LISTENING];
+    const sessionId = value[field.SESSION_ID];
+    const name = value[field.NAME];
+    return {
+      state: STATES2.find((state) => state === value[field.STATE]) ?? null,
+      listening: typeof listening === "boolean" ? listening : null,
+      oldestUnansweredAt: timeOrNull(value[field.OLDEST_UNANSWERED_AT]),
+      oldestUnansweredText: textOrNull3(value[field.OLDEST_UNANSWERED_AT]),
+      oldestItem: textOrNull3(value[field.OLDEST_ITEM]),
+      lastReplyAt: timeOrNull(value[field.LAST_REPLY_AT]),
+      lastHeardAt: latest(timeOrNull(value[field.MONITOR_AT]), timeOrNull(value[field.ACTIVITY_AT])),
+      sessionId: typeof sessionId === "string" ? sessionId : null,
+      name: typeof name === "string" ? textOrNull3(name.trim()) : null,
+      nameFromPage: value[field.NAME_FROM_PAGE] === true,
+      stateDirFlagNeeded: value[field.STATE_DIR_FLAG] === true
+    };
+  }
+  var HEARD_LATELY_MS = 18e4;
+  function heardLately(answer2, now) {
+    if (answer2 === null || answer2.lastHeardAt === null) return null;
+    const { state, listening } = answer2;
+    if (state === AGENT_LIVENESS.STATE.WORKING || state === AGENT_LIVENESS.STATE.WAITING) return null;
+    if (state !== AGENT_LIVENESS.STATE.NO_AGENT && listening !== false) return null;
+    const silentMs = Math.max(0, now - answer2.lastHeardAt);
+    return silentMs < HEARD_LATELY_MS ? silentMs : null;
+  }
+  function waitState(answer2, now) {
+    if (answer2?.state !== AGENT_LIVENESS.STATE.NO_AGENT) return answer2?.state ?? null;
+    return heardLately(answer2, now) === null ? answer2.state : AGENT_LIVENESS.STATE.WAITING;
+  }
+
+  // src/browser/review-layer/rail/status-words.ts
+  var status_words_exports = {};
+  __export(status_words_exports, {
+    LIMIT_SEPARATE_STORAGE_NO_HELPER: () => LIMIT_SEPARATE_STORAGE_NO_HELPER,
+    STATUS_SHORT: () => STATUS_SHORT,
+    STATUS_TEXT: () => STATUS_TEXT,
+    ageLabel: () => ageLabel,
+    agentLine: () => agentLine,
+    agesByItself: () => agesByItself,
+    bannerView: () => bannerView,
+    standingMessage: () => standingMessage,
+    statusView: () => statusView
+  });
+  var STATUS_TEXT = {
+    kept_locally: "Kept in this browser. Nothing is lost; it will be stored when the helper is back.",
+    kept_unconfirmed: "Kept in this browser. It is stored the moment the helper confirms it.",
+    stored: "Stored.",
+    page_reloading: "Page updated. Reloading, your comments and edits come with it."
+  };
+  var STATUS_SHORT = {
+    kept_locally: "Kept in this browser",
+    kept_unconfirmed: "Kept in this browser",
+    stored: "Stored",
+    page_reloading: "Page updated. Reloading..."
+  };
+  var LIMIT_SEPARATE_STORAGE_NO_HELPER = "A second window in a separate browser profile cannot be detected.";
+  var COPY_HINT = "Click to copy a message you can send to an agent.";
+  var DOT_WORDS = {
+    connected: "Agent listening",
+    working: "Agent is working, {age}",
+    absent: "No agent listening. Your edits are saved in the browser but not in your files. " + COPY_HINT,
+    waiting: "No response, {age}. Your edits are saved in the browser but not in your files. You may need to check your agent isn't stuck. " + COPY_HINT,
+    no_agent: "Nobody has picked this up, {age}. " + COPY_HINT,
+    helper_down: "Lahe isn't answering. Your work is kept in this browser and will send when it's back. " + COPY_HINT
+  };
+  var HELPER_CHECK_MESSAGE = "Lahe isn't answering my review page, so it cannot save my comments. Please check it with: lahe status. If it is not running, start it with: lahe serve";
+  var HANDOFF_STATES = ["absent", "waiting", "no_agent"];
+  function ageLabel(ms) {
+    const seconds = Math.max(0, Math.round(ms / 1e3));
+    if (seconds < 60) return String(seconds) + "s";
+    if (seconds < 3600) return String(Math.round(seconds / 60)) + "m";
+    if (seconds < 86400) return String(Math.round(seconds / 3600)) + "h";
+    return String(Math.round(seconds / 86400)) + "d";
+  }
+  function withAge(template, ms) {
+    return template.replace("{age}", ageLabel(ms));
+  }
+  var HEARD_TEXT = "agent last heard from {age} ago";
+  var HEARD_TIP = "Agent last heard from {age} ago. It may be busy.";
+  var NOT_ANSWERING = "HELPER_UNREACHABLE";
+  function withName(template, name) {
+    return template.replace("{name}", () => name);
+  }
+  function since(at, now) {
+    return at === null ? null : Math.max(0, now - at);
+  }
+  function agentLine(answer2, now) {
+    if (answer2 === null) return null;
+    const state = waitState(answer2, now);
+    const heardMs = heardLately(answer2, now);
+    const waitedMs = since(answer2.oldestUnansweredAt, now);
+    const speaks = state === "working" || state === "waiting" || state === "no_agent";
+    if (speaks && waitedMs !== null && waitedMs >= AGENT_LIVENESS.QUIET_MS) {
+      const loud = livenessOverdue(state, waitedMs);
+      if (loud || heardMs === null) {
+        return { state, text: withAge(AGENT_LIVENESS.TEXT[state], waitedMs), loud, speaking: true, waitedMs, heardMs };
+      }
+    }
+    if (heardMs !== null) {
+      return { state: "absent", text: withAge(HEARD_TEXT, heardMs), loud: false, speaking: false, waitedMs, heardMs };
+    }
+    if (answer2.listening === null) return null;
+    const connection = answer2.listening ? "connected" : "absent";
+    return { state: connection, text: AGENT_LIVENESS.CONNECTION[connection], loud: false, speaking: false, waitedMs, heardMs };
+  }
+  function agesByItself(answer2, now) {
+    if (answer2 === null) return false;
+    if (heardLately(answer2, now) !== null) return true;
+    const { state } = answer2;
+    return answer2.oldestUnansweredAt !== null && state !== null && Object.hasOwn(AGENT_LIVENESS.TEXT, state);
+  }
+  function agentDetails(answer2, now) {
+    const detail = AGENT_LIVENESS.DETAIL;
+    const listening = answer2?.listening ?? null;
+    const parts = [];
+    if (listening !== false) parts.push(listening ? detail.agent_connected : detail.agent_unknown);
+    else if (heardLately(answer2, now) === null) parts.push(detail.agent_absent);
+    if (answer2?.name) parts.push(withName(detail.agent_named, answer2.name));
+    const replied = since(answer2?.lastReplyAt ?? null, now);
+    parts.push(replied === null ? detail.never_replied : detail.replied.replace("{reply}", ageLabel(replied)));
+    const waited = since(answer2?.oldestUnansweredAt ?? null, now);
+    if (waited !== null) parts.push(withAge(detail.waiting, waited));
+    return parts;
+  }
+  function known(standing) {
+    return standing?.code === NOT_ANSWERING ? null : standing;
+  }
+  function standingMessage(standing) {
+    return known(standing)?.copy ?? HELPER_CHECK_MESSAGE;
+  }
+  function hoverLine(facts, line) {
+    const detail = AGENT_LIVENESS.DETAIL;
+    switch (facts.status) {
+      case null:
+        return STATUS_TEXT.kept_unconfirmed;
+      case STATUS2.KEPT_UNCONFIRMED:
+      case STATUS2.PAGE_RELOADING:
+        return STATUS_TEXT[facts.status];
+      case STATUS2.KEPT_LOCALLY:
+        return known(facts.standing)?.message ?? detail.helper_down;
+      case STATUS2.STORED: {
+        const parts = [detail.helper_up, ...agentDetails(facts.answer, facts.now), detail.stored];
+        if (line?.speaking) parts.push(detail.save);
+        return parts.join(" ");
+      }
+    }
+  }
+  function lineTip(line) {
+    if (line.heardMs !== null && !line.speaking) return withAge(HEARD_TIP, line.heardMs);
+    return withAge(DOT_WORDS[line.state], line.waitedMs ?? 0);
+  }
+  function dotTip(facts, line, text2, title) {
+    if (facts.status === STATUS2.KEPT_LOCALLY) {
+      const standing = known(facts.standing);
+      if (standing) return standing.copy === null ? standing.message : standing.message + " " + COPY_HINT;
+      return DOT_WORDS.helper_down;
+    }
+    if (facts.status !== STATUS2.STORED) return title;
+    return (line ? lineTip(line) : text2) + "\n\n" + title;
+  }
+  function copiesFor(facts, line) {
+    if (facts.status === STATUS2.KEPT_LOCALLY) {
+      const standing = known(facts.standing);
+      return standing && standing.copy === null ? null : "standing";
+    }
+    if (!line || line.heardMs !== null && !line.speaking) return null;
+    return HANDOFF_STATES.includes(line.state) ? "handoff" : null;
+  }
+  function statusView(facts) {
+    const status = facts.status;
+    const storage = status === null ? STATUS_SHORT.kept_unconfirmed : STATUS_SHORT[status];
+    const line = status === STATUS2.STORED ? agentLine(facts.answer, facts.now) : null;
+    const text2 = line ? storage + " \xB7 " + line.text : storage;
+    const title = hoverLine(facts, line);
+    return {
+      status,
+      agentState: line?.state ?? null,
+      text: text2,
+      title,
+      loud: line?.loud ?? false,
+      speaking: line?.speaking ?? false,
+      agedMs: line?.waitedMs ?? null,
+      tip: dotTip(facts, line, text2, title),
+      copies: copiesFor(facts, line)
+    };
+  }
+  function bannerView(view, answer2) {
+    const words2 = AGENT_LIVENESS.PROMINENT;
+    const name = answer2 && !answer2.nameFromPage ? answer2.name : null;
+    const state = view.loud ? view.agentState : null;
+    const template = state === "no_agent" ? words2.BANNER.no_agent : words2.BANNER.waiting;
+    return {
+      shown: view.loud,
+      state,
+      text: view.loud ? withAge(template, view.agedMs ?? 0) : "",
+      check: name === null ? words2.CHECK : withName(words2.CHECK_NAMED, name),
+      agedMs: view.agedMs ?? 0,
+      name,
+      button: words2.HANDOFF_BUTTON,
+      message: handoffMessage({
+        from: "rail",
+        sessionId: answer2?.sessionId ?? null,
+        name,
+        stateDirFlagNeeded: answer2?.stateDirFlagNeeded ?? false
+      })
+    };
+  }
+
+  // src/browser/review-layer/rail/card-wait.ts
+  var NOT_WAITING = { overdue: false, waitedMs: null, text: "" };
+  function waitsOnAgent(item) {
+    return isUnansweredReady(item) && !item.handled_not_on_page;
+  }
+  function cardWait(item, facts) {
+    if (facts.status !== STATUS2.STORED || facts.refused || facts.held || !waitsOnAgent(item)) return NOT_WAITING;
+    const sent = Date.parse(item.updated_at || item.created_at || "");
+    if (Number.isNaN(sent)) return NOT_WAITING;
+    const waitedMs = Math.max(0, facts.now - sent);
+    if (!livenessOverdue(waitState(facts.answer, facts.now), waitedMs)) return { overdue: false, waitedMs, text: "" };
+    return { overdue: true, waitedMs, text: AGENT_LIVENESS.PROMINENT.CARD.replace("{age}", ageLabel(waitedMs)) };
+  }
+
+  // src/browser/review-layer/rail/card-facts.ts
+  var NO_CARDS = { active: 0, done: 0, open: 0, total: 0 };
+  function newCard(item, sequence) {
+    return {
+      id: item.id,
+      sequence,
+      item,
+      named: null,
+      held: false,
+      badges: [],
+      message: null,
+      notice: null,
+      share: NO_CARDS,
+      drawn: null,
+      stands: null,
+      before: [],
+      attached: [],
+      after: []
+    };
+  }
+  function stateOf(card) {
+    return drawnState(card.item, card.named, card.held);
+  }
+  function shareOf(card) {
+    if (isQuietDraft(card.item)) return { ...NO_CARDS, total: 1 };
+    const done = paneForItem(card.item) === TAB.DONE;
+    return { active: done ? 0 : 1, done: done ? 1 : 0, open: stateOf(card) === STATE.HANDLED ? 0 : 1, total: 1 };
+  }
+  function recount(tally, old, next) {
+    return {
+      active: tally.active - old.active + next.active,
+      done: tally.done - old.done + next.done,
+      open: tally.open - old.open + next.open,
+      total: tally.total - old.total + next.total
+    };
+  }
+  function followsTheAgent(card) {
+    const state = stateOf(card);
+    if (state === STATE.READY || state === "held" || waitsOnAgent(card.item)) return true;
+    return card.named !== null && card.named !== displayState(card.item);
+  }
+  function messageOf2(reply) {
+    return {
+      status: reply.status ?? null,
+      agent: reply.agent || "agent",
+      reason: reply.reason || null,
+      text: reply.text || null,
+      files: reply.files ?? [],
+      at: reply.at || null,
+      loud: reply.status === REPLY_STATUS.QUESTION
+    };
+  }
+  function factsOf(card) {
+    const { item, badges, message, notice } = card;
+    return { item, state: stateOf(card), pane: paneForItem(item), badges, agentMessage: message, notice };
+  }
+
+  // src/browser/review-layer/rail/card-click.ts
+  var CONTROLS2 = /* @__PURE__ */ new Set(["button", "a", "input", "textarea", "select", "option", "label", "summary"]);
+  var NO_JUMP_ATTR = "data-lahe-no-jump";
+  var SLOP = 4;
+  function isElement5(node) {
+    return typeof node === "object" && node !== null && "nodeType" in node && node.nodeType === 1;
+  }
+  function isSelecting(root) {
+    return root !== null && "getSelection" in root && typeof root.getSelection === "function";
+  }
+  function isControl(element) {
+    if (CONTROLS2.has(element.tagName.toLowerCase()) || element.hasAttribute(NO_JUMP_ATTR)) return true;
+    return "isContentEditable" in element && element.isContentEditable === true;
+  }
+  function onControl(target, card) {
+    for (let at = target; isElement5(at) && at !== card; at = at.parentNode) if (isControl(at)) return true;
+    return false;
+  }
+  function dragged(from, to) {
+    return from !== null && Math.abs(to.clientX - from.clientX) + Math.abs(to.clientY - from.clientY) > SLOP;
+  }
+  function holdsSelection(card) {
+    return [card.getRootNode(), card.ownerDocument.defaultView].some((root) => {
+      const selection = isSelecting(root) ? root.getSelection() : null;
+      if (!selection || selection.isCollapsed || selection.toString().trim() === "") return false;
+      return card.contains(selection.anchorNode);
+    });
+  }
+  function isPressOnCard(click, pressedAt, card) {
+    return !onControl(click.target, card) && !dragged(pressedAt, click) && !holdsSelection(card);
+  }
+
+  // src/browser/review-layer/rail/elements.ts
+  function maker(doc) {
+    return (tag, className, text2) => {
+      const node = doc.createElement(tag);
+      if (className) node.className = className;
+      if (text2 !== void 0) node.textContent = text2;
+      return node;
+    };
+  }
+  function setText(node, text2) {
+    if (node.textContent === text2) return false;
+    node.textContent = text2;
+    return true;
+  }
+  function setAttribute(node, name, value) {
+    if (node.getAttribute(name) === value) return false;
+    if (value === null) node.removeAttribute(name);
+    else node.setAttribute(name, value);
+    return true;
+  }
+  function setHidden(node, hidden) {
+    if (node.hidden === hidden) return false;
+    node.hidden = hidden;
+    return true;
+  }
+  function boxOf(node) {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return { x, y, width, height };
+  }
+  function createDetails(doc) {
+    const node = doc.createElement("details");
+    node.className = "details";
+    node.appendChild(maker(doc)("summary", "details__label", "Details"));
+    return {
+      node,
+      fill: (lines) => {
+        while (node.children.length > 1) node.lastElementChild?.remove();
+        const said2 = lines.filter((line) => line !== null && line !== void 0 && line !== "");
+        for (const line of said2) node.appendChild(maker(doc)("div", "details__line", line ?? ""));
+        node.hidden = said2.length === 0;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/icons.ts
+  var icons_exports = {};
+  __export(icons_exports, {
+    CHEVRON_ICON: () => CHEVRON_ICON,
+    EXIT_ICON: () => EXIT_ICON,
+    EXIT_ICON_PATH: () => EXIT_ICON_PATH,
+    FILTER_ICON: () => FILTER_ICON,
+    PDF_ICON: () => PDF_ICON,
+    PDF_ICON_PATH: () => PDF_ICON_PATH,
+    STYLE_ICON: () => STYLE_ICON,
+    STYLE_ICON_PATH: () => STYLE_ICON_PATH
+  });
+  var EXIT_ICON_PATH = "M15.75 9V5.25C15.75 4.00736 14.7426 3 13.5 3L7.5 3C6.25736 3 5.25 4.00736 5.25 5.25L5.25 18.75C5.25 19.9926 6.25736 21 7.5 21H13.5C14.7426 21 15.75 19.9926 15.75 18.75V15M18.75 15L21.75 12M21.75 12L18.75 9M21.75 12L9 12";
+  var STYLE_ICON_PATH = "M4.09835 19.9017C5.56282 21.3661 7.93719 21.3661 9.40165 19.9017L15.8033 13.5M6.75 21C4.67893 21 3 19.3211 3 17.25V4.125C3 3.50368 3.50368 3 4.125 3H9.375C9.99632 3 10.5 3.50368 10.5 4.125V8.1967M6.75 21C8.82107 21 10.5 19.3211 10.5 17.25V8.1967M6.75 21H19.875C20.4963 21 21 20.4963 21 19.875V14.625C21 14.0037 20.4963 13.5 19.875 13.5H15.8033M10.5 8.1967L13.3791 5.31757C13.8185 4.87823 14.5308 4.87823 14.9701 5.31757L18.6824 9.02988C19.1218 9.46922 19.1218 10.1815 18.6824 10.6209L15.8033 13.5M6.75 17.25H6.7575V17.2575H6.75V17.25Z";
+  var PDF_ICON_PATH = "M19.5 14.25V11.625C19.5 9.76104 17.989 8.25 16.125 8.25H14.625C14.0037 8.25 13.5 7.74632 13.5 7.125V5.625C13.5 3.76104 11.989 2.25 10.125 2.25H8.25M9 14.25L12 17.25M12 17.25L15 14.25M12 17.25L12 11.25M10.5 2.25H5.625C5.00368 2.25 4.5 2.75368 4.5 3.375V20.625C4.5 21.2463 5.00368 21.75 5.625 21.75H18.375C18.9963 21.75 19.5 21.2463 19.5 20.625V11.25C19.5 6.27944 15.4706 2.25 10.5 2.25Z";
+  var CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>';
+  var EXIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + EXIT_ICON_PATH + '"/></svg>';
+  var STYLE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + STYLE_ICON_PATH + '"/></svg>';
+  var PDF_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + PDF_ICON_PATH + '"/></svg>';
+  var FILTER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5h18l-7 8v5l-4 2v-7L3 5z"></path></svg>';
+
+  // src/browser/review-layer/rail/quote-more.ts
+  var OPEN = "data-lahe-quote-open";
+  var MORE = "data-lahe-more";
+  function isOpen(quote) {
+    return quote.getAttribute(OPEN) === "true";
+  }
+  function overflows(quote) {
+    return quote.scrollHeight > quote.clientHeight + 1;
+  }
+  function markQuote(quote, long) {
+    const open3 = isOpen(quote);
+    const more = open3 || long;
+    setAttribute(quote, MORE, more ? "true" : null);
+    setAttribute(quote, "role", more ? "button" : null);
+    setAttribute(quote, "tabindex", more ? "0" : null);
+    setAttribute(quote, "aria-expanded", more ? String(open3) : null);
+    setAttribute(quote, "title", more ? open3 ? "Click to shorten the passage" : "Click to show the whole passage" : null);
+  }
+  function measureQuote(quote) {
+    markQuote(quote, overflows(quote));
+  }
+  function closeQuote(quote) {
+    setAttribute(quote, OPEN, null);
+  }
+  function toggleQuote(quote) {
+    if (quote.getAttribute(MORE) !== "true") return;
+    setAttribute(quote, OPEN, isOpen(quote) ? null : "true");
+    measureQuote(quote);
+  }
+  function createQuoteWatch(frame) {
+    const waiting = /* @__PURE__ */ new Set();
+    let asked = false;
+    function measure() {
+      asked = false;
+      const seen = [];
+      for (const quote of waiting) if (quote.clientHeight > 0) seen.push({ quote, long: overflows(quote) });
+      for (const { quote, long } of seen) {
+        waiting.delete(quote);
+        markQuote(quote, long);
+      }
+    }
+    function ask() {
+      if (asked || waiting.size === 0) return;
+      asked = true;
+      frame(measure);
+    }
+    return {
+      changed: (quote) => {
+        waiting.add(quote);
+        ask();
+      },
+      shown: ask,
+      stop: () => {
+        waiting.clear();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/time-words.ts
+  var time_words_exports = {};
+  __export(time_words_exports, {
+    captionTimeLabel: () => captionTimeLabel,
+    fullTime: () => fullTime,
+    timestampLabel: () => timestampLabel
+  });
+  var STAMP_FORMAT = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+  var CLOCK_FORMAT = { hour: "numeric", minute: "2-digit" };
+  var stampFormat = null;
+  var clockFormat = null;
+  function parsed(at) {
+    if (!at) return null;
+    const date = new Date(at);
+    return Number.isFinite(date.getTime()) ? date : null;
+  }
+  function timestampLabel(at) {
+    const date = parsed(at);
+    if (date === null) return "";
+    try {
+      stampFormat ??= new Intl.DateTimeFormat(void 0, STAMP_FORMAT);
+      return stampFormat.format(date);
+    } catch {
+      return date.toLocaleString();
+    }
+  }
+  function captionTimeLabel(at, now = /* @__PURE__ */ new Date()) {
+    const date = parsed(at);
+    if (date === null) return "";
+    const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+    if (!sameDay) return timestampLabel(at);
+    try {
+      clockFormat ??= new Intl.DateTimeFormat(void 0, CLOCK_FORMAT);
+      return clockFormat.format(date);
+    } catch {
+      return date.toLocaleTimeString();
+    }
+  }
+  function fullTime(at) {
+    return parsed(at)?.toLocaleString() ?? null;
+  }
+
+  // src/browser/review-layer/rail/turn.ts
+  var turn_exports = {};
+  __export(turn_exports, {
+    fillTurn: () => fillTurn,
+    setTurnTime: () => setTurnTime
+  });
+  var fileLists = 0;
+  function withName2(base, extra) {
+    return extra ? base + " " + extra : base;
+  }
+  function fileList(make, files, names) {
+    fileLists += 1;
+    const list = make("div", withName2("turn__files", names.files));
+    list.id = "lahe-turn-files-" + String(fileLists);
+    list.setAttribute("role", "tooltip");
+    const count3 = files.length === 1 ? "Changed 1 file" : "Changed " + String(files.length) + " files";
+    list.appendChild(make("div", "turn__fileshead", count3));
+    for (const file of files) list.appendChild(make("div", withName2("turn__file", names.file), file));
+    return list;
+  }
+  function fillTurn(host, make, options) {
+    const names = options.names ?? {};
+    host.classList.add("turn");
+    host.setAttribute("data-side", options.side === "agent" ? "agent" : "you");
+    const cap = make("div", withName2("turn__cap", names.cap));
+    const files = Array.isArray(options.files) ? options.files.filter((file) => typeof file === "string" && file !== "") : [];
+    const hasFiles = files.length > 0;
+    const who = hasFiles ? make("button", withName2("turn__who turn__who--files", names.who), options.who || "") : make("span", withName2("turn__who", names.who), options.who || "");
+    if (hasFiles) who.setAttribute("type", "button");
+    cap.appendChild(who);
+    let time = null;
+    if (options.at) {
+      time = make("time", withName2("turn__time", names.time), captionTimeLabel(options.at));
+      time.setAttribute("datetime", options.at);
+      const full = fullTime(options.at);
+      if (full !== null) time.setAttribute("title", full);
+      cap.appendChild(time);
+    }
+    let list = null;
+    if (hasFiles) {
+      list = fileList(make, files, names);
+      cap.appendChild(list);
+      who.setAttribute("aria-describedby", list.id);
+    }
+    host.appendChild(cap);
+    const bubble = options.bubble ?? make("div", withName2("bubble", names.text), options.text ?? "");
+    if (options.bubble) {
+      bubble.classList.add("bubble");
+      if (names.text) bubble.classList.add(names.text);
+    }
+    host.appendChild(bubble);
+    return { cap, who, time, bubble, files: list };
+  }
+  function setTurnTime(time, at) {
+    if (!time) return;
+    time.textContent = captionTimeLabel(at);
+    if (!at) {
+      time.removeAttribute("datetime");
+      time.removeAttribute("title");
+      return;
+    }
+    time.setAttribute("datetime", at);
+    const full = fullTime(at);
+    if (full !== null) time.setAttribute("title", full);
+    else time.removeAttribute("title");
+  }
+
+  // src/browser/review-layer/rail/card-node.ts
+  var REPLY_NAMES = {
+    cap: "agent__head",
+    who: "agent__who",
+    time: "agent__time",
+    files: "agent__files",
+    file: "agent__file"
+  };
+  function sameWords(first, second) {
+    return first.length === second.length && first.every((words2, at) => words2 === second[at]);
+  }
+  function sameChip(first, second) {
+    return first.state === second.state && first.words === second.words && first.closedByReviewer === second.closedByReviewer && first.closeable === second.closeable;
+  }
+  function listed(turn) {
+    return turn ? [turn] : [];
+  }
+  function sameView(first, second) {
+    return first.kind === second.kind && first.at === second.at && first.state === second.state && first.quiet === second.quiet && first.handEdit === second.handEdit && first.quote === second.quote && first.notice === second.notice && first.line === second.line && first.folded === second.folded && sameChip(first.chip, second.chip) && sameWords(first.badges, second.badges) && sameTurns(first.earlier, second.earlier) && sameTurns(listed(first.reply), listed(second.reply));
+  }
+  function createCardNode(doc, shadow, popovers, id, on2) {
+    const make = maker(doc);
+    function part(parent, tag, className, text2) {
+      const made = make(tag, className, text2);
+      parent.appendChild(made);
+      return made;
+    }
+    const node = markChrome(make("article", "card"));
+    node.setAttribute("data-card-id", id);
+    const head = part(node, "div", "card__top");
+    head.setAttribute("data-lahe-card-head", "true");
+    const chevron = part(head, "button", "carddisclose");
+    chevron.setAttribute("type", "button");
+    chevron.innerHTML = CHEVRON_ICON;
+    const kind = part(head, "span", "card__kind");
+    part(head, "span", "spacer");
+    const wait = part(head, "span", "card__wait");
+    const time = part(head, "time", "card__time");
+    const chipWrap = part(head, "span", "statewrap");
+    const chip = part(chipWrap, "span", "card__state");
+    const menu = part(chipWrap, "div", "menu statemenu");
+    menu.setAttribute("role", "menu");
+    menu.hidden = true;
+    const done = part(menu, "button", "menuitem", MARK_DONE.LABEL);
+    done.setAttribute("type", "button");
+    done.setAttribute("role", "menuitem");
+    done.setAttribute("data-action", MARK_DONE.ACTION);
+    const line = part(node, "div", "card__line");
+    const lineText = part(line, "span", "card__linetext");
+    part(line, "span", "card__tag card__tag--new", "1 new");
+    part(line, "span", "card__tag card__tag--ask", "question");
+    const quote = part(node, "div", "card__quote");
+    const body = part(node, "div", "card__body");
+    const badges = part(node, "div", "card__badges");
+    const earlier = part(node, "div", "agent-history");
+    const reply = part(node, "div", "agent");
+    const continuation = part(node, "div", "card__continuation");
+    const notice = part(node, "div", "card__notice");
+    notice.setAttribute("role", "status");
+    notice.setAttribute("aria-live", "polite");
+    let drawn = null;
+    let day = "";
+    let late = null;
+    let pressedAt = null;
+    let turns = { earlier: [], reply: [] };
+    const popover = popovers.add({
+      doc,
+      shadow,
+      owner: chipWrap,
+      button: chip,
+      show: () => {
+        menu.hidden = false;
+        chip.setAttribute("aria-expanded", "true");
+        chipWrap.setAttribute("data-lahe-open", "true");
+      },
+      hide: (by) => {
+        menu.hidden = true;
+        chipWrap.removeAttribute("data-lahe-open");
+        if (chip.getAttribute("role") === "button") chip.setAttribute("aria-expanded", "false");
+        if (by === "button" || by === "escape") chip.focus();
+      }
+    });
+    node.addEventListener("mousedown", (event) => {
+      pressedAt = { clientX: event.clientX, clientY: event.clientY };
+    });
+    node.addEventListener("click", (event) => {
+      const from = pressedAt;
+      pressedAt = null;
+      if (!isPressOnCard(event, from, node)) return;
+      if (event.composedPath().includes(head)) on2.fold(id);
+      else on2.activate(id);
+    });
+    chevron.addEventListener("click", () => {
+      on2.fold(id);
+    });
+    chip.addEventListener("click", () => {
+      if (!drawn?.chip.closeable) return;
+      if (popover.isOpen()) popover.close("other");
+      else popover.open();
+    });
+    chip.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " " || !drawn?.chip.closeable) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (popover.isOpen()) popover.close("button");
+      else if (popover.open()) done.focus();
+    });
+    done.addEventListener("click", () => {
+      popover.close("other");
+      on2.close(id);
+    });
+    quote.addEventListener("click", () => {
+      toggleQuote(quote);
+    });
+    quote.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      toggleQuote(quote);
+    });
+    quote.addEventListener("mouseenter", () => {
+      if (quote.clientHeight > 0) measureQuote(quote);
+    });
+    function drawTime(at) {
+      setText(time, timestampLabel(at));
+      setAttribute(time, "datetime", at);
+      setAttribute(time, "title", at === null ? null : fullTime(at));
+    }
+    function drawChip(view) {
+      setText(chip, view.words);
+      setAttribute(chip, "data-state", view.state);
+      setAttribute(chip, "data-lahe-closed-by", view.closedByReviewer ? CLOSED_BY_REVIEWER : null);
+      const can = view.closeable;
+      setAttribute(chip, "role", can ? "button" : null);
+      setAttribute(chip, "tabindex", can ? "0" : null);
+      setAttribute(chip, "aria-haspopup", can ? "menu" : null);
+      setAttribute(chip, "aria-expanded", can ? String(popover.isOpen()) : null);
+      setAttribute(chip, "aria-label", can ? view.words + ": thread actions" : null);
+      setAttribute(chip, NO_JUMP_ATTR, can ? "" : null);
+      setAttribute(chipWrap, "data-lahe-tip", can ? MARK_DONE.TIP : null);
+      if (!can) popover.close("other");
+    }
+    function drawQuote(words2, appears) {
+      if (quote.style.display !== (words2 ? "" : "none")) quote.style.display = words2 ? "" : "none";
+      const changed = setText(quote, words2);
+      if (changed) closeQuote(quote);
+      if (words2 && (changed || appears)) on2.quoteChanged(quote);
+    }
+    function drawFold(view) {
+      setAttribute(node, CARD_COLLAPSED_ATTR, view.folded ? "true" : null);
+      const label = view.folded ? "Expand this thread" : "Collapse this thread";
+      setAttribute(chevron, "aria-expanded", String(!view.folded));
+      setAttribute(chevron, "aria-label", label);
+      setAttribute(chevron, "title", label);
+      setText(lineText, view.line);
+    }
+    function drawBadges(words2) {
+      if (drawn && sameWords(drawn.badges, words2)) return;
+      badges.replaceChildren(...words2.map((each) => make("div", "badge", each)));
+    }
+    function drawTurn(host, view, names) {
+      const { who, at, text: text2, files } = view;
+      const made = fillTurn(host, make, { side: "agent", who, at, text: text2, files, ...names ? { names } : {} });
+      host.classList.toggle("is-loud", view.loud);
+      return { time: made.time, at };
+    }
+    function drawEarlier(views) {
+      earlier.replaceChildren();
+      return views.map((view) => drawTurn(part(earlier, "div", "agent"), view));
+    }
+    function drawReply(view) {
+      reply.replaceChildren();
+      if (view) return [drawTurn(reply, view, REPLY_NAMES)];
+      reply.className = "agent";
+      reply.removeAttribute("data-side");
+      return [];
+    }
+    function drawTurns(view) {
+      if (!sameTurns(drawn?.earlier ?? [], view.earlier)) turns = { ...turns, earlier: drawEarlier(view.earlier) };
+      if (!sameTurns(listed(drawn?.reply ?? null), listed(view.reply))) turns = { ...turns, reply: drawReply(view.reply) };
+    }
+    return {
+      node,
+      body,
+      continuation,
+      quote,
+      draw: (view, today) => {
+        const newDay = today !== day;
+        if (drawn && !newDay && sameView(drawn, view)) return false;
+        setText(kind, view.kind);
+        drawTime(view.at);
+        drawChip(view.chip);
+        setAttribute(node, "data-state", view.state);
+        setAttribute(node, "data-lahe-blank", view.quiet ? "true" : null);
+        setAttribute(node, HAND_EDIT_ATTR, view.handEdit ? "true" : null);
+        drawQuote(view.quote, drawn?.quiet === true && !view.quiet);
+        drawBadges(view.badges);
+        drawTurns(view);
+        if (newDay) for (const turn of [...turns.earlier, ...turns.reply]) setTurnTime(turn.time, turn.at);
+        setText(notice, view.notice);
+        drawFold(view);
+        drawn = view;
+        day = today;
+        return true;
+      },
+      drawWait: (next) => {
+        const sentAt = next.overdue ? time.title : "";
+        if (late?.overdue === next.overdue && late.text === next.text && late.sentAt === sentAt) return false;
+        late = { overdue: next.overdue, text: next.text, sentAt };
+        setAttribute(node, CARD_LATE_ATTR, next.overdue ? "true" : null);
+        setText(wait, next.text);
+        setAttribute(wait, "title", sentAt || null);
+        return true;
+      },
+      isCloseable: () => drawn?.chip.closeable === true,
+      closeMenu: () => {
+        popover.close("other");
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/pane-order.ts
+  function createPaneOrder(pane) {
+    const order2 = [];
+    const known2 = /* @__PURE__ */ new Map();
+    function drop(node) {
+      const card = known2.get(node);
+      if (!card) return;
+      order2.splice(placeIn(order2, card) - 1, 1);
+      known2.delete(node);
+    }
+    function staysAt(at, card) {
+      const before = order2[at - 1];
+      const after = order2[at + 1];
+      if (before && !standsBefore(before, card)) return false;
+      if (after && !standsBefore(card, after)) return false;
+      return card.node.parentNode === pane && card.node.nextSibling === (after?.node ?? null);
+    }
+    return {
+      place: (card) => {
+        const old = known2.get(card.node);
+        const at = old ? placeIn(order2, old) - 1 : -1;
+        if (old && staysAt(at, card)) {
+          order2[at] = card;
+          known2.set(card.node, card);
+          return false;
+        }
+        drop(card.node);
+        const to = placeIn(order2, card);
+        const after = order2[to]?.node ?? null;
+        order2.splice(to, 0, card);
+        known2.set(card.node, card);
+        if (card.node.parentNode === pane && card.node.nextSibling === after) return false;
+        pane.insertBefore(card.node, after);
+        return true;
+      },
+      drop
+    };
+  }
+
+  // src/browser/review-layer/rail/press-watch.ts
+  function isElement6(target) {
+    return target !== null && "closest" in target;
+  }
+  function createPressWatch(doc, shadow, over) {
+    let press = null;
+    shadow.addEventListener(
+      "pointerdown",
+      (event) => {
+        const onCard = "button" in event && event.button === 0 && isElement6(event.target) && event.target.closest("[data-card-id]");
+        press = onCard ? {} : null;
+      },
+      true
+    );
+    const released = () => {
+      const ended = press;
+      if (!ended) return;
+      doc.defaultView?.setTimeout(() => {
+        if (press !== ended) return;
+        press = null;
+        over();
+      }, 0);
+    };
+    doc.addEventListener("pointerup", released, true);
+    doc.addEventListener("pointercancel", released, true);
+    return {
+      isDown: () => press !== null,
+      stop: () => {
+        doc.removeEventListener("pointerup", released, true);
+        doc.removeEventListener("pointercancel", released, true);
+        press = null;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/card-list.ts
+  var NOT_WAITING2 = { overdue: false, waitedMs: null, text: "" };
+  function createCardList(host) {
+    const cards = /* @__PURE__ */ new Map();
+    const following2 = /* @__PURE__ */ new Set();
+    const moves = /* @__PURE__ */ new Set();
+    let tally = NO_CARDS;
+    let sequence = 0;
+    let askRefusal = null;
+    let frame = null;
+    function refusalOf(id) {
+      try {
+        return askRefusal?.(id) ?? null;
+      } catch {
+        return null;
+      }
+    }
+    function isFolded2(id) {
+      return host.memory.read().cards[id] === true;
+    }
+    function holds(node) {
+      const active = frame?.shadow.activeElement ?? null;
+      return active !== null && node?.contains(active) === true;
+    }
+    function handle(card) {
+      return {
+        id: card.id,
+        node: card.drawn?.node ?? null,
+        body: card.drawn?.body ?? null,
+        holdsFocus: () => holds(card.drawn?.node)
+      };
+    }
+    function count3(card, share) {
+      tally = recount(tally, card.share, share);
+      card.share = share;
+    }
+    function settle(card) {
+      count3(card, shareOf(card));
+      if (followsTheAgent(card)) following2.add(card);
+      else following2.delete(card);
+    }
+    function place2(card) {
+      if (!frame || !card.drawn) return;
+      const { node } = card.drawn;
+      if (frame.press.isDown() && card.stands !== null || holds(node)) {
+        moves.add(card);
+        return;
+      }
+      const pane = paneForItem(card.item);
+      if (card.stands !== null && card.stands !== pane) {
+        frame.orders[card.stands].drop(node);
+        frame.quotes.shown();
+      }
+      frame.orders[pane].place({ node, at: activityAt(card.item), sequence: card.sequence });
+      card.stands = pane;
+      moves.delete(card);
+    }
+    function placeWaiting() {
+      if (frame?.press.isDown()) return;
+      for (const card of moves) place2(card);
+    }
+    function drawWait(card, refused2) {
+      card.drawn?.drawWait(cardWait(card.item, { ...host.facts(), refused: refused2, held: card.held }));
+    }
+    function draw(card) {
+      if (!card.drawn) return;
+      const refusal2 = refusalOf(card.id);
+      const view = cardView({
+        item: card.item,
+        state: card.named,
+        held: card.held,
+        refusal: refusal2,
+        badges: card.badges,
+        message: card.message,
+        notice: card.notice,
+        folded: isFolded2(card.id),
+        closeable: host.canClose(),
+        page: host.page
+      });
+      card.drawn.draw(view, new Date(host.facts().now).toDateString());
+      drawWait(card, refusal2 !== null);
+    }
+    function show2(card) {
+      if (!frame) return;
+      card.drawn = frame.build(card.id);
+      putBack(card);
+      place2(card);
+      draw(card);
+    }
+    function takeHeld(card) {
+      card.held = host.held().items.has(card.id);
+    }
+    function change(id, run) {
+      const card = cards.get(id);
+      if (!card) return null;
+      run(card);
+      draw(card);
+      return handle(card);
+    }
+    function fold(id, folded) {
+      const card = cards.get(id);
+      if (!card) return null;
+      if (isFolded2(id) !== folded) foldAll([card], folded);
+      return handle(card);
+    }
+    function foldAll(changed, folded) {
+      if (changed.length === 0) return;
+      const kept2 = { ...host.memory.read().cards };
+      const ids = new Set(changed.map((card) => card.id));
+      const rest = Object.entries(kept2).filter(([id]) => !ids.has(id));
+      const added = folded ? [...ids].map((id) => [id, true]) : [];
+      host.memory.change({ cards: Object.fromEntries([...rest, ...added]) });
+      changed.forEach(draw);
+      if (!folded) frame?.quotes.shown();
+      changed.forEach((card, at) => {
+        host.folded(card.id, folded, at < changed.length - 1);
+      });
+    }
+    function close(id) {
+      const card = cards.get(id);
+      if (!card) return;
+      draw(card);
+      if (card.drawn?.isCloseable()) host.close(id);
+    }
+    function remove(card) {
+      if (holds(card.drawn?.node)) return false;
+      card.drawn?.closeMenu();
+      if (card.drawn && card.stands !== null) frame?.orders[card.stands].drop(card.drawn.node);
+      card.drawn?.node.remove();
+      count3(card, NO_CARDS);
+      cards.delete(card.id);
+      following2.delete(card);
+      moves.delete(card);
+      host.changed("record");
+      return true;
+    }
+    return {
+      paneForItem,
+      tally: () => tally,
+      upsertCard: (item) => {
+        validateItem(item);
+        const known2 = cards.get(item.id);
+        const card = known2 ?? newCard(item, sequence += 1);
+        cards.set(item.id, card);
+        card.item = item;
+        card.named = null;
+        takeHeld(card);
+        settle(card);
+        if (known2) {
+          place2(card);
+          draw(card);
+        } else show2(card);
+        host.changed("record");
+        return handle(card);
+      },
+      setCardState: (id, state) => {
+        if (!isItemState(state)) throw new Error("setCardState: unknown state " + String(state));
+        const card = cards.get(id);
+        if (!card) return null;
+        card.named = state;
+        card.item = { ...card.item, state };
+        takeHeld(card);
+        settle(card);
+        place2(card);
+        draw(card);
+        host.changed("tally");
+        return handle(card);
+      },
+      removeCard: (id) => {
+        const card = cards.get(id);
+        return card !== void 0 && remove(card);
+      },
+      releaseCard: (id, tab) => {
+        if (!isTabName(tab)) throw new Error("releaseCard: unknown tab " + String(tab));
+        const card = cards.get(id);
+        if (!card || paneForItem(card.item) !== tab && host.isStored(id)) return false;
+        return remove(card);
+      },
+      refreshCard: (id) => change(id, () => void 0),
+      setCardNotice: (id, text2) => change(id, (card) => {
+        card.notice = text2 || null;
+      }),
+      setAgentMessage: (id, reply) => change(id, (card) => {
+        card.message = reply && messageOf2(reply);
+      }),
+      setCardBadge: (id, failure2) => change(id, (card) => {
+        card.badges = [...card.badges.filter((badge) => badge.code !== failure2.code), failure2];
+      }),
+      clearCardBadge: (id, code) => {
+        const card = cards.get(id);
+        if (!card?.badges.some((badge) => badge.code === code)) return false;
+        card.badges = card.badges.filter((badge) => badge.code !== code);
+        draw(card);
+        return true;
+      },
+      cardBadges: (id) => {
+        const card = cards.get(id);
+        return card ? withRefusal(card.badges, refusalOf(id)) : [];
+      },
+      setRefusalSource: (ask) => {
+        askRefusal = ask;
+        cards.forEach(draw);
+      },
+      attachCardNode: (id, node) => {
+        const card = cards.get(id);
+        return card && attach(card, node, holds) ? handle(card) : null;
+      },
+      prependCardNode: (id, node) => {
+        const card = cards.get(id);
+        if (!card) return null;
+        prepend(card, node);
+        return handle(card);
+      },
+      attachCardContinuation: (id, node) => {
+        const card = cards.get(id);
+        if (!card) return null;
+        attachAfter(card, node);
+        return handle(card);
+      },
+      detachCardNode: (id, node) => {
+        const card = cards.get(id);
+        if (!card) return false;
+        detach(card, node);
+        return true;
+      },
+      getCard: (id) => {
+        const card = cards.get(id);
+        return card ? factsOf(card) : null;
+      },
+      cardNode: (id) => cards.get(id)?.drawn?.node ?? null,
+      cardBody: (id) => cards.get(id)?.drawn?.body ?? null,
+      cardIds: () => [...cards.keys()],
+      countFor: (tab) => tally[tab],
+      cardWait: (id) => {
+        const card = cards.get(id);
+        if (!card) return NOT_WAITING2;
+        return cardWait(card.item, { ...host.facts(), refused: refusalOf(id) !== null, held: host.held().items.has(id) });
+      },
+      holdsFocus: (id) => holds(cards.get(id)?.drawn?.node),
+      focusedCardId: () => {
+        const id = frame?.shadow.activeElement?.closest("[data-card-id]")?.getAttribute("data-card-id") ?? null;
+        return id !== null && cards.has(id) ? id : null;
+      },
+      isCardCollapsed: isFolded2,
+      collapsedCardIds: () => Object.keys(host.memory.read().cards),
+      setCardCollapsed: fold,
+      setCardsCollapsed: (tab, folded) => {
+        const changed = [...cards.values()].filter((card) => paneForItem(card.item) === tab && isFolded2(card.id) !== folded);
+        foldAll(changed, folded);
+        return changed.map((card) => card.id);
+      },
+      redraw: () => {
+        cards.forEach(draw);
+      },
+      drawWaiting: () => {
+        for (const card of [...following2]) {
+          const before = stateOf(card);
+          card.named = null;
+          takeHeld(card);
+          if (stateOf(card) === before) {
+            drawWait(card, refusalOf(card.id) !== null);
+            continue;
+          }
+          const { open: open3 } = tally;
+          settle(card);
+          draw(card);
+          if (tally.open !== open3) host.changed("tally");
+        }
+      },
+      mount: (shadow, panes, popovers) => {
+        const doc = shadow.ownerDocument;
+        const view = doc.defaultView;
+        const quotes = createQuoteWatch((run) => view?.requestAnimationFrame(run));
+        frame = {
+          shadow,
+          orders: { active: createPaneOrder(panes.active), done: createPaneOrder(panes.done) },
+          quotes,
+          press: createPressWatch(doc, shadow, placeWaiting),
+          build: (id) => createCardNode(doc, shadow, popovers, id, {
+            fold: (each) => fold(each, !isFolded2(each)),
+            activate: (each) => {
+              host.activate(each);
+            },
+            close,
+            quoteChanged: (quote) => {
+              quotes.changed(quote);
+            }
+          })
+        };
+        cards.forEach(show2);
+      },
+      unmount: () => {
+        frame?.quotes.stop();
+        frame?.press.stop();
+        frame = null;
+        moves.clear();
+        for (const card of cards.values()) {
+          card.drawn = null;
+          card.stands = null;
+        }
+      },
+      widthChanged: () => {
+        for (const card of cards.values()) if (card.drawn) frame?.quotes.changed(card.drawn.quote);
+      },
+      focusLeft: placeWaiting,
+      paneShown: () => {
+        frame?.quotes.shown();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/clipboard.ts
+  function copyText(clipboard, text2) {
+    const write2 = clipboard ? Promise.resolve().then(() => clipboard.writeText(text2)) : Promise.reject(new Error("this browser gave the page no clipboard to write to"));
+    return write2.then(
+      () => ({ ok: true, text: text2 }),
+      (error) => ({ ok: false, text: text2, error: error instanceof Error ? error.message : String(error) })
+    );
+  }
+  function isClipboard(value) {
+    return typeof value === "object" && value !== null && "writeText" in value && typeof value.writeText === "function";
+  }
+  function pageClipboard(doc) {
+    const view = doc?.defaultView;
+    const clipboard = view ? Reflect.get(view.navigator, "clipboard") : null;
+    return isClipboard(clipboard) ? clipboard : null;
+  }
+
+  // src/browser/review-layer/rail/chip-rows.ts
+  var DETAIL_IN_SIGHT = "CHOICE_GROUP_INERT";
+  function detailWords(detail) {
+    if (typeof detail === "string") return detail;
+    return detail ? JSON.stringify(detail) : "";
+  }
+  function chipLines(chip) {
+    const detail = detailWords(chip.detail);
+    const message = chip.message || chip.code;
+    const remedy = chip.remedy ?? "";
+    const said2 = (lines) => lines.filter((line) => line !== "");
+    if (isFolded(chip.code)) return { shown: [message], folded: said2([remedy, detail]) };
+    if (chip.code === DETAIL_IN_SIGHT) return { shown: said2([message, remedy, detail]), folded: [] };
+    return { shown: said2([message, remedy]), folded: said2([detail]) };
+  }
+  function isThenable(value) {
+    return typeof value === "object" && value !== null && "then" in value && typeof value.then === "function";
+  }
+  function createChipRows(doc, clipboard, on2) {
+    const make = maker(doc);
+    const node = make("div", "chips");
+    const rows = /* @__PURE__ */ new Map();
+    const opened = /* @__PURE__ */ new Set();
+    function actionButton2(action) {
+      const button = doc.createElement("button");
+      button.className = "chip__action";
+      button.textContent = action.label;
+      button.setAttribute("type", "button");
+      button.addEventListener("click", () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        button.textContent = "Working\u2026";
+        const done = () => {
+          button.disabled = false;
+          button.textContent = action.label;
+        };
+        const ran = on2.act(action.action);
+        if (isThenable(ran)) void ran.then(done, done);
+        else done();
+      });
+      return button;
+    }
+    function copyButton(text2, more) {
+      const button = make("button", "chip__copy", "Copy for your agent");
+      button.addEventListener("click", () => {
+        void copyText(clipboard, text2).then((result) => {
+          if (result.ok) {
+            button.textContent = "Copied";
+            return;
+          }
+          if (more) more.node.open = true;
+          button.textContent = more ? "Select the text below" : "Select the line above";
+        });
+      });
+      return button;
+    }
+    function detailsFor(code, lines) {
+      if (lines.length === 0) return null;
+      const more = createDetails(doc);
+      more.fill(lines);
+      more.node.open = opened.has(code);
+      more.node.addEventListener("toggle", () => {
+        if (more.node.open) opened.add(code);
+        else opened.delete(code);
+      });
+      return more;
+    }
+    function rowFor2(chip, lines) {
+      const row2 = make("div", "chip");
+      const text2 = make("div", "chip__text");
+      lines.shown.forEach((line, at) => text2.appendChild(make("span", at === 0 ? void 0 : "chip__remedy", line)));
+      const more = detailsFor(chip.code, lines.folded);
+      const action = chipAction(chip.code);
+      if (action) text2.appendChild(actionButton2(action));
+      const detail = detailWords(chip.detail);
+      if (detail && isCopyable(chip.code)) text2.appendChild(copyButton(detail, more));
+      if (more) text2.appendChild(more.node);
+      row2.appendChild(text2);
+      if (chip.count > 1) row2.appendChild(make("span", "chip__count", "\xD7" + String(chip.count)));
+      const dismiss = make("button", "chip__x", "\xD7");
+      dismiss.setAttribute("aria-label", "Dismiss");
+      dismiss.addEventListener("click", () => {
+        on2.dismiss(chip.code);
+      });
+      row2.appendChild(dismiss);
+      return row2;
+    }
+    return {
+      node,
+      draw: (chips) => {
+        const standing = new Set(chips.map((chip) => chip.code));
+        for (const [code, row2] of rows) {
+          if (standing.has(code)) continue;
+          row2.node.remove();
+          rows.delete(code);
+        }
+        chips.forEach((chip, at) => {
+          const lines = chipLines(chip);
+          const drawn = JSON.stringify([lines, chip.count]);
+          let row2 = rows.get(chip.code);
+          if (row2?.drawn !== drawn) {
+            const next = { node: rowFor2(chip, lines), drawn };
+            row2?.node.replaceWith(next.node);
+            rows.set(chip.code, next);
+            row2 = next;
+          }
+          if (node.children[at] !== row2.node) node.insertBefore(row2.node, node.children[at] ?? null);
+        });
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/failure-list.ts
+  var ABOUT_THE_CONNECTION = /* @__PURE__ */ new Set([
+    "HELPER_UNREACHABLE",
+    "CSP_REFUSED",
+    "SYNC_UNAUTHORIZED",
+    "SYNC_ORIGIN_NOT_ALLOWED",
+    "SECOND_WINDOW_REFUSED",
+    "HELPER_CONTRACT_OLDER"
+  ]);
+  function restored(stored) {
+    const code = stored["code"];
+    if (typeof code !== "string" || !isFailureName(code) || isStanding(code)) return null;
+    const { message, remedy, detail, at, count: count3 } = stored;
+    const base = failure(code);
+    const chip = {
+      ...base,
+      message: typeof message === "string" ? message : base.message,
+      remedy: typeof remedy === "string" ? remedy : base.remedy,
+      detail: typeof detail === "string" || typeof detail === "number" || typeof detail === "boolean" ? detail : null,
+      at: typeof at === "string" ? at : base.at,
+      count: typeof count3 === "number" && count3 > 0 ? count3 : 1,
+      dismissed: false
+    };
+    return chip;
+  }
+  function createFailureList(storage, changed) {
+    let chips = [];
+    let dismissed = /* @__PURE__ */ new Set();
+    const standing = /* @__PURE__ */ new Map();
+    function reload() {
+      if (!storage) return;
+      const stored = storage.store.readChips(storage.reviewId);
+      const kept2 = stored.chips.map(restored).filter((chip) => chip !== null);
+      chips = chips.filter((chip) => isStanding(chip.code)).concat(kept2);
+      dismissed = new Set(stored.dismissed);
+    }
+    function stand(raised) {
+      if (!ABOUT_THE_CONNECTION.has(canonical(raised.code))) return;
+      const before = standing.get(raised.code);
+      if (before && before.detail === raised.detail) return;
+      standing.set(raised.code, raised);
+      changed.standing();
+    }
+    function end(code) {
+      const ended = [...standing.keys()].filter((each) => code === null || each === code);
+      for (const each of ended) standing.delete(each);
+      if (ended.length > 0) changed.standing();
+    }
+    function keep() {
+      if (storage) {
+        tolerateStorageQuota(() => {
+          storage.store.writeChips(storage.reviewId, { chips: chips.map((chip) => ({ ...chip })), dismissed: [...dismissed] });
+        });
+      }
+      changed.chips();
+    }
+    reload();
+    return {
+      reload,
+      add: (raised) => {
+        stand(raised);
+        if (dismissed.has(raised.code)) return null;
+        const at = chips.findIndex((chip) => chip.code === raised.code);
+        const existing = chips[at];
+        if (!existing) {
+          const entry = { ...raised, count: 1, dismissed: false };
+          chips.push(entry);
+          keep();
+          return entry;
+        }
+        if (raised.standing && existing.detail === raised.detail) return existing;
+        const counted = !raised.standing && !existing.standing;
+        const next = { ...existing, at: raised.at, detail: raised.detail, count: existing.count + (counted ? 1 : 0) };
+        chips[at] = next;
+        keep();
+        return next;
+      },
+      dismiss: (code) => {
+        const before = chips.length;
+        chips = chips.filter((chip) => chip.code !== code);
+        dismissed.add(code);
+        keep();
+        return chips.length !== before;
+      },
+      clear: (code) => {
+        const every = code === void 0 || code === null;
+        end(code ?? null);
+        const before = chips.length;
+        chips = chips.filter((chip) => !every && chip.code !== code);
+        if (chips.length === before) return false;
+        keep();
+        return true;
+      },
+      isDismissed: (code) => dismissed.has(code),
+      list: () => chips.slice(),
+      count: () => chips.length,
+      standing: () => {
+        const newest = [...standing.values()].at(-1);
+        if (!newest) return null;
+        const copy = typeof newest.detail === "string" && newest.detail ? newest.detail : null;
+        return { code: newest.code, message: newest.message, copy };
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/head-menu.ts
+  var FOLD_ALL = {
+    COLLAPSE: "collapse-cards",
+    EXPAND: "expand-cards"
+  };
+  var ENTRIES = [
+    {
+      label: "Export review",
+      group: "export-review",
+      entries: [
+        { label: "Copy review to clipboard", choice: "copy" },
+        { label: "Export review to file", choice: "export" }
+      ]
+    },
+    {
+      label: "View",
+      group: "view",
+      entries: [
+        { label: "Collapse all threads", choice: FOLD_ALL.COLLAPSE },
+        { label: "Expand all threads", choice: FOLD_ALL.EXPAND },
+        { label: PRESENT.MENU_LABEL, choice: PRESENT.ACTION }
+      ]
+    },
+    { label: "Keyboard shortcuts", choice: "shortcuts" }
+  ];
+  var LABEL2 = "More actions";
+  var LEAVE_GRACE_MS = 300;
+  function createHeadMenu(doc, shadow, popovers, choose) {
+    const make = maker(doc);
+    const node = make("div", "menuwrap");
+    const button = make("button", "iconbtn", "\u22EF");
+    button.setAttribute("type", "button");
+    button.setAttribute("aria-label", LABEL2);
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    button.title = LABEL2;
+    const list = make("div", "menu");
+    list.setAttribute("role", "menu");
+    list.setAttribute("aria-label", LABEL2);
+    list.hidden = true;
+    const groups = [];
+    const all = [];
+    function item(label, action) {
+      const entry = doc.createElement("button");
+      entry.className = "menuitem";
+      entry.textContent = label;
+      entry.setAttribute("type", "button");
+      entry.setAttribute("role", "menuitem");
+      entry.setAttribute("data-action", action);
+      entry.tabIndex = -1;
+      all.push(entry);
+      return entry;
+    }
+    function setGroup(group2, open4) {
+      group2.item.setAttribute("aria-expanded", open4 ? "true" : "false");
+      for (const child of group2.items) child.hidden = !open4;
+      const view = doc.defaultView;
+      if (!open4 || !view) return;
+      const rect = group2.item.getBoundingClientRect();
+      group2.sub.style.top = String(Math.max(8, rect.top - 6)) + "px";
+      group2.sub.style.right = String(Math.max(8, view.innerWidth - rect.left + 2)) + "px";
+    }
+    function visible() {
+      return all.filter((entry) => !entry.hidden);
+    }
+    function focusAt(index) {
+      const items = visible();
+      items[(index % items.length + items.length) % items.length]?.focus();
+    }
+    const popover = popovers.add({
+      doc,
+      shadow,
+      owner: node,
+      button,
+      closesOnTab: true,
+      show: () => {
+        list.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+      },
+      hide: (by) => {
+        list.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+        for (const group2 of groups) setGroup(group2, false);
+        if (by === "button" || by === "escape") button.focus();
+      }
+    });
+    function choice(label, action) {
+      const entry = item(label, action);
+      entry.addEventListener("click", () => {
+        popover.close("button");
+        choose(action);
+      });
+      return entry;
+    }
+    function buildGroup(label, name, entries) {
+      const wrap = make("div", "menugroup");
+      const opener = item(label, name);
+      opener.className = "menuitem menuitem--group";
+      opener.setAttribute("aria-expanded", "false");
+      opener.setAttribute("aria-haspopup", "menu");
+      const sub = make("div", "menu submenu");
+      sub.setAttribute("role", "menu");
+      sub.setAttribute("aria-label", label);
+      const group2 = { name, item: opener, sub, items: [] };
+      groups.push(group2);
+      wrap.appendChild(opener);
+      wrap.appendChild(sub);
+      for (const entry of entries) {
+        const child = choice(entry.label, entry.choice);
+        child.setAttribute("data-parent", name);
+        child.hidden = true;
+        group2.items.push(child);
+        sub.appendChild(child);
+      }
+      let leaving;
+      const stay = () => {
+        doc.defaultView?.clearTimeout(leaving);
+      };
+      opener.addEventListener("click", () => {
+        setGroup(group2, true);
+      });
+      wrap.addEventListener("mouseenter", () => {
+        stay();
+        for (const other of groups) if (other !== group2) setGroup(other, false);
+        setGroup(group2, true);
+      });
+      wrap.addEventListener("mouseleave", () => {
+        stay();
+        leaving = doc.defaultView?.setTimeout(() => {
+          if (!wrap.matches(":hover")) setGroup(group2, false);
+        }, LEAVE_GRACE_MS);
+      });
+      list.appendChild(wrap);
+    }
+    for (const entry of ENTRIES) {
+      if ("group" in entry) buildGroup(entry.label, entry.group, entry.entries);
+      else list.appendChild(choice(entry.label, entry.choice));
+    }
+    function open3(from = "first") {
+      if (popover.open()) focusAt(from === "last" ? -1 : 0);
+    }
+    function intoGroup(event, focused) {
+      const name = focused.getAttribute("aria-expanded") === null ? focused.getAttribute("data-parent") : focused.getAttribute("data-action");
+      const group2 = groups.find((each) => each.name === name);
+      if (!group2) return;
+      event.preventDefault();
+      const into = event.key === "ArrowRight";
+      setGroup(group2, into);
+      focusAt(visible().indexOf(group2.item) + (into ? 1 : 0));
+    }
+    button.addEventListener("click", () => {
+      if (popover.isOpen()) popover.close("button");
+      else open3();
+    });
+    button.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      open3(event.key === "ArrowUp" ? "last" : "first");
+    });
+    list.addEventListener("keydown", (event) => {
+      const items = visible();
+      const index = items.findIndex((entry) => entry === shadow.activeElement);
+      const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: -1 };
+      const next = to[event.key];
+      if (next !== void 0) {
+        event.preventDefault();
+        focusAt(next);
+        return;
+      }
+      const focused = items[index];
+      if (focused && (event.key === "ArrowRight" || event.key === "ArrowLeft")) intoGroup(event, focused);
+    });
+    node.appendChild(button);
+    node.appendChild(list);
+    return {
+      node,
+      open: open3,
+      close: () => {
+        popover.close("other");
+      },
+      isOpen: () => popover.isOpen()
+    };
+  }
+
+  // src/browser/review-layer/rail/held-queue.ts
+  var NOT_HELD = { on: false, items: /* @__PURE__ */ new Set(), count: 0 };
+  var HELD_UNREADABLE = { on: true, items: /* @__PURE__ */ new Set(), count: 0 };
+  function heldNow(store, reviewId) {
+    if (!store || !reviewId || !store.isHeld(reviewId)) return NOT_HELD;
+    try {
+      const items = /* @__PURE__ */ new Set();
+      for (const { item } of store.pendingEvents(reviewId)) if (typeof item === "string" && item !== "") items.add(item);
+      let count3 = 0;
+      for (const id of items) if (store.readItem(reviewId, id)?.state === STATE.READY) count3 += 1;
+      return { on: true, items, count: count3 };
+    } catch {
+      return HELD_UNREADABLE;
+    }
+  }
+
+  // src/browser/review-layer/rail/listener-list.ts
+  function createListeners() {
+    const listening = [];
+    return {
+      add: (run) => {
+        listening.push(run);
+        return () => {
+          const at = listening.indexOf(run);
+          if (at !== -1) listening.splice(at, 1);
+        };
+      },
+      tell: (...told2) => {
+        for (const run of [...listening]) {
+          try {
+            run(...told2);
+          } catch {
+            continue;
+          }
+        }
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/overdue-notice.ts
+  var KEPT_PREFIX2 = "lahe:overdue-notices:";
+  var KEPT_MAX = 50;
+  function createOverdueNotice(storage, reviewId, toast, open3) {
+    const review = reviewId ?? "";
+    const place2 = KEPT_PREFIX2 + review;
+    let wasShown = false;
+    function told2() {
+      try {
+        const kept2 = JSON.parse(storage?.getItem(place2) ?? "[]");
+        return Array.isArray(kept2) ? kept2 : [];
+      } catch {
+        return [];
+      }
+    }
+    function remember3(keys) {
+      try {
+        storage?.setItem(place2, JSON.stringify(keys.slice(-KEPT_MAX)));
+      } catch {
+        return;
+      }
+    }
+    return {
+      see: (banner, answer2, presenting) => {
+        if (presenting) return;
+        const crossed = banner.shown && !wasShown;
+        wasShown = banner.shown;
+        if (!crossed || !answer2?.oldestItem || !answer2.oldestUnansweredText) return;
+        const key = ["overdue", review, answer2.oldestItem, answer2.oldestUnansweredText].join(":");
+        const before = told2();
+        if (before.includes(key)) return;
+        remember3([...before, key]);
+        const words2 = AGENT_LIVENESS.PROMINENT;
+        const { name } = banner;
+        const check = name === null ? words2.TOAST_CHECK : words2.TOAST_CHECK_NAMED.replace("{name}", () => name);
+        toast({ key, label: words2.TOAST_LABEL, text: [banner.text, check, words2.TOAST_OPEN].join(" "), onOpen: open3 });
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/popover.ts
+  function isRooted(node) {
+    return "getRootNode" in node && typeof node.getRootNode === "function";
+  }
+  function hostAround(node) {
+    if (!isRooted(node)) return null;
+    const root = node.getRootNode();
+    if (typeof root !== "object" || root === null || !("host" in root)) return null;
+    return typeof root.host === "object" ? root.host : null;
+  }
+  function cameFromOurTree(event, options) {
+    const path = event.composedPath();
+    if (path.includes(options.owner)) return true;
+    for (let host = options.shadow.host; host; host = hostAround(host)) {
+      if (host === event.target || path.includes(host)) return true;
+    }
+    return false;
+  }
+  function isNode2(target) {
+    return target !== null;
+  }
+  function createPopovers() {
+    let current2 = null;
+    return {
+      add: (options) => {
+        let open3 = false;
+        const onDocument = (event) => {
+          if (event.type === "keydown") {
+            const key = "key" in event ? event.key : null;
+            if (key === "Tab" && options.closesOnTab) popover.close("other");
+            if (key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            popover.close("escape");
+            return;
+          }
+          if (!cameFromOurTree(event, options)) popover.close("outside");
+        };
+        const onShadow = (event) => {
+          const target = isNode2(event.target) ? event.target : null;
+          if (!options.owner.contains(target)) popover.close("outside");
+        };
+        const popover = {
+          open: () => {
+            if (open3) return false;
+            current2?.close("other");
+            open3 = true;
+            current2 = popover;
+            options.show();
+            options.doc.addEventListener("pointerdown", onDocument, true);
+            options.doc.addEventListener("keydown", onDocument, true);
+            options.shadow.addEventListener("pointerdown", onShadow, true);
+            return true;
+          },
+          close: (by) => {
+            if (!open3) return false;
+            open3 = false;
+            if (current2 === popover) current2 = null;
+            options.doc.removeEventListener("pointerdown", onDocument, true);
+            options.doc.removeEventListener("keydown", onDocument, true);
+            options.shadow.removeEventListener("pointerdown", onShadow, true);
+            options.hide(by);
+            return true;
+          },
+          isOpen: () => open3
+        };
+        return popover;
+      },
+      closeAll: () => {
+        current2?.close("other");
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-draw.ts
+  function createRailDraw(facts) {
+    let painted = null;
+    let waiting = { held: 0, late: null, title: PILL_TITLE };
+    function drawPill(parts) {
+      const { open: open3, total } = facts.tally();
+      const fresh = TABS.reduce((sum, tab) => sum + facts.fresh[tab], 0);
+      parts.pill.draw({ ...waiting, open: open3, total, fresh });
+    }
+    function waitingOn(held) {
+      if (held > 0) return { held, late: null, title: String(held) + " held. Nothing sends to the agent until you release Hold." };
+      const { late, text: text2, title } = facts.pillWait();
+      return { held, late: late ? text2 : null, title };
+    }
+    function paintSends(parts, held) {
+      if (painted === held) return;
+      painted = held;
+      const surface = facts.surface();
+      paintSendButtons(parts.shadow, held);
+      paintSendButtons(surface.root ?? surface.host, held);
+    }
+    function hold() {
+      const parts = facts.parts();
+      if (!parts) return;
+      const held = facts.held();
+      parts.hold.draw(held);
+      paintSends(parts, held.on);
+      waiting = waitingOn(held.count);
+      drawPill(parts);
+    }
+    return {
+      hold,
+      holdAndEverySend: () => {
+        painted = null;
+        hold();
+      },
+      tally: () => {
+        const parts = facts.parts();
+        if (!parts) return;
+        const [tab, filter, tally] = [facts.tab(), facts.filter(), facts.tally()];
+        parts.tabs.draw(tab, tally, facts.fresh);
+        parts.empty.draw(tally.active > 0);
+        for (const name of TABS) {
+          setAttribute(parts.panes[name], "data-current", String(name === tab));
+          setAttribute(parts.panes[name], "data-lahe-filter", filter);
+          parts.heads[name].drawFilter(filter);
+        }
+        drawPill(parts);
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/end-review-words.ts
+  var end_review_words_exports = {};
+  __export(end_review_words_exports, {
+    END_REVIEW: () => END_REVIEW,
+    endReviewCounts: () => endReviewCounts,
+    unfinishedSentence: () => unfinishedSentence
+  });
+  var END_REVIEW = {
+    LABEL: "End this review, close it and show your hand edits",
+    TITLE: "End this review?",
+    ENDED_TITLE: "Review ended",
+    NOTHING_PENDING: "Nothing is waiting on an agent.",
+    KEPT: "Your work is kept either way. Ending closes the review and shows your hand edits.",
+    CONFIRM: "End review",
+    CANCEL: "Keep reviewing",
+    CLOSE: "Close",
+    WORKING: "Ending\u2026",
+    ENDED: "Your work is saved.",
+    ENDED_WITH_LIST: "Your hand edits are listed under Active, and saved to a file.",
+    ENDED_NO_EDITS: "You made no hand edits this session.",
+    UNSENT: "Some of your typing had not reached the helper yet. It is kept in this browser and goes out on the next load.",
+    FAILED: "The review was not ended. Your work is kept in this browser. Try again in a moment."
+  };
+  function endReviewCounts(items) {
+    let unanswered = 0;
+    let drafts = 0;
+    for (const item of items ?? []) {
+      if (item.state === STATE.DRAFT) drafts += 1;
+      else if (isUnansweredReady(item)) unanswered += 1;
+    }
+    return { unanswered, drafts };
+  }
+  function plural(count3, one, many) {
+    return count3 === 1 ? one : many;
+  }
+  function unfinishedSentence(counts) {
+    const unanswered = counts?.unanswered ?? 0;
+    const drafts = counts?.drafts ?? 0;
+    const waiting = String(unanswered) + " " + plural(unanswered, "thread is", "threads are") + " still waiting on an agent";
+    const unsent = String(drafts) + " " + plural(drafts, "draft has", "drafts have") + " not been marked ready, so no agent has seen " + plural(drafts, "it", "them");
+    if (unanswered && drafts) return waiting + ", and " + unsent + ".";
+    if (unanswered) return waiting + ".";
+    if (drafts) return unsent + ".";
+    return END_REVIEW.NOTHING_PENDING;
+  }
 
   // src/browser/review-layer/rail/card-css.ts
   var CARD_CSS = [
@@ -23708,8 +21590,6 @@
   __export(rail_width_exports, {
     RAIL_DEFAULT_CSS_WIDTH: () => RAIL_DEFAULT_CSS_WIDTH,
     RAIL_EDGE_GAP: () => RAIL_EDGE_GAP,
-    RAIL_MAX_FRACTION: () => RAIL_MAX_FRACTION,
-    RAIL_MAX_MARGIN: () => RAIL_MAX_MARGIN,
     RAIL_MIN_WIDTH: () => RAIL_MIN_WIDTH,
     clampRailWidth: () => clampRailWidth,
     defaultRailWidth: () => defaultRailWidth
@@ -23946,633 +21826,1365 @@
     TOAST_CSS
   ].join("");
 
-  // src/browser/review-layer/rail/icons.ts
-  var icons_exports = {};
-  __export(icons_exports, {
-    CHEVRON_ICON: () => CHEVRON_ICON,
-    EXIT_ICON: () => EXIT_ICON,
-    EXIT_ICON_PATH: () => EXIT_ICON_PATH,
-    FILTER_ICON: () => FILTER_ICON,
-    PDF_ICON: () => PDF_ICON,
-    PDF_ICON_PATH: () => PDF_ICON_PATH,
-    STYLE_ICON: () => STYLE_ICON,
-    STYLE_ICON_PATH: () => STYLE_ICON_PATH
-  });
-  var EXIT_ICON_PATH = "M15.75 9V5.25C15.75 4.00736 14.7426 3 13.5 3L7.5 3C6.25736 3 5.25 4.00736 5.25 5.25L5.25 18.75C5.25 19.9926 6.25736 21 7.5 21H13.5C14.7426 21 15.75 19.9926 15.75 18.75V15M18.75 15L21.75 12M21.75 12L18.75 9M21.75 12L9 12";
-  var STYLE_ICON_PATH = "M4.09835 19.9017C5.56282 21.3661 7.93719 21.3661 9.40165 19.9017L15.8033 13.5M6.75 21C4.67893 21 3 19.3211 3 17.25V4.125C3 3.50368 3.50368 3 4.125 3H9.375C9.99632 3 10.5 3.50368 10.5 4.125V8.1967M6.75 21C8.82107 21 10.5 19.3211 10.5 17.25V8.1967M6.75 21H19.875C20.4963 21 21 20.4963 21 19.875V14.625C21 14.0037 20.4963 13.5 19.875 13.5H15.8033M10.5 8.1967L13.3791 5.31757C13.8185 4.87823 14.5308 4.87823 14.9701 5.31757L18.6824 9.02988C19.1218 9.46922 19.1218 10.1815 18.6824 10.6209L15.8033 13.5M6.75 17.25H6.7575V17.2575H6.75V17.25Z";
-  var PDF_ICON_PATH = "M19.5 14.25V11.625C19.5 9.76104 17.989 8.25 16.125 8.25H14.625C14.0037 8.25 13.5 7.74632 13.5 7.125V5.625C13.5 3.76104 11.989 2.25 10.125 2.25H8.25M9 14.25L12 17.25M12 17.25L15 14.25M12 17.25L12 11.25M10.5 2.25H5.625C5.00368 2.25 4.5 2.75368 4.5 3.375V20.625C4.5 21.2463 5.00368 21.75 5.625 21.75H18.375C18.9963 21.75 19.5 21.2463 19.5 20.625V11.25C19.5 6.27944 15.4706 2.25 10.5 2.25Z";
-  var CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>';
-  var EXIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + EXIT_ICON_PATH + '"/></svg>';
-  var STYLE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + STYLE_ICON_PATH + '"/></svg>';
-  var PDF_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + PDF_ICON_PATH + '"/></svg>';
-  var FILTER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5h18l-7 8v5l-4 2v-7L3 5z"></path></svg>';
-
-  // src/browser/review-layer/rail/head-words.ts
-  var head_words_exports = {};
-  __export(head_words_exports, {
-    MARK_DONE: () => MARK_DONE,
-    PDF: () => PDF,
-    PILL_TITLE: () => PILL_TITLE,
-    PRESENT: () => PRESENT
-  });
-  var PRESENT = {
-    ACTION: "present",
-    KEYS: "Cmd-Shift-X",
-    LABEL: "Hide for presenting",
-    MENU_LABEL: "Hide chat bar for presenting (Cmd-Shift-X)"
-  };
-  var PDF = {
-    ACTION: "pdf",
-    TITLE: "Ask the agent for a PDF",
-    ITEM: "Save as PDF",
-    REQUEST: "Make a PDF of this page."
-  };
-  var MARK_DONE = {
-    ACTION: "done",
-    LABEL: "Mark as done",
-    TIP: "Mark this thread as done without waiting for the agent",
-    CLOSED_CHIP: "Done"
-  };
-  var PILL_TITLE = "Open the review panel (Cmd-Shift-1)";
-
-  // src/browser/review-layer/rail/end-review-words.ts
-  var end_review_words_exports = {};
-  __export(end_review_words_exports, {
-    END_REVIEW: () => END_REVIEW,
-    endReviewCounts: () => endReviewCounts,
-    unfinishedSentence: () => unfinishedSentence
-  });
-  var END_REVIEW = {
-    LABEL: "End this review, close it and show your hand edits",
-    TITLE: "End this review?",
-    ENDED_TITLE: "Review ended",
-    NOTHING_PENDING: "Nothing is waiting on an agent.",
-    KEPT: "Your work is kept either way. Ending closes the review and shows your hand edits.",
-    CONFIRM: "End review",
-    CANCEL: "Keep reviewing",
-    CLOSE: "Close",
-    WORKING: "Ending\u2026",
-    ENDED: "Your work is saved.",
-    ENDED_WITH_LIST: "Your hand edits are listed under Active, and saved to a file.",
-    ENDED_NO_EDITS: "You made no hand edits this session.",
-    UNSENT: "Some of your typing had not reached the helper yet. It is kept in this browser and goes out on the next load.",
-    FAILED: "The review was not ended. Your work is kept in this browser. Try again in a moment."
-  };
-  function endReviewCounts(items) {
-    let unanswered = 0;
-    let drafts = 0;
-    for (const item of items ?? []) {
-      if (item.state === STATE.DRAFT) drafts += 1;
-      else if (isUnansweredReady(item)) unanswered += 1;
-    }
-    return { unanswered, drafts };
+  // src/browser/review-layer/rail/render-note.ts
+  var NO_PANDOC = "Ask your agent to install pandoc to get the correct styles";
+  var SLOW = "This page is in a plain style because the computer was busy. Lahe will draw it again by itself.";
+  var FAILED = "Pandoc could not draw this page, so some blocks show as plain text.";
+  function renderNoteText(reason) {
+    if (reason === RENDER_NOTE.SLOW) return SLOW;
+    return reason === RENDER_NOTE.FAILED ? FAILED : NO_PANDOC;
   }
-  function plural(count3, one, many) {
-    return count3 === 1 ? one : many;
-  }
-  function unfinishedSentence(counts) {
-    const unanswered = counts?.unanswered ?? 0;
-    const drafts = counts?.drafts ?? 0;
-    const waiting = String(unanswered) + " " + plural(unanswered, "thread is", "threads are") + " still waiting on an agent";
-    const unsent = String(drafts) + " " + plural(drafts, "draft has", "drafts have") + " not been marked ready, so no agent has seen " + plural(drafts, "it", "them");
-    if (unanswered && drafts) return waiting + ", and " + unsent + ".";
-    if (unanswered) return waiting + ".";
-    if (drafts) return unsent + ".";
-    return END_REVIEW.NOTHING_PENDING;
+  function createRenderNote(doc) {
+    const mark2 = doc.querySelector("meta[name='" + RENDER_NOTE_NAME + "']");
+    const node = maker(doc)("div", "render-note", renderNoteText(mark2?.getAttribute("content") ?? ""));
+    node.setAttribute("data-lahe-render-note", "true");
+    node.hidden = mark2 === null;
+    return node;
   }
 
-  // src/browser/review-layer/rail/agent-answer.ts
-  var agent_answer_exports = {};
-  __export(agent_answer_exports, {
-    readAgentAnswer: () => readAgentAnswer
-  });
-  var STATES2 = Object.values(AGENT_LIVENESS.STATE);
-  function textOrNull3(value) {
-    return typeof value === "string" && value !== "" ? value : null;
-  }
-  function timeOrNull(value) {
-    const at = typeof value === "string" ? Date.parse(value) : NaN;
-    return Number.isNaN(at) ? null : at;
-  }
-  function latest(...times) {
-    const known = times.filter((time) => time !== null);
-    return known.length === 0 ? null : Math.max(...known);
-  }
-  function readAgentAnswer(value) {
-    if (!isJsonObject(value)) return null;
-    const field = AGENT_LIVENESS.FIELD;
-    const listening = value[field.LISTENING];
-    const sessionId = value[field.SESSION_ID];
-    const name = value[field.NAME];
-    return {
-      state: STATES2.find((state) => state === value[field.STATE]) ?? null,
-      listening: typeof listening === "boolean" ? listening : null,
-      oldestUnansweredAt: timeOrNull(value[field.OLDEST_UNANSWERED_AT]),
-      oldestUnansweredText: textOrNull3(value[field.OLDEST_UNANSWERED_AT]),
-      oldestItem: textOrNull3(value[field.OLDEST_ITEM]),
-      lastReplyAt: timeOrNull(value[field.LAST_REPLY_AT]),
-      lastHeardAt: latest(timeOrNull(value[field.MONITOR_AT]), timeOrNull(value[field.ACTIVITY_AT])),
-      sessionId: typeof sessionId === "string" ? sessionId : null,
-      name: typeof name === "string" ? textOrNull3(name.trim()) : null,
-      nameFromPage: value[field.NAME_FROM_PAGE] === true,
-      stateDirFlagNeeded: value[field.STATE_DIR_FLAG] === true
-    };
-  }
-
-  // src/browser/review-layer/rail/status-words.ts
-  var status_words_exports = {};
-  __export(status_words_exports, {
-    DOT_WORDS: () => DOT_WORDS,
-    HELPER_RESTART_MESSAGE: () => HELPER_RESTART_MESSAGE,
-    LIMIT_SEPARATE_STORAGE_NO_HELPER: () => LIMIT_SEPARATE_STORAGE_NO_HELPER,
-    STATUS_SHORT: () => STATUS_SHORT,
-    STATUS_TEXT: () => STATUS_TEXT,
-    ageLabel: () => ageLabel,
-    agentLine: () => agentLine,
-    bannerView: () => bannerView,
-    statusView: () => statusView
-  });
-  var STATUS_TEXT = {
-    kept_locally: "Kept in this browser. Nothing is lost; it will be stored when the helper is back.",
-    kept_unconfirmed: "Kept in this browser. It is stored the moment the helper confirms it.",
-    stored: "Stored.",
-    page_reloading: "Page updated. Reloading, your comments and edits come with it."
-  };
-  var STATUS_SHORT = {
-    kept_locally: "Kept in this browser",
-    kept_unconfirmed: "Kept in this browser",
-    stored: "Stored",
-    page_reloading: "Page updated. Reloading..."
-  };
-  var LIMIT_SEPARATE_STORAGE_NO_HELPER = "A second window in a separate browser profile cannot be detected.";
-  var COPY_HINT = "Click to copy a message you can send to an agent.";
-  var DOT_WORDS = {
-    connected: "Agent listening",
-    working: "Agent is working, {age}",
-    absent: "No agent listening. Your edits are saved in the browser but not in your files. " + COPY_HINT,
-    waiting: "No response, {age}. Your edits are saved in the browser but not in your files. You may need to check your agent isn't stuck. " + COPY_HINT,
-    no_agent: "Nobody has picked this up, {age}. " + COPY_HINT,
-    helper_down: "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + COPY_HINT
-  };
-  var HELPER_RESTART_MESSAGE = "The Lahe helper on my computer is down, so my review page cannot save my comments. Please restart it by running: lahe serve";
-  var HANDOFF_STATES = ["absent", "waiting", "no_agent"];
-  function ageLabel(ms) {
-    const seconds = Math.max(0, Math.round(ms / 1e3));
-    if (seconds < 60) return String(seconds) + "s";
-    if (seconds < 3600) return String(Math.round(seconds / 60)) + "m";
-    if (seconds < 86400) return String(Math.round(seconds / 3600)) + "h";
-    return String(Math.round(seconds / 86400)) + "d";
-  }
-  function withAge(template, ms) {
-    return template.replace("{age}", ageLabel(ms));
-  }
-  function withName(template, name) {
-    return template.replace("{name}", () => name);
-  }
-  function since(at, now) {
-    return at === null ? null : Math.max(0, now - at);
-  }
-  function agentLine(answer2, now) {
-    if (answer2 === null) return null;
-    const state = answer2.state;
-    const waitedMs = since(answer2.oldestUnansweredAt, now);
-    const speaks = state === "working" || state === "waiting" || state === "no_agent";
-    if (speaks && waitedMs !== null && waitedMs >= AGENT_LIVENESS.QUIET_MS) {
-      return {
-        state,
-        text: withAge(AGENT_LIVENESS.TEXT[state], waitedMs),
-        loud: livenessOverdue(state, waitedMs),
-        speaking: true,
-        waitedMs
-      };
-    }
-    if (answer2.listening === null) return null;
-    const connection = answer2.listening ? "connected" : "absent";
-    return { state: connection, text: AGENT_LIVENESS.CONNECTION[connection], loud: false, speaking: false, waitedMs };
-  }
-  function agentDetails(answer2, now) {
-    const detail = AGENT_LIVENESS.DETAIL;
-    const listening = answer2?.listening ?? null;
-    const parts = [
-      listening === null ? detail.agent_unknown : listening ? detail.agent_connected : detail.agent_absent
-    ];
-    if (answer2?.name) parts.push(withName(detail.agent_named, answer2.name));
-    const replied = since(answer2?.lastReplyAt ?? null, now);
-    parts.push(replied === null ? detail.never_replied : detail.replied.replace("{reply}", ageLabel(replied)));
-    const waited = since(answer2?.oldestUnansweredAt ?? null, now);
-    if (waited !== null) parts.push(withAge(detail.waiting, waited));
-    return parts;
-  }
-  function hoverLine(facts, line) {
-    const detail = AGENT_LIVENESS.DETAIL;
-    const parts = facts.status === STATUS2.STORED ? [detail.helper_up, ...agentDetails(facts.answer, facts.now)] : [detail.helper_down];
-    parts.push(detail.stored);
-    if (line?.speaking) parts.push(detail.save);
-    return parts.join(" ");
-  }
-  function dotTip(facts, line, text2, title) {
-    if (facts.status === STATUS2.KEPT_LOCALLY) {
-      if (facts.standing) return facts.standing.message + " " + COPY_HINT;
-      return DOT_WORDS.helper_down + "\n\n" + title;
-    }
-    const headline = line ? withAge(DOT_WORDS[line.state], line.waitedMs ?? 0) : text2;
-    return headline + "\n\n" + title;
-  }
-  function copiesFor(status, line) {
-    if (status === STATUS2.KEPT_LOCALLY) return "standing";
-    return line && HANDOFF_STATES.includes(line.state) ? "handoff" : null;
-  }
-  function statusView(facts) {
-    const status = facts.status;
-    const storage = status === null ? STATUS_SHORT.kept_unconfirmed : STATUS_SHORT[status];
-    const line = status === STATUS2.STORED ? agentLine(facts.answer, facts.now) : null;
-    const text2 = line ? storage + " \xB7 " + line.text : storage;
-    const title = hoverLine(facts, line);
-    return {
-      status,
-      agentState: line?.state ?? null,
-      text: text2,
-      title,
-      loud: line?.loud ?? false,
-      speaking: line?.speaking ?? false,
-      agedMs: line?.waitedMs ?? null,
-      tip: dotTip(facts, line, text2, title),
-      copies: copiesFor(status, line)
-    };
-  }
-  function bannerView(view, answer2) {
-    const words = AGENT_LIVENESS.PROMINENT;
-    const name = answer2 && !answer2.nameFromPage ? answer2.name : null;
-    const state = view.loud ? view.agentState : null;
-    const template = state === "no_agent" ? words.BANNER.no_agent : words.BANNER.waiting;
-    return {
-      shown: view.loud,
-      state,
-      text: view.loud ? withAge(template, view.agedMs ?? 0) : "",
-      check: name === null ? words.CHECK : withName(words.CHECK_NAMED, name),
-      agedMs: view.agedMs ?? 0,
-      name,
-      button: words.HANDOFF_BUTTON,
-      message: handoffMessage({
-        from: "rail",
-        sessionId: answer2?.sessionId ?? null,
-        name,
-        stateDirFlagNeeded: answer2?.stateDirFlagNeeded ?? false
-      })
-    };
-  }
-
-  // src/browser/review-layer/rail/card-wait.ts
-  var card_wait_exports = {};
-  __export(card_wait_exports, {
-    cardWait: () => cardWait,
-    waitsOnAgent: () => waitsOnAgent
-  });
-  var NOT_WAITING = { overdue: false, waitedMs: null, text: "" };
-  function waitsOnAgent(item) {
-    return isUnansweredReady(item) && !item.handled_not_on_page;
-  }
-  function cardWait(item, facts) {
-    if (facts.status !== STATUS2.STORED || facts.refused || facts.held || !waitsOnAgent(item)) return NOT_WAITING;
-    const sent = Date.parse(item.updated_at || item.created_at || "");
-    if (Number.isNaN(sent)) return NOT_WAITING;
-    const waitedMs = Math.max(0, facts.now - sent);
-    if (!livenessOverdue(facts.answer?.state ?? null, waitedMs)) return { overdue: false, waitedMs, text: "" };
-    return { overdue: true, waitedMs, text: AGENT_LIVENESS.PROMINENT.CARD.replace("{age}", ageLabel(waitedMs)) };
-  }
-
-  // src/browser/review-layer/rail/card-words.ts
-  var card_words_exports = {};
-  __export(card_words_exports, {
-    COLLAPSED_LINE_MAX: () => COLLAPSED_LINE_MAX,
-    clipAtWord: () => clipAtWord,
-    collapsedLineText: () => collapsedLineText,
-    emptyPageLines: () => emptyPageLines,
-    isBlankStartDraft: () => isBlankStartDraft,
-    isQuietDraft: () => isQuietDraft,
-    isUnchangedDraft: () => isUnchangedDraft
-  });
-
-  // src/browser/review-layer/rail/choice-answer.ts
-  var choice_answer_exports = {};
-  __export(choice_answer_exports, {
-    choiceAnswerText: () => choiceAnswerText
-  });
-  function buttonWords(group2, answer2) {
-    for (const button of group2.getElementsByTagName("button")) {
-      if (button.getAttribute("value") !== answer2) continue;
-      const words = (button.textContent ?? "").replace(/\s+/g, " ").trim();
-      if (words) return words;
-    }
-    return "";
-  }
-  function choiceAnswerText(item, page) {
-    const press = item?.choice;
-    if (!press || typeof press.answer !== "string") return "";
-    const name = press.group;
-    if (!page || !isChoiceToken(name)) return press.answer;
-    const groups = Array.from(page.getElementsByClassName(CHOICE_MARKUP.GROUP_CLASS)).filter(
-      (group2) => group2.getAttribute(CHOICE_MARKUP.NAME_ATTR) === name
+  // src/browser/review-layer/rail/rail-frame.ts
+  var COLLAPSE = "Collapse the chat bar";
+  function buildFrame(doc, options) {
+    const make = maker(doc);
+    const host = markChrome(make("div"));
+    host.setAttribute(SCHEME_ATTR, options.scheme);
+    const shadow = host.attachShadow({ mode: "closed" });
+    fenceTypingKeys(shadow);
+    const style = make("style", void 0, RAIL_CSS + SEND_TIP_CSS);
+    const rail = make("aside", "rail");
+    rail.setAttribute("aria-label", "Review");
+    const pieces = options.pieces(shadow, rail);
+    const head = make("div", "head");
+    const collapse = make("button", "iconbtn", "\u2192");
+    collapse.setAttribute("aria-label", COLLAPSE);
+    collapse.title = COLLAPSE;
+    collapse.addEventListener("click", options.collapse);
+    head.append(
+      pieces.dot.node,
+      make("span", "title", "Lahe"),
+      make("span", "spacer"),
+      pieces.styles.node,
+      pieces.pdf.node,
+      pieces.menu.node,
+      pieces.shortcuts.node,
+      collapse
     );
-    const only = groups.length === 1 ? groups[0] : void 0;
-    return only && buttonWords(only, press.answer) || press.answer;
+    const paneOf = (tab) => {
+      const pane = make("div", "pane");
+      pane.setAttribute("data-pane", tab);
+      pane.setAttribute("role", "tabpanel");
+      const empty = tab === TAB.ACTIVE ? pieces.empty.node : make("div", "empty", "Nothing done yet.");
+      pane.append(pieces.heads[tab].node, empty, ...pieces.heads[tab].notes);
+      return pane;
+    };
+    const panes = { [TAB.ACTIVE]: paneOf(TAB.ACTIVE), [TAB.DONE]: paneOf(TAB.DONE) };
+    const paneRow = make("div", "panes");
+    paneRow.append(...TABS.map((tab) => panes[tab]));
+    const limit = make("div", "limit");
+    const main = make("div", "footmain");
+    main.append(pieces.chips.node, pieces.refusal.node, pieces.dot.row, pieces.hold.node, limit, pieces.end.node);
+    const end = make("button", "endbtn");
+    end.setAttribute("type", "button");
+    end.setAttribute("aria-label", END_REVIEW.LABEL);
+    end.title = END_REVIEW.LABEL;
+    end.innerHTML = EXIT_ICON;
+    end.addEventListener("click", options.end);
+    const foot = make("div", "foot");
+    foot.append(main, end);
+    rail.append(pieces.grip.node, head, createRenderNote(doc), pieces.banner.node, pieces.tabs.node, paneRow, foot);
+    shadow.append(style, rail, pieces.pill.node, pieces.toasts.node);
+    options.into.appendChild(host);
+    return { ...pieces, host, shadow, rail, panes, limit };
+  }
+  function ensureSheet(shadow, key, css) {
+    const attribute = "data-lahe-sheet";
+    const found = shadow.querySelector("style[" + attribute + "='" + key + "']");
+    if (found) return found;
+    const sheet = markChrome(shadow.ownerDocument.createElement("style"));
+    sheet.setAttribute(attribute, key);
+    sheet.textContent = css;
+    shadow.appendChild(sheet);
+    return sheet;
   }
 
-  // src/browser/review-layer/rail/run-summary.ts
-  var run_summary_exports = {};
-  __export(run_summary_exports, {
-    runSummary: () => runSummary
-  });
-  var FIRST_WORDS = 6;
-  var HEADING_WORDS = 8;
-  var HEADING_TAGS2 = ["h1", "h2", "h3", "h4"];
-  function wordsOfHtml(html) {
-    return normalizeText(textOf(typeof html === "string" ? html : ""));
-  }
-  function quoteOf(words, max) {
-    return "'" + firstWords(words, max, "...") + "'";
-  }
-  function blockLabel(tag) {
-    return blockTypeLabel(tag) ?? OTHER_BLOCK_LABEL;
-  }
-  function listItemCount(html) {
-    return html.match(/<li[\s>]/gi)?.length ?? 0;
-  }
-  function shapePhrase(block) {
-    const tag = block.tag;
-    if (HEADING_TAGS2.includes(tag)) {
-      const name = blockLabel(tag === "h1" ? "h2" : tag).toLowerCase();
-      return "a " + name + ", " + quoteOf(wordsOfHtml(block.html), HEADING_WORDS);
-    }
-    if (tag === "ul" || tag === "ol") {
-      return "a " + String(listItemCount(block.html)) + "-item " + (tag === "ol" ? "numbered list" : "list");
-    }
-    return "a block";
-  }
-  function shapeParts(blocks) {
-    const parts = [];
-    let paragraphs = 0;
-    const closeParagraphs = () => {
-      if (paragraphs > 0) parts.push(paragraphs === 1 ? "a paragraph" : String(paragraphs) + " paragraphs");
-      paragraphs = 0;
+  // src/browser/review-layer/rail/rail-memory.ts
+  var FRESH = {
+    collapsed: false,
+    pill: null,
+    width: null,
+    present: false,
+    cards: {},
+    filter: ACTIVE_FILTER.ALL
+  };
+  function createRailMemory(store, reviewId) {
+    let kept2 = store && reviewId ? store.readUiPreferences(reviewId) : FRESH;
+    return {
+      read: () => kept2,
+      change: (next) => {
+        kept2 = { ...kept2, ...next };
+        if (store && reviewId) store.writeUiPreferences(reviewId, kept2);
+      }
     };
-    for (const block of blocks) {
-      if (block.from_anchor === true) {
-        closeParagraphs();
-        parts.push("a " + blockLabel(block.tag).toLowerCase() + " moved out of it");
-      } else if (block.tag === "p") {
-        paragraphs += 1;
-      } else {
-        closeParagraphs();
-        parts.push(shapePhrase(block));
+  }
+
+  // src/browser/review-layer/rail/rail-refusal.ts
+  function createRefusalFact() {
+    let refused2 = null;
+    return {
+      set: ({ reason, refusedBy: refusedBy2 }) => {
+        refused2 = { info: { reason: reason ?? null, refusedBy: refusedBy2 ?? null }, shown: true };
+      },
+      dismiss: () => {
+        if (refused2) refused2 = { ...refused2, shown: false };
+      },
+      end: () => {
+        refused2 = null;
+      },
+      info: () => refused2?.info ?? null,
+      shown: () => refused2?.shown ? refused2.info : null,
+      standing: () => {
+        if (!refused2) return null;
+        const older = refused2.info.refusedBy === "contract";
+        const code = older ? "HELPER_CONTRACT_OLDER" : "SECOND_WINDOW_REFUSED";
+        return { code, message: describe(code).message, copy: older && refused2.info.reason || null };
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-status.ts
+  var TICK_MS = 3e4;
+  function createRailStatus(now, timers, standing, notice, changed) {
+    let status = null;
+    let answer2 = null;
+    let limit = "";
+    let copied = null;
+    let timer = null;
+    let running = false;
+    const view = () => statusView({ status, answer: answer2, standing: standing(), now: now() });
+    const banner = () => bannerView(view(), answer2);
+    function tick() {
+      const needed = running && agesByItself(answer2, now());
+      if (needed === (timer !== null)) return;
+      if (!needed) {
+        timers?.clearInterval(timer);
+        timer = null;
+        return;
+      }
+      timer = timers?.setInterval(() => {
+        changed();
+        tick();
+      }, TICK_MS) ?? null;
+    }
+    return {
+      view,
+      banner,
+      facts: () => ({ status, answer: answer2, now: now() }),
+      pillWait: () => {
+        const { shown, agedMs, text: text2, check } = banner();
+        if (!shown) return { late: false, text: "", title: PILL_TITLE };
+        return { late: true, text: ageLabel(agedMs), title: [text2, check, PILL_TITLE].join(" ") };
+      },
+      setStatus: (next) => {
+        status = next;
+      },
+      setAnswer: (next) => {
+        answer2 = readAgentAnswer(next);
+        tick();
+      },
+      mounted: (yes) => {
+        running = yes;
+        tick();
+      },
+      setLimit: (text2) => {
+        limit = text2 ?? "";
+      },
+      setCopied: (result) => {
+        copied = result;
+      },
+      standingChanged: (parts) => {
+        if (status === STATUS2.KEPT_LOCALLY) parts?.dot.draw(view());
+      },
+      draw: (parts, presenting) => {
+        const line = view();
+        const wait = bannerView(line, answer2);
+        if (!wait.shown) copied = null;
+        notice.see(wait, answer2, presenting);
+        if (!parts) return;
+        parts.dot.draw(line);
+        parts.pill.drawDot(line);
+        parts.banner.draw(wait, copied);
+        setText(parts.limit, status === STATUS2.KEPT_LOCALLY ? limit : "");
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-messages.ts
+  function createRailMessages(host) {
+    const { store, reviewId, refresh, view, parts } = host;
+    const refusal2 = createRefusalFact();
+    const sendKeys = createListeners();
+    const standing = () => refusal2.standing() ?? host.failures().standing();
+    const status = createRailStatus(() => host.now(), host.timers, standing, host.notice, drawStatus);
+    let current2 = null;
+    function drawStatus() {
+      refresh.batch(() => {
+        status.draw(parts(), view.isPresenting());
+        host.draw().hold();
+        host.cards().drawWaiting();
+      });
+    }
+    function standingChanged() {
+      status.standingChanged(parts());
+    }
+    function setHeld(next) {
+      if (!store || !reviewId) return false;
+      store.setHeld(reviewId, next);
+      refresh.forgetHeld();
+      drawStatus();
+      if (!next) host.released();
+      return true;
+    }
+    function held() {
+      return refresh.held();
+    }
+    function copyHandoff() {
+      return copyText(host.clipboard(), status.banner().message).then((result) => {
+        status.setCopied(result);
+        drawStatus();
+        return result;
+      });
+    }
+    function showRefusal(info) {
+      refusal2.set(info);
+      standingChanged();
+      const drawn = parts();
+      if (!drawn) return false;
+      drawn.refusal.show(info);
+      view.setCollapsed(false, false);
+      return true;
+    }
+    function closeRefusal() {
+      standingChanged();
+      const drawn = parts();
+      if (!drawn) return false;
+      drawn.refusal.hide();
+      view.asTheReviewerKeepsIt();
+      return true;
+    }
+    const sendKey = {
+      read: () => store?.readSendKey() ?? SEND_KEY.ENTER,
+      choose: (key) => {
+        store?.writeSendKey(key);
+        parts()?.shortcuts.draw();
+        host.draw().holdAndEverySend();
+        sendKeys.tell(key);
+      }
+    };
+    return {
+      sendKey,
+      drawStatus,
+      standingChanged,
+      setHeld,
+      copyHandoff,
+      showRefusal,
+      facts: () => status.facts(),
+      pillWait: () => status.pillWait(),
+      mounted: (yes) => {
+        status.mounted(yes);
+      },
+      rebuilt: () => {
+        const refused2 = refusal2.shown();
+        if (refused2) showRefusal(refused2);
+      },
+      onSendKey: sendKeys.add,
+      copyFromDot: () => {
+        const { copies } = status.view();
+        if (copies === null) return null;
+        return copies === "handoff" ? copyHandoff() : copyText(host.clipboard(), standingMessage(standing()));
+      },
+      isHeld: () => held().on,
+      heldCount: () => held().count,
+      flipHold: () => {
+        setHeld(!held().on);
+      },
+      setStatusLine: (next) => {
+        if (next !== null && !Object.hasOwn(STATUS_TEXT, next)) {
+          throw new Error("setStatusLine: unknown status " + next + "; expected one of " + Object.keys(STATUS_TEXT).join(", "));
+        }
+        current2 = next;
+        status.setStatus(next);
+        drawStatus();
+        return next;
+      },
+      getStatusLine: () => current2,
+      statusText: () => current2 && STATUS_TEXT[current2],
+      statusLine: () => status.view(),
+      waitBanner: () => status.banner(),
+      agentLine: () => agentLine(status.facts().answer, host.now()),
+      setAgentLiveness: (answer2) => {
+        status.setAnswer(answer2);
+        drawStatus();
+        return answer2;
+      },
+      setLimitNote: (text2) => {
+        status.setLimit(text2);
+        drawStatus();
+        return text2;
+      },
+      hideRefusal: () => {
+        refusal2.end();
+        return closeRefusal();
+      },
+      dismissRefusal: () => {
+        refusal2.dismiss();
+        return closeRefusal();
+      },
+      markRefusalPending: () => {
+        const drawn = parts();
+        drawn?.refusal.pending();
+        return drawn !== null;
+      },
+      nudgeRefusal: () => {
+        const refused2 = refusal2.info();
+        if (!refused2) return false;
+        if (refusal2.shown()) view.setCollapsed(false, false);
+        else showRefusal(refused2);
+        parts()?.refusal.nudge();
+        return true;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-options.ts
+  function tickClock(view) {
+    return view && {
+      setInterval: (run, ms) => view.setInterval(run, ms),
+      clearInterval: (timer) => {
+        if (typeof timer === "number") view.clearInterval(timer);
+      }
+    };
+  }
+  function toastClock(view) {
+    return view && {
+      setTimeout: (run, ms) => view.setTimeout(run, ms),
+      clearTimeout: (timer) => {
+        view.clearTimeout(timer);
+      }
+    };
+  }
+  function sessionOf(view) {
+    try {
+      return view?.sessionStorage ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  // src/browser/review-layer/rail/empty-pane.ts
+  var START = "No unanswered or active threads. Check the done tab, or select some text and press Cmd-Shift-C.";
+  function createEmptyPane(doc) {
+    const make = maker(doc);
+    const node = make("div", "empty", START);
+    let says = "plain";
+    let hadContent = false;
+    function pageIsEmpty() {
+      if (!hadContent) hadContent = leafWalk(doc.body).some((block) => !isInsideOverlay(block));
+      return !hadContent;
+    }
+    function fileName2() {
+      return doc.querySelector("[" + FILE_TITLE_ATTR + "='" + FILE_TITLE_VALUE + "']")?.textContent ?? null;
+    }
+    function lines() {
+      return emptyPageLines(fileName2()).map((line, at) => {
+        const made = make("p", at === 0 ? "empty__title" : "empty__line", line);
+        made.setAttribute("data-lahe-empty-line", "");
+        return made;
+      });
+    }
+    return {
+      node,
+      draw: (hasCards) => {
+        if (hasCards) return;
+        const next = pageIsEmpty() ? "page" : "plain";
+        if (next === says) return;
+        says = next;
+        node.setAttribute("data-lahe-empty", next);
+        if (next === "page") node.replaceChildren(...lines());
+        else node.textContent = START;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/end-panel.ts
+  var UNASKED = { confirmed: false, result: null };
+  function createEndPanel(doc, shown) {
+    const make = maker(doc);
+    const node = make("div", "endpanel");
+    node.setAttribute("role", "group");
+    node.setAttribute("aria-label", END_REVIEW.TITLE);
+    node.setAttribute("data-shown", "false");
+    const title = make("div", "endpanel__title", END_REVIEW.TITLE);
+    const what = make("div", "endpanel__what", "");
+    const kept2 = make("div", "endpanel__kept", END_REVIEW.KEPT);
+    const details = createDetails(doc);
+    details.fill([]);
+    const actions = make("div", "endpanel__acts");
+    function control(className, text2) {
+      const button = doc.createElement("button");
+      button.className = className;
+      button.textContent = text2;
+      button.setAttribute("type", "button");
+      actions.appendChild(button);
+      return button;
+    }
+    const go = control("endpanel__go", END_REVIEW.CONFIRM);
+    const no = control("endpanel__no", END_REVIEW.CANCEL);
+    for (const part of [title, what, kept2, details.node, actions]) node.appendChild(part);
+    let asking = null;
+    let running = false;
+    function settle(answer2) {
+      const open3 = asking;
+      asking = null;
+      open3?.settle(answer2);
+    }
+    function cancel() {
+      if (running) return;
+      node.setAttribute("data-shown", "false");
+      shown(false);
+      settle(UNASKED);
+    }
+    function paint2(result) {
+      running = false;
+      title.textContent = result.ok ? END_REVIEW.ENDED_TITLE : END_REVIEW.TITLE;
+      what.textContent = result.message || (result.ok ? END_REVIEW.ENDED : END_REVIEW.FAILED);
+      kept2.textContent = "";
+      details.fill([result.detail]);
+      go.hidden = result.ok;
+      go.disabled = false;
+      go.textContent = END_REVIEW.CONFIRM;
+      no.disabled = false;
+      no.textContent = END_REVIEW.CLOSE;
+      settle({ confirmed: true, result });
+    }
+    function failed(error) {
+      paint2({ ok: false, message: END_REVIEW.FAILED, detail: error instanceof Error ? error.message : String(error) });
+    }
+    go.addEventListener("click", () => {
+      if (running) return;
+      running = true;
+      go.disabled = true;
+      no.disabled = true;
+      go.textContent = END_REVIEW.WORKING;
+      const run = asking?.run;
+      try {
+        void Promise.resolve(run ? run() : { ok: true, message: END_REVIEW.ENDED }).then(paint2, failed);
+      } catch (error) {
+        failed(error);
+      }
+    });
+    no.addEventListener("click", cancel);
+    node.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") cancel();
+    });
+    return {
+      node,
+      ask: (prompt) => {
+        if (asking) return asking.answer;
+        title.textContent = END_REVIEW.TITLE;
+        what.textContent = unfinishedSentence(prompt);
+        kept2.textContent = END_REVIEW.KEPT;
+        details.fill([]);
+        go.textContent = END_REVIEW.CONFIRM;
+        go.hidden = false;
+        go.disabled = false;
+        no.textContent = END_REVIEW.CANCEL;
+        no.disabled = false;
+        node.setAttribute("data-shown", "true");
+        shown(true);
+        no.focus();
+        let settleAnswer = () => void 0;
+        const answer2 = new Promise((resolve2) => {
+          settleAnswer = resolve2;
+        });
+        asking = { answer: answer2, settle: settleAnswer, run: prompt.run };
+        return answer2;
+      },
+      isRunning: () => running,
+      drop: () => {
+        running = false;
+        settle(UNASKED);
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/hold-button.ts
+  var HOLD = "Hold sending messages";
+  var NOTHING_QUEUED = "Holding \u2014 nothing sends until you release";
+  function releaseLabel(count3) {
+    if (count3 === 0) return "Send messages live";
+    return "Send " + String(count3) + " held message" + (count3 === 1 ? "" : "s");
+  }
+  function createHoldButton(doc, press) {
+    const make = maker(doc);
+    const node = make("div", "holdrow");
+    const button = make("button", "holdbtn");
+    button.setAttribute("type", "button");
+    const label = make("span", "holdbtn__label");
+    button.appendChild(label);
+    button.addEventListener("click", press);
+    const count3 = make("span", "holdcount");
+    count3.setAttribute("aria-live", "polite");
+    node.append(button, count3);
+    return {
+      node,
+      draw: (held) => {
+        const words2 = held.on ? releaseLabel(held.count) : HOLD;
+        setAttribute(button, "aria-pressed", String(held.on));
+        setText(label, words2);
+        setAttribute(button, "aria-label", words2);
+        setText(count3, !held.on ? "" : held.count === 0 ? NOTHING_QUEUED : "Holding, " + String(held.count) + " queued");
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/pane-head.ts
+  var SEARCH_PLACEHOLDER = "Search";
+  var FILTER_LABEL = { all: "All", comments: "Comments", edits: "Edits" };
+  var FILTER_EMPTY = {
+    comments: "No comments here. Pick All to see your hand edits too.",
+    edits: "No hand edits here. Pick All to see your comments too."
+  };
+  var SEARCH_LABEL = "Search the threads in this tab";
+  function createPaneHead(doc, shadow, popovers, tab, on2) {
+    const make = maker(doc);
+    const node = make("div", "panehead");
+    node.setAttribute("data-lahe-pane-head", tab);
+    const input = doc.createElement("input");
+    input.className = "search";
+    input.setAttribute("type", "search");
+    input.setAttribute("placeholder", SEARCH_PLACEHOLDER);
+    input.setAttribute("aria-label", SEARCH_LABEL);
+    input.setAttribute("data-lahe-search", tab);
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("spellcheck", "false");
+    input.addEventListener("input", () => {
+      on2.search(input.value);
+    });
+    node.appendChild(input);
+    const wrap = make("div", "filterwrap");
+    const toggle = make("button", "filterbtn");
+    toggle.setAttribute("type", "button");
+    toggle.setAttribute("aria-haspopup", "true");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-label", "Filter: show all, comments, or edits");
+    toggle.title = "Show all, only comments, or only hand edits";
+    toggle.setAttribute("data-lahe-filter-toggle", tab);
+    toggle.innerHTML = FILTER_ICON;
+    const label = make("span", "filterbtn__label", "");
+    toggle.appendChild(label);
+    wrap.appendChild(toggle);
+    const choices = make("div", "filter");
+    choices.setAttribute("role", "group");
+    choices.setAttribute("aria-label", "Show");
+    choices.setAttribute("data-lahe-filter-bar", tab);
+    choices.hidden = true;
+    const popover = popovers.add({
+      doc,
+      shadow,
+      owner: wrap,
+      button: toggle,
+      show: () => {
+        choices.hidden = false;
+        toggle.setAttribute("aria-expanded", "true");
+      },
+      hide: (by) => {
+        choices.hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+        if (by === "button" || by === "escape") toggle.focus();
+      }
+    });
+    const options = [FILTER.ALL, FILTER.COMMENTS, FILTER.EDITS].map((pick) => {
+      const option = make("button", "filter__opt", FILTER_LABEL[pick]);
+      option.setAttribute("type", "button");
+      option.setAttribute("data-lahe-filter-option", pick);
+      option.addEventListener("click", () => {
+        on2.filter(pick);
+        popover.close("button");
+      });
+      choices.appendChild(option);
+      return { pick, option };
+    });
+    wrap.appendChild(choices);
+    node.appendChild(wrap);
+    toggle.addEventListener("click", () => {
+      if (popover.isOpen()) popover.close("button");
+      else if (popover.open()) options.find((each) => each.option.getAttribute("aria-pressed") === "true")?.option.focus();
+    });
+    const filterEmpty = make("div", "filterempty", "");
+    filterEmpty.setAttribute("data-lahe-filter-empty", tab);
+    const searchEmpty = make("div", "searchempty", "");
+    searchEmpty.setAttribute("data-lahe-search-empty", tab);
+    searchEmpty.hidden = true;
+    return {
+      node,
+      notes: [filterEmpty, searchEmpty],
+      drawFilter: (filter) => {
+        for (const each of options) setAttribute(each.option, "aria-pressed", each.pick === filter ? "true" : "false");
+        const filtering = filter !== FILTER.ALL;
+        setAttribute(toggle, "data-lahe-filtering", filtering ? "true" : "false");
+        setText(label, filtering ? FILTER_LABEL[filter] : "");
+        setText(filterEmpty, filter === FILTER.ALL ? "" : FILTER_EMPTY[filter]);
+      },
+      drawSearch: (typed, says) => {
+        if (input.value !== typed) input.value = typed;
+        setText(searchEmpty, says);
+        setHidden(searchEmpty, !says);
+      },
+      isFilterOpen: () => popover.isOpen()
+    };
+  }
+
+  // src/browser/review-layer/rail/pdf-tray.ts
+  function createPdfTray(doc, shadow, popovers, ask) {
+    const make = maker(doc);
+    const node = make("div", "pdfwrap");
+    const button = doc.createElement("button");
+    button.className = "iconbtn pdfbtn";
+    button.setAttribute("type", "button");
+    button.setAttribute("aria-label", PDF.TITLE);
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    button.title = PDF.TITLE;
+    button.innerHTML = PDF_ICON;
+    const tray = make("div", "menu");
+    tray.setAttribute("role", "menu");
+    tray.setAttribute("aria-label", PDF.TITLE);
+    tray.hidden = true;
+    const item = make("button", "menuitem", PDF.ITEM);
+    item.setAttribute("type", "button");
+    item.setAttribute("role", "menuitem");
+    item.setAttribute("data-action", PDF.ACTION);
+    tray.appendChild(item);
+    node.appendChild(button);
+    node.appendChild(tray);
+    const popover = popovers.add({
+      doc,
+      shadow,
+      owner: node,
+      button,
+      closesOnTab: true,
+      show: () => {
+        tray.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+      },
+      hide: (by) => {
+        tray.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+        if (by === "button" || by === "escape") button.focus();
+      }
+    });
+    button.addEventListener("click", () => {
+      if (popover.isOpen()) popover.close("button");
+      else if (popover.open()) item.focus();
+    });
+    item.addEventListener("click", () => {
+      popover.close("button");
+      if (!button.disabled) ask();
+    });
+    return {
+      node,
+      setEnabled: (enabled) => {
+        if (!enabled) popover.close("other");
+        button.disabled = !enabled;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/status-dot.ts
+  var SHOWN_WORDS = 70;
+  function copiedNote(text2) {
+    const words2 = text2.replace(/\s+/g, " ").trim();
+    const start = words2.length > SHOWN_WORDS ? words2.slice(0, SHOWN_WORDS).replace(/\s+\S*$/, "") + "..." : words2;
+    return "Message copied to clipboard: " + start;
+  }
+  function drawMark(mark2, view) {
+    setAttribute(mark2, "data-status", view.status ?? "");
+    setAttribute(mark2, "data-agent", view.agentState ?? "");
+    setAttribute(mark2, "data-loud", view.loud ? "true" : "");
+  }
+  function createStatusDot(doc, copy) {
+    const make = maker(doc);
+    const node = make("span", "markwrap");
+    const mark2 = make("span", "mark");
+    mark2.setAttribute("aria-hidden", "true");
+    node.appendChild(mark2);
+    const row2 = make("div", "statusline");
+    const status = make("div", "status");
+    status.setAttribute("role", "status");
+    const words2 = make("span", "status__text");
+    status.appendChild(words2);
+    row2.appendChild(status);
+    let tip = "";
+    let note = null;
+    function drawTip() {
+      setAttribute(node, "data-lahe-tip", note ?? tip);
+    }
+    node.addEventListener("click", () => {
+      void copy()?.then((result) => {
+        note = result.ok ? copiedNote(result.text) : AGENT_LIVENESS.PROMINENT.COPY_FAILED;
+        drawTip();
+      });
+    });
+    node.addEventListener("mouseleave", () => {
+      note = null;
+      drawTip();
+    });
+    return {
+      node,
+      row: row2,
+      draw: (view) => {
+        drawMark(mark2, view);
+        drawMark(status, view);
+        setText(words2, view.text);
+        setAttribute(status, "title", view.title);
+        setAttribute(node, "data-lahe-copy", view.copies === null ? "false" : "true");
+        tip = view.tip;
+        drawTip();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/pill.ts
+  var DRAG_SLOP = 5;
+  var EDGE_GAP = 8;
+  function spotFromRect(rect, view) {
+    const fromRight = Math.max(0, view.width - rect.right);
+    const fromBottom = Math.max(0, view.height - rect.bottom);
+    return {
+      h: rect.left <= fromRight ? "left" : "right",
+      x: Math.round(Math.max(0, Math.min(rect.left, fromRight))),
+      v: rect.top <= fromBottom ? "top" : "bottom",
+      y: Math.round(Math.max(0, Math.min(rect.top, fromBottom)))
+    };
+  }
+  function within(value, max) {
+    return Math.min(Math.max(value, EDGE_GAP), max);
+  }
+  function createPill(doc, on2) {
+    const make = maker(doc);
+    const node = make("button", "pill");
+    node.hidden = true;
+    node.setAttribute("type", "button");
+    node.setAttribute("aria-label", PILL_TITLE);
+    node.title = PILL_TITLE;
+    const dot = make("span", "mark pill__dot");
+    dot.setAttribute("aria-hidden", "true");
+    node.appendChild(dot);
+    node.appendChild(make("span", void 0, "Lahe"));
+    const count3 = make("span", "pill__count", "0");
+    node.appendChild(count3);
+    const wait = make("span", "pill__wait", "");
+    node.appendChild(wait);
+    const jewel = make("span", "pill__jewel");
+    jewel.hidden = true;
+    node.appendChild(jewel);
+    let drag = null;
+    let spot = null;
+    function viewport() {
+      const view = doc.defaultView;
+      return view ? { width: view.innerWidth, height: view.innerHeight } : null;
+    }
+    function place2(next) {
+      spot = next;
+      const { style } = node;
+      if (!next) {
+        style.left = "";
+        style.top = "";
+        style.right = "";
+        style.bottom = "";
+        return;
+      }
+      const view = viewport();
+      const x = within(next.x, view ? Math.max(0, view.width - node.offsetWidth - EDGE_GAP) : next.x);
+      const y = within(next.y, view ? Math.max(0, view.height - node.offsetHeight - EDGE_GAP) : next.y);
+      style.left = next.h === "left" ? String(x) + "px" : "auto";
+      style.right = next.h === "right" ? String(x) + "px" : "auto";
+      style.top = next.v === "top" ? String(y) + "px" : "auto";
+      style.bottom = next.v === "bottom" ? String(y) + "px" : "auto";
+    }
+    function follow(event, held) {
+      const view = viewport();
+      if (!view) return;
+      const across = (span, size) => Math.max(EDGE_GAP, span - size - EDGE_GAP);
+      node.style.left = String(within(event.clientX - held.grabX, across(view.width, node.offsetWidth))) + "px";
+      node.style.top = String(within(event.clientY - held.grabY, across(view.height, node.offsetHeight))) + "px";
+      node.style.right = "auto";
+      node.style.bottom = "auto";
+      event.preventDefault();
+    }
+    function land2(event) {
+      if (event.pointerId !== drag?.id) return;
+      node.removeAttribute("data-lahe-dragging");
+      if (!drag.moved) {
+        drag = null;
+        return;
+      }
+      const view = viewport();
+      if (view) on2.moved(spotFromRect(node.getBoundingClientRect(), view));
+    }
+    node.addEventListener("click", (event) => {
+      const dragged2 = drag?.moved === true;
+      drag = null;
+      if (!dragged2) {
+        on2.open();
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    node.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      const rect = node.getBoundingClientRect();
+      drag = {
+        id: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        grabX: event.clientX - rect.left,
+        grabY: event.clientY - rect.top,
+        moved: false
+      };
+      node.setPointerCapture(event.pointerId);
+    });
+    node.addEventListener("pointermove", (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      if (!drag.moved) {
+        if (Math.abs(event.clientX - drag.startX) <= DRAG_SLOP && Math.abs(event.clientY - drag.startY) <= DRAG_SLOP) return;
+        drag.moved = true;
+        node.setAttribute("data-lahe-dragging", "true");
+      }
+      follow(event, drag);
+    });
+    node.addEventListener("pointerup", land2);
+    node.addEventListener("pointercancel", (event) => {
+      land2(event);
+      drag = null;
+    });
+    const replace = () => {
+      if (spot) place2(spot);
+    };
+    doc.defaultView?.addEventListener("resize", replace);
+    doc.defaultView?.addEventListener("orientationchange", replace);
+    return {
+      node,
+      dot,
+      draw: (view) => {
+        const held = view.held > 0;
+        setAttribute(node, "data-lahe-held", held ? "true" : null);
+        setAttribute(node, "data-lahe-late", held ? null : view.late === null ? "" : "true");
+        setText(wait, held ? String(view.held) + " held" : view.late ?? "");
+        setAttribute(node, "title", view.title);
+        setAttribute(node, "aria-label", view.title);
+        setText(count3, view.total ? String(view.open) + " (" + String(view.total) + ")" : "");
+        setHidden(count3, view.total === 0);
+        setText(jewel, view.fresh ? String(view.fresh) : "");
+        setHidden(jewel, view.fresh === 0);
+      },
+      drawDot: (view) => {
+        drawMark(dot, view);
+      },
+      place: place2,
+      release: () => {
+        doc.defaultView?.removeEventListener("resize", replace);
+        doc.defaultView?.removeEventListener("orientationchange", replace);
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-grip.ts
+  var RAIL_GRIP_LABEL = "Resize the review panel";
+  var RAIL_KEY_STEP = 16;
+  var DOUBLE_MS = 400;
+  function createDoublePress() {
+    let before = -Infinity;
+    return (press) => {
+      const doubled = press.timeStamp - before < DOUBLE_MS;
+      before = press.timeStamp;
+      return doubled;
+    };
+  }
+  function createRailGrip(doc, shadow, rail, width) {
+    const node = markChrome(maker(doc)("div", "grip"));
+    node.setAttribute("role", "separator");
+    node.setAttribute("aria-orientation", "vertical");
+    node.setAttribute("aria-label", RAIL_GRIP_LABEL);
+    node.setAttribute("aria-valuemin", String(RAIL_MIN_WIDTH));
+    node.tabIndex = 0;
+    node.title = RAIL_GRIP_LABEL;
+    const doubled = createDoublePress();
+    let drag = null;
+    function choose(next, keep) {
+      width.set(clampRailWidth(next, width.viewport()), keep);
+    }
+    function release2() {
+      if (!drag) return;
+      node.removeAttribute("data-lahe-dragging");
+      if (node.hasPointerCapture(drag.id)) node.releasePointerCapture(drag.id);
+      rail.removeAttribute("data-lahe-resizing");
+      const moved = drag.moved;
+      drag = null;
+      if (moved) width.set(width.chosen(), true);
+    }
+    function cancel() {
+      if (!drag) return false;
+      width.set(drag.was, false);
+      release2();
+      return true;
+    }
+    node.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      if (doubled(event)) {
+        release2();
+        width.set(null, true);
+        event.preventDefault();
+        return;
+      }
+      drag = { id: event.pointerId, from: event.clientX, was: width.chosen(), width: width.current(), moved: false };
+      node.setAttribute("data-lahe-dragging", "");
+      rail.setAttribute("data-lahe-resizing", "");
+      event.preventDefault();
+      node.focus();
+      node.setPointerCapture(event.pointerId);
+    });
+    node.addEventListener("pointermove", (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      drag.moved = true;
+      choose(drag.width + (drag.from - event.clientX), false);
+      event.preventDefault();
+    });
+    const end = (event) => {
+      if (event.pointerId === drag?.id) release2();
+    };
+    node.addEventListener("pointerup", end);
+    node.addEventListener("pointercancel", end);
+    node.addEventListener("dblclick", (event) => {
+      width.set(null, true);
+      event.preventDefault();
+    });
+    const keys = {
+      ArrowLeft: () => {
+        choose(width.current() + RAIL_KEY_STEP, true);
+      },
+      ArrowRight: () => {
+        choose(width.current() - RAIL_KEY_STEP, true);
+      },
+      Home: () => {
+        choose(RAIL_MIN_WIDTH, true);
+      },
+      End: () => {
+        choose(width.viewport() ?? RAIL_MIN_WIDTH, true);
+      }
+    };
+    node.addEventListener("keydown", (event) => {
+      const press = keys[event.key];
+      if (!press) return;
+      press();
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    shadow.addEventListener("keydown", (event) => {
+      if (!("key" in event) || event.key !== "Escape" || !cancel()) return;
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    return {
+      node,
+      draw: (current2, max) => {
+        setAttribute(node, "aria-valuenow", String(current2));
+        setAttribute(node, "aria-valuemax", String(max));
+        setAttribute(node, "aria-valuetext", String(current2) + " pixels wide");
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/refusal-panel.ts
+  var TAKE_OVER = "Review here instead";
+  var NUDGE_MS = 950;
+  function createRefusalPanel(doc, on2) {
+    const make = maker(doc);
+    const node = make("div", "refusal");
+    node.setAttribute("role", "note");
+    const title = make("div", "refusal__title");
+    const words2 = make("span");
+    const dismiss = make("button", "refusal__x", "\xD7");
+    dismiss.setAttribute("type", "button");
+    dismiss.setAttribute("aria-label", "Dismiss");
+    dismiss.addEventListener("click", () => {
+      on2.dismiss();
+    });
+    title.appendChild(words2);
+    title.appendChild(dismiss);
+    const reason = make("div", "refusal__reason", "");
+    const button = doc.createElement("button");
+    button.className = "refusal__btn";
+    button.textContent = TAKE_OVER;
+    button.setAttribute("type", "button");
+    button.addEventListener("click", () => {
+      on2.takeover();
+    });
+    const details = createDetails(doc);
+    for (const part of [title, reason, button, details.node]) node.appendChild(part);
+    let nudged;
+    function ready(hidden) {
+      button.disabled = false;
+      button.textContent = TAKE_OVER;
+      button.hidden = hidden;
+    }
+    return {
+      node,
+      show: (info) => {
+        const older = info.refusedBy === "contract";
+        words2.textContent = older ? "This page is read-only" : describe("SECOND_WINDOW_REFUSED").message;
+        reason.textContent = older ? info.reason ?? "" : "";
+        reason.hidden = !older;
+        details.fill(older ? [] : [info.reason]);
+        if (info.tried) details.node.open = true;
+        ready(older);
+        node.setAttribute("data-shown", "true");
+      },
+      hide: () => {
+        node.querySelector(":focus")?.blur();
+        node.removeAttribute("data-shown");
+        details.node.open = false;
+        ready(false);
+      },
+      pending: () => {
+        button.disabled = true;
+        button.textContent = "Moving the review here\u2026";
+      },
+      nudge: () => {
+        node.scrollIntoView({ block: "nearest" });
+        node.removeAttribute("data-nudge");
+        const view = doc.defaultView;
+        const flag = () => {
+          node.setAttribute("data-nudge", "true");
+        };
+        if (view) view.requestAnimationFrame(flag);
+        else flag();
+        view?.clearTimeout(nudged);
+        nudged = view?.setTimeout(() => {
+          node.removeAttribute("data-nudge");
+        }, NUDGE_MS);
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/shortcuts-panel.ts
+  var LABEL3 = "Keyboard shortcuts";
+  var SEND_WITH = "Send a comment with";
+  function createShortcutsPanel(doc, shadow, popovers, menuButton, key) {
+    const make = maker(doc);
+    const node = make("div", "stylepanel keyspanel");
+    node.setAttribute("role", "group");
+    node.setAttribute("aria-label", LABEL3);
+    node.setAttribute("data-shown", "closed");
+    const head = make("div", "stylepanel__head");
+    head.appendChild(make("div", "stylepanel__title", LABEL3));
+    const close = make("button", "endpanel__no", "Close");
+    close.setAttribute("type", "button");
+    head.appendChild(close);
+    node.appendChild(head);
+    const row2 = make("div", "keyspanel__send");
+    row2.appendChild(make("span", "keyspanel__sendlabel", SEND_WITH));
+    const choice = make("div", "sendkey");
+    choice.setAttribute("role", "group");
+    choice.setAttribute("aria-label", SEND_WITH);
+    const options = [SEND_KEY.ENTER, SEND_KEY.MOD_ENTER].map((each) => {
+      const option = make("button", "sendkey__opt", sendKeyLabel(each));
+      option.setAttribute("type", "button");
+      option.setAttribute("data-lahe-send-key", each);
+      option.addEventListener("click", () => {
+        key.choose(each);
+      });
+      choice.appendChild(option);
+      return { key: each, option };
+    });
+    row2.appendChild(choice);
+    node.appendChild(row2);
+    const list = make("ul", "keyspanel__list");
+    node.appendChild(list);
+    let listed2 = null;
+    function draw() {
+      const current2 = key.read();
+      for (const each of options) setAttribute(each.option, "aria-pressed", each.key === current2 ? "true" : "false");
+      setSendTip(sendKeyLabel(current2));
+      if (listed2 === current2) return;
+      listed2 = current2;
+      list.textContent = "";
+      for (const line of panelLines(current2)) {
+        const entry = make("li", "keyspanel__row");
+        entry.appendChild(make("kbd", void 0, line.keys));
+        entry.appendChild(make("span", void 0, line.hint));
+        list.appendChild(entry);
       }
     }
-    closeParagraphs();
-    return parts;
-  }
-  function shapeLine(blocks) {
-    const [first, ...rest] = shapeParts(blocks);
-    if (first === void 0) return "";
-    const head = first.charAt(0).toUpperCase() + first.slice(1);
-    const last2 = rest.pop();
-    if (last2 === void 0) return head + ".";
-    return head + ", then " + (rest.length === 0 ? last2 : rest.join(", ") + " and " + last2) + ".";
-  }
-  function whereItWent(item, added) {
-    if (item.placement === PLACEMENT.START_OF_CONTAINER) return "New text at the start of the page";
-    const before = typeof item.before_html === "string" ? item.before_html : item.before || "";
-    const after = typeof item.anchor_after_html === "string" ? item.anchor_after_html : before;
-    const tag = item.anchor_tag_after;
-    const changed = wordsOfHtml(after) !== wordsOfHtml(before) || typeof tag === "string" && tag !== "";
-    const quoted = quoteOf(wordsOfHtml(before), FIRST_WORDS);
-    if (!changed) return "New text after " + quoted;
-    return "Edit of " + quoted + (added > 0 ? " plus new text" : "");
-  }
-  function runSummary(item) {
-    const blocks = item?.new_blocks;
-    if (!item || !blocks || blocks.length === 0) return null;
-    const added = blocks.filter((block) => block.from_anchor !== true).length;
+    const popover = popovers.add({
+      doc,
+      shadow,
+      owner: node,
+      button: menuButton,
+      show: () => {
+        draw();
+        node.setAttribute("data-shown", "open");
+      },
+      hide: (by) => {
+        node.setAttribute("data-shown", "closed");
+        if (by === "button" || by === "escape") menuButton.focus();
+      }
+    });
+    close.addEventListener("click", () => {
+      popover.close("button");
+    });
     return {
-      first: whereItWent(item, added),
-      second: shapeLine(blocks),
-      blocks: blocks.map((block) => ({
-        label: blockLabel(block.tag),
-        moved: block.from_anchor === true,
-        text: blockText("<" + block.tag + ">" + block.html + "</" + block.tag + ">").replace(/\n{2,}/g, "\n")
-      }))
+      node,
+      open: () => {
+        popover.open();
+      },
+      draw
     };
   }
 
-  // src/browser/review-layer/rail/card-words.ts
-  var COLLAPSED_LINE_MAX = 60;
-  function oneLine(value) {
-    return (value ?? "").replace(/\s+/g, " ").trim();
-  }
-  function clipAtWord(text2, max = COLLAPSED_LINE_MAX) {
-    const value = oneLine(text2);
-    const limit = max > 0 ? max : COLLAPSED_LINE_MAX;
-    if (value.length <= limit) return value;
-    const space = value.slice(0, limit + 1).lastIndexOf(" ");
-    const kept = value.slice(0, space > 0 ? space : limit);
-    return kept.replace(/[\s,.;:!?-]+$/, "") + "\u2026";
-  }
-  function collapsedLineText(item, max, page) {
-    if (!item) return "";
-    const run = runSummary(item);
-    if (run) return clipAtWord(run.first, max);
-    const quote = oneLine(item.context?.quote);
-    const change = oneLine(item.change);
-    const note = oneLine(reviewerNote({ note: stringOrNull(item.note) }));
-    const kind = item.kind;
-    if (kind === KIND.CHOICE) return clipAtWord(oneLine(choiceAnswerText(item, page)) || quote, max);
-    if (kind === KIND.NOTE) return clipAtWord(note || quote || change, max);
-    if (kind === KIND.EDIT || kind === KIND.FORMAT_ONLY || kind === KIND.DELETE) {
-      return clipAtWord(change || quote || note, max);
+  // src/browser/review-layer/rail/style-dropdown.ts
+  var NOTHING2 = { status: "", indicator: null, ask: null, askId: null, back: false, rows: [], notes: [] };
+  var PANEL_ID = "lahe-style-panel";
+  var WITH_RING = { focusVisible: true };
+  function createStyleDropdown(doc, shadow, popovers, handlers) {
+    const make = maker(doc);
+    let available = false;
+    let view = NOTHING2;
+    function button(className, text2, press) {
+      const made = make("button", className, text2);
+      made.setAttribute("type", "button");
+      made.addEventListener("click", press);
+      return made;
     }
-    return clipAtWord(quote || note || change, max);
-  }
-  function wordsOfHtml2(html) {
-    return normalizeText(textOf(typeof html === "string" ? html : ""));
-  }
-  function hasNewWords(item) {
-    return (item.new_blocks ?? []).some((block) => wordsOfHtml2(block.html) !== "");
-  }
-  function isBlankStartDraft(item) {
-    if (!item || item.state !== STATE.DRAFT || item.placement !== PLACEMENT.START_OF_CONTAINER) return false;
-    return !hasNewWords(item) && normalizeText(item.after || "") === "";
-  }
-  function isUnchangedDraft(item) {
-    if (!item || item.state !== STATE.DRAFT) return false;
-    if (item.kind !== KIND.EDIT && item.kind !== KIND.FORMAT_ONLY) return false;
-    if (item.anchor_tag_after || hasNewWords(item) || (item.remove_blocks ?? []).length > 0) return false;
-    const noAfter = item.after === null || item.after === void 0;
-    const noAfterHtml = item.after_html === null || item.after_html === void 0;
-    if (noAfter && noAfterHtml && typeof item.anchor_after_html !== "string") return true;
-    if (normalizeText(item.before || "") !== normalizeText(item.after || "")) return false;
-    const before = stringOrNull(item.before_html);
-    const after = stringOrNull(item.anchor_after_html) ?? stringOrNull(item.after_html);
-    if (before === null || after === null) return before === after;
-    return JSON.stringify(emphasisRuns(before)) === JSON.stringify(emphasisRuns(after));
-  }
-  function isQuietDraft(item) {
-    return isBlankStartDraft(item) || isUnchangedDraft(item);
-  }
-  function emptyPageLines(fileName2) {
-    const name = fileName2?.trim() ?? "";
-    return [
-      "Nothing written yet",
-      name ? "Start typing. Your notes go to " + name + "." : "Start typing.",
-      "Each time you stop writing, everything you wrote in that sitting becomes one thread here, and the agent places it in the file.",
-      "The agent only places your words. It organizes the notes when you ask it to."
-    ];
+    const node = make("div", "stylewrap");
+    node.hidden = true;
+    const opener = make("button", "iconbtn stylebtn");
+    opener.setAttribute("type", "button");
+    opener.setAttribute("aria-label", WORDS.TITLE);
+    opener.setAttribute("aria-expanded", "false");
+    opener.title = WORDS.TITLE;
+    opener.innerHTML = STYLE_ICON;
+    const dot = make("span", "stylebtn__dot");
+    dot.setAttribute("aria-hidden", "true");
+    opener.appendChild(dot);
+    const panel = make("div", "stylepanel");
+    panel.setAttribute("role", "group");
+    panel.setAttribute("aria-label", WORDS.TITLE);
+    panel.setAttribute("data-shown", "closed");
+    panel.id = PANEL_ID;
+    opener.setAttribute("aria-controls", PANEL_ID);
+    const head = make("div", "stylepanel__head");
+    head.appendChild(make("div", "stylepanel__title", WORDS.TITLE));
+    head.appendChild(
+      button("endpanel__no", WORDS.CLOSE, () => {
+        popover.close("button");
+      })
+    );
+    const line = make("div", "stylepanel__line");
+    const status = make("div", "stylepanel__status", "");
+    status.setAttribute("aria-live", "polite");
+    status.setAttribute("role", "status");
+    const actions = make("div", "stylepanel__acts");
+    const ask = button("refusal__btn", "", () => {
+      if (view.askId) handlers().ask?.(view.askId);
+    });
+    const back = button("endpanel__no", WORDS.BACK, () => {
+      handlers().back?.();
+    });
+    actions.appendChild(ask);
+    actions.appendChild(back);
+    line.appendChild(status);
+    line.appendChild(actions);
+    const list = make("div", "stylepanel__list");
+    list.setAttribute("role", "radiogroup");
+    list.setAttribute("aria-label", WORDS.TITLE);
+    const notes = make("div", "stylepanel__notes");
+    panel.appendChild(head);
+    panel.appendChild(line);
+    panel.appendChild(list);
+    panel.appendChild(notes);
+    node.appendChild(opener);
+    node.appendChild(panel);
+    const rows = /* @__PURE__ */ new Map();
+    function build2(id) {
+      const row2 = make("label", "stylepanel__row");
+      row2.setAttribute("data-style-id", id);
+      const input = doc.createElement("input");
+      input.className = "stylepanel__radio";
+      input.type = "radio";
+      input.name = "lahe-document-style";
+      input.value = id;
+      input.addEventListener("change", () => {
+        if (input.checked) handlers().pick?.(id);
+      });
+      const label = make("span", "stylepanel__label");
+      const name = make("span", "stylepanel__name", "");
+      const inDocument = make("span", "stylepanel__doc", WORDS.IN_DOCUMENT);
+      label.appendChild(name);
+      label.appendChild(inDocument);
+      const strip2 = make("span", "stylepanel__strip");
+      strip2.setAttribute("aria-hidden", "true");
+      row2.appendChild(input);
+      row2.appendChild(label);
+      row2.appendChild(strip2);
+      return { node: row2, input, name, inDocument, strip: strip2, swatches: null };
+    }
+    function fill2(row2, entry) {
+      setText(row2.name, entry.name);
+      setAttribute(row2.node, "title", entry.description);
+      setHidden(row2.inDocument, !entry.inDocument);
+      if (row2.input.checked !== entry.checked) row2.input.checked = entry.checked;
+      const swatches = entry.palette.join(",");
+      if (row2.swatches === swatches) return;
+      row2.swatches = swatches;
+      row2.strip.textContent = "";
+      for (const colour of entry.palette.filter(isHexColour)) {
+        const swatch = make("span", "stylepanel__swatch");
+        swatch.style.backgroundColor = colour;
+        row2.strip.appendChild(swatch);
+      }
+    }
+    function drawRows(wanted) {
+      wanted.forEach((entry, at) => {
+        const row2 = rows.get(entry.id) ?? build2(entry.id);
+        rows.set(entry.id, row2);
+        fill2(row2, entry);
+        if (list.children[at] !== row2.node) list.insertBefore(row2.node, list.children[at] ?? null);
+      });
+      const kept2 = new Set(wanted.map((entry) => entry.id));
+      for (const [id, row2] of rows) {
+        if (kept2.has(id)) continue;
+        row2.node.remove();
+        rows.delete(id);
+      }
+    }
+    function noteNode(part) {
+      if ("link" in part) {
+        const out = make("a", "stylepanel__link", part.text || part.link);
+        out.setAttribute("href", part.link);
+        out.setAttribute("target", "_blank");
+        out.setAttribute("rel", "noopener noreferrer");
+        return out;
+      }
+      if ("kbd" in part) return make("kbd", void 0, part.kbd);
+      if ("code" in part) return make("code", void 0, part.code);
+      return doc.createTextNode(part.text);
+    }
+    function drawNotes(wanted) {
+      if (!setAttribute(notes, "data-key", JSON.stringify(wanted))) return;
+      notes.textContent = "";
+      for (const parts of wanted) {
+        const said2 = make("div", "stylepanel__note");
+        for (const part of parts) said2.appendChild(noteNode(part));
+        notes.appendChild(said2);
+      }
+    }
+    function paint2() {
+      const open4 = available && popover.isOpen();
+      setHidden(node, !available);
+      setAttribute(panel, "data-shown", open4 ? "open" : "closed");
+      setAttribute(opener, "aria-expanded", open4 ? "true" : "false");
+      const mark2 = available ? view.indicator : null;
+      setAttribute(opener, "data-indicator", mark2 ? mark2.state : null);
+      setAttribute(opener, "title", mark2?.text ? WORDS.TITLE + ": " + mark2.text : WORDS.TITLE);
+      setText(status, view.status);
+      setHidden(ask, !view.ask);
+      if (view.ask) setText(ask, view.ask);
+      setHidden(back, !view.back);
+      setHidden(actions, !view.ask && !view.back);
+      drawRows(view.rows);
+      drawNotes(view.notes);
+    }
+    const popover = popovers.add({
+      doc,
+      shadow,
+      owner: node,
+      button: opener,
+      show: () => void 0,
+      hide: (by) => {
+        const removedWasShown = view.indicator?.state === "removed";
+        paint2();
+        if (removedWasShown) handlers().dismiss?.();
+        if (by === "escape") opener.focus(WITH_RING);
+        if (by === "button") opener.focus();
+      }
+    });
+    function open3() {
+      if (!available) return false;
+      if (!popover.open()) return true;
+      paint2();
+      handlers().open?.();
+      const radios = [...list.querySelectorAll("input")];
+      (radios.find((input) => input.checked) ?? radios[0])?.focus();
+      return true;
+    }
+    opener.addEventListener("click", () => {
+      if (popover.isOpen()) popover.close("button");
+      else open3();
+    });
+    return {
+      node,
+      draw: (nextAvailable, next) => {
+        available = nextAvailable;
+        view = next ?? NOTHING2;
+        if (!available) popover.close("other");
+        paint2();
+      },
+      open: open3,
+      isOpen: () => popover.isOpen()
+    };
   }
 
-  // src/browser/review-layer/rail/time-words.ts
-  var time_words_exports = {};
-  __export(time_words_exports, {
-    captionTimeLabel: () => captionTimeLabel,
-    fullTime: () => fullTime,
-    timestampLabel: () => timestampLabel
-  });
-  var STAMP_FORMAT = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
-  var CLOCK_FORMAT = { hour: "numeric", minute: "2-digit" };
-  var stampFormat = null;
-  var clockFormat = null;
-  function parsed(at) {
-    if (!at) return null;
-    const date = new Date(at);
-    return Number.isFinite(date.getTime()) ? date : null;
-  }
-  function timestampLabel(at) {
-    const date = parsed(at);
-    if (date === null) return "";
-    try {
-      stampFormat ??= new Intl.DateTimeFormat(void 0, STAMP_FORMAT);
-      return stampFormat.format(date);
-    } catch {
-      return date.toLocaleString();
-    }
-  }
-  function captionTimeLabel(at, now = /* @__PURE__ */ new Date()) {
-    const date = parsed(at);
-    if (date === null) return "";
-    const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
-    if (!sameDay) return timestampLabel(at);
-    try {
-      clockFormat ??= new Intl.DateTimeFormat(void 0, CLOCK_FORMAT);
-      return clockFormat.format(date);
-    } catch {
-      return date.toLocaleTimeString();
-    }
-  }
-  function fullTime(at) {
-    return parsed(at)?.toLocaleString() ?? null;
-  }
-
-  // src/browser/review-layer/rail/card-place.ts
-  var card_place_exports = {};
-  __export(card_place_exports, {
-    activityAt: () => activityAt,
-    paneForItem: () => paneForItem,
-    placeIn: () => placeIn,
-    standsBefore: () => standsBefore
-  });
-  function paneForItem(item) {
-    return displayState(item) === STATE.HANDLED ? TAB.DONE : TAB.ACTIVE;
-  }
-  function activityAt(item) {
-    const at = Date.parse(item.reply?.at || item.updated_at || item.created_at || "");
-    return Number.isFinite(at) ? at : -Infinity;
-  }
-  function standsBefore(first, second) {
-    return first.at > second.at || first.at === second.at && first.sequence > second.sequence;
-  }
-  function placeIn(order2, card) {
-    let low = 0;
-    let high = order2.length;
-    while (low < high) {
-      const middle = low + high >> 1;
-      const other = order2[middle];
-      if (other !== void 0 && standsBefore(card, other)) high = middle;
-      else low = middle + 1;
-    }
-    return low;
-  }
-
-  // src/browser/review-layer/rail/turn.ts
-  var turn_exports = {};
-  __export(turn_exports, {
-    fillTurn: () => fillTurn,
-    setTurnTime: () => setTurnTime
-  });
-  var fileLists = 0;
-  function withName2(base, extra) {
-    return extra ? base + " " + extra : base;
-  }
-  function fileList(make, files, names) {
-    fileLists += 1;
-    const list = make("div", withName2("turn__files", names.files));
-    list.id = "lahe-turn-files-" + String(fileLists);
-    list.setAttribute("role", "tooltip");
-    const count3 = files.length === 1 ? "Changed 1 file" : "Changed " + String(files.length) + " files";
-    list.appendChild(make("div", "turn__fileshead", count3));
-    for (const file of files) list.appendChild(make("div", withName2("turn__file", names.file), file));
-    return list;
-  }
-  function fillTurn(host, make, options) {
-    const names = options.names ?? {};
-    host.classList.add("turn");
-    host.setAttribute("data-side", options.side === "agent" ? "agent" : "you");
-    const cap = make("div", withName2("turn__cap", names.cap));
-    const files = Array.isArray(options.files) ? options.files.filter((file) => typeof file === "string" && file !== "") : [];
-    const hasFiles = files.length > 0;
-    const who = hasFiles ? make("button", withName2("turn__who turn__who--files", names.who), options.who || "") : make("span", withName2("turn__who", names.who), options.who || "");
-    if (hasFiles) who.setAttribute("type", "button");
-    cap.appendChild(who);
-    let time = null;
-    if (options.at) {
-      time = make("time", withName2("turn__time", names.time), captionTimeLabel(options.at));
-      time.setAttribute("datetime", options.at);
-      const full = fullTime(options.at);
-      if (full !== null) time.setAttribute("title", full);
-      cap.appendChild(time);
-    }
-    let list = null;
-    if (hasFiles) {
-      list = fileList(make, files, names);
-      cap.appendChild(list);
-      who.setAttribute("aria-describedby", list.id);
-    }
-    host.appendChild(cap);
-    const bubble = options.bubble ?? make("div", withName2("bubble", names.text), options.text ?? "");
-    if (options.bubble) {
-      bubble.classList.add("bubble");
-      if (names.text) bubble.classList.add(names.text);
-    }
-    host.appendChild(bubble);
-    return { cap, who, time, bubble, files: list };
-  }
-  function setTurnTime(time, at) {
-    if (!time) return;
-    time.textContent = captionTimeLabel(at);
-    if (!at) {
-      time.removeAttribute("datetime");
-      time.removeAttribute("title");
-      return;
-    }
-    time.setAttribute("datetime", at);
-    const full = fullTime(at);
-    if (full !== null) time.setAttribute("title", full);
-    else time.removeAttribute("title");
+  // src/browser/review-layer/rail/tab-strip.ts
+  var LABEL4 = { [TAB.ACTIVE]: "Active", [TAB.DONE]: "Done" };
+  function createTabStrip(doc, select) {
+    const make = maker(doc);
+    const node = make("div", "tabs");
+    node.setAttribute("role", "tablist");
+    const tabs = TABS.map((name) => {
+      const button = make("button", "tab");
+      button.setAttribute("role", "tab");
+      button.setAttribute("data-tab", name);
+      const count3 = make("span", "count", "0");
+      const badge = make("span", "newmark");
+      badge.setAttribute("data-tab-new", name);
+      badge.hidden = true;
+      button.append(make("span", void 0, LABEL4[name]), count3, badge);
+      button.addEventListener("click", () => {
+        select(name);
+      });
+      node.appendChild(button);
+      return { name, button, count: count3, badge };
+    });
+    return {
+      node,
+      draw: (current2, tally, fresh) => {
+        for (const { name, button, count: count3, badge } of tabs) {
+          setAttribute(button, "aria-selected", String(name === current2));
+          setText(count3, String(tally[name]));
+          setText(badge, fresh[name] ? String(fresh[name]) : "");
+          setHidden(badge, fresh[name] === 0);
+        }
+      }
+    };
   }
 
   // src/browser/review-layer/rail/toast-swipe.ts
   var toast_swipe_exports = {};
   __export(toast_swipe_exports, {
-    SWIPE_VELOCITY_WINDOW_MS: () => SWIPE_VELOCITY_WINDOW_MS,
     TOAST_FLING_MIN_PX: () => TOAST_FLING_MIN_PX,
     TOAST_FLING_SPEED: () => TOAST_FLING_SPEED,
-    TOAST_SWIPE_FRACTION: () => TOAST_SWIPE_FRACTION,
     TOAST_SWIPE_MAX_PX: () => TOAST_SWIPE_MAX_PX,
     TOAST_SWIPE_SLOP: () => TOAST_SWIPE_SLOP,
     createSwipe: () => createSwipe,
@@ -24629,479 +23241,7 @@
     };
   }
 
-  // src/browser/review-layer/rail/elements.ts
-  var elements_exports = {};
-  __export(elements_exports, {
-    boxOf: () => boxOf,
-    createDetails: () => createDetails,
-    maker: () => maker,
-    setAttribute: () => setAttribute,
-    setHidden: () => setHidden,
-    setText: () => setText
-  });
-  function maker(doc) {
-    return (tag, className, text2) => {
-      const node = doc.createElement(tag);
-      if (className) node.className = className;
-      if (text2 !== void 0) node.textContent = text2;
-      return node;
-    };
-  }
-  function setText(node, text2) {
-    if (node.textContent === text2) return false;
-    node.textContent = text2;
-    return true;
-  }
-  function setAttribute(node, name, value) {
-    if (node.getAttribute(name) === value) return false;
-    if (value === null) node.removeAttribute(name);
-    else node.setAttribute(name, value);
-    return true;
-  }
-  function setHidden(node, hidden) {
-    if (node.hidden === hidden) return false;
-    node.hidden = hidden;
-    return true;
-  }
-  function boxOf(node) {
-    const { x, y, width, height } = node.getBoundingClientRect();
-    return { x, y, width, height };
-  }
-  function createDetails(doc) {
-    const node = doc.createElement("details");
-    node.className = "details";
-    node.appendChild(maker(doc)("summary", "details__label", "Details"));
-    return {
-      node,
-      fill: (lines) => {
-        while (node.children.length > 1) node.lastElementChild?.remove();
-        const said2 = lines.filter((line) => line !== null && line !== void 0 && line !== "");
-        for (const line of said2) node.appendChild(maker(doc)("div", "details__line", line ?? ""));
-        node.hidden = said2.length === 0;
-      }
-    };
-  }
-
-  // src/browser/review-layer/rail/popover.ts
-  var popover_exports = {};
-  __export(popover_exports, {
-    createPopovers: () => createPopovers
-  });
-  function isRooted(node) {
-    return "getRootNode" in node && typeof node.getRootNode === "function";
-  }
-  function hostAround(node) {
-    if (!isRooted(node)) return null;
-    const root = node.getRootNode();
-    if (typeof root !== "object" || root === null || !("host" in root)) return null;
-    return typeof root.host === "object" ? root.host : null;
-  }
-  function cameFromOurTree(event, options) {
-    const path = event.composedPath();
-    if (path.includes(options.owner)) return true;
-    for (let host = options.shadow.host; host; host = hostAround(host)) {
-      if (host === event.target || path.includes(host)) return true;
-    }
-    return false;
-  }
-  function isNode2(target) {
-    return target !== null;
-  }
-  function createPopovers() {
-    let current2 = null;
-    return {
-      add: (options) => {
-        let open3 = false;
-        const onDocument = (event) => {
-          if (event.type === "keydown") {
-            const key = "key" in event ? event.key : null;
-            if (key === "Tab" && options.closesOnTab) popover.close("other");
-            if (key !== "Escape") return;
-            event.preventDefault();
-            event.stopPropagation();
-            popover.close("escape");
-            return;
-          }
-          if (!cameFromOurTree(event, options)) popover.close("outside");
-        };
-        const onShadow = (event) => {
-          const target = isNode2(event.target) ? event.target : null;
-          if (!options.owner.contains(target)) popover.close("outside");
-        };
-        const popover = {
-          open: () => {
-            if (open3) return false;
-            current2?.close("other");
-            open3 = true;
-            current2 = popover;
-            options.show();
-            options.doc.addEventListener("pointerdown", onDocument, true);
-            options.doc.addEventListener("keydown", onDocument, true);
-            options.shadow.addEventListener("pointerdown", onShadow, true);
-            return true;
-          },
-          close: (by) => {
-            if (!open3) return false;
-            open3 = false;
-            if (current2 === popover) current2 = null;
-            options.doc.removeEventListener("pointerdown", onDocument, true);
-            options.doc.removeEventListener("keydown", onDocument, true);
-            options.shadow.removeEventListener("pointerdown", onShadow, true);
-            options.hide(by);
-            return true;
-          },
-          isOpen: () => open3
-        };
-        return popover;
-      },
-      closeAll: () => {
-        current2?.close("other");
-      }
-    };
-  }
-
-  // src/browser/review-layer/rail/clipboard.ts
-  var clipboard_exports = {};
-  __export(clipboard_exports, {
-    copyText: () => copyText
-  });
-  function copyText(clipboard, text2) {
-    const write2 = clipboard ? Promise.resolve().then(() => clipboard.writeText(text2)) : Promise.reject(new Error("this browser gave the page no clipboard to write to"));
-    return write2.then(
-      () => ({ ok: true, text: text2 }),
-      (error) => ({ ok: false, text: text2, error: error instanceof Error ? error.message : String(error) })
-    );
-  }
-
-  // src/browser/review-layer/rail/failure-list.ts
-  var failure_list_exports = {};
-  __export(failure_list_exports, {
-    createFailureList: () => createFailureList
-  });
-  function restored(stored) {
-    const code = stored["code"];
-    if (typeof code !== "string" || !isFailureName(code) || isStanding(code)) return null;
-    const { message, remedy, detail, at, count: count3 } = stored;
-    const base = failure(code);
-    const chip = {
-      ...base,
-      message: typeof message === "string" ? message : base.message,
-      remedy: typeof remedy === "string" ? remedy : base.remedy,
-      detail: typeof detail === "string" || typeof detail === "number" || typeof detail === "boolean" ? detail : null,
-      at: typeof at === "string" ? at : base.at,
-      count: typeof count3 === "number" && count3 > 0 ? count3 : 1,
-      dismissed: false
-    };
-    return chip;
-  }
-  function createFailureList(storage, changed) {
-    let chips = [];
-    let dismissed = /* @__PURE__ */ new Set();
-    let refused2 = null;
-    function reload() {
-      if (!storage) return;
-      const stored = storage.store.readChips(storage.reviewId);
-      const kept = stored.chips.map(restored).filter((chip) => chip !== null);
-      chips = chips.filter((chip) => isStanding(chip.code)).concat(kept);
-      dismissed = new Set(stored.dismissed);
-    }
-    function setRefused(next) {
-      if (next === refused2) return;
-      refused2 = next;
-      changed.standing();
-    }
-    function keep() {
-      if (storage) {
-        tolerateStorageQuota(() => {
-          storage.store.writeChips(storage.reviewId, { chips: chips.map((chip) => ({ ...chip })), dismissed: [...dismissed] });
-        });
-      }
-      changed.chips();
-    }
-    reload();
-    return {
-      reload,
-      add: (raised) => {
-        if (isFolded(raised.code) && isCopyable(raised.code)) setRefused(raised);
-        if (dismissed.has(raised.code)) return null;
-        const at = chips.findIndex((chip) => chip.code === raised.code);
-        const existing = chips[at];
-        if (!existing) {
-          const entry = { ...raised, count: 1, dismissed: false };
-          chips.push(entry);
-          keep();
-          return entry;
-        }
-        if (raised.standing && existing.detail === raised.detail) return existing;
-        const counted = !raised.standing && !existing.standing;
-        const next = { ...existing, at: raised.at, detail: raised.detail, count: existing.count + (counted ? 1 : 0) };
-        chips[at] = next;
-        keep();
-        return next;
-      },
-      dismiss: (code) => {
-        const before = chips.length;
-        chips = chips.filter((chip) => chip.code !== code);
-        dismissed.add(code);
-        keep();
-        return chips.length !== before;
-      },
-      clear: (code) => {
-        const every = code === void 0 || code === null;
-        if (refused2 && (every || refused2.code === code)) setRefused(null);
-        const before = chips.length;
-        chips = chips.filter((chip) => !every && chip.code !== code);
-        if (chips.length === before) return false;
-        keep();
-        return true;
-      },
-      isDismissed: (code) => dismissed.has(code),
-      list: () => chips.slice(),
-      count: () => chips.length,
-      standing: () => {
-        if (!refused2) return null;
-        const copy = typeof refused2.detail === "string" && refused2.detail ? refused2.detail : null;
-        return { code: refused2.code, message: refused2.message, copy };
-      }
-    };
-  }
-
-  // src/browser/review-layer/rail/chip-rows.ts
-  var chip_rows_exports = {};
-  __export(chip_rows_exports, {
-    chipLines: () => chipLines,
-    createChipRows: () => createChipRows
-  });
-  var DETAIL_IN_SIGHT = "CHOICE_GROUP_INERT";
-  function detailWords(detail) {
-    if (typeof detail === "string") return detail;
-    return detail ? JSON.stringify(detail) : "";
-  }
-  function chipLines(chip) {
-    const detail = detailWords(chip.detail);
-    const message = chip.message || chip.code;
-    const remedy = chip.remedy ?? "";
-    const said2 = (lines) => lines.filter((line) => line !== "");
-    if (isFolded(chip.code)) return { shown: [message], folded: said2([remedy, detail]) };
-    if (chip.code === DETAIL_IN_SIGHT) return { shown: said2([message, remedy, detail]), folded: [] };
-    return { shown: said2([message, remedy]), folded: said2([detail]) };
-  }
-  function isThenable(value) {
-    return typeof value === "object" && value !== null && "then" in value && typeof value.then === "function";
-  }
-  function createChipRows(doc, clipboard, on2) {
-    const make = maker(doc);
-    const node = make("div", "chips");
-    const rows = /* @__PURE__ */ new Map();
-    const opened = /* @__PURE__ */ new Set();
-    function actionButton2(action) {
-      const button = doc.createElement("button");
-      button.className = "chip__action";
-      button.textContent = action.label;
-      button.setAttribute("type", "button");
-      button.addEventListener("click", () => {
-        if (button.disabled) return;
-        button.disabled = true;
-        button.textContent = "Working\u2026";
-        const done = () => {
-          button.disabled = false;
-          button.textContent = action.label;
-        };
-        const ran = on2.act(action.action);
-        if (isThenable(ran)) void ran.then(done, done);
-        else done();
-      });
-      return button;
-    }
-    function copyButton(text2, more) {
-      const button = make("button", "chip__copy", "Copy for your agent");
-      button.addEventListener("click", () => {
-        void copyText(clipboard, text2).then((result) => {
-          if (result.ok) {
-            button.textContent = "Copied";
-            return;
-          }
-          if (more) more.node.open = true;
-          button.textContent = more ? "Select the text below" : "Select the line above";
-        });
-      });
-      return button;
-    }
-    function detailsFor(code, lines) {
-      if (lines.length === 0) return null;
-      const more = createDetails(doc);
-      more.fill(lines);
-      more.node.open = opened.has(code);
-      more.node.addEventListener("toggle", () => {
-        if (more.node.open) opened.add(code);
-        else opened.delete(code);
-      });
-      return more;
-    }
-    function rowFor2(chip, lines) {
-      const row2 = make("div", "chip");
-      const text2 = make("div", "chip__text");
-      lines.shown.forEach((line, at) => text2.appendChild(make("span", at === 0 ? void 0 : "chip__remedy", line)));
-      const more = detailsFor(chip.code, lines.folded);
-      const action = chipAction(chip.code);
-      if (action) text2.appendChild(actionButton2(action));
-      const detail = detailWords(chip.detail);
-      if (detail && isCopyable(chip.code)) text2.appendChild(copyButton(detail, more));
-      if (more) text2.appendChild(more.node);
-      row2.appendChild(text2);
-      if (chip.count > 1) row2.appendChild(make("span", "chip__count", "\xD7" + String(chip.count)));
-      const dismiss = make("button", "chip__x", "\xD7");
-      dismiss.setAttribute("aria-label", "Dismiss");
-      dismiss.addEventListener("click", () => {
-        on2.dismiss(chip.code);
-      });
-      row2.appendChild(dismiss);
-      return row2;
-    }
-    return {
-      node,
-      draw: (chips) => {
-        const standing = new Set(chips.map((chip) => chip.code));
-        for (const [code, row2] of rows) {
-          if (standing.has(code)) continue;
-          row2.node.remove();
-          rows.delete(code);
-        }
-        chips.forEach((chip, at) => {
-          const lines = chipLines(chip);
-          const drawn = JSON.stringify([lines, chip.count]);
-          let row2 = rows.get(chip.code);
-          if (row2?.drawn !== drawn) {
-            const next = { node: rowFor2(chip, lines), drawn };
-            row2?.node.replaceWith(next.node);
-            rows.set(chip.code, next);
-            row2 = next;
-          }
-          if (node.children[at] !== row2.node) node.insertBefore(row2.node, node.children[at] ?? null);
-        });
-      }
-    };
-  }
-
-  // src/browser/review-layer/rail/toast-stack.ts
-  var toast_stack_exports = {};
-  __export(toast_stack_exports, {
-    TOAST_MS: () => TOAST_MS,
-    createToastStack: () => createToastStack
-  });
-  var TOAST_MS = 1e4;
-  function quietly(run) {
-    try {
-      run();
-    } catch {
-      return;
-    }
-  }
-  function createToastStack(clock) {
-    let standing = [];
-    const shownKeys = /* @__PURE__ */ new Set();
-    let sequence = 0;
-    let screen = null;
-    let lasts = TOAST_MS;
-    function stop(entry) {
-      if (entry.timer !== null) clock?.clearTimeout(entry.timer);
-      entry.timer = null;
-    }
-    function draw() {
-      for (const entry of standing.slice(TOAST_MAX)) stop(entry);
-      screen?.draw(
-        standing.slice(0, TOAST_MAX).map((entry) => entry.toast),
-        Math.max(0, standing.length - TOAST_MAX)
-      );
-    }
-    function dismiss(id, reason = TOAST_GONE.USER) {
-      const entry = standing.find((each) => each.toast.id === id);
-      if (!entry) return false;
-      stop(entry);
-      standing = standing.filter((each) => each !== entry);
-      quietly(() => entry.toast.onGone?.(reason));
-      screen?.leave(id);
-      draw();
-      return true;
-    }
-    function arm(entry) {
-      stop(entry);
-      const inSight = standing.indexOf(entry) < TOAST_MAX;
-      if (entry.toast.sticky || entry.paused || !inSight || !clock) return;
-      entry.timer = clock.setTimeout(() => {
-        entry.timer = null;
-        dismiss(entry.toast.id, TOAST_GONE.TIMEOUT);
-      }, lasts);
-    }
-    return {
-      show: (spec) => {
-        sequence += 1;
-        const id = "toast-" + String(sequence);
-        const key = spec.key || id;
-        if (shownKeys.has(key)) return null;
-        shownKeys.add(key);
-        const entry = {
-          paused: false,
-          timer: null,
-          toast: {
-            ...spec,
-            id,
-            key,
-            get paused() {
-              return entry.paused;
-            },
-            get armed() {
-              return entry.timer !== null;
-            }
-          }
-        };
-        standing.unshift(entry);
-        draw();
-        return id;
-      },
-      dismiss,
-      open: (id) => {
-        const entry = standing.find((each) => each.toast.id === id);
-        if (!entry) return false;
-        dismiss(id);
-        quietly(() => entry.toast.onOpen?.());
-        return true;
-      },
-      hold: (id, held) => {
-        const entry = standing.find((each) => each.toast.id === id);
-        if (!entry) return;
-        entry.paused = held;
-        if (held) stop(entry);
-        else arm(entry);
-      },
-      mount: (next) => {
-        screen = next;
-        for (const entry of standing) entry.paused = false;
-        draw();
-      },
-      unmount: () => {
-        for (const entry of standing) stop(entry);
-        screen = null;
-      },
-      list: () => standing.map((entry) => entry.toast),
-      report: () => ({
-        count: standing.length,
-        more: Math.max(0, standing.length - TOAST_MAX),
-        toasts: standing.map((entry) => ({ id: entry.toast.id, key: entry.toast.key }))
-      }),
-      duration: (ms) => {
-        if (ms !== void 0 && ms > 0) lasts = ms;
-        return lasts;
-      }
-    };
-  }
-
   // src/browser/review-layer/rail/toast-screen.ts
-  var toast_screen_exports = {};
-  __export(toast_screen_exports, {
-    TOAST_OUT_MS: () => TOAST_OUT_MS,
-    createToastColumn: () => createToastColumn
-  });
   var TOAST_OUT_MS = 120;
   var TOAST_SPRING_MS = 160;
   var TOAST_RAIL_GAP = 8;
@@ -25314,1005 +23454,694 @@
     };
   }
 
-  // src/browser/review-layer/rail/head-menu.ts
-  var head_menu_exports = {};
-  __export(head_menu_exports, {
-    FOLD_ALL: () => FOLD_ALL,
-    createHeadMenu: () => createHeadMenu
-  });
-  var FOLD_ALL = {
-    COLLAPSE: "collapse-cards",
-    EXPAND: "expand-cards"
-  };
-  var ENTRIES = [
-    {
-      label: "Export review",
-      group: "export-review",
-      entries: [
-        { label: "Copy review to clipboard", choice: "copy" },
-        { label: "Export review to file", choice: "export" }
-      ]
-    },
-    {
-      label: "View",
-      group: "view",
-      entries: [
-        { label: "Collapse all threads", choice: FOLD_ALL.COLLAPSE },
-        { label: "Expand all threads", choice: FOLD_ALL.EXPAND },
-        { label: PRESENT.MENU_LABEL, choice: PRESENT.ACTION }
-      ]
-    },
-    { label: "Keyboard shortcuts", choice: "shortcuts" }
-  ];
-  var LABEL2 = "More actions";
-  var LEAVE_GRACE_MS = 300;
-  function createHeadMenu(doc, shadow, popovers, choose) {
+  // src/browser/review-layer/rail/wait-banner.ts
+  function createWaitBanner(doc, copy) {
     const make = maker(doc);
-    const node = make("div", "menuwrap");
-    const button = make("button", "iconbtn", "\u22EF");
+    const words2 = AGENT_LIVENESS.PROMINENT;
+    const node = make("div", "late");
+    node.setAttribute("role", "alert");
+    node.setAttribute("data-lahe-late-banner", "true");
+    const title = make("div", "late__title");
+    const check = make("div", "late__check");
+    const button = make("button", "late__btn", words2.HANDOFF_BUTTON);
     button.setAttribute("type", "button");
-    button.setAttribute("aria-label", LABEL2);
-    button.setAttribute("aria-haspopup", "menu");
-    button.setAttribute("aria-expanded", "false");
-    button.title = LABEL2;
-    const list = make("div", "menu");
-    list.setAttribute("role", "menu");
-    list.setAttribute("aria-label", LABEL2);
-    list.hidden = true;
-    const groups = [];
-    const all = [];
-    function item(label, action) {
-      const entry = doc.createElement("button");
-      entry.className = "menuitem";
-      entry.textContent = label;
-      entry.setAttribute("type", "button");
-      entry.setAttribute("role", "menuitem");
-      entry.setAttribute("data-action", action);
-      entry.tabIndex = -1;
-      all.push(entry);
-      return entry;
-    }
-    function setGroup(group2, open4) {
-      group2.item.setAttribute("aria-expanded", open4 ? "true" : "false");
-      for (const child of group2.items) child.hidden = !open4;
-      const view = doc.defaultView;
-      if (!open4 || !view) return;
-      const rect = group2.item.getBoundingClientRect();
-      group2.sub.style.top = String(Math.max(8, rect.top - 6)) + "px";
-      group2.sub.style.right = String(Math.max(8, view.innerWidth - rect.left + 2)) + "px";
-    }
-    function visible() {
-      return all.filter((entry) => !entry.hidden);
-    }
-    function focusAt(index2) {
-      const items = visible();
-      items[(index2 % items.length + items.length) % items.length]?.focus();
-    }
-    const popover = popovers.add({
-      doc,
-      shadow,
-      owner: node,
-      button,
-      closesOnTab: true,
-      show: () => {
-        list.hidden = false;
-        button.setAttribute("aria-expanded", "true");
-      },
-      hide: (by) => {
-        list.hidden = true;
-        button.setAttribute("aria-expanded", "false");
-        for (const group2 of groups) setGroup(group2, false);
-        if (by === "button" || by === "escape") button.focus();
-      }
-    });
-    function choice(label, action) {
-      const entry = item(label, action);
-      entry.addEventListener("click", () => {
-        popover.close("button");
-        choose(action);
-      });
-      return entry;
-    }
-    function buildGroup(label, name, entries) {
-      const wrap = make("div", "menugroup");
-      const opener = item(label, name);
-      opener.className = "menuitem menuitem--group";
-      opener.setAttribute("aria-expanded", "false");
-      opener.setAttribute("aria-haspopup", "menu");
-      const sub = make("div", "menu submenu");
-      sub.setAttribute("role", "menu");
-      sub.setAttribute("aria-label", label);
-      const group2 = { name, item: opener, sub, items: [] };
-      groups.push(group2);
-      wrap.appendChild(opener);
-      wrap.appendChild(sub);
-      for (const entry of entries) {
-        const child = choice(entry.label, entry.choice);
-        child.setAttribute("data-parent", name);
-        child.hidden = true;
-        group2.items.push(child);
-        sub.appendChild(child);
-      }
-      let leaving;
-      const stay = () => {
-        doc.defaultView?.clearTimeout(leaving);
-      };
-      opener.addEventListener("click", () => {
-        setGroup(group2, true);
-      });
-      wrap.addEventListener("mouseenter", () => {
-        stay();
-        for (const other of groups) if (other !== group2) setGroup(other, false);
-        setGroup(group2, true);
-      });
-      wrap.addEventListener("mouseleave", () => {
-        stay();
-        leaving = doc.defaultView?.setTimeout(() => {
-          if (!wrap.matches(":hover")) setGroup(group2, false);
-        }, LEAVE_GRACE_MS);
-      });
-      list.appendChild(wrap);
-    }
-    for (const entry of ENTRIES) {
-      if ("group" in entry) buildGroup(entry.label, entry.group, entry.entries);
-      else list.appendChild(choice(entry.label, entry.choice));
-    }
-    function open3(from = "first") {
-      if (popover.open()) focusAt(from === "last" ? -1 : 0);
-    }
-    function intoGroup(event, focused) {
-      const name = focused.getAttribute("aria-expanded") === null ? focused.getAttribute("data-parent") : focused.getAttribute("data-action");
-      const group2 = groups.find((each) => each.name === name);
-      if (!group2) return;
-      event.preventDefault();
-      const into = event.key === "ArrowRight";
-      setGroup(group2, into);
-      focusAt(visible().indexOf(group2.item) + (into ? 1 : 0));
-    }
-    button.addEventListener("click", () => {
-      if (popover.isOpen()) popover.close("button");
-      else open3();
-    });
-    button.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      event.preventDefault();
-      open3(event.key === "ArrowUp" ? "last" : "first");
-    });
-    list.addEventListener("keydown", (event) => {
-      const items = visible();
-      const index2 = items.findIndex((entry) => entry === shadow.activeElement);
-      const to = { ArrowDown: index2 + 1, ArrowUp: index2 - 1, Home: 0, End: -1 };
-      const next = to[event.key];
-      if (next !== void 0) {
-        event.preventDefault();
-        focusAt(next);
-        return;
-      }
-      const focused = items[index2];
-      if (focused && (event.key === "ArrowRight" || event.key === "ArrowLeft")) intoGroup(event, focused);
-    });
-    node.appendChild(button);
-    node.appendChild(list);
+    button.addEventListener("click", copy);
+    const note = make("div", "late__note");
+    note.setAttribute("aria-live", "polite");
+    const message = make("div", "late__message");
+    node.append(title, check, button, note, message);
     return {
       node,
-      open: open3,
-      close: () => {
-        popover.close("other");
-      },
-      isOpen: () => popover.isOpen()
-    };
-  }
-
-  // src/browser/review-layer/rail/shortcuts-panel.ts
-  var shortcuts_panel_exports = {};
-  __export(shortcuts_panel_exports, {
-    createShortcutsPanel: () => createShortcutsPanel
-  });
-  var LABEL3 = "Keyboard shortcuts";
-  var SEND_WITH = "Send a comment with";
-  function createShortcutsPanel(doc, shadow, popovers, menuButton, key) {
-    const make = maker(doc);
-    const node = make("div", "stylepanel keyspanel");
-    node.setAttribute("role", "group");
-    node.setAttribute("aria-label", LABEL3);
-    node.setAttribute("data-shown", "closed");
-    const head = make("div", "stylepanel__head");
-    head.appendChild(make("div", "stylepanel__title", LABEL3));
-    const close = make("button", "endpanel__no", "Close");
-    close.setAttribute("type", "button");
-    head.appendChild(close);
-    node.appendChild(head);
-    const row2 = make("div", "keyspanel__send");
-    row2.appendChild(make("span", "keyspanel__sendlabel", SEND_WITH));
-    const choice = make("div", "sendkey");
-    choice.setAttribute("role", "group");
-    choice.setAttribute("aria-label", SEND_WITH);
-    const options = [SEND_KEY.ENTER, SEND_KEY.MOD_ENTER].map((each) => {
-      const option = make("button", "sendkey__opt", sendKeyLabel(each));
-      option.setAttribute("type", "button");
-      option.setAttribute("data-lahe-send-key", each);
-      option.addEventListener("click", () => {
-        key.choose(each);
-      });
-      choice.appendChild(option);
-      return { key: each, option };
-    });
-    row2.appendChild(choice);
-    node.appendChild(row2);
-    const list = make("ul", "keyspanel__list");
-    node.appendChild(list);
-    let listed = null;
-    function draw() {
-      const current2 = key.read();
-      for (const each of options) setAttribute(each.option, "aria-pressed", each.key === current2 ? "true" : "false");
-      setSendTip(sendKeyLabel(current2));
-      if (listed === current2) return;
-      listed = current2;
-      list.textContent = "";
-      for (const line of panelLines(current2)) {
-        const entry = make("li", "keyspanel__row");
-        entry.appendChild(make("kbd", void 0, line.keys));
-        entry.appendChild(make("span", void 0, line.hint));
-        list.appendChild(entry);
-      }
-    }
-    const popover = popovers.add({
-      doc,
-      shadow,
-      owner: node,
-      button: menuButton,
-      show: () => {
-        draw();
-        node.setAttribute("data-shown", "open");
-      },
-      hide: (by) => {
-        node.setAttribute("data-shown", "closed");
-        if (by === "button" || by === "escape") menuButton.focus();
-      }
-    });
-    close.addEventListener("click", () => {
-      popover.close("button");
-    });
-    return {
-      node,
-      open: () => {
-        popover.open();
-      },
-      draw
-    };
-  }
-
-  // src/browser/review-layer/rail/pdf-tray.ts
-  var pdf_tray_exports = {};
-  __export(pdf_tray_exports, {
-    createPdfTray: () => createPdfTray
-  });
-  function createPdfTray(doc, shadow, popovers, ask) {
-    const make = maker(doc);
-    const node = make("div", "pdfwrap");
-    const button = doc.createElement("button");
-    button.className = "iconbtn pdfbtn";
-    button.setAttribute("type", "button");
-    button.setAttribute("aria-label", PDF.TITLE);
-    button.setAttribute("aria-haspopup", "menu");
-    button.setAttribute("aria-expanded", "false");
-    button.title = PDF.TITLE;
-    button.innerHTML = PDF_ICON;
-    const tray = make("div", "menu");
-    tray.setAttribute("role", "menu");
-    tray.setAttribute("aria-label", PDF.TITLE);
-    tray.hidden = true;
-    const item = make("button", "menuitem", PDF.ITEM);
-    item.setAttribute("type", "button");
-    item.setAttribute("role", "menuitem");
-    item.setAttribute("data-action", PDF.ACTION);
-    tray.appendChild(item);
-    node.appendChild(button);
-    node.appendChild(tray);
-    const popover = popovers.add({
-      doc,
-      shadow,
-      owner: node,
-      button,
-      closesOnTab: true,
-      show: () => {
-        tray.hidden = false;
-        button.setAttribute("aria-expanded", "true");
-      },
-      hide: (by) => {
-        tray.hidden = true;
-        button.setAttribute("aria-expanded", "false");
-        if (by === "button" || by === "escape") button.focus();
-      }
-    });
-    button.addEventListener("click", () => {
-      if (popover.isOpen()) popover.close("button");
-      else if (popover.open()) item.focus();
-    });
-    item.addEventListener("click", () => {
-      popover.close("button");
-      if (!button.disabled) ask();
-    });
-    return {
-      node,
-      setEnabled: (enabled) => {
-        if (!enabled) popover.close("other");
-        button.disabled = !enabled;
+      draw: (view, copied) => {
+        setAttribute(node, "data-shown", view.shown ? "true" : "");
+        setText(title, view.text);
+        setText(check, view.check);
+        setText(note, copied === null ? "" : copied.ok ? words2.COPIED : words2.COPY_FAILED);
+        setText(message, view.message);
+        setAttribute(message, "data-shown", copied?.ok === false ? "true" : "");
       }
     };
   }
 
-  // src/browser/review-layer/rail/style-dropdown.ts
-  var style_dropdown_exports = {};
-  __export(style_dropdown_exports, {
-    createStyleDropdown: () => createStyleDropdown
-  });
-  var NOTHING2 = { status: "", indicator: null, ask: null, askId: null, back: false, rows: [], notes: [] };
-  var PANEL_ID = "lahe-style-panel";
-  var WITH_RING = { focusVisible: true };
-  function createStyleDropdown(doc, shadow, popovers, handlers) {
-    const make = maker(doc);
-    let available = false;
-    let view = NOTHING2;
-    function button(className, text2, press) {
-      const made = make("button", className, text2);
-      made.setAttribute("type", "button");
-      made.addEventListener("click", press);
-      return made;
+  // src/browser/review-layer/rail/rail-pieces.ts
+  function createPieces(doc, shadow, rail, kept2, on2) {
+    const { popovers } = kept2;
+    const menu = createHeadMenu(doc, shadow, popovers, on2.choose);
+    const menuButton = menu.node.querySelector("button");
+    if (!menuButton) throw new Error("the head's menu has no button");
+    const head = (tab) => createPaneHead(doc, shadow, popovers, tab, {
+      search: (typed) => {
+        on2.search(tab, typed);
+      },
+      filter: on2.filter
+    });
+    return {
+      menu,
+      chips: kept2.chips,
+      grip: createRailGrip(doc, shadow, rail, on2.width),
+      dot: createStatusDot(doc, on2.copyFromDot),
+      styles: createStyleDropdown(doc, shadow, popovers, on2.styles),
+      pdf: createPdfTray(doc, shadow, popovers, () => on2.act("pdf")),
+      shortcuts: createShortcutsPanel(doc, shadow, popovers, menuButton, on2.sendKey),
+      banner: createWaitBanner(doc, on2.copyHandoff),
+      tabs: createTabStrip(doc, on2.select),
+      heads: { [TAB.ACTIVE]: head(TAB.ACTIVE), [TAB.DONE]: head(TAB.DONE) },
+      empty: createEmptyPane(doc),
+      refusal: createRefusalPanel(doc, { takeover: () => on2.act("takeover"), dismiss: on2.dismissRefusal }),
+      hold: createHoldButton(doc, on2.flipHold),
+      end: createEndPanel(doc, on2.endShown),
+      pill: createPill(doc, {
+        open: on2.open,
+        moved: on2.movePill
+      }),
+      toasts: createToastColumn(doc, kept2.toasts)
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-refresh.ts
+  function createRefresh(ask, draw) {
+    let depth = 0;
+    let due = null;
+    let asked = null;
+    return {
+      batch: (run) => {
+        depth += 1;
+        try {
+          return run();
+        } finally {
+          if (depth === 1 && due !== null) {
+            const changed = due;
+            due = null;
+            draw(changed);
+          }
+          depth -= 1;
+          if (depth === 0) asked = null;
+        }
+      },
+      changed: (what) => {
+        if (depth === 0) draw(what);
+        else if (due !== "record") due = what;
+      },
+      held: () => {
+        if (depth === 0) return ask();
+        return asked ??= ask();
+      },
+      forgetHeld: () => {
+        asked = null;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-report.ts
+  var ABSENT = { present: false };
+  function find(within2, selector) {
+    const found = within2.querySelector(selector);
+    if (!found) throw new Error("the rail holds no " + selector);
+    return found;
+  }
+  function styleOf(node) {
+    return getComputedStyle(node);
+  }
+  function isShown(node) {
+    return styleOf(node).display !== "none";
+  }
+  function edges(node) {
+    if (node.hidden) return null;
+    const { top, right, bottom, left } = node.getBoundingClientRect();
+    return { top, right, bottom, left };
+  }
+  function disabled(button) {
+    return button.hasAttribute("disabled");
+  }
+  function words(node) {
+    return node.textContent.trim();
+  }
+  function detailsReading(within2) {
+    const block = within2.querySelector("details");
+    if (!block || block.hidden) return null;
+    return {
+      open: block.open,
+      text: [...block.children].slice(1).map((line) => line.textContent).join("\n"),
+      rect: boxOf(find(block, "summary"))
+    };
+  }
+  function itemReading(node) {
+    return { action: node.getAttribute("data-action"), label: words(node), rect: boxOf(node) };
+  }
+  function geometryOf(parts) {
+    if (!parts) {
+      return { railVisible: false, pillVisible: false, pillTitle: "", pillCount: "", pillJewel: "", overlap: false, rail: null, pill: null };
     }
-    const node = make("div", "stylewrap");
-    node.hidden = true;
-    const opener = make("button", "iconbtn stylebtn");
-    opener.setAttribute("type", "button");
-    opener.setAttribute("aria-label", WORDS.TITLE);
-    opener.setAttribute("aria-expanded", "false");
-    opener.title = WORDS.TITLE;
-    opener.innerHTML = STYLE_ICON;
-    const dot = make("span", "stylebtn__dot");
-    dot.setAttribute("aria-hidden", "true");
-    opener.appendChild(dot);
-    const panel = make("div", "stylepanel");
-    panel.setAttribute("role", "group");
-    panel.setAttribute("aria-label", WORDS.TITLE);
-    panel.setAttribute("data-shown", "closed");
-    panel.id = PANEL_ID;
-    opener.setAttribute("aria-controls", PANEL_ID);
-    const head = make("div", "stylepanel__head");
-    head.appendChild(make("div", "stylepanel__title", WORDS.TITLE));
-    head.appendChild(
-      button("endpanel__no", WORDS.CLOSE, () => {
-        popover.close("button");
+    const rail = edges(parts.rail);
+    const node = parts.pill.node;
+    const pill = edges(node);
+    const count3 = find(node, ".pill__count");
+    const jewel = find(node, ".pill__jewel");
+    const overlap = rail !== null && pill !== null && rail.left < pill.right && pill.left < rail.right && rail.top < pill.bottom && pill.top < rail.bottom;
+    return {
+      railVisible: rail !== null,
+      pillVisible: pill !== null,
+      pillTitle: node.title,
+      pillCount: count3.hidden ? "" : count3.textContent,
+      pillJewel: node.hidden || jewel.hidden ? "" : jewel.textContent,
+      overlap,
+      rail,
+      pill
+    };
+  }
+  function toastReading(toasts, parts) {
+    return {
+      ...toasts.report(),
+      toasts: toasts.list().map((toast, at) => {
+        const { id, key, label, text: text2, about, sticky, paused, armed } = toast;
+        const boxes = parts?.toasts.boxes(id) ?? { rect: null, closeRect: null };
+        return { id, key, label, text: text2, about: about ?? "", sticky: sticky === true, paused, armed, visible: at < TOAST_MAX, ...boxes };
       })
-    );
-    const line = make("div", "stylepanel__line");
-    const status = make("div", "stylepanel__status", "");
-    status.setAttribute("aria-live", "polite");
-    status.setAttribute("role", "status");
-    const actions = make("div", "stylepanel__acts");
-    const ask = button("refusal__btn", "", () => {
-      if (view.askId) handlers().ask?.(view.askId);
-    });
-    const back = button("endpanel__no", WORDS.BACK, () => {
-      handlers().back?.();
-    });
-    actions.appendChild(ask);
-    actions.appendChild(back);
-    line.appendChild(status);
-    line.appendChild(actions);
-    const list = make("div", "stylepanel__list");
-    list.setAttribute("role", "radiogroup");
-    list.setAttribute("aria-label", WORDS.TITLE);
-    const notes = make("div", "stylepanel__notes");
-    panel.appendChild(head);
-    panel.appendChild(line);
-    panel.appendChild(list);
-    panel.appendChild(notes);
-    node.appendChild(opener);
-    node.appendChild(panel);
-    const rows = /* @__PURE__ */ new Map();
-    function build2(id) {
-      const row2 = make("label", "stylepanel__row");
-      row2.setAttribute("data-style-id", id);
-      const input = doc.createElement("input");
-      input.className = "stylepanel__radio";
-      input.type = "radio";
-      input.name = "lahe-document-style";
-      input.value = id;
-      input.addEventListener("change", () => {
-        if (input.checked) handlers().pick?.(id);
-      });
-      const label = make("span", "stylepanel__label");
-      const name = make("span", "stylepanel__name", "");
-      const inDocument = make("span", "stylepanel__doc", WORDS.IN_DOCUMENT);
-      label.appendChild(name);
-      label.appendChild(inDocument);
-      const strip2 = make("span", "stylepanel__strip");
-      strip2.setAttribute("aria-hidden", "true");
-      row2.appendChild(input);
-      row2.appendChild(label);
-      row2.appendChild(strip2);
-      return { node: row2, input, name, inDocument, strip: strip2, swatches: null };
-    }
-    function fill2(row2, entry) {
-      setText(row2.name, entry.name);
-      setAttribute(row2.node, "title", entry.description);
-      setHidden(row2.inDocument, !entry.inDocument);
-      if (row2.input.checked !== entry.checked) row2.input.checked = entry.checked;
-      const swatches = entry.palette.join(",");
-      if (row2.swatches === swatches) return;
-      row2.swatches = swatches;
-      row2.strip.textContent = "";
-      for (const colour of entry.palette.filter(isHexColour)) {
-        const swatch = make("span", "stylepanel__swatch");
-        swatch.style.backgroundColor = colour;
-        row2.strip.appendChild(swatch);
-      }
-    }
-    function drawRows(wanted) {
-      wanted.forEach((entry, at) => {
-        const row2 = rows.get(entry.id) ?? build2(entry.id);
-        rows.set(entry.id, row2);
-        fill2(row2, entry);
-        if (list.children[at] !== row2.node) list.insertBefore(row2.node, list.children[at] ?? null);
-      });
-      const kept = new Set(wanted.map((entry) => entry.id));
-      for (const [id, row2] of rows) {
-        if (kept.has(id)) continue;
-        row2.node.remove();
-        rows.delete(id);
-      }
-    }
-    function noteNode(part) {
-      if ("link" in part) {
-        const out = make("a", "stylepanel__link", part.text || part.link);
-        out.setAttribute("href", part.link);
-        out.setAttribute("target", "_blank");
-        out.setAttribute("rel", "noopener noreferrer");
-        return out;
-      }
-      if ("kbd" in part) return make("kbd", void 0, part.kbd);
-      if ("code" in part) return make("code", void 0, part.code);
-      return doc.createTextNode(part.text);
-    }
-    function drawNotes(wanted) {
-      if (!setAttribute(notes, "data-key", JSON.stringify(wanted))) return;
-      notes.textContent = "";
-      for (const parts of wanted) {
-        const said2 = make("div", "stylepanel__note");
-        for (const part of parts) said2.appendChild(noteNode(part));
-        notes.appendChild(said2);
-      }
-    }
-    function paint2() {
-      const open4 = available && popover.isOpen();
-      setHidden(node, !available);
-      setAttribute(panel, "data-shown", open4 ? "open" : "closed");
-      setAttribute(opener, "aria-expanded", open4 ? "true" : "false");
-      const mark2 = available ? view.indicator : null;
-      setAttribute(opener, "data-indicator", mark2 ? mark2.state : null);
-      setAttribute(opener, "title", mark2?.text ? WORDS.TITLE + ": " + mark2.text : WORDS.TITLE);
-      setText(status, view.status);
-      setHidden(ask, !view.ask);
-      if (view.ask) setText(ask, view.ask);
-      setHidden(back, !view.back);
-      setHidden(actions, !view.ask && !view.back);
-      drawRows(view.rows);
-      drawNotes(view.notes);
-    }
-    const popover = popovers.add({
-      doc,
-      shadow,
-      owner: node,
-      button: opener,
-      show: () => void 0,
-      hide: (by) => {
-        const removedWasShown = view.indicator?.state === "removed";
-        paint2();
-        if (removedWasShown) handlers().dismiss?.();
-        if (by === "escape") opener.focus(WITH_RING);
-        if (by === "button") opener.focus();
-      }
-    });
-    function open3() {
-      if (!available) return false;
-      if (!popover.open()) return true;
-      paint2();
-      handlers().open?.();
-      const radios = [...list.querySelectorAll("input")];
-      (radios.find((input) => input.checked) ?? radios[0])?.focus();
-      return true;
-    }
-    opener.addEventListener("click", () => {
-      if (popover.isOpen()) popover.close("button");
-      else open3();
-    });
-    return {
-      node,
-      draw: (nextAvailable, next) => {
-        available = nextAvailable;
-        view = next ?? NOTHING2;
-        if (!available) popover.close("other");
-        paint2();
-      },
-      open: open3,
-      isOpen: () => popover.isOpen()
     };
   }
-
-  // src/browser/review-layer/rail/end-panel.ts
-  var end_panel_exports = {};
-  __export(end_panel_exports, {
-    createEndPanel: () => createEndPanel
-  });
-  var UNASKED = { confirmed: false, result: null };
-  function createEndPanel(doc, shown) {
-    const make = maker(doc);
-    const node = make("div", "endpanel");
-    node.setAttribute("role", "group");
-    node.setAttribute("aria-label", END_REVIEW.TITLE);
-    node.setAttribute("data-shown", "false");
-    const title = make("div", "endpanel__title", END_REVIEW.TITLE);
-    const what = make("div", "endpanel__what", "");
-    const kept = make("div", "endpanel__kept", END_REVIEW.KEPT);
-    const details = createDetails(doc);
-    details.fill([]);
-    const actions = make("div", "endpanel__acts");
-    function control(className, text2) {
-      const button = doc.createElement("button");
-      button.className = className;
-      button.textContent = text2;
-      button.setAttribute("type", "button");
-      actions.appendChild(button);
-      return button;
-    }
-    const go = control("endpanel__go", END_REVIEW.CONFIRM);
-    const no = control("endpanel__no", END_REVIEW.CANCEL);
-    for (const part of [title, what, kept, details.node, actions]) node.appendChild(part);
-    let asking = null;
-    let running = false;
-    function settle(answer2) {
-      const open3 = asking;
-      asking = null;
-      open3?.settle(answer2);
-    }
-    function cancel() {
-      if (running) return;
-      node.setAttribute("data-shown", "false");
-      shown(false);
-      settle(UNASKED);
-    }
-    function paint2(result) {
-      running = false;
-      title.textContent = result.ok ? END_REVIEW.ENDED_TITLE : END_REVIEW.TITLE;
-      what.textContent = result.message || (result.ok ? END_REVIEW.ENDED : END_REVIEW.FAILED);
-      kept.textContent = "";
-      details.fill([result.detail]);
-      go.hidden = result.ok;
-      go.disabled = false;
-      go.textContent = END_REVIEW.CONFIRM;
-      no.disabled = false;
-      no.textContent = END_REVIEW.CLOSE;
-      settle({ confirmed: true, result });
-    }
-    function failed(error) {
-      paint2({ ok: false, message: END_REVIEW.FAILED, detail: error instanceof Error ? error.message : String(error) });
-    }
-    go.addEventListener("click", () => {
-      if (running) return;
-      running = true;
-      go.disabled = true;
-      no.disabled = true;
-      go.textContent = END_REVIEW.WORKING;
-      const run = asking?.run;
-      try {
-        void Promise.resolve(run ? run() : { ok: true, message: END_REVIEW.ENDED }).then(paint2, failed);
-      } catch (error) {
-        failed(error);
-      }
-    });
-    no.addEventListener("click", cancel);
-    node.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") cancel();
-    });
-    return {
-      node,
-      ask: (prompt) => {
-        if (asking) return asking.answer;
-        title.textContent = END_REVIEW.TITLE;
-        what.textContent = unfinishedSentence(prompt);
-        kept.textContent = END_REVIEW.KEPT;
-        details.fill([]);
-        go.textContent = END_REVIEW.CONFIRM;
-        go.hidden = false;
-        go.disabled = false;
-        no.textContent = END_REVIEW.CANCEL;
-        no.disabled = false;
-        node.setAttribute("data-shown", "true");
-        shown(true);
-        no.focus();
-        let settleAnswer = () => void 0;
-        const answer2 = new Promise((resolve2) => {
-          settleAnswer = resolve2;
-        });
-        asking = { answer: answer2, settle: settleAnswer, run: prompt.run };
-        return answer2;
-      },
-      isRunning: () => running,
-      drop: () => {
-        running = false;
-        settle(UNASKED);
-      }
-    };
-  }
-
-  // src/browser/review-layer/rail/refusal-panel.ts
-  var refusal_panel_exports = {};
-  __export(refusal_panel_exports, {
-    createRefusalPanel: () => createRefusalPanel
-  });
-  var TAKE_OVER = "Review here instead";
-  var NUDGE_MS = 950;
-  function createRefusalPanel(doc, on2) {
-    const make = maker(doc);
-    const node = make("div", "refusal");
-    node.setAttribute("role", "note");
-    const title = make("div", "refusal__title");
-    const words = make("span");
-    const dismiss = make("button", "refusal__x", "\xD7");
-    dismiss.setAttribute("type", "button");
-    dismiss.setAttribute("aria-label", "Dismiss");
-    dismiss.addEventListener("click", () => {
-      on2.dismiss();
-    });
-    title.appendChild(words);
-    title.appendChild(dismiss);
-    const reason = make("div", "refusal__reason", "");
-    const button = doc.createElement("button");
-    button.className = "refusal__btn";
-    button.textContent = TAKE_OVER;
-    button.setAttribute("type", "button");
-    button.addEventListener("click", () => {
-      on2.takeover();
-    });
-    const details = createDetails(doc);
-    for (const part of [title, reason, button, details.node]) node.appendChild(part);
-    let nudged;
-    function ready(hidden) {
-      button.disabled = false;
-      button.textContent = TAKE_OVER;
-      button.hidden = hidden;
-    }
-    return {
-      node,
-      show: (info) => {
-        const older = info.refusedBy === "contract";
-        words.textContent = older ? "This page is read-only" : describe("SECOND_WINDOW_REFUSED").message;
-        reason.textContent = older ? info.reason ?? "" : "";
-        reason.hidden = !older;
-        details.fill(older ? [] : [info.reason]);
-        if (info.tried) details.node.open = true;
-        ready(older);
-        node.setAttribute("data-shown", "true");
-      },
-      hide: () => {
-        node.querySelector(":focus")?.blur();
-        node.removeAttribute("data-shown");
-        details.node.open = false;
-        ready(false);
-      },
-      pending: () => {
-        button.disabled = true;
-        button.textContent = "Moving the review here\u2026";
-      },
-      nudge: () => {
-        node.scrollIntoView({ block: "nearest" });
-        node.removeAttribute("data-nudge");
-        const view = doc.defaultView;
-        const flag = () => {
-          node.setAttribute("data-nudge", "true");
-        };
-        if (view) view.requestAnimationFrame(flag);
-        else flag();
-        view?.clearTimeout(nudged);
-        nudged = view?.setTimeout(() => {
-          node.removeAttribute("data-nudge");
-        }, NUDGE_MS);
-      }
-    };
-  }
-
-  // src/browser/review-layer/rail/rail-grip.ts
-  var rail_grip_exports = {};
-  __export(rail_grip_exports, {
-    RAIL_GRIP_LABEL: () => RAIL_GRIP_LABEL,
-    RAIL_KEY_STEP: () => RAIL_KEY_STEP,
-    createDoublePress: () => createDoublePress,
-    createRailGrip: () => createRailGrip
-  });
-  var RAIL_GRIP_LABEL = "Resize the review panel";
-  var RAIL_KEY_STEP = 16;
-  var DOUBLE_MS = 400;
-  function createDoublePress() {
-    let before = -Infinity;
-    return (press) => {
-      const doubled = press.timeStamp - before < DOUBLE_MS;
-      before = press.timeStamp;
-      return doubled;
-    };
-  }
-  function createRailGrip(doc, shadow, rail, width) {
-    const node = markChrome(maker(doc)("div", "grip"));
-    node.setAttribute("role", "separator");
-    node.setAttribute("aria-orientation", "vertical");
-    node.setAttribute("aria-label", RAIL_GRIP_LABEL);
-    node.setAttribute("aria-valuemin", String(RAIL_MIN_WIDTH));
-    node.tabIndex = 0;
-    node.title = RAIL_GRIP_LABEL;
-    const doubled = createDoublePress();
-    let drag = null;
-    function choose(next, keep) {
-      width.set(clampRailWidth(next, width.viewport()), keep);
-    }
-    function release2() {
-      if (!drag) return;
-      node.removeAttribute("data-lahe-dragging");
-      if (node.hasPointerCapture(drag.id)) node.releasePointerCapture(drag.id);
-      rail.removeAttribute("data-lahe-resizing");
-      const moved = drag.moved;
-      drag = null;
-      if (moved) width.set(width.chosen(), true);
-    }
-    function cancel() {
-      if (!drag) return false;
-      width.set(drag.was, false);
-      release2();
-      return true;
-    }
-    node.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0) return;
-      if (doubled(event)) {
-        release2();
-        width.set(null, true);
-        event.preventDefault();
-        return;
-      }
-      drag = { id: event.pointerId, from: event.clientX, was: width.chosen(), width: width.current(), moved: false };
-      node.setAttribute("data-lahe-dragging", "");
-      rail.setAttribute("data-lahe-resizing", "");
-      event.preventDefault();
-      node.focus();
-      node.setPointerCapture(event.pointerId);
-    });
-    node.addEventListener("pointermove", (event) => {
-      if (!drag || event.pointerId !== drag.id) return;
-      drag.moved = true;
-      choose(drag.width + (drag.from - event.clientX), false);
-      event.preventDefault();
-    });
-    const end = (event) => {
-      if (event.pointerId === drag?.id) release2();
-    };
-    node.addEventListener("pointerup", end);
-    node.addEventListener("pointercancel", end);
-    node.addEventListener("dblclick", (event) => {
-      width.set(null, true);
-      event.preventDefault();
-    });
-    const keys = {
-      ArrowLeft: () => {
-        choose(width.current() + RAIL_KEY_STEP, true);
-      },
-      ArrowRight: () => {
-        choose(width.current() - RAIL_KEY_STEP, true);
-      },
-      Home: () => {
-        choose(RAIL_MIN_WIDTH, true);
-      },
-      End: () => {
-        choose(width.viewport() ?? RAIL_MIN_WIDTH, true);
-      }
-    };
-    node.addEventListener("keydown", (event) => {
-      const press = keys[event.key];
-      if (!press) return;
-      press();
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    shadow.addEventListener("keydown", (event) => {
-      if (!("key" in event) || event.key !== "Escape" || !cancel()) return;
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    return {
-      node,
-      draw: (current2, max) => {
-        setAttribute(node, "aria-valuenow", String(current2));
-        setAttribute(node, "aria-valuemax", String(max));
-        setAttribute(node, "aria-valuetext", String(current2) + " pixels wide");
-      }
-    };
-  }
-
-  // src/browser/review-layer/rail/pill.ts
-  var pill_exports = {};
-  __export(pill_exports, {
-    createPill: () => createPill,
-    spotFromRect: () => spotFromRect
-  });
-  var DRAG_SLOP = 5;
-  var EDGE_GAP = 8;
-  function spotFromRect(rect, view) {
-    const fromRight = Math.max(0, view.width - rect.right);
-    const fromBottom = Math.max(0, view.height - rect.bottom);
-    return {
-      h: rect.left <= fromRight ? "left" : "right",
-      x: Math.round(Math.max(0, Math.min(rect.left, fromRight))),
-      v: rect.top <= fromBottom ? "top" : "bottom",
-      y: Math.round(Math.max(0, Math.min(rect.top, fromBottom)))
-    };
-  }
-  function within(value, max) {
-    return Math.min(Math.max(value, EDGE_GAP), max);
-  }
-  function createPill(doc, on2) {
-    const make = maker(doc);
-    const node = make("button", "pill");
-    node.hidden = true;
-    node.setAttribute("type", "button");
-    node.setAttribute("aria-label", PILL_TITLE);
-    node.title = PILL_TITLE;
-    const dot = make("span", "mark pill__dot");
-    dot.setAttribute("aria-hidden", "true");
-    node.appendChild(dot);
-    node.appendChild(make("span", void 0, "Lahe"));
-    const count3 = make("span", "pill__count", "0");
-    node.appendChild(count3);
-    const wait = make("span", "pill__wait", "");
-    node.appendChild(wait);
-    const jewel = make("span", "pill__jewel");
-    jewel.hidden = true;
-    node.appendChild(jewel);
-    let drag = null;
-    let spot = null;
-    function viewport() {
-      const view = doc.defaultView;
-      return view ? { width: view.innerWidth, height: view.innerHeight } : null;
-    }
-    function place2(next) {
-      spot = next;
-      const { style } = node;
-      if (!next) {
-        style.left = "";
-        style.top = "";
-        style.right = "";
-        style.bottom = "";
-        return;
-      }
-      const view = viewport();
-      const x = within(next.x, view ? Math.max(0, view.width - node.offsetWidth - EDGE_GAP) : next.x);
-      const y = within(next.y, view ? Math.max(0, view.height - node.offsetHeight - EDGE_GAP) : next.y);
-      style.left = next.h === "left" ? String(x) + "px" : "auto";
-      style.right = next.h === "right" ? String(x) + "px" : "auto";
-      style.top = next.v === "top" ? String(y) + "px" : "auto";
-      style.bottom = next.v === "bottom" ? String(y) + "px" : "auto";
-    }
-    function follow(event, held) {
-      const view = viewport();
-      if (!view) return;
-      const across = (span, size) => Math.max(EDGE_GAP, span - size - EDGE_GAP);
-      node.style.left = String(within(event.clientX - held.grabX, across(view.width, node.offsetWidth))) + "px";
-      node.style.top = String(within(event.clientY - held.grabY, across(view.height, node.offsetHeight))) + "px";
-      node.style.right = "auto";
-      node.style.bottom = "auto";
-      event.preventDefault();
-    }
-    function land2(event) {
-      if (event.pointerId !== drag?.id) return;
-      node.removeAttribute("data-lahe-dragging");
-      if (!drag.moved) {
-        drag = null;
-        return;
-      }
-      const view = viewport();
-      if (view) on2.moved(spotFromRect(node.getBoundingClientRect(), view));
-    }
-    node.addEventListener("click", (event) => {
-      const dragged = drag?.moved === true;
-      drag = null;
-      if (!dragged) {
-        on2.open();
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    node.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0) return;
-      const rect = node.getBoundingClientRect();
-      drag = {
-        id: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        grabX: event.clientX - rect.left,
-        grabY: event.clientY - rect.top,
-        moved: false
+  function createRailReport(sources) {
+    const drawn = (read2, otherwise = ABSENT) => {
+      return () => {
+        const parts = sources.parts();
+        return parts ? read2(parts) : otherwise;
       };
-      node.setPointerCapture(event.pointerId);
-    });
-    node.addEventListener("pointermove", (event) => {
-      if (!drag || event.pointerId !== drag.id) return;
-      if (!drag.moved) {
-        if (Math.abs(event.clientX - drag.startX) <= DRAG_SLOP && Math.abs(event.clientY - drag.startY) <= DRAG_SLOP) return;
-        drag.moved = true;
-        node.setAttribute("data-lahe-dragging", "true");
-      }
-      follow(event, drag);
-    });
-    node.addEventListener("pointerup", land2);
-    node.addEventListener("pointercancel", (event) => {
-      land2(event);
-      drag = null;
-    });
-    const replace = () => {
-      if (spot) place2(spot);
     };
-    doc.defaultView?.addEventListener("resize", replace);
-    doc.defaultView?.addEventListener("orientationchange", replace);
+    const refused2 = (parts) => parts.refusal.node.getAttribute("data-shown") === "true";
     return {
-      node,
-      dot,
-      draw: (view) => {
-        const held = view.held > 0;
-        setAttribute(node, "data-lahe-held", held ? "true" : null);
-        setAttribute(node, "data-lahe-late", held ? null : view.late === null ? "" : "true");
-        setText(wait, held ? String(view.held) + " held" : view.late ?? "");
-        setAttribute(node, "title", view.title);
-        setAttribute(node, "aria-label", view.title);
-        setText(count3, view.total ? String(view.open) + " (" + String(view.total) + ")" : "");
-        setHidden(count3, view.total === 0);
-        setText(jewel, view.fresh ? String(view.fresh) : "");
-        setHidden(jewel, view.fresh === 0);
+      statusLineInfo: drawn((parts) => {
+        const status = find(parts.dot.row, ".status");
+        const mark2 = styleOf(find(parts.dot.node, ".mark"));
+        return {
+          present: true,
+          status: status.getAttribute("data-status") ?? "",
+          agentState: status.getAttribute("data-agent") ?? "",
+          loud: status.getAttribute("data-loud") === "true",
+          text: find(status, ".status__text").textContent,
+          title: status.title,
+          display: mark2.display,
+          visible: mark2.display !== "none",
+          weight: styleOf(status).fontWeight,
+          dotColor: mark2.backgroundColor,
+          dotTip: parts.dot.node.getAttribute("data-lahe-tip") ?? "",
+          dotCopies: parts.dot.node.getAttribute("data-lahe-copy") === "true",
+          dotRect: boxOf(parts.dot.node)
+        };
+      }),
+      waitBannerInfo: drawn((parts) => {
+        const banner = parts.banner.node;
+        const check = find(banner, ".late__check");
+        const button = find(banner, ".late__btn");
+        const box2 = banner.getBoundingClientRect();
+        return {
+          present: true,
+          visible: isShown(banner),
+          text: find(banner, ".late__title").textContent,
+          check: check.textContent,
+          checkElements: check.children.length,
+          buttonText: button.textContent,
+          note: find(banner, ".late__note").textContent,
+          background: styleOf(banner).backgroundColor,
+          messageVisible: find(banner, ".late__message").getAttribute("data-shown") === "true",
+          button: boxOf(button),
+          railBox: boxOf(parts.rail),
+          topInRail: box2.top - parts.rail.getBoundingClientRect().top,
+          aboveTabs: box2.bottom <= parts.tabs.node.getBoundingClientRect().top + 0.5
+        };
+      }),
+      pillWaitInfo: drawn((parts) => {
+        const pill = parts.pill.node;
+        const wait = find(pill, ".pill__wait");
+        return {
+          present: true,
+          visible: isShown(pill),
+          late: pill.getAttribute("data-lahe-late") === "true",
+          held: pill.getAttribute("data-lahe-held") === "true",
+          waitText: wait.textContent,
+          waitVisible: isShown(wait),
+          border: styleOf(pill).borderTopColor,
+          title: pill.title,
+          box: boxOf(pill)
+        };
+      }),
+      holdInfo: drawn((parts) => {
+        const button = find(parts.hold.node, ".holdbtn");
+        const count3 = find(parts.hold.node, ".holdcount");
+        return {
+          present: true,
+          visible: isShown(button),
+          pressed: button.getAttribute("aria-pressed") === "true",
+          label: button.getAttribute("aria-label") ?? "",
+          countText: count3.textContent,
+          countLive: count3.getAttribute("aria-live") ?? ""
+        };
+      }),
+      statusRowCount: drawn((parts) => find(parts.rail, ".foot").querySelectorAll('[role="status"]').length, 0),
+      gripInfo: drawn(
+        (parts) => {
+          const grip = parts.grip.node;
+          const value = (name) => Number(grip.getAttribute("aria-value" + name));
+          return {
+            present: true,
+            dragging: grip.hasAttribute("data-lahe-dragging"),
+            label: grip.getAttribute("aria-label"),
+            role: grip.getAttribute("role"),
+            orientation: grip.getAttribute("aria-orientation"),
+            valueNow: value("now"),
+            valueMin: value("min"),
+            valueMax: value("max"),
+            focused: parts.shadow.activeElement === grip,
+            rect: boxOf(grip)
+          };
+        },
+        { present: false, dragging: false, rect: null }
+      ),
+      chipControls: drawn((parts) => {
+        const codes = sources.chipCodes();
+        return [...parts.chips.node.children].map((row2, at) => ({
+          code: codes[at] ?? null,
+          buttons: [...row2.querySelectorAll("button:not(.chip__x)")].map((button) => button.textContent),
+          shown: [...row2.querySelectorAll(".chip__text > span")].filter((line) => line.checkVisibility()).map((line) => line.textContent).join("\n"),
+          details: detailsReading(row2)
+        }));
+      }, []),
+      menuInfo: drawn(
+        (parts) => {
+          const button = find(parts.menu.node, "button");
+          const items = [...parts.menu.node.querySelectorAll(".menuitem")].filter((item) => !item.hidden);
+          const box2 = button.getBoundingClientRect();
+          return {
+            present: true,
+            label: button.getAttribute("aria-label"),
+            title: button.title,
+            expanded: button.getAttribute("aria-expanded"),
+            open: parts.menu.isOpen(),
+            buttonFocused: parts.shadow.activeElement === button,
+            focusedIndex: items.findIndex((item) => item === parts.shadow.activeElement),
+            rect: { ...boxOf(button), right: box2.right },
+            collapseRect: boxOf(find(parts.rail, ".head > button:last-child")),
+            items: items.map(itemReading)
+          };
+        },
+        { present: false, open: false, items: [] }
+      ),
+      pdfInfo: drawn((parts) => {
+        const button = find(parts.pdf.node, "button");
+        const tray = find(parts.pdf.node, ".menu");
+        return {
+          present: true,
+          label: button.getAttribute("aria-label"),
+          title: button.title,
+          disabled: disabled(button),
+          expanded: button.getAttribute("aria-expanded"),
+          open: !tray.hidden,
+          rect: boxOf(button),
+          items: tray.hidden ? [] : [...tray.querySelectorAll(".menuitem")].map(itemReading)
+        };
+      }),
+      endInfo: drawn((parts) => {
+        const panel = parts.end.node;
+        const door = find(parts.rail, ".endbtn");
+        const place2 = (node) => {
+          const { right, bottom } = node.getBoundingClientRect();
+          return { ...boxOf(node), right, bottom };
+        };
+        const buttonReading = (selector) => {
+          const button = find(panel, selector);
+          return { label: words(button), disabled: disabled(button), hidden: button.hidden, rect: boxOf(button) };
+        };
+        return {
+          present: true,
+          label: door.getAttribute("aria-label"),
+          title: door.title,
+          text: words(door),
+          icon: door.querySelector("svg") !== null,
+          inMenu: parts.menu.node.querySelector(".menuitem[data-action='end']") !== null,
+          rect: place2(door),
+          columnRect: place2(find(parts.rail, ".footmain")),
+          running: parts.end.isRunning(),
+          panel: {
+            open: panel.getAttribute("data-shown") === "true",
+            title: find(panel, ".endpanel__title").textContent,
+            what: find(panel, ".endpanel__what").textContent,
+            kept: find(panel, ".endpanel__kept").textContent,
+            details: detailsReading(panel),
+            rect: boxOf(panel),
+            confirm: buttonReading(".endpanel__go"),
+            cancel: buttonReading(".endpanel__no")
+          }
+        };
+      }),
+      refusalButtonInfo: drawn((parts) => {
+        const button = find(parts.refusal.node, ".refusal__btn");
+        const rect = boxOf(button);
+        return {
+          present: true,
+          label: button.textContent,
+          disabled: disabled(button),
+          visible: refused2(parts) && rect.width > 0 && rect.height > 0,
+          rect
+        };
+      }),
+      refusalWordsInfo: drawn((parts) => {
+        if (!refused2(parts)) return null;
+        const reason = find(parts.refusal.node, ".refusal__reason");
+        return {
+          title: find(parts.refusal.node, ".refusal__title > span").textContent,
+          reason: reason.hidden ? "" : reason.textContent,
+          details: detailsReading(parts.refusal.node)
+        };
+      }, null),
+      refusalNudged: drawn((parts) => parts.refusal.node.getAttribute("data-nudge") === "true", false),
+      refusalShown: drawn(refused2, false),
+      renderNoteInfo: drawn((parts) => {
+        const note = find(parts.rail, ".render-note");
+        const { width, height } = boxOf(note);
+        return { present: true, text: note.textContent, visible: !note.hidden && width > 0 && height > 0 };
+      }),
+      cardWaitInfo: (id) => {
+        const card = sources.cardNode(id);
+        if (!card) return ABSENT;
+        const wait = find(card, ".card__wait");
+        return {
+          present: true,
+          late: card.getAttribute(CARD_LATE_ATTR) === "true",
+          background: styleOf(card).backgroundColor,
+          border: styleOf(card).borderTopColor,
+          waitText: wait.textContent,
+          waitVisible: isShown(wait)
+        };
       },
-      drawDot: (view) => {
-        setAttribute(dot, "data-status", view.status ?? "");
-        setAttribute(dot, "data-agent", view.agentState ?? "");
-        setAttribute(dot, "data-loud", view.loud ? "true" : "");
-      },
-      place: place2,
-      release: () => {
-        doc.defaultView?.removeEventListener("resize", replace);
-        doc.defaultView?.removeEventListener("orientationchange", replace);
+      cardStateInfo: (id) => {
+        const card = sources.cardNode(id);
+        const active = sources.parts()?.shadow.activeElement;
+        if (!card) return ABSENT;
+        const chip = find(card, ".card__state");
+        const menu = find(card, ".statemenu");
+        const items = menu.hidden ? [] : [...menu.querySelectorAll(".menuitem")];
+        return {
+          present: true,
+          label: words(chip),
+          state: chip.getAttribute("data-state"),
+          closedBy: chip.getAttribute("data-lahe-closed-by"),
+          closeable: chip.getAttribute("role") === "button",
+          role: chip.getAttribute("role"),
+          tip: find(card, ".statewrap").getAttribute("data-lahe-tip"),
+          expanded: chip.getAttribute("aria-expanded"),
+          focused: active === chip,
+          open: !menu.hidden,
+          chipRect: boxOf(chip),
+          items: items.map((item) => ({ ...itemReading(item), focused: active === item }))
+        };
       }
+    };
+  }
+
+  // src/browser/review-layer/rail/pane-search.ts
+  var pane_search_exports = {};
+  __export(pane_search_exports, {
+    SEARCH_MISS_ATTR: () => SEARCH_MISS_ATTR,
+    createPaneSearch: () => createPaneSearch,
+    searchEmptyText: () => searchEmptyText,
+    searchMatches: () => searchMatches
+  });
+  var SEARCH_MISS_ATTR = "data-lahe-search-miss";
+  var SEARCHING_ATTR = "data-lahe-searching";
+  var LISTED = ".card, .lahe-rail-othercard";
+  var UNREAD = "button,textarea,input,select,style,time,.card__state,.statemenu";
+  function searchMatches(text2, query) {
+    const wanted = (query ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (!wanted) return true;
+    return (text2 ?? "").replace(/\s+/g, " ").toLowerCase().includes(wanted);
+  }
+  function searchEmptyText(query) {
+    return "Nothing here matches \u201C" + query + "\u201D.";
+  }
+  var SHOWN = {
+    [FILTER.ALL]: ".card:not([data-lahe-blank]), .lahe-rail-othercard",
+    [FILTER.COMMENTS]: ".card:not([data-lahe-blank]):not([" + HAND_EDIT_ATTR + "]), .lahe-rail-othercard:not(.card)",
+    [FILTER.EDITS]: ".card:not([data-lahe-blank])[" + HAND_EDIT_ATTR + "]"
+  };
+  function hit(selectors) {
+    return selectors.split(", ").map((selector) => selector + ":not([" + SEARCH_MISS_ATTR + "])").join(", ");
+  }
+  function isElement7(node) {
+    return node.nodeType === 1;
+  }
+  function createPaneSearch(win, says) {
+    let pane = null;
+    let query = "";
+    let filter = FILTER.ALL;
+    let observer = null;
+    function wordsOf6(node) {
+      const walker = win.document.createTreeWalker(node, win.NodeFilter.SHOW_TEXT);
+      const words2 = [];
+      for (let text2 = walker.nextNode(); text2; text2 = walker.nextNode()) {
+        if (!text2.parentElement?.closest(UNREAD)) words2.push(text2.nodeValue ?? "");
+      }
+      return words2.join(" ");
+    }
+    function match(node) {
+      setAttribute(node, SEARCH_MISS_ATTR, searchMatches(wordsOf6(node), query) ? null : "true");
+    }
+    function touched(records) {
+      const changed2 = /* @__PURE__ */ new Set();
+      for (const record of records) {
+        const at = isElement7(record.target) ? record.target : record.target.parentElement;
+        const card = at?.closest(LISTED);
+        if (card && pane?.contains(card)) {
+          changed2.add(card);
+          continue;
+        }
+        for (const added of record.addedNodes) {
+          if (!isElement7(added) || !pane?.contains(added)) continue;
+          if (added.matches(LISTED)) changed2.add(added);
+          for (const inside of added.querySelectorAll(LISTED)) changed2.add(inside);
+        }
+      }
+      return changed2;
+    }
+    function judge2() {
+      if (!pane) return;
+      const none = query !== "" && pane.querySelector(SHOWN[FILTER.ALL]) !== null && pane.querySelector(hit(SHOWN[filter])) === null;
+      says(none ? searchEmptyText(query.trim()) : "");
+    }
+    function changed(records) {
+      for (const card of touched(records)) match(card);
+      judge2();
+    }
+    function stop() {
+      observer?.disconnect();
+      observer = null;
+    }
+    function apply() {
+      if (!pane) return;
+      if (!query) {
+        stop();
+        if (!pane.hasAttribute(SEARCHING_ATTR)) return;
+        pane.removeAttribute(SEARCHING_ATTR);
+        for (const card of pane.querySelectorAll("[" + SEARCH_MISS_ATTR + "]")) card.removeAttribute(SEARCH_MISS_ATTR);
+        says("");
+        return;
+      }
+      if (!observer) {
+        observer = new win.MutationObserver(changed);
+        observer.observe(pane, { childList: true, subtree: true, characterData: true });
+      }
+      setAttribute(pane, SEARCHING_ATTR, "true");
+      for (const card of pane.querySelectorAll(LISTED)) match(card);
+      judge2();
+    }
+    return {
+      set: (typed, picked) => {
+        query = typed.trim() ? typed : "";
+        filter = picked;
+        apply();
+        return query;
+      },
+      filterChanged: (picked) => {
+        filter = picked;
+        if (!query) return;
+        changed(observer?.takeRecords() ?? []);
+      },
+      watch: (next) => {
+        stop();
+        pane = next;
+        apply();
+      },
+      stop
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-search.ts
+  function createRailSearch() {
+    const typed = { [TAB.ACTIVE]: "", [TAB.DONE]: "" };
+    const says = { [TAB.ACTIVE]: "", [TAB.DONE]: "" };
+    let watching = null;
+    let heads = null;
+    const of = (tab) => typed[tab].trim() ? typed[tab] : "";
+    const draw = (tab) => {
+      heads?.[tab].drawSearch(typed[tab], says[tab]);
+    };
+    return {
+      of,
+      set: (tab, text2, filter) => {
+        typed[tab] = text2;
+        draw(tab);
+        watching?.[tab].set(text2, filter);
+        return of(tab);
+      },
+      filterChanged: (filter) => {
+        for (const tab of TABS) watching?.[tab].filterChanged(filter);
+      },
+      mount: (win, panes, drawn, filter) => {
+        heads = drawn;
+        const watch = (tab) => {
+          typed[tab] = of(tab);
+          draw(tab);
+          const search = createPaneSearch(win, (words2) => {
+            says[tab] = words2;
+            draw(tab);
+          });
+          search.watch(panes[tab]);
+          search.set(typed[tab], filter);
+          return search;
+        };
+        watching = { [TAB.ACTIVE]: watch(TAB.ACTIVE), [TAB.DONE]: watch(TAB.DONE) };
+      },
+      unmount: () => {
+        for (const tab of TABS) watching?.[tab].stop();
+        watching = null;
+        heads = null;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-size.ts
+  function createRailSize(memory2, parts, surfaceHost, settled) {
+    let chosen2 = memory2.read().width;
+    function viewport() {
+      const drawn = parts();
+      return drawn ? drawn.rail.ownerDocument.defaultView?.innerWidth ?? null : null;
+    }
+    function current2() {
+      const drawn = parts();
+      if (drawn && !drawn.rail.hidden) {
+        const { width } = drawn.rail.getBoundingClientRect();
+        if (width > 0) return width;
+      }
+      const view = viewport();
+      return clampRailWidth(chosen2, view) ?? defaultRailWidth(view);
+    }
+    function allowance() {
+      return Math.round(current2() + RAIL_EDGE_GAP);
+    }
+    function publish(drawn) {
+      const room = allowance();
+      const style = surfaceHost()?.style;
+      const said2 = String(room) + "px";
+      if (style && style.getPropertyValue(RAIL_ALLOWANCE_PROP) !== said2) style.setProperty(RAIL_ALLOWANCE_PROP, said2);
+      drawn.toasts.place(drawn.rail.hidden ? null : room);
+    }
+    function apply() {
+      const drawn = parts();
+      if (!drawn) return null;
+      const view = viewport();
+      const want = clampRailWidth(chosen2, view);
+      drawn.rail.style.width = want === null ? "" : String(want) + "px";
+      publish(drawn);
+      const width = Math.round(current2());
+      drawn.grip.draw(width, clampRailWidth(view ?? RAIL_MIN_WIDTH, view) ?? width);
+      return want;
+    }
+    return {
+      current: current2,
+      viewport,
+      allowance,
+      apply,
+      chosen: () => chosen2,
+      set: (width, keep) => {
+        chosen2 = width;
+        apply();
+        if (!keep) return;
+        memory2.change({ width });
+        settled();
+      },
+      show: (collapsed) => {
+        const drawn = parts();
+        if (!drawn) return;
+        setHidden(drawn.rail, collapsed);
+        setHidden(drawn.pill.node, !collapsed);
+        publish(drawn);
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-focus.ts
+  var FOCUSABLE = [
+    "a[href]",
+    "button:not([disabled])",
+    "input:not([disabled])",
+    "select:not([disabled])",
+    "textarea:not([disabled])",
+    '[contenteditable="true"]',
+    '[tabindex]:not([tabindex="-1"])'
+  ].join(",");
+  function isShown2(node) {
+    return !node.hidden && node.getClientRects().length > 0;
+  }
+  function isEditable(node) {
+    return "isContentEditable" in node && node.isContentEditable === true;
+  }
+  function firstControl(pane, rail) {
+    for (const node of pane.querySelectorAll(FOCUSABLE)) if (!node.closest(".panehead") && isShown2(node)) return node;
+    for (const node of rail.querySelectorAll(FOCUSABLE)) if (isShown2(node)) return node;
+    return null;
+  }
+  function letGo(shadow) {
+    const node = shadow.activeElement;
+    if (!node || !("blur" in node) || typeof node.blur !== "function") return false;
+    Reflect.apply(node.blur, node, []);
+    return shadow.activeElement !== node;
+  }
+  function controlIn(shadow, rail, pane) {
+    const node = shadow.activeElement;
+    if (!node || !rail.contains(node)) return null;
+    return { tag: node.tagName, label: node.getAttribute("aria-label"), inPane: pane.contains(node) };
+  }
+  function focusReport(active, cardId) {
+    const typed = active !== null && (active.tagName === "TEXTAREA" || active.tagName === "INPUT" || isEditable(active));
+    const caret = active !== null && "selectionStart" in active ? active.selectionStart : null;
+    const value = active !== null && "value" in active ? active.value : null;
+    return {
+      isCardInput: typed && cardId !== null,
+      cardId,
+      tag: active?.tagName ?? null,
+      selectionStart: typeof caret === "number" ? caret : null,
+      value: typeof value === "string" ? value : null
     };
   }
 
   // src/browser/review-layer/rail/rail-morph.ts
-  var rail_morph_exports = {};
-  __export(rail_morph_exports, {
-    morph: () => morph,
-    shellOf: () => shellOf
-  });
   var MORPH_MS = 300;
   var GHOST = "data-lahe-ghost";
-  var LISTED = "[data-card-id], .lahe-rail-othercard";
+  var LISTED2 = "[data-card-id], .lahe-rail-othercard";
   function shallow(node) {
     const copy = node.cloneNode(false);
-    if (!isElement6(copy)) throw new TypeError("a copy of an element is an element");
+    if (!isElement8(copy)) throw new TypeError("a copy of an element is an element");
     return copy;
   }
-  function isElement6(node) {
+  function isElement8(node) {
     return node.nodeType === 1;
   }
   function paneShell(pane) {
     const copy = shallow(pane);
     let room = pane.clientHeight;
     for (const child of pane.children) {
-      if (!child.matches(LISTED)) {
+      if (!child.matches(LISTED2)) {
         copy.appendChild(child.cloneNode(true));
         continue;
       }
-      if (room <= 0 || !isElement6(child)) continue;
+      if (room <= 0 || !isElement8(child)) continue;
       const height = child.offsetHeight;
       if (height === 0) continue;
       room -= height;
@@ -26323,13 +24152,13 @@
   function shellOf(rail) {
     const copy = shallow(rail);
     for (const part of rail.children) {
-      if (!part.classList.contains("panes") || !isElement6(part)) {
+      if (!part.classList.contains("panes") || !isElement8(part)) {
         copy.appendChild(part.cloneNode(true));
         continue;
       }
       const panes = shallow(part);
       for (const pane of part.children) {
-        if (isElement6(pane)) panes.appendChild(paneShell(pane));
+        if (isElement8(pane)) panes.appendChild(paneShell(pane));
       }
       copy.appendChild(panes);
     }
@@ -26402,234 +24231,1190 @@
     return true;
   }
 
-  // src/browser/review-layer/rail/pane-search.ts
-  var pane_search_exports = {};
-  __export(pane_search_exports, {
-    SEARCH_MISS_ATTR: () => SEARCH_MISS_ATTR,
-    createPaneSearch: () => createPaneSearch,
-    searchEmptyText: () => searchEmptyText,
-    searchMatches: () => searchMatches
+  // src/browser/review-layer/rail/rail-view.ts
+  var FILTERS = Object.values(FILTER);
+  function tabNamed(tab, asker) {
+    if (tab === "edits") return TAB.ACTIVE;
+    if (!isTabName(tab)) throw new Error(asker + ": unknown tab " + String(tab));
+    return tab;
+  }
+  function createRailView(host) {
+    const { memory: memory2, popovers, highlights, search, size } = host;
+    const tabbed = createListeners();
+    const folded = createListeners();
+    const presented = createListeners();
+    const fresh = { [TAB.ACTIVE]: 0, [TAB.DONE]: 0 };
+    let tab = TAB.ACTIVE;
+    let collapsed = memory2.read().collapsed;
+    let presenting = host.startsHidden || memory2.read().present;
+    function drawCollapsed() {
+      size.show(collapsed);
+    }
+    function setCollapsed(next, keep) {
+      const parts = host.parts();
+      const turned = next !== collapsed;
+      collapsed = next;
+      if (keep) memory2.change({ collapsed });
+      if (collapsed) popovers.closeAll();
+      if (parts && turned) morph(parts.rail, parts.pill.node, drawCollapsed);
+      else drawCollapsed();
+      if (!collapsed) host.cards().paneShown();
+      folded.tell(collapsed);
+      return collapsed;
+    }
+    function releaseFocus() {
+      const parts = host.parts();
+      return parts !== null && letGo(parts.shadow);
+    }
+    function selectTab(next) {
+      tab = tabNamed(next, "selectTab");
+      tabbed.tell(tab);
+      host.drawTally();
+      host.cards().paneShown();
+      return tab;
+    }
+    function setActiveFilter(filter) {
+      if (!FILTERS.includes(filter)) throw new Error("setActiveFilter: unknown filter " + filter);
+      if (memory2.read().filter !== filter) memory2.change({ filter });
+      host.drawTally();
+      host.cards().paneShown();
+      return filter;
+    }
+    function setSearch(name, text2) {
+      const now = search.set(tabNamed(name, "setSearch"), text2 ?? "", memory2.read().filter);
+      host.cards().paneShown();
+      return now;
+    }
+    function focusCard(id) {
+      const node = id ? host.cards().cardNode(id) : null;
+      if (!id || !node) return null;
+      node.tabIndex = -1;
+      node.scrollIntoView({ block: "nearest" });
+      node.focus();
+      return id;
+    }
+    return {
+      fresh,
+      setCollapsed,
+      drawCollapsed,
+      releaseFocus,
+      selectTab,
+      setActiveFilter,
+      setSearch,
+      asTheReviewerKeepsIt: () => {
+        setCollapsed(memory2.read().collapsed, false);
+      },
+      isCollapsed: () => collapsed,
+      isPresenting: () => presenting,
+      setPresenting: (next = !presenting) => {
+        if (next === presenting) return presenting;
+        presenting = next;
+        if (presenting) {
+          popovers.closeAll();
+          releaseFocus();
+        }
+        memory2.change({ present: presenting });
+        highlights.setHidden(presenting);
+        if (!presenting) host.cards().paneShown();
+        presented.tell(presenting);
+        return presenting;
+      },
+      currentTab: () => tab,
+      tabBody: (name) => host.parts()?.panes[tabNamed(name, "tabBody")] ?? null,
+      setTabNewCount: (name, count3) => {
+        const of = tabNamed(name, "setTabNewCount");
+        const next = count3 > 0 ? Math.floor(count3) : 0;
+        if (fresh[of] !== next) {
+          fresh[of] = next;
+          host.drawTally();
+        }
+        return next;
+      },
+      tabNewCount: (name) => fresh[name],
+      pillNewCount: () => fresh.active + fresh.done,
+      currentFilter: () => memory2.read().filter,
+      searchFor: (name) => search.of(name),
+      revealCard: (id) => {
+        const card = host.cards().getCard(id);
+        const { filter } = memory2.read();
+        if (!card) return filter;
+        if (host.cards().cardNode(id)?.hasAttribute(SEARCH_MISS_ATTR)) setSearch(card.pane, "");
+        const hides = isHandEdit(card.item) ? FILTER.COMMENTS : FILTER.EDITS;
+        return filter === hides ? setActiveFilter(FILTER.ALL) : filter;
+      },
+      focusFirstControl: () => {
+        const parts = host.parts();
+        if (!parts || collapsed || presenting) return false;
+        const node = firstControl(parts.panes[tab], parts.rail);
+        node?.focus();
+        return node !== null && parts.shadow.activeElement === node;
+      },
+      focusedControl: () => {
+        const parts = host.parts();
+        return parts && controlIn(parts.shadow, parts.rail, parts.panes[tab]);
+      },
+      activeElementInfo: () => focusReport(host.parts()?.shadow.activeElement ?? null, host.cards().focusedCardId()),
+      railState: () => ({
+        collapsed,
+        tab,
+        scroll: Math.round(host.parts()?.panes[tab].scrollTop ?? 0),
+        focused: host.cards().focusedCardId()
+      }),
+      applyRailState: (state) => {
+        const wanted = state ?? {};
+        const collapses = typeof wanted.collapsed === "boolean";
+        if (wanted.collapsed !== void 0 && collapses) setCollapsed(wanted.collapsed, false);
+        const chosen2 = isTabName(wanted.tab) ? selectTab(wanted.tab) : null;
+        const pane = host.parts()?.panes[tab];
+        const { scroll } = wanted;
+        const scrolls = pane !== void 0 && scroll !== void 0 && scroll >= 0;
+        if (scrolls) pane.scrollTop = scroll;
+        return { collapsed: collapses, tab: chosen2, scroll: scrolls, focused: focusCard(wanted.focused) };
+      },
+      onTabSelect: tabbed.add,
+      onCollapse: folded.add,
+      onPresent: presented.add
+    };
+  }
+
+  // src/browser/review-layer/rail/style-report.ts
+  function rectOf(node) {
+    if (node.hidden) return null;
+    const { x, y, width, height, right, bottom } = node.getBoundingClientRect();
+    return width || height ? { x, y, width, height, right, bottom } : null;
+  }
+  function offerReading(button) {
+    const rect = rectOf(button);
+    return { shown: rect !== null, label: button.textContent, rect };
+  }
+  function stylePanelReading(parts, available, view) {
+    if (!parts) return { present: false, available, mode: "closed" };
+    const wrap = parts.styles.node;
+    const active = parts.shadow.activeElement;
+    const opener = find(wrap, ".stylebtn");
+    const dot = find(wrap, ".stylebtn__dot");
+    const close = find(wrap, ".stylepanel__head .endpanel__no");
+    const status = find(wrap, ".stylepanel__status");
+    const list = find(wrap, ".stylepanel__list");
+    const rows = [...list.querySelectorAll(".stylepanel__row")].map((row2) => {
+      const radio = row2.querySelector("input");
+      const name = find(row2, ".stylepanel__name");
+      return {
+        id: row2.getAttribute("data-style-id"),
+        name: name.textContent,
+        inDocument: !find(row2, ".stylepanel__doc").hidden,
+        checked: radio?.checked === true,
+        focused: radio !== null && active === radio,
+        palette: [...row2.querySelectorAll(".stylepanel__swatch")].map((swatch) => swatch.style.backgroundColor),
+        rect: rectOf(row2),
+        nameRect: rectOf(name)
+      };
+    });
+    const open3 = available && parts.styles.isOpen();
+    const { outlineStyle, outlineWidth, outlineColor } = styleOf(opener);
+    return {
+      present: true,
+      button: {
+        shown: !wrap.hidden && rectOf(opener) !== null,
+        rect: rectOf(opener),
+        label: opener.getAttribute("aria-label"),
+        title: opener.title,
+        expanded: opener.getAttribute("aria-expanded"),
+        controls: opener.getAttribute("aria-controls"),
+        focused: active === opener,
+        outline: { style: outlineStyle, width: outlineWidth, color: outlineColor },
+        indicator: available ? view?.indicator?.state ?? null : null,
+        dot: { shown: styleOf(dot).display !== "none", colour: styleOf(dot).backgroundColor, rect: rectOf(dot) }
+      },
+      menuItemActions: [...parts.menu.node.querySelectorAll(".menuitem")].map((item) => item.getAttribute("data-action")),
+      available,
+      mode: open3 ? "open" : "closed",
+      open: open3,
+      status: status.textContent,
+      statusLive: status.getAttribute("aria-live"),
+      ask: offerReading(find(wrap, ".stylepanel__acts .refusal__btn")),
+      back: offerReading(find(wrap, ".stylepanel__acts .endpanel__no")),
+      close: { rect: rectOf(close), focused: active === close },
+      rows,
+      notes: [...find(wrap, ".stylepanel__notes").children].map((line) => line.textContent),
+      focusedId: rows.find((row2) => row2.focused)?.id ?? null,
+      buttonFocused: active === opener,
+      menuOpen: parts.menu.isOpen(),
+      rect: rectOf(find(wrap, ".stylepanel")),
+      statusRect: rectOf(status),
+      listRect: rectOf(list),
+      listScrolls: list.scrollHeight > list.clientHeight + 1,
+      lateRect: rectOf(parts.banner.node),
+      scheme: parts.host.getAttribute(SCHEME_ATTR)
+    };
+  }
+
+  // src/browser/review-layer/rail/toast-stack.ts
+  var TOAST_MS = 1e4;
+  function quietly(run) {
+    try {
+      run();
+    } catch {
+      return;
+    }
+  }
+  function createToastStack(clock) {
+    let standing = [];
+    const shownKeys = /* @__PURE__ */ new Set();
+    let sequence = 0;
+    let screen = null;
+    let lasts = TOAST_MS;
+    function stop(entry) {
+      if (entry.timer !== null) clock?.clearTimeout(entry.timer);
+      entry.timer = null;
+    }
+    function draw() {
+      for (const entry of standing.slice(TOAST_MAX)) stop(entry);
+      screen?.draw(
+        standing.slice(0, TOAST_MAX).map((entry) => entry.toast),
+        Math.max(0, standing.length - TOAST_MAX)
+      );
+    }
+    function dismiss(id, reason = TOAST_GONE.USER) {
+      const entry = standing.find((each) => each.toast.id === id);
+      if (!entry) return false;
+      stop(entry);
+      standing = standing.filter((each) => each !== entry);
+      quietly(() => entry.toast.onGone?.(reason));
+      screen?.leave(id);
+      draw();
+      return true;
+    }
+    function arm(entry) {
+      stop(entry);
+      const inSight = standing.indexOf(entry) < TOAST_MAX;
+      if (entry.toast.sticky || entry.paused || !inSight || !clock) return;
+      entry.timer = clock.setTimeout(() => {
+        entry.timer = null;
+        dismiss(entry.toast.id, TOAST_GONE.TIMEOUT);
+      }, lasts);
+    }
+    return {
+      show: (spec) => {
+        sequence += 1;
+        const id = "toast-" + String(sequence);
+        const key = spec.key || id;
+        if (shownKeys.has(key)) return null;
+        shownKeys.add(key);
+        const entry = {
+          paused: false,
+          timer: null,
+          toast: {
+            ...spec,
+            id,
+            key,
+            get paused() {
+              return entry.paused;
+            },
+            get armed() {
+              return entry.timer !== null;
+            }
+          }
+        };
+        standing.unshift(entry);
+        draw();
+        return id;
+      },
+      dismiss,
+      open: (id) => {
+        const entry = standing.find((each) => each.toast.id === id);
+        if (!entry) return false;
+        dismiss(id);
+        quietly(() => entry.toast.onOpen?.());
+        return true;
+      },
+      hold: (id, held) => {
+        const entry = standing.find((each) => each.toast.id === id);
+        if (!entry) return;
+        entry.paused = held;
+        if (held) stop(entry);
+        else arm(entry);
+      },
+      mount: (next) => {
+        screen = next;
+        for (const entry of standing) entry.paused = false;
+        draw();
+      },
+      unmount: () => {
+        for (const entry of standing) stop(entry);
+        screen = null;
+      },
+      list: () => standing.map((entry) => entry.toast),
+      report: () => ({
+        count: standing.length,
+        more: Math.max(0, standing.length - TOAST_MAX),
+        toasts: standing.map((entry) => ({ id: entry.toast.id, key: entry.toast.key }))
+      }),
+      duration: (ms) => {
+        if (ms !== void 0 && ms > 0) lasts = ms;
+        return lasts;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/rail.ts
+  function createRail(options = {}) {
+    const doc = options.document ?? ("document" in globalThis ? document : null);
+    const win = doc?.defaultView ?? null;
+    const store = options.store ?? null;
+    const reviewId = options.reviewId ?? null;
+    const highlights = options.highlights ?? shared4;
+    const memory2 = createRailMemory(store, reviewId);
+    const popovers = createPopovers();
+    const toasts = createToastStack(toastClock(win));
+    const search = createRailSearch();
+    const activated = createListeners();
+    const folded = createListeners();
+    const closers = [];
+    const actions = /* @__PURE__ */ new Map();
+    let drawn = null;
+    let chips = null;
+    let mounted = false;
+    let styles = { available: false, view: null };
+    let styleHandlers = {};
+    let pdfEnabled = true;
+    const parts = () => drawn;
+    const clipboard = () => options.clipboard ?? pageClipboard(doc);
+    const act = (action) => actions.get(action)?.() ?? null;
+    const size = createRailSize(memory2, parts, () => highlights.surface().host, () => {
+      cards.widthChanged();
+    });
+    const refresh = createRefresh(
+      () => heldNow(store, reviewId),
+      (what) => {
+        drawTally();
+        if (what === "record") draw.hold();
+      }
+    );
+    const view = createRailView({
+      memory: memory2,
+      popovers,
+      highlights,
+      search,
+      size,
+      parts,
+      drawTally,
+      startsHidden: options.present === true,
+      cards: () => cards
+    });
+    const messages = createRailMessages({
+      store,
+      reviewId,
+      refresh,
+      view,
+      parts,
+      clipboard,
+      now: options.now ?? Date.now,
+      timers: options.timers ?? tickClock(win),
+      failures: () => failures,
+      draw: () => draw,
+      cards: () => cards,
+      released: () => act("hold-release"),
+      notice: createOverdueNotice(
+        options.sessionStorage ?? sessionOf(win),
+        reviewId,
+        (spec) => toasts.show(spec),
+        () => view.setCollapsed(false, true)
+      )
+    });
+    const failures = createFailureList(store && reviewId ? { store, reviewId } : null, {
+      chips: () => drawn?.chips.draw(failures.list()),
+      standing: messages.standingChanged
+    });
+    const cards = createCardList({
+      memory: memory2,
+      page: doc,
+      held: () => refresh.held(),
+      facts: () => messages.facts(),
+      changed: (what) => {
+        refresh.changed(what);
+      },
+      activate: (id) => {
+        activated.tell(id);
+      },
+      folded: (id, isFolded2, more) => {
+        folded.tell(id, isFolded2, more);
+      },
+      close: (id) => {
+        for (const run of [...closers]) run(id, "done");
+      },
+      canClose: () => closers.length > 0,
+      isStored: (id) => !store || !reviewId || store.readItem(reviewId, id) !== null
+    });
+    const draw = createRailDraw({
+      parts,
+      fresh: view.fresh,
+      tab: () => view.currentTab(),
+      filter: () => memory2.read().filter,
+      tally: () => cards.tally(),
+      held: () => refresh.held(),
+      pillWait: () => messages.pillWait(),
+      surface: () => highlights.surface()
+    });
+    function drawTally() {
+      draw.tally();
+      search.filterChanged(memory2.read().filter);
+    }
+    function batched(run) {
+      return (...args) => refresh.batch(() => run(...args));
+    }
+    function choose(choice) {
+      if (choice === "present") view.setPresenting(true);
+      else if (choice === "shortcuts") drawn?.shortcuts.open();
+      else if (choice === "copy" || choice === "export") act(choice);
+      else refresh.batch(() => cards.setCardsCollapsed(view.currentTab(), choice === FOLD_ALL.COLLAPSE));
+    }
+    function rowsOf(page) {
+      const writeText3 = (text2) => clipboard()?.writeText(text2) ?? Promise.reject(new Error("no clipboard"));
+      return createChipRows(page, { writeText: writeText3 }, { act, dismiss: (code) => failures.dismiss(code) });
+    }
+    function build2(page, into) {
+      chips ??= rowsOf(page);
+      const kept2 = { popovers, toasts, chips };
+      return buildFrame(page, {
+        into,
+        scheme: highlights.pageScheme(),
+        collapse: () => view.setCollapsed(true, true),
+        end: () => {
+          if (!drawn?.end.isRunning()) act("end");
+        },
+        pieces: (shadow, rail) => createPieces(page, shadow, rail, kept2, {
+          act,
+          choose,
+          sendKey: messages.sendKey,
+          copyFromDot: messages.copyFromDot,
+          copyHandoff: () => void messages.copyHandoff(),
+          dismissRefusal: () => messages.dismissRefusal(),
+          flipHold: messages.flipHold,
+          open: () => view.setCollapsed(false, true),
+          endShown: (open3) => {
+            if (open3) view.setCollapsed(false, false);
+            else view.asTheReviewerKeepsIt();
+          },
+          movePill: (pill) => {
+            memory2.change({ pill });
+            drawn?.pill.place(pill);
+          },
+          filter: (pick) => view.setActiveFilter(pick),
+          search: (tab, typed) => view.setSearch(tab, typed),
+          select: (tab) => view.selectTab(tab),
+          styles: () => styleHandlers,
+          width: size
+        })
+      });
+    }
+    function drawAll(frame, page) {
+      frame.shadow.addEventListener("focusout", () => {
+        cards.focusLeft();
+        drawTally();
+      });
+      page.addEventListener("resize", cards.widthChanged);
+      refresh.batch(() => {
+        cards.mount(frame.shadow, frame.panes, popovers);
+      });
+      search.mount(page, frame.panes, frame.heads, memory2.read().filter);
+      frame.chips.draw(failures.list());
+      draw.holdAndEverySend();
+      messages.drawStatus();
+      drawTally();
+      view.drawCollapsed();
+      frame.styles.draw(styles.available, styles.view);
+      frame.pdf.setEnabled(pdfEnabled);
+      frame.shortcuts.draw();
+      highlights.setHidden(view.isPresenting());
+      toasts.mount(frame.toasts);
+      frame.pill.place(memory2.read().pill);
+      size.apply();
+      messages.rebuilt();
+    }
+    return {
+      ...cards,
+      ...view,
+      ...messages,
+      ...createRailReport({ parts, cardNode: (id) => cards.cardNode(id), chipCodes: () => failures.list().map((chip) => chip.code) }),
+      TAB,
+      TABS,
+      failures,
+      mount: () => {
+        const rootId = OVERLAY_ROOT_ID;
+        if (mounted) return { rootId };
+        mounted = true;
+        failures.reload();
+        messages.mounted(true);
+        const { root, host } = doc ? highlights.surface() : { root: null, host: null };
+        const into = root ?? host;
+        if (!doc || !win || !into) return { rootId, headless: true };
+        drawn = build2(doc, into);
+        drawAll(drawn, win);
+        return { rootId };
+      },
+      unmount: () => {
+        popovers.closeAll();
+        search.unmount();
+        drawn?.end.drop();
+        toasts.unmount();
+        drawn?.pill.release();
+        win?.removeEventListener("resize", cards.widthChanged);
+        cards.unmount();
+        drawn?.host.remove();
+        drawn = null;
+        mounted = false;
+        messages.mounted(false);
+      },
+      isMounted: () => mounted,
+      ensureStyleSheet: (key, css) => drawn && ensureSheet(drawn.shadow, key, css),
+      refreshScheme: () => {
+        if (!drawn) return null;
+        if (!drawn.styles.isOpen()) popovers.closeAll();
+        const scheme = highlights.refreshScheme();
+        setAttribute(drawn.host, SCHEME_ATTR, scheme);
+        return scheme;
+      },
+      collapse: (next) => view.setCollapsed(next ?? !view.isCollapsed(), true),
+      batchCards: (run) => refresh.batch(run),
+      upsertCard: batched(cards.upsertCard),
+      removeCard: batched(cards.removeCard),
+      releaseCard: batched(cards.releaseCard),
+      setCardState: batched(cards.setCardState),
+      setCardCollapsed: batched(cards.setCardCollapsed),
+      setCardsCollapsed: batched(cards.setCardsCollapsed),
+      onCardActivate: activated.add,
+      onCardCollapse: folded.add,
+      onCardClose: (run) => {
+        closers.push(run);
+        cards.redraw();
+        return () => {
+          const at = closers.indexOf(run);
+          if (at !== -1) closers.splice(at, 1);
+          cards.redraw();
+        };
+      },
+      onAction: (name, run) => {
+        actions.set(name, run);
+        return () => {
+          actions.delete(name);
+        };
+      },
+      onStylePanel: (handlers) => {
+        styleHandlers = handlers;
+        return () => {
+          styleHandlers = {};
+        };
+      },
+      showToast: (spec) => toasts.show(spec),
+      dismissToast: (id, reason) => toasts.dismiss(id, reason),
+      toastInfo: () => toastReading(toasts, drawn),
+      toastDuration: (ms) => toasts.duration(ms),
+      promptEndReview: (prompt) => drawn?.end.ask(prompt) ?? Promise.resolve({ confirmed: false, result: null }),
+      setPdfEnabled: (enabled) => {
+        pdfEnabled = enabled;
+        drawn?.pdf.setEnabled(enabled);
+        return enabled;
+      },
+      setStyleAvailable: (available) => {
+        styles = { ...styles, available };
+        drawn?.styles.draw(available, styles.view);
+        return available;
+      },
+      setStyleView: (next) => {
+        styles = { ...styles, view: next };
+        drawn?.styles.draw(styles.available, next);
+        return next;
+      },
+      geometry: () => geometryOf(drawn),
+      stylePanelInfo: () => stylePanelReading(drawn, styles.available, styles.view),
+      filterPopoverIsOpen: (tab) => drawn?.heads[tab].isFilterOpen() === true,
+      width: () => drawn ? Math.round(size.current()) : null,
+      railAllowance: () => size.allowance(),
+      setWidth: (width, how) => {
+        size.set(width === null ? null : clampRailWidth(width, size.viewport()), how?.persist !== false);
+        return drawn && clampRailWidth(size.chosen(), size.viewport());
+      },
+      focusGrip: () => {
+        drawn?.grip.node.focus();
+        return drawn !== null && drawn.shadow.activeElement === drawn.grip.node;
+      },
+      menuIsOpen: () => drawn?.menu.isOpen() === true,
+      openMenu: () => drawn?.menu.open(),
+      closeMenu: () => drawn?.menu.close(),
+      openStylePanel: () => drawn?.styles.open() === true,
+      clickStyleAsk: () => {
+        const ask = drawn?.styles.node.querySelector(".stylepanel__acts .refusal__btn");
+        ask?.click();
+        return ask ? true : null;
+      }
+    };
+  }
+  var shared5 = createRail();
+
+  // lahe-register:src/browser/review-layer/rail/rail.ts
+  var converted24 = Object.assign({}, rail_exports, rail_names_exports, status_words_exports, card_words_exports, run_summary_exports, choice_answer_exports, time_words_exports, card_place_exports, turn_exports, head_words_exports, icons_exports, end_review_words_exports, rail_width_exports, toast_swipe_exports, pane_search_exports, send_button_exports, locked_controls_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.overlay = converted24;
+
+  // src/browser/review-layer/rail/tabs/active.ts
+  var active_exports = {};
+  __export(active_exports, {
+    createActiveTab: () => createActiveTab
   });
-  var SEARCH_MISS_ATTR = "data-lahe-search-miss";
-  var SEARCHING_ATTR = "data-lahe-searching";
-  var LISTED2 = ".card, .lahe-rail-othercard";
-  var UNREAD = "button,textarea,input,select,style,time,.card__state,.statemenu";
-  function searchMatches(text2, query) {
-    const wanted = (query ?? "").replace(/\s+/g, " ").trim().toLowerCase();
-    if (!wanted) return true;
-    return (text2 ?? "").replace(/\s+/g, " ").toLowerCase().includes(wanted);
-  }
-  function searchEmptyText(query) {
-    return "Nothing here matches \u201C" + query + "\u201D.";
-  }
-  var SHOWN = {
-    [FILTER.ALL]: ".card:not([data-lahe-blank]), .lahe-rail-othercard",
-    [FILTER.COMMENTS]: ".card:not([data-lahe-blank]):not([" + HAND_EDIT_ATTR + "]), .lahe-rail-othercard:not(.card)",
-    [FILTER.EDITS]: ".card:not([data-lahe-blank])[" + HAND_EDIT_ATTR + "]"
+
+  // src/browser/review-layer/rail/tabs/active-css.ts
+  var ACTIVE_CSS = [
+    ".lahe-rail-foot{display:flex;flex-direction:column;gap:9px;padding:2px 0 0}",
+    ".lahe-rail-footlabel{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}",
+    "[data-lahe-active-row]{display:flex;flex-direction:column;gap:8px}",
+    ".lahe-rail-note{white-space:pre-wrap;overflow-wrap:anywhere}",
+    "[data-lahe-active-row]{position:relative}",
+    "[data-lahe-active-row]:has(> .cardx:not([hidden])) .turn__cap{padding-right:24px}",
+    ".cardx{position:absolute;top:-3px;right:0;width:20px;height:20px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;color:var(--ink-faint);background:none;border:0;cursor:pointer}",
+    ".cardx:hover{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}",
+    ".card:has([data-lahe-active-row] > .cardx:hover){outline:1.5px solid var(--bad);outline-offset:-1px;background:color-mix(in srgb,var(--bad) 6%,var(--paper))}",
+    ".cardx[hidden]{display:none}",
+    ".lahe-rail-note[data-empty='true']{color:var(--ink-faint)}",
+    ".lahe-rail-answer{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;cursor:default}",
+    ".lahe-rail-answer__value{font-weight:600}",
+    ".lahe-rail-answer__note{display:block;margin-top:4px;font-weight:400}",
+    ".lahe-rail-answer__note[hidden]{display:none}",
+    ".lahe-rail-note[data-lahe-note-editor]{cursor:text;transition:border-color 90ms ease}",
+    ".lahe-rail-note[data-lahe-note-editor]:hover{border-color:var(--line)}",
+    ".lahe-rail-note[data-lahe-note-editor]:focus{outline:2px solid var(--accent);outline-offset:1px}",
+    ".lahe-rail-note[contenteditable='false']{cursor:default}",
+    ".lahe-rail-note[contenteditable='false']:hover{border-color:transparent}",
+    ".lahe-rail-note[data-empty='true']::before{content:'Empty draft'}",
+    ".lahe-rail-foot textarea{resize:none}",
+    ".lahe-rail-add{display:flex;flex-direction:column;gap:6px}",
+    ".lahe-rail-add[hidden]{display:none}",
+    ".lahe-rail-add textarea{resize:none;width:100%;box-sizing:border-box;font:inherit;font-size:12.5px;line-height:1.45;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:5px 8px;transition:background 90ms ease}",
+    ".lahe-rail-add textarea::placeholder{color:var(--ink-faint)}",
+    ".lahe-rail-add textarea:focus{outline:2px solid var(--accent);outline-offset:1px;background:var(--paper)}",
+    ".lahe-rail-add textarea:disabled{opacity:.55}",
+    ".lahe-rail-addacts{display:flex;justify-content:flex-end}",
+    ".lahe-rail-send{font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:6px;border:1px solid var(--line);background:var(--paper);color:var(--ink-soft);cursor:pointer}",
+    ".lahe-rail-send:hover{background:var(--surface);color:var(--ink)}",
+    ".lahe-rail-send[disabled]{opacity:.55;cursor:default}",
+    ".lahe-rail-add [data-lahe-locked='true']{opacity:.55;cursor:not-allowed}",
+    ".lahe-rail-others{display:flex;flex-direction:column;gap:10px;padding:4px 0 2px}",
+    ".lahe-rail-others[hidden]{display:none}",
+    ".lahe-rail-othergroup{display:flex;flex-direction:column;gap:8px}",
+    ".lahe-rail-otherfrom{font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
+    ".lahe-rail-othercard{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;background:var(--sunken)}",
+    ".lahe-rail-otherkind{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);display:flex;justify-content:space-between;gap:8px}",
+    ".lahe-rail-otherquote{font-size:12px;color:var(--ink-soft);border-left:2px solid var(--line);padding-left:8px;overflow-wrap:anywhere}",
+    ".lahe-rail-othernote{font-size:12.5px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}"
+  ].join("");
+
+  // src/browser/review-layer/rail/tabs/message-box.ts
+  var ADD_LOOK = {
+    section: "lahe-rail-add",
+    mark: "data-lahe-add",
+    field: "",
+    fieldId: "lahe-add-",
+    rows: 1,
+    actions: "lahe-rail-addacts",
+    button: "lahe-rail-send",
+    label: "Add another message to this comment",
+    placeholder: "Add another message"
   };
-  function hit(selectors) {
-    return selectors.split(", ").map((selector) => selector + ":not([" + SEARCH_MISS_ATTR + "])").join(", ");
+  function isField(node) {
+    return node.tagName === "TEXTAREA";
   }
-  function isElement7(node) {
-    return node.nodeType === 1;
+  function isFocused(field) {
+    const root = field.getRootNode();
+    return "activeElement" in root && root.activeElement === field;
   }
-  function createPaneSearch(win, says) {
-    let pane = null;
-    let query = "";
-    let filter = FILTER.ALL;
-    let observer = null;
-    function wordsOf5(node) {
-      const walker = win.document.createTreeWalker(node, win.NodeFilter.SHOW_TEXT);
-      const words = [];
-      for (let text2 = walker.nextNode(); text2; text2 = walker.nextNode()) {
-        if (!text2.parentElement?.closest(UNREAD)) words.push(text2.nodeValue ?? "");
-      }
-      return words.join(" ");
+  function createMessageBox(make, id, look, port) {
+    const node = make("section", look.section);
+    setAttribute(node, look.mark, id);
+    node.hidden = true;
+    const made = make("textarea", look.field);
+    if (!isField(made)) throw new Error("createMessageBox: the maker answered no textarea");
+    const field = made;
+    field.id = look.fieldId + id;
+    field.setAttribute("rows", String(look.rows));
+    field.setAttribute("aria-label", look.label);
+    field.setAttribute("placeholder", look.placeholder);
+    field.value = port.readDraft();
+    const send = make("button", look.button, "Send");
+    send.setAttribute("type", "button");
+    function paint2() {
+      const locked = port.isReadOnly();
+      setLocked(field, locked);
+      setLocked(send, locked);
+      const answered2 = node.getAttribute("data-answered") === "true";
+      setAttribute(field, "disabled", !locked && answered2 ? "" : null);
+      setAttribute(send, "disabled", !isLocked(send) && (answered2 || !field.value.trim()) ? "" : null);
     }
-    function match(node) {
-      setAttribute(node, SEARCH_MISS_ATTR, searchMatches(wordsOf5(node), query) ? null : "true");
+    function durably(run) {
+      tolerateStorageQuota(run, port.onFailure);
     }
-    function touched(records) {
-      const changed2 = /* @__PURE__ */ new Set();
-      for (const record of records) {
-        const at = isElement7(record.target) ? record.target : record.target.parentElement;
-        const card = at?.closest(LISTED2);
-        if (card && pane?.contains(card)) {
-          changed2.add(card);
-          continue;
-        }
-        for (const added of record.addedNodes) {
-          if (!isElement7(added) || !pane?.contains(added)) continue;
-          if (added.matches(LISTED2)) changed2.add(added);
-          for (const inside of added.querySelectorAll(LISTED2)) changed2.add(inside);
-        }
-      }
-      return changed2;
-    }
-    function judge2() {
-      if (!pane) return;
-      const none = query !== "" && pane.querySelector(SHOWN[FILTER.ALL]) !== null && pane.querySelector(hit(SHOWN[filter])) === null;
-      says(none ? searchEmptyText(query.trim()) : "");
-    }
-    function changed(records) {
-      for (const card of touched(records)) match(card);
-      judge2();
-    }
-    function stop() {
-      observer?.disconnect();
-      observer = null;
-    }
-    function apply() {
-      if (!pane) return;
-      if (!query) {
-        stop();
-        if (!pane.hasAttribute(SEARCHING_ATTR)) return;
-        pane.removeAttribute(SEARCHING_ATTR);
-        for (const card of pane.querySelectorAll("[" + SEARCH_MISS_ATTR + "]")) card.removeAttribute(SEARCH_MISS_ATTR);
-        says("");
+    function submit() {
+      if (port.isReadOnly()) {
+        port.nudge();
         return;
       }
-      if (!observer) {
-        observer = new win.MutationObserver(changed);
-        observer.observe(pane, { childList: true, subtree: true, characterData: true });
-      }
-      setAttribute(pane, SEARCHING_ATTR, "true");
-      for (const card of pane.querySelectorAll(LISTED2)) match(card);
-      judge2();
+      const words2 = field.value;
+      if (!words2.trim() || !port.send(words2)) return;
+      durably(port.clearDraft);
+      field.value = "";
+      paint2();
     }
-    return {
-      set: (typed, picked) => {
-        query = typed.trim() ? typed : "";
-        filter = picked;
-        apply();
-        return query;
-      },
-      filterChanged: (picked) => {
-        filter = picked;
-        if (!query) return;
-        changed(observer?.takeRecords() ?? []);
-      },
-      watch: (next) => {
-        stop();
-        pane = next;
-        apply();
-      },
-      stop
-    };
-  }
-
-  // src/browser/review-layer/rail/pane-head.ts
-  var pane_head_exports = {};
-  __export(pane_head_exports, {
-    FILTER_EMPTY: () => FILTER_EMPTY,
-    FILTER_LABEL: () => FILTER_LABEL,
-    SEARCH_PLACEHOLDER: () => SEARCH_PLACEHOLDER,
-    createPaneHead: () => createPaneHead
-  });
-  var SEARCH_PLACEHOLDER = "Search";
-  var FILTER_LABEL = { all: "All", comments: "Comments", edits: "Edits" };
-  var FILTER_EMPTY = {
-    comments: "No comments here. Pick All to see your hand edits too.",
-    edits: "No hand edits here. Pick All to see your comments too."
-  };
-  var SEARCH_LABEL = "Search the threads in this tab";
-  function createPaneHead(doc, shadow, popovers, tab, on2) {
-    const make = maker(doc);
-    const node = make("div", "panehead");
-    node.setAttribute("data-lahe-pane-head", tab);
-    const input = doc.createElement("input");
-    input.className = "search";
-    input.setAttribute("type", "search");
-    input.setAttribute("placeholder", SEARCH_PLACEHOLDER);
-    input.setAttribute("aria-label", SEARCH_LABEL);
-    input.setAttribute("data-lahe-search", tab);
-    input.setAttribute("autocomplete", "off");
-    input.setAttribute("spellcheck", "false");
-    input.addEventListener("input", () => {
-      on2.search(input.value);
-    });
-    node.appendChild(input);
-    const wrap = make("div", "filterwrap");
-    const toggle = make("button", "filterbtn");
-    toggle.setAttribute("type", "button");
-    toggle.setAttribute("aria-haspopup", "true");
-    toggle.setAttribute("aria-expanded", "false");
-    toggle.setAttribute("aria-label", "Filter: show all, comments, or edits");
-    toggle.title = "Show all, only comments, or only hand edits";
-    toggle.setAttribute("data-lahe-filter-toggle", tab);
-    toggle.innerHTML = FILTER_ICON;
-    const label = make("span", "filterbtn__label", "");
-    toggle.appendChild(label);
-    wrap.appendChild(toggle);
-    const choices = make("div", "filter");
-    choices.setAttribute("role", "group");
-    choices.setAttribute("aria-label", "Show");
-    choices.setAttribute("data-lahe-filter-bar", tab);
-    choices.hidden = true;
-    const popover = popovers.add({
-      doc,
-      shadow,
-      owner: wrap,
-      button: toggle,
-      show: () => {
-        choices.hidden = false;
-        toggle.setAttribute("aria-expanded", "true");
-      },
-      hide: (by) => {
-        choices.hidden = true;
-        toggle.setAttribute("aria-expanded", "false");
-        if (by === "button" || by === "escape") toggle.focus();
-      }
-    });
-    const options = [FILTER.ALL, FILTER.COMMENTS, FILTER.EDITS].map((pick) => {
-      const option = make("button", "filter__opt", FILTER_LABEL[pick]);
-      option.setAttribute("type", "button");
-      option.setAttribute("data-lahe-filter-option", pick);
-      option.addEventListener("click", () => {
-        on2.filter(pick);
-        popover.close("button");
+    field.addEventListener("input", () => {
+      if (port.isReadOnly()) return;
+      durably(() => {
+        port.writeDraft(field.value);
       });
-      choices.appendChild(option);
-      return { pick, option };
+      paint2();
     });
-    wrap.appendChild(choices);
-    node.appendChild(wrap);
-    toggle.addEventListener("click", () => {
-      if (popover.isOpen()) popover.close("button");
-      else if (popover.open()) options.find((each) => each.option.getAttribute("aria-pressed") === "true")?.option.focus();
+    field.addEventListener("keydown", (event) => {
+      if (port.isReadOnly()) {
+        if (isTypingKey(event)) port.nudge();
+        return;
+      }
+      if (!isSendEvent(event, port.sendKey())) return;
+      event.preventDefault();
+      submit();
     });
-    const filterEmpty = make("div", "filterempty", "");
-    filterEmpty.setAttribute("data-lahe-filter-empty", tab);
-    const searchEmpty = make("div", "searchempty", "");
-    searchEmpty.setAttribute("data-lahe-search-empty", tab);
-    searchEmpty.hidden = true;
+    node.addEventListener("pointerdown", () => {
+      if (port.isReadOnly()) port.nudge();
+    });
+    send.addEventListener("click", submit);
+    paintSendButton(send, port.isHeld(), "Send");
+    const actions = make("div", look.actions);
+    actions.appendChild(send);
+    node.appendChild(field);
+    node.appendChild(actions);
+    paint2();
     return {
       node,
-      notes: [filterEmpty, searchEmpty],
-      drawFilter: (filter) => {
-        for (const each of options) setAttribute(each.option, "aria-pressed", each.pick === filter ? "true" : "false");
-        const filtering = filter !== FILTER.ALL;
-        setAttribute(toggle, "data-lahe-filtering", filtering ? "true" : "false");
-        setText(label, filtering ? FILTER_LABEL[filter] : "");
-        setText(filterEmpty, filter === FILTER.ALL ? "" : FILTER_EMPTY[filter]);
+      field,
+      paint: paint2,
+      show: (shown) => {
+        if (shown && node.hidden === true && !isFocused(field)) field.value = port.readDraft();
+        setHidden(node, !shown);
+        paint2();
       },
-      drawSearch: (typed, says) => {
-        if (input.value !== typed) input.value = typed;
-        setText(searchEmpty, says);
-        setHidden(searchEmpty, !says);
-      },
-      isFilterOpen: () => popover.isOpen()
+      takeOver: (from) => {
+        const { value, selectionStart, selectionEnd } = from;
+        durably(() => {
+          port.writeDraft(value);
+        });
+        field.value = value;
+        field.focus();
+        field.selectionStart = selectionStart;
+        field.selectionEnd = selectionEnd;
+        paint2();
+      }
     };
   }
 
-  // lahe-register:src/browser/review-layer/rail/rail-names.ts
-  var converted24 = Object.assign({}, rail_names_exports, rail_theme_exports, icons_exports, head_words_exports, end_review_words_exports, agent_answer_exports, status_words_exports, card_wait_exports, card_words_exports, run_summary_exports, choice_answer_exports, time_words_exports, card_place_exports, turn_exports, rail_width_exports, toast_swipe_exports, elements_exports, popover_exports, clipboard_exports, failure_list_exports, chip_rows_exports, toast_stack_exports, toast_screen_exports, head_menu_exports, shortcuts_panel_exports, pdf_tray_exports, style_dropdown_exports, end_panel_exports, refusal_panel_exports, rail_grip_exports, pill_exports, rail_morph_exports, pane_search_exports, pane_head_exports);
-  globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.railParts = converted24;
+  // src/browser/review-layer/rail/tabs/row-parts.ts
+  var writtenAt = (item) => item.updated_at || item.created_at;
+  function createRowParts(port, item, words2) {
+    const { make, rail, store, reviewId, comments } = port;
+    const id = item.id;
+    const node = make("article", "lahe-rail-row");
+    setAttribute(node, "data-lahe-item", id);
+    setAttribute(node, "data-kind", item.kind);
+    setAttribute(node, "data-lahe-active-row", "");
+    const host = make("div", "lahe-rail-turn");
+    const turn = fillTurn(host, make, { side: "you", who: "You", at: writtenAt(item), bubble: words2.bubble });
+    node.appendChild(host);
+    let time = turn.time;
+    const cross = make("button", "cardx", "\xD7");
+    setAttribute(cross, "data-lahe-act", "delete");
+    setAttribute(cross, "type", "button");
+    setAttribute(cross, "aria-label", words2.cross);
+    setAttribute(cross, "title", words2.cross);
+    cross.addEventListener("click", () => {
+      comments.remove(id);
+    });
+    node.appendChild(cross);
+    const actions = make("div", "cardacts");
+    node.appendChild(actions);
+    const box2 = createMessageBox(make, id, { ...ADD_LOOK, ...words2.look }, {
+      readDraft: () => store.readFollowupDraft(reviewId, id),
+      writeDraft: (text2) => {
+        store.writeFollowupDraft(reviewId, id, text2);
+      },
+      clearDraft: () => {
+        store.clearFollowupDraft(reviewId, id);
+      },
+      onFailure: (failure2) => {
+        rail.failures.add(failure2);
+      },
+      sendKey: () => store.readSendKey(),
+      isHeld: () => rail.isHeld(),
+      isReadOnly: port.isReadOnly,
+      nudge: () => {
+        rail.nudgeRefusal();
+      },
+      send: (text2) => comments.appendToNote(id, text2) !== null
+    });
+    node.appendChild(box2.node);
+    return {
+      node,
+      cross,
+      actions,
+      box: box2,
+      drawTurn: (next) => {
+        const at = writtenAt(next);
+        if (!at) return;
+        if (!time) time = turn.cap.appendChild(make("time", "turn__time", ""));
+        setText(time, captionTimeLabel(at));
+        setAttribute(time, "datetime", at);
+        setAttribute(time, "title", fullTime(at));
+      },
+      drawBox: (next) => {
+        setAttribute(box2.node, "data-answered", next.reply ? "true" : "false");
+        box2.show(!next.reply && next.state === "ready");
+      }
+    };
+  }
 
-  // lahe-entry.js
-  var import_overlay = __toESM(require_overlay());
-  var import_tab_active = __toESM(require_tab_active());
+  // src/browser/review-layer/rail/tabs/active-row.ts
+  function isBeingTypedIn(note) {
+    const root = note.getRootNode();
+    return "activeElement" in root && root.activeElement === note;
+  }
+  function createActiveRow(port, item) {
+    const { make, comments, rail } = port;
+    const id = item.id;
+    const note = make("p", "lahe-rail-note", "");
+    const parts = createRowParts(port, item, { bubble: note, cross: "Delete this comment" });
+    comments.attachNoteEditor(id, note);
+    let answered2 = false;
+    let send = null;
+    function setEditable() {
+      if (answered2 && isBeingTypedIn(note)) return;
+      comments.setNoteEditorEnabled(id, !answered2);
+    }
+    function drawSend(wanted) {
+      if (wanted && !send) {
+        send = make("button", "cardact", "Send");
+        setAttribute(send, "data-lahe-act", "send");
+        setAttribute(send, "type", "button");
+        paintSendButton(send, rail.isHeld(), "Send");
+        send.addEventListener("click", () => {
+          (comments.boxFor(id) ?? comments.editInPlace(id, note))?.commit();
+        });
+        parts.actions.appendChild(send);
+      } else if (!wanted && send) {
+        send.remove();
+        send = null;
+      }
+    }
+    return {
+      node: parts.node,
+      draw: (next) => {
+        const words2 = next.note ?? "";
+        if (!isBeingTypedIn(note)) setText(note, words2);
+        setAttribute(note, "data-empty", words2 ? "false" : "true");
+        answered2 = Boolean(next.reply);
+        setEditable();
+        parts.drawBox(next);
+        setHidden(parts.cross, answered2);
+        drawSend(next.state === STATE.DRAFT && words2.trim() !== "");
+        parts.drawTurn(next);
+        setAttribute(parts.node, "data-state", next.state);
+      },
+      lock: () => {
+        setEditable();
+        parts.box.paint();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/choice-row.ts
+  function createChoiceRow(port, item) {
+    const { make, page } = port;
+    const answer2 = make("p", "lahe-rail-answer", "");
+    setAttribute(answer2, "data-lahe-choice-answer", "");
+    const value = make("span", "lahe-rail-answer__value", "");
+    const said2 = make("span", "lahe-rail-answer__note", "");
+    said2.hidden = true;
+    answer2.appendChild(value);
+    answer2.appendChild(said2);
+    const parts = createRowParts(port, item, {
+      bubble: answer2,
+      cross: "Delete this answer",
+      look: { placeholder: "Add a message", label: "Add a message to this answer" }
+    });
+    return {
+      node: parts.node,
+      draw: (next) => {
+        setText(value, choiceAnswerText(next, page));
+        const words2 = reviewerNote(next) ?? "";
+        setText(said2, words2);
+        setHidden(said2, !words2);
+        parts.drawBox(next);
+        setHidden(parts.cross, Boolean(next.reply));
+        parts.drawTurn(next);
+        setAttribute(parts.node, "data-state", next.state);
+      },
+      lock: () => {
+        parts.box.paint();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/filed-elsewhere.ts
+  function listOf3(value) {
+    return Array.isArray(value) ? value : [];
+  }
+  function wordsOf3(value, otherwise) {
+    return typeof value === "string" && value !== "" ? value : otherwise;
+  }
+  function stateLabel(state) {
+    if (typeof state !== "string" || state === "") return "";
+    if (state === STATE.DRAFT) return "Draft, not sent";
+    return state === STATE.READY || state === STATE.NOT_HANDLED ? "Open" : "Done";
+  }
+  function quoteOf3(record) {
+    const region = record["region"];
+    const label = isJsonObject(region) ? wordsOf3(region["label"], "") : "";
+    return label || wordsOf3(record["before"], "");
+  }
+  function createFiledElsewhere(make) {
+    const node = make("section", "lahe-rail-others");
+    setAttribute(node, "data-lahe-others", "");
+    setAttribute(node, "aria-label", "Comments filed in another review");
+    node.style.order = "8";
+    const shown = /* @__PURE__ */ new Set();
+    function card(key, record, id) {
+      const made = make("div", "lahe-rail-othercard");
+      setAttribute(made, "data-lahe-other-card", key + ":" + id);
+      const kind = make("div", "lahe-rail-otherkind");
+      kind.appendChild(make("span", void 0, wordsOf3(record["kind"], "comment")));
+      kind.appendChild(make("span", void 0, stateLabel(record["state"])));
+      made.appendChild(kind);
+      const quote = quoteOf3(record);
+      if (quote) made.appendChild(make("div", "lahe-rail-otherquote", quote));
+      const note = wordsOf3(record["note"], "");
+      if (note) made.appendChild(make("div", "lahe-rail-othernote", note));
+      return made;
+    }
+    function group2(value) {
+      if (!isJsonObject(value)) return 0;
+      const records = listOf3(value["records"]);
+      if (!records.length) return 0;
+      const key = String(value["key"]);
+      const box2 = make("div", "lahe-rail-othergroup");
+      box2.appendChild(make("span", "lahe-rail-footlabel", "Filed in another review"));
+      const title = wordsOf3(value["title"], "another review");
+      const agent = wordsOf3(value["agent"], "an agent");
+      const from = "Filed with \u201C" + title + "\u201D, worked by " + agent + ". To work on these, ask your agent to pick that review up from the Library.";
+      box2.appendChild(make("p", "lahe-rail-otherfrom", from));
+      let cards = 0;
+      for (const record of records) {
+        if (!isJsonObject(record) || typeof record["id"] !== "string") continue;
+        box2.appendChild(card(key, record, record["id"]));
+        shown.add(key + "\0" + record["id"]);
+        cards += 1;
+      }
+      node.appendChild(box2);
+      return cards;
+    }
+    return {
+      node,
+      draw: (groups) => {
+        node.textContent = "";
+        shown.clear();
+        const cards = listOf3(groups).reduce((sum, value) => sum + group2(value), 0);
+        setHidden(node, cards === 0);
+        return cards;
+      },
+      count: () => shown.size
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/held-chip.ts
+  function mayBeHeld(held, card) {
+    return held && card?.getAttribute("data-state") === "ready";
+  }
+
+  // src/browser/review-layer/rail/tabs/record-memory.ts
+  var record_memory_exports = {};
+  __export(record_memory_exports, {
+    createRecordMemory: () => createRecordMemory,
+    sameRecord: () => sameRecord
+  });
+  function sameRecord(first, second) {
+    const a = Object.entries(first);
+    const b = new Map(Object.entries(second));
+    return a.length === b.size && a.every(([field, value]) => b.has(field) && Object.is(b.get(field), value));
+  }
+  function createRecordMemory() {
+    const drawn = /* @__PURE__ */ new Map();
+    return {
+      isDrawn: (item, card, also) => {
+        const last2 = drawn.get(item.id);
+        return last2 !== void 0 && last2.card === card && last2.also === also && sameRecord(last2.item, item);
+      },
+      drew: (item, card, also) => {
+        drawn.set(item.id, { item: { ...item }, card, also });
+      },
+      forget: (id) => {
+        drawn.delete(id);
+      },
+      ids: () => [...drawn.keys()],
+      clear: () => {
+        drawn.clear();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/active.ts
+  var KINDS2 = /* @__PURE__ */ new Set([KIND.COMMENT, KIND.NOTE, KIND.CHOICE]);
+  function chromeMaker(page) {
+    const make = maker(page);
+    return (tag, className, text2) => markChrome(make(tag, className, text2));
+  }
+  function createActiveTab(options) {
+    const { comments, store, reviewId, overlay: rail, host } = options;
+    const page = options.document === void 0 ? globalThis.document : options.document;
+    const isReadOnly = options.isReadOnly ?? (() => false);
+    const rows = /* @__PURE__ */ new Map();
+    const memory2 = createRecordMemory();
+    let port = null;
+    let foot = null;
+    let others = null;
+    let noteHandle = null;
+    let unsubscribe = null;
+    let mounted = false;
+    const ensureSheet2 = () => {
+      rail.ensureStyleSheet("tab_active", ACTIVE_CSS);
+    };
+    function openNoteBox() {
+      if (!foot) return null;
+      noteHandle = comments.openNote({ host: foot, focus: false });
+      return noteHandle;
+    }
+    const isNoteBox = (item) => noteHandle !== null && item.id === noteHandle.id;
+    const drawnHere = (item) => KINDS2.has(item.kind) && !(isNoteBox(item) && isDraft(item)) && toolRoundOf(item) === null;
+    const besides = (item) => (/* @__PURE__ */ new Date()).toDateString() + (isChoice(item) ? "\n" + choiceAnswerText(item, page) : "");
+    function draw(item, fact) {
+      if (!port) return;
+      rail.upsertCard(item);
+      let row2 = rows.get(item.id);
+      if (!row2) {
+        row2 = isChoice(item) ? createChoiceRow(port, item) : createActiveRow(port, item);
+        rows.set(item.id, row2);
+        rail.attachCardNode(item.id, row2.node);
+      }
+      row2.draw(item);
+      memory2.drew(item, rail.cardNode(item.id), fact);
+    }
+    function takeOut(id) {
+      const row2 = rows.get(id);
+      if (!row2) return false;
+      rows.delete(id);
+      memory2.forget(id);
+      comments.detachNoteEditor(id);
+      if (!rail.detachCardNode(id, row2.node)) row2.node.remove();
+      return true;
+    }
+    function drop(id) {
+      if (takeOut(id)) rail.releaseCard(id, TAB.ACTIVE);
+    }
+    function refreshNow() {
+      if (!mounted || !port) return;
+      ensureSheet2();
+      const held = rail.isHeld();
+      const seen = /* @__PURE__ */ new Set();
+      for (const item of comments.outstanding().filter(drawnHere)) {
+        seen.add(item.id);
+        const fact = besides(item);
+        const row2 = rows.get(item.id);
+        const card = rail.cardNode(item.id);
+        if (row2 && memory2.isDrawn(item, card, fact) && !mayBeHeld(held, card)) row2.lock();
+        else draw(item, fact);
+      }
+      for (const id of [...rows.keys()]) if (!seen.has(id)) drop(id);
+    }
+    function refresh() {
+      rail.batchCards(refreshNow);
+    }
+    function onItemChanged(item, event) {
+      if (!mounted) return;
+      if (event === "removed") {
+        drop(item.id);
+        if (isNoteBox(item)) openNoteBox();
+        return;
+      }
+      if (event === "typed") {
+        if (isNoteBox(item) && isDraft(item)) return;
+        if (rows.has(item.id) && drawnHere(item) && item.state !== STATE.HANDLED) {
+          draw(item, besides(item));
+          return;
+        }
+      }
+      if (event === "ready" && isNoteBox(item)) openNoteBox();
+      refresh();
+    }
+    return {
+      mount: () => {
+        if (mounted) return;
+        if (!page || !host) {
+          mounted = true;
+          return;
+        }
+        const make = chromeMaker(page);
+        port = { make, comments, store, rail, reviewId, isReadOnly, page };
+        foot = make("footer", "lahe-rail-foot");
+        foot.style.order = "9";
+        ensureSheet2();
+        foot.appendChild(make("span", "lahe-rail-footlabel", "Add a note on the whole page"));
+        host.appendChild(foot);
+        openNoteBox();
+        unsubscribe = comments.onChange(onItemChanged);
+        mounted = true;
+        refresh();
+      },
+      unmount: () => {
+        mounted = false;
+        unsubscribe?.();
+        unsubscribe = null;
+        for (const id of [...rows.keys()]) takeOut(id);
+        foot?.remove();
+        others?.node.remove();
+        memory2.clear();
+        port = null;
+        foot = null;
+        others = null;
+        noteHandle = null;
+      },
+      refresh,
+      setReadOnly: () => {
+        for (const row2 of rows.values()) row2.lock();
+      },
+      ensureNoteBox: () => noteHandle && comments.boxFor(noteHandle.id) ? noteHandle : openNoteBox(),
+      noteBox: () => noteHandle,
+      focusNote: () => noteHandle?.focus() ?? null,
+      rowCount: () => rows.size,
+      showOthers: (groups) => {
+        if (!page || !host) return 0;
+        if (!others) {
+          others = createFiledElsewhere(chromeMaker(page));
+          host.appendChild(others.node);
+        }
+        ensureSheet2();
+        return others.draw(groups);
+      },
+      otherCardCount: () => others?.count() ?? 0,
+      othersText: () => others?.node.textContent ?? "",
+      otherControlCount: () => others?.node.querySelectorAll("button,textarea,input,[contenteditable='true']").length ?? 0
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/tabs/active.ts
+  var converted25 = Object.assign({}, active_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.tabActive = converted25;
 
   // src/browser/review-layer/rail/tabs/reply-fold.ts
   var reply_fold_exports = {};
@@ -26684,7 +25469,7 @@
   }
   function replyOf(value, at) {
     const reply = isJsonObject(value) ? value : {};
-    const status = REPLY_STATUSES.find((known) => known === reply["status"]);
+    const status = REPLY_STATUSES.find((known2) => known2 === reply["status"]);
     if (status === void 0) return null;
     const files = Array.isArray(reply["files"]) ? reply["files"] : [];
     return {
@@ -26743,10 +25528,10 @@
     if (stored.rev > (base?.rev ?? 0) && stored.rev >= next.rev) return true;
     return stored.rev === next.rev && answerOf(stored) === answerOf(next);
   }
-  function laidOver(stored, kept) {
-    const { base, next } = kept;
+  function laidOver(stored, kept2) {
+    const { base, next } = kept2;
     if (stored === null) return base === null ? next : null;
-    if (base === null || isOver(stored, kept)) return stored;
+    if (base === null || isOver(stored, kept2)) return stored;
     if (stored.rev !== base.rev || stored.state !== base.state) return stored;
     if (next.rev !== base.rev) return next;
     return {
@@ -26764,8 +25549,8 @@
     }, report) === null;
     const item = (id) => {
       const stored = store.readItem(reviewId, id);
-      const kept = waiting.get(id);
-      return kept === void 0 ? stored : laidOver(stored, kept);
+      const kept2 = waiting.get(id);
+      return kept2 === void 0 ? stored : laidOver(stored, kept2);
     };
     return {
       item,
@@ -26773,11 +25558,11 @@
         const stored = store.read(reviewId);
         if (waiting.size === 0) return stored;
         const held = new Set(stored.map((one) => one.id));
-        const unlisted = [...waiting].filter(([id, kept]) => kept.base === null && !held.has(id)).map(([, kept]) => kept.next);
+        const unlisted = [...waiting].filter(([id, kept2]) => kept2.base === null && !held.has(id)).map(([, kept2]) => kept2.next);
         return [
           ...stored.map((one) => {
-            const kept = waiting.get(one.id);
-            return kept === void 0 ? one : laidOver(one, kept) ?? one;
+            const kept2 = waiting.get(one.id);
+            return kept2 === void 0 ? one : laidOver(one, kept2) ?? one;
           }),
           ...unlisted
         ];
@@ -26793,17 +25578,17 @@
       },
       retry: () => {
         const landed = [];
-        for (const [id, kept] of [...waiting]) {
+        for (const [id, kept2] of [...waiting]) {
           const stored = store.readItem(reviewId, id);
-          if (stored !== null && isOver(stored, kept)) {
+          if (stored !== null && isOver(stored, kept2)) {
             waiting.delete(id);
             continue;
           }
-          const next = laidOver(stored, kept);
+          const next = laidOver(stored, kept2);
           if (next === null || next === stored) continue;
           waiting.delete(id);
           if (!write2(next, null)) {
-            waiting.set(id, kept);
+            waiting.set(id, kept2);
             break;
           }
           landed.push(next);
@@ -27119,8 +25904,8 @@
   var WAITING_END = ":waiting";
   var lives = /* @__PURE__ */ new Map();
   function lifeOf(reviewId) {
-    const known = lives.get(reviewId);
-    if (known !== void 0) return known;
+    const known2 = lives.get(reviewId);
+    if (known2 !== void 0) return known2;
     const life = { announced: /* @__PURE__ */ new Set(), neglected: /* @__PURE__ */ new Set(), count: null };
     lives.set(reviewId, life);
     return life;
@@ -27273,24 +26058,24 @@
     not_handled: "Did not do this.",
     question: "Asked a question."
   };
-  function roundStartsExpanded(agent, index2, total) {
-    if (index2 === total - 1 || total <= SHORT_THREAD) return true;
+  function roundStartsExpanded(agent, index, total) {
+    if (index === total - 1 || total <= SHORT_THREAD) return true;
     return agent?.status === REPLY_STATUS.QUESTION || agent?.status === REPLY_STATUS.NOT_HANDLED;
   }
   function foldedRoundCount(rounds) {
-    const firstOpen = rounds.findIndex((round, index2) => roundStartsExpanded(round.agent, index2, rounds.length));
+    const firstOpen = rounds.findIndex((round, index) => roundStartsExpanded(round.agent, index, rounds.length));
     return Math.max(0, firstOpen);
   }
   function yourTurn(text2, at) {
     return { side: "you", who: "You", at: at || null, text: text2, files: [] };
   }
   function agentsTurn(reply) {
-    const words = [reply.text, reply.reason === reply.text ? null : reply.reason].filter(Boolean).join("\n\n");
+    const words2 = [reply.text, reply.reason === reply.text ? null : reply.reason].filter(Boolean).join("\n\n");
     return {
       side: "agent",
       who: agentName({ agent: reply.agent ?? null }),
       at: reply.at || null,
-      text: words ? boundData(words, REPLY_TEXT_MAX) ?? "" : reply.status ? DID[reply.status] : "",
+      text: words2 ? boundData(words2, REPLY_TEXT_MAX) ?? "" : reply.status ? DID[reply.status] : "",
       files: listOf(reply.files).filter((file) => typeof file === "string" && file !== "")
     };
   }
@@ -27341,10 +26126,10 @@
     }
     const answerable = (id) => port.isReadOnly() ? null : port.records.item(id);
     return {
-      followUp: (id, words) => {
+      followUp: (id, words2) => {
         const item = answerable(id);
-        if (!item?.reply || words.trim() === "") return REFUSED;
-        return send(item, followUp(item, words), followUpNotice());
+        if (!item?.reply || words2.trim() === "") return REFUSED;
+        return send(item, followUp(item, words2), followUpNotice());
       },
       answerProofread: (id, answer2) => {
         const item = answerable(id);
@@ -27361,45 +26146,651 @@
     };
   }
 
-  // src/browser/review-layer/rail/tabs/record-memory.ts
-  var record_memory_exports = {};
-  __export(record_memory_exports, {
-    createRecordMemory: () => createRecordMemory,
-    sameRecord: () => sameRecord
+  // lahe-register:src/browser/review-layer/rail/tabs/reply-fold.ts
+  var converted26 = Object.assign({}, reply_fold_exports, reply_events_exports, record_keeper_exports, read_marks_exports, visits_exports, reply_words_exports, reply_toasts_exports, thread_view_exports, proofread_exports2, continuing_exports, record_memory_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.doneWords = converted26;
+
+  // lahe-entry.js
+  var import_tab_done = __toESM(require_tab_done());
+
+  // src/browser/review-layer/rail/tabs/edits.ts
+  var edits_exports = {};
+  __export(edits_exports, {
+    createEditsTab: () => createEditsTab
   });
-  function sameRecord(first, second) {
-    const a = Object.entries(first);
-    const b = new Map(Object.entries(second));
-    return a.length === b.size && a.every(([field, value]) => b.has(field) && Object.is(b.get(field), value));
+
+  // src/browser/review-layer/review/export.ts
+  var export_exports = {};
+  __export(export_exports, {
+    SCOPE: () => SCOPE,
+    SLICE_LABEL: () => SLICE_LABEL,
+    configure: () => configure,
+    createExport: () => createExport,
+    exportRecords: () => exportRecords,
+    filenameFor: () => filenameFor,
+    recordsFromBody: () => recordsFromBody,
+    renderReviewText: () => renderReviewText,
+    unionById: () => unionById
+  });
+  var SCOPE = { FULL: "full", SLICE: "slice" };
+  var SLICE_LABEL = "This is this page's slice of the review: the items this browser is holding. The local helper was not reachable, so anything recorded on another origin, in another browser, or in another profile is not in this file.";
+  var PROBE_TIMEOUT_MS = 4e3;
+  var FILE_PREFIX = "lahe-review-";
+  var FILE_SUFFIX = ".txt";
+  var SLICE_FILE_MARK = "-this-page-slice";
+  var TITLE_MAX = 40;
+  var FILE_TYPE = "text/plain;charset=utf-8";
+  var NOT_CONFIGURED = "LAHE.exporter is not configured yet. The layer's boot configures it; a caller outside boot builds its own with createExport().";
+  function isExportScope(value) {
+    return value === SCOPE.FULL || value === SCOPE.SLICE;
   }
-  function createRecordMemory() {
-    const drawn = /* @__PURE__ */ new Map();
+  function isList2(value) {
+    return Array.isArray(value);
+  }
+  function isReviewId(value) {
+    return typeof value === "string" && value !== "";
+  }
+  function canMakeUrls(urls) {
+    return (typeof urls === "object" || typeof urls === "function") && urls !== null && "createObjectURL" in urls && typeof urls.createObjectURL === "function";
+  }
+  function messageOf3(error) {
+    if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
+      if (error.message !== "") return error.message;
+    }
+    return String(error);
+  }
+  function renderReviewText(input) {
+    const { records, scope, review } = input;
+    if (!isList2(records)) throw new TypeError("renderReviewText: records must be an array");
+    if (!isExportScope(scope)) {
+      throw new Error("renderReviewText: scope must be " + SCOPE.FULL + " or " + SCOPE.SLICE + ", got " + String(scope));
+    }
+    if (!isReviewId(review)) {
+      throw new TypeError("renderReviewText: a review id is required; the text names the review it came from");
+    }
+    const body = renderText({ id: review, items: records, title: input.title ?? null });
+    return scope === SCOPE.FULL ? body : SLICE_LABEL + "\n\n" + body;
+  }
+  function safeName(text2) {
+    return text2.replace(/[^A-Za-z0-9._-]+/g, "-");
+  }
+  function stamp(at) {
+    const two = (n) => String(n).padStart(2, "0");
+    return String(at.getFullYear()) + two(at.getMonth() + 1) + two(at.getDate()) + "-" + two(at.getHours()) + two(at.getMinutes());
+  }
+  function titlePart(title) {
+    const slug = safeName(title.trim()).replace(/^-+|-+$/g, "").slice(0, TITLE_MAX).replace(/-+$/, "");
+    return slug === "" ? "" : slug + "-";
+  }
+  function filenameFor(input) {
+    const id = safeName(input.review || "review");
+    const label = input.label ? "-" + safeName(input.label) : "";
+    const mark2 = input.scope === SCOPE.SLICE ? SLICE_FILE_MARK : "";
+    return FILE_PREFIX + titlePart(input.title ?? "") + id + label + "-" + stamp(input.at ?? /* @__PURE__ */ new Date()) + mark2 + FILE_SUFFIX;
+  }
+  function isRecordList(value) {
+    return Array.isArray(value) && value.length > 0 && value.every(isValidItem);
+  }
+  function recordsFromBody(body) {
+    if (typeof body !== "object" || body === null) return null;
+    const list = "records" in body && Array.isArray(body.records) ? body.records : "items" in body ? body.items : null;
+    return isRecordList(list) ? list : null;
+  }
+  function unionById(local, remote) {
+    const union2 = [...local];
+    const at = new Map(union2.map((item, index) => [item.id, index]));
+    for (const theirs of remote) {
+      const index = at.get(theirs.id);
+      if (index === void 0) {
+        at.set(theirs.id, union2.length);
+        union2.push(theirs);
+      } else if (theirs.rev > (union2[index]?.rev ?? 0)) {
+        union2[index] = theirs;
+      }
+    }
+    return union2;
+  }
+  function ambientFetch() {
+    if (!("fetch" in globalThis)) return null;
+    const fetching = fetch.bind(globalThis);
+    return (url, request) => fetching(url, request);
+  }
+  function ambientWindow() {
+    return "window" in globalThis ? window : null;
+  }
+  function ambientClipboard() {
+    if (!("navigator" in globalThis) || !("clipboard" in navigator)) return null;
+    return navigator.clipboard;
+  }
+  function saveFile(doc, win, text2, filename) {
+    const urls = win.URL ?? ("URL" in globalThis ? URL : null);
+    const blobClass = win.Blob ?? ("Blob" in globalThis ? Blob : null);
+    if (urls === null || !canMakeUrls(urls) || blobClass === null) {
+      throw new Error("this browser gave the page no way to save a file");
+    }
+    const href = urls.createObjectURL(new blobClass([text2], { type: FILE_TYPE }));
+    const anchor = doc.createElement("a");
+    anchor.href = href;
+    anchor.download = filename;
+    anchor.rel = "noopener";
+    anchor.style.display = "none";
+    (doc.body ?? doc.documentElement).appendChild(anchor);
+    anchor.click();
+    anchor.parentNode?.removeChild(anchor);
+    win.setTimeout(() => {
+      urls.revokeObjectURL(href);
+    }, 0);
+  }
+  function createExport(options) {
+    const helperOrigin = options.helperOrigin || DEFAULT_HELPER_ORIGIN;
+    const win = options.window ?? ambientWindow();
+    const fetching = options.fetch ?? ambientFetch();
+    const given = options.document ?? null;
+    const ambient = given === null && "document" in globalThis ? document : null;
+    let latest2 = null;
+    function requireReview2() {
+      if (!isReviewId(options.review)) {
+        throw new Error("export: a review id is required; the text names the review it came from");
+      }
+      return options.review;
+    }
+    function pageTitle() {
+      const title = (given ?? ambient)?.title;
+      return typeof title === "string" ? title.trim() || null : null;
+    }
+    function localRecords() {
+      if (options.records) return options.records();
+      return options.store ? options.store.read(requireReview2()) : [];
+    }
+    function cspRefused() {
+      try {
+        return options.sync?.status()?.cspRefused === true;
+      } catch {
+        return false;
+      }
+    }
+    async function probe() {
+      if (cspRefused()) return { reachable: false, via: "sync", reason: "csp_refused", status: null, body: null };
+      if (fetching === null) return { reachable: false, via: "no_fetch", reason: "no fetch here", status: null, body: null };
+      const url = helperOrigin + route("review.read").path + "?review=" + encodeURIComponent(requireReview2());
+      const controller = new AbortController();
+      const timer = win?.setTimeout(() => {
+        controller.abort();
+      }, PROBE_TIMEOUT_MS);
+      const disarm = () => {
+        if (timer !== void 0) win?.clearTimeout(timer);
+      };
+      try {
+        const response = await fetching(url, {
+          method: "GET",
+          headers: { [HEADER.CLIENT]: CLIENT_LAYER, [HEADER.TOKEN]: options.token ?? "" },
+          signal: controller.signal
+        });
+        disarm();
+        const body = await response.json().catch(() => null);
+        const { status } = response;
+        if (status === 200 || status === 501) return { reachable: true, via: "helper", reason: null, status, body };
+        const reason = "helper answered " + String(status) + " for this review";
+        return { reachable: false, via: "helper", reason, status, body };
+      } catch (error) {
+        disarm();
+        const reason = controller.signal.aborted ? "the helper did not answer in time" : messageOf3(error);
+        return { reachable: false, via: "helper", reason, status: null, body: null };
+      }
+    }
+    async function gather() {
+      const mine = localRecords();
+      const answer2 = await probe();
+      if (!answer2.reachable) return { scope: SCOPE.SLICE, records: mine, probe: answer2 };
+      const theirs = recordsFromBody(answer2.body);
+      return { scope: SCOPE.FULL, records: theirs === null ? mine : unionById(mine, theirs), probe: answer2 };
+    }
+    function render(records, scope) {
+      return renderReviewText({ records, scope, review: requireReview2(), title: pageTitle() });
+    }
+    async function writeClipboard(text2) {
+      const clipboard = options.clipboard ?? win?.navigator?.clipboard ?? ambientClipboard();
+      if (clipboard === null) throw new Error("this browser gave the page no clipboard to write to");
+      await clipboard.writeText(text2);
+    }
+    function download(text2, filename) {
+      if (win !== null && given !== null) saveFile(given, win, text2, filename);
+      else if (win !== null && ambient !== null) saveFile(ambient, win, text2, filename);
+      else throw new Error("export: there is no page here to download from");
+    }
+    function raise(code, error) {
+      const message = messageOf3(error);
+      options.rail?.failures.add(failure(code, message));
+      return message;
+    }
+    function remember3(result) {
+      latest2 = result;
+      return result;
+    }
     return {
-      isDrawn: (item, card, also) => {
-        const last2 = drawn.get(item.id);
-        return last2 !== void 0 && last2.card === card && last2.also === also && sameRecord(last2.item, item);
+      async copyReview() {
+        let scope = null;
+        let text2 = null;
+        try {
+          const got = await gather();
+          scope = got.scope;
+          text2 = render(got.records, scope);
+          await writeClipboard(text2);
+          return remember3({ ok: true, action: "copy", scope, text: text2, characters: text2.length });
+        } catch (error) {
+          const message = raise("COPY_FAILED", error);
+          return remember3({ ok: false, action: "copy", scope, text: text2, code: "COPY_FAILED", error: message });
+        }
       },
-      drew: (item, card, also) => {
-        drawn.set(item.id, { item: { ...item }, card, also });
+      async exportReview() {
+        let scope = null;
+        let text2 = null;
+        let filename = null;
+        try {
+          const got = await gather();
+          scope = got.scope;
+          text2 = render(got.records, scope);
+          filename = filenameFor({ review: requireReview2(), scope, title: pageTitle() });
+          download(text2, filename);
+          return remember3({ ok: true, action: "export", scope, text: text2, filename });
+        } catch (error) {
+          const message = raise("EXPORT_FAILED", error);
+          return remember3({ ok: false, action: "export", scope, text: text2, filename, code: "EXPORT_FAILED", error: message });
+        }
       },
-      forget: (id) => {
-        drawn.delete(id);
+      async exportRecords(records, how = {}) {
+        try {
+          const scope = how.scope ?? (await gather()).scope;
+          const text2 = render(records, scope);
+          const filename = how.filename || filenameFor({ review: requireReview2(), scope, label: how.label ?? null, title: pageTitle() });
+          const wantsFile = how.download !== false;
+          if (wantsFile) download(text2, filename);
+          return remember3({ ok: true, action: "export_records", scope, text: text2, filename: wantsFile ? filename : null });
+        } catch (error) {
+          const message = raise("EXPORT_FAILED", error);
+          return remember3({
+            ok: false,
+            action: "export_records",
+            scope: how.scope ?? null,
+            text: null,
+            filename: null,
+            code: "EXPORT_FAILED",
+            error: message
+          });
+        }
       },
-      ids: () => [...drawn.keys()],
-      clear: () => {
-        drawn.clear();
+      async scopeNow() {
+        const got = await gather();
+        return { scope: got.scope, records: got.records.length, probe: got.probe };
+      },
+      last: () => latest2
+    };
+  }
+  var configured = { exporter: null };
+  function configure(instance) {
+    configured.exporter = instance;
+  }
+  function exportRecords(records, options) {
+    if (configured.exporter === null) return Promise.reject(new Error(NOT_CONFIGURED));
+    return configured.exporter.exportRecords(records, options);
+  }
+
+  // src/browser/review-layer/rail/tabs/edit-css.ts
+  var EDIT_CSS = [
+    ".lahe-edits{display:flex;flex-direction:column;gap:8px}",
+    ".lahe-edits__pair{display:flex;flex-direction:column;gap:4px;border-left:2px solid var(--line);padding-left:9px}",
+    ".lahe-edits[data-kind='edit'] .lahe-edits__pair{border-left-color:var(--accent)}",
+    ".lahe-edits__before,.lahe-edits__after{font-size:12.5px;line-height:1.45;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",
+    ".lahe-edits__before{color:var(--ink-faint);text-decoration:line-through;text-decoration-thickness:1px}",
+    ".lahe-edits__after{color:var(--ink)}",
+    ".lahe-edits__after[data-empty='true']{color:var(--ink-soft);font-style:italic}",
+    ".lahe-edits[data-kind='format_only'] .lahe-edits__before{text-decoration:none;color:var(--ink)}",
+    ".lahe-edits[data-kind='format_only'] .lahe-edits__after{display:none}",
+    ".lahe-edits__structure{font-size:11.5px;color:var(--ink-soft);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}",
+    ".lahe-edits__structure:empty{display:none}",
+    ".lahe-edits__said{font-size:11px;line-height:1.35;color:var(--ink-faint);margin-bottom:-5px}",
+    ".lahe-edits__said:empty{display:none}",
+    ".lahe-edits__run{display:flex;flex-direction:column;gap:2px}",
+    ".lahe-edits__run[hidden]{display:none}",
+    ".lahe-edits__run-first{margin:0;font-size:13px;line-height:1.4;color:var(--ink);font-weight:550}",
+    ".lahe-edits__run-second{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
+    ".lahe-edits__blocks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}",
+    ".lahe-edits__blocks[hidden]{display:none}",
+    ".lahe-edits__block{display:flex;flex-direction:column;gap:1px;border-left:2px solid var(--accent);padding-left:9px}",
+    ".lahe-edits__block[data-lahe-run-block='moved']{border-left-color:var(--line)}",
+    ".lahe-edits__block-label{font-size:11px;line-height:1.35;font-weight:600;color:var(--ink-faint)}",
+    ".lahe-edits__block-words{font-size:12.5px;line-height:1.45;color:var(--ink);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",
+    ".lahe-edits__pair[hidden]{display:none}",
+    ".lahe-edits__failed{font-size:11.5px;color:var(--warn);background:var(--warn-wash);border-radius:7px;padding:5px 8px;margin:0}",
+    ".lahe-edits__failed:empty{display:none}"
+  ].join("");
+
+  // src/browser/review-layer/rail/tabs/edit-row.ts
+  var UNDO_TITLE = "Put this region back the way the page had it, and drop this record.";
+  var UNDO_MISSING_TITLE = "Undo needs the editing surface, which is not on this page.";
+  function createEditRow(make, id, undo) {
+    const node = make("div", "lahe-edits");
+    setAttribute(node, "data-lahe-edit-row", id);
+    const said2 = make("p", "lahe-edits__said", "");
+    const run = make("div", "lahe-edits__run");
+    const first = make("p", "lahe-edits__run-first", "");
+    setAttribute(first, "data-lahe-run-first", "");
+    const second = make("p", "lahe-edits__run-second", "");
+    setAttribute(second, "data-lahe-run-second", "");
+    run.appendChild(first);
+    run.appendChild(second);
+    run.hidden = true;
+    const pair = make("div", "lahe-edits__pair");
+    const before = make("p", "lahe-edits__before", "");
+    const after = make("p", "lahe-edits__after", "");
+    pair.appendChild(before);
+    pair.appendChild(after);
+    const blocks = make("ol", "lahe-edits__blocks");
+    setAttribute(blocks, "aria-label", "New blocks");
+    blocks.hidden = true;
+    const structure = make("p", "lahe-edits__structure", "");
+    const failed = make("p", "lahe-edits__failed", "");
+    setAttribute(failed, "data-lahe-undo-failed", "");
+    const actions = make("div", "cardacts");
+    const button = make("button", "cardact cardact--quiet", "Undo");
+    setAttribute(button, "type", "button");
+    setAttribute(button, "data-lahe-act", "undo");
+    setAttribute(button, "title", undo ? UNDO_TITLE : UNDO_MISSING_TITLE);
+    if (undo) button.addEventListener("click", undo);
+    else setAttribute(button, "disabled", "");
+    actions.appendChild(button);
+    for (const part of [said2, run, pair, blocks, structure, failed, actions]) node.appendChild(part);
+    function drawBlocks(summary) {
+      if (!setAttribute(blocks, "data-lahe-run-key", summary ? JSON.stringify(summary.blocks) : "")) return;
+      blocks.textContent = "";
+      for (const block of summary?.blocks ?? []) {
+        const item = make("li", "lahe-edits__block");
+        setAttribute(item, "data-lahe-run-block", block.moved ? "moved" : "new");
+        const label = make("span", "lahe-edits__block-label", block.moved ? block.label + ", moved" : block.label);
+        setAttribute(label, "data-lahe-run-label", "");
+        const words2 = make("span", "lahe-edits__block-words", block.text);
+        setAttribute(words2, "data-lahe-run-words", "");
+        item.appendChild(label);
+        item.appendChild(words2);
+        blocks.appendChild(item);
+      }
+    }
+    return {
+      node,
+      draw: (view) => {
+        setAttribute(node, "data-kind", view.kind);
+        setText(before, view.pair?.before ?? "");
+        setText(after, view.pair?.after ?? "");
+        setAttribute(after, "data-empty", view.pair?.emptyAfter ? "true" : "false");
+        setHidden(pair, !view.pair);
+        setText(structure, view.structure);
+        setText(said2, view.said);
+        setHidden(run, !view.run);
+        setHidden(blocks, !view.run);
+        setText(first, view.run?.first ?? "");
+        setText(second, view.run?.second ?? "");
+        drawBlocks(view.run);
+      },
+      say: (refusal2) => {
+        setText(failed, refusal2);
+      },
+      release: () => {
+        button.blur();
       }
     };
   }
 
-  // lahe-register:src/browser/review-layer/rail/tabs/reply-fold.ts
-  var converted25 = Object.assign({}, reply_fold_exports, reply_events_exports, record_keeper_exports, read_marks_exports, visits_exports, reply_words_exports, reply_toasts_exports, thread_view_exports, proofread_exports2, continuing_exports, record_memory_exports);
-  globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.doneWords = converted25;
+  // src/browser/review-layer/rail/tabs/edit-view.ts
+  var DELETED_TEXT = "Deleted";
+  var FOCUS_KEEP_WORDS = 6;
+  var FOCUS_MIN_CUT = 40;
+  function focusPair(before, after) {
+    let start = 0;
+    while (start < before.length && start < after.length && before[start] === after[start]) start += 1;
+    let end = 0;
+    while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) {
+      end += 1;
+    }
+    let cutFront = 0;
+    if (start > FOCUS_MIN_CUT) {
+      const kept2 = before.slice(0, start).split(/(\s+)/).slice(-FOCUS_KEEP_WORDS * 2).join("");
+      cutFront = Math.max(0, start - kept2.length);
+    }
+    let cutBack = 0;
+    if (end > FOCUS_MIN_CUT) {
+      const kept2 = before.slice(before.length - end).split(/(\s+)/).slice(0, FOCUS_KEEP_WORDS * 2).join("");
+      cutBack = Math.max(0, end - kept2.length);
+    }
+    const lead = cutFront > 0 ? "..." : "";
+    const tail = cutBack > 0 ? "..." : "";
+    return {
+      before: lead + before.slice(cutFront, before.length - cutBack) + tail,
+      after: lead + after.slice(cutFront, after.length - cutBack) + tail
+    };
+  }
+  var RESET_PHRASES = /* @__PURE__ */ new Map([
+    [NOT_BOLD_TAG, { off: "took the bold off", back: "put the bold back" }],
+    [NOT_ITALIC_TAG, { off: "took the italic off", back: "put the italic back" }]
+  ]);
+  function tagCounts(html) {
+    const counts = /* @__PURE__ */ new Map();
+    for (const found of structureOf(html).matchAll(/<([a-z0-9-]+)>/g)) {
+      const name = found[1];
+      if (name !== void 0) counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return counts;
+  }
+  function times(count3) {
+    return count3 > 1 ? " x" + String(count3) : "";
+  }
+  function structuralSummary(beforeHtml, afterHtml) {
+    const before = tagCounts(beforeHtml);
+    const after = tagCounts(afterHtml);
+    const names = [.../* @__PURE__ */ new Set([...before.keys(), ...after.keys()])].sort();
+    const added = [];
+    const removed = [];
+    const resets = [];
+    for (const name of names) {
+      const delta = (after.get(name) ?? 0) - (before.get(name) ?? 0);
+      if (delta === 0) continue;
+      const reset = RESET_PHRASES.get(name);
+      if (reset) resets.push(delta > 0 ? reset.off : reset.back);
+      else if (delta > 0) added.push("<" + name + ">" + times(delta));
+      else removed.push("<" + name + ">" + times(-delta));
+    }
+    const parts = [];
+    if (added.length) parts.push("added " + added.join(" "));
+    if (removed.length) parts.push("removed " + removed.join(" "));
+    parts.push(...resets);
+    return parts.length ? parts.join(", ") : "the markup changed";
+  }
+  function wholePair(item) {
+    const before = item.before ?? "";
+    if (item.kind === KIND.DELETE) return { before, after: DELETED_TEXT };
+    if (item.kind !== KIND.FORMAT_ONLY) return { before, after: item.after ?? "" };
+    const words2 = item.after ?? before;
+    return { before: words2, after: words2 };
+  }
+  function anchorPair(item) {
+    if (typeof item.anchor_after_html !== "string") return null;
+    const before = blockText(item.before_html ?? "");
+    const after = blockText(item.anchor_after_html);
+    if (normalizeText(before) === normalizeText(after) && !item.anchor_tag_after) return null;
+    return { before, after, emptyAfter: false };
+  }
+  function cutPair(item) {
+    const whole = wholePair(item);
+    const emptyAfter = item.kind === KIND.DELETE || item.kind !== KIND.FORMAT_ONLY && !item.after;
+    return { ...focusPair(whole.before, whole.after), emptyAfter };
+  }
+  function editView(item) {
+    const run = runSummary(item);
+    const structural = !run && item.kind === KIND.FORMAT_ONLY;
+    return {
+      kind: item.kind,
+      said: run ? "" : item.change ?? "",
+      run,
+      pair: run ? anchorPair(item) : cutPair(item),
+      structure: structural ? structuralSummary(item.before_html ?? "", item.after_html ?? "") : ""
+    };
+  }
 
-  // lahe-entry.js
-  var import_tab_done = __toESM(require_tab_done());
-  var import_tab_edits = __toESM(require_tab_edits());
+  // src/browser/review-layer/rail/tabs/edit-wash.ts
+  function washIndexes(newBlocks) {
+    return (newBlocks ?? []).flatMap((block, index) => block.from_anchor === true ? [] : [index]);
+  }
+  function washRun(item, page, modules) {
+    const indexes = washIndexes(item.new_blocks);
+    const ref = item.region.ref;
+    if (!indexes.length || !ref) return 0;
+    let marked = 0;
+    try {
+      const found = modules.anchor.resolve(ref, page, {
+        placement: item.placement ?? null,
+        tagAfter: item.anchor_tag_after ?? null
+      });
+      if (!found.element) return 0;
+      const run = modules.blocks.runElementsFor(item, page, found.element);
+      for (const block of run.blocks) {
+        const element = block.elements[0];
+        if (block.status !== "whole" || !indexes.includes(block.index) || !element) continue;
+        const range = page.createRange();
+        range.selectNodeContents(element);
+        if (modules.highlight.shared.markChanged("run:" + item.id + ":" + String(block.index), range)) marked += 1;
+      }
+    } catch {
+      return marked;
+    }
+    return marked;
+  }
+
+  // src/browser/review-layer/rail/tabs/edits.ts
+  function chromeMaker2(page) {
+    const make = maker(page);
+    return (tag, className, text2) => markChrome(make(tag, className, text2));
+  }
+  function createEditsTab(options) {
+    const { store, reviewId, overlay, host, editing, washModules } = options;
+    const page = options.document === void 0 ? globalThis.document : options.document;
+    const rows = /* @__PURE__ */ new Map();
+    const memory2 = createRecordMemory();
+    let mounted = false;
+    let unsubscribe = null;
+    let lastExport = null;
+    const handEdits = () => store.read(reviewId).filter(isHandEdit).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    const today = () => (/* @__PURE__ */ new Date()).toDateString();
+    function undo(id) {
+      const row2 = rows.get(id);
+      row2?.release();
+      row2?.say("");
+      const before = new Set(rows.keys());
+      const answer2 = editing.undo?.(id) ?? { reverted: false, reason: "undo answered nothing" };
+      if (!answer2.reverted) row2?.say("Could not undo this: " + (answer2.reason || "no reason given"));
+      for (const made of rows.keys()) if (!before.has(made)) memory2.forget(made);
+      refresh();
+    }
+    function draw(document2, item) {
+      overlay.upsertCard(item);
+      let row2 = rows.get(item.id);
+      if (!row2) {
+        const press = editing.undo ? () => {
+          undo(item.id);
+        } : null;
+        row2 = createEditRow(chromeMaker2(document2), item.id, press);
+        rows.set(item.id, row2);
+      }
+      if (!row2.node.parentNode) overlay.attachCardNode(item.id, row2.node);
+      row2.draw(editView(item));
+      memory2.drew(item, overlay.cardNode(item.id), today());
+    }
+    function drop(id) {
+      const row2 = rows.get(id);
+      rows.delete(id);
+      memory2.forget(id);
+      if (row2 && !overlay.detachCardNode(id, row2.node)) row2.node.remove();
+    }
+    function refreshNow() {
+      if (!mounted || !page || !host) return;
+      overlay.ensureStyleSheet("tab_edits", EDIT_CSS);
+      const day = today();
+      const held = overlay.isHeld();
+      const seen = /* @__PURE__ */ new Set();
+      for (const item of handEdits()) {
+        seen.add(item.id);
+        const row2 = rows.get(item.id);
+        const card = overlay.cardNode(item.id);
+        if (row2?.node.parentNode && memory2.isDrawn(item, card, day) && !mayBeHeld(held, card)) continue;
+        draw(page, item);
+      }
+      for (const id of [...rows.keys()]) if (!seen.has(id)) drop(id);
+    }
+    function refresh() {
+      overlay.batchCards(refreshNow);
+    }
+    function drawTyped(item) {
+      if (!mounted || !page || !host || !isHandEdit(item) || !rows.get(item.id)?.node.parentNode) return false;
+      draw(page, item);
+      return true;
+    }
+    function exportList() {
+      const items = [...handEdits()].reverse();
+      const count3 = items.length;
+      return exportRecords(items, { scope: SCOPE.SLICE, label: "hand-edits" }).then(
+        (result) => {
+          lastExport = {
+            ok: result.ok,
+            reason: null,
+            text: result.text,
+            count: count3,
+            ...result.filename === null ? {} : { filename: result.filename }
+          };
+          return lastExport;
+        },
+        (error) => {
+          lastExport = { ok: false, reason: error instanceof Error ? error.message : String(error), text: null, count: count3 };
+          return lastExport;
+        }
+      );
+    }
+    return {
+      mount: () => {
+        if (mounted) return;
+        mounted = true;
+        if (!page || !host) return;
+        unsubscribe = editing.onChange((item, event) => {
+          if (event === "typed" && drawTyped(item)) return;
+          refresh();
+          if (event === "committed") washRun(item, page, washModules);
+        });
+        refresh();
+      },
+      unmount: () => {
+        unsubscribe?.();
+        unsubscribe = null;
+        for (const id of [...rows.keys()]) drop(id);
+        memory2.clear();
+        mounted = false;
+      },
+      refresh,
+      rowCount: () => rows.size,
+      rows: () => [...handEdits()].reverse().map((item) => ({
+        id: item.id,
+        kind: item.kind,
+        ...wholePair(item),
+        structure: editView(item).structure,
+        said: item.change || null,
+        run: runSummary(item)
+      })),
+      exportList,
+      lastExport: () => lastExport
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/tabs/edits.ts
+  var converted27 = Object.assign({}, edits_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.tabEdits = converted27;
 
   // src/browser/review-layer/rail/conflict-toast.ts
   var conflict_toast_exports = {};
@@ -27411,7 +26802,7 @@
   });
   var SEEN_PREFIX2 = "lahe:conflict-notices:";
   var SEEN_MAX = 50;
-  var LABEL4 = "Conflict";
+  var LABEL5 = "Conflict";
   var TITLE_ONE = "Your edit clashed with a change to the page";
   var BODY_ONE = "Nothing is lost. Both versions are on the thread. Click to choose which to keep.";
   var BODY_MANY = "Nothing is lost. Both versions are on each thread. Click to choose which to keep.";
@@ -27515,7 +26906,7 @@
       const mine = { toastId: "", conflicts };
       const toastId = rail.showToast({
         key: "conflict:" + String(raises) + ":" + ids.join(","),
-        label: LABEL4,
+        label: LABEL5,
         text: titleFor(ids.length),
         about: bodyFor(ids.length),
         sticky: true,
@@ -27572,291 +26963,15 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/conflict-toast.ts
-  var converted26 = Object.assign({}, conflict_toast_exports);
+  var converted28 = Object.assign({}, conflict_toast_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.conflictToast = converted26;
-
-  // src/browser/review-layer/review/export.ts
-  var export_exports = {};
-  __export(export_exports, {
-    SCOPE: () => SCOPE,
-    SLICE_LABEL: () => SLICE_LABEL,
-    configure: () => configure,
-    createExport: () => createExport,
-    exportRecords: () => exportRecords,
-    filenameFor: () => filenameFor,
-    recordsFromBody: () => recordsFromBody,
-    renderReviewText: () => renderReviewText,
-    unionById: () => unionById
-  });
-  var SCOPE = { FULL: "full", SLICE: "slice" };
-  var SLICE_LABEL = "This is this page's slice of the review: the items this browser is holding. The local helper was not reachable, so anything recorded on another origin, in another browser, or in another profile is not in this file.";
-  var PROBE_TIMEOUT_MS = 4e3;
-  var FILE_PREFIX = "lahe-review-";
-  var FILE_SUFFIX = ".txt";
-  var SLICE_FILE_MARK = "-this-page-slice";
-  var TITLE_MAX = 40;
-  var FILE_TYPE = "text/plain;charset=utf-8";
-  var NOT_CONFIGURED = "LAHE.exporter is not configured yet. The layer's boot configures it; a caller outside boot builds its own with createExport().";
-  function isExportScope(value) {
-    return value === SCOPE.FULL || value === SCOPE.SLICE;
-  }
-  function isList2(value) {
-    return Array.isArray(value);
-  }
-  function isReviewId(value) {
-    return typeof value === "string" && value !== "";
-  }
-  function canMakeUrls(urls) {
-    return (typeof urls === "object" || typeof urls === "function") && urls !== null && "createObjectURL" in urls && typeof urls.createObjectURL === "function";
-  }
-  function messageOf2(error) {
-    if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
-      if (error.message !== "") return error.message;
-    }
-    return String(error);
-  }
-  function renderReviewText(input) {
-    const { records, scope, review } = input;
-    if (!isList2(records)) throw new TypeError("renderReviewText: records must be an array");
-    if (!isExportScope(scope)) {
-      throw new Error("renderReviewText: scope must be " + SCOPE.FULL + " or " + SCOPE.SLICE + ", got " + String(scope));
-    }
-    if (!isReviewId(review)) {
-      throw new TypeError("renderReviewText: a review id is required; the text names the review it came from");
-    }
-    const body = renderText({ id: review, items: records, title: input.title ?? null });
-    return scope === SCOPE.FULL ? body : SLICE_LABEL + "\n\n" + body;
-  }
-  function safeName(text2) {
-    return text2.replace(/[^A-Za-z0-9._-]+/g, "-");
-  }
-  function stamp(at) {
-    const two = (n) => String(n).padStart(2, "0");
-    return String(at.getFullYear()) + two(at.getMonth() + 1) + two(at.getDate()) + "-" + two(at.getHours()) + two(at.getMinutes());
-  }
-  function titlePart(title) {
-    const slug = safeName(title.trim()).replace(/^-+|-+$/g, "").slice(0, TITLE_MAX).replace(/-+$/, "");
-    return slug === "" ? "" : slug + "-";
-  }
-  function filenameFor(input) {
-    const id = safeName(input.review || "review");
-    const label = input.label ? "-" + safeName(input.label) : "";
-    const mark2 = input.scope === SCOPE.SLICE ? SLICE_FILE_MARK : "";
-    return FILE_PREFIX + titlePart(input.title ?? "") + id + label + "-" + stamp(input.at ?? /* @__PURE__ */ new Date()) + mark2 + FILE_SUFFIX;
-  }
-  function isRecordList(value) {
-    return Array.isArray(value) && value.length > 0 && value.every(isValidItem);
-  }
-  function recordsFromBody(body) {
-    if (typeof body !== "object" || body === null) return null;
-    const list = "records" in body && Array.isArray(body.records) ? body.records : "items" in body ? body.items : null;
-    return isRecordList(list) ? list : null;
-  }
-  function unionById(local, remote) {
-    const union2 = [...local];
-    const at = new Map(union2.map((item, index2) => [item.id, index2]));
-    for (const theirs of remote) {
-      const index2 = at.get(theirs.id);
-      if (index2 === void 0) {
-        at.set(theirs.id, union2.length);
-        union2.push(theirs);
-      } else if (theirs.rev > (union2[index2]?.rev ?? 0)) {
-        union2[index2] = theirs;
-      }
-    }
-    return union2;
-  }
-  function ambientFetch() {
-    if (!("fetch" in globalThis)) return null;
-    const fetching = fetch.bind(globalThis);
-    return (url, request) => fetching(url, request);
-  }
-  function ambientWindow() {
-    return "window" in globalThis ? window : null;
-  }
-  function ambientClipboard() {
-    if (!("navigator" in globalThis) || !("clipboard" in navigator)) return null;
-    return navigator.clipboard;
-  }
-  function saveFile(doc, win, text2, filename) {
-    const urls = win.URL ?? ("URL" in globalThis ? URL : null);
-    const blobClass = win.Blob ?? ("Blob" in globalThis ? Blob : null);
-    if (urls === null || !canMakeUrls(urls) || blobClass === null) {
-      throw new Error("this browser gave the page no way to save a file");
-    }
-    const href = urls.createObjectURL(new blobClass([text2], { type: FILE_TYPE }));
-    const anchor = doc.createElement("a");
-    anchor.href = href;
-    anchor.download = filename;
-    anchor.rel = "noopener";
-    anchor.style.display = "none";
-    (doc.body ?? doc.documentElement).appendChild(anchor);
-    anchor.click();
-    anchor.parentNode?.removeChild(anchor);
-    win.setTimeout(() => {
-      urls.revokeObjectURL(href);
-    }, 0);
-  }
-  function createExport(options) {
-    const helperOrigin = options.helperOrigin || DEFAULT_HELPER_ORIGIN;
-    const win = options.window ?? ambientWindow();
-    const fetching = options.fetch ?? ambientFetch();
-    const given = options.document ?? null;
-    const ambient = given === null && "document" in globalThis ? document : null;
-    let latest2 = null;
-    function requireReview2() {
-      if (!isReviewId(options.review)) {
-        throw new Error("export: a review id is required; the text names the review it came from");
-      }
-      return options.review;
-    }
-    function pageTitle() {
-      const title = (given ?? ambient)?.title;
-      return typeof title === "string" ? title.trim() || null : null;
-    }
-    function localRecords() {
-      if (options.records) return options.records();
-      return options.store ? options.store.read(requireReview2()) : [];
-    }
-    function cspRefused() {
-      try {
-        return options.sync?.status()?.cspRefused === true;
-      } catch {
-        return false;
-      }
-    }
-    async function probe() {
-      if (cspRefused()) return { reachable: false, via: "sync", reason: "csp_refused", status: null, body: null };
-      if (fetching === null) return { reachable: false, via: "no_fetch", reason: "no fetch here", status: null, body: null };
-      const url = helperOrigin + route("review.read").path + "?review=" + encodeURIComponent(requireReview2());
-      const controller = new AbortController();
-      const timer = win?.setTimeout(() => {
-        controller.abort();
-      }, PROBE_TIMEOUT_MS);
-      const disarm = () => {
-        if (timer !== void 0) win?.clearTimeout(timer);
-      };
-      try {
-        const response = await fetching(url, {
-          method: "GET",
-          headers: { [HEADER.CLIENT]: CLIENT_LAYER, [HEADER.TOKEN]: options.token ?? "" },
-          signal: controller.signal
-        });
-        disarm();
-        const body = await response.json().catch(() => null);
-        const { status } = response;
-        if (status === 200 || status === 501) return { reachable: true, via: "helper", reason: null, status, body };
-        const reason = "helper answered " + String(status) + " for this review";
-        return { reachable: false, via: "helper", reason, status, body };
-      } catch (error) {
-        disarm();
-        const reason = controller.signal.aborted ? "the helper did not answer in time" : messageOf2(error);
-        return { reachable: false, via: "helper", reason, status: null, body: null };
-      }
-    }
-    async function gather() {
-      const mine = localRecords();
-      const answer2 = await probe();
-      if (!answer2.reachable) return { scope: SCOPE.SLICE, records: mine, probe: answer2 };
-      const theirs = recordsFromBody(answer2.body);
-      return { scope: SCOPE.FULL, records: theirs === null ? mine : unionById(mine, theirs), probe: answer2 };
-    }
-    function render(records, scope) {
-      return renderReviewText({ records, scope, review: requireReview2(), title: pageTitle() });
-    }
-    async function writeClipboard(text2) {
-      const clipboard = options.clipboard ?? win?.navigator?.clipboard ?? ambientClipboard();
-      if (clipboard === null) throw new Error("this browser gave the page no clipboard to write to");
-      await clipboard.writeText(text2);
-    }
-    function download(text2, filename) {
-      if (win !== null && given !== null) saveFile(given, win, text2, filename);
-      else if (win !== null && ambient !== null) saveFile(ambient, win, text2, filename);
-      else throw new Error("export: there is no page here to download from");
-    }
-    function raise(code, error) {
-      const message = messageOf2(error);
-      options.rail?.failures.add(failure(code, message));
-      return message;
-    }
-    function remember2(result) {
-      latest2 = result;
-      return result;
-    }
-    return {
-      async copyReview() {
-        let scope = null;
-        let text2 = null;
-        try {
-          const got = await gather();
-          scope = got.scope;
-          text2 = render(got.records, scope);
-          await writeClipboard(text2);
-          return remember2({ ok: true, action: "copy", scope, text: text2, characters: text2.length });
-        } catch (error) {
-          const message = raise("COPY_FAILED", error);
-          return remember2({ ok: false, action: "copy", scope, text: text2, code: "COPY_FAILED", error: message });
-        }
-      },
-      async exportReview() {
-        let scope = null;
-        let text2 = null;
-        let filename = null;
-        try {
-          const got = await gather();
-          scope = got.scope;
-          text2 = render(got.records, scope);
-          filename = filenameFor({ review: requireReview2(), scope, title: pageTitle() });
-          download(text2, filename);
-          return remember2({ ok: true, action: "export", scope, text: text2, filename });
-        } catch (error) {
-          const message = raise("EXPORT_FAILED", error);
-          return remember2({ ok: false, action: "export", scope, text: text2, filename, code: "EXPORT_FAILED", error: message });
-        }
-      },
-      async exportRecords(records, how = {}) {
-        try {
-          const scope = how.scope ?? (await gather()).scope;
-          const text2 = render(records, scope);
-          const filename = how.filename || filenameFor({ review: requireReview2(), scope, label: how.label ?? null, title: pageTitle() });
-          const wantsFile = how.download !== false;
-          if (wantsFile) download(text2, filename);
-          return remember2({ ok: true, action: "export_records", scope, text: text2, filename: wantsFile ? filename : null });
-        } catch (error) {
-          const message = raise("EXPORT_FAILED", error);
-          return remember2({
-            ok: false,
-            action: "export_records",
-            scope: how.scope ?? null,
-            text: null,
-            filename: null,
-            code: "EXPORT_FAILED",
-            error: message
-          });
-        }
-      },
-      async scopeNow() {
-        const got = await gather();
-        return { scope: got.scope, records: got.records.length, probe: got.probe };
-      },
-      last: () => latest2
-    };
-  }
-  var configured = { exporter: null };
-  function configure(instance) {
-    configured.exporter = instance;
-  }
-  function exportRecords(records, options) {
-    if (configured.exporter === null) return Promise.reject(new Error(NOT_CONFIGURED));
-    return configured.exporter.exportRecords(records, options);
-  }
+  globalThis.LAHE.conflictToast = converted28;
 
   // lahe-register:src/browser/review-layer/review/export.ts
-  var converted27 = Object.assign({}, export_exports);
+  var converted29 = Object.assign({}, export_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.exporter = converted27;
-  globalThis.LAHE.export = converted27;
+  globalThis.LAHE.exporter = converted29;
+  globalThis.LAHE.export = converted29;
 
   // src/browser/review-layer/review/reload/tab-memory.ts
   var tab_memory_exports = {};
@@ -27997,7 +27112,7 @@
       return false;
     }
   }
-  function wordsOf3(el) {
+  function wordsOf4(el) {
     try {
       return normalizeText(el.textContent ?? "");
     } catch {
@@ -28019,7 +27134,7 @@
       const el = tags[i];
       if (el === void 0 || isInsideOverlay(el) || inRegion(el)) continue;
       if (following2 !== null && el.contains(following2)) continue;
-      const text2 = wordsOf3(el);
+      const text2 = wordsOf4(el);
       if (text2 === "") continue;
       leaves.push({ el, text: text2 });
       following2 = el;
@@ -28046,20 +27161,20 @@
     return steps.reverse().join("/");
   }
   function createPathReader() {
-    const places = /* @__PURE__ */ new Map();
+    const places2 = /* @__PURE__ */ new Map();
     function placeSiblingsOf(node) {
       let first = node;
       while (first.previousElementSibling !== null) first = first.previousElementSibling;
       const counted = /* @__PURE__ */ new Map();
       for (let at = first; at !== null; at = at.nextElementSibling) {
         const place2 = counted.get(at.tagName) ?? 0;
-        places.set(at, place2);
+        places2.set(at, place2);
         counted.set(at.tagName, place2 + 1);
       }
     }
     function placeOf2(node) {
-      if (!places.has(node)) placeSiblingsOf(node);
-      return places.get(node) ?? 0;
+      if (!places2.has(node)) placeSiblingsOf(node);
+      return places2.get(node) ?? 0;
     }
     return (el) => pathOf2(el, placeOf2);
   }
@@ -28135,8 +27250,8 @@
     const moving = selfChangingBlocks(stable, texts);
     const pathOf3 = createPathReader();
     const paths = /* @__PURE__ */ new Set();
-    for (const index2 of moving.indexes) {
-      const block = blocks[index2];
+    for (const index of moving.indexes) {
+      const block = blocks[index];
       const path = block === void 0 ? "" : pathOf3(block.el);
       if (path !== "") paths.add(path);
     }
@@ -28156,10 +27271,10 @@
     const unmatched = /* @__PURE__ */ new Map();
     for (const text2 of before.texts) unmatched.set(text2, (unmatched.get(text2) ?? 0) + 1);
     const changed = [];
-    after.forEach((text2, index2) => {
+    after.forEach((text2, index) => {
       const left = unmatched.get(text2) ?? 0;
       if (left > 0) unmatched.set(text2, left - 1);
-      else changed.push(index2);
+      else changed.push(index);
     });
     return changed;
   }
@@ -28520,7 +27635,7 @@
     const askedAt = askedForAt(win);
     let current2 = drawn && drawn !== left.version ? drawn : null;
     let catchUps = 0;
-    function remember2(version) {
+    function remember3(version) {
       const storage = win ? tabStorageOf(win) : null;
       if (storage === null) return false;
       try {
@@ -28535,12 +27650,12 @@
     }
     function catchUp(fileTime) {
       if (!builtSinceAsked(fileTime)) {
-        if (left.catchUps > 0) remember2(fileTime);
+        if (left.catchUps > 0) remember3(fileTime);
         return false;
       }
       if (fileTime === left.version || left.catchUps >= MAX_CATCH_UPS) return false;
       catchUps = left.catchUps + 1;
-      return remember2(fileTime);
+      return remember3(fileTime);
     }
     return {
       current: () => current2,
@@ -28552,7 +27667,7 @@
       },
       leaving() {
         const version = drawn || current2;
-        if (version) remember2(version);
+        if (version) remember3(version);
       }
     };
   }
@@ -28645,10 +27760,442 @@
     };
   }
 
+  // src/browser/review-layer/review/reload/owed-scan.ts
+  var owed_scan_exports = {};
+  __export(owed_scan_exports, {
+    SCAN_QUIET_MS: () => SCAN_QUIET_MS,
+    createOwedScan: () => createOwedScan
+  });
+  var SCAN_QUIET_MS = 250;
+  function createOwedScan(options) {
+    const { clock, scan } = options;
+    let timer = null;
+    function cancel() {
+      if (timer !== null) clock.clearTimeout(timer);
+      timer = null;
+    }
+    function run() {
+      timer = null;
+      scan();
+    }
+    return {
+      owe() {
+        cancel();
+        timer = clock.setTimeout(run, SCAN_QUIET_MS);
+      },
+      take() {
+        if (timer === null) return false;
+        cancel();
+        scan();
+        return true;
+      },
+      cancel
+    };
+  }
+
   // lahe-register:src/browser/review-layer/review/reload/tab-memory.ts
-  var converted28 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports);
+  var converted30 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports, owed_scan_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.reloadParts = converted28;
+  globalThis.LAHE.reloadParts = converted30;
+
+  // src/browser/review-layer/review/sync/attention.ts
+  var attention_exports = {};
+  __export(attention_exports, {
+    ATTENTION: () => ATTENTION,
+    POLL_INTERVAL_MS: () => POLL_INTERVAL_MS,
+    RETURN_EVENTS: () => RETURN_EVENTS,
+    VISIBLE_POLL_INTERVAL_MS: () => VISIBLE_POLL_INTERVAL_MS,
+    attentionOf: () => attentionOf,
+    createAttentionWatch: () => createAttentionWatch,
+    pollIntervalFor: () => pollIntervalFor
+  });
+  var ATTENTION = { FOCUSED: "focused", VISIBLE: "visible", HIDDEN: "hidden" };
+  var POLL_INTERVAL_MS = 1e3;
+  var VISIBLE_POLL_INTERVAL_MS = 3e4;
+  var RETURN_EVENTS = ["keydown", "pointerdown", "pointermove"];
+  var RETURN_OPTIONS = { capture: true, passive: true };
+  function attentionOf(doc) {
+    if (doc === null) return ATTENTION.FOCUSED;
+    if (doc.hidden === true) return ATTENTION.HIDDEN;
+    if (typeof doc.hasFocus !== "function") return ATTENTION.FOCUSED;
+    try {
+      return doc.hasFocus() ? ATTENTION.FOCUSED : ATTENTION.VISIBLE;
+    } catch {
+      return ATTENTION.FOCUSED;
+    }
+  }
+  function pollIntervalFor(attention) {
+    if (attention === ATTENTION.HIDDEN) return null;
+    return attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+  }
+  function createAttentionWatch(options) {
+    const { document: doc, window: win } = options;
+    let current2 = ATTENTION.FOCUSED;
+    function look() {
+      const next = attentionOf(doc);
+      if (next === current2) return;
+      const was = current2;
+      current2 = next;
+      options.onChange(next, was);
+    }
+    function changed(event) {
+      if (event.type === "visibilitychange" && doc?.hidden === true) options.onHide();
+      look();
+    }
+    function acted(event) {
+      if (event.isTrusted) options.onPersonActed();
+      if (current2 !== ATTENTION.FOCUSED) look();
+    }
+    return {
+      now: () => current2,
+      start: () => {
+        doc?.addEventListener("visibilitychange", changed);
+        for (const type of RETURN_EVENTS) doc?.addEventListener(type, acted, RETURN_OPTIONS);
+        win?.addEventListener("focus", changed);
+        win?.addEventListener("blur", changed);
+        current2 = attentionOf(doc);
+      },
+      stop: () => {
+        doc?.removeEventListener("visibilitychange", changed);
+        for (const type of RETURN_EVENTS) doc?.removeEventListener(type, acted, RETURN_OPTIONS);
+        win?.removeEventListener("focus", changed);
+        win?.removeEventListener("blur", changed);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/requests.ts
+  var requests_exports = {};
+  __export(requests_exports, {
+    OUTAGE_GRACE_MS: () => OUTAGE_GRACE_MS,
+    REQUEST_TIMEOUT_MAX_MS: () => REQUEST_TIMEOUT_MAX_MS,
+    REQUEST_TIMEOUT_MS: () => REQUEST_TIMEOUT_MS,
+    codeOf: () => codeOf,
+    createRequests: () => createRequests,
+    saidBy: () => saidBy
+  });
+  var REQUEST_TIMEOUT_MS = 3e4;
+  var REQUEST_TIMEOUT_MAX_MS = 12e4;
+  var OUTAGE_GRACE_MS = 1e4;
+  var NO_HEALTH = { answered: false, addressKnown: null, olderThanPage: null };
+  function healthFrom(answer2) {
+    if (answer2.kind !== "ok" || !answer2.body) return NO_HEALTH;
+    const body = isJsonObject(answer2.body) ? answer2.body : {};
+    const known2 = body["address_known"];
+    const contract = body["service_contract"];
+    const older = typeof contract === "number" && Number.isInteger(contract) && helperContractVerdict(body) === CONTRACT_VERDICT.OLDER;
+    return { answered: true, addressKnown: typeof known2 === "boolean" ? known2 : null, olderThanPage: older ? contract : null };
+  }
+  function errorSaid(body) {
+    const error = isJsonObject(body) ? body["error"] : null;
+    if (!isJsonObject(error)) return null;
+    for (const said2 of [error["message"], error["code"]]) {
+      if (typeof said2 === "string" && said2 !== "") return said2;
+    }
+    return null;
+  }
+  function codeOf(answer2) {
+    const error = answer2.kind === "refused" && isJsonObject(answer2.body) ? answer2.body["error"] : null;
+    const code = isJsonObject(error) ? error["code"] : null;
+    return typeof code === "string" ? code : null;
+  }
+  function saidBy(answer2) {
+    switch (answer2.kind) {
+      case "timed_out":
+        return "the helper accepted the connection and did not answer within " + String(answer2.waitedMs) + "ms";
+      case "failed":
+        return answer2.reason;
+      case "refused":
+        return errorSaid(answer2.body) ?? "HTTP " + String(answer2.status);
+      case "ok":
+      case "left":
+        return null;
+    }
+  }
+  function createRequests(options) {
+    const { review, token, helperOrigin, fetch: fetchPort, isLeaving } = options;
+    const waiting = /* @__PURE__ */ new Set();
+    const limits = /* @__PURE__ */ new Map();
+    let timedOutCount = 0;
+    let healthAsked = null;
+    function address(path, query) {
+      const parts = Object.entries(query ?? {}).map(
+        ([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(value)
+      );
+      return helperOrigin + path + (parts.length ? "?" + parts.join("&") : "");
+    }
+    function withoutToken(text2) {
+      return token === "" ? text2 : text2.split(token).join("(token)");
+    }
+    function bodyWithoutToken(body) {
+      return JSON.parse(JSON.stringify(body, (...[, value]) => typeof value === "string" ? withoutToken(value) : value));
+    }
+    async function exchange(kind, url, init, ask) {
+      if (fetchPort === null) return { kind: "failed", reason: "no fetch in this environment" };
+      const limit = ask.personWaits === true ? REQUEST_TIMEOUT_MS : limits.get(kind) ?? REQUEST_TIMEOUT_MS;
+      const controller = new AbortController();
+      const out = { timedOut: false };
+      const entry = {
+        at: Date.now(),
+        keepaliveBytes: init.keepalive === true && typeof init.body === "string" ? utf8ByteLength(init.body) : 0,
+        mark: null
+      };
+      waiting.add(entry);
+      const report = ask.onStillWaiting;
+      if (report) {
+        entry.mark = setTimeout(() => {
+          entry.mark = null;
+          report(entry.at);
+        }, OUTAGE_GRACE_MS);
+      }
+      const giveUp = setTimeout(() => {
+        out.timedOut = true;
+        timedOutCount += 1;
+        limits.set(kind, Math.max(limits.get(kind) ?? REQUEST_TIMEOUT_MS, Math.min(limit * 2, REQUEST_TIMEOUT_MAX_MS)));
+        controller.abort();
+      }, limit);
+      try {
+        const response = await fetchPort(url, { ...init, redirect: "error", signal: controller.signal });
+        let body = null;
+        try {
+          body = await response.json();
+        } catch (error) {
+          if (out.timedOut) throw error;
+        }
+        limits.delete(kind);
+        return response.ok ? { kind: "ok", status: response.status, body } : { kind: "refused", status: response.status, body: bodyWithoutToken(body) };
+      } catch (error) {
+        if (out.timedOut) return { kind: "timed_out", waitedMs: limit };
+        if (isLeaving() || error instanceof Error && error.name === "AbortError") return { kind: "left" };
+        return { kind: "failed", reason: withoutToken(error instanceof Error ? error.message : String(error)) };
+      } finally {
+        if (entry.mark !== null) clearTimeout(entry.mark);
+        clearTimeout(giveUp);
+        waiting.delete(entry);
+      }
+    }
+    return {
+      send: (name, ask = {}) => {
+        const { method, path, mutating } = route(name);
+        const headers = { [HEADER.CLIENT]: CLIENT_LAYER, [HEADER.TOKEN]: token };
+        if (mutating) headers[HEADER.CONTENT_TYPE] = JSON_CONTENT_TYPE;
+        const init = { method, headers };
+        if (ask.body !== void 0) init.body = ask.body;
+        if (ask.keepalive === true) init.keepalive = true;
+        return exchange(name, address(path, ask.query), init, ask);
+      },
+      askHealth: () => {
+        healthAsked ??= exchange("health", address(route("health").path, { review }), { method: "GET" }, {}).then(
+          (answer2) => {
+            healthAsked = null;
+            return healthFrom(answer2);
+          }
+        );
+        return healthAsked;
+      },
+      oldestWaiting: () => waiting.values().next().value?.at ?? null,
+      keepaliveInFlight: () => [...waiting].reduce((sum, entry) => sum + entry.keepaliveBytes, 0),
+      timeouts: () => timedOutCount,
+      stop: () => {
+        for (const entry of waiting) {
+          if (entry.mark !== null) clearTimeout(entry.mark);
+          entry.mark = null;
+        }
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/item-events.ts
+  var item_events_exports = {};
+  __export(item_events_exports, {
+    createItemEvents: () => createItemEvents
+  });
+  function pageFields(item) {
+    return {
+      item: item.id,
+      rev: item.rev,
+      page_path: item.page_path,
+      page_title: item.page_title,
+      page_seq: item.page_seq,
+      source_hint: typeof item.source_hint === "string" ? item.source_hint : null
+    };
+  }
+  function createItemEvents(review, store) {
+    const seen = /* @__PURE__ */ new Set();
+    function event(type, fields) {
+      if (!isSafeId(review)) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
+      return newEvent({ ...fields, event: type, event_id: randomId("evt"), review });
+    }
+    function heardOf(id) {
+      if (seen.has(id)) return true;
+      if (store.acknowledgedRev(review, id) !== null) return true;
+      return store.pendingEvents(review).some((queued) => queued["item"] === id);
+    }
+    function typeFor(item, existing) {
+      if (existing) return EVENT.ITEM_CONTENT;
+      if (item.state === STATE.READY) return EVENT.ITEM_READY;
+      return seen.has(item.id) ? EVENT.ITEM_CONTENT : EVENT.ITEM_CREATED;
+    }
+    return {
+      written: (item, existing) => {
+        const type = typeFor(item, existing);
+        seen.add(item.id);
+        return event(type, { ...pageFields(item), payload: { draft: isDraft(item), record: item } });
+      },
+      deleted: (item) => {
+        if (!item.id || !heardOf(item.id)) return null;
+        seen.delete(item.id);
+        return event(EVENT.ITEM_DELETED, { ...pageFields(item), payload: { record: item } });
+      },
+      closed: (item) => {
+        if (!item.id || !heardOf(item.id)) return null;
+        const at = item.closed_at;
+        return event(EVENT.ITEM_CLOSED, { ...pageFields(item), ...at ? { ts: at } : {} });
+      },
+      replySeen: (item) => {
+        const stamp2 = replyStamp(item);
+        if (!item.id || !stamp2) return null;
+        return event(EVENT.REPLY_SEEN, { item: item.id, payload: { stamp: stamp2 } });
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/refusals.ts
+  var refusals_exports = {};
+  __export(refusals_exports, {
+    createRefusals: () => createRefusals,
+    namesAny: () => namesAny,
+    parsePostAnswer: () => parsePostAnswer
+  });
+  function textOrNull4(value) {
+    return typeof value === "string" ? value : null;
+  }
+  function listIn(body, key) {
+    const list = isJsonObject(body) ? body[key] : null;
+    return Array.isArray(list) ? list : [];
+  }
+  function parsePostAnswer(body) {
+    const rejected2 = [];
+    for (const entry of listIn(body, "rejected")) {
+      if (!isJsonObject(entry)) continue;
+      const id = entry["event_id"];
+      if (typeof id !== "string") continue;
+      rejected2.push({ event_id: id, code: textOrNull4(entry["code"]), reason: textOrNull4(entry["reason"]) });
+    }
+    return { accepted: listIn(body, "accepted").filter((id) => typeof id === "string"), rejected: rejected2 };
+  }
+  function namesAny(sent, answer2) {
+    const named = /* @__PURE__ */ new Set([...answer2.accepted, ...answer2.rejected.map((entry) => entry.event_id)]);
+    return sent.some((event) => named.has(event.event_id));
+  }
+  function createRefusals(options) {
+    const { review, store, onFailure, onItemRefused } = options;
+    const known2 = /* @__PURE__ */ new Map();
+    function itemOf(event) {
+      return textOrNull4(event["item"]) || null;
+    }
+    function refuse5(event, code, reason) {
+      const itemId = itemOf(event);
+      if (itemId === null || event["event"] === EVENT.REPLY_SEEN) return;
+      const raised = failure("RUN_EVENT_REFUSED", { item: itemId, helper_code: code, reason });
+      known2.set(itemId, raised);
+      tolerateStorageQuota(() => {
+        store.markRefused(review, itemId, raised);
+      }, onFailure);
+      try {
+        onItemRefused(itemId, raised);
+      } catch {
+        return;
+      }
+    }
+    return {
+      settle: (sent, answer2) => {
+        const byId = new Map(sent.map((event) => [event.event_id, event]));
+        for (const id of answer2.accepted) {
+          const event = byId.get(id);
+          const itemId = event ? itemOf(event) : null;
+          if (itemId === null) continue;
+          known2.delete(itemId);
+          tolerateStorageQuota(() => {
+            store.clearRefused(review, itemId);
+          }, onFailure);
+        }
+        const refused2 = [];
+        for (const entry of answer2.rejected) {
+          const event = byId.get(entry.event_id);
+          if (!event) continue;
+          refused2.push(entry.event_id);
+          refuse5(event, entry.code, entry.reason);
+        }
+        return refused2;
+      },
+      tooBig: (event) => {
+        refuse5(event, null, null);
+      },
+      refusalFor: (itemId) => {
+        const held = known2.get(itemId) ?? store.refusedFor(review, itemId);
+        if (held) known2.set(itemId, held);
+        return held;
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/claim-answer.ts
+  var claim_answer_exports = {};
+  __export(claim_answer_exports, {
+    parseClaimAnswer: () => parseClaimAnswer
+  });
+  var SHORTEST_BEAT_SECONDS = 1;
+  var LONGEST_BEAT_SECONDS = 86400;
+  function msOf(seconds) {
+    if (typeof seconds !== "number") return null;
+    return seconds >= SHORTEST_BEAT_SECONDS && seconds <= LONGEST_BEAT_SECONDS ? seconds * 1e3 : null;
+  }
+  function beatsIn(body) {
+    return { beatMs: msOf(body["heartbeat_seconds"]), quietBeatMs: msOf(body["quiet_heartbeat_seconds"]) };
+  }
+  function textOf4(value) {
+    return typeof value === "string" && value !== "" ? value : null;
+  }
+  function parseClaimAnswer(answer2) {
+    if (answer2.kind !== "ok" && answer2.kind !== "refused") return { kind: "no_answer" };
+    const body = isJsonObject(answer2.body) ? answer2.body : {};
+    if (answer2.kind === "ok" && body["granted"] !== false) {
+      return { kind: "granted", secret: textOf4(body["session_secret"]), tookOver: body["took_over"] === true, ...beatsIn(body) };
+    }
+    const error = isJsonObject(body["error"]) ? body["error"] : {};
+    if (body["granted"] !== false && error["code"] !== "PROTO_SECOND_WINDOW") return { kind: "no_answer" };
+    const said2 = textOf4(body["reason"]) ?? textOf4(error["detail"]) ?? "this review is already open in another window.";
+    return { kind: "refused", deposed: body["deposed"] === true, reason: "The helper says " + said2, ...beatsIn(body) };
+  }
+
+  // src/browser/review-layer/review/sync/connection-words.ts
+  var connection_words_exports = {};
+  __export(connection_words_exports, {
+    connectionDetail: () => connectionDetail
+  });
+  function connectionDetail(code, page, said2) {
+    const { review, href, origin, helperOrigin } = page;
+    switch (code) {
+      case "SYNC_ORIGIN_NOT_ALLOWED":
+        return "My Lahe review page " + href + " says its address is not registered. Register the origin " + origin + " for review " + review + ", then tell me to reload.";
+      case "SYNC_UNAUTHORIZED":
+        return "My Lahe review page " + href + " is refused by Lahe at " + helperOrigin + ": the token on this copy of the page is not the one for review " + review + ". Run lahe review on the document again, then tell me to reload.";
+      case "CSP_REFUSED":
+        return "My Lahe review page " + href + " cannot reach Lahe, because the page's content security policy blocks it. Add " + helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + review + ".";
+      case "SYNC_NOT_STORED":
+        return "Lahe at " + helperOrigin + " answered my review page " + href + " but did not store its work for review " + review + (said2 ? ": " + said2 : "") + ". Look at Lahe's log.";
+      case "PROTO_REVIEW_RETIRED":
+        return "My Lahe review page " + href + " says that Lahe at " + helperOrigin + " has retired review " + review + ". If the file has a current review, reloading the page opens it.";
+      case "HELPER_UNREACHABLE":
+        return "No answer from " + helperOrigin + " for review " + review + (said2 ? ": " + said2 : "") + ".";
+    }
+  }
+
+  // lahe-register:src/browser/review-layer/review/sync/attention.ts
+  var converted31 = Object.assign({}, attention_exports, requests_exports, item_events_exports, refusals_exports, claim_answer_exports, connection_words_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.syncParts = converted31;
 
   // lahe-entry.js
   var import_sync = __toESM(require_sync());
@@ -28675,14 +28222,14 @@
   var INERT_CODE = "CHOICE_GROUP_INERT";
   var ELEMENT_NODE11 = 1;
   var GROUP_SELECTOR = "." + CHOICE_MARKUP.GROUP_CLASS;
-  function textOf4(node) {
+  function textOf5(node) {
     return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
   }
   function clip2(text2, max) {
     return text2.length <= max ? text2 : text2.slice(0, max - 1) + "\u2026";
   }
   function questionOf(group2) {
-    return textOf4(group2.querySelector("." + CHOICE_MARKUP.QUESTION_CLASS)) || null;
+    return textOf5(group2.querySelector("." + CHOICE_MARKUP.QUESTION_CLASS)) || null;
   }
   function judge(group2, counts) {
     const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
@@ -28707,7 +28254,7 @@
       const value = button.getAttribute("value");
       if (!isChoiceToken(value)) {
         const has = value === null || value === "" ? "no value" : 'the value "' + clip2(value, 40) + '", which is not ' + CHOICE_TOKEN_RULE;
-        return refuse5(REFUSAL.BAD_VALUE, 'the button "' + clip2(textOf4(button), 40) + '" has ' + has);
+        return refuse5(REFUSAL.BAD_VALUE, 'the button "' + clip2(textOf5(button), 40) + '" has ' + has);
       }
       if (seen.has(value)) return refuse5(REFUSAL.SAME_VALUE, "two buttons have the value " + value);
       seen.add(value);
@@ -28767,10 +28314,10 @@
         const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
         if (isChoiceToken(name)) counts.set(name, (counts.get(name) ?? 0) + 1);
       }
-      const verdicts = groups.map((group2) => judge(group2, counts));
-      armed = verdicts.filter((verdict) => verdict.refusal === null);
-      refused2 = verdicts.filter((verdict) => verdict.refusal !== null);
-      const stale = verdicts.filter((verdict) => verdict.group.getAttribute(CHOICE_MARKUP.INERT_ATTR) !== verdict.refusal);
+      const verdicts2 = groups.map((group2) => judge(group2, counts));
+      armed = verdicts2.filter((verdict) => verdict.refusal === null);
+      refused2 = verdicts2.filter((verdict) => verdict.refusal !== null);
+      const stale = verdicts2.filter((verdict) => verdict.group.getAttribute(CHOICE_MARKUP.INERT_ATTR) !== verdict.refusal);
       if (stale.length > 0) {
         write("choices", () => {
           for (const { group: group2, refusal: refusal2 } of stale) {
@@ -28788,11 +28335,11 @@
     function armedTarget(target) {
       const at = choiceButtonAt(target);
       if (at === null) return null;
-      const find = () => armed.find((verdict2) => verdict2.group === at.group);
-      let verdict = find();
+      const find2 = () => armed.find((verdict2) => verdict2.group === at.group);
+      let verdict = find2();
       if (verdict === void 0) {
         arm();
-        verdict = find();
+        verdict = find2();
       }
       return verdict === void 0 ? null : { group: verdict.group, button: at.button };
     }
@@ -28889,9 +28436,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/choices.ts
-  var converted29 = Object.assign({}, choices_exports);
+  var converted32 = Object.assign({}, choices_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.choices = converted29;
+  globalThis.LAHE.choices = converted32;
 
   // src/browser/review-layer/review/comments.ts
   var comments_exports = {};
@@ -29117,25 +28664,25 @@
   // src/browser/review-layer/review/note-text.ts
   var ELEMENT = 1;
   var TEXT = 3;
-  function isElement8(node) {
+  function isElement9(node) {
     return node.nodeType === ELEMENT;
   }
   function plainTextOf(node) {
     if (!node) return "";
-    let words = "";
+    let words2 = "";
     for (const child of node.childNodes) {
       if (child.nodeType === TEXT) {
-        words += child.nodeValue ?? "";
-      } else if (isElement8(child)) {
+        words2 += child.nodeValue ?? "";
+      } else if (isElement9(child)) {
         if (child.tagName.toUpperCase() === "BR") {
-          words += "\n";
+          words2 += "\n";
         } else {
-          if (words && !words.endsWith("\n")) words += "\n";
-          words += plainTextOf(child);
+          if (words2 && !words2.endsWith("\n")) words2 += "\n";
+          words2 += plainTextOf(child);
         }
       }
     }
-    return words;
+    return words2;
   }
   function caretToEnd(node, view) {
     const selection = view.getSelection();
@@ -29166,7 +28713,7 @@
       const wanted = allowed && note.enabled ? editable : "false";
       if (note.node.getAttribute("contenteditable") !== wanted) note.node.setAttribute("contenteditable", wanted);
     };
-    const detach = (id) => {
+    const detach2 = (id) => {
       const note = notes.get(id);
       if (!note) return false;
       notes.delete(id);
@@ -29177,7 +28724,7 @@
     return {
       attach: (id, node) => {
         if (!page) return;
-        detach(id);
+        detach2(id);
         node.setAttribute("data-lahe-note-editor", "");
         node.setAttribute("role", "textbox");
         node.setAttribute("aria-multiline", "true");
@@ -29197,7 +28744,7 @@
         notes.set(id, note);
         paint2(note);
       },
-      detach,
+      detach: detach2,
       nodeOf: (id) => notes.get(id)?.node ?? null,
       setEnabled: (id, enabled) => {
         const note = notes.get(id);
@@ -29214,7 +28761,7 @@
         for (const note of notes.values()) note.node.setAttribute("aria-label", options.label());
       },
       detachAll: () => {
-        for (const id of [...notes.keys()]) detach(id);
+        for (const id of [...notes.keys()]) detach2(id);
       }
     };
   }
@@ -29339,8 +28886,8 @@
       const parsed2 = parseFloat(from.lineHeight);
       return parsed2 > 0 ? parsed2 : LINE_HEIGHT_DEFAULT;
     };
-    const heightOf = (words) => {
-      mirror.textContent = words + "\n";
+    const heightOf = (words2) => {
+      mirror.textContent = words2 + "\n";
       return mirror.scrollHeight;
     };
     return {
@@ -29353,11 +28900,11 @@
         const width = String(Math.max(1, BOX_WIDTH - Math.max(0, outer.width - inner.width))) + "px";
         if (mirror.style.width !== width) mirror.style.width = width;
         restHeight ??= heightOf("");
-        const words = field.value;
-        const deleted = lastLength !== null && words.length < lastLength;
-        lastLength = words.length;
+        const words2 = field.value;
+        const deleted = lastLength !== null && words2.length < lastLength;
+        lastLength = words2.length;
         const size = sizeFor({
-          contentHeight: heightOf(words),
+          contentHeight: heightOf(words2),
           restHeight,
           lineHeight,
           chromeHeight: Math.max(0, outer.height - inner.height),
@@ -29420,12 +28967,12 @@
     const room = parseFloat(view.getComputedStyle(host).getPropertyValue(RAIL_ALLOWANCE_PROP));
     return Number.isFinite(room) && room >= 0 ? room : RAIL_ROOM_DEFAULT;
   }
-  function isElement9(node) {
+  function isElement10(node) {
     return node.nodeType === 1;
   }
   function elementAround(range) {
     const node = range.commonAncestorContainer;
-    return isElement9(node) ? node : node.parentElement;
+    return isElement10(node) ? node : node.parentElement;
   }
   function barIn(surface) {
     const bar = surface.querySelector(".lahe-edit-bar");
@@ -29584,10 +29131,10 @@
     node.append(fitting.mirror);
     const { send, remove } = boxButtons(page, node, { remove: drawing.remove, send: actions.commit });
     paintSendButton(send, host.isHeld(), "Send");
-    let dragged = null;
+    let dragged2 = null;
     const fit = (mayShrink) => {
-      const size = fitting.fit({ mayShrink, corner: dragged });
-      if (size && dragged) dragged = { top: size.top, left: size.left };
+      const size = fitting.fit({ mayShrink, corner: dragged2 });
+      if (size && dragged2) dragged2 = { top: size.top, left: size.left };
     };
     const paintSendable = () => {
       const empty = !input.value.trim();
@@ -29608,7 +29155,7 @@
         grip,
         window: view,
         onMove: (corner) => {
-          dragged = corner;
+          dragged2 = corner;
         }
       });
     }
@@ -29619,8 +29166,8 @@
       input,
       placement,
       read: () => input.value,
-      write: (words) => {
-        if (input.value !== words) input.value = words;
+      write: (words2) => {
+        if (input.value !== words2) input.value = words2;
       },
       refit: () => {
         paintSendable();
@@ -29629,9 +29176,9 @@
       removeNodes: () => {
         node.remove();
       },
-      report: () => sizeReport(node, input, { grip, send, dragged: dragged !== null }),
+      report: () => sizeReport(node, input, { grip, send, dragged: dragged2 !== null }),
       replace: () => {
-        if (placement !== "anchored" || dragged || !node.isConnected) return false;
+        if (placement !== "anchored" || dragged2 || !node.isConnected) return false;
         const passage = host.passage(item.id) ?? range;
         const root = host.surface();
         if (!passage || !root) return false;
@@ -29650,9 +29197,9 @@
       const root = input.getRootNode();
       return (root instanceof ShadowRoot || root instanceof Document) && root.activeElement === input;
     };
-    const type = (words) => {
-      field.write(words);
-      const next = session.type(words);
+    const type = (words2) => {
+      field.write(words2);
+      const next = session.type(words2);
       field.refit();
       return next;
     };
@@ -29709,7 +29256,7 @@
     const item = session.item();
     const close = closer(session, host, () => field);
     const actions = {
-      type: (words) => handle.type(words),
+      type: (words2) => handle.type(words2),
       commit: () => handle.commit(),
       escape: () => {
         if (field.placement === "inline") field.input?.blur();
@@ -29741,8 +29288,8 @@
       input: note,
       report: () => sizeReport(note, note, null),
       read: () => plainTextOf(note),
-      write: (words) => {
-        if (plainTextOf(note) !== words) note.textContent = words;
+      write: (words2) => {
+        if (plainTextOf(note) !== words2) note.textContent = words2;
       },
       removeNodes: () => {
         for (const stop of off.splice(0)) stop();
@@ -29757,7 +29304,7 @@
       note.blur();
     };
     const actions = {
-      type: (words) => handle.type(words),
+      type: (words2) => handle.type(words2),
       commit: () => handle.commit(),
       escape: leaveNote,
       pick: () => {
@@ -29800,7 +29347,7 @@
   function createCommentRecords(options) {
     const { store, reviewId, onFailure } = options;
     const waiting = /* @__PURE__ */ new Map();
-    const known = /* @__PURE__ */ new Map();
+    const known2 = /* @__PURE__ */ new Map();
     const unsent = /* @__PURE__ */ new Set();
     const written = /* @__PURE__ */ new Set();
     const madeOn = /* @__PURE__ */ new Map();
@@ -29826,7 +29373,7 @@
         store.write(reviewId, item);
       });
       if (!saved) return false;
-      known.set(item.id, item);
+      known2.set(item.id, item);
       written.add(item.id);
       if (item.state === STATE.READY) unsent.delete(item.id);
       return true;
@@ -29846,7 +29393,7 @@
       tryWaitingAgain();
     };
     const save = (item, event, note) => {
-      known.set(item.id, item);
+      known2.set(item.id, item);
       if (!write2(item)) {
         const sending = event === "ready" || event === "reworded";
         const state = sending ? current2(item.id)?.state ?? STATE.DRAFT : item.state;
@@ -29859,7 +29406,7 @@
     const draft = (page, target, kind) => {
       const item = newItem({ kind, state: STATE.DRAFT, note: "", page, region: target.region, context: target.context });
       unsent.add(item.id);
-      known.set(item.id, item);
+      known2.set(item.id, item);
       return item;
     };
     return {
@@ -29874,16 +29421,16 @@
         return item;
       },
       mintNote: (page) => draft(page, { region: emptyRegion(), context: emptyContext() }, KIND.NOTE),
-      mintReadyNote: (words, page) => {
-        if (typeof words !== "string" || !words.trim()) throw new Error("comments.mintReadyNote: words are required");
-        const item = newItem({ kind: KIND.NOTE, state: STATE.READY, note: words, page });
+      mintReadyNote: (words2, page) => {
+        if (typeof words2 !== "string" || !words2.trim()) throw new Error("comments.mintReadyNote: words are required");
+        const item = newItem({ kind: KIND.NOTE, state: STATE.READY, note: words2, page });
         validateItem(item);
         if (!write2(item)) return null;
         landed(item, "ready");
         return item;
       },
-      append: (id, words) => {
-        const addition = words.trim();
+      append: (id, words2) => {
+        const addition = words2.trim();
         const before = addition ? current2(id) : null;
         if (!before || before.reply) return null;
         const existing = (before.note ?? "").trim();
@@ -29894,7 +29441,7 @@
         return next;
       },
       remove: (id) => {
-        const doomed = current2(id) ?? known.get(id) ?? null;
+        const doomed = current2(id) ?? known2.get(id) ?? null;
         const neverStored = waiting.has(id) && !written.has(id);
         let removed = false;
         const done = durably(() => {
@@ -29903,7 +29450,7 @@
         if (!done) return false;
         waiting.delete(id);
         unsent.delete(id);
-        known.delete(id);
+        known2.delete(id);
         written.delete(id);
         removed ||= neverStored;
         if (removed && doomed) tell(doomed, "removed");
@@ -29938,7 +29485,7 @@
     let committed = last2.note ?? "";
     let sent = !isDraft(last2) ? "sent" : records.revisionUnsent(last2.id) ? "new" : "unknown";
     let wasReady = isReady(last2);
-    let kept = "saved";
+    let kept2 = "saved";
     let slide;
     const base = () => {
       const stored = records.current(last2.id);
@@ -29947,17 +29494,17 @@
       return { ...stored, note: last2.note, context: context2 };
     };
     const save = (item, event, note) => {
-      kept = records.save(item, event, note);
-      return kept === "saved";
+      kept2 = records.save(item, event, note);
+      return kept2 === "saved";
     };
-    const type = (words) => {
+    const type = (words2) => {
       const current2 = base();
-      if (options.slide && slide === void 0 && words.trim()) slide = options.slide();
+      if (options.slide && slide === void 0 && words2.trim()) slide = options.slide();
       const next = {
         ...current2,
-        note: words,
+        note: words2,
         context: slide ? { ...current2.context, slide } : current2.context,
-        state: wasReady ? words === committed ? STATE.READY : STATE.DRAFT : current2.state,
+        state: wasReady ? words2 === committed ? STATE.READY : STATE.DRAFT : current2.state,
         updated_at: nowIso()
       };
       const withdrawn = isReady(current2) && next.state === STATE.DRAFT;
@@ -29966,13 +29513,13 @@
       return next;
     };
     const settle = () => {
-      if (kept === "refused" && !save(base(), "typed")) return null;
+      if (kept2 === "refused" && !save(base(), "typed")) return null;
       const current2 = base();
-      const words = current2.note ?? "";
-      if (sent !== "sent" || words === committed) return current2;
+      const words2 = current2.note ?? "";
+      if (sent !== "sent" || words2 === committed) return current2;
       const next = bumpRev(current2, {});
       if (!save(next, "reworded")) return null;
-      committed = words;
+      committed = words2;
       last2 = next;
       return next;
     };
@@ -29996,8 +29543,8 @@
       send,
       settle,
       leave: () => {
-        const words = last2.note ?? "";
-        return wasReady && words !== committed && words.trim() ? send() : settle();
+        const words2 = last2.note ?? "";
+        return wasReady && words2 !== committed && words2.trim() ? send() : settle();
       }
     };
   }
@@ -30016,7 +29563,7 @@
   function isTextNode(node) {
     return node.nodeType === 3;
   }
-  function isElementNode(node) {
+  function isElementNode2(node) {
     return node?.nodeType === 1;
   }
   function followingSubtree(node) {
@@ -30074,8 +29621,8 @@
   }
   function elementAround2(node) {
     let current2 = node;
-    while (current2 && !isElementNode(current2)) current2 = current2.parentNode;
-    return current2 && isElementNode(current2) ? current2 : null;
+    while (current2 && !isElementNode2(current2)) current2 = current2.parentNode;
+    return current2 && isElementNode2(current2) ? current2 : null;
   }
   function innermostBlockOf(node) {
     let element = elementAround2(node);
@@ -30088,7 +29635,7 @@
   function skippedAncestor(node, holder) {
     let outermost = null;
     let current2 = node.parentNode;
-    while (current2 && current2 !== holder && isElementNode(current2)) {
+    while (current2 && current2 !== holder && isElementNode2(current2)) {
       if (isSkipped(current2)) outermost = current2;
       current2 = current2.parentNode;
     }
@@ -30100,7 +29647,7 @@
   function countBetween(from, stop, count3) {
     let node = from;
     while (node && node !== stop) {
-      if (isElementNode(node) && isSkipped(node)) {
+      if (isElementNode2(node) && isSkipped(node)) {
         node = followingSubtree(node);
         continue;
       }
@@ -30156,7 +29703,7 @@
   function isNode3(value) {
     return typeof value === "object" && value !== null && "nodeType" in value && "parentNode" in value;
   }
-  function isElement10(node) {
+  function isElement11(node) {
     return node.nodeType === 1;
   }
   function headingTextFor(element, page) {
@@ -30164,8 +29711,8 @@
   }
   function elementForPick(node) {
     let current2 = isNode3(node) ? node : null;
-    while (current2 && !isElement10(current2)) current2 = current2.parentNode;
-    if (!current2 || !isElement10(current2)) return null;
+    while (current2 && !isElement11(current2)) current2 = current2.parentNode;
+    if (!current2 || !isElement11(current2)) return null;
     const picked = current2;
     let outermostDrawing = null;
     for (let element = picked; element; element = element.parentElement) {
@@ -30399,7 +29946,7 @@
     offeredSelection: () => offeredSelection
   });
   var POPOVER_DELAY_MS = 150;
-  function isElement11(node) {
+  function isElement12(node) {
     return node.nodeType === 1;
   }
   function draggedUpward(page, selection) {
@@ -30420,7 +29967,7 @@
     if (!selection.toString().trim()) return null;
     const range = selection.getRangeAt(0);
     const node = range.commonAncestorContainer;
-    const element = isElement11(node) ? node : node.parentElement;
+    const element = isElement12(node) ? node : node.parentElement;
     if (!element || isInsideOverlay(element) || element.closest("[contenteditable='true']")) return null;
     return { range, upward: draggedUpward(page, selection) };
   }
@@ -30502,13 +30049,13 @@
   function collapseForMatch(raw) {
     return collapseWalk(raw ?? "", -1).text;
   }
-  function rawIndexOfCollapsed(raw, index2) {
-    return index2 < 0 ? -1 : collapseWalk(raw, index2).at;
+  function rawIndexOfCollapsed(raw, index) {
+    return index < 0 ? -1 : collapseWalk(raw, index).at;
   }
-  function soleIndexOf(text2, words) {
-    if (!text2 || !words) return -1;
-    const first = text2.indexOf(words);
-    if (first === -1 || text2.indexOf(words, first + 1) !== -1) return -1;
+  function soleIndexOf(text2, words2) {
+    if (!text2 || !words2) return -1;
+    const first = text2.indexOf(words2);
+    if (first === -1 || text2.indexOf(words2, first + 1) !== -1) return -1;
     return first;
   }
   function tailBegins(text2, quote) {
@@ -30533,7 +30080,7 @@
   function isTextNode2(node) {
     return node.nodeType === 3;
   }
-  function isElementNode2(node) {
+  function isElementNode3(node) {
     return node.nodeType === 1;
   }
   function read(element) {
@@ -30545,7 +30092,7 @@
           if (!kid.data) continue;
           segments.push({ node: kid, start: raw.length });
           raw += kid.data;
-        } else if (isElementNode2(kid) && !isSkipped(kid)) {
+        } else if (isElementNode3(kid) && !isSkipped(kid)) {
           collect(kid);
         }
       }
@@ -30554,8 +30101,8 @@
     return { raw, text: collapseForMatch(raw), segments };
   }
   function scanOf(scans, element) {
-    const known = scans.get(element);
-    if (known) return known;
+    const known2 = scans.get(element);
+    if (known2) return known2;
     const made = read(element);
     scans.set(element, made);
     return made;
@@ -30765,8 +30312,8 @@
       const tip = page.createElement("span");
       tip.className = PILL_TIP_CLASS;
       markChrome(tip);
-      const buttons = OFFERS.map((offer, index2) => {
-        if (index2 > 0) {
+      const buttons = OFFERS.map((offer, index) => {
+        if (index > 0) {
           const separator = page.createElement("span");
           separator.className = "lahe-sel-sep";
           markChrome(separator);
@@ -30866,8 +30413,8 @@
   function headingWordsOf(slide) {
     for (const heading of slide.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
       if (heading.closest("aside.notes") || isToolNode(heading)) continue;
-      const words = wordsOf2(heading).slice(0, NEAR_MAX);
-      if (words) return words;
+      const words2 = wordsOf2(heading).slice(0, NEAR_MAX);
+      if (words2) return words2;
     }
     return null;
   }
@@ -30905,13 +30452,13 @@
 
   // src/browser/review-layer/review/comments.ts
   var NOTE_LABEL = "Your comment. ";
-  function isElement12(node) {
+  function isElement13(node) {
     return node.nodeType === 1;
   }
   function elementAround3(range) {
     const node = range?.commonAncestorContainer;
     if (!node) return null;
-    return isElement12(node) ? node : node.parentElement;
+    return isElement13(node) ? node : node.parentElement;
   }
   function createComments(options) {
     const store = options.store ?? shared2;
@@ -30988,15 +30535,15 @@
         }
       }
     };
-    const sessionFor = (item, slide) => createCommentSession({ item, records, slide: slide ? () => slideContextOf(page) : null });
-    const known = (id, what) => {
+    const sessionFor2 = (item, slide) => createCommentSession({ item, records, slide: slide ? () => slideContextOf(page) : null });
+    const known2 = (id, what) => {
       const item = records.current(id);
       if (!item) throw new Error("comments." + what + ": no item " + id + " in review " + reviewId);
       return item;
     };
     const show2 = (item, range, inside, slide) => {
       offer.withdraw();
-      const box2 = openCommentBox({ session: sessionFor(item, slide), host, range, inside });
+      const box2 = openCommentBox({ session: sessionFor2(item, slide), host, range, inside });
       open3.set(item.id, box2);
       if (range && highlights) highlights.paint(item.id, range, NAME.ACTIVE, paintQuoteOf(item));
       return box2;
@@ -31032,9 +30579,9 @@
       const already = open3.get(id);
       if (already?.placement === "in-note") return already;
       already?.takeDown();
-      const item = known(id, "editInPlace");
+      const item = known2(id, "editInPlace");
       offer.withdraw();
-      const box2 = openNoteSession({ session: sessionFor(item, false), host, note: target });
+      const box2 = openNoteSession({ session: sessionFor2(item, false), host, note: target });
       open3.set(id, box2);
       return box2;
     };
@@ -31117,7 +30664,7 @@
         const already = open3.get(id);
         if (already) return already;
         const box2 = openCommentBox({
-          session: sessionFor(known(id, "reopen"), false),
+          session: sessionFor2(known2(id, "reopen"), false),
           host,
           range: highlights?.rangeFor(id) ?? null,
           inside: null
@@ -31130,17 +30677,17 @@
       detachNoteEditor: cardNotes.detach,
       setNoteEditorEnabled: cardNotes.setEnabled,
       refreshSendKeyLabels: cardNotes.relabel,
-      appendToNote: (id, words) => {
-        const addition = words.trim();
+      appendToNote: (id, words2) => {
+        const addition = words2.trim();
         const current2 = addition ? records.current(id) : null;
         if (!current2 || current2.reply) return null;
         const box2 = open3.get(id);
         if (box2 && !box2.close()) return null;
         return records.append(id, addition);
       },
-      mintReadyNote: (words, at) => {
+      mintReadyNote: (words2, at) => {
         needReview();
-        return records.mintReadyNote(words, at ?? defaultPage);
+        return records.mintReadyNote(words2, at ?? defaultPage);
       },
       remove,
       unpaint: (id) => highlights?.clear(id) ?? false,
@@ -31177,9 +30724,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/comments.ts
-  var converted30 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
+  var converted33 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.comments = converted30;
+  globalThis.LAHE.comments = converted33;
 
   // lahe-entry.js
   var import_editing = __toESM(require_editing());
@@ -31410,8 +30957,8 @@
   var PX = /^(\d+(?:\.\d+)?|\.\d+)(px)?$/i;
   var RGB2 = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
   var tagOf3 = (element) => element.tagName.toLowerCase();
-  var isElement13 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
-  var isSvg = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
+  var isElement14 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isSvg2 = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
   var isImage = (element) => tagOf3(element) === "img";
   function pxOf(svg, name) {
     const found = svg.getAttribute(name)?.trim().match(PX);
@@ -31433,22 +30980,22 @@
     return box2 === null ? null : { ...box2, viewBox: true };
   }
   function pictureOf(node) {
-    if (!isElement13(node) || isInsideOverlay(node)) return null;
+    if (!isElement14(node) || isInsideOverlay(node)) return null;
     if (isImage(node)) return node;
     let found = null;
     for (let current2 = node; current2 !== null; current2 = current2.parentElement) {
-      if (isSvg(current2)) found = current2;
+      if (isSvg2(current2)) found = current2;
     }
     return found;
   }
-  function isShown(element, win) {
+  function isShown3(element, win) {
     if (element.getClientRects().length === 0) return false;
     const style = win.getComputedStyle(element);
     return style.visibility !== "hidden" && style.visibility !== "collapse" && Number(style.opacity) !== 0;
   }
   var isMermaid = (svg) => svg.hasAttribute("aria-roledescription") || svg.closest(".mermaid") !== null;
   function earnsButton(picture, win) {
-    if (!isShown(picture, win)) return false;
+    if (!isShown3(picture, win)) return false;
     const shown = picture.getBoundingClientRect();
     if (isImage(picture)) {
       return picture.complete && imgQualifies(shown, { width: picture.naturalWidth, height: picture.naturalHeight });
@@ -31496,7 +31043,7 @@
   }
   function drawingCopy(source, win) {
     const node = source.cloneNode(true);
-    if (!isSvg(node)) return null;
+    if (!isSvg2(node)) return null;
     const own = svgOwnSize(source);
     const { width, height } = own ?? source.getBoundingClientRect();
     strip(node);
@@ -31771,7 +31318,7 @@
   }
 
   // src/browser/review-layer/rail/zoom.ts
-  var isElement14 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isElement15 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
   var canFocus3 = (node) => "focus" in node;
   function createZoom(options) {
     const page = options.document;
@@ -31889,7 +31436,7 @@
     };
     const onFocusIn = (event) => {
       const node = event.target;
-      if (isViewing() || isBlocked() || !isElement14(node) || isInsideOverlay(node)) return;
+      if (isViewing() || isBlocked() || !isElement15(node) || isInsideOverlay(node)) return;
       const own = pictureOf(node);
       const picture = own !== null && earnsButton(own, win) ? own : onlyPictureIn(node, win);
       waiting = null;
@@ -32019,9 +31566,9 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/zoom.ts
-  var converted31 = Object.assign({}, zoom_exports, zoom_rules_exports);
+  var converted34 = Object.assign({}, zoom_exports, zoom_rules_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.zoom = converted31;
+  globalThis.LAHE.zoom = converted34;
 
   // src/browser/review-layer/review/replay.ts
   var replay_exports = {};
@@ -32031,6 +31578,7 @@
     bindElement: () => bindElement,
     boundIds: () => boundIds,
     cancelQuietPass: () => cancelQuietPass,
+    elementOf: () => elementOf,
     isSettling: () => isSettling,
     lastPass: () => lastPass,
     locate: () => locate,
@@ -32163,7 +31711,7 @@
     if (line) line.textContent = title;
   }
   function runBox(doc, { line, blocks }) {
-    const rows = blocks.map(({ tag, words }) => box(doc, "data-lahe-conflict-run-block", tag, words));
+    const rows = blocks.map(({ tag, words: words2 }) => box(doc, "data-lahe-conflict-run-block", tag, words2));
     return box(doc, "data-lahe-conflict-run", "", box(doc, "data-lahe-conflict-run-line", "", line), ...rows);
   }
   function fillConflictNode(node, { yours, theirs, run, takeLabel }) {
@@ -32195,22 +31743,22 @@
   });
 
   // src/browser/review-layer/review/leaf-index.ts
-  function createLeafIndex(leaves, wordsOf5) {
+  function createLeafIndex(leaves, wordsOf6) {
     let byWords2 = null;
-    const add = (index3, leaf) => {
-      const words = wordsOf5(leaf);
-      const same = index3.get(words);
+    const add = (index2, leaf) => {
+      const words2 = wordsOf6(leaf);
+      const same = index2.get(words2);
       if (same) same.add(leaf);
-      else index3.set(words, /* @__PURE__ */ new Set([leaf]));
+      else index2.set(words2, /* @__PURE__ */ new Set([leaf]));
     };
-    const index2 = () => {
+    const index = () => {
       if (byWords2) return byWords2;
       byWords2 = /* @__PURE__ */ new Map();
       for (const leaf of leaves()) add(byWords2, leaf);
       return byWords2;
     };
     return {
-      holds: (words, except) => [...index2().get(words) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf5(leaf) === words),
+      holds: (words2, except) => [...index().get(words2) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf6(leaf) === words2),
       wrote: (come) => {
         if (byWords2) for (const leaf of come()) add(byWords2, leaf);
       }
@@ -32238,12 +31786,12 @@
     return textOf(value).split("\n").map(normalizeText).filter((line) => line !== "");
   }
   function foldedWords(text2) {
-    const known = foldMemo.get(text2);
-    if (known !== void 0) return known;
+    const known2 = foldMemo.get(text2);
+    if (known2 !== void 0) return known2;
     if (foldMemo.size >= FOLD_MEMO_MAX) foldMemo.clear();
-    const words = foldTypography(text2);
-    foldMemo.set(text2, words);
-    return words;
+    const words2 = foldTypography(text2);
+    foldMemo.set(text2, words2);
+    return words2;
   }
   function samePiece(a, b, fold) {
     return a === b || fold && foldedWords(a) === foldedWords(b);
@@ -32283,14 +31831,14 @@
   function isInline(markup) {
     return [...markup.matchAll(TAG_NAME)].every(([, name = ""]) => name !== "br" && !isBlockTag(name));
   }
-  function pieceMarkup(item, pieces, index2) {
+  function pieceMarkup(item, pieces, index) {
     const blocks = item.after_html ? topLevelBlocks(item.after_html) : null;
     if (blocks?.length !== pieces.length) return null;
     const spellsThePieces = blocks.every((block, i) => {
       const [only, second] = piecesOf(decodeBasicEntities(block));
       return second === void 0 && only === pieces[i];
     });
-    const piece = blocks[index2];
+    const piece = blocks[index];
     return spellsThePieces && piece !== void 0 && isInline(piece) ? piece : null;
   }
 
@@ -32325,14 +31873,14 @@
     if (item.kind !== KIND.EDIT || !item.after_html || !markupSaysAfter(item)) return false;
     return missingEmphasis(item.after_html, html);
   }
-  function wordsOf4(value) {
+  function wordsOf5(value) {
     return normalizeText(textOf(value));
   }
   function reflowed(item, pageText) {
     if (item.kind !== KIND.EDIT) return null;
-    const after = item.after === null ? null : wordsOf4(item.after);
-    const before = item.before === null ? null : wordsOf4(item.before);
-    const here = wordsOf4(pageText);
+    const after = item.after === null ? null : wordsOf5(item.after);
+    const before = item.before === null ? null : wordsOf5(item.before);
+    const here = wordsOf5(pageText);
     if (here === "" || after === before) return null;
     if (here === after) return APPLIED;
     if (item.before === null || here !== before) return null;
@@ -32358,6 +31906,46 @@
     if (earlierAfter !== void 0) return { branch: BRANCH.EARLIER_REVISION, earlierAfter };
     if (isAccepted()) return REAPPLY;
     return reflowed(item, page.text) ?? CHANGED;
+  }
+
+  // src/browser/review-layer/review/record-memory.ts
+  function isSameBasis(before, now) {
+    return before.length === now.length && before.every((part, at) => part === now[at]);
+  }
+  function createRecordMemory2() {
+    const entries = /* @__PURE__ */ new Map();
+    const entryFor = (id, basis) => {
+      const entry = entries.get(id);
+      if (!entry || !basis || !isSameBasis(entry.basis, basis)) return null;
+      entry.isUsed = true;
+      return entry;
+    };
+    const keep = (id, basis, value) => {
+      if (basis) entries.set(id, { basis, value, isUsed: true });
+      else entries.delete(id);
+    };
+    return {
+      known: (id, basis) => entryFor(id, basis)?.value ?? null,
+      keep,
+      recall: (id, basis, work) => {
+        const entry = entryFor(id, basis);
+        if (entry) return entry.value;
+        const value = work();
+        keep(id, basis, value);
+        return value;
+      },
+      endPass: () => {
+        for (const [id, entry] of entries) {
+          if (entry.isUsed) entry.isUsed = false;
+          else entries.delete(id);
+        }
+      }
+    };
+  }
+  var recordsBefore = [];
+  function sameRecordsToken(wordings) {
+    if (!isSameBasis(recordsBefore, wordings)) recordsBefore = wordings;
+    return recordsBefore;
   }
 
   // src/browser/review-layer/review/run-view.ts
@@ -32417,45 +32005,45 @@
   function laterRun(item, items) {
     const handed = handedOverBlocks(item, items);
     const blocks = listOf(item.new_blocks);
-    if (![...blocks.keys()].some((index2) => handed[index2])) return { item, handed };
-    const next = blocks.map((block, index2) => {
-      const taken2 = handed[index2];
+    if (![...blocks.keys()].some((index) => handed[index])) return { item, handed };
+    const next = blocks.map((block, index) => {
+      const taken2 = handed[index];
       return typeof taken2?.html === "string" ? { tag: taken2.tag ?? block.tag, html: taken2.html } : block;
     });
     return { item: { ...item, new_blocks: next }, handed };
   }
   function laterRunsAmong(items) {
-    const known = /* @__PURE__ */ new Map();
+    const known2 = /* @__PURE__ */ new Map();
     let byStart = null;
     const startingFrom = () => {
       if (byStart) return byStart;
       byStart = /* @__PURE__ */ new Map();
       for (const item of items) {
         if (!isHandEdit(item) || isRevert(item)) continue;
-        const words = blockWords(item.before_html ?? item.before);
-        const same = byStart.get(words);
+        const words2 = blockWords(item.before_html ?? item.before);
+        const same = byStart.get(words2);
         if (same) same.push(item);
-        else byStart.set(words, [item]);
+        else byStart.set(words2, [item]);
       }
       return byStart;
     };
     return (item) => {
-      const before = known.get(item);
+      const before = known2.get(item);
       if (before) return before;
       const own = /* @__PURE__ */ new Set([...listOf(item.new_blocks).map((block) => blockWords(block.html)), blockWords(item.anchor_after_html)]);
-      const later = laterRun(item, [...own].flatMap((words) => startingFrom().get(words) ?? []));
-      known.set(item, later);
+      const later = laterRun(item, [...own].flatMap((words2) => startingFrom().get(words2) ?? []));
+      known2.set(item, later);
       return later;
     };
   }
-  function showsEarlierRevision(item, index2, leafHtml) {
-    const current2 = item.new_blocks?.[index2];
+  function showsEarlierRevision(item, index, leafHtml) {
+    const current2 = item.new_blocks?.[index];
     if (!current2) return false;
     const now = exactWords(current2.html);
     const page = exactWords(cleanMarkup(leafHtml));
     if (page === now) return false;
     return listOf(item.after_history).some((entry) => {
-      const prior = entry.rev === item.rev ? void 0 : entry.new_blocks?.[index2];
+      const prior = entry.rev === item.rev ? void 0 : entry.new_blocks?.[index];
       return prior !== void 0 && exactWords(prior.html) === page;
     });
   }
@@ -32528,6 +32116,14 @@
     const items = (typeof given === "function" ? given() : given) ?? [];
     const document2 = rest.document ?? ("document" in globalThis ? globalThis.document : null);
     const byId = onceAsked(() => new Map(items.map((item) => [item.id, item])));
+    const wordings = /* @__PURE__ */ new Map();
+    const wordingOf = (item) => {
+      const known2 = wordings.get(item);
+      if (known2 !== void 0) return known2;
+      const wording = JSON.stringify(item);
+      wordings.set(item, wording);
+      return wording;
+    };
     const takenBack = onceAsked(() => takenBackIds(items));
     return {
       ...rest,
@@ -32540,7 +32136,9 @@
       leaves: createLeafIndex(() => leafWalk(document2?.body ?? null), leafWords),
       itemWithId: (id) => byId().get(id) ?? null,
       isTakenBack: (id) => takenBack().has(id),
-      laterRun: laterRunsAmong(items)
+      laterRun: laterRunsAmong(items),
+      wordingOf,
+      recordsToken: onceAsked(() => sameRecordsToken(items.map(wordingOf)))
     };
   }
   var SKIPPED = {
@@ -32607,9 +32205,9 @@
   function showOnCard(id, view, on2) {
     const isOnCard = hasBadge(id, CODE, on2);
     const shows = JSON.stringify(view);
-    const known = nodes.get(id);
-    if (known?.shows === shows && isOnCard) return;
-    const card = known ?? newNode(id, on2);
+    const known2 = nodes.get(id);
+    if (known2?.shows === shows && isOnCard) return;
+    const card = known2 ?? newNode(id, on2);
     if (!card) return;
     if (card.shows !== shows) fillConflictNode(card.node, view);
     card.shows = shows;
@@ -32712,9 +32310,9 @@
   // src/browser/review-layer/review/swappable-block.ts
   var SWAPPABLE_TAGS = /* @__PURE__ */ new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "blockquote", "pre", "div"]);
   function blockHolding(element) {
-    const words = normalizeText(element.textContent);
+    const words2 = normalizeText(element.textContent);
     for (let at = element; at; at = at.parentElement) {
-      if (normalizeText(at.textContent) !== words) return null;
+      if (normalizeText(at.textContent) !== words2) return null;
       if (SWAPPABLE_TAGS.has(at.tagName.toLowerCase())) return at;
     }
     return null;
@@ -32752,14 +32350,14 @@
     const { ref } = item.region;
     return on2.pointing ? on2.pointing.bestGuess(ref, on2.root) : bestGuess(ref, on2.root);
   }
-  function stillHolds(known, item, changes) {
-    if (!known || !changes || known.version !== changes.version()) return false;
-    return known.ref === JSON.stringify(item.region.ref);
+  function stillHolds(known2, item, changes) {
+    if (!known2 || !changes || known2.version !== changes.version()) return false;
+    return known2.ref === JSON.stringify(item.region.ref);
   }
-  function remember(item, changes, found) {
+  function remember2(item, changes, found) {
     return { version: changes?.version() ?? null, ref: JSON.stringify(item.region.ref), found };
   }
-  function isShown2(id, place2, on2) {
+  function isShown4(id, place2, on2) {
     if (place2.wholeSection) return true;
     const highlights = highlightsOn(on2);
     return highlights === null || !("rangeFor" in highlights) || highlights.rangeFor(id) !== null;
@@ -32770,24 +32368,24 @@
   }
   function pointAt(item, on2, changes) {
     if (!isGuessable(item) || !item.region.ref) return null;
-    const known = guesses.get(item.id);
-    if (stillHolds(known, item, changes) && known.found?.element.isConnected !== false) {
-      if (known.found && !isShown2(item.id, known.found, on2)) show(item, known.found, on2);
-      return known.found;
+    const known2 = guesses.get(item.id);
+    if (stillHolds(known2, item, changes) && known2.found?.element.isConnected !== false) {
+      if (known2.found && !isShown4(item.id, known2.found, on2)) show(item, known2.found, on2);
+      return known2.found;
     }
     const guess = askGuess(item, on2);
     if (!guess.element) {
       forgetGuess(item, null, on2);
-      guesses.set(item.id, remember(item, changes, null));
+      guesses.set(item.id, remember2(item, changes, null));
       return null;
     }
     const { element } = guess;
     const wholeSection = refusesWholeElement(element, paintQuoteOf(item));
     const place2 = { kind: "probable", element, reason: probableReason(guess, wholeSection), wholeSection };
-    if (known?.found?.element !== element) counters2.regionsProbable += 1;
-    guesses.set(item.id, remember(item, changes, place2));
+    if (known2?.found?.element !== element) counters2.regionsProbable += 1;
+    guesses.set(item.id, remember2(item, changes, place2));
     show(item, place2, on2);
-    if (known?.found?.reason !== place2.reason) on2.cards?.setCardNotice?.(item.id, PROBABLE_NOTICE + ": " + place2.reason);
+    if (known2?.found?.reason !== place2.reason) on2.cards?.setCardNotice?.(item.id, PROBABLE_NOTICE + ": " + place2.reason);
     return place2;
   }
   function forgetGuess(item, found, on2) {
@@ -32819,12 +32417,12 @@
     return !refusesWholeElement(block, runAnchorView(item).after);
   }
   function guessedRunAnchor(item, on2, changes) {
-    const known = runAnchors.get(item.id);
-    if (stillHolds(known, item, changes) && known.found?.isConnected !== false) return known.found;
+    const known2 = runAnchors.get(item.id);
+    if (stillHolds(known2, item, changes) && known2.found?.isConnected !== false) return known2.found;
     const picked = item.region.ref ? askGuess(item, on2).element : null;
     const block = picked && (blockHolding(picked) ?? picked);
     const found = block && mayAskAbout(block, item) ? block : null;
-    runAnchors.set(item.id, remember(item, changes, found));
+    runAnchors.set(item.id, remember2(item, changes, found));
     return found;
   }
 
@@ -32975,11 +32573,11 @@
       const prior = listOf(entry.new_blocks);
       if (entry.rev === item.rev || prior.length === 0) continue;
       const source = { new_blocks: [...prior], ...item.placement ? { placement: item.placement } : {} };
-      for (const { index: index2, status, elements } of runElementsFor(source, anchor.ownerDocument, anchor).blocks) {
+      for (const { index, status, elements } of runElementsFor(source, anchor.ownerDocument, anchor).blocks) {
         const [leaf] = elements;
-        if (status !== "whole" || !leaf || leaves.has(index2)) continue;
-        const now = current2[index2];
-        if (now && blockWords(prior[index2]?.html) !== blockWords(now.html)) leaves.set(index2, leaf);
+        if (status !== "whole" || !leaf || leaves.has(index)) continue;
+        const now = current2[index];
+        if (now && blockWords(prior[index]?.html) !== blockWords(now.html)) leaves.set(index, leaf);
       }
     }
     return leaves;
@@ -33013,13 +32611,13 @@
       seen.add(fixed.element);
       return fixed.element;
     };
-    const placeMissing = (index2, block) => {
-      const words = blockWords(block.html);
-      const prior = earlier.get(index2);
+    const placeMissing = (index, block) => {
+      const words2 = blockWords(block.html);
+      const prior = earlier.get(index);
       if (prior?.isConnected && !seen.has(prior)) return fix(prior, block, true);
       const next = last2 && nextLeafAfter(last2);
-      if (next && !seen.has(next) && leafWords(next) === words) return fix(next, block, false);
-      if (words.split(" ").length >= SHORT_BLOCK_WORDS && on2.leaves.holds(words, seen)) {
+      if (next && !seen.has(next) && leafWords(next) === words2) return fix(next, block, false);
+      if (words2.split(" ").length >= SHORT_BLOCK_WORDS && on2.leaves.holds(words2, seen)) {
         tally.elsewhere += 1;
         notes.elsewhere = "'" + firstWordsOf(block.html) + "' is already further down the page, so Lahe did not add it again.";
         return null;
@@ -33030,13 +32628,13 @@
       seen.add(inserted);
       return inserted;
     };
-    const placeOne = ({ index: index2, status, elements }) => {
-      const block = blocks[index2];
+    const placeOne = ({ index, status, elements }) => {
+      const block = blocks[index];
       const shown = elements[elements.length - 1] ?? null;
-      if (!block || later.handed[index2]) return shown;
-      if (status === "missing") return placeMissing(index2, block);
+      if (!block || later.handed[index]) return shown;
+      if (status === "missing") return placeMissing(index, block);
       if (status !== "whole" || !shown) return shown;
-      return fix(shown, block, showsEarlierRevision(item, index2, shown.innerHTML));
+      return fix(shown, block, showsEarlierRevision(item, index, shown.innerHTML));
     };
     for (const match of found.blocks) last2 = placeOne(match) ?? last2;
     return tally;
@@ -33072,7 +32670,7 @@
   }
   function textsOf(item, ref) {
     const fields = comparisonFields(item);
-    const known = [
+    const known2 = [
       item[fields.after],
       item.after,
       item[fields.before],
@@ -33081,10 +32679,22 @@
       ...acceptedPageTexts(item),
       isJsonObject(ref) ? ref["probe"] : null
     ];
-    const texts = known.map((value) => typeof value === "string" ? textOf(value) : "").filter((text2) => text2 !== "");
+    const texts = known2.map((value) => typeof value === "string" ? textOf(value) : "").filter((text2) => text2 !== "");
     return [...new Set(texts)];
   }
+  var places = createRecordMemory2();
+  function remembered(item, on2, options, find2) {
+    const stamp2 = pageStampOf(on2.root);
+    const basis = stamp2 && [on2.wordingOf(item), on2.root, stamp2.places, options?.placement ?? null, options?.tagAfter ?? null];
+    return places.recall(item.id, basis, find2);
+  }
+  function endPlacesPass() {
+    places.endPass();
+  }
   function placeOf(item, on2, options) {
+    return remembered(item, on2, options, () => findPlace(item, on2, options));
+  }
+  function findPlace(item, on2, options) {
     const { ref } = item.region;
     if (!ref) return { kind: "no reference" };
     let refusal2 = null;
@@ -33098,6 +32708,9 @@
     return found.bound ? certain(found.element) : { kind: "refused", refusal: found };
   }
   function groupOf(item, on2) {
+    return remembered(item, on2, void 0, () => findGroup(item, on2));
+  }
+  function findGroup(item, on2) {
     const { ref } = item.region;
     if (!ref) return { kind: "no reference" };
     const found = resolve(ref, on2.root);
@@ -33147,8 +32760,8 @@
     return listOf(item.new_blocks).slice(clash.index, clash.index + clash.blocks);
   }
   function clashAccepted(item, clash) {
-    const words = foldTypography(leafText(clash.element));
-    return acceptedPageTexts(item).some((text2) => foldTypography(text2) === words);
+    const words2 = foldTypography(leafText(clash.element));
+    return acceptedPageTexts(item).some((text2) => foldTypography(text2) === words2);
   }
   function holdRun(item, view, { element, theirs, displaced }, on2) {
     const shown = !runClashFor(on2.laterRun(item).item, element.ownerDocument, element);
@@ -33227,6 +32840,23 @@
     const guess = mayGuess ? guessedRunAnchor(item, on2, page.changes()) : null;
     return guess ? { kind: "guessed", element: guess } : { kind: "refused", refusal: refusal2 };
   }
+  var standingRuns = createRecordMemory2();
+  function endRunsPass() {
+    standingRuns.endPass();
+  }
+  function basisOfRun(on2) {
+    const stamp2 = on2.commit || on2.element ? null : pageStampOf(on2.root);
+    if (!stamp2 || scopeOf(on2.root) !== on2.document?.body) return null;
+    return [on2.root, stamp2.page, on2.recordsToken()];
+  }
+  function runStands(item, { element, branch }, on2) {
+    bindings.bind(item.id, element);
+    forgetGuess(item, element, on2);
+    clearLost(item, on2);
+    clearConflict(item.id, on2);
+    counters2.regionsSkippedEqual += 1;
+    return { kind: "run placed", element, branch, wrote: false };
+  }
   function compareAnchor(view, element) {
     const theirs = view.kind === "format_only" ? element.innerHTML : blockTextFromNode(element);
     return { verdict: compare(view, { text: theirs, html: element.innerHTML }), theirs };
@@ -33234,8 +32864,11 @@
   function applyRun(item, on2, page) {
     const { id } = item;
     if (on2.isTakenBack(id)) return { kind: "skipped", why: "taken back", element: null };
-    const view = runAnchorView(item);
     if (!on2.element && on2.commit?.item !== id && isReviewerIn(item, on2)) return protectedOutcome(bindings.of(id));
+    const basis = basisOfRun(on2);
+    const standing = standingRuns.known(id, basis);
+    if (standing && !on2.protect.isProtected(standing.element)) return runStands(item, standing, on2);
+    const view = runAnchorView(item);
     const anchor = anchorOf2(item, view, on2, page);
     if (anchor.kind === "no reference") return { kind: "skipped", why: "no reference", element: null };
     if (anchor.kind === "refused") return markLost(item, anchor.refusal, on2, page);
@@ -33262,7 +32895,9 @@
       return holdRun(item, view, { element, theirs, displaced: false }, on2);
     }
     if (anchor.kind === "guessed") return markLost(item, NO_CONTAINER, on2, page);
-    return writeRun(item, view, movedTo(anchor.place, element), verdict, holder ? item.anchor_tag_after ?? null : null, on2);
+    const written = writeRun(item, view, movedTo(anchor.place, element), verdict, holder ? item.anchor_tag_after ?? null : null, on2);
+    if (written.isQuiet) standingRuns.keep(id, basis, written);
+    return written.outcome;
   }
   function writeRun(item, view, place2, verdict, tagAfter, on2) {
     const { id } = item;
@@ -33270,7 +32905,7 @@
     const clash = runClashFor(later.item, place2.element.ownerDocument, place2.element);
     let wrote = false;
     if (clash && !later.handed[clash.index]) {
-      if (!clashAccepted(item, clash)) return holdBlockClash(item, place2.element, clash, on2);
+      if (!clashAccepted(item, clash)) return { isQuiet: false, outcome: holdBlockClash(item, place2.element, clash, on2) };
       wrote = replaceLeaf(clash.element, clashingBlocks(item, clash));
     }
     let { element } = place2;
@@ -33284,12 +32919,15 @@
       }
     }
     clearConflict(id, on2);
-    if (wroteAny(placeRun(item, element, on2))) wrote = true;
+    const placed = placeRun(item, element, on2);
+    if (wroteAny(placed)) wrote = true;
     bindings.bind(id, element);
     if (wrote) counters2.regionsWritten += 1;
     else counters2.regionsSkippedEqual += 1;
     const branch = verdict?.branch ?? (isAtContainerStart(item) ? null : BRANCH.ALREADY_APPLIED);
-    return { kind: "run placed", element, branch, wrote };
+    const outcome = { kind: "run placed", element, branch, wrote };
+    if (wrote || clash || placed.elsewhere > 0) return { isQuiet: false, outcome };
+    return { isQuiet: true, outcome, element, branch };
   }
   function isReviewerIn(item, on2) {
     const open3 = on2.protect.protectedItemId?.();
@@ -33309,12 +32947,12 @@
   });
   var ELEMENT_NODE12 = 1;
   var TEXT_NODES = /* @__PURE__ */ new Set([3, 4]);
-  function isElement15(node) {
+  function isElement16(node) {
     return node.nodeType === ELEMENT_NODE12;
   }
   function nextBlock(element) {
     for (let node = element.nextSibling; node; node = node.nextSibling) {
-      if (isElement15(node)) {
+      if (isElement16(node)) {
         if (!isToolNode(node)) return node;
       } else if (TEXT_NODES.has(node.nodeType) && node.nodeValue?.trim()) {
         return null;
@@ -33339,10 +32977,10 @@
     const wanted = fold ? foldedWords(piece) : piece;
     const runs = [];
     for (let child = parent.firstChild; child; child = child.nextSibling) {
-      if (!isElement15(child) || isToolNode(child)) continue;
+      if (!isElement16(child) || isToolNode(child)) continue;
       const text2 = blockTextFromNode(child);
-      const words = normalizeText(textOf(text2));
-      if (!(fold ? foldedWords(words) : words).includes(wanted)) continue;
+      const words2 = normalizeText(textOf(text2));
+      if (!(fold ? foldedWords(words2) : words2).includes(wanted)) continue;
       const run = runAt(child, text2, pieces, fold);
       if (run) runs.push(run);
       else runs.push(...runsInside(child, pieces, fold));
@@ -33352,13 +32990,13 @@
   function splitRegion(item, element, searchInside = true) {
     const pieces = splitPieces(item);
     if (!pieces) return null;
-    const find = (fold) => {
+    const find2 = (fold) => {
       const here = runAt(element, blockTextFromNode(element), pieces, fold);
       if (here || !searchInside) return here;
       const [only, second] = runsInside(element, pieces, fold);
       return only && !second ? only : null;
     };
-    return find(false) ?? (mayFold(item) ? find(true) : null);
+    return find2(false) ?? (mayFold(item) ? find2(true) : null);
   }
   function splitWritePlan(item, element) {
     const [first, ...rest] = splitPieces(item) ?? [];
@@ -33372,6 +33010,33 @@
     const [here, more] = piecesOf(blockTextFromNode(element));
     if (here !== void 0 && more === void 0 && samePiece(here, first, fold)) return { kind: "nothing", restIsThere };
     return { kind: "first", text: first, html: pieceMarkup(item, [first, ...rest], 0), restIsThere };
+  }
+
+  // src/browser/review-layer/review/comparison-memory.ts
+  var splits = createRecordMemory2();
+  var verdicts = createRecordMemory2();
+  function endComparisonsPass() {
+    splits.endPass();
+    verdicts.endPass();
+  }
+  function valueOf(item, element) {
+    return item.kind === KIND.FORMAT_ONLY ? markupAsCompared(element) : textAsCompared(element);
+  }
+  function splitAt(item, element, on2) {
+    if (!splitPieces(item)) return null;
+    const stamp2 = pageStampOf(on2.root);
+    return splits.recall(item.id, stamp2 && [on2.wordingOf(item), element, stamp2.page], () => {
+      const holdsNoVersion = compare(item, { text: valueOf(item, element) }).branch === BRANCH.CONTENT_CHANGED;
+      return splitRegion(item, element, holdsNoVersion);
+    });
+  }
+  function verdictAt(item, theirs, element, split, on2) {
+    const html = markupAsCompared(element);
+    return verdicts.recall(
+      item.id,
+      [on2.wordingOf(item), theirs, html, split],
+      () => compare(item, { text: theirs, html, following: split?.following ?? null })
+    );
   }
 
   // src/browser/review-layer/review/apply-record.ts
@@ -33422,17 +33087,9 @@
     paintCertain(item, stamped2.element, on2);
     return applyAt(item, stamped2, on2);
   }
-  function valueOf(item, element) {
-    return item.kind === KIND.FORMAT_ONLY ? element.innerHTML : blockTextFromNode(element);
-  }
-  function splitAt(item, element) {
-    if (!splitPieces(item)) return null;
-    const holdsNoVersion = compare(item, { text: valueOf(item, element) }).branch === BRANCH.CONTENT_CHANGED;
-    return splitRegion(item, element, holdsNoVersion);
-  }
   function applyAt(item, found, on2) {
     const { id } = item;
-    const split = splitAt(item, found.element);
+    const split = splitAt(item, found.element, on2);
     const place2 = split ? movedTo(found, split.element) : found;
     const { element } = place2;
     bindings.bind(id, element);
@@ -33451,7 +33108,7 @@
       }
     }
     const theirs = valueOf(item, element);
-    const { branch } = compare(item, { text: theirs, html: element.innerHTML, following: split?.following ?? null });
+    const { branch } = verdictAt(item, theirs, element, split, on2);
     if (branch === BRANCH.ALREADY_APPLIED) {
       counters2.regionsSkippedEqual += 1;
       clearConflict(id, on2);
@@ -33477,21 +33134,46 @@
 
   // src/browser/review-layer/review/choice-paint.ts
   var { STATE_ATTR, PRESSED_ATTR } = CHOICE_MARKUP;
-  function differencesOn(on2) {
-    const wanted = /* @__PURE__ */ new Map();
-    for (const [name, item] of latestChoiceByGroup(on2.items)) {
+  var MARKED = "[" + STATE_ATTR + "],[" + PRESSED_ATTR + "]";
+  var ELEMENT_NODE13 = 1;
+  var watched = null;
+  function bringsMarks(node) {
+    if (node.nodeType !== ELEMENT_NODE13) return false;
+    if (!("Element" in globalThis) || !(node instanceof Element)) return true;
+    return node.matches(MARKED) || node.querySelector(MARKED) !== null;
+  }
+  function mayMark(change) {
+    if (change.type === "attributes") return change.attributeName === STATE_ATTR || change.attributeName === PRESSED_ATTR;
+    return Array.from(change.addedNodes).some(bringsMarks);
+  }
+  function watchChoiceMarks(root, source) {
+    const mine = { root, mayHoldMarks: true, painted: null };
+    watched = mine;
+    source.onChanges((changes) => {
+      mine.mayHoldMarks ||= changes.some(mayMark);
+    });
+  }
+  function stopWatchingChoiceMarks() {
+    watched = null;
+  }
+  function wantedOn(on2) {
+    return [...latestChoiceByGroup(on2.items)].map(([name, item]) => {
+      const isKept = on2.isKept ? on2.isKept(item) : !("acknowledged" in item && item.acknowledged === true);
+      return { name, state: choiceStateOf(item, isKept), answer: item.choice?.answer ?? null };
+    });
+  }
+  function differencesOn(on2, wanted, wearing) {
+    const marks = /* @__PURE__ */ new Map();
+    for (const { name, state, answer: answer2 } of wanted) {
       const group2 = resolve(choiceRef(name), on2.root).element;
       if (!group2) continue;
-      const isKept = on2.isKept ? on2.isKept(item) : !("acknowledged" in item && item.acknowledged === true);
-      wanted.set(group2, { state: choiceStateOf(item, isKept), pressed: null });
+      marks.set(group2, { state, pressed: null });
       for (const button of group2.querySelectorAll("button")) {
-        if (button.getAttribute("value") === item.choice?.answer) wanted.set(button, { state: null, pressed: "" });
+        if (button.getAttribute("value") === answer2) marks.set(button, { state: null, pressed: "" });
       }
     }
-    const { root } = on2;
-    const wearing = root && "querySelectorAll" in root ? root.querySelectorAll("[" + STATE_ATTR + "],[" + PRESSED_ATTR + "]") : [];
-    return [.../* @__PURE__ */ new Set([...wanted.keys(), ...wearing])].flatMap((element) => {
-      const { state = null, pressed = null } = wanted.get(element) ?? {};
+    return [.../* @__PURE__ */ new Set([...marks.keys(), ...wearing])].flatMap((element) => {
+      const { state = null, pressed = null } = marks.get(element) ?? {};
       return [
         { element, name: STATE_ATTR, value: state },
         { element, name: PRESSED_ATTR, value: pressed }
@@ -33499,7 +33181,19 @@
     });
   }
   function paintChoicesOn(on2) {
-    const differences = differencesOn(on2);
+    const wanted = wantedOn(on2);
+    const page = pageStampOf(on2.root)?.page ?? null;
+    const known2 = page !== null && watched?.root === on2.root ? watched : null;
+    if (known2 && wanted.length === 0 && !known2.mayHoldMarks) return 0;
+    const wantedNow = JSON.stringify(wanted);
+    if (known2?.painted && known2.painted.page === page && known2.painted.wanted === wantedNow) return 0;
+    const { root } = on2;
+    const wearing = root && "querySelectorAll" in root ? [...root.querySelectorAll(MARKED)] : [];
+    const differences = differencesOn(on2, wanted, wearing);
+    if (known2 && page) {
+      known2.mayHoldMarks = wearing.length > 0 || differences.length > 0;
+      known2.painted = differences.length === 0 ? { page, wanted: wantedNow } : null;
+    }
     if (differences.length === 0) return 0;
     write("replay", () => {
       for (const { element, name, value } of differences) {
@@ -33661,26 +33355,42 @@
   }
 
   // src/browser/review-layer/review/page-changes.ts
-  function watchPageChanges(root, insideOpenEdit) {
+  function observePage(root) {
     if (!("MutationObserver" in globalThis)) return null;
-    let version = 0;
-    const read2 = (changes) => {
-      if (changes.length === 0) return;
-      const isInside2 = insideOpenEdit();
-      if (changes.some((change) => countsAsChange(change) && !isInside2(change.target))) version += 1;
+    const listeners2 = [];
+    const tell = (changes) => {
+      if (changes.length > 0) for (const listener of listeners2) listener(changes);
     };
-    const observer = new MutationObserver(read2);
+    const observer = new MutationObserver(tell);
     observer.observe(root, { childList: true, characterData: true, attributes: true, subtree: true });
     return {
+      onChanges: (listener) => {
+        listeners2.push(listener);
+      },
+      takeChanges: () => {
+        tell(observer.takeRecords());
+      },
+      stop: () => {
+        observer.disconnect();
+      }
+    };
+  }
+  function watchPageChanges(source, insideOpenEdit) {
+    let version = 0;
+    source.onChanges((changes) => {
+      const isInside2 = insideOpenEdit();
+      if (changes.some((change) => countsForAGuess(change) && !isInside2(change.target))) version += 1;
+    });
+    return {
       version() {
-        read2(observer.takeRecords());
+        source.takeChanges();
         return version;
       },
       bump() {
         version += 1;
       },
       stop() {
-        observer.disconnect();
+        source.stop();
       }
     };
   }
@@ -33865,7 +33575,7 @@
   var passes = createPassSchedule(pageClock, () => {
     const reason = waitingFor ?? REASON3.MUTATION;
     waitingFor = null;
-    runPass(reason);
+    runLayerPass(reason);
   });
   var settling = createSettling(quietClock, () => {
     schedule(REASON3.SETTLE, { immediate: true });
@@ -33879,23 +33589,31 @@
     insideOpenEdit: openEditTest
   });
   var errorsSaid = /* @__PURE__ */ new Set();
+  var isTornDown = false;
   var waitingFor = null;
-  var watched = null;
+  var watched2 = null;
+  var detachedAskedAt = null;
   var lastSummary = null;
   function changesOf(root) {
     if (!root) return null;
-    if (watched?.root !== root) {
-      watched?.changes?.stop();
-      watched = { root, changes: watchPageChanges(root, openEditTest) };
+    const hasLeft = "isConnected" in root && !root.isConnected;
+    if (watched2?.root !== root || watched2.isKept && hasLeft) {
+      stopWatching();
+      const kept2 = hasLeft ? null : keepPageReading(root);
+      if (kept2) watchChoiceMarks(root, kept2);
+      const source = kept2 ?? observePage(root);
+      watched2 = { root, isKept: kept2 !== null, changes: source && watchPageChanges(source, openEditTest) };
     }
-    return watched.changes;
+    return watched2.changes;
   }
   function watchOf(on2) {
     return { settling, changes: () => changesOf(on2.root) };
   }
   function stopWatching() {
-    watched?.changes?.stop();
-    watched = null;
+    watched2?.changes?.stop();
+    watched2 = null;
+    stopWatchingChoiceMarks();
+    detachedAskedAt = null;
   }
   function reading(on2, run) {
     const stop = onPageWrite(on2.leaves.wrote);
@@ -33946,14 +33664,20 @@
     const saved = readReference(item.region.ref);
     return saved.kind === "region" && saved.probe.kind === "words";
   }
-  function letGo(on2) {
+  function letGo2(on2) {
     const isGone = (id) => on2.hasItem !== null && !on2.hasItem(id);
+    const page = pageStampOf(on2.root)?.page ?? null;
+    const mayHaveLeft = page === null || page !== detachedAskedAt;
+    detachedAskedAt = page;
     for (const id of bindings.ids()) {
-      const isDetached = bindings.live(id) === null;
+      const isDetached = mayHaveLeft && bindings.live(id) === null;
       if (isGone(id) || isDetached && isFoundByWords(on2.itemWithId(id))) bindings.forget(id);
     }
     for (const id of guessedIds()) if (isGone(id)) letGoOfGuess(id);
     letGoOfConflicts(on2);
+    endPlacesPass();
+    endComparisonsPass();
+    endRunsPass();
   }
   function tellPass(on2, summary) {
     try {
@@ -33973,6 +33697,7 @@
     try {
       const on2 = replaying(overrides);
       const page = watchOf(on2);
+      changesOf(on2.root);
       const results = reading(on2, () => {
         const applied = on2.items.map((item) => ({ item, outcome: attempt2(() => applyItem(item, on2, page)) }));
         const pointed = applied.map(({ item, outcome }) => resultOf(item, pointAtLost(item, outcome, on2, page)));
@@ -33991,7 +33716,7 @@
         results
       };
       lastSummary = summary;
-      letGo(on2);
+      letGo2(on2);
       tellPass(on2, summary);
       return summary;
     } finally {
@@ -34000,18 +33725,25 @@
       queueMicrotask(runOwedPass);
     }
   }
+  function runLayerPass(reason, overrides) {
+    runPass(reason, overrides);
+    if (isTornDown) stopWatching();
+  }
   function schedule(reason, options = {}) {
     if (!REASONS.includes(reason)) {
       throw new Error("replay.schedule: reason must be one of " + REASONS.join(", ") + ", got " + reason);
     }
-    if (reason === REASON3.BOOT || reason === REASON3.REMOUNT) settling.open();
+    if (reason === REASON3.BOOT || reason === REASON3.REMOUNT) {
+      isTornDown = false;
+      settling.open();
+    }
     if (isWriting()) {
       noteExternalMutation();
       return false;
     }
     if (options.immediate) {
       dropWaitingPass();
-      runPass(reason);
+      runLayerPass(reason);
       return true;
     }
     waitingFor ??= reason;
@@ -34043,6 +33775,10 @@
     const place2 = placeOf(item, on2);
     return place2.kind === "certain" ? place2.element : null;
   }
+  function elementOf(item, root, options) {
+    const place2 = findPlace(hasRunFields(item) ? runAnchorView(item) : item, { root }, options);
+    return place2.kind === "certain" ? place2.element : null;
+  }
   function bindElement(id, element) {
     if (element) bindings.bind(id, element);
   }
@@ -34060,6 +33796,7 @@
     dropWaitingPass();
     settling.cancel();
     stopWatching();
+    isTornDown = true;
   }
   function noteSettling(ms) {
     return settling.noteSettling(ms);
@@ -34073,9 +33810,9 @@
   whenChosen(resolveConflict);
   onIdle(runOwedPass);
   onRelease((released) => {
-    watched?.changes?.bump();
+    watched2?.changes?.bump();
     dropWaitingPass();
-    runPass(REASON3.COMMIT, { commit: released });
+    runLayerPass(REASON3.COMMIT, { commit: released });
   });
 
   // src/browser/review-layer/review/page-check.ts
@@ -34134,11 +33871,181 @@
   }
 
   // lahe-register:src/browser/review-layer/review/replay.ts
-  var converted32 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
+  var converted35 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.replay = converted32;
+  globalThis.LAHE.replay = converted35;
+
+  // src/browser/review-layer/boot/inject.ts
+  var inject_exports = {};
+  __export(inject_exports, {
+    CLEARED_GROUPS: () => CLEARED_GROUPS,
+    install: () => install2
+  });
+
+  // src/browser/review-layer/boot/route-hooks.ts
+  function hook(history, call, told2) {
+    const original = history[call];
+    let isOn = true;
+    const ours = (data, unused, url) => {
+      original.call(history, data, unused, url);
+      if (isOn) told2();
+    };
+    history[call] = ours;
+    return () => {
+      isOn = false;
+      if (history[call] === ours) history[call] = original;
+    };
+  }
+  function hookRoutes(history, onRoute) {
+    const calls = ["pushState", "replaceState"];
+    const unhooks = calls.map((call) => hook(history, call, () => {
+      onRoute(call);
+    }));
+    return () => {
+      for (const unhook of unhooks) unhook();
+    };
+  }
+
+  // src/browser/review-layer/boot/inject.ts
+  var CLEARED_GROUPS = [GROUP.DOCUMENT, GROUP.NAVIGATION, GROUP.COMMENTS, GROUP.EDITING];
+  var LOG_LIMIT = 50;
+  function install2(options) {
+    const { document: doc, window: win, ensureRoot, rebind, merge, onRemount } = options;
+    const registry = options.registry ?? shared;
+    const counters3 = {
+      remounts: 0,
+      rootsRecreated: 0,
+      handlersCleared: 0,
+      mutationFallbacks: 0,
+      bfcacheRestores: 0,
+      historyHooks: 0,
+      cspRefusals: 0
+    };
+    const log = [];
+    let stopWatching2 = null;
+    let pageKey2 = "";
+    function keyNow() {
+      return pageKeyFor(pageFrom(win.location));
+    }
+    function isHostMissing() {
+      return !doc.getElementById(SURFACE_ID);
+    }
+    function clear() {
+      return CLEARED_GROUPS.reduce((cleared, group2) => cleared + registry.offGroup(group2), 0);
+    }
+    function remount(reason = "manual") {
+      const rootWasMissing = isHostMissing();
+      pageKey2 = keyNow();
+      const handlersCleared = clear();
+      counters3.handlersCleared += handlersCleared;
+      const rootRecreated = rootWasMissing && ensureRoot();
+      if (rootRecreated) counters3.rootsRecreated += 1;
+      rebind();
+      listen();
+      merge();
+      const detail = {
+        reason,
+        at: Date.now(),
+        persisted: reason === "pageshow-persisted",
+        rootWasMissing,
+        rootRecreated,
+        handlersCleared,
+        replayScheduled: schedule(REASON3.REMOUNT)
+      };
+      counters3.remounts += 1;
+      log.push(detail);
+      if (log.length > LOG_LIMIT) log.shift();
+      onRemount?.(detail);
+      return detail;
+    }
+    function listen() {
+      const onDocument = (name) => {
+        registry.on(doc, name, () => {
+          remount(name);
+        }, false, GROUP.NAVIGATION);
+      };
+      for (const name of MORPH_EVENTS) onDocument(name);
+      onDocument("turbo:load");
+      registry.on(win, "popstate", () => {
+        remount("popstate");
+      }, false, GROUP.NAVIGATION);
+      registry.on(
+        win,
+        "pageshow",
+        (event) => {
+          if (event.persisted !== true) return;
+          counters3.bfcacheRestores += 1;
+          remount("pageshow-persisted");
+        },
+        false,
+        GROUP.NAVIGATION
+      );
+    }
+    function watchPage() {
+      const observerType = win.MutationObserver;
+      if (!observerType) return () => void 0;
+      const observer = new observerType(() => {
+        if (!isHostMissing()) return;
+        counters3.mutationFallbacks += 1;
+        remount("mutation");
+      });
+      observer.observe(doc.documentElement, { childList: true, subtree: true });
+      return () => {
+        observer.disconnect();
+      };
+    }
+    function start() {
+      if (stopWatching2) return;
+      pageKey2 = keyNow();
+      listen();
+      const unwatch = watchPage();
+      const unhook = hookRoutes(win.history, (call) => {
+        counters3.historyHooks += 1;
+        if (isHostMissing() || keyNow() !== pageKey2) remount(`history:${call}`);
+      });
+      stopWatching2 = () => {
+        unwatch();
+        unhook();
+      };
+    }
+    function teardown() {
+      stopWatching2?.();
+      stopWatching2 = null;
+      clear();
+      registry.offGroup(GROUP.NETWORK);
+    }
+    function watchForCspRefusal({ helperOrigin }) {
+      registry.on(
+        doc,
+        "securitypolicyviolation",
+        (event) => {
+          const directive = event.effectiveDirective ?? event.violatedDirective ?? "";
+          if (!directive.startsWith("connect-src")) return;
+          const blocked = event.blockedURI ?? "";
+          if (blocked !== "" && helperOrigin && !blocked.startsWith(helperOrigin)) return;
+          counters3.cspRefusals += 1;
+        },
+        false,
+        GROUP.NETWORK
+      );
+    }
+    return {
+      counters: counters3,
+      start,
+      remount,
+      teardown,
+      watchForCspRefusal,
+      log: () => [...log],
+      last: () => log[log.length - 1] ?? null
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/boot/inject.ts
+  var converted36 = Object.assign({}, inject_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.inject = converted36;
 
   // lahe-entry.js
-  var import_inject = __toESM(require_inject());
   var import_layer = __toESM(require_layer());
 })();
+}

@@ -5,7 +5,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRecordMemory, sameRecord } from "../../../../../../src/browser/review-layer/rail/tabs/record-memory.ts";
+import { fakeElement } from "../support/fake-element.ts";
 import { comment } from "./tab-fixtures.ts";
+
+function isElement(node: object): node is HTMLElement {
+  return "textContent" in node;
+}
+
+function element(): HTMLElement {
+  const node = fakeElement();
+  if (!isElement(node)) throw new Error("a fake element");
+  return node;
+}
 
 test("a one-level copy of a record nobody wrote is the same record", () => {
   const item = comment();
@@ -42,4 +53,13 @@ test("a forgotten record is drawn again, and the ids say which are remembered", 
   assert.equal(memory.isDrawn(first, null, ""), false);
   memory.clear();
   assert.deepEqual(memory.ids(), []);
+});
+
+test("a record drawn on one card is not drawn on another", () => {
+  const memory = createRecordMemory();
+  const item = comment();
+  const card = element();
+  memory.drew(item, card, "");
+  assert.equal(memory.isDrawn(item, card, ""), true);
+  assert.equal(memory.isDrawn(item, element(), ""), false);
 });
