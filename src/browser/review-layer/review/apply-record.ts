@@ -4,9 +4,10 @@
 
 import { KIND, STATE, hasRunFields, isChoice, isHandEdit } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
-import { blockText, blockTextFromNode } from "../../../domain/block-text.ts";
+import { blockText } from "../../../domain/block-text.ts";
 import { isOutstanding, isReplayable } from "../../../domain/item-status.ts";
 import { EARLIER_REVISION_MESSAGE, applyRun, isReviewerIn, protectedOutcome } from "./apply-run.ts";
+import { splitAt, valueOf, verdictAt } from "./comparison-memory.ts";
 import { clearConflict, conflictFor, dropConflict, endDisplaced, flagConflict } from "./conflicts.ts";
 import { clearLost, markLost } from "./lost-state.ts";
 import { writeRegion } from "./page-write.ts";
@@ -17,8 +18,7 @@ import type { CertainPlace } from "./record-place.ts";
 import { counters } from "./replay-context.ts";
 import type { Outcome, PageWatch, Replaying, SkipReason } from "./replay-context.ts";
 import { splitPieces } from "./split-pieces.ts";
-import { followingTexts, splitRegion, splitWritePlan } from "./split-region.ts";
-import type { SplitRegion } from "./split-region.ts";
+import { followingTexts, splitWritePlan } from "./split-region.ts";
 
 export { EARLIER_REVISION_MESSAGE };
 
@@ -74,19 +74,9 @@ export function applyItem(item: Item, on: Replaying, page: PageWatch): Outcome {
   return applyAt(item, stamped, on);
 }
 
-function valueOf(item: Item, element: Element): string {
-  return item.kind === KIND.FORMAT_ONLY ? element.innerHTML : blockTextFromNode(element);
-}
-
-function splitAt(item: Item, element: Element): SplitRegion | null {
-  if (!splitPieces(item)) return null;
-  const holdsNoVersion = compare(item, { text: valueOf(item, element) }).branch === BRANCH.CONTENT_CHANGED;
-  return splitRegion(item, element, holdsNoVersion);
-}
-
 function applyAt(item: Item, found: CertainPlace, on: Replaying): Outcome {
   const { id } = item;
-  const split = splitAt(item, found.element);
+  const split = splitAt(item, found.element, on);
   const place = split ? movedTo(found, split.element) : found;
   const { element } = place;
   bindings.bind(id, element);
@@ -107,7 +97,7 @@ function applyAt(item: Item, found: CertainPlace, on: Replaying): Outcome {
   }
 
   const theirs = valueOf(item, element);
-  const { branch } = compare(item, { text: theirs, html: element.innerHTML, following: split?.following ?? null });
+  const { branch } = verdictAt(item, theirs, element, split, on);
   if (branch === BRANCH.ALREADY_APPLIED) {
     counters.regionsSkippedEqual += 1;
     clearConflict(id, on);

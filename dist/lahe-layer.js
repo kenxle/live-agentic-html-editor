@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+cdc70708774e
+ * version 0.4.0+b7ed752274df
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+cdc70708774e";
+  g.LAHE.version = "0.4.0+b7ed752274df";
 })();
 (() => {
   var __create = Object.create;
@@ -2022,9 +2022,9 @@
           }
           var dismissedRefusal = null;
           function dismissRefusal() {
-            var kept = refusalInfo;
+            var kept2 = refusalInfo;
             var out = hideRefusal();
-            dismissedRefusal = kept;
+            dismissedRefusal = kept2;
             return out;
           }
           function nudgeRefusal() {
@@ -2257,9 +2257,9 @@
               setCardsCollapsed(currentTab(), choice === FOLD_ALL2.COLLAPSE);
             } else runAction(choice);
           }
-          function openMenu(index2) {
+          function openMenu(index) {
             if (!dom) return false;
-            dom.menu.open(index2 < 0 ? "last" : "first");
+            dom.menu.open(index < 0 ? "last" : "first");
             return dom.menu.isOpen();
           }
           function closeMenu() {
@@ -2790,7 +2790,7 @@
             return {
               count: report.count,
               more: report.more,
-              toasts: toasts.list().map(function(toast, index2) {
+              toasts: toasts.list().map(function(toast, index) {
                 var boxes = dom ? dom.toasts.boxes(toast.id) : null;
                 return {
                   closeRect: boxes ? boxes.closeRect : null,
@@ -2802,7 +2802,7 @@
                   sticky: toast.sticky,
                   paused: toast.paused,
                   armed: toast.armed,
-                  visible: index2 < TOAST_MAX2,
+                  visible: index < TOAST_MAX2,
                   rect: boxes ? boxes.rect : null
                 };
               })
@@ -3337,10 +3337,10 @@
             item: page.records.item,
             retry: page.records.retry,
             keep: function(item) {
-              var kept = page.records.keep(item);
-              if (kept === "kept") page.refused[item.id] = true;
+              var kept2 = page.records.keep(item);
+              if (kept2 === "kept") page.refused[item.id] = true;
               else delete page.refused[item.id];
-              return kept;
+              return kept2;
             }
           };
           var toasts = doneWords.createReplyToasts({
@@ -3592,16 +3592,16 @@
               roundState[id] = { total: view.rounds.length, earlierOpen: false };
             }
             if (view.folded > 0) node.appendChild(buildEarlier(id, node, view));
-            view.rounds.forEach(function(turns, index2) {
+            view.rounds.forEach(function(turns, index) {
               var pair = el("div", "lahe-thread-round");
-              pair.setAttribute("data-lahe-round", String(index2));
+              pair.setAttribute("data-lahe-round", String(index));
               var host = el("div", "lahe-round-turns");
               turns.forEach(function(turn) {
                 appendTurn(host, turn);
               });
               pair.appendChild(host);
               node.appendChild(pair);
-              openRound(pair, index2 >= view.folded || roundState[id].earlierOpen);
+              openRound(pair, index >= view.folded || roundState[id].earlierOpen);
             });
             if (view.pending) {
               var pending = el("div", "lahe-thread-pending");
@@ -3625,8 +3625,8 @@
             button.addEventListener("click", function() {
               var open3 = !roundState[id].earlierOpen;
               roundState[id].earlierOpen = open3;
-              Array.prototype.forEach.call(thread.querySelectorAll(".lahe-thread-round"), function(pair, index2) {
-                if (index2 < view.folded) openRound(pair, open3);
+              Array.prototype.forEach.call(thread.querySelectorAll(".lahe-thread-round"), function(pair, index) {
+                if (index < view.folded) openRound(pair, open3);
               });
               paint2(open3);
             });
@@ -6077,17 +6077,17 @@
           }
           function insertAfterBlock(block, el, fromAnchor, moved) {
             var point;
-            var index2;
+            var index;
             if (block === session.anchor) {
               point = session.container ? blocks.startPointIn(session.anchor) : blocks.insertPointAfter(session.anchor);
-              index2 = 0;
+              index = 0;
             } else {
               point = { parent: block.parentNode, before: block.nextSibling };
               var entry = runEntryOf(block);
-              index2 = session.run.indexOf(entry) + 1;
+              index = session.run.indexOf(entry) + 1;
             }
             point.parent.insertBefore(el, point.before);
-            session.run.splice(index2, 0, { el, fromAnchor: !!fromAnchor, moved: moved || null, html: null, dirty: true });
+            session.run.splice(index, 0, { el, fromAnchor: !!fromAnchor, moved: moved || null, html: null, dirty: true });
             return el;
           }
           function removeRunBlock(el) {
@@ -6659,7 +6659,7 @@
             var unit = unitOf(range.startContainer);
             if (!unit) return null;
             var units = sessionUnits();
-            var index2 = units.indexOf(unit);
+            var index = units.indexOf(unit);
             var spans = !range.collapsed && unitOf(range.endContainer) !== unit;
             var intent = gestures.edgeDeleteFor({
               key,
@@ -6667,8 +6667,8 @@
               spansBlocks: spans,
               atBlockStart: range.collapsed && atUnitStart(range, unit),
               atBlockEnd: range.collapsed && atUnitEnd(range, unit),
-              firstBlock: index2 === 0,
-              lastBlock: index2 === units.length - 1
+              firstBlock: index === 0,
+              lastBlock: index === units.length - 1
             });
             if (!intent) return null;
             if (intent === gestures.EDGE.REFUSE) return intent;
@@ -6678,8 +6678,8 @@
               return intent;
             }
             structural("merge", function() {
-              if (intent === gestures.EDGE.MERGE_PREVIOUS) mergeUnits(units[index2 - 1], unit);
-              else mergeUnits(unit, units[index2 + 1]);
+              if (intent === gestures.EDGE.MERGE_PREVIOUS) mergeUnits(units[index - 1], unit);
+              else mergeUnits(unit, units[index + 1]);
             });
             return intent;
           }
@@ -8946,7 +8946,7 @@
             barParts.hint.setAttribute("data-lahe-notice", notice ? "true" : "false");
             barParts.hint.setAttribute("role", notice ? "status" : "presentation");
           }
-          function openMenu(index2) {
+          function openMenu(index) {
             if (!barParts || menuOpen || barParts.typeBtn.disabled) return false;
             var range = liveRange();
             if (range && inSession(range.startContainer)) menuSavedRange = range.cloneRange();
@@ -8957,13 +8957,13 @@
             var bar = barNode.getBoundingClientRect();
             var menuHeight = barParts.menu.getBoundingClientRect().height;
             if (win && bar.bottom + menuHeight + 8 > (win.innerHeight || 768)) barParts.menu.classList.add("lahe-edit-bar__menu--up");
-            focusRow(index2 || 0);
+            focusRow(index || 0);
             return true;
           }
-          function focusRow(index2) {
+          function focusRow(index) {
             var rows = barParts.rows;
             var n = rows.length;
-            var next = (index2 % n + n) % n;
+            var next = (index % n + n) % n;
             rows[next].focus();
             return next;
           }
@@ -9001,7 +9001,7 @@
           }
           function onMenuKey(event) {
             var root = barParts.menu.getRootNode();
-            var index2 = barParts.rows.indexOf(root.activeElement);
+            var index = barParts.rows.indexOf(root.activeElement);
             var got = gestures.gestureFor({ type: "keydown", key: event.key, blockMenuOpen: true, editing: true });
             if (got.gesture === gestures.GESTURE.CLOSE_MENU) {
               event.preventDefault();
@@ -9011,10 +9011,10 @@
             }
             if (event.key === "ArrowDown") {
               event.preventDefault();
-              focusRow(index2 + 1);
+              focusRow(index + 1);
             } else if (event.key === "ArrowUp") {
               event.preventDefault();
-              focusRow(index2 - 1);
+              focusRow(index - 1);
             } else if (event.key === "Home") {
               event.preventDefault();
               focusRow(0);
@@ -9995,7 +9995,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+cdc70708774e";
+        var VERSION = "0.4.0+b7ed752274df";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -11003,15 +11003,15 @@
             });
             var changed = ns.sync.diffBlockTexts(before, texts);
             var marked = 0;
-            changed.forEach(function(index2) {
-              var el = entries[index2].el;
+            changed.forEach(function(index) {
+              var el = entries[index].el;
               if (!el || !el.isConnected) return;
-              if (ns.sync.isExcludedBlock(before, entries[index2].text, ns.sync.blockPath(el))) return;
+              if (ns.sync.isExcludedBlock(before, entries[index].text, ns.sync.blockPath(el))) return;
               if (ns.sync.isVisuallyHidden(el)) return;
               if (blockIsBusy(el)) return;
               var range = doc.createRange();
               range.selectNodeContents(el);
-              if (comments.highlights.markChanged(index2 + ":" + entries[index2].text, range)) marked += 1;
+              if (comments.highlights.markChanged(index + ":" + entries[index].text, range)) marked += 1;
             });
             ns.sync.noteStableBlocks(texts);
             counters3.changesPainted += marked;
@@ -11946,18 +11946,18 @@
     return found;
   }
   function cleanAttributes(attributes) {
-    const kept = [];
+    const kept2 = [];
     for (const { name, value } of attributes) {
       if (isToolAttrName(name) || DROPPED_ATTRIBUTES.has(name) || name.startsWith("on")) continue;
       if (name === "class") {
         const tokens = value.split(/\s+/).filter((token) => token !== "" && !isToolClassToken(token));
-        if (tokens.length > 0) kept.push({ name, value: tokens.join(" ") });
+        if (tokens.length > 0) kept2.push({ name, value: tokens.join(" ") });
         continue;
       }
       if (URL_ATTRIBUTES.has(name) && !isSafeUrl(value)) continue;
-      kept.push({ name, value });
+      kept2.push({ name, value });
     }
-    return kept.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    return kept2.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   }
   function startTag(name, attributes) {
     let out = "<" + name;
@@ -12008,20 +12008,20 @@
       if (dropDepth > 0 || isDroppedSubtreeTag(name) || role === ROLE_CHROME) action = "drop";
       else if (role === ROLE_WRAP) action = "unwrap";
       const emitName = RENAMED_TAGS.get(name) ?? name;
-      const kept = cleanAttributes(attributes);
+      const kept2 = cleanAttributes(attributes);
       if (isVoidTag(name)) {
-        if (action === "keep") out.push(startTag(emitName, kept));
+        if (action === "keep") out.push(startTag(emitName, kept2));
         return;
       }
       const resets = action === "keep" ? resetTagsForStyle(lastValue(attributes, "style") ?? "") : [];
-      const keepsOwnTag = resets.length === 0 || kept.length > 0 || name !== "span";
+      const keepsOwnTag = resets.length === 0 || kept2.length > 0 || name !== "span";
       const emitNames = keepsOwnTag ? [...resets, emitName] : [...resets];
       if (action === "drop") dropDepth += 1;
       const preservesWhitespace = action === "keep" && isWhitespacePreservingTag(name);
       if (preservesWhitespace) preDepth += 1;
       if (action === "keep") {
-        emitNames.forEach((emitted, index2) => {
-          out.push(index2 === emitNames.length - 1 ? startTag(emitted, kept) : "<" + emitted + ">");
+        emitNames.forEach((emitted, index) => {
+          out.push(index === emitNames.length - 1 ? startTag(emitted, kept2) : "<" + emitted + ">");
         });
       }
       stack.push({ name, emitNames, action, preservesWhitespace });
@@ -12163,11 +12163,11 @@
       parts.push(preDepth > 0 ? protectPreformatted(data) : collapseSpaces(data));
       return;
     }
-    const isElement16 = type === NODE_TYPE.ELEMENT;
-    if (!isElement16 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
+    const isElement15 = type === NODE_TYPE.ELEMENT;
+    if (!isElement15 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
     let childDepth = preDepth;
     let isBlock = false;
-    if (isElement16) {
+    if (isElement15) {
       if (skip(node)) return;
       const tag = node.tagName?.toLowerCase() ?? "";
       if (isDroppedSubtreeTag(tag)) return;
@@ -12352,9 +12352,9 @@
       return { ok: false, reason: "suggestions holds " + String(list.length) + " fixes, more than " + String(SUGGESTIONS_MAX) };
     }
     const suggestions = [];
-    for (const [index2, entry] of list.entries()) {
+    for (const [index, entry] of list.entries()) {
       const candidate = entry;
-      const label = "suggestion " + String(index2);
+      const label = "suggestion " + String(index);
       if (!isJsonObject(candidate)) return { ok: false, reason: label + " must be an object" };
       const { block, from, to } = candidate;
       if (typeof block !== "number" || !Number.isInteger(block) || block < 0) {
@@ -13011,8 +13011,8 @@
   function joinWords(parts) {
     return parts.filter((part) => part !== "").join(" ");
   }
-  function wordAt(list, index2) {
-    return list[index2] ?? "";
+  function wordAt(list, index) {
+    return list[index] ?? "";
   }
   function wordTotal(words) {
     return words === "" ? 0 : words.split(" ").length;
@@ -13034,8 +13034,8 @@
     const leafList = leaves.map(wordsFor);
     const limit = Math.min(leafList.length, blockList2.length + RUN_WALK_SLACK);
     const result = [];
-    for (let index2 = 0; index2 < blockList2.length; index2 += 1) {
-      result.push({ index: index2, status: MATCH_STATUS.MISSING, leaves: [] });
+    for (let index = 0; index < blockList2.length; index += 1) {
+      result.push({ index, status: MATCH_STATUS.MISSING, leaves: [] });
     }
     function tryAt(blockIndex2, leafIndex2) {
       const target = wordAt(blockList2, blockIndex2);
@@ -13845,8 +13845,8 @@
     if (thread === void 0) return [];
     if (!Array.isArray(thread)) return ["thread must be an array of completed exchanges"];
     const problems = [];
-    thread.forEach((round, index2) => {
-      const at = "thread[" + String(index2) + "]";
+    thread.forEach((round, index) => {
+      const at = "thread[" + String(index) + "]";
       if (!isJsonObject(round)) {
         problems.push(at + " must be an object");
         return;
@@ -14169,8 +14169,8 @@
   }
   function trimRunHistory(history) {
     const cut2 = history.length - RUN_HISTORY_KEEP;
-    return history.map((entry, index2) => {
-      if (index2 >= cut2) return entry;
+    return history.map((entry, index) => {
+      if (index >= cut2) return entry;
       return {
         rev: entry.rev,
         after: entry.after,
@@ -14297,7 +14297,7 @@
     return Date.parse(round?.reviewer?.at || round?.agent?.at || "");
   }
   function chronologicalThread(item) {
-    return threadOf(item).map((round, index2) => ({ round, index: index2, time: timeOf(round) })).sort((a, b) => {
+    return threadOf(item).map((round, index) => ({ round, index, time: timeOf(round) })).sort((a, b) => {
       const aKnown = Number.isFinite(a.time);
       const bKnown = Number.isFinite(b.time);
       if (aKnown && bKnown && a.time !== b.time) return a.time - b.time;
@@ -14510,9 +14510,9 @@
     const region = isJsonObject(item.region) ? item.region : emptyRegion();
     const list = [...acceptedPageTexts(item)];
     if (!list.includes(text2)) list.push(text2);
-    const kept = list.slice(Math.max(0, list.length - ACCEPTED_PAGE_TEXTS_MAX));
-    item.region = { ...region, accepted_page_texts: kept };
-    return kept;
+    const kept2 = list.slice(Math.max(0, list.length - ACCEPTED_PAGE_TEXTS_MAX));
+    item.region = { ...region, accepted_page_texts: kept2 };
+    return kept2;
   }
 
   // src/domain/subject.ts
@@ -14780,8 +14780,8 @@
         tag: typeof other.anchor_tag_after === "string" && other.anchor_tag_after !== "" ? other.anchor_tag_after : null,
         html: stringOrNull(html)
       };
-      keys.forEach((one, index2) => {
-        if (one !== "" && one === key && !out[index2]) out[index2] = taken2;
+      keys.forEach((one, index) => {
+        if (one !== "" && one === key && !out[index]) out[index] = taken2;
       });
       if (anchorKey !== "" && anchorKey === key && !out.anchor) out.anchor = taken2;
     }
@@ -14921,8 +14921,8 @@
   }
   function parseBlocks(list) {
     const blocks = [];
-    for (const [index2, block] of list.entries()) {
-      const at = "block " + String(index2);
+    for (const [index, block] of list.entries()) {
+      const at = "block " + String(index);
       if (!isJsonObject(block)) return { refusal: at + " is not an object" };
       const fromAnchor = block["from_anchor"];
       if (fromAnchor !== void 0 && typeof fromAnchor !== "boolean") return { refusal: at + " from_anchor is not a boolean" };
@@ -15005,10 +15005,10 @@
     const parts = html.split(/(<\/?[a-z-]+>)/).filter((part) => part !== "");
     const pieces = [];
     let joined = "";
-    parts.forEach((part, index2) => {
+    parts.forEach((part, index) => {
       if (TAG_SEGMENT.test(part)) return;
       const text2 = decodeBasic(part);
-      pieces.push({ index: index2, start: joined.length, text: text2 });
+      pieces.push({ index, start: joined.length, text: text2 });
       joined += text2;
     });
     const found = joined.indexOf(from);
@@ -15051,19 +15051,19 @@
     for (const [i, raw] of list.entries()) {
       const suggestion = isJsonObject(raw) ? raw : {};
       const at = "suggestion " + String(i);
-      const index2 = suggestion["block"];
+      const index = suggestion["block"];
       const from = suggestion["from"];
       const to = suggestion["to"];
-      const block = typeof index2 === "number" ? blocks[index2] : void 0;
-      if (block === void 0 || typeof index2 !== "number" || typeof from !== "string" || from === "" || typeof to !== "string") {
+      const block = typeof index === "number" ? blocks[index] : void 0;
+      if (block === void 0 || typeof index !== "number" || typeof from !== "string" || from === "" || typeof to !== "string") {
         return notFound(at + " does not name a block and a from");
       }
-      if (block.from_anchor === true) return notFound(at + ": block " + String(index2) + " is marked from_anchor, the page's own words");
+      if (block.from_anchor === true) return notFound(at + ": block " + String(index) + " is marked from_anchor, the page's own words");
       const reworded = rewordBlock(block.html, from, to);
-      if (reworded === null) return notFound(at + ": from is not in block " + String(index2) + " exactly once");
+      if (reworded === null) return notFound(at + ": from is not in block " + String(index) + " exactly once");
       const cleaned = cleanBlock(block.tag, reworded);
-      if (!("html" in cleaned)) return notFound(at + " leaves block " + String(index2) + " empty or unsafe");
-      blocks[index2] = { ...block, html: cleaned.html };
+      if (!("html" in cleaned)) return notFound(at + " leaves block " + String(index) + " empty or unsafe");
+      blocks[index] = { ...block, html: cleaned.html };
     }
     const built = buildRunAfter(item.anchor_after_html, blocks);
     return bumpRev(item, {
@@ -15080,11 +15080,11 @@
     choiceStateOf: () => choiceStateOf,
     latestChoiceByGroup: () => latestChoiceByGroup
   });
-  function choiceStateOf(item, kept) {
+  function choiceStateOf(item, kept2) {
     const state = item?.state;
     if (state === STATE.HANDLED) return CHOICE_STATE.DONE;
     if (state === STATE.NOT_HANDLED) return CHOICE_STATE.NOT_HANDLED;
-    if (kept || state === STATE.DRAFT) return CHOICE_STATE.KEPT;
+    if (kept2 || state === STATE.DRAFT) return CHOICE_STATE.KEPT;
     return item?.reply?.status === REPLY_STATUS.QUESTION ? CHOICE_STATE.QUESTION : CHOICE_STATE.OPEN;
   }
   function latestChoiceByGroup(items) {
@@ -16387,8 +16387,8 @@
   function tokensEqual(presented, registered) {
     const longest = Math.max(presented.length, registered.length);
     let difference = presented.length === registered.length ? 0 : 1;
-    for (let index2 = 0; index2 < longest; index2 += 1) {
-      difference |= (presented.charCodeAt(index2) || 0) ^ (registered.charCodeAt(index2) || 0);
+    for (let index = 0; index < longest; index += 1) {
+      difference |= (presented.charCodeAt(index) || 0) ^ (registered.charCodeAt(index) || 0);
     }
     return difference === 0;
   }
@@ -16703,11 +16703,11 @@
   }
   function monitorCommand(sessions, stateDir, handoffRevisions) {
     const ids = typeof sessions === "string" ? [sessions] : sessions;
-    const watched2 = ids.map((id) => {
+    const watched3 = ids.map((id) => {
       const revision = handoffRevisions?.[id];
       return " --session " + id + (revision !== void 0 && Number.isInteger(revision) ? " --handoff-rev " + String(revision) : "");
     });
-    return "lahe monitor" + watched2.join("") + stateDirFlag(stateDir);
+    return "lahe monitor" + watched3.join("") + stateDirFlag(stateDir);
   }
   function takeoverCommand(sessionId, stateDir, requestId) {
     return "lahe session takeover " + sessionId + stateDirFlag(stateDir) + (isSafeId(requestId) ? " --request " + requestId : "");
@@ -16955,7 +16955,7 @@
     const table = aliases && typeof aliases === "object" ? aliases : {};
     const byKey = /* @__PURE__ */ new Map();
     const groups = [];
-    items.forEach((item, index2) => {
+    items.forEach((item, index) => {
       const aliased = Object.hasOwn(table, item.page_origin) && table[item.page_origin] || null;
       const key = aliased === null ? pageIdentityKey(item) : pageIdentityKeyFor({ origin: aliased, path: item.page_path });
       let group2 = byKey.get(key) ?? groups.find((other) => samePage(item, other));
@@ -16968,7 +16968,7 @@
           path: item.page_path,
           title: item.page_title || null,
           first_seq: seq,
-          arrival: index2,
+          arrival: index,
           hint,
           file_origin_seen: item.page_origin === FILE_ORIGIN,
           items: []
@@ -17120,11 +17120,11 @@
   }
   function slideContext(slide) {
     if (typeof slide !== "object" || slide === null || !("total" in slide) || !("index" in slide)) return null;
-    const { total, index: index2 } = slide;
+    const { total, index } = slide;
     if (typeof total !== "number" || !Number.isInteger(total) || total < 0) return null;
     const uncounted = "uncounted" in slide && slide.uncounted === true;
-    const position = typeof index2 === "number" && Number.isInteger(index2) && index2 >= 1 && index2 <= total ? index2 : null;
-    if (uncounted ? index2 !== null : position === null) return null;
+    const position = typeof index === "number" && Number.isInteger(index) && index >= 1 && index <= total ? index : null;
+    if (uncounted ? index !== null : position === null) return null;
     const text2 = (value) => typeof value === "string" ? boundData(value, CONTEXT_MAX) : null;
     return {
       index: position,
@@ -17913,7 +17913,7 @@
       get length() {
         return held.size;
       },
-      key: (index2) => [...held.keys()][index2] ?? null
+      key: (index) => [...held.keys()][index] ?? null
     };
   }
   function isStorage(value) {
@@ -18055,8 +18055,8 @@
       clearFollowupDraft: (reviewId, itemId) => {
         const held = drafts(reviewId);
         if (!Object.hasOwn(held, itemId)) return;
-        const kept = Object.entries(held).filter(([id]) => id !== itemId);
-        writeJson(storage, DRAFTS_PREFIX + reviewId, Object.fromEntries(kept));
+        const kept2 = Object.entries(held).filter(([id]) => id !== itemId);
+        writeJson(storage, DRAFTS_PREFIX + reviewId, Object.fromEntries(kept2));
       }
     };
   }
@@ -18115,8 +18115,8 @@
       return found.sort(byCreation);
     }
     function parse(reviewId, stamp2, legacyStamp) {
-      const index2 = readJson(storage, indexKey(reviewId));
-      const fields = isJsonObject(index2) ? index2 : {};
+      const index = readJson(storage, indexKey(reviewId));
+      const fields = isJsonObject(index) ? index : {};
       const removedList = idsIn(fields["removed"]);
       const removed = new Set(removedList);
       const items = /* @__PURE__ */ new Map();
@@ -18163,8 +18163,8 @@
       requireReviewId(reviewId);
       const stamp2 = stamps.current(indexKey(reviewId));
       const legacyStamp = stamps.current(oldListKey(reviewId));
-      const cached2 = cache.get(reviewId);
-      if (cached2 && cached2.stamp === stamp2 && cached2.legacyStamp === legacyStamp) return cached2;
+      const cached = cache.get(reviewId);
+      if (cached && cached.stamp === stamp2 && cached.legacyStamp === legacyStamp) return cached;
       const held = parse(reviewId, stamp2, legacyStamp);
       scanned.add(reviewId);
       cache.set(reviewId, held);
@@ -18257,8 +18257,8 @@
       requireReviewId(reviewId);
       const key = OUTBOX_PREFIX + reviewId;
       const stamp2 = stamps.current(key);
-      const cached2 = cache.get(reviewId);
-      if (cached2?.stamp === stamp2) return cached2.events;
+      const cached = cache.get(reviewId);
+      if (cached?.stamp === stamp2) return cached.events;
       const stored = readJson(storage, key);
       const events = Array.isArray(stored) ? stored.filter(isQueuedEvent) : [];
       cache.set(reviewId, { stamp: stamp2, events });
@@ -18273,8 +18273,8 @@
     function replaced(queue, event) {
       const at = queue.findIndex((queued) => queued.event_id === event.event_id);
       if (at !== -1) return queue.with(at, event);
-      const kept = isContent(event) ? queue.filter((queued) => !isContent(queued) || queued["item"] !== event["item"] || queued["rev"] !== event["rev"]) : queue;
-      return [...kept, event];
+      const kept2 = isContent(event) ? queue.filter((queued) => !isContent(queued) || queued["item"] !== event["item"] || queued["rev"] !== event["rev"]) : queue;
+      return [...kept2, event];
     }
     return {
       events: (reviewId) => [...load(reviewId)],
@@ -18287,8 +18287,8 @@
       acknowledge: (reviewId, eventIds) => {
         const accepted = new Set(eventIds);
         const queue = load(reviewId);
-        const kept = queue.filter((event) => !accepted.has(event.event_id));
-        if (kept.length !== queue.length) save(reviewId, kept);
+        const kept2 = queue.filter((event) => !accepted.has(event.event_id));
+        if (kept2.length !== queue.length) save(reviewId, kept2);
       }
     };
   }
@@ -18493,11 +18493,11 @@
         answer2(claim);
       }
       function keep() {
-        const kept = new Promise((release2) => {
+        const kept2 = new Promise((release2) => {
           releases.set(reviewId, release2);
         });
         settle(take(reviewId, false));
-        return kept;
+        return kept2;
       }
       function request(options, granted) {
         const unchecked = () => {
@@ -18696,39 +18696,10 @@
     if (probe.kind === "none") return "";
     return probe.kind === "words" ? reading2.words(element) : reading2.signature(element, probe.spelling);
   }
-  function holdsProbe(reading2, element, probe) {
-    const text2 = probeText(probe);
-    return text2 !== "" && contentOf(reading2, element, probe).includes(text2);
-  }
-  function innermostByWords(reading2, element, probe, found) {
-    if (!holdsProbe(reading2, element, probe)) return false;
-    let below = false;
-    for (const child of reading2.inner(element)) {
-      if (innermostByWords(reading2, child, probe, found)) below = true;
-    }
-    if (!below) found.push(element);
-    return true;
-  }
-  function contains(outer, inner) {
-    let current2 = inner.parentElement;
-    while (current2) {
-      if (current2 === outer) return true;
-      current2 = current2.parentElement;
-    }
-    return false;
-  }
   function elementsHolding(reading2, probe) {
     if (probe.kind === "none") return [];
-    if (probe.kind === "words") {
-      const found = [];
-      innermostByWords(reading2, reading2.scope, probe, found);
-      return found;
-    }
-    const holding = [reading2.scope, ...reading2.elements()].filter((element) => holdsProbe(reading2, element, probe));
-    return holding.filter((element, at) => {
-      const next = holding[at + 1];
-      return !next || !contains(element, next);
-    });
+    if (probe.kind === "words") return reading2.innermostWithWords(probe.words);
+    return reading2.innermostWithSignature(probe.signature, probe.spelling);
   }
   function sidesAt(reading2, element, context2) {
     const { prefix, suffix } = context2;
@@ -18835,72 +18806,122 @@
     withPageReading: () => withPageReading
   });
 
-  // src/browser/review-layer/anchoring/page-headings.ts
-  var HEADING_TAGS = /* @__PURE__ */ new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
-  function createHeadings(facts) {
-    const own = /* @__PURE__ */ new Map();
-    const within2 = /* @__PURE__ */ new Map();
-    const behind = /* @__PURE__ */ new Map();
-    const ahead = /* @__PURE__ */ new Map();
-    const headingWords = (element) => {
-      const known = own.get(element);
-      if (known !== void 0) return known;
-      const read2 = HEADING_TAGS.has(tagOf2(element)) ? normalizeText(element.textContent ?? "") || null : null;
-      own.set(element, read2);
-      return read2;
+  // src/browser/review-layer/anchoring/found-places.ts
+  var MOST_CHANGED_PLACES = 1e3;
+  var CHANGES_KEPT_UNASKED = 8;
+  var NEVER_IN_WORDS = "\0";
+  var SMALLEST_MARGIN = 256;
+  function isSamePart(before, now) {
+    if (!before || !now) return false;
+    if (before.kind === "loose" || now.kind === "loose") return before.kind === now.kind;
+    return before.element === now.element;
+  }
+  function marginFor(text2) {
+    let margin = SMALLEST_MARGIN;
+    while (margin < text2.length + 2) margin *= 4;
+    return margin;
+  }
+  function createFoundPlaces(scope, facts, words) {
+    const byText = /* @__PURE__ */ new Map();
+    const changed = /* @__PURE__ */ new Map();
+    let changes = 0;
+    const forget = (place2) => {
+      byText.delete(place2.text);
+      for (const element of place2.elements) facts.known(element)?.found?.delete(place2);
     };
-    const lastWithin = (element) => {
-      const known = within2.get(element);
-      if (known !== void 0) return known;
-      let found = null;
-      const inner = facts.inner(element);
-      for (let i = inner.length - 1; i >= 0 && !found; i -= 1) {
-        const child = inner[i];
-        if (child) found = lastWithin(child) ?? (headingWords(child) === null ? null : child);
+    const forgetAll = () => {
+      for (const place2 of [...byText.values()]) forget(place2);
+      changed.clear();
+    };
+    const note = (element, before) => {
+      if (byText.size === 0) return;
+      changed.set(element, before);
+      if (changed.size > MOST_CHANGED_PLACES) forgetAll();
+    };
+    const startOf2 = (element) => {
+      let start = 0;
+      let at = element;
+      while (at !== scope) {
+        const parent = at.parentElement;
+        const within2 = parent ? words.layoutOf(parent).startOf.get(at) : void 0;
+        if (!parent || within2 === void 0) return null;
+        start += within2;
+        at = parent;
       }
-      within2.set(element, found);
+      return start;
+    };
+    const stretchesIn = (element, before) => {
+      const offset = startOf2(element);
+      if (offset === null) return [];
+      const { text: text2, parts, starts, ends } = words.layoutOf(element);
+      if (!before) return [{ start: offset, end: offset + text2.length }];
+      const most = Math.min(before.length, parts.length);
+      let first = 0;
+      while (first < most && isSamePart(before[first], parts[first])) first += 1;
+      let last2 = 0;
+      while (last2 < most - first && isSamePart(before[before.length - 1 - last2], parts[parts.length - 1 - last2])) last2 += 1;
+      const joint = first > 0 ? ends[first - 1] ?? 0 : 0;
+      const found = [{ start: offset + joint, end: offset + (ends[parts.length - last2 - 1] ?? joint) }];
+      parts.forEach((part, at) => {
+        if (part.kind === "loose") found.push({ start: offset + (starts[at] ?? 0), end: offset + (ends[at] ?? 0) });
+      });
       return found;
     };
-    const nearestBehind = (list) => {
-      const known = behind.get(list);
-      if (known) return known;
-      const nearest = [];
-      let latest2 = null;
-      for (const sibling of list) {
-        latest2 = headingWords(sibling) === null ? lastWithin(sibling) ?? latest2 : sibling;
-        nearest.push(latest2);
-      }
-      behind.set(list, nearest);
-      return nearest;
-    };
-    const nextWorded = (list) => {
-      const known = ahead.get(list);
-      if (known) return known;
-      const stops = [];
-      let next = list.length;
-      for (let i = list.length - 1; i >= 0; i -= 1) {
-        const sibling = list[i];
-        if (sibling && (headingWords(sibling) !== null || facts.words(sibling) !== "")) next = i;
-        stops.push(next);
-      }
-      stops.reverse();
-      ahead.set(list, stops);
-      return stops;
-    };
-    return (element) => {
-      let current2 = element;
-      while (current2 && current2 !== facts.scope) {
-        const { list, at, after } = facts.siblings(current2);
-        if (after < list.length && facts.words(current2) === "") {
-          const stop = list[nextWorded(list)[after] ?? list.length];
-          const forward = stop ? headingWords(stop) : null;
-          if (forward !== null) return forward;
+    const textAround = (stretches, margin) => {
+      const page = words.words(scope);
+      const pieces = [];
+      let from = -1;
+      let to = -1;
+      for (const { start, end } of stretches) {
+        const low = Math.max(0, start - margin);
+        if (low > to) {
+          if (to > from) pieces.push(page.slice(from, to));
+          from = low;
         }
-        const backward = at > 0 ? nearestBehind(list)[at - 1] : null;
-        if (backward) return headingWords(backward);
-        current2 = current2.parentElement;
+        to = Math.max(to, end + margin);
       }
-      return null;
+      if (to > from) pieces.push(page.slice(from, to));
+      return pieces.join(NEVER_IN_WORDS);
+    };
+    const settle = () => {
+      if (changed.size === 0) return;
+      const stretches = [...changed].flatMap(([element, before]) => stretchesIn(element, before)).sort((a, b) => a.start - b.start);
+      changed.clear();
+      changes += 1;
+      if (words.hasOdd()) {
+        forgetAll();
+        return;
+      }
+      const around = /* @__PURE__ */ new Map();
+      for (const place2 of [...byText.values()]) {
+        const margin = marginFor(place2.text);
+        const text2 = around.get(margin) ?? textAround(stretches, margin);
+        around.set(margin, text2);
+        if (text2.includes(place2.text) || changes - place2.askedAt > CHANGES_KEPT_UNASKED) forget(place2);
+      }
+    };
+    return {
+      find: (text2) => {
+        settle();
+        const known = byText.get(text2);
+        if (known) {
+          known.askedAt = changes;
+          return known.elements;
+        }
+        const place2 = { text: text2, elements: words.innermostWith(text2), askedAt: changes };
+        byText.set(text2, place2);
+        for (const element of place2.elements) (facts.of(element).found ??= /* @__PURE__ */ new Set()).add(place2);
+        return place2.elements;
+      },
+      touched: ({ found }) => {
+        if (found) for (const place2 of [...found]) forget(place2);
+      },
+      partsChanged: (element, before) => {
+        if (!changed.has(element)) note(element, before ?? null);
+      },
+      cameAnew: (element) => {
+        note(element, null);
+      }
     };
   }
 
@@ -18977,6 +18998,7 @@
   // src/browser/review-layer/anchoring/signature.ts
   var IMAGE_ATTRIBUTES = ["src", "alt", "srcset"];
   var OTHER_ATTRIBUTES = ["aria-label", "id", "href", "value"];
+  var SIGNATURE_ATTRIBUTES = [...IMAGE_ATTRIBUTES, ...OTHER_ATTRIBUTES];
   var WHOLE_DATA_VALUE = /=\s*data:/i;
   var NAMED_DATA_VALUE = /=embedded:/;
   function signatureOfElement(element, spelling) {
@@ -19008,29 +19030,578 @@
     return WHOLE_DATA_VALUE.test(signature) && !NAMED_DATA_VALUE.test(signature) ? "raw" : "embedded";
   }
 
-  // src/browser/review-layer/anchoring/page-reading.ts
-  function countsAsChange(change) {
-    if (change.type !== "attributes" || change.attributeName === null) return true;
-    const name = change.attributeName;
-    return !isToolAttrName(name) || name === STAMP_ATTR || name === TOOL_ATTR;
-  }
+  // src/browser/review-layer/anchoring/page-change.ts
   var ELEMENT_NODE7 = 1;
-  var NAMING_ATTRIBUTES = [STAMP_ATTR, AUTHOR_REGION_ATTR, CHOICE_MARKUP.NAME_ATTR];
+  var NAMES = /* @__PURE__ */ new Set([STAMP_ATTR, AUTHOR_REGION_ATTR, CHOICE_MARKUP.NAME_ATTR]);
+  var SIGNATURES = new Set(SIGNATURE_ATTRIBUTES);
+  var LOOKS = /* @__PURE__ */ new Set(["class", "id", AUTHOR_REGION_ATTR, TOOL_ATTR]);
+  function isElementNode(node) {
+    return node.nodeType === ELEMENT_NODE7;
+  }
+  function isSvg(node) {
+    return node.tagName === "svg" || node.tagName === "SVG";
+  }
+  function useOfAttribute(name, isInDrawing) {
+    if (name === TOOL_ATTR) return "role";
+    if (NAMES.has(name)) return "name";
+    if (isToolAttrName(name)) return "none";
+    if (isInDrawing()) return "drawing";
+    if (name === "class") return "class";
+    return SIGNATURES.has(name) ? "signature" : "none";
+  }
+  function countsForAGuess({ type, attributeName }) {
+    return type !== "attributes" || attributeName === null || LOOKS.has(attributeName);
+  }
+
+  // src/browser/review-layer/anchoring/page-facts.ts
+  var NodeFacts = class {
+    tag = void 0;
+    skipped = void 0;
+    drawing = void 0;
+    children = void 0;
+    inner = void 0;
+    family = void 0;
+    parts = void 0;
+    layout = void 0;
+    line = void 0;
+    embedded = void 0;
+    raw = void 0;
+    names = void 0;
+    named = void 0;
+    text = void 0;
+    markup = void 0;
+    headingWords = void 0;
+    lastHeading = void 0;
+    headingsBehind = void 0;
+    wordedAhead = void 0;
+    found = void 0;
+  };
+  function createFacts(scope) {
+    const kept2 = /* @__PURE__ */ new WeakMap();
+    const keep = (node) => {
+      const made = new NodeFacts();
+      kept2.set(node, made);
+      return made;
+    };
+    const isUnderScope = (element) => {
+      const above = [];
+      let at = element;
+      while (at && at !== scope && !kept2.has(at)) {
+        above.push(at);
+        at = at.parentElement;
+      }
+      if (!at) return false;
+      if (!kept2.has(at)) keep(at);
+      for (const parent of above.slice(1)) keep(parent);
+      return true;
+    };
+    return {
+      of: (node) => {
+        const known = kept2.get(node);
+        if (known) return known;
+        return isElementNode(node) && isUnderScope(node) ? keep(node) : new NodeFacts();
+      },
+      known: (node) => kept2.get(node),
+      drop: (node) => {
+        kept2.delete(node);
+      }
+    };
+  }
+
+  // src/browser/review-layer/anchoring/page-headings.ts
+  var HEADING_TAGS = /* @__PURE__ */ new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+  function createHeadings(source) {
+    const { facts } = source;
+    const headingWords = (element) => {
+      const known = facts.of(element);
+      known.headingWords ??= HEADING_TAGS.has(tagOf2(element)) ? normalizeText(element.textContent ?? "") : "";
+      return known.headingWords || null;
+    };
+    const readLastWithin = (element) => {
+      for (const child of source.inner(element).toReversed()) {
+        const found = lastWithin(child) ?? (headingWords(child) === null ? null : child);
+        if (found) return found;
+      }
+      return null;
+    };
+    const lastWithin = (element) => {
+      const known = facts.of(element);
+      if (known.lastHeading === void 0) known.lastHeading = readLastWithin(element);
+      return known.lastHeading;
+    };
+    const nearestBehind = (parent, list) => {
+      const known = facts.of(parent);
+      if (known.headingsBehind) return known.headingsBehind;
+      let latest2 = null;
+      known.headingsBehind = list.map((sibling) => {
+        latest2 = headingWords(sibling) === null ? lastWithin(sibling) ?? latest2 : sibling;
+        return latest2;
+      });
+      return known.headingsBehind;
+    };
+    const nextWorded = (parent, list) => {
+      const known = facts.of(parent);
+      if (known.wordedAhead) return known.wordedAhead;
+      const stops = [];
+      let next = list.length;
+      for (let i = list.length - 1; i >= 0; i -= 1) {
+        const sibling = list[i];
+        if (sibling && (headingWords(sibling) !== null || source.words(sibling) !== "")) next = i;
+        stops.push(next);
+      }
+      known.wordedAhead = stops.reverse();
+      return known.wordedAhead;
+    };
+    return (element) => {
+      let current2 = element;
+      while (current2 !== source.scope) {
+        const parent = current2.parentElement;
+        if (!parent) return null;
+        const { list, at, after } = source.siblings(current2);
+        if (after < list.length && source.words(current2) === "") {
+          const stop = list[nextWorded(parent, list)[after] ?? list.length];
+          const forward = stop ? headingWords(stop) : null;
+          if (forward !== null) return forward;
+        }
+        const backward = at > 0 ? nearestBehind(parent, list)[at - 1] : null;
+        if (backward) return headingWords(backward);
+        current2 = parent;
+      }
+      return null;
+    };
+  }
+
+  // src/browser/review-layer/anchoring/page-names.ts
+  var NOBODY = [];
+  function readNames(element) {
+    const name = element.getAttribute(CHOICE_MARKUP.NAME_ATTR);
+    const isGroup = name !== null && classesOf(element).includes(CHOICE_MARKUP.GROUP_CLASS);
+    return {
+      stamp: element.getAttribute(STAMP_ATTR) || null,
+      author: element.getAttribute(AUTHOR_REGION_ATTR),
+      group: isGroup ? name : null,
+      mayBeGroup: name !== null
+    };
+  }
+  function createNames({ scope, facts, children, skipped: skipped2, drawing }) {
+    let kept2 = null;
+    const namesOf = (element) => {
+      const known = facts.of(element);
+      known.names ??= readNames(element);
+      return known.names;
+    };
+    const namedUnder = (element) => {
+      const known = facts.of(element);
+      if (known.named) return known.named;
+      const { stamp: stamp2, author, group: group2 } = namesOf(element);
+      const isNamed = stamp2 !== null || author !== null || group2 !== null;
+      const found = isNamed ? [element] : [];
+      if (element === scope || !skipped2(element)) {
+        for (const child of children(element)) {
+          if (!skipped2(child) || drawing(child)) for (const named of namedUnder(child)) found.push(named);
+        }
+      }
+      known.named = found.length > 0 ? found : NOBODY;
+      return known.named;
+    };
+    const indexBy = (elements, nameIn) => {
+      const made = /* @__PURE__ */ new Map();
+      for (const element of elements) {
+        const name = nameIn(element);
+        if (name === null) continue;
+        const same = made.get(name);
+        if (same) same.push(element);
+        else made.set(name, [element]);
+      }
+      return made;
+    };
+    const indexes = () => {
+      const from = namedUnder(scope);
+      if (kept2?.from === from) return kept2;
+      kept2 = {
+        from,
+        by: {
+          stamp: indexBy(from, (element) => namesOf(element).stamp),
+          author: indexBy(from, (element) => element === scope || skipped2(element) ? null : namesOf(element).author),
+          group: indexBy(from, (element) => namesOf(element).group)
+        }
+      };
+      return kept2;
+    };
+    return {
+      withStamp: (stamp2) => indexes().by.stamp.get(stamp2) ?? NOBODY,
+      withAuthorName: (name) => indexes().by.author.get(name) ?? NOBODY,
+      choiceGroups: (name) => indexes().by.group.get(name) ?? NOBODY
+    };
+  }
+
+  // src/browser/review-layer/anchoring/page-words.ts
+  var JOINS_THE_LETTER_BEFORE = /[\p{M}\u1160-\u11FF]/u;
+  var NO_STARTS = /* @__PURE__ */ new Map();
+  function nameOf(node) {
+    return isElementNode(node) ? node.tagName.toLowerCase() : "";
+  }
+  function isWordless(node) {
+    const name = nameOf(node);
+    return name === "br" || isDroppedSubtreeTag(name);
+  }
+  function partAt(layout, position) {
+    let low = 0;
+    let high = layout.parts.length - 1;
+    while (low < high) {
+      const middle = low + high + 1 >> 1;
+      if ((layout.starts[middle] ?? 0) <= position) low = middle;
+      else high = middle - 1;
+    }
+    return low;
+  }
+  function createWords({ scope, facts, skipped: skipped2, inner }) {
+    let isAnyOdd = false;
+    const holdsOdd = (element) => layoutOf(element).parts.some((part) => part.kind === "loose" ? part.isOdd : holdsOdd(part.element));
+    const looseFrom = (raw, inline) => {
+      const text2 = normalizeText(normalizeText(raw));
+      if (text2 === "") return null;
+      const isOdd = inline.length > 0 && JOINS_THE_LETTER_BEFORE.test(raw) && inline.some((child) => !text2.includes(words(child)) || holdsOdd(child));
+      if (isOdd) isAnyOdd = true;
+      return { kind: "loose", text: text2, inline, isOdd };
+    };
+    const readParts = (node) => {
+      const found = [];
+      let raw = "";
+      let inline = [];
+      const endLoose = () => {
+        const loose = raw === "" ? null : looseFrom(raw, inline);
+        if (loose) found.push(loose);
+        raw = "";
+        inline = [];
+      };
+      for (let child = node.firstChild; child; child = child.nextSibling) {
+        if (!isElementNode(child)) {
+          raw += rawTextOf(child, skipped2);
+        } else if (!skipped2(child)) {
+          if (isBlockTag(nameOf(child))) {
+            endLoose();
+            found.push({ kind: "block", element: child });
+          } else {
+            raw += rawTextOf(child, skipped2);
+            inline.push(child);
+          }
+        }
+      }
+      endLoose();
+      return found;
+    };
+    const partsOf = (node) => {
+      const known = facts.of(node);
+      known.parts ??= isWordless(node) ? [] : readParts(node);
+      return known.parts;
+    };
+    const layOut = (parts) => {
+      const texts = [];
+      const starts = [];
+      const ends = [];
+      let startOf2 = null;
+      let length = 0;
+      for (const part of parts) {
+        const text2 = part.kind === "loose" ? part.text : words(part.element);
+        if (text2 !== "") {
+          if (length > 0) length += 1;
+          texts.push(text2);
+        }
+        starts.push(length);
+        if (part.kind === "block") (startOf2 ??= /* @__PURE__ */ new Map()).set(part.element, length);
+        length += text2.length;
+        ends.push(length);
+      }
+      return { text: texts.length === 1 ? texts[0] ?? "" : texts.join(" "), parts, starts, ends, startOf: startOf2 ?? NO_STARTS };
+    };
+    const layoutOf = (node) => {
+      const known = facts.of(node);
+      known.layout ??= layOut(partsOf(node));
+      return known.layout;
+    };
+    const words = (node) => layoutOf(node).text;
+    const childrenToAsk = (element, layout, text2, first) => {
+      if (layout.parts.some((part) => part.kind === "loose" && part.isOdd)) return inner(element);
+      const ask = [];
+      let hit2 = first;
+      while (hit2 !== -1) {
+        const at = partAt(layout, hit2);
+        const part = layout.parts[at];
+        const end = layout.ends[at] ?? 0;
+        const isWithin = hit2 + text2.length <= end;
+        if (part && isWithin) ask.push(...part.kind === "block" ? [part.element] : part.inline);
+        hit2 = layout.text.indexOf(text2, isWithin ? end - text2.length + 1 : hit2 + 1);
+      }
+      return ask;
+    };
+    const innermostWith = (text2) => {
+      const found = [];
+      const visit = (element) => {
+        const layout = layoutOf(element);
+        const first = layout.text.indexOf(text2);
+        if (first === -1) return false;
+        let isBelow = false;
+        for (const child of childrenToAsk(element, layout, text2, first)) if (visit(child)) isBelow = true;
+        if (!isBelow) found.push(element);
+        return true;
+      };
+      visit(scope);
+      return found;
+    };
+    return { words, layoutOf, innermostWith, hasOdd: () => isAnyOdd };
+  }
+
+  // src/browser/review-layer/anchoring/page-renewal.ts
+  var COMMENT_NODE2 = 8;
+  function holderOf(node) {
+    return isElementNode(node) ? node : node.parentElement;
+  }
+  function forgetChanged(changes, scope, facts, found) {
+    const standings = /* @__PURE__ */ new Map();
+    const wordedSeen = /* @__PURE__ */ new Set();
+    const wordedUnseen = /* @__PURE__ */ new Set();
+    const named = /* @__PURE__ */ new Set();
+    const hidden = /* @__PURE__ */ new Map();
+    let isCounted = false;
+    let isMoved = false;
+    let isStructure = false;
+    let isSignature = false;
+    let isPlace = false;
+    const above = (element) => element === scope ? null : element.parentElement;
+    const standingOf = (element) => {
+      const known = standings.get(element);
+      if (known) return known;
+      const parent = above(element);
+      const around = parent && standingOf(parent);
+      const made = {
+        isInside: element === scope || (around?.isInside ?? false),
+        isInSvg: isSvg(element) || (around?.isInSvg ?? false),
+        isWritten: false
+      };
+      standings.set(element, made);
+      return made;
+    };
+    const isHidden = (element) => {
+      const known = hidden.get(element);
+      if (known !== void 0) return known;
+      const parent = above(element);
+      const made = element !== scope && (facts.known(element)?.skipped ?? isSkipped(element)) || parent !== null && isHidden(parent);
+      hidden.set(element, made);
+      return made;
+    };
+    const forgetWritten = (start) => {
+      for (let at = start; at; at = above(at)) {
+        const standing = standingOf(at);
+        if (standing.isWritten) return;
+        standing.isWritten = true;
+        const known = facts.known(at);
+        if (known) {
+          known.text = void 0;
+          known.markup = void 0;
+        }
+      }
+    };
+    const forgetNamed = (start) => {
+      for (let at = start; at && !named.has(at); at = above(at)) {
+        named.add(at);
+        const known = facts.known(at);
+        if (known) known.named = void 0;
+      }
+    };
+    const forgetSignature = (element) => {
+      const known = facts.known(element);
+      if (known) {
+        known.embedded = void 0;
+        known.raw = void 0;
+      }
+      isSignature = true;
+      isPlace = true;
+    };
+    const forgetDrawing = (start) => {
+      for (let at = start; at; at = above(at)) if (isSvg(at)) forgetSignature(at);
+    };
+    const forgetWords = (start) => {
+      const isUnseen = isHidden(start);
+      if (isUnseen) forgetDrawing(start);
+      else isPlace = true;
+      const worded = isUnseen ? wordedUnseen : wordedSeen;
+      let below = null;
+      for (let at = start; at; at = above(at)) {
+        const known = facts.known(at);
+        if (known) {
+          known.headingWords = void 0;
+          known.lastHeading = void 0;
+          known.headingsBehind = void 0;
+          known.wordedAhead = void 0;
+        }
+        if (!isUnseen || isHidden(at)) {
+          const isPartChanged = !below || !isBlockTag(nameOf(below));
+          if (isUnseen && isDrawing(at)) isPlace = true;
+          if (isPartChanged && !isUnseen) found.partsChanged(at, known?.parts);
+          if (known) {
+            if (isPartChanged) known.parts = void 0;
+            known.layout = void 0;
+            known.line = void 0;
+            if (!isUnseen) found.touched(known);
+          }
+        }
+        if (worded.has(at) || isUnseen && wordedSeen.has(at)) return;
+        worded.add(at);
+        below = at;
+      }
+    };
+    const eachKnown = (top, visit) => {
+      const waiting = [top];
+      for (let at = waiting.pop(); at; at = waiting.pop()) {
+        const known = facts.known(at);
+        if (!known) continue;
+        found.touched(known);
+        waiting.push(...Array.from(at.children));
+        visit(at);
+      }
+    };
+    const childrenChanged = ({ target, addedNodes, removedNodes }) => {
+      if (!isElementNode(target)) return;
+      const removed = Array.from(removedNodes).filter(isElementNode);
+      const isElementMoved = removed.length > 0 || Array.from(addedNodes).some(isElementNode);
+      for (const element of removed) {
+        eachKnown(element, facts.drop);
+        found.cameAnew(element);
+      }
+      if (!standingOf(target).isInside) return;
+      if (!isElementMoved && [...Array.from(addedNodes), ...Array.from(removedNodes)].every(({ nodeType }) => nodeType === COMMENT_NODE2)) return;
+      const known = facts.known(target);
+      if (known && isElementMoved) {
+        known.children = void 0;
+        known.inner = void 0;
+        known.family = void 0;
+      }
+      forgetWords(target);
+      if (!isElementMoved) return;
+      isMoved = true;
+      if (!isHidden(target)) isStructure = true;
+      forgetNamed(target);
+    };
+    const roleChanged = (element) => {
+      eachKnown(element, () => void 0);
+      const known = facts.known(element);
+      if (known) {
+        known.skipped = void 0;
+        known.drawing = void 0;
+      }
+      hidden.clear();
+      wordedSeen.clear();
+      wordedUnseen.clear();
+      found.cameAnew(element);
+      const parent = above(element);
+      if (!parent) return;
+      const around = facts.known(parent);
+      if (around) {
+        around.inner = void 0;
+        around.family = void 0;
+      }
+      forgetWords(parent);
+      forgetDrawing(element);
+      isMoved = true;
+      isStructure = true;
+      forgetNamed(parent);
+    };
+    const namesChanged = (element) => {
+      const known = facts.known(element);
+      if (known) known.names = void 0;
+      forgetNamed(element);
+      isPlace = true;
+    };
+    const attributeChanged = (element, name) => {
+      const use = useOfAttribute(name, () => standingOf(element).isInSvg);
+      if (use === "none") return;
+      isCounted = true;
+      if (use === "role") roleChanged(element);
+      else if (use === "name") {
+        namesChanged(element);
+        forgetDrawing(element);
+      } else if (use === "signature") forgetSignature(element);
+      else if (use === "drawing") {
+        forgetSignature(element);
+        forgetDrawing(element);
+      }
+      if (name === "class" && facts.known(element)?.names?.mayBeGroup) namesChanged(element);
+    };
+    for (const change of changes) {
+      if (change.type === "childList") childrenChanged(change);
+      const holder = holderOf(change.target);
+      if (!holder || !standingOf(holder).isInside) continue;
+      forgetWritten(holder);
+      if (change.type === "attributes") {
+        if (change.attributeName !== null) attributeChanged(holder, change.attributeName);
+        continue;
+      }
+      isCounted = true;
+      if (change.type !== "childList" && change.target.nodeType !== COMMENT_NODE2) forgetWords(holder);
+    }
+    return { isCounted, isMoved, isStructure, isSignature, isPlace };
+  }
+
+  // src/browser/review-layer/anchoring/signature-search.ts
+  var NEVER_IN_A_SIGNATURE = "\0";
+  function contains(outer, inner) {
+    let current2 = inner.parentElement;
+    while (current2) {
+      if (current2 === outer) return true;
+      current2 = current2.parentElement;
+    }
+    return false;
+  }
+  function holderAt({ ends }, position) {
+    let low = 0;
+    let high = ends.length - 1;
+    while (low < high) {
+      const middle = low + high >> 1;
+      if ((ends[middle] ?? 0) > position) high = middle;
+      else low = middle + 1;
+    }
+    return low;
+  }
+  function createSignatures(elements, signatureOf2) {
+    const joined = /* @__PURE__ */ new Map();
+    const join = (spelling) => {
+      const known = joined.get(spelling);
+      if (known) return known;
+      const said2 = elements.map((element) => ({ element, signature: signatureOf2(element, spelling) })).filter(({ signature }) => signature !== "");
+      let length = 0;
+      const made = {
+        text: said2.map(({ signature }) => signature + NEVER_IN_A_SIGNATURE).join(""),
+        elements: said2.map(({ element }) => element),
+        ends: said2.map(({ signature }) => length += signature.length + 1)
+      };
+      joined.set(spelling, made);
+      return made;
+    };
+    return {
+      innermostWith: (signature, spelling) => {
+        const all = join(spelling);
+        const holding = [];
+        let hit2 = all.text.indexOf(signature);
+        while (hit2 !== -1) {
+          const at = holderAt(all, hit2);
+          const element = all.elements[at];
+          if (element) holding.push(element);
+          hit2 = all.text.indexOf(signature, all.ends[at] ?? all.text.length);
+        }
+        return holding.filter((element, at) => {
+          const next = holding[at + 1];
+          return !next || !contains(element, next);
+        });
+      }
+    };
+  }
+
+  // src/browser/review-layer/anchoring/page-reading.ts
   var NO_SIBLINGS = { list: [], at: 0, after: 0 };
   var NO_SIDES = { before: "", after: "" };
-  function cached(map, key, work) {
-    const known = map.get(key);
-    if (known !== void 0) return known;
-    const made = work();
-    map.set(key, made);
-    return made;
-  }
-  function index(elements, keysOf) {
-    const made = /* @__PURE__ */ new Map();
-    for (const element of elements) {
-      for (const key of keysOf(element)) cached(made, key, () => []).push(element);
-    }
-    return made;
+  function emptyTree() {
+    return { rings: /* @__PURE__ */ new Map(), elements: null, tags: null };
   }
   function joinedLine(texts) {
     const pieces = [];
@@ -19058,238 +19629,297 @@
     startFrom.reverse();
     return { text: pieces.join(" "), endBefore, startFrom };
   }
-  function isElement3(node) {
-    return node.nodeType === ELEMENT_NODE7;
-  }
-  function nameOf(node) {
-    return isElement3(node) ? node.tagName?.toLowerCase() ?? "" : "";
-  }
-  function isWordless(node) {
-    const name = nameOf(node);
-    return name === "br" || isDroppedSubtreeTag(name);
-  }
-  function holdsName(node) {
-    if (NAMING_ATTRIBUTES.some((name) => (node.getAttribute?.(name) ?? null) !== null)) return true;
-    for (let child = node.firstChild; child; child = child.nextSibling) if (holdsName(child)) return true;
-    return false;
-  }
-  function forgetChildren(facts, parent) {
-    facts.children.delete(parent);
-    facts.inner.delete(parent);
-    facts.families.delete(parent);
-  }
-  function forgetWords(facts, changed) {
-    let below = null;
-    for (let node = changed; node; node = node.parentElement) {
-      facts.words.delete(node);
-      facts.lines.delete(node);
-      facts.signatures.embedded.delete(node);
-      facts.signatures.raw.delete(node);
-      if (!below || !isBlockTag(nameOf(below))) facts.parts.delete(node);
-      below = node;
-    }
-  }
   function readPage(scope) {
-    const facts = {
-      skipped: /* @__PURE__ */ new Map(),
-      drawings: /* @__PURE__ */ new Map(),
-      children: /* @__PURE__ */ new Map(),
-      inner: /* @__PURE__ */ new Map(),
-      families: /* @__PURE__ */ new Map(),
-      parts: /* @__PURE__ */ new Map(),
-      words: /* @__PURE__ */ new Map(),
-      lines: /* @__PURE__ */ new Map(),
-      signatures: { embedded: /* @__PURE__ */ new Map(), raw: /* @__PURE__ */ new Map() }
+    const facts = createFacts(scope);
+    let tree = emptyTree();
+    let signatures = null;
+    let stamp2 = { page: {}, places: {} };
+    const factsOf = facts.of;
+    const skipped2 = (node) => {
+      const known = factsOf(node);
+      known.skipped ??= isSkipped(node);
+      return known.skipped;
     };
-    return readingOf(scope, facts, { rings: /* @__PURE__ */ new Map() }, {});
-  }
-  function readingOf(scope, facts, tree, names) {
-    const skipped2 = (node) => cached(facts.skipped, node, () => isSkipped(node));
-    const drawing = (element) => cached(facts.drawings, element, () => isDrawing(element));
-    const partsOf = (node) => cached(facts.parts, node, () => {
-      const found = [];
-      let loose = "";
-      const endLoose = () => {
-        found.push(normalizeText(normalizeText(loose)));
-        loose = "";
-      };
-      for (let child = node.firstChild; child; child = child.nextSibling) {
-        if (!isBlockTag(nameOf(child))) {
-          loose += rawTextOf(child, skipped2);
-        } else if (!skipped2(child)) {
-          endLoose();
-          found.push(child);
-        }
-      }
-      endLoose();
-      return found.filter((part) => part !== "");
-    });
-    const words = (node) => cached(facts.words, node, () => {
-      if (isWordless(node)) return "";
-      const read2 = partsOf(node).map((part) => typeof part === "string" ? part : words(part));
-      return read2.filter((text2) => text2 !== "").join(" ");
-    });
-    const children = (element) => cached(facts.children, element, () => Array.from(element.children));
-    const inner = (element) => cached(facts.inner, element, () => children(element).filter((child) => !skipped2(child)));
-    const family = (parent) => cached(facts.families, parent, () => {
+    const drawing = (element) => {
+      const known = factsOf(element);
+      known.drawing ??= isDrawing(element);
+      return known.drawing;
+    };
+    const tag = (element) => {
+      const known = factsOf(element);
+      known.tag ??= tagOf2(element);
+      return known.tag;
+    };
+    const children = (element) => {
+      const known = factsOf(element);
+      known.children ??= Array.from(element.children);
+      return known.children;
+    };
+    const inner = (element) => {
+      const known = factsOf(element);
+      known.inner ??= children(element).filter((child) => !skipped2(child));
+      return known.inner;
+    };
+    const readFamily = (parent) => {
       const list = [];
-      const places = /* @__PURE__ */ new Map();
+      const places2 = /* @__PURE__ */ new Map();
       const seen = /* @__PURE__ */ new Map();
       for (const child of children(parent)) {
-        const tag = tagOf2(child);
-        const tagOrdinal = (seen.get(tag) ?? 0) + 1;
-        seen.set(tag, tagOrdinal);
+        const name = tag(child);
+        const tagOrdinal = (seen.get(name) ?? 0) + 1;
+        seen.set(name, tagOrdinal);
         const hidden = skipped2(child);
         const at = list.length;
-        places.set(child, { at, after: hidden ? at : at + 1, tagOrdinal });
+        places2.set(child, { at, after: hidden ? at : at + 1, tagOrdinal });
         if (!hidden) list.push(child);
       }
-      return { list, places };
-    });
+      return { list, places: places2 };
+    };
+    const family = (parent) => {
+      const known = factsOf(parent);
+      known.family ??= readFamily(parent);
+      return known.family;
+    };
+    const text2 = createWords({ scope, facts, skipped: skipped2, inner });
+    const { words } = text2;
+    const found = createFoundPlaces(scope, facts, text2);
     const siblings = (element) => {
       const parent = element.parentElement;
       if (!parent) return NO_SIBLINGS;
-      const { list, places } = family(parent);
-      const place2 = places.get(element);
+      const { list, places: places2 } = family(parent);
+      const place2 = places2.get(element);
       return place2 ? { list, at: place2.at, after: place2.after } : NO_SIBLINGS;
     };
     const hasNeighbours = (element) => {
       const { list, at, after } = siblings(element);
       return list.length + (at === after ? 1 : 0) > 1;
     };
-    const rings = (element) => cached(tree.rings, element, () => climb(element));
     const climb = (element) => {
-      const found = [];
+      const rings2 = [];
       let current2 = element;
       while (current2 !== scope) {
-        if (hasNeighbours(current2)) found.push(current2);
+        if (hasNeighbours(current2)) rings2.push(current2);
         const parent = current2.parentElement;
         if (!parent || parent === scope) break;
         current2 = parent;
       }
-      return found.length > 0 ? found : [element];
+      return rings2.length > 0 ? rings2 : [element];
+    };
+    const rings = (element) => {
+      const known = tree.rings.get(element);
+      if (known) return known;
+      const made = climb(element);
+      tree.rings.set(element, made);
+      return made;
     };
     const sides = (ring) => {
       const parent = ring.parentElement;
       if (ring === scope || !parent) return NO_SIDES;
       const { list, at, after } = siblings(ring);
-      const line = cached(facts.lines, parent, () => joinedLine(list.map((sibling) => normalizeText(words(sibling)))));
+      const known = factsOf(parent);
+      known.line ??= joinedLine(list.map((sibling) => normalizeText(words(sibling))));
+      const { line } = known;
       return { before: line.text.slice(0, line.endBefore[at]), after: line.text.slice(line.startFrom[after]) };
     };
-    const elements = () => {
-      if (tree.elements) return tree.elements;
-      const found = [];
+    const readElements = () => {
+      const all = [];
       const visit = (parent) => {
         for (const child of children(parent)) {
           const hidden = skipped2(child);
           if (hidden && !drawing(child)) continue;
-          found.push(child);
+          all.push(child);
           if (!hidden) visit(child);
         }
       };
       visit(scope);
-      tree.elements = found;
-      return found;
+      return all;
+    };
+    const elements = () => {
+      tree.elements ??= readElements();
+      return tree.elements;
     };
     const everything = () => [scope, ...elements()];
-    const named = (map, key) => map.get(key) ?? [];
-    const headings = createHeadings({ scope, words, siblings, inner });
-    return {
+    const signature = (element, spelling) => {
+      const known = factsOf(element);
+      known[spelling] ??= signatureOfElement(element, spelling);
+      return known[spelling];
+    };
+    const answers = {
       scope,
       words,
-      signature: (element, spelling) => cached(facts.signatures[spelling], element, () => signatureOfElement(element, spelling)),
+      signature,
+      innermostWithWords: found.find,
+      innermostWithSignature: (saved, spelling) => {
+        signatures ??= createSignatures(everything(), signature);
+        return signatures.innermostWith(saved, spelling);
+      },
       inner,
       siblings,
       rings,
       sides,
       elements,
-      heading: headings,
+      heading: createHeadings({ scope, facts, words, siblings, inner }),
       tagOrdinal: (element) => {
         const parent = element.parentElement;
         return parent ? family(parent).places.get(element)?.tagOrdinal ?? 0 : 0;
       },
-      withTag: (tag) => {
-        tree.tags ??= index(everything(), (element) => [tagOf2(element)]);
-        return named(tree.tags, tag);
+      withTag: (name) => {
+        tree.tags ??= Map.groupBy(everything(), tag);
+        return tree.tags.get(name) ?? [];
       },
-      withStamp: (stamp2) => {
-        names.stamps ??= index(everything(), (element) => {
-          const value = element.getAttribute(STAMP_ATTR);
-          return value ? [value] : [];
-        });
-        return named(names.stamps, stamp2);
+      ...createNames({ scope, facts, children, skipped: skipped2, drawing }),
+      textIn: (element) => {
+        const known = factsOf(element);
+        known.text ??= blockTextFromNode(element);
+        return known.text;
       },
-      withAuthorName: (name) => {
-        names.authors ??= index(elements(), (element) => {
-          const value = skipped2(element) ? null : element.getAttribute(AUTHOR_REGION_ATTR);
-          return value === null ? [] : [value];
-        });
-        return named(names.authors, name);
+      markupIn: (element) => {
+        const known = factsOf(element);
+        known.markup ??= element.innerHTML;
+        return known.markup;
       },
-      choiceGroups: (name) => {
-        names.choices ??= index(everything(), (element) => {
-          const value = element.getAttribute(CHOICE_MARKUP.NAME_ATTR);
-          return value !== null && classesOf(element).includes(CHOICE_MARKUP.GROUP_CLASS) ? [value] : [];
-        });
-        return named(names.choices, name);
-      },
-      renew: (changes) => {
-        if (changes.some((change) => change.type === "attributes")) return null;
-        const moved = [];
-        for (const change of changes) {
-          const inList = change.type === "childList";
-          if (inList) forgetChildren(facts, change.target);
-          forgetWords(facts, inList ? change.target : change.target.parentElement);
-          moved.push(...[...Array.from(change.addedNodes), ...Array.from(change.removedNodes)].filter(isElement3));
-        }
-        return readingOf(
-          scope,
-          facts,
-          moved.length > 0 ? { rings: /* @__PURE__ */ new Map() } : { ...tree },
-          moved.some(holdsName) ? {} : { ...names }
-        );
-      }
+      stamp: () => stamp2
     };
+    const view = () => {
+      const reading2 = {
+        ...answers,
+        renew: (changes) => {
+          if (changes.length === 0) return reading2;
+          const change = forgetChanged(changes, scope, facts, found);
+          if (change.isMoved) tree = change.isStructure ? emptyTree() : { ...tree, rings: /* @__PURE__ */ new Map() };
+          if (change.isStructure || change.isSignature) signatures = null;
+          stamp2 = { page: {}, places: change.isPlace ? {} : stamp2.places };
+          return change.isCounted ? view() : reading2;
+        }
+      };
+      return reading2;
+    };
+    return view();
   }
 
-  // src/browser/review-layer/anchoring/reading-session.ts
+  // src/browser/review-layer/anchoring/kept-reading.ts
+  var EVERYTHING = {
+    childList: true,
+    characterData: true,
+    attributes: true,
+    subtree: true
+  };
   var open = null;
+  var kept = null;
   function reread(session) {
     session.reading = readPage(session.scope);
     return session.reading;
   }
   function current(session) {
-    const changes = session.watcher?.takeRecords().filter(countsAsChange) ?? [];
-    if (changes.length === 0) return session.reading;
-    session.reading = session.reading.renew(changes) ?? readPage(session.scope);
+    if (session.watcher) session.reading = session.reading.renew(session.watcher.takeRecords());
     return session.reading;
   }
-  function withPageReading(root, run) {
-    const scope = scopeOf(root);
-    if (!root || !scope) return run();
-    if (open?.scope === scope) {
-      if (!open.watcher) reread(open);
-      return run();
-    }
-    const view = root.defaultView ?? root.ownerDocument?.defaultView;
-    const watcher = view ? new view.MutationObserver(() => void 0) : null;
-    watcher?.observe(root, { childList: true, characterData: true, attributes: true, subtree: true });
+  function sessionFor(scope) {
+    if (open?.scope === scope) return open;
+    const standing = kept?.session();
+    return standing?.scope === scope ? standing : null;
+  }
+  function viewOf(root) {
+    return root.defaultView ?? root.ownerDocument?.defaultView ?? null;
+  }
+  function during(session, run) {
     const outer = open;
-    open = { scope, watcher, reading: readPage(scope) };
+    open = session;
     try {
       return run();
     } finally {
       open = outer;
+    }
+  }
+  function keepPageReading(root) {
+    const view = root ? viewOf(root) : null;
+    if (!root || !view) return null;
+    if (kept) kept.stop();
+    const listeners2 = [];
+    let session = null;
+    const hear = (changes) => {
+      if (changes.length > 0) for (const listener of listeners2) listener(changes);
+      return changes;
+    };
+    const observer = new view.MutationObserver((changes) => {
+      renew(hear(changes));
+    });
+    const watcher = { takeRecords: () => hear(observer.takeRecords()) };
+    const renew = (changes) => {
+      if (!session) return;
+      if (scopeOf(root) !== session.scope) session = null;
+      else session.reading = session.reading.renew(changes);
+    };
+    observer.observe(root, EVERYTHING);
+    const mine = {
+      session: () => {
+        const scope = scopeOf(root);
+        if (!scope) return null;
+        if (session?.scope !== scope) session = { scope, watcher, reading: readPage(scope) };
+        return session;
+      },
+      stop: () => {
+        observer.disconnect();
+        session = null;
+        if (kept === mine) kept = null;
+      }
+    };
+    kept = mine;
+    return {
+      onChanges: (listener) => {
+        listeners2.push(listener);
+      },
+      takeChanges: () => {
+        renew(watcher.takeRecords());
+      },
+      stop: mine.stop
+    };
+  }
+  function anySession() {
+    return open ?? kept?.session() ?? null;
+  }
+  function watchedReading() {
+    const session = anySession();
+    return session?.watcher ? current(session) : null;
+  }
+  function pageStampOf(root) {
+    const scope = scopeOf(root);
+    const session = scope ? sessionFor(scope) : null;
+    return session?.watcher ? current(session).stamp() : null;
+  }
+  function textAsCompared(element) {
+    return watchedReading()?.textIn(element) ?? blockTextFromNode(element);
+  }
+  function markupAsCompared(element) {
+    return watchedReading()?.markupIn(element) ?? element.innerHTML;
+  }
+
+  // src/browser/review-layer/anchoring/reading-session.ts
+  function withPageReading(root, run) {
+    const scope = scopeOf(root);
+    if (!root || !scope) return run();
+    const standing = sessionFor(scope);
+    if (standing) {
+      if (!standing.watcher) reread(standing);
+      return during(standing, run);
+    }
+    const view = viewOf(root);
+    const watcher = view ? new view.MutationObserver(() => void 0) : null;
+    watcher?.observe(root, EVERYTHING);
+    try {
+      return during({ scope, watcher, reading: readPage(scope) }, run);
+    } finally {
       watcher?.disconnect();
     }
   }
   function pageReadingOf(scope) {
-    if (open?.scope !== scope) return readPage(scope);
-    return open.watcher ? current(open) : reread(open);
+    const session = sessionFor(scope);
+    if (!session) return readPage(scope);
+    return session.watcher ? current(session) : reread(session);
   }
   function elementReadingOf(scope, options) {
-    if (!open || open.scope !== scope && !options?.anyScope) return readPage(scope);
-    return current(open);
+    const session = sessionFor(scope) ?? (options?.anyScope ? anySession() : null);
+    return session ? current(session) : readPage(scope);
   }
 
   // src/browser/review-layer/anchoring/reference.ts
@@ -20348,8 +20978,8 @@
     return { text: element.textContent, html: element.innerHTML };
   }
   function repairBlock(edit, content, touched, onRestore) {
-    const { snapshot: kept } = content;
-    if (!kept) return false;
+    const { snapshot: kept2 } = content;
+    if (!kept2) return false;
     const isSame = edit.element.isConnected;
     const element = isSame ? edit.element : findRegion(edit.key, edit.element.ownerDocument);
     if (!element) {
@@ -20357,13 +20987,13 @@
       return false;
     }
     const isUntouched = isSame && touched !== "all" && !touched.has(element);
-    if ((isUntouched || blockIsWhole(kept, element)) && (adoptBlockCaret(content, element) || !kept.caret)) {
+    if ((isUntouched || blockIsWhole(kept2, element)) && (adoptBlockCaret(content, element) || !kept2.caret)) {
       edit.isUnsure = !isSame;
       return false;
     }
-    if (isSame && !blockIsWhole(kept, element)) edit.pageSaid = versionOf(element);
+    if (isSame && !blockIsWhole(kept2, element)) edit.pageSaid = versionOf(element);
     const placed = restoreDuring("protect_restore", () => {
-      const back = putBlockBack(kept, element);
+      const back = putBlockBack(kept2, element);
       if (!isSame) {
         edit.element = element;
         wearMarks(element);
@@ -20372,7 +21002,7 @@
     });
     count2(placed);
     onRestore(element);
-    edit.isUnsure = !blockIsWhole(kept, element);
+    edit.isUnsure = !blockIsWhole(kept2, element);
     return true;
   }
   function anchorOf(edit, content) {
@@ -20383,10 +21013,10 @@
     return main && !another ? main : doc.body;
   }
   function repairRun(edit, content, touched, onRestore) {
-    const { snapshot: kept } = content;
-    if (!kept) return false;
+    const { snapshot: kept2 } = content;
+    if (!kept2) return false;
     const blocks = content.blocks();
-    if (runIsWhole(kept, blocks, touched)) {
+    if (runIsWhole(kept2, blocks, touched)) {
       edit.isUnsure = false;
       adoptRunCaret(content, blocks);
       return false;
@@ -20396,13 +21026,13 @@
       counters.restoreFailures += 1;
       return false;
     }
-    const own = kept.entries[0];
-    if (own && !kept.container && anchor === edit.element) {
+    const own = kept2.entries[0];
+    if (own && !kept2.container && anchor === edit.element) {
       const said2 = versionOf(anchor);
       if (said2.text !== own.text || said2.html !== own.html) edit.pageSaid = said2;
     }
     const built = restoreDuring("protect_restore_run", () => {
-      const made = rebuildRun(kept, blocks, anchor);
+      const made = rebuildRun(kept2, blocks, anchor);
       edit.element = made.anchor;
       wearMarks(made.anchor);
       return made;
@@ -20415,7 +21045,7 @@
     }
     const host = content.host();
     if (host) focusOn(host, { preventScroll: true });
-    count2(placeRunCaret(kept.container ? built.run : [built.anchor, ...built.run], kept.caret));
+    count2(placeRunCaret(kept2.container ? built.run : [built.anchor, ...built.run], kept2.caret));
     if (open2 === edit) snapshot();
     return true;
   }
@@ -20440,7 +21070,7 @@
   function isNode(target) {
     return target !== null && "nodeType" in target;
   }
-  function isElement4(target) {
+  function isElement3(target) {
     return target !== null && "tagName" in target;
   }
   function touchedBy(changes) {
@@ -20467,7 +21097,7 @@
       }
     };
     const onBeforeMorph = (event) => {
-      if (isElement4(event.target)) veto(event.target, event);
+      if (isElement3(event.target)) veto(event.target, event);
     };
     const onTyping = (event) => {
       if (!isNode(event.target)) return;
@@ -20915,7 +21545,7 @@
   });
   var ELEMENT_NODE9 = 1;
   var MAX_TEXT_RATIO = 2;
-  function isElement5(node) {
+  function isElement4(node) {
     return node.nodeType === ELEMENT_NODE9;
   }
   function refusesWholeElement(element, quote) {
@@ -20925,7 +21555,7 @@
   }
   function refusesWholePaint(range, quote) {
     const start = range.startContainer;
-    if (start !== range.endContainer || !isElement5(start)) return false;
+    if (start !== range.endContainer || !isElement4(start)) return false;
     if (range.startOffset !== 0 || range.endOffset !== start.childNodes.length) return false;
     return refusesWholeElement(start, quote);
   }
@@ -21391,7 +22021,7 @@
   var NOT_AVAILABLE = { ok: false, reason: "not-available" };
   var nameOrNull = (name) => isStyleName(name) ? name : null;
   function createStylePreview(ports) {
-    const { page, positions, kept } = ports;
+    const { page, positions, kept: kept2 } = ports;
     let latest2 = 0;
     let settled = 0;
     let picked = null;
@@ -21433,7 +22063,7 @@
       page.showDocument();
       onScreen2 = null;
       picked = null;
-      kept.clear();
+      kept2.clear();
       return settle(latest2, position);
     }
     function back() {
@@ -21444,7 +22074,7 @@
       if (mine !== latest2) return SUPERSEDED;
       if (onScreen2) {
         picked = onScreen2;
-        kept.write(onScreen2.id, onScreen2.name);
+        kept2.write(onScreen2.id, onScreen2.name);
         settled = mine;
         tell(changeListeners);
         return { ok: false, failed: id };
@@ -21463,7 +22093,7 @@
       const pick = { id, name: nameOrNull(how.name) };
       removed = null;
       picked = pick;
-      kept.write(id, pick.name);
+      kept2.write(id, pick.name);
       if (id === RESERVED_ID) {
         page.show(null);
         onScreen2 = { id, name: nameOrNull(RESERVED_NAME) };
@@ -21499,9 +22129,9 @@
       back,
       restore: () => {
         if (!page.usesHouseStyle()) return { landed: null };
-        const reading2 = kept.read();
+        const reading2 = kept2.read();
         if (reading2.state !== "kept" || reading2.id === page.documentStyle()) {
-          if (reading2.state !== "none") kept.clear();
+          if (reading2.state !== "none") kept2.clear();
           return { landed: null };
         }
         return { landed: preview(reading2.id, { keepPosition: false, name: reading2.name }) };
@@ -21522,7 +22152,7 @@
         changeListeners.push(listener);
       },
       info: () => {
-        const reading2 = kept.read();
+        const reading2 = kept2.read();
         return {
           usesHouseStyle: page.usesHouseStyle(),
           documentId: page.documentStyle(),
@@ -22707,8 +23337,8 @@
     const limit = max > 0 ? max : COLLAPSED_LINE_MAX;
     if (value.length <= limit) return value;
     const space = value.slice(0, limit + 1).lastIndexOf(" ");
-    const kept = value.slice(0, space > 0 ? space : limit);
-    return kept.replace(/[\s,.;:!?-]+$/, "") + "\u2026";
+    const kept2 = value.slice(0, space > 0 ? space : limit);
+    return kept2.replace(/[\s,.;:!?-]+$/, "") + "\u2026";
   }
   function collapsedLineText(item, max, page) {
     if (!item) return "";
@@ -23135,8 +23765,8 @@
     function reload() {
       if (!storage) return;
       const stored = storage.store.readChips(storage.reviewId);
-      const kept = stored.chips.map(restored).filter((chip) => chip !== null);
-      chips = chips.filter((chip) => isStanding(chip.code)).concat(kept);
+      const kept2 = stored.chips.map(restored).filter((chip) => chip !== null);
+      chips = chips.filter((chip) => isStanding(chip.code)).concat(kept2);
       dismissed = new Set(stored.dismissed);
     }
     function setRefused(next) {
@@ -23718,9 +24348,9 @@
     function visible() {
       return all.filter((entry) => !entry.hidden);
     }
-    function focusAt(index2) {
+    function focusAt(index) {
       const items = visible();
-      items[(index2 % items.length + items.length) % items.length]?.focus();
+      items[(index % items.length + items.length) % items.length]?.focus();
     }
     const popover = popovers.add({
       doc,
@@ -23814,15 +24444,15 @@
     });
     list.addEventListener("keydown", (event) => {
       const items = visible();
-      const index2 = items.findIndex((entry) => entry === shadow.activeElement);
-      const to = { ArrowDown: index2 + 1, ArrowUp: index2 - 1, Home: 0, End: -1 };
+      const index = items.findIndex((entry) => entry === shadow.activeElement);
+      const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: -1 };
       const next = to[event.key];
       if (next !== void 0) {
         event.preventDefault();
         focusAt(next);
         return;
       }
-      const focused = items[index2];
+      const focused = items[index];
       if (focused && (event.key === "ArrowRight" || event.key === "ArrowLeft")) intoGroup(event, focused);
     });
     node.appendChild(button);
@@ -24089,9 +24719,9 @@
         fill2(row2, entry);
         if (list.children[at] !== row2.node) list.insertBefore(row2.node, list.children[at] ?? null);
       });
-      const kept = new Set(wanted.map((entry) => entry.id));
+      const kept2 = new Set(wanted.map((entry) => entry.id));
       for (const [id, row2] of rows) {
-        if (kept.has(id)) continue;
+        if (kept2.has(id)) continue;
         row2.node.remove();
         rows.delete(id);
       }
@@ -24187,7 +24817,7 @@
     node.setAttribute("data-shown", "false");
     const title = make("div", "endpanel__title", END_REVIEW.TITLE);
     const what = make("div", "endpanel__what", "");
-    const kept = make("div", "endpanel__kept", END_REVIEW.KEPT);
+    const kept2 = make("div", "endpanel__kept", END_REVIEW.KEPT);
     const details = createDetails(doc);
     details.fill([]);
     const actions = make("div", "endpanel__acts");
@@ -24201,7 +24831,7 @@
     }
     const go = control("endpanel__go", END_REVIEW.CONFIRM);
     const no = control("endpanel__no", END_REVIEW.CANCEL);
-    for (const part of [title, what, kept, details.node, actions]) node.appendChild(part);
+    for (const part of [title, what, kept2, details.node, actions]) node.appendChild(part);
     let asking = null;
     let running = false;
     function settle(answer2) {
@@ -24219,7 +24849,7 @@
       running = false;
       title.textContent = result.ok ? END_REVIEW.ENDED_TITLE : END_REVIEW.TITLE;
       what.textContent = result.message || (result.ok ? END_REVIEW.ENDED : END_REVIEW.FAILED);
-      kept.textContent = "";
+      kept2.textContent = "";
       details.fill([result.detail]);
       go.hidden = result.ok;
       go.disabled = false;
@@ -24254,7 +24884,7 @@
         if (asking) return asking.answer;
         title.textContent = END_REVIEW.TITLE;
         what.textContent = unfinishedSentence(prompt);
-        kept.textContent = END_REVIEW.KEPT;
+        kept2.textContent = END_REVIEW.KEPT;
         details.fill([]);
         go.textContent = END_REVIEW.CONFIRM;
         go.hidden = false;
@@ -24632,10 +25262,10 @@
   var LISTED = "[data-card-id], .lahe-rail-othercard";
   function shallow(node) {
     const copy = node.cloneNode(false);
-    if (!isElement6(copy)) throw new TypeError("a copy of an element is an element");
+    if (!isElement5(copy)) throw new TypeError("a copy of an element is an element");
     return copy;
   }
-  function isElement6(node) {
+  function isElement5(node) {
     return node.nodeType === 1;
   }
   function paneShell(pane) {
@@ -24646,7 +25276,7 @@
         copy.appendChild(child.cloneNode(true));
         continue;
       }
-      if (room <= 0 || !isElement6(child)) continue;
+      if (room <= 0 || !isElement5(child)) continue;
       const height = child.offsetHeight;
       if (height === 0) continue;
       room -= height;
@@ -24657,13 +25287,13 @@
   function shellOf(rail) {
     const copy = shallow(rail);
     for (const part of rail.children) {
-      if (!part.classList.contains("panes") || !isElement6(part)) {
+      if (!part.classList.contains("panes") || !isElement5(part)) {
         copy.appendChild(part.cloneNode(true));
         continue;
       }
       const panes = shallow(part);
       for (const pane of part.children) {
-        if (isElement6(pane)) panes.appendChild(paneShell(pane));
+        if (isElement5(pane)) panes.appendChild(paneShell(pane));
       }
       copy.appendChild(panes);
     }
@@ -24764,7 +25394,7 @@
   function hit(selectors) {
     return selectors.split(", ").map((selector) => selector + ":not([" + SEARCH_MISS_ATTR + "])").join(", ");
   }
-  function isElement7(node) {
+  function isElement6(node) {
     return node.nodeType === 1;
   }
   function createPaneSearch(win, says) {
@@ -24786,14 +25416,14 @@
     function touched(records) {
       const changed2 = /* @__PURE__ */ new Set();
       for (const record of records) {
-        const at = isElement7(record.target) ? record.target : record.target.parentElement;
+        const at = isElement6(record.target) ? record.target : record.target.parentElement;
         const card = at?.closest(LISTED2);
         if (card && pane?.contains(card)) {
           changed2.add(card);
           continue;
         }
         for (const added of record.addedNodes) {
-          if (!isElement7(added) || !pane?.contains(added)) continue;
+          if (!isElement6(added) || !pane?.contains(added)) continue;
           if (added.matches(LISTED2)) changed2.add(added);
           for (const inside of added.querySelectorAll(LISTED2)) changed2.add(inside);
         }
@@ -25635,10 +26265,10 @@
     if (stored.rev > (base?.rev ?? 0) && stored.rev >= next.rev) return true;
     return stored.rev === next.rev && answerOf(stored) === answerOf(next);
   }
-  function laidOver(stored, kept) {
-    const { base, next } = kept;
+  function laidOver(stored, kept2) {
+    const { base, next } = kept2;
     if (stored === null) return base === null ? next : null;
-    if (base === null || isOver(stored, kept)) return stored;
+    if (base === null || isOver(stored, kept2)) return stored;
     if (stored.rev !== base.rev || stored.state !== base.state) return stored;
     if (next.rev !== base.rev) return next;
     return {
@@ -25656,8 +26286,8 @@
     }, report) === null;
     const item = (id) => {
       const stored = store.readItem(reviewId, id);
-      const kept = waiting.get(id);
-      return kept === void 0 ? stored : laidOver(stored, kept);
+      const kept2 = waiting.get(id);
+      return kept2 === void 0 ? stored : laidOver(stored, kept2);
     };
     return {
       item,
@@ -25665,11 +26295,11 @@
         const stored = store.read(reviewId);
         if (waiting.size === 0) return stored;
         const held = new Set(stored.map((one) => one.id));
-        const unlisted = [...waiting].filter(([id, kept]) => kept.base === null && !held.has(id)).map(([, kept]) => kept.next);
+        const unlisted = [...waiting].filter(([id, kept2]) => kept2.base === null && !held.has(id)).map(([, kept2]) => kept2.next);
         return [
           ...stored.map((one) => {
-            const kept = waiting.get(one.id);
-            return kept === void 0 ? one : laidOver(one, kept) ?? one;
+            const kept2 = waiting.get(one.id);
+            return kept2 === void 0 ? one : laidOver(one, kept2) ?? one;
           }),
           ...unlisted
         ];
@@ -25685,17 +26315,17 @@
       },
       retry: () => {
         const landed = [];
-        for (const [id, kept] of [...waiting]) {
+        for (const [id, kept2] of [...waiting]) {
           const stored = store.readItem(reviewId, id);
-          if (stored !== null && isOver(stored, kept)) {
+          if (stored !== null && isOver(stored, kept2)) {
             waiting.delete(id);
             continue;
           }
-          const next = laidOver(stored, kept);
+          const next = laidOver(stored, kept2);
           if (next === null || next === stored) continue;
           waiting.delete(id);
           if (!write2(next, null)) {
-            waiting.set(id, kept);
+            waiting.set(id, kept2);
             break;
           }
           landed.push(next);
@@ -26165,12 +26795,12 @@
     not_handled: "Did not do this.",
     question: "Asked a question."
   };
-  function roundStartsExpanded(agent, index2, total) {
-    if (index2 === total - 1 || total <= SHORT_THREAD) return true;
+  function roundStartsExpanded(agent, index, total) {
+    if (index === total - 1 || total <= SHORT_THREAD) return true;
     return agent?.status === REPLY_STATUS.QUESTION || agent?.status === REPLY_STATUS.NOT_HANDLED;
   }
   function foldedRoundCount(rounds) {
-    const firstOpen = rounds.findIndex((round, index2) => roundStartsExpanded(round.agent, index2, rounds.length));
+    const firstOpen = rounds.findIndex((round, index) => roundStartsExpanded(round.agent, index, rounds.length));
     return Math.max(0, firstOpen);
   }
   function yourTurn(text2, at) {
@@ -26346,14 +26976,14 @@
   }
   function unionById(local, remote) {
     const union2 = [...local];
-    const at = new Map(union2.map((item, index2) => [item.id, index2]));
+    const at = new Map(union2.map((item, index) => [item.id, index]));
     for (const theirs of remote) {
-      const index2 = at.get(theirs.id);
-      if (index2 === void 0) {
+      const index = at.get(theirs.id);
+      if (index === void 0) {
         at.set(theirs.id, union2.length);
         union2.push(theirs);
-      } else if (theirs.rev > (union2[index2]?.rev ?? 0)) {
-        union2[index2] = theirs;
+      } else if (theirs.rev > (union2[index]?.rev ?? 0)) {
+        union2[index] = theirs;
       }
     }
     return union2;
@@ -26661,13 +27291,13 @@
     }
     let cutFront = 0;
     if (start > FOCUS_MIN_CUT) {
-      const kept = before.slice(0, start).split(/(\s+)/).slice(-FOCUS_KEEP_WORDS * 2).join("");
-      cutFront = Math.max(0, start - kept.length);
+      const kept2 = before.slice(0, start).split(/(\s+)/).slice(-FOCUS_KEEP_WORDS * 2).join("");
+      cutFront = Math.max(0, start - kept2.length);
     }
     let cutBack = 0;
     if (end > FOCUS_MIN_CUT) {
-      const kept = before.slice(before.length - end).split(/(\s+)/).slice(0, FOCUS_KEEP_WORDS * 2).join("");
-      cutBack = Math.max(0, end - kept.length);
+      const kept2 = before.slice(before.length - end).split(/(\s+)/).slice(0, FOCUS_KEEP_WORDS * 2).join("");
+      cutBack = Math.max(0, end - kept2.length);
     }
     const lead = cutFront > 0 ? "..." : "";
     const tail = cutBack > 0 ? "..." : "";
@@ -26745,7 +27375,7 @@
 
   // src/browser/review-layer/rail/tabs/edit-wash.ts
   function washIndexes(newBlocks) {
-    return (newBlocks ?? []).flatMap((block, index2) => block.from_anchor === true ? [] : [index2]);
+    return (newBlocks ?? []).flatMap((block, index) => block.from_anchor === true ? [] : [index]);
   }
   function washRun(item, page, modules) {
     const indexes = washIndexes(item.new_blocks);
@@ -27268,20 +27898,20 @@
     return steps.reverse().join("/");
   }
   function createPathReader() {
-    const places = /* @__PURE__ */ new Map();
+    const places2 = /* @__PURE__ */ new Map();
     function placeSiblingsOf(node) {
       let first = node;
       while (first.previousElementSibling !== null) first = first.previousElementSibling;
       const counted = /* @__PURE__ */ new Map();
       for (let at = first; at !== null; at = at.nextElementSibling) {
         const place2 = counted.get(at.tagName) ?? 0;
-        places.set(at, place2);
+        places2.set(at, place2);
         counted.set(at.tagName, place2 + 1);
       }
     }
     function placeOf2(node) {
-      if (!places.has(node)) placeSiblingsOf(node);
-      return places.get(node) ?? 0;
+      if (!places2.has(node)) placeSiblingsOf(node);
+      return places2.get(node) ?? 0;
     }
     return (el) => pathOf2(el, placeOf2);
   }
@@ -27357,8 +27987,8 @@
     const moving = selfChangingBlocks(stable, texts);
     const pathOf3 = createPathReader();
     const paths = /* @__PURE__ */ new Set();
-    for (const index2 of moving.indexes) {
-      const block = blocks[index2];
+    for (const index of moving.indexes) {
+      const block = blocks[index];
       const path = block === void 0 ? "" : pathOf3(block.el);
       if (path !== "") paths.add(path);
     }
@@ -27378,10 +28008,10 @@
     const unmatched = /* @__PURE__ */ new Map();
     for (const text2 of before.texts) unmatched.set(text2, (unmatched.get(text2) ?? 0) + 1);
     const changed = [];
-    after.forEach((text2, index2) => {
+    after.forEach((text2, index) => {
       const left = unmatched.get(text2) ?? 0;
       if (left > 0) unmatched.set(text2, left - 1);
-      else changed.push(index2);
+      else changed.push(index);
     });
     return changed;
   }
@@ -28388,10 +29018,10 @@
         const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
         if (isChoiceToken(name)) counts.set(name, (counts.get(name) ?? 0) + 1);
       }
-      const verdicts = groups.map((group2) => judge(group2, counts));
-      armed = verdicts.filter((verdict) => verdict.refusal === null);
-      refused2 = verdicts.filter((verdict) => verdict.refusal !== null);
-      const stale = verdicts.filter((verdict) => verdict.group.getAttribute(CHOICE_MARKUP.INERT_ATTR) !== verdict.refusal);
+      const verdicts2 = groups.map((group2) => judge(group2, counts));
+      armed = verdicts2.filter((verdict) => verdict.refusal === null);
+      refused2 = verdicts2.filter((verdict) => verdict.refusal !== null);
+      const stale = verdicts2.filter((verdict) => verdict.group.getAttribute(CHOICE_MARKUP.INERT_ATTR) !== verdict.refusal);
       if (stale.length > 0) {
         write("choices", () => {
           for (const { group: group2, refusal: refusal2 } of stale) {
@@ -28738,7 +29368,7 @@
   // src/browser/review-layer/review/note-text.ts
   var ELEMENT = 1;
   var TEXT = 3;
-  function isElement8(node) {
+  function isElement7(node) {
     return node.nodeType === ELEMENT;
   }
   function plainTextOf(node) {
@@ -28747,7 +29377,7 @@
     for (const child of node.childNodes) {
       if (child.nodeType === TEXT) {
         words += child.nodeValue ?? "";
-      } else if (isElement8(child)) {
+      } else if (isElement7(child)) {
         if (child.tagName.toUpperCase() === "BR") {
           words += "\n";
         } else {
@@ -29041,12 +29671,12 @@
     const room = parseFloat(view.getComputedStyle(host).getPropertyValue(RAIL_ALLOWANCE_PROP));
     return Number.isFinite(room) && room >= 0 ? room : RAIL_ROOM_DEFAULT;
   }
-  function isElement9(node) {
+  function isElement8(node) {
     return node.nodeType === 1;
   }
   function elementAround(range) {
     const node = range.commonAncestorContainer;
-    return isElement9(node) ? node : node.parentElement;
+    return isElement8(node) ? node : node.parentElement;
   }
   function barIn(surface) {
     const bar = surface.querySelector(".lahe-edit-bar");
@@ -29559,7 +30189,7 @@
     let committed = last2.note ?? "";
     let sent = !isDraft(last2) ? "sent" : records.revisionUnsent(last2.id) ? "new" : "unknown";
     let wasReady = isReady(last2);
-    let kept = "saved";
+    let kept2 = "saved";
     let slide;
     const base = () => {
       const stored = records.current(last2.id);
@@ -29568,8 +30198,8 @@
       return { ...stored, note: last2.note, context: context2 };
     };
     const save = (item, event, note) => {
-      kept = records.save(item, event, note);
-      return kept === "saved";
+      kept2 = records.save(item, event, note);
+      return kept2 === "saved";
     };
     const type = (words) => {
       const current2 = base();
@@ -29587,7 +30217,7 @@
       return next;
     };
     const settle = () => {
-      if (kept === "refused" && !save(base(), "typed")) return null;
+      if (kept2 === "refused" && !save(base(), "typed")) return null;
       const current2 = base();
       const words = current2.note ?? "";
       if (sent !== "sent" || words === committed) return current2;
@@ -29637,7 +30267,7 @@
   function isTextNode(node) {
     return node.nodeType === 3;
   }
-  function isElementNode(node) {
+  function isElementNode2(node) {
     return node?.nodeType === 1;
   }
   function followingSubtree(node) {
@@ -29695,8 +30325,8 @@
   }
   function elementAround2(node) {
     let current2 = node;
-    while (current2 && !isElementNode(current2)) current2 = current2.parentNode;
-    return current2 && isElementNode(current2) ? current2 : null;
+    while (current2 && !isElementNode2(current2)) current2 = current2.parentNode;
+    return current2 && isElementNode2(current2) ? current2 : null;
   }
   function innermostBlockOf(node) {
     let element = elementAround2(node);
@@ -29709,7 +30339,7 @@
   function skippedAncestor(node, holder) {
     let outermost = null;
     let current2 = node.parentNode;
-    while (current2 && current2 !== holder && isElementNode(current2)) {
+    while (current2 && current2 !== holder && isElementNode2(current2)) {
       if (isSkipped(current2)) outermost = current2;
       current2 = current2.parentNode;
     }
@@ -29721,7 +30351,7 @@
   function countBetween(from, stop, count3) {
     let node = from;
     while (node && node !== stop) {
-      if (isElementNode(node) && isSkipped(node)) {
+      if (isElementNode2(node) && isSkipped(node)) {
         node = followingSubtree(node);
         continue;
       }
@@ -29777,7 +30407,7 @@
   function isNode3(value) {
     return typeof value === "object" && value !== null && "nodeType" in value && "parentNode" in value;
   }
-  function isElement10(node) {
+  function isElement9(node) {
     return node.nodeType === 1;
   }
   function headingTextFor(element, page) {
@@ -29785,8 +30415,8 @@
   }
   function elementForPick(node) {
     let current2 = isNode3(node) ? node : null;
-    while (current2 && !isElement10(current2)) current2 = current2.parentNode;
-    if (!current2 || !isElement10(current2)) return null;
+    while (current2 && !isElement9(current2)) current2 = current2.parentNode;
+    if (!current2 || !isElement9(current2)) return null;
     const picked = current2;
     let outermostDrawing = null;
     for (let element = picked; element; element = element.parentElement) {
@@ -30020,7 +30650,7 @@
     offeredSelection: () => offeredSelection
   });
   var POPOVER_DELAY_MS = 150;
-  function isElement11(node) {
+  function isElement10(node) {
     return node.nodeType === 1;
   }
   function draggedUpward(page, selection) {
@@ -30041,7 +30671,7 @@
     if (!selection.toString().trim()) return null;
     const range = selection.getRangeAt(0);
     const node = range.commonAncestorContainer;
-    const element = isElement11(node) ? node : node.parentElement;
+    const element = isElement10(node) ? node : node.parentElement;
     if (!element || isInsideOverlay(element) || element.closest("[contenteditable='true']")) return null;
     return { range, upward: draggedUpward(page, selection) };
   }
@@ -30123,8 +30753,8 @@
   function collapseForMatch(raw) {
     return collapseWalk(raw ?? "", -1).text;
   }
-  function rawIndexOfCollapsed(raw, index2) {
-    return index2 < 0 ? -1 : collapseWalk(raw, index2).at;
+  function rawIndexOfCollapsed(raw, index) {
+    return index < 0 ? -1 : collapseWalk(raw, index).at;
   }
   function soleIndexOf(text2, words) {
     if (!text2 || !words) return -1;
@@ -30154,7 +30784,7 @@
   function isTextNode2(node) {
     return node.nodeType === 3;
   }
-  function isElementNode2(node) {
+  function isElementNode3(node) {
     return node.nodeType === 1;
   }
   function read(element) {
@@ -30166,7 +30796,7 @@
           if (!kid.data) continue;
           segments.push({ node: kid, start: raw.length });
           raw += kid.data;
-        } else if (isElementNode2(kid) && !isSkipped(kid)) {
+        } else if (isElementNode3(kid) && !isSkipped(kid)) {
           collect(kid);
         }
       }
@@ -30386,8 +31016,8 @@
       const tip = page.createElement("span");
       tip.className = PILL_TIP_CLASS;
       markChrome(tip);
-      const buttons = OFFERS.map((offer, index2) => {
-        if (index2 > 0) {
+      const buttons = OFFERS.map((offer, index) => {
+        if (index > 0) {
           const separator = page.createElement("span");
           separator.className = "lahe-sel-sep";
           markChrome(separator);
@@ -30526,13 +31156,13 @@
 
   // src/browser/review-layer/review/comments.ts
   var NOTE_LABEL = "Your comment. ";
-  function isElement12(node) {
+  function isElement11(node) {
     return node.nodeType === 1;
   }
   function elementAround3(range) {
     const node = range?.commonAncestorContainer;
     if (!node) return null;
-    return isElement12(node) ? node : node.parentElement;
+    return isElement11(node) ? node : node.parentElement;
   }
   function createComments(options) {
     const store = options.store ?? shared2;
@@ -30609,7 +31239,7 @@
         }
       }
     };
-    const sessionFor = (item, slide) => createCommentSession({ item, records, slide: slide ? () => slideContextOf(page) : null });
+    const sessionFor2 = (item, slide) => createCommentSession({ item, records, slide: slide ? () => slideContextOf(page) : null });
     const known = (id, what) => {
       const item = records.current(id);
       if (!item) throw new Error("comments." + what + ": no item " + id + " in review " + reviewId);
@@ -30617,7 +31247,7 @@
     };
     const show2 = (item, range, inside, slide) => {
       offer.withdraw();
-      const box2 = openCommentBox({ session: sessionFor(item, slide), host, range, inside });
+      const box2 = openCommentBox({ session: sessionFor2(item, slide), host, range, inside });
       open3.set(item.id, box2);
       if (range && highlights) highlights.paint(item.id, range, NAME.ACTIVE, paintQuoteOf(item));
       return box2;
@@ -30655,7 +31285,7 @@
       already?.takeDown();
       const item = known(id, "editInPlace");
       offer.withdraw();
-      const box2 = openNoteSession({ session: sessionFor(item, false), host, note: target });
+      const box2 = openNoteSession({ session: sessionFor2(item, false), host, note: target });
       open3.set(id, box2);
       return box2;
     };
@@ -30738,7 +31368,7 @@
         const already = open3.get(id);
         if (already) return already;
         const box2 = openCommentBox({
-          session: sessionFor(known(id, "reopen"), false),
+          session: sessionFor2(known(id, "reopen"), false),
           host,
           range: highlights?.rangeFor(id) ?? null,
           inside: null
@@ -31031,8 +31661,8 @@
   var PX = /^(\d+(?:\.\d+)?|\.\d+)(px)?$/i;
   var RGB2 = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
   var tagOf3 = (element) => element.tagName.toLowerCase();
-  var isElement13 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
-  var isSvg = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
+  var isElement12 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isSvg2 = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
   var isImage = (element) => tagOf3(element) === "img";
   function pxOf(svg, name) {
     const found = svg.getAttribute(name)?.trim().match(PX);
@@ -31054,11 +31684,11 @@
     return box2 === null ? null : { ...box2, viewBox: true };
   }
   function pictureOf(node) {
-    if (!isElement13(node) || isInsideOverlay(node)) return null;
+    if (!isElement12(node) || isInsideOverlay(node)) return null;
     if (isImage(node)) return node;
     let found = null;
     for (let current2 = node; current2 !== null; current2 = current2.parentElement) {
-      if (isSvg(current2)) found = current2;
+      if (isSvg2(current2)) found = current2;
     }
     return found;
   }
@@ -31117,7 +31747,7 @@
   }
   function drawingCopy(source, win) {
     const node = source.cloneNode(true);
-    if (!isSvg(node)) return null;
+    if (!isSvg2(node)) return null;
     const own = svgOwnSize(source);
     const { width, height } = own ?? source.getBoundingClientRect();
     strip(node);
@@ -31392,7 +32022,7 @@
   }
 
   // src/browser/review-layer/rail/zoom.ts
-  var isElement14 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isElement13 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
   var canFocus3 = (node) => "focus" in node;
   function createZoom(options) {
     const page = options.document;
@@ -31510,7 +32140,7 @@
     };
     const onFocusIn = (event) => {
       const node = event.target;
-      if (isViewing() || isBlocked() || !isElement14(node) || isInsideOverlay(node)) return;
+      if (isViewing() || isBlocked() || !isElement13(node) || isInsideOverlay(node)) return;
       const own = pictureOf(node);
       const picture = own !== null && earnsButton(own, win) ? own : onlyPictureIn(node, win);
       waiting = null;
@@ -31819,20 +32449,20 @@
   // src/browser/review-layer/review/leaf-index.ts
   function createLeafIndex(leaves, wordsOf6) {
     let byWords2 = null;
-    const add = (index3, leaf) => {
+    const add = (index2, leaf) => {
       const words = wordsOf6(leaf);
-      const same = index3.get(words);
+      const same = index2.get(words);
       if (same) same.add(leaf);
-      else index3.set(words, /* @__PURE__ */ new Set([leaf]));
+      else index2.set(words, /* @__PURE__ */ new Set([leaf]));
     };
-    const index2 = () => {
+    const index = () => {
       if (byWords2) return byWords2;
       byWords2 = /* @__PURE__ */ new Map();
       for (const leaf of leaves()) add(byWords2, leaf);
       return byWords2;
     };
     return {
-      holds: (words, except) => [...index2().get(words) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf6(leaf) === words),
+      holds: (words, except) => [...index().get(words) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf6(leaf) === words),
       wrote: (come) => {
         if (byWords2) for (const leaf of come()) add(byWords2, leaf);
       }
@@ -31905,14 +32535,14 @@
   function isInline(markup) {
     return [...markup.matchAll(TAG_NAME)].every(([, name = ""]) => name !== "br" && !isBlockTag(name));
   }
-  function pieceMarkup(item, pieces, index2) {
+  function pieceMarkup(item, pieces, index) {
     const blocks = item.after_html ? topLevelBlocks(item.after_html) : null;
     if (blocks?.length !== pieces.length) return null;
     const spellsThePieces = blocks.every((block, i) => {
       const [only, second] = piecesOf(decodeBasicEntities(block));
       return second === void 0 && only === pieces[i];
     });
-    const piece = blocks[index2];
+    const piece = blocks[index];
     return spellsThePieces && piece !== void 0 && isInline(piece) ? piece : null;
   }
 
@@ -31982,6 +32612,46 @@
     return reflowed(item, page.text) ?? CHANGED;
   }
 
+  // src/browser/review-layer/review/record-memory.ts
+  function isSameBasis(before, now) {
+    return before.length === now.length && before.every((part, at) => part === now[at]);
+  }
+  function createRecordMemory2() {
+    const entries = /* @__PURE__ */ new Map();
+    const entryFor = (id, basis) => {
+      const entry = entries.get(id);
+      if (!entry || !basis || !isSameBasis(entry.basis, basis)) return null;
+      entry.isUsed = true;
+      return entry;
+    };
+    const keep = (id, basis, value) => {
+      if (basis) entries.set(id, { basis, value, isUsed: true });
+      else entries.delete(id);
+    };
+    return {
+      known: (id, basis) => entryFor(id, basis)?.value ?? null,
+      keep,
+      recall: (id, basis, work) => {
+        const entry = entryFor(id, basis);
+        if (entry) return entry.value;
+        const value = work();
+        keep(id, basis, value);
+        return value;
+      },
+      endPass: () => {
+        for (const [id, entry] of entries) {
+          if (entry.isUsed) entry.isUsed = false;
+          else entries.delete(id);
+        }
+      }
+    };
+  }
+  var recordsBefore = [];
+  function sameRecordsToken(wordings) {
+    if (!isSameBasis(recordsBefore, wordings)) recordsBefore = wordings;
+    return recordsBefore;
+  }
+
   // src/browser/review-layer/review/run-view.ts
   var FIRST_WORDS2 = 6;
   var TYPE_NAMES2 = /* @__PURE__ */ new Map([
@@ -32039,9 +32709,9 @@
   function laterRun(item, items) {
     const handed = handedOverBlocks(item, items);
     const blocks = listOf(item.new_blocks);
-    if (![...blocks.keys()].some((index2) => handed[index2])) return { item, handed };
-    const next = blocks.map((block, index2) => {
-      const taken2 = handed[index2];
+    if (![...blocks.keys()].some((index) => handed[index])) return { item, handed };
+    const next = blocks.map((block, index) => {
+      const taken2 = handed[index];
       return typeof taken2?.html === "string" ? { tag: taken2.tag ?? block.tag, html: taken2.html } : block;
     });
     return { item: { ...item, new_blocks: next }, handed };
@@ -32070,14 +32740,14 @@
       return later;
     };
   }
-  function showsEarlierRevision(item, index2, leafHtml) {
-    const current2 = item.new_blocks?.[index2];
+  function showsEarlierRevision(item, index, leafHtml) {
+    const current2 = item.new_blocks?.[index];
     if (!current2) return false;
     const now = exactWords(current2.html);
     const page = exactWords(cleanMarkup(leafHtml));
     if (page === now) return false;
     return listOf(item.after_history).some((entry) => {
-      const prior = entry.rev === item.rev ? void 0 : entry.new_blocks?.[index2];
+      const prior = entry.rev === item.rev ? void 0 : entry.new_blocks?.[index];
       return prior !== void 0 && exactWords(prior.html) === page;
     });
   }
@@ -32150,6 +32820,14 @@
     const items = (typeof given === "function" ? given() : given) ?? [];
     const document2 = rest.document ?? ("document" in globalThis ? globalThis.document : null);
     const byId = onceAsked(() => new Map(items.map((item) => [item.id, item])));
+    const wordings = /* @__PURE__ */ new Map();
+    const wordingOf = (item) => {
+      const known = wordings.get(item);
+      if (known !== void 0) return known;
+      const wording = JSON.stringify(item);
+      wordings.set(item, wording);
+      return wording;
+    };
     const takenBack = onceAsked(() => takenBackIds(items));
     return {
       ...rest,
@@ -32162,7 +32840,9 @@
       leaves: createLeafIndex(() => leafWalk(document2?.body ?? null), leafWords),
       itemWithId: (id) => byId().get(id) ?? null,
       isTakenBack: (id) => takenBack().has(id),
-      laterRun: laterRunsAmong(items)
+      laterRun: laterRunsAmong(items),
+      wordingOf,
+      recordsToken: onceAsked(() => sameRecordsToken(items.map(wordingOf)))
     };
   }
   var SKIPPED = {
@@ -32597,11 +33277,11 @@
       const prior = listOf(entry.new_blocks);
       if (entry.rev === item.rev || prior.length === 0) continue;
       const source = { new_blocks: [...prior], ...item.placement ? { placement: item.placement } : {} };
-      for (const { index: index2, status, elements } of runElementsFor(source, anchor.ownerDocument, anchor).blocks) {
+      for (const { index, status, elements } of runElementsFor(source, anchor.ownerDocument, anchor).blocks) {
         const [leaf] = elements;
-        if (status !== "whole" || !leaf || leaves.has(index2)) continue;
-        const now = current2[index2];
-        if (now && blockWords(prior[index2]?.html) !== blockWords(now.html)) leaves.set(index2, leaf);
+        if (status !== "whole" || !leaf || leaves.has(index)) continue;
+        const now = current2[index];
+        if (now && blockWords(prior[index]?.html) !== blockWords(now.html)) leaves.set(index, leaf);
       }
     }
     return leaves;
@@ -32635,9 +33315,9 @@
       seen.add(fixed.element);
       return fixed.element;
     };
-    const placeMissing = (index2, block) => {
+    const placeMissing = (index, block) => {
       const words = blockWords(block.html);
-      const prior = earlier.get(index2);
+      const prior = earlier.get(index);
       if (prior?.isConnected && !seen.has(prior)) return fix(prior, block, true);
       const next = last2 && nextLeafAfter(last2);
       if (next && !seen.has(next) && leafWords(next) === words) return fix(next, block, false);
@@ -32652,13 +33332,13 @@
       seen.add(inserted);
       return inserted;
     };
-    const placeOne = ({ index: index2, status, elements }) => {
-      const block = blocks[index2];
+    const placeOne = ({ index, status, elements }) => {
+      const block = blocks[index];
       const shown = elements[elements.length - 1] ?? null;
-      if (!block || later.handed[index2]) return shown;
-      if (status === "missing") return placeMissing(index2, block);
+      if (!block || later.handed[index]) return shown;
+      if (status === "missing") return placeMissing(index, block);
       if (status !== "whole" || !shown) return shown;
-      return fix(shown, block, showsEarlierRevision(item, index2, shown.innerHTML));
+      return fix(shown, block, showsEarlierRevision(item, index, shown.innerHTML));
     };
     for (const match of found.blocks) last2 = placeOne(match) ?? last2;
     return tally;
@@ -32706,7 +33386,19 @@
     const texts = known.map((value) => typeof value === "string" ? textOf(value) : "").filter((text2) => text2 !== "");
     return [...new Set(texts)];
   }
+  var places = createRecordMemory2();
+  function remembered(item, on2, options, find) {
+    const stamp2 = pageStampOf(on2.root);
+    const basis = stamp2 && [on2.wordingOf(item), on2.root, stamp2.places, options?.placement ?? null, options?.tagAfter ?? null];
+    return places.recall(item.id, basis, find);
+  }
+  function endPlacesPass() {
+    places.endPass();
+  }
   function placeOf(item, on2, options) {
+    return remembered(item, on2, options, () => findPlace(item, on2, options));
+  }
+  function findPlace(item, on2, options) {
     const { ref } = item.region;
     if (!ref) return { kind: "no reference" };
     let refusal2 = null;
@@ -32720,6 +33412,9 @@
     return found.bound ? certain(found.element) : { kind: "refused", refusal: found };
   }
   function groupOf(item, on2) {
+    return remembered(item, on2, void 0, () => findGroup(item, on2));
+  }
+  function findGroup(item, on2) {
     const { ref } = item.region;
     if (!ref) return { kind: "no reference" };
     const found = resolve(ref, on2.root);
@@ -32849,6 +33544,23 @@
     const guess = mayGuess ? guessedRunAnchor(item, on2, page.changes()) : null;
     return guess ? { kind: "guessed", element: guess } : { kind: "refused", refusal: refusal2 };
   }
+  var standingRuns = createRecordMemory2();
+  function endRunsPass() {
+    standingRuns.endPass();
+  }
+  function basisOfRun(on2) {
+    const stamp2 = on2.commit || on2.element ? null : pageStampOf(on2.root);
+    if (!stamp2 || scopeOf(on2.root) !== on2.document?.body) return null;
+    return [on2.root, stamp2.page, on2.recordsToken()];
+  }
+  function runStands(item, { element, branch }, on2) {
+    bindings.bind(item.id, element);
+    forgetGuess(item, element, on2);
+    clearLost(item, on2);
+    clearConflict(item.id, on2);
+    counters2.regionsSkippedEqual += 1;
+    return { kind: "run placed", element, branch, wrote: false };
+  }
   function compareAnchor(view, element) {
     const theirs = view.kind === "format_only" ? element.innerHTML : blockTextFromNode(element);
     return { verdict: compare(view, { text: theirs, html: element.innerHTML }), theirs };
@@ -32856,8 +33568,11 @@
   function applyRun(item, on2, page) {
     const { id } = item;
     if (on2.isTakenBack(id)) return { kind: "skipped", why: "taken back", element: null };
-    const view = runAnchorView(item);
     if (!on2.element && on2.commit?.item !== id && isReviewerIn(item, on2)) return protectedOutcome(bindings.of(id));
+    const basis = basisOfRun(on2);
+    const standing = standingRuns.known(id, basis);
+    if (standing && !on2.protect.isProtected(standing.element)) return runStands(item, standing, on2);
+    const view = runAnchorView(item);
     const anchor = anchorOf2(item, view, on2, page);
     if (anchor.kind === "no reference") return { kind: "skipped", why: "no reference", element: null };
     if (anchor.kind === "refused") return markLost(item, anchor.refusal, on2, page);
@@ -32884,7 +33599,9 @@
       return holdRun(item, view, { element, theirs, displaced: false }, on2);
     }
     if (anchor.kind === "guessed") return markLost(item, NO_CONTAINER, on2, page);
-    return writeRun(item, view, movedTo(anchor.place, element), verdict, holder ? item.anchor_tag_after ?? null : null, on2);
+    const written = writeRun(item, view, movedTo(anchor.place, element), verdict, holder ? item.anchor_tag_after ?? null : null, on2);
+    if (written.isQuiet) standingRuns.keep(id, basis, written);
+    return written.outcome;
   }
   function writeRun(item, view, place2, verdict, tagAfter, on2) {
     const { id } = item;
@@ -32892,7 +33609,7 @@
     const clash = runClashFor(later.item, place2.element.ownerDocument, place2.element);
     let wrote = false;
     if (clash && !later.handed[clash.index]) {
-      if (!clashAccepted(item, clash)) return holdBlockClash(item, place2.element, clash, on2);
+      if (!clashAccepted(item, clash)) return { isQuiet: false, outcome: holdBlockClash(item, place2.element, clash, on2) };
       wrote = replaceLeaf(clash.element, clashingBlocks(item, clash));
     }
     let { element } = place2;
@@ -32906,12 +33623,15 @@
       }
     }
     clearConflict(id, on2);
-    if (wroteAny(placeRun(item, element, on2))) wrote = true;
+    const placed = placeRun(item, element, on2);
+    if (wroteAny(placed)) wrote = true;
     bindings.bind(id, element);
     if (wrote) counters2.regionsWritten += 1;
     else counters2.regionsSkippedEqual += 1;
     const branch = verdict?.branch ?? (isAtContainerStart(item) ? null : BRANCH.ALREADY_APPLIED);
-    return { kind: "run placed", element, branch, wrote };
+    const outcome = { kind: "run placed", element, branch, wrote };
+    if (wrote || clash || placed.elsewhere > 0) return { isQuiet: false, outcome };
+    return { isQuiet: true, outcome, element, branch };
   }
   function isReviewerIn(item, on2) {
     const open3 = on2.protect.protectedItemId?.();
@@ -32931,12 +33651,12 @@
   });
   var ELEMENT_NODE12 = 1;
   var TEXT_NODES = /* @__PURE__ */ new Set([3, 4]);
-  function isElement15(node) {
+  function isElement14(node) {
     return node.nodeType === ELEMENT_NODE12;
   }
   function nextBlock(element) {
     for (let node = element.nextSibling; node; node = node.nextSibling) {
-      if (isElement15(node)) {
+      if (isElement14(node)) {
         if (!isToolNode(node)) return node;
       } else if (TEXT_NODES.has(node.nodeType) && node.nodeValue?.trim()) {
         return null;
@@ -32961,7 +33681,7 @@
     const wanted = fold ? foldedWords(piece) : piece;
     const runs = [];
     for (let child = parent.firstChild; child; child = child.nextSibling) {
-      if (!isElement15(child) || isToolNode(child)) continue;
+      if (!isElement14(child) || isToolNode(child)) continue;
       const text2 = blockTextFromNode(child);
       const words = normalizeText(textOf(text2));
       if (!(fold ? foldedWords(words) : words).includes(wanted)) continue;
@@ -32994,6 +33714,33 @@
     const [here, more] = piecesOf(blockTextFromNode(element));
     if (here !== void 0 && more === void 0 && samePiece(here, first, fold)) return { kind: "nothing", restIsThere };
     return { kind: "first", text: first, html: pieceMarkup(item, [first, ...rest], 0), restIsThere };
+  }
+
+  // src/browser/review-layer/review/comparison-memory.ts
+  var splits = createRecordMemory2();
+  var verdicts = createRecordMemory2();
+  function endComparisonsPass() {
+    splits.endPass();
+    verdicts.endPass();
+  }
+  function valueOf(item, element) {
+    return item.kind === KIND.FORMAT_ONLY ? markupAsCompared(element) : textAsCompared(element);
+  }
+  function splitAt(item, element, on2) {
+    if (!splitPieces(item)) return null;
+    const stamp2 = pageStampOf(on2.root);
+    return splits.recall(item.id, stamp2 && [on2.wordingOf(item), element, stamp2.page], () => {
+      const holdsNoVersion = compare(item, { text: valueOf(item, element) }).branch === BRANCH.CONTENT_CHANGED;
+      return splitRegion(item, element, holdsNoVersion);
+    });
+  }
+  function verdictAt(item, theirs, element, split, on2) {
+    const html = markupAsCompared(element);
+    return verdicts.recall(
+      item.id,
+      [on2.wordingOf(item), theirs, html, split],
+      () => compare(item, { text: theirs, html, following: split?.following ?? null })
+    );
   }
 
   // src/browser/review-layer/review/apply-record.ts
@@ -33044,17 +33791,9 @@
     paintCertain(item, stamped2.element, on2);
     return applyAt(item, stamped2, on2);
   }
-  function valueOf(item, element) {
-    return item.kind === KIND.FORMAT_ONLY ? element.innerHTML : blockTextFromNode(element);
-  }
-  function splitAt(item, element) {
-    if (!splitPieces(item)) return null;
-    const holdsNoVersion = compare(item, { text: valueOf(item, element) }).branch === BRANCH.CONTENT_CHANGED;
-    return splitRegion(item, element, holdsNoVersion);
-  }
   function applyAt(item, found, on2) {
     const { id } = item;
-    const split = splitAt(item, found.element);
+    const split = splitAt(item, found.element, on2);
     const place2 = split ? movedTo(found, split.element) : found;
     const { element } = place2;
     bindings.bind(id, element);
@@ -33073,7 +33812,7 @@
       }
     }
     const theirs = valueOf(item, element);
-    const { branch } = compare(item, { text: theirs, html: element.innerHTML, following: split?.following ?? null });
+    const { branch } = verdictAt(item, theirs, element, split, on2);
     if (branch === BRANCH.ALREADY_APPLIED) {
       counters2.regionsSkippedEqual += 1;
       clearConflict(id, on2);
@@ -33099,21 +33838,46 @@
 
   // src/browser/review-layer/review/choice-paint.ts
   var { STATE_ATTR, PRESSED_ATTR } = CHOICE_MARKUP;
-  function differencesOn(on2) {
-    const wanted = /* @__PURE__ */ new Map();
-    for (const [name, item] of latestChoiceByGroup(on2.items)) {
+  var MARKED = "[" + STATE_ATTR + "],[" + PRESSED_ATTR + "]";
+  var ELEMENT_NODE13 = 1;
+  var watched = null;
+  function bringsMarks(node) {
+    if (node.nodeType !== ELEMENT_NODE13) return false;
+    if (!("Element" in globalThis) || !(node instanceof Element)) return true;
+    return node.matches(MARKED) || node.querySelector(MARKED) !== null;
+  }
+  function mayMark(change) {
+    if (change.type === "attributes") return change.attributeName === STATE_ATTR || change.attributeName === PRESSED_ATTR;
+    return Array.from(change.addedNodes).some(bringsMarks);
+  }
+  function watchChoiceMarks(root, source) {
+    const mine = { root, mayHoldMarks: true, painted: null };
+    watched = mine;
+    source.onChanges((changes) => {
+      mine.mayHoldMarks ||= changes.some(mayMark);
+    });
+  }
+  function stopWatchingChoiceMarks() {
+    watched = null;
+  }
+  function wantedOn(on2) {
+    return [...latestChoiceByGroup(on2.items)].map(([name, item]) => {
+      const isKept = on2.isKept ? on2.isKept(item) : !("acknowledged" in item && item.acknowledged === true);
+      return { name, state: choiceStateOf(item, isKept), answer: item.choice?.answer ?? null };
+    });
+  }
+  function differencesOn(on2, wanted, wearing) {
+    const marks = /* @__PURE__ */ new Map();
+    for (const { name, state, answer: answer2 } of wanted) {
       const group2 = resolve(choiceRef(name), on2.root).element;
       if (!group2) continue;
-      const isKept = on2.isKept ? on2.isKept(item) : !("acknowledged" in item && item.acknowledged === true);
-      wanted.set(group2, { state: choiceStateOf(item, isKept), pressed: null });
+      marks.set(group2, { state, pressed: null });
       for (const button of group2.querySelectorAll("button")) {
-        if (button.getAttribute("value") === item.choice?.answer) wanted.set(button, { state: null, pressed: "" });
+        if (button.getAttribute("value") === answer2) marks.set(button, { state: null, pressed: "" });
       }
     }
-    const { root } = on2;
-    const wearing = root && "querySelectorAll" in root ? root.querySelectorAll("[" + STATE_ATTR + "],[" + PRESSED_ATTR + "]") : [];
-    return [.../* @__PURE__ */ new Set([...wanted.keys(), ...wearing])].flatMap((element) => {
-      const { state = null, pressed = null } = wanted.get(element) ?? {};
+    return [.../* @__PURE__ */ new Set([...marks.keys(), ...wearing])].flatMap((element) => {
+      const { state = null, pressed = null } = marks.get(element) ?? {};
       return [
         { element, name: STATE_ATTR, value: state },
         { element, name: PRESSED_ATTR, value: pressed }
@@ -33121,7 +33885,19 @@
     });
   }
   function paintChoicesOn(on2) {
-    const differences = differencesOn(on2);
+    const wanted = wantedOn(on2);
+    const page = pageStampOf(on2.root)?.page ?? null;
+    const known = page !== null && watched?.root === on2.root ? watched : null;
+    if (known && wanted.length === 0 && !known.mayHoldMarks) return 0;
+    const wantedNow = JSON.stringify(wanted);
+    if (known?.painted && known.painted.page === page && known.painted.wanted === wantedNow) return 0;
+    const { root } = on2;
+    const wearing = root && "querySelectorAll" in root ? [...root.querySelectorAll(MARKED)] : [];
+    const differences = differencesOn(on2, wanted, wearing);
+    if (known && page) {
+      known.mayHoldMarks = wearing.length > 0 || differences.length > 0;
+      known.painted = differences.length === 0 ? { page, wanted: wantedNow } : null;
+    }
     if (differences.length === 0) return 0;
     write("replay", () => {
       for (const { element, name, value } of differences) {
@@ -33283,26 +34059,42 @@
   }
 
   // src/browser/review-layer/review/page-changes.ts
-  function watchPageChanges(root, insideOpenEdit) {
+  function observePage(root) {
     if (!("MutationObserver" in globalThis)) return null;
-    let version = 0;
-    const read2 = (changes) => {
-      if (changes.length === 0) return;
-      const isInside2 = insideOpenEdit();
-      if (changes.some((change) => countsAsChange(change) && !isInside2(change.target))) version += 1;
+    const listeners2 = [];
+    const tell = (changes) => {
+      if (changes.length > 0) for (const listener of listeners2) listener(changes);
     };
-    const observer = new MutationObserver(read2);
+    const observer = new MutationObserver(tell);
     observer.observe(root, { childList: true, characterData: true, attributes: true, subtree: true });
     return {
+      onChanges: (listener) => {
+        listeners2.push(listener);
+      },
+      takeChanges: () => {
+        tell(observer.takeRecords());
+      },
+      stop: () => {
+        observer.disconnect();
+      }
+    };
+  }
+  function watchPageChanges(source, insideOpenEdit) {
+    let version = 0;
+    source.onChanges((changes) => {
+      const isInside2 = insideOpenEdit();
+      if (changes.some((change) => countsForAGuess(change) && !isInside2(change.target))) version += 1;
+    });
+    return {
       version() {
-        read2(observer.takeRecords());
+        source.takeChanges();
         return version;
       },
       bump() {
         version += 1;
       },
       stop() {
-        observer.disconnect();
+        source.stop();
       }
     };
   }
@@ -33487,7 +34279,7 @@
   var passes = createPassSchedule(pageClock, () => {
     const reason = waitingFor ?? REASON3.MUTATION;
     waitingFor = null;
-    runPass(reason);
+    runLayerPass(reason);
   });
   var settling = createSettling(quietClock, () => {
     schedule(REASON3.SETTLE, { immediate: true });
@@ -33501,23 +34293,31 @@
     insideOpenEdit: openEditTest
   });
   var errorsSaid = /* @__PURE__ */ new Set();
+  var isTornDown = false;
   var waitingFor = null;
-  var watched = null;
+  var watched2 = null;
+  var detachedAskedAt = null;
   var lastSummary = null;
   function changesOf(root) {
     if (!root) return null;
-    if (watched?.root !== root) {
-      watched?.changes?.stop();
-      watched = { root, changes: watchPageChanges(root, openEditTest) };
+    const hasLeft = "isConnected" in root && !root.isConnected;
+    if (watched2?.root !== root || watched2.isKept && hasLeft) {
+      stopWatching();
+      const kept2 = hasLeft ? null : keepPageReading(root);
+      if (kept2) watchChoiceMarks(root, kept2);
+      const source = kept2 ?? observePage(root);
+      watched2 = { root, isKept: kept2 !== null, changes: source && watchPageChanges(source, openEditTest) };
     }
-    return watched.changes;
+    return watched2.changes;
   }
   function watchOf(on2) {
     return { settling, changes: () => changesOf(on2.root) };
   }
   function stopWatching() {
-    watched?.changes?.stop();
-    watched = null;
+    watched2?.changes?.stop();
+    watched2 = null;
+    stopWatchingChoiceMarks();
+    detachedAskedAt = null;
   }
   function reading(on2, run) {
     const stop = onPageWrite(on2.leaves.wrote);
@@ -33570,12 +34370,18 @@
   }
   function letGo(on2) {
     const isGone = (id) => on2.hasItem !== null && !on2.hasItem(id);
+    const page = pageStampOf(on2.root)?.page ?? null;
+    const mayHaveLeft = page === null || page !== detachedAskedAt;
+    detachedAskedAt = page;
     for (const id of bindings.ids()) {
-      const isDetached = bindings.live(id) === null;
+      const isDetached = mayHaveLeft && bindings.live(id) === null;
       if (isGone(id) || isDetached && isFoundByWords(on2.itemWithId(id))) bindings.forget(id);
     }
     for (const id of guessedIds()) if (isGone(id)) letGoOfGuess(id);
     letGoOfConflicts(on2);
+    endPlacesPass();
+    endComparisonsPass();
+    endRunsPass();
   }
   function tellPass(on2, summary) {
     try {
@@ -33595,6 +34401,7 @@
     try {
       const on2 = replaying(overrides);
       const page = watchOf(on2);
+      changesOf(on2.root);
       const results = reading(on2, () => {
         const applied = on2.items.map((item) => ({ item, outcome: attempt2(() => applyItem(item, on2, page)) }));
         const pointed = applied.map(({ item, outcome }) => resultOf(item, pointAtLost(item, outcome, on2, page)));
@@ -33622,18 +34429,25 @@
       queueMicrotask(runOwedPass);
     }
   }
+  function runLayerPass(reason, overrides) {
+    runPass(reason, overrides);
+    if (isTornDown) stopWatching();
+  }
   function schedule(reason, options = {}) {
     if (!REASONS.includes(reason)) {
       throw new Error("replay.schedule: reason must be one of " + REASONS.join(", ") + ", got " + reason);
     }
-    if (reason === REASON3.BOOT || reason === REASON3.REMOUNT) settling.open();
+    if (reason === REASON3.BOOT || reason === REASON3.REMOUNT) {
+      isTornDown = false;
+      settling.open();
+    }
     if (isWriting()) {
       noteExternalMutation();
       return false;
     }
     if (options.immediate) {
       dropWaitingPass();
-      runPass(reason);
+      runLayerPass(reason);
       return true;
     }
     waitingFor ??= reason;
@@ -33666,7 +34480,7 @@
     return place2.kind === "certain" ? place2.element : null;
   }
   function elementOf(item, root, options) {
-    const place2 = placeOf(hasRunFields(item) ? runAnchorView(item) : item, { root }, options);
+    const place2 = findPlace(hasRunFields(item) ? runAnchorView(item) : item, { root }, options);
     return place2.kind === "certain" ? place2.element : null;
   }
   function bindElement(id, element) {
@@ -33686,6 +34500,7 @@
     dropWaitingPass();
     settling.cancel();
     stopWatching();
+    isTornDown = true;
   }
   function noteSettling(ms) {
     return settling.noteSettling(ms);
@@ -33699,9 +34514,9 @@
   whenChosen(resolveConflict);
   onIdle(runOwedPass);
   onRelease((released) => {
-    watched?.changes?.bump();
+    watched2?.changes?.bump();
     dropWaitingPass();
-    runPass(REASON3.COMMIT, { commit: released });
+    runLayerPass(REASON3.COMMIT, { commit: released });
   });
 
   // src/browser/review-layer/review/page-check.ts

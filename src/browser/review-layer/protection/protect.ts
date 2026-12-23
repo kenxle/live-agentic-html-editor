@@ -4,6 +4,7 @@
 
 import { PROTECTED_ATTR } from "../../../contract/markers.ts";
 import type { Item } from "../../../contract/record.ts";
+import type { NodeAbove } from "../anchoring/page-change.ts";
 import { isWriting, write } from "../editing/write-epoch.ts";
 import { blockIsWhole, putBlockBack, takeBlockSnapshot } from "./block-snapshot.ts";
 import type { BlockSnapshot } from "./block-snapshot.ts";
@@ -154,13 +155,13 @@ export function isProtected(element: Element | null | undefined): boolean {
   return open.element === element || blocksOf(open).some((block) => block.contains(element));
 }
 
-export function openEditTest(): (node: Node) => boolean {
+export function openEditTest(): (node: NodeAbove) => boolean {
   if (!open) return () => false;
   const { element } = open;
-  const blocks = new Set<Node>(blocksOf(open));
+  const blocks = new Set<NodeAbove>(blocksOf(open));
   return (node) => {
     if (node === element) return true;
-    for (let at: Node | null = node; at; at = at.parentNode) if (blocks.has(at)) return true;
+    for (let at: NodeAbove | null | undefined = node; at; at = at.parentNode) if (blocks.has(at)) return true;
     return false;
   };
 }
