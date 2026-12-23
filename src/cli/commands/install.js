@@ -274,9 +274,27 @@ var ROLLING_BACK = "the login item did not start the helper, so the install was 
 var INSTALL_WAIT_MS = 120000;
 var INSTALL_NOTICE_MS = 15000;
 
-/** Stop the helper on the port if it is this folder's; false when it is not ours. */
-async function stopOurHelper(env, why) {
-  var live = await service.probeHealth(protocol.DEFAULT_HOST, env.port);
+// After the unload the service manager ends the helper, by force if it must:
+// launchd does that after 20 seconds, and a busy computer adds to it.
+var UNLOADED_WAIT_MS = 60000;
+
+/**
+ * Stop the helper on the port if it is this folder's; false when it is not ours.
+ *
+ * @param {boolean} unloaded the login item was just unloaded, so a helper that
+ *   does not answer is most likely ending: it is waited for
+ */
+async function stopOurHelper(env, why, unloaded) {
+  var ends = Date.now() + UNLOADED_WAIT_MS;
+  var live;
+  for (;;) {
+    try {
+      live = await askHelper.findAnswering(env.dir, env.port);
+      break;
+    } catch (error) {
+      if (!unloaded || !error.silent || Date.now() >= ends) throw error;
+    }
+  }
   if (!live) return true;
   if (selfStop.stateFolderMismatch(env.dir, live)) return false;
   return sessionCommand.stopVerifiedHelper(env.dir, why);
@@ -310,11 +328,26 @@ async function waitForInstalledHelper(env) {
   }
 }
 
-/** Is a helper of this state folder on the port? One that never answered counts. */
-async function helperWasRunning(env) {
-  var found = await askHelper.findHelper(env.dir, env.port);
-  if (found.live) return !selfStop.stateFolderMismatch(env.dir, found.live);
-  return !!found.silent;
+/** Is there a login item of this state folder, which runs its helper? */
+function hasLoginItem(env) {
+  return !!env.record || fs.existsSync(env.item.path);
+}
+
+/**
+ * Is a helper of this state folder on the port? One that does not answer counts
+ * when a login item runs it: the service manager can end it, which makes a new
+ * install the way out of a helper that is stuck. Without a login item nothing
+ * here may stop it, so this throws (silentError) before anything is changed.
+ */
+async function helperIsRunning(env) {
+  var live;
+  try {
+    live = await askHelper.findAnswering(env.dir, env.port);
+  } catch (error) {
+    if (!error.silent || !hasLoginItem(env)) throw error;
+    return true;
+  }
+  return !!live && !selfStop.stateFolderMismatch(env.dir, live);
 }
 
 /** The end of a rolled-back install: the server is left as it was found. */
@@ -634,12 +667,19 @@ async function run(argv, deps) {
   }
 
   // Asked before anything is unloaded, so a rollback knows what to put back.
-  var wasRunning = await helperWasRunning(env);
+  var wasRunning;
+  try {
+    wasRunning = await helperIsRunning(env);
+  } catch (error) {
+    env.err("lahe install: " + error.message + "\n");
+    return 1;
+  }
 
   // Again on purpose: replace the item rather than add a second one.
-  if (env.record || fs.existsSync(item.path)) await removeItem(env, item, INSTALLING);
+  var unloaded = hasLoginItem(env);
+  if (unloaded) await removeItem(env, item, INSTALLING);
   try {
-    if (!(await stopOurHelper(env, INSTALLING))) {
+    if (!(await stopOurHelper(env, INSTALLING, unloaded))) {
       env.err(
         "lahe install: something on " + protocol.DEFAULT_HOST + ":" + env.port +
           " is not this state folder's helper. Stop it, or install with --port <n>.\n"
@@ -753,7 +793,7 @@ async function runUninstall(argv, deps) {
   var unloaded = await removeItem(env, item, UNINSTALLING);
   try {
     // Ending the task need not end node on Windows; stop it by its verified pid.
-    await stopOurHelper(env, UNINSTALLING);
+    await stopOurHelper(env, UNINSTALLING, true);
   } catch (error) {
     env.err("lahe uninstall: " + error.message + "\n");
   }

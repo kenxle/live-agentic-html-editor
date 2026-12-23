@@ -229,7 +229,21 @@ function reviewsHeld(ids) {
  *   tests and `add` reach for: log, reviews, dir.
  */
 async function serve(options) {
-  var opts = options || {};
+  // A START THAT FAILS GIVES BACK WHAT IT TOOK. One that kept its ports stayed
+  // alive answering `starting`, and every command that asked waited with it.
+  var taken = [];
+  try {
+    return await start(options || {}, function (giveBack) { taken.push(giveBack); });
+  } catch (err) {
+    while (taken.length) {
+      try { await taken.pop()(); } catch (failed) { /* the start's own error is the one to report */ }
+    }
+    throw err;
+  }
+}
+
+/** @param {function(function(): *)} took is told how to give back each thing the start takes */
+async function start(opts, took) {
   var host = opts.host || protocol.DEFAULT_HOST;
   var port = typeof opts.port === "number" ? opts.port : protocol.DEFAULT_PORT;
   // An explicit stateDir runs through the same in-checkout refusal as the
@@ -257,6 +271,8 @@ async function serve(options) {
   // start ends the hold. `opts.launch` is the tests' stand-in for launchd.
   var atLogin = alwaysOn && loginItemModule.startedByLoginItem(installed, opts.launch);
   if (!atLogin) loginItemModule.refuseWhileStopped(dir);
+  // Read before a port is bound: a helper with no layer to serve never starts.
+  var library = loadLibrary();
   // The two address options install may have set up (port-free, .lahe),
   // each used only once proved (addresses.js). Made once the pages listener
   // is bound; null until then and with no pages listener.
@@ -486,13 +502,13 @@ async function serve(options) {
   // default host, on ::1 at the same port: a browser tries ::1 first for a
   // .localhost name. No IPv6 loopback is a log line; a ::1 that another
   // program holds stops the start (listenOn).
+  took(closeListeners);
   var server = await listenOn("api", port, host, true);
   var boundPort = server.address().port;
   if (host === protocol.DEFAULT_HOST) {
     try {
       await listenOn("api", boundPort, ipv6Loopback, false);
     } catch (err) {
-      await closeListeners();
       log.helperLog(err.message);
       throw err;
     }
@@ -501,7 +517,6 @@ async function serve(options) {
   try {
     pagesServer = await listenOn("pages", pagesPortWanted, protocol.DEFAULT_HOST, true);
   } catch (err) {
-    await closeListeners();
     var why = err && err.code === "EADDRINUSE"
       ? "the pages port " + pagesPortWanted + " is taken by another program, so the helper did not start"
       : "could not listen for pages on port " + pagesPortWanted + ": " + (err && err.message);
@@ -512,7 +527,6 @@ async function serve(options) {
   try {
     await listenOn("pages", boundPagesPort, ipv6Loopback, false);
   } catch (err) {
-    await closeListeners();
     log.helperLog(err.message);
     throw err;
   }
@@ -520,22 +534,17 @@ async function serve(options) {
   // Everything an answer can depend on, a slice at a time so `health` is
   // answered in between: the reviews, the old page servers' records, the
   // sites, and the window each page holds.
-  try {
-    reviewFiles.hold(dir);
-    var loading = reviews.loading(LOAD_SLICE);
-    while (!loading.next().done) await nextTurn();
-    var oldServers = [];
-    var oldServersHeld = new Map();
-    var recording = staticServers.recordsInto(oldServers, dir, LOAD_SLICE, oldServersHeld);
-    while (!recording.next().done) await nextTurn();
-    sites.load();
-    await nextTurn();
-    sitesModule.ensureCliSecret(dir);
-  } catch (err) {
-    reviewFiles.release(dir);
-    await closeListeners();
-    throw err;
-  }
+  reviewFiles.hold(dir);
+  took(function () { reviewFiles.release(dir); });
+  var loading = reviews.loading(LOAD_SLICE);
+  while (!loading.next().done) await nextTurn();
+  var oldServers = [];
+  var oldServersHeld = new Map();
+  var recording = staticServers.recordsInto(oldServers, dir, LOAD_SLICE, oldServersHeld);
+  while (!recording.next().done) await nextTurn();
+  sites.load();
+  await nextTurn();
+  sitesModule.ensureCliSecret(dir);
   var pageRoutes = pageRoutesModule.createPageRoutes({
     dir: dir,
     sites: sites,
@@ -712,7 +721,7 @@ async function serve(options) {
     // agent session owns this review, and is that session's monitor alive. Both
     // used to be things the reviewer could only get by asking the agent.
     agentSessions: agentSessions,
-    library: loadLibrary(),
+    library: library,
     catalog: catalog,
     catalogActions: catalogActionsInstance,
     catalogQueue: catalogQueue,
@@ -1259,6 +1268,7 @@ async function serve(options) {
     log: function (line) { log.helperLog(line); },
     onChange: function () { reviews.writeReadyFile(readyDetails()); }
   }, opts.addresses || {}));
+  took(function () { return addresses.close(); });
   // The name server binds now; the checks run on their own. A check can take
   // seconds (a lookup that times out), and the helper must not answer /health
   // for that long with no service.json: a CLI that sees /health and then reads
@@ -1280,6 +1290,7 @@ async function serve(options) {
     // this record made on" (page_routes.fileOfItem) without reading the log.
     items: function (reviewId) { return projection.currentItems(deps, reviewId); }
   });
+  took(function () { pageRoutesModule.deactivate(dir); });
 
   // Page-server processes from before stable addresses are stopped on every
   // start, each only after its own health probe proves it is the recorded
@@ -1294,44 +1305,46 @@ async function serve(options) {
   // The menu bar's summary looks at every review once, a slice at a time
   // between other work (summary.js, budgetMs), so the app's first poll after
   // a restart does not hold the helper for every review in one go.
+  took(function () { summary.stop(); });
   summary.warm().catch(function (err) { log.helperLog("summary: could not look at the reviews ahead of the menu bar: " + err.message); });
 
   // The sweep of the Library's own idle sessions (architecture, Helper
-  // lifetime). One run at a time: a slow close must not overlap the next tick.
+  // lifetime). One beat at a time: a slow close must not overlap the next.
   // unref'd, so it never holds a process open on its own.
-  var sweeping = false;
   function sweepLibrarySessions(atMs) {
     return catalogActionsInstance.sweepLibrarySessions(typeof atMs === "number" ? atMs : now());
   }
-  // `opts.schedule` stands in for setInterval in a test, which then runs the
-  // tick itself instead of waiting POLL_MS. This is the helper's one
-  // 15-second timer; any other work on that beat joins the callback below,
-  // after the sweep.
-  var schedule = typeof opts.schedule === "function" ? opts.schedule : setInterval;
-  // Each step is caught by itself: one that fails must neither stop the ones
-  // after it nor leave the flag up.
-  function step(label, run) {
-    return new Promise(function (resolve) { resolve(run()); }).catch(function (err) {
-      log.helperLog(label + " failed: " + err.message);
-    });
+  // THE BEAT: one after the other, each caught by itself, so one that fails
+  // costs only itself and the next beat runs all of them.
+  var beatSteps = [
+    ["Library sweep failed", function () { return sweepLibrarySessions(); }],
+    ["the look at the reviews again failed", function () { return reviewFiles.tick(dir); }],
+    // The menu bar app's rebuild-on-change check. It does nothing off macOS,
+    // without the icon installed, or while a rebuild is already running, and
+    // only an always-on helper owns an install to keep current.
+    ["menu bar rebuild check failed", function () { return alwaysOn ? menubarModule.tick({ stateDir: dir }) : null; }]
+  ];
+  var beatFailures = logModule.createNoteOnce(log, "further failures on the 15-second beat are not logged until the helper restarts");
+  var beating = false;
+  async function beat() {
+    if (beating) return;
+    beating = true;
+    for (var i = 0; i < beatSteps.length; i += 1) {
+      try {
+        await beatSteps[i][1]();
+      } catch (err) {
+        var line = beatSteps[i][0] + ": " + (err && err.message);
+        beatFailures.say(line, line);
+      }
+    }
+    beating = false;
   }
-  var sweepTimer = schedule(function () {
-    if (sweeping) return Promise.resolve();
-    sweeping = true;
-    return step("Library sweep", function () { return sweepLibrarySessions(); })
-      .then(function () { return step("held reviews tick", function () { return reviewFiles.tick(dir); }); })
-      .then(function () {
-        // The menu bar app's rebuild-on-change check rides the same beat. It
-        // does nothing off macOS, without the icon installed, or while a
-        // rebuild is already running, and only an always-on helper owns an
-        // install to keep current.
-        if (!alwaysOn) return undefined;
-        return step("menu bar rebuild check", function () { return menubarModule.tick({ stateDir: dir }); });
-      })
-      .then(function () {
-        sweeping = false;
-      });
-  }, protocol.CATALOG.POLL_MS);
+  // `opts.schedule` stands in for setInterval in a test, which then runs the
+  // beat itself instead of waiting POLL_MS. This is the helper's one
+  // 15-second timer; any other work on that beat is another step above.
+  var schedule = typeof opts.schedule === "function" ? opts.schedule : setInterval;
+  took(function () { if (!opts.schedule) clearInterval(sweepTimer); });
+  var sweepTimer = schedule(beat, protocol.CATALOG.POLL_MS);
   if (sweepTimer && typeof sweepTimer.unref === "function") sweepTimer.unref();
 
   // The readiness file goes out once the helper is ready. Until then the last
@@ -1358,6 +1371,7 @@ async function serve(options) {
   // start when requests do (window-holders.ts).
   reviews.loadSessions();
   door.open();
+  took(function () { stallClock.stop(); });
   stallClock.start();
   log.helperLog(
     "serving on http://" + host + ":" + boundPort + ", state directory " + dir + ", reviews " + reviewsHeld(reviews.list())
@@ -1464,19 +1478,17 @@ async function serve(options) {
  * already up), and idempotent means the second call reports the running one
  * rather than dying on EADDRINUSE.
  */
-// The probe timeout a wait-for-start loop passes. Without one, a port that
-// accepts and never answers holds the loop past its own deadline, which once
-// held a unit run for a day (LAHE-unit-run-timeout). Only a caller that reads
-// "no answer yet" as "keep waiting" passes it: elsewhere null means "no helper",
-// and a helper that is merely busy must not be read that way (add.js writes
-// the log itself when no helper holds the review).
+// One probe's limit. Without one, a port that accepts and never answers holds a
+// wait-for-start loop past its own deadline, which once held a unit run for a
+// day (LAHE-unit-run-timeout). Only a loop that reads null as "no answer yet,
+// keep waiting" may use this: a command that has to know whether there is a
+// helper asks findHelper (src/cli/ask_helper.js), which tells "none" from "busy".
 var HEALTH_PROBE_TIMEOUT_MS = 5000;
 // Between two asks of a helper that says it is starting.
 var STARTING_PAUSE_MS = 100;
 
 async function probeHealth(host, port, options) {
-  var timeoutMs = options && options.timeoutMs;
-  var signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
+  var signal = AbortSignal.timeout((options && options.timeoutMs) || HEALTH_PROBE_TIMEOUT_MS);
   for (;;) {
     try {
       var res = await fetch("http://" + host + ":" + port + protocol.BASE + "/health", {

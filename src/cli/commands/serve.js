@@ -30,6 +30,7 @@ var service = require("../../service/index.js");
 var sourceStamp = require("../../service/source_stamp.js");
 var stateDirModule = require("../../service/state_dir.js");
 var reviewsModule = require("../../service/reviews.js");
+var askHelper = require("../ask_helper.js");
 var sessionCommand = require("./session.js");
 var loginItem = require("../../service/login_item.js");
 var selfStop = require("../../service/self_stop.js");
@@ -124,6 +125,12 @@ function parseArgs(argv) {
   return { ok: true, options: options };
 }
 
+function stateDirOf(options) {
+  return options.stateDir
+    ? stateDirModule.stateDir({ dir: options.stateDir, allowInsideCheckout: options.allowInsideCheckout })
+    : stateDirModule.stateDir();
+}
+
 /**
  * Stop the helper answering on this port so this process can take its place.
  *
@@ -132,13 +139,10 @@ function parseArgs(argv) {
  */
 async function replaceRunningHelper(options) {
   var port = options.port === undefined ? protocol.DEFAULT_PORT : options.port;
-  var live = await service.probeHealth(protocol.DEFAULT_HOST, port);
-  if (!live) return true;
   var dir;
   try {
-    dir = options.stateDir
-      ? stateDirModule.stateDir({ dir: options.stateDir, allowInsideCheckout: options.allowInsideCheckout })
-      : stateDirModule.stateDir();
+    dir = stateDirOf(options);
+    if (!(await askHelper.findAnswering(dir, port))) return true;
   } catch (err) {
     process.stderr.write("lahe serve: " + err.message + "\n");
     return 1;
@@ -229,9 +233,7 @@ async function serveInstalled(options, installed, deps) {
  */
 async function startDetached(argv, options) {
   var port = options.port === undefined ? protocol.DEFAULT_PORT : options.port;
-  var dir = options.stateDir
-    ? stateDirModule.stateDir({ dir: options.stateDir, allowInsideCheckout: options.allowInsideCheckout })
-    : stateDirModule.stateDir();
+  var dir = stateDirOf(options);
   var child = childProcess.spawn(
     process.execPath,
     // By name, so `--restart=1` is dropped too: a child that still restarts
@@ -342,7 +344,13 @@ async function run(argv, deps) {
     }
     if (err && err.code === "EADDRINUSE") {
       var port = parsed.options.port === undefined ? protocol.DEFAULT_PORT : parsed.options.port;
-      var already = await service.probeHealth(protocol.DEFAULT_HOST, port);
+      var already;
+      try {
+        already = await askHelper.findAnswering(stateDirOf(parsed.options), port);
+      } catch (silent) {
+        process.stderr.write("lahe serve: " + silent.message + "\n");
+        return 1;
+      }
       if (already) {
         process.stdout.write(
           "lahe serve: a helper is already answering on " +
