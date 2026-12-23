@@ -486,7 +486,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/shared/manifest.js", owner: "0A-kernel, FROZEN at CP0", why: "Node only. This file" },
 
   { path: "src/service/index.js", owner: "1A", why: "serve" },
-  { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
 
   { path: "src/cli/index.js", owner: "1A", why: "the command dispatcher: serve, add, status, reply" },
@@ -939,6 +938,11 @@ var FORWARDERS = [
     path: "src/service/catalog_reader.js",
     owner: "TypeScript SV6",
     why: "forwards to src/server/library/reader.ts"
+  },
+  {
+    path: "src/service/request_door.js",
+    owner: "TypeScript SV7",
+    why: "forwards to src/server/http/request-door.ts for the helper"
   }
 ];
 

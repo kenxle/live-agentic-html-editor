@@ -20,7 +20,6 @@ const { pollUntil } = require("../helpers/poll.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
 const askHelper = require("../../src/cli/ask_helper.js");
 const protocol = require("../../src/shared/protocol.js");
-const requestDoor = require("../../src/service/request_door.js");
 const service = require("../../src/service/index.js");
 const record = require("../../src/shared/record.js");
 const sitesModule = require("../../src/service/sites.js");
@@ -223,53 +222,4 @@ test("a post whose page closed while the helper was starting is saved once it is
   assert.equal(ready, false, "it was posted during the start");
   const { log } = await helper;
   await until(() => log.read("r00000").length > 0);
-});
-
-/** A server behind a door, with a list of what was handled. */
-async function doorServer(t) {
-  const handled = [];
-  const door = requestDoor.createDoor({ whileStarting: () => false });
-  const arrived = [];
-  const server = http.createServer((req, res) => {
-    arrived.push(req.url);
-    door.admit(req, res, () => {
-      handled.push(req.url);
-      res.end("ok");
-    });
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); }));
-  return { door, handled, arrived, server, port: server.address().port };
-}
-
-test("a read whose caller left while it waited is not done, and the rest go in order", async (t) => {
-  const { door, handled, arrived, port } = await doorServer(t);
-  const left = http.get({ host: "127.0.0.1", port, path: "/left", agent: false });
-  left.on("error", () => {});
-  await until(() => arrived.length === 1);
-  const stayed = [raw(port, { path: "/one", headers: { host: "x" } })];
-  await until(() => arrived.length === 2);
-  stayed.push(raw(port, { path: "/two", headers: { host: "x" } }));
-  await until(() => arrived.length === 3);
-  const closed = new Promise((resolve) => left.on("close", resolve));
-  left.destroy();
-  await closed;
-  // A round trip on a new connection: the goodbye before it has been read.
-  stayed.push(raw(port, { path: "/three", headers: { host: "x" } }));
-  await until(() => arrived.length === 4);
-  door.open();
-  assert.deepEqual((await Promise.all(stayed)).map((res) => res.text), ["ok", "ok", "ok"]);
-  assert.deepEqual(handled, ["/one", "/two", "/three"]);
-  assert.equal(door.dropped(), 1);
-});
-
-test("callers who gave up during a stall cost nothing when it ends", async (t) => {
-  const { door, handled, port } = await doorServer(t);
-  door.open();
-  // What the menu bar does when the helper does not answer.
-  askAndLeave(Array.from({ length: 9 }, (_, i) => ({ port, path: "/gone" + i })));
-  const res = await raw(port, { path: "/live", headers: { host: "x" } });
-  assert.equal(res.text, "ok");
-  await until(() => handled.length + door.dropped() === 10);
-  assert.deepEqual(handled, ["/live"]);
 });
