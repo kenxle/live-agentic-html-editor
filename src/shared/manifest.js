@@ -402,21 +402,6 @@ var NON_BUNDLE_FILES = [
     why: "builds catalog.list from the state dir, and describeReview, which the drain calls too"
   },
   {
-    path: "src/service/catalog_store.js",
-    owner: "Library 1.1",
-    why: "the only reader and writer of catalog.json (stars, row and session names). Never overwrites a corrupt file"
-  },
-  {
-    path: "src/service/catalog_requests.js",
-    owner: "Library 1.4",
-    why: "the helper-written request queue, catalog-requests.jsonl: append, answer, expire, pending"
-  },
-  {
-    path: "src/service/catalog_launch.js",
-    owner: "Library direct launch",
-    why: "the helper opening a new Terminal window running the agent's command line for Launch a new agent, with no shell string; the launch folder and the hand-off message the drain and the helper both build from"
-  },
-  {
     path: "src/service/catalog_actions.js",
     owner: "Library 2.1",
     why: "what list, open, star and request do after the checks, and the sweep of the Library's own idle sessions: joins the reader, store, queue and site tools"
@@ -425,11 +410,6 @@ var NON_BUNDLE_FILES = [
     path: "src/service/catalog_sites.js",
     owner: "stable addresses 4.1",
     why: "the Library's side of the site registry: which site a review's document is served from, its address, and how Open names the site and stamps the review"
-  },
-  {
-    path: "src/service/catalog_page.js",
-    owner: "Library 1.2 and 2.2",
-    why: "the Library page's HTML template, with the token in its meta tag"
   },
 
   { path: "src/cli/index.js", owner: "1A", why: "the command dispatcher: serve, add, status, reply" },
@@ -737,6 +717,26 @@ var FORWARDERS = [
     path: "src/service/agent_sessions.js",
     owner: "TypeScript SV3",
     why: "forwards to the five session modules of src/server/sessions/, for the service, the CLI and tests"
+  },
+  {
+    path: "src/service/catalog_requests.js",
+    owner: "TypeScript SV5a",
+    why: "forwards to the requests and attach modules of src/server/library/"
+  },
+  {
+    path: "src/service/catalog_store.js",
+    owner: "TypeScript SV5a",
+    why: "forwards to src/server/library/store.ts"
+  },
+  {
+    path: "src/service/catalog_launch.js",
+    owner: "TypeScript SV5a",
+    why: "forwards to the launch and launch-handoff modules of src/server/library/"
+  },
+  {
+    path: "src/service/catalog_page.js",
+    owner: "TypeScript SV5a",
+    why: "forwards to src/server/library/page.ts"
   }
 ];
 
