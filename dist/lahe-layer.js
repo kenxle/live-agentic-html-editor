@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+0da0329976cc
+ * version 0.4.0+d3a29c891e1b
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+0da0329976cc";
+  g.LAHE.version = "0.4.0+d3a29c891e1b";
 })();
 (() => {
   var __create = Object.create;
@@ -1004,1368 +1004,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
   });
 
-  // src/layer/sync.js
-  var require_sync = __commonJS({
-    "src/layer/sync.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.sync = factory(
-            root.LAHE.protocol,
-            root.LAHE.failures,
-            root.LAHE.record,
-            root.LAHE.overlay,
-            root.LAHE.reloadParts,
-            root.LAHE.syncParts
-          );
-        } else {
-          module.exports = factory(
-            __require("../shared/protocol.js"),
-            __require("../shared/failures.js"),
-            __require("../shared/record.js"),
-            __require("./overlay.js"),
-            __require("./reload_parts.js"),
-            __require("./sync_parts.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(protocol, failures, record, overlay, reloadParts, syncParts) {
-        "use strict";
-        var STATE2 = {
-          IDLE: "idle",
-          IN_FLIGHT: "in_flight",
-          RETRYING: "retrying",
-          REFUSED: "refused"
-          // a policy refusal. Stops posting; the queue is kept
-        };
-        var BACKOFF_MS = [250, 500, 1e3, 2e3, 5e3, 1e4, 3e4];
-        var REQUEST_TIMEOUT_MS2 = syncParts.REQUEST_TIMEOUT_MS;
-        var DRAIN_ATTEMPTS = 3;
-        var CLAIM_MISSES_BEFORE_READ_ONLY = 3;
-        var CLAIM_RETRY_MS = 1200;
-        var OUTAGE_GRACE_MS2 = syncParts.OUTAGE_GRACE_MS;
-        var SLOW_ANSWER_MS = 5e3;
-        var ADDRESS_CONFIRM_MS = 5e3;
-        var ATTENTION2 = syncParts.ATTENTION;
-        var POLL_INTERVAL_MS2 = syncParts.POLL_INTERVAL_MS;
-        var VISIBLE_POLL_INTERVAL_MS2 = syncParts.VISIBLE_POLL_INTERVAL_MS;
-        var RETURN_EVENTS2 = syncParts.RETURN_EVENTS;
-        var attentionOf2 = syncParts.attentionOf;
-        function isAway(doc) {
-          return attentionOf2(doc) !== ATTENTION2.FOCUSED;
-        }
-        function pollIntervalFor2(doc) {
-          return syncParts.pollIntervalFor(attentionOf2(doc));
-        }
-        function nowMs() {
-          return Date.now();
-        }
-        function decideFailureCode(facts) {
-          var f = facts || {};
-          if (f.cspRefused) return "CSP_REFUSED";
-          if (f.status === 401) return "SYNC_UNAUTHORIZED";
-          if (f.status === 403 || f.addressKnown === false) return "SYNC_ORIGIN_NOT_ALLOWED";
-          if (f.turnedAway) return "SYNC_UNAUTHORIZED";
-          return "HELPER_UNREACHABLE";
-        }
-        function createSync(options) {
-          var opts = options || {};
-          var review = opts.review || null;
-          var token = opts.token || "";
-          var helperOrigin = opts.helperOrigin || protocol.DEFAULT_HELPER_ORIGIN;
-          var store = opts.store || null;
-          var doc = opts.document || (typeof document !== "undefined" ? document : null);
-          var win = opts.window || (typeof window !== "undefined" ? window : null);
-          var fetchImpl = opts.fetch !== void 0 ? opts.fetch : typeof fetch === "function" ? fetch.bind(typeof globalThis !== "undefined" ? globalThis : null) : null;
-          var onStatus = opts.onStatus || function() {
-          };
-          var onAgentLiveness = opts.onAgentLiveness || function() {
-          };
-          var onStampCarriable = opts.onStampCarriable || function() {
-          };
-          var onFailure = opts.onFailure || function() {
-          };
-          var onRecovered = opts.onRecovered || function() {
-          };
-          var onReplies = opts.onReplies || function() {
-          };
-          var onLimit = opts.onLimit || function() {
-          };
-          var isBusy = opts.isBusy || function() {
-            return false;
-          };
-          var onPageChanged = opts.onPageChanged || function() {
-          };
-          var railState = typeof opts.railState === "function" ? opts.railState : null;
-          var onRefused = opts.onRefused || function() {
-          };
-          var onHeld = opts.onHeld || function() {
-          };
-          var state = STATE2.IDLE;
-          var status = null;
-          var started = false;
-          var cspRefused = false;
-          var retired = false;
-          var lastPostRefused = false;
-          var postSilentSince = null;
-          var notStoredTimer = null;
-          var lastFailure = null;
-          var helperReachable = null;
-          var backoffIndex = 0;
-          var debounceTimer = null;
-          var retryTimer = null;
-          var pollTimer = null;
-          var readOnly = false;
-          var sessionSecret = null;
-          var claimMisses = 0;
-          var claimRetryTimer = null;
-          var gap = null;
-          var standing = null;
-          var postFailingSince = null;
-          var lastAcceptedAt = 0;
-          var heartbeatTimer = null;
-          var livenessTimer = null;
-          var heartbeatMs = 1e4;
-          var quietHeartbeatMs = null;
-          var toldQuiet = false;
-          var attention = ATTENTION2.FOCUSED;
-          var pollInFlight = false;
-          var lastPollAt = 0;
-          var firstPollTimer = null;
-          var flushing = false;
-          var sending = /* @__PURE__ */ Object.create(null);
-          var flushInFlight = null;
-          var draftSentAt = /* @__PURE__ */ Object.create(null);
-          var runDraftItems = /* @__PURE__ */ Object.create(null);
-          var onItemRefused = typeof opts.onItemRefused === "function" ? opts.onItemRefused : function() {
-          };
-          var requests = syncParts.createRequests({
-            review: review || "",
-            token,
-            helperOrigin,
-            fetch: fetchImpl,
-            isLeaving: function() {
-              return unloading;
-            }
-          });
-          var itemEvents = syncParts.createItemEvents(review || "", store);
-          var refusals = syncParts.createRefusals({
-            review: review || "",
-            store,
-            onFailure,
-            onItemRefused
-          });
-          var onAcknowledged = typeof opts.onAcknowledged === "function" ? opts.onAcknowledged : function() {
-          };
-          var debounceDue = null;
-          var debounceUrgent = false;
-          var rerun = null;
-          var deliveredOnce = false;
-          var unloading = false;
-          var gone = false;
-          var cursor = 0;
-          var reloader = reloadParts.createPageReloader({
-            review: review || "",
-            window: win,
-            isBusy,
-            onPageChanged,
-            railState,
-            debounceMs: opts.reloadDebounceMs,
-            noticeMs: opts.reloadNoticeMs
-          });
-          var agentLiveness = null;
-          var agentLivenessKey = null;
-          var stampCarriable = null;
-          var repliesSeen = [];
-          var REPLIES_KEPT = 50;
-          var lock = { checked: false, acquired: null, holder: null, reason: null, unchecked: false };
-          var counters3 = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, recordsRead: 0 };
-          function requireReview2() {
-            if (!review) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
-            return review;
-          }
-          function setStatus(next) {
-            if (next === status) return status;
-            status = next;
-            onStatus(status);
-            return status;
-          }
-          function recomputeStatus() {
-            var pending = pendingCount();
-            if (lastFailure || cspRefused) return setStatus(overlay.STATUS.KEPT_LOCALLY);
-            if (pending === 0 && (deliveredOnce || helperReachable === true)) {
-              return setStatus(overlay.STATUS.STORED);
-            }
-            if (status === null) return setStatus(overlay.STATUS.KEPT_UNCONFIRMED);
-            return status;
-          }
-          function raise(failure2) {
-            lastFailure = failure2;
-            onFailure(failure2);
-            return failure2;
-          }
-          function raiseConnection(code, detail) {
-            var failure2 = failures.failure(code, detail);
-            lastFailure = failure2;
-            helperReachable = code === "HELPER_UNREACHABLE" ? false : helperReachable;
-            if (standing !== code) {
-              if (standing) onRecovered(standing);
-              standing = code;
-              onFailure(failure2);
-            }
-            recomputeStatus();
-            return failure2;
-          }
-          function endGap() {
-            if (gap && gap.timer) clearTimeout(gap.timer);
-            gap = null;
-          }
-          function markReachable() {
-            var wasSilent = !!(gap && gap.silent);
-            endGap();
-            lastAcceptedAt = nowMs();
-            helperReachable = true;
-            if (wasSilent) {
-              backoffIndex = 0;
-              if (retryTimer) {
-                clearTimeout(retryTimer);
-                retryTimer = null;
-                scheduleFlush(0);
-              }
-            }
-            if (!postsStuck() && !retired) {
-              lastFailure = null;
-              if (standing && standing !== "CSP_REFUSED") {
-                var ended = standing;
-                standing = null;
-                onRecovered(ended);
-              }
-            }
-            recomputeStatus();
-            return helperReachable;
-          }
-          function eventFor(item, options2) {
-            requireReview2();
-            return itemEvents.written(item, !!(options2 && options2.existing));
-          }
-          function deleteItem(item) {
-            return queueNow(item ? itemEvents.deleted : null, item);
-          }
-          function queueNow(make, item) {
-            if (readOnly || !item) return null;
-            requireReview2();
-            var event = make(item);
-            if (!event) return null;
-            store.queueEvent(requireReview2(), event);
-            scheduleFlush(0);
-            recomputeStatus();
-            return event;
-          }
-          function closeItem2(item) {
-            return queueNow(item ? itemEvents.closed : null, item);
-          }
-          function markReplySeen(item) {
-            return queueNow(item ? itemEvents.replySeen : null, item);
-          }
-          function recordItem(item, options2) {
-            if (readOnly) return null;
-            var opts2 = options2 || {};
-            runDraftItems[item[record.FIELD.ID]] = record.isRunRecord(item);
-            if (record.isChoice(item)) choiceItems[item[record.FIELD.ID]] = true;
-            if (opts2.press === true) notePress();
-            var event = eventFor(item, opts2);
-            store.queueEvent(requireReview2(), event);
-            if (opts2.immediate) {
-              if (protocol.FLUSH.IMMEDIATE_ON.indexOf(opts2.immediate) === -1) {
-                throw new Error(
-                  "sync.recordItem: immediate must be one of " + protocol.FLUSH.IMMEDIATE_ON.join(", ") + ", got " + opts2.immediate
-                );
-              }
-              scheduleFlush(0, { urgent: opts2.immediate !== "ready" });
-            } else if (record.isDraft(item)) {
-              var id = item[record.FIELD.ID];
-              if (opts2.withdrawnFromReady) {
-                delete draftSentAt[id];
-                scheduleFlush(protocol.FLUSH.HELPER_DEBOUNCE_MS);
-              } else {
-                var wait = draftDueAt(id) - nowMs();
-                scheduleFlush(Math.max(protocol.FLUSH.HELPER_DEBOUNCE_MS, wait));
-              }
-            } else {
-              scheduleFlush(protocol.FLUSH.HELPER_DEBOUNCE_MS);
-            }
-            recomputeStatus();
-            return event;
-          }
-          var pressHold = { firstAt: null, lastAt: null };
-          var choiceItems = /* @__PURE__ */ Object.create(null);
-          function notePress() {
-            var now = nowMs();
-            pressHold.lastAt = now;
-            if (pressHold.firstAt === null) pressHold.firstAt = now;
-          }
-          function pressDueAt() {
-            if (pressHold.firstAt === null) return 0;
-            return Math.min(pressHold.lastAt + protocol.FLUSH.PRESS_QUIET_MS, pressHold.firstAt + protocol.FLUSH.PRESS_CAP_MS);
-          }
-          function isChoiceEvent(event) {
-            var id = event && event[protocol.EVENT_FIELD.ITEM];
-            if (id && choiceItems[id]) return true;
-            var carried = event && event.record;
-            return !!carried && carried[record.FIELD.KIND] === record.KIND.CHOICE;
-          }
-          function draftDueAt(itemId) {
-            var at = draftSentAt[itemId];
-            var floor = runDraftItems[itemId] ? protocol.FLUSH.RUN_DRAFT_FLOOR_MS : protocol.FLUSH.DRAFT_FLOOR_MS;
-            return typeof at === "number" ? at + floor : 0;
-          }
-          function splitForFloor(events, now) {
-            var draftsOnly = /* @__PURE__ */ Object.create(null);
-            events.forEach(function(event) {
-              var id = event[protocol.EVENT_FIELD.ITEM];
-              if (!id) return;
-              var isDraftEvent = event.draft === true;
-              draftsOnly[id] = (draftsOnly[id] === void 0 ? true : draftsOnly[id]) && isDraftEvent;
-            });
-            var waitUntil = null;
-            var waiting = /* @__PURE__ */ Object.create(null);
-            Object.keys(draftsOnly).forEach(function(id) {
-              if (!draftsOnly[id]) return;
-              var due = draftDueAt(id);
-              if (due > now) {
-                waiting[id] = true;
-                if (waitUntil === null || due < waitUntil) waitUntil = due;
-              }
-            });
-            var pressDue = pressDueAt();
-            if (pressDue > now) {
-              events.forEach(function(event) {
-                var id = event[protocol.EVENT_FIELD.ITEM];
-                if (!id || waiting[id] || !isChoiceEvent(event)) return;
-                waiting[id] = true;
-                if (waitUntil === null || pressDue < waitUntil) waitUntil = pressDue;
-              });
-            }
-            return {
-              send: events.filter(function(event) {
-                return !waiting[event[protocol.EVENT_FIELD.ITEM]];
-              }),
-              waitUntil,
-              draftsOnly
-            };
-          }
-          function flush(flushOptions) {
-            var fo = flushOptions || {};
-            if (flushing && !fo.unload) {
-              rerun = {
-                urgent: !!(fo.urgent || rerun && rerun.urgent),
-                force: !!(fo.force || rerun && rerun.force)
-              };
-              return Promise.resolve({ sent: 0, remaining: pendingCount(), busy: true });
-            }
-            if (cspRefused || retired) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
-            var held = !fo.force && typeof store.isHeld === "function" && store.isHeld(requireReview2());
-            var leaving = !!fo.unload || unloading;
-            var queued = store.pendingEvents(requireReview2()).filter(function(event) {
-              return !sending[event.event_id];
-            });
-            if (flushing && !queued.length) return Promise.resolve({ sent: 0, remaining: pendingCount(), busy: true });
-            if (held) {
-              queued = queued.filter(function(event) {
-                return event[protocol.EVENT_FIELD.EVENT] === protocol.EVENT.REPLY_SEEN;
-              });
-              if (!queued.length) return Promise.resolve({ sent: 0, remaining: pendingCount(), held: true });
-            }
-            if (!queued.length) {
-              recomputeStatus();
-              return Promise.resolve({ sent: 0, remaining: 0 });
-            }
-            var now = nowMs();
-            var split = splitForFloor(queued, now);
-            var events = fo.urgent || fo.force || leaving ? queued : split.send;
-            if (!events.length) {
-              scheduleFlush(Math.max(0, split.waitUntil - now));
-              recomputeStatus();
-              return Promise.resolve({ sent: 0, remaining: queued.length, waiting: true });
-            }
-            var body = JSON.stringify({ review: requireReview2(), events });
-            if (leaving && !protocol.fitsKeepalive(body)) {
-              return Promise.resolve({ sent: 0, remaining: events.length, oversize: true });
-            }
-            flushing = true;
-            events.forEach(function(event) {
-              sending[event.event_id] = true;
-            });
-            state = STATE2.IN_FLIGHT;
-            counters3.posts += 1;
-            if (events.some(isChoiceEvent)) pressHold.firstAt = null;
-            var floorBefore = /* @__PURE__ */ Object.create(null);
-            events.forEach(function(event) {
-              var id = event[protocol.EVENT_FIELD.ITEM];
-              if (!id || !split.draftsOnly[id] || id in floorBefore) return;
-              floorBefore[id] = draftSentAt[id];
-              draftSentAt[id] = now;
-            });
-            var ask = { body, keepalive: leaving, onStillWaiting: noteStillWaiting, personWaits: false };
-            var firstUntaken = postFailingSince === null;
-            if (firstUntaken) postFailingSince = now;
-            if (postSilentSince === null) postSilentSince = now;
-            var posted = requests.send("events.append", ask).then(function(result) {
-              flushing = false;
-              events.forEach(function(event) {
-                delete sending[event.event_id];
-              });
-              var answered2 = result.kind === "ok" ? syncParts.parsePostAnswer(result.body) : null;
-              if (answered2 && !syncParts.namesAny(events, answered2)) {
-                answered2 = null;
-                result = { kind: "refused", status: result.status, body: { error: { message: "the answer names none of the events sent" } } };
-              }
-              if (answered2) {
-                var accepted = answered2.accepted;
-                var refusedIds = refusals.settle(events, answered2);
-                failures.tolerateStorageQuota(function() {
-                  store.acknowledge(requireReview2(), accepted.concat(refusedIds));
-                }, onFailure);
-                if (accepted.length) {
-                  var acceptedIds = new Set(accepted);
-                  var marks = [];
-                  events.forEach(function(ev) {
-                    if (!acceptedIds.has(ev.event_id)) return;
-                    var itemId = ev[protocol.EVENT_FIELD.ITEM];
-                    var rev = ev[protocol.EVENT_FIELD.REV];
-                    if (itemId && typeof rev === "number") marks.push({ id: itemId, rev });
-                  });
-                  failures.tolerateStorageQuota(function() {
-                    store.markAcknowledged(requireReview2(), marks);
-                  }, onFailure);
-                }
-                deliveredOnce = true;
-                counters3.acknowledged += accepted.length;
-                postFailingSince = null;
-                lastPostRefused = false;
-                postSilentSince = null;
-                markReachable();
-                backoffIndex = 0;
-                state = STATE2.IDLE;
-                recomputeStatus();
-                if (accepted.length) {
-                  try {
-                    onAcknowledged(accepted.length);
-                  } catch (err) {
-                  }
-                }
-                var remaining = pendingCount();
-                var again = rerun;
-                rerun = null;
-                if ((remaining > 0 && !held || again) && !leaving) scheduleFlush(0, again);
-                return { sent: accepted.length, remaining };
-              }
-              restoreFloor(floorBefore);
-              rerun = null;
-              if (abortedByTeardown(result)) {
-                if (firstUntaken) postFailingSince = null;
-                postSilentSince = null;
-                state = STATE2.IDLE;
-                recomputeStatus();
-                return { sent: 0, remaining: pendingCount(), aborted: true };
-              }
-              counters3.postsFailed += 1;
-              state = STATE2.RETRYING;
-              lastPostRefused = result.kind === "refused";
-              if (lastPostRefused) postSilentSince = null;
-              noteFailedRequest(result, now, "post");
-              recomputeStatus();
-              if (!leaving && !retired) scheduleRetry();
-              return {
-                sent: 0,
-                remaining: pendingCount(),
-                failed: true,
-                timedOut: result.kind === "timed_out",
-                waitedMs: result.kind === "timed_out" ? result.waitedMs : null
-              };
-            });
-            flushInFlight = posted;
-            return posted;
-          }
-          function restoreFloor(before) {
-            Object.keys(before).forEach(function(id) {
-              if (typeof before[id] === "number") draftSentAt[id] = before[id];
-              else delete draftSentAt[id];
-            });
-          }
-          function flushNow(reason) {
-            if (protocol.FLUSH.IMMEDIATE_ON.indexOf(reason) === -1) {
-              throw new Error("sync.flushNow: reason must be one of " + protocol.FLUSH.IMMEDIATE_ON.join(", ") + ", got " + reason);
-            }
-            if (readOnly || !store) return Promise.resolve({ sent: 0, remaining: 0 });
-            if (retryTimer) return Promise.resolve({ sent: 0, remaining: pendingCount(), retrying: true });
-            if (pendingCount() === 0 && !flushing) return Promise.resolve({ sent: 0, remaining: 0 });
-            return flush({ urgent: true });
-          }
-          function drainOutbox(attempts) {
-            var left = typeof attempts === "number" ? attempts : DRAIN_ATTEMPTS;
-            if (debounceTimer) {
-              clearTimeout(debounceTimer);
-              debounceTimer = null;
-            }
-            var settled = flushing && flushInFlight ? flushInFlight : Promise.resolve(null);
-            return settled.then(function(last2) {
-              if (last2 && last2.timedOut) return last2;
-              return flush({ force: true });
-            }).then(function(result) {
-              var r = result || {};
-              if (!r.remaining || r.failed || r.refused || r.aborted) return r;
-              if (left <= 1) return r;
-              return drainOutbox(left - 1);
-            });
-          }
-          function abortedByTeardown(result) {
-            if (result.kind === "left") return true;
-            return unloading && result.kind !== "ok" && result.kind !== "timed_out";
-          }
-          function pendingCount() {
-            if (!store) return 0;
-            if (typeof store.pendingCount === "function") return store.pendingCount(requireReview2());
-            return store.pendingEvents(requireReview2()).length;
-          }
-          function scheduleFlush(delayMs, options2) {
-            var o = options2 || {};
-            var due = nowMs() + delayMs;
-            var urgent = !!(o.urgent || o.force);
-            if (debounceTimer && debounceDue !== null && debounceDue <= due) {
-              if (urgent) debounceUrgent = true;
-              return;
-            }
-            if (debounceTimer) clearTimeout(debounceTimer);
-            debounceUrgent = urgent || (debounceTimer ? debounceUrgent : false);
-            debounceDue = due;
-            debounceTimer = setTimeout(function() {
-              var runUrgent = debounceUrgent;
-              debounceTimer = null;
-              debounceDue = null;
-              debounceUrgent = false;
-              flush(runUrgent ? { urgent: true } : void 0);
-            }, delayMs);
-          }
-          function scheduleRetry() {
-            if (retryTimer) return;
-            var wait = BACKOFF_MS[Math.min(backoffIndex, BACKOFF_MS.length - 1)];
-            backoffIndex += 1;
-            retryTimer = setTimeout(function() {
-              retryTimer = null;
-              flush();
-            }, wait);
-          }
-          var owedRecords = null;
-          function readRecords() {
-            if (owedRecords) return owedRecords.promise;
-            var pagePath2 = pagePathNow();
-            if (!pagePath2) return Promise.resolve({ records: [], others: [] });
-            var owed = { promise: null, resolve: null, pagePath: pagePath2, asking: false, tries: 0, dueAt: 0 };
-            owed.promise = new Promise(function(resolve2) {
-              owed.resolve = resolve2;
-            });
-            owedRecords = owed;
-            askOwedRecords();
-            return owed.promise;
-          }
-          function askOwedRecords() {
-            var owed = owedRecords;
-            if (!owed || owed.asking || nowMs() < owed.dueAt) return;
-            owed.asking = true;
-            requests.send("records.read", { query: { review: requireReview2(), page_path: owed.pagePath } }).then(
-              function(result) {
-                owed.asking = false;
-                var body = result.kind === "ok" ? result.body : null;
-                if (!body || !Array.isArray(body.records)) {
-                  owed.dueAt = nowMs() + BACKOFF_MS[Math.min(owed.tries, BACKOFF_MS.length - 1)];
-                  owed.tries += 1;
-                  return;
-                }
-                owedRecords = null;
-                counters3.recordsRead += 1;
-                owed.resolve({ records: body.records, others: Array.isArray(body.others) ? body.others : [] });
-              }
-            );
-          }
-          function pagePathNow() {
-            return win && win.location && typeof win.location.pathname === "string" ? win.location.pathname : doc && doc.location && typeof doc.location.pathname === "string" ? doc.location.pathname : null;
-          }
-          function poll() {
-            counters3.polls += 1;
-            var askedAt = nowMs();
-            var query = { review: requireReview2(), since: cursor };
-            var pagePath2 = pagePathNow();
-            if (pagePath2) query.page_path = pagePath2;
-            return requests.send("replies.poll", { query, onStillWaiting: noteStillWaiting }).then(
-              function(result) {
-                if (result.kind !== "ok") {
-                  if (abortedByTeardown(result)) return { events: [] };
-                  return noteFailedRequest(result, askedAt, "poll").then(function() {
-                    recomputeStatus();
-                    return { events: [] };
-                  });
-                }
-                markReachable();
-                askOwedRecords();
-                var events = result.body && result.body.events || [];
-                if (typeof (result.body && result.body.seq) === "number") cursor = result.body.seq;
-                reloader.noteTargetMtime(result.body && result.body.target_mtime);
-                noteStampCarriable(result.body && result.body.stamp_carriable);
-                noteAgentLiveness(result.body && result.body.agent_liveness);
-                if (events.length) {
-                  repliesSeen = repliesSeen.concat(events).slice(-REPLIES_KEPT);
-                  onReplies(events);
-                }
-                recomputeStatus();
-                return { events, seq: cursor };
-              }
-            );
-          }
-          function noteAgentLiveness(value) {
-            if (!value || typeof value !== "object") return false;
-            agentLiveness = value;
-            var next = livenessKey(value);
-            if (next === agentLivenessKey) return false;
-            agentLivenessKey = next;
-            onAgentLiveness(value);
-            return true;
-          }
-          function livenessKey(value) {
-            var f = protocol.AGENT_LIVENESS.FIELD;
-            return [
-              value[f.STATE],
-              // Whether anything holds the feed: its first answer is often "cannot
-              // tell", and the rail has to hear when it becomes yes or no.
-              value[f.LISTENING],
-              value[f.MONITOR_AT],
-              value[f.ACTIVITY_AT],
-              value[f.UNANSWERED],
-              value[f.OLDEST_UNANSWERED_AT],
-              value[f.OLDEST_ITEM],
-              value[f.SESSION_ID],
-              value[f.STATE_DIR_FLAG],
-              value[f.NAME]
-            ].join("|");
-          }
-          function noteStampCarriable(value) {
-            if (typeof value !== "boolean") return false;
-            var first = stampCarriable === null;
-            stampCarriable = value;
-            if (first) onStampCarriable(value);
-            return true;
-          }
-          function schedulePoll() {
-            if (pollTimer) clearTimeout(pollTimer);
-            pollTimer = null;
-            if (!started || attention === ATTENTION2.HIDDEN) return null;
-            var wait = attention === ATTENTION2.VISIBLE ? VISIBLE_POLL_INTERVAL_MS2 : POLL_INTERVAL_MS2;
-            pollTimer = setTimeout(runPoll, wait);
-            return pollTimer;
-          }
-          function runPoll() {
-            pollTimer = null;
-            if (pollInFlight) return null;
-            pollInFlight = true;
-            lastPollAt = nowMs();
-            var after = function() {
-              pollInFlight = false;
-              if (pendingCount() > 0 && !retryTimer && !flushing) flush();
-              if (started && !pollTimer) schedulePoll();
-            };
-            return poll().then(after, after);
-          }
-          function startPolling() {
-            if (pollTimer || pollInFlight) return pollTimer;
-            return schedulePoll();
-          }
-          function pollNow() {
-            if (!started || pollInFlight || attention === ATTENTION2.HIDDEN) return null;
-            if (lastPollAt && nowMs() - lastPollAt < POLL_INTERVAL_MS2) return null;
-            if (pollTimer) clearTimeout(pollTimer);
-            pollTimer = null;
-            return runPoll();
-          }
-          function onAttention(next, was) {
-            attention = next;
-            if (next === ATTENTION2.HIDDEN) {
-              goHidden();
-              return;
-            }
-            var wake = next === ATTENTION2.FOCUSED || was === ATTENTION2.HIDDEN;
-            if (was === ATTENTION2.HIDDEN && requests.oldestWaiting() !== null) openGap(nowMs());
-            if (wake) pollNow();
-            if (!pollInFlight) schedulePoll();
-            if (next === ATTENTION2.FOCUSED && heartbeatTimer && toldQuiet) {
-              clearTimeout(heartbeatTimer);
-              heartbeatTimer = null;
-              postHeartbeat();
-              scheduleHeartbeat();
-            }
-            if (readOnly) {
-              if (next === ATTENTION2.FOCUSED) pollLiveness();
-              scheduleLiveness();
-            }
-          }
-          function goHidden() {
-            if (!standing) endGap();
-            if (pollTimer) clearTimeout(pollTimer);
-            pollTimer = null;
-            if (livenessTimer) clearTimeout(livenessTimer);
-            livenessTimer = null;
-          }
-          var watch = syncParts.createAttentionWatch({
-            document: doc && typeof doc.addEventListener === "function" ? doc : null,
-            window: win && typeof win.addEventListener === "function" ? win : null,
-            onHide: function() {
-              flushNow("hide");
-            },
-            // A person at a page that said it may leave shows that it stayed.
-            onPersonActed: function() {
-              if (unloading && !gone) staysOpen();
-            },
-            onChange: onAttention
-          });
-          function pageHref() {
-            var where = win && win.location || doc && doc.location || null;
-            return where && where.href ? String(where.href) : "this page";
-          }
-          function pageOrigin() {
-            var where = win && win.location || doc && doc.location || null;
-            return where && where.origin ? String(where.origin) : "this page's origin";
-          }
-          function connectionDetail2(code, said2) {
-            return syncParts.connectionDetail(
-              code,
-              { review: review || "(unknown)", href: pageHref(), origin: pageOrigin(), helperOrigin },
-              said2 || null
-            );
-          }
-          function postsStuck() {
-            if (postFailingSince === null || nowMs() - postFailingSince < OUTAGE_GRACE_MS2) return false;
-            if (readOnly || pendingCount() === 0) return false;
-            return !(store && typeof store.isHeld === "function" && store.isHeld(requireReview2()));
-          }
-          var NO_ANSWER = { answered: false, addressKnown: null };
-          function armGapTimer(at) {
-            if (gap.timer) clearTimeout(gap.timer);
-            gap.timer = setTimeout(checkGap, Math.max(0, at - nowMs()));
-          }
-          function checkGap() {
-            if (!gap || cspRefused || retired || standing === "HELPER_UNREACHABLE") return;
-            gap.timer = null;
-            var now = nowMs();
-            var oldest = requests.oldestWaiting();
-            var due = Math.max(gap.since + OUTAGE_GRACE_MS2, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
-            if (now < due) {
-              armGapTimer(due);
-              return;
-            }
-            if (oldest !== null) {
-              noAnswerSince(oldest);
-              return;
-            }
-            requests.askHealth().then(function(health) {
-              if (!gap || cspRefused) return;
-              if (gap.timer) clearTimeout(gap.timer);
-              gap.timer = null;
-              if (health.answered && health.addressKnown !== false) pollNow();
-              else judgeGap(health);
-            });
-            armGapTimer(now + SLOW_ANSWER_MS);
-          }
-          function noAnswerSince(askedAt) {
-            gap.last = { kind: "timed_out", waitedMs: Math.round((nowMs() - askedAt) / 1e3) * 1e3 };
-            judgeGap(NO_ANSWER);
-          }
-          function openGap(askedAt) {
-            if (gap) return;
-            gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { kind: "timed_out", waitedMs: REQUEST_TIMEOUT_MS2 }, wasUp: false, silent: false, unknownSince: null };
-            armGapTimer(gap.since + OUTAGE_GRACE_MS2);
-          }
-          function noteStillWaiting(askedAt) {
-            if (cspRefused || retired || unloading || attention === ATTENTION2.HIDDEN) return;
-            openGap(askedAt);
-            if (postsStuck()) noAnswerSince(askedAt);
-            else checkGap();
-          }
-          function noteFailedRequest(result, askedAt, from) {
-            if (cspRefused || retired || unloading) return Promise.resolve(null);
-            if (result.kind === "refused") return Promise.resolve(noteErrorStatus(result, from));
-            openGap(askedAt);
-            gap.last = result;
-            return requests.askHealth().then(function(health) {
-              return gap && !cspRefused && !retired ? judgeGap(health) : null;
-            });
-          }
-          function noteErrorStatus(result, from) {
-            if (from === "post" && syncParts.codeOf(result) === "PROTO_REVIEW_RETIRED") return retireReview();
-            if (result.status === 401 || result.status === 403) {
-              var code = decideFailureCode({ status: result.status });
-              return raiseConnection(code, connectionDetail2(code));
-            }
-            endGap();
-            if (standing === "HELPER_UNREACHABLE") {
-              standing = null;
-              lastFailure = null;
-              onRecovered("HELPER_UNREACHABLE");
-            }
-            if (from === "post") judgeNotStored(syncParts.saidBy(result));
-            return null;
-          }
-          function judgeNotStored(said2) {
-            if (notStoredTimer) clearTimeout(notStoredTimer);
-            notStoredTimer = null;
-            if (cspRefused || retired || !lastPostRefused || postFailingSince === null) return;
-            var due = postFailingSince + OUTAGE_GRACE_MS2;
-            if (nowMs() < due) {
-              notStoredTimer = setTimeout(function() {
-                notStoredTimer = null;
-                judgeNotStored(said2);
-              }, due - nowMs());
-              return;
-            }
-            if (postsStuck()) raiseConnection("SYNC_NOT_STORED", connectionDetail2("SYNC_NOT_STORED", said2));
-          }
-          function retireReview() {
-            retired = true;
-            state = STATE2.REFUSED;
-            endGap();
-            if (debounceTimer) clearTimeout(debounceTimer);
-            debounceTimer = null;
-            if (retryTimer) clearTimeout(retryTimer);
-            retryTimer = null;
-            return raiseConnection("PROTO_REVIEW_RETIRED", connectionDetail2("PROTO_REVIEW_RETIRED"));
-          }
-          function judgeGap(health) {
-            var now = nowMs();
-            if (!health.answered) {
-              gap.silent = true;
-              if (gap.wasUp && standing && standing !== "HELPER_UNREACHABLE") {
-                var oldest = requests.oldestWaiting();
-                gap.since = oldest === null ? now : Math.max(oldest, lastAcceptedAt);
-                armGapTimer(gap.since + OUTAGE_GRACE_MS2);
-              }
-            }
-            var failedAtOnce = gap.last.kind === "failed";
-            var turnedAway = health.answered && gap.wasUp && failedAtOnce;
-            var justBack = health.answered && !gap.wasUp && failedAtOnce;
-            gap.wasUp = health.answered;
-            if (health.addressKnown === false) {
-              if (gap.unknownSince === null) gap.unknownSince = now;
-              if (now - gap.unknownSince < ADDRESS_CONFIRM_MS) return null;
-            } else {
-              gap.unknownSince = null;
-              var stuckSilently = postSilentSince !== null && now - postSilentSince >= OUTAGE_GRACE_MS2 && postsStuck();
-              if (justBack || now - gap.since < OUTAGE_GRACE_MS2 && !stuckSilently) return null;
-            }
-            var code = decideFailureCode({ addressKnown: health.addressKnown, turnedAway });
-            return raiseConnection(code, connectionDetail2(code, syncParts.saidBy(gap.last)));
-          }
-          function onPolicyViolation(event) {
-            if (event.disposition === "report") return;
-            var directive = String(event.effectiveDirective || event.violatedDirective || "");
-            if (directive.indexOf("connect-src") !== 0) return;
-            var blocked = String(event.blockedURI || "");
-            if (blocked && helperOrigin && blocked.indexOf(helperOrigin) !== 0) return;
-            cspRefused = true;
-            state = STATE2.REFUSED;
-            endGap();
-            if (helperReachable === false) helperReachable = null;
-            raiseConnection("CSP_REFUSED", connectionDetail2("CSP_REFUSED"));
-          }
-          function loadPersistedSecret() {
-            if (store && typeof store.sessionSecretFor === "function") {
-              sessionSecret = store.sessionSecretFor(requireReview2()) || null;
-            }
-            return sessionSecret;
-          }
-          var claimSeq = 0;
-          var appliedClaimSeq = 0;
-          var claimNonce = record.randomId("claim");
-          function rememberSecret(secret, seq) {
-            if (typeof seq === "number") {
-              if (seq < appliedClaimSeq) return sessionSecret;
-              appliedClaimSeq = seq;
-            }
-            sessionSecret = secret || null;
-            if (store && typeof store.rememberSessionSecret === "function") {
-              store.rememberSessionSecret(requireReview2(), sessionSecret);
-            }
-            return sessionSecret;
-          }
-          function start() {
-            if (started) return Promise.resolve(lock);
-            started = true;
-            requireReview2();
-            loadPersistedSecret();
-            if (doc && typeof doc.addEventListener === "function") {
-              doc.addEventListener("securitypolicyviolation", onPolicyViolation);
-            }
-            if (win && typeof win.addEventListener === "function") {
-              win.addEventListener("pagehide", commitOnUnload);
-              win.addEventListener("beforeunload", mayLeave);
-              win.addEventListener("pageshow", staysOpen);
-            }
-            watch.start();
-            attention = watch.now();
-            firstPollTimer = setTimeout(function() {
-              firstPollTimer = null;
-              if (lastPollAt || pollInFlight) return;
-              if (pollTimer) clearTimeout(pollTimer);
-              pollTimer = null;
-              runPoll();
-            }, POLL_INTERVAL_MS2);
-            return checkHelperContract().then(function(older) {
-              if (older) return lock;
-              flush();
-              return claimAtStart();
-            });
-          }
-          function claimAtStart() {
-            return store.claimWindow(requireReview2()).then(function(got) {
-              lock = {
-                checked: true,
-                acquired: got.acquired,
-                holder: got.holder,
-                reason: got.reason,
-                refusedBy: got.acquired ? null : "lock",
-                unchecked: got.unchecked === true
-              };
-              if (!got.acquired) {
-                raise(got.failure);
-                return lock;
-              }
-              onRecovered("SECOND_WINDOW_REFUSED");
-              return claimWithHelper();
-            }).then(function(result) {
-              onLimit(lock.helperGranted ? null : overlay.LIMIT_SEPARATE_STORAGE_NO_HELPER);
-              finalizeClaim();
-              return result;
-            });
-          }
-          function claimRequest(body) {
-            claimSeq += 1;
-            var seq = claimSeq;
-            var quiet = attention !== ATTENTION2.FOCUSED && quietHeartbeatMs !== null;
-            body.quiet = quiet;
-            body.claim_nonce = claimNonce;
-            return requests.send("window.claim", { body: JSON.stringify(body), personWaits: body.takeover === true }).then(readClaim).then(function(parsed2) {
-              parsed2.seq = seq;
-              if (parsed2.kind !== "no_answer") quietHeartbeatMs = parsed2.quietBeatMs;
-              if (parsed2.kind === "granted" && seq === claimSeq) toldQuiet = quiet;
-              return parsed2;
-            });
-          }
-          function readClaim(answer2) {
-            var claim = syncParts.parseClaimAnswer(answer2);
-            claim = Object.assign(
-              { granted: claim.kind === "granted", refused: claim.kind === "refused", body: answer2.body || {} },
-              claim
-            );
-            if (claim.kind === "granted") {
-              markReachable();
-              onRecovered("SECOND_WINDOW_REFUSED");
-              return claim;
-            }
-            var refused2 = claim.kind === "refused";
-            if (refused2) {
-              endGap();
-              lastAcceptedAt = nowMs();
-              helperReachable = true;
-              if (standing && standing !== "CSP_REFUSED" && !retired) {
-                var ended = standing;
-                standing = null;
-                onRecovered(ended);
-              }
-            }
-            return claim;
-          }
-          function claimWithHelper() {
-            return claimRequest({
-              review: requireReview2(),
-              window_id: store.windowId,
-              session_secret: sessionSecret || void 0,
-              takeover: false
-            }).then(function(parsed2) {
-              if (parsed2.kind === "granted") {
-                lock.helperGranted = true;
-                rememberSecret(parsed2.secret, parsed2.seq);
-                if (parsed2.beatMs) heartbeatMs = parsed2.beatMs;
-                return lock;
-              }
-              if (parsed2.kind === "refused") {
-                lock.acquired = false;
-                lock.refusedBy = "helper";
-                lock.reason = parsed2.reason;
-                raise(failures.failure("SECOND_WINDOW_REFUSED", lock.reason));
-                return lock;
-              }
-              lock.helperGranted = false;
-              return lock;
-            });
-          }
-          var contractRefused = null;
-          function checkHelperContract() {
-            return requests.askHealth().then(function(health) {
-              if (health.olderThanPage === null) return false;
-              refuseOlderHelper(health.olderThanPage);
-              return true;
-            });
-          }
-          function refuseOlderHelper(live) {
-            var failure2 = failures.failure(
-              "HELPER_CONTRACT_OLDER",
-              "the helper reports service contract " + live + "; this page needs " + protocol.SERVICE_CONTRACT
-            );
-            contractRefused = { message: failures.describe("HELPER_CONTRACT_OLDER").message, failure: failure2 };
-            readOnly = true;
-            stopHeartbeat();
-            lock = { checked: true, acquired: false, holder: null, reason: contractRefused.message, refusedBy: "contract", unchecked: false };
-            raise(failure2);
-            onRefused({ reason: contractRefused.message, refusedBy: "contract" });
-          }
-          function finalizeClaim() {
-            if (!lock.acquired) {
-              enterReadOnly();
-            } else {
-              startHeartbeat();
-            }
-          }
-          function enterReadOnly() {
-            if (readOnly) return;
-            readOnly = true;
-            stopHeartbeat();
-            onRefused({ reason: lock.reason, refusedBy: lock.refusedBy });
-            startLiveness();
-          }
-          function becomeHolder(parsed2) {
-            if (contractRefused) return;
-            readOnly = false;
-            claimMisses = 0;
-            rememberSecret(parsed2.secret, parsed2.seq);
-            if (parsed2.beatMs) heartbeatMs = parsed2.beatMs;
-            lock.acquired = true;
-            lock.helperGranted = true;
-            lock.refusedBy = null;
-            lock.reason = null;
-            lastFailure = null;
-            stopLiveness();
-            if (store && typeof store.claimWindow === "function") store.claimWindow(requireReview2());
-            startHeartbeat();
-            recomputeStatus();
-            onHeld();
-          }
-          function takeover() {
-            if (contractRefused) return Promise.resolve({ ok: false, reason: contractRefused.message });
-            return claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: true }).then(function(parsed2) {
-              if (parsed2.kind === "granted") {
-                becomeHolder(parsed2);
-                return { ok: true };
-              }
-              return { ok: false, reason: parsed2.kind === "refused" ? parsed2.reason : "the helper could not be reached" };
-            });
-          }
-          function endReview() {
-            return drainOutbox().then(function(drained) {
-              var unsent = drained && drained.remaining || 0;
-              if (drained && drained.timedOut) {
-                var waited = syncParts.saidBy({ kind: "timed_out", waitedMs: drained.waitedMs });
-                return { ok: false, endedAt: null, outstandingKept: null, unsent, reason: waited };
-              }
-              var ask = { body: JSON.stringify({ review: requireReview2() }), personWaits: true };
-              return requests.send("review.end", ask).then(
-                function(result) {
-                  if (result.kind === "ok") {
-                    markReachable();
-                    var body = result.body || {};
-                    return {
-                      ok: true,
-                      endedAt: body.ended_at || null,
-                      outstandingKept: typeof body.outstanding_kept === "number" ? body.outstanding_kept : null,
-                      // Nothing is lost when this is not zero: those events are in
-                      // browser storage and the next load posts them. The caller says
-                      // so rather than letting the reviewer assume everything landed.
-                      unsent,
-                      reason: null
-                    };
-                  }
-                  return {
-                    ok: false,
-                    endedAt: null,
-                    outstandingKept: null,
-                    unsent,
-                    reason: syncParts.saidBy(result) || "the helper could not be reached"
-                  };
-                }
-              );
-            });
-          }
-          function startHeartbeat() {
-            if (heartbeatTimer) return heartbeatTimer;
-            return scheduleHeartbeat();
-          }
-          function heartbeatDelay() {
-            if (attention !== ATTENTION2.FOCUSED && toldQuiet && quietHeartbeatMs !== null) return quietHeartbeatMs;
-            return heartbeatMs;
-          }
-          var heartbeatGen = 0;
-          function scheduleHeartbeat() {
-            if (heartbeatTimer) clearTimeout(heartbeatTimer);
-            var gen = heartbeatGen;
-            heartbeatTimer = setTimeout(function() {
-              heartbeatTimer = null;
-              var next = function() {
-                if (gen !== heartbeatGen || heartbeatTimer || readOnly || !lock.acquired || !started) return;
-                scheduleHeartbeat();
-              };
-              postHeartbeat().then(next, next);
-            }, heartbeatDelay());
-            return heartbeatTimer;
-          }
-          function stopHeartbeat() {
-            heartbeatGen += 1;
-            if (heartbeatTimer) clearTimeout(heartbeatTimer);
-            heartbeatTimer = null;
-            if (claimRetryTimer) clearTimeout(claimRetryTimer);
-            claimRetryTimer = null;
-          }
-          function loseTheReview(reason) {
-            lock.acquired = false;
-            lock.refusedBy = "helper";
-            lock.reason = reason;
-            raise(failures.failure("SECOND_WINDOW_REFUSED", lock.reason));
-            recomputeStatus();
-            enterReadOnly();
-          }
-          function retryHeartbeatSoon() {
-            if (claimRetryTimer || readOnly || !lock.acquired) return null;
-            claimRetryTimer = setTimeout(function() {
-              claimRetryTimer = null;
-              postHeartbeat();
-            }, CLAIM_RETRY_MS);
-            return claimRetryTimer;
-          }
-          var beatInFlight = null;
-          function postHeartbeat() {
-            if (beatInFlight) return beatInFlight;
-            var done = function() {
-              beatInFlight = null;
-            };
-            beatInFlight = beat();
-            beatInFlight.then(done, done);
-            return beatInFlight;
-          }
-          function beat() {
-            return claimRequest({
-              review: requireReview2(),
-              window_id: store.windowId,
-              session_secret: sessionSecret,
-              takeover: false
-            }).then(function(parsed2) {
-              if (parsed2.kind === "granted") {
-                lock.helperGranted = true;
-                claimMisses = 0;
-                if (parsed2.secret) rememberSecret(parsed2.secret, parsed2.seq);
-                onLimit(null);
-                return parsed2;
-              }
-              if (parsed2.kind === "refused" && parsed2.deposed) {
-                claimMisses = 0;
-                loseTheReview(parsed2.reason);
-                return parsed2;
-              }
-              claimMisses += 1;
-              if (parsed2.kind === "refused") {
-                if (claimMisses >= CLAIM_MISSES_BEFORE_READ_ONLY) {
-                  claimMisses = 0;
-                  loseTheReview(parsed2.reason);
-                  return parsed2;
-                }
-                retryHeartbeatSoon();
-                return parsed2;
-              }
-              lock.helperGranted = false;
-              onLimit(overlay.LIMIT_SEPARATE_STORAGE_NO_HELPER);
-              if (attention === ATTENTION2.FOCUSED) retryHeartbeatSoon();
-              return parsed2;
-            });
-          }
-          function startLiveness() {
-            if (livenessTimer) return livenessTimer;
-            return scheduleLiveness();
-          }
-          function scheduleLiveness() {
-            if (livenessTimer) clearTimeout(livenessTimer);
-            livenessTimer = null;
-            if (attention !== ATTENTION2.FOCUSED) return null;
-            livenessTimer = setTimeout(function() {
-              livenessTimer = null;
-              pollLiveness();
-              if (readOnly) scheduleLiveness();
-            }, heartbeatMs);
-            return livenessTimer;
-          }
-          function stopLiveness() {
-            if (livenessTimer) clearTimeout(livenessTimer);
-            livenessTimer = null;
-          }
-          var livenessInFlight = false;
-          function pollLiveness() {
-            if (livenessInFlight) return;
-            livenessInFlight = true;
-            claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: false }).then(function(parsed2) {
-              livenessInFlight = false;
-              if (parsed2.kind === "granted") becomeHolder(parsed2);
-            });
-          }
-          function releaseOnUnload() {
-            if (!sessionSecret) return null;
-            if (readOnly) return null;
-            stopHeartbeat();
-            stopLiveness();
-            var body = JSON.stringify({ review: requireReview2(), session_secret: sessionSecret });
-            sessionSecret = null;
-            return requests.send("window.release", { body, keepalive: true });
-          }
-          function mayLeave() {
-            unloading = true;
-            return flush({ unload: true });
-          }
-          function commitOnUnload() {
-            gone = true;
-            var flushed = mayLeave();
-            var settled = releaseOnUnload();
-            return Promise.all([flushed, settled]).then(function(both) {
-              return both[0];
-            });
-          }
-          function staysOpen() {
-            unloading = false;
-            gone = false;
-            if (pendingCount() > 0) scheduleFlush(0);
-          }
-          function stop() {
-            if (debounceTimer) clearTimeout(debounceTimer);
-            if (retryTimer) clearTimeout(retryTimer);
-            if (pollTimer) clearTimeout(pollTimer);
-            if (firstPollTimer) clearTimeout(firstPollTimer);
-            firstPollTimer = null;
-            reloader.stop();
-            endGap();
-            requests.stop();
-            watch.stop();
-            if (notStoredTimer) clearTimeout(notStoredTimer);
-            notStoredTimer = null;
-            stopHeartbeat();
-            stopLiveness();
-            debounceTimer = null;
-            retryTimer = null;
-            pollTimer = null;
-            if (doc && typeof doc.removeEventListener === "function") {
-              doc.removeEventListener("securitypolicyviolation", onPolicyViolation);
-            }
-            if (win && typeof win.removeEventListener === "function") {
-              win.removeEventListener("pagehide", commitOnUnload);
-              win.removeEventListener("beforeunload", mayLeave);
-              win.removeEventListener("pageshow", staysOpen);
-            }
-            if (store) store.releaseWindow(review);
-            started = false;
-            return true;
-          }
-          function statusOf2() {
-            return Object.assign(reloader.report(), {
-              state,
-              status,
-              queued: pendingCount(),
-              cursor,
-              stampCarriable,
-              agentLiveness,
-              readOnly,
-              attention,
-              polling: !!pollTimer || pollInFlight,
-              heartbeatInMs: heartbeatTimer ? heartbeatDelay() : null,
-              toldQuiet,
-              cspRefused,
-              lastFailure: lastFailure ? lastFailure.code : null,
-              counters: Object.assign({ timeouts: requests.timeouts() }, counters3)
-            });
-          }
-          return {
-            STATE: STATE2,
-            BACKOFF_MS,
-            REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS2,
-            POLL_INTERVAL_MS: POLL_INTERVAL_MS2,
-            start,
-            stop,
-            recordItem,
-            /** The helper's answer, or null while nothing has been heard. */
-            stampCarriable: function() {
-              return stampCarriable;
-            },
-            deleteItem,
-            closeItem: closeItem2,
-            markReplySeen,
-            /** The RUN_EVENT_REFUSED failure an item carries, or null. */
-            refusalFor: function(itemId) {
-              requireReview2();
-              return refusals.refusalFor(itemId);
-            },
-            eventFor,
-            flush,
-            flushNow,
-            drainOutbox,
-            commitOnUnload,
-            mayLeave,
-            takeover,
-            endReview,
-            // Exposed so a test can drive one beat instead of waiting ten seconds for
-            // the timer. The harness forbids arbitrary sleeps, and the whole point of
-            // the miss counter is what happens across several beats in a row.
-            heartbeat: postHeartbeat,
-            claimMisses: function() {
-              return claimMisses;
-            },
-            isReadOnly: function() {
-              return readOnly;
-            },
-            poll,
-            readRecords,
-            noteTargetMtime: reloader.noteTargetMtime,
-            noteAgentLiveness,
-            agentLiveness: function() {
-              return agentLiveness;
-            },
-            repliesSeen: function() {
-              return repliesSeen.slice();
-            },
-            lockState: function() {
-              return lock;
-            },
-            status: statusOf2
-          };
-        }
-        return Object.assign({}, reloadParts, {
-          STATE: STATE2,
-          BACKOFF_MS,
-          REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS2,
-          OUTAGE_GRACE_MS: OUTAGE_GRACE_MS2,
-          POLL_INTERVAL_MS: POLL_INTERVAL_MS2,
-          RETURN_EVENTS: RETURN_EVENTS2,
-          VISIBLE_POLL_INTERVAL_MS: VISIBLE_POLL_INTERVAL_MS2,
-          ATTENTION: ATTENTION2,
-          attentionOf: attentionOf2,
-          isAway,
-          pollIntervalFor: pollIntervalFor2,
-          decideFailureCode,
-          createSync
-        });
-      });
-    }
-  });
-
   // src/layer/editing.js
   var require_editing = __commonJS({
     "src/layer/editing.js"(exports, module) {
@@ -2378,22 +1016,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             root.LAHE.markers,
             root.LAHE.normalize,
             root.LAHE.record,
-            root.LAHE.lifecycle,
-            root.LAHE.regions,
             root.LAHE.epoch,
             root.LAHE.gestures,
             root.LAHE.selection,
             root.LAHE.store,
-            root.LAHE.anchor,
             root.LAHE.highlight,
             root.LAHE.listeners,
             root.LAHE.protect,
-            // comments.js loads before this file (manifest order), and its heading
-            // walk is the one an edit's context.heading uses too, so the two record
-            // kinds cannot disagree about which heading a block sits under.
-            root.LAHE.comments,
-            root.LAHE.failures,
             root.LAHE.blocks,
+            root.LAHE.editRules,
             // replay.js loads AFTER this file (it depends on everything), so it is
             // resolved when a pass is scheduled rather than when this module loads.
             function() {
@@ -2405,25 +1036,33 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             __require("../shared/markers.js"),
             __require("../shared/normalize.js"),
             __require("../shared/record.js"),
-            __require("../shared/lifecycle.js"),
-            __require("../shared/regions.js"),
             __require("../shared/epoch.js"),
             __require("../shared/gestures.js"),
             __require("./selection.js"),
             __require("./store.js"),
-            __require("./anchor.js"),
             __require("./highlight.js"),
             __require("./listeners.js"),
             __require("./protect.js"),
-            __require("./comments.js"),
-            __require("../shared/failures.js"),
             __require("./blocks.js"),
+            Object.assign(
+              {},
+              __require("../browser/review-layer/editing/edit-records.ts"),
+              __require("../browser/review-layer/editing/edit-session.ts"),
+              __require("../browser/review-layer/editing/edit-record.ts"),
+              __require("../browser/review-layer/editing/run-fields.ts"),
+              __require("../browser/review-layer/editing/moved-words.ts"),
+              __require("../browser/review-layer/editing/size-limit.ts"),
+              __require("../browser/review-layer/editing/draft-clock.ts"),
+              __require("../browser/review-layer/editing/edit-origin.ts"),
+              __require("../browser/review-layer/editing/record-finder.ts"),
+              __require("../browser/review-layer/editing/take-back.ts")
+            ),
             function() {
               return __require("./replay.js");
             }
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, normalize, record, lifecycle, regions, epoch2, gestures, selection, storeModule, anchor, highlightModule, listeners2, protect, commentsModule, failuresModule, blocks, replayRef) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, normalize, record, epoch2, gestures, selection, storeModule, highlightModule, listeners2, protect, blocks, editRules, replayRef) {
         "use strict";
         var FORMATTING_MECHANISM = "execCommand";
         var FRAME_CLASS = "lahe-edit-frame";
@@ -2462,57 +1101,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           COMMIT: "Sent to the agent"
         };
         var FIRST_WORDS3 = 6;
-        var CEILING_WARN_RATIO = 0.9;
         var SESSION_HISTORY_MAX = 100;
         var TYPING_BURST_IDLE_MS = 1e3;
         var SESSION_HISTORY_MAX_CHARS = 4e6;
-        var RUN_BYTES_FACTOR = 8;
-        var RUN_BLOCK_OVERHEAD = 96;
-        var RUN_REMEASURE_BYTES = 4096;
-        var RUN_DRAFT_DEFER_BYTES = 16384;
-        var RUN_DRAFT_IDLE_MS = 300;
-        var RUN_DRAFT_MAX_WAIT_MS = 1500;
-        function appendHistoryTo(item, committed) {
-          var history = (item[record.FIELD.AFTER_HISTORY] || []).slice();
-          var last2 = history.length ? history[history.length - 1] : null;
-          var value = committed[record.FIELD.AFTER];
-          if (typeof value === "string" && (!last2 || last2.after !== value)) {
-            history.push(record.historyEntry(committed, committed[record.FIELD.UPDATED_AT]));
-          }
-          return history;
-        }
-        function runChanges(item, fields, kind) {
-          var candidate = Object.assign({}, item, {
-            after: fields.after,
-            after_html: fields.after_html,
-            anchor_after_html: fields.anchor_after_html,
-            anchor_tag_after: fields.anchor_tag_after,
-            new_blocks: fields.new_blocks,
-            placement: fields.placement,
-            kind
-          });
-          return {
-            kind,
-            change: record.runChangeText(candidate),
-            after: fields.after,
-            after_html: fields.after_html,
-            anchor_after_html: fields.anchor_after_html,
-            anchor_tag_after: fields.anchor_tag_after,
-            new_blocks: fields.new_blocks,
-            placement: fields.placement,
-            state: record.STATE.READY
-          };
-        }
-        function committedRecord(item, changes, wasCommitted) {
-          if (wasCommitted) return record.bumpRev(item, changes);
-          var committed = Object.assign({}, item, changes);
-          committed[record.FIELD.UPDATED_AT] = record.nowIso();
-          committed[record.FIELD.AFTER_HISTORY] = appendHistoryTo(item, committed);
-          return committed;
-        }
-        function runRecordBytes(item, fields, wasCommitted) {
-          return record.recordBytes(committedRecord(item, runChanges(item, fields, record.KIND.EDIT), wasCommitted));
-        }
         var counters3 = { blocksCaptured: 0, refused: 0 };
         var FRAME_STYLE = [
           ":host, * { box-sizing: border-box; }",
@@ -2644,32 +1235,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           if (!shape) return null;
           return Object.prototype.hasOwnProperty.call(shape, intent) ? shape[intent] : null;
         }
-        function breakMarkup(intent, head, tail) {
-          var shape = breakShapeFor(intent);
-          var before = String(head === void 0 || head === null ? "" : head);
-          var after = String(tail === void 0 || tail === null ? "" : tail);
-          if (!shape) return before + after;
-          if (shape.tag === "br") return before + "<br>" + after;
-          return before + "<" + shape.tag + ">" + after + "</" + shape.tag + ">";
-        }
         function capture(regionEl) {
           if (!regionEl) return { text: null, html: null };
-          var html = typeof regionEl.innerHTML === "string" ? normalize.cleanMarkup(regionEl.innerHTML) : null;
-          var text2 = html !== null ? normalize.blockText(html) : typeof regionEl.textContent === "string" ? normalize.blockTextFromNode(regionEl) : null;
-          return { text: text2, html };
+          if (typeof regionEl.innerHTML === "string") return editRules.versionOfMarkup(regionEl.innerHTML);
+          return { text: typeof regionEl.textContent === "string" ? normalize.blockTextFromNode(regionEl) : null, html: null };
         }
-        function kindFor(before, after) {
-          var textSame = normalize.equalsInMode(normalize.COMPARISON_MODE.TEXT, String(before.text || ""), String(after.text || ""));
-          var structureSame = normalize.equalsInMode(
-            normalize.COMPARISON_MODE.STRUCTURE,
-            String(before.html || ""),
-            String(after.html || "")
-          );
-          if (textSame && structureSame) return { changed: false, kind: null };
-          if (textSame) return { changed: true, kind: record.KIND.FORMAT_ONLY };
-          return { changed: true, kind: record.KIND.EDIT };
-        }
-        var UNDO_ALREADY_TAKEN_BACK = "You already took this change back. The agent has been asked to remove it from the source.";
         function createEditing(options) {
           var opts = options || {};
           var store = opts.store || storeModule.shared;
@@ -2686,63 +1256,52 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           var railTextFocus = typeof opts.railTextFocus === "function" ? opts.railTextFocus : null;
           var session = null;
           var listenerHandles = [];
-          var changeListeners = [];
           var booted = false;
           var frameNode = null;
           var barNode = null;
           var frameRaf = null;
-          var itemForElement = [];
-          var deleted = /* @__PURE__ */ Object.create(null);
-          var undoneUnanswered = /* @__PURE__ */ Object.create(null);
-          function requireReview2() {
-            if (!reviewId) throw new Error("editing: a reviewId is required before an edit can be stored");
-            return reviewId;
-          }
-          function setReview(id) {
-            reviewId = id;
-            return reviewId;
+          var records = editRules.createEditRecords({
+            store,
+            reviewId,
+            sync: sync && {
+              recordItem: function(item, postOptions) {
+                return typeof sync.recordItem === "function" ? sync.recordItem(item, postOptions) : null;
+              },
+              deleteItem: function(item) {
+                return typeof sync.deleteItem === "function" ? sync.deleteItem(item) : null;
+              }
+            },
+            onFailure
+          });
+          var finder = editRules.createRecordFinder({ document: doc, records });
+          var takeBack = editRules.createTakeBack({
+            reviewId,
+            records,
+            finder,
+            undone: store,
+            originOf: originFor,
+            leaveSession: function(id) {
+              if (session && session.itemId === id) dropSession();
+            },
+            replay: scheduleReplay
+          });
+          var draftClock = {
+            now: Date.now,
+            setTimeout: function(run, ms) {
+              return (win || globalThis).setTimeout(run, ms);
+            },
+            clearTimeout: function(timer) {
+              (win || globalThis).clearTimeout(timer);
+            }
+          };
+          function originFor(element) {
+            return editRules.originOf(element, doc, defaultPage);
           }
           function setPage(page) {
             defaultPage = page;
             return defaultPage;
           }
-          function onChange(fn) {
-            changeListeners.push(fn);
-            return function() {
-              changeListeners = changeListeners.filter(function(f) {
-                return f !== fn;
-              });
-            };
-          }
-          function emit(item, event) {
-            for (var i = 0; i < changeListeners.length; i += 1) changeListeners[i](item, event);
-          }
-          function unpersist(item) {
-            if (sync && typeof sync.deleteItem === "function") return sync.deleteItem(item);
-            return null;
-          }
-          function durably(run) {
-            return failuresModule.tolerateStorageQuota(run, onFailure);
-          }
-          function persist(item, event, immediate, postOptions) {
-            var refused2 = durably(function() {
-              store.write(requireReview2(), item);
-            });
-            if (event !== "opened") {
-              durably(function() {
-                emit(item, event);
-              });
-            }
-            if (!refused2 && sync && typeof sync.recordItem === "function") {
-              durably(function() {
-                var post = Object.assign({}, postOptions || {});
-                if (immediate) post.immediate = immediate;
-                sync.recordItem(item, Object.keys(post).length ? post : void 0);
-              });
-            }
-            return item;
-          }
-          var LIST_TAGS3 = { ul: 1, ol: 1 };
+          var LIST_TAGS4 = { ul: 1, ol: 1 };
           var TYPE_LABELS = {};
           gestures.BLOCK_TYPES.forEach(function(t) {
             TYPE_LABELS[t.tag] = t.label;
@@ -2762,7 +1321,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             return out;
           }
           function unitsOf(block) {
-            if (LIST_TAGS3[tagOf4(block)]) {
+            if (LIST_TAGS4[tagOf4(block)]) {
               var items = [];
               for (var c = block.firstElementChild; c; c = c.nextElementSibling) if (tagOf4(c) === "li") items.push(c);
               return items.length ? items : [block];
@@ -2805,7 +1364,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             }
             if (!el || !inSession(el)) return null;
             var list = el.parentNode;
-            if (!list || !LIST_TAGS3[tagOf4(list)]) return null;
+            if (!list || !LIST_TAGS4[tagOf4(list)]) return null;
             if (unitsOf(list).length > 1) return el;
             if (blocks2.indexOf(list) === -1 && tagOf4(list.parentNode) === "li") return list;
             return null;
@@ -2814,95 +1373,17 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             for (var i = 0; i < session.run.length; i += 1) if (session.run[i].el === el) return session.run[i];
             return null;
           }
-          function isFromAnchor(block) {
-            if (!block) return false;
-            if (block === session.anchor) return true;
-            var entry = runEntryOf(block);
-            return !!entry && entry.fromAnchor;
-          }
-          function foldText(raw) {
-            var str = String(raw || "");
-            var out = "";
-            var map = [];
-            var space = false;
-            for (var i = 0; i < str.length; i += 1) {
-              var c = str.charAt(i);
-              if (c === "\u200B") continue;
-              if (/\s/.test(c)) {
-                if (out.length && !space) {
-                  out += " ";
-                  map.push(i);
-                  space = true;
-                }
-                continue;
-              }
-              out += c;
-              map.push(i);
-              space = false;
-            }
-            if (space) {
-              out = out.slice(0, -1);
-              map.pop();
-            }
-            return { text: out, map };
-          }
-          function folded(raw) {
-            return foldText(raw).text;
-          }
-          var inertDoc = null;
-          function inertHolder() {
-            if (!inertDoc) inertDoc = doc.implementation.createHTMLDocument("");
-            return inertDoc.createElement("div");
-          }
-          function htmlText(html) {
-            var holder = inertHolder();
-            holder.innerHTML = String(html || "");
-            return holder.textContent;
-          }
-          function movedOf(block) {
-            var entry = block && block !== session.anchor ? runEntryOf(block) : null;
-            return entry && entry.fromAnchor ? entry.moved || null : null;
-          }
           function markSplit(block, tail) {
             var entry = runEntryOf(tail);
             if (!entry) return;
-            var tailText = folded(tail.textContent);
             if (block === session.anchor) {
-              var original = folded(session.before && session.before.text);
-              var fromPage = !!tailText && original.indexOf(tailText) !== -1;
-              entry.fromAnchor = fromPage;
-              entry.moved = fromPage ? tailText : null;
+              entry.moved = editRules.movedOffAnchor(session.before.text, tail.textContent);
               return;
             }
             var parent = runEntryOf(block);
-            if (!parent || !parent.fromAnchor || !parent.moved) {
-              entry.fromAnchor = false;
-              entry.moved = null;
-              return;
-            }
-            var headText = folded(block.textContent);
-            var squash = function(t) {
-              return t.replace(/ /g, "");
-            };
-            if (squash(headText + tailText) === squash(parent.moved)) {
-              parent.moved = headText || null;
-              parent.fromAnchor = !!headText;
-              entry.moved = tailText || null;
-              entry.fromAnchor = !!tailText;
-              return;
-            }
-            entry.fromAnchor = true;
-            entry.moved = parent.moved;
-          }
-          function entryBlocks(r) {
-            var block = runBlockOf(r.el);
-            if (block === null) return [];
-            if (!r.fromAnchor || !r.moved) return [block];
-            var raw = String(r.el.textContent || "");
-            var f = foldText(raw);
-            var moved = r.moved;
-            if (f.text === moved) return [Object.assign(block, { from_anchor: true })];
-            return [block];
+            var halves = editRules.movedOnSplit(parent ? parent.moved : null, block.textContent, tail.textContent);
+            if (parent) parent.moved = halves.head;
+            entry.moved = halves.tail;
           }
           function liveRange() {
             if (!win || typeof win.getSelection !== "function") return null;
@@ -2999,7 +1480,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             r.setEnd(range.startContainer, range.startOffset);
             return r.toString() === "";
           }
-          function insertAfterBlock(block, el, fromAnchor, moved) {
+          function insertAfterBlock(block, el, moved) {
             var point;
             var index;
             if (block === session.anchor) {
@@ -3011,7 +1492,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               index = session.run.indexOf(entry) + 1;
             }
             point.parent.insertBefore(el, point.before);
-            session.run.splice(index, 0, { el, fromAnchor: !!fromAnchor, moved: moved || null, html: null, dirty: true });
+            session.run.splice(index, 0, { el, moved: moved || null, stored: null, dirty: true });
             return el;
           }
           function removeRunBlock(el) {
@@ -3040,7 +1521,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           function afterStructural() {
             markAllDirty();
             if (protect && typeof protect.snapshot === "function") protect.snapshot();
-            if (session && isRun()) captureRunTyping({ now: true, remeasure: true });
+            if (session && isRun()) captureRunTyping({ now: true });
             else captureTyping();
             refreshBar();
           }
@@ -3064,117 +1545,60 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             }
             return out;
           }
-          function runBlockOf(el) {
-            var tag = tagOf4(el);
-            var cleaned = normalize.cleanBlock(tag, inlineMarkup(el));
-            if (typeof cleaned.html === "string") return { tag, html: cleaned.html };
-            if (isEmptyUnit(el)) return null;
-            var words2 = textNodes(el).map(function(node) {
-              return node.nodeValue.trim();
-            }).filter(Boolean);
-            return { tag: "p", html: normalize.cleanBlock("p", words2.map(escapeText2).join("<br>")).html };
+          function wordsIn(node) {
+            var out = "";
+            for (var child = node.firstChild; child; child = child.nextSibling) {
+              if (child.nodeType === 3 || child.nodeType === 4) {
+                out += child.nodeValue.replace(/\s+/g, " ");
+                continue;
+              }
+              if (child.nodeType !== 1 || markers.isInsideOverlay(child)) continue;
+              var tag = tagOf4(child);
+              if (tag === "br") out += "\n";
+              else if (tag === "script" || tag === "style" || tag === "template") continue;
+              else out += normalize.isBlockTag(tag) ? "\n" + wordsIn(child) + "\n" : wordsIn(child);
+            }
+            return out;
           }
-          function anchorMarkup() {
-            if (session.container) return "";
-            if (session.anchorDirty || typeof session.anchorHtml !== "string") {
-              session.anchorHtml = normalize.cleanMarkup(session.anchor.innerHTML);
+          function anchorVersion() {
+            if (session.container) return { text: "", html: "" };
+            if (session.anchorDirty || !session.anchorNow) {
+              session.anchorNow = capture(session.anchor);
               session.anchorDirty = false;
             }
-            return session.anchorHtml;
+            return session.anchorNow;
           }
-          function captureRunFields() {
-            var list = [];
+          function readSitting() {
+            if (!isRun()) {
+              return { anchor: capture(session.block), anchorTagAfter: null, blocks: [], placement: record.PLACEMENT.AFTER_ANCHOR };
+            }
             session.run.forEach(function(r) {
-              if (r.dirty || r.html === void 0 || !r.pieces) {
-                r.pieces = entryBlocks(r);
-                r.html = r.pieces.length ? r.pieces.map(function(b) {
-                  return b.html;
-                }).join("") : null;
-                r.dirty = false;
-                counters3.blocksCaptured += 1;
-              }
-              r.pieces.forEach(function(b) {
-                list.push(Object.assign({}, b));
-              });
+              if (!r.dirty) return;
+              r.stored = editRules.storedBlock({ tag: tagOf4(r.el), markup: inlineMarkup(r.el), words: wordsIn(r.el), moved: r.moved });
+              r.dirty = false;
+              counters3.blocksCaptured += 1;
             });
-            var anchorHtml = anchorMarkup();
-            var tag = session.container ? null : tagOf4(session.anchor);
-            var tagAfter = !session.container && tag !== session.anchorTag ? tag : null;
-            var built = record.buildRunAfter(anchorHtml, list);
+            var tag = tagOf4(session.anchor);
             return {
-              anchor_after_html: anchorHtml,
-              anchor_tag_after: tagAfter,
-              new_blocks: list,
-              placement: session.placement,
-              after: built.after,
-              after_html: built.after_html
+              anchor: anchorVersion(),
+              anchorTagAfter: !session.container && tag !== session.anchorTag ? tag : null,
+              blocks: session.run.flatMap(function(r) {
+                return r.stored ? [r.stored] : [];
+              }),
+              placement: session.placement
             };
           }
-          var SHAPE = { RUN: "run", PLAIN: "plain", CLEARED: "cleared" };
-          function liveRun(fields) {
-            return session.container || fields.new_blocks.length > 0 || !!fields.anchor_tag_after || !!LIST_TAGS3[session.anchorTag];
+          function measureCommitted() {
+            var item = session.record.item();
+            var committed2 = editRules.committedEdit(item, readSitting(), "run", editRules.wasCommitted(item));
+            return record.recordBytes(committed2 || item);
           }
-          function shapeFor(fields) {
-            if (liveRun(fields) || session.runUnseen) return SHAPE.RUN;
-            return session.runShaped ? SHAPE.CLEARED : SHAPE.PLAIN;
-          }
-          function clearRunFields(target) {
-            target[record.FIELD.NEW_BLOCKS] = [];
-            target[record.FIELD.ANCHOR_AFTER_HTML] = null;
-            target[record.FIELD.ANCHOR_TAG_AFTER] = null;
-            target[record.FIELD.PLACEMENT] = null;
-            return target;
-          }
-          function runVerdict(fields, beforeArg) {
-            var before = beforeArg || session.before || { text: "", html: "" };
-            var anchorText = normalize.blockText(fields.anchor_after_html || "");
-            var textSame = normalize.equalsInMode(normalize.COMPARISON_MODE.TEXT, String(before.text || ""), anchorText);
-            var structureSame = normalize.equalsInMode(
-              normalize.COMPARISON_MODE.STRUCTURE,
-              String(before.html || ""),
-              String(fields.anchor_after_html || "")
-            );
-            var changed = fields.new_blocks.length > 0 || !!fields.anchor_tag_after || !textSame || !structureSame;
-            if (!changed) return { changed: false, kind: null };
-            var edit = fields.new_blocks.length > 0 || !textSame;
-            return { changed: true, kind: edit ? record.KIND.EDIT : record.KIND.FORMAT_ONLY };
-          }
-          function runKey(fields) {
-            return JSON.stringify([fields.anchor_after_html, fields.anchor_tag_after, fields.new_blocks]);
-          }
-          function applyRunFields(target, fields, verdict) {
-            target[record.FIELD.AFTER] = fields.after;
-            target[record.FIELD.AFTER_HTML] = fields.after_html;
-            target[record.FIELD.ANCHOR_AFTER_HTML] = fields.anchor_after_html;
-            target[record.FIELD.ANCHOR_TAG_AFTER] = fields.anchor_tag_after;
-            target[record.FIELD.NEW_BLOCKS] = fields.new_blocks;
-            target[record.FIELD.PLACEMENT] = fields.placement;
-            if (verdict && verdict.kind) target[record.FIELD.KIND] = verdict.kind;
-            return target;
-          }
-          function measureCommitted(fields) {
-            var item = reviewId ? store.readItem(reviewId, session.itemId) : null;
-            if (!item) return 0;
-            return runRecordBytes(item, fields, session.wasCommitted);
-          }
-          function ceilingState(fields, remeasure) {
-            var count3 = fields.new_blocks.length;
-            var bytes = record.blocksBytes(fields.new_blocks);
-            var cal = session.measured;
-            if (remeasure || !cal || bytes - cal.bytes > RUN_REMEASURE_BYTES) {
-              cal = session.measured = { bytes, count: count3, size: measureCommitted(fields) };
-            }
-            var estimate = cal.size + Math.max(0, bytes - cal.bytes) * RUN_BYTES_FACTOR + Math.max(0, count3 - cal.count) * RUN_BLOCK_OVERHEAD;
-            var ratio = Math.max(
-              count3 / record.NEW_BLOCKS_MAX,
-              bytes / record.NEW_BLOCKS_MAX_BYTES,
-              estimate / record.RUN_RECORD_MAX_BYTES
-            );
-            return { count: count3, bytes, estimate, ratio };
+          function noteSize(sitting) {
+            session.bytes = record.blocksBytes(sitting.blocks);
+            session.size.note({ blocks: sitting.blocks.length, bytes: session.bytes });
           }
           function overCeiling(moreBlocks, moreBytes) {
-            var c = session.ceiling || { count: 0, bytes: 0, estimate: 0 };
-            return c.count + moreBlocks > record.NEW_BLOCKS_MAX || c.bytes + moreBytes > record.NEW_BLOCKS_MAX_BYTES || c.estimate + moreBytes * RUN_BYTES_FACTOR + moreBlocks * RUN_BLOCK_OVERHEAD > record.RUN_RECORD_MAX_BYTES;
+            return !session.size.allows({ blocks: moreBlocks, bytes: moreBytes });
           }
           function refuseAtCeiling() {
             session.ceilingRefused = true;
@@ -3210,7 +1634,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           function anchorBlockFor(el) {
             var node = el;
             while (node && node.nodeType === 1) {
-              if (LIST_TAGS3[tagOf4(node)]) return node;
+              if (LIST_TAGS4[tagOf4(node)]) return node;
               if (tagOf4(node) === "li") {
                 node = node.parentElement;
                 continue;
@@ -3218,54 +1642,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               break;
             }
             return el;
-          }
-          var OLD_SHAPE_TAG = new RegExp("<(" + normalize.BLOCK_TAGS.join("|") + ")[\\s>]", "i");
-          function isOldShape(item) {
-            if (!item || record.hasRunFields(item)) return false;
-            return OLD_SHAPE_TAG.test(String(item[record.FIELD.AFTER_HTML] || ""));
-          }
-          function runRecordHolding(el) {
-            if (!reviewId) return null;
-            var items = store.read(reviewId);
-            for (var i = 0; i < items.length; i += 1) {
-              var item = items[i];
-              if (!record.isRunRecord(item) || releasedBlock(item)) continue;
-              var anchorEl = elementFor(item);
-              if (!anchorEl) continue;
-              var found = blocks.runElementsFor(item, doc, anchorEl);
-              for (var b = 0; b < found.blocks.length; b += 1) {
-                var els = found.blocks[b].elements;
-                for (var k = 0; k < els.length; k += 1) {
-                  if (contains2(els[k], el)) return { item, anchor: anchorEl, found };
-                }
-              }
-            }
-            return null;
-          }
-          function runEntriesFor(item, anchorEl, found) {
-            var got = found || blocks.runElementsFor(item, doc, anchorEl);
-            var list = item[record.FIELD.NEW_BLOCKS] || [];
-            var out = [];
-            got.blocks.forEach(function(b) {
-              var rec = list[b.index];
-              var fromAnchor = !!(rec && rec.from_anchor);
-              var moved = fromAnchor ? folded(htmlText(rec.html)) : null;
-              b.elements.forEach(function(el) {
-                var have = null;
-                out.forEach(function(e) {
-                  if (e.el === el) have = e;
-                });
-                if (have) {
-                  if (fromAnchor && !have.fromAnchor) {
-                    have.fromAnchor = true;
-                    have.moved = moved;
-                  }
-                  return;
-                }
-                out.push({ el, fromAnchor, moved, html: null, dirty: true });
-              });
-            });
-            return out;
           }
           function isContainerTag(el) {
             return blocks.isContainerAnchor(el);
@@ -3277,29 +1653,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             var container = placement === record.PLACEMENT.START_OF_CONTAINER;
             var saved = liveRange() ? liveRange().cloneRange() : null;
             bootCommands();
-            var before;
-            var item;
-            if (existing) {
-              item = existing;
-              before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
-            } else {
-              before = container ? { text: "", html: "" } : capture(anchorEl);
-              var editRegion = regionFor2(anchorEl);
-              item = record.newItem({
-                kind: record.KIND.EDIT,
-                state: record.STATE.DRAFT,
-                before: before.text,
-                before_html: before.html,
-                page_origin: pageField("origin"),
-                page_path: pageField("path"),
-                page_title: pageField("title"),
-                page_seq: pageField("seq"),
-                source_hint: pageField("source_hint"),
-                region: editRegion,
-                context: contextFor2(anchorEl, editRegion)
-              });
-              persist(item, "opened");
+            var item = existing;
+            if (!item) {
+              item = editRules.openedEdit(container ? { text: "", html: "" } : capture(anchorEl), originFor(anchorEl));
+              records.open(item);
             }
+            var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
             var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
             var mintedTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf4(anchorEl);
             var host = blocks.hostFor(anchorEl, placement);
@@ -3311,35 +1670,43 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               container,
               placement,
               host,
-              run: o.run || [],
+              run: (o.added || []).map(function(block) {
+                return { el: block.element, moved: block.moved, stored: null, dirty: true };
+              }),
               itemId: item[record.FIELD.ID],
               before,
               composing: false,
               lastKey: null,
               wasNew: !existing,
-              wasCommitted: !!existing && isCommittedEdit(existing),
-              withdrawFrom: existing && withdrawable(existing) ? existing[record.FIELD.STATE] : null,
-              // Sticky: once any draft of this sitting wrote run fields, or the
-              // reopened record had them, the sitting never falls back to PLAIN.
-              runShaped: !!existing && record.hasRunFields(existing),
-              runUnseen: !!existing && record.isRunRecord(existing) && !(o.run && o.run.length),
-              draftTimer: null,
-              draftSince: 0,
-              withdrawnWritten: false,
-              measured: null,
               anchorDirty: true,
-              anchorHtml: void 0,
-              openedKey: null,
-              opened: existing ? { text: existing[record.FIELD.AFTER], html: existing[record.FIELD.AFTER_HTML] } : before,
-              ceiling: null,
+              anchorNow: null,
+              bytes: 0,
               ceilingRefused: false,
               history: { undo: [], redo: [], burst: null },
               hostAttrs: {},
               startedAt: Date.now()
             };
-            session.openedKey = runKey(captureRunFields());
-            session.openedAnchorHtml = anchorMarkup();
-            session.ceiling = ceilingState(captureRunFields());
+            var opened = readSitting();
+            session.record = editRules.createEditSession({
+              item,
+              isNew: !existing,
+              start: {
+                before,
+                anchorTag: session.anchorTag,
+                isContainer: container,
+                hadRunFields: !!existing && record.hasRunFields(existing),
+                hasUnseenRun: !!existing && record.isRunRecord(existing) && !session.run.length
+              },
+              opened,
+              records
+            });
+            session.openedAnchorHtml = opened.anchor.html;
+            session.size = editRules.createSizeLimit(measureCommitted);
+            noteSize(opened);
+            var owner = session;
+            session.draft = editRules.createDraftClock(draftClock, function() {
+              if (session === owner) owner.record.key(readSitting());
+            });
             applyHostAttrs(host);
             protect.mark(anchorEl, {
               reason: "edit",
@@ -3353,8 +1720,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               // A repaint that rebuilt the anchor without an attribute protection
               // can find it by: the anchor engine finds it by its words.
               refind: function() {
-                var own = session ? store.readItem(requireReview2(), session.itemId) : null;
-                return own ? elementFor(own) : null;
+                return session ? finder.placeOf(session.record.item()) : null;
               },
               container,
               placement
@@ -3388,10 +1754,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           function rememberSession() {
             if (!session) return;
-            remember3(session.anchor, session.itemId);
-            session.run.forEach(function(r) {
-              rememberAlso(r.el, session.itemId);
-            });
+            finder.remember(
+              session.itemId,
+              session.block,
+              (session.run || []).map(function(r) {
+                return r.el;
+              })
+            );
           }
           function applyHostAttrs(host) {
             epoch2.write("editing.enter", function() {
@@ -3492,19 +1861,18 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                   list.parentNode.replaceChild(p, list);
                   var entry = runEntryOf(list);
                   entry.el = p;
-                  entry.fromAnchor = false;
                   entry.moved = null;
                 } else {
-                  insertAfterBlock(list, p, false);
+                  insertAfterBlock(list, p);
                 }
                 setCaret(p, 0);
               } else if (intent === gestures.ENTER.SIBLING) {
                 var sib = newParagraph();
-                insertAfterBlock(block, sib, false);
+                insertAfterBlock(block, sib);
                 setCaret(sib, 0);
               } else {
                 var tail = extractTail(range, unit, tailTagFor(unit));
-                insertAfterBlock(block, tail, isFromAnchor(block));
+                insertAfterBlock(block, tail);
                 markSplit(block, tail);
                 setCaret(tail, 0);
               }
@@ -3648,7 +2016,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                   break;
                 }
                 epoch2.write("editing.run:paste", insertTextAtCaret.bind(null, lines[l]));
-                session.ceiling = ceilingState(captureRunFields());
+                noteSize(readSitting());
               }
             }
             afterStructural();
@@ -3667,17 +2035,17 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               }
               if (atUnitEnd(range, unit)) {
                 var p = newParagraph();
-                insertAfterBlock(block, p, false);
+                insertAfterBlock(block, p);
                 setCaret(p, 0);
                 return;
               }
               var tail = extractTail(range, unit, tailTagFor(unit));
-              insertAfterBlock(block, tail, isFromAnchor(block));
+              insertAfterBlock(block, tail);
               markSplit(block, tail);
               setCaret(tail, 0);
             });
             markDirtyAt(unit);
-            session.ceiling = ceilingState(captureRunFields());
+            noteSize(readSitting());
           }
           function typeState() {
             var enabled = {};
@@ -3694,7 +2062,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             if (!Object.prototype.hasOwnProperty.call(TYPE_LABELS, tag)) {
               return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled, tag };
             }
-            if (LIST_TAGS3[tag]) {
+            if (LIST_TAGS4[tag]) {
               enabled.ul = true;
               enabled.ol = true;
               enabled.p = tagOf4(unit) === "li" && !unit.nextElementSibling;
@@ -3710,12 +2078,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               session.anchor = nextEl;
               session.block = nextEl;
               if (protect && typeof protect.rebindTo === "function") protect.rebindTo(nextEl);
-              remember3(nextEl, session.itemId);
             } else {
               var entry = runEntryOf(oldEl);
               if (entry) entry.el = nextEl;
-              rememberAlso(nextEl, session.itemId);
             }
+            rememberSession();
             return nextEl;
           }
           function applyType(tag) {
@@ -3732,9 +2099,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             var caretBlockIndex = sessionBlocks().indexOf(block);
             var moved = null;
             structural("type:" + tag, function() {
-              if (LIST_TAGS3[current2] && LIST_TAGS3[tag]) {
+              if (LIST_TAGS4[current2] && LIST_TAGS4[tag]) {
                 replaceBlock(block, blocks.swapTag(block, tag));
-              } else if (LIST_TAGS3[current2] && tag === "p") {
+              } else if (LIST_TAGS4[current2] && tag === "p") {
                 var items = unitsOf(block);
                 if (items.length === 1) {
                   var p = replaceBlock(block, blocks.swapTag(block, "p"));
@@ -3747,11 +2114,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                   while (unit.firstChild) para.appendChild(unit.firstChild);
                   ensureLine(para);
                   block.removeChild(unit);
-                  insertAfterBlock(block, para, isFromAnchor(block), movedOf(block));
+                  insertAfterBlock(block, para);
                   markSplit(block, para);
                   moved = para;
                 }
-              } else if (LIST_TAGS3[tag]) {
+              } else if (LIST_TAGS4[tag]) {
                 var list = replaceBlock(block, blocks.swapTag(block, tag));
                 var li = doc.createElement("li");
                 while (list.firstChild) li.appendChild(list.firstChild);
@@ -3819,7 +2186,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             var anchorHtml = session.container ? null : share(prev && prev.anchorHtml, session.anchor.innerHTML);
             var run = session.run.map(function(r, i) {
               var was = prev && prev.run[i];
-              return { tag: tagOf4(r.el), html: share(was && was.html, r.el.innerHTML), fromAnchor: r.fromAnchor, moved: r.moved || null };
+              return { tag: tagOf4(r.el), html: share(was && was.html, r.el.innerHTML), moved: r.moved };
             });
             return {
               anchorTag: session.container ? null : tagOf4(session.anchor),
@@ -3901,11 +2268,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               state.run.forEach(function(b) {
                 var el = doc.createElement(b.tag);
                 el.innerHTML = b.html;
-                insertAfterBlock(prev, el, b.fromAnchor, b.moved);
-                rememberAlso(el, session.itemId);
+                insertAfterBlock(prev, el, b.moved);
                 prev = el;
               });
             });
+            rememberSession();
             restoreCaret(state.caret);
             afterStructural();
           }
@@ -4077,13 +2444,22 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             captureTyping();
           }
           function onRunInput(event) {
-            if (!isRun() || session.composing) return;
+            if (!isRun()) return;
+            if (session.composing) {
+              keepUnfinishedWord();
+              return;
+            }
             var type = String(event && event.inputType || "");
             var range = liveRange();
             if (range) markDirtyAt(range.startContainer);
             if (type === "insertText" && event.data === " " && maybeShortcut()) return;
             captureTyping();
             refreshBar();
+          }
+          function keepUnfinishedWord() {
+            var range = liveRange();
+            if (isRun() && range) markDirtyAt(range.startContainer);
+            session.record.keyWhileComposing(readSitting());
           }
           function selectSession() {
             var units = sessionUnits();
@@ -4205,59 +2581,37 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             if (!block || markers.isInsideOverlay(block)) return null;
             if (session && (session.block === block || isRun() && inSession(block))) return sessionInfo();
             if (session) commit({ reason: "another block" });
+            if (session) return null;
             leaveEditState();
-            var existing = itemFor(block) || itemFor(anchorBlockFor(block));
-            var existingEl = existing ? elementFor(existing) : null;
-            if (existing && (isOldShape(existing) || tagOf4(existingEl) === "li")) return openLegacy(block, existing);
-            if (existing && record.hasRunFields(existing) && existingEl) {
-              return openRun(existingEl, {
+            var caretEl = (options2 || {}).caretEl;
+            var found = editOn(block);
+            var existing = found ? found.item : null;
+            if (existing && (editRules.isNestedShape(existing) || tagOf4(found.anchor) === "li")) return openLegacy(block, existing);
+            if (existing && record.hasRunFields(existing)) {
+              return openRun(found.anchor, {
                 existing,
-                run: runEntriesFor(existing, existingEl),
+                added: found.added,
                 placement: existing[record.FIELD.PLACEMENT] || void 0,
-                caretEl: (options2 || {}).caretEl
+                caretEl
               });
             }
-            if (!existing) {
-              var holding = runRecordHolding(block);
-              if (holding) {
-                return openRun(holding.anchor, {
-                  existing: holding.item,
-                  run: runEntriesFor(holding.item, holding.anchor, holding.found),
-                  placement: holding.item[record.FIELD.PLACEMENT] || void 0,
-                  caretEl: (options2 || {}).caretEl
-                });
-              }
-            }
-            var anchorEl = existingEl || anchorBlockFor(block);
+            var anchorEl = found ? found.anchor : anchorBlockFor(block);
             if (!blocks.canHoldRun(anchorEl)) return openLegacy(block, existing);
-            return openRun(anchorEl, { existing, caretEl: (options2 || {}).caretEl });
+            return openRun(anchorEl, { existing, caretEl });
+          }
+          function editOn(block) {
+            if (!reviewId || !block) return null;
+            var whole = anchorBlockFor(block);
+            return finder.editOn(block) || (whole === block ? null : finder.editOn(whole));
           }
           function openLegacy(block, existing) {
             bootCommands();
-            var before;
-            var item;
-            if (existing) {
-              item = existing;
-              before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
-            } else {
-              before = capture(block);
-              var editRegion = regionFor2(block);
-              item = record.newItem({
-                kind: record.KIND.EDIT,
-                state: record.STATE.DRAFT,
-                before: before.text,
-                before_html: before.html,
-                page_origin: pageField("origin"),
-                page_path: pageField("path"),
-                page_title: pageField("title"),
-                page_seq: pageField("seq"),
-                source_hint: pageField("source_hint"),
-                region: editRegion,
-                context: contextFor2(block, editRegion)
-              });
-              persist(item, "opened");
-              remember3(block, item[record.FIELD.ID]);
+            var item = existing;
+            if (!item) {
+              item = editRules.openedEdit(capture(block), originFor(block));
+              records.open(item);
             }
+            var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
             session = {
               mode: MODE.LEGACY,
               block,
@@ -4269,21 +2623,16 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               // Shift-Enter with the same inputType as a bare Enter.
               lastKey: null,
               wasNew: !existing,
-              // REOPENING A COMMITTED EDIT (spec 20260922.01, requirement 6). The
-              // wording as it stood when the block opened is what "changed" is
-              // measured against while it is open, and whether the edit was ever
-              // committed is what decides the revision at commit. Both are read HERE,
-              // once: the record is a draft while the reviewer rewrites it, so its
-              // state later says nothing about whether this is a first commit.
-              wasCommitted: !!existing && isCommittedEdit(existing),
-              // The state a rewording is withdrawn FROM, and restored TO when the
-              // wording matches again: ready only. Null for any other state, which
-              // typing leaves alone. A refused record never gets here: itemFor
-              // skips it, so typing in its passage opens a new card.
-              withdrawFrom: existing && withdrawable(existing) ? existing[record.FIELD.STATE] : null,
-              opened: existing ? { text: existing[record.FIELD.AFTER], html: existing[record.FIELD.AFTER_HTML] } : before,
               startedAt: Date.now()
             };
+            session.record = editRules.createEditSession({
+              item,
+              isNew: !existing,
+              start: { before, anchorTag: "", isContainer: false, hadRunFields: false, hasUnseenRun: false },
+              opened: readSitting(),
+              records
+            });
+            rememberSession();
             applyEditableAttrs(block);
             announce(ANNOUNCE.AFTER.replace("{words}", firstWords2(block.textContent)));
             protect.mark(block, { reason: "edit", item: item[record.FIELD.ID] });
@@ -4291,10 +2640,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             drawFrame(block);
             if (typeof block.focus === "function") block.focus();
             return sessionInfo();
-          }
-          function pageField(name) {
-            var page = defaultPage || {};
-            return page[name] === void 0 ? null : page[name];
           }
           function applyEditableAttrs(block) {
             epoch2.write("editing.enter", function() {
@@ -4317,7 +2662,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             session.block = el;
             applyEditableAttrs(el);
             bindBlock(el);
-            remember3(el, session.itemId);
+            rememberSession();
             positionFrame();
             return true;
           }
@@ -4333,7 +2678,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               session.block = built.anchor;
               var old = session.run;
               session.run = built.run.map(function(b, i) {
-                return { el: b, fromAnchor: !!(old[i] && old[i].fromAnchor), moved: old[i] && old[i].moved || null, html: null, dirty: true };
+                return { el: b, moved: old[i] && old[i].moved || null, stored: null, dirty: true };
               });
             }
             var host = blocks.hostFor(session.anchor, session.placement);
@@ -4370,7 +2715,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               info.menuLabel = t.label;
               info.menuDisabled = t.other;
               info.enabledTypes = t.enabled;
-              info.ceilingRatio = session.ceiling ? session.ceiling.ratio : 0;
+              info.ceilingRatio = session.size.ratio();
               info.historyDepth = session.history.undo.length;
               info.redoDepth = session.history.redo.length;
               info.historyChars = historyChars();
@@ -4413,8 +2758,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             captureTyping();
           }
           function onInput() {
-            if (!session || session.composing) return;
-            captureTyping();
+            if (!session) return;
+            if (session.composing) keepUnfinishedWord();
+            else captureTyping();
           }
           function onBeforeInput(event) {
             if (!session || session.composing) return;
@@ -4506,306 +2852,79 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             return node.nodeType === 1;
           }
           function captureTyping() {
-            if (!session) return null;
-            if (isRun()) return captureRunTyping();
-            var after = capture(session.block);
-            var item = store.readItem(requireReview2(), session.itemId);
-            if (!item) return null;
-            var wasOutstandingBeforeThisKeystroke = withdrawable(item);
-            var next = Object.assign({}, item);
-            next[record.FIELD.AFTER] = after.text;
-            next[record.FIELD.AFTER_HTML] = after.html;
-            next[record.FIELD.UPDATED_AT] = record.nowIso();
-            if (session.withdrawFrom) {
-              next[record.FIELD.STATE] = kindFor(session.opened, after).changed ? record.STATE.DRAFT : session.withdrawFrom;
-            }
-            var postOptions = session.wasNew ? null : { existing: true };
-            if (wasOutstandingBeforeThisKeystroke && next[record.FIELD.STATE] === record.STATE.DRAFT) {
-              postOptions = Object.assign({}, postOptions || {}, { withdrawnFromReady: true });
-            }
-            persist(next, "typed", null, postOptions);
+            if (!session) return;
+            if (isRun()) captureRunTyping();
+            else session.record.key(readSitting());
             positionFrame();
-            return next;
           }
           function captureRunTyping(options2) {
-            var o = options2 || {};
-            var fields = captureRunFields();
-            session.ceiling = ceilingState(fields, !!o.remeasure);
-            if (!o.now && deferDraft()) {
-              scheduleRunDraft();
-              positionFrame();
-              return null;
-            }
-            return writeRunDraft(fields);
-          }
-          function deferDraft() {
-            if (!win || !session.ceiling || session.ceiling.bytes < RUN_DRAFT_DEFER_BYTES) return false;
-            if (session.withdrawFrom && !session.withdrawnWritten) return false;
-            if (session.draftTimer && Date.now() - session.draftSince >= RUN_DRAFT_MAX_WAIT_MS) return false;
-            return true;
-          }
-          function scheduleRunDraft() {
-            var owner = session;
-            if (owner.draftTimer) win.clearTimeout(owner.draftTimer);
-            else owner.draftSince = Date.now();
-            owner.draftTimer = win.setTimeout(function() {
-              owner.draftTimer = null;
-              if (session === owner) writeRunDraft(captureRunFields());
-            }, RUN_DRAFT_IDLE_MS);
-            return null;
-          }
-          function cancelRunDraft(open3) {
-            var s = open3 || session;
-            if (s && s.draftTimer && win) win.clearTimeout(s.draftTimer);
-            if (s) s.draftTimer = null;
-          }
-          function flushRunDraft() {
-            if (!session || !isRun() || !session.draftTimer) return null;
-            cancelRunDraft();
-            return writeRunDraft(captureRunFields());
-          }
-          function writeRunDraft(fields) {
-            cancelRunDraft();
-            var item = store.readItem(requireReview2(), session.itemId);
-            if (!item) return null;
-            var wasOutstandingBeforeThisKeystroke = withdrawable(item);
-            var next = Object.assign({}, item);
-            var shape = shapeFor(fields);
-            if (shape === SHAPE.RUN) {
-              applyRunFields(next, fields, null);
-              session.runShaped = true;
-            } else {
-              var plain = capture(session.anchor);
-              next[record.FIELD.AFTER] = plain.text;
-              next[record.FIELD.AFTER_HTML] = plain.html;
-              if (shape === SHAPE.CLEARED) clearRunFields(next);
-            }
-            next[record.FIELD.UPDATED_AT] = record.nowIso();
-            if (session.withdrawFrom) {
-              next[record.FIELD.STATE] = runKey(fields) !== session.openedKey ? record.STATE.DRAFT : session.withdrawFrom;
-              session.withdrawnWritten = next[record.FIELD.STATE] === record.STATE.DRAFT;
-            }
-            var postOptions = session.wasNew ? null : { existing: true };
-            if (wasOutstandingBeforeThisKeystroke && next[record.FIELD.STATE] === record.STATE.DRAFT) {
-              postOptions = Object.assign({}, postOptions || {}, { withdrawnFromReady: true });
-            }
-            persist(next, "typed", null, postOptions);
+            var isBlockChange = !!(options2 && options2.now);
+            if (isBlockChange) session.size = editRules.createSizeLimit(measureCommitted);
+            noteSize(readSitting());
+            var isSent = session.record.item()[record.FIELD.STATE] === record.STATE.READY;
+            session.draft.key(session.bytes, isBlockChange || isSent);
             positionFrame();
-            return next;
-          }
-          function withdrawable(item) {
-            return item[record.FIELD.STATE] === record.STATE.READY;
-          }
-          function isCommittedEdit(item) {
-            if (!record.isDraft(item)) return true;
-            var history = item[record.FIELD.AFTER_HISTORY];
-            return Array.isArray(history) && history.length > 0;
           }
           function recoverWithdrawn() {
             if (!reviewId) return [];
-            var out = [];
-            store.read(requireReview2()).forEach(function(item) {
-              var kind = item[record.FIELD.KIND];
-              if (kind !== record.KIND.EDIT && kind !== record.KIND.FORMAT_ONLY) return;
-              if (!record.isDraft(item)) return;
-              if (session && session.itemId === item[record.FIELD.ID]) return;
-              if (record.hasRunFields(item)) {
-                var run = recoverRun(item);
-                if (run) out.push(run);
-                return;
-              }
-              if (!isCommittedEdit(item)) return;
-              var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
-              var after = { text: item[record.FIELD.AFTER], html: item[record.FIELD.AFTER_HTML] };
-              var verdict = kindFor(before, after);
-              var committed = record.bumpRev(item, {
-                kind: verdict.changed ? verdict.kind : kind,
-                change: verdict.changed ? record.editChangeText(verdict.kind, before.text, after.text, before.html, after.html) : item[record.FIELD.CHANGE],
-                after: after.text,
-                after_html: after.html,
-                state: record.STATE.READY
-              });
-              record.validateItem(committed);
-              persist(committed, "committed", "ready");
-              out.push(committed);
+            return records.all().flatMap(function(item) {
+              if (session && session.itemId === item[record.FIELD.ID]) return [];
+              var recovered = editRules.recoveredEdit(item);
+              if (!recovered) return [];
+              records.save(recovered, "committed", { immediate: "ready" });
+              return [recovered];
             });
-            return out;
-          }
-          function runDraftVerdict(item) {
-            var fields = {
-              anchor_after_html: typeof item[record.FIELD.ANCHOR_AFTER_HTML] === "string" ? item[record.FIELD.ANCHOR_AFTER_HTML] : "",
-              anchor_tag_after: item[record.FIELD.ANCHOR_TAG_AFTER] || null,
-              new_blocks: item[record.FIELD.NEW_BLOCKS] || []
-            };
-            return runVerdictFor(fields, {
-              text: String(item[record.FIELD.BEFORE] || ""),
-              html: String(item[record.FIELD.BEFORE_HTML] || "")
-            });
-          }
-          function recoverRun(item) {
-            var verdict = runDraftVerdict(item);
-            if (!verdict.changed) return null;
-            var kinded = Object.assign({}, item);
-            kinded[record.FIELD.KIND] = verdict.kind;
-            var changes = { kind: verdict.kind, change: record.runChangeText(kinded), state: record.STATE.READY };
-            var committed = committedRecord(item, changes, isCommittedEdit(item));
-            record.validateItem(committed);
-            persist(committed, "committed", "ready");
-            return committed;
           }
           function commit(options2) {
             if (!session) return null;
-            if (isRun()) return commitRun(options2);
+            var reason = (options2 || {}).reason;
+            var isLeaving = reason === "navigation" || reason === "teardown";
             var open3 = session;
+            var sitting = readSitting();
+            if (open3.draft) open3.draft.cancel();
             session = null;
-            var reason = (options2 || {}).reason || "commit";
-            var immediate = reason === "navigation" ? null : "ready";
-            var block = open3.block;
-            var after = capture(block);
-            unbindBlock();
-            clearEditableAttrs(block);
-            hideFrame();
-            var item = store.readItem(requireReview2(), open3.itemId);
-            if (!item) {
-              protect.release(block);
+            var outcome = open3.record.commit(sitting, { isLeaving });
+            if (outcome.kind === "refused" && !isLeaving) {
+              session = open3;
+              refreshBar();
               return null;
             }
-            var verdict = kindFor(open3.before, after);
-            if (!open3.wasNew && !kindFor(open3.opened, after).changed) {
-              protect.release(block);
-              return null;
-            }
-            if (!verdict.changed && open3.wasCommitted) {
-              if (open3.withdrawFrom && record.isDraft(item)) {
-                var restored2 = Object.assign({}, item);
-                restored2[record.FIELD.STATE] = open3.withdrawFrom;
-                restored2[record.FIELD.UPDATED_AT] = record.nowIso();
-                persist(restored2, "typed", null, { existing: true });
-              }
-              protect.release(block);
-              return null;
-            }
-            if (!verdict.changed) {
-              if (open3.wasNew) {
-                store.remove(requireReview2(), open3.itemId);
-                forget(open3.itemId);
-                emit(item, "discarded");
-              }
-              protect.release(block);
-              return null;
-            }
-            var changeText = record.editChangeText(
-              verdict.kind,
-              open3.before ? open3.before.text : null,
-              after.text,
-              open3.before ? open3.before.html : null,
-              after.html
-            );
-            var committed = committedRecord(
-              item,
-              {
-                kind: verdict.kind,
-                change: changeText,
-                after: after.text,
-                after_html: after.html,
-                state: record.STATE.READY
-              },
-              open3.wasCommitted
-            );
-            record.validateItem(committed);
-            persist(committed, "committed", immediate);
-            remember3(block, committed[record.FIELD.ID]);
-            protect.release(block);
-            return committed;
-          }
-          function commitRun(options2) {
-            var open3 = session;
-            var reason = (options2 || {}).reason || "commit";
-            var immediate = reason === "navigation" ? null : "ready";
-            flushRunDraft();
-            var fields = captureRunFields();
-            var shape = shapeFor(fields);
-            var shaped = shape === SHAPE.RUN;
-            var changedSinceOpen = runKey(fields) !== open3.openedKey;
-            closeBurst();
-            session = null;
+            closeBurstOf(open3);
             if (open3.barRaf && win && win.cancelAnimationFrame) win.cancelAnimationFrame(open3.barRaf);
             unbindBlock();
+            if (open3.mode === MODE.RUN) {
+              clearHostAttrs(open3);
+              removeEmptyBlocks(open3);
+              hidePlaceholder();
+            } else clearEditableAttrs(open3.block);
+            hideFrame();
+            if (outcome.kind === "unchanged" && open3.wasNew) finder.forget(open3.itemId);
+            else {
+              finder.remember(
+                open3.itemId,
+                open3.block,
+                (open3.run || []).flatMap(function(r) {
+                  return r.el.parentNode ? [r.el] : [];
+                })
+              );
+            }
+            records.retry();
+            if (outcome.kind === "committed" && open3.mode === MODE.RUN) announce(ANNOUNCE.COMMIT);
+            protect.release(open3.block);
+            return outcome.kind === "committed" ? outcome.item : null;
+          }
+          function removeEmptyBlocks(open3) {
             epoch2.write("editing.run:tidy", function() {
               open3.run.forEach(function(r) {
                 if (!r.el.parentNode) return;
-                if (LIST_TAGS3[tagOf4(r.el)]) {
+                if (LIST_TAGS4[tagOf4(r.el)]) {
                   unitsOf(r.el).forEach(function(li) {
                     if (tagOf4(li) === "li" && isEmptyUnit(li)) li.parentNode.removeChild(li);
                   });
                 }
-                if (r.html === null || isEmptyUnit(r.el)) r.el.parentNode.removeChild(r.el);
+                if (r.stored === null) r.el.parentNode.removeChild(r.el);
               });
             });
-            clearHostAttrs(open3);
-            hideFrame();
-            hidePlaceholder();
-            var item = store.readItem(requireReview2(), open3.itemId);
-            if (!item) {
-              protect.release(open3.anchor);
-              return null;
-            }
-            var verdict;
-            var plain = null;
-            if (shaped) verdict = runVerdictFor(fields, open3.before);
-            else {
-              plain = capture(open3.anchor);
-              verdict = kindFor(open3.before, plain);
-            }
-            if (!open3.wasNew && !changedSinceOpen) {
-              protect.release(open3.anchor);
-              return null;
-            }
-            if (!verdict.changed && open3.wasCommitted) {
-              if (open3.withdrawFrom && record.isDraft(item)) {
-                var restored2 = Object.assign({}, item);
-                restored2[record.FIELD.STATE] = open3.withdrawFrom;
-                restored2[record.FIELD.UPDATED_AT] = record.nowIso();
-                persist(restored2, "typed", null, { existing: true });
-              }
-              protect.release(open3.anchor);
-              return null;
-            }
-            if (!verdict.changed) {
-              if (open3.wasNew) {
-                store.remove(requireReview2(), open3.itemId);
-                forget(open3.itemId);
-                emit(item, "discarded");
-              }
-              protect.release(open3.anchor);
-              return null;
-            }
-            var changes;
-            if (shaped) {
-              changes = runChanges(item, fields, verdict.kind);
-            } else {
-              changes = {
-                kind: verdict.kind,
-                change: record.editChangeText(verdict.kind, open3.before.text, plain.text, open3.before.html, plain.html),
-                after: plain.text,
-                after_html: plain.html,
-                state: record.STATE.READY
-              };
-              if (shape === SHAPE.CLEARED) clearRunFields(changes);
-            }
-            var committed = committedRecord(item, changes, open3.wasCommitted);
-            record.validateItem(committed);
-            persist(committed, "committed", immediate);
-            remember3(open3.anchor, committed[record.FIELD.ID]);
-            open3.run.forEach(function(r) {
-              if (r.el.parentNode) rememberAlso(r.el, committed[record.FIELD.ID]);
-            });
-            announce(ANNOUNCE.COMMIT);
-            protect.release(open3.anchor);
-            return committed;
-          }
-          function runVerdictFor(fields, before) {
-            return runVerdict(fields, before || { text: "", html: "" });
           }
           function deleteBlock(block) {
             if (!block && isRun()) {
@@ -4841,79 +2960,16 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 return null;
               }
               if (session.run.length || session.container) return null;
-              var anchorEl = session.anchor;
-              var openRunSession = session;
-              session = null;
-              closeBurstOf(openRunSession);
-              unbindBlock();
-              clearHostAttrs(openRunSession);
-              protect.release(anchorEl);
-              hideFrame();
-              var own = store.readItem(requireReview2(), openRunSession.itemId);
-              if (openRunSession.wasNew && own && record.isDraft(own)) {
-                store.remove(requireReview2(), openRunSession.itemId);
-                forget(openRunSession.itemId);
-              }
-              return deleteBlock(anchorEl);
             }
+            if (!reviewId) return null;
             var el = block || (session ? session.block : null);
-            if (!el || !el.parentNode) return null;
-            var existing = itemFor(el);
-            var before = existing ? { text: existing[record.FIELD.BEFORE], html: existing[record.FIELD.BEFORE_HTML] } : capture(el);
+            if (!el) return null;
             if (session && session.block === el) {
-              var open3 = session;
-              session = null;
-              unbindBlock();
-              clearEditableAttrs(el);
-              protect.release(el);
-              hideFrame();
-              if (open3.wasNew && existing && record.isDraft(existing)) {
-                store.remove(requireReview2(), open3.itemId);
-                forget(open3.itemId);
-                existing = null;
-              }
+              if (isRun() && (session.run.length || session.container)) return null;
+              if (session.draft) session.draft.flush();
+              return takeBack.deleteBlock(el, records.current(session.itemId) || session.record.item());
             }
-            var deleteChange = record.editChangeText(record.KIND.DELETE, before.text, null);
-            var item;
-            if (existing) {
-              item = record.bumpRev(existing, {
-                kind: record.KIND.DELETE,
-                change: deleteChange,
-                after: null,
-                after_html: null,
-                state: record.STATE.READY
-              });
-            } else {
-              var deleteRegion = regionFor2(el);
-              item = record.newItem({
-                kind: record.KIND.DELETE,
-                state: record.STATE.READY,
-                change: deleteChange,
-                before: before.text,
-                before_html: before.html,
-                page_origin: pageField("origin"),
-                page_path: pageField("path"),
-                page_title: pageField("title"),
-                page_seq: pageField("seq"),
-                source_hint: pageField("source_hint"),
-                region: deleteRegion,
-                context: contextFor2(el, deleteRegion)
-              });
-            }
-            deleted[item[record.FIELD.ID]] = {
-              node: el,
-              parent: el.parentNode,
-              next: el.nextSibling,
-              html: before.html,
-              tag: el.tagName
-            };
-            epoch2.write("editing.delete", function() {
-              el.parentNode.removeChild(el);
-            });
-            record.validateItem(item);
-            persist(item, "deleted", "ready");
-            scheduleReplay("commit");
-            return item;
+            return takeBack.deleteBlock(el, itemFor(el));
           }
           function format(command, value) {
             if (!Object.prototype.hasOwnProperty.call(COMMANDS, command)) {
@@ -5089,86 +3145,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             sel.addRange(range);
             return true;
           }
-          function undo(itemId) {
-            var item = store.readItem(requireReview2(), itemId);
-            if (!item) return { reverted: false, kind: null, reason: "no record " + String(itemId) };
-            var takesBack = lifecycle.undoTakesBack(item);
-            var drops = !takesBack && lifecycle.canDelete(item[record.FIELD.STATE], lifecycle.ACTOR.REVIEWER);
-            if (!drops && record.takenBackIds(store.read(requireReview2())).has(itemId)) {
-              return { reverted: false, kind: item[record.FIELD.KIND], reason: UNDO_ALREADY_TAKEN_BACK, revert: null };
-            }
-            if (session && session.itemId === itemId) {
-              dropSession();
-            }
-            var kind = item[record.FIELD.KIND];
-            var restored2;
-            if (kind === record.KIND.DELETE) {
-              restored2 = restoreDeleted(item);
-            } else {
-              restored2 = restoreRegion(item);
-            }
-            if (!restored2.element) {
-              return { reverted: false, kind, reason: restored2.reason };
-            }
-            if (!drops) {
-              var region = regionFor2(restored2.element);
-              var revert = record.revertOf(item, { region, context: contextFor2(restored2.element, region) });
-              forget(itemId);
-              delete deleted[itemId];
-              remember3(restored2.element, revert[record.FIELD.ID]);
-              persist(revert, "reverted", "ready");
-              if (item[record.FIELD.STATE] !== record.STATE.HANDLED) {
-                store.remove(requireReview2(), itemId);
-                unpersist(item);
-                emit(item, "undone");
-              }
-              selection.placeCaretAtStart(restored2.element);
-              scheduleReplay("undo");
-              return { reverted: true, kind, reason: null, revert: revert[record.FIELD.ID] };
-            }
-            var place2 = regionFor2(restored2.element);
-            undoneUnanswered[itemId] = { item, region: place2, context: contextFor2(restored2.element, place2) };
-            store.remove(requireReview2(), itemId);
-            unpersist(item);
-            forget(itemId);
-            delete deleted[itemId];
-            selection.placeCaretAtStart(restored2.element);
-            emit(item, "undone");
-            scheduleReplay("undo");
-            return { reverted: true, kind, reason: null, revert: null };
-          }
-          function replyAfterUndo(itemId, rev, status) {
-            var undone = undoneUnanswered[itemId];
-            if (!undone || !lifecycle.replyApplies(undone.item, rev)) return null;
-            delete undoneUnanswered[itemId];
-            if (status === record.REPLY_STATUS.NOT_HANDLED) return null;
-            var revert = record.revertOf(undone.item, { region: undone.region, context: undone.context });
-            var element = elementFor(revert);
-            if (element) remember3(element, revert[record.FIELD.ID]);
-            persist(revert, "reverted", "ready");
-            scheduleReplay("undo");
-            return revert[record.FIELD.ID];
-          }
-          function retire2(itemId) {
-            var item = store.readItem(requireReview2(), itemId);
-            if (!item) return { retired: false, kind: null, reason: "no record " + String(itemId) };
-            if (session && session.itemId === itemId) {
-              dropSession();
-            }
-            store.remove(requireReview2(), itemId);
-            unpersist(item);
-            forget(itemId);
-            delete deleted[itemId];
-            emit(item, "undone");
-            scheduleReplay("undo");
-            return { retired: true, kind: item[record.FIELD.KIND], reason: null };
-          }
           function dropSession() {
             if (!session) return null;
             var open3 = session;
             session = null;
             closeBurstOf(open3);
-            cancelRunDraft(open3);
+            if (open3.draft) open3.draft.cancel();
             unbindBlock();
             if (open3.mode === MODE.RUN) clearHostAttrs(open3);
             else clearEditableAttrs(open3.block);
@@ -5177,201 +3159,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             hidePlaceholder();
             return open3;
           }
-          function ownRunElements(item, anchorEl) {
-            var id = item[record.FIELD.ID];
-            var out = [];
-            function add(node) {
-              if (node && node !== anchorEl && node.isConnected !== false && out.indexOf(node) === -1) out.push(node);
-            }
-            itemForElement.forEach(function(row2) {
-              if (row2.id === id && row2.el !== anchorEl) add(row2.el);
-            });
-            var found = blocks.runElementsFor(item, doc, anchorEl);
-            var leaves = blocks.leafWalk(doc.body, found.start);
-            var next = 0;
-            var last2 = null;
-            for (var b = 0; b < found.blocks.length; b += 1) {
-              var els = found.blocks[b].elements;
-              if (!els.length) break;
-              if (els.length === 1 && els[0] === last2) continue;
-              var inOrder = true;
-              for (var k = 0; k < els.length; k += 1) {
-                if (leaves[next + k] !== els[k]) inOrder = false;
-              }
-              if (!inOrder) break;
-              els.forEach(add);
-              next += els.length;
-              last2 = els[els.length - 1];
-            }
-            return out;
-          }
-          function restoreRun(item) {
-            var el = elementFor(item);
-            if (!el) return { element: null, reason: "the anchor this record points at is not on the page" };
-            var own = record.isRunRecord(item) ? ownRunElements(item, el) : [];
-            var container = item[record.FIELD.PLACEMENT] === record.PLACEMENT.START_OF_CONTAINER;
-            var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
-            var oldTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf4(el);
-            var beforeHtml = item[record.FIELD.BEFORE_HTML];
-            epoch2.write("editing.undo_run", function() {
-              own.forEach(function(node) {
-                if (node !== el && node.parentNode) node.parentNode.removeChild(node);
-              });
-              if (container) return;
-              if (tagOf4(el) !== oldTag) {
-                var swapped = blocks.swapTag(el, oldTag);
-                if (swapped) el = swapped;
-              }
-              var built = typeof beforeHtml === "string" ? blocks.writeBlock(oldTag, beforeHtml, doc) : null;
-              if (built) {
-                while (el.firstChild) el.removeChild(el.firstChild);
-                while (built.firstChild) el.appendChild(built.firstChild);
-              } else if (typeof beforeHtml === "string") {
-                el.innerHTML = normalize.cleanMarkup(beforeHtml);
-              } else el.textContent = String(item[record.FIELD.BEFORE] || "");
-            });
-            return { element: el, reason: null };
-          }
-          function restoreRegion(item) {
-            if (record.hasRunFields(item)) return restoreRun(item);
-            var el = elementFor(item);
-            if (!el) return { element: null, reason: "the region this record points at is not on the page" };
-            var beforeHtml = item[record.FIELD.BEFORE_HTML];
-            var beforeText = item[record.FIELD.BEFORE];
-            epoch2.write("editing.undo", function() {
-              if (typeof beforeHtml === "string") el.innerHTML = beforeHtml;
-              else el.textContent = String(beforeText || "");
-            });
-            return { element: el, reason: null };
-          }
-          function restoreDeleted(item) {
-            var where = deleted[item[record.FIELD.ID]];
-            if (!where) return { element: null, reason: "nothing is remembered about where this block was" };
-            if (!where.parent || !where.parent.isConnected) {
-              return { element: null, reason: "the container this block lived in is gone from the page" };
-            }
-            var node = where.node;
-            if (!node) {
-              node = doc.createElement(where.tag || "p");
-              node.innerHTML = String(where.html || "");
-            }
-            epoch2.write("editing.undo_delete", function() {
-              if (where.next && where.next.parentNode === where.parent) where.parent.insertBefore(node, where.next);
-              else where.parent.appendChild(node);
-            });
-            return { element: node, reason: null };
-          }
-          function remember3(el, id) {
-            forget(id);
-            itemForElement.push({ el, id });
-          }
-          function rememberAlso(el, id) {
-            itemForElement = itemForElement.filter(function(row2) {
-              return row2.el !== el;
-            });
-            itemForElement.push({ el, id });
-          }
-          function forget(id) {
-            itemForElement = itemForElement.filter(function(row2) {
-              if (row2.id === id) return false;
-              return !!row2.el && row2.el.isConnected !== false;
-            });
-          }
           function itemFor(el) {
-            if (!el || !reviewId) return null;
-            var i;
-            for (i = 0; i < itemForElement.length; i += 1) {
-              if (itemForElement[i].el === el) {
-                var got = store.readItem(reviewId, itemForElement[i].id);
-                if (got && !releasedBlock(got)) return got;
-              }
-            }
-            var items = store.read(reviewId);
-            var own = anchor.withPageReading(doc, function() {
-              for (var j = 0; j < items.length; j += 1) {
-                var item = items[j];
-                if (!isEditKind(item)) continue;
-                if (releasedBlock(item)) continue;
-                if (elementFor(item) === el) return item;
-              }
-              return null;
-            });
-            if (own) return own;
-            var holding = runRecordHolding(el);
-            return holding ? holding.item : null;
-          }
-          function releasedBlock(item) {
-            if (!item) return false;
-            if (item[record.FIELD.STATE] === record.STATE.NOT_HANDLED) return true;
-            return isPlaced(item);
-          }
-          function isPlaced(item) {
-            if (!item) return false;
-            if (item[record.FIELD.HANDLED_NOT_ON_PAGE] === true) return false;
-            if (item[record.FIELD.STATE] === record.STATE.HANDLED) return true;
-            if (!record.isRunRecord(item)) return false;
-            var reply = item[record.FIELD.REPLY];
-            if (reply && reply.proofread === true) return true;
-            var thread = Array.isArray(item[record.FIELD.THREAD]) ? item[record.FIELD.THREAD] : [];
-            for (var i = 0; i < thread.length; i += 1) {
-              if (thread[i] && thread[i].agent && thread[i].agent.proofread === true) return true;
-            }
-            return false;
-          }
-          function isEditKind(item) {
-            var kind = item[record.FIELD.KIND];
-            return kind === record.KIND.EDIT || kind === record.KIND.FORMAT_ONLY || kind === record.KIND.DELETE;
-          }
-          function elementFor(item) {
-            var region = item[record.FIELD.REGION];
-            if (!region || !region.ref || !doc) return null;
-            return replayRef().elementOf(item, doc, {
-              placement: item[record.FIELD.PLACEMENT] || null,
-              tagAfter: item[record.FIELD.ANCHOR_TAG_AFTER] || null
-            });
-          }
-          function regionFor2(element) {
-            var region = record.emptyRegion();
-            if (!element) return region;
-            var range = null;
-            if (doc && doc.createRange) {
-              range = doc.createRange();
-              range.selectNodeContents(element);
-            }
-            region.ref = anchor.mint({ element, range, root: doc });
-            region.lost = regions.lostFromMint(region.ref);
-            try {
-              regions.pinLabel(region, anchor.descriptorFor(element, doc));
-            } catch (err) {
-              region.label = null;
-            }
-            return region;
-          }
-          function headingTextFor2(element) {
-            if (!element) return null;
-            if (commentsModule && typeof commentsModule.headingTextFor === "function") {
-              return commentsModule.headingTextFor(element, doc);
-            }
-            var el = element.previousElementSibling;
-            while (el) {
-              if (/^H[1-6]$/.test(el.tagName)) return normalize.normalizeText(el.textContent || "");
-              el = el.previousElementSibling;
-            }
-            var parent = element.parentElement;
-            return parent && doc && parent !== doc.body ? headingTextFor2(parent) : null;
-          }
-          function contextFor2(element, region) {
-            var context2 = record.emptyContext();
-            if (!element) return context2;
-            context2.element = element.tagName;
-            context2.heading = headingTextFor2(element);
-            var ref = region && region.ref;
-            if (ref) {
-              if (typeof ref.prefix === "string") context2.prefix = ref.prefix;
-              if (typeof ref.suffix === "string") context2.suffix = ref.suffix;
-            }
-            context2.subject = anchor.subjectFor(element, doc);
-            return context2;
+            var found = reviewId && el ? finder.editOn(el) : null;
+            return found ? found.item : null;
           }
           function surface() {
             if (!doc || !highlights) return null;
@@ -5390,6 +3180,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           var emptyPageChecked = false;
           function enterEditState() {
             if (session) commit({ reason: "edit state" });
+            if (session) return sessionInfo();
             editState = true;
             drawFrame(null);
             positionStateBar();
@@ -5590,6 +3381,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           function openAfter(block) {
             hideLine();
             if (session) commit({ reason: "write here" });
+            if (session) return null;
             leaveEditState();
             if (!block || !block.isConnected) return null;
             var info = editBlock(block);
@@ -5598,7 +3390,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             pushHistory();
             var p = newParagraph();
             structural("write_here", function() {
-              insertAfterBlock(holder, p, false);
+              insertAfterBlock(holder, p);
               setCaret(p, 0);
             });
             setCaret(p, 0);
@@ -5648,7 +3440,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           }
           function openEmptyPage() {
             if (!notesReview || !doc || !doc.body || !reviewId || session || hasContent2()) return null;
-            var outstanding = store.read(reviewId).some(function(item) {
+            var outstanding = records.all().some(function(item) {
               return item[record.FIELD.PLACEMENT] === record.PLACEMENT.START_OF_CONTAINER && record.isReplayable(item);
             });
             if (outstanding) return null;
@@ -5658,7 +3450,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             openRun(container, { placement: record.PLACEMENT.START_OF_CONTAINER });
             var p = newParagraph();
             structural("start_of_page", function() {
-              insertAfterBlock(container, p, false);
+              insertAfterBlock(container, p);
             });
             setCaret(p, 0);
             refreshBar();
@@ -5849,11 +3641,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 row2.setAttribute("aria-disabled", on2 ? "false" : "true");
                 row2.setAttribute("aria-checked", tag === t.tag ? "true" : "false");
               });
-              var ratio = session.ceiling ? session.ceiling.ratio : 0;
+              var ratio = session.size.ratio();
               if (session.ceilingRefused || ratio >= 1) {
                 hintText = CEILING_FULL;
                 notice = true;
-              } else if (ratio >= CEILING_WARN_RATIO) {
+              } else if (ratio >= editRules.CEILING_WARN_RATIO) {
                 hintText = CEILING_WARN;
                 notice = true;
               }
@@ -5953,7 +3745,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             if (!session) return [];
             if (!isRun()) return [session.block];
             var out = [];
-            var anchorChanged = !session.container && (tagOf4(session.anchor) !== session.anchorTag || anchorMarkup() !== session.openedAnchorHtml);
+            var anchorChanged = !session.container && (tagOf4(session.anchor) !== session.anchorTag || anchorVersion().html !== session.openedAnchorHtml);
             if (anchorChanged) out.push(session.anchor);
             session.run.forEach(function(r) {
               out.push(r.el);
@@ -6290,6 +4082,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               listenerHandles.push(listeners2.on(win, "beforeunload", onUnload, false, LISTENER_GROUP));
             }
             if (session && session.block) bindBlock(isRun() ? session.host : session.block);
+            records.retry();
             scheduleEmptyPage();
             return { bound: true, listeners: listenerHandles.length };
           }
@@ -6389,6 +4182,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             return !!selection.blockFor(el);
           }
           function onKeydown(event) {
+            if (event.isComposing || event.keyCode === 229) return;
             if (markers.isInsideOverlay(event.target)) {
               chordFromRail(event);
               return;
@@ -6486,25 +4280,23 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             if (got.gesture !== gestures.GESTURE.COMMIT_EDIT) return;
             commit({ reason: "click outside" });
           }
+          function hasLostReview() {
+            return !!sync && typeof sync.isReadOnly === "function" && sync.isReadOnly();
+          }
           function onUnload(event) {
-            var committed = commit({ reason: "navigation" });
-            if (sync && event && event.type === "beforeunload" && typeof sync.mayLeave === "function") sync.mayLeave();
-            else if (sync && typeof sync.commitOnUnload === "function") sync.commitOnUnload();
-            return committed;
+            var committed2 = commit({ reason: "navigation" });
+            if (sync && typeof sync.sendBeforeLeaving === "function") sync.sendBeforeLeaving();
+            return committed2;
           }
           function teardown() {
+            if (session && hasLostReview()) {
+              if (session.draft) session.draft.flush();
+              dropSession();
+            }
+            commit({ reason: "teardown" });
             unbind();
             unbindBlock();
             editState = false;
-            flushRunDraft();
-            if (session) {
-              var open3 = session;
-              session = null;
-              closeBurstOf(open3);
-              if (open3.mode === MODE.RUN) clearHostAttrs(open3);
-              else clearEditableAttrs(open3.block);
-              protect.release(open3.block);
-            }
             hideFrame();
             dropRoom();
             removeLine();
@@ -6528,14 +4320,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             HINT_FINISH,
             EDITABLE_ATTRS,
             COMMANDS,
-            setReview,
             setPage,
             setNotes,
             isNotes: function() {
               return notesReview;
             },
-            flushDraft: flushRunDraft,
-            onChange,
+            onChange: records.onChange,
             bind: bind2,
             unbind,
             rebind,
@@ -6545,13 +4335,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             commit,
             deleteBlock,
             format,
-            undo,
-            replyAfterUndo,
-            retire: retire2,
+            undo: takeBack.undo,
+            replyAfterUndo: function(itemId, rev, status) {
+              return hasLostReview() ? null : takeBack.answeredAfterUndo(itemId, rev, status);
+            },
+            retire: takeBack.retire,
             recoverWithdrawn,
             capture,
             itemFor,
-            elementFor,
+            elementFor: finder.placeOf,
             isEditing: function() {
               return !!session;
             },
@@ -6590,7 +4382,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             historyStep,
             counters: counters3,
             items: function() {
-              return store.read(requireReview2());
+              return store.read(reviewId);
             }
           };
         }
@@ -6610,29 +4402,18 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           PLACEHOLDER,
           CEILING_WARN,
           CEILING_FULL,
-          CEILING_WARN_RATIO,
           ANNOUNCE,
           FIRST_WORDS: FIRST_WORDS3,
           SESSION_HISTORY_MAX,
           TYPING_BURST_IDLE_MS,
           SESSION_HISTORY_MAX_CHARS,
-          RUN_BYTES_FACTOR,
-          RUN_BLOCK_OVERHEAD,
-          RUN_REMEASURE_BYTES,
-          RUN_DRAFT_DEFER_BYTES,
-          RUN_DRAFT_IDLE_MS,
-          RUN_DRAFT_MAX_WAIT_MS,
-          runRecordBytes,
           counters: counters3,
           TOOL_ATTR: markers.TOOL_ATTR,
           BREAK_SHAPE,
           breakShapeFor,
-          breakMarkup,
           FORMAT_SHAPE,
           formatShapeFor,
           capture,
-          kindFor,
-          UNDO_ALREADY_TAKEN_BACK,
           createEditing
         };
       });
@@ -6681,7 +4462,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+0da0329976cc";
+        var VERSION = "0.4.0+d3a29c891e1b";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -7130,7 +4911,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
                 if (result && result.ok) return result;
                 var reason = result && result.reason || claimed && claimed.acquired === false && claimed.reason || "The review is still open in another window.";
                 if (readOnlyActive) rail.showRefusal({ reason, tried: true });
-                else rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
+                else if (!result || result.why !== "no_answer") rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
                 return result;
               });
             });
@@ -7157,7 +4938,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
           rail.onAction("hold-release", function() {
             return sync.flush({ force: true });
           });
-          var owedScan = ns.reloadParts.createOwedScan({
+          var owedScan = ns.sync.createOwedScan({
             clock: win,
             scan: function() {
               ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
@@ -7598,7 +5379,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
             // made "Keep mine" a one-shot: the accepted page state it recorded was
             // gone before the pass that needed it (2026-08-14).
             persist: function(item) {
-              store.write(reviewId, item);
+              var refused2 = ns.failures.tolerateStorageQuota(function() {
+                store.write(reviewId, item);
+              }, rail.failures.add);
+              if (refused2) {
+                rail.upsertCard(item);
+                return;
+              }
               refreshItems();
               rail.upsertCard(item);
               if (sync && typeof sync.recordItem === "function") sync.recordItem(item, { existing: true });
@@ -9288,13 +7075,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         return structureOf(a) === structureOf(b);
     }
   }
-  function finishRun(runs, run) {
+  function finishRun(runs2, run) {
     const text2 = normalizeText(run.text);
-    if (text2 !== "") runs.push({ tag: run.tag, text: text2 });
+    if (text2 !== "") runs2.push({ tag: run.tag, text: text2 });
   }
   function emphasisRuns(html) {
     const open3 = [];
-    const runs = [];
+    const runs2 = [];
     for (const token of tokenizeMarkup(structureOf(html))) {
       if (token.kind === "text") {
         for (const run of open3) run.text += token.text;
@@ -9310,11 +7097,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         const run = open3[i];
         if (run?.tag !== name) continue;
         open3.splice(i, 1);
-        finishRun(runs, run);
+        finishRun(runs2, run);
         break;
       }
     }
-    return runs;
+    return runs2;
   }
 
   // src/domain/run-blocks.ts
@@ -9890,6 +7677,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     "PROTO_CONFIRM_NEEDED",
     "PROTO_NO_LAUNCH",
     "PROTO_CATALOG_UNREADABLE",
+    "PROTO_SERVER_ERROR",
     "CLI_PATH_REFUSED",
     "COPY_FAILED",
     "EXPORT_FAILED"
@@ -10256,6 +8044,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       SURFACE.CLI,
       "The Library's saved stars file cannot be read, so stars cannot change. Lahe leaves the file as it is.",
       "Fix or move aside catalog.json in the Lahe state folder, then try again."
+    ),
+    PROTO_SERVER_ERROR: row(
+      SEVERITY.BLOCKING,
+      false,
+      SURFACE.CLI,
+      "The request was malformed.",
+      null
     ),
     CLI_PATH_REFUSED: row(
       SEVERITY.BLOCKING,
@@ -11309,9 +9104,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     if (span.added.includes("\n")) return span.added.includes("\n\n") ? BREAK_ADDED_PARAGRAPH : BREAK_ADDED_LINE;
     return span.removed.includes("\n") ? BREAK_REMOVED : "";
   }
-  function countRuns(runs) {
+  function countRuns(runs2) {
     const counts = /* @__PURE__ */ new Map();
-    for (const run of runs) {
+    for (const run of runs2) {
       const byText = counts.get(run.tag) ?? /* @__PURE__ */ new Map();
       byText.set(run.text, (byText.get(run.text) ?? 0) + 1);
       counts.set(run.tag, byText);
@@ -11469,15 +9264,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       const key = typeof before === "string" ? blockWords(before) : "";
       if (key === "") continue;
       const html = typeof other.anchor_after_html === "string" ? other.anchor_after_html : other.after_html;
-      const taken2 = {
+      const taken3 = {
         id: other.id,
         tag: typeof other.anchor_tag_after === "string" && other.anchor_tag_after !== "" ? other.anchor_tag_after : null,
         html: stringOrNull(html)
       };
       keys.forEach((one, index) => {
-        if (one !== "" && one === key && !out[index]) out[index] = taken2;
+        if (one !== "" && one === key && !out[index]) out[index] = taken3;
       });
-      if (anchorKey !== "" && anchorKey === key && !out.anchor) out.anchor = taken2;
+      if (anchorKey !== "" && anchorKey === key && !out.anchor) out.anchor = taken3;
     }
     return out;
   }
@@ -11622,10 +9417,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (fromAnchor !== void 0 && typeof fromAnchor !== "boolean") return { refusal: at + " from_anchor is not a boolean" };
       const tag = block["tag"];
       const html = block["html"];
-      const cleaned = cleanBlock(tag, html);
-      if (!("html" in cleaned)) return { refusal: at + ": " + cleaned.reason };
-      if (typeof tag !== "string" || cleaned.html !== html || tag !== tag.toLowerCase()) return { refusal: at + " is not clean" };
-      blocks.push(fromAnchor === void 0 ? { tag, html: cleaned.html } : { tag, html: cleaned.html, from_anchor: fromAnchor });
+      const cleaned2 = cleanBlock(tag, html);
+      if (!("html" in cleaned2)) return { refusal: at + ": " + cleaned2.reason };
+      if (typeof tag !== "string" || cleaned2.html !== html || tag !== tag.toLowerCase()) return { refusal: at + " is not clean" };
+      blocks.push(fromAnchor === void 0 ? { tag, html: cleaned2.html } : { tag, html: cleaned2.html, from_anchor: fromAnchor });
     }
     return { blocks };
   }
@@ -11755,9 +9550,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (block.from_anchor === true) return notFound(at + ": block " + String(index) + " is marked from_anchor, the page's own words");
       const reworded = rewordBlock(block.html, from, to);
       if (reworded === null) return notFound(at + ": from is not in block " + String(index) + " exactly once");
-      const cleaned = cleanBlock(block.tag, reworded);
-      if (!("html" in cleaned)) return notFound(at + " leaves block " + String(index) + " empty or unsafe");
-      blocks[index] = { ...block, html: cleaned.html };
+      const cleaned2 = cleanBlock(block.tag, reworded);
+      if (!("html" in cleaned2)) return notFound(at + " leaves block " + String(index) + " empty or unsafe");
+      blocks[index] = { ...block, html: cleaned2.html };
     }
     const built = buildRunAfter(item.anchor_after_html, blocks);
     return bumpRev(item, {
@@ -13019,7 +10814,11 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return found;
   }
   var CATALOG_TOKEN_META = "lahe-catalog-token";
-  var HEALTH_FIELD = { CATALOG_SEEN_AT: "catalog_seen_at", ADDRESS_KNOWN: "address_known" };
+  var HEALTH_FIELD = {
+    CATALOG_SEEN_AT: "catalog_seen_at",
+    ADDRESS_KNOWN: "address_known",
+    REVIEW_RETIRED: "review_retired"
+  };
 
   // src/contract/request-checks.ts
   var CHECK = {
@@ -13141,6 +10940,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     PROTO_CONFIRM_NEEDED: 409,
     PROTO_NO_LAUNCH: 409,
     PROTO_CATALOG_UNREADABLE: 500,
+    PROTO_SERVER_ERROR: 500,
     AUTH_REFUSED: 401,
     SUMMARY_VERSION: 409
   };
@@ -14542,9 +12342,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function writeBlock(tag, html, doc) {
     const name = tag.toLowerCase();
     if (!isWritableBlockTag(name)) return null;
-    const cleaned = cleanBlock(name, html);
-    if ("code" in cleaned) return null;
-    const parts = cleaned.html.split(TAG_SPLIT).filter((part) => part !== "");
+    const cleaned2 = cleanBlock(name, html);
+    if ("code" in cleaned2) return null;
+    const parts = cleaned2.html.split(TAG_SPLIT).filter((part) => part !== "");
     if (parts.some((part) => isUnbuildable(part))) return null;
     const block = doc.createElement(name);
     const open3 = [];
@@ -15121,6 +12921,53 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
   }
 
+  // src/browser/review-layer/storage/undone-edits.ts
+  var UNDONE_KEPT = 50;
+  var UNDONE_PREFIX = "lahe.undone.v1:";
+  function isUndone(value) {
+    return isJsonObject(value) && isValidItem(value["item"]) && isJsonObject(value["region"]) && isJsonObject(value["context"]);
+  }
+  function listIn(text2) {
+    if (text2 === null) return [];
+    try {
+      const stored = JSON.parse(text2);
+      return Array.isArray(stored) ? stored.filter(isUndone) : [];
+    } catch {
+      return [];
+    }
+  }
+  function createUndoneEdits(storage) {
+    const refused2 = /* @__PURE__ */ new Map();
+    let lastRead = null;
+    function read2(reviewId) {
+      requireReviewId(reviewId);
+      const held = refused2.get(reviewId);
+      if (held) return held;
+      const key = UNDONE_PREFIX + reviewId;
+      const text2 = storage.getItem(key);
+      if (lastRead?.key !== key || lastRead.text !== text2) lastRead = { key, text: text2, list: listIn(text2) };
+      return lastRead.list;
+    }
+    function write2(reviewId, list) {
+      const failure2 = tolerateStorageQuota(() => {
+        writeJson(storage, UNDONE_PREFIX + reviewId, list);
+      });
+      if (failure2) refused2.set(reviewId, list);
+      else refused2.delete(reviewId);
+    }
+    const without = (reviewId, id) => read2(reviewId).filter(({ item }) => item.id !== id);
+    return {
+      undoneEdit: (reviewId, id) => read2(reviewId).find(({ item }) => item.id === id) ?? null,
+      keepUndone: (reviewId, undone) => {
+        write2(reviewId, [...without(reviewId, undone.item.id), undone].slice(-UNDONE_KEPT));
+      },
+      dropUndone: (reviewId, id) => {
+        const kept2 = without(reviewId, id);
+        if (kept2.length < read2(reviewId).length) write2(reviewId, kept2);
+      }
+    };
+  }
+
   // src/browser/review-layer/storage/window-claim.ts
   var RELOAD_WAIT_MS = 5e3;
   var HOLDER_PREFIX = "lahe.holder.v1:";
@@ -15302,22 +13149,23 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     function adopt(reviewId, records) {
       const held = new Set(items.read(reviewId).map((item) => item.id));
       const queued = new Set(outbox.events(reviewId).map((event) => event["item"]));
-      const taken2 = [];
+      const taken3 = [];
       for (const record of records) {
         if (!isValidItem(record) || isDraft(record)) continue;
         if (held.has(record.id) || queued.has(record.id) || removedHere.has(removal(reviewId, record.id))) continue;
         held.add(record.id);
-        taken2.push({ ...record });
+        taken3.push({ ...record });
       }
-      if (taken2.length === 0) return [];
-      marks.confirm(reviewId, taken2);
-      items.put(reviewId, taken2);
-      return taken2;
+      if (taken3.length === 0) return [];
+      marks.confirm(reviewId, taken3);
+      items.put(reviewId, taken3);
+      return taken3;
     }
     return {
       ...createPreferences(backing),
       ...createChipStore(backing),
       ...createFollowupDrafts(backing),
+      ...createUndoneEdits(backing),
       ...session,
       claimWindow: claims.claimWindow,
       releaseWindow: (reviewId) => {
@@ -17808,13 +15656,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
     const onTyping = (event) => {
       if (!isNode(event.target)) return;
-      let taken2 = [];
+      let taken3 = [];
       const isOnPage2 = snapshotAfterTyping(event.target, () => {
         if (!observer) return "all";
-        taken2 = observer.takeRecords();
-        return touchedBy(taken2);
+        taken3 = observer.takeRecords();
+        return touchedBy(taken3);
       });
-      if (!isOnPage2 && taken2.length > 0) queueMicrotask(() => {
+      if (!isOnPage2 && taken3.length > 0) queueMicrotask(() => {
         check([]);
       });
     };
@@ -23040,7 +20888,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       row2.appendChild(strip2);
       return { node: row2, input, name, inDocument, strip: strip2, swatches: null };
     }
-    function fill2(row2, entry) {
+    function fill3(row2, entry) {
       setText(row2.name, entry.name);
       setAttribute(row2.node, "title", entry.description);
       setHidden(row2.inDocument, !entry.inDocument);
@@ -23059,7 +20907,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       wanted.forEach((entry, at) => {
         const row2 = rows.get(entry.id) ?? build2(entry.id);
         rows.set(entry.id, row2);
-        fill2(row2, entry);
+        fill3(row2, entry);
         if (list.children[at] !== row2.node) list.insertBefore(row2.node, list.children[at] ?? null);
       });
       const kept2 = new Set(wanted.map((entry) => entry.id));
@@ -23920,14 +21768,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       }
       return changed2;
     }
-    function judge2() {
+    function judge3() {
       if (!pane) return;
       const none = query !== "" && pane.querySelector(SHOWN[FILTER.ALL]) !== null && pane.querySelector(hit(SHOWN[filter])) === null;
       says(none ? searchEmptyText(query.trim()) : "");
     }
     function changed(records) {
       for (const card of touched(records)) match(card);
-      judge2();
+      judge3();
     }
     function stop() {
       observer?.disconnect();
@@ -23949,7 +21797,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       }
       setAttribute(pane, SEARCHING_ATTR, "true");
       for (const card of pane.querySelectorAll(LISTED)) match(card);
-      judge2();
+      judge3();
     }
     return {
       set: (typed, picked) => {
@@ -26973,91 +24821,19 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   globalThis.LAHE.exporter = converted29;
   globalThis.LAHE.export = converted29;
 
-  // src/browser/review-layer/review/reload/tab-memory.ts
-  var tab_memory_exports = {};
-  __export(tab_memory_exports, {
-    createTabMemory: () => createTabMemory,
-    isBackForward: () => isBackForward,
-    storedObject: () => storedObject,
-    tabStorageOf: () => tabStorageOf
+  // src/browser/review-layer/review/sync/sync.ts
+  var sync_exports = {};
+  __export(sync_exports, {
+    createSync: () => createSync
   });
-  function isStorage2(value) {
-    return typeof value === "object" && value !== null && "getItem" in value && typeof value.getItem === "function" && "setItem" in value && typeof value.setItem === "function" && "removeItem" in value && typeof value.removeItem === "function";
-  }
-  function tabStorageOf(win) {
-    try {
-      const storage = win.sessionStorage;
-      return isStorage2(storage) ? storage : null;
-    } catch {
-      return null;
-    }
-  }
-  function storedObject(raw) {
-    try {
-      const value = JSON.parse(raw);
-      return isRecord(value) ? value : null;
-    } catch {
-      return null;
-    }
-  }
-  function isRecord(value) {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-  }
-  function isBackForward(win) {
-    try {
-      const entry = win.performance?.getEntriesByType("navigation")[0];
-      return typeof entry === "object" && entry !== null && "type" in entry && entry.type === "back_forward";
-    } catch {
-      return false;
-    }
-  }
-  function createTabMemory(spec) {
-    const { key, version, maxLength, parse } = spec;
-    function read2(win) {
-      try {
-        return tabStorageOf(win)?.getItem(key) ?? null;
-      } catch {
-        return null;
-      }
-    }
-    function forget(win) {
-      try {
-        tabStorageOf(win)?.removeItem(key);
-      } catch {
-        return;
-      }
-    }
-    return {
-      key,
-      forget,
-      has: (win) => (read2(win) ?? "") !== "",
-      save(win, review, value) {
-        const storage = tabStorageOf(win);
-        const exactHref = win.location?.href;
-        if (storage === null || review === "" || !exactHref) return false;
-        try {
-          const json = JSON.stringify({ version, exactHref, review, ...value });
-          if (maxLength !== void 0 && json.length > maxLength) {
-            forget(win);
-            return false;
-          }
-          storage.setItem(key, json);
-          return true;
-        } catch {
-          return false;
-        }
-      },
-      take(win, review) {
-        const raw = read2(win);
-        if (raw === null) return null;
-        forget(win);
-        const stored = storedObject(raw);
-        if (stored === null || stored["version"] !== version || stored["review"] !== review) return null;
-        if (stored["exactHref"] !== win.location?.href || isBackForward(win)) return null;
-        return parse(stored);
-      }
-    };
-  }
+
+  // src/browser/review-layer/review/reload/page-reloader.ts
+  var page_reloader_exports = {};
+  __export(page_reloader_exports, {
+    RELOAD_DEBOUNCE_MS: () => RELOAD_DEBOUNCE_MS,
+    RELOAD_NOTICE_MS: () => RELOAD_NOTICE_MS,
+    createPageReloader: () => createPageReloader
+  });
 
   // src/browser/review-layer/review/reload/block-scan.ts
   var block_scan_exports = {};
@@ -27198,6 +24974,94 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     stableBlocks: () => stableBlocks,
     takeBlockSnapshot: () => takeBlockSnapshot2
   });
+
+  // src/browser/review-layer/review/reload/tab-memory.ts
+  var tab_memory_exports = {};
+  __export(tab_memory_exports, {
+    createTabMemory: () => createTabMemory,
+    isBackForward: () => isBackForward,
+    storedObject: () => storedObject,
+    tabStorageOf: () => tabStorageOf
+  });
+  function isStorage2(value) {
+    return typeof value === "object" && value !== null && "getItem" in value && typeof value.getItem === "function" && "setItem" in value && typeof value.setItem === "function" && "removeItem" in value && typeof value.removeItem === "function";
+  }
+  function tabStorageOf(win) {
+    try {
+      const storage = win.sessionStorage;
+      return isStorage2(storage) ? storage : null;
+    } catch {
+      return null;
+    }
+  }
+  function storedObject(raw) {
+    try {
+      const value = JSON.parse(raw);
+      return isRecord(value) ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  function isRecord(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+  function isBackForward(win) {
+    try {
+      const entry = win.performance?.getEntriesByType("navigation")[0];
+      return typeof entry === "object" && entry !== null && "type" in entry && entry.type === "back_forward";
+    } catch {
+      return false;
+    }
+  }
+  function createTabMemory(spec) {
+    const { key, version, maxLength, parse } = spec;
+    function read2(win) {
+      try {
+        return tabStorageOf(win)?.getItem(key) ?? null;
+      } catch {
+        return null;
+      }
+    }
+    function forget(win) {
+      try {
+        tabStorageOf(win)?.removeItem(key);
+      } catch {
+        return;
+      }
+    }
+    return {
+      key,
+      forget,
+      has: (win) => (read2(win) ?? "") !== "",
+      save(win, review, value) {
+        const storage = tabStorageOf(win);
+        const exactHref = win.location?.href;
+        if (storage === null || review === "" || !exactHref) return false;
+        try {
+          const json = JSON.stringify({ version, exactHref, review, ...value });
+          if (maxLength !== void 0 && json.length > maxLength) {
+            forget(win);
+            return false;
+          }
+          storage.setItem(key, json);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      take(win, review) {
+        const raw = read2(win);
+        if (raw === null) return null;
+        forget(win);
+        const stored = storedObject(raw);
+        if (stored === null || stored["version"] !== version || stored["review"] !== review) return null;
+        if (stored["exactHref"] !== win.location?.href || isBackForward(win)) return null;
+        return parse(stored);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/reload/changed-blocks.ts
   var BLOCK_SNAPSHOT_KEY = "lahe.blocks.v1";
   var SNAPSHOT_MAX_BLOCKS = 4e3;
   var SNAPSHOT_MAX_BYTES = 1048576;
@@ -27288,6 +25152,111 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return before.excludedTexts.has(text2) || path !== "" && before.excludedPaths.has(path);
   }
 
+  // src/browser/review-layer/review/reload/page-version.ts
+  var page_version_exports = {};
+  __export(page_version_exports, {
+    createPageVersion: () => createPageVersion
+  });
+  var RELOADED_FROM_KEY = "lahe:reloaded-from";
+  var MAX_CATCH_UPS = 3;
+  function drawnFrom(win) {
+    try {
+      return win?.document?.querySelector("meta[name='" + DRAWN_FROM_NAME + "']")?.getAttribute("content") ?? null;
+    } catch {
+      return null;
+    }
+  }
+  function leftVersion(win) {
+    const none = { version: null, catchUps: 0 };
+    if (!win) return none;
+    try {
+      const saved = storedObject(tabStorageOf(win)?.getItem(RELOADED_FROM_KEY) ?? "");
+      if (saved === null || saved["path"] !== win.location?.pathname) return none;
+      const version = typeof saved["version"] === "string" ? saved["version"] : null;
+      return { version, catchUps: typeof saved["catchUps"] === "number" ? saved["catchUps"] : 0 };
+    } catch {
+      return none;
+    }
+  }
+  function askedForAt(win) {
+    const sinceAsked = win?.performance?.now?.();
+    return sinceAsked === void 0 ? null : Date.now() - sinceAsked;
+  }
+  function createPageVersion(win) {
+    const drawn = drawnFrom(win);
+    const left = leftVersion(win);
+    const askedAt = askedForAt(win);
+    let current2 = drawn && drawn !== left.version ? drawn : null;
+    let catchUps = 0;
+    function remember3(version) {
+      const storage = win ? tabStorageOf(win) : null;
+      if (storage === null) return false;
+      try {
+        storage.setItem(RELOADED_FROM_KEY, JSON.stringify({ path: win?.location?.pathname, version, catchUps }));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    function builtSinceAsked(fileTime) {
+      return !drawn && askedAt !== null && Date.parse(fileTime) > askedAt;
+    }
+    function catchUp(fileTime) {
+      if (!builtSinceAsked(fileTime)) {
+        if (left.catchUps > 0) remember3(fileTime);
+        return false;
+      }
+      if (fileTime === left.version || left.catchUps >= MAX_CATCH_UPS) return false;
+      catchUps = left.catchUps + 1;
+      return remember3(fileTime);
+    }
+    return {
+      current: () => current2,
+      see(fileTime) {
+        if (typeof fileTime !== "string" || fileTime === "" || fileTime === current2) return "same";
+        const first = current2 === null;
+        current2 = fileTime;
+        return first && !catchUp(fileTime) ? "first" : "newer";
+      },
+      leaving() {
+        const version = drawn || current2;
+        if (version) remember3(version);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/reload/rail-marker.ts
+  var rail_marker_exports = {};
+  __export(rail_marker_exports, {
+    RAIL_MARKER_KEY: () => RAIL_MARKER_KEY,
+    RAIL_MARKER_VERSION: () => RAIL_MARKER_VERSION,
+    restoreRailAfterReload: () => restoreRailAfterReload,
+    saveRailForReload: () => saveRailForReload
+  });
+  var RAIL_MARKER_KEY = "lahe.rail.v1";
+  var RAIL_MARKER_VERSION = 1;
+  var marker = createTabMemory({
+    key: RAIL_MARKER_KEY,
+    version: RAIL_MARKER_VERSION,
+    parse: (stored) => ({
+      collapsed: stored["collapsed"] === true,
+      tab: isTabName(stored["tab"]) ? stored["tab"] : null,
+      scroll: typeof stored["scroll"] === "number" ? stored["scroll"] : 0,
+      focused: typeof stored["focused"] === "string" && stored["focused"] !== "" ? stored["focused"] : null
+    })
+  });
+  function saveRailForReload(win, review, state) {
+    return marker.save(win, review, {
+      collapsed: state.collapsed,
+      tab: state.tab,
+      scroll: Number.isFinite(state.scroll) ? state.scroll : 0,
+      focused: state.focused
+    });
+  }
+  function restoreRailAfterReload(win, review) {
+    return marker.take(win, review);
+  }
+
   // src/browser/review-layer/review/reload/reading-place.ts
   var reading_place_exports = {};
   __export(reading_place_exports, {
@@ -27306,7 +25275,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function finite(value) {
     return typeof value === "number" && Number.isFinite(value) ? value : null;
   }
-  var marker = createTabMemory({
+  var marker2 = createTabMemory({
     key: VIEWPORT_MARKER_KEY,
     version: VIEWPORT_MARKER_VERSION,
     parse: (stored) => {
@@ -27368,7 +25337,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function saveViewportForReload(win, review, blocks) {
     if (!win.location || review === "") return false;
     if (win.location.hash !== "") {
-      marker.forget(win);
+      marker2.forget(win);
       setScrollRestoration(win, "auto");
       return false;
     }
@@ -27377,9 +25346,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     if (x === null || y === null) return false;
     const top = visibleBlock(win, blocks);
     const block = top !== null && Number.isFinite(top.offset) ? { blockText: top.text, blockOffset: Math.round(top.offset) } : {};
-    if (!marker.save(win, review, { x, y, ...block })) return false;
+    if (!marker2.save(win, review, { x, y, ...block })) return false;
     if (setScrollRestoration(win, "manual")) return true;
-    marker.forget(win);
+    marker2.forget(win);
     setScrollRestoration(win, "auto");
     return false;
   }
@@ -27398,8 +25367,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
   function restoreViewportAfterReload(win, review) {
     if (!win.location || review === "") return false;
-    const marked = marker.has(win);
-    const place2 = marker.take(win, review);
+    const marked = marker2.has(win);
+    const place2 = marker2.take(win, review);
     if (!marked) return false;
     if (place2 === null || win.location.hash !== "" || !setScrollRestoration(win, "manual")) {
       setScrollRestoration(win, "auto");
@@ -27419,6 +25388,2113 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       }, MANUAL_SCROLLING_LIMIT_MS);
       else giveScrollingBack(win);
     }
+  }
+
+  // src/browser/review-layer/review/reload/page-reloader.ts
+  var RELOAD_DEBOUNCE_MS = 1500;
+  var RELOAD_NOTICE_MS = 250;
+  function attempt(run) {
+    try {
+      run();
+    } catch {
+      return;
+    }
+  }
+  function createPageReloader(options) {
+    const { review, window: win, isBusy, onPageChanged, railState } = options;
+    const debounceMs = options.debounceMs ?? RELOAD_DEBOUNCE_MS;
+    const noticeMs = options.noticeMs ?? RELOAD_NOTICE_MS;
+    const version = createPageVersion(win);
+    let pending = false;
+    let waiting = null;
+    let notice = null;
+    let fired = 0;
+    let checks = 0;
+    function clearWait() {
+      if (waiting !== null) clearTimeout(waiting);
+      waiting = null;
+    }
+    function arm(delayMs) {
+      clearWait();
+      waiting = setTimeout(decide, delayMs);
+    }
+    function busy() {
+      try {
+        return isBusy();
+      } catch {
+        return true;
+      }
+    }
+    function decide() {
+      waiting = null;
+      checks += 1;
+      if (busy()) return;
+      pending = false;
+      fired += 1;
+      attempt(onPageChanged);
+      notice = setTimeout(leave, noticeMs);
+    }
+    function leave() {
+      notice = null;
+      if (!win?.location?.reload) return;
+      let blocks = [];
+      attempt(() => {
+        blocks = blockCandidates(win.document);
+      });
+      attempt(() => saveViewportForReload(win, review, blocks));
+      attempt(() => saveBlockSnapshot(win, review, blocks));
+      if (railState) attempt(() => saveRailForReload(win, review, railState()));
+      version.leaving();
+      win.location.reload();
+    }
+    return {
+      noteTargetMtime(value) {
+        const seen = version.see(value);
+        if (seen === "newer") {
+          pending = true;
+          arm(debounceMs);
+          return true;
+        }
+        if (seen === "same" && typeof value === "string" && value !== "" && pending && waiting === null) arm(0);
+        return false;
+      },
+      report: () => ({
+        targetMtime: version.current(),
+        reloadPending: pending,
+        reloadsFired: fired,
+        reloadChecks: checks
+      }),
+      stop() {
+        clearWait();
+        if (notice !== null) clearTimeout(notice);
+        notice = null;
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/attention.ts
+  var attention_exports = {};
+  __export(attention_exports, {
+    ATTENTION: () => ATTENTION,
+    POLL_INTERVAL_MS: () => POLL_INTERVAL_MS,
+    RETURN_EVENTS: () => RETURN_EVENTS,
+    VISIBLE_POLL_INTERVAL_MS: () => VISIBLE_POLL_INTERVAL_MS,
+    attentionOf: () => attentionOf,
+    createAttentionWatch: () => createAttentionWatch,
+    pollIntervalFor: () => pollIntervalFor
+  });
+  var ATTENTION = { FOCUSED: "focused", VISIBLE: "visible", HIDDEN: "hidden" };
+  var POLL_INTERVAL_MS = 1e3;
+  var VISIBLE_POLL_INTERVAL_MS = 3e4;
+  var RETURN_EVENTS = ["keydown", "pointerdown", "pointermove"];
+  var RETURN_OPTIONS = { capture: true, passive: true };
+  function attentionOf(doc) {
+    if (doc === null) return ATTENTION.FOCUSED;
+    if (doc.hidden === true) return ATTENTION.HIDDEN;
+    if (typeof doc.hasFocus !== "function") return ATTENTION.FOCUSED;
+    try {
+      return doc.hasFocus() ? ATTENTION.FOCUSED : ATTENTION.VISIBLE;
+    } catch {
+      return ATTENTION.FOCUSED;
+    }
+  }
+  function pollIntervalFor(attention) {
+    if (attention === ATTENTION.HIDDEN) return null;
+    return attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+  }
+  function createAttentionWatch(options) {
+    const { document: doc, window: win } = options;
+    let current2 = ATTENTION.FOCUSED;
+    function look() {
+      const next = attentionOf(doc);
+      if (next === current2) return;
+      const was = current2;
+      current2 = next;
+      options.onChange(next, was);
+    }
+    function changed(event) {
+      if (event.type === "visibilitychange" && doc?.hidden === true) options.onHide();
+      look();
+    }
+    function acted(event) {
+      if (event.isTrusted) options.onPersonActed();
+      if (current2 !== ATTENTION.FOCUSED) look();
+    }
+    return {
+      now: () => current2,
+      start: () => {
+        doc?.addEventListener("visibilitychange", changed);
+        for (const type of RETURN_EVENTS) doc?.addEventListener(type, acted, RETURN_OPTIONS);
+        win?.addEventListener("focus", changed);
+        win?.addEventListener("blur", changed);
+        current2 = attentionOf(doc);
+      },
+      stop: () => {
+        doc?.removeEventListener("visibilitychange", changed);
+        for (const type of RETURN_EVENTS) doc?.removeEventListener(type, acted, RETURN_OPTIONS);
+        win?.removeEventListener("focus", changed);
+        win?.removeEventListener("blur", changed);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/connection.ts
+  var connection_exports = {};
+  __export(connection_exports, {
+    blocksLahe: () => blocksLahe,
+    createConnection: () => createConnection
+  });
+
+  // src/browser/review-layer/review/sync/connection-judge.ts
+  var connection_judge_exports = {};
+  __export(connection_judge_exports, {
+    ADDRESS_CONFIRM_MS: () => ADDRESS_CONFIRM_MS,
+    LATE_TIMER_MS: () => LATE_TIMER_MS,
+    SLOW_ANSWER_MS: () => SLOW_ANSWER_MS,
+    codeForStatus: () => codeForStatus,
+    judge: () => judge
+  });
+
+  // src/browser/review-layer/review/sync/requests.ts
+  var requests_exports = {};
+  __export(requests_exports, {
+    OUTAGE_GRACE_MS: () => OUTAGE_GRACE_MS,
+    REQUEST_TIMEOUT_MAX_MS: () => REQUEST_TIMEOUT_MAX_MS,
+    REQUEST_TIMEOUT_MS: () => REQUEST_TIMEOUT_MS,
+    codeOf: () => codeOf,
+    createRequests: () => createRequests,
+    saidBy: () => saidBy
+  });
+  var REQUEST_TIMEOUT_MS = 3e4;
+  var REQUEST_TIMEOUT_MAX_MS = 12e4;
+  var OUTAGE_GRACE_MS = 1e4;
+  var NO_HEALTH = { answered: false, addressKnown: null, olderThanPage: null, reviewRetired: false };
+  function healthFrom(answer2) {
+    if (answer2.kind !== "ok" || !answer2.body) return NO_HEALTH;
+    const body = isJsonObject(answer2.body) ? answer2.body : {};
+    const known2 = body[HEALTH_FIELD.ADDRESS_KNOWN];
+    const contract = body["service_contract"];
+    const older = typeof contract === "number" && Number.isInteger(contract) && helperContractVerdict(body) === CONTRACT_VERDICT.OLDER;
+    return {
+      answered: true,
+      addressKnown: typeof known2 === "boolean" ? known2 : null,
+      olderThanPage: older ? contract : null,
+      reviewRetired: body[HEALTH_FIELD.REVIEW_RETIRED] === true
+    };
+  }
+  function errorSaid(body) {
+    const error = isJsonObject(body) ? body["error"] : null;
+    if (!isJsonObject(error)) return null;
+    for (const said2 of [error["message"], error["code"]]) {
+      if (typeof said2 === "string" && said2 !== "") return said2;
+    }
+    return null;
+  }
+  function codeOf(answer2) {
+    const error = answer2.kind === "refused" && isJsonObject(answer2.body) ? answer2.body["error"] : null;
+    const code = isJsonObject(error) ? error["code"] : null;
+    return typeof code === "string" ? code : null;
+  }
+  function saidBy(answer2) {
+    switch (answer2.kind) {
+      case "timed_out":
+        return "the helper accepted the connection and did not answer within " + String(answer2.waitedMs) + "ms";
+      case "failed":
+        return answer2.reason;
+      case "refused":
+        return errorSaid(answer2.body) ?? "HTTP " + String(answer2.status);
+      case "ok":
+      case "left":
+        return null;
+    }
+  }
+  function createRequests(options) {
+    const { review, token, helperOrigin, fetch: fetchPort, isLeaving } = options;
+    const waiting = /* @__PURE__ */ new Set();
+    const limits = /* @__PURE__ */ new Map();
+    let timedOutCount = 0;
+    let healthAsked = null;
+    function address(path, query) {
+      const parts = Object.entries(query ?? {}).map(
+        ([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(value)
+      );
+      return helperOrigin + path + (parts.length ? "?" + parts.join("&") : "");
+    }
+    function withoutToken(text2) {
+      return token === "" ? text2 : text2.split(token).join("(token)");
+    }
+    function bodyWithoutToken(body) {
+      return JSON.parse(JSON.stringify(body, (...[, value]) => typeof value === "string" ? withoutToken(value) : value));
+    }
+    async function exchange(kind, url, init, ask) {
+      if (fetchPort === null) return { kind: "failed", reason: "no fetch in this environment" };
+      const limit = ask.personWaits === true ? REQUEST_TIMEOUT_MS : limits.get(kind) ?? REQUEST_TIMEOUT_MS;
+      const controller = new AbortController();
+      const out = { timedOut: false };
+      const entry = {
+        at: Date.now(),
+        keepaliveBytes: init.keepalive === true && typeof init.body === "string" ? utf8ByteLength(init.body) : 0,
+        mark: null
+      };
+      waiting.add(entry);
+      const report = ask.onStillWaiting;
+      if (report) {
+        entry.mark = setTimeout(() => {
+          entry.mark = null;
+          report(entry.at);
+        }, OUTAGE_GRACE_MS);
+      }
+      const giveUp = setTimeout(() => {
+        out.timedOut = true;
+        timedOutCount += 1;
+        limits.set(kind, Math.max(limits.get(kind) ?? REQUEST_TIMEOUT_MS, Math.min(limit * 2, REQUEST_TIMEOUT_MAX_MS)));
+        controller.abort();
+      }, limit);
+      try {
+        const response = await fetchPort(url, { ...init, redirect: "error", signal: controller.signal });
+        let body = null;
+        try {
+          body = await response.json();
+        } catch (error) {
+          if (out.timedOut) throw error;
+        }
+        limits.delete(kind);
+        return response.ok ? { kind: "ok", status: response.status, body } : { kind: "refused", status: response.status, body: bodyWithoutToken(body) };
+      } catch (error) {
+        if (out.timedOut) return { kind: "timed_out", waitedMs: limit };
+        if (isLeaving() || error instanceof Error && error.name === "AbortError") return { kind: "left" };
+        return { kind: "failed", reason: withoutToken(error instanceof Error ? error.message : String(error)) };
+      } finally {
+        if (entry.mark !== null) clearTimeout(entry.mark);
+        clearTimeout(giveUp);
+        waiting.delete(entry);
+      }
+    }
+    return {
+      send: (name, ask = {}) => {
+        const { method, path, mutating } = route(name);
+        const headers = { [HEADER.CLIENT]: CLIENT_LAYER, [HEADER.TOKEN]: token };
+        if (mutating) headers[HEADER.CONTENT_TYPE] = JSON_CONTENT_TYPE;
+        const init = { method, headers };
+        if (ask.body !== void 0) init.body = ask.body;
+        if (ask.keepalive === true) init.keepalive = true;
+        return exchange(name, address(path, ask.query), init, ask);
+      },
+      askHealth: () => {
+        healthAsked ??= exchange("health", address(route("health").path, { review }), { method: "GET" }, {}).then(
+          (answer2) => {
+            healthAsked = null;
+            return healthFrom(answer2);
+          }
+        );
+        return healthAsked;
+      },
+      oldestWaiting: () => waiting.values().next().value?.at ?? null,
+      keepaliveInFlight: () => [...waiting].reduce((sum, entry) => sum + entry.keepaliveBytes, 0),
+      timeouts: () => timedOutCount,
+      stop: () => {
+        for (const entry of waiting) {
+          if (entry.mark !== null) clearTimeout(entry.mark);
+          entry.mark = null;
+        }
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/connection-judge.ts
+  var ADDRESS_CONFIRM_MS = 5e3;
+  var SLOW_ANSWER_MS = 5e3;
+  var LATE_TIMER_MS = 2e3;
+  function silentSince({ now, gap, health, standing, oldestWaiting, lastAcceptedAt }) {
+    const wasRefusing = gap.healthWasUp && standing !== null && standing !== "HELPER_UNREACHABLE";
+    if (health.answered || !wasRefusing) return gap.since;
+    return oldestWaiting === null ? now : Math.max(oldestWaiting, lastAcceptedAt);
+  }
+  function judge(facts) {
+    const { now, gap: before, health } = facts;
+    const unknownSince = health.addressKnown === false ? before.unknownSince ?? now : null;
+    const gap = { ...before, since: silentSince(facts), healthWasUp: health.answered, unknownSince };
+    if (unknownSince !== null) {
+      return { gap, raise: now - unknownSince >= ADDRESS_CONFIRM_MS ? "SYNC_ORIGIN_NOT_ALLOWED" : null };
+    }
+    const refusedAtOnce = health.answered && gap.last === "failed";
+    if (refusedAtOnce && !before.healthWasUp) return { gap, raise: null };
+    if (now - gap.since < OUTAGE_GRACE_MS) return { gap, raise: null };
+    return { gap, raise: refusedAtOnce ? "SYNC_UNAUTHORIZED" : "HELPER_UNREACHABLE" };
+  }
+  function codeForStatus(status) {
+    if (status === 401) return "SYNC_UNAUTHORIZED";
+    return status === 403 ? "SYNC_ORIGIN_NOT_ALLOWED" : "SYNC_NOT_STORED";
+  }
+
+  // src/browser/review-layer/review/sync/connection-words.ts
+  var connection_words_exports = {};
+  __export(connection_words_exports, {
+    connectionDetail: () => connectionDetail
+  });
+  function connectionDetail(code, page, said2) {
+    const { review, href, origin, helperOrigin } = page;
+    switch (code) {
+      case "SYNC_ORIGIN_NOT_ALLOWED":
+        return "My Lahe review page " + href + " says its address is not registered. Register the origin " + origin + " for review " + review + ", then tell me to reload.";
+      case "SYNC_UNAUTHORIZED":
+        return "My Lahe review page " + href + " is refused by Lahe at " + helperOrigin + ": the token on this copy of the page is not the one for review " + review + ". Run lahe review on the document again, then tell me to reload.";
+      case "CSP_REFUSED":
+        return "My Lahe review page " + href + " cannot reach Lahe, because the page's content security policy blocks it. Add " + helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + review + ".";
+      case "SYNC_NOT_STORED":
+        return "Lahe at " + helperOrigin + " answered my review page " + href + " but did not store its work for review " + review + (said2 ? ": " + said2 : "") + ". Look at Lahe's log.";
+      case "PROTO_REVIEW_RETIRED":
+        return "My Lahe review page " + href + " says that Lahe at " + helperOrigin + " has retired review " + review + ". If the file has a current review, reloading the page opens it.";
+      case "HELPER_UNREACHABLE":
+        return "No answer from " + helperOrigin + " for review " + review + (said2 ? ": " + said2 : "") + ".";
+    }
+  }
+
+  // src/browser/review-layer/review/sync/connection.ts
+  var LATE_TIMERS_FORGIVEN = 2;
+  var NO_ANSWER = { answered: false, addressKnown: null, olderThanPage: null, reviewRetired: false };
+  function blocksLahe(event, helperOrigin) {
+    if (event.disposition === "report") return false;
+    const directive = event.effectiveDirective || event.violatedDirective || "";
+    const blocked = event.blockedURI ?? "";
+    return directive.startsWith("connect-src") && (blocked === helperOrigin || blocked.startsWith(helperOrigin + "/"));
+  }
+  function waitedSince(sentAt) {
+    return { kind: "timed_out", waitedMs: Math.round((Date.now() - sentAt) / 1e3) * 1e3 };
+  }
+  function createPatience() {
+    let late = 0;
+    let until = 0;
+    return {
+      grant: () => {
+        if (Date.now() < until) return true;
+        if (late === LATE_TIMERS_FORGIVEN) return false;
+        late += 1;
+        until = Date.now() + SLOW_ANSWER_MS;
+        return true;
+      },
+      asleep: () => Date.now() < until,
+      reset: () => {
+        late = 0;
+        until = 0;
+      }
+    };
+  }
+  function createAlarm(ring) {
+    let timer = null;
+    function clear() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    }
+    return {
+      clear,
+      set: (at) => {
+        clear();
+        const due = Math.max(at, Date.now());
+        timer = setTimeout(() => {
+          timer = null;
+          ring(Date.now() - due);
+        }, due - Date.now());
+      }
+    };
+  }
+  function createConnection(options) {
+    const { requests, untakenSince } = options;
+    let open3 = null;
+    let trouble = null;
+    let standing = null;
+    let blocked = false;
+    let retired = false;
+    let heard = false;
+    let away = false;
+    let lastAcceptedAt = 0;
+    let shownAt = 0;
+    const notedOnTime = /* @__PURE__ */ new Map();
+    const gapPatience = createPatience();
+    const postPatience = createPatience();
+    const gapAlarm = createAlarm(checkGap);
+    const postAlarm = createAlarm((lateMs) => {
+      if (lateMs >= LATE_TIMER_MS && postPatience.grant()) postAlarm.set(Date.now() + SLOW_ANSWER_MS);
+      else checkPosts();
+    });
+    function judging() {
+      return !blocked && !retired && !options.isLeaving() && options.isWatched();
+    }
+    function stuck(from = 0) {
+      const since2 = untakenSince();
+      return since2 !== null && Date.now() - Math.max(since2, from) >= OUTAGE_GRACE_MS;
+    }
+    function clear() {
+      const ended = standing;
+      standing = null;
+      if (ended !== null) options.onClear(ended);
+    }
+    function raise(code, said2) {
+      if (standing === code) return;
+      clear();
+      standing = code;
+      options.onRaise(failure(code, connectionDetail(code, options.page(), said2)));
+      options.onChange();
+    }
+    function endGap() {
+      open3 = null;
+      gapAlarm.clear();
+      gapPatience.reset();
+    }
+    function openGap(sentAt, said2) {
+      if (open3 !== null) return open3;
+      const since2 = Math.max(sentAt, lastAcceptedAt);
+      open3 = { gap: { since: since2, last: "unanswered", healthWasUp: false, unknownSince: null }, said: said2 };
+      gapAlarm.set(since2 + OUTAGE_GRACE_MS);
+      return open3;
+    }
+    function finish(code) {
+      endGap();
+      postAlarm.clear();
+      raise(code, null);
+    }
+    function healthSaid(health) {
+      if (!health.reviewRetired || blocked || retired) return;
+      retired = true;
+      finish("PROTO_REVIEW_RETIRED");
+    }
+    function judgeGap(current2, health) {
+      const facts = { now: Date.now(), health, standing, oldestWaiting: requests.oldestWaiting(), lastAcceptedAt };
+      const { gap, raise: code } = judge({ ...facts, gap: current2.gap });
+      if (gap.since !== current2.gap.since) gapAlarm.set(gap.since + OUTAGE_GRACE_MS);
+      current2.gap = gap;
+      away ||= !health.answered;
+      if (code !== null && !gapPatience.asleep()) raise(code, saidBy(current2.said));
+    }
+    function checkGap(lateMs) {
+      const current2 = open3;
+      if (current2 === null || !judging() || standing === "HELPER_UNREACHABLE") return;
+      const now = Date.now();
+      if (lateMs >= LATE_TIMER_MS && gapPatience.grant()) {
+        gapAlarm.set(now + SLOW_ANSWER_MS);
+        return;
+      }
+      const oldest = requests.oldestWaiting();
+      const due = Math.max(current2.gap.since + OUTAGE_GRACE_MS, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
+      if (now < due) {
+        gapAlarm.set(due);
+        return;
+      }
+      if (oldest !== null) {
+        current2.said = waitedSince(oldest);
+        current2.gap = { ...current2.gap, last: "unanswered" };
+        judgeGap(current2, NO_ANSWER);
+        return;
+      }
+      gapAlarm.set(now + SLOW_ANSWER_MS);
+      void requests.askHealth().then((health) => {
+        healthSaid(health);
+        if (open3 !== current2 || !judging()) return;
+        gapAlarm.clear();
+        if (health.answered && health.addressKnown !== false) options.askAgain();
+        else judgeGap(current2, health);
+      });
+    }
+    function checkPosts() {
+      if (trouble === null || !judging() || postPatience.asleep() || !stuck(shownAt)) return;
+      switch (trouble.kind) {
+        case "refused":
+          raise("SYNC_NOT_STORED", trouble.said);
+          return;
+        case "cut":
+          if (Date.now() - lastAcceptedAt < OUTAGE_GRACE_MS) raise("SYNC_NOT_STORED", trouble.said);
+          return;
+        case "silent":
+          if (Date.now() - trouble.since >= OUTAGE_GRACE_MS) raise("HELPER_UNREACHABLE", saidBy(waitedSince(trouble.since)));
+      }
+    }
+    function notePostSilence(sentAt) {
+      away = true;
+      trouble = { kind: "silent", since: trouble?.kind === "silent" ? trouble.since : sentAt };
+    }
+    function readRefusal(answer2, from) {
+      if (from === "post" && codeOf(answer2) === "PROTO_REVIEW_RETIRED") {
+        healthSaid({ ...NO_ANSWER, reviewRetired: true });
+        return;
+      }
+      const code = codeForStatus(answer2.status);
+      if (code !== "SYNC_NOT_STORED") {
+        raise(code, null);
+        return;
+      }
+      away = false;
+      endGap();
+      if (standing === "HELPER_UNREACHABLE") {
+        clear();
+        options.onChange();
+      }
+      if (from === "poll") return;
+      trouble = { kind: "refused", said: saidBy(answer2) };
+      const since2 = untakenSince();
+      if (since2 !== null && !stuck()) postAlarm.set(since2 + OUTAGE_GRACE_MS);
+      else checkPosts();
+    }
+    async function readSilence(answer2, sentAt, from) {
+      if (!judging()) {
+        away = true;
+        return;
+      }
+      const slept = Date.now() - sentAt >= OUTAGE_GRACE_MS + LATE_TIMER_MS && notedOnTime.get(from) !== sentAt;
+      const current2 = openGap(sentAt, answer2);
+      current2.said = answer2;
+      current2.gap = { ...current2.gap, last: answer2.kind === "failed" ? "failed" : "unanswered" };
+      if (from === "post") {
+        if (answer2.kind === "failed") trouble = { kind: "cut", said: saidBy(answer2) };
+        else notePostSilence(sentAt);
+      }
+      if (slept && gapPatience.grant()) gapAlarm.set(Date.now() + SLOW_ANSWER_MS);
+      if (slept && from === "post") postPatience.grant();
+      const health = await requests.askHealth();
+      healthSaid(health);
+      if (!judging()) return;
+      if (open3 === current2) judgeGap(current2, health);
+      if (from === "post") checkPosts();
+    }
+    function accepted() {
+      const wasAway = away;
+      away = false;
+      endGap();
+      lastAcceptedAt = Date.now();
+      heard = true;
+      if (!blocked && !retired && !stuck()) clear();
+      if (wasAway) options.onBack();
+      options.onChange();
+    }
+    return {
+      accepted,
+      answered: async (answer2, sentAt, from) => {
+        switch (answer2.kind) {
+          case "ok":
+            if (from === "post") {
+              trouble = null;
+              postAlarm.clear();
+              postPatience.reset();
+            }
+            accepted();
+            return;
+          case "left":
+            return;
+          case "refused":
+            if (!blocked && !retired && !options.isLeaving()) readRefusal(answer2, from);
+            return;
+          case "failed":
+          case "timed_out":
+            await readSilence(answer2, sentAt, from);
+        }
+      },
+      stillWaiting: (sentAt, from) => {
+        const late = Date.now() - sentAt - OUTAGE_GRACE_MS >= LATE_TIMER_MS;
+        if (!late) notedOnTime.set(from, sentAt);
+        if (!judging()) return;
+        openGap(sentAt, waitedSince(sentAt));
+        if (from === "post") {
+          notePostSilence(sentAt);
+          if (late && postPatience.grant()) postAlarm.set(Date.now() + SLOW_ANSWER_MS);
+          else checkPosts();
+        }
+        checkGap(late ? LATE_TIMER_MS : 0);
+      },
+      healthSaid,
+      hidden: () => {
+        if (standing === null) endGap();
+        gapAlarm.clear();
+        postAlarm.clear();
+      },
+      shownAgain: () => {
+        const now = Date.now();
+        shownAt = now;
+        if (requests.oldestWaiting() !== null) openGap(now, waitedSince(now));
+        if (trouble !== null) postAlarm.set(now + OUTAGE_GRACE_MS);
+      },
+      blockedByPolicy: () => {
+        if (blocked) return;
+        blocked = true;
+        finish("CSP_REFUSED");
+      },
+      isBlocked: () => blocked,
+      isRetired: () => retired,
+      standing: () => standing,
+      heard: () => heard,
+      stop: () => {
+        endGap();
+        postAlarm.clear();
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/held-records.ts
+  var held_records_exports = {};
+  __export(held_records_exports, {
+    createRecordsReader: () => createRecordsReader,
+    parseHeldRecords: () => parseHeldRecords
+  });
+
+  // src/browser/review-layer/review/sync/poster.ts
+  var poster_exports = {};
+  __export(poster_exports, {
+    BACKOFF_MS: () => BACKOFF_MS,
+    backoffFor: () => backoffFor,
+    createPoster: () => createPoster
+  });
+
+  // src/browser/review-layer/review/sync/post-plan.ts
+  var post_plan_exports = {};
+  __export(post_plan_exports, {
+    EVENT_MAX_BYTES: () => EVENT_MAX_BYTES,
+    POST_MAX_BYTES: () => POST_MAX_BYTES,
+    POST_MAX_EVENTS: () => POST_MAX_EVENTS,
+    UNLOAD_MAX_BYTES: () => UNLOAD_MAX_BYTES,
+    createPostPlanner: () => createPostPlanner
+  });
+  var POST_MAX_BYTES = 1048576;
+  var POST_MAX_EVENTS = 200;
+  var EVENT_MAX_BYTES = 8e6;
+  var UNLOAD_MAX_BYTES = 6e4;
+  function itemOf(event) {
+    const id = event["item"];
+    return typeof id === "string" && id !== "" ? id : null;
+  }
+  function pack(event) {
+    const json = JSON.stringify(event);
+    return { event, json, bytes: utf8ByteLength(json) + 1 };
+  }
+  function draftOnlyItems(events) {
+    const drafts = /* @__PURE__ */ new Set();
+    const settled = /* @__PURE__ */ new Set();
+    for (const event of events) {
+      const id = itemOf(event);
+      if (id !== null) (event["draft"] === true ? drafts : settled).add(id);
+    }
+    return new Set([...drafts].filter((id) => !settled.has(id)));
+  }
+  function createPostPlanner(review) {
+    const draftSentAt = /* @__PURE__ */ new Map();
+    const runs2 = /* @__PURE__ */ new Set();
+    const choices = /* @__PURE__ */ new Set();
+    let presses = null;
+    const opening = '{"review":' + JSON.stringify(review) + ',"events":[';
+    const wrapping = utf8ByteLength(opening) + 2;
+    function draftDueAt(id) {
+      const at = draftSentAt.get(id);
+      if (at === void 0) return 0;
+      return at + (runs2.has(id) ? FLUSH.RUN_DRAFT_FLOOR_MS : FLUSH.DRAFT_FLOOR_MS);
+    }
+    function pressesDueAt() {
+      return presses === null ? 0 : Math.min(presses.last + FLUSH.PRESS_QUIET_MS, presses.first + FLUSH.PRESS_CAP_MS);
+    }
+    function isChoiceEvent(event) {
+      const id = itemOf(event);
+      if (id !== null && choices.has(id)) return true;
+      const record = event["record"];
+      return isJsonObject(record) && record["kind"] === KIND.CHOICE;
+    }
+    function waitingItems(events, now) {
+      const waiting = /* @__PURE__ */ new Map();
+      for (const id of draftOnlyItems(events)) {
+        const due2 = draftDueAt(id);
+        if (due2 > now) waiting.set(id, due2);
+      }
+      const due = pressesDueAt();
+      if (due <= now) return waiting;
+      for (const event of events) {
+        const id = itemOf(event);
+        if (id !== null && !waiting.has(id) && isChoiceEvent(event)) waiting.set(id, due);
+      }
+      return waiting;
+    }
+    function post(packed, more) {
+      return {
+        kind: "post",
+        events: packed.map((each) => each.event),
+        body: opening + packed.map((each) => each.json).join(",") + "]}",
+        more
+      };
+    }
+    function batch(events) {
+      const packed = [];
+      let bytes = wrapping;
+      for (const event of events) {
+        if (packed.length === POST_MAX_EVENTS) return post(packed, true);
+        const next = pack(event);
+        const first = packed.length === 0;
+        if (first && next.bytes > EVENT_MAX_BYTES) return { kind: "never_fits", event };
+        if (!first && bytes + next.bytes > POST_MAX_BYTES) return post(packed, true);
+        packed.push(next);
+        bytes += next.bytes;
+      }
+      return post(packed, false);
+    }
+    function lastWords(events, bytesLeft) {
+      const packed = events.map(pack);
+      const groupOf2 = (each) => itemOf(each.event) ?? each.event.event_id;
+      const sizes = /* @__PURE__ */ new Map();
+      for (const each of packed) sizes.set(groupOf2(each), (sizes.get(groupOf2(each)) ?? 0) + each.bytes);
+      const going = /* @__PURE__ */ new Set();
+      let left = bytesLeft - wrapping;
+      for (const [group2, bytes] of sizes) {
+        if (bytes > left) continue;
+        left -= bytes;
+        going.add(group2);
+      }
+      if (going.size === 0) return { kind: "too_big_to_leave" };
+      return post(packed.filter((each) => going.has(groupOf2(each))), going.size < sizes.size);
+    }
+    return {
+      noteWrite: (item, how) => {
+        if (isRunRecord(item)) runs2.add(item.id);
+        else runs2.delete(item.id);
+        if (isChoice(item)) choices.add(item.id);
+        if (how.withdrawn) draftSentAt.delete(item.id);
+        if (!how.press) return;
+        const now = Date.now();
+        presses = { first: presses?.first ?? now, last: now };
+      },
+      dueInMs: (item, now) => isDraft(item) ? Math.max(FLUSH.HELPER_DEBOUNCE_MS, draftDueAt(item.id) - now) : FLUSH.HELPER_DEBOUNCE_MS,
+      plan: (queue, facts) => {
+        const free = queue.filter((event) => !facts.inFlight.has(event.event_id));
+        if (free.length === 0) return { kind: "nothing" };
+        const allowed = facts.held ? free.filter((event) => event["event"] === EVENT.REPLY_SEEN) : free;
+        if (allowed.length === 0) return { kind: "held" };
+        if (facts.reason === "page_leaving") return lastWords(allowed, facts.unloadBytesLeft);
+        if (facts.reason !== "ordinary") return batch(allowed);
+        const waiting = waitingItems(allowed, facts.now);
+        const due = allowed.filter((event) => !waiting.has(itemOf(event) ?? ""));
+        if (due.length === 0) return { kind: "wait", until: Math.min(...waiting.values()) };
+        return batch(due);
+      },
+      sent: (events, now) => {
+        if (events.some(isChoiceEvent)) presses = null;
+        const before = [...draftOnlyItems(events)].map((id) => ({ id, at: draftSentAt.get(id) }));
+        for (const { id } of before) draftSentAt.set(id, now);
+        return () => {
+          for (const { id, at } of before) {
+            if (draftSentAt.get(id) !== now) continue;
+            if (at === void 0) draftSentAt.delete(id);
+            else draftSentAt.set(id, at);
+          }
+        };
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/refusals.ts
+  var refusals_exports = {};
+  __export(refusals_exports, {
+    createRefusals: () => createRefusals,
+    namesAny: () => namesAny,
+    parsePostAnswer: () => parsePostAnswer
+  });
+  function textOrNull4(value) {
+    return typeof value === "string" ? value : null;
+  }
+  function listIn2(body, key) {
+    const list = isJsonObject(body) ? body[key] : null;
+    return Array.isArray(list) ? list : [];
+  }
+  function parsePostAnswer(body) {
+    const rejected2 = [];
+    for (const entry of listIn2(body, "rejected")) {
+      if (!isJsonObject(entry)) continue;
+      const id = entry["event_id"];
+      if (typeof id !== "string") continue;
+      rejected2.push({ event_id: id, code: textOrNull4(entry["code"]), reason: textOrNull4(entry["reason"]) });
+    }
+    return { accepted: listIn2(body, "accepted").filter((id) => typeof id === "string"), rejected: rejected2 };
+  }
+  function namesAny(sent, answer2) {
+    const named = /* @__PURE__ */ new Set([...answer2.accepted, ...answer2.rejected.map((entry) => entry.event_id)]);
+    return sent.some((event) => named.has(event.event_id));
+  }
+  function createRefusals(options) {
+    const { review, store, onFailure, onItemRefused } = options;
+    const known2 = /* @__PURE__ */ new Map();
+    function itemOf2(event) {
+      return textOrNull4(event["item"]) || null;
+    }
+    function refuse5(event, code, reason) {
+      const itemId = itemOf2(event);
+      if (itemId === null || event["event"] === EVENT.REPLY_SEEN) return;
+      const raised = failure("RUN_EVENT_REFUSED", { item: itemId, helper_code: code, reason });
+      known2.set(itemId, raised);
+      tolerateStorageQuota(() => {
+        store.markRefused(review, itemId, raised);
+      }, onFailure);
+      try {
+        onItemRefused(itemId, raised);
+      } catch {
+        return;
+      }
+    }
+    return {
+      settle: (sent, answer2) => {
+        const byId = new Map(sent.map((event) => [event.event_id, event]));
+        for (const id of answer2.accepted) {
+          const event = byId.get(id);
+          const itemId = event ? itemOf2(event) : null;
+          if (itemId === null) continue;
+          known2.delete(itemId);
+          tolerateStorageQuota(() => {
+            store.clearRefused(review, itemId);
+          }, onFailure);
+        }
+        const refused2 = [];
+        for (const entry of answer2.rejected) {
+          const event = byId.get(entry.event_id);
+          if (!event) continue;
+          refused2.push(entry.event_id);
+          refuse5(event, entry.code, entry.reason);
+        }
+        return refused2;
+      },
+      tooBig: (event) => {
+        refuse5(event, null, null);
+      },
+      refusalFor: (itemId) => {
+        const held = known2.get(itemId) ?? store.refusedFor(review, itemId);
+        if (held) known2.set(itemId, held);
+        return held;
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/poster.ts
+  var BACKOFF_MS = [250, 500, 1e3, 2e3, 5e3, 1e4, 3e4];
+  var NAMES_NONE = { error: { message: "the answer names none of the events sent" } };
+  function backoffFor(tries) {
+    return BACKOFF_MS[tries] ?? BACKOFF_MS[BACKOFF_MS.length - 1] ?? 0;
+  }
+  function createPoster(options) {
+    const { review, store, planner, refusals, requests, stoppedBy, isLeaving, onFailure } = options;
+    const inFlight = /* @__PURE__ */ new Set();
+    const out = /* @__PURE__ */ new Set();
+    let armed = null;
+    let retry = null;
+    let tries = 0;
+    let askedAgain = null;
+    let resting = null;
+    let untaken = null;
+    let due = null;
+    let posts = 0;
+    let postsFailed = 0;
+    let acknowledged = 0;
+    function result(outcome, sent = 0) {
+      return { outcome, sent, remaining: store.pendingCount(review) };
+    }
+    function stronger(one, other) {
+      return one === "ordinary" ? other : one;
+    }
+    function disarm() {
+      if (armed !== null) clearTimeout(armed.timer);
+      armed = null;
+    }
+    function schedule2(delayMs, reason = "ordinary") {
+      const at = Date.now() + delayMs;
+      if (armed !== null && armed.due <= at) {
+        armed = { ...armed, reason: stronger(armed.reason, reason) };
+        return;
+      }
+      const asked = armed === null ? reason : stronger(reason, armed.reason);
+      disarm();
+      const timer = setTimeout(() => {
+        const why = armed?.reason;
+        armed = null;
+        void flush(why);
+      }, delayMs);
+      armed = { timer, due: at, reason: asked };
+    }
+    function clearRetry() {
+      if (retry !== null) clearTimeout(retry);
+      retry = null;
+    }
+    function scheduleRetry() {
+      if (retry !== null || isLeaving() || stoppedBy() !== null) return;
+      retry = setTimeout(() => {
+        retry = null;
+        void flush();
+      }, backoffFor(tries));
+      tries += 1;
+    }
+    function nextPlan(reason, held) {
+      const facts = {
+        now: Date.now(),
+        reason,
+        held,
+        inFlight,
+        unloadBytesLeft: UNLOAD_MAX_BYTES - requests.keepaliveInFlight()
+      };
+      let queue = store.pendingEvents(review);
+      let plan = planner.plan(queue, facts);
+      while (plan.kind === "never_fits") {
+        const { event } = plan;
+        refusals.tooBig(event);
+        tolerateStorageQuota(() => {
+          store.acknowledge(review, [event.event_id]);
+        }, onFailure);
+        queue = queue.filter((queued) => queued !== event);
+        plan = planner.plan(queue, facts);
+      }
+      return plan;
+    }
+    function rest(next, outcome) {
+      resting = next;
+      if (out.size === 0) due = null;
+      options.onQueueChanged();
+      return result(outcome);
+    }
+    function flush(reason = "ordinary") {
+      if (out.size > 0 && reason !== "page_leaving") {
+        const again = reason === "everything" ? "leaving_box" : reason;
+        askedAgain = askedAgain === null ? { since: Date.now(), reason: again } : { since: askedAgain.since, reason: stronger(askedAgain.reason, again) };
+        return Promise.resolve({ ...result("busy"), busy: true });
+      }
+      const stopped = stoppedBy();
+      if (stopped !== null) return Promise.resolve(result(stopped));
+      const leaving = reason === "page_leaving" || isLeaving();
+      const plan = nextPlan(leaving ? "page_leaving" : reason, reason !== "everything" && store.isHeld(review));
+      switch (plan.kind) {
+        case "never_fits":
+        case "nothing":
+          return Promise.resolve(rest({ kind: "empty" }, "nothing"));
+        case "held":
+          return Promise.resolve(rest({ kind: "held" }, "held"));
+        case "wait":
+          schedule2(Math.max(0, plan.until - Date.now()));
+          return Promise.resolve(rest(plan, "waiting"));
+        case "too_big_to_leave":
+          resting = null;
+          return Promise.resolve({ ...result("oversize"), oversize: true });
+        case "post":
+          return post(plan, leaving);
+      }
+    }
+    function post(plan, keepalive) {
+      const now = Date.now();
+      const undo = planner.sent(plan.events, now);
+      const firstUntaken = untaken === null;
+      untaken ??= now;
+      due ??= now;
+      posts += 1;
+      resting = null;
+      for (const event of plan.events) inFlight.add(event.event_id);
+      const sending = requests.send("events.append", { body: plan.body, keepalive, onStillWaiting: options.onStillWaiting }).then((answer2) => {
+        out.delete(sending);
+        for (const event of plan.events) inFlight.delete(event.event_id);
+        return take(plan, answer2, now) ?? notTaken(answer2, now, undo, firstUntaken);
+      });
+      out.add(sending);
+      options.onQueueChanged();
+      return sending;
+    }
+    function take(plan, answer2, sentAt) {
+      if (answer2.kind !== "ok") return null;
+      const said2 = parsePostAnswer(answer2.body);
+      if (!namesAny(plan.events, said2)) return null;
+      const accepted = new Set(said2.accepted);
+      const refused2 = new Set(refusals.settle(plan.events, said2));
+      const marks = plan.events.flatMap((event) => {
+        const { item, rev } = event;
+        return accepted.has(event.event_id) && typeof item === "string" && item !== "" && typeof rev === "number" ? [{ id: item, rev }] : [];
+      });
+      const full = tolerateStorageQuota(() => {
+        store.acknowledge(review, [...accepted, ...refused2]);
+        if (marks.length > 0) store.markAcknowledged(review, marks);
+      }, onFailure);
+      const unnamed = plan.events.some((event) => !accepted.has(event.event_id) && !refused2.has(event.event_id));
+      acknowledged += said2.accepted.length;
+      clearRetry();
+      if (full === null) tries = 0;
+      untaken = null;
+      const again = askedAgain;
+      askedAgain = null;
+      due = plan.more ? due : again?.since ?? null;
+      if (full !== null || unnamed) scheduleRetry();
+      else if (!isLeaving() && (again !== null || store.pendingCount(review) > 0)) schedule2(0, again?.reason);
+      options.onAnswer(answer2, sentAt);
+      options.onQueueChanged();
+      if (said2.accepted.length > 0) {
+        try {
+          options.onAccepted(said2.accepted.length);
+        } catch {
+          return result("posted", said2.accepted.length);
+        }
+      }
+      return result("posted", said2.accepted.length);
+    }
+    function notTaken(answer2, sentAt, undo, firstUntaken) {
+      undo();
+      askedAgain = null;
+      if (answer2.kind === "left" || isLeaving() && answer2.kind !== "ok" && answer2.kind !== "timed_out") {
+        if (firstUntaken) {
+          untaken = null;
+          due = null;
+        }
+        options.onQueueChanged();
+        return result("left");
+      }
+      postsFailed += 1;
+      options.onAnswer(answer2.kind === "ok" ? { kind: "refused", status: answer2.status, body: NAMES_NONE } : answer2, sentAt);
+      scheduleRetry();
+      options.onQueueChanged();
+      return answer2.kind === "timed_out" ? { ...result("timed_out"), waitedMs: answer2.waitedMs } : result("failed");
+    }
+    function queuedIds() {
+      return new Set(store.pendingEvents(review).map((event) => event.event_id));
+    }
+    async function drain() {
+      for (; ; ) {
+        disarm();
+        const [last2] = await Promise.all(out);
+        if (last2?.outcome === "timed_out") return last2;
+        disarm();
+        const before = queuedIds();
+        const flushed = await flush("everything");
+        if (flushed.outcome === "busy") continue;
+        const left = queuedIds();
+        if (left.size === 0 || flushed.outcome !== "posted" || [...before].every((id) => left.has(id))) return flushed;
+      }
+    }
+    return {
+      flush,
+      flushNow: (reason) => {
+        if (!FLUSH.IMMEDIATE_ON.includes(reason)) {
+          throw new Error("sync.flushNow: reason must be one of " + FLUSH.IMMEDIATE_ON.join(", ") + ", got " + reason);
+        }
+        if (retry !== null) return Promise.resolve(result("retrying"));
+        if (out.size === 0 && store.pendingCount(review) === 0) return Promise.resolve(result("nothing"));
+        return flush("leaving_box");
+      },
+      schedule: schedule2,
+      drain,
+      pollAnswered: () => {
+        if (out.size > 0 || retry !== null || stoppedBy() !== null || store.pendingCount(review) === 0) return;
+        if (resting?.kind === "wait" && Date.now() < resting.until) return;
+        if (resting?.kind === "held" && store.isHeld(review)) return;
+        void flush();
+      },
+      reachableAgain: () => {
+        tries = 0;
+        if (retry === null) return;
+        clearRetry();
+        schedule2(0);
+      },
+      noteWrite: () => {
+        resting = null;
+      },
+      untakenSince: () => untaken,
+      dueSince: () => due,
+      counters: () => ({ posts, postsFailed, acknowledged }),
+      state: () => {
+        if (stoppedBy() !== null) return "refused";
+        if (out.size > 0) return "in_flight";
+        return retry === null ? "idle" : "retrying";
+      },
+      stop: () => {
+        disarm();
+        clearRetry();
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/held-records.ts
+  function parseHeldRecords(answer2) {
+    const body = answer2.kind === "ok" && isJsonObject(answer2.body) ? answer2.body : {};
+    const { records, others } = body;
+    if (!Array.isArray(records)) return null;
+    return { records, others: Array.isArray(others) ? others : [] };
+  }
+  function createRecordsReader(options) {
+    let owed = null;
+    let settle = () => void 0;
+    let asking = false;
+    let tries = 0;
+    let dueAt = 0;
+    let reads = 0;
+    async function ask({ pagePath: pagePath2 }) {
+      asking = true;
+      const answer2 = await options.requests.send("records.read", { query: { review: options.review, page_path: pagePath2 } });
+      asking = false;
+      const held = parseHeldRecords(answer2);
+      if (held === null) {
+        dueAt = Date.now() + backoffFor(tries);
+        tries += 1;
+        return;
+      }
+      owed = null;
+      tries = 0;
+      dueAt = 0;
+      reads += 1;
+      settle(held);
+    }
+    return {
+      read: () => {
+        if (owed !== null) return owed.promise;
+        const pagePath2 = options.pagePath();
+        if (pagePath2 === null || pagePath2 === "") return Promise.resolve({ records: [], others: [] });
+        const promise = new Promise((resolve2) => {
+          settle = resolve2;
+        });
+        owed = { promise, pagePath: pagePath2 };
+        void ask(owed);
+        return promise;
+      },
+      askIfDue: () => {
+        if (owed !== null && !asking && Date.now() >= dueAt) void ask(owed);
+      },
+      reads: () => reads
+    };
+  }
+
+  // src/browser/review-layer/review/sync/item-events.ts
+  var item_events_exports = {};
+  __export(item_events_exports, {
+    createItemEvents: () => createItemEvents
+  });
+  function pageFields(item) {
+    return {
+      item: item.id,
+      rev: item.rev,
+      page_path: item.page_path,
+      page_title: item.page_title,
+      page_seq: item.page_seq,
+      source_hint: typeof item.source_hint === "string" ? item.source_hint : null
+    };
+  }
+  function createItemEvents(review, store) {
+    const seen = /* @__PURE__ */ new Set();
+    function event(type, fields) {
+      if (!isSafeId(review)) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
+      return newEvent({ ...fields, event: type, event_id: randomId("evt"), review });
+    }
+    function heardOf(id) {
+      if (seen.has(id)) return true;
+      if (store.acknowledgedRev(review, id) !== null) return true;
+      return store.pendingEvents(review).some((queued) => queued["item"] === id);
+    }
+    function typeFor(item, existing) {
+      if (existing) return EVENT.ITEM_CONTENT;
+      if (item.state === STATE.READY) return EVENT.ITEM_READY;
+      return seen.has(item.id) ? EVENT.ITEM_CONTENT : EVENT.ITEM_CREATED;
+    }
+    return {
+      written: (item, existing) => {
+        const type = typeFor(item, existing);
+        seen.add(item.id);
+        return event(type, { ...pageFields(item), payload: { draft: isDraft(item), record: item } });
+      },
+      deleted: (item) => {
+        if (!item.id || !heardOf(item.id)) return null;
+        seen.delete(item.id);
+        return event(EVENT.ITEM_DELETED, { ...pageFields(item), payload: { record: item } });
+      },
+      closed: (item) => {
+        if (!item.id || !heardOf(item.id)) return null;
+        const at = item.closed_at;
+        return event(EVENT.ITEM_CLOSED, { ...pageFields(item), ...at ? { ts: at } : {} });
+      },
+      replySeen: (item) => {
+        const stamp2 = replyStamp(item);
+        if (!item.id || !stamp2) return null;
+        return event(EVENT.REPLY_SEEN, { item: item.id, payload: { stamp: stamp2 } });
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/page-leaving.ts
+  var page_leaving_exports = {};
+  __export(page_leaving_exports, {
+    createPageLeaving: () => createPageLeaving
+  });
+  function createPageLeaving(options) {
+    const { window: win } = options;
+    let page = "here";
+    function mayLeave() {
+      if (page === "here") page = "may_leave";
+      options.onMayLeave();
+    }
+    function leave() {
+      if (page === "gone") return;
+      page = "gone";
+      options.onLeave();
+    }
+    function personActed() {
+      if (page !== "may_leave") return;
+      page = "here";
+      options.onStayed();
+    }
+    function shown() {
+      if (page !== "gone") {
+        personActed();
+        return;
+      }
+      page = "here";
+      options.onRestored();
+    }
+    return {
+      isLeaving: () => page !== "here",
+      personActed,
+      leave,
+      start: () => {
+        win?.addEventListener("beforeunload", mayLeave);
+        win?.addEventListener("pagehide", leave);
+        win?.addEventListener("pageshow", shown);
+      },
+      stop: () => {
+        win?.removeEventListener("beforeunload", mayLeave);
+        win?.removeEventListener("pagehide", leave);
+        win?.removeEventListener("pageshow", shown);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/reply-poll.ts
+  var reply_poll_exports = {};
+  __export(reply_poll_exports, {
+    createReplyPoll: () => createReplyPoll,
+    parsePollBody: () => parsePollBody
+  });
+  var REPLIES_KEPT = 50;
+  var HANDLINGS_MAX = 3;
+  var { STATE: STATE2, LISTENING, MONITOR_AT, ACTIVITY_AT, UNANSWERED: UNANSWERED2, OLDEST_UNANSWERED_AT, OLDEST_ITEM, SESSION_ID, STATE_DIR_FLAG, NAME: NAME2 } = AGENT_LIVENESS.FIELD;
+  var DRAWN_FIELDS = [
+    STATE2,
+    LISTENING,
+    MONITOR_AT,
+    ACTIVITY_AT,
+    UNANSWERED2,
+    OLDEST_UNANSWERED_AT,
+    OLDEST_ITEM,
+    SESSION_ID,
+    STATE_DIR_FLAG,
+    NAME2
+  ];
+  function parsePollBody(body) {
+    const said2 = isJsonObject(body) ? body : {};
+    const { events, seq, stamp_carriable: carriable, agent_liveness: liveness } = said2;
+    return {
+      events: Array.isArray(events) ? events.filter(isJsonObject) : [],
+      seq: typeof seq === "number" && Number.isSafeInteger(seq) && seq >= 0 ? seq : null,
+      targetMtime: said2["target_mtime"],
+      stampCarriable: typeof carriable === "boolean" ? carriable : null,
+      liveness: isJsonObject(liveness) ? liveness : null
+    };
+  }
+  function runs(tell) {
+    try {
+      tell();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function createReplyPoll(options) {
+    let started = false;
+    let stopped = false;
+    let timer = null;
+    let out = null;
+    let sentAt = 0;
+    let polls = 0;
+    let cursor = 0;
+    let handlings = 0;
+    let seen = [];
+    let liveness = null;
+    let livenessKey = null;
+    let carriable = null;
+    function clear() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    }
+    function askIn(ms) {
+      clear();
+      timer = setTimeout(() => {
+        timer = null;
+        if (out === null) void ask();
+      }, ms);
+    }
+    function pace() {
+      if (polls === 0) return;
+      clear();
+      const wait = started && out === null ? pollIntervalFor(options.attention()) : null;
+      if (wait !== null) askIn(wait);
+    }
+    function noteAgentLiveness(value) {
+      if (!isJsonObject(value)) return false;
+      liveness = value;
+      const key = JSON.stringify(DRAWN_FIELDS.map((field) => value[field] ?? null));
+      if (key === livenessKey) return false;
+      livenessKey = key;
+      runs(() => {
+        options.onAgentLiveness(value);
+      });
+      return true;
+    }
+    function noteStampCarriable(value) {
+      if (value === null) return;
+      const first = carriable === null;
+      carriable = value;
+      if (first) runs(() => {
+        options.onStampCarriable(value);
+      });
+    }
+    function handle(events) {
+      if (events.length === 0) return true;
+      handlings += 1;
+      const whole = runs(() => {
+        options.onReplies(events);
+      });
+      if (whole) return true;
+      const each = events.map((event) => runs(() => {
+        options.onReplies([event]);
+      }));
+      return each.every(Boolean) || handlings >= HANDLINGS_MAX;
+    }
+    function read2({ events, seq, targetMtime, stampCarriable, liveness: agent }) {
+      runs(() => {
+        options.onFileTime(targetMtime);
+      });
+      noteStampCarriable(stampCarriable);
+      noteAgentLiveness(agent);
+      if (!handle(events)) return;
+      handlings = 0;
+      seen = [...seen, ...events].slice(-REPLIES_KEPT);
+      if (seq !== null) cursor = seq;
+    }
+    async function hear(answer2, at) {
+      const told2 = options.onAnswer(answer2, at);
+      if (answer2.kind === "ok") read2(parsePollBody(answer2.body));
+      await told2;
+    }
+    function ask() {
+      clear();
+      polls += 1;
+      sentAt = Date.now();
+      const at = sentAt;
+      const path = options.pagePath();
+      const query = { review: options.review, since: cursor, ...path === null || path === "" ? {} : { page_path: path } };
+      const asked = options.requests.send("replies.poll", { query, onStillWaiting: options.onStillWaiting }).then((answer2) => stopped ? void 0 : hear(answer2, at)).catch(() => void 0).then(() => {
+        out = null;
+        if (stopped) return;
+        runs(options.after);
+        pace();
+      });
+      out = asked;
+      return asked;
+    }
+    return {
+      start: () => {
+        started = true;
+        stopped = false;
+        askIn(POLL_INTERVAL_MS);
+      },
+      now: () => out === null ? ask() : out.then(ask),
+      soon: () => {
+        if (!started || out !== null || pollIntervalFor(options.attention()) === null) return;
+        if (sentAt !== 0 && Date.now() - sentAt < POLL_INTERVAL_MS) return;
+        void ask();
+      },
+      pace,
+      noteAgentLiveness,
+      agentLiveness: () => liveness,
+      stampCarriable: () => carriable,
+      cursor: () => cursor,
+      polls: () => polls,
+      repliesSeen: () => seen,
+      isPolling: () => timer !== null || out !== null,
+      stop: () => {
+        started = false;
+        stopped = true;
+        clear();
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/storage-status.ts
+  var storage_status_exports = {};
+  __export(storage_status_exports, {
+    STORED_GRACE_MS: () => STORED_GRACE_MS,
+    createStatusLine: () => createStatusLine,
+    storageStatus: () => storageStatus
+  });
+  var STORED_GRACE_MS = 1e4;
+  function storageStatus({ now, shown, connectionFailed, heard, queued, dueSince }) {
+    if (connectionFailed) return STATUS2.KEPT_LOCALLY;
+    if (!heard) return STATUS2.KEPT_UNCONFIRMED;
+    if (queued === 0) return STATUS2.STORED;
+    const overdue = dueSince !== null && now - dueSince >= STORED_GRACE_MS;
+    return shown === STATUS2.STORED && !overdue ? STATUS2.STORED : STATUS2.KEPT_UNCONFIRMED;
+  }
+  function createStatusLine(options) {
+    let shown = null;
+    let timer = null;
+    function stop() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    }
+    function refresh() {
+      stop();
+      const now = Date.now();
+      const facts = options.facts();
+      const next = storageStatus({ ...facts, now, shown });
+      if (next === STATUS2.STORED && facts.queued > 0 && facts.dueSince !== null) {
+        timer = setTimeout(refresh, facts.dueSince + STORED_GRACE_MS - now);
+      }
+      if (next === shown) return;
+      shown = next;
+      try {
+        options.onStatus(next);
+      } catch {
+        return;
+      }
+    }
+    return { refresh, now: () => shown, stop };
+  }
+
+  // src/browser/review-layer/review/sync/window-hold.ts
+  var window_hold_exports = {};
+  __export(window_hold_exports, {
+    CLAIM_RETRY_MS: () => CLAIM_RETRY_MS,
+    HEARTBEAT_MS: () => HEARTBEAT_MS,
+    REFUSALS_BEFORE_READ_ONLY: () => REFUSALS_BEFORE_READ_ONLY,
+    createWindowHold: () => createWindowHold
+  });
+
+  // src/browser/review-layer/review/sync/claim-answer.ts
+  var claim_answer_exports = {};
+  __export(claim_answer_exports, {
+    parseClaimAnswer: () => parseClaimAnswer
+  });
+  var SHORTEST_BEAT_SECONDS = 1;
+  var LONGEST_BEAT_SECONDS = 86400;
+  function msOf(seconds) {
+    if (typeof seconds !== "number") return null;
+    return seconds >= SHORTEST_BEAT_SECONDS && seconds <= LONGEST_BEAT_SECONDS ? seconds * 1e3 : null;
+  }
+  function beatsIn(body) {
+    return { beatMs: msOf(body["heartbeat_seconds"]), quietBeatMs: msOf(body["quiet_heartbeat_seconds"]) };
+  }
+  function textOf4(value) {
+    return typeof value === "string" && value !== "" ? value : null;
+  }
+  function parseClaimAnswer(answer2) {
+    if (answer2.kind !== "ok" && answer2.kind !== "refused") return { kind: "no_answer" };
+    const body = isJsonObject(answer2.body) ? answer2.body : {};
+    if (answer2.kind === "ok" && body["granted"] !== false) {
+      return { kind: "granted", secret: textOf4(body["session_secret"]), tookOver: body["took_over"] === true, ...beatsIn(body) };
+    }
+    const error = isJsonObject(body["error"]) ? body["error"] : {};
+    if (body["granted"] !== false && error["code"] !== "PROTO_SECOND_WINDOW") return { kind: "no_answer" };
+    const said2 = textOf4(body["reason"]) ?? textOf4(error["detail"]) ?? "this review is already open in another window.";
+    return { kind: "refused", deposed: body["deposed"] === true, reason: "The helper says " + said2, ...beatsIn(body) };
+  }
+
+  // src/browser/review-layer/review/sync/window-hold.ts
+  var REFUSALS_BEFORE_READ_ONLY = 3;
+  var CLAIM_RETRY_MS = 1200;
+  var HEARTBEAT_MS = 1e4;
+  function createWindowHold(options) {
+    const { review, store, requests } = options;
+    const nonce = randomId("claim");
+    let state = { kind: "asking" };
+    let secret = null;
+    let unchecked = false;
+    let holder = null;
+    let beatMs = HEARTBEAT_MS;
+    let quietBeatMs = null;
+    let toldQuiet = false;
+    let refusals = 0;
+    let claims = 0;
+    let newestGrant = 0;
+    let life = 0;
+    let timer = null;
+    let wake = null;
+    let gone = false;
+    let retrying = false;
+    let mayBeatEarly = true;
+    let beating = null;
+    let asking = false;
+    const focused = () => options.attention() === ATTENTION.FOCUSED;
+    function clearTimer() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      retrying = false;
+      wake?.();
+      wake = null;
+    }
+    function endLife() {
+      clearTimer();
+      life += 1;
+      return life;
+    }
+    async function claim(how) {
+      claims += 1;
+      const seq = claims;
+      const takeover = how.takeover === true;
+      const quiet = !focused() && quietBeatMs !== null;
+      const body = JSON.stringify({
+        review,
+        window_id: store.windowId,
+        session_secret: how.secret ?? void 0,
+        takeover,
+        quiet,
+        claim_nonce: nonce
+      });
+      const answer2 = await requests.send("window.claim", { body, personWaits: takeover });
+      const said2 = parseClaimAnswer(answer2);
+      if (said2.kind !== "no_answer") quietBeatMs = said2.quietBeatMs;
+      if (said2.kind === "granted") {
+        if (seq === claims) toldQuiet = quiet;
+        beatMs = said2.beatMs ?? beatMs;
+        if (seq > newestGrant) {
+          newestGrant = seq;
+          if (said2.secret !== null) remember3(said2.secret);
+        }
+      }
+      return {
+        ...said2,
+        granted: said2.kind === "granted",
+        refused: said2.kind === "refused",
+        body: "body" in answer2 ? answer2.body ?? {} : {}
+      };
+    }
+    function remember3(next) {
+      secret = next;
+      store.rememberSessionSecret(review, next);
+    }
+    function nextBeatIn() {
+      return !focused() && toldQuiet && quietBeatMs !== null ? quietBeatMs : beatMs;
+    }
+    function scheduleBeat() {
+      clearTimer();
+      if (state.kind !== "holding") return;
+      timer = setTimeout(() => {
+        timer = null;
+        void beat();
+      }, nextBeatIn());
+    }
+    function retryBeat() {
+      clearTimer();
+      retrying = true;
+      timer = setTimeout(() => {
+        timer = null;
+        retrying = false;
+        void beat();
+      }, CLAIM_RETRY_MS);
+    }
+    function hold(confirmed) {
+      const wasReadOnly = state.kind === "read_only";
+      state = { kind: "holding", confirmed };
+      if (confirmed) {
+        refusals = 0;
+        mayBeatEarly = true;
+        options.onRecovered("SECOND_WINDOW_REFUSED");
+      }
+      options.onLimit(confirmed ? null : LIMIT_SEPARATE_STORAGE_NO_HELPER);
+      scheduleBeat();
+      if (wasReadOnly) options.onHeld();
+    }
+    function becomeReadOnly(by, reason, raised) {
+      const already = state.kind === "read_only" && state.by === by;
+      endLife();
+      refusals = 0;
+      state = { kind: "read_only", by, reason };
+      if (!already) {
+        options.onFailure(raised);
+        options.onRefused({ reason, refusedBy: by });
+      }
+      scheduleAsk();
+    }
+    function refusedByServer(reason) {
+      options.onLimit(null);
+      becomeReadOnly("helper", reason, failure("SECOND_WINDOW_REFUSED", reason));
+    }
+    async function begin() {
+      const mine = endLife();
+      gone = false;
+      if (state.kind !== "read_only") state = { kind: "asking" };
+      const health = await requests.askHealth();
+      if (mine !== life) return lockState();
+      options.onHealth(health);
+      if (health.olderThanPage !== null) {
+        const { message } = describe("HELPER_CONTRACT_OLDER");
+        const detail = "the helper reports service contract " + String(health.olderThanPage) + "; this page needs " + String(SERVICE_CONTRACT);
+        becomeReadOnly("contract", message, failure("HELPER_CONTRACT_OLDER", detail));
+        return lockState();
+      }
+      options.onVersionKnown();
+      const lock = await store.claimWindow(review);
+      if (mine !== life) return lockState();
+      holder = lock.holder;
+      if (!lock.acquired) {
+        becomeReadOnly("lock", lock.reason, lock.failure);
+        return lockState();
+      }
+      unchecked = lock.unchecked;
+      options.onRecovered("SECOND_WINDOW_REFUSED");
+      secret = store.sessionSecretFor(review);
+      await claimAtStart(mine);
+      return lockState();
+    }
+    async function claimAtStart(mine) {
+      for (let refused2 = 1; mine === life; refused2 += 1) {
+        const said2 = await claim({ secret });
+        if (said2.kind !== "no_answer") options.onHeard();
+        if (mine !== life) return;
+        if (said2.kind !== "refused") {
+          hold(said2.kind === "granted");
+          return;
+        }
+        if (said2.deposed || refused2 === REFUSALS_BEFORE_READ_ONLY) {
+          refusedByServer(said2.reason);
+          return;
+        }
+        await new Promise((resolve2) => {
+          wake = resolve2;
+          timer = setTimeout(resolve2, CLAIM_RETRY_MS);
+        });
+      }
+    }
+    function beat() {
+      if (state.kind === "read_only") return askAgain();
+      if (state.kind === "asking") return Promise.resolve(null);
+      if (beating !== null) return beating;
+      const mine = life;
+      clearTimer();
+      beating = claim({ secret }).then((said2) => {
+        beating = null;
+        if (mine === life) heardBeat(said2);
+        else if (!gone && timer === null) scheduleBeat();
+        if (said2.kind !== "no_answer") options.onHeard();
+        return said2;
+      });
+      return beating;
+    }
+    function heardBeat(said2) {
+      switch (said2.kind) {
+        case "granted":
+          hold(true);
+          return;
+        case "no_answer":
+          hold(false);
+          return;
+        case "refused":
+          refusals += 1;
+          if (said2.deposed || refusals === REFUSALS_BEFORE_READ_ONLY) refusedByServer(said2.reason);
+          else retryBeat();
+      }
+    }
+    function scheduleAsk() {
+      clearTimer();
+      if (state.kind !== "read_only" || !focused()) return;
+      timer = setTimeout(() => {
+        timer = null;
+        void askAgain();
+        scheduleAsk();
+      }, beatMs);
+    }
+    async function askAgain() {
+      if (state.kind !== "read_only" || asking) return null;
+      asking = true;
+      try {
+        return state.by === "contract" ? await askVersionAgain() : await askServerAgain();
+      } finally {
+        asking = false;
+      }
+    }
+    async function askVersionAgain() {
+      const mine = life;
+      const health = await requests.askHealth();
+      if (mine !== life || !health.answered || health.olderThanPage !== null) return null;
+      options.onRecovered("HELPER_CONTRACT_OLDER");
+      await begin();
+      return null;
+    }
+    async function askServerAgain() {
+      const mine = life;
+      const said2 = await claim({});
+      if (said2.kind !== "no_answer") options.onHeard();
+      if (said2.kind === "granted" && mine === life) takeBack();
+      return said2;
+    }
+    function takeBack() {
+      store.claimWindow(review).catch(() => null);
+      endLife();
+      hold(true);
+    }
+    function lockState() {
+      switch (state.kind) {
+        case "asking":
+          return { checked: false, acquired: null, holder: null, refusedBy: null, reason: null, unchecked: false };
+        case "holding":
+          return { checked: true, acquired: true, holder, refusedBy: null, reason: null, unchecked, helperGranted: state.confirmed };
+        case "read_only":
+          return { checked: true, acquired: false, holder, refusedBy: state.by, reason: state.reason, unchecked: false };
+      }
+    }
+    return {
+      start: begin,
+      resume: begin,
+      takeover: async () => {
+        if (state.kind === "read_only" && state.by === "contract") return { ok: false, why: "older_server", reason: state.reason };
+        const said2 = await claim({ takeover: true });
+        if (said2.kind !== "no_answer") options.onHeard();
+        if (said2.kind === "refused") return { ok: false, why: "refused", reason: said2.reason };
+        if (said2.kind === "no_answer") return { ok: false, why: "no_answer", reason: "the helper could not be reached" };
+        if (!gone) takeBack();
+        return { ok: true };
+      },
+      beat,
+      attention: (next) => {
+        if (state.kind === "read_only") {
+          if (next === ATTENTION.FOCUSED) void askAgain();
+          scheduleAsk();
+        } else if (next === ATTENTION.FOCUSED && toldQuiet && timer !== null) {
+          void beat();
+        }
+      },
+      serverIsBack: () => {
+        if (state.kind !== "holding" || state.confirmed || beating !== null || retrying || !mayBeatEarly) return;
+        mayBeatEarly = false;
+        void beat();
+      },
+      goodbye: () => {
+        endLife();
+        gone = true;
+        if (state.kind === "read_only" || secret === null) return null;
+        const body = JSON.stringify({ review, session_secret: secret });
+        secret = null;
+        return requests.send("window.release", { body, keepalive: true });
+      },
+      state: () => state,
+      isReadOnly: () => state.kind === "read_only",
+      lockState,
+      refusals: () => refusals,
+      nextBeatMs: () => state.kind === "holding" && timer !== null ? nextBeatIn() : null,
+      toldQuiet: () => toldQuiet,
+      stop: () => {
+        endLife();
+        gone = true;
+        store.releaseWindow(review);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/sync.ts
+  function guarded(tell) {
+    return (...args) => {
+      try {
+        tell?.(...args);
+      } catch {
+        return;
+      }
+    };
+  }
+  function pageWindow() {
+    return typeof window === "undefined" ? null : window;
+  }
+  function pageDocument() {
+    return typeof document === "undefined" ? null : document;
+  }
+  function pageFetch() {
+    return typeof fetch === "function" ? fetch.bind(globalThis) : null;
+  }
+  function createSync(options) {
+    const { review, store } = options;
+    const helperOrigin = options.helperOrigin || DEFAULT_HELPER_ORIGIN;
+    const win = options.window === void 0 ? pageWindow() : options.window;
+    const doc = options.document === void 0 ? pageDocument() : options.document;
+    const onFailure = guarded(options.onFailure);
+    const onRecovered = guarded(options.onRecovered);
+    const onHeld = guarded(options.onHeld);
+    let starting = null;
+    let goodbye = null;
+    const place2 = () => {
+      const inWindow = win;
+      const inDocument = doc;
+      return inWindow?.location ?? inDocument?.location ?? {};
+    };
+    const pagePath2 = () => place2().pathname ?? null;
+    const leaving = createPageLeaving({
+      window: win,
+      onMayLeave: () => {
+        void sendBeforeLeaving();
+      },
+      onLeave: () => {
+        poll.stop();
+        const words2 = sendBeforeLeaving();
+        goodbye = Promise.all([words2, hold.goodbye()]).then(([sent]) => sent);
+      },
+      onStayed: () => {
+        if (store.pendingCount(review) > 0) poster.schedule(0);
+      },
+      onRestored: () => {
+        poll.start();
+        poll.soon();
+        void hold.resume();
+      }
+    });
+    const requests = createRequests({
+      review,
+      token: options.token ?? "",
+      helperOrigin,
+      fetch: options.fetch === void 0 ? pageFetch() : options.fetch,
+      isLeaving: leaving.isLeaving
+    });
+    const itemEvents = createItemEvents(review, store);
+    const planner = createPostPlanner(review);
+    const refusals = createRefusals({ review, store, onFailure, onItemRefused: guarded(options.onItemRefused) });
+    const connection = createConnection({
+      page: () => ({ review, href: place2().href ?? "this page", origin: place2().origin ?? "this page's origin", helperOrigin }),
+      requests,
+      untakenSince: () => hold.isReadOnly() || store.pendingCount(review) === 0 ? null : unlessHeld(poster.untakenSince()),
+      isWatched: () => watch.now() !== ATTENTION.HIDDEN,
+      isLeaving: leaving.isLeaving,
+      askAgain: () => {
+        poll.soon();
+      },
+      onRaise: onFailure,
+      onClear: onRecovered,
+      onBack: () => {
+        poster.reachableAgain();
+      },
+      onChange: () => {
+        statusLine.refresh();
+      }
+    });
+    const statusLine = createStatusLine({
+      facts: () => ({
+        connectionFailed: connection.standing() !== null,
+        heard: connection.heard(),
+        queued: store.pendingCount(review),
+        dueSince: unlessHeld(poster.dueSince())
+      }),
+      onStatus: guarded(options.onStatus)
+    });
+    const poster = createPoster({
+      review,
+      store,
+      planner,
+      refusals,
+      requests,
+      stoppedBy,
+      isLeaving: leaving.isLeaving,
+      onAccepted: guarded(options.onAcknowledged),
+      onAnswer: (answer2, sentAt) => {
+        void heard(answer2, sentAt, "post");
+      },
+      onStillWaiting: (sentAt) => {
+        connection.stillWaiting(sentAt, "post");
+      },
+      onQueueChanged: () => {
+        statusLine.refresh();
+      },
+      onFailure
+    });
+    const records = createRecordsReader({ review, pagePath: pagePath2, requests });
+    const reloader = createPageReloader({
+      review,
+      window: win,
+      isBusy: options.isBusy ?? (() => false),
+      onPageChanged: options.onPageChanged ?? (() => void 0),
+      railState: options.railState ?? null,
+      debounceMs: options.reloadDebounceMs,
+      noticeMs: options.reloadNoticeMs
+    });
+    const poll = createReplyPoll({
+      review,
+      pagePath: pagePath2,
+      requests,
+      attention: () => watch.now(),
+      onAnswer: (answer2, sentAt) => {
+        const told2 = heard(answer2, sentAt, "poll");
+        if (answer2.kind === "ok") records.askIfDue();
+        return told2;
+      },
+      onStillWaiting: (sentAt) => {
+        connection.stillWaiting(sentAt, "poll");
+      },
+      onFileTime: (value) => {
+        reloader.noteTargetMtime(value);
+      },
+      onReplies: options.onReplies ?? (() => void 0),
+      onAgentLiveness: options.onAgentLiveness ?? (() => void 0),
+      onStampCarriable: options.onStampCarriable ?? (() => void 0),
+      after: () => {
+        poster.pollAnswered();
+      }
+    });
+    const hold = createWindowHold({
+      review,
+      store,
+      requests,
+      attention: () => watch.now(),
+      onHealth: connection.healthSaid,
+      onVersionKnown: () => {
+        void poster.flush();
+      },
+      onHeard: connection.accepted,
+      onRefused: guarded(options.onRefused),
+      onHeld: () => {
+        onHeld();
+        poster.pollAnswered();
+      },
+      onFailure,
+      onRecovered,
+      onLimit: guarded(options.onLimit)
+    });
+    const watch = createAttentionWatch({
+      document: doc,
+      window: win,
+      onHide: () => {
+        void flushNow("hide");
+      },
+      onPersonActed: leaving.personActed,
+      onChange: (next, was) => {
+        if (next === ATTENTION.HIDDEN) connection.hidden();
+        else if (was === ATTENTION.HIDDEN) connection.shownAgain();
+        if (next === ATTENTION.FOCUSED || was === ATTENTION.HIDDEN) poll.soon();
+        poll.pace();
+        hold.attention(next);
+      }
+    });
+    function unlessHeld(since2) {
+      return since2 === null || store.isHeld(review) ? null : since2;
+    }
+    function stoppedBy() {
+      if (connection.isBlocked()) return "blocked";
+      if (connection.isRetired()) return "retired";
+      const state = hold.state();
+      return state.kind === "read_only" && state.by === "contract" ? "older_server" : null;
+    }
+    async function heard(answer2, sentAt, from) {
+      const told2 = connection.answered(answer2, sentAt, from);
+      if (answer2.kind === "ok") hold.serverIsBack();
+      await told2;
+    }
+    function onPolicyViolation(event) {
+      if (blocksLahe(event, helperOrigin)) connection.blockedByPolicy();
+    }
+    function sendBeforeLeaving() {
+      return poster.flush("page_leaving");
+    }
+    function flushNow(reason) {
+      if (hold.isReadOnly()) return Promise.resolve({ outcome: "nothing", sent: 0, remaining: store.pendingCount(review) });
+      return poster.flushNow(reason);
+    }
+    function queue(event) {
+      store.queueEvent(review, event);
+      poster.noteWrite();
+      return event;
+    }
+    function queueNow(make, item) {
+      if (item === null || hold.isReadOnly()) return null;
+      const event = make(item);
+      if (event === null) return null;
+      queue(event);
+      poster.schedule(0);
+      statusLine.refresh();
+      return event;
+    }
+    function recordItem(item, how = {}) {
+      if (hold.isReadOnly()) return null;
+      const { immediate } = how;
+      const event = queue(itemEvents.written(item, how.existing === true));
+      const withdrawn = how.withdrawnFromReady === true && immediate === void 0 && isDraft(item);
+      planner.noteWrite(item, { press: how.press === true, withdrawn });
+      if (immediate === void 0) {
+        poster.schedule(planner.dueInMs(item, Date.now()));
+      } else {
+        if (!FLUSH.IMMEDIATE_ON.includes(immediate)) {
+          throw new Error("sync.recordItem: immediate must be one of " + FLUSH.IMMEDIATE_ON.join(", ") + ", got " + immediate);
+        }
+        poster.schedule(0, immediate === "ready" ? "ordinary" : "leaving_box");
+      }
+      statusLine.refresh();
+      return event;
+    }
+    async function endReview() {
+      const drained = await poster.drain();
+      const unsent = drained.remaining;
+      const failed = (reason) => ({ ok: false, endedAt: null, outstandingKept: null, unsent, reason });
+      if (drained.waitedMs !== void 0) return failed(saidBy({ kind: "timed_out", waitedMs: drained.waitedMs }) ?? "");
+      const answer2 = await requests.send("review.end", { body: JSON.stringify({ review }), personWaits: true });
+      if (answer2.kind !== "ok") return failed(saidBy(answer2) ?? "the helper could not be reached");
+      connection.accepted();
+      const said2 = isJsonObject(answer2.body) ? answer2.body : {};
+      const { ended_at: endedAt, outstanding_kept: kept2 } = said2;
+      return {
+        ok: true,
+        endedAt: typeof endedAt === "string" && endedAt !== "" ? endedAt : null,
+        outstandingKept: typeof kept2 === "number" ? kept2 : null,
+        unsent,
+        reason: null
+      };
+    }
+    function lastFailure() {
+      const state = hold.state();
+      if (state.kind !== "read_only") return connection.standing();
+      return connection.standing() ?? (state.by === "contract" ? "HELPER_CONTRACT_OLDER" : "SECOND_WINDOW_REFUSED");
+    }
+    return {
+      start: () => {
+        if (starting !== null) return starting;
+        doc?.addEventListener("securitypolicyviolation", onPolicyViolation);
+        leaving.start();
+        watch.start();
+        poll.start();
+        starting = hold.start();
+        return starting;
+      },
+      stop: () => {
+        doc?.removeEventListener("securitypolicyviolation", onPolicyViolation);
+        for (const part of [leaving, watch, poll, poster, reloader, connection, requests, statusLine, hold]) part.stop();
+        starting = null;
+        return true;
+      },
+      recordItem,
+      deleteItem: (item) => queueNow((it) => itemEvents.deleted(it), item),
+      closeItem: (item) => queueNow((it) => itemEvents.closed(it), item),
+      markReplySeen: (item) => queueNow((it) => itemEvents.replySeen(it), item),
+      refusalFor: (itemId) => refusals.refusalFor(itemId),
+      flush: (how) => poster.flush(how?.force === true ? "everything" : "ordinary"),
+      flushNow,
+      sendBeforeLeaving,
+      commitOnUnload: () => {
+        leaving.leave();
+        return goodbye ?? sendBeforeLeaving();
+      },
+      takeover: hold.takeover,
+      endReview,
+      readRecords: records.read,
+      isReadOnly: hold.isReadOnly,
+      stampCarriable: poll.stampCarriable,
+      noteTargetMtime: (value) => reloader.noteTargetMtime(value),
+      noteAgentLiveness: poll.noteAgentLiveness,
+      repliesSeen: () => [...poll.repliesSeen()],
+      heartbeat: hold.beat,
+      poll: poll.now,
+      lockState: hold.lockState,
+      status: () => ({
+        ...reloader.report(),
+        state: poster.state(),
+        status: statusLine.now(),
+        queued: store.pendingCount(review),
+        cursor: poll.cursor(),
+        stampCarriable: poll.stampCarriable(),
+        agentLiveness: poll.agentLiveness(),
+        readOnly: hold.isReadOnly(),
+        attention: watch.now(),
+        polling: poll.isPolling(),
+        heartbeatInMs: hold.nextBeatMs(),
+        toldQuiet: hold.toldQuiet(),
+        cspRefused: connection.isBlocked(),
+        lastFailure: lastFailure(),
+        counters: { ...poster.counters(), polls: poll.polls(), timeouts: requests.timeouts(), recordsRead: records.reads() }
+      })
+    };
   }
 
   // src/browser/review-layer/review/reload/steady-page.ts
@@ -27567,199 +27643,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return last;
   }
 
-  // src/browser/review-layer/review/reload/rail-marker.ts
-  var rail_marker_exports = {};
-  __export(rail_marker_exports, {
-    RAIL_MARKER_KEY: () => RAIL_MARKER_KEY,
-    RAIL_MARKER_VERSION: () => RAIL_MARKER_VERSION,
-    restoreRailAfterReload: () => restoreRailAfterReload,
-    saveRailForReload: () => saveRailForReload
-  });
-  var RAIL_MARKER_KEY = "lahe.rail.v1";
-  var RAIL_MARKER_VERSION = 1;
-  var marker2 = createTabMemory({
-    key: RAIL_MARKER_KEY,
-    version: RAIL_MARKER_VERSION,
-    parse: (stored) => ({
-      collapsed: stored["collapsed"] === true,
-      tab: isTabName(stored["tab"]) ? stored["tab"] : null,
-      scroll: typeof stored["scroll"] === "number" ? stored["scroll"] : 0,
-      focused: typeof stored["focused"] === "string" && stored["focused"] !== "" ? stored["focused"] : null
-    })
-  });
-  function saveRailForReload(win, review, state) {
-    return marker2.save(win, review, {
-      collapsed: state.collapsed,
-      tab: state.tab,
-      scroll: Number.isFinite(state.scroll) ? state.scroll : 0,
-      focused: state.focused
-    });
-  }
-  function restoreRailAfterReload(win, review) {
-    return marker2.take(win, review);
-  }
-
-  // src/browser/review-layer/review/reload/page-version.ts
-  var page_version_exports = {};
-  __export(page_version_exports, {
-    createPageVersion: () => createPageVersion
-  });
-  var RELOADED_FROM_KEY = "lahe:reloaded-from";
-  var MAX_CATCH_UPS = 3;
-  function drawnFrom(win) {
-    try {
-      return win?.document?.querySelector("meta[name='" + DRAWN_FROM_NAME + "']")?.getAttribute("content") ?? null;
-    } catch {
-      return null;
-    }
-  }
-  function leftVersion(win) {
-    const none = { version: null, catchUps: 0 };
-    if (!win) return none;
-    try {
-      const saved = storedObject(tabStorageOf(win)?.getItem(RELOADED_FROM_KEY) ?? "");
-      if (saved === null || saved["path"] !== win.location?.pathname) return none;
-      const version = typeof saved["version"] === "string" ? saved["version"] : null;
-      return { version, catchUps: typeof saved["catchUps"] === "number" ? saved["catchUps"] : 0 };
-    } catch {
-      return none;
-    }
-  }
-  function askedForAt(win) {
-    const sinceAsked = win?.performance?.now?.();
-    return sinceAsked === void 0 ? null : Date.now() - sinceAsked;
-  }
-  function createPageVersion(win) {
-    const drawn = drawnFrom(win);
-    const left = leftVersion(win);
-    const askedAt = askedForAt(win);
-    let current2 = drawn && drawn !== left.version ? drawn : null;
-    let catchUps = 0;
-    function remember3(version) {
-      const storage = win ? tabStorageOf(win) : null;
-      if (storage === null) return false;
-      try {
-        storage.setItem(RELOADED_FROM_KEY, JSON.stringify({ path: win?.location?.pathname, version, catchUps }));
-        return true;
-      } catch {
-        return false;
-      }
-    }
-    function builtSinceAsked(fileTime) {
-      return !drawn && askedAt !== null && Date.parse(fileTime) > askedAt;
-    }
-    function catchUp(fileTime) {
-      if (!builtSinceAsked(fileTime)) {
-        if (left.catchUps > 0) remember3(fileTime);
-        return false;
-      }
-      if (fileTime === left.version || left.catchUps >= MAX_CATCH_UPS) return false;
-      catchUps = left.catchUps + 1;
-      return remember3(fileTime);
-    }
-    return {
-      current: () => current2,
-      see(fileTime) {
-        if (typeof fileTime !== "string" || fileTime === "" || fileTime === current2) return "same";
-        const first = current2 === null;
-        current2 = fileTime;
-        return first && !catchUp(fileTime) ? "first" : "newer";
-      },
-      leaving() {
-        const version = drawn || current2;
-        if (version) remember3(version);
-      }
-    };
-  }
-
-  // src/browser/review-layer/review/reload/page-reloader.ts
-  var page_reloader_exports = {};
-  __export(page_reloader_exports, {
-    RELOAD_DEBOUNCE_MS: () => RELOAD_DEBOUNCE_MS,
-    RELOAD_NOTICE_MS: () => RELOAD_NOTICE_MS,
-    createPageReloader: () => createPageReloader
-  });
-  var RELOAD_DEBOUNCE_MS = 1500;
-  var RELOAD_NOTICE_MS = 250;
-  function attempt(run) {
-    try {
-      run();
-    } catch {
-      return;
-    }
-  }
-  function createPageReloader(options) {
-    const { review, window: win, isBusy, onPageChanged, railState } = options;
-    const debounceMs = options.debounceMs ?? RELOAD_DEBOUNCE_MS;
-    const noticeMs = options.noticeMs ?? RELOAD_NOTICE_MS;
-    const version = createPageVersion(win);
-    let pending = false;
-    let waiting = null;
-    let notice = null;
-    let fired = 0;
-    let checks = 0;
-    function clearWait() {
-      if (waiting !== null) clearTimeout(waiting);
-      waiting = null;
-    }
-    function arm(delayMs) {
-      clearWait();
-      waiting = setTimeout(decide, delayMs);
-    }
-    function busy() {
-      try {
-        return isBusy();
-      } catch {
-        return true;
-      }
-    }
-    function decide() {
-      waiting = null;
-      checks += 1;
-      if (busy()) return;
-      pending = false;
-      fired += 1;
-      attempt(onPageChanged);
-      notice = setTimeout(leave, noticeMs);
-    }
-    function leave() {
-      notice = null;
-      if (!win?.location?.reload) return;
-      let blocks = [];
-      attempt(() => {
-        blocks = blockCandidates(win.document);
-      });
-      attempt(() => saveViewportForReload(win, review, blocks));
-      attempt(() => saveBlockSnapshot(win, review, blocks));
-      if (railState) attempt(() => saveRailForReload(win, review, railState()));
-      version.leaving();
-      win.location.reload();
-    }
-    return {
-      noteTargetMtime(value) {
-        const seen = version.see(value);
-        if (seen === "newer") {
-          pending = true;
-          arm(debounceMs);
-          return true;
-        }
-        if (seen === "same" && typeof value === "string" && value !== "" && pending && waiting === null) arm(0);
-        return false;
-      },
-      report: () => ({
-        targetMtime: version.current(),
-        reloadPending: pending,
-        reloadsFired: fired,
-        reloadChecks: checks
-      }),
-      stop() {
-        clearWait();
-        if (notice !== null) clearTimeout(notice);
-        notice = null;
-      }
-    };
-  }
-
   // src/browser/review-layer/review/reload/owed-scan.ts
   var owed_scan_exports = {};
   __export(owed_scan_exports, {
@@ -27793,412 +27676,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
   }
 
-  // lahe-register:src/browser/review-layer/review/reload/tab-memory.ts
-  var converted30 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports, owed_scan_exports);
+  // lahe-register:src/browser/review-layer/review/sync/sync.ts
+  var converted30 = Object.assign({}, sync_exports, attention_exports, requests_exports, item_events_exports, refusals_exports, claim_answer_exports, connection_words_exports, post_plan_exports, poster_exports, connection_judge_exports, connection_exports, storage_status_exports, reply_poll_exports, held_records_exports, window_hold_exports, page_leaving_exports, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports, owed_scan_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.reloadParts = converted30;
-
-  // src/browser/review-layer/review/sync/attention.ts
-  var attention_exports = {};
-  __export(attention_exports, {
-    ATTENTION: () => ATTENTION,
-    POLL_INTERVAL_MS: () => POLL_INTERVAL_MS,
-    RETURN_EVENTS: () => RETURN_EVENTS,
-    VISIBLE_POLL_INTERVAL_MS: () => VISIBLE_POLL_INTERVAL_MS,
-    attentionOf: () => attentionOf,
-    createAttentionWatch: () => createAttentionWatch,
-    pollIntervalFor: () => pollIntervalFor
-  });
-  var ATTENTION = { FOCUSED: "focused", VISIBLE: "visible", HIDDEN: "hidden" };
-  var POLL_INTERVAL_MS = 1e3;
-  var VISIBLE_POLL_INTERVAL_MS = 3e4;
-  var RETURN_EVENTS = ["keydown", "pointerdown", "pointermove"];
-  var RETURN_OPTIONS = { capture: true, passive: true };
-  function attentionOf(doc) {
-    if (doc === null) return ATTENTION.FOCUSED;
-    if (doc.hidden === true) return ATTENTION.HIDDEN;
-    if (typeof doc.hasFocus !== "function") return ATTENTION.FOCUSED;
-    try {
-      return doc.hasFocus() ? ATTENTION.FOCUSED : ATTENTION.VISIBLE;
-    } catch {
-      return ATTENTION.FOCUSED;
-    }
-  }
-  function pollIntervalFor(attention) {
-    if (attention === ATTENTION.HIDDEN) return null;
-    return attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
-  }
-  function createAttentionWatch(options) {
-    const { document: doc, window: win } = options;
-    let current2 = ATTENTION.FOCUSED;
-    function look() {
-      const next = attentionOf(doc);
-      if (next === current2) return;
-      const was = current2;
-      current2 = next;
-      options.onChange(next, was);
-    }
-    function changed(event) {
-      if (event.type === "visibilitychange" && doc?.hidden === true) options.onHide();
-      look();
-    }
-    function acted(event) {
-      if (event.isTrusted) options.onPersonActed();
-      if (current2 !== ATTENTION.FOCUSED) look();
-    }
-    return {
-      now: () => current2,
-      start: () => {
-        doc?.addEventListener("visibilitychange", changed);
-        for (const type of RETURN_EVENTS) doc?.addEventListener(type, acted, RETURN_OPTIONS);
-        win?.addEventListener("focus", changed);
-        win?.addEventListener("blur", changed);
-        current2 = attentionOf(doc);
-      },
-      stop: () => {
-        doc?.removeEventListener("visibilitychange", changed);
-        for (const type of RETURN_EVENTS) doc?.removeEventListener(type, acted, RETURN_OPTIONS);
-        win?.removeEventListener("focus", changed);
-        win?.removeEventListener("blur", changed);
-      }
-    };
-  }
-
-  // src/browser/review-layer/review/sync/requests.ts
-  var requests_exports = {};
-  __export(requests_exports, {
-    OUTAGE_GRACE_MS: () => OUTAGE_GRACE_MS,
-    REQUEST_TIMEOUT_MAX_MS: () => REQUEST_TIMEOUT_MAX_MS,
-    REQUEST_TIMEOUT_MS: () => REQUEST_TIMEOUT_MS,
-    codeOf: () => codeOf,
-    createRequests: () => createRequests,
-    saidBy: () => saidBy
-  });
-  var REQUEST_TIMEOUT_MS = 3e4;
-  var REQUEST_TIMEOUT_MAX_MS = 12e4;
-  var OUTAGE_GRACE_MS = 1e4;
-  var NO_HEALTH = { answered: false, addressKnown: null, olderThanPage: null };
-  function healthFrom(answer2) {
-    if (answer2.kind !== "ok" || !answer2.body) return NO_HEALTH;
-    const body = isJsonObject(answer2.body) ? answer2.body : {};
-    const known2 = body["address_known"];
-    const contract = body["service_contract"];
-    const older = typeof contract === "number" && Number.isInteger(contract) && helperContractVerdict(body) === CONTRACT_VERDICT.OLDER;
-    return { answered: true, addressKnown: typeof known2 === "boolean" ? known2 : null, olderThanPage: older ? contract : null };
-  }
-  function errorSaid(body) {
-    const error = isJsonObject(body) ? body["error"] : null;
-    if (!isJsonObject(error)) return null;
-    for (const said2 of [error["message"], error["code"]]) {
-      if (typeof said2 === "string" && said2 !== "") return said2;
-    }
-    return null;
-  }
-  function codeOf(answer2) {
-    const error = answer2.kind === "refused" && isJsonObject(answer2.body) ? answer2.body["error"] : null;
-    const code = isJsonObject(error) ? error["code"] : null;
-    return typeof code === "string" ? code : null;
-  }
-  function saidBy(answer2) {
-    switch (answer2.kind) {
-      case "timed_out":
-        return "the helper accepted the connection and did not answer within " + String(answer2.waitedMs) + "ms";
-      case "failed":
-        return answer2.reason;
-      case "refused":
-        return errorSaid(answer2.body) ?? "HTTP " + String(answer2.status);
-      case "ok":
-      case "left":
-        return null;
-    }
-  }
-  function createRequests(options) {
-    const { review, token, helperOrigin, fetch: fetchPort, isLeaving } = options;
-    const waiting = /* @__PURE__ */ new Set();
-    const limits = /* @__PURE__ */ new Map();
-    let timedOutCount = 0;
-    let healthAsked = null;
-    function address(path, query) {
-      const parts = Object.entries(query ?? {}).map(
-        ([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(value)
-      );
-      return helperOrigin + path + (parts.length ? "?" + parts.join("&") : "");
-    }
-    function withoutToken(text2) {
-      return token === "" ? text2 : text2.split(token).join("(token)");
-    }
-    function bodyWithoutToken(body) {
-      return JSON.parse(JSON.stringify(body, (...[, value]) => typeof value === "string" ? withoutToken(value) : value));
-    }
-    async function exchange(kind, url, init, ask) {
-      if (fetchPort === null) return { kind: "failed", reason: "no fetch in this environment" };
-      const limit = ask.personWaits === true ? REQUEST_TIMEOUT_MS : limits.get(kind) ?? REQUEST_TIMEOUT_MS;
-      const controller = new AbortController();
-      const out = { timedOut: false };
-      const entry = {
-        at: Date.now(),
-        keepaliveBytes: init.keepalive === true && typeof init.body === "string" ? utf8ByteLength(init.body) : 0,
-        mark: null
-      };
-      waiting.add(entry);
-      const report = ask.onStillWaiting;
-      if (report) {
-        entry.mark = setTimeout(() => {
-          entry.mark = null;
-          report(entry.at);
-        }, OUTAGE_GRACE_MS);
-      }
-      const giveUp = setTimeout(() => {
-        out.timedOut = true;
-        timedOutCount += 1;
-        limits.set(kind, Math.max(limits.get(kind) ?? REQUEST_TIMEOUT_MS, Math.min(limit * 2, REQUEST_TIMEOUT_MAX_MS)));
-        controller.abort();
-      }, limit);
-      try {
-        const response = await fetchPort(url, { ...init, redirect: "error", signal: controller.signal });
-        let body = null;
-        try {
-          body = await response.json();
-        } catch (error) {
-          if (out.timedOut) throw error;
-        }
-        limits.delete(kind);
-        return response.ok ? { kind: "ok", status: response.status, body } : { kind: "refused", status: response.status, body: bodyWithoutToken(body) };
-      } catch (error) {
-        if (out.timedOut) return { kind: "timed_out", waitedMs: limit };
-        if (isLeaving() || error instanceof Error && error.name === "AbortError") return { kind: "left" };
-        return { kind: "failed", reason: withoutToken(error instanceof Error ? error.message : String(error)) };
-      } finally {
-        if (entry.mark !== null) clearTimeout(entry.mark);
-        clearTimeout(giveUp);
-        waiting.delete(entry);
-      }
-    }
-    return {
-      send: (name, ask = {}) => {
-        const { method, path, mutating } = route(name);
-        const headers = { [HEADER.CLIENT]: CLIENT_LAYER, [HEADER.TOKEN]: token };
-        if (mutating) headers[HEADER.CONTENT_TYPE] = JSON_CONTENT_TYPE;
-        const init = { method, headers };
-        if (ask.body !== void 0) init.body = ask.body;
-        if (ask.keepalive === true) init.keepalive = true;
-        return exchange(name, address(path, ask.query), init, ask);
-      },
-      askHealth: () => {
-        healthAsked ??= exchange("health", address(route("health").path, { review }), { method: "GET" }, {}).then(
-          (answer2) => {
-            healthAsked = null;
-            return healthFrom(answer2);
-          }
-        );
-        return healthAsked;
-      },
-      oldestWaiting: () => waiting.values().next().value?.at ?? null,
-      keepaliveInFlight: () => [...waiting].reduce((sum, entry) => sum + entry.keepaliveBytes, 0),
-      timeouts: () => timedOutCount,
-      stop: () => {
-        for (const entry of waiting) {
-          if (entry.mark !== null) clearTimeout(entry.mark);
-          entry.mark = null;
-        }
-      }
-    };
-  }
-
-  // src/browser/review-layer/review/sync/item-events.ts
-  var item_events_exports = {};
-  __export(item_events_exports, {
-    createItemEvents: () => createItemEvents
-  });
-  function pageFields(item) {
-    return {
-      item: item.id,
-      rev: item.rev,
-      page_path: item.page_path,
-      page_title: item.page_title,
-      page_seq: item.page_seq,
-      source_hint: typeof item.source_hint === "string" ? item.source_hint : null
-    };
-  }
-  function createItemEvents(review, store) {
-    const seen = /* @__PURE__ */ new Set();
-    function event(type, fields) {
-      if (!isSafeId(review)) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
-      return newEvent({ ...fields, event: type, event_id: randomId("evt"), review });
-    }
-    function heardOf(id) {
-      if (seen.has(id)) return true;
-      if (store.acknowledgedRev(review, id) !== null) return true;
-      return store.pendingEvents(review).some((queued) => queued["item"] === id);
-    }
-    function typeFor(item, existing) {
-      if (existing) return EVENT.ITEM_CONTENT;
-      if (item.state === STATE.READY) return EVENT.ITEM_READY;
-      return seen.has(item.id) ? EVENT.ITEM_CONTENT : EVENT.ITEM_CREATED;
-    }
-    return {
-      written: (item, existing) => {
-        const type = typeFor(item, existing);
-        seen.add(item.id);
-        return event(type, { ...pageFields(item), payload: { draft: isDraft(item), record: item } });
-      },
-      deleted: (item) => {
-        if (!item.id || !heardOf(item.id)) return null;
-        seen.delete(item.id);
-        return event(EVENT.ITEM_DELETED, { ...pageFields(item), payload: { record: item } });
-      },
-      closed: (item) => {
-        if (!item.id || !heardOf(item.id)) return null;
-        const at = item.closed_at;
-        return event(EVENT.ITEM_CLOSED, { ...pageFields(item), ...at ? { ts: at } : {} });
-      },
-      replySeen: (item) => {
-        const stamp2 = replyStamp(item);
-        if (!item.id || !stamp2) return null;
-        return event(EVENT.REPLY_SEEN, { item: item.id, payload: { stamp: stamp2 } });
-      }
-    };
-  }
-
-  // src/browser/review-layer/review/sync/refusals.ts
-  var refusals_exports = {};
-  __export(refusals_exports, {
-    createRefusals: () => createRefusals,
-    namesAny: () => namesAny,
-    parsePostAnswer: () => parsePostAnswer
-  });
-  function textOrNull4(value) {
-    return typeof value === "string" ? value : null;
-  }
-  function listIn(body, key) {
-    const list = isJsonObject(body) ? body[key] : null;
-    return Array.isArray(list) ? list : [];
-  }
-  function parsePostAnswer(body) {
-    const rejected2 = [];
-    for (const entry of listIn(body, "rejected")) {
-      if (!isJsonObject(entry)) continue;
-      const id = entry["event_id"];
-      if (typeof id !== "string") continue;
-      rejected2.push({ event_id: id, code: textOrNull4(entry["code"]), reason: textOrNull4(entry["reason"]) });
-    }
-    return { accepted: listIn(body, "accepted").filter((id) => typeof id === "string"), rejected: rejected2 };
-  }
-  function namesAny(sent, answer2) {
-    const named = /* @__PURE__ */ new Set([...answer2.accepted, ...answer2.rejected.map((entry) => entry.event_id)]);
-    return sent.some((event) => named.has(event.event_id));
-  }
-  function createRefusals(options) {
-    const { review, store, onFailure, onItemRefused } = options;
-    const known2 = /* @__PURE__ */ new Map();
-    function itemOf(event) {
-      return textOrNull4(event["item"]) || null;
-    }
-    function refuse5(event, code, reason) {
-      const itemId = itemOf(event);
-      if (itemId === null || event["event"] === EVENT.REPLY_SEEN) return;
-      const raised = failure("RUN_EVENT_REFUSED", { item: itemId, helper_code: code, reason });
-      known2.set(itemId, raised);
-      tolerateStorageQuota(() => {
-        store.markRefused(review, itemId, raised);
-      }, onFailure);
-      try {
-        onItemRefused(itemId, raised);
-      } catch {
-        return;
-      }
-    }
-    return {
-      settle: (sent, answer2) => {
-        const byId = new Map(sent.map((event) => [event.event_id, event]));
-        for (const id of answer2.accepted) {
-          const event = byId.get(id);
-          const itemId = event ? itemOf(event) : null;
-          if (itemId === null) continue;
-          known2.delete(itemId);
-          tolerateStorageQuota(() => {
-            store.clearRefused(review, itemId);
-          }, onFailure);
-        }
-        const refused2 = [];
-        for (const entry of answer2.rejected) {
-          const event = byId.get(entry.event_id);
-          if (!event) continue;
-          refused2.push(entry.event_id);
-          refuse5(event, entry.code, entry.reason);
-        }
-        return refused2;
-      },
-      tooBig: (event) => {
-        refuse5(event, null, null);
-      },
-      refusalFor: (itemId) => {
-        const held = known2.get(itemId) ?? store.refusedFor(review, itemId);
-        if (held) known2.set(itemId, held);
-        return held;
-      }
-    };
-  }
-
-  // src/browser/review-layer/review/sync/claim-answer.ts
-  var claim_answer_exports = {};
-  __export(claim_answer_exports, {
-    parseClaimAnswer: () => parseClaimAnswer
-  });
-  var SHORTEST_BEAT_SECONDS = 1;
-  var LONGEST_BEAT_SECONDS = 86400;
-  function msOf(seconds) {
-    if (typeof seconds !== "number") return null;
-    return seconds >= SHORTEST_BEAT_SECONDS && seconds <= LONGEST_BEAT_SECONDS ? seconds * 1e3 : null;
-  }
-  function beatsIn(body) {
-    return { beatMs: msOf(body["heartbeat_seconds"]), quietBeatMs: msOf(body["quiet_heartbeat_seconds"]) };
-  }
-  function textOf4(value) {
-    return typeof value === "string" && value !== "" ? value : null;
-  }
-  function parseClaimAnswer(answer2) {
-    if (answer2.kind !== "ok" && answer2.kind !== "refused") return { kind: "no_answer" };
-    const body = isJsonObject(answer2.body) ? answer2.body : {};
-    if (answer2.kind === "ok" && body["granted"] !== false) {
-      return { kind: "granted", secret: textOf4(body["session_secret"]), tookOver: body["took_over"] === true, ...beatsIn(body) };
-    }
-    const error = isJsonObject(body["error"]) ? body["error"] : {};
-    if (body["granted"] !== false && error["code"] !== "PROTO_SECOND_WINDOW") return { kind: "no_answer" };
-    const said2 = textOf4(body["reason"]) ?? textOf4(error["detail"]) ?? "this review is already open in another window.";
-    return { kind: "refused", deposed: body["deposed"] === true, reason: "The helper says " + said2, ...beatsIn(body) };
-  }
-
-  // src/browser/review-layer/review/sync/connection-words.ts
-  var connection_words_exports = {};
-  __export(connection_words_exports, {
-    connectionDetail: () => connectionDetail
-  });
-  function connectionDetail(code, page, said2) {
-    const { review, href, origin, helperOrigin } = page;
-    switch (code) {
-      case "SYNC_ORIGIN_NOT_ALLOWED":
-        return "My Lahe review page " + href + " says its address is not registered. Register the origin " + origin + " for review " + review + ", then tell me to reload.";
-      case "SYNC_UNAUTHORIZED":
-        return "My Lahe review page " + href + " is refused by Lahe at " + helperOrigin + ": the token on this copy of the page is not the one for review " + review + ". Run lahe review on the document again, then tell me to reload.";
-      case "CSP_REFUSED":
-        return "My Lahe review page " + href + " cannot reach Lahe, because the page's content security policy blocks it. Add " + helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + review + ".";
-      case "SYNC_NOT_STORED":
-        return "Lahe at " + helperOrigin + " answered my review page " + href + " but did not store its work for review " + review + (said2 ? ": " + said2 : "") + ". Look at Lahe's log.";
-      case "PROTO_REVIEW_RETIRED":
-        return "My Lahe review page " + href + " says that Lahe at " + helperOrigin + " has retired review " + review + ". If the file has a current review, reloading the page opens it.";
-      case "HELPER_UNREACHABLE":
-        return "No answer from " + helperOrigin + " for review " + review + (said2 ? ": " + said2 : "") + ".";
-    }
-  }
-
-  // lahe-register:src/browser/review-layer/review/sync/attention.ts
-  var converted31 = Object.assign({}, attention_exports, requests_exports, item_events_exports, refusals_exports, claim_answer_exports, connection_words_exports);
-  globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.syncParts = converted31;
-
-  // lahe-entry.js
-  var import_sync = __toESM(require_sync());
+  globalThis.LAHE.sync = converted30;
 
   // src/browser/review-layer/review/choices.ts
   var choices_exports = {};
@@ -28206,7 +27687,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     REFUSAL: () => REFUSAL,
     chipDetail: () => chipDetail,
     createChoices: () => createChoices,
-    judge: () => judge
+    judge: () => judge2
   });
   var REFUSAL = {
     NO_NAME: "no-name",
@@ -28231,7 +27712,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function questionOf(group2) {
     return textOf5(group2.querySelector("." + CHOICE_MARKUP.QUESTION_CLASS)) || null;
   }
-  function judge(group2, counts) {
+  function judge2(group2, counts) {
     const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
     const refuse5 = (refusal2, detail) => ({ group: group2, name, refusal: refusal2, detail });
     if (name === null || name === "") return refuse5(REFUSAL.NO_NAME, "it has no data-choice name");
@@ -28314,7 +27795,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
         if (isChoiceToken(name)) counts.set(name, (counts.get(name) ?? 0) + 1);
       }
-      const verdicts2 = groups.map((group2) => judge(group2, counts));
+      const verdicts2 = groups.map((group2) => judge2(group2, counts));
       armed = verdicts2.filter((verdict) => verdict.refusal === null);
       refused2 = verdicts2.filter((verdict) => verdict.refusal !== null);
       const stale = verdicts2.filter((verdict) => verdict.group.getAttribute(CHOICE_MARKUP.INERT_ATTR) !== verdict.refusal);
@@ -28436,9 +27917,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // lahe-register:src/browser/review-layer/review/choices.ts
-  var converted32 = Object.assign({}, choices_exports);
+  var converted31 = Object.assign({}, choices_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.choices = converted32;
+  globalThis.LAHE.choices = converted31;
 
   // src/browser/review-layer/review/comments.ts
   var comments_exports = {};
@@ -29482,7 +28963,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function createCommentSession(options) {
     const { records } = options;
     let last2 = options.item;
-    let committed = last2.note ?? "";
+    let committed2 = last2.note ?? "";
     let sent = !isDraft(last2) ? "sent" : records.revisionUnsent(last2.id) ? "new" : "unknown";
     let wasReady = isReady(last2);
     let kept2 = "saved";
@@ -29504,7 +28985,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         ...current2,
         note: words2,
         context: slide ? { ...current2.context, slide } : current2.context,
-        state: wasReady ? words2 === committed ? STATE.READY : STATE.DRAFT : current2.state,
+        state: wasReady ? words2 === committed2 ? STATE.READY : STATE.DRAFT : current2.state,
         updated_at: nowIso()
       };
       const withdrawn = isReady(current2) && next.state === STATE.DRAFT;
@@ -29516,10 +28997,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (kept2 === "refused" && !save(base(), "typed")) return null;
       const current2 = base();
       const words2 = current2.note ?? "";
-      if (sent !== "sent" || words2 === committed) return current2;
+      if (sent !== "sent" || words2 === committed2) return current2;
       const next = bumpRev(current2, {});
       if (!save(next, "reworded")) return null;
-      committed = words2;
+      committed2 = words2;
       last2 = next;
       return next;
     };
@@ -29531,7 +29012,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       const next = { ...current2, state: STATE.READY, updated_at: nowIso() };
       validateItem(next);
       if (!save(next, "ready")) return null;
-      committed = next.note ?? "";
+      committed2 = next.note ?? "";
       sent = "sent";
       wasReady = true;
       last2 = next;
@@ -29544,7 +29025,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       settle,
       leave: () => {
         const words2 = last2.note ?? "";
-        return wasReady && words2 !== committed && words2.trim() ? send() : settle();
+        return wasReady && words2 !== committed2 && words2.trim() ? send() : settle();
       }
     };
   }
@@ -29554,6 +29035,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   __export(comment_target_exports, {
     elementForPick: () => elementForPick,
     headingTextFor: () => headingTextFor,
+    placeOfElement: () => placeOfElement,
     targetOfElement: () => targetOfElement,
     targetOfSelection: () => targetOfSelection
   });
@@ -29752,9 +29234,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       return { range, element, region, context: contextFor(element, region, quote, page) };
     });
   }
-  function targetOfElement(element, page) {
-    const range = page.createRange();
-    range.selectNodeContents(element);
+  function placeOfElement(element, page) {
     return withPageReading(page, () => {
       const region = regionFor(element, page);
       const context2 = {
@@ -29762,8 +29242,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         element: element.tagName,
         subject: subjectFor(element, page)
       };
-      return { range, element, region, context: context2 };
+      return { region, context: context2 };
     });
+  }
+  function targetOfElement(element, page) {
+    const range = page.createRange();
+    range.selectNodeContents(element);
+    return { range, element, ...placeOfElement(element, page) };
   }
 
   // src/browser/review-layer/review/element-pick.ts
@@ -29826,9 +29311,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         show2(element);
       },
       take: (target) => {
-        const taken2 = element?.isConnected ? element : elementForPick(target);
+        const taken3 = element?.isConnected ? element : elementForPick(target);
         turn(false);
-        return taken2;
+        return taken3;
       },
       forget: () => {
         outline = null;
@@ -30724,851 +30209,491 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
 
   // lahe-register:src/browser/review-layer/review/comments.ts
-  var converted33 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
+  var converted32 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.comments = converted33;
+  globalThis.LAHE.comments = converted32;
 
-  // lahe-entry.js
-  var import_editing = __toESM(require_editing());
-
-  // src/browser/review-layer/rail/zoom.ts
-  var zoom_exports = {};
-  __export(zoom_exports, {
-    createZoom: () => createZoom
+  // src/browser/review-layer/editing/edit-records.ts
+  var edit_records_exports = {};
+  __export(edit_records_exports, {
+    createEditRecords: () => createEditRecords
   });
-
-  // src/browser/review-layer/rail/zoom-rules.ts
-  var zoom_rules_exports = {};
-  __export(zoom_rules_exports, {
-    BUTTON_SIZE: () => BUTTON_SIZE,
-    KEY_ZOOM: () => KEY_ZOOM,
-    MARGIN: () => MARGIN3,
-    MAX_SCALE: () => MAX_SCALE,
-    MIN_SCALE: () => MIN_SCALE,
-    PAN_STEP: () => PAN_STEP,
-    buttonSpot: () => buttonSpot,
-    fitView: () => fitView,
-    imgQualifies: () => imgQualifies,
-    percentLabel: () => percentLabel,
-    svgQualifies: () => svgQualifies,
-    wheelFactor: () => wheelFactor,
-    zoomAbout: () => zoomAbout
-  });
-  var MARGIN3 = 48;
-  var MIN_SCALE = 0.1;
-  var MAX_SCALE = 20;
-  var KEY_ZOOM = 1.25;
-  var PAN_STEP = 48;
-  var BUTTON_SIZE = 30;
-  var SVG_MIN_SIDE = 120;
-  var IMG_MIN_LONG = 300;
-  var MIN_SIDE = 40;
-  var BUTTON_INSET = 8;
-  var WHEEL_RATE = 2e-3;
-  var PINCH_RATE = 0.01;
-  var LINE_PX = 16;
-  var PAGE_PX = 800;
-  var tooSmall = (shown) => shown.width < MIN_SIDE || shown.height < MIN_SIDE;
-  var isShrunk = (shown, own) => shown.width < own.width - 1 || shown.height < own.height - 1;
-  function svgQualifies(shown, own, mermaid) {
-    if (tooSmall(shown)) return false;
-    if (Math.min(shown.width, shown.height) >= SVG_MIN_SIDE || mermaid) return true;
-    if (Math.max(shown.width, shown.height) < IMG_MIN_LONG) return false;
-    return own !== null && isShrunk(shown, own);
-  }
-  function imgQualifies(shown, natural) {
-    if (!(natural.width > 0) || !(natural.height > 0) || tooSmall(shown)) return false;
-    return isShrunk(shown, natural) || Math.max(shown.width, shown.height) >= IMG_MIN_LONG;
-  }
-  function buttonSpot(picture, window2, railLeft) {
-    const right = Math.min(picture.right, window2.width, railLeft ?? window2.width);
-    const left = Math.max(picture.left, 0);
-    const top = Math.max(picture.top, 0);
-    const bottom = Math.min(picture.bottom, window2.height);
-    const need = BUTTON_SIZE + 2 * BUTTON_INSET;
-    if (right - left < need || bottom - top < need) return null;
-    return { left: right - BUTTON_INSET - BUTTON_SIZE, top: top + BUTTON_INSET };
-  }
-  function clampScale(scale) {
-    if (!(scale > MIN_SCALE)) return MIN_SCALE;
-    return Math.min(scale, MAX_SCALE);
-  }
-  function fitView(window2, picture) {
-    const scale = clampScale(
-      Math.min((window2.width - 2 * MARGIN3) / picture.width, (window2.height - 2 * MARGIN3) / picture.height)
-    );
-    return { scale, x: (window2.width - picture.width * scale) / 2, y: (window2.height - picture.height * scale) / 2 };
-  }
-  function zoomAbout(view, scale, x, y) {
-    const next = clampScale(scale);
-    const ratio = next / view.scale;
-    return { scale: next, x: x - (x - view.x) * ratio, y: y - (y - view.y) * ratio };
-  }
-  function wheelFactor(event, pageHeight) {
-    const unit = event.deltaMode === 1 ? LINE_PX : event.deltaMode === 2 ? pageHeight || PAGE_PX : 1;
-    return Math.exp(-event.deltaY * unit * (event.ctrlKey ? PINCH_RATE : WHEEL_RATE));
-  }
-  function percentLabel(scale) {
-    return String(Math.round(scale * 100)) + "%";
-  }
-
-  // src/browser/review-layer/rail/zoom-css.ts
-  var ZOOM_WORDS = {
-    OPEN: "Zoom: open a full-screen view",
-    DIALOG: "Zoomed view",
-    TOOLBAR: "Zoom controls",
-    ZOOM_IN: "Zoom in",
-    ZOOM_OUT: "Zoom out",
-    FIT: "Fit to window",
-    ACTUAL: "Actual size",
-    CLOSE: "Close (Esc)"
-  };
-  var MAGNIFIER_ICON = [
-    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" ',
-    'stroke-linecap="round" aria-hidden="true" focusable="false">',
-    '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5M10.5 7.75v5.5M7.75 10.5h5.5"/>',
-    "</svg>"
-  ].join("");
-  var ZOOM_CSS = [
-    ":host{all:initial;position:fixed;inset:0;z-index:2147483001;pointer-events:none;",
-    "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
-    RAIL_TOKENS + ";--dim:rgba(18,20,26,.74)}",
-    ":host([data-lahe-scheme='dark']){",
-    RAIL_TOKENS_DARK + ";--dim:rgba(0,0,0,.8)}",
-    "*{box-sizing:border-box;margin:0;padding:0}",
-    "button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}",
-    ":focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
-    ".zbtn{position:fixed;top:0;left:0;width:" + String(BUTTON_SIZE) + "px;height:" + String(BUTTON_SIZE) + "px;",
-    "display:flex;align-items:center;justify-content:center;border-radius:8px;",
-    "background:var(--paper);color:var(--ink-soft);border:1px solid var(--line);box-shadow:var(--shadow);",
-    "pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s linear .15s}",
-    ".zbtn[data-shown='true']{opacity:1;visibility:visible;transition:opacity .15s}",
-    ".zbtn:hover{color:var(--ink);background:var(--surface)}",
-    ".zv{position:fixed;inset:0;pointer-events:auto;background:var(--dim);overflow:hidden;",
-    "cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;outline:none}",
-    ".zv[hidden]{display:none}",
-    ".zv[data-dragging='true']{cursor:grabbing}",
-    ".zv__content{position:absolute;left:0;top:0;box-shadow:0 10px 40px rgba(0,0,0,.35)}",
-    ".zv__content>svg,.zv__content>img{display:block;width:100%;height:100%;max-width:none;max-height:none}",
-    ".zv__bar{position:absolute;top:16px;right:16px;display:flex;align-items:center;gap:2px;padding:4px;",
-    "background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;",
-    "box-shadow:var(--shadow);font-size:12.5px;cursor:default}",
-    ".zv__btn{min-width:30px;height:28px;padding:0 8px;border-radius:7px;color:var(--ink-soft);",
-    "font-size:13px;font-weight:550;display:flex;align-items:center;justify-content:center}",
-    ".zv__btn:hover{background:var(--surface);color:var(--ink)}",
-    ".zv__pct{min-width:52px;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}",
-    ".zv__sep{width:1px;height:18px;background:var(--line);margin:0 4px}"
-  ].join("");
-
-  // src/browser/review-layer/rail/zoom-button.ts
-  var HIDE_DELAY_MS = 250;
-  var canFocus2 = (node) => "focus" in node;
-  function createZoomButton(options) {
-    const node = options.document.createElement("button");
-    node.className = "zbtn";
-    node.type = "button";
-    node.setAttribute("aria-label", ZOOM_WORDS.OPEN);
-    node.title = ZOOM_WORDS.OPEN;
-    node.innerHTML = MAGNIFIER_ICON;
-    let on2 = null;
-    let from = null;
-    let pointerOn = false;
-    let timer = null;
-    const hasFocus = () => {
-      const root = node.getRootNode();
-      return "activeElement" in root && root.activeElement === node;
+  var NOBODY_HEARS = { queue: false, event: null, post: {} };
+  function runFieldsOf(item) {
+    return {
+      ...item.new_blocks === void 0 ? {} : { new_blocks: item.new_blocks },
+      ...item.anchor_after_html === void 0 ? {} : { anchor_after_html: item.anchor_after_html },
+      ...item.anchor_tag_after === void 0 ? {} : { anchor_tag_after: item.anchor_tag_after },
+      ...item.placement === void 0 ? {} : { placement: item.placement }
     };
-    const keep = () => {
-      if (timer !== null) options.window.clearTimeout(timer);
-      timer = null;
+  }
+  function laidOver3(stored, held) {
+    const { rev, kind, change, after, after_html, after_history, updated_at } = held;
+    const isAnswered = stored.state === STATE.HANDLED || stored.state === STATE.NOT_HANDLED;
+    const state = isAnswered && stored.rev >= rev ? stored.state : held.state;
+    const laid = { ...stored, ...runFieldsOf(held), rev, kind, change, after, after_html, after_history, updated_at, state };
+    if (rev > stored.rev) {
+      delete laid.closed_by;
+      delete laid.closed_at;
+    }
+    return laid;
+  }
+  function createEditRecords(options) {
+    const { store, reviewId, sync, onFailure } = options;
+    const waiting = /* @__PURE__ */ new Map();
+    const takenBackUnsaid = /* @__PURE__ */ new Set();
+    let listeners2 = [];
+    const durably = (run) => tolerateStorageQuota(run, onFailure) === null;
+    const current2 = (id) => {
+      const stored = store.readItem(reviewId, id);
+      const held = waiting.get(id);
+      if (!held) return stored;
+      return stored ? laidOver3(stored, held.item) : held.item;
     };
-    const hide = () => {
-      keep();
-      if (hasFocus()) node.blur();
-      node.removeAttribute("data-shown");
-      on2 = null;
-      from = null;
-      pointerOn = false;
-    };
-    const leave = () => {
-      if (pointerOn) {
-        keep();
-        return;
+    const tell = (item, event) => {
+      for (const listener of listeners2) {
+        durably(() => {
+          listener(item, event);
+        });
       }
-      if (on2 === null || timer !== null) return;
-      timer = options.window.setTimeout(() => {
-        timer = null;
-        if (!pointerOn && !hasFocus()) hide();
-      }, HIDE_DELAY_MS);
     };
-    const place2 = (picture) => {
-      const spot = options.spot(picture);
-      if (spot === null) return false;
-      node.style.transform = "translate(" + String(Math.round(spot.left)) + "px," + String(Math.round(spot.top)) + "px)";
+    const queue = (item, post) => {
+      const saysTakenBack = takenBackUnsaid.delete(item.id) && isDraft(item);
+      const said2 = saysTakenBack ? { ...post, withdrawnFromReady: true } : post;
+      durably(() => {
+        sync?.recordItem(item, Object.keys(said2).length > 0 ? said2 : void 0);
+      });
+    };
+    const isWritten = (item) => durably(() => {
+      store.write(reviewId, item);
+    });
+    const land2 = (item, then) => {
+      if (!isWritten(item)) return false;
+      waiting.delete(item.id);
+      if (then.queue) queue(item, then.post);
+      then.onSaved?.();
+      if (then.event) tell(item, then.event);
       return true;
     };
-    node.addEventListener("pointerenter", () => {
-      pointerOn = true;
-      keep();
-    });
-    node.addEventListener("pointerleave", () => {
-      pointerOn = false;
-      leave();
-    });
-    node.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (on2 !== null) options.open(on2);
-    });
-    node.addEventListener("keydown", (event) => {
-      if (event.key !== "Tab" || !from?.isConnected || !canFocus2(from)) return;
-      if (event.shiftKey) event.preventDefault();
-      from.focus();
-    });
-    node.addEventListener("blur", () => {
-      if (!pointerOn) leave();
-    });
+    const retry = () => {
+      for (const id of [...waiting.keys()]) {
+        const held = waiting.get(id);
+        if (held) land2(current2(id) ?? held.item, held.then);
+      }
+    };
+    const attempt3 = (item, then) => {
+      if (!land2(item, then)) return "refused";
+      retry();
+      return "saved";
+    };
+    const holding = (item, then) => {
+      const kept2 = attempt3(item, then);
+      if (kept2 === "refused") {
+        waiting.set(item.id, { item, then });
+        if (then.post.withdrawnFromReady) takenBackUnsaid.add(item.id);
+      }
+      return kept2;
+    };
     return {
-      node,
-      show: (picture, origin) => {
-        keep();
-        on2 = picture;
-        from = origin;
-        if (!place2(picture)) {
-          hide();
-          return false;
+      all: () => {
+        const stored = store.read(reviewId);
+        const ids = new Set(stored.map((item) => item.id));
+        const laid = stored.map((item) => {
+          const held = waiting.get(item.id);
+          return held ? laidOver3(item, held.item) : item;
+        });
+        return [...laid, ...[...waiting.values()].map(({ item }) => item).filter((item) => !ids.has(item.id))];
+      },
+      current: current2,
+      open: (item) => holding(item, { queue: true, event: null, post: {} }),
+      save: (item, event, post = {}) => holding(item, { queue: true, event, post }),
+      saveNow: (item, event, post, onSaved) => attempt3(item, { queue: true, event, post, onSaved }),
+      keep: (item) => holding(item, waiting.get(item.id)?.then ?? NOBODY_HEARS),
+      drop: (item, event, onSaved) => {
+        const removed = durably(() => {
+          store.remove(reviewId, item.id);
+        });
+        if (!removed) return "refused";
+        waiting.delete(item.id);
+        takenBackUnsaid.delete(item.id);
+        durably(() => {
+          sync?.deleteItem(item);
+        });
+        onSaved?.();
+        tell(item, event);
+        return "saved";
+      },
+      waiting: () => [...waiting.keys()],
+      retry,
+      onChange: (listener) => {
+        listeners2 = [...listeners2, listener];
+        return () => {
+          listeners2 = listeners2.filter((each) => each !== listener);
+        };
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/edit-session.ts
+  var edit_session_exports = {};
+  __export(edit_session_exports, {
+    createEditSession: () => createEditSession
+  });
+
+  // src/browser/review-layer/editing/edit-record.ts
+  var edit_record_exports = {};
+  __export(edit_record_exports, {
+    committedEdit: () => committedEdit,
+    deletedBlock: () => deletedBlock,
+    draftEdit: () => draftEdit,
+    isNestedShape: () => isNestedShape,
+    letsGoOfBlock: () => letsGoOfBlock,
+    openedEdit: () => openedEdit,
+    recoveredEdit: () => recoveredEdit,
+    wasCommitted: () => wasCommitted
+  });
+
+  // src/browser/review-layer/editing/run-fields.ts
+  var run_fields_exports = {};
+  __export(run_fields_exports, {
+    compareVersions: () => compareVersions,
+    isSameSitting: () => isSameSitting,
+    shapeOf: () => shapeOf,
+    sittingIn: () => sittingIn,
+    storedBlock: () => storedBlock,
+    verdictOf: () => verdictOf,
+    versionOfMarkup: () => versionOfMarkup
+  });
+
+  // src/browser/review-layer/editing/moved-words.ts
+  var moved_words_exports = {};
+  __export(moved_words_exports, {
+    foldWords: () => foldWords,
+    isOnlyMovedWords: () => isOnlyMovedWords,
+    movedOffAnchor: () => movedOffAnchor,
+    movedOnSplit: () => movedOnSplit
+  });
+  function foldWords(raw) {
+    return raw.replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
+  }
+  function squeezed(words2) {
+    return words2.replaceAll(" ", "");
+  }
+  function movedOffAnchor(anchorBefore, tailWords) {
+    const tail = foldWords(tailWords);
+    return tail !== "" && foldWords(anchorBefore ?? "").includes(tail) ? tail : null;
+  }
+  function movedOnSplit(moved, headWords, tailWords) {
+    if (moved === null) return { head: null, tail: null };
+    const head = foldWords(headWords);
+    const tail = foldWords(tailWords);
+    if (squeezed(head + tail) !== squeezed(moved)) return { head: moved, tail: moved };
+    return { head: head || null, tail: tail || null };
+  }
+  function isOnlyMovedWords(words2, moved) {
+    return moved !== null && foldWords(words2) === moved;
+  }
+
+  // src/browser/review-layer/editing/run-fields.ts
+  var LIST_TAGS2 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  function versionOfMarkup(markup) {
+    const html = cleanMarkup(markup);
+    return { text: blockText(html), html };
+  }
+  function escaped(text2) {
+    return text2.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function cleaned(tag, markup) {
+    const block = cleanBlock(tag, markup);
+    return "html" in block ? { tag, html: block.html } : null;
+  }
+  function paragraphOf(words2) {
+    const lines = words2.split("\n").map((line) => line.trim());
+    return cleaned("p", lines.filter((line) => line !== "").map(escaped).join("<br>"));
+  }
+  function storedBlock(block) {
+    const stored = cleaned(block.tag, block.markup) ?? paragraphOf(block.words);
+    if (!stored) return null;
+    return isOnlyMovedWords(block.words.replaceAll("\n", ""), block.moved) ? { ...stored, from_anchor: true } : stored;
+  }
+  function shapeOf(sitting, start) {
+    const isRun = start.isContainer || sitting.blocks.length > 0 || sitting.anchorTagAfter !== null || LIST_TAGS2.has(start.anchorTag);
+    if (isRun || start.hasUnseenRun) return "run";
+    return start.hadRunFields ? "cleared" : "plain";
+  }
+  function compareVersions(before, after) {
+    if (!equalsInMode(COMPARISON_MODE.TEXT, before.text ?? "", after.text ?? "")) return { changed: true, kind: KIND.EDIT };
+    if (equalsInMode(COMPARISON_MODE.STRUCTURE, before.html ?? "", after.html ?? "")) return { changed: false, kind: null };
+    return { changed: true, kind: KIND.FORMAT_ONLY };
+  }
+  function verdictOf(sitting, before) {
+    if (sitting.blocks.length > 0) return { changed: true, kind: KIND.EDIT };
+    const verdict = compareVersions(before, sitting.anchor);
+    return verdict.changed || sitting.anchorTagAfter === null ? verdict : { changed: true, kind: KIND.FORMAT_ONLY };
+  }
+  function isSameBlock(one, other) {
+    return one.tag === other?.tag && one.html === other.html && one.from_anchor === other.from_anchor;
+  }
+  function isSameSitting(one, other) {
+    return one.anchor.html === other.anchor.html && one.anchorTagAfter === other.anchorTagAfter && one.blocks.length === other.blocks.length && one.blocks.every((block, index) => isSameBlock(block, other.blocks[index]));
+  }
+  function sittingIn(item) {
+    const isRun = hasRunFields(item);
+    return {
+      anchor: isRun ? versionOfMarkup(item.anchor_after_html ?? "") : { text: item.after, html: item.after_html },
+      anchorTagAfter: item.anchor_tag_after ?? null,
+      blocks: item.new_blocks ?? [],
+      placement: item.placement ?? PLACEMENT.AFTER_ANCHOR
+    };
+  }
+
+  // src/browser/review-layer/editing/edit-record.ts
+  function emptyRunFields() {
+    return { new_blocks: [], anchor_after_html: null, anchor_tag_after: null, placement: null };
+  }
+  function fieldsOf(sitting, shape) {
+    if (shape !== "run") {
+      const plain = { after: sitting.anchor.text, after_html: sitting.anchor.html };
+      return shape === "cleared" ? { ...plain, ...emptyRunFields() } : plain;
+    }
+    return {
+      ...buildRunAfter(sitting.anchor.html, sitting.blocks),
+      anchor_after_html: sitting.anchor.html,
+      anchor_tag_after: sitting.anchorTagAfter,
+      new_blocks: [...sitting.blocks],
+      placement: sitting.placement
+    };
+  }
+  function beforeOf(item) {
+    return { text: item.before, html: item.before_html };
+  }
+  function committed(item, changes, committedBefore) {
+    const next = committedBefore ? bumpRev(item, changes) : { ...item, ...changes, updated_at: nowIso() };
+    if (!committedBefore && next.after !== null) next.after_history = [...item.after_history, historyEntry(next, next.updated_at)];
+    validateItem(next);
+    return next;
+  }
+  function openedEdit(before, origin) {
+    return newItem({ ...origin, kind: KIND.EDIT, state: STATE.DRAFT, before: before.text, before_html: before.html });
+  }
+  function draftEdit(item, sitting, shape) {
+    return { ...item, ...fieldsOf(sitting, shape), updated_at: nowIso() };
+  }
+  function changeTextOf(item, shape) {
+    if (shape === "run") return runChangeText(item);
+    return editChangeText(item.kind, item.before, item.after, item.before_html, item.after_html);
+  }
+  function committedEdit(item, sitting, shape, committedBefore) {
+    const { kind } = verdictOf(sitting, beforeOf(item));
+    if (kind === null) return null;
+    const changes = { ...fieldsOf(sitting, shape), kind, state: STATE.READY };
+    return committed(item, { ...changes, change: changeTextOf({ ...item, ...changes }, shape) }, committedBefore);
+  }
+  function wasCommitted(item) {
+    return !isDraft(item) || item.after_history.length > 0;
+  }
+  function recoveredEdit(item) {
+    if (!isDraft(item) || item.kind !== KIND.EDIT && item.kind !== KIND.FORMAT_ONLY || item.after === null) return null;
+    const committedBefore = wasCommitted(item);
+    const { kind } = verdictOf(sittingIn(item), beforeOf(item));
+    if (kind === null) return committedBefore ? committed(item, { state: STATE.READY }, true) : null;
+    const changed = { ...item, kind };
+    return committed(item, { kind, change: changeTextOf(changed, hasRunFields(item) ? "run" : "plain"), state: STATE.READY }, committedBefore);
+  }
+  function deletedBlock(before, origin, existing) {
+    const change = editChangeText(KIND.DELETE, before.text, null);
+    if (!existing) {
+      const made = { ...origin(), kind: KIND.DELETE, state: STATE.READY, change, before: before.text, before_html: before.html };
+      return committed(newItem(made), {}, false);
+    }
+    const gone = hasRunFields(existing) && !isRunRecord(existing) ? emptyRunFields() : {};
+    const changes = { ...gone, kind: KIND.DELETE, change, after: null, after_html: null, state: STATE.READY };
+    return committed(existing, changes, wasCommitted(existing));
+  }
+  function isPlaced(item) {
+    if (item.handled_not_on_page) return false;
+    if (item.state === STATE.HANDLED) return true;
+    return isRunRecord(item) && (item.reply?.proofread === true || threadOf(item).some((round) => round.agent.proofread === true));
+  }
+  function letsGoOfBlock(item) {
+    return item.state === STATE.NOT_HANDLED || isPlaced(item);
+  }
+  function isNestedShape(item) {
+    if (hasRunFields(item)) return false;
+    return tokenizeMarkup(item.after_html ?? "").some((token) => token.kind === "tag" && token.tag.kind === "start" && isBlockTag(token.tag.name));
+  }
+
+  // src/browser/review-layer/editing/edit-session.ts
+  var UNCHANGED = { kind: "unchanged" };
+  var REFUSED2 = { kind: "refused" };
+  function createEditSession(options) {
+    const { isNew, start, opened, records } = options;
+    const { id } = options.item;
+    const committedBefore = wasCommitted(options.item);
+    const existing = isNew ? {} : { existing: true };
+    let held = options.item;
+    let written = opened;
+    let tookBack = false;
+    const newest = () => records.current(id) ?? held;
+    const shapeFor = (sitting, item) => shapeOf(sitting, { ...start, hadRunFields: start.hadRunFields || hasRunFields(item) });
+    const draftOf = (sitting, item) => draftEdit(item, sitting, shapeFor(sitting, item));
+    const key = (sitting) => {
+      const item = newest();
+      const isChanged = !isSameSitting(sitting, opened);
+      const takesBack = !isNew && isChanged && item.state === STATE.READY;
+      const givesBack = tookBack && !isChanged && item.state === STATE.DRAFT;
+      if (takesBack) tookBack = true;
+      const state = takesBack ? STATE.DRAFT : givesBack ? STATE.READY : item.state;
+      held = { ...draftOf(sitting, item), state };
+      written = sitting;
+      return records.save(held, "typed", takesBack ? { ...existing, withdrawnFromReady: true } : existing);
+    };
+    const backAtOpening = (sitting, isLeaving) => {
+      if (isSameSitting(sitting, written) || key(sitting) === "saved" || isLeaving) return UNCHANGED;
+      return REFUSED2;
+    };
+    const backAtBefore = (sitting) => {
+      const item = newest();
+      if (isNew) {
+        records.drop(item, "discarded");
+        return UNCHANGED;
+      }
+      if (!committedBefore || item.state !== STATE.READY && !(tookBack && item.state === STATE.DRAFT)) return UNCHANGED;
+      held = { ...draftOf(sitting, item), state: STATE.READY };
+      return records.save(held, "typed", existing) === "saved" ? UNCHANGED : REFUSED2;
+    };
+    return {
+      id,
+      item: () => held,
+      key,
+      keyWhileComposing: (sitting) => {
+        held = draftOf(sitting, newest());
+        written = sitting;
+        return records.keep(held);
+      },
+      commit: (sitting, { isLeaving }) => {
+        if (!isNew && isSameSitting(sitting, opened)) return backAtOpening(sitting, isLeaving);
+        const item = newest();
+        const committed2 = committedEdit(item, sitting, shapeFor(sitting, item), committedBefore);
+        if (!committed2) return backAtBefore(sitting);
+        const post = isLeaving ? {} : { immediate: "ready" };
+        const kept2 = isLeaving ? records.save(committed2, "committed", post) : records.saveNow(committed2, "committed", post);
+        if (kept2 === "refused") {
+          if (!isLeaving) key(sitting);
+          return REFUSED2;
         }
-        node.setAttribute("data-shown", "true");
-        return true;
-      },
-      keep,
-      leave,
-      hide,
-      follow: () => {
-        if (on2 !== null && !place2(on2)) hide();
-      },
-      picture: () => on2,
-      origin: () => from,
-      isWaitingToHide: () => timer !== null
+        held = committed2;
+        return { kind: "committed", item: committed2 };
+      }
     };
   }
 
-  // src/browser/review-layer/rail/zoom-picture.ts
-  var PX = /^(\d+(?:\.\d+)?|\.\d+)(px)?$/i;
-  var RGB2 = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
-  var tagOf3 = (element) => element.tagName.toLowerCase();
-  var isElement14 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
-  var isSvg2 = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
-  var isImage = (element) => tagOf3(element) === "img";
-  function pxOf(svg, name) {
-    const found = svg.getAttribute(name)?.trim().match(PX);
-    return found ? Number(found[1]) : 0;
-  }
-  function viewBoxOf(svg) {
-    try {
-      const { width, height } = svg.viewBox.baseVal;
-      return width > 0 && height > 0 ? { width, height } : null;
-    } catch {
-      return null;
-    }
-  }
-  function svgOwnSize(svg) {
-    const box2 = viewBoxOf(svg);
-    const width = pxOf(svg, "width");
-    const height = pxOf(svg, "height");
-    if (width > 0 && height > 0) return { width, height, viewBox: box2 !== null };
-    return box2 === null ? null : { ...box2, viewBox: true };
-  }
-  function pictureOf(node) {
-    if (!isElement14(node) || isInsideOverlay(node)) return null;
-    if (isImage(node)) return node;
-    let found = null;
-    for (let current2 = node; current2 !== null; current2 = current2.parentElement) {
-      if (isSvg2(current2)) found = current2;
-    }
-    return found;
-  }
-  function isShown3(element, win) {
-    if (element.getClientRects().length === 0) return false;
-    const style = win.getComputedStyle(element);
-    return style.visibility !== "hidden" && style.visibility !== "collapse" && Number(style.opacity) !== 0;
-  }
-  var isMermaid = (svg) => svg.hasAttribute("aria-roledescription") || svg.closest(".mermaid") !== null;
-  function earnsButton(picture, win) {
-    if (!isShown3(picture, win)) return false;
-    const shown = picture.getBoundingClientRect();
-    if (isImage(picture)) {
-      return picture.complete && imgQualifies(shown, { width: picture.naturalWidth, height: picture.naturalHeight });
-    }
-    return svgQualifies(shown, svgOwnSize(picture), isMermaid(picture));
-  }
-  function onlyPictureIn(node, win) {
-    let found = null;
-    for (const inside of node.querySelectorAll("img, svg")) {
-      const picture = pictureOf(inside);
-      if (picture === null || picture === found || !earnsButton(picture, win)) continue;
-      if (found !== null) return null;
-      found = picture;
-    }
-    return found;
-  }
-  function backdropOf(picture, win) {
-    for (let current2 = picture; current2 !== null; current2 = current2.parentElement) {
-      const color = win.getComputedStyle(current2).backgroundColor;
-      const found = color.replace(/\s+/g, "").match(RGB2);
-      if (found && (found[4] === void 0 || Number(found[4]) >= 0.5)) return color;
-    }
-    return "#ffffff";
-  }
-  function strip(svg) {
-    for (const element of [svg, ...svg.querySelectorAll("*")]) {
-      for (const { name } of Array.from(element.attributes)) {
-        const lower = name.toLowerCase();
-        if (lower === "href" || lower === "xlink:href" || lower.startsWith("on")) element.removeAttribute(name);
-      }
-    }
-  }
-  function imageCopy(source, win) {
-    const node = source.ownerDocument.createElement("img");
-    node.src = source.currentSrc || source.src;
-    node.alt = source.alt;
-    node.draggable = false;
+  // src/browser/review-layer/editing/size-limit.ts
+  var size_limit_exports = {};
+  __export(size_limit_exports, {
+    CEILING_WARN_RATIO: () => CEILING_WARN_RATIO,
+    RUN_BLOCK_OVERHEAD: () => RUN_BLOCK_OVERHEAD,
+    RUN_BYTES_FACTOR: () => RUN_BYTES_FACTOR,
+    createSizeLimit: () => createSizeLimit
+  });
+  var CEILING_WARN_RATIO = 0.9;
+  var RUN_BYTES_FACTOR = 8;
+  var RUN_BLOCK_OVERHEAD = 96;
+  var NOTHING4 = { blocks: 0, bytes: 0 };
+  function createSizeLimit(measure) {
+    let size = NOTHING4;
+    let measured = null;
+    const measureNow = () => {
+      const record = measure();
+      measured = { at: size, record };
+      return record;
+    };
+    const estimate = () => {
+      if (!measured) return measureNow();
+      const { at, record } = measured;
+      const bytes = Math.max(0, size.bytes - at.bytes);
+      const blocks = Math.max(0, size.blocks - at.blocks);
+      const guess = record + bytes * RUN_BYTES_FACTOR + blocks * RUN_BLOCK_OVERHEAD;
+      const passesWarning = guess >= RUN_RECORD_MAX_BYTES * CEILING_WARN_RATIO && record < RUN_RECORD_MAX_BYTES * CEILING_WARN_RATIO;
+      return passesWarning || guess > RUN_RECORD_MAX_BYTES && guess > record ? measureNow() : guess;
+    };
+    const fits = (record, more) => record + more.bytes * RUN_BYTES_FACTOR + more.blocks * RUN_BLOCK_OVERHEAD <= RUN_RECORD_MAX_BYTES;
     return {
-      node,
-      kind: "img",
-      width: source.naturalWidth,
-      height: source.naturalHeight,
-      backdrop: backdropOf(source, win)
-    };
-  }
-  function drawingCopy(source, win) {
-    const node = source.cloneNode(true);
-    if (!isSvg2(node)) return null;
-    const own = svgOwnSize(source);
-    const { width, height } = own ?? source.getBoundingClientRect();
-    strip(node);
-    if (!own?.viewBox) node.setAttribute("viewBox", "0 0 " + String(width) + " " + String(height));
-    node.setAttribute("width", "100%");
-    node.setAttribute("height", "100%");
-    node.style.maxWidth = "none";
-    node.style.maxHeight = "none";
-    const inherited = win.getComputedStyle(source);
-    node.style.color = inherited.color;
-    node.style.fontFamily = inherited.fontFamily;
-    return { node, kind: "svg", width, height, backdrop: backdropOf(source, win) };
-  }
-  function copyOf2(picture, win) {
-    const copy = isImage(picture) ? imageCopy(picture, win) : drawingCopy(picture, win);
-    return copy !== null && copy.width > 0 && copy.height > 0 ? copy : null;
-  }
-
-  // src/browser/review-layer/rail/zoom-report.ts
-  function boxOf2(node) {
-    const rect = node.getBoundingClientRect();
-    return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-  }
-
-  // src/browser/review-layer/rail/zoom-view.ts
-  var DRAG_SLOP2 = 4;
-  var VIEW_KEYS = /* @__PURE__ */ new Set([" ", "PageUp", "PageDown", "Home", "End"]);
-  var TAB_ORDER = ["out", "in", "fit", "actual", "close"];
-  var isNode4 = (target) => target !== null && "nodeType" in target;
-  var gestureOf = (event) => "scale" in event && "clientX" in event && "clientY" in event ? { scale: Number(event.scale), x: Number(event.clientX), y: Number(event.clientY) } : { scale: 1, x: 0, y: 0 };
-  function createZoomView(options) {
-    const page = options.document;
-    const win = options.window;
-    const element = (tag, className, text2) => {
-      const made = page.createElement(tag);
-      made.className = className;
-      if (text2 !== void 0) made.textContent = text2;
-      return made;
-    };
-    const control = (label, text2) => {
-      const made = element("button", "zv__btn", text2);
-      made.type = "button";
-      made.setAttribute("aria-label", label);
-      made.title = label;
-      return made;
-    };
-    const node = element("div", "zv");
-    node.hidden = true;
-    node.tabIndex = -1;
-    node.setAttribute("role", "dialog");
-    node.setAttribute("aria-modal", "true");
-    node.setAttribute("aria-label", ZOOM_WORDS.DIALOG);
-    const content = element("div", "zv__content");
-    const bar = element("div", "zv__bar");
-    bar.setAttribute("role", "toolbar");
-    bar.setAttribute("aria-label", ZOOM_WORDS.TOOLBAR);
-    const percent = element("span", "zv__pct", "100%");
-    percent.setAttribute("aria-live", "polite");
-    const controls = {
-      out: control(ZOOM_WORDS.ZOOM_OUT, "\u2212"),
-      in: control(ZOOM_WORDS.ZOOM_IN, "+"),
-      fit: control(ZOOM_WORDS.FIT, "Fit"),
-      actual: control(ZOOM_WORDS.ACTUAL, "100%"),
-      close: control(ZOOM_WORDS.CLOSE, "\xD7")
-    };
-    bar.append(
-      controls.out,
-      percent,
-      controls.in,
-      element("span", "zv__sep"),
-      controls.fit,
-      controls.actual,
-      element("span", "zv__sep"),
-      controls.close
-    );
-    node.append(content, bar);
-    let open3 = null;
-    let press = null;
-    let gestureBase = 1;
-    const size = () => ({ width: win.innerWidth, height: win.innerHeight });
-    const paint2 = (next) => {
-      if (open3 === null) return;
-      open3.view = next;
-      content.style.left = String(next.x) + "px";
-      content.style.top = String(next.y) + "px";
-      content.style.width = String(open3.copy.width * next.scale) + "px";
-      content.style.height = String(open3.copy.height * next.scale) + "px";
-      percent.textContent = percentLabel(next.scale);
-    };
-    const fit = () => {
-      if (open3 !== null) paint2(fitView(size(), open3.copy));
-    };
-    const actual = () => {
-      if (open3 === null) return;
-      paint2({ scale: 1, x: (win.innerWidth - open3.copy.width) / 2, y: (win.innerHeight - open3.copy.height) / 2 });
-    };
-    const zoomTo = (scale, x, y) => {
-      if (open3 !== null) paint2(zoomAbout(open3.view, scale, x, y));
-    };
-    const zoomBy = (factor, x = win.innerWidth / 2, y = win.innerHeight / 2) => {
-      zoomTo((open3?.view.scale ?? 1) * factor, x, y);
-    };
-    const panBy = (dx, dy) => {
-      if (open3 !== null) paint2({ scale: open3.view.scale, x: open3.view.x + dx, y: open3.view.y + dy });
-    };
-    const close = () => {
-      if (open3 === null) return;
-      open3 = null;
-      press = null;
-      node.hidden = true;
-      node.removeAttribute("data-dragging");
-      content.textContent = "";
-      options.closed();
-    };
-    const tab = (back) => {
-      const root = node.getRootNode();
-      const focused = "activeElement" in root ? root.activeElement : null;
-      const at = TAB_ORDER.findIndex((name2) => controls[name2] === focused);
-      const last2 = TAB_ORDER.length - 1;
-      const next = back ? at <= 0 ? last2 : at - 1 : at === -1 || at === last2 ? 0 : at + 1;
-      const name = TAB_ORDER[next];
-      if (name !== void 0) controls[name].focus();
-    };
-    const act = (event) => {
-      const step = event.shiftKey ? PAN_STEP * 4 : PAN_STEP;
-      switch (event.key) {
-        case "Escape":
-          close();
-          return true;
-        case "+":
-        case "=":
-          zoomBy(KEY_ZOOM);
-          return true;
-        case "-":
-        case "_":
-          zoomBy(1 / KEY_ZOOM);
-          return true;
-        case "0":
-          fit();
-          return true;
-        case "1":
-          actual();
-          return true;
-        case "ArrowLeft":
-          panBy(step, 0);
-          return true;
-        case "ArrowRight":
-          panBy(-step, 0);
-          return true;
-        case "ArrowUp":
-          panBy(0, step);
-          return true;
-        case "ArrowDown":
-          panBy(0, -step);
-          return true;
-        case "Tab":
-          tab(event.shiftKey);
-          return true;
-        default:
-          return VIEW_KEYS.has(event.key);
-      }
-    };
-    const isOnGround = (x, y) => [content, bar].every((part) => {
-      const rect = part.getBoundingClientRect();
-      return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom;
-    });
-    const inBar = (target) => isNode4(target) && bar.contains(target);
-    const capture = (pointerId) => {
-      try {
-        node.setPointerCapture(pointerId);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    const release2 = (event) => {
-      if (press === null || event.pointerId !== press.id) return;
-      const was = press;
-      press = null;
-      node.removeAttribute("data-dragging");
-      const clicked = event.type === "pointerup" && !was.moved && was.onGround;
-      if (clicked && isOnGround(event.clientX, event.clientY)) close();
-    };
-    controls.in.addEventListener("click", () => {
-      zoomBy(KEY_ZOOM);
-    });
-    controls.out.addEventListener("click", () => {
-      zoomBy(1 / KEY_ZOOM);
-    });
-    controls.fit.addEventListener("click", fit);
-    controls.actual.addEventListener("click", actual);
-    controls.close.addEventListener("click", close);
-    node.addEventListener(
-      "wheel",
-      (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        zoomBy(wheelFactor(event, win.innerHeight), event.clientX, event.clientY);
+      note: (next) => {
+        size = next;
+        estimate();
       },
-      { passive: false }
-    );
-    node.addEventListener("gesturestart", (event) => {
-      event.preventDefault();
-      gestureBase = open3?.view.scale ?? 1;
-    });
-    node.addEventListener("gesturechange", (event) => {
-      event.preventDefault();
-      const gesture = gestureOf(event);
-      zoomTo(gestureBase * gesture.scale, gesture.x, gesture.y);
-    });
-    node.addEventListener(
-      "touchmove",
-      (event) => {
-        event.preventDefault();
+      allows: (more) => {
+        if (size.blocks + more.blocks > NEW_BLOCKS_MAX || size.bytes + more.bytes > NEW_BLOCKS_MAX_BYTES) return false;
+        const guess = estimate();
+        return fits(guess, more) || guess !== measured?.record && fits(measureNow(), more);
       },
-      { passive: false }
-    );
-    node.addEventListener("pointerdown", (event) => {
-      if (open3 === null || event.button !== 0 || inBar(event.target)) return;
-      event.preventDefault();
-      press = {
-        id: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-        from: open3.view,
-        onGround: isOnGround(event.clientX, event.clientY),
-        moved: false
-      };
-      capture(event.pointerId);
-      node.focus();
-    });
-    node.addEventListener("pointermove", (event) => {
-      if (press === null || event.pointerId !== press.id) return;
-      const dx = event.clientX - press.x;
-      const dy = event.clientY - press.y;
-      if (!press.moved && Math.abs(dx) + Math.abs(dy) > DRAG_SLOP2) {
-        press.moved = true;
-        node.setAttribute("data-dragging", "true");
-      }
-      if (open3 !== null) paint2({ scale: open3.view.scale, x: press.from.x + dx, y: press.from.y + dy });
-    });
-    node.addEventListener("pointerup", release2);
-    node.addEventListener("pointercancel", release2);
-    node.addEventListener(
-      "click",
-      (event) => {
-        if (!inBar(event.target)) event.preventDefault();
-      },
-      true
-    );
-    return {
-      node,
-      content,
-      controls,
-      open: (copy) => {
-        content.textContent = "";
-        content.style.background = copy.backdrop;
-        content.append(copy.node);
-        open3 = { copy, view: { scale: 1, x: 0, y: 0 } };
-        node.hidden = false;
-        fit();
-        node.focus();
-      },
-      close,
-      key: (event) => {
-        if (open3 === null) return;
-        event.stopPropagation();
-        if (act(event)) event.preventDefault();
-      },
-      shown: () => open3 === null ? null : { copy: open3.copy, view: open3.view, label: percent.textContent }
+      ratio: () => Math.max(size.blocks / NEW_BLOCKS_MAX, size.bytes / NEW_BLOCKS_MAX_BYTES, estimate() / RUN_RECORD_MAX_BYTES)
     };
   }
 
-  // src/browser/review-layer/rail/zoom.ts
-  var isElement15 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
-  var canFocus3 = (node) => "focus" in node;
-  function createZoom(options) {
-    const page = options.document;
-    const win = options.window;
-    const highlights = options.highlights ?? shared4;
-    const registry = options.listeners ?? shared;
-    let built = null;
-    let handles = [];
-    let back = null;
-    let earned = null;
+  // src/browser/review-layer/editing/draft-clock.ts
+  var draft_clock_exports = {};
+  __export(draft_clock_exports, {
+    DRAFT_DEFER_BYTES: () => DRAFT_DEFER_BYTES,
+    DRAFT_IDLE_MS: () => DRAFT_IDLE_MS,
+    DRAFT_MAX_WAIT_MS: () => DRAFT_MAX_WAIT_MS,
+    createDraftClock: () => createDraftClock
+  });
+  var DRAFT_DEFER_BYTES = 16384;
+  var DRAFT_IDLE_MS = 300;
+  var DRAFT_MAX_WAIT_MS = 1500;
+  function createDraftClock(clock, save) {
     let waiting = null;
-    let frame = null;
-    let movesSeen = 0;
-    const isBlocked = () => {
-      if (highlights.isHidden()) return true;
-      try {
-        return options.blocked();
-      } catch {
-        return false;
-      }
-    };
-    const live = () => built?.host.isConnected ? built : null;
-    const isViewing = () => (live()?.view.shown() ?? null) !== null;
-    const isUp = () => (live()?.button.picture() ?? null) !== null;
-    const railLeft = () => {
-      const host = options.railOpen() ? page.getElementById(SURFACE_ID) : null;
-      if (host === null) return null;
-      const taken2 = parseFloat(win.getComputedStyle(host).getPropertyValue(RAIL_ALLOWANCE_PROP));
-      return Number.isFinite(taken2) && taken2 > 0 ? win.innerWidth - taken2 : null;
-    };
-    const spotFor2 = (picture) => buttonSpot(picture.getBoundingClientRect(), { width: win.innerWidth, height: win.innerHeight }, railLeft());
-    const ensureBuilt = () => {
-      if (built?.host.isConnected) return built;
-      built?.button.hide();
-      built = null;
-      back = null;
-      const surface = highlights.surface();
-      const within2 = surface.root ?? surface.host;
-      if (within2 === null) return null;
-      const host = page.createElement("div");
-      markChrome(host);
-      host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
-      const shadow = host.attachShadow({ mode: "closed" });
-      fenceTypingKeys(shadow);
-      const style = page.createElement("style");
-      style.textContent = ZOOM_CSS;
-      const button = createZoomButton({ document: page, window: win, spot: spotFor2, open: (picture) => open3(picture) });
-      const view = createZoomView({ document: page, window: win, closed: () => {
-        giveBack();
-      } });
-      shadow.append(style, button.node, view.node);
-      within2.append(host);
-      built = { host, shadow, button, view };
-      return built;
-    };
-    const show2 = (picture, origin) => {
-      if (isViewing() || isBlocked()) return;
-      const made = ensureBuilt();
-      if (made === null) return;
-      made.button.keep();
-      if (picture !== made.button.picture()) made.host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
-      made.button.show(picture, origin);
-    };
-    const giveBack = () => {
-      const to = back;
-      back = null;
-      if (to?.kind === "button") {
-        if (!to.picture.isConnected || isBlocked()) return;
-        show2(to.picture, to.origin);
-        live()?.button.node.focus();
-        return;
-      }
-      const node = to?.node;
-      if (node && node !== page.body && node.isConnected && canFocus3(node)) node.focus();
-    };
-    function open3(picture) {
-      if (isViewing() || isBlocked()) return false;
-      const made = ensureBuilt();
-      const copy = made === null ? null : copyOf2(picture, win);
-      if (made === null || copy === null) return false;
-      back = made.shadow.activeElement === made.button.node ? { kind: "button", picture, origin: made.button.origin() } : { kind: "page", node: page.activeElement };
-      made.button.hide();
-      made.host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
-      made.view.open(copy);
-      return true;
-    }
-    const close = () => {
-      const made = live();
-      if (made === null || made.view.shown() === null) return false;
-      made.view.close();
-      return true;
-    };
-    const hideButton = () => {
-      built?.button.hide();
-    };
-    const judge2 = (node) => {
-      const picture = pictureOf(node);
-      if (picture !== earned) earned = picture !== null && earnsButton(picture, win) ? picture : null;
-      return earned;
-    };
-    const onPointerMove = (event) => {
-      movesSeen += 1;
-      if (isViewing()) return;
-      if (isBlocked()) {
-        if (isUp()) hideButton();
-        return;
-      }
-      const picture = judge2(event.target);
-      if (picture === null) live()?.button.leave();
-      else if (picture === live()?.button.picture()) live()?.button.keep();
-      else show2(picture, null);
-    };
-    const onPointerOut = (event) => {
-      if (!event.relatedTarget) live()?.button.leave();
-    };
-    const onFocusIn = (event) => {
-      const node = event.target;
-      if (isViewing() || isBlocked() || !isElement15(node) || isInsideOverlay(node)) return;
-      const own = pictureOf(node);
-      const picture = own !== null && earnsButton(own, win) ? own : onlyPictureIn(node, win);
+    const cancel = () => {
+      if (waiting) clock.clearTimeout(waiting.timer);
       waiting = null;
-      if (picture === null) {
-        live()?.button.leave();
-        return;
-      }
-      show2(picture, node);
-      if (!isUp()) waiting = { node, picture };
     };
-    const onKeyDown = (event) => {
-      const button = live()?.button;
-      const origin = button?.origin();
-      if (event.key !== "Tab" || event.shiftKey || !button || !origin || isViewing()) return;
-      if (page.activeElement !== origin) return;
-      event.preventDefault();
-      button.node.focus();
-    };
-    const onViewKey = (event) => {
-      live()?.view.key(event);
-    };
-    const onFrame = () => {
-      frame = null;
-      if (isViewing()) return;
-      if (isUp() || waiting === null) {
-        live()?.button.follow();
-        return;
-      }
-      if (page.activeElement !== waiting.node || !waiting.node.isConnected) {
-        waiting = null;
-        return;
-      }
-      show2(waiting.picture, waiting.node);
-      if (isUp()) waiting = null;
-    };
-    const onScrollOrResize = () => {
-      earned = null;
-      if (!isUp() && waiting === null || isViewing() || frame !== null) return;
-      frame = win.requestAnimationFrame(onFrame);
-    };
-    const bind2 = () => {
-      if (handles.length > 0) return;
-      const group2 = GROUP.OVERLAY;
-      const still = { capture: true, passive: true };
-      handles = [
-        registry.on(page, "pointermove", onPointerMove, still, group2),
-        registry.on(page, "pointerout", onPointerOut, still, group2),
-        registry.on(page, "focusin", onFocusIn, true, group2),
-        registry.on(page, "keydown", onKeyDown, true, group2),
-        registry.on(win, "keydown", onViewKey, true, group2),
-        registry.on(win, "scroll", onScrollOrResize, still, group2),
-        registry.on(win, "resize", onScrollOrResize, { passive: true }, group2)
-      ];
-    };
-    const teardown = () => {
-      if (frame !== null) win.cancelAnimationFrame(frame);
-      frame = null;
-      close();
-      hideButton();
-      for (const handle of handles) handle.off();
-      handles = [];
-      built?.host.remove();
-      built = null;
-    };
-    const info = () => {
-      const made = live();
-      const picture = made?.button.picture() ?? null;
-      const viewing = made?.view.shown() ?? null;
-      const button = {
-        shown: picture !== null,
-        focused: made !== null && made.shadow.activeElement === made.button.node,
-        hidePending: made?.button.isWaitingToHide() ?? false,
-        opacity: made === null ? 0 : Number(win.getComputedStyle(made.button.node).opacity),
-        movesSeen,
-        rect: made !== null && picture !== null ? boxOf2(made.button.node) : null,
-        targetId: picture?.id || null,
-        targetTag: picture?.tagName.toLowerCase() ?? null
-      };
-      if (made === null || viewing === null) return { button, viewer: { open: false } };
-      const { copy, view, label } = viewing;
-      const { controls } = made.view;
-      return {
-        button,
-        viewer: {
-          open: true,
-          kind: copy.kind,
-          scale: view.scale,
-          x: view.x,
-          y: view.y,
-          width: copy.width,
-          height: copy.height,
-          label,
-          scheme: made.host.getAttribute(SCHEME_ATTR),
-          contentRect: boxOf2(made.view.content),
-          markup: copy.kind === "svg" ? copy.node.outerHTML : null,
-          src: "src" in copy.node ? copy.node.src : null,
-          controls: {
-            out: boxOf2(controls.out),
-            in: boxOf2(controls.in),
-            fit: boxOf2(controls.fit),
-            actual: boxOf2(controls.actual),
-            close: boxOf2(controls.close)
-          }
-        }
-      };
-    };
-    const inCopy = (selector) => {
-      const made = live();
-      return made === null || made.view.shown() === null ? null : made.view.content.querySelector(selector);
+    const saveNow = () => {
+      cancel();
+      save();
     };
     return {
-      bind: bind2,
-      teardown,
-      open: open3,
-      close,
-      hideButton,
-      info,
-      probe: (selector, property) => {
-        const node = inCopy(selector);
-        return node === null ? null : win.getComputedStyle(node).getPropertyValue(property);
+      key: (bytes, mustSaveNow) => {
+        const since2 = waiting?.since ?? clock.now();
+        if (bytes < DRAFT_DEFER_BYTES || mustSaveNow || clock.now() - since2 >= DRAFT_MAX_WAIT_MS) {
+          saveNow();
+          return;
+        }
+        cancel();
+        waiting = { timer: clock.setTimeout(saveNow, DRAFT_IDLE_MS), since: since2 };
       },
-      probeRect: (selector) => {
-        const node = inCopy(selector);
-        return node === null ? null : boxOf2(node);
-      }
+      flush: () => {
+        if (waiting) saveNow();
+      },
+      cancel,
+      isWaiting: () => waiting !== null
     };
   }
 
-  // lahe-register:src/browser/review-layer/rail/zoom.ts
-  var converted34 = Object.assign({}, zoom_exports, zoom_rules_exports);
-  globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.zoom = converted34;
+  // src/browser/review-layer/editing/edit-origin.ts
+  var edit_origin_exports = {};
+  __export(edit_origin_exports, {
+    originOf: () => originOf
+  });
+  function originOf(element, page, view) {
+    const { region, context: context2 } = placeOfElement(element, page);
+    return {
+      page_origin: view?.origin ?? "",
+      page_path: view?.path ?? "",
+      page_title: view?.title ?? null,
+      page_seq: view?.seq ?? null,
+      source_hint: view?.source_hint ?? null,
+      region,
+      context: { ...context2, quote: null }
+    };
+  }
+
+  // src/browser/review-layer/editing/record-finder.ts
+  var record_finder_exports = {};
+  __export(record_finder_exports, {
+    createRecordFinder: () => createRecordFinder
+  });
 
   // src/browser/review-layer/review/replay.ts
   var replay_exports = {};
@@ -32007,8 +31132,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     const blocks = listOf(item.new_blocks);
     if (![...blocks.keys()].some((index) => handed[index])) return { item, handed };
     const next = blocks.map((block, index) => {
-      const taken2 = handed[index];
-      return typeof taken2?.html === "string" ? { tag: taken2.tag ?? block.tag, html: taken2.html } : block;
+      const taken3 = handed[index];
+      return typeof taken3?.html === "string" ? { tag: taken3.tag ?? block.tag, html: taken3.html } : block;
     });
     return { item: { ...item, new_blocks: next }, handed };
   }
@@ -32357,7 +31482,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function remember2(item, changes, found) {
     return { version: changes?.version() ?? null, ref: JSON.stringify(item.region.ref), found };
   }
-  function isShown4(id, place2, on2) {
+  function isShown3(id, place2, on2) {
     if (place2.wholeSection) return true;
     const highlights = highlightsOn(on2);
     return highlights === null || !("rangeFor" in highlights) || highlights.rangeFor(id) !== null;
@@ -32370,7 +31495,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     if (!isGuessable(item) || !item.region.ref) return null;
     const known2 = guesses.get(item.id);
     if (stillHolds(known2, item, changes) && known2.found?.element.isConnected !== false) {
-      if (known2.found && !isShown4(item.id, known2.found, on2)) show(item, known2.found, on2);
+      if (known2.found && !isShown3(item.id, known2.found, on2)) show(item, known2.found, on2);
       return known2.found;
     }
     const guess = askGuess(item, on2);
@@ -32426,6 +31551,18 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return found;
   }
 
+  // src/browser/review-layer/review/taken-blocks.ts
+  var taken2 = /* @__PURE__ */ new Map();
+  function keepTaken(id, block) {
+    taken2.set(id, block);
+  }
+  function takenBlock(id) {
+    return taken2.get(id) ?? null;
+  }
+  function forgetTaken(id) {
+    taken2.delete(id);
+  }
+
   // src/browser/review-layer/review/page-write.ts
   var listeners = /* @__PURE__ */ new Set();
   function onPageWrite(listener) {
@@ -32460,12 +31597,13 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   }
   function fill(element, item, plan) {
     if (plan.kind === "first") {
-      if (plan.html) element.innerHTML = plan.html;
+      if (plan.html) element.innerHTML = cleanMarkup(plan.html, { keepWhitespace: true });
       else writeText2(element, plan.text);
     } else if (item.kind === KIND.DELETE) {
+      if (element.parentNode) keepTaken(item.id, { block: element, parent: element.parentNode, next: element.nextSibling });
       element.remove();
     } else if (item.after_html !== null && (item.kind === KIND.FORMAT_ONLY || markupSaysAfter(item))) {
-      element.innerHTML = item.after_html;
+      element.innerHTML = cleanMarkup(item.after_html, { keepWhitespace: true });
     } else {
       writeText2(element, item.after ?? "");
     }
@@ -32493,7 +31631,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       const built = html === null ? null : build({ tag: tagAfter ?? element.tagName, html }, element.ownerDocument);
       const target = (tagAfter ? swapTag(element, tagAfter) : null) ?? element;
       if (built) moveChildren(built, target);
-      else fill(target, { ...view, after_html: html === null ? null : cleanMarkup(html) }, { kind: "whole" });
+      else fill(target, view, { kind: "whole" });
       return target;
     });
     told(() => [written]);
@@ -32540,7 +31678,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   // src/browser/review-layer/review/place-run.ts
   var WRONG_TAG = "REPLAY_RUN_WRONG_TAG";
   var ELSEWHERE = "REPLAY_RUN_PLACED_ELSEWHERE";
-  var LIST_TAGS2 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  var LIST_TAGS3 = /* @__PURE__ */ new Set(["ul", "ol"]);
   var swappedBack = /* @__PURE__ */ new Map();
   function wroteAny({ inserted, removed, rewritten }) {
     return inserted + removed + rewritten > 0;
@@ -32562,7 +31700,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       swappedBack.set(id, [...swappedBack.get(id) ?? [], swapped]);
       notes.wrongTag = "The agent placed '" + firstWordsOf(block.html) + "' as a " + blockTypeName(pageTag) + ". You wrote a " + blockTypeName(block.tag) + ", so Lahe sent it back.";
     }
-    const isRebuilt = isStale || LIST_TAGS2.has(pageTag) !== LIST_TAGS2.has(block.tag);
+    const isRebuilt = isStale || LIST_TAGS3.has(pageTag) !== LIST_TAGS3.has(block.tag);
     const refilled = (isRebuilt || missingEmphasis(block.html, element.innerHTML)) && refillBlock(element, block);
     return { element, wrote: swapped !== null || refilled };
   }
@@ -32795,10 +31933,10 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     if (!first) return item;
     const pageTag = clash.element.tagName.toLowerCase();
     const tag = isWritableBlockTag(pageTag) ? pageTag : first.tag;
-    const cleaned = cleanBlock(tag, cleanMarkup(clash.element.innerHTML));
-    const escaped = leafText(clash.element).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const taken2 = { ...first, tag, html: "html" in cleaned ? cleaned.html : escaped };
-    const next = [...blocks.slice(0, clash.index), taken2, ...blocks.slice(clash.index + clash.blocks)];
+    const cleaned2 = cleanBlock(tag, cleanMarkup(clash.element.innerHTML));
+    const escaped2 = leafText(clash.element).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const taken3 = { ...first, tag, html: "html" in cleaned2 ? cleaned2.html : escaped2 };
+    const next = [...blocks.slice(0, clash.index), taken3, ...blocks.slice(clash.index + clash.blocks)];
     return revised(item, { new_blocks: next });
   }
   function takePageAnchor(item, anchor) {
@@ -32820,8 +31958,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     return item.placement === PLACEMENT.START_OF_CONTAINER;
   }
   function anchorOf2(item, view, on2, page) {
-    const committed = committedPlace(item, on2);
-    if (committed) return { kind: "found", place: committed };
+    const committed2 = committedPlace(item, on2);
+    if (committed2) return { kind: "found", place: committed2 };
     const isContainer = isAtContainerStart(item);
     let refusal2 = NO_CONTAINER;
     if (isContainer) {
@@ -32947,12 +32085,12 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   });
   var ELEMENT_NODE12 = 1;
   var TEXT_NODES = /* @__PURE__ */ new Set([3, 4]);
-  function isElement16(node) {
+  function isElement14(node) {
     return node.nodeType === ELEMENT_NODE12;
   }
   function nextBlock(element) {
     for (let node = element.nextSibling; node; node = node.nextSibling) {
-      if (isElement16(node)) {
+      if (isElement14(node)) {
         if (!isToolNode(node)) return node;
       } else if (TEXT_NODES.has(node.nodeType) && node.nodeValue?.trim()) {
         return null;
@@ -32975,17 +32113,17 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   function runsInside(parent, pieces, fold) {
     const [piece = ""] = pieces;
     const wanted = fold ? foldedWords(piece) : piece;
-    const runs = [];
+    const runs2 = [];
     for (let child = parent.firstChild; child; child = child.nextSibling) {
-      if (!isElement16(child) || isToolNode(child)) continue;
+      if (!isElement14(child) || isToolNode(child)) continue;
       const text2 = blockTextFromNode(child);
       const words2 = normalizeText(textOf(text2));
       if (!(fold ? foldedWords(words2) : words2).includes(wanted)) continue;
       const run = runAt(child, text2, pieces, fold);
-      if (run) runs.push(run);
-      else runs.push(...runsInside(child, pieces, fold));
+      if (run) runs2.push(run);
+      else runs2.push(...runsInside(child, pieces, fold));
     }
-    return runs;
+    return runs2;
   }
   function splitRegion(item, element, searchInside = true) {
     const pieces = splitPieces(item);
@@ -33066,8 +32204,8 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
     if (isChoice(item)) return applyChoice(item, on2, page);
     if (hasRunFields(item)) return applyRun(item, on2, page);
-    const committed = committedPlace(item, on2);
-    if (committed) return applyAt(item, committed, on2);
+    const committed2 = committedPlace(item, on2);
+    if (committed2) return applyAt(item, committed2, on2);
     if (isReviewerIn(item, on2)) return protectedOutcome(bindings.of(item.id));
     const found = placeOf(item, on2);
     if (found.kind === "no reference") return skipped("no reference");
@@ -33814,6 +32952,1085 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     dropWaitingPass();
     runLayerPass(REASON3.COMMIT, { commit: released });
   });
+
+  // src/browser/review-layer/editing/record-finder.ts
+  function createRecordFinder(options) {
+    const { document: page, records } = options;
+    const remembered2 = /* @__PURE__ */ new Map();
+    const forgetGone = () => {
+      for (const [id, { anchor, added }] of remembered2) {
+        if (!anchor.isConnected && !added.some((block) => block.isConnected)) remembered2.delete(id);
+      }
+    };
+    const placeOf2 = (item) => {
+      const known2 = remembered2.get(item.id)?.anchor;
+      if (known2?.isConnected) return known2;
+      if (!page) return null;
+      return elementOf(item, page, { placement: item.placement ?? null, tagAfter: item.anchor_tag_after ?? null });
+    };
+    const movedIn = (block) => {
+      if (!page || block?.from_anchor !== true) return null;
+      return foldWords(writeBlock(block.tag, block.html, page)?.textContent ?? "") || null;
+    };
+    const addedTo = (item, anchor) => {
+      if (!isRunRecord(item)) return [];
+      const found2 = /* @__PURE__ */ new Map();
+      for (const { index, elements } of runElementsFor(item, page, anchor).blocks) {
+        const moved = movedIn(item.new_blocks?.[index]);
+        for (const element of elements) found2.set(element, found2.get(element) ?? moved);
+      }
+      return [...found2].map(([element, moved]) => ({ element, moved }));
+    };
+    const holds = (item) => isHandEdit(item) && !letsGoOfBlock(item);
+    const found = (item, anchor) => ({ item, anchor, added: addedTo(item, anchor) });
+    const rememberedOn = (block) => {
+      for (const [id, { anchor, added }] of remembered2) {
+        if (anchor !== block && !added.some((own) => own.contains(block))) continue;
+        const item = records.current(id);
+        const at = item && holds(item) ? placeOf2(item) : null;
+        if (item && at) return found(item, at);
+      }
+      return null;
+    };
+    const searchedOn = (block) => {
+      const placed = records.all().filter(holds).flatMap((item) => {
+        const anchor = placeOf2(item);
+        return anchor ? [{ item, anchor }] : [];
+      });
+      const own = placed.find(({ anchor }) => anchor === block);
+      if (own) return found(own.item, own.anchor);
+      for (const { item, anchor } of placed) {
+        const edit = found(item, anchor);
+        if (edit.added.some(({ element }) => element.contains(block))) return edit;
+      }
+      return null;
+    };
+    return {
+      remember: (id, anchor, added = []) => {
+        forgetGone();
+        remembered2.set(id, { anchor, added });
+      },
+      forget: (id) => {
+        remembered2.delete(id);
+        forgetGone();
+      },
+      placeOf: placeOf2,
+      editOn: (block) => rememberedOn(block) ?? withPageReading(page, () => searchedOn(block)),
+      ownBlocks: (item, anchor) => {
+        if (!isRunRecord(item)) return [];
+        const known2 = remembered2.get(item.id)?.added.filter((block) => block.isConnected && block !== anchor) ?? [];
+        const own = new Set(known2);
+        const { start, blocks } = runElementsFor(item, page, anchor);
+        const count3 = blocks.reduce((total, { elements }) => total + elements.length, 0);
+        const leaves = leavesAfter(anchor.ownerDocument.body, start, count3);
+        let next = 0;
+        let last2 = null;
+        for (const { elements } of blocks) {
+          if (elements.length === 1 && elements[0] === last2) continue;
+          if (elements.length === 0 || elements.some((element, offset) => leaves[next + offset] !== element)) break;
+          for (const element of elements) own.add(element);
+          next += elements.length;
+          last2 = elements.at(-1) ?? null;
+        }
+        return [...own];
+      }
+    };
+  }
+
+  // src/browser/review-layer/editing/take-back.ts
+  var take_back_exports = {};
+  __export(take_back_exports, {
+    UNDO_ALREADY_TAKEN_BACK: () => UNDO_ALREADY_TAKEN_BACK,
+    createTakeBack: () => createTakeBack
+  });
+  var UNDO_ALREADY_TAKEN_BACK = "You already took this change back. The agent has been asked to remove it from the source.";
+  var STORAGE_FULL = failure("STORAGE_QUOTA").message;
+  function beforeOf2(item) {
+    return { text: item.before, html: item.before_html };
+  }
+  function fill2(element, { text: text2, html }) {
+    if (html === null) element.textContent = text2 ?? "";
+    else element.innerHTML = cleanMarkup(html, { keepWhitespace: true });
+  }
+  function restoreAnchor(anchor, item) {
+    const tag = item.region.ref?.fingerprint?.tag ?? anchor.tagName;
+    const element = swapTag(anchor, tag) ?? anchor;
+    const built = item.before_html === null ? null : writeBlock(tag, item.before_html, anchor.ownerDocument);
+    if (built) element.replaceChildren(...built.childNodes);
+    else fill2(element, beforeOf2(item));
+    return element;
+  }
+  function showBefore(block, item) {
+    const before = beforeOf2(item);
+    if (before.html !== null && compareVersions(before, versionOfMarkup(block.innerHTML)).changed) fill2(block, before);
+  }
+  function restoreTaken({ block, parent, next }, item) {
+    parent.insertBefore(block, next?.parentNode === parent ? next : null);
+    showBefore(block, item);
+    return block;
+  }
+  function restore(spot, item) {
+    return write("editing.undo", () => {
+      if (spot.kind === "taken") return restoreTaken(spot.taken, item);
+      for (const block of spot.added) block.remove();
+      if (item.placement === PLACEMENT.START_OF_CONTAINER) return spot.element;
+      if (hasRunFields(item)) return restoreAnchor(spot.element, item);
+      fill2(spot.element, beforeOf2(item));
+      return spot.element;
+    });
+  }
+  function createTakeBack(options) {
+    const { reviewId, records, finder, undone, originOf: originOf2, leaveSession, replay } = options;
+    const spotOf = (item) => {
+      if (item.kind === KIND.DELETE) {
+        const taken3 = takenBlock(item.id);
+        if (!taken3) return { kind: "missing", reason: "nothing is remembered about where this block was" };
+        if (taken3.parent.isConnected) return { kind: "taken", taken: taken3 };
+        return { kind: "missing", reason: "the container this block lived in is gone from the page" };
+      }
+      const element = finder.placeOf(item);
+      if (element) return { kind: "shown", element, added: finder.ownBlocks(item, element) };
+      const what = hasRunFields(item) ? "anchor" : "region";
+      return { kind: "missing", reason: "the " + what + " this record points at is not on the page" };
+    };
+    const placeFor = (item, spot) => {
+      const own = { region: { ...emptyRegion(), ref: item.region.ref, label: item.region.label }, context: item.context };
+      if (spot.kind === "taken" || item.placement === PLACEMENT.START_OF_CONTAINER) return own;
+      const now = originOf2(spot.element);
+      return { region: now.region ?? own.region, context: now.context ?? own.context };
+    };
+    const putBack2 = (item, spot) => {
+      const element = restore(spot, item);
+      forgetTaken(item.id);
+      finder.remember(item.id, element);
+      placeCaretAtStart(element);
+      return element;
+    };
+    const askBack = (item, spot) => {
+      const back = revertOf(item, placeFor(item, spot));
+      const kept2 = records.saveNow(back, "reverted", { immediate: "ready" }, () => {
+        finder.remember(back.id, putBack2(item, spot));
+      });
+      if (kept2 === "refused") return null;
+      if (item.state !== STATE.HANDLED) records.drop(item, "undone");
+      return back.id;
+    };
+    const dropEdit = (item, spot) => {
+      if (wasCommitted(item)) undone.keepUndone(reviewId, { item, ...placeFor(item, spot) });
+      const kept2 = records.drop(item, "undone", () => {
+        putBack2(item, spot);
+      });
+      if (kept2 === "refused") undone.dropUndone(reviewId, item.id);
+      return kept2 === "saved";
+    };
+    return {
+      deleteBlock: (block, existing) => {
+        const { parentNode: parent, nextSibling: next } = block;
+        if (!parent) return null;
+        const before = existing ? beforeOf2(existing) : versionOfMarkup(block.innerHTML);
+        const item = deletedBlock(before, () => originOf2(block), existing);
+        const kept2 = records.saveNow(item, "deleted", { immediate: "ready" }, () => {
+          keepTaken(item.id, { block, parent, next });
+          finder.forget(item.id);
+          write("editing.delete", () => {
+            showBefore(block, item);
+            block.remove();
+          });
+          leaveSession(item.id);
+        });
+        if (kept2 === "refused") return null;
+        replay("commit");
+        return item;
+      },
+      undo: (id) => {
+        const item = records.current(id);
+        if (!item) return { reverted: false, kind: null, reason: "no record " + id };
+        const { kind } = item;
+        const drops = !undoTakesBack(item) && canDelete(item.state, ACTOR.REVIEWER);
+        if (!drops && takenBackIds(records.all()).has(id)) {
+          return { reverted: false, kind, reason: UNDO_ALREADY_TAKEN_BACK, revert: null };
+        }
+        leaveSession(id);
+        const spot = spotOf(item);
+        if (spot.kind === "missing") return { reverted: false, kind, reason: spot.reason };
+        const revert = drops ? null : askBack(item, spot);
+        if (drops ? !dropEdit(item, spot) : revert === null) return { reverted: false, kind, reason: STORAGE_FULL };
+        replay("undo");
+        return { reverted: true, kind, reason: null, revert };
+      },
+      retire: (id) => {
+        const item = records.current(id);
+        if (!item) return { retired: false, kind: null, reason: "no record " + id };
+        leaveSession(id);
+        if (records.drop(item, "undone") === "refused") return { retired: false, kind: item.kind, reason: STORAGE_FULL };
+        finder.forget(id);
+        forgetTaken(id);
+        replay("undo");
+        return { retired: true, kind: item.kind, reason: null };
+      },
+      answeredAfterUndo: (id, rev, status) => {
+        const was = undone.undoneEdit(reviewId, id);
+        if (!was || !replyApplies(was.item, rev)) return null;
+        if (status === REPLY_STATUS.NOT_HANDLED || takenBackIds(records.all()).has(id)) {
+          undone.dropUndone(reviewId, id);
+          return null;
+        }
+        const back = revertOf(was.item, { region: was.region, context: was.context });
+        const element = finder.placeOf(was.item) ?? finder.placeOf(back);
+        if (element) finder.remember(back.id, element);
+        if (records.save(back, "reverted", { immediate: "ready" }) === "saved") undone.dropUndone(reviewId, id);
+        replay("undo");
+        return back.id;
+      }
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/editing/edit-records.ts
+  var converted33 = Object.assign({}, edit_records_exports, edit_session_exports, edit_record_exports, run_fields_exports, moved_words_exports, size_limit_exports, draft_clock_exports, edit_origin_exports, record_finder_exports, take_back_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.editRules = converted33;
+
+  // lahe-entry.js
+  var import_editing = __toESM(require_editing());
+
+  // src/browser/review-layer/rail/zoom.ts
+  var zoom_exports = {};
+  __export(zoom_exports, {
+    createZoom: () => createZoom
+  });
+
+  // src/browser/review-layer/rail/zoom-rules.ts
+  var zoom_rules_exports = {};
+  __export(zoom_rules_exports, {
+    BUTTON_SIZE: () => BUTTON_SIZE,
+    KEY_ZOOM: () => KEY_ZOOM,
+    MARGIN: () => MARGIN3,
+    MAX_SCALE: () => MAX_SCALE,
+    MIN_SCALE: () => MIN_SCALE,
+    PAN_STEP: () => PAN_STEP,
+    buttonSpot: () => buttonSpot,
+    fitView: () => fitView,
+    imgQualifies: () => imgQualifies,
+    percentLabel: () => percentLabel,
+    svgQualifies: () => svgQualifies,
+    wheelFactor: () => wheelFactor,
+    zoomAbout: () => zoomAbout
+  });
+  var MARGIN3 = 48;
+  var MIN_SCALE = 0.1;
+  var MAX_SCALE = 20;
+  var KEY_ZOOM = 1.25;
+  var PAN_STEP = 48;
+  var BUTTON_SIZE = 30;
+  var SVG_MIN_SIDE = 120;
+  var IMG_MIN_LONG = 300;
+  var MIN_SIDE = 40;
+  var BUTTON_INSET = 8;
+  var WHEEL_RATE = 2e-3;
+  var PINCH_RATE = 0.01;
+  var LINE_PX = 16;
+  var PAGE_PX = 800;
+  var tooSmall = (shown) => shown.width < MIN_SIDE || shown.height < MIN_SIDE;
+  var isShrunk = (shown, own) => shown.width < own.width - 1 || shown.height < own.height - 1;
+  function svgQualifies(shown, own, mermaid) {
+    if (tooSmall(shown)) return false;
+    if (Math.min(shown.width, shown.height) >= SVG_MIN_SIDE || mermaid) return true;
+    if (Math.max(shown.width, shown.height) < IMG_MIN_LONG) return false;
+    return own !== null && isShrunk(shown, own);
+  }
+  function imgQualifies(shown, natural) {
+    if (!(natural.width > 0) || !(natural.height > 0) || tooSmall(shown)) return false;
+    return isShrunk(shown, natural) || Math.max(shown.width, shown.height) >= IMG_MIN_LONG;
+  }
+  function buttonSpot(picture, window2, railLeft) {
+    const right = Math.min(picture.right, window2.width, railLeft ?? window2.width);
+    const left = Math.max(picture.left, 0);
+    const top = Math.max(picture.top, 0);
+    const bottom = Math.min(picture.bottom, window2.height);
+    const need = BUTTON_SIZE + 2 * BUTTON_INSET;
+    if (right - left < need || bottom - top < need) return null;
+    return { left: right - BUTTON_INSET - BUTTON_SIZE, top: top + BUTTON_INSET };
+  }
+  function clampScale(scale) {
+    if (!(scale > MIN_SCALE)) return MIN_SCALE;
+    return Math.min(scale, MAX_SCALE);
+  }
+  function fitView(window2, picture) {
+    const scale = clampScale(
+      Math.min((window2.width - 2 * MARGIN3) / picture.width, (window2.height - 2 * MARGIN3) / picture.height)
+    );
+    return { scale, x: (window2.width - picture.width * scale) / 2, y: (window2.height - picture.height * scale) / 2 };
+  }
+  function zoomAbout(view, scale, x, y) {
+    const next = clampScale(scale);
+    const ratio = next / view.scale;
+    return { scale: next, x: x - (x - view.x) * ratio, y: y - (y - view.y) * ratio };
+  }
+  function wheelFactor(event, pageHeight) {
+    const unit = event.deltaMode === 1 ? LINE_PX : event.deltaMode === 2 ? pageHeight || PAGE_PX : 1;
+    return Math.exp(-event.deltaY * unit * (event.ctrlKey ? PINCH_RATE : WHEEL_RATE));
+  }
+  function percentLabel(scale) {
+    return String(Math.round(scale * 100)) + "%";
+  }
+
+  // src/browser/review-layer/rail/zoom-css.ts
+  var ZOOM_WORDS = {
+    OPEN: "Zoom: open a full-screen view",
+    DIALOG: "Zoomed view",
+    TOOLBAR: "Zoom controls",
+    ZOOM_IN: "Zoom in",
+    ZOOM_OUT: "Zoom out",
+    FIT: "Fit to window",
+    ACTUAL: "Actual size",
+    CLOSE: "Close (Esc)"
+  };
+  var MAGNIFIER_ICON = [
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" ',
+    'stroke-linecap="round" aria-hidden="true" focusable="false">',
+    '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5M10.5 7.75v5.5M7.75 10.5h5.5"/>',
+    "</svg>"
+  ].join("");
+  var ZOOM_CSS = [
+    ":host{all:initial;position:fixed;inset:0;z-index:2147483001;pointer-events:none;",
+    "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
+    RAIL_TOKENS + ";--dim:rgba(18,20,26,.74)}",
+    ":host([data-lahe-scheme='dark']){",
+    RAIL_TOKENS_DARK + ";--dim:rgba(0,0,0,.8)}",
+    "*{box-sizing:border-box;margin:0;padding:0}",
+    "button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}",
+    ":focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+    ".zbtn{position:fixed;top:0;left:0;width:" + String(BUTTON_SIZE) + "px;height:" + String(BUTTON_SIZE) + "px;",
+    "display:flex;align-items:center;justify-content:center;border-radius:8px;",
+    "background:var(--paper);color:var(--ink-soft);border:1px solid var(--line);box-shadow:var(--shadow);",
+    "pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s linear .15s}",
+    ".zbtn[data-shown='true']{opacity:1;visibility:visible;transition:opacity .15s}",
+    ".zbtn:hover{color:var(--ink);background:var(--surface)}",
+    ".zv{position:fixed;inset:0;pointer-events:auto;background:var(--dim);overflow:hidden;",
+    "cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;outline:none}",
+    ".zv[hidden]{display:none}",
+    ".zv[data-dragging='true']{cursor:grabbing}",
+    ".zv__content{position:absolute;left:0;top:0;box-shadow:0 10px 40px rgba(0,0,0,.35)}",
+    ".zv__content>svg,.zv__content>img{display:block;width:100%;height:100%;max-width:none;max-height:none}",
+    ".zv__bar{position:absolute;top:16px;right:16px;display:flex;align-items:center;gap:2px;padding:4px;",
+    "background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;",
+    "box-shadow:var(--shadow);font-size:12.5px;cursor:default}",
+    ".zv__btn{min-width:30px;height:28px;padding:0 8px;border-radius:7px;color:var(--ink-soft);",
+    "font-size:13px;font-weight:550;display:flex;align-items:center;justify-content:center}",
+    ".zv__btn:hover{background:var(--surface);color:var(--ink)}",
+    ".zv__pct{min-width:52px;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}",
+    ".zv__sep{width:1px;height:18px;background:var(--line);margin:0 4px}"
+  ].join("");
+
+  // src/browser/review-layer/rail/zoom-button.ts
+  var HIDE_DELAY_MS = 250;
+  var canFocus2 = (node) => "focus" in node;
+  function createZoomButton(options) {
+    const node = options.document.createElement("button");
+    node.className = "zbtn";
+    node.type = "button";
+    node.setAttribute("aria-label", ZOOM_WORDS.OPEN);
+    node.title = ZOOM_WORDS.OPEN;
+    node.innerHTML = MAGNIFIER_ICON;
+    let on2 = null;
+    let from = null;
+    let pointerOn = false;
+    let timer = null;
+    const hasFocus = () => {
+      const root = node.getRootNode();
+      return "activeElement" in root && root.activeElement === node;
+    };
+    const keep = () => {
+      if (timer !== null) options.window.clearTimeout(timer);
+      timer = null;
+    };
+    const hide = () => {
+      keep();
+      if (hasFocus()) node.blur();
+      node.removeAttribute("data-shown");
+      on2 = null;
+      from = null;
+      pointerOn = false;
+    };
+    const leave = () => {
+      if (pointerOn) {
+        keep();
+        return;
+      }
+      if (on2 === null || timer !== null) return;
+      timer = options.window.setTimeout(() => {
+        timer = null;
+        if (!pointerOn && !hasFocus()) hide();
+      }, HIDE_DELAY_MS);
+    };
+    const place2 = (picture) => {
+      const spot = options.spot(picture);
+      if (spot === null) return false;
+      node.style.transform = "translate(" + String(Math.round(spot.left)) + "px," + String(Math.round(spot.top)) + "px)";
+      return true;
+    };
+    node.addEventListener("pointerenter", () => {
+      pointerOn = true;
+      keep();
+    });
+    node.addEventListener("pointerleave", () => {
+      pointerOn = false;
+      leave();
+    });
+    node.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (on2 !== null) options.open(on2);
+    });
+    node.addEventListener("keydown", (event) => {
+      if (event.key !== "Tab" || !from?.isConnected || !canFocus2(from)) return;
+      if (event.shiftKey) event.preventDefault();
+      from.focus();
+    });
+    node.addEventListener("blur", () => {
+      if (!pointerOn) leave();
+    });
+    return {
+      node,
+      show: (picture, origin) => {
+        keep();
+        on2 = picture;
+        from = origin;
+        if (!place2(picture)) {
+          hide();
+          return false;
+        }
+        node.setAttribute("data-shown", "true");
+        return true;
+      },
+      keep,
+      leave,
+      hide,
+      follow: () => {
+        if (on2 !== null && !place2(on2)) hide();
+      },
+      picture: () => on2,
+      origin: () => from,
+      isWaitingToHide: () => timer !== null
+    };
+  }
+
+  // src/browser/review-layer/rail/zoom-picture.ts
+  var PX = /^(\d+(?:\.\d+)?|\.\d+)(px)?$/i;
+  var RGB2 = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
+  var tagOf3 = (element) => element.tagName.toLowerCase();
+  var isElement15 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isSvg2 = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
+  var isImage = (element) => tagOf3(element) === "img";
+  function pxOf(svg, name) {
+    const found = svg.getAttribute(name)?.trim().match(PX);
+    return found ? Number(found[1]) : 0;
+  }
+  function viewBoxOf(svg) {
+    try {
+      const { width, height } = svg.viewBox.baseVal;
+      return width > 0 && height > 0 ? { width, height } : null;
+    } catch {
+      return null;
+    }
+  }
+  function svgOwnSize(svg) {
+    const box2 = viewBoxOf(svg);
+    const width = pxOf(svg, "width");
+    const height = pxOf(svg, "height");
+    if (width > 0 && height > 0) return { width, height, viewBox: box2 !== null };
+    return box2 === null ? null : { ...box2, viewBox: true };
+  }
+  function pictureOf(node) {
+    if (!isElement15(node) || isInsideOverlay(node)) return null;
+    if (isImage(node)) return node;
+    let found = null;
+    for (let current2 = node; current2 !== null; current2 = current2.parentElement) {
+      if (isSvg2(current2)) found = current2;
+    }
+    return found;
+  }
+  function isShown4(element, win) {
+    if (element.getClientRects().length === 0) return false;
+    const style = win.getComputedStyle(element);
+    return style.visibility !== "hidden" && style.visibility !== "collapse" && Number(style.opacity) !== 0;
+  }
+  var isMermaid = (svg) => svg.hasAttribute("aria-roledescription") || svg.closest(".mermaid") !== null;
+  function earnsButton(picture, win) {
+    if (!isShown4(picture, win)) return false;
+    const shown = picture.getBoundingClientRect();
+    if (isImage(picture)) {
+      return picture.complete && imgQualifies(shown, { width: picture.naturalWidth, height: picture.naturalHeight });
+    }
+    return svgQualifies(shown, svgOwnSize(picture), isMermaid(picture));
+  }
+  function onlyPictureIn(node, win) {
+    let found = null;
+    for (const inside of node.querySelectorAll("img, svg")) {
+      const picture = pictureOf(inside);
+      if (picture === null || picture === found || !earnsButton(picture, win)) continue;
+      if (found !== null) return null;
+      found = picture;
+    }
+    return found;
+  }
+  function backdropOf(picture, win) {
+    for (let current2 = picture; current2 !== null; current2 = current2.parentElement) {
+      const color = win.getComputedStyle(current2).backgroundColor;
+      const found = color.replace(/\s+/g, "").match(RGB2);
+      if (found && (found[4] === void 0 || Number(found[4]) >= 0.5)) return color;
+    }
+    return "#ffffff";
+  }
+  function strip(svg) {
+    for (const element of [svg, ...svg.querySelectorAll("*")]) {
+      for (const { name } of Array.from(element.attributes)) {
+        const lower = name.toLowerCase();
+        if (lower === "href" || lower === "xlink:href" || lower.startsWith("on")) element.removeAttribute(name);
+      }
+    }
+  }
+  function imageCopy(source, win) {
+    const node = source.ownerDocument.createElement("img");
+    node.src = source.currentSrc || source.src;
+    node.alt = source.alt;
+    node.draggable = false;
+    return {
+      node,
+      kind: "img",
+      width: source.naturalWidth,
+      height: source.naturalHeight,
+      backdrop: backdropOf(source, win)
+    };
+  }
+  function drawingCopy(source, win) {
+    const node = source.cloneNode(true);
+    if (!isSvg2(node)) return null;
+    const own = svgOwnSize(source);
+    const { width, height } = own ?? source.getBoundingClientRect();
+    strip(node);
+    if (!own?.viewBox) node.setAttribute("viewBox", "0 0 " + String(width) + " " + String(height));
+    node.setAttribute("width", "100%");
+    node.setAttribute("height", "100%");
+    node.style.maxWidth = "none";
+    node.style.maxHeight = "none";
+    const inherited = win.getComputedStyle(source);
+    node.style.color = inherited.color;
+    node.style.fontFamily = inherited.fontFamily;
+    return { node, kind: "svg", width, height, backdrop: backdropOf(source, win) };
+  }
+  function copyOf2(picture, win) {
+    const copy = isImage(picture) ? imageCopy(picture, win) : drawingCopy(picture, win);
+    return copy !== null && copy.width > 0 && copy.height > 0 ? copy : null;
+  }
+
+  // src/browser/review-layer/rail/zoom-report.ts
+  function boxOf2(node) {
+    const rect = node.getBoundingClientRect();
+    return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+  }
+
+  // src/browser/review-layer/rail/zoom-view.ts
+  var DRAG_SLOP2 = 4;
+  var VIEW_KEYS = /* @__PURE__ */ new Set([" ", "PageUp", "PageDown", "Home", "End"]);
+  var TAB_ORDER = ["out", "in", "fit", "actual", "close"];
+  var isNode4 = (target) => target !== null && "nodeType" in target;
+  var gestureOf = (event) => "scale" in event && "clientX" in event && "clientY" in event ? { scale: Number(event.scale), x: Number(event.clientX), y: Number(event.clientY) } : { scale: 1, x: 0, y: 0 };
+  function createZoomView(options) {
+    const page = options.document;
+    const win = options.window;
+    const element = (tag, className, text2) => {
+      const made = page.createElement(tag);
+      made.className = className;
+      if (text2 !== void 0) made.textContent = text2;
+      return made;
+    };
+    const control = (label, text2) => {
+      const made = element("button", "zv__btn", text2);
+      made.type = "button";
+      made.setAttribute("aria-label", label);
+      made.title = label;
+      return made;
+    };
+    const node = element("div", "zv");
+    node.hidden = true;
+    node.tabIndex = -1;
+    node.setAttribute("role", "dialog");
+    node.setAttribute("aria-modal", "true");
+    node.setAttribute("aria-label", ZOOM_WORDS.DIALOG);
+    const content = element("div", "zv__content");
+    const bar = element("div", "zv__bar");
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", ZOOM_WORDS.TOOLBAR);
+    const percent = element("span", "zv__pct", "100%");
+    percent.setAttribute("aria-live", "polite");
+    const controls = {
+      out: control(ZOOM_WORDS.ZOOM_OUT, "\u2212"),
+      in: control(ZOOM_WORDS.ZOOM_IN, "+"),
+      fit: control(ZOOM_WORDS.FIT, "Fit"),
+      actual: control(ZOOM_WORDS.ACTUAL, "100%"),
+      close: control(ZOOM_WORDS.CLOSE, "\xD7")
+    };
+    bar.append(
+      controls.out,
+      percent,
+      controls.in,
+      element("span", "zv__sep"),
+      controls.fit,
+      controls.actual,
+      element("span", "zv__sep"),
+      controls.close
+    );
+    node.append(content, bar);
+    let open3 = null;
+    let press = null;
+    let gestureBase = 1;
+    const size = () => ({ width: win.innerWidth, height: win.innerHeight });
+    const paint2 = (next) => {
+      if (open3 === null) return;
+      open3.view = next;
+      content.style.left = String(next.x) + "px";
+      content.style.top = String(next.y) + "px";
+      content.style.width = String(open3.copy.width * next.scale) + "px";
+      content.style.height = String(open3.copy.height * next.scale) + "px";
+      percent.textContent = percentLabel(next.scale);
+    };
+    const fit = () => {
+      if (open3 !== null) paint2(fitView(size(), open3.copy));
+    };
+    const actual = () => {
+      if (open3 === null) return;
+      paint2({ scale: 1, x: (win.innerWidth - open3.copy.width) / 2, y: (win.innerHeight - open3.copy.height) / 2 });
+    };
+    const zoomTo = (scale, x, y) => {
+      if (open3 !== null) paint2(zoomAbout(open3.view, scale, x, y));
+    };
+    const zoomBy = (factor, x = win.innerWidth / 2, y = win.innerHeight / 2) => {
+      zoomTo((open3?.view.scale ?? 1) * factor, x, y);
+    };
+    const panBy = (dx, dy) => {
+      if (open3 !== null) paint2({ scale: open3.view.scale, x: open3.view.x + dx, y: open3.view.y + dy });
+    };
+    const close = () => {
+      if (open3 === null) return;
+      open3 = null;
+      press = null;
+      node.hidden = true;
+      node.removeAttribute("data-dragging");
+      content.textContent = "";
+      options.closed();
+    };
+    const tab = (back) => {
+      const root = node.getRootNode();
+      const focused = "activeElement" in root ? root.activeElement : null;
+      const at = TAB_ORDER.findIndex((name2) => controls[name2] === focused);
+      const last2 = TAB_ORDER.length - 1;
+      const next = back ? at <= 0 ? last2 : at - 1 : at === -1 || at === last2 ? 0 : at + 1;
+      const name = TAB_ORDER[next];
+      if (name !== void 0) controls[name].focus();
+    };
+    const act = (event) => {
+      const step = event.shiftKey ? PAN_STEP * 4 : PAN_STEP;
+      switch (event.key) {
+        case "Escape":
+          close();
+          return true;
+        case "+":
+        case "=":
+          zoomBy(KEY_ZOOM);
+          return true;
+        case "-":
+        case "_":
+          zoomBy(1 / KEY_ZOOM);
+          return true;
+        case "0":
+          fit();
+          return true;
+        case "1":
+          actual();
+          return true;
+        case "ArrowLeft":
+          panBy(step, 0);
+          return true;
+        case "ArrowRight":
+          panBy(-step, 0);
+          return true;
+        case "ArrowUp":
+          panBy(0, step);
+          return true;
+        case "ArrowDown":
+          panBy(0, -step);
+          return true;
+        case "Tab":
+          tab(event.shiftKey);
+          return true;
+        default:
+          return VIEW_KEYS.has(event.key);
+      }
+    };
+    const isOnGround = (x, y) => [content, bar].every((part) => {
+      const rect = part.getBoundingClientRect();
+      return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom;
+    });
+    const inBar = (target) => isNode4(target) && bar.contains(target);
+    const capture = (pointerId) => {
+      try {
+        node.setPointerCapture(pointerId);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const release2 = (event) => {
+      if (press === null || event.pointerId !== press.id) return;
+      const was = press;
+      press = null;
+      node.removeAttribute("data-dragging");
+      const clicked = event.type === "pointerup" && !was.moved && was.onGround;
+      if (clicked && isOnGround(event.clientX, event.clientY)) close();
+    };
+    controls.in.addEventListener("click", () => {
+      zoomBy(KEY_ZOOM);
+    });
+    controls.out.addEventListener("click", () => {
+      zoomBy(1 / KEY_ZOOM);
+    });
+    controls.fit.addEventListener("click", fit);
+    controls.actual.addEventListener("click", actual);
+    controls.close.addEventListener("click", close);
+    node.addEventListener(
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        zoomBy(wheelFactor(event, win.innerHeight), event.clientX, event.clientY);
+      },
+      { passive: false }
+    );
+    node.addEventListener("gesturestart", (event) => {
+      event.preventDefault();
+      gestureBase = open3?.view.scale ?? 1;
+    });
+    node.addEventListener("gesturechange", (event) => {
+      event.preventDefault();
+      const gesture = gestureOf(event);
+      zoomTo(gestureBase * gesture.scale, gesture.x, gesture.y);
+    });
+    node.addEventListener(
+      "touchmove",
+      (event) => {
+        event.preventDefault();
+      },
+      { passive: false }
+    );
+    node.addEventListener("pointerdown", (event) => {
+      if (open3 === null || event.button !== 0 || inBar(event.target)) return;
+      event.preventDefault();
+      press = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        from: open3.view,
+        onGround: isOnGround(event.clientX, event.clientY),
+        moved: false
+      };
+      capture(event.pointerId);
+      node.focus();
+    });
+    node.addEventListener("pointermove", (event) => {
+      if (press === null || event.pointerId !== press.id) return;
+      const dx = event.clientX - press.x;
+      const dy = event.clientY - press.y;
+      if (!press.moved && Math.abs(dx) + Math.abs(dy) > DRAG_SLOP2) {
+        press.moved = true;
+        node.setAttribute("data-dragging", "true");
+      }
+      if (open3 !== null) paint2({ scale: open3.view.scale, x: press.from.x + dx, y: press.from.y + dy });
+    });
+    node.addEventListener("pointerup", release2);
+    node.addEventListener("pointercancel", release2);
+    node.addEventListener(
+      "click",
+      (event) => {
+        if (!inBar(event.target)) event.preventDefault();
+      },
+      true
+    );
+    return {
+      node,
+      content,
+      controls,
+      open: (copy) => {
+        content.textContent = "";
+        content.style.background = copy.backdrop;
+        content.append(copy.node);
+        open3 = { copy, view: { scale: 1, x: 0, y: 0 } };
+        node.hidden = false;
+        fit();
+        node.focus();
+      },
+      close,
+      key: (event) => {
+        if (open3 === null) return;
+        event.stopPropagation();
+        if (act(event)) event.preventDefault();
+      },
+      shown: () => open3 === null ? null : { copy: open3.copy, view: open3.view, label: percent.textContent }
+    };
+  }
+
+  // src/browser/review-layer/rail/zoom.ts
+  var isElement16 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var canFocus3 = (node) => "focus" in node;
+  function createZoom(options) {
+    const page = options.document;
+    const win = options.window;
+    const highlights = options.highlights ?? shared4;
+    const registry = options.listeners ?? shared;
+    let built = null;
+    let handles = [];
+    let back = null;
+    let earned = null;
+    let waiting = null;
+    let frame = null;
+    let movesSeen = 0;
+    const isBlocked = () => {
+      if (highlights.isHidden()) return true;
+      try {
+        return options.blocked();
+      } catch {
+        return false;
+      }
+    };
+    const live = () => built?.host.isConnected ? built : null;
+    const isViewing = () => (live()?.view.shown() ?? null) !== null;
+    const isUp = () => (live()?.button.picture() ?? null) !== null;
+    const railLeft = () => {
+      const host = options.railOpen() ? page.getElementById(SURFACE_ID) : null;
+      if (host === null) return null;
+      const taken3 = parseFloat(win.getComputedStyle(host).getPropertyValue(RAIL_ALLOWANCE_PROP));
+      return Number.isFinite(taken3) && taken3 > 0 ? win.innerWidth - taken3 : null;
+    };
+    const spotFor2 = (picture) => buttonSpot(picture.getBoundingClientRect(), { width: win.innerWidth, height: win.innerHeight }, railLeft());
+    const ensureBuilt = () => {
+      if (built?.host.isConnected) return built;
+      built?.button.hide();
+      built = null;
+      back = null;
+      const surface = highlights.surface();
+      const within2 = surface.root ?? surface.host;
+      if (within2 === null) return null;
+      const host = page.createElement("div");
+      markChrome(host);
+      host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
+      const shadow = host.attachShadow({ mode: "closed" });
+      fenceTypingKeys(shadow);
+      const style = page.createElement("style");
+      style.textContent = ZOOM_CSS;
+      const button = createZoomButton({ document: page, window: win, spot: spotFor2, open: (picture) => open3(picture) });
+      const view = createZoomView({ document: page, window: win, closed: () => {
+        giveBack();
+      } });
+      shadow.append(style, button.node, view.node);
+      within2.append(host);
+      built = { host, shadow, button, view };
+      return built;
+    };
+    const show2 = (picture, origin) => {
+      if (isViewing() || isBlocked()) return;
+      const made = ensureBuilt();
+      if (made === null) return;
+      made.button.keep();
+      if (picture !== made.button.picture()) made.host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
+      made.button.show(picture, origin);
+    };
+    const giveBack = () => {
+      const to = back;
+      back = null;
+      if (to?.kind === "button") {
+        if (!to.picture.isConnected || isBlocked()) return;
+        show2(to.picture, to.origin);
+        live()?.button.node.focus();
+        return;
+      }
+      const node = to?.node;
+      if (node && node !== page.body && node.isConnected && canFocus3(node)) node.focus();
+    };
+    function open3(picture) {
+      if (isViewing() || isBlocked()) return false;
+      const made = ensureBuilt();
+      const copy = made === null ? null : copyOf2(picture, win);
+      if (made === null || copy === null) return false;
+      back = made.shadow.activeElement === made.button.node ? { kind: "button", picture, origin: made.button.origin() } : { kind: "page", node: page.activeElement };
+      made.button.hide();
+      made.host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
+      made.view.open(copy);
+      return true;
+    }
+    const close = () => {
+      const made = live();
+      if (made === null || made.view.shown() === null) return false;
+      made.view.close();
+      return true;
+    };
+    const hideButton = () => {
+      built?.button.hide();
+    };
+    const judge3 = (node) => {
+      const picture = pictureOf(node);
+      if (picture !== earned) earned = picture !== null && earnsButton(picture, win) ? picture : null;
+      return earned;
+    };
+    const onPointerMove = (event) => {
+      movesSeen += 1;
+      if (isViewing()) return;
+      if (isBlocked()) {
+        if (isUp()) hideButton();
+        return;
+      }
+      const picture = judge3(event.target);
+      if (picture === null) live()?.button.leave();
+      else if (picture === live()?.button.picture()) live()?.button.keep();
+      else show2(picture, null);
+    };
+    const onPointerOut = (event) => {
+      if (!event.relatedTarget) live()?.button.leave();
+    };
+    const onFocusIn = (event) => {
+      const node = event.target;
+      if (isViewing() || isBlocked() || !isElement16(node) || isInsideOverlay(node)) return;
+      const own = pictureOf(node);
+      const picture = own !== null && earnsButton(own, win) ? own : onlyPictureIn(node, win);
+      waiting = null;
+      if (picture === null) {
+        live()?.button.leave();
+        return;
+      }
+      show2(picture, node);
+      if (!isUp()) waiting = { node, picture };
+    };
+    const onKeyDown = (event) => {
+      const button = live()?.button;
+      const origin = button?.origin();
+      if (event.key !== "Tab" || event.shiftKey || !button || !origin || isViewing()) return;
+      if (page.activeElement !== origin) return;
+      event.preventDefault();
+      button.node.focus();
+    };
+    const onViewKey = (event) => {
+      live()?.view.key(event);
+    };
+    const onFrame = () => {
+      frame = null;
+      if (isViewing()) return;
+      if (isUp() || waiting === null) {
+        live()?.button.follow();
+        return;
+      }
+      if (page.activeElement !== waiting.node || !waiting.node.isConnected) {
+        waiting = null;
+        return;
+      }
+      show2(waiting.picture, waiting.node);
+      if (isUp()) waiting = null;
+    };
+    const onScrollOrResize = () => {
+      earned = null;
+      if (!isUp() && waiting === null || isViewing() || frame !== null) return;
+      frame = win.requestAnimationFrame(onFrame);
+    };
+    const bind2 = () => {
+      if (handles.length > 0) return;
+      const group2 = GROUP.OVERLAY;
+      const still = { capture: true, passive: true };
+      handles = [
+        registry.on(page, "pointermove", onPointerMove, still, group2),
+        registry.on(page, "pointerout", onPointerOut, still, group2),
+        registry.on(page, "focusin", onFocusIn, true, group2),
+        registry.on(page, "keydown", onKeyDown, true, group2),
+        registry.on(win, "keydown", onViewKey, true, group2),
+        registry.on(win, "scroll", onScrollOrResize, still, group2),
+        registry.on(win, "resize", onScrollOrResize, { passive: true }, group2)
+      ];
+    };
+    const teardown = () => {
+      if (frame !== null) win.cancelAnimationFrame(frame);
+      frame = null;
+      close();
+      hideButton();
+      for (const handle of handles) handle.off();
+      handles = [];
+      built?.host.remove();
+      built = null;
+    };
+    const info = () => {
+      const made = live();
+      const picture = made?.button.picture() ?? null;
+      const viewing = made?.view.shown() ?? null;
+      const button = {
+        shown: picture !== null,
+        focused: made !== null && made.shadow.activeElement === made.button.node,
+        hidePending: made?.button.isWaitingToHide() ?? false,
+        opacity: made === null ? 0 : Number(win.getComputedStyle(made.button.node).opacity),
+        movesSeen,
+        rect: made !== null && picture !== null ? boxOf2(made.button.node) : null,
+        targetId: picture?.id || null,
+        targetTag: picture?.tagName.toLowerCase() ?? null
+      };
+      if (made === null || viewing === null) return { button, viewer: { open: false } };
+      const { copy, view, label } = viewing;
+      const { controls } = made.view;
+      return {
+        button,
+        viewer: {
+          open: true,
+          kind: copy.kind,
+          scale: view.scale,
+          x: view.x,
+          y: view.y,
+          width: copy.width,
+          height: copy.height,
+          label,
+          scheme: made.host.getAttribute(SCHEME_ATTR),
+          contentRect: boxOf2(made.view.content),
+          markup: copy.kind === "svg" ? copy.node.outerHTML : null,
+          src: "src" in copy.node ? copy.node.src : null,
+          controls: {
+            out: boxOf2(controls.out),
+            in: boxOf2(controls.in),
+            fit: boxOf2(controls.fit),
+            actual: boxOf2(controls.actual),
+            close: boxOf2(controls.close)
+          }
+        }
+      };
+    };
+    const inCopy = (selector) => {
+      const made = live();
+      return made === null || made.view.shown() === null ? null : made.view.content.querySelector(selector);
+    };
+    return {
+      bind: bind2,
+      teardown,
+      open: open3,
+      close,
+      hideButton,
+      info,
+      probe: (selector, property) => {
+        const node = inCopy(selector);
+        return node === null ? null : win.getComputedStyle(node).getPropertyValue(property);
+      },
+      probeRect: (selector) => {
+        const node = inCopy(selector);
+        return node === null ? null : boxOf2(node);
+      }
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/zoom.ts
+  var converted34 = Object.assign({}, zoom_exports, zoom_rules_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.zoom = converted34;
 
   // src/browser/review-layer/review/page-check.ts
   var page_check_exports2 = {};

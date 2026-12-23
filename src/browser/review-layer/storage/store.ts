@@ -21,6 +21,8 @@ import type { Outbox } from "./outbox.ts";
 import { createPreferences } from "./preferences.ts";
 import type { Preferences } from "./preferences.ts";
 import { createStamps } from "./stamps.ts";
+import { createUndoneEdits } from "./undone-edits.ts";
+import type { UndoneEdits } from "./undone-edits.ts";
 import { createWindowClaims } from "./window-claim.ts";
 import type { LockPort, WindowClaims } from "./window-claim.ts";
 import { createWindowSession } from "./window-session.ts";
@@ -32,7 +34,7 @@ export interface StoreOptions {
   readonly locks?: LockPort | null;
 }
 
-export interface Store extends Preferences, ChipStore, FollowupDrafts, WindowSession, WindowClaims {
+export interface Store extends Preferences, ChipStore, FollowupDrafts, UndoneEdits, WindowSession, WindowClaims {
   read: ItemStore["read"];
   readItem: ItemStore["readItem"];
   write: (reviewId: string, item: Item) => Item;
@@ -95,6 +97,7 @@ export function createStore(options: StoreOptions = {}): Store {
     ...createPreferences(backing),
     ...createChipStore(backing),
     ...createFollowupDrafts(backing),
+    ...createUndoneEdits(backing),
     ...session,
     claimWindow: claims.claimWindow,
     releaseWindow: (reviewId) => {

@@ -176,6 +176,76 @@ test.describe("the takeover walk, on the real boot", () => {
     }
   });
 
+  test("a takeover nobody answers: the refused window says so, and a window that holds the review says nothing", async ({ browser }) => {
+    const ctxA = await browser.newContext();
+    const ctxB = await browser.newContext();
+    const winA = await ctxA.newPage();
+    const winB = await ctxB.newPage();
+    try {
+      // The chip's button is in the rail's closed root. Opened here, it can be pressed as a person does.
+      await winA.addInitScript(() => {
+        const attach = Element.prototype.attachShadow;
+        Element.prototype.attachShadow = function (options) {
+          return attach.call(this, Object.assign({}, options, { mode: "open" }));
+        };
+      });
+      await bootAndWait(winA, appServer.urlFor("/"));
+      await pollPage(winA, () => window.__lahe.handle.sync.lockState().helperGranted, undefined, {
+        message: "the first window to hold the helper session"
+      });
+      await bootAndWait(winB, appServer.urlFor("/"));
+      await pollPage(winB, () => window.__lahe.handle.rail.refusalShown(), undefined, {
+        message: "the second window to be refused"
+      });
+      for (const page of [winA, winB]) {
+        await page.route("**/lahe/v1/window", (route) => route.abort("connectionrefused"));
+        await page.evaluate(() => {
+          const rail = window.__lahe.handle.rail;
+          const show = rail.showRefusal;
+          window.__panels = [];
+          rail.showRefusal = function (info) {
+            window.__panels.push(info);
+            return show.apply(this, arguments);
+          };
+        });
+      }
+
+      const rect = (await railState(winB)).button.rect;
+      await winB.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      await pollPage(winB, () => window.__panels.length > 0, undefined, { message: "the panel to answer the press" });
+      const [panel] = await winB.evaluate(() => window.__panels);
+      expect(panel.tried).toBe(true);
+      expect(panel.reason).toBe("the helper could not be reached");
+      const refused = await railState(winB);
+      expect(refused.refusalShown, "still read-only, and still said").toBe(true);
+      expect(refused.button.disabled, "and the button can be pressed again").toBe(false);
+
+      // A chip left over from before can still offer the button in the window that holds the review.
+      await winA.evaluate(() => {
+        const { rail, sync } = window.__lahe.handle;
+        rail.failures.add(window.LAHE.failures.failure("SECOND_WINDOW_REFUSED", "left over"));
+        rail.collapse(false);
+        const add = rail.failures.add;
+        window.__added = [];
+        rail.failures.add = function (failure) {
+          window.__added.push(failure.code);
+          return add.apply(this, arguments);
+        };
+        const takeover = sync.takeover;
+        sync.takeover = () => takeover().then((answer) => (window.__answer = answer));
+      });
+      await winA.getByRole("button", { name: "Review here" }).first().click();
+      await pollPage(winA, () => !!window.__answer, undefined, { message: "the takeover to end" });
+      expect(await winA.evaluate(() => window.__answer.why)).toBe("no_answer");
+      expect(await winA.evaluate(() => window.__panels), "no panel over a review it holds").toEqual([]);
+      expect(await winA.evaluate(() => window.__added), "and no chip that another window has it").toEqual([]);
+      expect(await winA.evaluate(() => window.__lahe.handle.sync.isReadOnly())).toBe(false);
+    } finally {
+      await ctxA.close();
+      await ctxB.close();
+    }
+  });
+
   test("a remount does not re-arm gestures in a refused window", async ({ browser }) => {
     const ctxA = await browser.newContext();
     const ctxB = await browser.newContext();

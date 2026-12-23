@@ -19,7 +19,9 @@ export function isOutstanding(item: Pick<Item, "state">): boolean {
   return item.state === STATE.READY || item.state === STATE.NOT_HANDLED;
 }
 
-export function isUnansweredReady(item: Item | null | undefined): boolean {
+type Answerable = { readonly state: Item["state"]; readonly reply?: unknown; readonly handled_not_on_page?: boolean | undefined };
+
+export function isUnansweredReady(item: Answerable | null | undefined): boolean {
   if (!item || item.state !== STATE.READY) return false;
   if (item.handled_not_on_page) return true;
   return !item.reply;

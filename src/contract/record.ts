@@ -153,7 +153,7 @@ export interface HistoryEntry {
   readonly new_blocks?: readonly RunBlock[];
   readonly anchor_after_html?: string | null;
   readonly anchor_tag_after?: string | null;
-  readonly placement?: Placement;
+  readonly placement?: Placement | null;
 }
 
 export interface ArchivedReply {
@@ -210,7 +210,7 @@ export interface Item {
   new_blocks?: RunBlock[];
   anchor_after_html?: string | null;
   anchor_tag_after?: string | null;
-  placement?: Placement;
+  placement?: Placement | null;
   remove_blocks?: RunBlock[];
   choice?: ChoicePress;
 }

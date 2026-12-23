@@ -334,6 +334,62 @@ test.describe("2A: an edit open at navigation is delivered (R1)", () => {
     }
   });
 
+  test("a page closed with 59 KB of words still gives the review back", async ({ browser, browserName }) => {
+    // The browser gives everything a closing page sends 64 KB together. The
+    // words and the goodbye share it, so the words leave room.
+    const helper = await startService({
+      entry: SERVICE_ENTRY,
+      args: EPHEMERAL_PORT,
+      reviews: [REVIEW],
+      allowedOrigins: [pages.origin]
+    });
+    const token = helper.tokenFor(REVIEW);
+    const contexts = [];
+    try {
+      const open = async () => {
+        const context = await browser.newContext();
+        contexts.push(context);
+        const page = await context.newPage();
+        await page.goto(urlFor(pages, { helper: helper.url, token: token, p: 1 }));
+        return page;
+      };
+      const page = await open();
+      await openEditAndType(page, TYPED);
+      await page.evaluate(() => document.execCommand("insertText", false, "x".repeat(7300)));
+      await page.close({ runBeforeUnload: false });
+      const answer = await pollUntil(
+        async () => {
+          const response = await fetch(helper.url + "/lahe/v1/window", {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-lahe-token": token, "x-lahe-client": "layer", origin: pages.origin },
+            body: JSON.stringify({ review: REVIEW, window_id: "another-window", takeover: false })
+          });
+          const body = await response.json();
+          return body.granted === true ? body : null;
+        },
+        { timeoutMs: 8000, message: "the review to be free, well inside the 30 seconds a silent window keeps it" }
+      );
+      expect(answer.granted).toBe(true);
+      // Firefox stops a page's script in the middle of the commit when its tab is
+      // closed, about every other time. The words are then the draft that was
+      // posted and what browser storage holds, and there is no commit to wait for.
+      if (browserName === "firefox") return;
+      const committed = await pollUntil(
+        () => {
+          const ready = readEventLog(helper.stateDir, REVIEW).filter((event) => event.record && event.record.state === "ready");
+          return ready.length ? ready : null;
+        },
+        { timeoutMs: 8000, message: "the words that went with the goodbye" }
+      );
+      const words = readEventLog(helper.stateDir, REVIEW).filter((event) => event.item === committed[0].item).slice(-3);
+      const bytes = JSON.stringify(words).length;
+      expect(bytes, "close to all that a closing page may send: " + bytes).toBeGreaterThan(55000);
+    } finally {
+      for (const context of contexts) await context.close();
+      if (helper.alive()) await helper.kill9();
+    }
+  });
+
   test("clicking a link with an edit open commits it and still follows the link", async ({ page }) => {
     // Browse is native (R13): a click outside the edited block commits the edit
     // AND reaches the page. If the library swallowed the click to commit first,

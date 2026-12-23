@@ -413,7 +413,7 @@ test("awaitsAnswer is true for unanswered work at that revision, and for nothing
   const held = parsedItems(fs.readFileSync(w.file("r_a"), "utf8")).find((item) => item["id"] === "itm_held");
   assert.equal(held?.["handled_not_on_page"], true, "review.json says so to the agent");
   assert.equal(held["state"], "ready");
-  const awaits = (item: string, rev: number | null = 1): boolean => projector.awaitsAnswer("r_a", item, rev);
+  const awaits = (item: string, rev: number | null = 1): boolean => projector.awaitsAnswer("r_a")(item, rev);
   assert.equal(awaits("itm_one"), true, "ready and unanswered");
   assert.equal(awaits("itm_held"), true, "answered and held");
   assert.equal(awaits("itm_answered"), false);

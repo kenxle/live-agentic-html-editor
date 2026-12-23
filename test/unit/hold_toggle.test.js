@@ -92,7 +92,7 @@ test("a queued event does not post while the review is held", async (t) => {
   const result = await sync.flush();
 
   assert.equal(posted, 0, "held: nothing goes over the wire");
-  assert.equal(result.held, true);
+  assert.equal(result.outcome, "held");
   assert.equal(result.remaining, 1);
   assert.equal(store.pendingEvents("review-1").length, 1, "still queued in the browser, not lost");
 });
@@ -176,6 +176,6 @@ test("a flush the moment Hold goes on suppresses anything already sitting in the
   const result = await sync.flush();
 
   assert.equal(posted, 0, "held after the fact still suppresses what was already queued");
-  assert.equal(result.held, true);
+  assert.equal(result.outcome, "held");
   assert.equal(store.pendingEvents("review-1").length, 1);
 });

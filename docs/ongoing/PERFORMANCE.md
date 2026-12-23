@@ -99,7 +99,7 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
      emit `typed`; `index.js`, `rail/tabs/active.ts`, `rail/tabs/edits.ts`
      and `tab_done.js` listen);
    - every page change the observer sees (`replay.noteMutations`);
-   - every poll tick (`sync.js`);
+   - every poll tick (`review/sync/`);
    - mouse movement and hover.
 3. **A loop over cards does not call something that loops over cards.** That is
    work in the square of the review's size. Put any loop over cards inside
@@ -193,6 +193,10 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   the Done tab writes storage once. A key searches for the Send buttons not
   once. If one of these fails after your change, look for a loop over the cards
   outside `batchCards`, or a write that does not go through `elements.ts`.
+- **A poll tick with nothing new reads two things.** The count of the queue and
+  whether Hold is on. It copies the queue only when something was written since
+  it last looked, or a wait is over; with Hold on it once copied the whole queue
+  every second. `large_review.spec.js` counts it.
 - **`kept-reading.test.ts`** counts the same at two sizes, 20 and 200 sections,
   and `page-renewal.test.ts` changes the page in the one way that ends each kept
   fact.

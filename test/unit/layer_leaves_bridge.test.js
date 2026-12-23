@@ -1,9 +1,10 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, Active tab, edit rows, choices, comments, export, store or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, Active tab, edit rows, choices, comments, export, store, edit rules or style switch modules, or when one of these tests fails.
 
 "use strict";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
@@ -57,7 +58,14 @@ const EXPORTS = {
   conflictToast: ["SEEN_PREFIX", "bodyFor", "createConflictToasts", "titleFor"],
   comments: [
     "POPOVER_DELAY_MS", "POPOVER_KEYS", "createComments", "createPillOffer", "createSelectionPill", "elementForPick",
-    "headingTextFor", "offeredSelection", "spotFor", "targetOfElement", "targetOfSelection"
+    "headingTextFor", "offeredSelection", "placeOfElement", "spotFor", "targetOfElement", "targetOfSelection"
+  ],
+  editRules: [
+    "CEILING_WARN_RATIO", "DRAFT_DEFER_BYTES", "DRAFT_IDLE_MS", "DRAFT_MAX_WAIT_MS", "RUN_BLOCK_OVERHEAD", "RUN_BYTES_FACTOR",
+    "UNDO_ALREADY_TAKEN_BACK", "committedEdit", "compareVersions", "createDraftClock", "createEditRecords", "createEditSession",
+    "createRecordFinder", "createSizeLimit", "createTakeBack", "deletedBlock", "draftEdit", "foldWords", "isNestedShape",
+    "isOnlyMovedWords", "isSameSitting", "letsGoOfBlock", "movedOffAnchor", "movedOnSplit", "openedEdit", "originOf",
+    "recoveredEdit", "shapeOf", "sittingIn", "storedBlock", "verdictOf", "versionOfMarkup", "wasCommitted"
   ],
   overlay: [
     "CARD_ASKING_ATTR", "CARD_COLLAPSED_ATTR", "CARD_LATE_ATTR", "CARD_UNREAD_ATTR", "CARD_UNSEEN_ATTR",
@@ -145,4 +153,21 @@ test("in a page each name holds the same exports, and export and exporter are on
     assert.deepEqual(Object.keys(page.LAHE[name]).sort(), [...names].sort(), name);
   }
   assert.equal(page.LAHE.export, page.LAHE.exporter);
+});
+
+test("every name an old layer file asks the namespace for is there in a page", async () => {
+  const code = await build.bundle({ root: REPO_ROOT, entries: manifest.LAYER_FILES, title: "the whole layer", namespace: true });
+  const page = { document: { readyState: "loading", addEventListener() {}, querySelector: () => null }, crypto: globalThis.crypto };
+  page.window = page;
+  vm.createContext(page);
+  vm.runInContext(code, page);
+  const missing = [];
+  for (const file of manifest.LAYER_FILES.map((entry) => entry.path).filter((name) => /^src\/layer\/.*\.js$/.test(name))) {
+    const text = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
+    for (const [asked, name, member] of text.matchAll(/\b(?:ns|LAHE)\.(\w+)(?:\.(\w+))?/g)) {
+      const found = page.LAHE[name];
+      if (found === undefined || (member !== undefined && !(member in found))) missing.push(file + ": " + asked);
+    }
+  }
+  assert.deepEqual(missing, []);
 });

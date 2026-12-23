@@ -81,6 +81,7 @@ const ORDER: readonly string[] = [
   "PROTO_CONFIRM_NEEDED",
   "PROTO_NO_LAUNCH",
   "PROTO_CATALOG_UNREADABLE",
+  "PROTO_SERVER_ERROR",
   "CLI_PATH_REFUSED",
   "COPY_FAILED",
   "EXPORT_FAILED"
@@ -416,6 +417,13 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
     message: "The Library's saved stars file cannot be read, so stars cannot change. Lahe leaves the file as it is.",
     remedy: "Fix or move aside catalog.json in the Lahe state folder, then try again."
   },
+  PROTO_SERVER_ERROR: {
+    severity: "blocking",
+    persistent: false,
+    surface: "cli",
+    message: "The request was malformed.",
+    remedy: null
+  },
   CLI_PATH_REFUSED: {
     severity: "blocking",
     persistent: false,
@@ -507,8 +515,8 @@ function quotaError(): Error & { readonly failure: Failure } {
   return Object.assign(new Error("browser storage is full"), { failure: failure("STORAGE_QUOTA", "writeChips") });
 }
 
-test("the code list is exactly these 50 codes, in this order", () => {
-  assert.equal(ORDER.length, 50);
+test("the code list is exactly these 51 codes, in this order", () => {
+  assert.equal(ORDER.length, 51);
   assert.deepEqual([...CODE_NAMES], ORDER);
 });
 

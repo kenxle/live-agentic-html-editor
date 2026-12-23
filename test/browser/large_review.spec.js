@@ -453,6 +453,46 @@ test.describe("a large review stays responsive", () => {
     expect(Math.max(0, ...counts.longTasks), "the longest task while typing, ms").toBeLessThan(LONG_TASK_LIMIT_MS);
   });
 
+  test("with Hold on and forty comments queued, ten polls copy no event of the queue", async ({ page }) => {
+    await seedLargeReview(page, "large-hold", pages);
+    const counts = await page.evaluate(async (open) => {
+      const store = window.LAHE.store.createStore({ locks: null });
+      const review = "large-hold-queue";
+      const answer = { accepted: [], events: [], seq: 1, granted: true };
+      const copies = { count: 0 };
+      const sync = window.LAHE.sync.createSync({
+        review,
+        token: "t",
+        helperOrigin: "http://127.0.0.1:9",
+        store: Object.assign({}, store, {
+          pendingEvents: (id) => {
+            copies.count += 1;
+            return store.pendingEvents(id);
+          }
+        }),
+        document: null,
+        window: null,
+        fetch: async () => ({ ok: true, status: 200, json: async () => answer })
+      });
+      store.setHeld(review, true);
+      const items = window.__laheEdits.items().filter((item) => item.state === "ready").slice(0, open);
+      items.forEach((item) => sync.recordItem(item, { immediate: "ready" }));
+      await sync.flush();
+      const before = copies.count;
+      for (let i = 0; i < 10; i += 1) await sync.poll();
+      const after = copies.count;
+      const { queued, counters } = sync.status();
+      sync.stop();
+      return { items: items.length, looked: before, copied: after - before, queued, polls: counters.polls, posts: counters.posts };
+    }, OPEN_COMMENTS);
+    expect(counts.items).toBe(OPEN_COMMENTS);
+    expect(counts.queued).toBe(OPEN_COMMENTS);
+    expect(counts.polls).toBe(10);
+    expect(counts.posts, "held work is not posted").toBe(0);
+    expect(counts.looked, "the queue was read once to find that it is held").toBeGreaterThan(0);
+    expect(counts.copied, "and by no poll after that").toBe(0);
+  });
+
   test("opening, sending and closing a comment upserts one card each", async ({ page }) => {
     await seedLargeReview(page, "large-one-card", pages);
     await page.evaluate(() => {

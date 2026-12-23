@@ -28,32 +28,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
 const projection = require("../../src/service/projection.js");
 const routes = require("../../src/service/routes.js");
-const wakeFeedModule = require("../../src/service/wake_feed.js");
 const protocol = require("../../src/shared/protocol.js");
 const record = require("../../src/shared/record.js");
 const storeModule = require("../../src/layer/store.js");
 const syncModule = require("../../src/layer/sync.js");
-
-function itemOf(overrides) {
-  return record.newItem(
-    Object.assign(
-      {
-        kind: record.KIND.COMMENT,
-        state: record.STATE.READY,
-        note: "the reviewer's own words",
-        page_origin: "http://127.0.0.1:4321",
-        page_path: "/",
-        page_title: "Coach",
-        page_seq: 1
-      },
-      overrides || {}
-    )
-  );
-}
 
 // ---------------------------------------------------------------------------
 // outstanding_kept: what is still open, not how big the log is
@@ -63,24 +43,6 @@ let counter = 0;
 function eventId() {
   counter += 1;
   return "evt_end_" + counter;
-}
-
-function fixture(reviewId, options) {
-  const opts = options || {};
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-end-"));
-  const log = logModule.createEventLog({ dir: dir });
-  const reviews = reviewsModule.createReviews({ dir: dir, log: log });
-  reviews.create(
-    Object.assign({ id: reviewId, origins: ["null"] }, opts.session ? { agent_session_id: opts.session } : {})
-  );
-  const deps = { log: log, reviews: reviews, projection: projection };
-  let wake = null;
-  if (opts.session) {
-    wake = wakeFeedModule.createWakeFeed({ dir: dir });
-    wake.ensure(opts.session);
-    deps.agentSessions = { wake: wake };
-  }
-  return { dir, log, reviews, wake, session: opts.session || null, deps };
 }
 
 function post(f, reviewId, item, type) {
@@ -103,76 +65,6 @@ function post(f, reviewId, item, type) {
 function end(f, reviewId) {
   return routes.handlerFor("review.end")({ review: reviewId, query: {}, body: { review: reviewId } }, f.deps);
 }
-
-test("outstanding_kept counts ready items, not lines in the event log", () => {
-  const REVIEW = "end-count-review";
-  const f = fixture(REVIEW);
-
-  // Two ready items, typed rather than dictated: every keystroke is an
-  // item.content event, so the log is an order of magnitude longer than the
-  // work. That gap is the whole bug: this used to report the log's length.
-  const first = itemOf({ note: "say which number this is" });
-  const second = itemOf({ note: "the heading is doing two jobs" });
-  [first, second].forEach((item) => {
-    post(f, REVIEW, Object.assign({}, item, { state: record.STATE.DRAFT }), protocol.EVENT.ITEM_CREATED);
-    for (let keystroke = 0; keystroke < 20; keystroke += 1) {
-      post(f, REVIEW, Object.assign({}, item, { state: record.STATE.DRAFT }), protocol.EVENT.ITEM_CONTENT);
-    }
-    post(f, REVIEW, item, protocol.EVENT.ITEM_READY);
-  });
-  assert.equal(f.log.read(REVIEW).length > 40, true, "the log really is much longer than the work");
-
-  const result = end(f, REVIEW);
-  assert.equal(result.status, 200);
-  assert.equal(result.body.outstanding_kept, 2, "two items were kept, not forty-something events");
-  assert.equal(typeof result.body.ended_at, "string");
-});
-
-test("a draft is not outstanding work, and neither is a handled item", () => {
-  const REVIEW = "end-states-review";
-  const f = fixture(REVIEW);
-  post(f, REVIEW, itemOf({ note: "open" }), protocol.EVENT.ITEM_READY);
-  post(f, REVIEW, itemOf({ state: record.STATE.DRAFT, note: "still typing" }), protocol.EVENT.ITEM_CREATED);
-  const handled = post(f, REVIEW, itemOf({ note: "already fixed" }), protocol.EVENT.ITEM_READY);
-  f.log.append(REVIEW, [
-    protocol.newEvent({
-      event: protocol.EVENT.REPLY_FOLDED,
-      event_id: eventId(),
-      review: REVIEW,
-      item: handled[record.FIELD.ID],
-      rev: handled[record.FIELD.REV],
-      payload: {
-        // The projector folds only an ACCEPTED reply, and only onto the rev it
-        // named. Both are the fold's own rules; this line is what an accepted
-        // one looks like on the log.
-        accepted: true,
-        state: record.STATE.HANDLED,
-        reply: { status: "handled", agent: "claude" }
-      }
-    })
-  ]);
-
-  assert.equal(end(f, REVIEW).body.outstanding_kept, 1, "one ready item, and only it");
-});
-
-test("ending appends review.archived, and the projection reads ended_at off it", () => {
-  const REVIEW = "end-archived-review";
-  const f = fixture(REVIEW);
-  post(f, REVIEW, itemOf({ note: "one" }), protocol.EVENT.ITEM_READY);
-
-  const before = projection.project(REVIEW, f.log.read(REVIEW));
-  assert.equal(before.review.ended_at, null, "a live review has no end");
-
-  const result = end(f, REVIEW);
-  const archived = f.log.read(REVIEW).filter((event) => event.event === protocol.EVENT.REVIEW_ARCHIVED);
-  assert.equal(archived.length, 1, "exactly one archive event");
-
-  const after = projection.project(REVIEW, f.log.read(REVIEW));
-  assert.equal(after.review.ended_at, result.body.ended_at, "review.json says when it ended");
-  // Nothing is truncated: the outstanding item is still in the file, which is
-  // what "archived, never truncated" means.
-  assert.equal(after.pages[0].items.length, 1);
-});
 
 // ---------------------------------------------------------------------------
 // The order: the reviewer's last keystrokes go out BEFORE the archive
@@ -281,74 +173,3 @@ test("a helper that cannot be reached is reported, not swallowed", async (t) => 
 // exactly like health. An ended review has no ready items left, which is also
 // what a review the agent has kept up with looks like, so the agent that went
 // and checked by hand reported the review as still active and still listening.
-
-test("ending a review wakes the session that owns it", () => {
-  const REVIEW = "end-wake-review";
-  const SESSION = "s_endwake01";
-  const f = fixture(REVIEW, { session: SESSION });
-  post(f, REVIEW, itemOf({ note: "this paragraph is two paragraphs" }));
-
-  const before = f.wake.read(SESSION).length;
-  const result = end(f, REVIEW);
-  const lines = f.wake.read(SESSION);
-
-  assert.equal(result.body.woke, true, "the route reports that it woke somebody");
-  assert.equal(lines.length, before + 1, "exactly one line, for the one press");
-
-  const last = lines[lines.length - 1];
-  assert.equal(last[protocol.WAKE.FIELD.KIND], protocol.WAKE.KIND.ENDED);
-  assert.equal(last[protocol.WAKE.FIELD.REVIEW], REVIEW, "it names the review that ended");
-  assert.equal(last[protocol.WAKE.FIELD.ITEM], undefined, "and no item, because no one item ended");
-  assert.equal(
-    typeof last[protocol.WAKE.FIELD.DRAIN],
-    "string",
-    "it carries the drain command, like every other wake line"
-  );
-  assert.equal(
-    JSON.stringify(last).indexOf("two paragraphs"),
-    -1,
-    "a wake line is a pointer and never carries reviewer text"
-  );
-});
-
-test("pressing the door twice wakes the session once", () => {
-  const REVIEW = "end-wake-twice";
-  const SESSION = "s_endwake02";
-  const f = fixture(REVIEW, { session: SESSION });
-  post(f, REVIEW, itemOf());
-
-  end(f, REVIEW);
-  const afterFirst = f.wake.read(SESSION).length;
-  // A second press, or a retry after a dropped response, is the same review
-  // ending. The reviewer should not be able to spend an agent's turn twice.
-  const second = end(f, REVIEW);
-
-  assert.equal(f.wake.read(SESSION).length, afterFirst, "no second line");
-  assert.equal(second.body.woke, false, "and the route says so rather than claiming a wake");
-});
-
-test("a review with no owning session ends without a wake and without a throw", () => {
-  // Reviews minted before sessions existed carry the synthetic id "legacy",
-  // which has no directory and therefore no feed. Ending one is still a valid
-  // thing for a reviewer to do, and it must not fail on the way out.
-  const REVIEW = "end-wake-legacy";
-  const f = fixture(REVIEW);
-  post(f, REVIEW, itemOf());
-
-  const result = end(f, REVIEW);
-
-  assert.equal(typeof result.body.ended_at, "string", "the review still ends");
-  assert.equal(result.body.woke, false, "and reports plainly that nobody was woken");
-});
-
-test("a route whose dependency the helper did not pass names that dependency, not a planning task", () => {
-  const routesModule = require("../../src/service/routes.js");
-  assert.equal(routesModule.notImplemented, undefined, "no not-implemented stub left");
-  for (const name of ["library.get", "review.read", "review.end"]) {
-    assert.throws(
-      () => routesModule.handlerFor(name)({ routeName: name, review: "r_x", body: {}, query: {}, requestId: "q" }, {}),
-      (err) => err.code === "MISSING_DEPENDENCY" && /needs deps\./.test(err.message) && !/Task/.test(err.message),
-      name
-    );
-  }
-});

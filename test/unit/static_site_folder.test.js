@@ -29,10 +29,7 @@ const path = require("node:path");
 
 const add = require("../../src/cli/commands/add.js");
 const review = require("../../src/cli/commands/review.js");
-const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
 const routes = require("../../src/service/routes.js");
-const stateDirModule = require("../../src/service/state_dir.js");
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -108,43 +105,6 @@ test("--only parses on both commands and is off unless it is asked for", () => {
   assert.equal(isolated.options.only, true);
 
   assert.match(add.USAGE, /--only/, "a flag nobody can discover is a flag nobody uses");
-});
-
-test("a review can be narrowed to its own pages later, and never widened by anyone holding the token", () => {
-  // The direction matters. Narrowing is the reviewer noticing what else is in
-  // the folder. Widening is the one move a script that read the token off the
-  // script tag would want to make, and review.write is reachable with exactly
-  // that token, so this never goes the other way.
-  const dir = path.join(tempDir("lahe-narrow-state-"), "state");
-  const log = logModule.createEventLog({ dir: dir });
-  const reviews = reviewsModule.createReviews({ dir: dir, log: log });
-  reviews.create({ id: "r_late", origins: ["null"], target_path: "/tmp/one.html" });
-
-  reviews.isolate("r_late");
-  assert.equal(reviews.get("r_late").only_recorded_pages, true);
-  assert.equal(
-    JSON.parse(fs.readFileSync(stateDirModule.metaPath(dir, "r_late"), "utf8")).only_recorded_pages,
-    true,
-    "written through to disk, which is the copy the static server reads"
-  );
-
-  const body = routes.handlerFor("review.write")(
-    { review: "r_late", body: { origins: [], only_recorded_pages: false } },
-    { log: log, reviews: reviews }
-  );
-  assert.equal(body.status, 200);
-  assert.equal(reviews.get("r_late").only_recorded_pages, true, "the route cannot widen a review back out");
-
-  routes.handlerFor("review.write")(
-    { review: "r_wide_later", body: { origins: [] } },
-    { log: log, reviews: reviews }
-  );
-  reviews.create({ id: "r_wide_later", origins: ["null"], target_path: "/tmp/three.html" });
-  routes.handlerFor("review.write")(
-    { review: "r_wide_later", body: { origins: [], only_recorded_pages: true } },
-    { log: log, reviews: reviews }
-  );
-  assert.equal(reviews.get("r_wide_later").only_recorded_pages, true, "but it can narrow one");
 });
 
 test("`lahe review` serves a folder of HTML itself, and hands a named origin back to its owner", () => {

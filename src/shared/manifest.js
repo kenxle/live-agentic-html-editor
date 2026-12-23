@@ -334,10 +334,26 @@ var LAYER_FILES = [
     why: "copy and export, calling the one human-readable formatter"
   },
   {
-    path: "src/browser/review-layer/review/reload/tab-memory.ts",
-    owner: "TypeScript B9a",
-    registers: ["reloadParts"],
+    path: "src/browser/review-layer/review/sync/sync.ts",
+    owner: "TypeScript B9c",
+    registers: ["sync"],
     modules: [
+      "src/browser/review-layer/review/sync/sync.ts",
+      "src/browser/review-layer/review/sync/attention.ts",
+      "src/browser/review-layer/review/sync/requests.ts",
+      "src/browser/review-layer/review/sync/item-events.ts",
+      "src/browser/review-layer/review/sync/refusals.ts",
+      "src/browser/review-layer/review/sync/claim-answer.ts",
+      "src/browser/review-layer/review/sync/connection-words.ts",
+      "src/browser/review-layer/review/sync/post-plan.ts",
+      "src/browser/review-layer/review/sync/poster.ts",
+      "src/browser/review-layer/review/sync/connection-judge.ts",
+      "src/browser/review-layer/review/sync/connection.ts",
+      "src/browser/review-layer/review/sync/storage-status.ts",
+      "src/browser/review-layer/review/sync/reply-poll.ts",
+      "src/browser/review-layer/review/sync/held-records.ts",
+      "src/browser/review-layer/review/sync/window-hold.ts",
+      "src/browser/review-layer/review/sync/page-leaving.ts",
       "src/browser/review-layer/review/reload/tab-memory.ts",
       "src/browser/review-layer/review/reload/block-scan.ts",
       "src/browser/review-layer/review/reload/changed-blocks.ts",
@@ -348,26 +364,7 @@ var LAYER_FILES = [
       "src/browser/review-layer/review/reload/page-reloader.ts",
       "src/browser/review-layer/review/reload/owed-scan.ts"
     ],
-    why: "reloading a rebuilt page, in nine modules registered as one name for sync.js; B9c moves them under sync. Needs markers, normalize and selection"
-  },
-  {
-    path: "src/browser/review-layer/review/sync/attention.ts",
-    owner: "TypeScript B9b",
-    registers: ["syncParts"],
-    modules: [
-      "src/browser/review-layer/review/sync/attention.ts",
-      "src/browser/review-layer/review/sync/requests.ts",
-      "src/browser/review-layer/review/sync/item-events.ts",
-      "src/browser/review-layer/review/sync/refusals.ts",
-      "src/browser/review-layer/review/sync/claim-answer.ts",
-      "src/browser/review-layer/review/sync/connection-words.ts"
-    ],
-    why: "requests, events and words for sync.js, in six modules registered as one name; B9c moves them under sync"
-  },
-  {
-    path: "src/layer/sync.js",
-    owner: "1B",
-    why: "post per record, re-post unacknowledged, and the reply poll loop"
+    why: "how the page talks to the server: posting, the poll, the window, the connection, and reloading a rebuilt page, in twenty-five modules registered as one name. Needs the rail's words and the store, which it imports"
   },
   {
     path: "src/browser/review-layer/review/choices.ts",
@@ -386,6 +383,24 @@ var LAYER_FILES = [
       "src/browser/review-layer/review/pill-offer.ts"
     ],
     why: "comment boxes, the pill, element-pick mode, card notes and the untethered note. Needs record, anchor, store and highlight"
+  },
+  {
+    path: "src/browser/review-layer/editing/edit-records.ts",
+    owner: "TypeScript B11a",
+    registers: ["editRules"],
+    modules: [
+      "src/browser/review-layer/editing/edit-records.ts",
+      "src/browser/review-layer/editing/edit-session.ts",
+      "src/browser/review-layer/editing/edit-record.ts",
+      "src/browser/review-layer/editing/run-fields.ts",
+      "src/browser/review-layer/editing/moved-words.ts",
+      "src/browser/review-layer/editing/size-limit.ts",
+      "src/browser/review-layer/editing/draft-clock.ts",
+      "src/browser/review-layer/editing/edit-origin.ts",
+      "src/browser/review-layer/editing/record-finder.ts",
+      "src/browser/review-layer/editing/take-back.ts"
+    ],
+    why: "the words and the records of an edit, for editing.js: what is stored, when, where a record is, and taking one back"
   },
   {
     path: "src/layer/editing.js",
@@ -437,7 +452,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/shared/manifest.js", owner: "0A-kernel, FROZEN at CP0", why: "Node only. This file" },
 
   { path: "src/service/index.js", owner: "1A", why: "serve" },
-  { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
@@ -521,6 +535,11 @@ var FORWARDERS = [
     why: "forwards to rail/tabs/edits.ts for index.js in Node"
   },
   {
+    path: "src/service/routes.js",
+    owner: "TypeScript SV5b",
+    why: "forwards to the router and route-matching modules of src/server/http/"
+  },
+  {
     path: "src/layer/comments.js",
     owner: "TypeScript B10b",
     why: "forwards to the comment modules of src/browser/review-layer/review/ for editing.js in Node"
@@ -596,9 +615,14 @@ var FORWARDERS = [
     why: "forwards to the eight registered modules of protection/ and rail/, for the layer's Node branches and tests"
   },
   {
+    path: "src/layer/sync.js",
+    owner: "TypeScript B9c",
+    why: "forwards to the twenty-five registered modules of review/sync/ and review/reload/"
+  },
+  {
     path: "src/layer/reload_parts.js",
-    owner: "TypeScript B9a",
-    why: "forwards to the eight registered modules of review/reload/, for sync.js in Node; goes in B9c"
+    owner: "TypeScript B9c",
+    why: "an empty stub that nothing loads; delete the file and this entry together"
   },
   {
     path: "src/layer/overlay.js",
@@ -607,8 +631,8 @@ var FORWARDERS = [
   },
   {
     path: "src/layer/sync_parts.js",
-    owner: "TypeScript B9b",
-    why: "forwards to the six registered modules of review/sync/, for sync.js in Node; goes in B9c"
+    owner: "TypeScript B9c",
+    why: "an empty stub that nothing loads; delete the file and this entry together"
   },
   {
     path: "src/layer/rail_parts.js",

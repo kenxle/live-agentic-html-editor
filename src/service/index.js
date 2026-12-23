@@ -378,13 +378,30 @@ async function serve(options) {
     return bodies.get(req);
   }
 
+  /** A 500 says nothing of what failed: the reason can name a path, and it is in the log. */
+  function serverError(requestId) {
+    return protocol.errorBody("PROTO_SERVER_ERROR", null, requestId, null);
+  }
+
+  /** The origin that may read a fault: the one the preflight would let ask. */
+  function readableBy(req) {
+    var origin = req.headers[protocol.HEADER.ORIGIN];
+    if (routes.isCatalogPath(req.url)) return null;
+    try {
+      return anyReviewRegistered(origin) ? String(origin) : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
   function route(listener, req, res) {
     var host = req.headers[protocol.HEADER.HOST];
     var family = familyOf(req);
     if (isForTheApi(family, req)) {
       handle(req, res).catch(function (err) {
         log.helperLog("unhandled error serving " + req.method + " " + req.url + ": " + err.message);
-        respond(res, 500, protocol.errorBody("PROTO_BAD_REQUEST", err.message, null, null), null);
+        if (res.headersSent) return res.end();
+        respond(res, 500, serverError(null), readableBy(req));
       });
       return;
     }
@@ -532,10 +549,28 @@ async function serve(options) {
     var name = protocol.siteNameFromOrigin(origin, boundPagesPort, !!addresses && addresses.laheNamesVerified());
     var site = name ? sites.get(name) : null;
     var review = site ? reviews.get(reviewId) : null;
-    // A review that followed its document out of a removed worktree answers at
-    // the main copy (spec 20261015.01 R6); the moves are read only when the
-    // direct match fails.
-    return !!review && pageRoutesModule.reviewAnswersOnSite(site, review, function () { return pageRoutesModule.registryFor(dir); });
+    return !!review && answersOn(site, review);
+  }
+
+  // A review that followed its document out of a removed worktree answers at
+  // the main copy (spec 20261015.01 R6); the moves are read only when the
+  // direct match fails.
+  function answersOn(site, review) {
+    return pageRoutesModule.reviewAnswersOnSite(site, review, function () { return pageRoutesModule.registryFor(dir); });
+  }
+
+  /**
+   * Is this retired review asked about from an address that would be good but
+   * for the retirement? Only that page is told, so another website learns
+   * nothing about which ids are real.
+   */
+  function retiredAtItsAddress(reviewId, origin, known) {
+    if (!reviews.isRetired(reviewId)) return false;
+    if (known) return true;
+    if (boundPagesPort === null) return false;
+    var name = protocol.siteNameFromOrigin(origin, boundPagesPort, !!addresses && addresses.laheNamesVerified());
+    var site = name ? sites.get(name) : null;
+    return !!site && answersOn(site, Object.assign({}, reviews.get(reviewId), { retired_at: undefined }));
   }
 
   /** The preflight's question for a site origin: is it a registered site? */
@@ -682,7 +717,6 @@ async function serve(options) {
     catalogQueue: catalogQueue,
     summary: summary,
     sites: sites,
-    pagesPort: function () { return boundPagesPort; },
     now: now,
     version: VERSION,
     startedAt: startedAt,
@@ -944,9 +978,8 @@ async function serve(options) {
         deps
       );
     } catch (err) {
-      var status = 500;
       log.helperLog("route " + route.name + " failed: " + err.message + " [request " + requestId + "]");
-      respond(res, status, protocol.errorBody("PROTO_BAD_REQUEST", err.message, requestId, null), checked.origin, requestId);
+      respond(res, 500, serverError(requestId), checked.origin, requestId);
       return;
     }
 
@@ -959,7 +992,11 @@ async function serve(options) {
       // A page that names its review is told whether its own address is good
       // for it. The browser hides every refusal from a page, so this is the
       // one place it can find out (sync.js, "What a failed request means").
-      else if (reviewId) outcome.body[protocol.HEALTH_FIELD.ADDRESS_KNOWN] = auth.addressKnown(reviewId, origin);
+      else if (reviewId) {
+        var known = auth.addressKnown(reviewId, origin);
+        outcome.body[protocol.HEALTH_FIELD.ADDRESS_KNOWN] = known;
+        if (retiredAtItsAddress(reviewId, origin, known)) outcome.body[protocol.HEALTH_FIELD.REVIEW_RETIRED] = true;
+      }
     }
 
     if (outcome && outcome.raw) {
@@ -1004,10 +1041,13 @@ async function serve(options) {
     }
     var outcome;
     try {
-      outcome = await routes.handlerFor(route.name)({ routeName: route.name, body: body, requestId: requestId }, deps);
+      outcome = await routes.handlerFor(route.name)(
+        { routeName: route.name, review: null, origin: null, query: {}, body: body, requestId: requestId },
+        deps
+      );
     } catch (err) {
       log.helperLog("route " + route.name + " failed: " + err.message + " [request " + requestId + "]");
-      respond(res, 500, protocol.errorBody("PROTO_BAD_REQUEST", err.message, requestId, null), null, requestId);
+      respond(res, 500, serverError(requestId), null, requestId);
       return;
     }
     if (outcome && outcome.error) {
@@ -1097,7 +1137,7 @@ async function serve(options) {
     }
     function failed(err) {
       log.helperLog("route " + route.name + " failed: " + err.message + " [request " + requestId + "]");
-      respondSigned(res, 500, { error: { code: "PROTO_BAD_REQUEST", detail: "the helper could not answer; its log says why" } }, nonce, requestId);
+      respondSigned(res, 500, { error: { code: "PROTO_SERVER_ERROR", detail: "the helper could not answer; its log says why" } }, nonce, requestId);
     }
     var headersChecked = auth.check(Object.assign({}, request, { headersOnly: true }));
     if (!headersChecked.ok) return refused(headersChecked);
@@ -1131,7 +1171,10 @@ async function serve(options) {
     });
     var outcome;
     try {
-      outcome = await routes.handlerFor(route.name)({ routeName: route.name, query: query, body: body, requestId: requestId }, deps);
+      outcome = await routes.handlerFor(route.name)(
+        { routeName: route.name, review: null, origin: null, query: query, body: body, requestId: requestId },
+        deps
+      );
     } catch (err) {
       return failed(err);
     }
@@ -1180,13 +1223,12 @@ async function serve(options) {
     var outcome;
     try {
       outcome = await routes.handlerFor(route.name)(
-        { routeName: route.name, assetName: match.assetName, body: body, requestId: requestId },
+        { routeName: route.name, review: null, origin: null, query: {}, assetName: match.assetName, body: body, requestId: requestId },
         deps
       );
     } catch (err) {
-      var status = 500;
       log.helperLog("route " + route.name + " failed: " + err.message + " [request " + requestId + "]");
-      respondCatalogJson(res, status, protocol.errorBody("PROTO_BAD_REQUEST", err.message, requestId, null), requestId);
+      respondCatalogJson(res, 500, serverError(requestId), requestId);
       return;
     }
 

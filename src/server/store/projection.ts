@@ -76,6 +76,6 @@ export function heldReplies(deps: ProjectionDeps, reviewId: string): readonly He
   return attach(deps).heldReplies(reviewId);
 }
 
-export function awaitsAnswer(deps: ProjectionDeps, reviewId: string, item: string, rev: number | null): boolean {
-  return attach(deps).awaitsAnswer(reviewId, item, rev);
+export function awaitsAnswer(deps: ProjectionDeps, reviewId: string): (item: string, rev: number | null) => boolean {
+  return attach(deps).awaitsAnswer(reviewId);
 }
