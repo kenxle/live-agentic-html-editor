@@ -1115,6 +1115,8 @@ test.describe("a large review stays responsive", () => {
           Object.defineProperty(Node.prototype, "textContent", property);
         }
         window.__scans.push({
+          // Set while the Escape that commits is still being handled.
+          inCommitTask: !!window.event && window.event.type === "keydown",
           blocks: texts.length,
           reads: read.length,
           different: new Set(read).size,
@@ -1125,11 +1127,24 @@ test.describe("a large review stays responsive", () => {
     });
     await commitEdit(page);
 
+    await pollPage(page, () => window.__scans.length > 0, undefined, { message: "the scan the commit owes" });
     const scans = await page.evaluate(() => window.__scans);
-    expect(scans.length, "a commit reads the page").toBeGreaterThan(0);
+    expect(scans.filter((scan) => scan.inCommitTask).length, "scans in the commit's own task").toBe(0);
     for (const scan of scans) {
       expect(scan.blocks, "the leaf blocks of the large page").toBeGreaterThan(2500);
-      expect(scan).toEqual({ blocks: scan.blocks, reads: scan.blocks, different: scan.blocks, containers: 0 });
+      expect(scan).toEqual({ inCommitTask: false, blocks: scan.blocks, reads: scan.blocks, different: scan.blocks, containers: 0 });
     }
+  });
+
+  test("twenty replaceState calls by the page make no remount and no replay pass", async ({ page }) => {
+    await seedLargeReview(page, "large-routes", pages);
+    const count = () =>
+      page.evaluate(() => ({ remounts: window.__lahe.counters.remounts, passes: window.__lahe.counters.replayPasses }));
+    const before = await count();
+    await page.evaluate(() => {
+      for (let i = 0; i < 20; i += 1) history.replaceState({}, "", location.pathname + location.search + "#at-" + i);
+    });
+    await page.evaluate(twoFrames);
+    expect(await count()).toEqual(before);
   });
 });

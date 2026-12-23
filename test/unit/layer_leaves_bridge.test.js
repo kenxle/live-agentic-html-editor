@@ -22,6 +22,7 @@ const EXPORTS = {
     "signatureOf", "subjectFor", "withPageReading", "wordsOf"
   ],
   pointing: ["bestGuess"],
+  inject: ["CLEARED_GROUPS", "install"],
   protect: [
     "BEFORE_MORPH_EVENTS", "FRAMEWORKS", "LAYER", "MINTED_REGION_ATTRIBUTE", "MORPH_EVENTS", "PROTECTED_ATTRIBUTE",
     "SKIP_ATTRIBUTES", "counters", "displacedChange", "findRegion", "install", "isProtected", "mark", "noteCaret",
@@ -117,7 +118,8 @@ const FORWARDED = {
   styleSwitch: "style_switch",
   zoom: "zoom",
   exporter: "export",
-  comments: "comments"
+  comments: "comments",
+  inject: "inject"
 };
 
 test.after(() => build.stop());

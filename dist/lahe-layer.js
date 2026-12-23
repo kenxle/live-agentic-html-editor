@@ -1,17 +1,22 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+b7ed752274df
+ * version 0.4.0+eb02320700bb
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
  *
  * Bundled by esbuild in the order given by src/shared/manifest.js.
  */
+if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarting) {
+  if (typeof document !== "undefined" && document.readyState === "loading") {
+    globalThis.__laheStarting = true;
+    document.addEventListener("DOMContentLoaded", function () { globalThis.__laheStarting = false; });
+  }
 (function () {
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+b7ed752274df";
+  g.LAHE.version = "0.4.0+eb02320700bb";
 })();
 (() => {
   var __create = Object.create;
@@ -8078,8 +8083,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted36 = convertResets(command, authors);
-            if (converted36) return true;
+            var converted37 = convertResets(command, authors);
+            if (converted37) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -8089,7 +8094,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted36 = 0;
+            var converted37 = 0;
             var last2 = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -8104,11 +8109,11 @@
               } else {
                 marker3.appendChild(el);
               }
-              converted36 += 1;
+              converted37 += 1;
               last2 = marker3;
             }
             if (last2) selectContents(last2);
-            return converted36;
+            return converted37;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -9715,244 +9720,6 @@
     }
   });
 
-  // src/layer/inject.js
-  var require_inject = __commonJS({
-    "src/layer/inject.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.inject = factory(
-            root.LAHE.listeners,
-            root.LAHE.replay,
-            root.LAHE.markers,
-            root.LAHE.failures,
-            root.LAHE.protect
-          );
-        } else {
-          module.exports = factory(
-            __require("./listeners.js"),
-            __require("./replay.js"),
-            __require("../shared/markers.js"),
-            __require("../shared/failures.js"),
-            __require("./protect.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(listeners2, replay, markers, failures, protect) {
-        "use strict";
-        var MORPH_EVENTS2 = protect && protect.MORPH_EVENTS || ["turbo:morph"];
-        var REMOUNT_TRIGGERS = MORPH_EVENTS2.map(function(name) {
-          return { event: name, on: "document", why: "a framework replaced part of the page" };
-        }).concat([
-          { event: "turbo:load", on: "document", why: "a Turbo Drive navigation finished" },
-          { event: "popstate", on: "window", why: "the reviewer went back or forward" },
-          { event: "pageshow", on: "window", why: "restored from the back/forward cache" },
-          { event: "mutation-fallback", on: "document.body", why: "a framework that fires none of the above still removes the root" }
-        ]);
-        var REMOUNT_ORDER = [
-          "listeners.offGroup(DOCUMENT) and offGroup(NAVIGATION)",
-          "re-create the overlay root if it is gone",
-          "re-register document and navigation handlers through the registry",
-          "merge the store, so a restored page is not reading a stale set of records",
-          "replay.schedule(REASON.REMOUNT)"
-        ];
-        var HISTORY_HOOKS = ["pushState", "replaceState"];
-        var CLEARED_GROUPS = [
-          listeners2.GROUP.DOCUMENT,
-          listeners2.GROUP.NAVIGATION,
-          listeners2.GROUP.COMMENTS,
-          listeners2.GROUP.EDITING
-        ];
-        var LOG_LIMIT = 50;
-        function noop() {
-        }
-        function install2(options) {
-          var opts = options || {};
-          var doc = opts.document || (typeof document !== "undefined" ? document : null);
-          var win = opts.window || (typeof window !== "undefined" ? window : null);
-          if (!doc) throw new Error("inject.install: a document is required");
-          var registry = opts.registry || listeners2.shared;
-          var ensureRoot = opts.ensureRoot || function() {
-            return false;
-          };
-          var rebind = opts.rebind || noop;
-          var merge = opts.merge || noop;
-          var onRemount = opts.onRemount || noop;
-          var groups = opts.groups || CLEARED_GROUPS;
-          var counters3 = {
-            remounts: 0,
-            rootsRecreated: 0,
-            handlersCleared: 0,
-            mutationFallbacks: 0,
-            bfcacheRestores: 0,
-            historyHooks: 0,
-            cspRefusals: 0
-          };
-          var byTrigger = /* @__PURE__ */ Object.create(null);
-          var log = [];
-          var observer = null;
-          var historyPatched = null;
-          var installed2 = false;
-          function rootMissing() {
-            return !doc.getElementById(markers.OVERLAY_ROOT_ID);
-          }
-          function note(detail) {
-            log.push(detail);
-            if (log.length > LOG_LIMIT) log.shift();
-            byTrigger[detail.reason] = (byTrigger[detail.reason] || 0) + 1;
-          }
-          function remount(reason, extra) {
-            var detail = { reason: reason || "manual", at: Date.now(), persisted: false, rootWasMissing: rootMissing() };
-            if (extra) {
-              Object.keys(extra).forEach(function(key) {
-                detail[key] = extra[key];
-              });
-            }
-            var cleared = 0;
-            groups.forEach(function(group2) {
-              cleared += registry.offGroup(group2);
-            });
-            counters3.handlersCleared += cleared;
-            detail.handlersCleared = cleared;
-            var created = false;
-            if (detail.rootWasMissing) {
-              created = ensureRoot() === true;
-              if (created) counters3.rootsRecreated += 1;
-            }
-            detail.rootRecreated = created;
-            rebind();
-            registerNavigation();
-            merge();
-            detail.replayScheduled = replay.schedule(replay.REASON.REMOUNT) === true;
-            counters3.remounts += 1;
-            note(detail);
-            onRemount(detail);
-            return detail;
-          }
-          function registerNavigation() {
-            var group2 = listeners2.GROUP.NAVIGATION;
-            MORPH_EVENTS2.forEach(function(name) {
-              registry.on(doc, name, function() {
-                remount(name);
-              }, false, group2);
-            });
-            registry.on(doc, "turbo:load", function() {
-              remount("turbo:load");
-            }, false, group2);
-            if (!win) return;
-            registry.on(win, "popstate", function() {
-              remount("popstate");
-            }, false, group2);
-            registry.on(win, "pageshow", function(event) {
-              var persisted = !!(event && event.persisted);
-              if (!persisted) return;
-              counters3.bfcacheRestores += 1;
-              remount("pageshow-persisted", { persisted: true });
-            }, false, group2);
-          }
-          function startObserver() {
-            if (observer || !win || typeof win.MutationObserver !== "function") return null;
-            observer = new win.MutationObserver(function() {
-              if (!rootMissing()) return;
-              counters3.mutationFallbacks += 1;
-              remount("mutation");
-            });
-            observer.observe(doc.documentElement, { childList: true, subtree: true });
-            return observer;
-          }
-          function patchHistory() {
-            if (historyPatched || !win || !win.history) return null;
-            var history = win.history;
-            var originals = {};
-            HISTORY_HOOKS.forEach(function(name) {
-              if (typeof history[name] !== "function") return;
-              originals[name] = history[name];
-              history[name] = function() {
-                var result = originals[name].apply(history, arguments);
-                counters3.historyHooks += 1;
-                remount("history:" + name);
-                return result;
-              };
-            });
-            historyPatched = { history, originals };
-            return historyPatched;
-          }
-          function unpatchHistory() {
-            if (!historyPatched) return;
-            Object.keys(historyPatched.originals).forEach(function(name) {
-              historyPatched.history[name] = historyPatched.originals[name];
-            });
-            historyPatched = null;
-          }
-          function watchForCspRefusal(watchOptions) {
-            var o = watchOptions || {};
-            var helperOrigin = o.helperOrigin || null;
-            var handler = function(event) {
-              var directive = String(event && (event.effectiveDirective || event.violatedDirective) || "");
-              if (directive.indexOf("connect-src") !== 0) return;
-              var blocked = String(event && event.blockedURI || "");
-              if (blocked && helperOrigin && blocked.indexOf(helperOrigin) !== 0) return;
-              counters3.cspRefusals += 1;
-            };
-            registry.on(doc, "securitypolicyviolation", handler, false, listeners2.GROUP.NETWORK);
-            return { watching: true, handler };
-          }
-          function start() {
-            if (installed2) return api;
-            installed2 = true;
-            registerNavigation();
-            startObserver();
-            patchHistory();
-            return api;
-          }
-          function teardown() {
-            if (observer) {
-              observer.disconnect();
-              observer = null;
-            }
-            unpatchHistory();
-            groups.forEach(function(group2) {
-              registry.offGroup(group2);
-            });
-            registry.offGroup(listeners2.GROUP.NETWORK);
-            installed2 = false;
-          }
-          var api = {
-            start,
-            remount,
-            teardown,
-            watchForCspRefusal,
-            counters: counters3,
-            byTrigger,
-            rootMissing,
-            isInstalled: function() {
-              return installed2;
-            },
-            log: function() {
-              return log.slice();
-            },
-            last: function() {
-              return log.length ? log[log.length - 1] : null;
-            },
-            registry
-          };
-          return api;
-        }
-        return {
-          REMOUNT_TRIGGERS,
-          MORPH_EVENTS: MORPH_EVENTS2,
-          REMOUNT_ORDER,
-          HISTORY_HOOKS,
-          CLEARED_GROUPS,
-          OVERLAY_ROOT_ID: markers.OVERLAY_ROOT_ID,
-          install: install2,
-          replayReason: replay.REASON.REMOUNT
-        };
-      });
-    }
-  });
-
   // src/layer/index.js
   var require_layer = __commonJS({
     "src/layer/index.js"(exports, module) {
@@ -9995,7 +9762,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+b7ed752274df";
+        var VERSION = "0.4.0+eb02320700bb";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -10427,6 +10194,7 @@
             // than a surprise. The reviewer's outstanding work is replayed onto the
             // new page by D7's pass, which is why this sentence can promise it.
             onPageChanged: function() {
+              owedScan.take();
               rail.setStatusLine(ns.overlay.STATUS.PAGE_RELOADING);
             }
           });
@@ -10469,6 +10237,12 @@
           rail.onAction("export", exporter.exportReview);
           rail.onAction("hold-release", function() {
             return sync.flush({ force: true });
+          });
+          var owedScan = ns.reloadParts.createOwedScan({
+            clock: win,
+            scan: function() {
+              ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
+            }
           });
           var editing = opts.editing || ns.editing.createEditing({
             store: scopedStore,
@@ -10696,7 +10470,7 @@
           merge();
           var TOOK_BACK_NOTICE = "You took this back. The agent is asked to remove it from the source.";
           editing.onChange(function(item, event) {
-            if (event !== "typed") ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
+            if (event !== "typed") owedScan.owe();
             refreshItems();
             var id = item[record.FIELD.ID];
             var still = scopedStore.readItem(reviewId, id);
@@ -11224,6 +10998,7 @@
               if (pageObserver) pageObserver.disconnect();
               pageObserver = null;
               ns.replay.cancelQuietPass();
+              owedScan.cancel();
               protect.uninstall();
               editing.teardown();
               zoom.teardown();
@@ -20754,7 +20529,20 @@
     const start = spotIn(blocks, range.startContainer, range.startOffset);
     return start && { start, end: spotIn(blocks, range.endContainer, range.endOffset) ?? start };
   }
+  function addEdgeSpaces(block, text2) {
+    const doc = block.ownerDocument;
+    const isList3 = block.tagName === "UL" || block.tagName === "OL";
+    const lead = /^\s*/.exec(text2)?.[0] ?? "";
+    const tail = /\s*$/.exec(text2.slice(lead.length))?.[0] ?? "";
+    if (lead !== "") (isList3 && block.firstElementChild || block).prepend(doc.createTextNode(lead));
+    if (tail !== "") (isList3 && block.lastElementChild || block).append(doc.createTextNode(tail));
+  }
   function rebuildBlock(entry, doc) {
+    const block = builtBlock(entry, doc);
+    addEdgeSpaces(block, entry.text);
+    return block;
+  }
+  function builtBlock(entry, doc) {
     const html = cleanMarkup(entry.html);
     const built = entry.text === "" ? null : writeBlock(entry.tag, html, doc);
     if (built) return built;
@@ -21119,7 +20907,7 @@
     const heard = [];
     if (layers.includes(LAYER.VETO)) heard.push(...BEFORE_MORPH_EVENTS.map((name) => [name, onBeforeMorph]));
     if (layers.includes(LAYER.SNAPSHOT_RESTORE)) {
-      heard.push(["input", onTyping], ["keyup", onTyping], ["selectionchange", onCaretMoved]);
+      heard.push(["input", onTyping], ["keyup", onTyping], ["selectionchange", onCaretMoved], ["pointerup", onCaretMoved]);
       observer?.observe(doc.documentElement, { childList: true, characterData: true, subtree: true });
     }
     for (const [name, run] of heard) doc.addEventListener(name, run, true);
@@ -28497,8 +28285,41 @@
     };
   }
 
+  // src/browser/review-layer/review/reload/owed-scan.ts
+  var owed_scan_exports = {};
+  __export(owed_scan_exports, {
+    SCAN_QUIET_MS: () => SCAN_QUIET_MS,
+    createOwedScan: () => createOwedScan
+  });
+  var SCAN_QUIET_MS = 250;
+  function createOwedScan(options) {
+    const { clock, scan } = options;
+    let timer = null;
+    function cancel() {
+      if (timer !== null) clock.clearTimeout(timer);
+      timer = null;
+    }
+    function run() {
+      timer = null;
+      scan();
+    }
+    return {
+      owe() {
+        cancel();
+        timer = clock.setTimeout(run, SCAN_QUIET_MS);
+      },
+      take() {
+        if (timer === null) return false;
+        cancel();
+        scan();
+        return true;
+      },
+      cancel
+    };
+  }
+
   // lahe-register:src/browser/review-layer/review/reload/tab-memory.ts
-  var converted30 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports);
+  var converted30 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports, owed_scan_exports);
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.reloadParts = converted30;
 
@@ -34579,7 +34400,177 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.replay = converted35;
 
+  // src/browser/review-layer/boot/inject.ts
+  var inject_exports = {};
+  __export(inject_exports, {
+    CLEARED_GROUPS: () => CLEARED_GROUPS,
+    install: () => install2
+  });
+
+  // src/browser/review-layer/boot/route-hooks.ts
+  function hook(history, call, told2) {
+    const original = history[call];
+    let isOn = true;
+    const ours = (data, unused, url) => {
+      original.call(history, data, unused, url);
+      if (isOn) told2();
+    };
+    history[call] = ours;
+    return () => {
+      isOn = false;
+      if (history[call] === ours) history[call] = original;
+    };
+  }
+  function hookRoutes(history, onRoute) {
+    const calls = ["pushState", "replaceState"];
+    const unhooks = calls.map((call) => hook(history, call, () => {
+      onRoute(call);
+    }));
+    return () => {
+      for (const unhook of unhooks) unhook();
+    };
+  }
+
+  // src/browser/review-layer/boot/inject.ts
+  var CLEARED_GROUPS = [GROUP.DOCUMENT, GROUP.NAVIGATION, GROUP.COMMENTS, GROUP.EDITING];
+  var LOG_LIMIT = 50;
+  function install2(options) {
+    const { document: doc, window: win, ensureRoot, rebind, merge, onRemount } = options;
+    const registry = options.registry ?? shared;
+    const counters3 = {
+      remounts: 0,
+      rootsRecreated: 0,
+      handlersCleared: 0,
+      mutationFallbacks: 0,
+      bfcacheRestores: 0,
+      historyHooks: 0,
+      cspRefusals: 0
+    };
+    const log = [];
+    let stopWatching2 = null;
+    let pageKey2 = "";
+    function keyNow() {
+      return pageKeyFor(pageFrom(win.location));
+    }
+    function isHostMissing() {
+      return !doc.getElementById(SURFACE_ID);
+    }
+    function clear() {
+      return CLEARED_GROUPS.reduce((cleared, group2) => cleared + registry.offGroup(group2), 0);
+    }
+    function remount(reason = "manual") {
+      const rootWasMissing = isHostMissing();
+      pageKey2 = keyNow();
+      const handlersCleared = clear();
+      counters3.handlersCleared += handlersCleared;
+      const rootRecreated = rootWasMissing && ensureRoot();
+      if (rootRecreated) counters3.rootsRecreated += 1;
+      rebind();
+      listen();
+      merge();
+      const detail = {
+        reason,
+        at: Date.now(),
+        persisted: reason === "pageshow-persisted",
+        rootWasMissing,
+        rootRecreated,
+        handlersCleared,
+        replayScheduled: schedule(REASON3.REMOUNT)
+      };
+      counters3.remounts += 1;
+      log.push(detail);
+      if (log.length > LOG_LIMIT) log.shift();
+      onRemount?.(detail);
+      return detail;
+    }
+    function listen() {
+      const onDocument = (name) => {
+        registry.on(doc, name, () => {
+          remount(name);
+        }, false, GROUP.NAVIGATION);
+      };
+      for (const name of MORPH_EVENTS) onDocument(name);
+      onDocument("turbo:load");
+      registry.on(win, "popstate", () => {
+        remount("popstate");
+      }, false, GROUP.NAVIGATION);
+      registry.on(
+        win,
+        "pageshow",
+        (event) => {
+          if (event.persisted !== true) return;
+          counters3.bfcacheRestores += 1;
+          remount("pageshow-persisted");
+        },
+        false,
+        GROUP.NAVIGATION
+      );
+    }
+    function watchPage() {
+      const observerType = win.MutationObserver;
+      if (!observerType) return () => void 0;
+      const observer = new observerType(() => {
+        if (!isHostMissing()) return;
+        counters3.mutationFallbacks += 1;
+        remount("mutation");
+      });
+      observer.observe(doc.documentElement, { childList: true, subtree: true });
+      return () => {
+        observer.disconnect();
+      };
+    }
+    function start() {
+      if (stopWatching2) return;
+      pageKey2 = keyNow();
+      listen();
+      const unwatch = watchPage();
+      const unhook = hookRoutes(win.history, (call) => {
+        counters3.historyHooks += 1;
+        if (isHostMissing() || keyNow() !== pageKey2) remount(`history:${call}`);
+      });
+      stopWatching2 = () => {
+        unwatch();
+        unhook();
+      };
+    }
+    function teardown() {
+      stopWatching2?.();
+      stopWatching2 = null;
+      clear();
+      registry.offGroup(GROUP.NETWORK);
+    }
+    function watchForCspRefusal({ helperOrigin }) {
+      registry.on(
+        doc,
+        "securitypolicyviolation",
+        (event) => {
+          const directive = event.effectiveDirective ?? event.violatedDirective ?? "";
+          if (!directive.startsWith("connect-src")) return;
+          const blocked = event.blockedURI ?? "";
+          if (blocked !== "" && helperOrigin && !blocked.startsWith(helperOrigin)) return;
+          counters3.cspRefusals += 1;
+        },
+        false,
+        GROUP.NETWORK
+      );
+    }
+    return {
+      counters: counters3,
+      start,
+      remount,
+      teardown,
+      watchForCspRefusal,
+      log: () => [...log],
+      last: () => log[log.length - 1] ?? null
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/boot/inject.ts
+  var converted36 = Object.assign({}, inject_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.inject = converted36;
+
   // lahe-entry.js
-  var import_inject = __toESM(require_inject());
   var import_layer = __toESM(require_layer());
 })();
+}
