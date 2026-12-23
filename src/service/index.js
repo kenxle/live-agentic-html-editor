@@ -535,7 +535,7 @@ async function serve(options) {
     // A review that followed its document out of a removed worktree answers at
     // the main copy (spec 20261015.01 R6); the moves are read only when the
     // direct match fails.
-    return !!review && pageRoutesModule.reviewAnswersOnSite(site, review, function () { return pageRoutesModule.movesFor(dir); });
+    return !!review && pageRoutesModule.reviewAnswersOnSite(site, review, function () { return pageRoutesModule.registryFor(dir); });
   }
 
   /** The preflight's question for a site origin: is it a registered site? */

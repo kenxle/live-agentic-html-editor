@@ -48,7 +48,6 @@ var F = record.FIELD;
 var createFold = reviewFold.createFold;
 var foldEvents = reviewFold.foldEvents;
 var itemsOf = reviewFold.itemsOf;
-var itemsFrom = reviewFold.itemsFrom;
 var continuesFold = reviewFold.continuesFold;
 
 function actionableItems(items) {
