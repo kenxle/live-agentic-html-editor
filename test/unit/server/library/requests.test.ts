@@ -151,7 +151,7 @@ test("timeout: waiting one millisecond inside the limit, expired at it", () => {
   assert.deepEqual(pendingIds(w, T0 + CATALOG.REQUEST_EXPIRY_MS - 1), [id]);
   const at = T0 + CATALOG.REQUEST_EXPIRY_MS;
   assert.deepEqual(pendingIds(w, at), []);
-  const row = w.queue.requestFor("r_one", at);
+  const row = w.queue.requestsAt(at)("r_one");
   assert.equal(row?.state, "expired");
   assert.equal(row.reason, "timeout");
 });
@@ -160,7 +160,7 @@ test("a request whose time cannot be read has timed out", () => {
   const w = world();
   const stored = { id: "cq_1", at: "soon", action: "pickup", review: "r_one", session: "s_doc", for: "s_attached" };
   fs.writeFileSync(catalogRequestsPath(w.dir), JSON.stringify(stored) + "\n");
-  assert.equal(w.queue.requestFor("r_one", T0)?.reason, "timeout");
+  assert.equal(w.queue.requestsAt(T0)("r_one")?.reason, "timeout");
 });
 
 test("a live monitor process holds the request, however old its heartbeat", () => {
@@ -170,7 +170,7 @@ test("a live monitor process holds the request, however old its heartbeat", () =
   for (const age of [fresh - 1, fresh, fresh + 1, 20 * 60000]) {
     assert.deepEqual(pendingIds(w, T0 + age), [id], String(age));
   }
-  assert.equal(w.queue.requestFor("r_one", T0 + 20 * 60000)?.state, "waiting");
+  assert.equal(w.queue.requestsAt(T0 + 20 * 60000)("r_one")?.state, "waiting");
 });
 
 test("monitor dead: a heartbeat whose process is gone and no command ends the request", () => {
@@ -178,7 +178,7 @@ test("monitor dead: a heartbeat whose process is gone and no command ends the re
   ask(w.queue, "r_one", T0);
   w.beat(T0, GONE_PID);
   assert.deepEqual(pendingIds(w, T0 + 1), []);
-  assert.equal(w.queue.requestFor("r_one", T0 + 1)?.reason, "monitor_dead");
+  assert.equal(w.queue.requestsAt(T0 + 1)("r_one")?.reason, "monitor_dead");
 });
 
 test("a lahe command in the last ten minutes holds the request while the monitor is down", () => {
@@ -193,7 +193,7 @@ test("a lahe command in the last ten minutes holds the request while the monitor
 test("a heartbeat from before the computer started is nobody's, whatever its number", () => {
   const w = world({ bootedAtMs: T0 + 1 });
   ask(w.queue, "r_one", T0);
-  assert.equal(w.queue.requestFor("r_one", T0 + 2)?.reason, "monitor_dead");
+  assert.equal(w.queue.requestsAt(T0 + 2)("r_one")?.reason, "monitor_dead");
   assert.equal(w.queue.readAttached(T0 + 2)?.watching, false);
 });
 
@@ -215,7 +215,7 @@ test("a closed session ends the request at once", () => {
   ask(w.queue, "r_one", T0);
   w.ran(T0);
   w.store.close("s_attached");
-  assert.equal(w.queue.requestFor("r_one", T0 + 1)?.reason, "monitor_dead");
+  assert.equal(w.queue.requestsAt(T0 + 1)("r_one")?.reason, "monitor_dead");
 });
 
 test("an attach to another session, or a missing record, ends the request; the same session again does not", () => {
@@ -224,9 +224,9 @@ test("an attach to another session, or a missing record, ends the request; the s
   writeAttach(w.dir, "s_attached", T0 + 1000);
   assert.deepEqual(pendingIds(w, T0 + 2000), [id]);
   writeAttach(w.dir, "s_other", T0 + 3000);
-  assert.equal(w.queue.requestFor("r_one", T0 + 4000)?.reason, "attach_changed");
+  assert.equal(w.queue.requestsAt(T0 + 4000)("r_one")?.reason, "attach_changed");
   fs.writeFileSync(catalogAttachPath(w.dir), "{not json");
-  assert.equal(w.queue.requestFor("r_one", T0 + 4000)?.reason, "attach_changed");
+  assert.equal(w.queue.requestsAt(T0 + 4000)("r_one")?.reason, "attach_changed");
 });
 
 test("a launch the server runs itself ends only by time", () => {
@@ -235,7 +235,7 @@ test("a launch the server runs itself ends only by time", () => {
   writeAttach(w.dir, "s_other", T0);
   assert.deepEqual(pendingIds(w, T0 + CATALOG.REQUEST_EXPIRY_MS - 1), [id]);
   assert.deepEqual(pendingIds(w, T0 + CATALOG.REQUEST_EXPIRY_MS), []);
-  assert.equal(w.queue.requestFor("r_one", T0 + 1)?.by_name, LAUNCHER_NAME);
+  assert.equal(w.queue.requestsAt(T0 + 1)("r_one")?.by_name, LAUNCHER_NAME);
 });
 
 test("the expiry line is appended once, by a queue that records expiry", () => {
@@ -244,7 +244,7 @@ test("the expiry line is appended once, by a queue that records expiry", () => {
   const at = T0 + CATALOG.REQUEST_EXPIRY_MS;
   w.queue.pending(at);
   w.queue.pending(at + 1);
-  w.queue.requestFor("r_one", at + 2);
+  w.queue.requestsAt(at + 2)("r_one");
   assert.deepEqual(expiryLines(w.dir), [JSON.stringify({ id, expired_at: iso(at), reason: "timeout" })]);
 });
 
@@ -262,7 +262,7 @@ test("a recorded expiry stands after the rule that caused it no longer holds", (
   w.queue.pending(T0 + 20);
   writeAttach(w.dir, "s_attached", T0 + 30);
   assert.deepEqual(pendingIds(w, T0 + 40), []);
-  assert.equal(w.queue.requestFor("r_one", T0 + 40)?.reason, "attach_changed");
+  assert.equal(w.queue.requestsAt(T0 + 40)("r_one")?.reason, "attach_changed");
 });
 
 test("an expiry that cannot be written: the list answers, one log line, and it is written at a later read", (t) => {
@@ -272,7 +272,7 @@ test("an expiry that cannot be written: the list answers, one log line, and it i
     throw new Error("ENOSPC: no space left on device");
   });
   const at = T0 + CATALOG.REQUEST_EXPIRY_MS;
-  assert.equal(w.queue.requestFor("r_one", at)?.state, "expired");
+  assert.equal(w.queue.requestsAt(at)("r_one")?.state, "expired");
   assert.deepEqual(pendingIds(w, at + 1), []);
   assert.equal(w.logged.length, 1, w.logged.join("\n"));
   assert.match(w.logged[0] ?? "", /catalog-requests\.jsonl: .*ENOSPC/);
@@ -289,7 +289,7 @@ test("an answer is written with its five keys in order and shown on the row", ()
   assert.equal(result.request.id, id);
   const line = { id, answered_at: iso(T0 + 5000), by: "s_attached", status: "done", text: "watching it" };
   assert.equal(lines(w.dir)[1], JSON.stringify(line));
-  assert.deepEqual(w.queue.requestFor("r_one", T0 + 6000), {
+  assert.deepEqual(w.queue.requestsAt(T0 + 6000)("r_one"), {
     id,
     action: "pickup",
     at: iso(T0),
@@ -337,21 +337,21 @@ test("answer text: the limit is counted in code points, and one more is refused"
 
 test("the row shows the latest request, and an answer or an expiry for one day", () => {
   const w = world();
-  assert.equal(w.queue.requestFor("r_one", T0), null);
+  assert.equal(w.queue.requestsAt(T0)("r_one"), null);
   const first = ask(w.queue, "r_one", T0);
-  assert.equal(w.queue.requestFor("r_one", T0 + 1)?.state, "waiting");
+  assert.equal(w.queue.requestsAt(T0 + 1)("r_one")?.state, "waiting");
   answer(w, first, T0 + 10);
-  assert.equal(w.queue.requestFor("r_one", T0 + 10 + CATALOG.ANSWER_SHOWN_MS - 1)?.state, "done");
-  assert.equal(w.queue.requestFor("r_one", T0 + 10 + CATALOG.ANSWER_SHOWN_MS), null);
+  assert.equal(w.queue.requestsAt(T0 + 10 + CATALOG.ANSWER_SHOWN_MS - 1)("r_one")?.state, "done");
+  assert.equal(w.queue.requestsAt(T0 + 10 + CATALOG.ANSWER_SHOWN_MS)("r_one"), null);
   const second = ask(w.queue, "r_one", T0 + 20, "launch");
-  const row = w.queue.requestFor("r_one", T0 + 30);
+  const row = w.queue.requestsAt(T0 + 30)("r_one");
   assert.equal(row?.id, second);
   assert.equal(row.action, "launch");
   const expiredAt = T0 + 20 + CATALOG.REQUEST_EXPIRY_MS;
   const later = createQueue({ dir: w.dir, writeExpired: true, pidAlive: () => true, log: () => {} });
   later.pending(expiredAt);
-  assert.equal(w.queue.requestFor("r_one", expiredAt + CATALOG.ANSWER_SHOWN_MS - 1)?.state, "expired");
-  assert.equal(w.queue.requestFor("r_one", expiredAt + CATALOG.ANSWER_SHOWN_MS), null);
+  assert.equal(w.queue.requestsAt(expiredAt + CATALOG.ANSWER_SHOWN_MS - 1)("r_one")?.state, "expired");
+  assert.equal(w.queue.requestsAt(expiredAt + CATALOG.ANSWER_SHOWN_MS)("r_one"), null);
 });
 
 test("a row names a session with no name by its id", () => {
@@ -359,7 +359,7 @@ test("a row names a session with no name by its id", () => {
   writeAttach(w.dir, "s_other", T0);
   w.store.writeMonitor("s_other", { pid: ALIVE_PID, handoff_rev: 0, at: iso(T0) });
   ask(w.queue, "r_one", T0, "pickup", "s_other");
-  assert.equal(w.queue.requestFor("r_one", T0 + 1)?.by_name, "s_other");
+  assert.equal(w.queue.requestsAt(T0 + 1)("r_one")?.by_name, "s_other");
 });
 
 test("readAttached: the session, its name, and whether it is listening, by the queue's rule", () => {

@@ -5,13 +5,51 @@ not-for: What the Library does for a person; see ../LIBRARY.md.
 
 # `src/server/library/`: the Library's server side
 
-This folder holds the Library's request queue, its attach record, the file of stars and names, the launcher, the page, and the actions behind each button with the sweep of the Library's own idle sessions. The list itself is still in `src/service/`.
+This folder holds the Library's list, its request queue, its attach record, the file of stars and names, the launcher, the page, and the actions behind each button with the sweep of the Library's own idle sessions.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
 ## Reading: "none" and "cannot tell"
 
-The list and the menu bar's summary (still in `src/service/`) and the sweep here read many small files. A Mac gives a program started at login few file handles, and when they run out a file that is there cannot be opened for a moment. Taken for missing or damaged, and remembered until the file changed, one such moment said "File is gone" about an open document, or closed the session of a working agent. So what cannot be read is neither kept nor acted on: what was read before stands, and it is read again at the next ask. A folder that cannot be listed and never was is an error, never an empty answer. A review the menu bar could not read stays as it was in the answer.
+The list, the sweep and the menu bar's summary read many small files. A Mac gives a program started at login few file handles, and when they run out a file that is there cannot be opened for a moment. Taken for missing or damaged, and remembered until the file changed, one such moment said "File is gone" about an open document, or closed the session of a working agent. So what cannot be read is neither kept nor acted on: what was read before stands, and it is read again at the next ask. A folder that cannot be listed and never was is an error, never an empty answer. A review the menu bar could not read stays as it was in the answer.
+
+## `placed-reviews.ts`: what is looked at again
+
+The page asks every 15 seconds. Looking at every file of every review cost six to eight calls a review, 42,000 at 7,300. While the server runs it is the only one that writes a review's files, and it tells the reader when it does (`touched`). A `meta.json` a command wrote is found by `review-files.ts`. What tells nobody is the document itself. So the rows a person sees first are looked at each time, and the others in turn.
+
+**A click looks at the disk.** A row can be old by minutes; an action never is, and its `meta.json` is looked at too, whoever wrote it: `describeReview` places its own review and the others of its session again.
+
+**What a look cannot settle is placed again each time it is looked at:** a folder review, and a document that is gone or cannot be served. What would change the answer is somewhere else. What was read of an unchanged file is kept (`review-facts.ts`), so placing again reads nothing.
+
+**A new site is compared field by field** (`site-changes.ts`). One used to build every row again, because the index of sites is a new object after each. An entry is changed in place, so the fields that decide a plan are compared, as text.
+
+**A log that cannot be read costs only what the log says.** The counts and the time of the last work stay as they were. The session, the retired mark and which file it is come from `meta.json` and are always the newest. Keeping the whole earlier row handed a moved review to the agent it had left, and opened a document that was gone. A log that is read and that no fold can take is damage and not a failed read, or its row would stand still for good.
+
+**One review that cannot be placed is one bad row.** A path that no address can spell once threw out of the list, and the Library was empty until somebody found the file by hand.
+
+**A review has two ways to be uncertain.** One of its own files could not be read, or only something else it is placed by, such as an old page server's record. The menu bar leaves out the first and tries again. The second it still counts, since a record that can never be read would hide its session's reviews for good.
+
+**A turn ends by time or by count,** 20 ms or 20 reviews placed. Time alone made the work of one turn grow with how warm the process was, and a test counts it.
+
+**A process that holds no reviews** (a command, a test) lists the folder and reads each `meta.json` itself, and checks every one for a change. It asks once, so nothing is kept for it.
+
+**An old page server's records** are read at the first ask, when an action describes a review of that session, and when the session's folder moved: nothing writes them any more, and the last costs a listing only for a session that is being written to.
+
+## `fold-rows.ts` and `row-answer.ts`: reviews into rows
+
+Before 17 September 2026 every page of a folder was a review of its own. Those fold by folder. Two reviews of one document in one session are one row too. The lead is the newest, and it is what a click opens. A star or a name goes on all of them, because any of them can be the lead tomorrow.
+
+A row never holds an absolute path outside home as a page's source, and never a mount's own path.
+
+## `last-worked.ts`
+
+Never a file's time. A compaction rewrites a log, and every compacted review read "worked on today".
+
+## `document-checks.ts` and `placing.ts`: which file a click may open
+
+A review's paths are page text. Three uses of one have a check of their own. The main copy of a removed worktree's document is handed to an agent as a command, so it may hold no quote. A review from before sessions is its document's only if the document says so, in its script line. And the page a folder opens on comes from the comments' own addresses.
+
+The main copy's two checks "inside the repository" and "no hidden part" are kept apart, so that each can be seen to fail: the hidden-part check reads only what follows the repository's own path.
 
 ## `requests.ts` and `request-file.ts`: the queue
 

@@ -40,6 +40,8 @@ export interface ReviewFiles {
   recheck(): void;
   mark(id: string): void;
   cannotTell(): boolean;
+  ids(): readonly string[] | null;
+  listFailed(): boolean;
   unreadIds(): readonly string[];
 }
 
@@ -119,6 +121,7 @@ function createWorld(dir: string, serving: boolean): ReviewFiles {
   let rootKey: string | null = null;
   let listed = false;
   let listFailed = false;
+  let everListed = false;
   let logSize = 0;
   let at = 0;
   let out: HeldReview[] | null = null;
@@ -174,6 +177,7 @@ function createWorld(dir: string, serving: boolean): ReviewFiles {
       entries = [];
     }
     listFailed = false;
+    everListed = true;
     const before = held;
     const fresh: string[] = [];
     held = new Map();
@@ -262,6 +266,11 @@ function createWorld(dir: string, serving: boolean): ReviewFiles {
 
   return {
     read,
+    ids: () => {
+      read();
+      return everListed ? [...held.keys()].sort() : null;
+    },
+    listFailed: () => listFailed,
     filling,
     held: metaHeld,
     recheck,
@@ -305,6 +314,16 @@ export async function tick(dir: string): Promise<void> {
 
 export function read(dir: string): readonly HeldReview[] {
   return worldOf(dir).read();
+}
+
+export function reviewIds(dir: string): readonly string[] | null {
+  return worldOf(dir).ids();
+}
+
+export function cannotTell(dir: string): boolean {
+  const world = worldOf(dir);
+  world.read();
+  return world.cannotTell();
 }
 
 export function metaOf(dir: string, id: string): ReviewMeta | null {

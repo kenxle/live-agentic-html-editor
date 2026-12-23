@@ -22,7 +22,7 @@ export type ReadPart = PlacedReview & {
 
 export interface PartReader {
   reviewIds(): readonly string[] | null;
-  reviewPart(reviewId: string, options: { readonly since: number }): ReadPart;
+  reviewPart(reviewId: string): ReadPart;
 }
 
 export interface KeptParts {
@@ -154,7 +154,7 @@ export function createKeptParts(options: KeptPartsOptions): KeptParts {
         notRead.delete(reviewId);
         return;
       }
-      const read = reader.reviewPart(reviewId, { since: Infinity });
+      const read = reader.reviewPart(reviewId);
       if (read.notRead === true) throw new Error("one of its files could not be read just now");
       const older = log !== undefined && log.mtimeMs < since;
       const counted = older ? NONE : yield* unread.counting(reviewId, since);

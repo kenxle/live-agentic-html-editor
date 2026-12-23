@@ -874,6 +874,81 @@ test.describe("a large review stays responsive", () => {
     expect(await page.evaluate(() => window.__lahe.editState().runTags.length)).toBe(LONG_RUN_BLOCKS + 1);
   });
 
+  test("ten mouse moves with an edit open read at most ten markups each", async ({ page }) => {
+    await page.goto(url(pages, "large-hover"));
+    await booted(page);
+    await openEdit(page, "s13p2");
+    await page.evaluate(`(${twoFrames.toString()})()`);
+    const points = await page.evaluate(() => {
+      const gaps = Array.from(document.querySelectorAll("#doc p, #doc li, #doc h2, #doc h3"))
+        .map((block) => block.getBoundingClientRect())
+        .filter((box) => box.height > 0 && box.bottom > 40 && box.bottom < window.innerHeight - 40)
+        .slice(0, 8)
+        .map((box) => ({ x: box.left + 40, y: box.bottom + 2 }));
+      const column = document.querySelector("#s13p2").getBoundingClientRect();
+      return [...gaps, { x: Math.max(2, column.left - 20), y: 300 }, { x: column.left + 60, y: column.top + 4 }];
+    });
+    expect(points.length, "places to point at").toBe(10);
+    await page.evaluate(() => {
+      window.__hover = { markups: 0 };
+      const markup = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+      Object.defineProperty(Element.prototype, "innerHTML", {
+        ...markup,
+        get() {
+          window.__hover.markups += 1;
+          return markup.get.call(this);
+        }
+      });
+    });
+    const read = [];
+    let shown = 0;
+    for (const point of points) {
+      await page.evaluate(() => (window.__hover.markups = 0));
+      await page.mouse.move(point.x, point.y);
+      await page.evaluate(`(${twoFrames.toString()})()`);
+      read.push(await page.evaluate(() => window.__hover.markups));
+      if (await page.evaluate(() => window.__lahe.handle.editing.lineInfo() !== null)) shown += 1;
+    }
+    expect(shown, "moves that drew the line").toBeGreaterThan(0);
+    expect(Math.max(...read), "markups read by one move, of " + read.join(" ")).toBeLessThanOrEqual(10);
+  });
+
+  test("an edit of 300 blocks where nothing moves reads at most three boxes a frame", async ({ page }) => {
+    await openLongRun(page, "long-run-idle");
+    await pollPage(page, () => window.LAHE.replay.quietPassPending() === false, undefined, {
+      message: "the quiet pass after the paste"
+    });
+    await page.evaluate(`(${twoFrames.toString()})()`);
+    const seen = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const counts = { boxes: 0, styles: 0, frames: 0 };
+          for (const prototype of [Element.prototype, Range.prototype]) {
+            for (const name of ["getBoundingClientRect", "getClientRects"]) {
+              const real = prototype[name];
+              prototype[name] = function () {
+                counts.boxes += 1;
+                return real.call(this);
+              };
+            }
+          }
+          const style = window.getComputedStyle;
+          window.getComputedStyle = function (el, pseudo) {
+            counts.styles += 1;
+            return style.call(window, el, pseudo);
+          };
+          const next = () => {
+            counts.frames += 1;
+            if (counts.frames < 60) requestAnimationFrame(next);
+            else resolve(counts);
+          };
+          requestAnimationFrame(next);
+        })
+    );
+    expect(seen.boxes, "boxes read in " + seen.frames + " frames").toBeLessThanOrEqual(seen.frames * 3);
+    expect(seen.styles, "styles asked for while nothing happens").toBe(0);
+  });
+
   // Records for a pass, made in the page from its own paragraphs. The pass runs
   // on them alone, with no rail, so what is counted is the reading of the page.
   async function preparePass(page, review) {

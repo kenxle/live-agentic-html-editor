@@ -56,7 +56,7 @@ function world(installed, launcherOpts, attached) {
   const queue = catalogRequests.createQueue({ dir: installed.dir, log: () => {} });
   const reader = catalogReader.createReader(Object.assign({
     dir: installed.dir, home: installed.home, pidAlive: () => true, probe: async () => false
-  }, catalogReader.queueInputs(queue)));
+  }, { queue }));
   const calls = [];
   const launcher = catalogLaunch.createLauncher(Object.assign({ dir: installed.dir, enabled: true, spawn: fakeSpawn(0, calls) }, launcherOpts));
   const actions = actionsModule.createCatalogActions({
@@ -99,7 +99,7 @@ test("API: on a Mac with no agent attached, a launch opens the window, queues fo
   assert.equal(answer.status, "done");
   // No agent's drain sees it, and the row names the Library as who answered.
   assert.deepEqual(queue.pendingFor("s_library", installed.nowMs + 1), []);
-  const row = queue.requestFor("r_brief", installed.nowMs + 1);
+  const row = queue.requestsAt(installed.nowMs + 1)("r_brief");
   assert.equal(row.state, "done");
   assert.equal(row.by_name, catalogRequests.LAUNCHER_NAME);
   // The hand-off the new agent got names the takeover with this request.
@@ -162,7 +162,7 @@ test("API: a failed window is answered refused with the reason, and the page is 
   const queue = catalogRequests.createQueue({ dir: installed.dir, log: () => {} });
   const reader = catalogReader.createReader(Object.assign({
     dir: installed.dir, home: installed.home, pidAlive: () => true, probe: async () => false
-  }, catalogReader.queueInputs(queue)));
+  }, { queue }));
   const launcher = catalogLaunch.createLauncher({ dir: installed.dir, enabled: true, platform: "darwin", spawn: fakeSpawn(1, []) });
   const actions = actionsModule.createCatalogActions({
     dir: installed.dir, reader,
@@ -174,7 +174,7 @@ test("API: a failed window is answered refused with the reason, and the page is 
   assert.equal(res.status, 200);
   assert.equal(res.body.launched, false);
   assert.match(res.body.text, /Couldn't open a Terminal window/);
-  assert.equal(queue.requestFor("r_brief", installed.nowMs + 1).state, "refused");
+  assert.equal(queue.requestsAt(installed.nowMs + 1)("r_brief").state, "refused");
 });
 
 // ---------------------------------------------------------------------------

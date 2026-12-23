@@ -88,6 +88,21 @@ function pagesFor(installed) {
   });
 }
 
+/** A queue that hands out made-up requests in the shape the real one answers. */
+function smallQueue(readAttached, requests) {
+  return {
+    readAttached,
+    requestsAt: (nowMs) => (reviewId) => {
+      const r = requests[reviewId];
+      if (!r || (r.answered_at && nowMs - Date.parse(r.answered_at) >= protocol.CATALOG.ANSWER_SHOWN_MS)) return null;
+      return {
+        id: r.id, action: r.action, at: r.at, state: r.state, by_name: r.by_name || null,
+        text: r.text || null, answered_at: r.answered_at || null, reason: r.reason || null
+      };
+    }
+  };
+}
+
 /** s_old3's monitor has ended: its heartbeat names a process that is gone. */
 function endOld3Monitor(installed) {
   const file = path.join(installed.dir, "agent-sessions", "s_old3", "monitor.json");
@@ -111,8 +126,10 @@ function setup(overrides) {
       },
       pidAlive: (pid) => pid !== GONE_PID,
       pages: pagesFor(installed),
-      attachment: () => ({ session: "s_index", name: "document index", at: new Date(installed.nowMs - 5 * MINUTE).toISOString(), watching: true }),
-      requestFor: (reviewId) => requests[reviewId] || null
+      queue: smallQueue(
+        () => ({ session: "s_index", name: "document index", at: new Date(installed.nowMs - 5 * MINUTE).toISOString(), watching: true, closed: false }),
+        requests
+      )
     },
     overrides || {}
   );
@@ -514,7 +531,7 @@ function queueReader(installed) {
   const queue = catalogRequests.createQueue({ dir: installed.dir, pidAlive: () => true, log: () => {} });
   return catalogReader.createReader(Object.assign({
     dir: installed.dir, home: installed.home, pidAlive: () => true
-  }, catalogReader.queueInputs(queue)));
+  }, { queue }));
 }
 
 test("attached: the later of two attaches wins", async () => {
@@ -558,16 +575,7 @@ test("request carries the latest request on the review with the agent's name", a
   assert.equal(row(list, "r_other").request, null);
 });
 
-test("an answer stays on its row until ANSWER_SHOWN_MS, and not at it", async () => {
-  const answeredAt = "2026-09-28T15:00:00.000Z";
-  const request = { id: "cq_a", action: "pickup", at: "2026-09-28T14:59:00.000Z", state: "done", by_name: "document index", text: "ok", answered_at: answeredAt };
-  const { reader } = setup({ requestFor: (id) => (id === "r_brief" ? request : null) });
-  const limit = Date.parse(answeredAt) + protocol.CATALOG.ANSWER_SHOWN_MS;
-  assert.notEqual(row(await reader.list(limit - 1), "r_brief").request, null);
-  assert.equal(row(await reader.list(limit), "r_brief").request, null);
-});
-
-test("wired to 1.4's real queue: attached comes from readAttached and each row's request from requestFor", async () => {
+test("wired to 1.4's real queue: attached comes from readAttached and each row's request from requestsAt", async () => {
   const catalogRequests = require("../../src/service/catalog_requests.js");
   const installed = fixture.install();
   const now = installed.nowMs;
@@ -579,13 +587,7 @@ test("wired to 1.4's real queue: attached comes from readAttached and each row's
   const waiting = queue.append({ action: "pickup", review: "r_brief", session: "s_coach", for: "s_index" }, now - 2 * MINUTE);
   const done = queue.append({ action: "launch", review: "r_spec", session: "s_coach", for: "s_index" }, now - 4 * MINUTE);
   assert.equal(queue.answer({ id: done.request.id, by: "s_index", status: "done", text: "Launched claude" }, now - 3 * MINUTE).ok, true);
-  const reader = catalogReader.createReader({
-    dir: installed.dir,
-    home: installed.home,
-    pidAlive: () => true,
-    attachment: queue.readAttached,
-    requestFor: queue.requestFor
-  });
+  const reader = catalogReader.createReader({ dir: installed.dir, home: installed.home, pidAlive: () => true, queue });
   const list = await reader.list(now);
   assert.deepEqual(list.attached, { session: "s_index", name: "document index", watching: true, closed: false });
   assert.deepEqual(row(list, "r_brief").request, {
@@ -623,7 +625,7 @@ test("one list call reads catalog-requests.jsonl once, not once per row, and eve
   // Wired exactly as src/service/index.js wires the helper's reader.
   const reader = catalogReader.createReader(Object.assign({
     dir: installed.dir, home: installed.home, pidAlive: () => true
-  }, catalogReader.queueInputs(queue)));
+  }, { queue }));
   queueReads = 0;
   const list = await reader.list(now);
   assert.ok(rows(list).length > 2, "the fixture has many rows");
@@ -641,10 +643,7 @@ test("attached.watching is the queue's own answer when the attach carries one, s
   catalogRequests.writeAttach(installed.dir, "s_index", installed.nowMs - 5 * MINUTE);
   const queue = catalogRequests.createQueue({ dir: installed.dir, pidAlive: () => true, log: () => {} });
   assert.equal(queue.readAttached(installed.nowMs).watching, false);
-  const reader = catalogReader.createReader({
-    dir: installed.dir, home: installed.home, pidAlive: () => true,
-    attachment: queue.readAttached, requestFor: queue.requestFor
-  });
+  const reader = catalogReader.createReader({ dir: installed.dir, home: installed.home, pidAlive: () => true, queue });
   assert.deepEqual((await reader.list(installed.nowMs)).attached, { session: "s_index", name: "document index", watching: false, closed: true });
 });
 
@@ -771,7 +770,7 @@ test("an expired request's reason reaches the list, so the page can word attach_
   catalogRequests.writeAttach(installed.dir, "s_coach", now - MINUTE);
   const reader = catalogReader.createReader(Object.assign({
     dir: installed.dir, home: installed.home, pidAlive: () => true
-  }, catalogReader.queueInputs(queue)));
+  }, { queue }));
   const list = await reader.list(now);
   assert.equal(row(list, "r_brief").request.state, "expired");
   assert.equal(row(list, "r_brief").request.reason, "attach_changed");

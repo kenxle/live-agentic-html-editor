@@ -43,3 +43,12 @@ export function findJson(file: string, readFile: ReadText = (name, encoding) => 
   }
   return isJsonObject(value) ? { state: "read", value } : { state: "damaged" };
 }
+
+export function findOwnJson(file: string, readFile?: ReadText): Found<JsonObject> {
+  try {
+    if (fs.lstatSync(file).isSymbolicLink()) return { state: "damaged" };
+  } catch (error) {
+    return isMissing(error) ? { state: "none" } : { state: "unreadable", why: whyOf(error) };
+  }
+  return findJson(file, readFile);
+}

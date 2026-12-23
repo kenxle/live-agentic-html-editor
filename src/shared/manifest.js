@@ -393,6 +393,25 @@ var LAYER_FILES = [
     why: "the words and the records of an edit, for editing.js: what is stored, when, where a record is, and taking one back; and writing on the page: what each key means, the edit's own undo, its blocks and caret, and every write to them"
   },
   {
+    path: "src/browser/review-layer/editing/edit-bar.ts",
+    owner: "TypeScript B11c",
+    registers: ["editView"],
+    modules: [
+      "src/browser/review-layer/editing/edit-bar.ts",
+      "src/browser/review-layer/editing/edit-words.ts",
+      "src/browser/review-layer/editing/edit-styles.ts",
+      "src/browser/review-layer/editing/bar-place.ts",
+      "src/browser/review-layer/editing/nearby-text.ts",
+      "src/browser/review-layer/editing/page-room.ts",
+      "src/browser/review-layer/editing/type-menu.ts",
+      "src/browser/review-layer/editing/edit-frame.ts",
+      "src/browser/review-layer/editing/gap-finder.ts",
+      "src/browser/review-layer/editing/write-here-line.ts",
+      "src/browser/review-layer/editing/writing-aids.ts"
+    ],
+    why: "what an open edit draws, for editing.js: its words and styles, the bar and its menu, the frame, \"+ Write here\", the placeholder, the screen reader line and the room below the page"
+  },
+  {
     path: "src/layer/editing.js",
     owner: "2A",
     why: "per-block edit state into records. Needs selection, anchor, store, overlay"
@@ -444,13 +463,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
-
-  // --- the Library (docs/features/20260922.02_lahe_library).
-  {
-    path: "src/service/catalog_reader.js",
-    owner: "Library 1.1",
-    why: "builds catalog.list from the state dir, and describeReview, which the drain calls too"
-  },
 
   { path: "src/cli/index.js", owner: "1A", why: "the command dispatcher: serve, add, status, reply" },
   { path: "src/cli/ask_helper.js", owner: "20261222.01 false alarms", why: "how a command asks the running helper: retries, and the reason a try failed in the helper log" },
@@ -897,6 +909,11 @@ var FORWARDERS = [
     path: "src/service/reviews.js",
     owner: "TypeScript SV5b",
     why: "forwards to the reviews and window-table modules of src/server/store/"
+  },
+  {
+    path: "src/service/catalog_reader.js",
+    owner: "TypeScript SV6",
+    why: "forwards to src/server/library/reader.ts"
   }
 ];
 

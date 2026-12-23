@@ -103,7 +103,7 @@ function actionsFor(installed) {
   const queue = catalogRequests.createQueue({ dir: installed.dir });
   const reader = catalogReader.createReader(Object.assign({
     dir: installed.dir, home: installed.home, pidAlive: () => true, probe: async () => false
-  }, catalogReader.queueInputs(queue)));
+  }, { queue }));
   return {
     queue,
     actions: actionsModule.createCatalogActions({

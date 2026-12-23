@@ -44,6 +44,7 @@ const stateDir = require("../../src/service/state_dir.js");
 const projection = require("../../src/service/projection.js");
 const summaryModule = require("../../src/service/summary.js");
 const catalogReader = require("../../src/service/catalog_reader.js");
+const menuText = require("../../src/server/menu-bar/menu-text.ts");
 const { createUnreadReplies } = require("../../src/server/menu-bar/unread.ts");
 const sitesModule = require("../../src/service/sites.js");
 const fixture = require("../fixtures/menubar/state.js");
@@ -315,11 +316,11 @@ test("V8: retired, ended and missing-file reviews never wait on you", () => {
 });
 
 test("titles lose control and format characters and are cut at 120, path hints at 200", () => {
-  assert.equal(catalogReader.menuText("Pay ‮redro‬ now\u0007​", 120), "Pay redro now");
-  assert.equal(catalogReader.menuText("x".repeat(300), catalogReader.MENU_TITLE_MAX).length, 120);
-  assert.equal(catalogReader.menuText("\u{1F600}".repeat(130), 120), "\u{1F600}".repeat(120), "cut by characters, never mid-pair");
-  assert.equal(catalogReader.menuText("\u0000‮", 120), null);
-  assert.equal(catalogReader.MENU_PATH_HINT_MAX, 200);
+  assert.equal(menuText.menuText("Pay ‮redro‬ now\u0007​", 120), "Pay redro now");
+  assert.equal(menuText.menuText("x".repeat(300), menuText.MENU_TITLE_MAX).length, 120);
+  assert.equal(menuText.menuText("\u{1F600}".repeat(130), 120), "\u{1F600}".repeat(120), "cut by characters, never mid-pair");
+  assert.equal(menuText.menuText("\u0000‮", 120), null);
+  assert.equal(menuText.MENU_PATH_HINT_MAX, 200);
 });
 
 // ---------------------------------------------------------------------------
@@ -731,7 +732,7 @@ test("a session file swapped for a symlink after the first read reads as bad, an
   state.sessions.create({ id: "s_swap", name: "inside name" });
   state.review("r_a", { session: "s_swap", title: "A" });
   assert.equal(reader.reviewPart("r_a").unreadable, false);
-  assert.equal(reader.sessionsAt(Date.now()).find((s) => s.id === "s_swap").name, "inside name");
+  assert.equal(reader.sessionIds().map((id) => reader.sessionAt(id, Date.now())).find((s) => s.id === "s_swap").name, "inside name");
   const file = stateDir.agentSessionPath(state.dir, "s_swap");
   const outside = path.join(state.root, "outside-session.json");
   const held = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -739,7 +740,7 @@ test("a session file swapped for a symlink after the first read reads as bad, an
   fs.unlinkSync(file);
   fs.symlinkSync(outside, file);
   assert.equal(reader.reviewPart("r_a").unreadable, true, "the session reads as bad");
-  const sessions = reader.sessionsAt(Date.now());
+  const sessions = reader.sessionIds().map((id) => reader.sessionAt(id, Date.now()));
   assert.equal(JSON.stringify(sessions).includes("OUTSIDE NAME"), false);
 });
 

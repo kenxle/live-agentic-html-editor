@@ -20,7 +20,7 @@ Read this before touching `src/service/catalog_*.js`, `src/server/library/`, `sr
 ## Where it lives
 
 - The page: `src/server/library/page.ts` renders the HTML, its one inline style and its content policy. The browser code is `src/browser/library-page/`: the rules have no DOM, and `main.ts` joins them to the drawing. It is built into one file, `dist/lahe-library.js`, which the `catalog.asset` route serves. How it works, and its traps, are in [code/browser-library-page.md](code/browser-library-page.md).
-- The service: `catalog_reader.js` builds the list, `src/server/library/actions.ts` handles each POST (with `open.ts` and `hand-over.ts`) and the sweep of the Library's own idle sessions is `idle-sessions.ts`, `src/server/library/sites.ts` and `site-plan.ts` are the Library's side of the site registry (a row's site and address, what may vouch for a folder, and how Open binds), `src/server/library/requests.ts` is the queue, `src/server/library/store.ts` is the only code that touches `catalog.json`, and `src/server/library/launch.ts` opens a new agent. How `src/server/library/` works is in [code/server-library.md](code/server-library.md).
+- The service: `src/server/library/reader.ts` builds the list, `src/server/library/actions.ts` handles each POST (with `open.ts` and `hand-over.ts`) and the sweep of the Library's own idle sessions is `idle-sessions.ts`, `src/server/library/sites.ts` and `site-plan.ts` are the Library's side of the site registry (a row's site and address, what may vouch for a folder, and how Open binds), `src/server/library/requests.ts` is the queue, `src/server/library/store.ts` is the only code that touches `catalog.json`, and `src/server/library/launch.ts` opens a new agent. How `src/server/library/` works is in [code/server-library.md](code/server-library.md).
 - Copy: the Copy button calls `src/browser/library-page/copy-text.ts`, the one copy function. It uses the clipboard API when the page has one, and otherwise a hidden field and the browser's copy command, so it works on a page the browser does not call secure.
 - The routes are `catalog.page`, `catalog.asset`, `catalog.list`, `catalog.open`, `catalog.star`, `catalog.rename` and `catalog.request` in `src/shared/protocol.js`. Their handlers are in `src/server/http/library-routes.ts`.
 - The CLI: `lahe library` (attach), `lahe library serve` and `lahe library answer`, in `src/cli/commands/library.js`. Flags are in `docs/CLI.md`.
@@ -38,7 +38,7 @@ Read this before touching `src/service/catalog_*.js`, `src/server/library/`, `sr
 
 ## The list
 
-`catalog_reader.js` reads the state dir and never folds a large log. The response shape is "The list response" in the architecture doc.
+`src/server/library/reader.ts` reads the state dir and never folds a large log. A row outside the 200 newest, starred and waiting ones whose document was deleted, renamed or brought back can take up to ten minutes to show it; a click on it looks at the disk and is right at once. The response shape is "The list response" in the architecture doc.
 
 - **Sessions and rows.** One entry per agent session, newest first. Reviews from before sessions (owner `legacy`) arrive as one group. The page splits that group into one card per project.
 - **Folds.**
