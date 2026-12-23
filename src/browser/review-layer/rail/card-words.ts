@@ -52,7 +52,7 @@ function hasNewWords(item: StoredItem): boolean {
   return (item.new_blocks ?? []).some((block) => wordsOfHtml(block.html) !== "");
 }
 
-export function isBlankStartDraft(item: StoredItem | null | undefined): boolean {
+function isBlankStartDraft(item: StoredItem | null | undefined): boolean {
   if (!item || item.state !== STATE.DRAFT || item.placement !== PLACEMENT.START_OF_CONTAINER) return false;
   return !hasNewWords(item) && normalizeText(item.after || "") === "";
 }

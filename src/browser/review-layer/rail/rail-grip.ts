@@ -17,8 +17,8 @@ export interface WidthPort {
   viewport(): number | null;
 }
 
-export const RAIL_GRIP_LABEL = "Resize the review panel";
-export const RAIL_KEY_STEP = 16;
+const RAIL_GRIP_LABEL = "Resize the review panel";
+const RAIL_KEY_STEP = 16;
 const DOUBLE_MS = 400;
 
 export function createDoublePress(): (press: { readonly timeStamp: number }) => boolean {

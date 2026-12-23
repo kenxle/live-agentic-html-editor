@@ -73,7 +73,7 @@ export const LIMIT_SEPARATE_STORAGE_NO_HELPER = "A second window in a separate b
 
 const COPY_HINT = "Click to copy a message you can send to an agent.";
 
-export const DOT_WORDS: Readonly<Record<AgentLineState | "helper_down", string>> = {
+const DOT_WORDS: Readonly<Record<AgentLineState | "helper_down", string>> = {
   connected: "Agent listening",
   working: "Agent is working, {age}",
   absent: "No agent listening. Your edits are saved in the browser but not in your files. " + COPY_HINT,
@@ -85,7 +85,7 @@ export const DOT_WORDS: Readonly<Record<AgentLineState | "helper_down", string>>
   helper_down: "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + COPY_HINT
 };
 
-export const HELPER_RESTART_MESSAGE: string =
+const HELPER_RESTART_MESSAGE: string =
   "The Lahe helper on my computer is down, so my review page cannot save my comments. " +
   "Please restart it by running: lahe serve";
 

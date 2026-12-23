@@ -261,51 +261,29 @@ var LAYER_FILES = [
     why: "the document style switch: style-switch.ts puts the page's preview together, style-panel.ts holds the dropdown's words and rows, style-request.ts the note to the agent; needs contract/style-rules, contract/markers and domain/item-status"
   },
   {
-    path: "src/browser/review-layer/rail/rail-names.ts",
-    owner: "TypeScript B6a",
-    registers: ["railParts"],
+    path: "src/browser/review-layer/rail/rail.ts",
+    owner: "TypeScript B6c",
+    registers: ["overlay"],
     modules: [
+      "src/browser/review-layer/rail/rail.ts",
       "src/browser/review-layer/rail/rail-names.ts",
-      "src/browser/review-layer/rail/rail-theme.ts",
-      "src/browser/review-layer/rail/icons.ts",
-      "src/browser/review-layer/rail/head-words.ts",
-      "src/browser/review-layer/rail/end-review-words.ts",
-      "src/browser/review-layer/rail/agent-answer.ts",
       "src/browser/review-layer/rail/status-words.ts",
-      "src/browser/review-layer/rail/card-wait.ts",
       "src/browser/review-layer/rail/card-words.ts",
       "src/browser/review-layer/rail/run-summary.ts",
       "src/browser/review-layer/rail/choice-answer.ts",
       "src/browser/review-layer/rail/time-words.ts",
       "src/browser/review-layer/rail/card-place.ts",
       "src/browser/review-layer/rail/turn.ts",
+      "src/browser/review-layer/rail/head-words.ts",
+      "src/browser/review-layer/rail/icons.ts",
+      "src/browser/review-layer/rail/end-review-words.ts",
       "src/browser/review-layer/rail/rail-width.ts",
       "src/browser/review-layer/rail/toast-swipe.ts",
-      "src/browser/review-layer/rail/elements.ts",
-      "src/browser/review-layer/rail/popover.ts",
-      "src/browser/review-layer/rail/clipboard.ts",
-      "src/browser/review-layer/rail/failure-list.ts",
-      "src/browser/review-layer/rail/chip-rows.ts",
-      "src/browser/review-layer/rail/toast-stack.ts",
-      "src/browser/review-layer/rail/toast-screen.ts",
-      "src/browser/review-layer/rail/head-menu.ts",
-      "src/browser/review-layer/rail/shortcuts-panel.ts",
-      "src/browser/review-layer/rail/pdf-tray.ts",
-      "src/browser/review-layer/rail/style-dropdown.ts",
-      "src/browser/review-layer/rail/end-panel.ts",
-      "src/browser/review-layer/rail/refusal-panel.ts",
-      "src/browser/review-layer/rail/rail-grip.ts",
-      "src/browser/review-layer/rail/pill.ts",
-      "src/browser/review-layer/rail/rail-morph.ts",
       "src/browser/review-layer/rail/pane-search.ts",
-      "src/browser/review-layer/rail/pane-head.ts"
+      "src/browser/review-layer/rail/send-button.ts",
+      "src/browser/review-layer/rail/locked-controls.ts"
     ],
-    why: "the rail's words, rules and styles, in sixteen modules registered as one name for overlay.js and zoom.js; B6c moves them under overlay. Needs record, normalize, protocol and gestures"
-  },
-  {
-    path: "src/layer/overlay.js",
-    owner: "1B",
-    why: "the rail chrome only: tab shell, status line, failure chips, card API. Tab contents live elsewhere"
+    why: "the panel beside the page: rail.ts makes it from its pieces, the other sixteen are the words, rules and names the tabs, sync and index.js read. Tab contents live elsewhere. Needs highlight's surface, store, failures, record and gestures"
   },
   {
     path: "src/layer/tab_active.js",
@@ -591,9 +569,14 @@ var FORWARDERS = [
     why: "forwards to the eight registered modules of review/reload/, for sync.js in Node; goes in B9c"
   },
   {
+    path: "src/layer/overlay.js",
+    owner: "TypeScript B6c",
+    why: "forwards to the seventeen registered modules of rail/ that make up the rail, for the layer's Node branches and tests"
+  },
+  {
     path: "src/layer/rail_parts.js",
-    owner: "TypeScript B6a",
-    why: "forwards to the sixteen registered modules of rail/, for overlay.js and zoom.js in Node; goes in B6c"
+    owner: "TypeScript B6c",
+    why: "empty: overlay.js was its last reader. To delete at cleanup, with this entry"
   },
   {
     path: "src/layer/zoom.js",
