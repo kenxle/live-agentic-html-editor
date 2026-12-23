@@ -358,9 +358,22 @@ var LAYER_FILES = [
     why: "the magnifier button on graphs and large images, and the full-screen zoom and pan view it opens. Needs listeners, markers and highlight's surface; index.js hands it the editing, pick mode and presenting gates"
   },
   {
-    path: "src/layer/replay.js",
-    owner: "2C",
-    why: "the four-branch history-aware compare. Needs everything above it"
+    path: "src/browser/review-layer/review/replay.ts",
+    owner: "TypeScript B5",
+    registers: ["replay"],
+    modules: [
+      "src/browser/review-layer/review/replay.ts",
+      "src/browser/review-layer/review/replay-context.ts",
+      "src/browser/review-layer/review/settling.ts",
+      "src/browser/review-layer/review/mutation-gate.ts",
+      "src/browser/review-layer/review/record-compare.ts",
+      "src/browser/review-layer/review/split-region.ts",
+      "src/browser/review-layer/review/conflicts.ts",
+      "src/browser/review-layer/review/conflict-answer.ts",
+      "src/browser/review-layer/review/apply-record.ts",
+      "src/browser/review-layer/review/page-check.ts"
+    ],
+    why: "putting the reviewer's words back after a redraw: when a pass runs, the four-way compare, conflicts and the page check, in ten modules registered as one name. Subscribes to protect's releases"
   },
   {
     path: "src/layer/inject.js",
@@ -520,6 +533,11 @@ var FORWARDERS = [
     path: "src/layer/protect.js",
     owner: "TypeScript B5",
     why: "forwards to the four registered modules of protection/, for the layer's Node branches and tests; loads replay too, which listens for a released edit"
+  },
+  {
+    path: "src/layer/replay.js",
+    owner: "TypeScript B5",
+    why: "forwards to the ten registered modules of review/ that make up replay, for the layer's Node branches and tests"
   },
   {
     path: "src/layer/highlight.js",

@@ -301,9 +301,6 @@
       skipped: summary.skipped,
       conflicts: summary.conflicts,
       lost: summary.lost,
-      steps: summary.steps.map(function (s) {
-        return { step: s.step, ran: s.ran };
-      }),
       results: summary.results.map(function (r) {
         return {
           id: r.item[record.FIELD.ID],

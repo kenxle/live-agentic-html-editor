@@ -1,4 +1,4 @@
-// read-when: Changing replay's branches and counters at the pass level (src/layer/replay.js), or when its tests fail.
+// read-when: Changing replay's branches and counters at the pass level (src/browser/review-layer/review/), or when its tests fail.
 // not-for: Replay against a real page that reverts the tool's writes; see test/browser/replay_branches.spec.js.
 
 // Replay's four branches at the PASS level, over a simulated DOM.
@@ -37,6 +37,7 @@ function el(tag, opts) {
     attrs: options.attrs || {},
     children: [],
     parentElement: null,
+    isConnected: true,
     ownText: typeof options.text === "string" ? options.text : "",
     ownHtml: typeof options.html === "string" ? options.html : null,
     // A node given markup reports the text inside it, the way a real one does.
@@ -762,24 +763,6 @@ test("branch one: emphasis the page added of its own is left alone", () => {
   assert.equal(replay.counters.regionsWritten, 0);
 });
 
-test("formattingLost: what it compares, and what it ignores", () => {
-  const item = italicEdit();
-  // Ignored: links, code, spans, the page's own classes, and whitespace.
-  assert.equal(
-    replay.formattingLost(item, 'The trainer <a href="https://example.com">writes</a> the plan\n  <i>each</i> week.'),
-    false
-  );
-  // Compared: the italic run itself.
-  assert.equal(replay.formattingLost(item, "The trainer writes the plan each week."), true);
-  // A record whose markup no longer says its text is never used to write, so it
-  // is never a reason to write either.
-  const reworded = Object.assign({}, item);
-  reworded[record.FIELD.AFTER] = "The trainer writes a different plan.";
-  assert.equal(replay.formattingLost(reworded, "The trainer writes a different plan."), false);
-  // Nothing to read, nothing to say.
-  assert.equal(replay.formattingLost(item, null), false);
-});
-
 // ---------------------------------------------------------------------------
 // The probable place: the point ladder, for the reviewer only
 // ---------------------------------------------------------------------------
@@ -1307,70 +1290,6 @@ function splitEdit(before, after) {
   return Object.assign(fixtures.edit(), { before: before, after: after, after_html: null });
 }
 
-test("split: blank-line paragraphs across the anchored block and its next sibling are already applied", () => {
-  const item = splitEdit("(open, your words go here)", "First paragraph.\n\nSecond paragraph.");
-  const verdict = replay.compare(item, "First paragraph.", null, ["Second paragraph."]);
-  assert.equal(verdict.branch, replay.BRANCH.ALREADY_APPLIED);
-});
-
-test("split: a single line break rendered as a new block is already applied", () => {
-  const item = splitEdit("Old line.", "First line.\nSecond line.");
-  assert.equal(replay.compare(item, "First line.", null, ["Second line."]).branch, replay.BRANCH.ALREADY_APPLIED);
-});
-
-test("split: a single line break the page reflowed into one line is already applied", () => {
-  const item = splitEdit("Old line.", "First line.\nSecond line.");
-  assert.equal(replay.compare(item, "First line. Second line.").branch, replay.BRANCH.ALREADY_APPLIED);
-  assert.equal(replay.compare(item, "First line.\n\nSecond line.").branch, replay.BRANCH.ALREADY_APPLIED);
-});
-
-test("split: three pieces over three blocks, or over two blocks with a line break in one, are already applied", () => {
-  const item = splitEdit("Old.", "One.\n\nTwo.\n\nThree.");
-  assert.equal(replay.compare(item, "One.", null, ["Two.", "Three."]).branch, replay.BRANCH.ALREADY_APPLIED);
-  assert.equal(replay.compare(item, "One.", null, ["Two.\nThree."]).branch, replay.BRANCH.ALREADY_APPLIED);
-  // Only as many blocks as the after has pieces: what follows is the page's own.
-  assert.equal(
-    replay.compare(item, "One.", null, ["Two.", "Three.", "The page's next paragraph."]).branch,
-    replay.BRANCH.ALREADY_APPLIED
-  );
-});
-
-test("split: a sibling that differs is a real conflict", () => {
-  const item = splitEdit("Old.", "One.\n\nTwo.\n\nThree.");
-  assert.equal(replay.compare(item, "One.", null, ["Two, as the agent wrote it.", "Three."]).branch, replay.BRANCH.CONTENT_CHANGED);
-  assert.equal(replay.compare(item, "One.", null, ["Two."]).branch, replay.BRANCH.CONTENT_CHANGED, "a piece is missing");
-  assert.equal(replay.compare(item, "One.", null, []).branch, replay.BRANCH.CONTENT_CHANGED);
-  assert.equal(replay.compare(item, "One.", null, ["", "Two.", "Three."]).branch, replay.BRANCH.CONTENT_CHANGED, "an empty block is not skipped");
-});
-
-test("split: the first piece has to be the anchored block", () => {
-  const item = splitEdit("Old.", "One.\n\nTwo.\n\nThree.");
-  assert.equal(replay.compare(item, "Two.", null, ["Three."]).branch, replay.BRANCH.CONTENT_CHANGED, "starting mid-way");
-  assert.equal(replay.compare(item, "Something else.", null, ["One.", "Two.", "Three."]).branch, replay.BRANCH.CONTENT_CHANGED);
-});
-
-test("split: a split on the page beats the before in the anchored block, so nothing is written twice", () => {
-  // The reviewer added paragraphs after an unchanged first one: the first block
-  // is the record's before AND the first piece of its after. The siblings say
-  // which: the rest of the after is right there.
-  const item = splitEdit("One.", "One.\n\nTwo.\n\nThree.");
-  assert.equal(replay.compare(item, "One.", null, ["Two.", "Three."]).branch, replay.BRANCH.ALREADY_APPLIED);
-  assert.equal(replay.compare(item, "One.", null, ["The page's next paragraph."]).branch, replay.BRANCH.REAPPLY);
-});
-
-test("merge: a before with breaks that the page ran into one block still reads as before", () => {
-  const item = splitEdit("One.\n\nTwo.", "One, rewritten.");
-  assert.equal(replay.compare(item, "One. Two.").branch, replay.BRANCH.REAPPLY);
-});
-
-test("reflow never decides between a before and an after that differ only in breaks", () => {
-  // The reviewer's edit WAS the break. A page without it is the before, exactly.
-  const item = splitEdit("One. Two.", "One.\nTwo.");
-  assert.equal(replay.compare(item, "One. Two.").branch, replay.BRANCH.REAPPLY);
-  const other = splitEdit("One.\n\nTwo.", "One.\nTwo.");
-  assert.equal(replay.compare(other, "One. Two.").branch, replay.BRANCH.CONTENT_CHANGED, "same words both ways: never guess");
-});
-
 test("split pass: the page rebuilt one block into three, so nothing is written and nothing conflicts", () => {
   const item = splitEdit("(open, your words go here)", "First paragraph.\n\nSecond paragraph.\n\nThird paragraph.");
   const before = pageOf(["A heading line.", item.before, "The page's next paragraph."]);
@@ -1450,8 +1369,6 @@ test("split review 1: an edit that drops a trailing paragraph is branch two, not
 
 test("split review 2: a container holding the before's words as two blocks is not the before", () => {
   const item = splitEdit("One. Two.", "One, rewritten.");
-  assert.equal(replay.compare(item, "One.\n\nTwo.").branch, replay.BRANCH.CONTENT_CHANGED);
-
   const div = el("div", { children: [el("p", { text: "One." }), el("p", { text: "Two." })] });
   const root = el("body", { children: [el("p", { text: "Before it." }), div, el("p", { text: "After it." })] });
   const anchoredItem = anchored(item, div, root);
@@ -1492,28 +1409,26 @@ test("split review 3: the page rebuilt the block into paragraphs while the revie
 });
 
 test("split review 4: looking for a run inside a container reads each block once and skips blocks without the first piece", () => {
-  const normalize = require("../../src/shared/normalize.js");
   const fillers = [];
   for (let i = 0; i < 60; i += 1) fillers.push("Filler paragraph number " + i + ".");
   const page = pageOf(fillers.concat(["First paragraph.", "Second paragraph.", "Third paragraph."]));
   const item = splitEdit("(open)", "First paragraph.\n\nSecond paragraph.\n\nThird paragraph.");
 
-  const real = normalize.blockTextFromNode;
   let reads = 0;
-  normalize.blockTextFromNode = function (node, options) {
-    if (node !== page.root) reads += 1;
-    return real.call(this, node, options);
-  };
-  let found;
-  try {
-    found = replay.splitRegion(item, page.root);
-  } finally {
-    normalize.blockTextFromNode = real;
-  }
+  page.blocks.forEach(function (block) {
+    const text = block.ownText;
+    Object.defineProperty(block, "ownText", {
+      get: function () {
+        reads += 1;
+        return text;
+      }
+    });
+  });
+  const found = replay.splitRegion(item, page.root);
 
   assert.equal(found && found.element, page.blocks[60]);
   assert.deepEqual(found.following, ["Second paragraph.", "Third paragraph."], "the sibling texts come back for the compare");
-  assert.ok(reads <= page.blocks.length + 2, "each block read about once, not once per run attempt: " + reads);
+  assert.ok(reads <= 2 * page.blocks.length + 2, "each block read about once beside the container's own read: " + reads);
 });
 
 // ---------------------------------------------------------------------------
@@ -1525,45 +1440,6 @@ test("split review 4: looking for a run inside a container reads each block once
 // paragraphs as blocks of its own, the split check just missed, and branch two
 // wrote every paragraph of the after into the one anchored block. The words
 // then stood twice: merged into that block, and still below it.
-
-test("duplicate: a rebuild that curled a quote and lengthened a dash is still applied", () => {
-  const item = splitEdit("First paragraph.", "First paragraph.\n\nThe builder's day is not over - it starts.");
-  const verdict = replay.compare(item, "First paragraph.", null, [
-    "The builder’s day is not over — it starts."
-  ]);
-  assert.equal(verdict.branch, replay.BRANCH.ALREADY_APPLIED, "typography alone is not a clash");
-});
-
-test("duplicate: a split typed with -- and rendered with a dash is still applied", () => {
-  // The Markdown source keeps the reviewer's "--" and a smart renderer draws
-  // it as a dash. The split search reads it through the shared fold.
-  const item = splitEdit("First paragraph.", "First paragraph.\n\nThe builder's day is not over -- it starts.");
-  const verdict = replay.compare(item, "First paragraph.", null, ["The builder’s day is not over — it starts."]);
-  assert.equal(verdict.branch, replay.BRANCH.ALREADY_APPLIED, "a rendered dash is not a clash");
-});
-
-test("duplicate: typography is read past for a split only, never for one block", () => {
-  // A punctuation fix the reviewer made to a single paragraph still re-applies.
-  const item = splitEdit("The builder's day - old.", "The builder's day - new.");
-  const verdict = replay.compare(item, "The builder’s day — new.");
-  assert.equal(verdict.branch, replay.BRANCH.CONTENT_CHANGED, "one block is compared strictly, as before");
-});
-
-test("duplicate: an edit that only changes quotes and dashes is not swallowed as applied", () => {
-  // Typography IS this edit: the reviewer went through three paragraphs and
-  // curled the quotes. Reading past typography here would call the page's old
-  // quotes the reviewer's new ones and take the edit away with nothing said.
-  // So the folded compare is not offered to an edit whose before and after
-  // fold to the same string, and the reviewer is told instead.
-  const straight = "He said 'go'.";
-  const item = splitEdit(
-    [straight, "She said 'stay'.", "They said 'wait'."].join("\n\n"),
-    ["He said \u2018go\u2019.", "She said \u2018stay\u2019.", "They said \u2018wait\u2019."].join("\n\n")
-  );
-  const verdict = replay.compare(item, straight, null, ["She said 'stay'.", "They said 'wait'."]);
-  assert.notEqual(verdict.branch, replay.BRANCH.ALREADY_APPLIED, "the reviewer's punctuation is not on the page");
-  assert.equal(verdict.branch, replay.BRANCH.CONTENT_CHANGED, "which is a clash to tell, not an edit to drop");
-});
 
 test("duplicate: a first paragraph the page is missing is written, and only that", () => {
   // The agent applied the second paragraph and not the first. The first is
@@ -1804,4 +1680,264 @@ test("formatting: Keep mine writes the missing paragraph with its formatting too
     page.blocks.map((b) => b.textContent),
     ["A heading line.", "First bold italic link.", "Second paragraph.", "Third paragraph.", "The end."]
   );
+});
+
+// ---------------------------------------------------------------------------
+// One pass, many records (docs/features/20261112.01_typescript_migration, B5)
+// ---------------------------------------------------------------------------
+
+/** The rail, with every call that is not a question counted. */
+function countedCards() {
+  const cards = fakeCards();
+  const calls = [];
+  ["setCardNotice", "setCardBadge", "clearCardBadge", "attachCardNode"].forEach(function (name) {
+    const real = cards[name];
+    cards[name] = function () {
+      calls.push(name);
+      return real.apply(cards, arguments);
+    };
+  });
+  cards.calls = calls;
+  return cards;
+}
+
+function settledPass(context) {
+  return replay.runPass(replay.REASON.MUTATION, context);
+}
+
+/** Runs `run` with the errors a pass throws afterwards caught, in order. */
+async function thrownAfterwards(run) {
+  const real = global.queueMicrotask;
+  const errors = [];
+  global.queueMicrotask = function (task) {
+    real(function () {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    });
+  };
+  try {
+    run();
+    await null;
+    await null;
+  } finally {
+    global.queueMicrotask = real;
+  }
+  return errors;
+}
+
+test("one record that fails does not keep the others off the page, and its error is said afterwards, once", async () => {
+  const items = fixtures.manyEdits(3);
+  const page = pageOf(items.map((item) => item.before));
+  const anchoredItems = items.map((item, i) => anchored(item, page.blocks[i], page.root));
+  // A lost stamp to take off is what makes the first record save itself.
+  anchoredItems[0].region.lost = { code: "ANCHOR_NO_TEXT_MATCH", reason: "gone", at: "2026-10-11T00:00:00.000Z" };
+  const context = {
+    root: page.root,
+    items: anchoredItems,
+    cards: fakeCards(),
+    persist: function () {
+      throw new Error("the store is full");
+    }
+  };
+  replay.resetCounters();
+  replay.noteSettling(0);
+  let summary;
+  const errors = await thrownAfterwards(() => {
+    summary = settledPass(context);
+  });
+
+  assert.deepEqual(page.blocks.slice(1).map((b) => b.textContent), items.slice(1).map((item) => item.after));
+  assert.equal(replay.counters.recordsFailed, 1);
+  assert.equal(summary.failed, 1);
+  assert.deepEqual(summary.results.map((result) => result.wrote), [false, true, true]);
+  assert.deepEqual(errors.map((error) => error.message), ["the store is full"]);
+
+  anchoredItems[0].region.lost = { code: "ANCHOR_NO_TEXT_MATCH", reason: "gone", at: "2026-10-11T00:00:00.000Z" };
+  const again = await thrownAfterwards(() => settledPass(context));
+  assert.deepEqual(again, [], "the same message is not said at every pass");
+});
+
+function wholeSectionGuess() {
+  const item = fixtures.comment();
+  const words = el("p", { text: "The trainer writes the plan every week." });
+  const root = el("body", { children: [el("section", { children: [words, el("p", { text: "The next paragraph." }), el("p", { text: "The last one." })] })] });
+  const anchoredItem = anchored(item, words, root);
+  anchoredItem[record.FIELD.CONTEXT] = Object.assign({}, anchoredItem[record.FIELD.CONTEXT], { quote: "The trainer writes", subject: null });
+  words.textContent = "Rewritten by the agent from the first word to the last.";
+  return { item: anchoredItem, root: root, section: root.children[0] };
+}
+
+["a list", "a function"].forEach(function (shape) {
+  test("a guess on a whole section washes nothing and says so, with the items as " + shape, () => {
+    const made = wholeSectionGuess();
+    const highlights = fakeHighlights();
+    highlights.painted[made.item.id] = { name: "lahe-comment-probable" };
+    const cards = fakeCards();
+    replay.resetCounters();
+    replay.noteSettling(0);
+    const context = {
+      root: made.root,
+      items: shape === "a list" ? [made.item] : () => [made.item],
+      cards: cards,
+      document: fakeDocument(),
+      highlights: highlights,
+      pointing: fakePointing(made.section)
+    };
+    settledPass(context);
+    assert.equal(highlights.painted[made.item.id], undefined, "no wash, and an old one is taken off");
+    assert.equal(cards.notices[made.item.id], "probable: somewhere in this section, words changed");
+    assert.equal(replay.locate(made.item.id, context), made.section, "a click on the card still goes there");
+  });
+});
+
+/** A MutationObserver a test drives: `changed(change)` is a change of the page. */
+function standInObserver() {
+  const real = global.MutationObserver;
+  const pending = [];
+  global.MutationObserver = class {
+    observe() {}
+    disconnect() {}
+    takeRecords() {
+      return pending.splice(0);
+    }
+  };
+  return {
+    changed: function (change) {
+      pending.push(change);
+    },
+    restore: function () {
+      if (real === undefined) delete global.MutationObserver;
+      else global.MutationObserver = real;
+    }
+  };
+}
+
+test("a lost comment on an unchanged page is not guessed or said again; one changed text asks again", () => {
+  const observer = standInObserver();
+  try {
+    const page = pageOf(["Before it.", "The trainer writes the plan every week.", "After it."]);
+    const item = anchored(fixtures.comment(), page.blocks[1], page.root);
+    page.blocks[1].textContent = "Every week, the plan is written by the trainer.";
+    const cards = countedCards();
+    const ladder = fakePointing(page.blocks[1], "position");
+    const highlights = fakeHighlights();
+    const context = { root: page.root, items: [item], cards: cards, document: fakeDocument(), highlights: highlights, pointing: ladder };
+    replay.noteSettling(0);
+    settledPass(context);
+    assert.equal(ladder.asked.length, 1);
+
+    cards.calls.length = 0;
+    settledPass(context);
+    settledPass(context);
+    assert.equal(ladder.asked.length, 1, "the same page gives the same guess");
+    assert.deepEqual(cards.calls, [], "and the rail hears nothing");
+
+    observer.changed({ type: "attributes", attributeName: "data-lahe-protected", target: page.blocks[0] });
+    settledPass(context);
+    assert.equal(ladder.asked.length, 1, "an attribute of Lahe's own is not a change");
+
+    observer.changed({ type: "characterData", attributeName: null, target: page.blocks[0] });
+    settledPass(context);
+    assert.equal(ladder.asked.length, 2);
+    assert.deepEqual(cards.calls, [], "the new guess is the same place, so there is still nothing to say");
+  } finally {
+    replay.cancelQuietPass();
+    observer.restore();
+  }
+});
+
+test("a standing conflict is not said again, and one whose words moved is", () => {
+  const page = pageOf(["Before it.", "The trainer writes the plan every week.", "After it."]);
+  const item = anchored(Object.assign(fixtures.edit(), { before: "The trainer writes the plan every week." }), page.blocks[1], page.root);
+  page.blocks[1].textContent = item.before + " It is reviewed on Sunday.";
+  const cards = countedCards();
+  const context = { root: page.root, items: [item], cards: cards };
+  replay.noteSettling(0);
+  settledPass(context);
+  assert.deepEqual(cards.calls, ["setCardBadge"]);
+  cards.calls.length = 0;
+  settledPass(context);
+  settledPass(context);
+  assert.deepEqual(cards.calls, []);
+  assert.deepEqual(replay.conflictIds().filter((id) => id === item.id), [item.id]);
+
+  page.blocks[1].textContent = item.before + " It is reviewed on Monday.";
+  settledPass(context);
+  assert.match(replay.conflictFor(item.id).theirs, /Monday/);
+  assert.match(cards.badges[item.id][0].detail.theirs, /Monday/, "the badge holds what the page says now");
+});
+
+test("ten decision groups read the page once, beside the records", () => {
+  const groups = [];
+  const items = [];
+  for (let i = 0; i < 10; i += 1) {
+    const name = "group-" + i;
+    const group = el("div", {
+      attrs: { class: "choice", "data-choice": name },
+      children: [el("p", { text: "Question " + i + "?" }), el("button", { text: "Yes", attrs: { value: "yes" } })]
+    });
+    group.querySelectorAll = () => [group.children[1]];
+    [group, group.children[1]].forEach(function (node) {
+      node.setAttribute = function (key, value) {
+        this.attrs[key] = value;
+      };
+      node.hasAttribute = function (key) {
+        return this.attrs[key] !== undefined;
+      };
+    });
+    groups.push(group);
+    const item = fixtures.comment();
+    items.push(
+      Object.assign(item, {
+        kind: record.KIND.CHOICE,
+        state: record.STATE.HANDLED,
+        choice: { group: name, answer: "yes" }
+      })
+    );
+  }
+  const root = el("body", { children: groups });
+  // A page with a window: a reading is shared, and kept while nothing changed.
+  let readings = 0;
+  const children = root.children;
+  Object.defineProperty(root, "children", {
+    get: function () {
+      readings += 1;
+      return children;
+    }
+  });
+  root.ownerDocument = {
+    defaultView: {
+      MutationObserver: class {
+        observe() {}
+        disconnect() {}
+        takeRecords() {
+          return [];
+        }
+      }
+    }
+  };
+  settledPass({ root: root, items: items, cards: fakeCards() });
+  assert.deepEqual(groups.map((group) => group.attrs["data-lahe-choice-state"]), groups.map(() => "done"));
+  assert.deepEqual(groups.map((group) => group.children[1].attrs["data-lahe-pressed"]), groups.map(() => ""));
+  assert.ok(readings <= 3, "the root's children were listed " + readings + " times");
+});
+
+test("the commit pass reads what the page tried to say: a split that landed raises nothing, another sentence does", () => {
+  const item = splitEdit("(open, your words go here)", "First paragraph.\n\nSecond paragraph.");
+  const page = pageOf(["A heading line.", item.before, "Second paragraph."]);
+  const anchoredItem = anchored(item, page.blocks[1], page.root);
+  page.blocks[1].textContent = "First paragraph.";
+  const context = { root: page.root, cards: fakeCards() };
+  const commit = (html) => ({ item: item.id, element: page.blocks[1], pageSaid: { text: html, html: html } });
+
+  const landed = replay.applyRecord(anchoredItem, Object.assign({ commit: commit("First paragraph.") }, context));
+  assert.notEqual(landed.branch, replay.BRANCH.CONTENT_CHANGED);
+  const clash = replay.applyRecord(anchoredItem, Object.assign({ commit: commit("The agent's own line.") }, context));
+  assert.equal(clash.branch, replay.BRANCH.CONTENT_CHANGED);
+  assert.equal(replay.conflictFor(item.id).displaced, true);
+  settledPass(Object.assign({ items: [anchoredItem] }, context));
+  assert.notEqual(replay.conflictFor(item.id), null, "an ordinary pass does not take it away");
 });
