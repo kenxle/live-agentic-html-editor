@@ -1,0 +1,253 @@
+---
+read-when: Building or reviewing slice B11 of the TypeScript migration.
+---
+
+# B11 spec: editing on the page, and how Lahe starts and comes back
+
+This slice converts two files. `src/layer/editing.js` lets the reviewer change words, blocks and lists on the page, saves each change as a record, and takes it back. `src/layer/inject.js` puts Lahe back when the page throws it out. It is a rebuild to the behavior below, test first, not a translation.
+
+**The rule everything serves.** Words the reviewer sees in the page are in a record, or the reviewer is told. Today that fails in the ways section 7 lists. The worst were found by running the old code:
+
+- **Undo of an ordinary rewording does not work.** It answers "the region this record points at is not on the page" unless the new text still holds the whole old text. Shown in Chromium, Firefox and WebKit, and in the bundles of v0.3.0, v0.4.0 and main (T3).
+- **Enter inside an `h1`, `h5`, `h6`, a quote, a `pre` or a bare `div` loses the second half.** Leaving the edit takes those words off the page, and the record says that the reviewer deleted them. Shown in all three engines for `h1` (R4).
+- **An edit reopened after a reload becomes a second record,** whose "before" is the first edit's words (O5).
+- **Words are lost when storage is full at the open or at the end of an edit,** after a client-side move, and when Present mode starts in the middle of a first edit (S5, S7, E5).
+- **A mouse move with an edit open reads every block of the page:** 65 to 112 ms a frame on 10,000 elements (V9).
+
+Statements are numbered by subject: S (saving), O (opening), K (keys), P (pasting, dropping, input methods), R (what a record holds), F (types and formatting), E (ending), T (taking back), Q (the page changes), V (what is drawn), J (starting and coming back).
+
+**Words used here.** An *edit* is one stretch of writing, from opening a block to leaving it. Its first block is the *anchor*; blocks the reviewer adds are *new blocks*; together they are a *run*. A *unit* is a line the caret can be on: a block, or one item of a list. A *single block* is a table cell, a term, a caption, an old record or one list item from an old record: it has no run (the old code calls it "legacy").
+
+Sources read whole: `CLAUDE.md`; the B10 spec, `B10a.md`, `B10b.md`, `B5a.md`, `B5b.md`, `B4.md`, `B5c.md` (on its branch); `target_layout.md`; `FREE_WRITING.md`, `PERFORMANCE.md`, `protected_region.md`, `merge_on_load.md`; `docs/ongoing/code/README.md` and the docs of the layer, `editing/` and `protection/`; `editing.js`, `inject.js`; the TypeScript modules they call. Read in part, by their headings and by search: the B2, B4, B5, B6, B7-B8, B9 and C5 specs; the architecture and plan of the migration; the first architecture; the free writing brief; `OUTBOX_COALESCING.md`, `FINGERPRINTING.md`, `SERVING_ARCHITECTURES.md`, `CONTRACTS.md`, `BULLETIN.md`. **Not read:** the free writing plan and reviews, and the folder docs of `contract`, `domain`, `review`, `rail`, `storage` and `sync` beyond search hits. `B6b.md` and `B7b.md` did not exist yet.
+
+Line numbers are from `00142a6f`. Section 14 says what was run.
+
+## 1. Scope
+
+| Old file | Lines | Registers as |
+| --- | --- | --- |
+| `src/layer/editing.js` | 6,099 | `editing` |
+| `src/layer/inject.js` | 382 | `inject` |
+
+New modules under `src/browser/review-layer/`. Each stays under 400 lines. "Page" says whether it touches the DOM; the ones that do not are tested in Node.
+
+| Module | One job | Page | Part |
+| --- | --- | --- | --- |
+| `editing/run-fields.ts` | What the blocks of an edit become as record fields | no | a |
+| `editing/edit-record.ts` | The record a key, a commit, a recovery or a deletion writes | no | a |
+| `editing/edit-records.ts` | The one way an edit is saved, queued, told and removed | no | a |
+| `editing/edit-session.ts` | One edit's record: keys, taking back from ready, commit | no | a |
+| `editing/draft-clock.ts` | When a long edit's draft is saved | no | a |
+| `editing/moved-words.ts` | Which words of a split block are the page's own | no | a |
+| `editing/size-limit.ts` | How full an edit is | no | a |
+| `editing/edit-origin.ts` | The region, context and page of a new record | yes | a |
+| `editing/record-finder.ts` | Which record a block belongs to, and where a record is | yes | a |
+| `editing/take-back.ts` | Undo, retire, deleting a block, the late answer | yes, writes | a |
+| `storage/undone-edits.ts` | Undone edits, kept until their answer comes | no | a |
+| `editing/key-rules.ts` | What each key and input event means | no | b |
+| `editing/step-history.ts` | Undo and redo inside one edit | no | b |
+| `editing/open-blocks.ts` | The blocks of the open edit, in order | yes | b |
+| `editing/edit-caret.ts` | The caret as unit and offset | yes | b |
+| `editing/block-reading.ts` | Reading a block; reading an edit again only where it changed | yes | b |
+| `editing/block-writes.ts` | Splitting, joining, deleting and inserting | yes, writes | b |
+| `editing/block-types.ts` | Paragraph, headings, lists | yes, writes | b |
+| `editing/format-words.ts` | Bold, italic, and the attributes that make an element editable | yes, writes | b |
+| `editing/edit-words.ts` | Every word the editor shows | no | c |
+| `editing/edit-styles.ts` | Its stylesheet | no | c |
+| `editing/bar-place.ts` | Where the bar goes. Numbers only | no | c |
+| `editing/nearby-text.ts` | The text above and below the frame; the caret's line | yes | c |
+| `editing/page-room.ts` | Blank room below the page while writing | yes | c |
+| `editing/type-menu.ts`, `editing/edit-bar.ts` | The menu and the bar | yes | c |
+| `editing/edit-frame.ts` | Placing frame and bar, and following the block | yes | c |
+| `editing/gap-finder.ts` | The gap under the pointer | yes | c |
+| `editing/write-here-line.ts` | "+ Write here" | yes | c |
+| `editing/writing-aids.ts` | The placeholder and the screen reader line | yes | c |
+| `editing/run-edit.ts` | An open edit with a run | yes | d |
+| `editing/cell-edit.ts` | An open single block | yes | d |
+| `editing/page-events.ts` | The listeners on the page, and describing an event | yes | d |
+| `editing/editing.ts` | Putting the pieces together | yes | d |
+| `boot/inject.ts` | The remount contract | yes | e |
+| `boot/route-hooks.ts` | Noticing a client-side move | yes | e |
+| `review/reload/owed-scan.ts` | The page scan a commit owes, a moment later | no | e |
+
+**The only modules that write to the reviewed page** are `block-writes.ts`, `block-types.ts`, `format-words.ts` and `take-back.ts`. Each write is inside `write(reason, ...)` of `write-epoch.ts`. A fifth way is `Highlights.setPageRoom`, which is B4's.
+
+Other files changed:
+
+| File | Change | Part |
+| --- | --- | --- |
+| `storage/store.ts` | spreads `createUndoneEdits(backing)` | a |
+| `src/layer/index.js` 1748 | `persist` for replay goes through `tolerateStorageQuota` (S9) | a |
+| `protection/run-snapshot.ts` | `rebuildBlock` puts the edge spaces back (Q5) | e |
+| `protection/page-guard.ts` | reads the caret on `pointerup` too (Q6) | e |
+| `src/layer/index.js` 1409 | owes the scan (section 4) | e |
+| `domain/gestures.ts` 131 | the panel's words (D20) | c |
+| `scripts/build-layer.js` | the one-copy guard (J8) | e |
+| `src/shared/manifest.js`, the bridge test, two forwarders | as every slice | all |
+
+`overlay.js`, the tabs, `comments.ts`, `replay.ts` and `rail-types.ts` do not change.
+
+## 2. Behavior
+
+"New" marks a deliberate difference (section 7). Where engines matter it is said; statements with no engine note were the same in the runs of section 14, or do not depend on the engine.
+
+### Saving
+
+- **S1. A record exists as soon as an edit is open.** It is a draft with no `after`, saved before anything is drawn and queued for the helper. No listener hears it, so no card is drawn. The first change is told as `typed`.
+- **S2. Every change is saved in its own task,** before anything is drawn: a key, a paste, Enter, a type, a format, an undo step. The exception is S3.
+- **S3. A long edit's draft waits for a pause.** At 16,384 bytes of new-block markup or more, a key is saved 300 ms after the last one, and at the latest with the first key that comes 1,500 ms after the first unsaved one. A block change, the key that takes a sent edit back (S6) and every way of ending save at once.
+- **S4. A key is content, not a revision.** `rev` moves only at a commit.
+- **S5. The edit holds its own newest record.** Every later step starts from it. The other fields come from storage each time, so an answer folded in meanwhile is kept. If storage has no such record for this page (refused at the open, or the address moved), the edit's own copy is used and saved for the page it was made on. **New** (D4, D5). Today every key and the commit then do nothing.
+- **S6. Rewording a sent edit takes it back.** The first change of a `ready` record makes it a draft and says `withdrawnFromReady`, once. Going back to exactly what it was makes it `ready` again. **Only a `ready` record, and only one this edit took back. New** (D12): if the agent answered while the block was open, typing does not change the state; the commit makes a new revision.
+- **S7. A refused save** (browser storage is full) keeps the words on the page and in the edit, adds the `STORAGE_QUOTA` failure through `onFailure`, tells no listener, queues nothing and throws nothing. Any other error is thrown. Refused records are tried again with the next key, at the end of the edit, at `bind()`, and after any other save of an edit that lands.
+- **S8. Save, queue, then tell. New** (D15). Today listeners hear before the queue is written. A listener that ends the edit then puts the older draft into the queue after the committed record. Shown with a made listener; none in the product does it.
+- **S9. A replay pass that cannot save a "lost" stamp adds the chip** and goes on. **New** (D13). Since B5b the error no longer stops the pass, but it goes to the console as an uncaught one. Shown.
+
+### Opening
+
+- **O1. Cmd-Shift-E** (Ctrl on other systems) opens the block that holds the caret. A list item opens its whole list, with the caret where it was. The caret does not move. With no caret in any block it starts *edit state*: no block is open, the bar shows its hint, and a click on a block opens it.
+- **O2. What a press does.**
+
+  | Press | No edit, no edit state | Edit state | An edit is open |
+  | --- | --- | --- | --- |
+  | on a block | the page's | the click opens it | inside the edit: moves the caret. Elsewhere: ends the edit (E1) |
+  | in a gap between two blocks, on their container | the page's | starts writing there | ends the edit, starts writing there |
+  | on "+ Write here" | | starts writing there | the same |
+  | on the bar, its menu | | nothing ends | nothing ends |
+  | on the rail | | leaves edit state | ends the edit |
+  | on a scrollbar, or with another button | the page's | the page's | nothing ends |
+  | the pill's Edit | as O1 | as O1 | as O1 |
+
+  A plain click never opens an edit. A press that ends an edit still reaches the page: a link is followed.
+- **O3. The chord with the rail focused** gives focus back to the page and does O1 at the last page caret. With a text field of the rail focused it does nothing.
+- **O4. What can hold new blocks.** Not a table cell, a term, a caption, or a block whose parent is a table part or a list. Those open as a single block, as do records from before free writing whose markup nests blocks, and records anchored on one list item.
+- **O5. One block, one record.** An open or `ready` edit of this block, or of a run that holds it, is opened again: same id, `before` from the record and never from the page. It is found by the element this page remembers, else as replay finds it: by each text the record is known by (`placeOf`). **New** (D3): today only the text of the first `before` is tried, so after a reload a second record is made.
+- **O6. A record lets go of its block** when it is handled (unless `handled_not_on_page`), not handled, or a run whose words the agent placed and asked about. Then the block is the page's own, and typing there makes a new record.
+- **O7. An empty notes page** (`lahe write`, notes review only) opens ready to type, once, a task after `bind`: a new paragraph at the start of the only `main`, else `body`. Not when the page has a content block (the front matter box is none) or an edit for the page's start waits to be put back.
+- **O8. The page's facts are read once.** Region, label, heading and subject come from `targetOfElement` in `comment-target.ts`, inside one page reading; `context.quote` is null. The new record equals today's.
+
+### Keys, with a run
+
+Tried in Chromium, Firefox and WebKit: 96 cases, equal in all three except Shift-Tab. "Start", "middle" and "end" are the caret's place in its unit. H is `h1` to `h6`.
+
+- **K1. Letters, and Backspace or Delete inside a unit,** are the browser's own.
+- **K2. Enter.**
+
+  | Unit | Start | Middle | End |
+  | --- | --- | --- | --- |
+  | paragraph | an empty one stays above, the caret goes on in the text | two paragraphs | a new empty paragraph |
+  | `h2` to `h4` | the same, both headings | two headings | a new empty **paragraph** |
+  | `h1`, `h5`, `h6`, quote, `pre`, other blocks | as in the middle | the rest becomes a **paragraph**. **New** (D1) | a new empty paragraph |
+  | list item | an empty item above | two items | a new item; in an empty last item: ends the list, new paragraph after it |
+
+  The space at the split goes. Bold around the split goes on in both halves. A selection is deleted first.
+- **K3. Shift-Enter** is a line break, everywhere. At the end of a unit a second `br` holds the line open; it is not in the record.
+- **K4. Backspace at the start of a unit** joins it to the unit before, across blocks and items; the caret stays between them. In the first unit it does nothing. **Delete at the end** joins the next one; in the last unit it does nothing. **New** (D18): deleting a word or to the line's edge does the same at an edge. Today the browser joins and leaves an empty paragraph until the commit. Shown.
+- **K5. A selection over several units** that is deleted or typed over keeps the head of the first and the tail of the last as one unit. The anchor always stays, if empty.
+- **K6. Undo** (Cmd-Z) and **redo** (Cmd-Shift-Z; also Ctrl-Y off the Mac) walk the edit's own steps: a burst of typing is one step and ends after 1,000 ms without a key; every block change, paste, format and type is one step; a Markdown shortcut is two, so one undo gives the typed characters back. At most 100 steps and 4,000,000 characters. The step puts back words, tags, blocks and caret. It never leaves the edit.
+- **K7. Tab** goes to the bar's first control that can be used. **New for quotes and cells** (D10): the menu is off there, and in a quote Tab does nothing; in a cell it leaves with the edit open, and typing then goes nowhere. Shift-Tab is the browser's: in Chromium and WebKit it leaves the page here and the edit ends; in Firefox nothing happens.
+- **K8. Escape** closes the bar's menu, else goes from any bar control back to the text, else ends the edit. From the menu button that is so today; from the others it does nothing. **New** (D10).
+- **K9. Cmd-Enter** ends the edit.
+- **K10. Arrows, Home, End, Page keys** are the browser's. On key-up, if the caret has left the edit, the edit ends. Inside the edit they cross blocks freely.
+- **K11. Cmd-A** selects the whole edit and nothing outside it.
+- **K12. The next key goes into the open edit. New** (D11). If an edit is open and nothing has focus (a comment written over it was sent), a key without Cmd or Ctrl first puts focus and caret back. Today the letters go nowhere while the frame still says "Editing". Shown.
+- **K13. Everything else that would change the page outside the edit is refused** at `beforeinput`: any change whose selection or target range is not wholly inside, formats other than bold and italic (Cmd-U does nothing), lists or rules an engine offers.
+
+### Keys, in a single block
+
+- **K14.** As above, except: Enter always makes a nested `<p>` inside the block (its first line stays bare); Backspace at the start and Delete at the end do nothing; arrows that leave the block do **not** end the edit; no menu, no hotkeys, no shortcuts. **New** (D17): undo is the edit's own there too. Today it is the browser's, which cannot undo Enter. Shown.
+
+### Pasting, dropping, input methods
+
+- **P1. Paste is plain text.** A blank line starts a new block, a line end is a line break. The clipboard's `text/plain` is used and nothing else, `<b>` stays the four characters. **New in a single block** (D9): today the browser's rich paste runs there, with headings, links and pictures that load from their address. Shown. There a blank line is K14's nested paragraph.
+- **P2. A drop** puts the plain text at the drop point, inside the edit only. Dragging words inside the edit copies them and does not move them, as today (open question 5).
+- **P3. Cut** inside the edit is a delete. A cut that reaches outside does nothing.
+- **P4. An input method's word** (also a dead key, dictation) is the browser's until it is finished. Only then is it posted, and only then does it count as a change (S6). **New** (D8): each step is saved in this browser, not queued, so a crash loses nothing. Today nothing is saved until the word is finished. Shown for a dead key and for Japanese.
+- **P5. A key that belongs to an input method does nothing else. New** (D8): with `isComposing` or key code 229, Escape, Enter and Cmd chords are not Lahe's. Today Escape, which only closes the word list, ends the edit. Shown in Chromium through the protocol; a real input method was not run. **Engines matter:** WebKit sends the end of the word before its keydown, with code 229.
+- **P6. A word composed outside the edit** cannot be stopped. The block is put back when it ends, and the edit ends.
+- **P7. The limits:** 400 new blocks, 200,000 bytes of their markup, 4 MiB for the record. At 90 percent the bar says so. At the limit a key, a paste line or a new block is refused and the bar says that. A paste keeps what fitted.
+
+### What a record holds
+
+- **R1. One edit is one record,** whatever it spans: `before` and `before_html` of the anchor, pinned at the first opening and never taken again; the anchor's markup and tag now; the new blocks in order; `placement`; and `after`, `after_html` for the whole.
+- **R2. Three shapes.** *Run*: there is a new block, a new tag, a list anchor or a page-start edit. *Plain*: one block's words changed and the record never had run fields: only `after` and `after_html`. *Cleared*: it had them and every new block is gone again: the run fields are written empty. A reopened run whose blocks were not found on the page stays *run*.
+- **R3. A new block is stored as `cleanBlock` returns it:** text, `strong`, `em`, `br`, the two reset tags, `li`. A link or picture gives up its tag; the link's words stay.
+- **R4. A block with words is never left out and never taken off the page. New** (D1). When `cleanBlock` refuses a block that has words, it is stored as a paragraph with those words, one line break between inner blocks. Reached by K2's split, and by "Paragraph" on an item that holds a nested list. Shown.
+- **R5. `from_anchor`** marks a new block that is exactly words of the anchor's `before`, moved by a split. With one typed word in it, the whole block is new.
+- **R6. Changed or not** is decided against `before`: text as text, markup as structure. Same text and other structure, or only another tag, is `format_only`. White space and line wrapping are no change.
+- **R7. Numbering.** The first commit is revision 1. Each later commit that differs from what the edit opened with is one more. Deleting a block that has a record is one more. A take-back is a new record at 1.
+- **R8. Nothing Lahe adds reaches a record:** the anchor's markup goes through `cleanMarkup`, a new block through `cleanBlock`.
+
+### Types and formatting
+
+- **F1. Six types:** paragraph, heading (`h2`), subheading, small heading, bulleted, numbered; by menu, hotkey or shortcut, one function for all. The shortcut counts only when it is all there is before the caret.
+- **F2. On a list,** the two list types change the whole list; Paragraph works in the last item only and takes it out of the list. On another block (`h1`, quote, `pre`) the menu reads "Other block" and is off.
+- **F3. Bold and italic go both ways.** On words that look bold the button takes bold off: the tag goes; if they still look bold, the page's style sheet does it, and `<not-bold>` says otherwise. No `style` attribute is left by Lahe, and none of the page's own is touched. Taking a whole `<not-bold>` back leaves no change.
+- **F4. Engines matter here most.** Each writes its own markup for "not bold", and Firefox writes nothing for italic. `formatting_toggle`, `italic_sticks` run in all three.
+- **F5. Delete** takes the caret's item when its list has another; else the caret's new block; else, with no new blocks, the anchor, as a `delete` record. With new blocks and the caret in the anchor it is off.
+
+### Ending
+
+- **E1. What ends an edit:** Escape, Cmd-Enter, a press or click outside, an arrow out, the window losing focus, opening another block, the page being left (`pagehide`; also `beforeunload`), Present mode, another window taking the review. Never the page removing the block, and never an element's own `blur`.
+- **E2. Ending is once.** The edit is closed before the page is touched, so nothing it causes ends it again.
+- **E3. In this order:** read the blocks; save (S8); take the edit's attributes off; take empty new blocks and items off; hide the frame; lift protection, which runs replay's commit pass on the saved record. **New order** (D4): saving comes first.
+- **E4. The outcomes.**
+
+  | At the end | What happens |
+  | --- | --- |
+  | nothing changed, first time open | the draft goes, told as `discarded` |
+  | nothing changed since it was opened again | nothing |
+  | changed back to the page's own `before`, once committed | `ready` again if this edit took it back; no new revision |
+  | changed | `ready`, with `change` for the agent, told as `committed`, posted at once |
+  | the save is refused | **the edit stays open**, with the chip. **New** (D4) |
+
+- **E5. An ending that cannot wait** (leaving, Present mode, another window) closes the edit in any case. Words that could not be saved stay in memory and are tried again (S7). **New** (D6): Present mode and losing the review commit, too. Today they drop the edit and leave a draft with no Send on its card.
+- **E6. Leaving the page** queues the record and asks sync for the closing post. `beforeunload` alone is not leaving: `sync.mayLeave()`.
+- **E7. A draft edit left by a page that died is committed** by the next page that holds the review, at `start` or when it gets the review: every edit that has a change. **New for a first edit without new blocks** (D6). Today it stays a draft for good; only its Undo and "Mark as done" are offered. The brief's R5 wants it kept.
+
+### Taking back
+
+- **T1. Undo puts one record's `before` back** on its block and removes the record, here and at the helper. No other record and no other block changes. An open edit of that record closes without a commit.
+- **T2. If the agent has acted** (handled, or a reply on a ready one: `undoTakesBack`), a take-back record goes out instead, `ready`, at once. A handled record stays; an answered `ready` one leaves. A second undo of the same record is refused with its sentence.
+- **T3. The block is found as in O5. New** (D2). If it cannot be found nothing changes and the reason is returned.
+- **T4. A run's own blocks go:** the ones this page remembers, and the ones matched from the insert point on with none skipped. A page block with the same words stays. The anchor gets its old tag and markup, cleaned.
+- **T5. A deleted block** goes back beside the neighbor it had, as the same node. **New** (D7): after a reload too, because replay hands over what it takes out. Today that undo fails. Shown.
+- **T6. Save first, then the page. New** (D14). When the record cannot be removed or the take-back not saved, the page stays as it is and the row says why. The same for deleting a block. Today a refused delete takes the block off the page with no record and no way back. Shown.
+- **T7. An answer that comes after the undo** makes the take-back that undo would have made, for the undone revision only, and not for "not handled". **What was undone is kept in browser storage. New** (D7): only edits the helper may have seen, the newest 50 of a review.
+- **T8. `retire(id)`** removes the record and leaves the page alone (the conflict card's "Take the page's").
+
+### When the page changes under an edit
+
+- **Q1. Protection puts the edit back** (B5's G11 to G24); editing moves onto the new elements (`rebind`): attributes, listeners, blocks, which words were moved. It is not a commit and not an opening.
+- **Q2. The words kept are the reviewer's.** A change the page makes in the same task as the end does not win: the edit reads what protection last held for a block the page touched. Today the kept words win too, for Escape. Tried with a listener that rewrites and one that replaces the block. Keep both cases.
+- **Q3. If the page takes the block away for good** the edit stays open and is saved with every key; the frame hides. The end commits it, and replay decides where it goes.
+- **Q4. While an edit is open the page does not reload itself** (`isEditing`).
+- **Q5. A space at the edge of a new block survives a redraw. New** (D16). `writeBlock` trims it; `rebuildBlock` adds the entry's own edge spaces again as text nodes. No rule of the allowlist changes.
+- **Q6. The caret is also read on `pointerup`. New** (D16), so a redraw just after a click does not send it back one move.
+- **Q7. A listener ending the edit from inside a save** is safe: the edit has set what it remembers, and the queue is written, before anyone hears (S8). B10b's follow-up about comments does not hold for a commit today, because the session is cleared first; it does hold for the queue's order.
+
+### What is drawn
+
+- **V1. Nothing is drawn on the page.** Frame, bar, menu, line, placeholder and screen reader line are in the closed surface. The page gets only the attributes of the element being edited, and one style rule for room.
+- **V2. The frame** goes round the blocks the edit made or changed and the caret's block, 6 px outside.
+- **V3. The bar** sits in the gap above the frame when it fits; else below, one line further down when there is room for "+ Write here"; never over the caret's line, nor off the window. It is cut down to its buttons when narrow.
+- **V4. The bar's parts and words** as today: "Editing", type menu (run only), B, I, "Delete block" or "Delete item", the hint or a notice. Pressing one keeps the caret. The menu: arrows, Home, End, Enter, Escape, Tab; opens upward without room.
+- **V5. Room.** While an edit is open the page has blank room below, 45% of the window. After it, only what the scroll place still needs. No jump.
+- **V6. The caret's line stays in view** and above the bar after a key or paste, by an instant scroll.
+- **V7. "+ Write here"** shows in the gap under the pointer, also below the last block (64 px), 10 px of slack over a block's edge; it stays while the pointer is on it; it goes when the pointer leaves, on the rail, on a blur, and when the edit ends.
+- **V8. The placeholder** "Start writing" stands over an empty new block until the first key. The screen reader line says where writing starts, the new type, and "Sent to the agent".
+- **V9. Following the page costs one look a frame.** See section 4.
+- **V10. Cmd-Shift-E with no caret outlines nothing.** The panel says "editable areas will be outlined". It never was so. The words change (D20).
+
+### Starting and coming back
+
+- **J1. A start** is `boot` in `index.js` (B12's): from the script tag when the document is parsed, once; in a frame only when the tag allows it.
+- **J2. Lahe comes back after:** a framework's morph event (the list of `morph-frameworks.ts`), `turbo:load`, `popstate`, `pageshow` with `persisted`, a client-side move (`pushState`, `replaceState`), and when a page change left no surface host.
+- **J3. In this order,** in the same task: clear the listener groups `document`, `navigation`, `comments`, `editing`; put the host back if it is gone; bind again; merge the store; ask for a replay pass. Clearing first is the point: a hundred morphs leave the count of listeners as it was.
+- **J4. What survives:** the surface host with rail, boxes, bar (the same node is put back), open comments, the open edit (its listeners are bound again; protection returns its blocks), waiting words, marks. **What is built again:** listeners; the page's name; the rail's cards when the page is another one. Only when the host itself is lost is the surface made new; boxes are then closed, drafts kept.
+- **J5. A client-side move** with an edit open does not end it. Its words belong to the page it was opened on (S5).
+- **J6. A history call that names the same page costs nothing. New** (D19). Today each one is a whole remount. Many pages call `replaceState` while scrolling: 20 calls with 100 comments were 20 remounts and 19 long tasks of 69 to 88 ms. Same page means the same `pageKeyFor`; the host must be there. Changes to the page itself are the observer's.
+- **J7. `popstate`, `turbo:load`, a morph and a restore** always remount, as today.
+- **J8. The first copy wins. New** (D21). When the script is run a second time (two tags, or a framework that runs body scripts at each visit), nothing of the second copy is registered or started. Today it replaces every module on `window.LAHE` and then throws: replay stops, and edits no longer come back. Shown.
+- **J9. `watchForCspRefusal`** counts refusals of the helper's address, for the page's status. The chip is sync's.
+- **J10. `teardown`** removes the observer, the hooks and the listeners. It puts a history function back only if it is still Lahe's own; else it leaves it and its own does nothing more. **New,** read only: today it would throw away a hook the page added later.
