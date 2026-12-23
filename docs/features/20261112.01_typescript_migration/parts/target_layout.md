@@ -85,6 +85,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `routes.js` | `server/http/routes.ts` | SV5 |
 | `reviews.js` | `server/store/window-table.ts`, `window-holders.ts`, `ready-file.ts`, `server/system/stall-clock.ts` (SV5b1), `server/store/review-record.ts`, `review-reading.ts`, `review-shelf.ts`, `review-changes.ts`, `reviews.ts`, `server/sites/page-times.ts` (SV5b2) | SV5 |
 | `catalog_actions.js` | `server/library/actions.ts` | SV6 |
+| (new, under the old files) | `server/store/found-file.ts` | SV6-0 |
 | `catalog_reader.js` | `server/library/catalog.ts` | SV6 |
 | `summary.js` | `server/menu-bar/summary.ts` | SV6 |
 | `index.js` | `server/main.ts` | SV7 |

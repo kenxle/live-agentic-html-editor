@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isJsonObject } from "../../contract/json-object.ts";
 import { isSafeId } from "../../contract/safe-id.ts";
+import { findJson, isMissing } from "./found-file.ts";
 import { likely, refresh } from "./real-paths.ts";
 import { appendLine, metaPath, reviewsRoot } from "./state-dir.ts";
 
@@ -38,6 +39,7 @@ export interface ReviewFiles {
   of(id: string): ReviewMeta | null;
   recheck(): void;
   mark(id: string): void;
+  cannotTell(): boolean;
 }
 
 export const WRITES_FILE = "meta-writes.log";
@@ -71,34 +73,27 @@ function statOrNull(file: string): fs.Stats | null {
   }
 }
 
-function metaFileOf(dir: string, id: string): string | null {
-  try {
-    return metaPath(dir, id);
-  } catch {
-    return null;
-  }
-}
+type MetaFile =
+  | { readonly state: "there"; readonly file: string; readonly key: string }
+  | { readonly state: "none" }
+  | { readonly state: "unreadable" };
 
-function textOf(file: string): string | null {
+function metaFileOf(dir: string, id: string): MetaFile {
   try {
-    return fs.readFileSync(file, "utf8");
-  } catch {
-    return null;
-  }
-}
-
-function parsed(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
+    const file = metaPath(dir, id);
+    const stat = fs.statSync(file);
+    return { state: "there", file, key: String(stat.mtimeMs) + ":" + String(stat.size) + ":" + String(stat.ino) };
+  } catch (error) {
+    const refused = !(error instanceof Error && "code" in error);
+    return { state: refused || isMissing(error) ? "none" : "unreadable" };
   }
 }
 
 export function metaOnDisk(dir: string, id: string): ReviewMeta | null {
-  const file = metaFileOf(dir, id);
-  const text = file === null ? null : textOf(file);
-  return text === null ? null : parseMeta(id, parsed(text));
+  const at = metaFileOf(dir, id);
+  if (at.state !== "there") return null;
+  const found = findJson(at.file);
+  return found.state === "read" ? parseMeta(id, found.value) : null;
 }
 
 function rootKeyOf(root: string): string | null {
@@ -118,25 +113,46 @@ function pathsIn(meta: ReviewMeta | null): string[] {
 function createWorld(dir: string, serving: boolean): ReviewFiles {
   let held = new Map<string, Kept>();
   const marked = new Set<string>();
+  const unread = new Set<string>();
   const writesPath = path.join(dir, WRITES_FILE);
   let rootKey: string | null = null;
   let listed = false;
+  let listFailed = false;
   let logSize = 0;
   let at = 0;
   let out: HeldReview[] | null = null;
   let rechecked = false;
   let filled = false;
 
+  function keepAsItWas(id: string, before: Kept | undefined): void {
+    unread.add(id);
+    held.set(id, { key: null, meta: before?.meta ?? null });
+  }
+
+  function keep(id: string, before: Kept | undefined, key: string | null, meta: ReviewMeta | null): void {
+    unread.delete(id);
+    if (meta !== null || (before !== undefined && before.meta !== null)) out = null;
+    held.set(id, { key, meta });
+  }
+
   function look(id: string): void {
     const before = held.get(id);
-    const file = metaFileOf(dir, id);
-    const stat = file === null ? null : statOrNull(file);
-    const key = stat === null ? null : String(stat.mtimeMs) + ":" + String(stat.size) + ":" + String(stat.ino);
-    if (before !== undefined && before.key === key && key !== null) return;
-    const text = file === null || stat === null ? null : textOf(file);
-    const meta = text === null ? null : parseMeta(id, parsed(text));
-    if (meta !== null || (before !== undefined && before.meta !== null)) out = null;
-    held.set(id, { key: text === null ? null : key, meta });
+    const at = metaFileOf(dir, id);
+    if (at.state === "unreadable") {
+      keepAsItWas(id, before);
+      return;
+    }
+    if (at.state === "none") {
+      keep(id, before, null, null);
+      return;
+    }
+    if (before?.key === at.key) return;
+    const found = findJson(at.file);
+    if (found.state === "unreadable") {
+      keepAsItWas(id, before);
+      return;
+    }
+    keep(id, before, found.state === "none" ? null : at.key, found.state === "read" ? parseMeta(id, found.value) : null);
   }
 
   function list(): string[] {
@@ -148,9 +164,15 @@ function createWorld(dir: string, serving: boolean): ReviewFiles {
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(root, { withFileTypes: true });
-    } catch {
+    } catch (error) {
+      if (!isMissing(error)) {
+        listed = false;
+        listFailed = true;
+        return [];
+      }
       entries = [];
     }
+    listFailed = false;
     const before = held;
     const fresh: string[] = [];
     held = new Map();
@@ -161,6 +183,9 @@ function createWorld(dir: string, serving: boolean): ReviewFiles {
       held.set(entry.name, kept ?? { key: null, meta: null });
     }
     if (fresh.length > 0 || held.size !== before.size) out = null;
+    for (const id of unread) {
+      if (!held.has(id)) unread.delete(id);
+    }
     return fresh;
   }
 
@@ -221,6 +246,7 @@ function createWorld(dir: string, serving: boolean): ReviewFiles {
     } else {
       list().forEach(look);
       [...marked].forEach(look);
+      [...unread].forEach(look);
       writtenElsewhere().forEach(look);
       recheckOnceATurn();
     }
@@ -241,6 +267,7 @@ function createWorld(dir: string, serving: boolean): ReviewFiles {
     mark: (id) => {
       marked.add(id);
     },
+    cannotTell: () => listFailed || unread.size > 0,
     of: (id) => {
       read();
       return metaHeld(id);
