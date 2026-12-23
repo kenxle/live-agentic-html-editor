@@ -1752,3 +1752,13 @@ The spec is written as if every recommendation were accepted.
 **For B9:** the poll moves on before its answers are handled, so any error there loses them until a reload.
 
 **Proved by running:** the counts, every fault marked proved, the fix, the rule for an answer against the old one (57,930 comparisons), and that the signatures in this file compile. **Only read:** most other statements, the callers, `sync.js`, and everything about Firefox and WebKit. No new module was built, no browser spec run; milliseconds are single runs.
+
+## 15. Settled by the orchestrator
+
+This section wins over earlier ones.
+
+1. **The small fix of section 11 is on main** (PR #144). It goes a little further than the two changes tried here: an accepted answer to a draft is kept (`waitingAnswers` in `tab_done.js`) and applied at the first refresh after the rewording ends, instead of waiting for the next load. The old code to compare with is main with that fix, so B8a's comparison must show no difference for F4 but the ones of its order: today the answer waits for a refresh, F4 names the events. The three cases in `inline_reword` and the five in `done_tab_replies` are there already. They stay and must pass.
+2. **Questions 1, 5 and 6: as recommended.** The first drawing of Done is a slice of its own after B8b. The caret moves with the answer (M7). The words of a late answer stay with their board row.
+3. **Questions 3 and 4 are words, and the owner's.** They are on the progress page. B7b leaves Undo's tip as it is. B8b keeps D8 as its last code commit, alone.
+4. **The cut stands.** B7a, B7b and B8a are built side by side; B8b follows B7b and B8a.
+5. **`elements.ts` is B6b's.** It is being built now. B7b creates it with the signatures of B6's spec if it is not on main, and says so in its record.
