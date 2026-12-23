@@ -106,7 +106,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `protect.js` | `browser/review-layer/protection/`: `protect.ts`, `page-guard.ts`, `morph-frameworks.ts`, `region-key.ts`, `caret-offset.ts`, `block-snapshot.ts`, `run-snapshot.ts` | B5a |
 | `replay.js` | `browser/review-layer/review/replay.ts` | B5 |
 | `overlay.js` | `browser/review-layer/rail/overlay.ts` | B6 |
-| `zoom.js` | `browser/review-layer/rail/zoom.ts` | B7 |
+| `zoom.js` | `browser/review-layer/rail/zoom.ts`, `zoom-rules.ts`, `zoom-picture.ts`, `zoom-css.ts`, `zoom-button.ts`, `zoom-view.ts`, `zoom-report.ts` | B7 |
 | `tab_active.js` | `browser/review-layer/rail/tabs/active.ts` | B7 |
 | `tab_edits.js` | `browser/review-layer/rail/tabs/edits.ts` | B7 |
 | `tab_done.js` | `browser/review-layer/rail/tabs/done.ts` | B8 |
