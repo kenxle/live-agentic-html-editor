@@ -15,7 +15,7 @@ Most behavior stays exactly as it is. What a person or an agent can notice is in
 - **A restart judges every old answer again.** 120 handled edits on a 10,000-paragraph page held the server for 3.6 seconds, and wrote nothing (D8).
 - **A finished drawing is thrown away.** When a document is saved again while pandoc draws it, the finished page is never shown, and pandoc starts over (D1).
 - **A page drawn plain because pandoc was slow stays plain, and the rail says to install pandoc** (D2, D3).
-- **No check on what may be served is weakened, reordered or merged.** Section 5 has each check, the test that holds it, and what happened when it was broken on purpose. Sixteen of 60 had no test that failed. Each gets one.
+- **No check on what may be served is weakened, reordered or merged.** Section 5 has each check, the test that holds it, and what happened when it was broken on purpose. Sixteen of 61 had no test that failed. Each gets one.
 
 **Cut it in three, built one after the other.** SV4a is which file and which review. SV4b is drawing and serving. SV4c is answers. SV4a carries the end of the circle. Each merges on its own.
 
@@ -306,7 +306,7 @@ Statements tagged **New** differ from today; the D number is in section 7. Every
 - **B58.** When pandoc finishes, the page is made at once from the text that was read when the drawing began, and becomes the one shown, also when the source has been saved again since. The newer text is drawn next. **New (D1).**
 - **B59.** One page has one drawing in the making. Ten saves during one cost one more, not ten.
 - **B60.** A page drawn plain because pandoc was slow is drawn again at the first ask, a page load or a reload check, after the time pandoc gave (`askAgainAt`, half an hour). The plain page is shown meanwhile. If pandoc is slow again, it stays until the next time. **New (D2).**
-- **B61.** `pageTime(file)` is the time of the version a page under review shows: the drawing's source time, and one millisecond more when it replaced a plain one. With nothing drawn it is the file's own time, and `null` for no file. `isBehind(file)` is true while a newer version is being drawn. Asking either starts the drawing.
+- **B61.** `pageTime(file)` is the time of the version a page under review shows: the drawing's source time, and one millisecond more when it replaced a plain one. With nothing drawn it is the file's own time, and `null` for no file. `isBehind(file)` is true while a newer version is being drawn. Asking either starts the drawing. A server started again has forgotten the plain page, so a tab left open reloads once more.
 - **B62.** Every rendered page says that time in `<meta name="lahe-drawn-from">`.
 - **B63.** 64 pages are kept, the least recently used leaving first. A page being drawn does not leave.
 - **B64.** The addresses a page names are read out of it once. Which of them are files is asked on every page load, because one may appear later.
@@ -395,7 +395,7 @@ Statements tagged **New** differ from today; the D number is in section 7. Every
 - **B102.** An answer counts only for the revision it names. For another one it is refused and recorded, and the item stays as it is.
 - **B103.** Two answers to one revision both count, and the later one stands. So an answered item is judged as if it were `ready`. This is never done for a draft or a card the reviewer closed; both refuse every answer.
 - **B104.** A `handled` answer is checked against the page (B118), unless the reviewer closed the card. Only a plain "no" holds the item: it stays as it was, with the answer on it and `handled_not_on_page` true. "Cannot tell", and a check that throws, count as yes; a throw is logged.
-- **B105.** A second copy of a line is folded only when it is accepted and changes something: the item was held, or shows another answer now. Else it is passed over with no event. **New (D6).**
+- **B105.** A second copy of a line is folded only when it is accepted and changes something: the item was held, or shows another answer now. Else it is passed over with no event. **New (D6).** A copy sent before the upgrade is looked at once, by the same rule.
 - **B106.** Accepted or refused, a first copy is one `reply.folded` event: `accepted`, `state`, `refusal`, `handled_not_on_page`, `file` and the reply, with `proofread` and `suggestions` only when it has them. An answer to an unknown item is refused as `no item "…" in this review`.
 - **B107.** While the page is not drawn, the line and those after it in its file wait. `held` names them, so a drain does not hand the items back. `pending.ready` says when to fold again.
 - **B108.** Each event is one line in the log before the next answer is judged. When a write fails, the read place does not move, so the next fold reads the lines again and passes over those that landed.
@@ -417,7 +417,7 @@ Statements tagged **New** differ from today; the D number is in section 7. Every
 - **B118.** The page is made current first (B69). Then the page of the item's own address is read: the site's file, or its pair when it is gone, else the review's targets. An item on a linked page is judged against that file, by the same lookup that names it in `review.json`.
 - **B119.** A Markdown page is read as drawn, never as its source: the site's drawing, else the saved copy if it is as new as the source, else "cannot tell".
 - **B120.** A page still being drawn throws the pending error. When pandoc ran out of time, the answer is "cannot tell".
-- **B121.** "Written since" compares the files' times with the record's `updated_at`. An unreadable time counts as written.
+- **B121.** "Written since" compares the files' times with the record's `updated_at`. A record whose time cannot be read counts as written since. A file that cannot be read is left out.
 - **B122.** A page's words are read out once per version and used for every answer. **New (D10).** Today it is once per answer.
 
 #### `store/review-projection.ts`: what `review.json` holds (security)
@@ -1314,7 +1314,7 @@ The rules come from D11 (tokens), D12 (page text is data) and the path rules of 
 
 **None needs the owner's word before the build.** One question about page text is in section 11, question 5.
 
-**What was done.** Each check was taken out of a copy of today's code and the unit files that cover it were run: 60 changes. 44 made a case fail. The other 16 did not: in some a second check behind it still holds, and in some nothing does. All 16 are marked **new** below and get a test that fails.
+**What was done.** Each check was taken out of a copy of today's code and the unit files that cover it were run: 61 changes. 45 made a case fail. The other 16 did not: in some a second check behind it still holds, and in some nothing does. All 16 are marked **new** below and get a test that fails.
 
 **What the builder does.** For each row, make the change in the new module, run the test, see it fail, put the line back. Hand back the table with what happened. Line numbers are today's.
 
@@ -1468,12 +1468,13 @@ The rules come from D11 (tokens), D12 (page text is data) and the path rules of 
 | `pages_stream_abort` |  | 17 | stays: the page server |
 | `review_adopt` |  | 28, 43, 51, 59, 80, 88, 111 | stays: `reviews.js` and the routes |
 
-A line inside a loop is one row and may be several cases. **Files that use these modules and need no edit:** `helper_reads_only_the_tail`, `agent_liveness`, `catalog_*`, `library_*`, `menubar_summary`, `summary_routes`, `status_*`, `session_*`, `handoff_page_names`, `lean_agent_output`, `batch_reply_own_answers`, `run_refusal_real_route`, `end_review`, `write_command`, `review_command`, `compact_draft_history`, `one_review_per_file`, `static_site_folder`, `realpath_one_kind`.
+A line inside a loop is one row and may be several cases. **Files that use these modules and need no edit:** `agent_liveness`, `catalog_*`, `library_*`, `menubar_summary`, `summary_routes`, `status_*`, `session_*`, `handoff_page_names`, `lean_agent_output`, `batch_reply_own_answers`, `run_refusal_real_route`, `end_review`, `write_command`, `review_command`, `one_review_per_file`, `static_site_folder`, `realpath_one_kind`.
 
 **Traps**
 
 - **Force the order; never wait for it.** Hold the stand-in pandoc with its file, or replace `childProcess.execFile` as `pandoc_slow` 314 does. Pass the clock. No test sleeps and looks.
 - **A projector lives as long as the process**, one for each state folder. A test that closes a server and starts another on the same folder gets the old one. Use a new folder.
+- **`projection_review_json` 524 reads what `tick()` answers.** The new `tick()` answers nothing. The moved case reads `counters.writes`.
 - `itemsFrom` in a test reads the log; `currentItems` reads the kept fold. A case about one must not use the other.
 - A disk-full test replaces `fs.appendFileSync` or `fs.renameSync` with one that throws `ENOSPC`, and puts it back in `finally`.
 - Give a file its time with `utimesSync`. Two writes in one millisecond have one time.
@@ -1549,7 +1550,7 @@ Each part runs `npm run gate:unit`. None runs a gate with a browser.
 | D6 | The same answer sent again counts when it would change something. Shown: held, page fixed, the same command again: `accepted`, and the item stays open for good | **By an agent and the reviewer** | B99, B105 |
 | D7 | A line cut inside a character is not reported as malformed. Shown with a dash cut after its first byte | By the reviewer, as a false notice less | B96 |
 | D8 | Answers already in the log are not judged again after a restart. Two things go with it: the owner of the session is no longer marked as active by its own old answers, and a malformed line is not logged again at each start | By the reviewer: the rail does not call an agent at work after a restart when it is not | B100 |
-| D9 | A review that cannot be read or written stops nothing else. Shown: a full disk and one waiting answer end the server with exit code 1; started again at login, it ends again | **By everyone, in that failure** | B130, B131 |
+| D9 | A review that cannot be read or written stops nothing else. Shown: a full disk and one waiting answer end the server with exit code 1. The next one ends the same way once a page or a command asks about that review | **By everyone, in that failure** | B130, B131 |
 | D10 | A page is read into words once for all answers | No | B122 |
 
 **If one is refused:** D1: keep the finished drawing only when its text is still the source's. D2: `askAgainAt` is not read. D3: always write `pandoc`. D4: today's page and no `refresh`. D6: every copy has the first one's id. D8: `has` is not asked. The rest are defects with no reason to keep.
@@ -1640,7 +1641,7 @@ Draft text for the folder docs. Paste it, adjust it to the code as built. Every 
 >
 > A draft moves the fold and changes nothing an agent reads, so the bytes are compared, not the kinds of event.
 >
-> **One review never stops the rest.** The timer runs outside any request, so an error there ended the process. A full disk with one answer waiting did that at every start.
+> **One review never stops the rest.** The timer runs outside any request, so an error there ended the process. A full disk with one answer waiting did that, and did it again after each restart.
 >
 > ## `review-owners.ts`
 >
