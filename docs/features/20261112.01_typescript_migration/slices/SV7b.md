@@ -14,6 +14,14 @@ read-when: Reviewing or merging slice SV7b (the start, the timers and the stop o
 - **The readable 413 is still held out.** `dist/` does not change: nothing of the browser's was touched.
 - **Run `npm run gate`,** and on the Mac: the checks under "Not run".
 
+## After the review
+
+- **N3 is held out** by the commit "Keep .lahe refused after a start until the first check, until the owner has answered". To bring it back, revert that commit and run `npm run docs:tests`.
+- **D6 counts only a process of this account.** The security review showed that another account could answer on the old port with the old values, and so refuse a start on every port.
+- **The question of D6 follows no redirect and reads 64 KB at most.** An endless answer took 2 GB of memory in its one second.
+- **The three silences of N2** can take up to ten minutes, not a minute and a half, when port 80 is silent too. Left so, and written down in `server-sites.md`.
+- **On the Mac:** the tests with a real `::1` pass, and so does `check:menubar`.
+
 ## Outcome
 
 `src/server/main.ts` is the server's entry, and `src/service/index.js` hands on its seven names. D1 and D3 are carried over; D5 (N2, H3), D6, D7 and D8 are built.

@@ -33,8 +33,7 @@ test("a whole file is read, and what an old one leaves out has a plain value", (
     printed_ending: "lahe.localhost",
     printed_ending_reason: "it works",
     port_free: { on: true },
-    lahe_names: { on: false },
-    lahe_proved_on: 7853
+    lahe_names: { on: false }
   };
   const install = { system: "macos", label: "lahe-helper" };
   fs.writeFileSync(file, JSON.stringify({ ...LEAST, service_contract: 17, always_on: true, state_dir: dir, pages, install: { ...install, login_item: "x" } }));
@@ -46,8 +45,7 @@ test("a whole file is read, and what an old one leaves out has a plain value", (
     printed_ending: null,
     printed_ending_reason: null,
     port_free: {},
-    lahe_names: {},
-    lahe_proved_on: null
+    lahe_names: {}
   });
   assert.deepEqual(readyOrNull(dir)?.install, { system: "linux", label: "" });
 });

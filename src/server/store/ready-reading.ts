@@ -14,7 +14,6 @@ export interface ReadyPages {
   readonly printed_ending_reason: string | null;
   readonly port_free: JsonObject;
   readonly lahe_names: JsonObject;
-  readonly lahe_proved_on: number | null;
 }
 export interface Ready {
   readonly port: number;
@@ -40,15 +39,14 @@ function textOr(value: unknown): string | null {
 
 function pagesOf(value: unknown): ReadyPages | null {
   if (!isJsonObject(value) || typeof value["port"] !== "number") return null;
-  const { port, printed_port: printed, port_free: portFree, lahe_names: names, lahe_proved_on: provedOn } = value;
+  const { port, printed_port: printed, port_free: portFree, lahe_names: names } = value;
   return {
     port,
     printed_port: typeof printed === "number" ? printed : port,
     printed_ending: textOr(value["printed_ending"]),
     printed_ending_reason: textOr(value["printed_ending_reason"]),
     port_free: isJsonObject(portFree) ? portFree : NOTHING,
-    lahe_names: isJsonObject(names) ? names : NOTHING,
-    lahe_proved_on: typeof provedOn === "number" ? provedOn : null
+    lahe_names: isJsonObject(names) ? names : NOTHING
   };
 }
 
