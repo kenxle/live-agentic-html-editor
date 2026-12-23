@@ -317,6 +317,22 @@ var LAYER_FILES = [
     why: "copy and export, calling the one human-readable formatter"
   },
   {
+    path: "src/browser/review-layer/review/reload/tab-memory.ts",
+    owner: "TypeScript B9a",
+    registers: ["reloadParts"],
+    modules: [
+      "src/browser/review-layer/review/reload/tab-memory.ts",
+      "src/browser/review-layer/review/reload/block-scan.ts",
+      "src/browser/review-layer/review/reload/changed-blocks.ts",
+      "src/browser/review-layer/review/reload/reading-place.ts",
+      "src/browser/review-layer/review/reload/steady-page.ts",
+      "src/browser/review-layer/review/reload/rail-marker.ts",
+      "src/browser/review-layer/review/reload/page-version.ts",
+      "src/browser/review-layer/review/reload/page-reloader.ts"
+    ],
+    why: "reloading a rebuilt page, in eight modules registered as one name for sync.js; B9c moves them under sync. Needs markers, normalize and selection"
+  },
+  {
     path: "src/layer/sync.js",
     owner: "1B",
     why: "post per record, re-post unacknowledged, and the reply poll loop"
@@ -525,6 +541,11 @@ var FORWARDERS = [
     path: "src/layer/highlight.js",
     owner: "TypeScript B4",
     why: "forwards to the eight registered modules of protection/ and rail/, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/reload_parts.js",
+    owner: "TypeScript B9a",
+    why: "forwards to the eight registered modules of review/reload/, for sync.js in Node; goes in B9c"
   },
   {
     path: "src/layer/rail_parts.js",
