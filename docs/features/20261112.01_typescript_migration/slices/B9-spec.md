@@ -1563,3 +1563,4 @@ This section wins over earlier ones.
 4. **The words of section 5 are the owner's too,** and on the progress page. B9b puts them in its last code commit, alone.
 5. **Questions 4 to 8: as recommended.** Question 6 goes to SV5b.
 6. **The cut stands:** B9a, B9b, B9c, one after the other.
+7. **D1 has a limit.** At most three reloads in a row for a first time heard, none in a tab that cannot store the version, and the moment of the request is `Date.now() - performance.now()`. Without these, a file written again at every request, or a tab without storage, reloads for ever. The why is in `docs/ongoing/code/browser-review-layer-sync.md`.
