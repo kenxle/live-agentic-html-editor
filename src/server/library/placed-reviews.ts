@@ -36,7 +36,6 @@ export interface PlacedReviews {
   listFailed(): boolean;
   metaOf(id: string): ReviewMeta | null;
   now(id: string): PlacedReview;
-  held(id: string): PlacedReview | null;
   certain(id: string): boolean;
   look(near: Iterable<string>): AsyncGenerator<undefined, ReadonlyMap<string, PlacedReview>>;
 }
@@ -249,7 +248,6 @@ export function createPlacedReviews(options: PlacedReviewsOptions): PlacedReview
     listFailed: () => listFailed,
     metaOf: (id) => (isHeld(dir) ? worldOf(dir).held(id) : metaOnDisk(dir, id)),
     now,
-    held: (id) => entries.get(id)?.placed ?? null,
     certain: (id) => entries.get(id)?.certain ?? false,
     look
   };

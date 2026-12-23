@@ -167,15 +167,22 @@ test("a review whose meta.json changed is placed again", async (t) => {
   assert.equal(rows.get(idOf(4))?.retired, true);
 });
 
-test("a new site places the reviews under its root again, and no others", async (t) => {
+test("a new site over 3 of 600 reviews places those 3 again, and no others", async (t) => {
   const w = world(t, 600);
+  const root = path.join(w.home, "p", "group");
+  fs.mkdirSync(root, { recursive: true });
+  const three = ["g1", "g2", "g3"];
+  for (const id of three) {
+    fs.writeFileSync(path.join(root, id + ".html"), "<title>" + id + "</title>");
+    w.meta(id, { target_path: path.join(root, id + ".html"), agent_session_id: "s1" });
+    wrote(w.dir, id);
+  }
   await w.rows();
-  const root = path.dirname(w.doc(idOf(7)));
-  w.sites.bind({ root, mode: "folder", entry: "a.html" });
+  w.sites.bind({ root, mode: "folder", entry: "g1.html" });
   w.placings.length = 0;
   const rows = await w.rows();
-  assert.deepEqual(placedAgain(w.placings), [idOf(7)]);
-  assert.match(rows.get(idOf(7))?.address ?? "", /\/a\.html$/);
+  assert.deepEqual(placedAgain(w.placings), three);
+  assert.match(rows.get("g2")?.address ?? "", /\/g2\.html$/);
 });
 
 test("a site's mounts changed in place are seen", async (t) => {
@@ -271,4 +278,14 @@ test("an ask during a look gets the next one, and two asks share it", async (t) 
   await running;
   const ids = (await one).sessions.flatMap((session) => session.reviews).flatMap((review) => [review.id, ...review.folded_from]);
   assert.ok(ids.includes("r_during"));
+});
+
+test("a review.json another process wrote is seen at the next list when the row is near", async (t) => {
+  const w = world(t, 8);
+  await w.rows();
+  const page = { path: "/a.html", title: "A", items: [{ state: "ready" }] };
+  fs.writeFileSync(path.join(w.dir, "reviews", idOf(2), "review.json"), JSON.stringify({ pages: [page], review: {} }));
+  w.placings.length = 0;
+  assert.equal((await w.rows()).get(idOf(2))?.waiting, 1);
+  assert.deepEqual(placedAgain(w.placings), [idOf(2)]);
 });
