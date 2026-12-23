@@ -1662,3 +1662,15 @@ No body was written for SV5b2's and SV5b3's modules. No browser spec, no full su
 **Proved by running.** The faults marked "shown" or "ran", on today's code. The crash, on a file system that was really full. The counts at 7,300 reviews. The new window modules: written, compiled, equal to the old over 26,700 random steps, and stopped by a planted fault. D20 and D22 on a copy. What Chromium sends. The signatures compile.
 
 **Only read.** Row 18 of the false statements, the cases with a reordered goodbye, SV4b's and SV4c's names, and what the callers do with an answer. D8 to D19 were not built. No browser spec, no full suite, nothing on a Mac.
+
+## 15. Settled by the orchestrator
+
+This section wins over earlier ones.
+
+1. **D5, D9 and D11 are on main already,** as a small fix of their own: `helperLog` in `event-log.ts` drops a line it cannot write and answers `""`; `reviews.js` tells a `meta.json` that cannot be read from a damaged one, keeps the damaged bytes as `meta.json.damaged`, and `create` refuses an id that could not be read. `test/unit/helper_full_disk.test.js` pins them. It also mended `review-files.ts`, which this spec did not see: a read that failed was remembered until the file changed. SV5b2 carries all of it. V3's rows "no `meta.json`, and no log" and "written to in the last minute" (D10) are still to build.
+2. **W5 changes.** After a standstill, no holder is taken for gone for **as long again as the standstill lasted, and at most 30 s**. After a start it is 30 s. The time the server stood still is taken off as written. Why: the clock calls anything over two seconds a standstill, and a loaded Mac has many. With 30 s for each, a window that crashed would block its review for up to 390 s, where it is 30 s today, and "open in another window" with one window open is the fault this slice is to end. The new case: a dead holder under a standstill of 2 s in every 10 is gone within 60 s; under one of 31 s it is gone within 31 s after the server is back.
+3. `review_retired` (D16) is read by B9c. SV5b3 only writes it.
+4. **D20 waits for the owner's word.** SV5b3 builds it as its last code commit but one, alone. It merges only on a yes.
+5. **The new words of section 9 wait for the owner too,** but for the lines of `helper.log`. SV5b3's last code commit, alone.
+6. Question 4 (a review that was ended and goes on) and question 8 (`service.json` without the list of reviews) go on the board. Question 7: the log line is enough.
+7. **The cut stands:** SV5b1, then SV5b2, then SV5b3, each from the merge of the one before.
