@@ -308,7 +308,7 @@ function servedVia(dir, review, pages) {
       plan = null;
     }
     var found = plan ? pages.tools.siteFor(plan) : null;
-    if (found) return { via: "site", address: pages.tools.addressOf(found.name, pages.tools.urlPathOf(plan)) };
+    if (found) return { via: "site", address: pages.tools.addressOf(found.name, pages.tools.urlPathOf(plan, found)) };
   }
   return { via: fallback, address: null };
 }

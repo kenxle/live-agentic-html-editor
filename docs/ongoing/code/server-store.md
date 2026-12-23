@@ -68,6 +68,8 @@ Three files are only ever appended to: the event log, the wake feed and the Libr
 
 `createNoteOnce` exists because any web page can make a browser ask for endless random names. "Once per name" without a limit lets a page grow the file and the server's memory for ever. An identical refusal is logged eight times and not once: a page's fetch and its beacon send the same request, and one line for each is the proof both were refused.
 
+The event log hands out a `helperLog` that never throws. A line the disk would not take is dropped, and the answer is the empty string. Every refusal writes a line, and so does the last handler for errors, so on a full disk one refused second window used to end the server for every page.
+
 ## `review-writer.ts`: the one writer of `review.json`
 
 The page supplies the address of what is being reviewed, so a file name or folder made from it would let a page choose where the server writes. Writing into an agent's settings file is not a damaged file, it is a changed agent. So the folder comes from the server's own state folder, the name is fixed, a link or a folder in the way is refused, and the temp file's name cannot be guessed. That is why it does not use `writeAtomic`, whose temp name can be.
@@ -93,6 +95,8 @@ The compaction script slices one item out of a fold to prove a draft can be drop
 ## `review-files.ts` and `real-paths.ts`
 
 A page load has to find the one review that answers on it among thousands. Every `meta.json` is read once and kept, while a server holds the state folder. The one writer says when it wrote; a command in another process adds a line to `meta-writes.log` after the file is in place, and a line still being written waits. What announces nothing is a file changed by hand, and a recorded folder that became a link. Those are found by looking at a few reviews in turn: 32 on each ask, once per turn of the event loop, and 200 more on each tick of the server's timer. A folder list younger than two seconds is read again, because a coarse folder clock can stamp a second new entry with the time of the look before it.
+
+A `meta.json` that could not be opened just now is not remembered as empty. The next look opens it again, though its time and size are the same.
 
 The object handed out is frozen. That also says that what is worked out from it can be kept (`recorded-files.ts`, `placesOf`).
 
