@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+acb184c3a7d0
+ * version 0.4.0+9142f79d3bf6
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+acb184c3a7d0";
+  g.LAHE.version = "0.4.0+9142f79d3bf6";
 })();
 (() => {
   var __create = Object.create;
@@ -1642,7 +1642,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+acb184c3a7d0";
+        var VERSION = "0.4.0+9142f79d3bf6";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -1739,11 +1739,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
               if (sync && typeof sync.flushNow === "function") sync.flushNow("blur");
             }
           });
-          if (comments.highlights) {
-            comments.highlights.whenUnsupported(function() {
-              rail.failures.add(failures.failure("HIGHLIGHTS_UNSUPPORTED"));
-            });
-          }
           var activity = rules.createReaderActivity({
             document: doc,
             listeners: ns.listeners.shared,
@@ -4409,8 +4404,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     "PROTO_SERVER_ERROR",
     "CLI_PATH_REFUSED",
     "COPY_FAILED",
-    "EXPORT_FAILED",
-    "HIGHLIGHTS_UNSUPPORTED"
+    "EXPORT_FAILED"
   ];
   var ALIASES = {
     SYNC_SERVICE_DOWN: "HELPER_UNREACHABLE",
@@ -4802,14 +4796,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       SURFACE.FAILURES_LIST,
       "The review could not be saved as a file.",
       "Use Copy to put it on the clipboard instead."
-    ),
-    HIGHLIGHTS_UNSUPPORTED: row(
-      SEVERITY.WARNING,
-      true,
-      SURFACE.FAILURES_LIST,
-      "This browser can't mark your comments on the page. They are saved and sent as usual.",
-      "A newer browser shows the marks.",
-      { standing: true }
     )
   };
   var ANCHOR_FAILURE_CODES = [
@@ -12877,17 +12863,15 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     );
     const stylesheet = createPageStylesheet(doc);
     const layer = createSurface(doc, win);
-    let tellUnsupported = null;
     const supported = () => doc !== null && hasHighlights(win);
     const paint2 = (id, range, name = NAME.COMMENT, quote) => {
+      if (!supported()) {
+        throw new Error(
+          "highlight: this browser has no CSS Custom Highlight API (CSS.highlights and Highlight). Comment highlights need it, and wrapping the range in an element instead is exactly what D8 forbids. Current Chrome, Edge, Safari, and Firefox all have it."
+        );
+      }
       if (!id) throw new TypeError("highlight.paint: an item id is required");
       if (!isRange(range)) throw new TypeError("highlight.paint: a live Range is required");
-      if (!supported()) {
-        const tell = tellUnsupported;
-        tellUnsupported = null;
-        tell?.();
-        return null;
-      }
       if (refusesWholePaint(range, quote)) {
         painted.clear(id);
         return null;
@@ -12898,9 +12882,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     };
     return {
       supported,
-      whenUnsupported: (tell) => {
-        tellUnsupported = tell;
-      },
       ensureStylesheet: stylesheet.ensure,
       setPageRoom: stylesheet.setPageRoom,
       pageRoom: stylesheet.pageRoom,

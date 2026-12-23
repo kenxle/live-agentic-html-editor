@@ -730,38 +730,6 @@ test.describe("a change that a full storage kept from the queue", () => {
   });
 });
 
-test.describe("a browser with no Highlight API", () => {
-  test("an open comment is answered, folds and stays through a reload, and one chip says why nothing is marked", async ({ page }) => {
-    const errors = errorsOn(page);
-    await page.addInitScript(() => {
-      delete window.Highlight;
-      delete Object.getPrototypeOf(CSS).highlights;
-      delete CSS.highlights;
-    });
-    await answerInPage(page);
-    await open(page);
-    expect(await page.evaluate(() => "Highlight" in window || "highlights" in CSS)).toBe(false);
-    const first = await comment(page, "#p1", "Name the week.");
-    const second = await comment(page, "#p2", "Say who.");
-    const chips = () => page.evaluate(() => window.__lahe.failures().filter((chip) => chip.code === "HIGHLIGHTS_UNSUPPORTED").map((chip) => chip.count));
-    expect(await chips()).toEqual([1]);
-    await pollPage(page, () => window.__server.posted.length >= 2, undefined, { message: "both comments to be sent" });
-
-    await page.reload();
-    await booted(page);
-    await settled(page);
-    expect(await chips()).toEqual([1]);
-    expect((await cards(page)).sort()).toEqual([first, second].sort());
-    await page.evaluate((event) => {
-      window.__server.events.push(event);
-      return window.__lahe.handle.sync.poll();
-    }, answered(first));
-    await expect.poll(() => page.evaluate(() => window.__lahe.rail.countFor("done"))).toBe(1);
-    await edit(page, "#p3", "Honestly. ");
-    expect(errors).toEqual([]);
-  });
-});
-
 test.describe("going away and starting again", () => {
   test("a teardown leaves no listener, and a start after it is a fresh one", async ({ page }) => {
     const errors = errorsOn(page);
