@@ -267,11 +267,8 @@
 
   var RAIL_MIN_WIDTH = parts.RAIL_MIN_WIDTH;
   var RAIL_EDGE_GAP = parts.RAIL_EDGE_GAP;
-  // One press of an arrow key. Small enough to tune with, large enough that the
-  // rail visibly moves.
-  var RAIL_KEY_STEP = 16;
-  // What the grip says it is, to a screen reader and to a test.
-  var RAIL_GRIP_LABEL = "Resize the review panel";
+  var RAIL_KEY_STEP = parts.RAIL_KEY_STEP;
+  var RAIL_GRIP_LABEL = parts.RAIL_GRIP_LABEL;
 
   var clampRailWidth = parts.clampRailWidth;
 
@@ -329,9 +326,6 @@
   // stacked up the side of a page is a second rail, which is the thing the
   // reviewer already closed.
   var TOAST_MAX = parts.TOAST_MAX;
-  // Two presses of the grip closer together than this are one double press,
-  // which puts the rail back to its default width.
-  var GRIP_DOUBLE_MS = 400;
   var TOAST_OUT_MS = parts.TOAST_OUT_MS;
   // Why a toast left, told to whoever put it up. The reviewer pressing the X is
   // a decision about that message; the clock running out is not.
@@ -545,14 +539,6 @@
     // of the rail read the published allowance instead (see publishRailAllowance);
     // this is for a caller that wants to hear about it rather than measure.
     var widthHandlers = [];
-    // The drag in progress, or null. Holds the width the drag started from, so
-    // Escape can put it back.
-    var gripDrag = null;
-    // When the grip was last pressed, for the double-press that resets the
-    // width. Read from pointerdown rather than from a dblclick event: the drag
-    // calls preventDefault on pointerdown, and what a browser does with the
-    // compatibility mouse events after that is not something to bet a control on.
-    var gripPressedAt = 0;
     var mounted = false;
     var limitText = null;
     // The whole agent_liveness object the helper last sent, or null before one
@@ -577,18 +563,14 @@
     var styleView = null;
     var pdfEnabled = true;
     var styleHandlers = {};
+    // What the collapsed pill shows. The held and late half is worked out with
+    // the Hold chrome, the counts with the tabs.
+    var pillFacts = { held: 0, late: null, title: PILL_TITLE, open: 0, total: 0, fresh: 0 };
     // Everything that hangs over the rail, so that one rule closes it.
     var popovers = parts.createPopovers();
 
     // The DOM, all of it, or all nulls when there is no document (Node).
     var dom = null;
-    // The viewport clamp's two window listeners, held so unmount can take them
-    // off again. They are the rail's, they are bound on mount, and a rail is
-    // rebuilt every time the page throws the overlay root away (index.js's
-    // ensureRoot): two more per rebuild, for the life of the page, was a real
-    // accumulation on a page that rebuilds all session (the 2026-09-16 memory
-    // audit). See mount, where it is bound, and unmount, where it goes.
-    var viewportClamp = null;
     // Cards whose pane changed while they held focus. Re-parenting a focused
     // element blurs it, so the move waits for focus to leave.
     var pendingPlacement = Object.create(null);
@@ -650,20 +632,8 @@
       var rail = el("aside", "rail");
       rail.setAttribute("aria-label", "Review");
 
-      // The handle that widens the rail. A separator rather than a button: it
-      // does not do a thing when it is pressed, it divides the page from the
-      // panel, and a screen reader reading "Resize the review panel, separator,
-      // 392" is reading what it actually is. Focusable so the same move is
-      // available without a pointer.
-      var grip = el("div", "grip");
-      markers.markChrome(grip);
-      grip.setAttribute("role", "separator");
-      grip.setAttribute("aria-orientation", "vertical");
-      grip.setAttribute("aria-label", RAIL_GRIP_LABEL);
-      grip.setAttribute("aria-valuemin", String(RAIL_MIN_WIDTH));
-      grip.tabIndex = 0;
-      grip.title = RAIL_GRIP_LABEL;
-      rail.appendChild(grip);
+      var grip = parts.createRailGrip(doc, shadow, rail, widthPort);
+      rail.appendChild(grip.node);
 
       var head = el("div", "head");
       // The dot sits in a wrap that carries its hover tip: the triangle's
@@ -945,138 +915,21 @@
       foot.appendChild(endBtn);
       rail.appendChild(foot);
 
-      var pill = el("button", "pill");
-      pill.hidden = true;
-      pill.setAttribute("type", "button");
-      pill.setAttribute("aria-label", PILL_TITLE);
-      pill.title = PILL_TITLE;
-      var pillDot = el("span", "mark pill__dot");
-      pillDot.setAttribute("aria-hidden", "true");
-      pill.appendChild(pillDot);
-      pill.appendChild(el("span", null, "Lahe"));
-      var pillCount = el("span", "pill__count", "0");
-      pill.appendChild(pillCount);
-      // How long the oldest comment has waited, shown only while that is late.
-      var pillWaitNode = el("span", "pill__wait", "");
-      pill.appendChild(pillWaitNode);
-      var pillJewel = el("span", "pill__jewel");
-      pillJewel.hidden = true;
-      pill.appendChild(pillJewel);
-      pill.addEventListener("click", function (event) {
-        // A drag ends with a click, because the pointer went down and up on the
-        // same button. Without this the reviewer moves the pill out of the way
-        // of the page's own bar and the rail opens on top of it for their
-        // trouble.
-        if (pillDrag && pillDrag.moved) {
-          event.preventDefault();
-          event.stopPropagation();
-          pillDrag = null;
-          return;
-        }
-        pillDrag = null;
-        collapse(false);
-      });
-
-      // POINTER EVENTS, not mouse events. The reviewer who needs this is on a
-      // phone, reaching past their own thumb bar. One set of handlers covers the
-      // mouse and the finger, and setPointerCapture is what keeps the drag alive
-      // when the finger outruns the pill.
-      pill.addEventListener("pointerdown", function (event) {
-        if (event.button !== undefined && event.button !== 0) return;
-        var view = viewportOf(pill);
-        if (!view) return;
-        var rect = pill.getBoundingClientRect();
-        pillDrag = {
-          id: event.pointerId,
-          moved: false,
-          startX: event.clientX,
-          startY: event.clientY,
-          // Where inside the pill the finger landed, so it does not jump under
-          // the touch on the first move.
-          grabX: event.clientX - rect.left,
-          grabY: event.clientY - rect.top
-        };
-        if (typeof pill.setPointerCapture === "function") {
-          try { pill.setPointerCapture(event.pointerId); } catch (err) { /* not fatal */ }
-        }
-      });
-
-      pill.addEventListener("pointermove", function (event) {
-        if (!pillDrag || event.pointerId !== pillDrag.id) return;
-        if (!pillDrag.moved) {
-          var far =
-            Math.abs(event.clientX - pillDrag.startX) > PILL_DRAG_SLOP ||
-            Math.abs(event.clientY - pillDrag.startY) > PILL_DRAG_SLOP;
-          if (!far) return;
-          pillDrag.moved = true;
-          pill.setAttribute("data-lahe-dragging", "true");
-        }
-        var view = viewportOf(pill);
-        if (!view) return;
-        // Held under the finger while it moves, in plain left/top, and turned
-        // back into a corner and two offsets when it lands.
-        var left = event.clientX - pillDrag.grabX;
-        var top = event.clientY - pillDrag.grabY;
-        var w = pill.offsetWidth || 0;
-        var h = pill.offsetHeight || 0;
-        left = Math.min(Math.max(left, PILL_EDGE_GAP), Math.max(PILL_EDGE_GAP, view.w - w - PILL_EDGE_GAP));
-        top = Math.min(Math.max(top, PILL_EDGE_GAP), Math.max(PILL_EDGE_GAP, view.h - h - PILL_EDGE_GAP));
-        pill.style.left = left + "px";
-        pill.style.top = top + "px";
-        pill.style.right = "auto";
-        pill.style.bottom = "auto";
-        event.preventDefault();
-      });
-
-      function endPillDrag(event) {
-        if (!pillDrag || (event && event.pointerId !== pillDrag.id)) return;
-        pill.removeAttribute("data-lahe-dragging");
-        if (!pillDrag.moved) {
-          pillDrag = null;
-          return;
-        }
-        var view = viewportOf(pill);
-        if (view) {
-          pillSpot = spotFromRect(pill.getBoundingClientRect(), view);
-          applyPillSpot();
+      var pill = parts.createPill(doc, {
+        open: function () { collapse(false); },
+        moved: function (spot) {
+          pillSpot = spot;
+          pill.place(spot);
           persistCollapsedPreference();
         }
-        // Left set for the click handler that follows, and cleared there.
-      }
-
-      pill.addEventListener("pointerup", endPillDrag);
-      pill.addEventListener("pointercancel", function (event) {
-        endPillDrag(event);
-        pillDrag = null;
       });
 
       var toastColumn = parts.createToastColumn(doc, toasts);
 
       shadow.appendChild(rail);
-      shadow.appendChild(pill);
+      shadow.appendChild(pill.node);
       shadow.appendChild(toastColumn.node);
       surfaceRoot.appendChild(host);
-
-      // A remembered offset outlives the viewport that produced it. Rotating a
-      // phone, or an address bar sliding away, changes what "24px from the
-      // bottom" reaches, so the spot is clamped again whenever the viewport
-      // moves. Nothing is persisted here: the clamp is a presentation of the
-      // reviewer's choice, not a new one made on their behalf.
-      var pillView = doc && doc.defaultView;
-      if (pillView && typeof pillView.addEventListener === "function") {
-        // One handler for both events, held on the closure so unmount removes
-        // exactly what this mount bound. Binding happens once per mount:
-        // mount() returns early when the rail is already up, and unmount is the
-        // only other way out, so there is no path that binds twice.
-        viewportClamp = {
-          view: pillView,
-          handler: function () {
-            if (pillSpot) applyPillSpot();
-          }
-        };
-        pillView.addEventListener("resize", viewportClamp.handler);
-        pillView.addEventListener("orientationchange", viewportClamp.handler);
-      }
 
       // A held pane move lands the moment focus leaves the card, unless a press
       // is what moved the focus: then it lands when the press is over.
@@ -1117,7 +970,6 @@
         lateMessage: lateMessage,
         statusDot: statusDot,
         statusDotWrap: statusDotWrap,
-        pillDot: pillDot,
         holdBtn: holdBtn,
         holdLabel: holdLabel,
         holdCount: holdCount,
@@ -1132,9 +984,6 @@
         pdf: pdf,
         collapseBtn: collapseBtn,
         pill: pill,
-        pillCount: pillCount,
-        pillWait: pillWaitNode,
-        pillJewel: pillJewel,
         toasts: toastColumn
       };
 
@@ -1167,17 +1016,11 @@
       syncSearchObserver();
       applySearchAll();
       // The pill exists now, so the reviewer's own arrangement can go back on it.
-      // Read here as well as in setReview because a rail built WITH a review id
-      // never goes through setReview at all, which is how the fixture and the
-      // library both make one.
       pillSpot = readPillPreference();
-      applyPillSpot();
+      pill.place(pillSpot);
       // The width the reviewer dragged the rail to, back on the rail, and the
-      // allowance published for everything that keeps clear of it. Read here as
-      // well as in setReview for the same reason the pill is: a rail built WITH
-      // a review id never goes through setReview at all.
+      // allowance published for everything that keeps clear of it.
       railWidth = readWidthPreference();
-      bindGrip(grip, shadow);
       applyRailWidth();
       if (mo.hidden) setCollapsed(true, false);
       if (refusalInfo) showRefusal(refusalInfo);
@@ -1529,9 +1372,7 @@
       searchObserver = null;
       if (dom) dom.end.drop();
       toasts.unmount();
-      // The viewport clamp is about a pill that is about to stop existing, and
-      // mount binds it again for the pill that replaces it.
-      releaseViewportClamp();
+      if (dom) dom.pill.release();
       releasePressWatch();
       if (dom && dom.host && dom.host.parentNode) dom.host.parentNode.removeChild(dom.host);
       Object.keys(cards).forEach(function (id) {
@@ -1545,18 +1386,6 @@
       // again from renderAgent, so nothing is lost by dropping it here, and a
       // page that navigates away leaves no interval of ours running.
       armAgentAgeTick();
-    }
-
-    /** Take the viewport clamp off the window it was bound to. */
-    function releaseViewportClamp() {
-      if (!viewportClamp) return false;
-      var view = viewportClamp.view;
-      if (view && typeof view.removeEventListener === "function") {
-        view.removeEventListener("resize", viewportClamp.handler);
-        view.removeEventListener("orientationchange", viewportClamp.handler);
-      }
-      viewportClamp = null;
-      return true;
     }
 
     function isMounted() {
@@ -1765,28 +1594,23 @@
       if (dom && dom.shadow) highlightModule.paintSendButtons(dom.shadow, heldNow);
       var surfaceNow = highlights && highlights.surface ? highlights.surface() : null;
       if (surfaceNow) highlightModule.paintSendButtons(surfaceNow.root || surfaceNow.host, heldNow);
-      if (!dom || !dom.pill) return;
       var heldQueued = isHeldNow() ? heldQueuedCount() : 0;
-      // HELD, ON THE COLLAPSED PILL (R10), takes over the late pill's spot
-      // rather than sitting beside it: while Hold is on with anything queued,
-      // that is the more actionable fact ("you did this on purpose, release
-      // it when you're ready"), and a held item is by construction never the
-      // one making the late reading loud (cardWaitFor excludes it, R4).
+      pillFacts.held = heldQueued;
+      // HELD, ON THE COLLAPSED PILL (R10), takes the late reading's place: the
+      // reviewer did this on purpose, and a held item is never a late one.
       if (heldQueued > 0) {
-        var heldTitle = heldQueued + " held. Nothing sends to the agent until you release Hold.";
-        dom.pill.setAttribute("data-lahe-held", "true");
-        dom.pill.removeAttribute("data-lahe-late");
-        dom.pillWait.textContent = heldQueued + " held";
-        dom.pill.title = heldTitle;
-        dom.pill.setAttribute("aria-label", heldTitle);
+        pillFacts.late = null;
+        pillFacts.title = heldQueued + " held. Nothing sends to the agent until you release Hold.";
       } else {
-        dom.pill.removeAttribute("data-lahe-held");
         var pill = pillWait();
-        dom.pill.setAttribute("data-lahe-late", pill.late ? "true" : "");
-        dom.pillWait.textContent = pill.text;
-        dom.pill.title = pill.title;
-        dom.pill.setAttribute("aria-label", pill.title);
+        pillFacts.late = pill.late ? pill.text : null;
+        pillFacts.title = pill.title;
       }
+      drawPill();
+    }
+
+    function drawPill() {
+      if (dom) dom.pill.draw(pillFacts);
     }
 
     /**
@@ -3247,20 +3071,22 @@
 
     /** Self-report for the closed root: what the pill renders. */
     function pillWaitInfo() {
-      if (!dom || !dom.pill) return { present: false };
-      var view = dom.pill.ownerDocument ? dom.pill.ownerDocument.defaultView : null;
-      var computed = view ? view.getComputedStyle(dom.pill) : null;
-      var waitComputed = view ? view.getComputedStyle(dom.pillWait) : null;
-      var box = dom.pill.getBoundingClientRect();
+      if (!dom) return { present: false };
+      var node = dom.pill.node;
+      var waitNode = node.querySelector(".pill__wait");
+      var view = node.ownerDocument ? node.ownerDocument.defaultView : null;
+      var computed = view ? view.getComputedStyle(node) : null;
+      var waitComputed = view ? view.getComputedStyle(waitNode) : null;
+      var box = node.getBoundingClientRect();
       return {
         present: true,
         visible: !!computed && computed.display !== "none",
-        late: dom.pill.getAttribute("data-lahe-late") === "true",
-        held: dom.pill.getAttribute("data-lahe-held") === "true",
-        waitText: dom.pillWait.textContent || "",
+        late: node.getAttribute("data-lahe-late") === "true",
+        held: node.getAttribute("data-lahe-held") === "true",
+        waitText: waitNode.textContent || "",
         waitVisible: !!waitComputed && waitComputed.display !== "none",
         border: computed ? computed.borderTopColor : null,
-        title: dom.pill.title || "",
+        title: node.title || "",
         box: { x: box.left, y: box.top, width: box.width, height: box.height }
       };
     }
@@ -3693,11 +3519,10 @@
       dom.statusRow.setAttribute("data-loud", line.loud ? "true" : "");
       dom.statusText.textContent = line.text;
       dom.statusRow.title = line.title;
-      [dom.statusDot, dom.pillDot].forEach(function (dot) {
-        dot.setAttribute("data-status", status || "");
-        dot.setAttribute("data-agent", line.agentState || "");
-        dot.setAttribute("data-loud", line.loud ? "true" : "");
-      });
+      dom.statusDot.setAttribute("data-status", status || "");
+      dom.statusDot.setAttribute("data-agent", line.agentState || "");
+      dom.statusDot.setAttribute("data-loud", line.loud ? "true" : "");
+      dom.pill.drawDot(line);
       if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", line.tip);
       dom.statusDotWrap.setAttribute("data-lahe-copy", line.copies ? "true" : "false");
       // The banner and the late cards run off the same clock and the same
@@ -3750,15 +3575,11 @@
       // the agent reports it handled, whichever filter is picked.
       var open = countIncomplete();
       var total = Object.keys(cards).length;
-      setTextIfChanged(dom.pillCount, total ? String(open) + " (" + String(total) + ")" : "");
-      dom.pillCount.hidden = total === 0;
-      // The jewel is a VIEW of the tab badges, never a second tally. It reads
-      // whatever setTabNewCount was last told, so opening Done and clearing the
-      // badge clears the jewel in the same call: there is one number and two
-      // places it shows.
-      var fresh = pillNewCount();
-      setTextIfChanged(dom.pillJewel, fresh ? String(fresh) : "");
-      dom.pillJewel.hidden = fresh === 0;
+      pillFacts.open = open;
+      pillFacts.total = total;
+      // The jewel is a VIEW of the tab badges, never a second tally.
+      pillFacts.fresh = pillNewCount();
+      drawPill();
     }
 
     /**
@@ -4205,14 +4026,7 @@
     // rotates, an address bar slides away, a window gets dragged narrower, and a
     // remembered x/y is off screen after any of them.
 
-    // How far a pointer travels before this is a drag rather than a press. Small
-    // enough that a deliberate move is recognized at once, large enough that a
-    // thumb tap, which never lands perfectly still, still opens the rail.
-    var PILL_DRAG_SLOP = 5;
-    var PILL_EDGE_GAP = 8;
-
     var pillSpot = null;
-    var pillDrag = null;
 
     function readPillPreference() {
       if (!reviewId || !store || typeof store.readUiPreferences !== "function") return null;
@@ -4223,69 +4037,9 @@
       }
     }
 
-    /** The viewport, asked of the document the rail is actually in. */
-    function viewportOf(node) {
-      var view = node && node.ownerDocument ? node.ownerDocument.defaultView : null;
-      if (!view) return null;
-      return { w: view.innerWidth, h: view.innerHeight };
-    }
-
-    /**
-     * Put the pill where the reviewer left it, clamped so it is always reachable.
-     *
-     * Clamped on every apply rather than only on drag: the offsets outlive the
-     * viewport that produced them, and a pill three quarters off a rotated phone
-     * is a pill the reviewer cannot drag back.
-     */
-    function applyPillSpot() {
-      var node = dom && dom.pill;
-      if (!node) return false;
-      if (!pillSpot) {
-        node.style.left = "";
-        node.style.top = "";
-        node.style.right = "";
-        node.style.bottom = "";
-        return false;
-      }
-      var view = viewportOf(node);
-      var size = { w: node.offsetWidth || 0, h: node.offsetHeight || 0 };
-      var maxX = view ? Math.max(0, view.w - size.w - PILL_EDGE_GAP) : pillSpot.x;
-      var maxY = view ? Math.max(0, view.h - size.h - PILL_EDGE_GAP) : pillSpot.y;
-      var x = Math.min(Math.max(pillSpot.x, PILL_EDGE_GAP), maxX);
-      var y = Math.min(Math.max(pillSpot.y, PILL_EDGE_GAP), maxY);
-      // "auto", not "". Clearing the inline value hands the side back to the
-      // stylesheet, and the stylesheet still says right:16px and bottom:16px.
-      // A pill with an inline left AND a stylesheet right has no free side to
-      // move on: it stretches between the two instead of going anywhere.
-      node.style.left = pillSpot.h === "left" ? x + "px" : "auto";
-      node.style.right = pillSpot.h === "right" ? x + "px" : "auto";
-      node.style.top = pillSpot.v === "top" ? y + "px" : "auto";
-      node.style.bottom = pillSpot.v === "bottom" ? y + "px" : "auto";
-      return true;
-    }
-
-    /** The nearest corner, and the distance to it, from a viewport rectangle. */
-    function spotFromRect(rect, view) {
-      var fromLeft = rect.left;
-      var fromRight = Math.max(0, view.w - rect.right);
-      var fromTop = rect.top;
-      var fromBottom = Math.max(0, view.h - rect.bottom);
-      return {
-        h: fromLeft <= fromRight ? "left" : "right",
-        x: Math.round(Math.max(0, Math.min(fromLeft, fromRight))),
-        v: fromTop <= fromBottom ? "top" : "bottom",
-        y: Math.round(Math.max(0, Math.min(fromTop, fromBottom)))
-      };
-    }
-
     function setCollapsed(next, persist) {
       var wasCollapsed = collapsed;
       collapsed = next === undefined ? !collapsed : !!next;
-      // Measured before the switch, for the morph between rail and pill.
-      var railBefore = dom && !dom.rail.hidden ? dom.rail.getBoundingClientRect() : null;
-      var pillBefore = dom && !dom.pill.hidden ? dom.pill.getBoundingClientRect() : null;
-      var ghost = collapsed && !wasCollapsed && railBefore ? dom.rail.cloneNode(true) : null;
-      var opening = !collapsed && wasCollapsed;
       if (persist !== false) {
         preferredCollapsed = collapsed;
         persistCollapsedPreference();
@@ -4293,11 +4047,9 @@
       // A menu hanging where the rail used to be is the reviewer's page wearing
       // a fragment of a tool they just put away.
       if (collapsed) popovers.closeAll();
-      renderCollapsed();
-      // Opening copies the rail once it is laid out, so the copy is what grows
-      // and the real rail is never measured mid-animation at the wrong size.
-      if (opening && dom && !dom.rail.hidden) ghost = dom.rail.cloneNode(true);
-      if (collapsed !== wasCollapsed) morphRail(!collapsed, ghost, railBefore, pillBefore);
+      // The state changes at once, and a copy moves (rail/rail-morph.ts).
+      if (dom && collapsed !== wasCollapsed) parts.morph(dom.rail, dom.pill.node, renderCollapsed);
+      else renderCollapsed();
       collapseHandlers.forEach(function (fn) {
         try {
           fn(collapsed);
@@ -4306,79 +4058,6 @@
         }
       });
       return collapsed;
-    }
-
-    // THE MORPH between the rail and the pill, 0.3 seconds end to end (Ken).
-    // State changes at once: the rail is hidden or shown the moment the call
-    // returns, so nothing waits on the animation. Opening scales the real rail
-    // up out of the pill; closing shrinks a copy of it into the pill while the
-    // pill fades in. Off for anyone who asked their system for less motion.
-    var MORPH_MS = 300;
-    function morphRail(opening, ghost, railBefore, pillBefore) {
-      if (!dom || typeof dom.rail.animate !== "function") return false;
-      var view = doc && doc.defaultView;
-      if (view && view.matchMedia && view.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-      function toward(from, to) {
-        return (
-          "translate(" + (to.left - from.left) + "px," + (to.top - from.top) + "px) " +
-          "scale(" + to.width / Math.max(1, from.width) + "," + to.height / Math.max(1, from.height) + ")"
-        );
-      }
-      function placeGhost() {
-        ghost.hidden = false;
-        ghost.removeAttribute("id");
-        Array.prototype.forEach.call(ghost.querySelectorAll("[id],[role]"), function (node) {
-          node.removeAttribute("id");
-          node.removeAttribute("role");
-        });
-        ghost.setAttribute("aria-hidden", "true");
-        ghost.setAttribute("data-lahe-ghost", "");
-        ghost.inert = true;
-        ghost.style.pointerEvents = "none";
-        // After the rail, so anything that looks the rail up finds the real one.
-        dom.rail.parentNode.insertBefore(ghost, dom.rail.nextSibling);
-      }
-      function dropWhenDone(anim) {
-        var drop = function () {
-          if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
-        };
-        anim.onfinish = drop;
-        anim.oncancel = drop;
-      }
-      if (opening && pillBefore && ghost) {
-        var railNow = dom.rail.getBoundingClientRect();
-        if (!railNow.width) return false;
-        placeGhost();
-        dropWhenDone(
-          ghost.animate(
-            [
-              { transformOrigin: "0 0", transform: toward(railNow, pillBefore), opacity: 0.3 },
-              { transformOrigin: "0 0", transform: "none", opacity: 1 }
-            ],
-            { duration: MORPH_MS, easing: "cubic-bezier(.2,.8,.2,1)" }
-          )
-        );
-        // The real rail is in place and measurable at once; it shows when the
-        // copy arrives.
-        dom.rail.animate([{ opacity: 0 }, { opacity: 0, offset: 0.9 }, { opacity: 1 }], { duration: MORPH_MS });
-        return true;
-      }
-      if (!opening && ghost && railBefore) {
-        var pillNow = dom.pill.getBoundingClientRect();
-        if (!pillNow.width) return false;
-        placeGhost();
-        var shrink = ghost.animate(
-          [
-            { transformOrigin: "0 0", transform: "none", opacity: 1 },
-            { transformOrigin: "0 0", transform: toward(railBefore, pillNow), opacity: 0 }
-          ],
-          { duration: MORPH_MS, easing: "cubic-bezier(.4,0,.2,1)" }
-        );
-        dropWhenDone(shrink);
-        dom.pill.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: MORPH_MS });
-        return true;
-      }
-      return false;
     }
 
     /**
@@ -4473,7 +4152,7 @@
     function renderCollapsed() {
       if (!dom) return;
       dom.rail.hidden = collapsed;
-      dom.pill.hidden = !collapsed;
+      dom.pill.node.hidden = !collapsed;
       // The toast column stands beside an open rail and in the corner with the
       // rail closed, so putting the rail away moves it back.
       publishRailAllowance();
@@ -4626,8 +4305,8 @@
 
     /** The viewport width the rail is in, or null with nothing on screen. */
     function railViewWidth() {
-      var view = dom ? viewportOf(dom.rail) : null;
-      return view ? view.w : null;
+      var view = dom && doc.defaultView;
+      return view ? view.innerWidth : null;
     }
 
     /**
@@ -4685,9 +4364,7 @@
       var view = railViewWidth();
       var width = Math.round(currentRailWidth());
       var max = clampRailWidth(view === null ? RAIL_MIN_WIDTH : view, view);
-      dom.grip.setAttribute("aria-valuenow", String(width));
-      dom.grip.setAttribute("aria-valuemax", String(max === null ? width : max));
-      dom.grip.setAttribute("aria-valuetext", width + " pixels wide");
+      dom.grip.draw(width, max === null ? width : max);
     }
 
     /**
@@ -4742,154 +4419,45 @@
       };
     }
 
-    function endGripDrag(event) {
-      if (!gripDrag) return;
-      if (event && event.pointerId !== undefined && event.pointerId !== gripDrag.id) return;
-      if (dom && dom.grip) {
-        dom.grip.removeAttribute("data-lahe-dragging");
-        try {
-          if (typeof dom.grip.releasePointerCapture === "function") {
-            dom.grip.releasePointerCapture(gripDrag.id);
-          }
-        } catch (err) {
-          // The capture is already gone, which is the state we wanted.
-        }
-      }
-      if (dom) dom.rail.removeAttribute("data-lahe-resizing");
-      gripDrag = null;
-      persistCollapsedPreference();
-    }
-
-    /** Escape: the width goes back to what it was when the drag started. */
-    function cancelGripDrag() {
-      if (!gripDrag) return false;
-      railWidth = gripDrag.was;
-      applyRailWidth();
-      endGripDrag();
-      return true;
-    }
-
-    function stepRailWidth(by) {
-      setRailWidth(currentRailWidth() + by);
-    }
-
-    function onGripKey(event) {
-      var key = event.key;
-      if (key === "ArrowLeft") {
-        // LEFT GROWS. The rail's left edge is the one that moves, so left is
-        // the direction the reviewer drags to make it wider.
-        stepRailWidth(RAIL_KEY_STEP);
-      } else if (key === "ArrowRight") {
-        stepRailWidth(-RAIL_KEY_STEP);
-      } else if (key === "Home") {
-        setRailWidth(RAIL_MIN_WIDTH);
-      } else if (key === "End") {
-        var view = railViewWidth();
-        setRailWidth(view === null ? RAIL_MIN_WIDTH : view);
-      } else if (key === "Escape") {
-        if (!cancelGripDrag()) return;
-      } else {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-    }
-
-    function bindGrip(grip, shadow) {
-      // POINTER EVENTS AND CAPTURE, and nothing bound on the page's document.
-      // The library is a guest here (D8): the drag has to survive the pointer
-      // outrunning an 8px strip without the page carrying a listener of ours.
-      grip.addEventListener("pointerdown", function (event) {
-        if (event.button !== undefined && event.button !== 0) return;
-        if (!dom) return;
-        var at = now();
-        var doubled = at - gripPressedAt < GRIP_DOUBLE_MS;
-        gripPressedAt = at;
-        if (doubled) {
-          // The second press of a double press: back to the default width, and
-          // no drag, so the reviewer does not resize by a pixel on the way.
-          endGripDrag();
-          setRailWidth(null);
-          event.preventDefault();
-          return;
-        }
-        gripDrag = { id: event.pointerId, from: event.clientX, was: railWidth, width: currentRailWidth() };
-        try {
-          if (typeof grip.setPointerCapture === "function") grip.setPointerCapture(event.pointerId);
-        } catch (err) {
-          // No capture is a worse drag, not a broken one: the moves that land
-          // on the grip still resize.
-        }
-        grip.setAttribute("data-lahe-dragging", "");
-        dom.rail.setAttribute("data-lahe-resizing", "");
-        // Stops the press becoming a text selection that runs across the page
-        // the moment the pointer leaves the rail.
-        event.preventDefault();
-        // ...which also stops the press focusing the grip, so the focus is
-        // moved by hand. Escape has to reach a keydown handler of ours to
-        // abandon the drag, and a keyboard left on the page reaches none.
-        try {
-          grip.focus();
-        } catch (err) {
-          // A grip that cannot take focus still drags.
-        }
-      });
-
-      grip.addEventListener("pointermove", function (event) {
-        if (!gripDrag || event.pointerId !== gripDrag.id) return;
-        // Leftwards is wider: the distance the pointer has travelled from where
-        // the press landed, added to the width the rail had then.
-        setRailWidth(gripDrag.width + (gripDrag.from - event.clientX), { persist: false });
-        event.preventDefault();
-      });
-
-      grip.addEventListener("pointerup", endGripDrag);
-      grip.addEventListener("pointercancel", endGripDrag);
-      grip.addEventListener("keydown", onGripKey);
-      // A browser that does deliver a dblclick here gets the same answer. Both
-      // paths end at one width, so arriving twice costs nothing.
-      grip.addEventListener("dblclick", function (event) {
-        setRailWidth(null);
-        event.preventDefault();
-      });
-
-      // Escape anywhere in the rail's own root ends a drag, because the pointer
-      // is down on the grip and the keyboard is wherever the reviewer left it.
-      shadow.addEventListener("keydown", function (event) {
-        if (event.key !== "Escape") return;
-        if (cancelGripDrag()) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      });
-    }
+    // What the grip (rail/rail-grip.ts) may ask and change.
+    var widthPort = {
+      current: currentRailWidth,
+      chosen: function () { return railWidth; },
+      set: function (next, keep) {
+        railWidth = next;
+        applyRailWidth();
+        if (keep) persistCollapsedPreference();
+      },
+      viewport: railViewWidth
+    };
 
     /**
      * What the grip is, for a caller outside the closed root: the specs' way in,
      * and the coordinates a real press uses.
      */
     function gripInfo() {
-      if (!dom || !dom.grip) return { present: false, dragging: false, rect: null };
-      var rect = dom.grip.getBoundingClientRect();
+      if (!dom) return { present: false, dragging: false, rect: null };
+      var node = dom.grip.node;
+      var rect = node.getBoundingClientRect();
       return {
         present: true,
-        dragging: !!gripDrag,
-        label: dom.grip.getAttribute("aria-label"),
-        role: dom.grip.getAttribute("role"),
-        orientation: dom.grip.getAttribute("aria-orientation"),
-        valueNow: Number(dom.grip.getAttribute("aria-valuenow")),
-        valueMin: Number(dom.grip.getAttribute("aria-valuemin")),
-        valueMax: Number(dom.grip.getAttribute("aria-valuemax")),
-        focused: dom.shadow.activeElement === dom.grip,
+        dragging: node.hasAttribute("data-lahe-dragging"),
+        label: node.getAttribute("aria-label"),
+        role: node.getAttribute("role"),
+        orientation: node.getAttribute("aria-orientation"),
+        valueNow: Number(node.getAttribute("aria-valuenow")),
+        valueMin: Number(node.getAttribute("aria-valuemin")),
+        valueMax: Number(node.getAttribute("aria-valuemax")),
+        focused: dom.shadow.activeElement === node,
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
       };
     }
 
     /** Put the keyboard on the grip, for a caller that cannot reach into it. */
     function focusGrip() {
-      if (!dom || !dom.grip) return false;
-      dom.grip.focus();
-      return dom.shadow.activeElement === dom.grip;
+      if (!dom) return false;
+      dom.grip.node.focus();
+      return dom.shadow.activeElement === dom.grip.node;
     }
 
     // -------------------------------------------------------------------------
@@ -5041,7 +4609,10 @@
         };
       }
       var railRect = dom.rail.hidden ? null : dom.rail.getBoundingClientRect();
-      var pillRect = dom.pill.hidden ? null : dom.pill.getBoundingClientRect();
+      var pill = dom.pill.node;
+      var count = pill.querySelector(".pill__count");
+      var jewel = pill.querySelector(".pill__jewel");
+      var pillRect = pill.hidden ? null : pill.getBoundingClientRect();
       var overlap = false;
       if (railRect && pillRect) {
         overlap =
@@ -5055,14 +4626,14 @@
         pillVisible: !!pillRect,
         // What the pill says on hover, which is where the chord is taught to a
         // reviewer looking at a page with the panel away.
-        pillTitle: dom.pill.title || "",
+        pillTitle: pill.title || "",
         // The burn-down the pill shows, as the reviewer reads it: "3 (7)", or
         // "" on a page nothing has been written on yet.
-        pillCount: dom.pillCount.hidden ? "" : dom.pillCount.textContent,
+        pillCount: count.hidden ? "" : count.textContent,
         // The jewel, as the reviewer reads it: "2", or "" when there is nothing
         // waiting. Empty is the honest answer for a hidden jewel and for a pill
         // that is not on screen at all.
-        pillJewel: dom.pill.hidden || dom.pillJewel.hidden ? "" : dom.pillJewel.textContent,
+        pillJewel: pill.hidden || jewel.hidden ? "" : jewel.textContent,
         overlap: overlap,
         rail: railRect ? { top: railRect.top, right: railRect.right, bottom: railRect.bottom, left: railRect.left } : null,
         pill: pillRect ? { top: pillRect.top, right: pillRect.right, bottom: pillRect.bottom, left: pillRect.left } : null

@@ -597,4 +597,29 @@ test.describe("a large review stays responsive", () => {
     // open item in docs/ongoing/PERFORMANCE.md.
     expect(Math.max(0, ...counts.longTasks), "the longest task in the commit, ms").toBeLessThan(COMMIT_LIMIT_MS);
   });
+
+  test("collapsing and opening the rail copies only the cards that fit", async ({ page }) => {
+    await seedLargeReview(page, "large-morph", pages);
+    const copied = await page.evaluate(() => {
+      const rail = window.__lahe.rail;
+      rail.selectTab("done");
+      const root = rail.tabBody("done").getRootNode();
+      const read = () => {
+        const ghosts = root.querySelectorAll("[data-lahe-ghost]");
+        return { ghosts: ghosts.length, cards: ghosts.length ? ghosts[0].querySelectorAll(".card").length : 0 };
+      };
+      const cards = rail.tabBody("done").querySelectorAll(".card").length;
+      rail.collapse(true);
+      const closing = read();
+      rail.collapse(false);
+      const opening = read();
+      return { cards, closing, opening };
+    });
+    expect(copied.cards, "the Done tab is full").toBeGreaterThanOrEqual(DONE_COMMENTS);
+    for (const move of [copied.closing, copied.opening]) {
+      expect(move.ghosts, "one moving copy at a time").toBe(1);
+      expect(move.cards, "the copy shows cards").toBeGreaterThan(0);
+      expect(move.cards, "and only those a pane can show").toBeLessThan(40);
+    }
+  });
 });
