@@ -563,14 +563,13 @@ function createProjector(options) {
   // A throw from the timer ends the process, and with it every open review, for
   // one review a full disk would not let it write. The review stays watched, so
   // the next look tries again. It is said once until a look works: the timer
-  // comes round every few seconds. The log may be on the same full disk.
+  // comes round every few seconds. The log may be on the same full disk; then
+  // it answers "" and the line is still owed.
   var lookFailed = Object.create(null);
   function sayLookFailed(reviewId, message) {
     if (lookFailed[reviewId] === message) return;
     lookFailed[reviewId] = message;
-    try {
-      log.helperLog("review " + reviewId + ": could not be read or written, and will be tried again: " + message);
-    } catch (err) {
+    if (log.helperLog("review " + reviewId + ": could not be read or written, and will be tried again: " + message) === "") {
       delete lookFailed[reviewId];
     }
   }

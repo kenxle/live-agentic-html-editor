@@ -128,6 +128,19 @@ test("a review folder that comes or goes is seen on the next ask", (t) => {
   assert.deepEqual(tokens(dir), ["b:two"]);
 });
 
+test("a meta.json that could not be opened for a moment is read again at the next ask", (t) => {
+  const dir = stateFolder(t);
+  put(dir, "a", { token: "one" });
+  hold(dir);
+  const noHandles = t.mock.method(fs, "readFileSync", () => {
+    throw Object.assign(new Error("EMFILE: too many open files"), { code: "EMFILE" });
+  });
+  assert.deepEqual(tokens(dir), []);
+  noHandles.mock.restore();
+  wrote(dir, "a");
+  assert.deepEqual(tokens(dir), ["a:one"]);
+});
+
 test("a change nobody announced is found by looking at reviews in turn, once per turn", async (t) => {
   const dir = stateFolder(t);
   const count = RECHECK + 8;

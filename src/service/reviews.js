@@ -279,36 +279,57 @@ function createReviews(options) {
     var known = files.held(entry.name);
     if (known && known.token) return hold(entry.name, known);
     // Nothing usable was read: find out why, and recover what can be.
+    readFromDisk(entry.name);
+  }
+
+  // Reviews that are on disk and could not be read, with the reason. A file
+  // that cannot be opened for a moment (no file handles left, say) is not a
+  // damaged one: the log does not know the pages, the source or --only, so
+  // making the review again from it would lose them for good. It is left as it
+  // is, read again when asked for, and never given a new token (create).
+  var unread = new Map();
+
+  function readFromDisk(id) {
+    unread.delete(id);
     var metaPath;
     try {
-      metaPath = metaFor(entry.name);
+      metaPath = metaFor(id);
     } catch (err) {
       log.helperLog("ignoring a review directory the path rules refuse: " + err.message);
       return;
     }
-    if (!fs.existsSync(metaPath)) {
-      // No meta at all, but a directory named like a review. Its log may still
-      // hold everything needed to bring it back. Fail loud, then recover.
-      recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " is missing");
+    var text;
+    try {
+      text = fs.readFileSync(metaPath, "utf8");
+    } catch (err) {
+      if (err.code === "ENOENT") {
+        // No meta at all, but a directory named like a review. Its log may still
+        // hold everything needed to bring it back. Fail loud, then recover.
+        recoverFromLog(id, "its " + stateDir.FILES.meta + " is missing", null);
+        return;
+      }
+      unread.set(id, err.message);
+      loud("review " + id + ": its " + stateDir.FILES.meta + " could not be read just now (" + err.message +
+        "). Nothing was changed, and it is read again when it is asked for");
       return;
     }
     var parsed = null;
     try {
-      parsed = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+      parsed = JSON.parse(text);
     } catch (err) {
-      // NEW-3: an unreadable meta.json used to silently de-register the whole
+      // NEW-3: a damaged meta.json used to silently de-register the whole
       // review, leaving its edits unreachable in events.jsonl. That is exactly
       // the silent loss this tool exists to remove. Fail LOUD (the operator
       // sees it) and recover the token and origins from the append-only log.
-      loud("review " + entry.name + " has an unreadable " + stateDir.FILES.meta + " (" + err.message + ")");
-      recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " is corrupt");
+      loud("review " + id + " has a damaged " + stateDir.FILES.meta + " (" + err.message + ")");
+      recoverFromLog(id, "its " + stateDir.FILES.meta + " is corrupt", text);
       return;
     }
     if (parsed && typeof parsed.token === "string" && parsed.token) {
-      hold(entry.name, parsed);
+      hold(id, parsed);
     } else {
-      loud("review " + entry.name + " has a " + stateDir.FILES.meta + " with no usable token");
-      recoverFromLog(entry.name, "its " + stateDir.FILES.meta + " carries no token");
+      loud("review " + id + " has a " + stateDir.FILES.meta + " with no usable token");
+      recoverFromLog(id, "its " + stateDir.FILES.meta + " carries no token", text);
     }
   }
 
@@ -352,11 +373,14 @@ function createReviews(options) {
   // gone or corrupt. The token rides the REVIEW_CREATED event, origins ride the
   // ORIGIN_REGISTERED events. If the log has neither, the review's edits are
   // genuinely unreachable, and that is said loudly rather than swallowed.
-  function recoverFromLog(reviewId, why) {
+  // `damaged` is what the old meta.json held, kept beside the new one: it may
+  // still name the pages, which the log does not.
+  function recoverFromLog(reviewId, why, damaged) {
     var events;
     try {
       events = log.read(reviewId);
     } catch (err) {
+      unread.set(reviewId, err.message);
       loud("review " + reviewId + " could not be recovered (" + why + "): the log is unreadable (" + err.message + ")");
       return null;
     }
@@ -404,6 +428,7 @@ function createReviews(options) {
     reviews[reviewId] = recovered;
     // Re-persist a clean meta so the next restart is not another recovery.
     try {
+      if (damaged !== null) stateDir.writeAtomic(metaFor(reviewId) + ".damaged", damaged);
       persist(recovered);
     } catch (err) {
       loud("review " + reviewId + " was recovered from its log but its " + stateDir.FILES.meta + " could not be rewritten (" + err.message + ")");
@@ -541,7 +566,11 @@ function createReviews(options) {
     var id = spec.id || mintReviewId();
     stateDir.assertSafeReviewId(id);
 
+    if (!get(id) && unread.has(id)) readFromDisk(id);
     var existing = get(id);
+    if (!existing && unread.has(id)) {
+      throw new Error("review " + id + " is on disk and could not be read (" + unread.get(id) + "). Nothing was changed. Run the command again");
+    }
     if (existing) {
       // A Library pick-up of a review from before sessions takes it into the
       // agent's session (adopt). Only a legacy review: a real owner stands.
