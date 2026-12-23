@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+8b99ac95d9d0
+ * version 0.4.0+78e19a3888dd
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+8b99ac95d9d0";
+  g.LAHE.version = "0.4.0+78e19a3888dd";
 })();
 (() => {
   var __create = Object.create;
@@ -2459,7 +2459,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+8b99ac95d9d0";
+        var VERSION = "0.4.0+78e19a3888dd";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -24132,7 +24132,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
     }
   }
   function createPageReloader(options) {
-    const { review, window: win, isBusy, onPageChanged, railState } = options;
+    const { review, window: win, isBusy, onPageChanged, onPutOff, railState } = options;
     const debounceMs = options.debounceMs ?? RELOAD_DEBOUNCE_MS;
     const noticeMs = options.noticeMs ?? RELOAD_NOTICE_MS;
     const version = createPageVersion(win);
@@ -24161,12 +24161,17 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       checks += 1;
       if (busy()) return;
       pending = false;
-      fired += 1;
       attempt(onPageChanged);
       notice = setTimeout(leave, noticeMs);
     }
     function leave() {
       notice = null;
+      if (busy()) {
+        pending = true;
+        attempt(onPutOff);
+        return;
+      }
+      fired += 1;
       if (!win?.location?.reload) return;
       let blocks = [];
       attempt(() => {
@@ -25565,6 +25570,14 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       if (timer !== null) clearTimeout(timer);
       timer = null;
     }
+    function again() {
+      if (shown === null) return;
+      try {
+        options.onStatus(shown);
+      } catch {
+        return;
+      }
+    }
     function refresh() {
       stop();
       const now = Date.now();
@@ -25575,13 +25588,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       }
       if (next === shown) return;
       shown = next;
-      try {
-        options.onStatus(next);
-      } catch {
-        return;
-      }
+      again();
     }
-    return { refresh, now: () => shown, stop };
+    return { refresh, again, now: () => shown, stop };
   }
 
   // src/browser/review-layer/review/sync/window-hold.ts
@@ -26030,6 +26039,9 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
       window: win,
       isBusy: options.isBusy ?? (() => false),
       onPageChanged: options.onPageChanged ?? (() => void 0),
+      onPutOff: () => {
+        statusLine.again();
+      },
       railState: options.railState ?? null,
       debounceMs: options.reloadDebounceMs,
       noticeMs: options.reloadNoticeMs

@@ -490,6 +490,51 @@ test.describe("the page updates itself as the agent lands changes (R36)", () => 
     });
   });
 
+  test("a reader who starts something while the reload is being announced keeps the page", async ({ page }) => {
+    rebuild(filePath, service.url, token, "Announced baseline");
+    await page.goto(pages.origin + "/" + PAGE_FILE);
+    await booted(page);
+    await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {
+      message: "the first poll to establish the baseline mtime"
+    });
+
+    // The announcement itself is the moment they start, so nothing races: a
+    // touch that counted for nothing counts for 30 seconds from then on.
+    await page.mouse.click(12, 12);
+    await page.evaluate(() => {
+      const rail = window.__lahe.rail;
+      const say = rail.setStatusLine;
+      window.__announced = 0;
+      window.__lahe.interactionBusy(1);
+      rail.setStatusLine = (status) => {
+        if (status === "page_reloading") {
+          window.__announced += 1;
+          window.__lahe.interactionBusy(30000);
+        }
+        return say(status);
+      };
+    });
+    rebuild(filePath, service.url, token, "Announced edition");
+
+    await pollPage(page, () => window.__announced === 1 && window.__lahe.handle.sync.status().reloadPending, undefined, {
+      message: "the announced reload to be put off",
+      timeoutMs: 20000
+    });
+    expect(await page.evaluate(() => document.querySelector("#edition").textContent)).toBe("Announced baseline");
+    expect(await page.evaluate(() => window.__lahe.rail.getStatusLine()), "the rail no longer says it reloads").not.toBe(
+      "page_reloading"
+    );
+
+    await page.evaluate(() => {
+      window.__lahe.rail.setStatusLine = () => null;
+      window.__lahe.interactionBusy(1);
+    });
+    await pollPage(page, () => document.querySelector("#edition").textContent === "Announced edition", undefined, {
+      message: "the reload to land once the reader is still",
+      timeoutMs: 20000
+    });
+  });
+
   test("a LAHE reload gives the rail back: same tab, same card, still open", async ({ page }) => {
     rebuild(filePath, service.url, token, "Rail baseline");
     await page.goto(pages.origin + "/" + PAGE_FILE);

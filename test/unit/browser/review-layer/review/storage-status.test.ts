@@ -48,8 +48,13 @@ test("the line is told once per change, turns by itself ten seconds after work w
       throw new Error("listener");
     }
   });
+  line.again();
+  assert.deepEqual(told, []);
   line.refresh();
   line.refresh();
+  assert.deepEqual(told, [STATUS.STORED]);
+  line.again();
+  assert.deepEqual(told.splice(1), [STATUS.STORED]);
   facts.queued = 1;
   facts.dueSince = NOW;
   line.refresh();
