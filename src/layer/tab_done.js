@@ -694,6 +694,8 @@
     // hand-edit card the button does not live in that row: it moves next to
     // Undo. Whoever removes the row still has to remove the button.
     var counters = { folded: 0, refused: 0, rejected: 0, reopened: 0, questions: 0 };
+    // Accepted answers to items the reviewer is rewording right now.
+    var waitingAnswers = [];
     // id -> true for the replies the reviewer genuinely has not read. This is
     // what the tab badges count. The durable truth is in storage.
     var unseenNow = Object.create(null);
@@ -1099,6 +1101,7 @@
     // counts, every Send button) wait for its end and run once
     // (overlay.batchCards; docs/ongoing/PERFORMANCE.md).
     function refresh() {
+      applyWaitingAnswers();
       return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
     }
 
@@ -1795,6 +1798,30 @@
      *
      * @param {object[]} events reply.folded, reply.rejected and reply.seen events
      */
+    // AN ANSWER NEVER TAKES A COMMENT OUT FROM UNDER A REWORDING. An answer sent
+    // before the helper heard the first keystroke is accepted there and arrives
+    // here in the middle of a sentence. Applying it closed the card, saved the
+    // half sentence as sent, or marked words done that no agent saw. So it waits
+    // until the item is no longer a draft. Typed back to the old words, it is the
+    // answer; sent at a new revision, it is an answer to the older words, and the
+    // card says so. A reload needs nothing kept: the helper delivers it again.
+    function mustWait(event) {
+      var item = itemById(event[protocol.EVENT_FIELD.ITEM]);
+      return !!item && record.isDraft(item) && event.accepted === true;
+    }
+
+    function applyWaitingAnswers() {
+      if (!waitingAnswers.length) return;
+      var due = waitingAnswers.filter(function (event) {
+        return !mustWait(event);
+      });
+      if (!due.length) return;
+      waitingAnswers = waitingAnswers.filter(mustWait);
+      due.map(foldedReply).forEach(function (result) {
+        if (result && result.toast === true) toastReply(result.item);
+      });
+    }
+
     function applyReplies(events) {
       var applied = [];
       (events || []).forEach(function (event) {
@@ -1808,6 +1835,10 @@
           return;
         }
         if (type !== protocol.EVENT.REPLY_FOLDED) return;
+        if (mustWait(event)) {
+          waitingAnswers.push(event);
+          return;
+        }
         applied.push(foldedReply(event));
       });
       refresh();
