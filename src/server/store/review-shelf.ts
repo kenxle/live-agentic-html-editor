@@ -3,6 +3,7 @@
  */
 
 import fs from "node:fs";
+import path from "node:path";
 import type { WireEvent } from "../../contract/events.ts";
 import { isSafeId } from "../../contract/safe-id.ts";
 import type { SafeId } from "../../contract/safe-id.ts";
@@ -37,6 +38,11 @@ export interface ReviewShelf {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export function otherName(id: string, onDisk: string): string | null {
+  const name = path.basename(onDisk);
+  return name === id ? null : name;
 }
 
 function sameOwnerAndOrigins(one: Review, other: Review): boolean {
@@ -77,6 +83,17 @@ export function createReviewShelf(options: {
     if (before === undefined) ready.now();
     else if (!sameOwnerAndOrigins(before, review)) ready.soon();
     return review;
+  }
+
+  function misnamed(id: SafeId): string | null {
+    let onDisk: string;
+    try {
+      onDisk = fs.realpathSync.native(reviewDir(dir, id));
+    } catch {
+      return null;
+    }
+    const name = otherName(id, onDisk);
+    return name === null ? null : "its folder on the disk is named " + JSON.stringify(name);
   }
 
   function writeMeta(id: SafeId, meta: object): void {
@@ -152,6 +169,8 @@ export function createReviewShelf(options: {
     }
     if (!fs.existsSync(meta)) return null;
     if (!ownerOnly(folder)) return refused("its folder is not owner-only");
+    const other = misnamed(id);
+    if (other !== null) return refused(other);
     const found = readReview(dir, id, now());
     if (found.state === "none") return null;
     if (found.state !== "read") return refused(found.why);
@@ -176,7 +195,10 @@ export function createReviewShelf(options: {
   function load(id: string): Review | null {
     const known = get(id);
     if (known !== null || !isSafeId(id)) return known;
-    return take(id, Number.POSITIVE_INFINITY);
+    const other = misnamed(id);
+    if (other === null) return take(id, Number.POSITIVE_INFINITY);
+    log.helperLog("not loading review " + JSON.stringify(id) + ": " + other);
+    return null;
   }
 
   function holdsWholeLine(id: SafeId): boolean {
@@ -184,6 +206,8 @@ export function createReviewShelf(options: {
   }
 
   function unread(id: SafeId): string | null {
+    const other = misnamed(id);
+    if (other !== null) return other;
     const found = readReview(dir, id, Number.POSITIVE_INFINITY);
     if (found.state === "read" || found.state === "none") return null;
     if (found.state === "unreadable") return found.why;

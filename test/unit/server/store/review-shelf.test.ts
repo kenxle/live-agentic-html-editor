@@ -12,7 +12,7 @@ import { createEventLog } from "../../../../src/server/store/event-log.ts";
 import { createReadyFile } from "../../../../src/server/store/ready-file.ts";
 import type { ReadyReview } from "../../../../src/server/store/ready-file.ts";
 import { createReviewChanges } from "../../../../src/server/store/review-changes.ts";
-import { createReviewShelf, RESCAN_INTERVAL_MS, RESCAN_TRACKED_MAX } from "../../../../src/server/store/review-shelf.ts";
+import { createReviewShelf, otherName, RESCAN_INTERVAL_MS, RESCAN_TRACKED_MAX } from "../../../../src/server/store/review-shelf.ts";
 import type { ReviewShelf } from "../../../../src/server/store/review-shelf.ts";
 
 interface Process {
@@ -240,4 +240,42 @@ test("a folder whose name is no safe id is passed over with a log line", (t) => 
   loadAll(shelf);
   assert.deepEqual(shelf.list(), ["r1"]);
   assert.ok(r.lines.some((line) => line.includes("ignoring a review directory whose name is not a safe id: \".hidden\"")));
+});
+
+function ignoringCase(t: TestContext, dir: string): void {
+  const real = fs.realpathSync.native;
+  fs.cpSync(path.join(dir, "reviews", "rabc123"), path.join(dir, "reviews", "RABC123"), { recursive: true });
+  fs.chmodSync(path.join(dir, "reviews", "RABC123"), 0o700);
+  t.mock.method(fs.realpathSync, "native", (file: string) => {
+    const found = real(file);
+    return path.basename(found) === "RABC123" ? path.join(path.dirname(found), "rabc123") : found;
+  });
+}
+
+test("a folder's name on the disk is the id only when the letters are the same case", () => {
+  assert.equal(otherName("rabc123", "/s/reviews/rabc123"), null);
+  assert.equal(otherName("RABC123", "/s/reviews/rabc123"), "rabc123");
+});
+
+test("another letter case of a review's id is not that review, asked about or loaded", (t) => {
+  const r = rig(t);
+  r.command("rabc123");
+  ignoringCase(t, r.dir);
+  const server = r.start();
+  assert.equal(server.shelf.ensureKnown("RABC123"), null);
+  assert.equal(server.shelf.load("RABC123"), null);
+  assert.deepEqual(server.shelf.list(), []);
+  assert.ok(r.lines.some((line) => line.includes("RABC123") && line.includes("rabc123")));
+  assert.notEqual(server.shelf.ensureKnown("rabc123"), null);
+});
+
+test("no review is made beside one whose id differs only by case", (t) => {
+  const r = rig(t);
+  const made = r.command("rabc123");
+  const before = fs.readFileSync(made.meta, "utf8");
+  ignoringCase(t, r.dir);
+  const server = r.start();
+  assert.throws(() => server.changes.create({ id: "RABC123" }), /RABC123.*named "rabc123"/);
+  assert.equal(fs.readFileSync(made.meta, "utf8"), before);
+  assert.equal(server.changes.create({ id: "r-new" }).id, "r-new");
 });

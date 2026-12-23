@@ -161,6 +161,8 @@ A retired review is ended first and marked second, so a stop between them is men
 
 `reviews.ts` puts the shelf, the changes, the window holders, the ready file and the page times together. It is what the server and `lahe add` call.
 
+**An id is the folder's name, letter for letter.** A Mac's disk ignores case, so `RABC123` opened the folder `rabc123`. The server then held a second review with the same token. It could be written to after the first was retired, and its next `meta.json` dropped the retirement and `--only`. So before a review is learned, loaded or made, the folder's real name is asked for once, and anything but the id is refused. Linux does not ignore case, so no test there can make the disk do it: the comparison is `otherName`, and a Mac has to run the real case.
+
 ## `reply-files.ts` and `replies.ts`: an agent's answer
 
 The whole interface for an agent is one JSON line added to a file. So a typing mistake in a shell must never end the server: the line is skipped and the reviewer sees which file and which line.
