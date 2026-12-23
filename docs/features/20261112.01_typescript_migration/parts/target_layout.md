@@ -105,12 +105,13 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `pointing.js` | `browser/review-layer/anchoring/`: `pointing.ts`, `likeness.ts`, `saved-identity.ts` | B4 |
 | `highlight.js` | `browser/review-layer/protection/`: `highlight.ts`, `highlight-names.ts`, `surface-names.ts`, `whole-paint.ts`, `passing-marks.ts`, `typing-fence.ts`, `painted-ranges.ts`, `page-stylesheet.ts`, `surface.ts`, `page-scheme.ts`; `browser/review-layer/rail/`: `send-button.ts`, `locked-controls.ts` | B4 |
 | `protect.js` | `browser/review-layer/protection/`: `protect.ts`, `page-guard.ts`, `morph-frameworks.ts`, `region-key.ts`, `caret-offset.ts`, `block-snapshot.ts`, `run-snapshot.ts` | B5a |
-| `replay.js` | `browser/review-layer/review/replay.ts` | B5 |
+| `replay.js` | `browser/review-layer/review/`: `replay.ts`, `replay-context.ts`, `settling.ts`, `mutation-gate.ts`, `record-compare.ts`, `split-region.ts`, `conflicts.ts`, `conflict-answer.ts`, `apply-record.ts`, `page-check.ts`, `pass-schedule.ts`, `page-clock.ts`, `page-changes.ts`, `split-pieces.ts`, `bindings.ts`, `record-place.ts`, `lost-state.ts`, `probable-place.ts`, `page-write.ts`, `conflict-card.ts`, `card-marks.ts`, `run-view.ts`, `apply-run.ts`, `place-run.ts`, `run-conflict.ts`, `swappable-block.ts`, `leaf-index.ts`, `choice-paint.ts` | B5b |
 | `overlay.js` | `browser/review-layer/rail/overlay.ts` | B6 |
-| `zoom.js` | `browser/review-layer/rail/zoom.ts` | B7 |
+| `zoom.js` | `browser/review-layer/rail/zoom.ts`, `zoom-rules.ts`, `zoom-picture.ts`, `zoom-css.ts`, `zoom-button.ts`, `zoom-view.ts`, `zoom-report.ts` | B7 |
 | `tab_active.js` | `browser/review-layer/rail/tabs/active.ts` | B7 |
 | `tab_edits.js` | `browser/review-layer/rail/tabs/edits.ts` | B7 |
-| `tab_done.js` | `browser/review-layer/rail/tabs/done.ts` | B8 |
+| `tab_done.js`, the rules | `browser/review-layer/rail/tabs/`: `reply-events.ts`, `reply-fold.ts`, `record-keeper.ts`, `read-marks.ts`, `visits.ts`, `reply-words.ts`, `reply-toasts.ts`, `thread-view.ts`, `proofread.ts`, `continuing.ts`, `record-memory.ts` | B8a |
+| `tab_done.js`, the cards | `browser/review-layer/rail/tabs/done.ts` | B8b |
 | `sync.js` | `browser/review-layer/review/sync.ts` | B9 |
 | `comments.js`, the words and places | `browser/review-layer/review/`: `comment-records.ts`, `comment-session.ts`, `comment-target.ts`, `selection-region.ts`, `slide-context.ts`, `quote-text.ts`, `repaint-range.ts` | B10a |
 | `comments.js`, the rest | `browser/review-layer/review/comments.ts` | B10b |

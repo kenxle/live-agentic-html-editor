@@ -91,6 +91,44 @@ async function openAppFixture(page, options) {
 }
 
 test.describe("ranked test 1: typed text does not revert", () => {
+  test("a caret beside a bold word comes back beside it, and a lost caret alone is nothing the page said", async ({ page }) => {
+    const server = await openHarnessFixture(page, { layers: [LAYER.SNAPSHOT_RESTORE] });
+    try {
+      const seen = await page.evaluate(async (sel) => {
+        const protect = window.LAHE.protect;
+        const task = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const caret = () => {
+          const range = window.getSelection().getRangeAt(0);
+          const before = document.createRange();
+          before.setStart(document.querySelector(sel), 0);
+          before.setEnd(range.startContainer, range.startOffset);
+          return before.toString();
+        };
+        const el = document.querySelector(sel);
+        el.innerHTML = "<strong>One</strong> two three";
+        window.__lahe.enterEdit(sel);
+        window.getSelection().collapse(el, 1);
+        protect.snapshot();
+        window.getSelection().removeAllRanges();
+        el.append("");
+        el.lastChild.remove();
+        await task();
+        const lostOnlyItsCaret = { caret: caret(), pageSaid: protect.displacedChange() };
+        window.getSelection().collapse(el, 1);
+        protect.snapshot();
+        el.textContent = "The page's own line";
+        await task();
+        return { lostOnlyItsCaret, redrawn: { caret: caret(), text: el.textContent, pageSaid: protect.displacedChange().text } };
+      }, HARNESS_REGION);
+      expect(seen).toEqual({
+        lostOnlyItsCaret: { caret: "One", pageSaid: null },
+        redrawn: { caret: "One", text: "One two three", pageSaid: "The page's own line" }
+      });
+    } finally {
+      await server.close();
+    }
+  });
+
   test("layer one alone, cooperative skip, harness fixture", async ({ page }) => {
     const server = await openHarnessFixture(page, { layers: [LAYER.COOPERATIVE_SKIP] });
     try {

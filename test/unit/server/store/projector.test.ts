@@ -423,3 +423,28 @@ test("awaitsAnswer is true for unanswered work at that revision, and for nothing
   assert.equal(awaits("itm_closed"), false);
   assert.equal(awaits("itm_nobody"), false);
 });
+
+test("a page whose drawing was given up once is waited for again the next time", async (t) => {
+  const w = world(t, "r_wait");
+  let ready: Promise<void> | null = Promise.reject(new Error("the drawing was given up"));
+  const projector = w.projector({
+    handledCheck: {
+      pageShows: () => {
+        if (ready !== null) throw Object.assign(new Error("not drawn yet"), { pending: true, ready });
+        return true;
+      }
+    }
+  });
+  w.reply("r_wait", "itm_one");
+  projector.foldOnce("r_wait");
+  await new Promise(setImmediate);
+  let drawn = (): void => undefined;
+  ready = new Promise((resolve) => {
+    drawn = resolve;
+  });
+  projector.foldOnce("r_wait");
+  ready = null;
+  drawn();
+  await new Promise(setImmediate);
+  assert.equal(projector.currentItems("r_wait")[0]?.state, STATE.HANDLED);
+});

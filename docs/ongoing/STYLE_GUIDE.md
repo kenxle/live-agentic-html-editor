@@ -52,7 +52,7 @@ Rules for tokens:
 - A rule in the rail reads `var(--token)`. It does not write a hex value.
 - One exception is the text on an accent fill. It is `#fff` in light and `#12151a` in dark (the Send button, the "1 new" tag, the count jewel, the late and refusal buttons). Reason: the dark accent is a light blue, and white on it fails.
 - A new color is added to both the light and dark sets in the same change. Dark is derived the way the others are: the same relationship to the card's paper, not the same numbers.
-- `src/layer/zoom.js` draws in its own shadow root, so it sets the same two token strings on its own host and adds only `--dim`.
+- `src/browser/review-layer/rail/zoom.ts` draws in its own shadow root, so its sheet (`zoom-css.ts`) sets the same two token strings on its own host and adds only `--dim`.
 
 ### Color tokens
 
@@ -176,7 +176,7 @@ Rules:
 - **Collapsed pill (`.pill`).** What stays on screen once the rail is put away. Late turns its border amber and shows the wait; held keeps a neutral border. It carries a count jewel in the same accent.
 - **Menu and dropdown (`.menu`, `.stylepanel`, `.filter`).** `--paper` ground, `--line` border, `--shadow`, 7px item radius.
 - **Key cap (`kbd`).** `--sunken` ground, `--line` border with a 2px bottom border, 5px radius.
-- **Zoom viewer (`src/layer/zoom.js`).** A 30px button over a diagram and a full-window view over a `--dim` backdrop (`rgba(18,20,26,.74)`, dark `rgba(0,0,0,.8)`). Its toolbar is `--paper`, 10px radius.
+- **Zoom viewer (`src/browser/review-layer/rail/zoom.ts`).** A 30px button over a diagram and a full-window view over a `--dim` backdrop (`rgba(18,20,26,.74)`, dark `rgba(0,0,0,.8)`). Its toolbar is `--paper`, 10px radius.
 - **Hover tip.** `data-lahe-tip` draws a small dark tip: `#15171c` ground, white 11.5px text, 7px radius.
 
 ### Rules a builder can apply

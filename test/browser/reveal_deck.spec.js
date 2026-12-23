@@ -420,7 +420,17 @@ function focusRailField(page, which, itemId) {
       }
       const active = root.activeElement;
       if (!field || active !== field) {
-        return { focused: false, wanted: args.which, active: active ? active.tagName : null };
+        // What stood in the way, so a rare failure says why.
+        const pane = node.closest('[role="tabpanel"], .pane');
+        return {
+          focused: false,
+          wanted: args.which,
+          active: active ? active.tagName + "." + active.className : null,
+          field: field ? { shown: field.getClientRects().length > 0, disabled: field.disabled } : null,
+          card: { folded: h.rail.isCardCollapsed(args.id), pane: pane ? pane.className + " " + pane.id : null, inPage: node.isConnected },
+          tab: h.rail.currentTab(),
+          railCollapsed: h.rail.isCollapsed()
+        };
       }
       return { focused: true };
     },
@@ -601,11 +611,18 @@ test.describe("a real reveal.js deck under review", () => {
       expect(popups, "and " + which + " opened no notes window").toHaveLength(0);
     }
 
+    // The rewording is sent before the agent answers: an answer that comes while
+    // a comment is still being reworded waits for it.
+    expect((await focusRailField(page, "card-note", item.id)).focused).toBe(true);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    const sent = (await itemsIn(page)).find((row) => row.id === item.id);
+    expect(sent.state, "the reworded comment is sent").toBe("ready");
+
     const folded = await foldReply(page, item.id);
     expect(folded.map((entry) => entry.kind)).toEqual(["folded"]);
 
     const followup = await focusRailField(page, "followup", item.id);
-    expect(followup.focused, "the follow-up composer takes focus").toBe(true);
+    expect(followup, "the follow-up composer takes focus").toEqual({ focused: true });
     for (const key of DECK_KEYS) await page.keyboard.press(key === " " ? "Space" : key);
     await page.keyboard.press("ArrowRight");
 

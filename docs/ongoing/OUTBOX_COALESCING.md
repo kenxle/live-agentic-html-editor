@@ -43,7 +43,7 @@ seventeen lines saying every prefix of it.
   line in the log that says a thing happened, and `item.ready` is what wakes the
   agent (`src/service/routes.js` WAKE_EVENTS). `item.reopened` is in the same
   rule but the layer never mints one: reopening posts `item.ready` at a new
-  revision (`tab_done.js` `postReady`), and `item.reopened` exists on the
+  revision (`rail/tabs/continuing.ts`, posted by `tab_done.js` `postReady`), and `item.reopened` exists on the
   helper's side of the wire only.
 - **Every revision.** Revision is part of the match, so a content event at
   revision 2 joins a queued one at revision 1 rather than replacing it. See "Why
@@ -161,9 +161,9 @@ which its next read throws away. No second look at the stamp is needed, and a
 retry would repeat a whole parse exactly when the machine is busiest.
 
 **Records are copied one level on the way in and on the way out.** `replay.js`
-and `tab_done.js` write a region stamp straight onto an item they got from the
-store and only then persist it, and `overlay.js` writes a card's state onto its
-copy and never persists it at all. Without the copy all three would reach the
+writes a region stamp straight onto an item it got from the store and only then
+persists it (`rail/tabs/reply-fold.ts` builds a new record instead), and `overlay.js` writes a card's state onto its
+copy and never persists it at all. Without the copy both would reach the
 held list with no write behind them. Queued events are copied two levels for the
 same reason: `sync.js` builds the event around the record the surface is holding,
 and the surface goes on editing that object.

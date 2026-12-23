@@ -54,7 +54,7 @@ export interface FoldSummary {
   readonly ignoredFiles: readonly IgnoredFile[];
   readonly refolded: boolean;
   readonly files: number;
-  readonly pending: { readonly ready: Promise<void> } | null;
+  readonly pending: { readonly ready: Promise<unknown> } | null;
 }
 
 export interface HeldReply {
@@ -115,9 +115,9 @@ export function foldEventId(reviewId: string, file: string, line: string, time?:
   return idFrom("rply_", [reviewId, file, line, ...copy]);
 }
 
-function pendingOf(error: unknown): { readonly ready: Promise<void> } | null {
+function pendingOf(error: unknown): { readonly ready: Promise<unknown> } | null {
   if (!(error instanceof Error) || !("pending" in error) || error.pending !== true) return null;
-  return "ready" in error && error.ready instanceof Promise ? { ready: error.ready.then(() => undefined) } : null;
+  return "ready" in error && error.ready instanceof Promise ? { ready: error.ready } : null;
 }
 
 function answerOf(reply: object): string {
@@ -284,7 +284,6 @@ export function createReplyFolder(options: ReplyFolderOptions): ReplyFolder {
     const readBefore =
       (read.refolded || !held.tried) && lines.some(({ first }) => first !== null && log.has(reviewId, first));
     const history = readBefore ? lines.length : held.seenBefore;
-    held.tried = true;
 
     const added = new Map<string, number>();
     let pending: FoldSummary["pending"] = null;
@@ -314,6 +313,7 @@ export function createReplyFolder(options: ReplyFolderOptions): ReplyFolder {
     }
 
     for (const [id, count] of added) held.copies.set(id, (held.copies.get(id) ?? 0) + count);
+    held.tried = true;
     held.offset = read.offset;
     held.line += done;
     held.waiting = lines.slice(done).map(({ text }) => text);

@@ -243,8 +243,9 @@ decides:
 
 An answer can be accepted before the helper hears that the reviewer started rewording. In the page it
 then waits, and touches neither the record nor the card, until the item is no longer a draft
-(`waitingAnswers` in `tab_done.js`). With the old words typed back it is applied. At a new revision it
-is an answer to the older words, and the card says so.
+(`foldReply` in `src/browser/review-layer/rail/tabs/reply-fold.ts`). With the old words typed back it
+is applied. At a new revision it is an answer to the older words, and the card says so, once: not about
+an answer the thread already holds.
 
 ---
 
@@ -391,10 +392,10 @@ Each is real in signature and in state; the DOM work belongs to the owner.
 
 | Module | Owner | What is real now |
 | --- | --- | --- |
-| `layer/replay.js` | 2C | The reason enum, `PASS_ORDER`, the **counters**, and the four-branch `compare(item, domText)`. `applyRecord` writes nothing |
+| `browser/review-layer/review/replay.ts` | 2C, TypeScript B5 | **Real**: the reason enum, the **counters** and the four-branch compare (`record-compare.ts`) |
 | `browser/review-layer/anchoring/anchor.ts` and `mint-reference.ts` | 1C | `mint` and `resolve` signatures; `resolve` defers to `browser/review-layer/anchoring/uniqueness.ts`, which is where the decision already lives |
 | `layer/overlay.js` | 1B | The rail chrome: tabs, the status line states, the dismissible chips, and the card API (`upsertCard`, `setCardState`, `setCardBadge`, `setAgentMessage`, `setCardNotice`) |
-| `layer/protect.js` | 2B | `mark`, `veto`, `snapshot`, `restore`, `release`, and the **counters** including `restores`, which layer three's assertion reads |
+| `browser/review-layer/protection/protect.ts` | 2B, TypeScript B5 | **Real**: `mark`, `veto`, `snapshot`, `release`, and the **counters** including `restores`, which layer three's assertion reads |
 | `browser/review-layer/storage/store.ts` | 1B, TypeScript B2 | **Real**: synchronous writes keyed by review id, the outbox, delivery marks, preferences, and the one-window claim (`claimWindow`). `layer/store.js` forwards to it |
 | `layer/comments.js` | 1D | **Real**: a minimal focused comment box that writes a draft on every keystroke and marks ready on Cmd-Enter |
 | `test/support/data/record-fixtures.ts` | 0A-kernel | Realistic records for 2B and 2C, including the **twice-reworded** edit branch three needs |
@@ -519,7 +520,7 @@ hand-appended line the same way, so the reviewer gets a malformed-line chip nami
 line rather than a refusal with nothing in it on their card.
 
 `user_needs_to_see_reply` is what the rail's unread badge counts, and what pops a toast over the
-page the reviewer is reading (see `showToast` in overlay.js and the toast section of tab_done.js).
+page the reviewer is reading (see `showToast` in overlay.js and `src/browser/review-layer/rail/tabs/reply-toasts.ts`).
 A flag on a routine confirmation therefore interrupts the reviewer for nothing. The agent sets it on a reply the
 reviewer should read: an answer to them, a caveat, a judgment call, a change made differently than
 asked. It is lenient like the other optional fields, so only the literal boolean `true` sets it and
@@ -528,12 +529,12 @@ anything else drops to `false` rather than costing the agent the whole line. A `
 refusal needs its reason read. An unflagged `handled` reply still renders whole on its card in Done,
 with its text and timestamp; it just arrives already read.
 
-**The flag needs words behind it** (`needsToSeeReply` in `src/layer/tab_done.js`). Every use the
+**The flag needs words behind it** (`needsToSeeReply` in `src/domain/reply-unread.ts`). Every use the
 contract names, an answer, a caveat, a judgment call, a change made differently than asked, is
 something an agent says, so a flagged `handled` reply carrying neither `text` nor `reason` does not
 count. The card is unchanged; it arrives already read. This is enforced rather than asked for
-because a flagged reply with nothing in it draws `agentMessageFor`'s wordless fallback, "claude
-handled this", and agents do it in runs: Ken opened a review on 2026-09-04 whose every reply line
+because a flagged reply with nothing in it draws the wordless fallback of `agentTurn` (`reply-words.ts`), "claude
+did this.", and agents do it in runs: Ken opened a review on 2026-09-04 whose every reply line
 was `handled` plus the flag plus nothing else. A badge that means "nothing here" a dozen times is
 one the reviewer stops opening, including the time it was a real caveat. `question` and
 `not_handled` are deliberately exempt, because there the status is the signal and swallowing a

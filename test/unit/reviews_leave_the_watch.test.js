@@ -205,9 +205,14 @@ test("a disk so full that the log takes no line does not end the timer either", 
   const w = await reviewsWorld(t, 1);
   await askReview(w, w.ids[0]);
   reply(w.state, w.ids[0]);
-  const room = fullDisk(t, w.state);
+  let room = fullDisk(t, w.state);
   assert.doesNotThrow(() => w.projector.tick());
   const answered = await fetch(w.helper.url + protocol.route("health").path);
   room();
   assert.equal(answered.status, 200, "the server still answers");
+  room = fullDisk(t, w.ids[0]);
+  w.projector.tick();
+  room();
+  const said = fs.readFileSync(path.join(w.state, "helper.log"), "utf8").split("\n").filter((line) => line.includes("ENOSPC"));
+  assert.equal(said.length, 1, "the line the log could not take is said once it can");
 });

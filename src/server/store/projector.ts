@@ -196,12 +196,8 @@ export function createProjector(options: ProjectorOptions): Projector {
 
   function sayLookFailed(reviewId: string, message: string): void {
     if (lookFailed.get(reviewId) === message) return;
-    lookFailed.set(reviewId, message);
-    try {
-      log.helperLog("review " + reviewId + ": could not be read or written, and will be tried again: " + message);
-    } catch {
-      lookFailed.delete(reviewId);
-    }
+    const said = log.helperLog("review " + reviewId + ": could not be read or written, and will be tried again: " + message);
+    if (said !== "") lookFailed.set(reviewId, message);
   }
 
   function fileExists(reviewId: string): boolean {
@@ -229,12 +225,14 @@ export function createProjector(options: ProjectorOptions): Projector {
     return true;
   }
 
-  function foldAgain(reviewId: string, ready: Promise<void>): void {
+  function foldAgain(reviewId: string, ready: Promise<unknown>): void {
     if (foldingAgain.has(reviewId)) return;
     foldingAgain.add(reviewId);
     ready
-      .then(() => {
+      .finally(() => {
         foldingAgain.delete(reviewId);
+      })
+      .then(() => {
         foldOnce(reviewId);
       })
       .catch((error: unknown) => {

@@ -25,7 +25,6 @@ const path = require("node:path");
 
 const record = require("../../src/shared/record.js");
 const lifecycle = require("../../src/shared/lifecycle.js");
-const tabDone = require("../../src/layer/tab_done.js");
 
 function comment(overrides) {
   return record.newItem(
@@ -58,9 +57,9 @@ test("a closed card never counts as an unread reply", () => {
     state: record.STATE.NOT_HANDLED,
     reply: { status: "not_handled", agent: "claude", reason: "unclear", at: "2026-10-12T10:00:00.000Z" }
   });
-  assert.deepEqual(tabDone.unseenReplyIds([answered], {}), [answered.id], "unread before the close");
+  assert.deepEqual(record.unseenReplyIds([answered], {}), [answered.id], "unread before the close");
   const closed = lifecycle.closeItem(answered);
-  assert.deepEqual(tabDone.unseenReplyIds([closed], {}), [], "read once closed");
+  assert.deepEqual(record.unseenReplyIds([closed], {}), [], "read once closed");
 });
 
 test("the skill tells an agent a closed item takes no reply", () => {

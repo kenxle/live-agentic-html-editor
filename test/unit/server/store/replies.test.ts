@@ -564,6 +564,33 @@ test("a new folder never brings an older answer back with a repeat that was pass
   assert.equal(r.logged(EVENT.REPLY_FOLDED).length, 2);
 });
 
+test("a new folder whose first look cannot write brings no older answer back either", (t) => {
+  const r = rig(t);
+  const item = readyItem();
+  r.post(item);
+  const other = readyItem({ id: "itm_other" });
+  r.post(other);
+  const first = line(item, "question", { text: "A?" });
+  r.write("replies-a.jsonl", first, first);
+  r.write("replies-b.jsonl", line(item, "question", { text: "B?" }));
+  r.folder.fold(REVIEW);
+  r.add("replies-a.jsonl", line(other, "question", { text: "C?" }));
+  let full = true;
+  const log: EventLog = {
+    ...r.log,
+    append: (review, events) => {
+      if (full) throw new Error("no space left on device");
+      return r.log.append(review, events);
+    }
+  };
+  const folder = createReplyFolder({ dir: r.dir, log });
+  assert.throws(() => folder.fold(REVIEW), /no space/);
+  full = false;
+  folder.fold(REVIEW);
+  assert.equal(r.item(item.id).reply?.text, "B?");
+  assert.equal(r.item(other.id).reply?.text, "C?");
+});
+
 test("a new folder looks once at a repeat of the answer that holds an item", (t) => {
   let shown = false;
   const r = rig(t, { pageShows: () => shown });

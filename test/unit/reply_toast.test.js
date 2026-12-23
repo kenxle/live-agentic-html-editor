@@ -1,17 +1,9 @@
 // read-when: Changing the rule for whether an answer is worth a toast and what it says, or when its tests fail.
 // not-for: How the toast is drawn; see test/browser/reply_toast.spec.js.
 
-// Whether an answer is worth interrupting the reviewer for, and what it says.
-//
-// Owner: 3A. The toast itself is drawn by the rail and asserted in the browser
-// (test/browser/reply_toast.spec.js); what is asserted here is the decision
-// layer, which is pure: given a reply, whether the reviewer is looking at the
-// tab it lands in, whether the window can act at all, and whether this browser
-// had already folded that same reply, does it toast, and what does the sentence
-// read like.
-//
-// The rail at the bottom is a real overlay with no document, which is the shape
-// 1B built for exactly this: every call is real and nothing is drawn.
+// The toast rules against the old tab and a real rail with no document, where
+// every rail call is real and nothing is drawn. The rules themselves, with a
+// clock, are in test/unit/browser/review-layer/rail/tabs/reply-toasts.test.ts.
 
 "use strict";
 
@@ -21,6 +13,7 @@ const assert = require("node:assert/strict");
 const storeModule = require("../../src/layer/store.js");
 const overlay = require("../../src/layer/overlay.js");
 const tabDone = require("../../src/layer/tab_done.js");
+const { forgetPageLife } = require("../../src/browser/review-layer/rail/tabs/reply-toasts.ts");
 const record = require("../../src/shared/record.js");
 const protocol = require("../../src/shared/protocol.js");
 
@@ -41,91 +34,6 @@ function routine() {
   return { status: "handled", agent: "claude" };
 }
 
-// --- the decision -------------------------------------------------------------
-
-test("a flagged reply with words toasts, and a routine confirmation never does", () => {
-  assert.equal(tabDone.shouldToastReply({ reply: flagged() }), true);
-  assert.equal(tabDone.shouldToastReply({ reply: routine() }), false);
-  assert.equal(
-    tabDone.shouldToastReply({ reply: flagged({ text: null }) }),
-    false,
-    "the flag needs words behind it here for the same reason the badge does"
-  );
-});
-
-test("a question and a refusal toast with or without the flag", () => {
-  assert.equal(tabDone.shouldToastReply({ reply: question() }), true);
-  assert.equal(tabDone.shouldToastReply({ reply: { status: "not_handled", agent: "claude" } }), true);
-});
-
-test("nothing toasts at the reviewer while they are looking at the card's own tab", () => {
-  assert.equal(tabDone.shouldToastReply({ reply: question(), watching: true }), false);
-  assert.equal(tabDone.shouldToastReply({ reply: flagged(), watching: true }), false);
-});
-
-test("a refused window interrupts with nothing, because it can answer nothing", () => {
-  assert.equal(tabDone.shouldToastReply({ reply: question(), readOnly: true }), false);
-  assert.equal(tabDone.shouldToastReply({ reply: flagged(), readOnly: true }), false);
-});
-
-test("a reply this browser already held is not news, however loud it was the first time", () => {
-  assert.equal(tabDone.shouldToastReply({ reply: question(), known: true }), false);
-});
-
-// --- what it says -------------------------------------------------------------
-
-test("the label names the status in plain words", () => {
-  assert.equal(tabDone.toastLabelFor(question()), "Question");
-  assert.equal(tabDone.toastLabelFor({ status: "not_handled" }), "Not done");
-  assert.equal(tabDone.toastLabelFor(flagged()), (flagged().agent || "agent") + " says");
-  assert.equal(tabDone.toastLabelFor({ status: "handled", agent: "codex" }), "codex says");
-  assert.equal(tabDone.toastLabelFor(null), "agent says");
-});
-
-test("the summary sentence counts replies and questions in words a person reads at a glance", () => {
-  assert.equal(tabDone.waitingSentence({ total: 0, questions: 0 }), "");
-  assert.equal(tabDone.waitingSentence({ total: 1, questions: 0 }), "1 reply is waiting.");
-  assert.equal(tabDone.waitingSentence({ total: 1, questions: 1 }), "1 reply is waiting, and it is a question.");
-  assert.equal(tabDone.waitingSentence({ total: 2, questions: 0 }), "2 replies are waiting.");
-  assert.equal(tabDone.waitingSentence({ total: 2, questions: 1 }), "2 replies are waiting, 1 of them is a question.");
-  assert.equal(tabDone.waitingSentence({ total: 2, questions: 2 }), "2 replies are waiting, and they are all questions.");
-  assert.equal(tabDone.waitingSentence({ total: 4, questions: 2 }), "4 replies are waiting, 2 of them are questions.");
-});
-
-test("text is cut to length on a word, and says it was cut", () => {
-  const long = "one two three four five six seven eight nine ten eleven twelve";
-  const cut = tabDone.clip(long, 20);
-  assert.ok(cut.length <= 23, "the clip holds to its bound: " + cut);
-  assert.ok(cut.endsWith("..."), "a cut sentence says so: " + cut);
-  assert.equal(tabDone.clip("  spaced   out  ", 40), "spaced out", "whitespace is one space, so one line stays one line");
-  assert.equal(tabDone.clip(null, 10), "");
-});
-
-// --- the counts the summary is built from -------------------------------------
-
-function itemWith(id, reply) {
-  const item = record.newItem({
-    kind: record.KIND.COMMENT,
-    state: reply && reply.status === "handled" ? record.STATE.HANDLED : record.STATE.READY,
-    note: "note for " + id,
-    page_origin: "http://127.0.0.1:4321",
-    page_path: "/"
-  });
-  item[record.FIELD.ID] = id;
-  item[record.FIELD.REPLY] = Object.assign({ at: "2026-08-19T10:00:00.000Z" }, reply);
-  return item;
-}
-
-test("the waiting counts hold only the replies the reviewer has not read", () => {
-  const items = [itemWith("c_1", question()), itemWith("c_2", flagged()), itemWith("c_3", routine())];
-  const none = tabDone.replyWaitCounts(items, {});
-  assert.deepEqual(none, { total: 2, questions: 1 }, "the routine confirmation is not waiting for anyone");
-
-  const read = {};
-  read.c_1 = tabDone.replyStamp(items[0]);
-  assert.deepEqual(tabDone.replyWaitCounts(items, read), { total: 1, questions: 0 });
-});
-
 // --- the wiring, headless -----------------------------------------------------
 //
 // A real overlay with no document, which is the shape 1B built for exactly
@@ -135,7 +43,7 @@ test("the waiting counts hold only the replies the reviewer has not read", () =>
 
 /** A fresh page: new storage, and none of the page's memory of what it said. */
 function freshPage() {
-  tabDone.forgetPageLife();
+  forgetPageLife();
   return storeModule.createStore({ storage: null });
 }
 
@@ -179,7 +87,7 @@ function remount(parts) {
 
 /** A reload: the same storage read by a new page, which remembers nothing. */
 function reboot(store) {
-  tabDone.forgetPageLife();
+  forgetPageLife();
   const rail = overlay.createRail({ store: store, reviewId: REVIEW });
   rail.collapse(true);
   const done = tabDone.createDoneTab({
@@ -375,6 +283,9 @@ test("a record on another page of the review is not gone, so nothing is re-annou
   const pageB = Object.create(parts.store);
   pageB.read = function () {
     return [];
+  };
+  pageB.readItem = function () {
+    return null;
   };
   const done = tabDone.createDoneTab({
     store: pageB,
@@ -575,28 +486,3 @@ test("a refused window has the rail opened for it, and that is not the reviewer 
   assert.deepEqual(parts.done.unseenIds(), ["c_refused_open"], "still unread, because nobody read it");
 });
 
-test("an agent answering the same revision twice: the older line replayed later is not news", () => {
-  // rde58be04d90e, 2026-09-10: two flagged lines for one item fifteen seconds
-  // apart. Every load replays both in order, and the older one differed from
-  // the stamp the browser held, so it toasted an answer Ken had read half an
-  // hour before, on every reload.
-  const parts = setup();
-  const item = readyItem("itm_twice");
-  parts.store.write(REVIEW, item);
-  const early = flagged({ at: "2026-08-19T10:00:00.000Z", text: "first answer" });
-  const late = flagged({ at: "2026-08-19T10:00:15.000Z", text: "second answer" });
-  parts.done.applyReplies([foldEvent(item, early), foldEvent(item, late)]);
-  const held = parts.store.readItem(REVIEW, "itm_twice")[record.FIELD.REPLY];
-  assert.equal(held.at, late.at, "the later line is the one the record keeps");
-  assert.deepEqual(held.previous.map(reply => reply.text), [early.text]);
-  // The reviewer reads it, then the page reloads and the helper replays both.
-  parts.done.markRepliesSeen();
-  const before = parts.rail.toastInfo().count;
-  const results = parts.done.applyReplies([foldEvent(item, early), foldEvent(item, late)]);
-  assert.equal(results[0].kind, "superseded", "the older line is recognized as superseded");
-  assert.equal(results[0].toast, false);
-  assert.equal(parts.store.readItem(REVIEW, "itm_twice")[record.FIELD.REPLY].at, late.at, "and it does not roll the record back");
-  assert.deepEqual(parts.store.readItem(REVIEW, "itm_twice")[record.FIELD.REPLY].previous.map(reply => reply.text), [early.text]);
-  assert.equal(parts.rail.toastInfo().count, before, "nothing toasts for an answer already read");
-  assert.deepEqual(parts.done.unseenIds(), [], "and nothing is left unread");
-});

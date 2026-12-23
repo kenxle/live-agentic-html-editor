@@ -258,6 +258,12 @@ test("a helper log that cannot be written never fails an append", (t) => {
   assert.deepEqual(log.append(REVIEW, event("ev_2")).accepted, ["ev_2"]);
 });
 
+test("a line the helper log could not take is dropped, and its writer goes on", (t) => {
+  const { dir, log } = setup(t);
+  fs.mkdirSync(path.join(dir, "helper.log"));
+  assert.equal(log.helperLog("a window was refused"), "");
+});
+
 test("unreadable lines are reported once, by the first append, and never by a reader", (t) => {
   const { dir, file, log, open } = setup(t);
   log.append(REVIEW, event("ev_1"));

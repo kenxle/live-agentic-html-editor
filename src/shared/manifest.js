@@ -295,6 +295,25 @@ var LAYER_FILES = [
     why: "Active tab contents"
   },
   {
+    path: "src/browser/review-layer/rail/tabs/reply-fold.ts",
+    owner: "TypeScript B8a",
+    registers: ["doneWords"],
+    modules: [
+      "src/browser/review-layer/rail/tabs/reply-fold.ts",
+      "src/browser/review-layer/rail/tabs/reply-events.ts",
+      "src/browser/review-layer/rail/tabs/record-keeper.ts",
+      "src/browser/review-layer/rail/tabs/read-marks.ts",
+      "src/browser/review-layer/rail/tabs/visits.ts",
+      "src/browser/review-layer/rail/tabs/reply-words.ts",
+      "src/browser/review-layer/rail/tabs/reply-toasts.ts",
+      "src/browser/review-layer/rail/tabs/thread-view.ts",
+      "src/browser/review-layer/rail/tabs/proofread.ts",
+      "src/browser/review-layer/rail/tabs/continuing.ts",
+      "src/browser/review-layer/rail/tabs/record-memory.ts"
+    ],
+    why: "what an agent's answer does, says and marks, in eleven modules registered as one name for tab_done.js; B8b moves them under tabDone. Needs record, failures and the rail's words"
+  },
+  {
     path: "src/layer/tab_done.js",
     owner: "3A",
     why: "Done tab contents, the agent-reply attachments, and the question treatment"
@@ -315,6 +334,22 @@ var LAYER_FILES = [
     owner: "TypeScript B1",
     registers: ["exporter", "export"],
     why: "copy and export, calling the one human-readable formatter"
+  },
+  {
+    path: "src/browser/review-layer/review/reload/tab-memory.ts",
+    owner: "TypeScript B9a",
+    registers: ["reloadParts"],
+    modules: [
+      "src/browser/review-layer/review/reload/tab-memory.ts",
+      "src/browser/review-layer/review/reload/block-scan.ts",
+      "src/browser/review-layer/review/reload/changed-blocks.ts",
+      "src/browser/review-layer/review/reload/reading-place.ts",
+      "src/browser/review-layer/review/reload/steady-page.ts",
+      "src/browser/review-layer/review/reload/rail-marker.ts",
+      "src/browser/review-layer/review/reload/page-version.ts",
+      "src/browser/review-layer/review/reload/page-reloader.ts"
+    ],
+    why: "reloading a rebuilt page, in eight modules registered as one name for sync.js; B9c moves them under sync. Needs markers, normalize and selection"
   },
   {
     path: "src/layer/sync.js",
@@ -353,14 +388,29 @@ var LAYER_FILES = [
     why: "per-block edit state into records. Needs selection, anchor, store, overlay"
   },
   {
-    path: "src/layer/zoom.js",
-    owner: "zoom viewer",
+    path: "src/browser/review-layer/rail/zoom.ts",
+    owner: "TypeScript B7a",
+    registers: ["zoom"],
+    modules: ["src/browser/review-layer/rail/zoom.ts", "src/browser/review-layer/rail/zoom-rules.ts"],
     why: "the magnifier button on graphs and large images, and the full-screen zoom and pan view it opens. Needs listeners, markers and highlight's surface; index.js hands it the editing, pick mode and presenting gates"
   },
   {
-    path: "src/layer/replay.js",
-    owner: "2C",
-    why: "the four-branch history-aware compare. Needs everything above it"
+    path: "src/browser/review-layer/review/replay.ts",
+    owner: "TypeScript B5",
+    registers: ["replay"],
+    modules: [
+      "src/browser/review-layer/review/replay.ts",
+      "src/browser/review-layer/review/replay-context.ts",
+      "src/browser/review-layer/review/settling.ts",
+      "src/browser/review-layer/review/mutation-gate.ts",
+      "src/browser/review-layer/review/record-compare.ts",
+      "src/browser/review-layer/review/split-region.ts",
+      "src/browser/review-layer/review/conflicts.ts",
+      "src/browser/review-layer/review/conflict-answer.ts",
+      "src/browser/review-layer/review/apply-record.ts",
+      "src/browser/review-layer/review/page-check.ts"
+    ],
+    why: "putting the reviewer's words back after a redraw: when a pass runs, the four-way compare, conflicts and the page check, in ten modules registered as one name. Subscribes to protect's releases"
   },
   {
     path: "src/layer/inject.js",
@@ -516,14 +566,29 @@ var FORWARDERS = [
     why: "forwards to the four registered modules of protection/, for the layer's Node branches and tests; loads replay too, which listens for a released edit"
   },
   {
+    path: "src/layer/replay.js",
+    owner: "TypeScript B5",
+    why: "forwards to the ten registered modules of review/ that make up replay, for the layer's Node branches and tests"
+  },
+  {
     path: "src/layer/highlight.js",
     owner: "TypeScript B4",
     why: "forwards to the eight registered modules of protection/ and rail/, for the layer's Node branches and tests"
   },
   {
+    path: "src/layer/reload_parts.js",
+    owner: "TypeScript B9a",
+    why: "forwards to the eight registered modules of review/reload/, for sync.js in Node; goes in B9c"
+  },
+  {
     path: "src/layer/rail_parts.js",
     owner: "TypeScript B6a",
     why: "forwards to the sixteen registered modules of rail/, for overlay.js and zoom.js in Node; goes in B6c"
+  },
+  {
+    path: "src/layer/zoom.js",
+    owner: "TypeScript B7a",
+    why: "forwards to the two registered modules of rail/, for index.js and the tests in Node"
   },
   {
     path: "src/layer/conflict_toast.js",
