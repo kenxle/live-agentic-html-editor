@@ -114,6 +114,8 @@ test.describe("closing the window hands the review back", () => {
     pages = await startStaticServer({ root: dir, label: "window-goodbye" });
     service = await startService({ reviews: [REVIEW], allowedOrigins: [pages.origin], env: { LAHE_PORT: "0" } });
     fs.writeFileSync(path.join(dir, PAGE_FILE), docHtml(service.url, service.tokenFor(REVIEW)));
+    // Served as it is: WebKit shows a download that a test answers for the server, and leaves the page.
+    fs.writeFileSync(path.join(dir, "plan.bin"), Buffer.from([0, 1, 2, 3]));
     url = pages.origin + "/" + PAGE_FILE;
   });
 
@@ -182,12 +184,12 @@ test.describe("closing the window hands the review back", () => {
     ["mail", '<a id="stays" href="mailto:nobody@example.com">write</a>'],
     ["download", '<a id="stays" href="/plan.bin">fetch the plan</a>']
   ]) {
-    test("a click on a " + what + " link gives nothing away, and a long comment after it is stored", async ({ browser }) => {
+    test("a click on a " + what + " link gives nothing away, and a long comment after it is stored", async ({ browser, browserName }) => {
       const first = await openHoldingWindow(browser, url);
-      await first.page.route("**/plan.bin", (route) =>
-        route.fulfill({ status: 200, headers: { "content-disposition": "attachment; filename=plan.bin" }, body: "x" })
-      );
-      await first.page.evaluate((html) => document.querySelector("main").insertAdjacentHTML("beforeend", html), link);
+      // Firefox opens a mail link in the web mail it knows, and no test goes
+      // there. A telephone link leaves the page to another program as well.
+      const html = browserName === "firefox" ? link.replace("mailto:nobody@example.com", "tel:+15550100") : link;
+      await first.page.evaluate((added) => document.querySelector("main").insertAdjacentHTML("beforeend", added), html);
       await first.page.click("#stays");
 
       const second = await browser.newContext();
