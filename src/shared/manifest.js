@@ -488,7 +488,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
 
   { path: "src/cli/index.js", owner: "1A", why: "the command dispatcher: serve, add, status, reply" },
-  { path: "src/cli/ask_helper.js", owner: "20261222.01 false alarms", why: "how a command asks the running helper: retries, and the reason a try failed in the helper log" },
   { path: "src/cli/commands/serve.js", owner: "1A", why: "serve" },
   { path: "src/cli/commands/install.js", owner: "stable-addresses install", why: "lahe install and lahe uninstall: the login item and install.json" },
   { path: "src/cli/commands/review.js", owner: "1A", why: "session-owning public review entrypoint" },
@@ -538,6 +537,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/cli/ask_helper.js",
+    owner: "TypeScript CLI-1",
+    why: "forwards to ask-server.ts and find-server.ts of src/cli/server/ for the monitor, status and the tests"
+  },
   {
     path: "src/layer/inject.js",
     owner: "TypeScript B11e",

@@ -44,7 +44,6 @@
 "use strict";
 
 var fs = require("node:fs");
-var net = require("node:net");
 var os = require("node:os");
 var path = require("node:path");
 
@@ -65,6 +64,7 @@ var catalogSitesModule = require("../../service/catalog_sites.js");
 var sitesModule = require("../../service/sites.js");
 var markdownModule = require("../../service/markdown.js");
 var askHelper = require("../ask_helper.js");
+var portHolder = require("../server/port-holder.ts");
 var loginItemModule = require("../../service/login_item.js");
 var menubar = require("../../service/menubar.js");
 
@@ -347,17 +347,6 @@ function configuredPagesPort() {
   return Number.isInteger(port) && port > 0 ? port : protocol.PAGES.PORT;
 }
 
-/** Can this process listen on 127.0.0.1:<port> right now? */
-function portFree(port) {
-  return new Promise(function (resolve) {
-    var probe = net.createServer();
-    probe.once("error", function () { resolve(false); });
-    probe.listen(port, protocol.DEFAULT_HOST, function () {
-      probe.close(function () { resolve(true); });
-    });
-  });
-}
-
 /** One option's on / checked / reason, as service.json reports it. */
 function optionState(option) {
   var o = option || {};
@@ -450,7 +439,7 @@ async function pagesLines(ready, helperRunning, helperSilent) {
     ];
   }
   var port = configuredPagesPort();
-  if (!(await portFree(port))) {
+  if (await portHolder.portTaken(port)) {
     return [
       "pages     port " + port + " is taken by another program, so a helper started now could not serve pages.",
       "          Free that port, then run lahe review again.",
@@ -1301,9 +1290,9 @@ async function run(argv, options) {
   // review is asked about either.
   var helperRunning = false;
   if (!args.json && helperOrigin) {
-    var foundHelper = await askHelper.findHelper(dir, ready.port, { anyAnswer: true });
-    helperRunning = !!foundHelper.live;
-    patience.silent = foundHelper.silent;
+    var foundHelper = await askHelper.findServer(dir, ready.port);
+    helperRunning = foundHelper.state === "ours" || foundHelper.state === "other-folder";
+    patience.silent = foundHelper.state === "silent" || foundHelper.state === "starting" ? foundHelper.why : null;
     tellSilent();
   }
 

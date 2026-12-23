@@ -7,26 +7,21 @@
 
 "use strict";
 
-var childProcess = require("node:child_process");
-var fs = require("node:fs");
-var path = require("node:path");
-
 var protocol = require("../../shared/protocol.js");
 var stateDir = require("../../service/state_dir.js");
 var sessions = require("../../service/agent_sessions.js");
-var service = require("../../service/index.js");
 var sourceStamp = require("../../service/source_stamp.js");
-var reviewsModule = require("../../service/reviews.js");
 var catalogReader = require("../../service/catalog_reader.js");
-var loginItem = require("../../service/login_item.js");
-var selfStop = require("../../service/self_stop.js");
 
-var askHelper = require("../ask_helper.js");
+var command = require("../server/command.ts");
+var ensure = require("../server/ensure-server.ts");
+var finding = require("../server/find-server.ts");
+var lastClose = require("../server/last-close.ts");
+var stopping = require("../server/stop-server.ts");
 var statusCommand = require("./status.js");
 var projection = require("../../service/projection.js");
 var eventLog = require("../../service/log.js");
 
-var BIN = path.join(__dirname, "..", "..", "..", "bin", "lahe.js");
 // Every action `lahe session` accepts. parse() validates against this list, so
 // a test can read the real actions instead of restating them.
 var ACTIONS = ["list", "close", "reopen", "takeover", "name"];
@@ -48,32 +43,6 @@ var USAGE = [
   "",
   "  --json    with list: one JSON object per session, then one summary line"
 ].join("\n");
-
-var BUSY_SENTENCE =
-  "the helper was busy taking a reviewer's changes, so it was left running; the next lahe command replaces it";
-
-// How long a spawned helper has to answer. The same as add.js: a busy machine
-// (a CI runner, a laptop on battery) can take more than 10 seconds, and the
-// helper is reported at once if it exits instead.
-var HELPER_START_WAIT_MS = 15000;
-
-// How long a helper told to stop has to exit. The wait ends the moment its
-// process is gone, so only a loaded machine uses it. Giving up early costs more
-// than waiting: `lahe install` has already removed the login item by then.
-var HELPER_STOP_WAIT_MS = 60000;
-
-function delay(ms) {
-  return new Promise(function (resolve) { setTimeout(resolve, ms); });
-}
-
-async function waitFor(check, timeoutMs) {
-  var end = Date.now() + timeoutMs;
-  while (Date.now() < end) {
-    if (await check()) return true;
-    await delay(50);
-  }
-  return false;
-}
 
 function parse(argv) {
   var list = argv || [];
@@ -118,272 +87,35 @@ function parse(argv) {
   return out;
 }
 
-function readReady(dir) {
-  try { return JSON.parse(fs.readFileSync(stateDir.readyPath(dir), "utf8")); } catch (err) { return null; }
-}
-
 /**
- * Stop the helper this state folder names. The one place a command does it.
+ * Stop the server this state folder names (src/cli/server/stop-server.ts).
  *
- * It signals the pid only when the helper answering on the recorded port
- * reports the start time service.json records. If the two differ, service.json
- * is stale and its pid may belong to another program by now.
- *
- * Every stop drops every open page, so the helper log says who asked and why.
- *
- * @param {string} dir the state folder
- * @param {string} why the reason, for the helper log
- * @param {string} [session] the agent session that asked, when there is one
- * @returns {Promise<boolean>} false when there is no helper here to stop. A
- *   helper that is there and does not answer is never signalled: that throws
+ * @returns {Promise<boolean>} false when there is none here to stop
  */
 async function stopVerifiedHelper(dir, why, session) {
-  var ready = readReady(dir);
-  if (!ready || typeof ready.pid !== "number" || typeof ready.port !== "number") return false;
-  var found = await askHelper.findHelper(dir, ready.port);
-  if (found.silent) throw askHelper.silentError(ready.port, found.silent);
-  var live = found.live;
-  if (!live) return false;
-  if (live.started_at !== ready.started_at) {
-    throw new Error("refusing to stop an unverified pid from service.json");
-  }
-  askHelper.note(dir, "stopping the helper (pid " + ready.pid + "): " + askHelper.caller(session) + " asked, because " + (why || "it gave no reason"));
-  try { process.kill(ready.pid, "SIGTERM"); } catch (err) { if (err.code !== "ESRCH") throw err; }
-  // Its process, not a request to it: a busy helper that drops one is not gone,
-  // and an always-on one is started again on the same port at once.
-  var stopped = await waitFor(async function () { return !sessions.pidAlive(ready.pid); }, HELPER_STOP_WAIT_MS);
-  if (!stopped) throw new Error("the helper did not stop within " + HELPER_STOP_WAIT_MS / 1000 + " seconds");
-  return true;
+  var stopped = await stopping.stopServer(dir, why || "it gave no reason", session);
+  if (stopped.state === "not-ours") throw new Error("refusing to stop an unverified pid from service.json");
+  if (stopped.state === "silent") throw new Error("the helper did not answer (" + stopped.why + "), so it was not stopped");
+  if (stopped.state === "failed") throw new Error(stopped.why);
+  return stopped.state === "stopped";
 }
 
 /**
- * Should the last `session close` leave the helper running? (LAHE Library,
- * architecture "Helper lifetime (R10a)".)
+ * Make sure a server this clone can talk to is running, and leave a current one
+ * where it is (src/cli/server/ensure-server.ts).
  *
- * The Library is the first page that must outlive every session: a reviewer
- * browsing it, or reading a document it opened, would otherwise lose both the
- * moment the last agent closed its session. So the helper stays up when:
- *
- *   - the Library page polled it within LIBRARY_SEEN_MS (health's
- *     catalog_seen_at, which only an authenticated list moves), or
- *   - any document window is still held (the same windows.json read the CLI
- *     already makes before replacing a helper), or
- *   - it is there and did not answer, so nobody knows whether it is always on
- *     or who is using it.
- *
- * When it keeps the helper, the close leaves stop-when-quiet.json behind
- * (askStopWhenQuiet), and the helper stops itself once there is no open
- * session, no open review window and no Library poll for two minutes
- * (src/service/self_stop.js). Before that ask existed, nothing stopped it.
- *
- * @param {string} dir
- * @param {number} nowMs
- * @returns {Promise<{keep: boolean, why: string|null}>}
- */
-async function helperStillWanted(dir, nowMs) {
-  var ready = readReady(dir);
-  if (ready && typeof ready.port === "number") {
-    var found = await askHelper.findHelper(dir, ready.port);
-    var live = found.live;
-    // AN ALWAYS-ON HELPER STAYS UP THROUGH EVERY CLOSE. It serves every page
-    // at its stable address, so stopping it would take every page down until
-    // the login item restarted it. Said by the helper itself, or by the
-    // install recorded for this port.
-    if ((live && live.always_on === true) || loginItem.installedFor(dir, ready.port)) {
-      return { keep: true, why: "it is always on", always: true };
-    }
-    if (found.silent) return { keep: true, why: "it did not answer (" + found.silent + "), so it was not stopped" };
-    var seen = live ? Date.parse(live[protocol.HEALTH_FIELD.CATALOG_SEEN_AT]) : NaN;
-    if (!Number.isNaN(seen) && nowMs - seen < protocol.CATALOG.LIBRARY_SEEN_MS) {
-      return {
-        keep: true,
-        why: "the Library page polled it " + Math.max(0, Math.round((nowMs - seen) / 1000)) + "s ago"
-      };
-    }
-  }
-  if (reviewsModule.readLiveHolders(dir, reviewsModule.LIVE_WINDOW_MS, nowMs).length > 0) {
-    return { keep: true, why: "for an open review page" };
-  }
-  return { keep: false, why: null };
-}
-
-/**
- * The last close left the helper up: ask it to stop itself once that reason
- * is gone (src/service/self_stop.js). A failed write only loses the ask; the
- * close itself stands.
- */
-function askStopWhenQuiet(dir, nowMs, why) {
-  try {
-    stateDir.writeAtomic(
-      stateDir.stopWhenQuietPath(dir),
-      JSON.stringify({ asked_at: new Date(nowMs).toISOString(), why: why || null }, null, 2) + "\n"
-    );
-  } catch (err) {
-    /* the helper keeps running, as it did before the ask existed */
-  }
-}
-
-function realOrSame(p) {
-  try { return fs.realpathSync(p); } catch (err) { return path.resolve(p); }
-}
-
-/**
- * Installed from another clone: the sentence to say instead of restarting.
- *
- * The login item runs the clone it was installed from. Restarting it because
- * THIS clone needs a newer service contract only runs that same older clone
- * again, after dropping every open page for the restart. So a CLI from another
- * clone says so and leaves the helper alone. Null when the login item runs
- * this clone, or when nothing is installed.
- */
-function otherCloneSentence(installed) {
-  if (!installed || !installed.clone) return null;
-  var here = path.join(__dirname, "..", "..", "..");
-  if (realOrSame(installed.clone) === realOrSame(here)) return null;
-  return "the login item runs " + installed.clone + ", whose helper is older than this clone needs. " +
-    "Run `lahe install` from this clone (" + realOrSame(here) + ") to have the login item run it instead";
-}
-
-/**
- * Is the running helper older than its code, and if so, may it go now?
- *
- * SOMEBODY IS REVIEWING ON IT. Being older than the code on disk is a reason to
- * replace the helper, not a reason to interrupt a person who is mid-sentence in
- * a comment box. The stale helper keeps serving them and the caller says so;
- * `lahe serve --restart` (`force`) is how a human overrules it.
- *
- * INSTALLED, the code is the clone the login item runs, and an open window does
- * not hold the helper back: an always-on helper serves every page all the time,
- * so some window is nearly always open, and the layer rides out a restart. It
- * waits only for a quiet moment with no review writes.
- *
- * @param {string} dir
- * @param {object} live the running helper's /health
- * @param {object|null} installed install.json for this port, or null
- * @param {{force?: boolean, now?: number, quietMs?: number, quietMaxMs?: number}} [options]
- * @returns {Promise<{stale: boolean, keep: string|null}>} `keep` is the sentence
- *   saying why a stale helper was left running
- */
-async function staleDecision(dir, live, installed, options) {
-  var opts = options || {};
-  var roots = installed && installed.clone ? { roots: sourceStamp.sourceRootsOf(installed.clone) } : undefined;
-  if (!sourceStamp.helperPredatesSource(live.started_at, roots).stale) return { stale: false, keep: null };
-  if (opts.force) return { stale: true, keep: null };
-  if (installed) {
-    var quiet = await loginItem.waitForQuiet(dir, { quietMs: opts.quietMs, maxMs: opts.quietMaxMs });
-    return { stale: true, keep: quiet ? null : BUSY_SENTENCE };
-  }
-  var holders = reviewsModule.readLiveHolders(dir, reviewsModule.LIVE_WINDOW_MS, opts.now);
-  return { stale: true, keep: holders.length > 0 ? reviewsModule.liveReviewerSentence(holders) : null };
-}
-
-/**
- * Make sure a helper this clone can talk to is running, and leave a current one
- * exactly where it is.
- *
- * Two things say the running one is behind: a lower service contract, which is
- * hand-bumped and so only catches what somebody remembered to declare, and the
- * mtimes of the code it loaded, which nobody has to remember (see
- * src/service/source_stamp.js). Either one gets it stopped and started again;
- * neither costs anything when the helper is current, because the source check
- * only runs when one is answering.
- *
- * A stale helper with a live review page open on it is left alone: replacing it
- * drops that page's connection and closes the comment boxes the reviewer has
- * open, and being a few minutes behind the code is the smaller problem.
- * `keptForReviewer` carries the sentence that says so.
- *
- * @param {string} dir the resolved state directory
- * @param {number} port
- * @param {{force?: boolean, now?: number, session?: string, live?: object|null}} [options] `force`
- *   replaces the helper even with a reviewer on it, which is what `lahe serve
- *   --restart` asks for. `session` is who asked, for the helper log. `live` is
- *   what askHelper.findAnswering just said, from a caller that had to know first
  * @returns {Promise<{started: boolean, stale: boolean, keptForReviewer: string|null}>}
- *   `started` is true when this call put a new process there, whether or not it
- *   replaced one.
+ *   `keptForReviewer` is the sentence saying why a server older than its code
+ *   was left running
  */
 async function startHelper(dir, port, options) {
-  var opts = options || {};
-  var stale = false;
-  // INSTALLED (lahe install): a login item runs the helper. This never spawns
-  // one; it asks the login item, judges staleness by the clone the login item
-  // runs, and lets an open window wait only for a quiet moment.
-  var installed = loginItem.installedFor(dir, port);
-  var live = opts.live !== undefined ? opts.live : await askHelper.findAnswering(dir, port);
-  var why = null;
-  if (live) {
-    if (selfStop.stateFolderMismatch(dir, live)) {
-      throw new Error(selfStop.differentFolderSentence(protocol.DEFAULT_HOST, port, dir));
-    }
-    var liveContract = Number.isInteger(live.service_contract) ? live.service_contract : 0;
-    var verdict = protocol.helperContractVerdict(live);
-    if (verdict === protocol.CONTRACT_VERDICT.NEWER) {
-      throw new Error(
-        "the running helper uses newer service contract " + liveContract +
-        "; update this clone before changing the session"
-      );
-    }
-    if (verdict === protocol.CONTRACT_VERDICT.OLDER && otherCloneSentence(installed)) {
-      throw new Error(otherCloneSentence(installed));
-    }
-    if (verdict === protocol.CONTRACT_VERDICT.CURRENT) {
-      var decision = await staleDecision(dir, live, installed, opts);
-      stale = decision.stale;
-      if (!stale) return { started: false, stale: false, keptForReviewer: null };
-      if (decision.keep) return { started: false, stale: true, keptForReviewer: decision.keep };
-      why = sourceStamp.REASON;
-    } else {
-      why = "it uses older service contract " + liveContract + " and this clone requires " + protocol.SERVICE_CONTRACT;
-    }
-    // A replacement is a start: while the menu's Stop holds, refuse before
-    // stopping anything.
-    loginItem.refuseWhileStopped(dir);
-    if (!(await stopVerifiedHelper(dir, why, opts.session))) {
-      throw new Error("refusing to replace an older helper whose process identity cannot be verified");
-    }
-  }
-  // A wait for a start: no answer yet means keep waiting, so each probe has
-  // a timeout and the wait reaches its own deadline.
-  var isUp = function () { return service.probeHealth(protocol.DEFAULT_HOST, port, { timeoutMs: service.HEALTH_PROBE_TIMEOUT_MS }); };
-  if (installed) {
-    await loginItem.startThroughItem(installed, isUp, { runner: opts.runner, waitMs: opts.waitMs });
-    return { started: true, stale: stale, keptForReviewer: null };
-  }
-  // Not installed for this port: the menu's Stop still holds the whole state
-  // folder, so no helper is spawned on another port either.
-  loginItem.refuseWhileStopped(dir);
-  var child = childProcess.spawn(process.execPath, [BIN, "serve", "--port", String(port), "--state-dir", dir], {
-    detached: true,
-    stdio: "ignore"
-  });
-  // A helper that cannot start (its port taken, a bad state folder) exits at
-  // once; say so then, with its status, not after the whole wait. One that
-  // exits because another command's helper won the port is a start: that
-  // helper answers, so the probe decides.
-  var exited = null;
-  child.on("exit", function (code, signal) { exited = signal || code; });
-  child.unref();
-  // The port can go to a helper for another state folder between the look above
-  // and this child's bind. That helper answers, and it is not this start. The
-  // child is stopped, or it would bind later, when nobody is waiting for it.
-  function isOurs(answer) {
-    if (!answer || !selfStop.stateFolderMismatch(dir, answer)) return !!answer;
-    child.kill("SIGTERM");
-    throw new Error(selfStop.differentFolderSentence(protocol.DEFAULT_HOST, port, dir));
-  }
-  var started = await waitFor(async function () {
-    if (exited !== null) {
-      if (isOurs(await isUp())) return true;
-      throw new Error(
-        "the helper exited (" + exited + ") before it answered on " + protocol.DEFAULT_HOST + ":" + port +
-          ". Run `lahe serve --port " + port + "` yourself to see why"
-      );
-    }
-    return isOurs(await isUp());
-  }, HELPER_START_WAIT_MS);
-  if (!started) throw new Error("the helper did not start within " + HELPER_START_WAIT_MS / 1000 + " seconds");
-  return { started: true, stale: stale, keptForReviewer: null };
+  var ensured = await ensure.ensureServer(dir, port, options);
+  if (ensured.state === "failed") throw new Error(ensured.why);
+  return {
+    started: ensured.change === "started" || ensured.change === "replaced",
+    stale: ensured.change === "kept" || (ensured.change === "replaced" && ensured.why === "older-code"),
+    keptForReviewer: ensured.change === "kept" ? ensured.sentence : null
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -559,9 +291,9 @@ async function runList(args, opts) {
   var out = opts.stdout;
   var err = opts.stderr;
   var nowMs = typeof opts.now === "number" ? opts.now : Date.now();
-  var dir;
-  try { dir = args.stateDir ? stateDir.stateDir({ dir: args.stateDir }) : stateDir.stateDir(); }
-  catch (error) { err("lahe session: " + error.message + "\n"); return 1; }
+  var found = command.stateDirFrom(args.stateDir);
+  if (!found.ok) { err("lahe session: " + found.why + "\n"); return 1; }
+  var dir = found.dir;
 
   // Ask the machine who is listening BEFORE reading the rows. This process is
   // about to exit, so the rail's take-the-last-answer rule would leave every
@@ -599,8 +331,9 @@ async function runList(args, opts) {
 
 async function run(argv, options) {
   var opts = options || {};
-  var out = opts.stdout || function (text) { process.stdout.write(text); };
-  var errOut = opts.stderr || function (text) { process.stderr.write(text); };
+  var streams = command.streamsOf(opts);
+  var out = streams.out;
+  var errOut = streams.err;
   if ((argv || []).indexOf("--help") !== -1 || (argv || []).indexOf("-h") !== -1) {
     out(USAGE + "\n");
     return protocol.CLI_EXIT.OK;
@@ -611,9 +344,9 @@ async function run(argv, options) {
     return protocol.CLI_EXIT.BAD_USAGE;
   }
   if (args.action === "list") return runList(args, { stdout: out, stderr: errOut, now: opts.now });
-  var dir;
-  try { dir = args.stateDir ? stateDir.stateDir({ dir: args.stateDir }) : stateDir.stateDir(); }
-  catch (err) { errOut("lahe session: " + err.message + "\n"); return 1; }
+  var found = command.stateDirFrom(args.stateDir);
+  if (!found.ok) { errOut("lahe session: " + found.why + "\n"); return 1; }
+  var dir = found.dir;
   var store = sessions.createStore({ dir: dir });
   try {
     if (args.action === "name") {
@@ -638,29 +371,17 @@ async function run(argv, options) {
       // Only the session closes. Its pages stay at their addresses, served by
       // the helper, for as long as the helper runs.
       store.close(args.id);
-      var stopped = false;
-      var kept = null;
+      var last = { server: "was-not-running" };
       if (store.openSessions().length === 0) {
-        var wanted = await helperStillWanted(dir, typeof opts.now === "number" ? opts.now : Date.now());
-        if (wanted.keep) {
-          kept = wanted.why;
-          // An always-on helper is never asked to stop once quiet either.
-          if (!wanted.always) askStopWhenQuiet(dir, typeof opts.now === "number" ? opts.now : Date.now(), wanted.why);
-        } else {
-          try {
-            stopped = await stopVerifiedHelper(dir, "the last open agent session closed", args.id);
-          } catch (error) {
-            // It answered a moment ago and does not now: the close stands.
-            if (!error.silent) throw error;
-            kept = "it did not answer (" + error.silent + "), so it was not stopped";
-            askStopWhenQuiet(dir, typeof opts.now === "number" ? opts.now : Date.now(), kept);
-          }
-        }
+        last = await lastClose.closeLastSession(
+          dir, args.id, typeof opts.now === "number" ? opts.now : Date.now(), "the last open agent session closed"
+        );
       }
+      if (last.server === "failed") throw new Error(last.why);
       out(
         "agent session " + args.id + " closed; review history kept" +
-          (stopped ? "; shared helper stopped" : "") +
-          (kept ? "; shared helper left running" + (/^for /.test(kept) ? " " : ": ") + kept : "") + "\n"
+          (last.server === "stopped" ? "; shared helper stopped" : "") +
+          (last.server === "left-running" ? "; shared helper left running" + last.why : "") + "\n"
       );
     } else {
       var handedOff = args.action === "takeover";
@@ -676,11 +397,12 @@ async function run(argv, options) {
         return handedOff && sessions.isListening(store, args.id, Date.now()) && !confirmedByLibrary(dir, args.id, args.request);
       };
       var refused = someoneListens();
-      var prior = readReady(dir);
-      var port = args.port || (prior && prior.port) || protocol.DEFAULT_PORT;
+      var port = finding.serverPort(dir, args.port);
       // Asked before the session changes, so a helper that does not answer ends
       // the command with nothing done. The wait can be long: look again after it.
-      var live = refused ? null : await askHelper.findAnswering(dir, port);
+      var live = refused ? null : await finding.findAnswering(dir, port);
+      var elsewhere = refused || live ? null : await ensure.ourServerElsewhere(dir, port);
+      if (elsewhere) throw new Error(elsewhere.why);
       if (refused || someoneListens()) {
         process.stderr.write(
           "lahe session: agent session " + args.id + " has an agent listening to it right now, so it is not " +
@@ -692,7 +414,10 @@ async function run(argv, options) {
       var session = handedOff
         ? store.takeover(args.id, args.name !== undefined ? { name: args.name } : undefined)
         : store.reopen(args.id);
-      var helperRun = await startHelper(dir, port, { session: args.id, live: live });
+      var helperRun = await startHelper(dir, port, {
+        session: args.id,
+        found: live ? { state: "ours", health: live } : { state: "none" }
+      });
       var helperNote = "; shared helper already running";
       if (helperRun.started) helperNote = helperRun.stale ? "; shared helper restarted" : "; shared helper started";
       // The helper line below says why: an open review page, or a busy helper.
@@ -737,12 +462,6 @@ module.exports = {
   listLine: listLine,
   watcherText: watcherText,
   stopVerifiedHelper: stopVerifiedHelper,
-  helperStillWanted: helperStillWanted,
-  askStopWhenQuiet: askStopWhenQuiet,
   startHelper: startHelper,
-  HELPER_START_WAIT_MS: HELPER_START_WAIT_MS,
-  HELPER_STOP_WAIT_MS: HELPER_STOP_WAIT_MS,
-  staleDecision: staleDecision,
-  otherCloneSentence: otherCloneSentence,
   run: run
 };

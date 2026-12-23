@@ -49,8 +49,9 @@ var stateDir = require("../../service/state_dir.js");
 var agentSessions = require("../../service/agent_sessions.js");
 var catalogRequests = require("../../service/catalog_requests.js");
 var catalogReader = require("../../service/catalog_reader.js");
+var readyReading = require("../../server/store/ready-reading.ts");
+var BIN = require("../server/clone.ts").BIN;
 
-var BIN = path.join(__dirname, "..", "..", "..", "bin", "lahe.js");
 
 var EXIT = protocol.CLI_EXIT;
 var C = protocol.CATALOG;
@@ -164,14 +165,6 @@ function resolveDir(args) {
   return args.stateDir ? stateDir.stateDir({ dir: args.stateDir }) : stateDir.stateDir();
 }
 
-function readReady(dir) {
-  try {
-    return JSON.parse(fs.readFileSync(stateDir.readyPath(dir), "utf8"));
-  } catch (err) {
-    return null;
-  }
-}
-
 /**
  * Where the Library is: its own name, at the port the helper has proved (80
  * once the port-80 forward is checked, else the pages port), as service.json
@@ -245,8 +238,8 @@ async function runLibrary(args, opts, out, err) {
     err("lahe library: " + error.message + "\n");
     return EXIT.HELPER_UNREACHABLE;
   }
-  var ready = readReady(dir);
-  if (!ready || !Number.isInteger(ready.port)) {
+  var ready = readyReading.readyOrNull(dir);
+  if (!ready) {
     // The same as a failed start: a session this call made is closed again.
     if (created) store.close(sessionId);
     err("lahe library: the helper is up but " + stateDir.readyPath(dir) + " names no port\n");
