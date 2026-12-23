@@ -114,7 +114,7 @@ test("only the leaf blocks' words are read, at any size, and attributes in propo
 });
 
 test("a list is cut one past the cap, so a caller can see that the page is over it", () => {
-  const doc = new TreeDocument().paragraphs(...Array.from({ length: MAX_BLOCKS_SCANNED + 10 }, (unused, i) => "p" + String(i)));
+  const doc = new TreeDocument().paragraphs(...[...Array(MAX_BLOCKS_SCANNED + 10).keys()].map((i) => "p" + String(i)));
   const found = blockCandidates(doc);
   assert.equal(found.length, MAX_BLOCKS_SCANNED + 1);
   assert.equal(found[0]?.text, "p0");
