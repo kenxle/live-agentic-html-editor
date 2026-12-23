@@ -138,6 +138,29 @@ test("a refresh with nothing changed calls the rail for no card, reads the list 
   }
 });
 
+test("folding or opening a whole tab reads the list once and writes the marks once, and reads what it opened", () => {
+  for (const size of [10, 200]) {
+    const answered = () => comment({ state: record.STATE.HANDLED, reply: Object.assign(reply(), { files: [], reason: null, at: AT }) });
+    const world = setup(Array.from({ length: size }, answered));
+    const count = (folded) => {
+      let lists = 0;
+      const read = world.store.read;
+      world.store.read = (id) => {
+        lists += 1;
+        return read(id);
+      };
+      world.backing.writes.length = 0;
+      const changed = world.rail.setCardsCollapsed(overlay.TAB.DONE, folded);
+      world.store.read = read;
+      return { changed: changed.length, lists, marks: world.backing.writes.filter((key) => key.startsWith(MARKS_KEY)).length };
+    };
+    assert.deepEqual(count(true), { changed: size, lists: 1, marks: 0 });
+    assert.equal(world.done.unseenIds().length, size, "a folded card is not read");
+    assert.deepEqual(count(false), { changed: size, lists: 1, marks: 1 });
+    assert.deepEqual(world.done.unseenIds(), []);
+  }
+});
+
 test("one changed record is the only card the rail is called for", () => {
   const items = Array.from({ length: 200 }, () => comment());
   const world = setup(items);

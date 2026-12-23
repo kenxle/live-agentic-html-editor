@@ -394,7 +394,7 @@ Each is real in signature and in state; the DOM work belongs to the owner.
 | --- | --- | --- |
 | `browser/review-layer/review/replay.ts` | 2C, TypeScript B5 | **Real**: the reason enum, the **counters** and the four-branch compare (`record-compare.ts`) |
 | `browser/review-layer/anchoring/anchor.ts` and `mint-reference.ts` | 1C | `mint` and `resolve` signatures; `resolve` defers to `browser/review-layer/anchoring/uniqueness.ts`, which is where the decision already lives |
-| `layer/overlay.js` | 1B | The rail chrome: tabs, the status line states, the dismissible chips, and the card API (`upsertCard`, `setCardState`, `setCardBadge`, `setAgentMessage`, `setCardNotice`) |
+| `browser/review-layer/rail/rail.ts`, its interface in `rail-types.ts` | 1B, TypeScript B6 | **Real**: the rail chrome: tabs, the status line states, the dismissible chips, and the card API (`upsertCard`, `setCardState`, `setCardBadge`, `setAgentMessage`, `setCardNotice`). `layer/overlay.js` forwards to it |
 | `browser/review-layer/protection/protect.ts` | 2B, TypeScript B5 | **Real**: `mark`, `veto`, `snapshot`, `release`, and the **counters** including `restores`, which layer three's assertion reads |
 | `browser/review-layer/storage/store.ts` | 1B, TypeScript B2 | **Real**: synchronous writes keyed by review id, the outbox, delivery marks, preferences, and the one-window claim (`claimWindow`). `layer/store.js` forwards to it |
 | `browser/review-layer/review/comments.ts` | 1D | **Real**: comment boxes that write a draft on every keystroke and mark it ready on the send key; the pill, pick mode and card notes. `layer/comments.js` forwards to it |
@@ -520,7 +520,7 @@ hand-appended line the same way, so the reviewer gets a malformed-line chip nami
 line rather than a refusal with nothing in it on their card.
 
 `user_needs_to_see_reply` is what the rail's unread badge counts, and what pops a toast over the
-page the reviewer is reading (see `showToast` in overlay.js and `src/browser/review-layer/rail/tabs/reply-toasts.ts`).
+page the reviewer is reading (see `src/browser/review-layer/rail/toast-stack.ts` and `src/browser/review-layer/rail/tabs/reply-toasts.ts`).
 A flag on a routine confirmation therefore interrupts the reviewer for nothing. The agent sets it on a reply the
 reviewer should read: an answer to them, a caveat, a judgment call, a change made differently than
 asked. It is lenient like the other optional fields, so only the literal boolean `true` sets it and
@@ -1825,7 +1825,7 @@ round.
 
 The words themselves live in `protocol.AGENT_LIVENESS.TEXT`, `.CONNECTION` and `.DETAIL`, with
 `{age}` and `{reply}` filled in by the layer. They used to be hand-copied into
-`overlay.js`, which is two spellings of one wire value: rename a state and the rail silently stopped
+the rail, which is two spellings of one wire value: rename a state and the rail silently stopped
 recognising it, which looks exactly like a healthy rail with nothing to say.
 
 On the rail, the liveness reaches the overlay whenever any field changes, not only when `state` does,

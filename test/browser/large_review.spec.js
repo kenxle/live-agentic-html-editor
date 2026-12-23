@@ -198,12 +198,13 @@ async function startCounting(page) {
       counts.doneRefresh += 1;
       return refresh.apply(this, arguments);
     };
-    const highlight = window.LAHE.highlight;
-    const paint = highlight.paintSendButtons;
-    highlight.paintSendButtons = function () {
-      counts.sendPaints += 1;
-      return paint.apply(this, arguments);
-    };
+    for (const root of [Document.prototype, DocumentFragment.prototype, Element.prototype]) {
+      const search = root.querySelectorAll;
+      root.querySelectorAll = function (selector) {
+        if (String(selector).indexOf("[data-lahe-send]") !== -1) counts.sendPaints += 1;
+        return search.call(this, selector);
+      };
+    }
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) counts.longTasks.push(Math.round(entry.duration));
     }).observe({ type: "longtask" });
@@ -1010,15 +1011,124 @@ test.describe("a large review stays responsive", () => {
     await commitEdit(page);
     const counts = await readCounts(page);
 
-    // Each refresh repaints every card it holds, which is expected. The
-    // rail-wide repaints (every Send button, the tab counts) happen once per
-    // refresh, not once per card: three tabs, two roots each.
+    // Each refresh names every card it holds, which is expected. The Send
+    // buttons say the same as before, so nothing looks for them.
     expect(counts.upsert, "a commit does refresh the cards").toBeGreaterThan(0);
-    expect(counts.sendPaints, "rail-wide Send button repaints for one commit").toBeLessThanOrEqual(12);
+    expect(counts.sendPaints, "searches for every Send button in one commit").toBe(0);
     // Over the 50 ms budget still: the Done tab repaints all 320 of its cards
     // on a commit. It took 2.1 s before; about 0.2 s now. A backstop, and an
     // open item in docs/ongoing/PERFORMANCE.md.
     expect(Math.max(0, ...counts.longTasks), "the longest task in the commit, ms").toBeLessThan(COMMIT_LIMIT_MS);
+  });
+
+  // Everything the rail's root and storage are asked while `run` works in the
+  // page. A call that writes what already stands counts as a write.
+  async function railWork(page, run) {
+    return page.evaluate((source) => {
+      const rail = window.__lahe.rail;
+      const store = window.__lahe.handle.allStore;
+      const root = rail.tabBody("active").getRootNode();
+      const work = { searches: 0, stored: [], held: 0, lists: 0 };
+      const undo = [];
+      const wrap = (on, name, before) => {
+        const real = on[name];
+        on[name] = function () {
+          before.apply(this, arguments);
+          return real.apply(this, arguments);
+        };
+        undo.push(() => {
+          on[name] = real;
+        });
+      };
+      for (const on of [Document.prototype, DocumentFragment.prototype, Element.prototype]) {
+        for (const name of ["querySelector", "querySelectorAll"]) wrap(on, name, () => (work.searches += 1));
+      }
+      wrap(Storage.prototype, "setItem", (key) => work.stored.push(key));
+      wrap(store, "pendingEvents", () => (work.held += 1));
+      const written = [];
+      const wrote = function () {
+        const node = this.nodeType === 1 ? this : this.parentElement;
+        if (node && node.getRootNode() === root) written.push(node);
+      };
+      for (const name of ["setAttribute", "removeAttribute", "append", "replaceChildren"]) wrap(Element.prototype, name, wrote);
+      for (const name of ["insertBefore", "appendChild", "removeChild"]) wrap(Node.prototype, name, wrote);
+      const text = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+      Object.defineProperty(Node.prototype, "textContent", {
+        ...text,
+        set(value) {
+          wrote.call(this);
+          text.set.call(this, value);
+        }
+      });
+      const answer = new Function("rail", "store", "return (" + source + ")(rail, store)")(rail, store);
+      Object.defineProperty(Node.prototype, "textContent", text);
+      undo.forEach((put) => put());
+      const done = written.filter((node) => {
+        const card = node.closest("[data-card-id]");
+        return card && rail.getCard(card.getAttribute("data-card-id")).pane === "done";
+      });
+      return { ...work, writes: written.length, doneWrites: done.length, answer };
+    }, run.toString());
+  }
+
+  test("a refresh of every card with nothing changed writes nothing and searches nothing", async ({ page }) => {
+    await seedLargeReview(page, "large-unchanged", pages);
+    const work = await railWork(page, (rail) =>
+      rail.batchCards(() => {
+        const ids = rail.cardIds();
+        for (const id of ids) {
+          const { item, state } = rail.getCard(id);
+          rail.upsertCard({ ...item });
+          rail.setCardState(id, state);
+        }
+        return ids.length;
+      })
+    );
+    expect(work.answer, "cards refreshed").toBeGreaterThan(DONE_COMMENTS);
+    expect(work.writes, "writes to the rail").toBe(0);
+    expect(work.searches, "selectors run").toBe(0);
+    expect(work.stored, "storage written").toEqual([]);
+  });
+
+  test("a changed agent answer writes to the cards that wait and to no done card", async ({ page }) => {
+    await seedLargeReview(page, "large-answer", pages);
+    const work = await railWork(page, (rail) => {
+      rail.setStatusLine("stored");
+      const long = new Date(Date.now() + 3600000).toISOString();
+      const id = rail.cardIds().find((each) => rail.getCard(each).state === "ready");
+      const { item } = rail.getCard(id);
+      rail.upsertCard({ ...item, updated_at: new Date(Date.now() - 3600000).toISOString() });
+      rail.setAgentLiveness({ state: "waiting", listening: true, oldest_unanswered_at: item.updated_at, session_name: long });
+      return rail.cardNode(id).getAttribute("data-lahe-late");
+    });
+    expect(work.answer, "the old open card turned amber").toBe("true");
+    expect(work.writes).toBeGreaterThan(0);
+    expect(work.doneWrites, "writes to done cards").toBe(0);
+  });
+
+  test("while Hold is on, a refresh of every card asks for the queue once", async ({ page }) => {
+    await seedLargeReview(page, "large-hold", pages);
+    const work = await railWork(page, (rail, store) => {
+      store.setHeld("large-hold", true);
+      rail.batchCards(() => {
+        for (const id of rail.cardIds()) rail.upsertCard({ ...rail.getCard(id).item });
+      });
+      return rail.isHeld();
+    });
+    expect(work.answer).toBe(true);
+    // The last question is the spec's own isHeld().
+    expect(work.held, "looks at the queue").toBe(2);
+  });
+
+  test("folding a tab writes storage once, and opening it writes the settings and the read marks once each", async ({ page }) => {
+    await seedLargeReview(page, "large-fold", pages);
+    const folded = await railWork(page, (rail) => rail.setCardsCollapsed("done", true).length);
+    expect(folded.answer, "cards folded").toBeGreaterThanOrEqual(DONE_COMMENTS);
+    expect(folded.stored).toEqual(["lahe.ui.v1:large-fold"]);
+    const opened = await railWork(page, (rail) => rail.setCardsCollapsed("done", false).length);
+    expect(opened.answer).toBe(folded.answer);
+    expect(opened.stored.filter((key) => key.indexOf("lahe.ui.v1:") === 0)).toHaveLength(1);
+    expect(opened.stored.filter((key) => key.indexOf("lahe.seenreplies.v1:") === 0).length).toBeLessThanOrEqual(1);
   });
 
   test("collapsing and opening the rail copies only the cards that fit", async ({ page }) => {

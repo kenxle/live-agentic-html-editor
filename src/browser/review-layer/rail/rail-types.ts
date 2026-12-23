@@ -134,7 +134,7 @@ export interface RailCards {
 }
 export interface RailEvents {
   onCardActivate(run: (id: string) => void): Unsubscribe;
-  onCardCollapse(run: (id: string, folded: boolean) => void): Unsubscribe;
+  onCardCollapse(run: (id: string, folded: boolean, more: boolean) => void): Unsubscribe;
   onCardClose(run: (id: string, action: "done") => void): Unsubscribe;
   onTabSelect(run: (tab: TabName) => void): Unsubscribe;
   onCollapse(run: (collapsed: boolean) => void): Unsubscribe;
