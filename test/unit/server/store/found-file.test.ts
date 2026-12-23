@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
-import { findJson } from "../../../../src/server/store/found-file.ts";
+import { findJson, findOwnJson } from "../../../../src/server/store/found-file.ts";
 
 function folder(t: TestContext): string {
   const made = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-found-"));
@@ -55,3 +55,12 @@ for (const code of ["EMFILE", "EACCES", "EIO"]) {
     assert.deepEqual(findJson("a.json", refusing(code)), { state: "unreadable", why: code + ": refused" });
   });
 }
+
+test("a file of the state folder is never read through a link", (t) => {
+  const real = written(t, "{}");
+  const link = path.join(folder(t), "a.json");
+  fs.symlinkSync(real, link);
+  assert.deepEqual(findOwnJson(link), { state: "damaged" });
+  assert.deepEqual(findOwnJson(real), { state: "read", value: {} });
+  assert.deepEqual(findOwnJson(real + ".gone"), { state: "none" });
+});
