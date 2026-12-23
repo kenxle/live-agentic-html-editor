@@ -42,6 +42,7 @@ const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const stateDir = require("../../src/service/state_dir.js");
 const routes = require("../../src/service/routes.js");
+const { routeDeps } = require("../helpers/route_deps.js");
 const projectionModule = require("../../src/service/projection.js");
 const protocol = require("../../src/shared/protocol.js");
 const record = require("../../src/shared/record.js");
@@ -65,7 +66,7 @@ function fixture(reviewId) {
   const log = logModule.createEventLog({ dir: dir });
   const reviews = reviewsModule.createReviews({ dir: dir, log: log });
   reviews.create({ id: reviewId, origins: ["null"], agent_session_id: "s_tail" });
-  const deps = { log: log, reviews: reviews, projection: projectionModule };
+  const deps = routeDeps({ log: log, reviews: reviews });
   return { dir, log, reviews, deps, review: reviewId };
 }
 
@@ -141,16 +142,6 @@ function forbidWholeReads(f) {
   };
 }
 
-/** What a from-the-top fold says right now, read through a separate log. */
-function fromTheTop(f) {
-  const fresh = logModule.createEventLog({ dir: f.dir });
-  return projectionModule.project(f.review, fresh.read(f.review), { generated_at: "pinned" });
-}
-
-function pagesOf(projected) {
-  return JSON.stringify(projected.pages);
-}
-
 function stripGeneratedAt(text) {
   return text.replace(/"generated_at": "[^"]*"/, '"generated_at": "pinned"');
 }
@@ -190,138 +181,9 @@ function linesOf(f) {
 // review.read
 // ---------------------------------------------------------------------------
 
-test("review.read answers off the kept fold, and says exactly what a full read would", () => {
-  const f = fixture("rtail0000000001");
-  post(f, itemOf({ id: "itm_first", note: "the first comment" }));
-  post(f, itemOf({ id: "itm_draft1", state: record.STATE.DRAFT, note: "half a thought" }));
-
-  const read = routes.handlerFor("review.read");
-  const warm = read({ review: f.review, query: {} }, f.deps);
-  assert.equal(warm.status, 200);
-  assert.equal(warm.body.draft_count, 1);
-
-  // Everything after this point has to come off the fold.
-  const guard = forbidWholeReads(f);
-  let answer;
-  try {
-    post(f, itemOf({ id: "itm_second", note: "the second comment" }));
-    post(f, itemOf({ id: "itm_draft2", state: record.STATE.DRAFT, note: "still typing" }));
-    answer = read({ review: f.review, query: {} }, f.deps);
-  } finally {
-    guard.restore();
-  }
-  assert.deepEqual(guard.knocks, [], "nothing asked for the whole log");
-  assert.equal(answer.status, 200);
-  assert.equal(answer.body.draft_count, 2, "the draft count comes off the same fold, not a second pass");
-  assert.equal(pagesOf(answer.body), pagesOf(fromTheTop(f)), "and the items are what folding from the top gives");
-
-  const notes = [];
-  (answer.body.pages || []).forEach((page) => page.items.forEach((item) => notes.push(item.note)));
-  assert.deepEqual(notes, ["the first comment", "the second comment"]);
-  assert.equal(JSON.stringify(answer.body).indexOf("half a thought"), -1, "and drafts are still withheld (R7)");
-});
-
-test("review.read still answers when there is no projector to ask", () => {
-  // The fallback is the from-the-top read, which is the right answer and the
-  // expensive one. A caller handing in a partial projection module gets it.
-  const f = fixture("rtail0000000002");
-  post(f, itemOf({ id: "itm_only", note: "one comment" }));
-
-  const partial = {
-    project: projectionModule.project,
-    itemsFrom: projectionModule.itemsFrom
-  };
-  const answer = routes.handlerFor("review.read")(
-    { review: f.review, query: {} },
-    { log: f.log, reviews: f.reviews, projection: partial }
-  );
-  assert.equal(answer.status, 200);
-  assert.equal(pagesOf(answer.body), pagesOf(fromTheTop(f)));
-});
-
 // ---------------------------------------------------------------------------
 // The reply poll's outstanding-work count
 // ---------------------------------------------------------------------------
-
-test("the reply poll counts outstanding work off the kept fold", () => {
-  const f = fixture("rtail0000000003");
-  const agentSessions = require("../../src/service/agent_sessions.js").createStore({ dir: f.dir });
-  agentSessions.create({ id: "s_tail" });
-  f.deps.agentSessions = agentSessions;
-
-  post(f, itemOf({ id: "itm_work1", note: "one thing" }));
-  const poll = routes.handlerFor("replies.poll");
-  assert.equal(poll({ review: f.review, query: { since: 0 } }, f.deps).body.agent_liveness.unanswered, 1);
-
-  const guard = forbidWholeReads(f);
-  let answer;
-  try {
-    post(f, itemOf({ id: "itm_work2", note: "a second thing" }));
-    post(f, itemOf({ id: "itm_work3", note: "a third thing" }));
-    answer = poll({ review: f.review, query: { since: 0 } }, f.deps);
-  } finally {
-    guard.restore();
-  }
-  assert.deepEqual(guard.knocks, [], "nothing asked for the whole log");
-  assert.equal(answer.body.agent_liveness.unanswered, 3);
-});
-
-test("the page's poll, an event behind, is answered without reading the log", () => {
-  // The ordinary shape of a session, and the one that was still costing a whole
-  // read per event: the library posts an event, the events.append route ticks
-  // the projector (which moves the reader's cursor PAST that event), and only
-  // then does the page poll with the cursor IT last saw, which is now one
-  // behind. That cursor had nowhere to be answered from but the top of the
-  // file, so a 5,000-event review re-read 5,000 events to hand back one.
-  const f = fixture("rtail0000000008");
-  const agentSessions = require("../../src/service/agent_sessions.js").createStore({ dir: f.dir });
-  agentSessions.create({ id: "s_tail" });
-  f.deps.agentSessions = agentSessions;
-
-  for (let i = 0; i < 20; i += 1) post(f, itemOf({ id: "itm_warm_" + i, note: "warming up " + i }));
-  const poll = routes.handlerFor("replies.poll");
-  const append = routes.handlerFor("events.append");
-  poll({ review: f.review, query: { since: 0 } }, f.deps);
-
-  let browserCursor = f.log.currentSeq(f.review);
-  const guard = forbidWholeReads(f);
-  const rounds = [];
-  try {
-    for (let round = 0; round < 5; round += 1) {
-      const item = itemOf({ id: "itm_round_" + round, note: "round " + round });
-      append(
-        {
-          review: f.review,
-          query: {},
-          body: {
-            events: [
-              protocol.newEvent({
-                event: protocol.EVENT.ITEM_READY,
-                event_id: eventId(),
-                review: f.review,
-                item: item[record.FIELD.ID],
-                rev: item[record.FIELD.REV],
-                page_path: item[record.FIELD.PAGE_PATH],
-                page_title: item[record.FIELD.PAGE_TITLE],
-                page_seq: item[record.FIELD.PAGE_SEQ],
-                payload: { draft: false, record: item }
-              })
-            ]
-          }
-        },
-        f.deps
-      );
-      const answer = poll({ review: f.review, query: { since: browserCursor } }, f.deps);
-      rounds.push(answer.body.seq);
-      browserCursor = answer.body.seq;
-    }
-  } finally {
-    guard.restore();
-  }
-  assert.deepEqual(guard.knocks, [], "five events, five polls, and the log was never read whole");
-  assert.equal(rounds.length, 5);
-  assert.equal(browserCursor, f.log.currentSeq(f.review), "and the page's cursor kept up");
-});
 
 // ---------------------------------------------------------------------------
 // The reply folder

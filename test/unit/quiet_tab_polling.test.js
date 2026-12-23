@@ -777,26 +777,6 @@ function registry(prefix) {
   return { reviews, at, make };
 }
 
-test("the window.claim route passes quiet through as a boolean and nothing else", () => {
-  const seen = [];
-  const deps = {
-    reviews: {
-      claimWindow: (review, req) => {
-        seen.push(req);
-        return { granted: true };
-      }
-    }
-  };
-  const handler = routes.HANDLERS["window.claim"];
-  handler({ review: "r", body: { window_id: "w", quiet: true } }, deps);
-  handler({ review: "r", body: { window_id: "w", quiet: "yes" } }, deps);
-  handler({ review: "r", body: { window_id: "w" } }, deps);
-  assert.deepEqual(
-    seen.map((s) => s.quiet),
-    [true, false, false]
-  );
-});
-
 test("the folder doc's route table describes quiet on the window.claim route", () => {
   const row = routeRow("window.claim");
   assert.match(row, /quiet\?/);

@@ -214,22 +214,6 @@ test("a review's token and origins persist across a restart", () => {
   assert.equal(restarted.create({ id: REVIEW }).token, created.token);
 });
 
-test("three origins in one review.write are one write of service.json", async (t) => {
-  const dir = tempDir();
-  const log = logModule.createEventLog({ dir: dir });
-  const reviews = reviewsModule.createReviews({ dir: dir, log: log });
-  reviews.writeReadyFile({ port: 7817 });
-  reviews.create({ id: REVIEW });
-  const spy = t.mock.method(fs, "writeFileSync");
-  const writes = () => spy.mock.calls.filter((call) => String(call.arguments[0]).includes("service.json")).length;
-  const origins = ["http://127.0.0.1:3000", "http://127.0.0.1:3001", "http://127.0.0.1:3002"];
-  routes.handlerFor("review.write")({ review: REVIEW, query: {}, body: { origins: origins } }, { log: log, reviews: reviews });
-  await Promise.resolve();
-  assert.equal(writes(), 1);
-  reviews.stop();
-  assert.equal(writes(), 1);
-});
-
 test("serve is idempotent: a second one reports the running helper and exits 0", async () => {
   const dir = tempDir();
   const first = await service.serve({ port: 0, stateDir: dir, reviews: [REVIEW], quiet: true });

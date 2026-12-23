@@ -86,3 +86,22 @@ test("a review written to disk after the helper started is known the first time 
   const late = other.create({ origins: [DEV] });
   assert.equal((await health(w, late.id, DEV)).json.address_known, true);
 });
+
+test("a retired review's own page is told it is retired, and nobody else learns anything", async (t) => {
+  const w = await world(t);
+  assert.equal((await health(w, w.served.id, w.site)).json.review_retired, undefined);
+  w.helper.reviews.retire(w.served.id);
+  w.helper.reviews.retire(w.dev.id);
+
+  const own = (await health(w, w.served.id, w.site)).json;
+  assert.equal(own.review_retired, true);
+  assert.equal(own.address_known, false, "a retired review answers on no site");
+  assert.equal((await health(w, w.dev.id, DEV)).json.review_retired, true, "nor does a dev server's page miss it");
+
+  for (const origin of ["https://example.com", "null", "http://127.0.0.1:4001"]) {
+    const real = (await health(w, w.served.id, origin)).json;
+    assert.deepEqual(real, (await health(w, "r000000000000", origin)).json, origin);
+  }
+  // A registered site that does not hold the review's page is not told either.
+  assert.equal((await health(w, w.dev.id, w.site)).json.review_retired, undefined);
+});

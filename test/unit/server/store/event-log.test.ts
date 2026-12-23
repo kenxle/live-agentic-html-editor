@@ -124,16 +124,16 @@ test("each refusal has its own reason, the first that holds, and the rest of the
   ]);
   assert.deepEqual(result.accepted, ["ev_ok", "ev_fine"]);
   assert.deepEqual(result.rejected.slice(0, 10), [
-    { reason: "an event must be a JSON object" },
-    { reason: "an event must be a JSON object" },
-    { reason: "an event must be a JSON object" },
-    { reason: "missing event_id, which is the idempotence key" },
-    { reason: "missing event_id, which is the idempotence key" },
-    { event_id: "ev_type", reason: 'unknown event type "nonsense"' },
-    { event_id: "ev_untyped", reason: "unknown event type undefined" },
-    { event_id: "ev_seen", reason: "reply.seen needs an item id" },
-    { event_id: "ev_seen", reason: "reply.seen needs a stamp of 1 to 64 characters" },
-    { event_id: "ev_seen", reason: "reply.seen carries only item and stamp, not a, b, c" }
+    { code: "EVENT_NOT_AN_OBJECT", reason: "an event must be a JSON object" },
+    { code: "EVENT_NOT_AN_OBJECT", reason: "an event must be a JSON object" },
+    { code: "EVENT_NOT_AN_OBJECT", reason: "an event must be a JSON object" },
+    { code: "EVENT_ID_MISSING", reason: "missing event_id, which is the idempotence key" },
+    { code: "EVENT_ID_MISSING", reason: "missing event_id, which is the idempotence key" },
+    { event_id: "ev_type", code: "EVENT_TYPE_UNKNOWN", reason: 'unknown event type "nonsense"' },
+    { event_id: "ev_untyped", code: "EVENT_TYPE_UNKNOWN", reason: "unknown event type undefined" },
+    { event_id: "ev_seen", code: "READ_MARK_REFUSED", reason: "reply.seen needs an item id" },
+    { event_id: "ev_seen", code: "READ_MARK_REFUSED", reason: "reply.seen needs a stamp of 1 to 64 characters" },
+    { event_id: "ev_seen", code: "READ_MARK_REFUSED", reason: "reply.seen carries only item and stamp, not a, b, c" }
   ]);
   const [choice, run] = result.rejected.slice(10);
   assert.equal(choice?.code, "CHOICE_REFUSED");

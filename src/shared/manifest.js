@@ -455,7 +455,6 @@ var NON_BUNDLE_FILES = [
   { path: "src/shared/manifest.js", owner: "0A-kernel, FROZEN at CP0", why: "Node only. This file" },
 
   { path: "src/service/index.js", owner: "1A", why: "serve" },
-  { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
@@ -523,6 +522,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/service/routes.js",
+    owner: "TypeScript SV5b",
+    why: "forwards to the router and route-matching modules of src/server/http/"
+  },
   {
     path: "src/layer/comments.js",
     owner: "TypeScript B10b",

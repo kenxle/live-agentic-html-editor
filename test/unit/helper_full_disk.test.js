@@ -14,6 +14,7 @@ const logModule = require("../../src/service/log.js");
 const protocol = require("../../src/shared/protocol.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const stateDir = require("../../src/service/state_dir.js");
+const serviceModule = require("../../src/service/index.js");
 const { startService } = require("../helpers/service.js");
 
 const REVIEW = "r-disk";
@@ -152,4 +153,61 @@ test("a damaged meta.json that cannot be copied is not written over", (t) => {
   assert.equal(reviews.get(REVIEW).token, token, "the review still answers");
   assert.equal(fs.readFileSync(meta, "utf8"), "{ half");
   assert.ok(errors.some((line) => line.includes("could not be rewritten")));
+});
+
+async function served(t) {
+  const dir = tempDir(t);
+  const helper = await serviceModule.serve({ port: 0, pagesPort: 0, stateDir: dir, sitesHome: dir, reviews: [REVIEW], origins: [ORIGIN], quiet: true });
+  t.after(() => helper.close());
+  const token = helper.reviews.configOf(REVIEW).reviews[REVIEW].token;
+  const send = (route, body, review) => fetch(helper.url + protocol.route(route).path, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: ORIGIN, [protocol.HEADER.CLIENT]: "layer", [protocol.HEADER.TOKEN]: token },
+    body: JSON.stringify(Object.assign({ review: review || REVIEW }, body))
+  });
+  return { dir, helper, send };
+}
+
+const COMMENT = {
+  event: "item.ready",
+  event_id: "ev_full",
+  item: "itm_full",
+  rev: 1,
+  record: { id: "itm_full", rev: 1, state: "ready", note: "kept" }
+};
+
+test("on a full disk every request is answered, the server lives, and a page can read the 500 with no path in it", async (t) => {
+  const { dir, send } = await served(t);
+  const full = () => { throw Object.assign(new Error("ENOSPC: no space left on device, write '" + dir + "'"), { code: "ENOSPC" }); };
+  t.mock.method(console, "error", () => undefined);
+  assert.equal((await send("window.claim", { window_id: "first" })).status, 200);
+  t.mock.method(fs, "appendFileSync", full);
+  t.mock.method(fs, "writeFileSync", full);
+
+  assert.equal((await send("window.claim", { window_id: "second" })).status, 409);
+  assert.equal((await send("window.release", { session_secret: "not it" })).status, 200);
+  assert.equal((await send("events.append", { events: [] }, "r-nobody")).status, 404);
+
+  const posted = await send("events.append", { events: [COMMENT] });
+  assert.equal(posted.status, 500);
+  assert.equal(posted.headers.get("access-control-allow-origin"), ORIGIN);
+  const body = await posted.text();
+  assert.equal(JSON.parse(body).error.code, "PROTO_SERVER_ERROR");
+  assert.equal(body.includes(dir), false, "no path");
+  assert.equal(body.includes("ENOSPC"), false, "no error text");
+  t.mock.restoreAll();
+
+  const again = await (await send("events.append", { events: [COMMENT] })).json();
+  assert.deepEqual(again.stored, ["ev_full"], "the post that was refused was never counted as taken");
+});
+
+test("a fault outside a handler can be read by the page that asked, and by no other", async (t) => {
+  const { helper, send } = await served(t);
+  t.mock.method(helper.reviews, "touch", () => { throw new Error("no such thing at /somewhere/secret"); });
+  const answer = await send("events.append", { events: [] });
+  assert.equal(answer.status, 500);
+  assert.equal(answer.headers.get("access-control-allow-origin"), ORIGIN);
+  const body = await answer.text();
+  assert.equal(JSON.parse(body).error.code, "PROTO_SERVER_ERROR");
+  assert.equal(body.includes("secret"), false);
 });

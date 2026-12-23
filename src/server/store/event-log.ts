@@ -189,7 +189,7 @@ function replySeenProblem(event: JsonObject): string | null {
 function refusalOf(eventId: string, event: JsonObject): Rejection | null {
   if (event["event"] === EVENT.REPLY_SEEN) {
     const problem = replySeenProblem(event);
-    if (problem !== null) return { event_id: eventId, reason: problem };
+    if (problem !== null) return { event_id: eventId, code: "READ_MARK_REFUSED", reason: problem };
   }
   const record = event["record"];
   if (typeof record !== "object" || record === null) return null;
@@ -330,16 +330,16 @@ export function createEventLog(options: EventLogOptions): EventLog {
     let seq = state.seq;
     for (const event of list) {
       if (!isJsonObject(event)) {
-        rejected.push({ reason: "an event must be a JSON object" });
+        rejected.push({ code: "EVENT_NOT_AN_OBJECT", reason: "an event must be a JSON object" });
         continue;
       }
       const eventId = event["event_id"];
       if (typeof eventId !== "string" || eventId === "") {
-        rejected.push({ reason: "missing event_id, which is the idempotence key" });
+        rejected.push({ code: "EVENT_ID_MISSING", reason: "missing event_id, which is the idempotence key" });
         continue;
       }
       if (!EVENT_TYPES.some((type) => type === event["event"])) {
-        rejected.push({ event_id: eventId, reason: "unknown event type " + JSON.stringify(event["event"]) });
+        rejected.push({ event_id: eventId, code: "EVENT_TYPE_UNKNOWN", reason: "unknown event type " + JSON.stringify(event["event"]) });
         continue;
       }
       if (state.ids.has(eventId) || batch.has(eventId)) {
