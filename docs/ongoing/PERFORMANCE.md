@@ -96,8 +96,8 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
    record, or reads the text of the whole page.
 2. **Know which paths are hot.** These run constantly:
    - every keystroke in an edit or a comment box (`editing` and `comments`
-     emit `typed`; `index.js`, `tab_active.js`, `tab_edits.js` and
-     `tab_done.js` listen);
+     emit `typed`; `index.js`, `rail/tabs/active.ts`, `rail/tabs/edits.ts`
+     and `tab_done.js` listen);
    - every page change the observer sees (`replay.noteMutations`);
    - every poll tick (`sync.js`);
    - mouse movement and hover.
@@ -157,7 +157,9 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   at most two attribute reads an element. A drag of twenty selection changes
   builds the selected text not once. A key in an edit of forty blocks reads
   the markup of one. A commit reads each leaf block's words once and no
-  container's. Fifty edits put back onto a rebuilt page read each text at
+  container's. Opening, sending and closing a comment draws that one card, and
+  a refresh of the Active tab and the edit rows with nothing changed calls the
+  rail for no card. Fifty edits put back onto a rebuilt page read each text at
   most twice, twenty runs in place read at most ten blocks each, and twenty lost
   comments on an unchanged page ask for no guess and repaint no card. A new hot
   path gets a case here.

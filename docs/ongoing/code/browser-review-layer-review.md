@@ -53,7 +53,7 @@ The file name carries the scope as well as the text, because a file gets forward
 
 The download link is added to the document, not the rail's shadow root, because a download click has to come from a connected node. The object URL is revoked a tick later: revoking it in the same task cancels the download in some browsers.
 
-The module registers as both `exporter` and `export`, one object. `index` builds the page's exporter at boot and configures it here; the hand-edit list export (`tab_edits`) reaches it through `export.exportRecords`, with the slice scope, since a list of hand edits is never the whole review.
+The module registers as both `exporter` and `export`, one object. `index` builds the page's exporter at boot and configures it here; the hand-edit list export (`rail/tabs/edits.ts`) imports it and calls `exportRecords`, with the slice scope, since a list of hand edits is never the whole review.
 
 ## `replay.ts` and the files beside it: putting the reviewer's words back
 

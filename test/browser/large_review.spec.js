@@ -449,6 +449,61 @@ test.describe("a large review stays responsive", () => {
     expect(Math.max(0, ...counts.longTasks), "the longest task while typing, ms").toBeLessThan(LONG_TASK_LIMIT_MS);
   });
 
+  test("opening, sending and closing a comment upserts one card each", async ({ page }) => {
+    await seedLargeReview(page, "large-one-card", pages);
+    await page.evaluate(() => {
+      // The Done tab still draws its own cards at each event, so only cards
+      // that are not done are counted here.
+      window.__upserted = [];
+      const rail = window.__laheEdits.rail;
+      const upsert = rail.upsertCard;
+      rail.upsertCard = function (item) {
+        if (item.state !== "handled") window.__upserted.push(item.id);
+        return upsert.apply(this, arguments);
+      };
+    });
+    const cardsOf = (run) =>
+      page.evaluate((body) => {
+        window.__upserted.length = 0;
+        new Function(body)();
+        return Array.from(new Set(window.__upserted));
+      }, run);
+
+    const opened = await cardsOf(
+      'window.__laheEdits.openCommentBox("s9p1", "about the plan");' +
+        "window.__box = window.__lahe.handle.comments.openBoxes().slice(-1)[0];" +
+        'window.__box.type("one more");'
+    );
+    expect(opened.length, "cards drawn on opening a box").toBe(1);
+    expect(await cardsOf("window.__box.markReady();"), "cards drawn on sending").toEqual(opened);
+    const closed = await cardsOf("window.__box.close();");
+    expect(closed.filter((id) => id !== opened[0]), "other cards drawn on closing").toEqual([]);
+  });
+
+  test("a refresh of the Active tab and the edit rows with nothing changed calls the rail for no card", async ({ page }) => {
+    await seedLargeReview(page, "large-still", pages);
+    const counted = await page.evaluate(() => {
+      const rail = window.__laheEdits.rail;
+      let upserts = 0;
+      const upsert = rail.upsertCard;
+      rail.upsertCard = function () {
+        upserts += 1;
+        return upsert.apply(this, arguments);
+      };
+      const handle = window.__lahe.handle;
+      // The first pass draws whatever the boot's own events left behind.
+      handle.tab().refresh();
+      handle.editsTab().refresh();
+      upserts = 0;
+      handle.tab().refresh();
+      handle.editsTab().refresh();
+      return { upserts, open: handle.tab().rowCount(), edits: handle.editsTab().rowCount() };
+    });
+    expect(counted.open, "open comment rows").toBeGreaterThanOrEqual(OPEN_COMMENTS);
+    expect(counted.edits, "edit rows").toBeGreaterThan(DONE_EDITS);
+    expect(counted.upserts, "cards drawn by a refresh with nothing changed").toBe(0);
+  });
+
   test("typing in a comment box repaints one card, never the Done tab, with no long task", async ({ page }) => {
     await seedLargeReview(page, "large-comment", pages);
     await startCounting(page);

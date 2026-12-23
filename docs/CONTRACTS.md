@@ -51,7 +51,7 @@ The wrapper, verbatim. Copy it; do not invent a variant:
 Four rules that come with it:
 
 1. **The namespace name matches the filename.** `src/shared/record.js` is `LAHE.record`;
-   `src/layer/tab_active.js` is `LAHE.tab_active`. The build script does not rewrite names, so a
+   `src/layer/comments.js` is `LAHE.comments`. The build script does not rewrite names, so a
    mismatch is a runtime `undefined` in the browser and a passing unit test in Node, which is the
    worst possible pairing.
 2. **Dependencies are resolved by the wrapper, never inside the factory.** The factory takes them as

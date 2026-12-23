@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+2f39cf7a2ab8
+ * version 0.4.0+cdc70708774e
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+2f39cf7a2ab8";
+  g.LAHE.version = "0.4.0+cdc70708774e";
 })();
 (() => {
   var __create = Object.create;
@@ -3149,954 +3149,6 @@
     }
   });
 
-  // src/layer/tab_active.js
-  var require_tab_active = __commonJS({
-    "src/layer/tab_active.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.tabActive = factory(
-            root.LAHE.markers,
-            root.LAHE.record,
-            root.LAHE.gestures,
-            root.LAHE.highlight,
-            root.LAHE.overlay
-          );
-        } else {
-          module.exports = factory(
-            __require("../shared/markers.js"),
-            __require("../shared/record.js"),
-            __require("../shared/gestures.js"),
-            __require("./highlight.js"),
-            __require("./overlay.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, record, gestures, highlightModule, overlayModule) {
-        "use strict";
-        var PANEL_CLASS = "lahe-rail";
-        var PANEL_ATTR = "data-lahe-rail";
-        var ROW_CLASS = "lahe-rail-row";
-        var PANEL_WIDTH = 320;
-        var PANEL_SHADOW_REACH = 48;
-        var PILL_SHADOW_REACH = 28;
-        var PANEL_STYLE = [
-          "." + PANEL_CLASS + " {",
-          "  position: fixed;",
-          "  top: 0;",
-          "  right: 0;",
-          "  bottom: 0;",
-          "  width: " + PANEL_WIDTH + "px;",
-          "  max-width: 92vw;",
-          "  pointer-events: auto;",
-          "  display: flex;",
-          "  flex-direction: column;",
-          "  background: #ffffff;",
-          "  border-left: 1px solid rgba(17, 17, 17, 0.12);",
-          "  box-shadow: -12px 0 32px rgba(17, 17, 17, 0.08);",
-          // Above the pick-mode outline, which is drawn over the page and must not
-          // paint across the rail.
-          "  z-index: 2;",
-          "  font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;",
-          "  color: #111111;",
-          "}",
-          "." + PANEL_CLASS + "[hidden] { display: none; }",
-          ".lahe-rail-head {",
-          "  display: flex;",
-          "  align-items: baseline;",
-          "  justify-content: space-between;",
-          "  gap: 8px;",
-          "  padding: 14px 16px 10px;",
-          "  border-bottom: 1px solid rgba(17, 17, 17, 0.08);",
-          "}",
-          ".lahe-rail-title { font-weight: 600; letter-spacing: 0.01em; }",
-          ".lahe-rail-count { color: rgba(17, 17, 17, 0.5); font-size: 12px; }",
-          ".lahe-rail-list { flex: 1 1 auto; overflow-y: auto; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }",
-          ".lahe-rail-empty { color: rgba(17, 17, 17, 0.45); font-size: 12px; padding: 8px 4px; }",
-          "." + ROW_CLASS + " {",
-          "  border: 1px solid rgba(17, 17, 17, 0.1);",
-          "  border-radius: 10px;",
-          "  padding: 10px;",
-          "  background: #ffffff;",
-          "  display: flex;",
-          "  flex-direction: column;",
-          "  gap: 6px;",
-          "}",
-          "." + ROW_CLASS + "[data-kind='note'] { border-style: dashed; }",
-          ".lahe-rail-quote {",
-          "  margin: 0;",
-          "  padding-left: 8px;",
-          "  border-left: 2px solid rgba(255, 178, 26, 0.9);",
-          "  color: rgba(17, 17, 17, 0.6);",
-          "  font-size: 12px;",
-          "  max-height: 3.2em;",
-          "  overflow: hidden;",
-          "}",
-          ".lahe-rail-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }",
-          ".lahe-rail-note[data-empty='true'] { color: rgba(17, 17, 17, 0.4); }",
-          // The note is the input (there is no Reword button), so it says so: a
-          // pointer that means text, a quiet hover, and a real focus ring when the
-          // reviewer is in it.
-          ".lahe-rail-note[data-lahe-note-editor] { cursor: text; border-radius: 6px;",
-          "  margin: 0 -4px; padding: 2px 4px; }",
-          ".lahe-rail-note[data-lahe-note-editor]:hover { background: rgba(17, 17, 17, 0.04); }",
-          ".lahe-rail-note[data-lahe-note-editor]:focus { outline: 2px solid rgba(60, 86, 165, 0.9);",
-          "  outline-offset: 1px; background: #ffffff; }",
-          ".lahe-rail-note[contenteditable='false'] { cursor: default; }",
-          ".lahe-rail-note[data-empty='true']::before { content: 'Empty draft'; }",
-          ".lahe-rail-rowfoot { display: flex; align-items: center; gap: 8px; font-size: 11px; color: rgba(17, 17, 17, 0.5); }",
-          ".lahe-rail-state { text-transform: none; }",
-          ".lahe-rail-btn {",
-          "  margin-left: auto;",
-          "  border: 0;",
-          "  background: none;",
-          "  padding: 2px 4px;",
-          "  font: inherit;",
-          "  color: rgba(17, 17, 17, 0.55);",
-          "  cursor: pointer;",
-          "  border-radius: 4px;",
-          "}",
-          ".lahe-rail-btn:hover { color: #111111; background: rgba(17, 17, 17, 0.06); }",
-          ".lahe-rail-foot { border-top: 1px solid rgba(17, 17, 17, 0.08); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }",
-          ".lahe-rail-footlabel { font-size: 11px; color: rgba(17, 17, 17, 0.5); }",
-          ".lahe-rail-hints { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: rgba(17, 17, 17, 0.55); }",
-          ".lahe-rail-hints li { display: flex; gap: 8px; }",
-          ".lahe-rail-keys { flex: 0 0 auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(17, 17, 17, 0.75); }",
-          ".lahe-rail-pill {",
-          "  position: fixed;",
-          "  right: 16px;",
-          "  bottom: 16px;",
-          "  pointer-events: auto;",
-          "  min-width: 44px;",
-          "  height: 32px;",
-          "  padding: 0 12px;",
-          "  border-radius: 999px;",
-          "  border: 1px solid rgba(17, 17, 17, 0.12);",
-          "  background: #ffffff;",
-          "  box-shadow: 0 6px 20px rgba(17, 17, 17, 0.16);",
-          "  font: 12px/32px ui-sans-serif, system-ui, -apple-system, sans-serif;",
-          "  color: #111111;",
-          "  cursor: pointer;",
-          "  z-index: 2;",
-          "}",
-          ".lahe-rail-pill[hidden] { display: none; }",
-          // The page picks the scheme, not the OS (highlight.js stamps the host).
-          ":host([data-lahe-scheme='dark']) ." + PANEL_CLASS + ",",
-          ":host([data-lahe-scheme='dark']) ." + ROW_CLASS + ",",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-pill { background: #1b1b1d; color: #f2f2f2; border-color: rgba(255,255,255,0.16); }",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-count,",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-quote,",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-rowfoot,",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-hints,",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-footlabel { color: rgba(242,242,242,0.6); }",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-keys { color: rgba(242,242,242,0.85); }"
-        ].join("\n");
-        var HOSTED_SHEET_KEY = "tab_active";
-        var HOSTED_STYLE = [
-          ".lahe-rail-foot{display:flex;flex-direction:column;gap:9px;padding:2px 0 0}",
-          ".lahe-rail-footlabel{font-size:10px;font-weight:600;letter-spacing:.08em;",
-          "text-transform:uppercase;color:var(--ink-faint)}",
-          // The hosted row is a column with real air in it. Without this the note and
-          // the action under it touched, which is worse now the note is a surface the
-          // reviewer clicks into: the click target ended where Delete began.
-          "[data-lahe-active-row]{display:flex;flex-direction:column;gap:8px}",
-          ".lahe-rail-note{white-space:pre-wrap;overflow-wrap:anywhere}",
-          // Delete is a small x at the right of the comment, not a word under it.
-          "[data-lahe-active-row]{position:relative}",
-          // The x sits at the right end of the reviewer's caption row, so the
-          // caption makes room for it.
-          "[data-lahe-active-row]:has(> .cardx:not([hidden])) .turn__cap{padding-right:24px}",
-          ".cardx{position:absolute;top:-3px;right:0;width:20px;height:20px;border-radius:5px;display:flex;",
-          "align-items:center;justify-content:center;font-size:15px;line-height:1;color:var(--ink-faint);",
-          "background:none;border:0;cursor:pointer}",
-          // Hovering the x shows what it would delete: the x and the whole comment
-          // turn the rail's stop red.
-          ".cardx:hover{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}",
-          ".card:has([data-lahe-active-row] > .cardx:hover){outline:1.5px solid var(--bad);outline-offset:-1px;",
-          "background:color-mix(in srgb,var(--bad) 6%,var(--paper))}",
-          ".cardx[hidden]{display:none}",
-          ".lahe-rail-note[data-empty='true']{color:var(--ink-faint)}",
-          // A CHOICE's answer is the reviewer's turn, fixed: they changed it by
-          // pressing another button on the page, never by typing here. So it carries
-          // none of the note's editing affordances. Words they add in the box below
-          // follow it in the same bubble, in the ordinary weight.
-          ".lahe-rail-answer{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;cursor:default}",
-          ".lahe-rail-answer__value{font-weight:600}",
-          ".lahe-rail-answer__note{display:block;margin-top:4px;font-weight:400}",
-          ".lahe-rail-answer__note[hidden]{display:none}",
-          // THE NOTE IS THE INPUT. Ken: "do we really need a button for 'reword'?
-          // before we could just edit a comment and the color would go from green to
-          // yellow and that was how we knew." So the words carry the affordance the
-          // button used to: a text cursor, a hover that lifts them off the card, and a
-          // focus ring while the reviewer is typing in them.
-          // The note is the reviewer's bubble, so the hover outlines the bubble
-          // rather than changing its color, and typing gets the accent ring.
-          ".lahe-rail-note[data-lahe-note-editor]{cursor:text;transition:border-color 90ms ease}",
-          ".lahe-rail-note[data-lahe-note-editor]:hover{border-color:var(--line)}",
-          ".lahe-rail-note[data-lahe-note-editor]:focus{outline:2px solid var(--accent);outline-offset:1px}",
-          // A window that may not write to the review reads as prose again.
-          ".lahe-rail-note[contenteditable='false']{cursor:default}",
-          ".lahe-rail-note[contenteditable='false']:hover{border-color:transparent}",
-          // The empty-draft label is drawn, not typed: text inside the node would be
-          // text the reviewer has to delete before writing their own sentence.
-          ".lahe-rail-note[data-empty='true']::before{content:'Empty draft'}",
-          // The one hint surface is the rail footer's keycaps. Every OTHER gesture is
-          // still reachable, and still rendered from the one gesture table (R43), but
-          // it is behind a disclosure instead of being an eight-line wall of prose
-          // that is the loudest thing in an empty rail.
-          ".lahe-rail-more{font-size:11.5px;color:var(--ink-soft)}",
-          ".lahe-rail-more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;",
-          "gap:5px;color:var(--ink-faint);font-size:11px;font-weight:550;letter-spacing:.01em}",
-          ".lahe-rail-more>summary::-webkit-details-marker{display:none}",
-          ".lahe-rail-more>summary::before{content:'\u203A';display:inline-block;font-size:13px;line-height:1;",
-          "transform:translateY(-1px);transition:transform 120ms ease}",
-          ".lahe-rail-more[open]>summary::before{transform:rotate(90deg) translateX(-1px)}",
-          ".lahe-rail-more>summary:hover{color:var(--ink-soft)}",
-          ".lahe-rail-hints{list-style:none;display:flex;flex-direction:column;gap:6px;",
-          "margin-top:8px;font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
-          ".lahe-rail-hints li{display:flex;gap:8px;align-items:baseline}",
-          // The same keycap the footer's hints use, so there is one hint language.
-          ".lahe-rail-keys{flex:0 0 auto;font-size:10.5px;font-weight:600;color:var(--ink);",
-          "background:var(--sunken);border:1px solid var(--line);border-bottom-width:2px;",
-          "border-radius:5px;padding:1px 5px;white-space:nowrap}",
-          ".lahe-rail-hint{flex:1}",
-          // F10: the note box is not in a .card__body, so it never picked up the
-          // rail's resize:none and wore the browser's diagonal grabber. It is the one
-          // place the rail looked like a form control instead of a surface.
-          ".lahe-rail-foot textarea{resize:none}",
-          // ADD ANOTHER MESSAGE, while the agent has not answered yet. Ken: "we
-          // should still be able to leave more comments in that thread, not being
-          // forced to wait for a response before leaving another comment."
-          //
-          // Quiet by default and only as tall as one line, because the note above it
-          // is the reviewer's actual comment and this must not compete with it. It
-          // grows when they click into it, which is the same bargain the note itself
-          // makes: the affordance is the surface, not a button beside it.
-          ".lahe-rail-add{display:flex;flex-direction:column;gap:6px}",
-          // ONE BOX PER CARD. updateRow hides this box once the agent has answered,
-          // because continuing an answered exchange is the follow-up composer's job.
-          // The display rule above beats the browser's own [hidden] rule, so without
-          // this line the box stayed on screen under the follow-up composer on every
-          // answered card that was not handled (a question, a not-handled reply).
-          ".lahe-rail-add[hidden]{display:none}",
-          ".lahe-rail-add textarea{resize:none;width:100%;box-sizing:border-box;",
-          "font:inherit;font-size:12.5px;line-height:1.45;color:var(--ink);",
-          // The same paper box as the follow-up composer, so the card has one kind
-          // of text box whether or not the agent has answered yet.
-          "background:var(--paper);border:1px solid var(--line);border-radius:7px;",
-          "padding:5px 8px;transition:background 90ms ease}",
-          ".lahe-rail-add textarea::placeholder{color:var(--ink-faint)}",
-          ".lahe-rail-add textarea:focus{outline:2px solid var(--accent);outline-offset:1px;",
-          "background:var(--paper)}",
-          ".lahe-rail-add textarea:disabled{opacity:.55}",
-          ".lahe-rail-addacts{display:flex;justify-content:flex-end}",
-          ".lahe-rail-send{font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:6px;",
-          "border:1px solid var(--line);background:var(--paper);color:var(--ink-soft);cursor:pointer}",
-          ".lahe-rail-send:hover{background:var(--surface);color:var(--ink)}",
-          ".lahe-rail-send[disabled]{opacity:.55;cursor:default}",
-          // A read-only window's box and Send: locked, not disabled, so a click still
-          // gets its answer (highlight.js setLocked).
-          ".lahe-rail-add [data-lahe-locked='true']{opacity:.55;cursor:not-allowed}",
-          // COMMENTS FILED IN ANOTHER REVIEW (each page carries its own comments,
-          // Part 3). Read-only: no input, no buttons, nothing that writes.
-          ".lahe-rail-others{display:flex;flex-direction:column;gap:10px;padding:4px 0 2px}",
-          ".lahe-rail-others[hidden]{display:none}",
-          ".lahe-rail-othergroup{display:flex;flex-direction:column;gap:8px}",
-          ".lahe-rail-otherfrom{font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
-          ".lahe-rail-othercard{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;",
-          "display:flex;flex-direction:column;gap:5px;background:var(--sunken)}",
-          ".lahe-rail-otherkind{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;",
-          "color:var(--ink-faint);display:flex;justify-content:space-between;gap:8px}",
-          ".lahe-rail-otherquote{font-size:12px;color:var(--ink-soft);border-left:2px solid var(--line);",
-          "padding-left:8px;overflow-wrap:anywhere}",
-          ".lahe-rail-othernote{font-size:12.5px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}"
-        ].join("");
-        function createActiveTab(options) {
-          var opts = options || {};
-          var comments = opts.comments || null;
-          if (!comments) throw new TypeError("createActiveTab: a comments surface is required");
-          var doc = Object.prototype.hasOwnProperty.call(opts, "document") ? opts.document : typeof document !== "undefined" ? document : null;
-          var rail = opts.overlay || overlayModule.shared;
-          var highlights = opts.highlights || comments.highlights || null;
-          var store = opts.store || null;
-          var reviewId = opts.reviewId || null;
-          var isReadOnly = typeof opts.isReadOnly === "function" ? opts.isReadOnly : function() {
-            return false;
-          };
-          var providedHost = opts.host || null;
-          var hosted = !!providedHost;
-          var panel = null;
-          var listEl = null;
-          var emptyEl = null;
-          var countEl = null;
-          var footEl = null;
-          var pill = null;
-          var noteHandle = null;
-          var collapsed = false;
-          var mounted = false;
-          var hostedStyleNode = null;
-          var unsubscribe = null;
-          var rows = /* @__PURE__ */ Object.create(null);
-          var othersEl = null;
-          var otherCards = /* @__PURE__ */ Object.create(null);
-          function surfaceRoot() {
-            if (providedHost) return providedHost;
-            if (!doc || !highlights) return null;
-            highlights.addSurfaceStyle("tab_active", PANEL_STYLE);
-            var got = highlights.surface();
-            return got.root || got.host;
-          }
-          function el(tag, className, text2) {
-            var node = doc.createElement(tag);
-            if (className) node.className = className;
-            if (text2 !== void 0 && text2 !== null) node.textContent = text2;
-            markers.markChrome(node);
-            return node;
-          }
-          function mount() {
-            if (mounted) return handle();
-            var host = surfaceRoot();
-            if (!host) {
-              mounted = true;
-              return handle();
-            }
-            if (hosted) return mountInRail(host);
-            panel = el("section", PANEL_CLASS);
-            panel.setAttribute(PANEL_ATTR, "");
-            panel.setAttribute("aria-label", "Review");
-            var head = el("header", "lahe-rail-head");
-            head.appendChild(el("span", "lahe-rail-title", "Active"));
-            countEl = el("span", "lahe-rail-count", "");
-            head.appendChild(countEl);
-            panel.appendChild(head);
-            listEl = el("div", "lahe-rail-list");
-            emptyEl = el("p", "lahe-rail-empty", "No unanswered or active threads. Check the done tab, or select some text and press Cmd-Shift-C.");
-            listEl.appendChild(emptyEl);
-            panel.appendChild(listEl);
-            footEl = el("footer", "lahe-rail-foot");
-            footEl.appendChild(el("span", "lahe-rail-footlabel", "Add a note on the whole page"));
-            panel.appendChild(footEl);
-            var hints = hintList();
-            if (hints) footEl.appendChild(hints);
-            pill = el("button", "lahe-rail-pill", "Lahe");
-            pill.setAttribute("type", "button");
-            pill.hidden = true;
-            pill.addEventListener("click", function() {
-              collapse(false);
-            });
-            host.appendChild(panel);
-            host.appendChild(pill);
-            openNoteBox();
-            unsubscribe = comments.onChange(function(item, event) {
-              onItemChanged(item, event);
-            });
-            mounted = true;
-            refresh();
-            return handle();
-          }
-          function mountInRail(host) {
-            footEl = el("footer", "lahe-rail-foot");
-            footEl.style.order = "9";
-            ensureHostedStyle(footEl);
-            footEl.appendChild(el("span", "lahe-rail-footlabel", "Add a note on the whole page"));
-            host.appendChild(footEl);
-            var hints = hintList();
-            if (hints) footEl.appendChild(hints);
-            openNoteBox();
-            unsubscribe = comments.onChange(function(item, event) {
-              onItemChanged(item, event);
-            });
-            mounted = true;
-            refresh();
-            return handle();
-          }
-          function openNoteBox() {
-            if (!footEl) return null;
-            noteHandle = comments.openNote({ host: footEl, focus: false });
-            var more = footEl.querySelector(".lahe-rail-more") || footEl.querySelector(".lahe-rail-hints");
-            if (more) footEl.appendChild(more);
-            return noteHandle;
-          }
-          function ensureNoteBox() {
-            if (noteHandle && comments.boxFor(noteHandle.id)) return noteHandle;
-            return openNoteBox();
-          }
-          function ensureHostedStyle(node) {
-            if (!hosted || !doc) return;
-            if (hostedStyleNode && hostedStyleNode.isConnected) return;
-            if (rail && typeof rail.ensureStyleSheet === "function") {
-              hostedStyleNode = rail.ensureStyleSheet(HOSTED_SHEET_KEY, HOSTED_STYLE);
-              if (hostedStyleNode) return;
-            }
-            if (!node) return;
-            var style = doc.createElement("style");
-            style.setAttribute("data-lahe-sheet", HOSTED_SHEET_KEY);
-            style.textContent = HOSTED_STYLE;
-            node.appendChild(style);
-            hostedStyleNode = style;
-          }
-          function hintList() {
-            var list = el("ul", "lahe-rail-hints");
-            gestures.hintLines(sendKeySetting()).forEach(function(line) {
-              var li = el("li");
-              li.appendChild(el("span", "lahe-rail-keys", line.keys));
-              li.appendChild(el("span", "lahe-rail-hint", line.hint));
-              list.appendChild(li);
-            });
-            if (!hosted) return list;
-            return null;
-          }
-          function hintText() {
-            var container = panel || footEl;
-            if (!container) {
-              return gestures.hintLines(sendKeySetting()).map(function(line) {
-                return line.keys + " " + line.hint;
-              }).join("\n");
-            }
-            var list = container.querySelector(".lahe-rail-hints");
-            if (list) return list.textContent;
-            return gestures.hintLines(sendKeySetting()).map(function(line) {
-              return line.keys + " " + line.hint;
-            }).join("\n");
-          }
-          function onItemChanged(item, event) {
-            if (!mounted) return;
-            if (event === "removed") {
-              dropRow(item.id);
-              if (noteHandle && item.id === noteHandle.id) openNoteBox();
-              refreshCount();
-              return;
-            }
-            if (event === "typed") {
-              if (noteHandle && item && item[record.FIELD.ID] === noteHandle.id && record.isDraft(item)) return;
-              if (refreshOne(item)) return;
-            }
-            if (noteHandle && item[record.FIELD.ID] === noteHandle.id && event === "ready") {
-              openNoteBox();
-            }
-            refresh();
-          }
-          function refresh() {
-            return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
-          }
-          function refreshNow() {
-            if (!mounted && !listEl) return handle();
-            if (!listEl && !hosted) return handle();
-            ensureHostedStyle(footEl);
-            var items = comments.outstanding().filter(drawnHere);
-            var seen = /* @__PURE__ */ Object.create(null);
-            items.forEach(function(item) {
-              seen[item[record.FIELD.ID]] = true;
-              paintRow(item);
-            });
-            Object.keys(rows).forEach(function(id) {
-              if (!seen[id]) dropRow(id);
-            });
-            if (emptyEl) {
-              emptyEl.hidden = items.length > 0;
-              if (emptyEl.parentNode !== listEl) listEl.appendChild(emptyEl);
-            }
-            refreshCount();
-            return handle();
-          }
-          function drawnHere(item) {
-            var kind = item[record.FIELD.KIND];
-            if (kind !== record.KIND.COMMENT && kind !== record.KIND.NOTE && kind !== record.KIND.CHOICE) return false;
-            return !noteHandle || item[record.FIELD.ID] !== noteHandle.id || !record.isDraft(item);
-          }
-          function paintRow(item) {
-            var id = item[record.FIELD.ID];
-            rail.upsertCard(item);
-            rail.setCardState(id, item[record.FIELD.STATE]);
-            if (!rows[id]) {
-              rows[id] = buildRow(item);
-              if (hosted) rail.attachCardNode(id, rows[id]);
-              else listEl.insertBefore(rows[id], listEl.firstChild);
-            }
-            updateRow(rows[id], item);
-          }
-          function refreshOne(item) {
-            if (!mounted || !item || !rows[item[record.FIELD.ID]]) return false;
-            if (!drawnHere(item) || item[record.FIELD.STATE] === record.STATE.HANDLED) return false;
-            paintRow(item);
-            return true;
-          }
-          function refreshCount() {
-            if (!countEl) return;
-            var n = Object.keys(rows).length;
-            countEl.textContent = n === 1 ? "1 open" : n + " open";
-          }
-          function buildRow(item) {
-            if (record.isChoice(item)) return buildChoiceRow(item);
-            var id = item[record.FIELD.ID];
-            var row2 = el("article", ROW_CLASS);
-            row2.setAttribute("data-lahe-item", id);
-            row2.setAttribute("data-kind", item[record.FIELD.KIND]);
-            if (hosted) row2.setAttribute("data-lahe-active-row", "");
-            if (!hosted) {
-              var quote = el("p", "lahe-rail-quote", "");
-              row2.appendChild(quote);
-            }
-            var note = el("p", "lahe-rail-note", "");
-            if (hosted) {
-              var turn = el("div", "lahe-rail-turn");
-              overlayModule.fillTurn(turn, el, {
-                side: "you",
-                who: "You",
-                at: item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null,
-                bubble: note
-              });
-              row2.appendChild(turn);
-            } else {
-              row2.appendChild(note);
-            }
-            comments.attachNoteEditor(id, note);
-            var actionClass = hosted ? "cardact cardact--quiet" : "lahe-rail-btn";
-            var foot = el("div", hosted ? "cardacts" : "lahe-rail-rowfoot");
-            if (!hosted) foot.appendChild(el("span", "lahe-rail-state", ""));
-            var del = el("button", hosted ? "cardx" : actionClass, hosted ? "\xD7" : "Delete");
-            del.setAttribute("data-lahe-act", "delete");
-            del.setAttribute("type", "button");
-            if (hosted) {
-              del.setAttribute("aria-label", "Delete this comment");
-              del.title = "Delete this comment";
-            }
-            del.addEventListener("click", function() {
-              comments.remove(id);
-            });
-            if (hosted) row2.appendChild(del);
-            else foot.appendChild(del);
-            row2.appendChild(foot);
-            row2.appendChild(buildAddBox(id));
-            return row2;
-          }
-          function sendKeys() {
-            return gestures.sendKeyLabel(sendKeySetting());
-          }
-          function sendKeySetting() {
-            return store && typeof store.readSendKey === "function" ? store.readSendKey() : void 0;
-          }
-          function isHeld() {
-            return !!(store && reviewId && typeof store.isHeld === "function" && store.isHeld(reviewId));
-          }
-          function keepsDrafts() {
-            return !!(store && reviewId && typeof store.readFollowupDraft === "function");
-          }
-          function buildAddBox(id) {
-            var box2 = el("section", "lahe-rail-add");
-            box2.setAttribute("data-lahe-add", id);
-            box2.hidden = true;
-            var input = el("textarea", "");
-            input.id = "lahe-add-" + id;
-            input.setAttribute("rows", "1");
-            input.setAttribute("aria-label", "Add another message to this comment");
-            input.setAttribute("placeholder", "Add another message");
-            input.value = keepsDrafts() ? store.readFollowupDraft(reviewId, id) : "";
-            function submit() {
-              if (isReadOnly()) {
-                nudgeRefusal();
-                return;
-              }
-              var text2 = input.value;
-              if (!text2.trim()) return;
-              var next = comments.appendToNote(id, text2);
-              if (!next) return;
-              if (keepsDrafts()) {
-                try {
-                  store.clearFollowupDraft(reviewId, id);
-                } catch (err) {
-                  if (err && err.failure && rail && rail.failures) rail.failures.add(err.failure);
-                }
-              }
-              input.value = "";
-              paintAddBox(box2);
-            }
-            input.addEventListener("input", function() {
-              if (isReadOnly()) return;
-              if (keepsDrafts()) store.writeFollowupDraft(reviewId, id, input.value);
-              paintAddBox(box2);
-            });
-            input.addEventListener("keydown", function(event) {
-              if (isReadOnly()) {
-                if (highlightModule.isTypingKey(event)) nudgeRefusal();
-                return;
-              }
-              if (gestures.isSendEvent(event, sendKeySetting())) {
-                event.preventDefault();
-                submit();
-              }
-            });
-            box2.addEventListener("pointerdown", function() {
-              if (isReadOnly()) nudgeRefusal();
-            });
-            var acts = el("div", "lahe-rail-addacts");
-            var send = el("button", "lahe-rail-send", "Send");
-            send.setAttribute("type", "button");
-            send.addEventListener("click", submit);
-            send.title = "Send this message (" + sendKeys() + ")";
-            highlightModule.paintSendButton(send, isHeld(), "Send");
-            acts.appendChild(send);
-            box2.appendChild(input);
-            box2.appendChild(acts);
-            paintAddBox(box2);
-            return box2;
-          }
-          function paintAddBox(box2) {
-            if (!box2) return;
-            var field = box2.querySelector("textarea");
-            var send = box2.querySelector(".lahe-rail-send");
-            if (!field || !send) return;
-            var answered2 = box2.getAttribute("data-answered") === "true";
-            var locked = isReadOnly();
-            highlightModule.setLocked(field, locked);
-            highlightModule.setLocked(send, locked);
-            field.disabled = !locked && answered2;
-            highlightModule.paintSendForField(send, field, answered2);
-          }
-          function nudgeRefusal() {
-            if (rail && typeof rail.nudgeRefusal === "function") rail.nudgeRefusal();
-          }
-          function setReadOnly() {
-            var root = listEl || panel || providedHost;
-            if (!root || typeof root.querySelectorAll !== "function") return 0;
-            var boxes = root.querySelectorAll(".lahe-rail-add");
-            for (var i = 0; i < boxes.length; i += 1) paintAddBox(boxes[i]);
-            return boxes.length;
-          }
-          function buildChoiceRow(item) {
-            var id = item[record.FIELD.ID];
-            var row2 = el("article", ROW_CLASS);
-            row2.setAttribute("data-lahe-item", id);
-            row2.setAttribute("data-kind", record.KIND.CHOICE);
-            if (hosted) row2.setAttribute("data-lahe-active-row", "");
-            if (!hosted) row2.appendChild(el("p", "lahe-rail-quote", ""));
-            var answer2 = el("p", "lahe-rail-answer", "");
-            answer2.setAttribute("data-lahe-choice-answer", "");
-            answer2.appendChild(el("span", "lahe-rail-answer__value", ""));
-            var said2 = el("span", "lahe-rail-answer__note", "");
-            said2.hidden = true;
-            answer2.appendChild(said2);
-            if (hosted) {
-              var turn = el("div", "lahe-rail-turn");
-              overlayModule.fillTurn(turn, el, {
-                side: "you",
-                who: "You",
-                at: item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null,
-                bubble: answer2
-              });
-              row2.appendChild(turn);
-            } else {
-              row2.appendChild(answer2);
-            }
-            var foot = el("div", hosted ? "cardacts" : "lahe-rail-rowfoot");
-            if (!hosted) foot.appendChild(el("span", "lahe-rail-state", ""));
-            var del = el("button", hosted ? "cardx" : "lahe-rail-btn", hosted ? "\xD7" : "Delete");
-            del.setAttribute("data-lahe-act", "delete");
-            del.setAttribute("type", "button");
-            if (hosted) {
-              del.setAttribute("aria-label", "Delete this answer");
-              del.title = "Delete this answer";
-            }
-            del.addEventListener("click", function() {
-              comments.remove(id);
-            });
-            if (hosted) row2.appendChild(del);
-            else foot.appendChild(del);
-            row2.appendChild(foot);
-            var box2 = buildAddBox(id);
-            var field = box2.querySelector("textarea");
-            if (field) {
-              field.setAttribute("placeholder", "Add a message");
-              field.setAttribute("aria-label", "Add a message to this answer");
-            }
-            row2.appendChild(box2);
-            return row2;
-          }
-          function updateChoiceRow(row2, item) {
-            var quote = row2.querySelector(".lahe-rail-quote");
-            if (quote) {
-              var quoteText = item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null;
-              quote.textContent = quoteText || "";
-              quote.hidden = !quoteText;
-            }
-            var value = row2.querySelector(".lahe-rail-answer__value");
-            if (value) value.textContent = overlayModule.choiceAnswerText(item, doc);
-            var said2 = row2.querySelector(".lahe-rail-answer__note");
-            if (said2) {
-              var words = record.reviewerNote(item) || "";
-              said2.textContent = words;
-              said2.hidden = !words;
-            }
-            var answered2 = !!item[record.FIELD.REPLY];
-            var add = row2.querySelector(".lahe-rail-add");
-            if (add) {
-              add.hidden = answered2 || item[record.FIELD.STATE] !== record.STATE.READY;
-              add.setAttribute("data-answered", answered2 ? "true" : "false");
-              paintAddBox(add);
-            }
-            var del = row2.querySelector('[data-lahe-act="delete"]');
-            if (del && hosted) del.hidden = answered2;
-            var cap = row2.querySelector(".lahe-rail-turn .turn__cap");
-            if (cap) {
-              var at = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
-              var time = cap.querySelector(".turn__time");
-              if (at && !time) {
-                time = el("time", "turn__time", "");
-                cap.appendChild(time);
-              }
-              overlayModule.setTurnTime(time, at);
-            }
-            var state = row2.querySelector(".lahe-rail-state");
-            if (state) state.textContent = stateLabel(item);
-            row2.setAttribute("data-state", item[record.FIELD.STATE]);
-          }
-          function updateRow(row2, item) {
-            if (record.isChoice(item)) return updateChoiceRow(row2, item);
-            var quote = row2.querySelector(".lahe-rail-quote");
-            if (quote) {
-              var quoteText = item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null;
-              quote.textContent = quoteText || "";
-              quote.hidden = !quoteText;
-            }
-            var note = row2.querySelector(".lahe-rail-note");
-            var text2 = item[record.FIELD.NOTE];
-            if (!isBeingEdited(note)) note.textContent = text2 ? text2 : "";
-            note.setAttribute("data-empty", text2 ? "false" : "true");
-            comments.setNoteEditorEnabled(item[record.FIELD.ID], !item[record.FIELD.REPLY]);
-            var add = row2.querySelector(".lahe-rail-add");
-            if (add) {
-              add.hidden = !!item[record.FIELD.REPLY] || item[record.FIELD.STATE] !== record.STATE.READY;
-              add.setAttribute("data-answered", item[record.FIELD.REPLY] ? "true" : "false");
-              paintAddBox(add);
-            }
-            var del = row2.querySelector('[data-lahe-act="delete"]');
-            if (del && hosted) del.hidden = !!item[record.FIELD.REPLY];
-            if (hosted) {
-              var wantSend = item[record.FIELD.STATE] === record.STATE.DRAFT && !!String(text2 || "").trim();
-              var sendBtn = row2.querySelector('[data-lahe-act="send"]');
-              if (wantSend && !sendBtn) {
-                var id = item[record.FIELD.ID];
-                sendBtn = el("button", "cardact", "Send");
-                sendBtn.setAttribute("data-lahe-act", "send");
-                sendBtn.setAttribute("type", "button");
-                highlightModule.paintSendButton(sendBtn, isHeld(), "Send");
-                sendBtn.addEventListener("click", function() {
-                  var handle2 = comments.boxFor(id) || comments.editInPlace(id, note);
-                  if (handle2 && typeof handle2.commit === "function") handle2.commit();
-                });
-                row2.querySelector(".cardacts").appendChild(sendBtn);
-              } else if (!wantSend && sendBtn) {
-                sendBtn.parentNode.removeChild(sendBtn);
-              }
-            }
-            var cap = row2.querySelector(".lahe-rail-turn .turn__cap");
-            if (cap) {
-              var at = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
-              var time = cap.querySelector(".turn__time");
-              if (at && !time) {
-                time = el("time", "turn__time", "");
-                cap.appendChild(time);
-              }
-              overlayModule.setTurnTime(time, at);
-            }
-            var state = row2.querySelector(".lahe-rail-state");
-            if (state) state.textContent = stateLabel(item);
-            row2.setAttribute("data-state", item[record.FIELD.STATE]);
-          }
-          function isBeingEdited(note) {
-            if (!note || typeof note.getRootNode !== "function") return false;
-            var rootNode = note.getRootNode();
-            return !!rootNode && rootNode.activeElement === note;
-          }
-          function stateLabel(item) {
-            var state = item[record.FIELD.STATE];
-            if (state === record.STATE.DRAFT) return "Draft, not sent";
-            if (state === record.STATE.READY || state === record.STATE.NOT_HANDLED) return "Open";
-            return "Done";
-          }
-          function dropRow(id) {
-            var row2 = rows[id];
-            delete rows[id];
-            comments.detachNoteEditor(id);
-            if (row2 && !rail.detachCardNode(id, row2) && row2.parentNode) {
-              row2.parentNode.removeChild(row2);
-            }
-            rail.releaseCard(id, overlayModule.TAB.ACTIVE);
-          }
-          function focusNote() {
-            if (!noteHandle) return null;
-            return noteHandle.focus();
-          }
-          function noteBox() {
-            return noteHandle;
-          }
-          function collapse(next) {
-            if (hosted) {
-              collapsed = rail.collapse(next);
-              return collapsed;
-            }
-            collapsed = next === void 0 ? !collapsed : !!next;
-            if (panel) panel.hidden = collapsed;
-            if (pill) pill.hidden = !collapsed;
-            return collapsed;
-          }
-          function isCollapsed() {
-            return hosted ? rail.isCollapsed() : collapsed;
-          }
-          function bounds() {
-            if (hosted) {
-              var geometry = rail.geometry();
-              var rect = geometry.rail || geometry.pill;
-              if (!rect) return { left: 0, top: 0, width: 0, height: 0 };
-              var railReach = geometry.rail ? PANEL_SHADOW_REACH : PILL_SHADOW_REACH;
-              return {
-                left: rect.left - railReach,
-                top: rect.top - railReach,
-                width: rect.right - rect.left + railReach,
-                height: rect.bottom - rect.top + railReach * 2,
-                right: rect.right,
-                bottom: rect.bottom + railReach
-              };
-            }
-            var node = collapsed ? pill : panel;
-            if (!node || !node.getBoundingClientRect) return { left: 0, top: 0, width: 0, height: 0 };
-            var reach = collapsed ? PILL_SHADOW_REACH : PANEL_SHADOW_REACH;
-            var r = node.getBoundingClientRect();
-            return {
-              left: r.left - reach,
-              top: r.top - reach,
-              width: r.width + reach,
-              height: r.height + reach * 2,
-              right: r.right,
-              bottom: r.bottom + reach
-            };
-          }
-          function unmount() {
-            if (unsubscribe) unsubscribe();
-            unsubscribe = null;
-            Object.keys(rows).forEach(function(id) {
-              comments.detachNoteEditor(id);
-            });
-            if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
-            if (pill && pill.parentNode) pill.parentNode.removeChild(pill);
-            if (footEl && footEl.parentNode) footEl.parentNode.removeChild(footEl);
-            if (othersEl && othersEl.parentNode) othersEl.parentNode.removeChild(othersEl);
-            othersEl = null;
-            otherCards = /* @__PURE__ */ Object.create(null);
-            panel = null;
-            pill = null;
-            listEl = null;
-            footEl = null;
-            countEl = null;
-            emptyEl = null;
-            noteHandle = null;
-            rows = /* @__PURE__ */ Object.create(null);
-            mounted = false;
-            hostedStyleNode = null;
-          }
-          function quoteOf2(item) {
-            var region = item && item.region;
-            if (region && typeof region.label === "string" && region.label) return region.label;
-            if (typeof item.before === "string" && item.before) return item.before;
-            return "";
-          }
-          function showOthers(groups) {
-            var host = hosted ? providedHost : listEl;
-            if (!doc || !host) return 0;
-            if (!othersEl) {
-              othersEl = el("section", "lahe-rail-others");
-              othersEl.setAttribute("data-lahe-others", "");
-              othersEl.setAttribute("aria-label", "Comments filed in another review");
-              othersEl.style.order = "8";
-              ensureHostedStyle(othersEl);
-              host.appendChild(othersEl);
-            }
-            while (othersEl.firstChild) othersEl.removeChild(othersEl.firstChild);
-            ensureHostedStyle(othersEl);
-            otherCards = /* @__PURE__ */ Object.create(null);
-            var shown = 0;
-            (Array.isArray(groups) ? groups : []).forEach(function(group2) {
-              var records = Array.isArray(group2 && group2.records) ? group2.records : [];
-              if (!records.length) return;
-              var box2 = el("div", "lahe-rail-othergroup");
-              box2.appendChild(el("span", "lahe-rail-footlabel", "Filed in another review"));
-              box2.appendChild(el(
-                "p",
-                "lahe-rail-otherfrom",
-                "Filed with \u201C" + String(group2.title || "another review") + "\u201D, worked by " + String(group2.agent || "an agent") + ". To work on these, ask your agent to pick that review up from the Library."
-              ));
-              records.forEach(function(item) {
-                if (!item || typeof item.id !== "string") return;
-                var card = el("div", "lahe-rail-othercard");
-                card.setAttribute("data-lahe-other-card", String(group2.key) + ":" + item.id);
-                var kind = el("div", "lahe-rail-otherkind");
-                kind.appendChild(el("span", null, String(item.kind || "comment")));
-                kind.appendChild(el("span", null, item.state ? stateLabel(item) : ""));
-                card.appendChild(kind);
-                var quote = quoteOf2(item);
-                if (quote) card.appendChild(el("div", "lahe-rail-otherquote", quote));
-                if (typeof item.note === "string" && item.note) card.appendChild(el("div", "lahe-rail-othernote", item.note));
-                box2.appendChild(card);
-                otherCards[String(group2.key) + "\0" + item.id] = card;
-                shown += 1;
-              });
-              othersEl.appendChild(box2);
-            });
-            othersEl.hidden = shown === 0;
-            return shown;
-          }
-          function isMounted() {
-            return mounted;
-          }
-          function handle() {
-            return api;
-          }
-          var api = {
-            PANEL_CLASS,
-            PANEL_ATTR,
-            ROW_CLASS,
-            mount,
-            unmount,
-            isMounted,
-            refresh,
-            rowCount: function() {
-              return Object.keys(rows).length;
-            },
-            hintText,
-            focusNote,
-            noteBox,
-            ensureNoteBox,
-            setReadOnly,
-            collapse,
-            isCollapsed,
-            bounds,
-            showOthers,
-            otherCardCount: function() {
-              return Object.keys(otherCards).length;
-            },
-            // What the read-only list says, and how many controls it holds (none).
-            othersText: function() {
-              return othersEl ? othersEl.textContent : "";
-            },
-            otherControlCount: function() {
-              return othersEl ? othersEl.querySelectorAll("button,textarea,input,[contenteditable='true']").length : 0;
-            }
-          };
-          return api;
-        }
-        return {
-          PANEL_CLASS,
-          PANEL_ATTR,
-          ROW_CLASS,
-          PANEL_WIDTH,
-          PANEL_STYLE,
-          createActiveTab
-        };
-      });
-    }
-  });
-
   // src/layer/tab_done.js
   var require_tab_done = __commonJS({
     "src/layer/tab_done.js"(exports, module) {
@@ -5024,571 +4076,6 @@
           return api;
         }
         return { createDoneTab };
-      });
-    }
-  });
-
-  // src/layer/tab_edits.js
-  var require_tab_edits = __commonJS({
-    "src/layer/tab_edits.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.tabEdits = factory(
-            root,
-            root.LAHE.markers,
-            root.LAHE.record,
-            root.LAHE.normalize,
-            root.LAHE.overlay
-          );
-        } else {
-          module.exports = factory(
-            typeof globalThis !== "undefined" ? globalThis : this,
-            __require("../shared/markers.js"),
-            __require("../shared/record.js"),
-            __require("../shared/normalize.js"),
-            __require("./overlay.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(root, markers, record, normalize, overlayModule) {
-        "use strict";
-        var ROW_ATTR = "data-lahe-edit-row";
-        var ROW_CLASS = "lahe-edits";
-        var DELETED_TEXT = "Deleted";
-        var UNDO_LABEL = "Undo";
-        var UNDO_TITLE = "Put this region back the way the page had it, and drop this record.";
-        var UNDO_MISSING_TITLE = "Undo needs the editing surface, which is not on this page.";
-        var FOCUS_KEEP_WORDS = 6;
-        var FOCUS_MIN_CUT = 40;
-        function focusPair(before, after) {
-          var a = String(before || "");
-          var b = String(after || "");
-          var start = 0;
-          while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
-          var end = 0;
-          while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end += 1;
-          var lead = "";
-          var cutFront = 0;
-          if (start > FOCUS_MIN_CUT) {
-            var head = a.slice(0, start);
-            var words = head.split(/(\s+)/);
-            var kept = words.slice(-FOCUS_KEEP_WORDS * 2).join("");
-            cutFront = start - kept.length;
-            if (cutFront > 0) lead = "...";
-            else cutFront = 0;
-          }
-          var tail = "";
-          var cutBack = 0;
-          if (end > FOCUS_MIN_CUT) {
-            var shared5 = a.slice(a.length - end);
-            var parts = shared5.split(/(\s+)/);
-            var keep = parts.slice(0, FOCUS_KEEP_WORDS * 2).join("");
-            cutBack = end - keep.length;
-            if (cutBack > 0) tail = "...";
-            else cutBack = 0;
-          }
-          return {
-            before: lead + a.slice(cutFront, a.length - cutBack) + tail,
-            after: lead + b.slice(cutFront, b.length - cutBack) + tail
-          };
-        }
-        var EXPORT_MISSING = "The export module is not on this page, so the hand-edit list could not be saved.";
-        var STYLE2 = [
-          // The card's own 8px step, the same one between turns of a conversation.
-          "." + ROW_CLASS + "{display:flex;flex-direction:column;gap:8px}",
-          // The rule per pair stays, and so does the accent on an edit row. This is
-          // the row's new-versus-old signal: scanning a column of cards, the accent
-          // rule is what separates the reviewer's own edits from everything else.
-          // Drop it and the pane is one undifferentiated stack.
-          "." + ROW_CLASS + "__pair{display:flex;flex-direction:column;gap:4px;",
-          "border-left:2px solid var(--line);padding-left:9px}",
-          "." + ROW_CLASS + "[data-kind='edit'] ." + ROW_CLASS + "__pair{border-left-color:var(--accent)}",
-          // pre-wrap, because an edit's text can carry the breaks the reviewer typed.
-          // Without it the rail draws their new paragraph as one more space and the
-          // row says the change did not happen.
-          "." + ROW_CLASS + "__before,." + ROW_CLASS + "__after{font-size:12.5px;line-height:1.45;",
-          "white-space:pre-wrap;",
-          "display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",
-          "." + ROW_CLASS + "__before{color:var(--ink-faint);text-decoration:line-through;",
-          "text-decoration-thickness:1px}",
-          "." + ROW_CLASS + "__after{color:var(--ink)}",
-          // A deletion has no after text, so the line that would hold it says what
-          // happened instead, in the tab's quiet register rather than in red.
-          "." + ROW_CLASS + "__after[data-empty='true']{color:var(--ink-soft);font-style:italic}",
-          // Formatting-only: the words ONCE, plainly, because they did not change.
-          // Both lines exist in the DOM so the row's shape is the same for every kind;
-          // the second one is not drawn, because printing the same sentence twice is
-          // how a reviewer learns to skip the row.
-          "." + ROW_CLASS + "[data-kind='format_only'] ." + ROW_CLASS + "__before{",
-          "text-decoration:none;color:var(--ink)}",
-          "." + ROW_CLASS + "[data-kind='format_only'] ." + ROW_CLASS + "__after{display:none}",
-          "." + ROW_CLASS + "__structure{font-size:11.5px;color:var(--ink-soft);",
-          "font-family:ui-monospace,SFMono-Regular,Menlo,monospace}",
-          "." + ROW_CLASS + "__structure:empty{display:none}",
-          // The change summary heads the pair in the rail's one caption style.
-          "." + ROW_CLASS + "__said{font-size:11px;line-height:1.35;color:var(--ink-faint);margin-bottom:-5px}",
-          "." + ROW_CLASS + "__said:empty{display:none}",
-          // A run's two pinned lines: where the new text went, then its shape. The
-          // first reads as the row's header, the second as its quieter subtitle.
-          "." + ROW_CLASS + "__run{display:flex;flex-direction:column;gap:2px}",
-          "." + ROW_CLASS + "__run[hidden]{display:none}",
-          "." + ROW_CLASS + "__run-first{margin:0;font-size:13px;line-height:1.4;color:var(--ink);font-weight:550}",
-          "." + ROW_CLASS + "__run-second{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
-          // The blocks by type, under the card's disclosure. Each carries the accent
-          // rule an edit pair wears, because every block here is the reviewer's own
-          // new text; a moved tail wears the neutral rule, because it is not.
-          "." + ROW_CLASS + "__blocks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}",
-          "." + ROW_CLASS + "__blocks[hidden]{display:none}",
-          "." + ROW_CLASS + "__block{display:flex;flex-direction:column;gap:1px;",
-          "border-left:2px solid var(--accent);padding-left:9px}",
-          "." + ROW_CLASS + "__block[data-lahe-run-block='moved']{border-left-color:var(--line)}",
-          "." + ROW_CLASS + "__block-label{font-size:11px;line-height:1.35;font-weight:600;color:var(--ink-faint)}",
-          "." + ROW_CLASS + "__block-words{font-size:12.5px;line-height:1.45;color:var(--ink);white-space:pre-wrap;",
-          "display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",
-          "." + ROW_CLASS + "__pair[hidden]{display:none}",
-          // An undo that could not be carried out says so here, on the row it failed
-          // on, in the rail's warning color. Never a silent no-op.
-          "." + ROW_CLASS + "__failed{font-size:11.5px;color:var(--warn);",
-          "background:var(--warn-wash);border-radius:7px;padding:5px 8px;margin:0}",
-          "." + ROW_CLASS + "__failed:empty{display:none}"
-        ].join("");
-        function isHandEdit2(item) {
-          return record.isHandEdit(item);
-        }
-        function tagCounts(html) {
-          var counts = /* @__PURE__ */ Object.create(null);
-          var reduced = normalize.structureOf(String(html || ""));
-          var re = /<([a-z0-9-]+)>/g;
-          var found = re.exec(reduced);
-          while (found) {
-            counts[found[1]] = (counts[found[1]] || 0) + 1;
-            found = re.exec(reduced);
-          }
-          return counts;
-        }
-        var RESET_PHRASE = {};
-        RESET_PHRASE[normalize.NOT_BOLD_TAG] = { off: "took the bold off", back: "put the bold back" };
-        RESET_PHRASE[normalize.NOT_ITALIC_TAG] = { off: "took the italic off", back: "put the italic back" };
-        function structuralSummary(beforeHtml, afterHtml) {
-          var before = tagCounts(beforeHtml);
-          var after = tagCounts(afterHtml);
-          var names = {};
-          Object.keys(before).forEach(function(n) {
-            names[n] = true;
-          });
-          Object.keys(after).forEach(function(n) {
-            names[n] = true;
-          });
-          var added = [];
-          var removed = [];
-          var resets = [];
-          Object.keys(names).sort().forEach(function(name) {
-            var delta = (after[name] || 0) - (before[name] || 0);
-            if (delta === 0) return;
-            if (RESET_PHRASE[name]) {
-              resets.push(delta > 0 ? RESET_PHRASE[name].off : RESET_PHRASE[name].back);
-              return;
-            }
-            if (delta > 0) added.push("<" + name + ">" + (delta > 1 ? " x" + delta : ""));
-            if (delta < 0) removed.push("<" + name + ">" + (delta < -1 ? " x" + -delta : ""));
-          });
-          var parts = [];
-          if (added.length) parts.push("added " + added.join(" "));
-          if (removed.length) parts.push("removed " + removed.join(" "));
-          for (var r = 0; r < resets.length; r += 1) parts.push(resets[r]);
-          if (!parts.length) return "the markup changed";
-          return parts.join(", ");
-        }
-        function rowText(item) {
-          var kind = item[record.FIELD.KIND];
-          var before = item[record.FIELD.BEFORE];
-          var after = item[record.FIELD.AFTER];
-          if (kind === record.KIND.DELETE) {
-            return { before: typeof before === "string" ? before : "", after: DELETED_TEXT, emptyAfter: true, structure: "" };
-          }
-          if (kind === record.KIND.FORMAT_ONLY) {
-            return {
-              before: typeof after === "string" ? after : typeof before === "string" ? before : "",
-              after: typeof after === "string" ? after : typeof before === "string" ? before : "",
-              emptyAfter: false,
-              structure: structuralSummary(item[record.FIELD.BEFORE_HTML], item[record.FIELD.AFTER_HTML])
-            };
-          }
-          return {
-            before: typeof before === "string" ? before : "",
-            after: typeof after === "string" ? after : "",
-            emptyAfter: typeof after !== "string" || after === "",
-            structure: ""
-          };
-        }
-        function runWashIndexes(item) {
-          var list = item && Array.isArray(item[record.FIELD.NEW_BLOCKS]) ? item[record.FIELD.NEW_BLOCKS] : [];
-          var out = [];
-          list.forEach(function(b, i) {
-            if (b && b.from_anchor !== true) out.push(i);
-          });
-          return out;
-        }
-        function runAnchorPair(item) {
-          var F = record.FIELD;
-          var before = normalize.blockText(typeof item[F.BEFORE_HTML] === "string" ? item[F.BEFORE_HTML] : "");
-          var afterHtml = typeof item[F.ANCHOR_AFTER_HTML] === "string" ? item[F.ANCHOR_AFTER_HTML] : null;
-          if (afterHtml === null) return null;
-          var after = normalize.blockText(afterHtml);
-          var tagAfter = item[F.ANCHOR_TAG_AFTER];
-          if (normalize.normalizeText(before) === normalize.normalizeText(after) && !(typeof tagAfter === "string" && tagAfter)) {
-            return null;
-          }
-          return { before, after };
-        }
-        function createEditsTab(options) {
-          var opts = options || {};
-          var store = opts.store || null;
-          if (!store) throw new TypeError("createEditsTab: a store is required");
-          var reviewId = opts.reviewId || null;
-          if (!reviewId) throw new TypeError("createEditsTab: a reviewId is required");
-          var doc = Object.prototype.hasOwnProperty.call(opts, "document") ? opts.document : typeof document !== "undefined" ? document : null;
-          var rail = opts.overlay || overlayModule.shared;
-          var host = opts.host || null;
-          var editing = opts.editing || null;
-          var washModules = opts.washModules || null;
-          var mounted = false;
-          var unsubscribe = null;
-          var rows = /* @__PURE__ */ Object.create(null);
-          var lastExport = null;
-          var lastExportPromise = null;
-          var lastUndo = null;
-          function el(tag, className, text2) {
-            var node = doc.createElement(tag);
-            if (className) node.className = className;
-            if (text2 !== void 0 && text2 !== null) node.textContent = text2;
-            markers.markChrome(node);
-            return node;
-          }
-          function handEdits() {
-            return store.read(reviewId).filter(isHandEdit2).map(function(item, index2) {
-              return { item, index: index2 };
-            }).sort(function(a, b) {
-              var at = String(a.item[record.FIELD.CREATED_AT] || "");
-              var bt = String(b.item[record.FIELD.CREATED_AT] || "");
-              if (at !== bt) return at < bt ? -1 : 1;
-              return a.index - b.index;
-            }).map(function(row2) {
-              return row2.item;
-            });
-          }
-          function exportModule() {
-            if (opts.exportModule) return opts.exportModule;
-            var ns = root && root.LAHE ? root.LAHE : null;
-            if (ns && ns.export && typeof ns.export.exportRecords === "function") return ns.export;
-            return null;
-          }
-          function mount() {
-            if (mounted) return api;
-            mounted = true;
-            if (!doc || !host) return api;
-            addStyle();
-            if (editing && typeof editing.onChange === "function") {
-              unsubscribe = editing.onChange(function(item, event) {
-                if (event === "typed" && refreshOne(item)) return;
-                refresh();
-                if (event === "committed" && item) washCommitted(item);
-              });
-            }
-            refresh();
-            return api;
-          }
-          function addStyle() {
-            if (host.querySelector("style[data-lahe-edits-style]")) return;
-            var style = doc.createElement("style");
-            style.setAttribute("data-lahe-edits-style", "");
-            markers.markChrome(style);
-            style.textContent = STYLE2;
-            host.insertBefore(style, host.firstChild);
-          }
-          function refresh() {
-            return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
-          }
-          function refreshNow() {
-            if (!mounted || !doc || !host) return api;
-            var items = handEdits();
-            var seen = /* @__PURE__ */ Object.create(null);
-            items.forEach(function(item) {
-              var id = item[record.FIELD.ID];
-              seen[id] = true;
-              rail.upsertCard(item);
-              if (!rows[id]) {
-                rows[id] = buildRow(item);
-                rail.attachCardNode(id, rows[id]);
-              } else if (rows[id].parentNode === null) {
-                rail.attachCardNode(id, rows[id]);
-              }
-              updateRow(rows[id], item);
-            });
-            Object.keys(rows).forEach(function(id) {
-              if (!seen[id]) dropRow(id);
-            });
-            return api;
-          }
-          function refreshOne(item) {
-            if (!mounted || !doc || !host || !item || !isHandEdit2(item)) return false;
-            var id = item[record.FIELD.ID];
-            var row2 = rows[id];
-            if (!row2 || row2.parentNode === null) return false;
-            rail.upsertCard(item);
-            updateRow(row2, item);
-            return true;
-          }
-          function buildRow(item) {
-            var row2 = el("div", ROW_CLASS);
-            row2.setAttribute(ROW_ATTR, item[record.FIELD.ID]);
-            row2.setAttribute("data-kind", item[record.FIELD.KIND]);
-            row2.appendChild(el("p", ROW_CLASS + "__said", ""));
-            var run = el("div", ROW_CLASS + "__run");
-            var runFirst = el("p", ROW_CLASS + "__run-first", "");
-            runFirst.setAttribute("data-lahe-run-first", "");
-            var runSecond = el("p", ROW_CLASS + "__run-second", "");
-            runSecond.setAttribute("data-lahe-run-second", "");
-            run.appendChild(runFirst);
-            run.appendChild(runSecond);
-            run.hidden = true;
-            row2.appendChild(run);
-            var pair = el("div", ROW_CLASS + "__pair");
-            pair.appendChild(el("p", ROW_CLASS + "__before", ""));
-            pair.appendChild(el("p", ROW_CLASS + "__after", ""));
-            row2.appendChild(pair);
-            var blockList2 = el("ol", ROW_CLASS + "__blocks");
-            blockList2.setAttribute("aria-label", "New blocks");
-            blockList2.hidden = true;
-            row2.appendChild(blockList2);
-            row2.appendChild(el("p", ROW_CLASS + "__structure", ""));
-            var failed = el("p", ROW_CLASS + "__failed", "");
-            failed.setAttribute("data-lahe-undo-failed", "");
-            row2.appendChild(failed);
-            var foot = el("div", "cardacts");
-            var undoBtn = el("button", "cardact cardact--quiet", UNDO_LABEL);
-            undoBtn.setAttribute("type", "button");
-            undoBtn.setAttribute("data-lahe-act", "undo");
-            undoBtn.addEventListener("click", function() {
-              undoRow(item[record.FIELD.ID]);
-            });
-            foot.appendChild(undoBtn);
-            row2.appendChild(foot);
-            paintUndoButton(undoBtn);
-            return row2;
-          }
-          function editingSurface() {
-            if (editing && typeof editing.undo === "function") return editing;
-            var ns = root && root.LAHE ? root.LAHE : null;
-            if (ns && ns.editing && typeof ns.editing.undo === "function") return ns.editing;
-            return null;
-          }
-          function paintUndoButton(button) {
-            if (!button) return button;
-            var available = !!editingSurface();
-            button.disabled = !available;
-            button.title = available ? UNDO_TITLE : UNDO_MISSING_TITLE;
-            return button;
-          }
-          function undoRow(id) {
-            var surface = editingSurface();
-            var row2 = rows[id];
-            var pressed = row2 ? row2.querySelector("[data-lahe-act='undo']") : null;
-            if (pressed && typeof pressed.blur === "function") pressed.blur();
-            if (!surface) {
-              sayFailed(row2, UNDO_MISSING_TITLE);
-              lastUndo = { id, reverted: false, kind: null, reason: UNDO_MISSING_TITLE };
-              return lastUndo;
-            }
-            sayFailed(row2, "");
-            var result = surface.undo(id) || { reverted: false, kind: null, reason: "undo answered nothing" };
-            lastUndo = { id, reverted: !!result.reverted, kind: result.kind || null, reason: result.reason || null };
-            if (!result.reverted) sayFailed(row2, "Could not undo this: " + String(result.reason || "no reason given"));
-            refresh();
-            return lastUndo;
-          }
-          function sayFailed(row2, text2) {
-            if (!row2) return null;
-            var said2 = row2.querySelector("[data-lahe-undo-failed]");
-            if (said2) said2.textContent = text2 || "";
-            return said2;
-          }
-          function updateRow(row2, item) {
-            var text2 = rowText(item);
-            var summary = overlayModule.runSummary(item);
-            row2.setAttribute("data-kind", item[record.FIELD.KIND]);
-            var before = row2.querySelector("." + ROW_CLASS + "__before");
-            var after = row2.querySelector("." + ROW_CLASS + "__after");
-            var pair = row2.querySelector("." + ROW_CLASS + "__pair");
-            if (summary) {
-              var anchorPair = runAnchorPair(item);
-              before.textContent = anchorPair ? anchorPair.before : "";
-              after.textContent = anchorPair ? anchorPair.after : "";
-              after.setAttribute("data-empty", "false");
-              pair.hidden = !anchorPair;
-            } else {
-              var focused = focusPair(text2.before, text2.after);
-              before.textContent = focused.before;
-              after.textContent = focused.after;
-              after.setAttribute("data-empty", text2.emptyAfter ? "true" : "false");
-              pair.hidden = false;
-            }
-            row2.querySelector("." + ROW_CLASS + "__structure").textContent = summary ? "" : text2.structure;
-            row2.querySelector("." + ROW_CLASS + "__said").textContent = summary ? "" : item[record.FIELD.CHANGE] || "";
-            paintRun(row2, summary);
-            paintUndoButton(row2.querySelector("[data-lahe-act='undo']"));
-            return row2;
-          }
-          function paintRun(row2, summary) {
-            var run = row2.querySelector("." + ROW_CLASS + "__run");
-            var list = row2.querySelector("." + ROW_CLASS + "__blocks");
-            run.hidden = !summary;
-            list.hidden = !summary;
-            row2.querySelector("[data-lahe-run-first]").textContent = summary ? summary.first : "";
-            row2.querySelector("[data-lahe-run-second]").textContent = summary ? summary.second : "";
-            var key = summary ? JSON.stringify(summary.blocks) : "";
-            if (list.getAttribute("data-lahe-run-key") === key) return;
-            list.setAttribute("data-lahe-run-key", key);
-            while (list.firstChild) list.removeChild(list.firstChild);
-            if (!summary) return;
-            summary.blocks.forEach(function(b) {
-              var li = el("li", ROW_CLASS + "__block");
-              li.setAttribute("data-lahe-run-block", b.moved ? "moved" : "new");
-              var label = el("span", ROW_CLASS + "__block-label", b.moved ? b.label + ", moved" : b.label);
-              label.setAttribute("data-lahe-run-label", "");
-              var words = el("span", ROW_CLASS + "__block-words", b.text);
-              words.setAttribute("data-lahe-run-words", "");
-              li.appendChild(label);
-              li.appendChild(words);
-              list.appendChild(li);
-            });
-          }
-          function washCommitted(item) {
-            var ns = washModules || (root && root.LAHE ? root.LAHE : null);
-            if (!doc || !ns || !ns.anchor || !ns.blocks || !ns.highlight || !ns.highlight.shared) return 0;
-            var indexes = runWashIndexes(item);
-            if (!indexes.length) return 0;
-            var F = record.FIELD;
-            var ref = item[F.REGION] && item[F.REGION].ref;
-            if (!ref) return 0;
-            var marked = 0;
-            try {
-              var found = ns.anchor.resolve(ref, doc, { placement: item[F.PLACEMENT], tagAfter: item[F.ANCHOR_TAG_AFTER] });
-              if (!found || !found.element) return 0;
-              var run = ns.blocks.runElementsFor(item, doc, found.element);
-              run.blocks.forEach(function(b) {
-                if (b.status !== "whole" || indexes.indexOf(b.index) === -1 || !b.elements[0]) return;
-                var range = doc.createRange();
-                range.selectNodeContents(b.elements[0]);
-                if (ns.highlight.shared.markChanged("run:" + item[F.ID] + ":" + b.index, range)) marked += 1;
-              });
-            } catch (err) {
-              return marked;
-            }
-            return marked;
-          }
-          function dropRow(id) {
-            var row2 = rows[id];
-            if (row2 && row2.parentNode) row2.parentNode.removeChild(row2);
-            delete rows[id];
-          }
-          function exportList() {
-            var mod = exportModule();
-            var items = handEdits().reverse();
-            if (!mod) {
-              lastExport = { ok: false, reason: EXPORT_MISSING, text: null, count: items.length };
-              lastExportPromise = Promise.resolve(lastExport);
-              return lastExportPromise;
-            }
-            lastExportPromise = mod.exportRecords(items, { scope: mod.SCOPE.SLICE, label: "hand-edits" }).then(function(result) {
-              lastExport = {
-                ok: result.ok,
-                reason: null,
-                text: result.text,
-                count: items.length,
-                filename: result.filename
-              };
-              return lastExport;
-            }).catch(function(err) {
-              lastExport = { ok: false, reason: err.message, text: null, count: items.length };
-              return lastExport;
-            });
-            return lastExportPromise;
-          }
-          function unmount() {
-            if (unsubscribe) unsubscribe();
-            unsubscribe = null;
-            Object.keys(rows).forEach(function(id) {
-              dropRow(id);
-            });
-            mounted = false;
-          }
-          var api = {
-            ROW_ATTR,
-            ROW_CLASS,
-            mount,
-            unmount,
-            isMounted: function() {
-              return mounted;
-            },
-            refresh,
-            rowCount: function() {
-              return Object.keys(rows).length;
-            },
-            // The list as data, newest first: what the rows are showing, without a
-            // caller reaching into a closed shadow root to read it.
-            rows: function() {
-              return handEdits().reverse().map(function(item) {
-                var text2 = rowText(item);
-                return {
-                  id: item[record.FIELD.ID],
-                  kind: item[record.FIELD.KIND],
-                  before: text2.before,
-                  after: text2.after,
-                  structure: text2.structure,
-                  said: item[record.FIELD.CHANGE] || null,
-                  run: overlayModule.runSummary(item)
-                };
-              });
-            },
-            // R28, from the row. The button is what a reviewer presses; these are for
-            // a caller that cannot reach into the rail's closed root.
-            undoRow,
-            undoButton: function(id) {
-              var row2 = rows[id];
-              return row2 ? row2.querySelector("[data-lahe-act='undo']") : null;
-            },
-            lastUndo: function() {
-              return lastUndo;
-            },
-            exportList,
-            lastExport: function() {
-              return lastExport;
-            },
-            exportDone: function() {
-              return lastExportPromise;
-            }
-          };
-          return api;
-        }
-        return {
-          ROW_ATTR,
-          ROW_CLASS,
-          STYLE: STYLE2,
-          DELETED_TEXT,
-          focusPair,
-          EXPORT_MISSING,
-          UNDO_LABEL,
-          UNDO_TITLE,
-          UNDO_MISSING_TITLE,
-          isHandEdit: isHandEdit2,
-          structuralSummary,
-          rowText,
-          runWashIndexes,
-          createEditsTab
-        };
       });
     }
   });
@@ -9591,8 +8078,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted34 = convertResets(command, authors);
-            if (converted34) return true;
+            var converted36 = convertResets(command, authors);
+            if (converted36) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -9602,7 +8089,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted34 = 0;
+            var converted36 = 0;
             var last2 = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -9617,11 +8104,11 @@
               } else {
                 marker3.appendChild(el);
               }
-              converted34 += 1;
+              converted36 += 1;
               last2 = marker3;
             }
             if (last2) selectContents(last2);
-            return converted34;
+            return converted36;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -11508,7 +9995,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+2f39cf7a2ab8";
+        var VERSION = "0.4.0+cdc70708774e";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -22567,11 +21054,11 @@
   function setLocked(control, locked) {
     if (!control) return;
     const was = isLocked(control);
-    const isField = "readOnly" in control && typeof control.value === "string";
+    const isField2 = "readOnly" in control && typeof control.value === "string";
     if (locked && !was) {
       control.setAttribute(LOCKED_ATTR, "true");
       control.setAttribute("aria-disabled", "true");
-      if (!isField) return;
+      if (!isField2) return;
       control.setAttribute("title", LOCKED_TIP);
       control.setAttribute(PLACEHOLDER_KEPT, control.getAttribute("placeholder") ?? "");
       control.setAttribute("placeholder", LOCKED_PLACEHOLDER);
@@ -22579,7 +21066,7 @@
     } else if (!locked && was) {
       control.removeAttribute(LOCKED_ATTR);
       control.removeAttribute("aria-disabled");
-      if (!isField) return;
+      if (!isField2) return;
       control.removeAttribute("title");
       control.setAttribute("placeholder", control.getAttribute(PLACEHOLDER_KEPT) ?? "");
       control.removeAttribute(PLACEHOLDER_KEPT);
@@ -23901,8 +22388,8 @@
     const at = typeof value === "string" ? Date.parse(value) : NaN;
     return Number.isNaN(at) ? null : at;
   }
-  function latest(...times) {
-    const known = times.filter((time) => time !== null);
+  function latest(...times2) {
+    const known = times2.filter((time) => time !== null);
     return known.length === 0 ? null : Math.max(...known);
   }
   function readAgentAnswer(value) {
@@ -26285,7 +24772,7 @@
     let query = "";
     let filter = FILTER.ALL;
     let observer = null;
-    function wordsOf5(node) {
+    function wordsOf6(node) {
       const walker = win.document.createTreeWalker(node, win.NodeFilter.SHOW_TEXT);
       const words = [];
       for (let text2 = walker.nextNode(); text2; text2 = walker.nextNode()) {
@@ -26294,7 +24781,7 @@
       return words.join(" ");
     }
     function match(node) {
-      setAttribute(node, SEARCH_MISS_ATTR, searchMatches(wordsOf5(node), query) ? null : "true");
+      setAttribute(node, SEARCH_MISS_ATTR, searchMatches(wordsOf6(node), query) ? null : "true");
     }
     function touched(records) {
       const changed2 = /* @__PURE__ */ new Set();
@@ -26476,7 +24963,565 @@
 
   // lahe-entry.js
   var import_overlay = __toESM(require_overlay());
-  var import_tab_active = __toESM(require_tab_active());
+
+  // src/browser/review-layer/rail/tabs/active.ts
+  var active_exports = {};
+  __export(active_exports, {
+    createActiveTab: () => createActiveTab
+  });
+
+  // src/browser/review-layer/rail/tabs/active-css.ts
+  var ACTIVE_CSS = [
+    ".lahe-rail-foot{display:flex;flex-direction:column;gap:9px;padding:2px 0 0}",
+    ".lahe-rail-footlabel{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}",
+    "[data-lahe-active-row]{display:flex;flex-direction:column;gap:8px}",
+    ".lahe-rail-note{white-space:pre-wrap;overflow-wrap:anywhere}",
+    "[data-lahe-active-row]{position:relative}",
+    "[data-lahe-active-row]:has(> .cardx:not([hidden])) .turn__cap{padding-right:24px}",
+    ".cardx{position:absolute;top:-3px;right:0;width:20px;height:20px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;color:var(--ink-faint);background:none;border:0;cursor:pointer}",
+    ".cardx:hover{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}",
+    ".card:has([data-lahe-active-row] > .cardx:hover){outline:1.5px solid var(--bad);outline-offset:-1px;background:color-mix(in srgb,var(--bad) 6%,var(--paper))}",
+    ".cardx[hidden]{display:none}",
+    ".lahe-rail-note[data-empty='true']{color:var(--ink-faint)}",
+    ".lahe-rail-answer{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;cursor:default}",
+    ".lahe-rail-answer__value{font-weight:600}",
+    ".lahe-rail-answer__note{display:block;margin-top:4px;font-weight:400}",
+    ".lahe-rail-answer__note[hidden]{display:none}",
+    ".lahe-rail-note[data-lahe-note-editor]{cursor:text;transition:border-color 90ms ease}",
+    ".lahe-rail-note[data-lahe-note-editor]:hover{border-color:var(--line)}",
+    ".lahe-rail-note[data-lahe-note-editor]:focus{outline:2px solid var(--accent);outline-offset:1px}",
+    ".lahe-rail-note[contenteditable='false']{cursor:default}",
+    ".lahe-rail-note[contenteditable='false']:hover{border-color:transparent}",
+    ".lahe-rail-note[data-empty='true']::before{content:'Empty draft'}",
+    ".lahe-rail-foot textarea{resize:none}",
+    ".lahe-rail-add{display:flex;flex-direction:column;gap:6px}",
+    ".lahe-rail-add[hidden]{display:none}",
+    ".lahe-rail-add textarea{resize:none;width:100%;box-sizing:border-box;font:inherit;font-size:12.5px;line-height:1.45;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:5px 8px;transition:background 90ms ease}",
+    ".lahe-rail-add textarea::placeholder{color:var(--ink-faint)}",
+    ".lahe-rail-add textarea:focus{outline:2px solid var(--accent);outline-offset:1px;background:var(--paper)}",
+    ".lahe-rail-add textarea:disabled{opacity:.55}",
+    ".lahe-rail-addacts{display:flex;justify-content:flex-end}",
+    ".lahe-rail-send{font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:6px;border:1px solid var(--line);background:var(--paper);color:var(--ink-soft);cursor:pointer}",
+    ".lahe-rail-send:hover{background:var(--surface);color:var(--ink)}",
+    ".lahe-rail-send[disabled]{opacity:.55;cursor:default}",
+    ".lahe-rail-add [data-lahe-locked='true']{opacity:.55;cursor:not-allowed}",
+    ".lahe-rail-others{display:flex;flex-direction:column;gap:10px;padding:4px 0 2px}",
+    ".lahe-rail-others[hidden]{display:none}",
+    ".lahe-rail-othergroup{display:flex;flex-direction:column;gap:8px}",
+    ".lahe-rail-otherfrom{font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
+    ".lahe-rail-othercard{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;background:var(--sunken)}",
+    ".lahe-rail-otherkind{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);display:flex;justify-content:space-between;gap:8px}",
+    ".lahe-rail-otherquote{font-size:12px;color:var(--ink-soft);border-left:2px solid var(--line);padding-left:8px;overflow-wrap:anywhere}",
+    ".lahe-rail-othernote{font-size:12.5px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}"
+  ].join("");
+
+  // src/browser/review-layer/rail/tabs/message-box.ts
+  var ADD_LOOK = {
+    section: "lahe-rail-add",
+    mark: "data-lahe-add",
+    field: "",
+    fieldId: "lahe-add-",
+    rows: 1,
+    actions: "lahe-rail-addacts",
+    button: "lahe-rail-send",
+    label: "Add another message to this comment",
+    placeholder: "Add another message"
+  };
+  function isField(node) {
+    return node.tagName === "TEXTAREA";
+  }
+  function isFocused(field) {
+    const root = field.getRootNode();
+    return "activeElement" in root && root.activeElement === field;
+  }
+  function createMessageBox(make, id, look, port) {
+    const node = make("section", look.section);
+    setAttribute(node, look.mark, id);
+    node.hidden = true;
+    const made = make("textarea", look.field);
+    if (!isField(made)) throw new Error("createMessageBox: the maker answered no textarea");
+    const field = made;
+    field.id = look.fieldId + id;
+    field.setAttribute("rows", String(look.rows));
+    field.setAttribute("aria-label", look.label);
+    field.setAttribute("placeholder", look.placeholder);
+    field.value = port.readDraft();
+    const send = make("button", look.button, "Send");
+    send.setAttribute("type", "button");
+    function paint2() {
+      const locked = port.isReadOnly();
+      setLocked(field, locked);
+      setLocked(send, locked);
+      const answered2 = node.getAttribute("data-answered") === "true";
+      setAttribute(field, "disabled", !locked && answered2 ? "" : null);
+      setAttribute(send, "disabled", !isLocked(send) && (answered2 || !field.value.trim()) ? "" : null);
+    }
+    function durably(run) {
+      tolerateStorageQuota(run, port.onFailure);
+    }
+    function submit() {
+      if (port.isReadOnly()) {
+        port.nudge();
+        return;
+      }
+      const words = field.value;
+      if (!words.trim() || !port.send(words)) return;
+      durably(port.clearDraft);
+      field.value = "";
+      paint2();
+    }
+    field.addEventListener("input", () => {
+      if (port.isReadOnly()) return;
+      durably(() => {
+        port.writeDraft(field.value);
+      });
+      paint2();
+    });
+    field.addEventListener("keydown", (event) => {
+      if (port.isReadOnly()) {
+        if (isTypingKey(event)) port.nudge();
+        return;
+      }
+      if (!isSendEvent(event, port.sendKey())) return;
+      event.preventDefault();
+      submit();
+    });
+    node.addEventListener("pointerdown", () => {
+      if (port.isReadOnly()) port.nudge();
+    });
+    send.addEventListener("click", submit);
+    paintSendButton(send, port.isHeld(), "Send");
+    const actions = make("div", look.actions);
+    actions.appendChild(send);
+    node.appendChild(field);
+    node.appendChild(actions);
+    paint2();
+    return {
+      node,
+      field,
+      paint: paint2,
+      show: (shown) => {
+        if (shown && node.hidden === true && !isFocused(field)) field.value = port.readDraft();
+        setHidden(node, !shown);
+        paint2();
+      },
+      takeOver: (from) => {
+        const { value, selectionStart, selectionEnd } = from;
+        durably(() => {
+          port.writeDraft(value);
+        });
+        field.value = value;
+        field.focus();
+        field.selectionStart = selectionStart;
+        field.selectionEnd = selectionEnd;
+        paint2();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/row-parts.ts
+  var writtenAt = (item) => item.updated_at || item.created_at;
+  function createRowParts(port, item, words) {
+    const { make, rail, store, reviewId, comments } = port;
+    const id = item.id;
+    const node = make("article", "lahe-rail-row");
+    setAttribute(node, "data-lahe-item", id);
+    setAttribute(node, "data-kind", item.kind);
+    setAttribute(node, "data-lahe-active-row", "");
+    const host = make("div", "lahe-rail-turn");
+    const turn = fillTurn(host, make, { side: "you", who: "You", at: writtenAt(item), bubble: words.bubble });
+    node.appendChild(host);
+    let time = turn.time;
+    const cross = make("button", "cardx", "\xD7");
+    setAttribute(cross, "data-lahe-act", "delete");
+    setAttribute(cross, "type", "button");
+    setAttribute(cross, "aria-label", words.cross);
+    setAttribute(cross, "title", words.cross);
+    cross.addEventListener("click", () => {
+      comments.remove(id);
+    });
+    node.appendChild(cross);
+    const actions = make("div", "cardacts");
+    node.appendChild(actions);
+    const box2 = createMessageBox(make, id, { ...ADD_LOOK, ...words.look }, {
+      readDraft: () => store.readFollowupDraft(reviewId, id),
+      writeDraft: (text2) => {
+        store.writeFollowupDraft(reviewId, id, text2);
+      },
+      clearDraft: () => {
+        store.clearFollowupDraft(reviewId, id);
+      },
+      onFailure: (failure2) => {
+        rail.failures.add(failure2);
+      },
+      sendKey: () => store.readSendKey(),
+      isHeld: () => rail.isHeld(),
+      isReadOnly: port.isReadOnly,
+      nudge: () => {
+        rail.nudgeRefusal();
+      },
+      send: (text2) => comments.appendToNote(id, text2) !== null
+    });
+    node.appendChild(box2.node);
+    return {
+      node,
+      cross,
+      actions,
+      box: box2,
+      drawTurn: (next) => {
+        const at = writtenAt(next);
+        if (!at) return;
+        if (!time) time = turn.cap.appendChild(make("time", "turn__time", ""));
+        setText(time, captionTimeLabel(at));
+        setAttribute(time, "datetime", at);
+        setAttribute(time, "title", fullTime(at));
+      },
+      drawBox: (next) => {
+        setAttribute(box2.node, "data-answered", next.reply ? "true" : "false");
+        box2.show(!next.reply && next.state === "ready");
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/active-row.ts
+  function isBeingTypedIn(note) {
+    const root = note.getRootNode();
+    return "activeElement" in root && root.activeElement === note;
+  }
+  function createActiveRow(port, item) {
+    const { make, comments, rail } = port;
+    const id = item.id;
+    const note = make("p", "lahe-rail-note", "");
+    const parts = createRowParts(port, item, { bubble: note, cross: "Delete this comment" });
+    comments.attachNoteEditor(id, note);
+    let answered2 = false;
+    let send = null;
+    function setEditable() {
+      if (answered2 && isBeingTypedIn(note)) return;
+      comments.setNoteEditorEnabled(id, !answered2);
+    }
+    function drawSend(wanted) {
+      if (wanted && !send) {
+        send = make("button", "cardact", "Send");
+        setAttribute(send, "data-lahe-act", "send");
+        setAttribute(send, "type", "button");
+        paintSendButton(send, rail.isHeld(), "Send");
+        send.addEventListener("click", () => {
+          (comments.boxFor(id) ?? comments.editInPlace(id, note))?.commit();
+        });
+        parts.actions.appendChild(send);
+      } else if (!wanted && send) {
+        send.remove();
+        send = null;
+      }
+    }
+    return {
+      node: parts.node,
+      draw: (next) => {
+        const words = next.note ?? "";
+        if (!isBeingTypedIn(note)) setText(note, words);
+        setAttribute(note, "data-empty", words ? "false" : "true");
+        answered2 = Boolean(next.reply);
+        setEditable();
+        parts.drawBox(next);
+        setHidden(parts.cross, answered2);
+        drawSend(next.state === STATE.DRAFT && words.trim() !== "");
+        parts.drawTurn(next);
+        setAttribute(parts.node, "data-state", next.state);
+      },
+      lock: () => {
+        setEditable();
+        parts.box.paint();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/choice-row.ts
+  function createChoiceRow(port, item) {
+    const { make, page } = port;
+    const answer2 = make("p", "lahe-rail-answer", "");
+    setAttribute(answer2, "data-lahe-choice-answer", "");
+    const value = make("span", "lahe-rail-answer__value", "");
+    const said2 = make("span", "lahe-rail-answer__note", "");
+    said2.hidden = true;
+    answer2.appendChild(value);
+    answer2.appendChild(said2);
+    const parts = createRowParts(port, item, {
+      bubble: answer2,
+      cross: "Delete this answer",
+      look: { placeholder: "Add a message", label: "Add a message to this answer" }
+    });
+    return {
+      node: parts.node,
+      draw: (next) => {
+        setText(value, choiceAnswerText(next, page));
+        const words = reviewerNote(next) ?? "";
+        setText(said2, words);
+        setHidden(said2, !words);
+        parts.drawBox(next);
+        setHidden(parts.cross, Boolean(next.reply));
+        parts.drawTurn(next);
+        setAttribute(parts.node, "data-state", next.state);
+      },
+      lock: () => {
+        parts.box.paint();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/filed-elsewhere.ts
+  function listOf3(value) {
+    return Array.isArray(value) ? value : [];
+  }
+  function wordsOf3(value, otherwise) {
+    return typeof value === "string" && value !== "" ? value : otherwise;
+  }
+  function stateLabel(state) {
+    if (typeof state !== "string" || state === "") return "";
+    if (state === STATE.DRAFT) return "Draft, not sent";
+    return state === STATE.READY || state === STATE.NOT_HANDLED ? "Open" : "Done";
+  }
+  function quoteOf2(record) {
+    const region = record["region"];
+    const label = isJsonObject(region) ? wordsOf3(region["label"], "") : "";
+    return label || wordsOf3(record["before"], "");
+  }
+  function createFiledElsewhere(make) {
+    const node = make("section", "lahe-rail-others");
+    setAttribute(node, "data-lahe-others", "");
+    setAttribute(node, "aria-label", "Comments filed in another review");
+    node.style.order = "8";
+    const shown = /* @__PURE__ */ new Set();
+    function card(key, record, id) {
+      const made = make("div", "lahe-rail-othercard");
+      setAttribute(made, "data-lahe-other-card", key + ":" + id);
+      const kind = make("div", "lahe-rail-otherkind");
+      kind.appendChild(make("span", void 0, wordsOf3(record["kind"], "comment")));
+      kind.appendChild(make("span", void 0, stateLabel(record["state"])));
+      made.appendChild(kind);
+      const quote = quoteOf2(record);
+      if (quote) made.appendChild(make("div", "lahe-rail-otherquote", quote));
+      const note = wordsOf3(record["note"], "");
+      if (note) made.appendChild(make("div", "lahe-rail-othernote", note));
+      return made;
+    }
+    function group2(value) {
+      if (!isJsonObject(value)) return 0;
+      const records = listOf3(value["records"]);
+      if (!records.length) return 0;
+      const key = String(value["key"]);
+      const box2 = make("div", "lahe-rail-othergroup");
+      box2.appendChild(make("span", "lahe-rail-footlabel", "Filed in another review"));
+      const title = wordsOf3(value["title"], "another review");
+      const agent = wordsOf3(value["agent"], "an agent");
+      const from = "Filed with \u201C" + title + "\u201D, worked by " + agent + ". To work on these, ask your agent to pick that review up from the Library.";
+      box2.appendChild(make("p", "lahe-rail-otherfrom", from));
+      let cards = 0;
+      for (const record of records) {
+        if (!isJsonObject(record) || typeof record["id"] !== "string") continue;
+        box2.appendChild(card(key, record, record["id"]));
+        shown.add(key + "\0" + record["id"]);
+        cards += 1;
+      }
+      node.appendChild(box2);
+      return cards;
+    }
+    return {
+      node,
+      draw: (groups) => {
+        node.textContent = "";
+        shown.clear();
+        const cards = listOf3(groups).reduce((sum, value) => sum + group2(value), 0);
+        setHidden(node, cards === 0);
+        return cards;
+      },
+      count: () => shown.size
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/held-chip.ts
+  function mayBeHeld(held, card) {
+    return held && card?.getAttribute("data-state") === "ready";
+  }
+
+  // src/browser/review-layer/rail/tabs/record-memory.ts
+  var record_memory_exports = {};
+  __export(record_memory_exports, {
+    createRecordMemory: () => createRecordMemory,
+    sameRecord: () => sameRecord
+  });
+  function sameRecord(first, second) {
+    const a = Object.entries(first);
+    const b = new Map(Object.entries(second));
+    return a.length === b.size && a.every(([field, value]) => b.has(field) && Object.is(b.get(field), value));
+  }
+  function createRecordMemory() {
+    const drawn = /* @__PURE__ */ new Map();
+    return {
+      isDrawn: (item, card, also) => {
+        const last2 = drawn.get(item.id);
+        return last2 !== void 0 && last2.card === card && last2.also === also && sameRecord(last2.item, item);
+      },
+      drew: (item, card, also) => {
+        drawn.set(item.id, { item: { ...item }, card, also });
+      },
+      forget: (id) => {
+        drawn.delete(id);
+      },
+      ids: () => [...drawn.keys()],
+      clear: () => {
+        drawn.clear();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/active.ts
+  var KINDS2 = /* @__PURE__ */ new Set([KIND.COMMENT, KIND.NOTE, KIND.CHOICE]);
+  function chromeMaker(page) {
+    const make = maker(page);
+    return (tag, className, text2) => markChrome(make(tag, className, text2));
+  }
+  function createActiveTab(options) {
+    const { comments, store, reviewId, overlay: rail, host } = options;
+    const page = options.document === void 0 ? globalThis.document : options.document;
+    const isReadOnly = options.isReadOnly ?? (() => false);
+    const rows = /* @__PURE__ */ new Map();
+    const memory2 = createRecordMemory();
+    let port = null;
+    let foot = null;
+    let others = null;
+    let noteHandle = null;
+    let unsubscribe = null;
+    let mounted = false;
+    const ensureSheet = () => {
+      rail.ensureStyleSheet("tab_active", ACTIVE_CSS);
+    };
+    function openNoteBox() {
+      if (!foot) return null;
+      noteHandle = comments.openNote({ host: foot, focus: false });
+      return noteHandle;
+    }
+    const isNoteBox = (item) => noteHandle !== null && item.id === noteHandle.id;
+    const drawnHere = (item) => KINDS2.has(item.kind) && !(isNoteBox(item) && isDraft(item)) && toolRoundOf(item) === null;
+    const besides = (item) => (/* @__PURE__ */ new Date()).toDateString() + (isChoice(item) ? "\n" + choiceAnswerText(item, page) : "");
+    function draw(item, fact) {
+      if (!port) return;
+      rail.upsertCard(item);
+      let row2 = rows.get(item.id);
+      if (!row2) {
+        row2 = isChoice(item) ? createChoiceRow(port, item) : createActiveRow(port, item);
+        rows.set(item.id, row2);
+        rail.attachCardNode(item.id, row2.node);
+      }
+      row2.draw(item);
+      memory2.drew(item, rail.cardNode(item.id), fact);
+    }
+    function takeOut(id) {
+      const row2 = rows.get(id);
+      if (!row2) return false;
+      rows.delete(id);
+      memory2.forget(id);
+      comments.detachNoteEditor(id);
+      if (!rail.detachCardNode(id, row2.node)) row2.node.remove();
+      return true;
+    }
+    function drop(id) {
+      if (takeOut(id)) rail.releaseCard(id, TAB.ACTIVE);
+    }
+    function refreshNow() {
+      if (!mounted || !port) return;
+      ensureSheet();
+      const held = rail.isHeld();
+      const seen = /* @__PURE__ */ new Set();
+      for (const item of comments.outstanding().filter(drawnHere)) {
+        seen.add(item.id);
+        const fact = besides(item);
+        const row2 = rows.get(item.id);
+        const card = rail.cardNode(item.id);
+        if (row2 && memory2.isDrawn(item, card, fact) && !mayBeHeld(held, card)) row2.lock();
+        else draw(item, fact);
+      }
+      for (const id of [...rows.keys()]) if (!seen.has(id)) drop(id);
+    }
+    function refresh() {
+      rail.batchCards(refreshNow);
+    }
+    function onItemChanged(item, event) {
+      if (!mounted) return;
+      if (event === "removed") {
+        drop(item.id);
+        if (isNoteBox(item)) openNoteBox();
+        return;
+      }
+      if (event === "typed") {
+        if (isNoteBox(item) && isDraft(item)) return;
+        if (rows.has(item.id) && drawnHere(item) && item.state !== STATE.HANDLED) {
+          draw(item, besides(item));
+          return;
+        }
+      }
+      if (event === "ready" && isNoteBox(item)) openNoteBox();
+      refresh();
+    }
+    return {
+      mount: () => {
+        if (mounted) return;
+        if (!page || !host) {
+          mounted = true;
+          return;
+        }
+        const make = chromeMaker(page);
+        port = { make, comments, store, rail, reviewId, isReadOnly, page };
+        foot = make("footer", "lahe-rail-foot");
+        foot.style.order = "9";
+        ensureSheet();
+        foot.appendChild(make("span", "lahe-rail-footlabel", "Add a note on the whole page"));
+        host.appendChild(foot);
+        openNoteBox();
+        unsubscribe = comments.onChange(onItemChanged);
+        mounted = true;
+        refresh();
+      },
+      unmount: () => {
+        mounted = false;
+        unsubscribe?.();
+        unsubscribe = null;
+        for (const id of [...rows.keys()]) takeOut(id);
+        foot?.remove();
+        others?.node.remove();
+        memory2.clear();
+        port = null;
+        foot = null;
+        others = null;
+        noteHandle = null;
+      },
+      refresh,
+      setReadOnly: () => {
+        for (const row2 of rows.values()) row2.lock();
+      },
+      ensureNoteBox: () => noteHandle && comments.boxFor(noteHandle.id) ? noteHandle : openNoteBox(),
+      noteBox: () => noteHandle,
+      focusNote: () => noteHandle?.focus() ?? null,
+      rowCount: () => rows.size,
+      showOthers: (groups) => {
+        if (!page || !host) return 0;
+        if (!others) {
+          others = createFiledElsewhere(chromeMaker(page));
+          host.appendChild(others.node);
+        }
+        ensureSheet();
+        return others.draw(groups);
+      },
+      otherCardCount: () => others?.count() ?? 0,
+      othersText: () => others?.node.textContent ?? "",
+      otherControlCount: () => others?.node.querySelectorAll("button,textarea,input,[contenteditable='true']").length ?? 0
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/tabs/active.ts
+  var converted25 = Object.assign({}, active_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.tabActive = converted25;
 
   // src/browser/review-layer/rail/tabs/reply-fold.ts
   var reply_fold_exports = {};
@@ -27208,220 +26253,19 @@
     };
   }
 
-  // src/browser/review-layer/rail/tabs/record-memory.ts
-  var record_memory_exports = {};
-  __export(record_memory_exports, {
-    createRecordMemory: () => createRecordMemory,
-    sameRecord: () => sameRecord
-  });
-  function sameRecord(first, second) {
-    const a = Object.entries(first);
-    const b = new Map(Object.entries(second));
-    return a.length === b.size && a.every(([field, value]) => b.has(field) && Object.is(b.get(field), value));
-  }
-  function createRecordMemory() {
-    const drawn = /* @__PURE__ */ new Map();
-    return {
-      isDrawn: (item, card, also) => {
-        const last2 = drawn.get(item.id);
-        return last2 !== void 0 && last2.card === card && last2.also === also && sameRecord(last2.item, item);
-      },
-      drew: (item, card, also) => {
-        drawn.set(item.id, { item: { ...item }, card, also });
-      },
-      forget: (id) => {
-        drawn.delete(id);
-      },
-      ids: () => [...drawn.keys()],
-      clear: () => {
-        drawn.clear();
-      }
-    };
-  }
-
   // lahe-register:src/browser/review-layer/rail/tabs/reply-fold.ts
-  var converted25 = Object.assign({}, reply_fold_exports, reply_events_exports, record_keeper_exports, read_marks_exports, visits_exports, reply_words_exports, reply_toasts_exports, thread_view_exports, proofread_exports2, continuing_exports, record_memory_exports);
+  var converted26 = Object.assign({}, reply_fold_exports, reply_events_exports, record_keeper_exports, read_marks_exports, visits_exports, reply_words_exports, reply_toasts_exports, thread_view_exports, proofread_exports2, continuing_exports, record_memory_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.doneWords = converted25;
+  globalThis.LAHE.doneWords = converted26;
 
   // lahe-entry.js
   var import_tab_done = __toESM(require_tab_done());
-  var import_tab_edits = __toESM(require_tab_edits());
 
-  // src/browser/review-layer/rail/conflict-toast.ts
-  var conflict_toast_exports = {};
-  __export(conflict_toast_exports, {
-    SEEN_PREFIX: () => SEEN_PREFIX2,
-    bodyFor: () => bodyFor,
-    createConflictToasts: () => createConflictToasts,
-    titleFor: () => titleFor
+  // src/browser/review-layer/rail/tabs/edits.ts
+  var edits_exports = {};
+  __export(edits_exports, {
+    createEditsTab: () => createEditsTab
   });
-  var SEEN_PREFIX2 = "lahe:conflict-notices:";
-  var SEEN_MAX = 50;
-  var LABEL4 = "Conflict";
-  var TITLE_ONE = "Your edit clashed with a change to the page";
-  var BODY_ONE = "Nothing is lost. Both versions are on the thread. Click to choose which to keep.";
-  var BODY_MANY = "Nothing is lost. Both versions are on each thread. Click to choose which to keep.";
-  function titleFor(count3) {
-    return count3 <= 1 ? TITLE_ONE : String(count3) + " of your edits clashed with changes to the page";
-  }
-  function bodyFor(count3) {
-    return count3 <= 1 ? BODY_ONE : BODY_MANY;
-  }
-  function keyFor(id, rev) {
-    return id + ":" + String(rev);
-  }
-  function recordIdOf(key) {
-    return key.slice(0, key.lastIndexOf(":"));
-  }
-  function stringsIn2(value) {
-    return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
-  }
-  function parseNotices(text2) {
-    let parsed2 = null;
-    try {
-      parsed2 = JSON.parse(text2 ?? "null");
-    } catch {
-      parsed2 = null;
-    }
-    if (typeof parsed2 !== "object" || parsed2 === null) return { raised: [], dealt: [] };
-    return {
-      raised: "raised" in parsed2 ? stringsIn2(parsed2.raised) : [],
-      dealt: "dealt" in parsed2 ? stringsIn2(parsed2.dealt) : []
-    };
-  }
-  function union(first, second) {
-    return [.../* @__PURE__ */ new Set([...first, ...second])];
-  }
-  function createConflictToasts(options) {
-    const { rail, storage } = options;
-    const storageKey = SEEN_PREFIX2 + options.reviewId;
-    let memory2 = { raised: [], dealt: [] };
-    let standing = null;
-    let lastOpen = [];
-    let raises = 0;
-    function readStored() {
-      try {
-        return storage?.getItem(storageKey) ?? null;
-      } catch {
-        return null;
-      }
-    }
-    function readState() {
-      const stored = parseNotices(readStored());
-      return { raised: union(memory2.raised, stored.raised), dealt: union(memory2.dealt, stored.dealt) };
-    }
-    function writeState(state) {
-      memory2 = { raised: state.raised.slice(-SEEN_MAX), dealt: state.dealt.slice(-SEEN_MAX) };
-      try {
-        storage?.setItem(storageKey, JSON.stringify(memory2));
-      } catch {
-        return;
-      }
-    }
-    function markDealt(keys) {
-      const state = readState();
-      writeState({ raised: state.raised, dealt: union(state.dealt, keys) });
-    }
-    function forget(ids) {
-      const keep = (key) => !ids.has(recordIdOf(key));
-      const state = readState();
-      const next = { raised: state.raised.filter(keep), dealt: state.dealt.filter(keep) };
-      if (next.raised.length !== state.raised.length || next.dealt.length !== state.dealt.length) writeState(next);
-    }
-    function openConflicts() {
-      return options.conflictIds().flatMap((id) => {
-        const item = options.itemById(id);
-        return item === null ? [] : [{ id, key: keyFor(id, item.rev) }];
-      });
-    }
-    function dropStanding() {
-      if (standing === null) return;
-      const { toastId } = standing;
-      standing = null;
-      rail.dismissToast(toastId, "replaced");
-    }
-    function openCard(ids) {
-      const flagged2 = options.conflictIds();
-      const id = ids.find((candidate) => flagged2.includes(candidate)) ?? ids[0];
-      rail.collapse(false);
-      if (id === void 0) return;
-      const item = options.itemById(id);
-      if (item !== null) rail.selectTab(rail.paneForItem(item));
-      rail.revealCard(id);
-      rail.setCardCollapsed(id, false);
-      const node = rail.cardNode(id);
-      if (node === null) return;
-      (node.querySelector("[data-lahe-conflict]") ?? node).scrollIntoView({ block: "nearest" });
-      node.tabIndex = -1;
-      node.focus();
-    }
-    function raise(conflicts) {
-      raises += 1;
-      const ids = conflicts.map((conflict) => conflict.id);
-      const mine = { toastId: "", conflicts };
-      const toastId = rail.showToast({
-        key: "conflict:" + String(raises) + ":" + ids.join(","),
-        label: LABEL4,
-        text: titleFor(ids.length),
-        about: bodyFor(ids.length),
-        sticky: true,
-        onOpen() {
-          openCard(mine.conflicts.map((conflict) => conflict.id));
-        },
-        onGone(reason) {
-          if (standing === mine) standing = null;
-          if (reason === "user") markDealt(mine.conflicts.map((conflict) => conflict.key));
-        }
-      });
-      if (toastId === null) return null;
-      mine.toastId = toastId;
-      standing = mine;
-      return toastId;
-    }
-    function sync() {
-      const open3 = openConflicts();
-      const openIds = new Set(open3.map((conflict) => conflict.id));
-      const closed = lastOpen.filter((id) => !openIds.has(id));
-      lastOpen = [...openIds];
-      if (closed.length > 0) forget(new Set(closed));
-      if (standing !== null) {
-        standing.conflicts = standing.conflicts.filter((conflict) => openIds.has(conflict.id));
-        if (standing.conflicts.length === 0) dropStanding();
-      }
-      if (open3.length === 0 || options.isHidden?.() === true) return null;
-      const state = readState();
-      const named = standing?.conflicts ?? [];
-      const fresh = open3.filter(
-        (conflict) => !state.dealt.includes(conflict.key) && !named.some((one) => one.id === conflict.id)
-      );
-      if (fresh.length === 0) return null;
-      writeState({ raised: union(state.raised, fresh.map((conflict) => conflict.key)), dealt: state.dealt });
-      dropStanding();
-      return raise([...named, ...fresh]);
-    }
-    return {
-      sync,
-      resolved(id) {
-        const item = options.itemById(id);
-        if (item !== null) markDealt([keyFor(id, item.rev)]);
-        sync();
-      },
-      info() {
-        const state = readState();
-        return {
-          standing: standing === null ? null : { toastId: standing.toastId, ids: standing.conflicts.map((conflict) => conflict.id) },
-          raised: state.raised,
-          dealt: state.dealt
-        };
-      }
-    };
-  }
-
-  // lahe-register:src/browser/review-layer/rail/conflict-toast.ts
-  var converted26 = Object.assign({}, conflict_toast_exports);
-  globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.conflictToast = converted26;
 
   // src/browser/review-layer/review/export.ts
   var export_exports = {};
@@ -27699,11 +26543,542 @@
     return configured.exporter.exportRecords(records, options);
   }
 
-  // lahe-register:src/browser/review-layer/review/export.ts
-  var converted27 = Object.assign({}, export_exports);
+  // src/browser/review-layer/rail/tabs/edit-css.ts
+  var EDIT_CSS = [
+    ".lahe-edits{display:flex;flex-direction:column;gap:8px}",
+    ".lahe-edits__pair{display:flex;flex-direction:column;gap:4px;border-left:2px solid var(--line);padding-left:9px}",
+    ".lahe-edits[data-kind='edit'] .lahe-edits__pair{border-left-color:var(--accent)}",
+    ".lahe-edits__before,.lahe-edits__after{font-size:12.5px;line-height:1.45;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",
+    ".lahe-edits__before{color:var(--ink-faint);text-decoration:line-through;text-decoration-thickness:1px}",
+    ".lahe-edits__after{color:var(--ink)}",
+    ".lahe-edits__after[data-empty='true']{color:var(--ink-soft);font-style:italic}",
+    ".lahe-edits[data-kind='format_only'] .lahe-edits__before{text-decoration:none;color:var(--ink)}",
+    ".lahe-edits[data-kind='format_only'] .lahe-edits__after{display:none}",
+    ".lahe-edits__structure{font-size:11.5px;color:var(--ink-soft);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}",
+    ".lahe-edits__structure:empty{display:none}",
+    ".lahe-edits__said{font-size:11px;line-height:1.35;color:var(--ink-faint);margin-bottom:-5px}",
+    ".lahe-edits__said:empty{display:none}",
+    ".lahe-edits__run{display:flex;flex-direction:column;gap:2px}",
+    ".lahe-edits__run[hidden]{display:none}",
+    ".lahe-edits__run-first{margin:0;font-size:13px;line-height:1.4;color:var(--ink);font-weight:550}",
+    ".lahe-edits__run-second{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
+    ".lahe-edits__blocks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}",
+    ".lahe-edits__blocks[hidden]{display:none}",
+    ".lahe-edits__block{display:flex;flex-direction:column;gap:1px;border-left:2px solid var(--accent);padding-left:9px}",
+    ".lahe-edits__block[data-lahe-run-block='moved']{border-left-color:var(--line)}",
+    ".lahe-edits__block-label{font-size:11px;line-height:1.35;font-weight:600;color:var(--ink-faint)}",
+    ".lahe-edits__block-words{font-size:12.5px;line-height:1.45;color:var(--ink);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",
+    ".lahe-edits__pair[hidden]{display:none}",
+    ".lahe-edits__failed{font-size:11.5px;color:var(--warn);background:var(--warn-wash);border-radius:7px;padding:5px 8px;margin:0}",
+    ".lahe-edits__failed:empty{display:none}"
+  ].join("");
+
+  // src/browser/review-layer/rail/tabs/edit-row.ts
+  var UNDO_TITLE = "Put this region back the way the page had it, and drop this record.";
+  var UNDO_MISSING_TITLE = "Undo needs the editing surface, which is not on this page.";
+  function createEditRow(make, id, undo) {
+    const node = make("div", "lahe-edits");
+    setAttribute(node, "data-lahe-edit-row", id);
+    const said2 = make("p", "lahe-edits__said", "");
+    const run = make("div", "lahe-edits__run");
+    const first = make("p", "lahe-edits__run-first", "");
+    setAttribute(first, "data-lahe-run-first", "");
+    const second = make("p", "lahe-edits__run-second", "");
+    setAttribute(second, "data-lahe-run-second", "");
+    run.appendChild(first);
+    run.appendChild(second);
+    run.hidden = true;
+    const pair = make("div", "lahe-edits__pair");
+    const before = make("p", "lahe-edits__before", "");
+    const after = make("p", "lahe-edits__after", "");
+    pair.appendChild(before);
+    pair.appendChild(after);
+    const blocks = make("ol", "lahe-edits__blocks");
+    setAttribute(blocks, "aria-label", "New blocks");
+    blocks.hidden = true;
+    const structure = make("p", "lahe-edits__structure", "");
+    const failed = make("p", "lahe-edits__failed", "");
+    setAttribute(failed, "data-lahe-undo-failed", "");
+    const actions = make("div", "cardacts");
+    const button = make("button", "cardact cardact--quiet", "Undo");
+    setAttribute(button, "type", "button");
+    setAttribute(button, "data-lahe-act", "undo");
+    setAttribute(button, "title", undo ? UNDO_TITLE : UNDO_MISSING_TITLE);
+    if (undo) button.addEventListener("click", undo);
+    else setAttribute(button, "disabled", "");
+    actions.appendChild(button);
+    for (const part of [said2, run, pair, blocks, structure, failed, actions]) node.appendChild(part);
+    function drawBlocks(summary) {
+      if (!setAttribute(blocks, "data-lahe-run-key", summary ? JSON.stringify(summary.blocks) : "")) return;
+      blocks.textContent = "";
+      for (const block of summary?.blocks ?? []) {
+        const item = make("li", "lahe-edits__block");
+        setAttribute(item, "data-lahe-run-block", block.moved ? "moved" : "new");
+        const label = make("span", "lahe-edits__block-label", block.moved ? block.label + ", moved" : block.label);
+        setAttribute(label, "data-lahe-run-label", "");
+        const words = make("span", "lahe-edits__block-words", block.text);
+        setAttribute(words, "data-lahe-run-words", "");
+        item.appendChild(label);
+        item.appendChild(words);
+        blocks.appendChild(item);
+      }
+    }
+    return {
+      node,
+      draw: (view) => {
+        setAttribute(node, "data-kind", view.kind);
+        setText(before, view.pair?.before ?? "");
+        setText(after, view.pair?.after ?? "");
+        setAttribute(after, "data-empty", view.pair?.emptyAfter ? "true" : "false");
+        setHidden(pair, !view.pair);
+        setText(structure, view.structure);
+        setText(said2, view.said);
+        setHidden(run, !view.run);
+        setHidden(blocks, !view.run);
+        setText(first, view.run?.first ?? "");
+        setText(second, view.run?.second ?? "");
+        drawBlocks(view.run);
+      },
+      say: (refusal2) => {
+        setText(failed, refusal2);
+      },
+      release: () => {
+        button.blur();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/edit-view.ts
+  var DELETED_TEXT = "Deleted";
+  var FOCUS_KEEP_WORDS = 6;
+  var FOCUS_MIN_CUT = 40;
+  function focusPair(before, after) {
+    let start = 0;
+    while (start < before.length && start < after.length && before[start] === after[start]) start += 1;
+    let end = 0;
+    while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) {
+      end += 1;
+    }
+    let cutFront = 0;
+    if (start > FOCUS_MIN_CUT) {
+      const kept = before.slice(0, start).split(/(\s+)/).slice(-FOCUS_KEEP_WORDS * 2).join("");
+      cutFront = Math.max(0, start - kept.length);
+    }
+    let cutBack = 0;
+    if (end > FOCUS_MIN_CUT) {
+      const kept = before.slice(before.length - end).split(/(\s+)/).slice(0, FOCUS_KEEP_WORDS * 2).join("");
+      cutBack = Math.max(0, end - kept.length);
+    }
+    const lead = cutFront > 0 ? "..." : "";
+    const tail = cutBack > 0 ? "..." : "";
+    return {
+      before: lead + before.slice(cutFront, before.length - cutBack) + tail,
+      after: lead + after.slice(cutFront, after.length - cutBack) + tail
+    };
+  }
+  var RESET_PHRASES = /* @__PURE__ */ new Map([
+    [NOT_BOLD_TAG, { off: "took the bold off", back: "put the bold back" }],
+    [NOT_ITALIC_TAG, { off: "took the italic off", back: "put the italic back" }]
+  ]);
+  function tagCounts(html) {
+    const counts = /* @__PURE__ */ new Map();
+    for (const found of structureOf(html).matchAll(/<([a-z0-9-]+)>/g)) {
+      const name = found[1];
+      if (name !== void 0) counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return counts;
+  }
+  function times(count3) {
+    return count3 > 1 ? " x" + String(count3) : "";
+  }
+  function structuralSummary(beforeHtml, afterHtml) {
+    const before = tagCounts(beforeHtml);
+    const after = tagCounts(afterHtml);
+    const names = [.../* @__PURE__ */ new Set([...before.keys(), ...after.keys()])].sort();
+    const added = [];
+    const removed = [];
+    const resets = [];
+    for (const name of names) {
+      const delta = (after.get(name) ?? 0) - (before.get(name) ?? 0);
+      if (delta === 0) continue;
+      const reset = RESET_PHRASES.get(name);
+      if (reset) resets.push(delta > 0 ? reset.off : reset.back);
+      else if (delta > 0) added.push("<" + name + ">" + times(delta));
+      else removed.push("<" + name + ">" + times(-delta));
+    }
+    const parts = [];
+    if (added.length) parts.push("added " + added.join(" "));
+    if (removed.length) parts.push("removed " + removed.join(" "));
+    parts.push(...resets);
+    return parts.length ? parts.join(", ") : "the markup changed";
+  }
+  function wholePair(item) {
+    const before = item.before ?? "";
+    if (item.kind === KIND.DELETE) return { before, after: DELETED_TEXT };
+    if (item.kind !== KIND.FORMAT_ONLY) return { before, after: item.after ?? "" };
+    const words = item.after ?? before;
+    return { before: words, after: words };
+  }
+  function anchorPair(item) {
+    if (typeof item.anchor_after_html !== "string") return null;
+    const before = blockText(item.before_html ?? "");
+    const after = blockText(item.anchor_after_html);
+    if (normalizeText(before) === normalizeText(after) && !item.anchor_tag_after) return null;
+    return { before, after, emptyAfter: false };
+  }
+  function cutPair(item) {
+    const whole = wholePair(item);
+    const emptyAfter = item.kind === KIND.DELETE || item.kind !== KIND.FORMAT_ONLY && !item.after;
+    return { ...focusPair(whole.before, whole.after), emptyAfter };
+  }
+  function editView(item) {
+    const run = runSummary(item);
+    const structural = !run && item.kind === KIND.FORMAT_ONLY;
+    return {
+      kind: item.kind,
+      said: run ? "" : item.change ?? "",
+      run,
+      pair: run ? anchorPair(item) : cutPair(item),
+      structure: structural ? structuralSummary(item.before_html ?? "", item.after_html ?? "") : ""
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/edit-wash.ts
+  function washIndexes(newBlocks) {
+    return (newBlocks ?? []).flatMap((block, index2) => block.from_anchor === true ? [] : [index2]);
+  }
+  function washRun(item, page, modules) {
+    const indexes = washIndexes(item.new_blocks);
+    const ref = item.region.ref;
+    if (!indexes.length || !ref) return 0;
+    let marked = 0;
+    try {
+      const found = modules.anchor.resolve(ref, page, {
+        placement: item.placement ?? null,
+        tagAfter: item.anchor_tag_after ?? null
+      });
+      if (!found.element) return 0;
+      const run = modules.blocks.runElementsFor(item, page, found.element);
+      for (const block of run.blocks) {
+        const element = block.elements[0];
+        if (block.status !== "whole" || !indexes.includes(block.index) || !element) continue;
+        const range = page.createRange();
+        range.selectNodeContents(element);
+        if (modules.highlight.shared.markChanged("run:" + item.id + ":" + String(block.index), range)) marked += 1;
+      }
+    } catch {
+      return marked;
+    }
+    return marked;
+  }
+
+  // src/browser/review-layer/rail/tabs/edits.ts
+  function chromeMaker2(page) {
+    const make = maker(page);
+    return (tag, className, text2) => markChrome(make(tag, className, text2));
+  }
+  function createEditsTab(options) {
+    const { store, reviewId, overlay, host, editing, washModules } = options;
+    const page = options.document === void 0 ? globalThis.document : options.document;
+    const rows = /* @__PURE__ */ new Map();
+    const memory2 = createRecordMemory();
+    let mounted = false;
+    let unsubscribe = null;
+    let lastExport = null;
+    const handEdits = () => store.read(reviewId).filter(isHandEdit).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    const today = () => (/* @__PURE__ */ new Date()).toDateString();
+    function undo(id) {
+      const row2 = rows.get(id);
+      row2?.release();
+      row2?.say("");
+      const before = new Set(rows.keys());
+      const answer2 = editing.undo?.(id) ?? { reverted: false, reason: "undo answered nothing" };
+      if (!answer2.reverted) row2?.say("Could not undo this: " + (answer2.reason || "no reason given"));
+      for (const made of rows.keys()) if (!before.has(made)) memory2.forget(made);
+      refresh();
+    }
+    function draw(document2, item) {
+      overlay.upsertCard(item);
+      let row2 = rows.get(item.id);
+      if (!row2) {
+        const press = editing.undo ? () => {
+          undo(item.id);
+        } : null;
+        row2 = createEditRow(chromeMaker2(document2), item.id, press);
+        rows.set(item.id, row2);
+      }
+      if (!row2.node.parentNode) overlay.attachCardNode(item.id, row2.node);
+      row2.draw(editView(item));
+      memory2.drew(item, overlay.cardNode(item.id), today());
+    }
+    function drop(id) {
+      const row2 = rows.get(id);
+      rows.delete(id);
+      memory2.forget(id);
+      if (row2 && !overlay.detachCardNode(id, row2.node)) row2.node.remove();
+    }
+    function refreshNow() {
+      if (!mounted || !page || !host) return;
+      overlay.ensureStyleSheet("tab_edits", EDIT_CSS);
+      const day = today();
+      const held = overlay.isHeld();
+      const seen = /* @__PURE__ */ new Set();
+      for (const item of handEdits()) {
+        seen.add(item.id);
+        const row2 = rows.get(item.id);
+        const card = overlay.cardNode(item.id);
+        if (row2?.node.parentNode && memory2.isDrawn(item, card, day) && !mayBeHeld(held, card)) continue;
+        draw(page, item);
+      }
+      for (const id of [...rows.keys()]) if (!seen.has(id)) drop(id);
+    }
+    function refresh() {
+      overlay.batchCards(refreshNow);
+    }
+    function drawTyped(item) {
+      if (!mounted || !page || !host || !isHandEdit(item) || !rows.get(item.id)?.node.parentNode) return false;
+      draw(page, item);
+      return true;
+    }
+    function exportList() {
+      const items = [...handEdits()].reverse();
+      const count3 = items.length;
+      return exportRecords(items, { scope: SCOPE.SLICE, label: "hand-edits" }).then(
+        (result) => {
+          lastExport = {
+            ok: result.ok,
+            reason: null,
+            text: result.text,
+            count: count3,
+            ...result.filename === null ? {} : { filename: result.filename }
+          };
+          return lastExport;
+        },
+        (error) => {
+          lastExport = { ok: false, reason: error instanceof Error ? error.message : String(error), text: null, count: count3 };
+          return lastExport;
+        }
+      );
+    }
+    return {
+      mount: () => {
+        if (mounted) return;
+        mounted = true;
+        if (!page || !host) return;
+        unsubscribe = editing.onChange((item, event) => {
+          if (event === "typed" && drawTyped(item)) return;
+          refresh();
+          if (event === "committed") washRun(item, page, washModules);
+        });
+        refresh();
+      },
+      unmount: () => {
+        unsubscribe?.();
+        unsubscribe = null;
+        for (const id of [...rows.keys()]) drop(id);
+        memory2.clear();
+        mounted = false;
+      },
+      refresh,
+      rowCount: () => rows.size,
+      rows: () => [...handEdits()].reverse().map((item) => ({
+        id: item.id,
+        kind: item.kind,
+        ...wholePair(item),
+        structure: editView(item).structure,
+        said: item.change || null,
+        run: runSummary(item)
+      })),
+      exportList,
+      lastExport: () => lastExport
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/tabs/edits.ts
+  var converted27 = Object.assign({}, edits_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.exporter = converted27;
-  globalThis.LAHE.export = converted27;
+  globalThis.LAHE.tabEdits = converted27;
+
+  // src/browser/review-layer/rail/conflict-toast.ts
+  var conflict_toast_exports = {};
+  __export(conflict_toast_exports, {
+    SEEN_PREFIX: () => SEEN_PREFIX2,
+    bodyFor: () => bodyFor,
+    createConflictToasts: () => createConflictToasts,
+    titleFor: () => titleFor
+  });
+  var SEEN_PREFIX2 = "lahe:conflict-notices:";
+  var SEEN_MAX = 50;
+  var LABEL4 = "Conflict";
+  var TITLE_ONE = "Your edit clashed with a change to the page";
+  var BODY_ONE = "Nothing is lost. Both versions are on the thread. Click to choose which to keep.";
+  var BODY_MANY = "Nothing is lost. Both versions are on each thread. Click to choose which to keep.";
+  function titleFor(count3) {
+    return count3 <= 1 ? TITLE_ONE : String(count3) + " of your edits clashed with changes to the page";
+  }
+  function bodyFor(count3) {
+    return count3 <= 1 ? BODY_ONE : BODY_MANY;
+  }
+  function keyFor(id, rev) {
+    return id + ":" + String(rev);
+  }
+  function recordIdOf(key) {
+    return key.slice(0, key.lastIndexOf(":"));
+  }
+  function stringsIn2(value) {
+    return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
+  }
+  function parseNotices(text2) {
+    let parsed2 = null;
+    try {
+      parsed2 = JSON.parse(text2 ?? "null");
+    } catch {
+      parsed2 = null;
+    }
+    if (typeof parsed2 !== "object" || parsed2 === null) return { raised: [], dealt: [] };
+    return {
+      raised: "raised" in parsed2 ? stringsIn2(parsed2.raised) : [],
+      dealt: "dealt" in parsed2 ? stringsIn2(parsed2.dealt) : []
+    };
+  }
+  function union(first, second) {
+    return [.../* @__PURE__ */ new Set([...first, ...second])];
+  }
+  function createConflictToasts(options) {
+    const { rail, storage } = options;
+    const storageKey = SEEN_PREFIX2 + options.reviewId;
+    let memory2 = { raised: [], dealt: [] };
+    let standing = null;
+    let lastOpen = [];
+    let raises = 0;
+    function readStored() {
+      try {
+        return storage?.getItem(storageKey) ?? null;
+      } catch {
+        return null;
+      }
+    }
+    function readState() {
+      const stored = parseNotices(readStored());
+      return { raised: union(memory2.raised, stored.raised), dealt: union(memory2.dealt, stored.dealt) };
+    }
+    function writeState(state) {
+      memory2 = { raised: state.raised.slice(-SEEN_MAX), dealt: state.dealt.slice(-SEEN_MAX) };
+      try {
+        storage?.setItem(storageKey, JSON.stringify(memory2));
+      } catch {
+        return;
+      }
+    }
+    function markDealt(keys) {
+      const state = readState();
+      writeState({ raised: state.raised, dealt: union(state.dealt, keys) });
+    }
+    function forget(ids) {
+      const keep = (key) => !ids.has(recordIdOf(key));
+      const state = readState();
+      const next = { raised: state.raised.filter(keep), dealt: state.dealt.filter(keep) };
+      if (next.raised.length !== state.raised.length || next.dealt.length !== state.dealt.length) writeState(next);
+    }
+    function openConflicts() {
+      return options.conflictIds().flatMap((id) => {
+        const item = options.itemById(id);
+        return item === null ? [] : [{ id, key: keyFor(id, item.rev) }];
+      });
+    }
+    function dropStanding() {
+      if (standing === null) return;
+      const { toastId } = standing;
+      standing = null;
+      rail.dismissToast(toastId, "replaced");
+    }
+    function openCard(ids) {
+      const flagged2 = options.conflictIds();
+      const id = ids.find((candidate) => flagged2.includes(candidate)) ?? ids[0];
+      rail.collapse(false);
+      if (id === void 0) return;
+      const item = options.itemById(id);
+      if (item !== null) rail.selectTab(rail.paneForItem(item));
+      rail.revealCard(id);
+      rail.setCardCollapsed(id, false);
+      const node = rail.cardNode(id);
+      if (node === null) return;
+      (node.querySelector("[data-lahe-conflict]") ?? node).scrollIntoView({ block: "nearest" });
+      node.tabIndex = -1;
+      node.focus();
+    }
+    function raise(conflicts) {
+      raises += 1;
+      const ids = conflicts.map((conflict) => conflict.id);
+      const mine = { toastId: "", conflicts };
+      const toastId = rail.showToast({
+        key: "conflict:" + String(raises) + ":" + ids.join(","),
+        label: LABEL4,
+        text: titleFor(ids.length),
+        about: bodyFor(ids.length),
+        sticky: true,
+        onOpen() {
+          openCard(mine.conflicts.map((conflict) => conflict.id));
+        },
+        onGone(reason) {
+          if (standing === mine) standing = null;
+          if (reason === "user") markDealt(mine.conflicts.map((conflict) => conflict.key));
+        }
+      });
+      if (toastId === null) return null;
+      mine.toastId = toastId;
+      standing = mine;
+      return toastId;
+    }
+    function sync() {
+      const open3 = openConflicts();
+      const openIds = new Set(open3.map((conflict) => conflict.id));
+      const closed = lastOpen.filter((id) => !openIds.has(id));
+      lastOpen = [...openIds];
+      if (closed.length > 0) forget(new Set(closed));
+      if (standing !== null) {
+        standing.conflicts = standing.conflicts.filter((conflict) => openIds.has(conflict.id));
+        if (standing.conflicts.length === 0) dropStanding();
+      }
+      if (open3.length === 0 || options.isHidden?.() === true) return null;
+      const state = readState();
+      const named = standing?.conflicts ?? [];
+      const fresh = open3.filter(
+        (conflict) => !state.dealt.includes(conflict.key) && !named.some((one) => one.id === conflict.id)
+      );
+      if (fresh.length === 0) return null;
+      writeState({ raised: union(state.raised, fresh.map((conflict) => conflict.key)), dealt: state.dealt });
+      dropStanding();
+      return raise([...named, ...fresh]);
+    }
+    return {
+      sync,
+      resolved(id) {
+        const item = options.itemById(id);
+        if (item !== null) markDealt([keyFor(id, item.rev)]);
+        sync();
+      },
+      info() {
+        const state = readState();
+        return {
+          standing: standing === null ? null : { toastId: standing.toastId, ids: standing.conflicts.map((conflict) => conflict.id) },
+          raised: state.raised,
+          dealt: state.dealt
+        };
+      }
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/conflict-toast.ts
+  var converted28 = Object.assign({}, conflict_toast_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.conflictToast = converted28;
+
+  // lahe-register:src/browser/review-layer/review/export.ts
+  var converted29 = Object.assign({}, export_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.exporter = converted29;
+  globalThis.LAHE.export = converted29;
 
   // src/browser/review-layer/review/reload/tab-memory.ts
   var tab_memory_exports = {};
@@ -27844,7 +27219,7 @@
       return false;
     }
   }
-  function wordsOf3(el) {
+  function wordsOf4(el) {
     try {
       return normalizeText(el.textContent ?? "");
     } catch {
@@ -27866,7 +27241,7 @@
       const el = tags[i];
       if (el === void 0 || isInsideOverlay(el) || inRegion(el)) continue;
       if (following2 !== null && el.contains(following2)) continue;
-      const text2 = wordsOf3(el);
+      const text2 = wordsOf4(el);
       if (text2 === "") continue;
       leaves.push({ el, text: text2 });
       following2 = el;
@@ -28493,9 +27868,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/reload/tab-memory.ts
-  var converted28 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports);
+  var converted30 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.reloadParts = converted28;
+  globalThis.LAHE.reloadParts = converted30;
 
   // src/browser/review-layer/review/sync/attention.ts
   var attention_exports = {};
@@ -28892,9 +28267,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/sync/attention.ts
-  var converted29 = Object.assign({}, attention_exports, requests_exports, item_events_exports, refusals_exports, claim_answer_exports, connection_words_exports);
+  var converted31 = Object.assign({}, attention_exports, requests_exports, item_events_exports, refusals_exports, claim_answer_exports, connection_words_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.syncParts = converted29;
+  globalThis.LAHE.syncParts = converted31;
 
   // lahe-entry.js
   var import_sync = __toESM(require_sync());
@@ -29135,9 +28510,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/choices.ts
-  var converted30 = Object.assign({}, choices_exports);
+  var converted32 = Object.assign({}, choices_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.choices = converted30;
+  globalThis.LAHE.choices = converted32;
 
   // src/browser/review-layer/review/comments.ts
   var comments_exports = {};
@@ -31423,9 +30798,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/comments.ts
-  var converted31 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
+  var converted33 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.comments = converted31;
+  globalThis.LAHE.comments = converted33;
 
   // lahe-entry.js
   var import_editing = __toESM(require_editing());
@@ -32265,9 +31640,9 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/zoom.ts
-  var converted32 = Object.assign({}, zoom_exports, zoom_rules_exports);
+  var converted34 = Object.assign({}, zoom_exports, zoom_rules_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.zoom = converted32;
+  globalThis.LAHE.zoom = converted34;
 
   // src/browser/review-layer/review/replay.ts
   var replay_exports = {};
@@ -32442,10 +31817,10 @@
   });
 
   // src/browser/review-layer/review/leaf-index.ts
-  function createLeafIndex(leaves, wordsOf5) {
+  function createLeafIndex(leaves, wordsOf6) {
     let byWords2 = null;
     const add = (index3, leaf) => {
-      const words = wordsOf5(leaf);
+      const words = wordsOf6(leaf);
       const same = index3.get(words);
       if (same) same.add(leaf);
       else index3.set(words, /* @__PURE__ */ new Set([leaf]));
@@ -32457,7 +31832,7 @@
       return byWords2;
     };
     return {
-      holds: (words, except) => [...index2().get(words) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf5(leaf) === words),
+      holds: (words, except) => [...index2().get(words) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf6(leaf) === words),
       wrote: (come) => {
         if (byWords2) for (const leaf of come()) add(byWords2, leaf);
       }
@@ -32572,14 +31947,14 @@
     if (item.kind !== KIND.EDIT || !item.after_html || !markupSaysAfter(item)) return false;
     return missingEmphasis(item.after_html, html);
   }
-  function wordsOf4(value) {
+  function wordsOf5(value) {
     return normalizeText(textOf(value));
   }
   function reflowed(item, pageText) {
     if (item.kind !== KIND.EDIT) return null;
-    const after = item.after === null ? null : wordsOf4(item.after);
-    const before = item.before === null ? null : wordsOf4(item.before);
-    const here = wordsOf4(pageText);
+    const after = item.after === null ? null : wordsOf5(item.after);
+    const before = item.before === null ? null : wordsOf5(item.before);
+    const here = wordsOf5(pageText);
     if (here === "" || after === before) return null;
     if (here === after) return APPLIED;
     if (item.before === null || here !== before) return null;
@@ -34385,9 +33760,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/replay.ts
-  var converted33 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
+  var converted35 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.replay = converted33;
+  globalThis.LAHE.replay = converted35;
 
   // lahe-entry.js
   var import_inject = __toESM(require_inject());
