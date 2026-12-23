@@ -38,6 +38,7 @@ const ORDER: readonly string[] = [
   "CSP_REFUSED",
   "SYNC_UNAUTHORIZED",
   "SYNC_ORIGIN_NOT_ALLOWED",
+  "SYNC_NOT_STORED",
   "STORAGE_QUOTA",
   "SECOND_WINDOW_REFUSED",
   "ANCHOR_NO_TEXT_MATCH",
@@ -113,6 +114,13 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
     surface: "failures_list",
     message: "Lahe doesn't know this page's address, so nothing can be sent from here yet. Your work is kept in this browser.",
     remedy: "Your agent can fix this by registering the address."
+  },
+  SYNC_NOT_STORED: {
+    severity: "warning",
+    persistent: true,
+    surface: "failures_list",
+    message: "Lahe isn't answering. Your work is kept in this browser and will send when it's back.",
+    remedy: "If this stays up, ask your agent to run lahe serve."
   },
   STORAGE_QUOTA: {
     severity: "blocking",
@@ -326,8 +334,8 @@ const WORDS: Readonly<Record<FailureCode, Words>> = {
   },
   PROTO_REVIEW_RETIRED: {
     severity: "blocking",
-    persistent: false,
-    surface: "cli",
+    persistent: true,
+    surface: "failures_list",
     message: "This review was retired, so it takes no more comments.",
     remedy: "Reload the page: it now answers with the file's current review, if it has one."
   },
@@ -454,6 +462,8 @@ const CONNECTION_CODES: readonly string[] = [
   "CSP_REFUSED",
   "SYNC_UNAUTHORIZED",
   "SYNC_ORIGIN_NOT_ALLOWED",
+  "SYNC_NOT_STORED",
+  "PROTO_REVIEW_RETIRED",
   "SECOND_WINDOW_REFUSED"
 ];
 
@@ -497,8 +507,8 @@ function quotaError(): Error & { readonly failure: Failure } {
   return Object.assign(new Error("browser storage is full"), { failure: failure("STORAGE_QUOTA", "writeChips") });
 }
 
-test("the code list is exactly these 49 codes, in this order", () => {
-  assert.equal(ORDER.length, 49);
+test("the code list is exactly these 50 codes, in this order", () => {
+  assert.equal(ORDER.length, 50);
   assert.deepEqual([...CODE_NAMES], ORDER);
 });
 

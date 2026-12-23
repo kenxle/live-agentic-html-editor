@@ -16,14 +16,14 @@ test("a mark is recorded only for the held record's rev, once, and never on the 
   const storage = fakeStorage();
   const store = storeOver(storage);
   const item = record("one", { state: STATE.READY, rev: 2 });
-  store.markAcknowledged(REVIEW, item.id, 2);
+  store.markAcknowledged(REVIEW, [{ id: item.id, rev: 2 }]);
   store.write(REVIEW, item);
-  store.markAcknowledged(REVIEW, item.id, 1);
+  store.markAcknowledged(REVIEW, [{ id: item.id, rev: 1 }]);
   assert.equal(store.acknowledgedRev(REVIEW, item.id), null);
-  store.markAcknowledged(REVIEW, item.id, 2);
+  store.markAcknowledged(REVIEW, [{ id: item.id, rev: 2 }]);
   assert.equal(store.acknowledgedRev(REVIEW, item.id), 2);
   storage.reset();
-  store.markAcknowledged(REVIEW, item.id, 2);
+  store.markAcknowledged(REVIEW, [{ id: item.id, rev: 2 }]);
   assert.deepEqual(storage.writes, []);
   assert.doesNotMatch(storage.values.get(itemKey(item.id)) ?? "", /ack/i);
 });
@@ -32,7 +32,7 @@ test("a later write of the record does not clear the mark", () => {
   const store = storeOver(fakeStorage());
   const item = record("one");
   store.write(REVIEW, item);
-  store.markAcknowledged(REVIEW, item.id, item.rev);
+  store.markAcknowledged(REVIEW, [{ id: item.id, rev: item.rev }]);
   store.write(REVIEW, { ...item, note: "typed more" });
   assert.equal(store.acknowledgedRev(REVIEW, item.id), item.rev);
 });
@@ -63,4 +63,18 @@ test("a table that is not an object is empty, and unreadable JSON is loud", () =
   const store = storeOver(fakeStorage({ [ACKED]: "{no", [REFUSED]: "{no" }));
   assert.throws(() => store.acknowledgedRev(REVIEW, "a"), /not readable JSON/);
   assert.throws(() => store.refusedFor(REVIEW, "a"), /not readable JSON/);
+});
+
+test("the marks of one answer are read once and written once, and only for the rev still held", () => {
+  const storage = fakeStorage();
+  const store = storeOver(storage);
+  const items = [...Array(40).keys()].map((n) => record("batch" + String(n), { state: STATE.READY, rev: 2 }));
+  for (const item of items) store.write(REVIEW, item);
+  const marks = items.map((item, n) => ({ id: item.id, rev: n === 0 ? 1 : 2 }));
+  storage.reset();
+  store.markAcknowledged(REVIEW, [...marks, { id: "gone", rev: 2 }]);
+  assert.equal(storage.reads.filter((key) => key === ACKED).length, 1);
+  assert.deepEqual(storage.writes.filter((key) => key === ACKED), [ACKED]);
+  assert.equal(store.acknowledgedRev(REVIEW, items[0]?.id ?? ""), null);
+  assert.equal(store.acknowledgedRev(REVIEW, items[39]?.id ?? ""), 2);
 });

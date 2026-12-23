@@ -1125,15 +1125,15 @@
             accepted.forEach(function (id) {
               acceptedIds[id] = true;
             });
+            var marks = [];
+            events.forEach(function (ev) {
+              if (!acceptedIds[ev.event_id]) return;
+              var itemId = ev[protocol.EVENT_FIELD.ITEM];
+              var rev = ev[protocol.EVENT_FIELD.REV];
+              if (itemId && typeof rev === "number") marks.push({ id: itemId, rev: rev });
+            });
             failures.tolerateStorageQuota(function () {
-              events.forEach(function (ev) {
-                if (!acceptedIds[ev.event_id]) return;
-                var itemId = ev[protocol.EVENT_FIELD.ITEM];
-                var rev = ev[protocol.EVENT_FIELD.REV];
-                if (itemId && typeof rev === "number") {
-                  store.markAcknowledged(requireReview(), itemId, rev);
-                }
-              });
+              store.markAcknowledged(requireReview(), marks);
             }, onFailure);
           }
           deliveredOnce = true;
