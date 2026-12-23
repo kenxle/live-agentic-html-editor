@@ -4,7 +4,7 @@
 
 import { isBlockTag } from "../../../domain/html-syntax.ts";
 import type { FoundPlaces } from "./found-places.ts";
-import { countsAsChange, isElementNode, isSvg, useOfAttribute } from "./page-change.ts";
+import { isElementNode, isSvg, useOfAttribute } from "./page-change.ts";
 import type { ChangedNode, PageChange } from "./page-change.ts";
 import type { PageElement } from "./page-element.ts";
 import type { PageFacts } from "./page-facts.ts";
@@ -19,6 +19,12 @@ export interface Renewal {
   readonly isPlace: boolean;
 }
 
+interface Standing {
+  readonly isInside: boolean;
+  readonly isInSvg: boolean;
+  isWritten: boolean;
+}
+
 const COMMENT_NODE = 8;
 
 function holderOf(node: ChangedNode): PageElement | null {
@@ -31,12 +37,11 @@ export function forgetChanged(
   facts: PageFacts,
   found: FoundPlaces
 ): Renewal {
-  const written = new Set<PageElement>();
+  const standings = new Map<PageElement, Standing>();
   const wordedSeen = new Set<PageElement>();
   const wordedUnseen = new Set<PageElement>();
   const named = new Set<PageElement>();
   const hidden = new Map<PageElement, boolean>();
-  const inside = new Map<PageElement, boolean>([[scope, true]]);
   let isCounted = false;
   let isMoved = false;
   let isStructure = false;
@@ -45,11 +50,17 @@ export function forgetChanged(
 
   const above = (element: PageElement): PageElement | null => (element === scope ? null : element.parentElement);
 
-  const isInside = (element: PageElement): boolean => {
-    const known = inside.get(element);
-    if (known !== undefined) return known;
-    const made = element.parentElement !== null && isInside(element.parentElement);
-    inside.set(element, made);
+  const standingOf = (element: PageElement): Standing => {
+    const known = standings.get(element);
+    if (known) return known;
+    const parent = above(element);
+    const around = parent && standingOf(parent);
+    const made = {
+      isInside: element === scope || (around?.isInside ?? false),
+      isInSvg: isSvg(element) || (around?.isInSvg ?? false),
+      isWritten: false
+    };
+    standings.set(element, made);
     return made;
   };
 
@@ -63,8 +74,10 @@ export function forgetChanged(
   };
 
   const forgetWritten = (start: PageElement): void => {
-    for (let at: PageElement | null = start; at && !written.has(at); at = above(at)) {
-      written.add(at);
+    for (let at: PageElement | null = start; at; at = above(at)) {
+      const standing = standingOf(at);
+      if (standing.isWritten) return;
+      standing.isWritten = true;
       const known = facts.known(at);
       if (known) {
         known.text = undefined;
@@ -145,7 +158,7 @@ export function forgetChanged(
       eachKnown(element, facts.drop);
       found.cameAnew(element);
     }
-    if (!isInside(target)) return;
+    if (!standingOf(target).isInside) return;
     if (!isElementMoved && [...Array.from(addedNodes), ...Array.from(removedNodes)].every(({ nodeType }) => nodeType === COMMENT_NODE)) return;
     const known = facts.known(target);
     if (known && isElementMoved) {
@@ -193,13 +206,14 @@ export function forgetChanged(
   };
 
   const attributeChanged = (element: PageElement, name: string): void => {
-    const use = useOfAttribute(name, element);
+    const use = useOfAttribute(name, () => standingOf(element).isInSvg);
+    if (use === "none") return;
+    isCounted = true;
     if (use === "role") roleChanged(element);
     else if (use === "name") {
       namesChanged(element);
       forgetDrawing(element);
-    }
-    else if (use === "signature") forgetSignature(element);
+    } else if (use === "signature") forgetSignature(element);
     else if (use === "drawing") {
       forgetSignature(element);
       forgetDrawing(element);
@@ -210,12 +224,14 @@ export function forgetChanged(
   for (const change of changes) {
     if (change.type === "childList") childrenChanged(change);
     const holder = holderOf(change.target);
-    if (!holder || !isInside(holder)) continue;
-    if (countsAsChange(change)) isCounted = true;
+    if (!holder || !standingOf(holder).isInside) continue;
     forgetWritten(holder);
     if (change.type === "attributes") {
       if (change.attributeName !== null) attributeChanged(holder, change.attributeName);
-    } else if (change.type !== "childList" && change.target.nodeType !== COMMENT_NODE) forgetWords(holder);
+      continue;
+    }
+    isCounted = true;
+    if (change.type !== "childList" && change.target.nodeType !== COMMENT_NODE) forgetWords(holder);
   }
   return { isCounted, isMoved, isStructure, isSignature, isPlace };
 }

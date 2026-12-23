@@ -33,26 +33,16 @@ export function isElementNode(node: TextSourceNode): node is PageElement {
 }
 
 export function isSvg(node: TextSourceNode): boolean {
-  return node.tagName?.toLowerCase() === "svg";
+  return node.tagName === "svg" || node.tagName === "SVG";
 }
 
-function isInsideSvg(node: ChangedNode): boolean {
-  if (isSvg(node)) return true;
-  for (let at = node.parentElement; at; at = at.parentElement) if (isSvg(at)) return true;
-  return false;
-}
-
-export function useOfAttribute(name: string, target: ChangedNode): AttributeUse {
+export function useOfAttribute(name: string, isInDrawing: () => boolean): AttributeUse {
   if (name === TOOL_ATTR) return "role";
   if (NAMES.has(name)) return "name";
   if (isToolAttrName(name)) return "none";
-  if (isInsideSvg(target)) return "drawing";
+  if (isInDrawing()) return "drawing";
   if (name === "class") return "class";
   return SIGNATURES.has(name) ? "signature" : "none";
-}
-
-export function countsAsChange({ type, attributeName, target }: Pick<PageChange, "type" | "attributeName" | "target">): boolean {
-  return type !== "attributes" || attributeName === null || useOfAttribute(attributeName, target) !== "none";
 }
 
 export function countsForAGuess({ type, attributeName }: Pick<PageChange, "type" | "attributeName">): boolean {

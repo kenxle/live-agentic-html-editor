@@ -55,6 +55,17 @@ test("passes on one page share one observer, and a pass on another page moves it
   assert.equal(second.watching.size, 0);
 });
 
+test("a page that left the document is not kept: a client-side move swaps the body under replay", () => {
+  const { root, watching } = pageWithWindow();
+  root.isConnected = true;
+  pass(root);
+  assert.equal(watching.size, 1);
+  root.isConnected = false;
+  pass(root);
+  assert.equal(watching.size, 0);
+  replay.cancelQuietPass();
+});
+
 test("a pass the layer runs after it was torn down leaves no observer, until a layer starts again", () => {
   const { root, watching } = pageWithWindow();
   replay.configure({ root, items: [], cards: null, onPass: null, hasItem: null });

@@ -71,18 +71,19 @@ const errorsSaid = new Set<string>();
 
 let isTornDown = false;
 let waitingFor: PassReason | null = null;
-let watched: { readonly root: Document | Element; readonly changes: PageChanges | null } | null = null;
+let watched: { readonly root: Document | Element; readonly isKept: boolean; readonly changes: PageChanges | null } | null = null;
 let detachedAskedAt: object | null = null;
 let lastSummary: PassSummary | null = null;
 
 function changesOf(root: Document | Element | null): PageChanges | null {
   if (!root) return null;
-  if (watched?.root !== root) {
+  const hasLeft = "isConnected" in root && !root.isConnected;
+  if (watched?.root !== root || (watched.isKept && hasLeft)) {
     stopWatching();
-    const kept = keepPageReading<Document | Element>(root);
+    const kept = hasLeft ? null : keepPageReading<Document | Element>(root);
     if (kept) watchChoiceMarks(root, kept);
     const source = kept ?? observePage(root);
-    watched = { root, changes: source && watchPageChanges(source, openEditTest) };
+    watched = { root, isKept: kept !== null, changes: source && watchPageChanges(source, openEditTest) };
   }
   return watched.changes;
 }
