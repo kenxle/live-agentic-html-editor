@@ -365,9 +365,10 @@ var LAYER_FILES = [
       "src/browser/review-layer/review/reload/steady-page.ts",
       "src/browser/review-layer/review/reload/rail-marker.ts",
       "src/browser/review-layer/review/reload/page-version.ts",
-      "src/browser/review-layer/review/reload/page-reloader.ts"
+      "src/browser/review-layer/review/reload/page-reloader.ts",
+      "src/browser/review-layer/review/reload/owed-scan.ts"
     ],
-    why: "reloading a rebuilt page, in eight modules registered as one name for sync.js; B9c moves them under sync. Needs markers, normalize and selection"
+    why: "reloading a rebuilt page, in nine modules registered as one name for sync.js; B9c moves them under sync. Needs markers, normalize and selection"
   },
   {
     path: "src/browser/review-layer/review/sync/attention.ts",
@@ -437,8 +438,9 @@ var LAYER_FILES = [
     why: "putting the reviewer's words back after a redraw: when a pass runs, the four-way compare, conflicts and the page check, in ten modules registered as one name. Subscribes to protect's releases"
   },
   {
-    path: "src/layer/inject.js",
+    path: "src/browser/review-layer/boot/inject.ts",
     owner: "2D",
+    registers: ["inject"],
     why: "remount, route detection, CSP refusal. Needs listeners and replay"
   },
   {
@@ -524,6 +526,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/layer/inject.js",
+    owner: "TypeScript B11e",
+    why: "forwards to src/browser/review-layer/boot/inject.ts for index.js in Node"
+  },
   {
     path: "src/layer/comments.js",
     owner: "TypeScript B10b",
