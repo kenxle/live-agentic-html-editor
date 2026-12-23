@@ -190,3 +190,48 @@ test("the helper calls a review open while its page beats or an agent listens to
   assert.equal(projection.stillOpen(deps, paged, Date.now() + KEEP - 60000), true);
   assert.equal(projection.stillOpen(deps, paged, Date.now() + KEEP + 60000), false);
 });
+
+/** Every append to a file whose path holds `part` fails as on a full disk, until the answer is called. */
+function fullDisk(t, part) {
+  const append = fs.appendFileSync;
+  const room = () => { fs.appendFileSync = append; };
+  t.after(room);
+  fs.appendFileSync = function (file, ...rest) {
+    if (String(file).includes(part)) throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+    return append.call(this, file, ...rest);
+  };
+  return room;
+}
+
+test("a review that cannot be written stops neither the timer nor the others, and its answer counts once it can", async (t) => {
+  const w = await reviewsWorld(t, 3);
+  for (const id of w.ids) await askReview(w, id);
+  for (const id of w.ids) reply(w.state, id);
+  const second = w.ids[1];
+  const said = () => fs.readFileSync(path.join(w.state, "helper.log"), "utf8").split("\n")
+    .filter((line) => line.includes(second) && line.includes("ENOSPC")).length;
+
+  let room = fullDisk(t, second);
+  for (let i = 0; i < 10; i += 1) w.projector.tick();
+  assert.deepEqual(w.ids.map((id) => stateOnDisk(w.state, id)), ["handled", "ready", "handled"]);
+  assert.equal(said(), 1, "said once, not at every look");
+
+  room();
+  w.projector.tick();
+  assert.equal(stateOnDisk(w.state, second), "handled", "the waiting answer was not lost");
+
+  fs.appendFileSync(stateDir.replyFilePath(w.state, second, "replies-claude.jsonl"),
+    JSON.stringify({ item: "itm_one", rev: 1, status: "handled", agent: "claude", note: "again" }) + "\n");
+  room = fullDisk(t, second);
+  w.projector.tick();
+  room();
+  assert.equal(said(), 2, "a later failure is said again");
+});
+
+test("a disk so full that the log takes no line does not end the timer either", async (t) => {
+  const w = await reviewsWorld(t, 1);
+  await askReview(w, w.ids[0]);
+  reply(w.state, w.ids[0]);
+  fullDisk(t, w.state);
+  assert.doesNotThrow(() => w.projector.tick());
+});
