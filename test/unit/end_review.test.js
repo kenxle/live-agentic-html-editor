@@ -5,16 +5,15 @@
 //
 // D10 says a review starts when the add step mints it and ends when the
 // reviewer chooses End review on the rail. The route and the archive event have
-// existed since 0A-wire; nothing ever called them. What this file guards is the
-// three things that had to be true before anything could:
+// existed since 0A-wire; nothing ever called them. What this file guards is two
+// things that had to be true before anything could (what the confirm says is in
+// test/unit/browser/review-layer/rail/end-review-words.test.ts):
 //
-//   1. the confirm says what is unfinished, at every boundary, including the
-//      one where nothing is,
-//   2. `outstanding_kept` counts OUTSTANDING WORK, not lines in the event log,
-//   3. the outbox is drained BEFORE the archive posts, or the reviewer's last
+//   1. `outstanding_kept` counts OUTSTANDING WORK, not lines in the event log,
+//   2. the outbox is drained BEFORE the archive posts, or the reviewer's last
 //      keystrokes are archived out from under them.
 //
-// The third one is the reason this file exists. It is a pure ordering fact, so
+// The second one is the reason this file exists. It is a pure ordering fact, so
 // it is decided here with a stub fetch rather than in a browser: the browser
 // lane asserts the same order in real bytes on disk.
 //
@@ -36,13 +35,8 @@ const routes = require("../../src/service/routes.js");
 const wakeFeedModule = require("../../src/service/wake_feed.js");
 const protocol = require("../../src/shared/protocol.js");
 const record = require("../../src/shared/record.js");
-const overlay = require("../../src/layer/overlay.js");
 const storeModule = require("../../src/layer/store.js");
 const syncModule = require("../../src/layer/sync.js");
-
-// ---------------------------------------------------------------------------
-// The confirm's one sentence
-// ---------------------------------------------------------------------------
 
 function itemOf(overrides) {
   return record.newItem(
@@ -60,58 +54,6 @@ function itemOf(overrides) {
     )
   );
 }
-
-test("nothing pending is said plainly, and never with a zero in it", () => {
-  const counts = overlay.endReviewCounts([
-    itemOf({ state: record.STATE.HANDLED, reply: { status: "handled", agent: "claude", at: "2026-08-24T00:00:00.000Z" } }),
-    itemOf({ state: record.STATE.READY, reply: { status: "handled", agent: "claude", at: "2026-08-24T00:00:00.000Z" } })
-  ]);
-  assert.deepEqual(counts, { unanswered: 0, drafts: 0 });
-  const said = overlay.unfinishedSentence(counts);
-  assert.equal(said, overlay.END_REVIEW.NOTHING_PENDING);
-  assert.equal(/\b0\b/.test(said), false, "a count of nothing is a sentence, not a zero");
-});
-
-test("unanswered items are counted and named, singular and plural", () => {
-  const four = [itemOf(), itemOf(), itemOf(), itemOf()];
-  assert.deepEqual(overlay.endReviewCounts(four), { unanswered: 4, drafts: 0 });
-  assert.equal(overlay.unfinishedSentence({ unanswered: 4, drafts: 0 }), "4 threads are still waiting on an agent.");
-  assert.equal(overlay.unfinishedSentence({ unanswered: 1, drafts: 0 }), "1 thread is still waiting on an agent.");
-});
-
-test("drafts are counted separately, and the sentence says why they matter", () => {
-  const items = [itemOf({ state: record.STATE.DRAFT, note: "half a" }), itemOf({ state: record.STATE.DRAFT, note: "thought" })];
-  assert.deepEqual(overlay.endReviewCounts(items), { unanswered: 0, drafts: 2 });
-  const said = overlay.unfinishedSentence({ unanswered: 0, drafts: 2 });
-  assert.equal(said, "2 drafts have not been marked ready, so no agent has seen them.");
-  assert.equal(said.indexOf("no agent has seen") !== -1, true, "a draft is invisible, and that is the fact worth saying");
-  assert.equal(
-    overlay.unfinishedSentence({ unanswered: 0, drafts: 1 }),
-    "1 draft has not been marked ready, so no agent has seen it."
-  );
-});
-
-test("both at once are one sentence, and neither number goes missing", () => {
-  const items = [itemOf(), itemOf(), itemOf(), itemOf(), itemOf({ state: record.STATE.DRAFT }), itemOf({ state: record.STATE.DRAFT })];
-  const counts = overlay.endReviewCounts(items);
-  assert.deepEqual(counts, { unanswered: 4, drafts: 2 });
-  assert.equal(
-    overlay.unfinishedSentence(counts),
-    "4 threads are still waiting on an agent, and 2 drafts have not been marked ready, so no agent has seen them."
-  );
-});
-
-test("an answered item is not outstanding, and a handled one is not either", () => {
-  const answered = itemOf({ reply: { status: "question", text: "which one?", at: "2026-08-24T00:00:00.000Z" } });
-  const handled = itemOf({ state: record.STATE.HANDLED });
-  const open = itemOf();
-  assert.deepEqual(overlay.endReviewCounts([answered, handled, open]), { unanswered: 1, drafts: 0 });
-});
-
-test("the door says the same sentence on hover and to a screen reader", () => {
-  assert.equal(typeof overlay.END_REVIEW.LABEL, "string");
-  assert.equal(overlay.END_REVIEW.LABEL, "End this review, close it and show your hand edits");
-});
 
 // ---------------------------------------------------------------------------
 // outstanding_kept: what is still open, not how big the log is

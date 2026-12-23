@@ -199,7 +199,7 @@ The loop for the agent:
 
 There is no rebuild step. When the reviewer's page asks the helper whether
 anything moved, the helper checks whether the `.md` is newer and renders it
-again if it is (`src/service/rebuild.js`). The page then
+again if it is (`src/server/sites/rebuild.ts`). The page then
 reloads onto the new render. An agent that forgets to rerun anything is not a
 failure mode any more; before this, a forgotten rerun left the reviewer's own
 edit disappearing on every refresh.
@@ -211,9 +211,12 @@ drawn:
 
 - a page load gets the last good render after a second, and that page moves to
   the new one by itself when it is ready
+- a drawing that finishes is shown, also when the document has been saved again
+  meanwhile; the newer text is drawn next, so a page under steady work follows a
+  version behind instead of standing still
 - a document with no earlier render waits for its first one
-- the reload check says nothing, and a handled reply is held until the page it
-  is judged against is drawn
+- the reload check reports the version the page shows, and a handled reply is
+  held until the page it is judged against is drawn
 - at most two pandoc processes run at once, and one text is drawn once however
   many pages ask
 
@@ -221,7 +224,9 @@ Slow is not failed: running out of time (two minutes, to stop a runaway) is
 never remembered as the answer and never draws the page with marked. pandoc
 exiting with an error is remembered, and that page is drawn with marked. The one
 exception: a text that has run out of time three times is drawn with marked so it
-can be read, and pandoc tries it again half an hour later.
+can be read. The page says so, and the first page load or reload check after half
+an hour has pandoc try again, with the plain page up meanwhile. An open page then
+reloads onto the better one (`src/server/sites/page-render.ts`).
 
 Two limits on that, both deliberate: only a Markdown review, and only LAHE's
 own artifact. A review pointed at the reviewer's build output is never
@@ -236,7 +241,7 @@ file in another folder is served through a mount, `/.lahe-source/<hash>/`,
 stored on the page's site. A mount serves only the files the site's pages link
 to or show (`docs/ongoing/STATIC_SITE_FOLDER.md`, "Linked documents"). When that folder also has a site of its own, the
 helper renders and checks its files through the site that holds them, never
-through the mount (`page_routes.siteForFile`, spec
+through the mount (`siteForFile` in `src/server/sites/page-files.ts`, spec
 `docs/features/20261017.01_site_for_file_owner/`). Links stay
 source-true on disk; the renderer translates them for the browser at build time.
 A link that leaves the documentation (an external URL, or a protocol-relative

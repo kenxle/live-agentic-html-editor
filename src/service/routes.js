@@ -29,7 +29,7 @@ var protocol = require("../shared/protocol.js");
 var record = require("../shared/record.js");
 var catalogPage = require("./catalog_page.js");
 var pageRoutes = require("./page_routes.js");
-var markdown = require("./markdown.js");
+var pandoc = require("./pandoc.js");
 
 // How long a reply poll waits for a page pandoc is drawing.
 var RENDER_WAIT_MS = 500;
@@ -334,7 +334,7 @@ var HANDLERS = {
     // reply hears the verdict. Past it, the item is named as answered below.
     var held = typeof deps.projection.heldReplies === "function" ? deps.projection.heldReplies(deps, request.review) : [];
     if (held.length && !request.waited) {
-      return markdown.rendered(RENDER_WAIT_MS).then(function () {
+      return pandoc.settled(RENDER_WAIT_MS).then(function () {
         return HANDLERS["review.read"](Object.assign({}, request, { waited: true }), deps);
       });
     }
@@ -429,13 +429,15 @@ var HANDLERS = {
     // when it names the reply its record holds now.
     // The page's own origin rides along: on a stable address it is what names
     // the site, and so the file, the page was served from.
-    var targetMtime = deps.reviews.targetMtime(request.review, request.query.page_path || null, request.origin || null);
+    var pagePath = request.query.page_path || null;
+    var origin = request.origin || null;
+    var targetMtime = deps.reviews.targetMtime(request.review, pagePath, origin);
     // A changed document pandoc is drawing right now. On a quiet machine it is
     // done in a moment, and answering then saves the page a whole poll, which
     // is 30 seconds in a window nobody is typing in. Once, and well inside the
     // time a page gives a request.
-    if (targetMtime === null && !request.waited && markdown.rendering()) {
-      return markdown.rendered(RENDER_WAIT_MS).then(function () {
+    if (!request.waited && pandoc.busy() && deps.reviews.pageIsBehind(request.review, pagePath, origin)) {
+      return pandoc.settled(RENDER_WAIT_MS).then(function () {
         return HANDLERS["replies.poll"](Object.assign({}, request, { waited: true }), deps);
       });
     }

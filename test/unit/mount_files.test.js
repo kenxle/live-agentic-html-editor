@@ -19,6 +19,7 @@ const path = require("node:path");
 const links = require("../../src/service/markdown_links.js");
 const markdown = require("../../src/service/markdown.js");
 const pageRoutes = require("../../src/service/page_routes.js");
+const { LOG_NOTE_CAP } = require("../../src/service/log.js");
 const pandoc = require("../../src/service/pandoc.js");
 const service = require("../../src/service/index.js");
 const sitesModule = require("../../src/service/sites.js");
@@ -268,64 +269,6 @@ test("V7: a listed image is served by a new helper started on the same state fol
   const fresh = { helper: again };
   assert.equal((await getPage(fresh, w.name, prefix + "pic.png")).text, "THE PICTURE", "served with no render since the restart");
   assert.equal((await getPage(fresh, w.name, prefix + "unlinked.png")).status, 404);
-});
-
-// --- V8: the list in the registry ------------------------------------------------
-
-function registryIn(dir) {
-  return sitesModule.createSites({ dir: dir, home: dir });
-}
-
-function seedSite(dir, extra) {
-  const root = tempRoot("lahe-reg-root-");
-  const registry = registryIn(dir);
-  const bound = registry.bind(Object.assign({ root: root, mode: "folder", entry: "" }, extra || {}));
-  return { registry, name: bound.name, root };
-}
-
-test("V8: mount_files is cleaned on load: absolute path strings only, no repeats", () => {
-  const dir = tempRoot("lahe-reg-clean-");
-  const seeded = seedSite(dir);
-  const file = sitesModule.jsonPath(dir);
-  const data = JSON.parse(fs.readFileSync(file, "utf8"));
-  data.sites[seeded.name].mount_files = ["/a/one.png", "/a/one.png", "relative/two.png", 7, null, "/a/three.png", { x: 1 }];
-  fs.writeFileSync(file, JSON.stringify(data));
-  const loaded = registryIn(dir).get(seeded.name);
-  assert.deepEqual(loaded.mount_files, ["/a/one.png", "/a/three.png"]);
-});
-
-test("V8: addMountFiles merges without repeats and says whether it changed anything", () => {
-  const dir = tempRoot("lahe-reg-merge-");
-  const seeded = seedSite(dir);
-  assert.equal(seeded.registry.addMountFiles(seeded.name, ["/a/one.png", "/a/two.png"]), true);
-  assert.equal(seeded.registry.addMountFiles(seeded.name, ["/a/two.png", "/a/three.png", "/a/three.png"]), true);
-  assert.equal(seeded.registry.addMountFiles(seeded.name, ["/a/one.png"]), false);
-  assert.equal(seeded.registry.addMountFiles(seeded.name, ["relative.png", 5, null]), false);
-  assert.deepEqual(seeded.registry.get(seeded.name).mount_files, ["/a/one.png", "/a/two.png", "/a/three.png"]);
-  assert.equal(seeded.registry.addMountFiles("no.such.site", ["/a/x.png"]), false);
-});
-
-test("V8: the list is rebuilt from the mount-files log lines when sites.json is lost", () => {
-  const dir = tempRoot("lahe-reg-rebuild-");
-  const seeded = seedSite(dir);
-  seeded.registry.addMountFiles(seeded.name, ["/a/one.png", "/a/two.png"]);
-  seeded.registry.addMountFiles(seeded.name, ["/a/three.png"]);
-  fs.writeFileSync(sitesModule.jsonPath(dir), "{ not json");
-  const rebuilt = registryIn(dir).get(seeded.name);
-  assert.ok(rebuilt, "the site comes back from the log");
-  assert.deepEqual(rebuilt.mount_files.slice().sort(), ["/a/one.png", "/a/three.png", "/a/two.png"]);
-  const written = JSON.parse(fs.readFileSync(sitesModule.jsonPath(dir), "utf8"));
-  assert.deepEqual(written.sites[seeded.name].mount_files.slice().sort(), ["/a/one.png", "/a/three.png", "/a/two.png"], "sites.json is written again");
-});
-
-test("V8: a mount-files line the json lacks (a crash between the two writes) is joined on load", () => {
-  const dir = tempRoot("lahe-reg-crash-");
-  const seeded = seedSite(dir);
-  seeded.registry.addMountFiles(seeded.name, ["/a/one.png"]);
-  const data = JSON.parse(fs.readFileSync(sitesModule.jsonPath(dir), "utf8"));
-  data.sites[seeded.name].mount_files = [];
-  fs.writeFileSync(sitesModule.jsonPath(dir), JSON.stringify(data));
-  assert.deepEqual(registryIn(dir).get(seeded.name).mount_files, ["/a/one.png"]);
 });
 
 // --- V10: a refused file leaves a trace, once --------------------------------
@@ -636,11 +579,11 @@ test("refusal log lines have their own cap: past it one line says so, and other 
     writeFile(path.join(x.home, "ws", "other"), "far.md", "# Far\n");
   });
   const prefix = mountOf(w.hub.text, "far.md");
-  const many = pageRoutes.LOG_NOTE_CAP + 20;
+  const many = LOG_NOTE_CAP + 20;
   for (let i = 0; i < many; i += 1) writeFile(path.join(w.home, "ws", "other"), "nope-" + i + ".txt", "x");
   for (let i = 0; i < many; i += 1) assert.equal((await getPage(w, w.name, prefix + "nope-" + i + ".txt")).status, 404);
   const log = helperLog(w);
-  assert.equal(count(log, "no page on the site links to it"), pageRoutes.LOG_NOTE_CAP);
+  assert.equal(count(log, "no page on the site links to it"), LOG_NOTE_CAP);
   assert.equal(count(log, "further refused files are not logged"), 1);
   await getPage(w, "nobody-at-all", "/");
   assert.match(helperLog(w), /no document by the name nobody-at-all/, "another kind of note is not starved by the refusals");

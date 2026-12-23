@@ -50,6 +50,7 @@ const http = require("node:http");
 const { test, expect } = require("../helpers");
 const { pollUntil, pollPage } = require("../helpers/poll");
 const { buildWorld } = require("./support/catalog_world");
+const { gotoLibrary } = require("./support/library_page");
 
 const protocol = require("../../src/shared/protocol.js");
 
@@ -334,7 +335,7 @@ async function libraryStillWorks(context, starDoc) {
   // control already listed, so "not null" alone would prove nothing there.
   const seenBefore = await seenAt();
   try {
-    await page.goto(world.libraryUrl);
+    await gotoLibrary(page, world.libraryUrl);
     await pollPage(page, () => !!document.querySelector("#lahe-catalog-main .lib-section"), undefined, {
       message: "the real Library to list on this lane"
     });

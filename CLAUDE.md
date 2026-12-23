@@ -85,12 +85,13 @@ Third-party files are vendored under `vendor/` rather than installed:
 Each folder carries the upstream LICENSE and a README naming the package and
 version. Never add any of them to `dependencies`.
 
-The two Markdown packages are loaded: `src/service/markdown.js` requires them by
-relative path. To take a newer version, copy the new file and its license over
+The two Markdown packages are loaded from `vendor/` by relative path:
+`src/server/rendering/marked-body.ts` imports marked, and
+`src/server/rendering/doc-style.ts` names the mermaid file. To take a newer version, copy the new file and its license over
 the old ones and update the README (for mermaid, also update `MERMAID_ASSET` in
-`src/service/markdown.js`, which names the version in the served filename).
+`src/server/rendering/doc-style.ts`, which names the version in the served filename).
 
-The document style is read, not required: `src/service/markdown.js` joins the
+The document style is read, not required: `src/server/rendering/doc-style.ts` joins the
 three CSS files into one bundle, inlines it into every rendered Markdown page,
 and serves it at `.lahe-doc-style.css` for pages an agent writes. The fonts are
 copied beside a written artifact and served at `.lahe-fonts/<file>.woff2`. To
@@ -105,7 +106,7 @@ style only as a picture. A builder may read a paid style in place to check it, b
 never copies its CSS, fonts or metadata into the repo.
 
 The icons are copied, not loaded. The rail inlines their path data as
-`EXIT_ICON_PATH`, `STYLE_ICON_PATH` and `PDF_ICON_PATH` in `src/layer/overlay.js`, so the
+`EXIT_ICON_PATH`, `STYLE_ICON_PATH` and `PDF_ICON_PATH` in `src/browser/review-layer/rail/icons.ts`, so the
 vendored files are provenance: they are what the drawings came from, and they
 exist so the next person can diff them against a newer release instead of
 guessing whether an icon was hand-drawn. To take a newer version, copy the new

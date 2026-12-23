@@ -172,7 +172,7 @@ test("two reviews whose old ports and paths collide each get only their own reco
   assert.deepEqual(resB.json.others, []);
   // Each record maps to its own review's file, though the port and path collide.
   const pageRoutes = require("../../src/service/page_routes.js");
-  const entry = pageRoutes.registryEntry(w.state);
+  const entry = pageRoutes.registryFor(w.state);
   assert.equal(pageRoutes.fileOfItem(w.state, entry, rb, itemB), path.join(realB, "index.html"));
   assert.equal(pageRoutes.fileOfItem(w.state, entry, ra, itemA), path.join(realA, "index.html"));
 });

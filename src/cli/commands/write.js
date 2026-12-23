@@ -21,7 +21,7 @@
 //  - ITS OWN NOTES SITE. Notes often sit in a home, Desktop or Documents
 //    folder, and a folder site would serve all of it. So the page gets a
 //    page-only site, whose address serves that page and nothing else
-//    (src/service/sites.js, served by src/service/page_routes.js), even with
+//    (src/server/sites/sites.ts, served by src/server/sites/page-routes.ts), even with
 //    --session.
 //  - A NOTES REVIEW. The review carries `notes: true`, so the agent does not
 //    proofread long sittings (plan PQ3).

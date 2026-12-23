@@ -22,3 +22,11 @@ Groups are spelled once, in `GROUP`. A group written as a literal in two files i
 Removing a listener from a detached node can throw. The registry swallows that: the entry is gone either way, and a remount should not fail over it.
 
 There is one registry per page, `shared`, made when the module loads; the module's own `on` and `count` act on it. Tests make their own with `createRegistry`.
+
+## Reloading a rebuilt page
+
+When the page reloads and what it keeps for the next load is in [browser-review-layer-sync.md](browser-review-layer-sync.md).
+
+## The rail
+
+Everything a caller may do with the panel beside the page is the `Rail` interface in `rail/rail-types.ts`; [browser-review-layer-rail.md](browser-review-layer-rail.md) has the why.

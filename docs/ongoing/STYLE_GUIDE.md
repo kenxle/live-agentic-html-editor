@@ -17,7 +17,7 @@ read-when: Building or restyling anything a person sees, such as color, type, sp
 **Sources:**
 
 - [the style folder README](../../vendor/stclair-doc-style/README.md), [system-tokens.css](../../vendor/stclair-doc-style/system-tokens.css), [document.css](../../vendor/stclair-doc-style/document.css) and [COMPONENTS.md](../../vendor/stclair-doc-style/COMPONENTS.md), for documents and the Library page
-- [overlay.js](../../src/layer/overlay.js), the one place the rail's tokens are defined
+- [rail-theme.ts](../../src/browser/review-layer/rail/rail-theme.ts), the one place the rail's tokens are defined
 - [STYLES.md](STYLES.md) and [DOC_STYLE_BUILD.md](DOC_STYLE_BUILD.md), for installed styles and how the document style is built
 
 First draft by Seneschal.
@@ -26,7 +26,7 @@ First draft by Seneschal.
 
 Lahe has two looks, and they do not share rules.
 
-- **The rail and its pieces** (cards, toast, pill, menus, zoom viewer, page highlights). It is drawn by `src/layer/` inside a closed shadow root, in a system font, with its own tokens in `src/layer/overlay.js`. Those tokens are independent of the document styles, so switching a document's style never changes the rail. It follows the reviewed page's light or dark, not the operating system's.
+- **The rail and its pieces** (cards, toast, pill, menus, zoom viewer, page highlights). It is drawn by `src/layer/` inside a closed shadow root, in a system font, with its own tokens in `src/browser/review-layer/rail/rail-theme.ts`. Those tokens are independent of the document styles, so switching a document's style never changes the rail. It follows the reviewed page's light or dark, not the operating system's.
 - **Documents and the Library page.** Rendered Markdown, agent-written pages and the Library page use the house document style in `vendor/stclair-doc-style/`. The documents are light only. The Library page also follows the operating system's dark setting.
 
 The rules that cross both: the border carries meaning on all four sides; a recommended option gets a badge, not a colored edge; no em dashes in any text the product draws; a visual change ships with a screenshot.
@@ -38,13 +38,13 @@ The rules that cross both: the border carries meaning on all four sides; a recom
 - **Color is never the only signal.** Every dot, border and wash has a word or a shape beside it. Reason: some readers cannot tell the colors apart, and the page may be printed.
 - **A visual change ships with a real screenshot** from the built page, light and dark when the change touches both. See "A visual change ships with a screenshot" in [CLAUDE.md](../../CLAUDE.md).
 - **Never copy a paid style into this repo.** Tests and screenshots use the made-up styles in `test/fixtures/styles/`. Installing a style is covered in [STYLES.md](STYLES.md).
-- **Motion only says something is in flight.** The toast slides in because arriving is the news. Nothing pulses to ask for attention. Reduced motion gets a plain fade (`prefers-reduced-motion` rules in `overlay.js`).
+- **Motion only says something is in flight.** The toast slides in because arriving is the news. Nothing pulses to ask for attention. Reduced motion gets a plain fade (`prefers-reduced-motion` rules in the rail's `*-css.ts` files).
 
 ## Surface 1: the rail
 
 ### Where the tokens live
 
-All rail tokens are custom properties on `:host` at the top of the `CSS` array in `src/layer/overlay.js`. The dark set sits under `:host([data-lahe-scheme='dark'])`. `src/browser/review-layer/protection/page-scheme.ts` samples the reviewed page's own background and `surface.ts` stamps that attribute, so the rail follows the page, not the operating system. Reason: a dark-mode computer over a light page would otherwise give a black slab on someone else's page.
+All rail tokens are custom properties on `:host`: `RAIL_TOKENS` and `RAIL_TOKENS_DARK` in `src/browser/review-layer/rail/rail-theme.ts`. The dark set sits under `:host([data-lahe-scheme='dark'])`. `src/browser/review-layer/protection/page-scheme.ts` samples the reviewed page's own background and `surface.ts` stamps that attribute, so the rail follows the page, not the operating system. Reason: a dark-mode computer over a light page would otherwise give a black slab on someone else's page.
 
 Rules for tokens:
 
@@ -52,7 +52,7 @@ Rules for tokens:
 - A rule in the rail reads `var(--token)`. It does not write a hex value.
 - One exception is the text on an accent fill. It is `#fff` in light and `#12151a` in dark (the Send button, the "1 new" tag, the count jewel, the late and refusal buttons). Reason: the dark accent is a light blue, and white on it fails.
 - A new color is added to both the light and dark sets in the same change. Dark is derived the way the others are: the same relationship to the card's paper, not the same numbers.
-- `src/layer/zoom.js` copies a subset of these tokens by value, because it draws in its own shadow root. Change a shared token in both files in the same change.
+- `src/browser/review-layer/rail/zoom.ts` draws in its own shadow root, so its sheet (`zoom-css.ts`) sets the same two token strings on its own host and adds only `--dim`.
 
 ### Color tokens
 
@@ -176,7 +176,7 @@ Rules:
 - **Collapsed pill (`.pill`).** What stays on screen once the rail is put away. Late turns its border amber and shows the wait; held keeps a neutral border. It carries a count jewel in the same accent.
 - **Menu and dropdown (`.menu`, `.stylepanel`, `.filter`).** `--paper` ground, `--line` border, `--shadow`, 7px item radius.
 - **Key cap (`kbd`).** `--sunken` ground, `--line` border with a 2px bottom border, 5px radius.
-- **Zoom viewer (`src/layer/zoom.js`).** A 30px button over a diagram and a full-window view over a `--dim` backdrop (`rgba(18,20,26,.74)`, dark `rgba(0,0,0,.8)`). Its toolbar is `--paper`, 10px radius.
+- **Zoom viewer (`src/browser/review-layer/rail/zoom.ts`).** A 30px button over a diagram and a full-window view over a `--dim` backdrop (`rgba(18,20,26,.74)`, dark `rgba(0,0,0,.8)`). Its toolbar is `--paper`, 10px radius.
 - **Hover tip.** `data-lahe-tip` draws a small dark tip: `#15171c` ground, white 11.5px text, 7px radius.
 
 ### Rules a builder can apply
@@ -307,11 +307,11 @@ Agents learn these from the lahe skill's document runbook, which matches content
 - **Keep to the classes in COMPONENTS.md.** A class that is not listed is not in the stylesheet.
 - **Images:** give every `img` an `alt`, `width` and `height`, and put the file beside the page. A screenshot of a white page needs the hairline frame; the image treatments draw it from `--image-frame`.
 - **Use library icons.** The page does not load Lucide's script. Inline an SVG from a free icon library such as Lucide when an icon helps the reader.
-- **Mermaid keeps the house palette under every style.** Its colors are hex values in `src/service/markdown.js`, each named for the token it copies, because the library reads them before any stylesheet exists.
+- **Mermaid keeps the house palette under every style.** Its colors are hex values in `src/server/rendering/doc-style.ts`, each named for the token it copies, because the library reads them before any stylesheet exists.
 
 ### The Library page
 
-The Library page (`src/service/catalog_page.js`) is the house style plus one inline `<style>` (`PAGE_STYLE`). It follows the operating system's light and dark setting.
+The Library page (`src/server/library/page.ts`) is the house style plus one inline `<style>` (`PAGE_STYLE`, in `page-style.ts` beside it). It follows the operating system's light and dark setting.
 
 - **Its colors are `--lib-*` names that point at the shared tokens.** The shared tokens are never redefined, and dark is the same names pointed elsewhere.
 - **Two status colors only: attention (`--lib-attn`, refused, needs an agent, waiting on you) and quiet.** Every dot has a word beside it.
@@ -335,6 +335,6 @@ An installed style loads after the house style and overrides its tokens. It does
 These are places where the code does not follow the rules above. They are recorded, not fixed.
 
 - `src/layer/tab_active.js` has a standalone panel stylesheet (`PANEL_STYLE`) with literal colors (`#ffffff`, `#111111`, an amber quote bar `rgba(255,178,26,.9)`) instead of rail tokens. It draws only when the tab is used outside the rail.
-- `src/browser/review-layer/review/box-styles.ts` and `pill-styles.ts` draw the comment box and the pill on the page with its own literal indigo (`rgba(60,86,165,.75)` bar, `rgba(147,167,234,.8)` in dark) rather than rail tokens.
-- `src/layer/zoom.js` and `src/service/catalog_page.js` copy the rail's accent by value. A change to `--accent` has to touch all three.
+- `src/browser/review-layer/review/box-styles.ts` and `pill-styles.ts` draw the comment box and the pill on the page with their own literal indigo (`rgba(60,86,165,.75)` bar, `rgba(147,167,234,.8)` in dark) rather than rail tokens.
+- `src/server/library/page-style.ts` copies the rail's accent by value, since the server may not import browser code. A unit test (`rail-theme.test.ts`) fails when the two differ.
 - `README.md` in the style folder says the renderer's dark palette is gone. That is true of documents. The Library page does keep a dark palette.

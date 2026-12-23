@@ -71,6 +71,7 @@ function openUrl(out) {
 }
 
 function sessionOf(out) {
+  assert.equal(out.code, 0, out.stderr);
   return /--session (s_[A-Za-z0-9_-]+)/.exec(out.stdout)[1];
 }
 

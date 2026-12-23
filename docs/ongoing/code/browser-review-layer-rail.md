@@ -55,3 +55,41 @@ Every button that sends carries `data-lahe-send`; whoever builds one paints it, 
 A window that lost the review to another one used to disable its boxes. A disabled control swallows the click, so a reviewer got a dead box that said nothing. A locked one keeps its events, so its owner can answer the click with the way out, and says where the review is in its placeholder. Tab, Escape and the arrows are not typing keys: they are how a keyboard reviewer moves through the rail.
 
 Both files register as `LAHE.highlight` with the modules in `protection/`, the name their old file had.
+
+## The rail's words and rules
+
+The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../../features/20261112.01_typescript_migration/slices/B6-spec.md)). The first moved what it says, what it decides and how it looks into modules with no page behind them. `overlay.js` reads them as one object, `LAHE.railParts`, or `src/layer/rail_parts.js` in Node, until the third part. The zoom viewer imports `rail-theme.ts` itself.
+
+**`rail-types.ts`.** The tabs, replay and the entry file are written against this interface. Everything a caller may do is here; what only specs ask of the rail stays out of it, because the rail's root is closed and nothing outside can look in.
+
+**`rail-names.ts`** holds what other files compare with. The card marks are there because the stylesheet and the cards must spell them alike.
+
+**`rail-theme.ts` and the `*-css.ts` files.** `:host { all: initial }` keeps the page's fonts and colors out: a closed root stops selectors, not inheritance. The page picks light or dark, not the system. Dark keeps the relationships and not the numbers: the card and the rail are the lit surface and the pane behind them is the ground, and the washes are the dark paper with the hue mixed in. The five rule files are joined in the order the rules cascade, so a file holds one stretch of the sheet and not one region. A fly-out is placed as fixed, because the rail clips. A chip needs `min-width: 0`, or one long path pushes it wider than the rail. The late card and the held card carry their meaning on the whole border, never a stripe on one side. There is no transition on the rail's width: a rail that eases toward the pointer feels broken while it is dragged.
+
+**`status-words.ts`.** One line says whether the work is stored and whether the agent is on it. There were two once, and they contradicted each other in front of the reviewer. The agent half rides only on "Stored", the one state in which an agent could have had the work. An age is worked out from a time on every reading, never taken from the answer, because the helper repeats an unchanged answer for as long as nothing changes. A session's name is filled in literally, and a name read off a page's title is never put in the hand-off message: that text is a new agent's first prompt.
+
+**`agent-answer.ts`** reads the server's answer once, from `unknown`. A state it does not know says nothing: a rail that invents a sentence for an unfamiliar string is worse than a quiet one.
+
+**`card-wait.ts`.** An answer that the page did not bear out is still an answer, so its card is never late. A held or refused item never reached the agent, so nobody is slow. `overlay.js` asks `waitsOnAgent` before it asks whether an item is held, because that question reads the whole outbox.
+
+**`card-words.ts`, `run-summary.ts`.** A folded line has one source per kind, and falls through to the others: a blank line is a card the reviewer cannot tell from the one above. A draft that changes nothing is not drawn, because its card showed the whole block struck through, which reads as a deletion.
+
+**`choice-answer.ts`** uses the words of the button the reviewer pressed. It asks `getElementsByClassName`, whose list the browser keeps live, rather than searching the page with a selector for each card.
+
+**`turn.ts`.** The one builder for every turn on every card, so the reviewer's words and the agent's look the same everywhere.
+
+**`toast-swipe.ts`.** A flick is a shortcut past the full throw, not a way to lose a message with a twitch. Speed is read over 12 ms, because WebKit and Firefox deliver several moves in one millisecond.
+
+## `zoom.ts` and its parts
+
+The button and not the click, because on an app page a picture is often a link. The page's DOM is only read. The copy lives in a closed root, where the ids that Mermaid styles by cannot meet the original's. It is laid out at its zoomed size and not scaled, so the browser draws the lines again. Keys are caught on the window, before the layer's own chords: the edit chord over an open view once started an edit behind it.
+
+**What earns a button.** A wide flowchart shrunk to the page width is often under 120 px tall, so a shrunk drawing, or one Mermaid drew, earns one below that. A shrunk drawing also needs 300 px on its longer side: a 64 px logo drawn from a 512 px viewBox is shrunk, and is an icon. A drawing's width and height in px come before its `viewBox`, which is in user units and not pixels.
+
+**Where it stands.** On the part of the picture in sight, left of the open rail. The picture's own corner is off screen on a tall graph scrolled past its top, and under the rail on a wide one. Whether the rail is open comes from the entry file: the room the rail publishes on the page stays published while it is collapsed.
+
+**A picture is judged once** while the pointer stays on it, because judging measures it and reads its computed style, and a diagram has hundreds of parts to move over. A scroll or a resize changes what is under a still pointer, so the answer is forgotten then. Only a yes is kept: a picture that is still loading or fading in is judged again at the next move.
+
+**The keyboard.** WebKit tells the focus before it scrolls the focused element into view; Chromium and Firefox scroll first. So a picture below the fold has no part in sight yet, and the button is tried again at the scroll that follows.
+
+**Nothing in the copy acts.** A Mermaid `click` node is a link or a handler, and in the view it would take the reviewed page away or run its script. So the links and handlers are removed, and a click in the view is also refused.

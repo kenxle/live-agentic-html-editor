@@ -20,15 +20,6 @@ function caseInsensitive(dir) {
   return fs.existsSync(dir.toUpperCase()) || fs.existsSync(path.join(path.dirname(dir), path.basename(dir).toUpperCase()));
 }
 
-test("a root inside the state folder is refused when the state folder is named in another case", (t) => {
-  const root = tempRoot("lahe-realpath-");
-  const state = path.join(root, "State");
-  fs.mkdirSync(path.join(state, "inside"), { recursive: true });
-  if (!caseInsensitive(state)) return t.skip("this disk is case-sensitive");
-  const inside = fs.realpathSync.native(path.join(state, "inside"));
-  assert.match(String(sitesModule.rootProblem(inside, "folder", path.join(root, "state"))), /state folder is never served/);
-});
-
 test("the pages never serve a state folder named in another case", async (t) => {
   const w = await sitesWorld(t);
   if (!caseInsensitive(w.state)) return t.skip("this disk is case-sensitive");

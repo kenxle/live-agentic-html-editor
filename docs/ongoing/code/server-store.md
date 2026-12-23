@@ -25,7 +25,7 @@ The layout, under `$LAHE_STATE_DIR`, else `$XDG_STATE_HOME/lahe`, else `~/.local
 - `helper.log`: one line per notable thing, and one per refusal naming the check that failed.
 - `windows.json`: who holds each review's window session, beside `service.json` rather than under a review, because the question every reader asks is "does any review have a live page", and a reader that has to walk every review folder to answer will skip the walk.
 - `reviews/<id>/`: `events.jsonl` (append-only, one JSON event per line); `events.jsonl.compacted-ids` (event ids `scripts/compact_draft_history.js` took out of the log, which the log reader counts as already seen, so a browser re-posting one gets a duplicate answer); `events.jsonl.pre-compact.gz` (that script's copy of the log before it ran); `review.json` (the projection the agent reads); `meta.json` (the token, the registered origins, and the notes marker, which `isNotesReview` is the one on-disk reader of); `replies*.jsonl` (what agents append).
-- `meta-writes.log`: the id of each review whose `meta.json` a command wrote with no helper holding it. The helper keeps every `meta.json` in memory (`src/service/review_files.js`), and a stat of this one file is how it learns of a write it did not make, instead of a stat of every review on each page load.
+- `meta-writes.log`: the id of each review whose `meta.json` a command wrote with no helper holding it. The helper keeps every `meta.json` in memory (`src/server/store/review-files.ts`), and a stat of this one file is how it learns of a write it did not make, instead of a stat of every review on each page load.
 - `agent-sessions/<id>/`: `session.json`; `wake.log`, the wake feed a host may `tail -f`, only ever appended to, never written atomically, because an atomic replace makes a new inode and `tail -f` follows the old one into oblivion; `monitor.json`, the monitor's heartbeat; `activity.json`, when the session last ran a `lahe` command, its own file because a takeover rewrites `session.json` and a drain landing in the same instant would race it; `delivered.json`, what the monitor already printed at this handoff; `ended-delivered.log`, which ended reviews this session was already told about (ended is a state, not an event, so a monitor with no memory of it would wake on it at every relaunch, each costing a model turn); `catalog-delivered.log`, the Library requests its monitor already woke it for, keyed by handoff rev so a takeover delivers a pending request again; `static-servers/`, the retired page servers' records; `review-artifacts/`, rendered Markdown.
 - `catalog-requests.jsonl` (the Library's request queue, written only by the helper and `lahe library answer`), `catalog-attach.json` (which session the Library hands requests to, written only by the CLI so it never shares a writer with `catalog.json`).
 - `stop-when-quiet.json`: the last `lahe session close` left the helper up because a page was open; this asks it to stop once that reason is gone. Written by the CLI, removed by the helper.
@@ -36,7 +36,7 @@ The layout, under `$LAHE_STATE_DIR`, else `$XDG_STATE_HOME/lahe`, else `~/.local
 
 ## `finishLastLine`: a half line is ended, not cut
 
-Three files are only ever appended to: the event log, the wake feed and the Library's request queue. A crash or a full disk can leave any of them ending in half a line. `finishLastLine` appends the one newline that keeps the next line from being glued to it. It reads one byte, whatever the file's size. The request queue still has its own copy in `catalog_requests.js`.
+Three files are only ever appended to: the event log, the wake feed and the Library's request queue. A crash or a full disk can leave any of them ending in half a line. `finishLastLine` appends the one newline that keeps the next line from being glued to it. It reads one byte, whatever the file's size.
 
 ## `event-log.ts`: the reviewer's words
 
@@ -68,8 +68,37 @@ Three files are only ever appended to: the event log, the wake feed and the Libr
 
 `createNoteOnce` exists because any web page can make a browser ask for endless random names. "Once per name" without a limit lets a page grow the file and the server's memory for ever. An identical refusal is logged eight times and not once: a page's fetch and its beacon send the same request, and one line for each is the proof both were refused.
 
+The event log hands out a `helperLog` that never throws. A line the disk would not take is dropped, and the answer is the empty string. Every refusal writes a line, and so does the last handler for errors, so on a full disk one refused second window used to end the server for every page.
+
 ## `review-writer.ts`: the one writer of `review.json`
 
 The page supplies the address of what is being reviewed, so a file name or folder made from it would let a page choose where the server writes. Writing into an agent's settings file is not a damaged file, it is a changed agent. So the folder comes from the server's own state folder, the name is fixed, a link or a folder in the way is refused, and the temp file's name cannot be guessed. That is why it does not use `writeAtomic`, whose temp name can be.
 
 It is not forced to the disk. The log it is made from is not either, and the server writes it again the first time it looks at the review. Forcing it cost several milliseconds of a busy server on every change. What is given up: after a power cut, a `review.json` written in the last seconds could be empty until the server next looks at that review.
+
+## `review-fold.ts`: the log becomes items
+
+The log is the truth and everything else is worked out from it. The browser posts each item whole, so replaying the log is taking the newest record of each. There is no list of field changes to keep in step with the record.
+
+**Whose word counts, per revision.** The browser wins on content and the server on state. An answer owns the state only at the revision it named. A higher revision is the reviewer rewording, so the answer goes and the item is work again. The same revision is a repost, and it must not bring `ready` back over `handled`. The one exception is the reviewer starting to reword: the item leaves the agent's list at the first keystroke, and gets its state back if the old words are typed again.
+
+**Folding continues.** The state is a value, so a review's next ten events do not cost its first ten thousand. There is one fold, used by the server, the commands and the compaction script, so they cannot differ. This module imports only the contract and the domain. That is what keeps the store and the sites from needing each other.
+
+The received time is the clock for "waiting since". A repost used to move it, and the rail's alert got quieter each time the page repainted.
+
+**What an item read off the log is.** A record counts once its id is text and `validateChoice` and `validateRun` pass. The whole item check is not run: old lines pass today that it would refuse. A reply carried by `reply.folded` is taken as the server wrote it.
+
+**A quirk kept from before.** A record with no `rev` at all, posted again, reads as closed: the close mark and the record's revision are both absent. Every writer sends a revision, so only a line written by hand does this.
+
+The compaction script slices one item out of a fold to prove a draft can be dropped. The slice carries the item and the revision its reply answered, not the close or the withdrawal, as it did before.
+
+## `review-files.ts` and `real-paths.ts`
+
+A page load has to find the one review that answers on it among thousands. Every `meta.json` is read once and kept, while a server holds the state folder. The one writer says when it wrote; a command in another process adds a line to `meta-writes.log` after the file is in place, and a line still being written waits. What announces nothing is a file changed by hand, and a recorded folder that became a link. Those are found by looking at a few reviews in turn: 32 on each ask, once per turn of the event loop, and 200 more on each tick of the server's timer. A folder list younger than two seconds is read again, because a coarse folder clock can stamp a second new entry with the time of the look before it.
+
+A `meta.json` that could not be opened just now is not remembered as empty. The next look opens it again, though its time and size are the same.
+
+The object handed out is frozen. That also says that what is worked out from it can be kept (`recorded-files.ts`, `placesOf`).
+
+`likely` may be wrong. A wrong yes costs one look at the disk, and whoever acts on a yes asks the disk first. A wrong no would hide a review, so links are read again each turn, and a missing file has the path it would have. A real folder, or a missing file, replaced by a link is what `refresh` catches when the review has its turn.
+

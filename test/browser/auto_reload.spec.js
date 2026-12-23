@@ -253,6 +253,10 @@ test.describe("the page updates itself as the agent lands changes (R36)", () => 
     });
 
     rebuild(otherPath, service.url, token, "Other page baseline");
+    // Built before the page is asked for: a time later than the request would
+    // say this page is already behind, and reload it once.
+    const built = new Date(Date.now() - 1000);
+    fs.utimesSync(otherPath, built, built);
     await page.goto(pages.origin + "/" + OTHER_PAGE_FILE);
     await booted(page);
     await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {

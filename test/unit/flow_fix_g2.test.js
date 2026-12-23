@@ -57,17 +57,6 @@ function laterListEdit(f, extra) {
   return item;
 }
 
-function pageWith(listHtml, tail) {
-  return (
-    "<main>" +
-    HEAD +
-    "<p>What changed</p><h2>Plan for the week</h2><p>Two things today.</p>" +
-    listHtml +
-    (tail || "") +
-    "<p>The page's own next paragraph.</p></main>"
-  );
-}
-
 function check(item, pageHtml, items) {
   const text = pageHtml.replace(/<[^>]+>/g, " ");
   const options = { pageHtml: pageHtml };
@@ -97,34 +86,6 @@ test("a take-back, an older record and a comment take nothing over", () => {
   assert.deepEqual(record.handedOverBlocks(placed, list), {});
 });
 
-// Since spec 20261011.01 the page check reopens no handled run over its own
-// blocks, so the later record no longer has to be read to keep it quiet. These
-// pin that a handled run stays handled in every one of these shapes.
-test("a placed list with a third item from a later record is not reopened", () => {
-  const f = fx();
-  const placed = placedRun(f);
-  const later = laterListEdit(f);
-  const page = pageWith("<ol><li>First item</li><li>Second item</li><li>Third item</li></ol>", "<p>A paragraph after the list.</p>");
-  assert.equal(check(placed, page), null, "with or without the later record");
-  assert.equal(check(placed, page, [placed, later]), null);
-});
-
-test("a handled run with a paragraph missing from the page is not reopened", () => {
-  const f = fx();
-  const placed = placedRun(f);
-  const later = laterListEdit(f);
-  const page = "<main>" + HEAD + "<p>What changed</p><h2>Plan for the week</h2><ol><li>First item</li><li>Second item</li><li>Third item</li></ol></main>";
-  assert.equal(check(placed, page, [placed, later]), null, "the page shows the file, and the card stays handled");
-});
-
-test("pageCheckIds lists nothing for a handled run whatever the page did to it", () => {
-  const f = fx();
-  const placed = placedRun(f);
-  const later = laterListEdit(f);
-  const page = pageWith("<ol><li>First item</li><li>Second item</li><li>Third item</li></ol>", "<p>A paragraph after the list.</p>");
-  assert.deepEqual(replay.pageCheckIds([placed, later], page.replace(/<[^>]+>/g, " "), {}), []);
-});
-
 test("a later record that rewords the run's own reworded anchor takes the anchor over", () => {
   const f = fx();
   const placed = f.runItem({
@@ -149,18 +110,3 @@ test("a later record that rewords the run's own reworded anchor takes the anchor
 });
 
 // Flow walk, design problem 6: a draft that changes nothing draws no card.
-test("a draft whose words and bold are unchanged is quiet; a typed letter, a new block or a tag change is not", () => {
-  const f = fx();
-  const base = { state: record.STATE.DRAFT, kind: record.KIND.EDIT, before: "Plain words", after: "Plain words", before_html: "Plain <strong>words</strong>", after_html: "Plain <strong>words</strong>" };
-  assert.equal(overlay.isUnchangedDraft(base), true);
-  assert.equal(overlay.isUnchangedDraft(Object.assign({}, base, { after: null, after_html: null })), true, "opened, nothing typed yet");
-  assert.equal(overlay.isQuietDraft(base), true);
-  assert.equal(overlay.isUnchangedDraft(Object.assign({}, base, { after: "Plain words!", after_html: "Plain <strong>words</strong>!" })), false);
-  assert.equal(overlay.isUnchangedDraft(Object.assign({}, base, { after_html: "Plain words" })), false, "bold taken off is a change");
-  assert.equal(overlay.isUnchangedDraft(Object.assign({}, base, { anchor_tag_after: "h2" })), false);
-  assert.equal(overlay.isUnchangedDraft(Object.assign({}, base, { new_blocks: [{ tag: "p", html: "New" }] })), false);
-  assert.equal(overlay.isUnchangedDraft(Object.assign({}, base, { state: record.STATE.READY })), false, "only a draft");
-  const run = f.runItem({ new_blocks: [{ tag: "p", html: "" }] });
-  run.state = record.STATE.DRAFT;
-  assert.equal(overlay.isUnchangedDraft(run), true, "a run whose one new block is still empty");
-});

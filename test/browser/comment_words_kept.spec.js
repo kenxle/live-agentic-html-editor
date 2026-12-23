@@ -33,6 +33,9 @@ test.afterAll(async () => {
 });
 
 async function booted(page, review) {
+  // These pages have no helper. Without this they ask the one on the default
+  // port, which on a developer's machine is the real one.
+  await page.route(/^http:\/\/127\.0\.0\.1:7817\//, (route) => route.abort("connectionrefused"));
   // Storage that can be made full for the records, the way a quota refuses them.
   await page.addInitScript((keys) => {
     const write = Storage.prototype.setItem;
@@ -237,10 +240,13 @@ test("a rewording a reload cut off is sent at a new revision", async ({ page }) 
   await page.keyboard.type(" morning");
   await page.reload();
   await ready(page);
-  expect(await theItem(page)).toMatchObject({ state: "draft", note: "say Monday morning", rev: 1 });
+  // Firefox takes the focus away as the page goes, which ends the rewording at
+  // revision 2. The others leave it at 1.
+  const cut = await theItem(page);
+  expect(cut).toMatchObject({ state: "draft", note: "say Monday morning" });
   await focusInRail(page, sent.id, CARD_NOTE);
   await page.keyboard.press("Enter");
-  expect(await theItem(page)).toMatchObject({ state: "ready", note: "say Monday morning", rev: 2 });
+  expect(await theItem(page)).toMatchObject({ state: "ready", note: "say Monday morning", rev: cut.rev + 1 });
 });
 
 test("words refused by a full storage are kept, held against a reload, and sent", async ({ page }) => {

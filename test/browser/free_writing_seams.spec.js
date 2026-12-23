@@ -420,6 +420,12 @@ test.describe("free writing seams", () => {
     const ref = await committed(page);
     await agentRound(page, world, ref);
     await expectWorkedExampleOnce(page);
+    // The page hears the agent's answer on its next poll. This test is about
+    // undoing a run the page knows is handled; the next one undoes it earlier.
+    await pollPage(page, (id) => window.__lahe.itemById(id).state === "handled", ref.id, {
+      message: "the browser to hold the run as handled",
+      timeoutMs: 20000
+    });
 
     const res = await page.evaluate((id) => window.__lahe.handle.editing.undo(id), ref.id);
     expect(res.revert).toBeTruthy();
@@ -446,6 +452,88 @@ test.describe("free writing seams", () => {
       expect(drainLines(world).map((l) => l.id)).not.toContain(ref.id);
     }
   });
+
+  test("undo a run in the moment before its answer is heard: the agent is still asked to take it out of the source", async ({ page }) => {
+    world = await newWorld("doc.md", DOC_MD);
+    await page.goto(world.open);
+    await booted(page);
+    await typeWorkedExample(page, ANCHOR_P);
+    const ref = await committed(page);
+
+    // Hold the page's reads of replies, which is what a busy machine does.
+    let letGo = () => {};
+    let gate = Promise.resolve();
+    await page.route(/\/v1\/replies/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    const item = await helperHas(world, ref.id, ref.rev);
+    await agentWrites(page, world, agent.place(world.source, readSource(world), item, {}));
+    gate = new Promise((resolve) => (letGo = resolve));
+    await reply(world, item, "handled");
+
+    expect((await state(page, ref.id)).state, "the page has not heard the answer").toBe("ready");
+    const res = await page.evaluate((id) => window.__lahe.handle.editing.undo(id), ref.id);
+    expect(res.reverted).toBe(true);
+    expect(res.revert, "so nothing says yet that the words are in the source").toBeNull();
+    expect(readSource(world)).toContain(HEADER);
+    letGo();
+
+    const back = await committed(page, [ref.id]);
+    const taken = await agentRound(page, world, back);
+    expect(taken.reverts, "the take-back names the run").toBe(ref.id);
+    expect(taken.remove_blocks.length).toBe(3);
+    expect(readSource(world)).not.toContain(HEADER);
+    await reviewerReloads(page);
+    for (const t of [HEADER, PARA].concat(ITEMS)) expect(await countOnPage(page, t), "'" + t + "' stays gone").toBe(0);
+  });
+
+  for (const open of [false, true]) {
+    test("undo before the answer is heard, then new words in the same block" + (open ? ", still being typed" : "") + ": the late answer never paints over them", async ({ page }) => {
+      const sel = "main > section:first-of-type > p:nth-of-type(2)";
+      const words = "A second paragraph in the first section.";
+      world = await newWorld("doc.md", DOC_MD);
+      await page.goto(world.open);
+      await booted(page);
+      await openEditAt(page, sel);
+      await page.keyboard.type(" First try.", { delay: 2 });
+      await fw.commitByEsc(page);
+      const ref = await committed(page);
+
+      let letGo = () => {};
+      let gate = Promise.resolve();
+      let heard = 0;
+      await page.route(/\/v1\/replies/, async (route) => {
+        await gate;
+        await route.continue();
+        heard += 1;
+      });
+      const item = await helperHas(world, ref.id, ref.rev);
+      await agentWrites(page, world, readSource(world).replace(words, words + " First try."));
+      gate = new Promise((resolve) => (letGo = resolve));
+      await reply(world, item, "handled");
+      const res = await page.evaluate((id) => window.__lahe.handle.editing.undo(id), ref.id);
+      expect(res.revert, "the page has not heard the answer").toBeNull();
+      expect(await countOnPage(page, words)).toBe(1);
+
+      await openEditAt(page, sel);
+      await page.keyboard.type(" Second try.", { delay: 2 });
+      if (!open) await fw.commitByEsc(page);
+      const before = heard;
+      letGo();
+      await pollUntil(() => heard >= before + 3, { message: "the page to hear the answer", timeoutMs: 20000 });
+      if (open) {
+        await page.keyboard.type(" And more.", { delay: 2 });
+        await fw.commitByEsc(page);
+      }
+
+      const want = words + " Second try." + (open ? " And more." : "");
+      await settled(page);
+      expect(await countOnPage(page, want), "the newest words stand").toBe(1);
+      await reviewerReloads(page);
+      expect(await countOnPage(page, want), "and after a reload").toBe(1);
+    });
+  }
 
   test("list: Enter at the end of an existing bullet, type, commit, rebuild: the new item shows once", async ({ page }) => {
     const sel = "main > section:nth-of-type(2) li:last-child";

@@ -27,11 +27,18 @@ function textNodesIn(element: Element): Node[] {
   return found;
 }
 
+function isBeforeSpot(text: Node, node: Node, offset: number): boolean {
+  const next = node.childNodes[offset];
+  if (next) return (next.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+  return node.contains(text) || (node.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+}
+
 export function offsetWithin(element: Element, node: Node, offset: number): number | null {
   if (!element.contains(node)) return null;
   let total = 0;
   for (const text of textNodesIn(element)) {
     if (text === node) return total + offset;
+    if (!isBeforeSpot(text, node, offset)) return total;
     total += lengthOf(text);
   }
   return total;

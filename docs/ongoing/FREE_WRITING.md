@@ -4,7 +4,7 @@ read-when: Changing free writing in the layer, blocks, replay or the run fields 
 
 # Free writing
 
-Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/layer/editing.js`, `blocks.ts`, `replay.js`, or the run fields in `src/shared/record.js`. The feature folder (`docs/features/20260928.01_free_writing/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
+Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/layer/editing.js`, `blocks.ts`, `apply-run.ts`, `place-run.ts`, or the run fields in `src/shared/record.js`. The feature folder (`docs/features/20260928.01_free_writing/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
 
 ## Summary
 
@@ -53,7 +53,7 @@ An edit record gains these fields. They are spelled in `src/shared/record.js`; t
 
 ## Replay of a run
 
-The path is `applyRun` and `placeRun` in `src/layer/replay.js`. The picture is the second diagram in `docs/diagrams/replay_branches.md`; the ladder that finds the anchor is `docs/diagrams/finding_the_region.md`.
+The path is `applyRun` in `apply-run.ts` and `placeRun` in `place-run.ts`, both in `src/browser/review-layer/review/`. The picture is the second diagram in `docs/diagrams/replay_branches.md`; the ladder that finds the anchor is `docs/diagrams/finding_the_region.md`.
 
 - The anchor is found by the normal ladder. A container anchor is found by its tag alone and never compared, because after the notes land its text is the whole page.
 - The four-way compare runs on the anchor view (`anchor_after_html` in place of the whole sitting), so the run's words are never written into the anchor. An anchor the reviewer left alone is never compared at all.
@@ -68,7 +68,7 @@ The path is `applyRun` and `placeRun` in `src/layer/replay.js`. The picture is t
 
 There are two checks, and they do different jobs.
 
-- **The page check** runs in the browser once per load on a handled item (`pageCheckReasonFor` in `replay.js`). It no longer reopens a run over its blocks: after the agent answers, the page is the file, so a missing block, a wrong tag or lost bold or italic is left as the page shows it, and the reviewer edits again if they want it back. The one thing it still asks for is a `data-lahe-id` the agent did not carry into an HTML source, once all the run's words are on the page. See [the spec](../features/20261011.01_stuck_replayed_blocks/01_spec_flag_dont_hold.md).
+- **The page check** runs in the browser once per load on a handled item (`page-check.ts`). It no longer reopens a run over its blocks: after the agent answers, the page is the file, so a missing block, a wrong tag or lost bold or italic is left as the page shows it, and the reviewer edits again if they want it back. The one thing it still asks for is a `data-lahe-id` the agent did not carry into an HTML source, once all the run's words are on the page. See [the spec](../features/20261011.01_stuck_replayed_blocks/01_spec_flag_dont_hold.md).
 - **The helper's check** runs when the agent replies handled (`src/service/handled_check.js`). It matches by words, because the helper cannot find a region in a built page. For a run it finds the first block's leaf page-wide and matches the rest in order. It does not test tags, and nothing else does once the agent has answered.
 - Because an unchanged anchor makes the whole sitting look like "only added words", the helper judges a run only when nothing in the review was written. An agent that places one run and says handled on two is not caught by the helper. The reviewer sees the skipped one missing from the page and writes it again.
 - Format-only edits (bold or italic added to existing words) are checked the same way: each span whose formatting changed must sit inside a `strong`/`b` or `em`/`i` in the built page.
@@ -76,9 +76,9 @@ There are two checks, and they do different jobs.
 ## `lahe write` and its own address
 
 - `lahe write notes/day.md` creates the Markdown file if it is not there (its folder must exist), or opens an existing regular `.md` file as is. It never overwrites, and refuses a symlink, a directory, or a file with more than one hard link. Code: `src/cli/commands/write.js`. Flags and output: `docs/CLI.md`.
-- The page gets its own stable address, a notes site in the helper's registry (`src/service/sites.js`, mode `page-only`, served by `src/service/page_routes.js`): the page, the style and fonts it names, and 404 for everything else, dotfiles and other reviews' pages included. Its name comes from the folder it sits in, like any address. The reason is that a notes file in a broad folder must not serve the folder.
+- The page gets its own stable address, a notes site in the helper's registry (`src/server/sites/sites.ts`, mode `page-only`, served by `src/server/sites/page-routes.ts`): the page, the style and fonts it names, and 404 for everything else, dotfiles and other reviews' pages included. Its name comes from the folder it sits in, like any address. The reason is that a notes file in a broad folder must not serve the folder.
 - The review carries `notes: true`. That turns off proofreading for the review.
-- An empty Markdown file renders a hero title from the file name. `markdown.js` marks that title as chrome (`data-lahe-file-title`) so it is never a content block. The page then has no content blocks, and the first sitting uses `placement: start_of_container` on the page's one `main`.
+- An empty Markdown file renders a hero title from the file name. `src/server/rendering/marked-body.ts` marks that title as chrome (`data-lahe-file-title`) so it is never a content block. The page then has no content blocks, and the first sitting uses `placement: start_of_container` on the page's one `main`.
 - After the first record is placed and handled, later sittings use `after_anchor` like any page.
 
 ## Proofreading
@@ -116,13 +116,13 @@ There are two checks, and they do different jobs.
 | Session, block types, Enter, paste, undo, the bar menu | `src/layer/editing.js` |
 | DOM block rules: leaf walk, insert point, host, tag swap, a record's run | `src/browser/review-layer/anchoring/blocks.ts`, `block-build.ts` |
 | Protection of the anchor and run | `protect.ts`, `page-guard.ts`, `run-snapshot.ts` in `src/browser/review-layer/protection/` |
-| Placing a run, the page check's stamp round, the conflict card | `src/layer/replay.js` |
+| Placing a run, the page check's stamp round, the conflict card | `place-run.ts`, `page-check.ts`, `conflict-card.ts` in `src/browser/review-layer/review/` |
 | Empty-container rung, tag tie-breaker | `src/browser/review-layer/anchoring/anchor.ts` |
 | `cleanBlock`, `run_words` | `src/domain/run-blocks.ts` |
 | run matcher, string block reader | `src/domain/run-match.ts` |
 | Run fields, validation, ceilings, take-back | `src/shared/record.js` |
 | Contract lines, projection, `PROOFREAD_MIN_WORDS` | `src/shared/review_format.js` |
 | Helper checks and the size ceiling | `src/server/store/event-log.ts`, `src/service/handled_check.js` |
-| `lahe write` and its notes address | `src/cli/commands/write.js`, `src/service/sites.js`, `src/service/page_routes.js` |
+| `lahe write` and its notes address | `src/cli/commands/write.js`, `src/server/sites/sites.ts`, `src/server/sites/page-routes.ts` |
 
 The contract lines an agent reads (place blocks in order, escape them as literal text, `from_anchor`, `anchor_tag_after`, `placement`, proofreading) are in `skills/lahe/SKILL.md` and `docs/CONTRACTS.md`, and travel with the contract in `review_format.js`.

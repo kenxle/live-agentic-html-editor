@@ -11,6 +11,7 @@
 // are tested in test/unit/server/rendering/.
 
 const test = require("node:test");
+const childProcess = require("node:child_process");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -160,7 +161,7 @@ test("a changed document keeps its last good page until the new one is drawn, th
   const shown = await pollUntil(async () => (await w.poll()).target_mtime, { ...WAIT, message: "the page's own time" });
 
   const changedAt = save(w.doc, "# Doc\n\nHOLD the second words.\n");
-  assert.equal((await w.poll()).target_mtime, null, "nothing to reload onto yet");
+  assert.equal((await w.poll()).target_mtime, shown, "nothing to reload onto yet");
   await pollUntil(() => w.fake.starts() === 2, { ...WAIT, message: "the new render to start" });
 
   const during = await w.page("doc.md");
@@ -169,7 +170,7 @@ test("a changed document keeps its last good page until the new one is drawn, th
   assert.match(during.text, /The first words\./, "the last good page, not a marked one");
   // The page says which version it shows, so its next poll knows it is behind.
   assert.match(during.text, new RegExp("<meta name=\"" + markers.DRAWN_FROM_NAME + "\" content=\"" + shown + "\">"));
-  assert.equal((await w.poll()).target_mtime, null);
+  assert.equal((await w.poll()).target_mtime, shown);
 
   w.fake.open();
   await pollUntil(async () => (await w.poll()).target_mtime === changedAt, { ...WAIT, message: "the reload to be called for" });
@@ -320,9 +321,9 @@ test("a page whose render ran out of time is never a marked one: the last good p
     assert.equal(drawnBy((await getPage(w, site.name, "/shown.md")).text), "pandoc");
 
     // The limit is two minutes; this asks for a short one.
-    const render = pandoc.render;
-    pandoc.render = (text, options) => render(text, Object.assign({}, options, { timeoutMs: 300 }));
-    t.after(() => { pandoc.render = render; });
+    const run = childProcess.execFile;
+    t.mock.method(childProcess, "execFile", (file, args, options, done) =>
+      run(file, args, Object.assign({}, options, { timeout: Math.min(options.timeout, 300) }), done));
 
     save(path.join(docs, "shown.md"), "# Shown\n\nHOLD the second words.\n");
     save(path.join(docs, "new.md"), "# New\n\nHOLD.\n");

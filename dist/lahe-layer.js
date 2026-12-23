@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+dd5cf5233d7e
+ * version 0.4.0+0db199ae289d
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+dd5cf5233d7e";
+  g.LAHE.version = "0.4.0+0db199ae289d";
 })();
 (() => {
   var __create = Object.create;
@@ -69,9 +69,9 @@
             root.LAHE.highlight,
             root.LAHE.protocol,
             root.LAHE.gestures,
-            root.LAHE.normalize,
             root.LAHE.blocks,
-            root.LAHE.styleSwitch
+            root.LAHE.styleSwitch,
+            root.LAHE.railParts
           );
         } else {
           module.exports = factory(
@@ -81,19 +81,19 @@
             __require("./highlight.js"),
             __require("../shared/protocol.js"),
             __require("../shared/gestures.js"),
-            __require("../shared/normalize.js"),
             __require("./blocks.js"),
-            __require("./style_switch.js")
+            __require("./style_switch.js"),
+            __require("./rail_parts.js")
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, failuresModule, record, highlightModule, protocol, gestures, normalize, blocksModule, styleSwitchModule) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, failuresModule, record, highlightModule, protocol, gestures, blocksModule, styleSwitchModule, parts) {
         "use strict";
-        var TAB = { ACTIVE: "active", DONE: "done" };
-        var TABS = [TAB.ACTIVE, TAB.DONE];
+        var TAB2 = parts.TAB;
+        var TABS2 = parts.TABS;
         var TAB_LABEL = { active: "Active", done: "Done" };
         var LEGACY_EDITS_TAB = "edits";
-        var FILTER = { ALL: "all", COMMENTS: "comments", EDITS: "edits" };
-        var FILTERS = [FILTER.ALL, FILTER.COMMENTS, FILTER.EDITS];
+        var FILTER2 = parts.FILTER;
+        var FILTERS = [FILTER2.ALL, FILTER2.COMMENTS, FILTER2.EDITS];
         var FILTER_LABEL = { all: "All", comments: "Comments", edits: "Edits" };
         var FILTER_EMPTY = {
           comments: "No comments here. Pick All to see your hand edits too.",
@@ -110,60 +110,16 @@
           if (!q) return true;
           return String(text || "").replace(/\s+/g, " ").toLowerCase().indexOf(q) !== -1;
         }
-        var HAND_EDIT_ATTR = "data-lahe-hand-edit";
-        function isHandEditKind(item) {
-          var kind = item && item[record.FIELD.KIND];
-          return kind === record.KIND.EDIT || kind === record.KIND.FORMAT_ONLY || kind === record.KIND.DELETE;
-        }
-        function paneForItem(item) {
-          var state = record.displayState(item);
-          if (state === record.STATE.HANDLED) return TAB.DONE;
-          return TAB.ACTIVE;
-        }
-        var STATUS2 = {
-          // Something FAILED: a request the helper refused, could not take, or never
-          // answered. Saying the helper is away is a fact here.
-          KEPT_LOCALLY: "kept_locally",
-          // Nothing has failed and the helper has not confirmed anything yet. The work
-          // is in this browser, which is true, and no outage is asserted, because
-          // asserting one before a single request has failed is an invention (the
-          // status line lied on every freshly loaded page; walkers, 2026-08-14).
-          KEPT_UNCONFIRMED: "kept_unconfirmed",
-          // STORED IS ABOUT STORAGE, and that is all this state machine decides. There
-          // used to be a fourth state, `agent_connected`, which read "Stored · agent
-          // reading" the moment the first reply of the session arrived. It never aged
-          // out, so it kept saying an agent was reading for the rest of the session,
-          // sitting directly above a second line that read "No agent watching · oldest
-          // item 6m" (Ken, live, 2026-08-23). The page cannot know whether an agent is
-          // reading; the helper can, from the machine. So the storage half stops here,
-          // and the agent half is added by the one renderer below, from the helper's
-          // answer.
-          STORED: "stored",
-          // R36: the agent rebuilt the page and the library is about to reload it.
-          // A moment long, and it exists so the reload is something the reviewer was
-          // told about rather than something that happened to them.
-          PAGE_RELOADING: "page_reloading"
-        };
-        var STATUS_TEXT = {
-          kept_locally: "Kept in this browser. Nothing is lost; it will be stored when the helper is back.",
-          kept_unconfirmed: "Kept in this browser. It is stored the moment the helper confirms it.",
-          stored: "Stored.",
-          page_reloading: "Page updated. Reloading, your comments and edits come with it."
-        };
-        var STATUS_SHORT = {
-          kept_locally: "Kept in this browser",
-          kept_unconfirmed: "Kept in this browser",
-          stored: "Stored",
-          page_reloading: "Page updated. Reloading..."
-        };
+        var HAND_EDIT_ATTR2 = parts.HAND_EDIT_ATTR;
+        var isHandEditKind = record.isHandEdit;
+        var paneForItem2 = parts.paneForItem;
+        var STATUS3 = parts.STATUS;
+        var STATUS_TEXT2 = parts.STATUS_TEXT;
+        var STATUS_SHORT2 = parts.STATUS_SHORT;
         var AGENT_STATE = protocol.AGENT_LIVENESS.STATE;
         var AGENT_FIELD = protocol.AGENT_LIVENESS.FIELD;
         var AGENT_AGE_TICK_MS = 3e4;
         var AGENT_TEXT = protocol.AGENT_LIVENESS.TEXT;
-        var AGENT_CONNECTION = protocol.AGENT_LIVENESS.CONNECTION;
-        var AGENT_DETAIL = protocol.AGENT_LIVENESS.DETAIL;
-        var AGENT_QUIET_MS = protocol.AGENT_LIVENESS.QUIET_MS;
-        var agentOverdue = protocol.livenessOverdue;
         var AGENT_PROMINENT = protocol.AGENT_LIVENESS.PROMINENT;
         var RENDER_NOTE_TEXT = "Ask your agent to install pandoc to get the correct styles";
         var STATE_LABEL = {
@@ -181,14 +137,7 @@
           held: "Held"
         };
         var QUESTION_CHIP = "Question";
-        var MARK_DONE = {
-          ACTION: "done",
-          LABEL: "Mark as done",
-          TIP: "Mark this thread as done without waiting for the agent",
-          // The chip on a card the reviewer closed. The same word as an agent's
-          // handled chip; the card's own line says who closed it.
-          CLOSED_CHIP: "Done"
-        };
+        var MARK_DONE2 = parts.MARK_DONE;
         var CLOSEABLE_CHIP_STATES = ["ready", "not_handled"];
         var HOLD_LABEL = "Hold sending messages";
         function holdReleaseLabel(n) {
@@ -208,1063 +157,46 @@
           note: "Note",
           choice: "Choice"
         };
-        function choiceAnswerText(item, doc) {
-          var press = item && item[record.FIELD.CHOICE];
-          if (!press || typeof press.answer !== "string") return "";
-          var d = doc || (typeof document !== "undefined" ? document : null);
-          var M = record.CHOICE_MARKUP;
-          if (d && typeof d.querySelectorAll === "function" && record.isChoiceToken(press.group)) {
-            var groups = d.querySelectorAll("." + M.GROUP_CLASS + "[" + M.NAME_ATTR + '="' + press.group + '"]');
-            if (groups.length === 1) {
-              var buttons = groups[0].querySelectorAll("button");
-              for (var i = 0; i < buttons.length; i += 1) {
-                if (buttons[i].getAttribute("value") !== press.answer) continue;
-                var words = String(buttons[i].textContent || "").replace(/\s+/g, " ").trim();
-                if (words) return words;
-              }
-            }
-          }
-          return press.answer;
+        function choiceAnswerText2(item, doc) {
+          var page = doc || (typeof document !== "undefined" ? document : null);
+          return parts.choiceAnswerText(item, page && typeof page.getElementsByClassName === "function" ? page : null);
         }
-        var dateFormats = /* @__PURE__ */ Object.create(null);
-        function formatWith(name, options, date, fallback) {
-          try {
-            if (!dateFormats[name]) dateFormats[name] = new Intl.DateTimeFormat(void 0, options);
-            return dateFormats[name].format(date);
-          } catch (err) {
-            return fallback();
-          }
-        }
-        function timestampLabel(value) {
-          if (!value) return "";
-          var date = new Date(value);
-          if (!Number.isFinite(date.getTime())) return "";
-          return formatWith("stamp", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }, date, function() {
-            return date.toLocaleString();
-          });
-        }
-        function captionTimeLabel(value, now) {
-          if (!value) return "";
-          var date = new Date(value);
-          if (!Number.isFinite(date.getTime())) return "";
-          var today = now instanceof Date ? now : /* @__PURE__ */ new Date();
-          var sameDay = date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
-          if (!sameDay) return timestampLabel(value);
-          return formatWith("time", { hour: "numeric", minute: "2-digit" }, date, function() {
-            return date.toLocaleTimeString();
-          });
-        }
-        var turnFilesSeq = 0;
-        function fillTurn(host, make, opts) {
-          var o = opts || {};
-          var names = o.names || {};
-          var withName = function(base, extra) {
-            return extra ? base + " " + extra : base;
-          };
-          var side = o.side === "agent" ? "agent" : "you";
-          host.classList.add("turn");
-          host.setAttribute("data-side", side);
-          var cap = make("div", withName("turn__cap", names.cap));
-          var files = Array.isArray(o.files) ? o.files.filter(function(one) {
-            return typeof one === "string" && one !== "";
-          }) : [];
-          var who;
-          if (files.length) {
-            who = make("button", withName("turn__who turn__who--files", names.who), o.who || "");
-            who.setAttribute("type", "button");
-          } else {
-            who = make("span", withName("turn__who", names.who), o.who || "");
-          }
-          cap.appendChild(who);
-          var time = null;
-          if (o.at) {
-            time = make("time", withName("turn__time", names.time), captionTimeLabel(o.at));
-            time.setAttribute("datetime", o.at);
-            var when = new Date(o.at);
-            if (Number.isFinite(when.getTime())) time.setAttribute("title", when.toLocaleString());
-          }
-          if (time) cap.appendChild(time);
-          var list = null;
-          if (files.length) {
-            turnFilesSeq += 1;
-            list = make("div", withName("turn__files", names.files));
-            list.id = "lahe-turn-files-" + turnFilesSeq;
-            list.setAttribute("role", "tooltip");
-            list.appendChild(
-              make("div", "turn__fileshead", files.length === 1 ? "Changed 1 file" : "Changed " + files.length + " files")
-            );
-            files.forEach(function(name) {
-              list.appendChild(make("div", withName("turn__file", names.file), name));
-            });
-            cap.appendChild(list);
-            who.setAttribute("aria-describedby", list.id);
-          }
-          host.appendChild(cap);
-          var bubble = o.bubble || make("div", withName("bubble", names.text), o.text === void 0 ? "" : String(o.text));
-          if (o.bubble) {
-            bubble.classList.add("bubble");
-            if (names.text) bubble.classList.add(names.text);
-          }
-          host.appendChild(bubble);
-          return { cap, who, time, bubble, files: list };
-        }
-        function setTurnTime(time, at) {
-          if (!time) return;
-          time.textContent = captionTimeLabel(at);
-          if (at) {
-            time.setAttribute("datetime", at);
-            var when = new Date(at);
-            if (Number.isFinite(when.getTime())) time.setAttribute("title", when.toLocaleString());
-            else time.removeAttribute("title");
-          } else {
-            time.removeAttribute("datetime");
-            time.removeAttribute("title");
-          }
-        }
-        var LIMIT_SEPARATE_STORAGE_NO_HELPER = "A second window in a separate browser profile cannot be detected.";
+        var timestampLabel2 = parts.timestampLabel;
+        var captionTimeLabel2 = parts.captionTimeLabel;
+        var fillTurn2 = parts.fillTurn;
+        var setTurnTime2 = parts.setTurnTime;
+        var LIMIT_SEPARATE_STORAGE_NO_HELPER2 = parts.LIMIT_SEPARATE_STORAGE_NO_HELPER;
         var SHEET_ATTR = "data-lahe-sheet";
-        var RAIL_DEFAULT_MIN = 320;
-        var RAIL_DEFAULT_VW = 26;
-        var RAIL_DEFAULT_MAX = 392;
-        var RAIL_MIN_WIDTH = 280;
-        var RAIL_MAX_FRACTION = 0.7;
-        var RAIL_MAX_MARGIN = 48;
-        var RAIL_EDGE_GAP = 16;
+        var RAIL_MIN_WIDTH2 = parts.RAIL_MIN_WIDTH;
+        var RAIL_EDGE_GAP2 = parts.RAIL_EDGE_GAP;
         var RAIL_KEY_STEP = 16;
         var RAIL_GRIP_LABEL = "Resize the review panel";
-        function clampRailWidth(width, viewportWidth) {
-          var want = Number(width);
-          if (!isFinite(want) || want <= 0) return null;
-          var view = Number(viewportWidth);
-          var max = null;
-          if (isFinite(view) && view > 0) {
-            max = Math.max(RAIL_MIN_WIDTH, Math.min(view * RAIL_MAX_FRACTION, view - RAIL_MAX_MARGIN));
-          }
-          if (want < RAIL_MIN_WIDTH) want = RAIL_MIN_WIDTH;
-          if (max !== null && want > max) want = max;
-          return Math.round(want);
-        }
-        var CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>';
-        var CARD_COLLAPSED_ATTR = "data-lahe-collapsed";
-        var CARD_UNSEEN_ATTR = "data-lahe-unseen";
-        var CARD_UNREAD_ATTR = "data-lahe-unread";
-        var CARD_ASKING_ATTR = "data-lahe-asking";
-        var CARD_LATE_ATTR = "data-lahe-late";
-        var COLLAPSED_LINE_MAX = 60;
-        var CSS = [
-          // all: initial stops every inheritable property of the host page (font,
-          // color, line-height, letter-spacing) from reaching the rail. A closed
-          // shadow root blocks the page's SELECTORS, never its inheritance.
-          ":host{all:initial;position:fixed;z-index:2147483000;top:0;right:0;bottom:0;width:0;height:0;",
-          "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
-          "--ink:#15171c;--ink-soft:#565e6d;--ink-faint:#868f9f;--paper:#fff;--surface:#f6f7f9;",
-          "--sunken:#eef0f4;--line:#e2e5eb;--line-soft:#eceef2;--accent:#3c56a5;--accent-ink:#2c3f7d;",
-          "--accent-wash:rgba(60,86,165,.09);--warn:#8d5715;--warn-wash:rgba(180,120,30,.12);--bad:#c4372c;",
-          "--good:#2c6f52;--shadow:0 1px 2px rgba(18,20,26,.06),0 14px 34px rgba(18,20,26,.13);",
-          // THE CARD'S STATE IS A COLOR AS WELL AS A WORD. A draft the reviewer has
-          // not submitted wears a quiet warm wash, and a card an agent has HANDLED
-          // wears green, because green means done. A card that is sent and waiting is
-          // not done, so it is not green (Ken, 2026-09-16: a waiting card "is green,
-          // signifying success"): it is the plain card with the accent border. They
-          // are washes over the card's paper, not fills: the reviewer's own sentence
-          // stays the strongest thing on the card.
-          "--draft-wash:#fdf8ef;--draft-line:#ecdcbe;",
-          // The reviewer's own chat bubble: the accent mixed into the card's paper,
-          // opaque so it reads the same on a draft, a ready and a handled card.
-          "--you-wash:color-mix(in srgb,var(--accent) 9%,var(--paper));",
-          "--radius:14px;--radius-sm:10px}",
-          // THE PAGE PICKS THE SCHEME, NOT THE OS. highlight.js samples the reviewed
-          // page's own background and stamps data-lahe-scheme on this rail's host, so
-          // a dark-mode OS over a light page leaves the rail light and the tool stays
-          // a quiet object on someone else's page instead of a black slab.
-          ":host([data-lahe-scheme='dark']){",
-          // Dark keeps the same relationship light has: the card and the rail are the
-          // lit surface, the pane behind them is the ground. Inverting that is what
-          // makes a dark UI read as a stack of holes.
-          "--ink:#e9ebf0;--ink-soft:#a8b0be;--ink-faint:#7b8496;--paper:#1c2028;--surface:#14171c;",
-          "--sunken:#0f1216;--line:#2c313b;--line-soft:#242932;--accent:#93a7ea;",
-          // Raised from .14: at the lower alpha the question block was barely
-          // separable from the card behind it, so the block's loudness rested on the
-          // rule alone and D10's promise (a question cannot be scrolled past) was
-          // thinner in dark than in light. Same relationship, not the same alpha.
-          "--accent-ink:#b7c4f2;--accent-wash:rgba(147,167,234,.22);--warn:#dfae6a;--bad:#ef7a6f;",
-          "--warn-wash:rgba(223,174,106,.14);--good:#7fc4a2;",
-          // The same two washes, derived the way every other dark token here is: the
-          // same relationship to the card's paper, not the same numbers. A light tint
-          // carried into dark reads as a lit panel; these are the dark paper with the
-          // hue mixed into it.
-          "--draft-wash:#26221b;--draft-line:#3b3327;",
-          "--you-wash:color-mix(in srgb,var(--accent) 17%,var(--paper));",
-          "--shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45)}",
-          "*{box-sizing:border-box;margin:0;padding:0;font:inherit;color:inherit}",
-          "button{background:none;border:0;cursor:pointer;font:inherit;color:inherit}",
-          ":focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}",
-          // --- the rail -----------------------------------------------------------
-          // pointer-events comes back on here: the ONE page-level host is
-          // pointer-events:none so the page stays clickable through it, and the two
-          // things the rail actually draws turn it back on.
-          ".rail{position:fixed;top:16px;right:" + RAIL_EDGE_GAP + "px;bottom:16px;",
-          "width:clamp(" + RAIL_DEFAULT_MIN + "px," + RAIL_DEFAULT_VW + "vw," + RAIL_DEFAULT_MAX + "px);",
-          "pointer-events:auto;",
-          "display:flex;flex-direction:column;background:var(--paper);color:var(--ink);",
-          "border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);",
-          "overflow:hidden;font-size:13px;line-height:1.45;letter-spacing:.005em}",
-          ".rail[hidden]{display:none}",
-          // --- the resize grip ------------------------------------------------------
-          // The rail is fixed to the right edge, so its LEFT edge is the one that
-          // moves. The grip is an 8px hit area along that edge: wide enough to catch
-          // with a mouse, narrow enough that it is not stealing presses from the
-          // cards beside it.
-          //
-          // Inside the rail rather than straddling its border, because .rail is
-          // overflow:hidden and anything hanging outside it would simply be clipped.
-          // The visible affordance is the 2px line, which is what the reviewer aims
-          // at, and it only appears on hover, focus or during a drag: a permanent
-          // line down the inside edge would read as a second border.
-          //
-          // NO TRANSITION ON WIDTH anywhere. A rail that eases toward the pointer
-          // feels broken while you are dragging it.
-          ".grip{position:absolute;left:0;top:0;bottom:0;width:8px;z-index:6;",
-          "cursor:col-resize;touch-action:none;background:none;border:0;padding:0}",
-          ".grip::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:transparent}",
-          ".grip:hover::after,.grip:focus-visible::after{background:var(--line)}",
-          ".grip[data-lahe-dragging]::after{background:var(--accent)}",
-          // The drag must not select the words it passes over, and it must not land a
-          // press on a card when the pointer is released. The grip itself keeps its
-          // events: it is the thing being dragged.
-          ".rail[data-lahe-resizing]{-webkit-user-select:none;user-select:none}",
-          ".rail[data-lahe-resizing]>*:not(.grip){pointer-events:none}",
-          // position/z-index so the head's menu can hang over the panes below it.
-          ".head{position:relative;z-index:3;display:flex;align-items:center;gap:10px;padding:13px 14px 12px;",
-          "border-bottom:1px solid var(--line-soft)}",
-          // THE STATUS DOT. The head's dot is the status line's dot: one reading of
-          // "is my work stored, and is an agent on it", drawn where the eye starts.
-          // Shape as well as color, so it reads without color vision:
-          //   circle         stored, and an agent is listening or nothing is waiting
-          //   circle + halo  an agent is working on it
-          //   ring           stored, but no agent is listening
-          //   square         kept in this browser, not stored yet
-          //   triangle       work has waited too long; the rail also says so in words
-          // The words live in the dot's title and in the screen-reader status row.
-          // Its words show at once on hover, drawn here rather than as a title,
-          // which the browser shows late.
-          ".markwrap{position:relative;display:flex;align-items:center;justify-content:center;",
-          "width:17px;height:17px;margin:-4px;flex:none}",
-          ".markwrap[data-lahe-copy='true']{cursor:pointer}",
-          ".markwrap[data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;left:0;",
-          "top:calc(100% + 6px);width:260px;padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
-          "font-size:11.5px;font-weight:500;line-height:1.45;white-space:pre-line;z-index:10;",
-          "box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}",
-          ".mark{width:9px;height:9px;border-radius:50%;background:var(--ink-faint);flex:none;",
-          "box-sizing:border-box;cursor:default}",
-          ".mark[data-status='stored']{background:var(--good)}",
-          ".mark[data-status='kept_unconfirmed']{border-radius:2px;width:8px;height:8px}",
-          // The helper is down: a red octagon, the one stop sign on the rail.
-          // A white bar across it, like a stop sign, so it does not read as a dot.
-          ".mark[data-status='kept_locally']{background:linear-gradient(#fff,#fff) center/62% 2px no-repeat,var(--bad);",
-          "border-radius:0;width:12px;height:12px;",
-          "clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}",
-          // Working pulses: a halo that swells and fades while the agent is on it.
-          ".mark[data-agent='working']{background:var(--accent);animation:lahe-mark-pulse 1.6s ease-out infinite}",
-          "@keyframes lahe-mark-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}",
-          "70%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 0%,transparent)}",
-          "100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent)}}",
-          "@media (prefers-reduced-motion:reduce){.mark[data-agent='working']{animation:none;",
-          "box-shadow:0 0 0 3px var(--accent-wash)}}",
-          ".mark[data-agent='absent'],.mark[data-agent='no_agent']{background:transparent;border:1.5px solid var(--ink-faint)}",
-          ".mark[data-loud='true']{background:var(--warn);border:0;border-radius:0;width:11px;height:10px;",
-          "clip-path:polygon(50% 0,100% 100%,0 100%)}",
-          ".title{font-size:13px;font-weight:600;letter-spacing:-.005em}",
-          ".head .spacer{flex:1}",
-          ".iconbtn{width:26px;height:26px;border-radius:7px;color:var(--ink-soft);",
-          "display:flex;align-items:center;justify-content:center;font-size:14px}",
-          ".iconbtn:hover{background:var(--surface);color:var(--ink)}",
-          ".iconbtn[aria-expanded='true']{background:var(--surface);color:var(--ink)}",
-          // The PDF button: the swatch's twin in size, drawn the same way.
-          ".pdfwrap{position:relative;display:flex;flex:none}",
-          ".pdfbtn svg{width:16px;height:16px;display:block}",
-          ".pdfbtn:disabled{opacity:.4;cursor:default;background:none;color:var(--ink-soft)}",
-          // --- the head's menu ------------------------------------------------------
-          // Copy and Export are HERE now, not standing in the footer (D10, revised
-          // from Ken's real use): reachable in one click, in the reviewer's face
-          // never. The button is the collapse arrow's twin, same hit area and same
-          // quiet register, so the head reads as two controls rather than as one
-          // control and one advertisement.
-          ".menuwrap{position:relative;display:flex;flex:none}",
-          ".menu{position:absolute;top:calc(100% + 7px);right:0;min-width:172px;z-index:4;",
-          "display:flex;flex-direction:column;gap:1px;padding:5px;background:var(--paper);",
-          "border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:var(--shadow)}",
-          ".menu[hidden]{display:none}",
-          ".menuitem{display:block;width:100%;text-align:left;white-space:nowrap;font-size:12.5px;",
-          "font-weight:500;color:var(--ink);padding:7px 10px;border-radius:7px}",
-          ".menuitem:hover{background:var(--surface)}",
-          ".menuitem[hidden]{display:none}",
-          // A group flies out to the side on hover, the way a desktop menu does. To
-          // the LEFT, because the rail is against the window's right edge.
-          ".menugroup{position:relative}",
-          ".menuitem--group{display:flex;align-items:center;justify-content:space-between;gap:12px}",
-          ".menuitem--group::after{content:'\u203A';font-size:14px;line-height:1;color:var(--ink-faint)}",
-          ".menuitem--group[aria-expanded='true']{background:var(--surface)}",
-          // Fixed, and placed by setMenuGroupOpen from the group's own rect: the rail
-          // clips what overflows it, and a fly-out has to stand outside the rail.
-          ".submenu{position:fixed;top:auto;right:auto;min-width:190px}",
-          // A bridge over the gap between the group and its fly-out, so a pointer
-          // crossing it never counts as leaving.
-          ".submenu::before{content:'';position:absolute;top:0;bottom:0;right:-12px;width:12px}",
-          ".submenu:not(:has(> .menuitem:not([hidden]))){display:none}",
-          // --- tabs ---------------------------------------------------------------
-          ".tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line-soft)}",
-          ".tab{position:relative;padding:6px 10px 10px;font-size:12px;font-weight:500;",
-          "color:var(--ink-soft);display:flex;align-items:center;gap:6px}",
-          ".tab:hover{color:var(--ink)}",
-          ".tab[aria-selected='true']{color:var(--ink);font-weight:600}",
-          ".tab[aria-selected='true']::after{content:'';position:absolute;left:8px;right:8px;bottom:-1px;",
-          "height:2px;background:var(--accent);border-radius:2px}",
-          ".count{font-variant-numeric:tabular-nums;font-size:11px;color:var(--ink-faint);",
-          "background:var(--surface);border-radius:999px;padding:1px 6px;min-width:20px;text-align:center}",
-          ".tab[aria-selected='true'] .count{color:var(--accent-ink);background:var(--accent-wash)}",
-          // The unseen badge, next to (never instead of) the total count. The count
-          // says how much is in the tab; this says how much of it is NEW since the
-          // reviewer last looked. Accent-filled so it reads at a glance, small enough
-          // that a question card is still the loudest thing in the rail.
-          ".newmark{font-variant-numeric:tabular-nums;font-size:10px;font-weight:700;line-height:1;",
-          "color:#fff;background:var(--accent);border-radius:999px;padding:2px 5px;min-width:14px;text-align:center}",
-          ":host([data-lahe-scheme='dark']) .newmark{color:#12151a}",
-          ".newmark[hidden]{display:none}",
-          // --- panes --------------------------------------------------------------
-          ".panes{flex:1;overflow:hidden;display:flex;background:var(--surface)}",
-          ".pane{flex:1;overflow-y:auto;padding:12px;display:none;flex-direction:column;gap:10px}",
-          ".pane[data-current='true']{display:flex}",
-          ".empty{color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center}",
-          ".pane:not(:has(.card:not([data-lahe-blank]))) .empty{display:block}",
-          ".pane:has(.card:not([data-lahe-blank])) .empty{display:none}",
-          ".card[data-lahe-blank]{display:none}",
-          // The empty-page lines: read left to right like the card text they stand in
-          // for, with the first line as a small heading.
-          ".empty[data-lahe-empty='page']{text-align:left;padding:14px 6px;flex-direction:column;gap:7px}",
-          ".pane:not(:has(.card:not([data-lahe-blank]))) .empty[data-lahe-empty='page']{display:flex}",
-          ".empty__title{margin:0;font-size:13px;font-weight:600;color:var(--ink)}",
-          ".empty__line{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
-          // --- the pane head: the Active filter and the search box ------------------
-          // One row above the cards (order -1, so a card placed before it never lands
-          // on top). Not drawn on a pane with no cards, where it would narrow nothing
-          // and push the "how to start" lines down.
-          ".panehead{order:-1;flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-          ".pane:not(:has(.card:not([data-lahe-blank]))) .panehead{display:none}",
-          // The kind filter: a small segmented control in the tab strip's quiet
-          // register. The picked segment is a paper chip on a sunken track, the rest
-          // are plain text.
-          // The kind filter: one small button beside the search box, so the box
-          // takes most of the row (Ken, 2026-10-12). It opens a popover holding the
-          // three picks; a pick other than All shows its name on the button.
-          ".filterwrap{position:relative;flex:none}",
-          ".filterbtn{display:flex;align-items:center;gap:5px;font:inherit;font-size:11.5px;font-weight:550;",
-          "line-height:1.3;color:var(--ink-soft);background:var(--paper);border:1px solid var(--line);",
-          "border-radius:7px;padding:4px 7px;cursor:pointer}",
-          ".filterbtn svg{width:13px;height:13px;flex:none}",
-          ".filterbtn:hover{color:var(--ink)}",
-          ".filterbtn[data-lahe-filtering='true']{color:var(--accent-ink);border-color:var(--accent);",
-          "background:var(--accent-wash)}",
-          ".filterbtn:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
-          ".filterbtn__label:empty{display:none}",
-          ".filter{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;",
-          "gap:1px;padding:4px;min-width:124px;background:var(--paper);border:1px solid var(--line);",
-          "border-radius:8px;box-shadow:0 6px 18px rgba(18,20,26,.12)}",
-          ".filter[hidden]{display:none}",
-          ".filter__opt{font-size:12px;font-weight:500;color:var(--ink);padding:5px 10px;text-align:left;",
-          "border-radius:5px;line-height:1.3;background:transparent;border:0;font-family:inherit;cursor:pointer}",
-          ".filter__opt:hover,.filter__opt:focus-visible{background:var(--sunken);outline:0}",
-          ".filter__opt[aria-pressed='true']{color:var(--accent-ink);font-weight:600}",
-          ".filter__opt[aria-pressed='true']::before{content:'\\2713\\00a0';}",
-          // The search box: the card-action outline at the card-action size, taking
-          // whatever the row leaves after the filter.
-          ".search{flex:1 1 110px;min-width:0;box-sizing:border-box;font:inherit;font-size:11.5px;",
-          "line-height:1.3;color:var(--ink);background:var(--paper);border:1px solid var(--line);",
-          "border-radius:7px;padding:4px 8px;margin:0}",
-          ".search::placeholder{color:var(--ink-faint)}",
-          ".search:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
-          // A card whose words do not contain the search is not drawn. Set by the
-          // search pass, never by a tab owner.
-          ".card[data-lahe-search-miss],.lahe-rail-othercard[data-lahe-search-miss]{display:none}",
-          ".searchempty{color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center;",
-          "overflow-wrap:anywhere}",
-          ".searchempty[hidden]{display:none}",
-          // The pick hides cards and the filed-elsewhere comments with them. It never
-          // touches what a card holds, only whether the card is drawn.
-          ".pane[data-lahe-filter='edits'] .card:not([" + HAND_EDIT_ATTR + "]),",
-          ".pane[data-lahe-filter='edits'] [data-lahe-others],",
-          ".pane[data-lahe-filter='comments'] .card[" + HAND_EDIT_ATTR + "]{display:none}",
-          // Said only when the pane HAS cards and the pick hides all of them. An empty
-          // pane keeps its own "nothing here" line instead.
-          ".filterempty{display:none;color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center}",
-          ".pane[data-lahe-filter='edits']:has(.card:not([data-lahe-blank]))",
-          ":not(:has(.card[" + HAND_EDIT_ATTR + "]:not([data-lahe-blank]))) .filterempty,",
-          ".pane[data-lahe-filter='comments']:has(.card:not([data-lahe-blank]))",
-          ":not(:has(.card:not([" + HAND_EDIT_ATTR + "]):not([data-lahe-blank]))) .filterempty{display:block}",
-          // While a search is typed, the search's own line speaks for an empty pane,
-          // so the two are never stacked.
-          ".pane[data-lahe-searching] .filterempty{display:none !important}",
-          // --- cards --------------------------------------------------------------
-          ".card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-sm);",
-          "padding:11px 12px 12px;display:flex;flex-direction:column;gap:8px;",
-          "box-shadow:0 1px 1px rgba(18,20,26,.03)}",
-          // The state, in color. Draft is a quiet warm wash: unsent, and only the
-          // reviewer can see it. Ready is the plain card with the accent border: sent,
-          // and not done yet. Handled is the plain card with the plain border: the
-          // green HANDLED chip says done. A green wash under the grey captions and
-          // grey agent bubbles made the two fight (Ken, 2026-10-14).
-          ".card[data-state='draft']{background:var(--draft-wash);border-color:var(--draft-line)}",
-          ".card[data-state='ready']{background:var(--paper);border-color:var(--accent)}",
-          ".card[data-state='handled']{background:var(--paper);border-color:var(--line)}",
-          // HELD (docs/features/20260917.01_hold_toggle). Not a fifth meaning added to
-          // the three colors above: green stays "handled", the warm wash stays
-          // "draft", so held is neutral, built only from tokens this rail already
-          // has (--surface, --line). A dashed line is the whole signal; no accent
-          // stripe layered on top (Ken flagged exactly that pattern as a banned
-          // single-side colored border on the overdue banner, commit 51bfd2a: this
-          // rail's own border already carries the meaning, on all four sides).
-          ".card[data-state='held']{background:var(--surface);border-color:var(--line);border-style:dashed}",
-          // A READY CARD NOBODY HAS PICKED UP, past the overdue rule. The signal is a
-          // strong amber border (drawn two pixels wide with a ring, so nothing moves)
-          // and the "waiting 12m" label, on the plain card. It is deliberately NOT a
-          // wash: a warm wash is what a draft wears, and the two must not blur. After
-          // the state rules so it wins over the ready accent, and it goes the moment a
-          // reply lands, because the reply takes the item out of waiting.
-          ".card[" + CARD_LATE_ATTR + "='true']{background:var(--paper);border-color:var(--warn);",
-          "box-shadow:0 0 0 1px var(--warn)}",
-          ".card__wait{display:none;font-size:10px;font-weight:600;color:var(--warn);white-space:nowrap;",
-          "font-variant-numeric:tabular-nums}",
-          ".card[" + CARD_LATE_ATTR + "='true'] .card__wait{display:inline}",
-          // The wait takes the timestamp's place rather than sitting beside it: at
-          // rail width both together pushed the state chip off the card. The exact
-          // time is still one hover away on the wait itself.
-          ".card[" + CARD_LATE_ATTR + "='true'] .card__time{display:none}",
-          ".card:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-wash)}",
-          ".card__top{display:flex;align-items:center;gap:8px}",
-          ".card__kind{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;",
-          "color:var(--ink-faint)}",
-          // --- folding a card to one line -----------------------------------------
-          //
-          // The chevron is the same quiet weight as the head it sits in, and its TAP
-          // TARGET IS 44px while its drawn box is not: the negative margins pull the
-          // hit area out over the card's own padding, which is space nothing else
-          // wants, so a thumb gets a real target and the head keeps its height.
-          ".carddisclose{flex:none;position:relative;z-index:1;display:inline-flex;",
-          "align-items:center;justify-content:center;width:44px;height:44px;",
-          "margin:-12px -10px -12px -12px;padding:0;border:0;background:none;",
-          "color:var(--ink-faint);cursor:pointer}",
-          ".carddisclose:hover{color:var(--ink-soft)}",
-          ".carddisclose:focus-visible{outline:2px solid var(--accent);outline-offset:-10px;border-radius:7px}",
-          // Pointing right when the card is folded, a quarter turn down when it is
-          // open. 120ms, which is long enough to read as a turn and short enough that
-          // it never delays the reading underneath it.
-          ".carddisclose svg{width:13px;height:13px;transform:rotate(90deg);",
-          "transition:transform 120ms ease}",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] .carddisclose svg{transform:rotate(0deg)}",
-          "@media (prefers-reduced-motion:reduce){.carddisclose svg{transition:none}}",
-          // The folded line itself. Drawn always, shown only when the card is folded,
-          // so nothing is built at the moment of the click.
-          ".card__line{display:none;align-items:baseline;gap:7px;min-width:0}",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] .card__line{display:flex}",
-          ".card__linetext{flex:1;min-width:0;font-size:12.5px;color:var(--ink-soft);",
-          "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-          // The tag that keeps a folded card honest: something on it is worth reading
-          // and the words for it are off the screen. Driven entirely by the two marks
-          // tab_done already sets on the card, so it can never disagree with them.
-          ".card__tag{flex:none;display:none;font-size:10px;font-weight:700;line-height:1;",
-          "letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 6px;",
-          "color:#fff;background:var(--accent)}",
-          ":host([data-lahe-scheme='dark']) .card__tag{color:#12151a}",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_UNREAD_ATTR + "='true'] .card__tag--new{display:inline-block}",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_ASKING_ATTR + "='true'] .card__tag--ask{display:inline-block}",
-          // A card that is both is a question, which is the louder of the two.
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_ASKING_ATTR + "='true'] .card__tag--new{display:none}",
-          // Everything a folded card puts away. The card keeps its head (kind, time,
-          // state chip) and gains the line above; the reading goes.
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__quote,",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__body,",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__badges,",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .agent,",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__continuation,",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__notice{display:none}",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true']{gap:6px;padding-bottom:10px}",
-          ".card__top .spacer{flex:1}",
-          ".card__time,.agent__time{font-size:10px;color:var(--ink-faint);font-variant-numeric:tabular-nums;white-space:nowrap}",
-          ".card__state{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;",
-          "padding:2px 7px;border-radius:999px;background:var(--surface);color:var(--ink-soft)}",
-          ".card__state[data-state='ready']{background:var(--accent-wash);color:var(--accent-ink)}",
-          ".card__state[data-state='handled']{color:var(--good);background:transparent;",
-          "border:1px solid currentColor}",
-          ".card__state[data-state='not_handled']{color:var(--warn);background:var(--warn-wash)}",
-          ".card__state[data-state='refused']{color:var(--warn);background:var(--warn-wash)}",
-          // The chip is a button on an outstanding card: it opens the card's own
-          // one-item menu, "Mark as done". The tip is the status dot's, anchored to
-          // the right because the chip sits at the card's right edge.
-          ".statewrap{position:relative;display:inline-flex;flex:none}",
-          ".card__state[role='button']{cursor:pointer}",
-          ".card__state[role='button']:hover,.card__state[aria-expanded='true']{box-shadow:inset 0 0 0 1px currentColor}",
-          ".card__state[role='button']:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
-          ".statewrap[data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;right:0;",
-          "top:calc(100% + 6px);width:200px;padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
-          "font-size:11.5px;font-weight:500;line-height:1.45;white-space:pre-line;z-index:10;text-transform:none;",
-          "letter-spacing:normal;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}",
-          ".statewrap[data-lahe-open='true']::after{display:none}",
-          ".statemenu{min-width:150px;z-index:11}",
-          // A quote rule, which is what a quote has looked like since print. It is
-          // decoration, not a signal: it says "these are the page's words, not the
-          // reviewer's," and it never means anything is new or unread.
-          ".card__quote{font-size:12px;color:var(--ink-soft);border-left:3px solid var(--ink-faint);",
-          "padding-left:9px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
-          // A passage longer than two lines can be opened out: the quote itself is
-          // the control, so there is no extra row on a card whose passage is short.
-          ".card__quote[data-lahe-more='true']{cursor:pointer}",
-          ".card__quote[data-lahe-more='true']:hover{color:var(--ink)}",
-          ".card__quote[data-lahe-more='true']:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}",
-          ".card__quote[data-lahe-quote-open='true']{display:block;-webkit-line-clamp:unset;overflow:visible}",
-          ".card__body{font-size:13.5px;line-height:1.5;color:var(--ink);display:flex;",
-          "flex-direction:column;gap:8px}",
-          ".card__body:empty{display:none}",
-          ".card__continuation:empty{display:none}",
-          // A text box a tab owner hosts in a card reads as part of the card rather
-          // than as a form control dropped into one. 1D owns the box; the rail owns
-          // how anything inside its own surface looks, and specificity this low is
-          // overridable by the owner.
-          ".card__body textarea,.card__body input[type='text']{width:100%;border:0;background:transparent;",
-          "resize:none;min-height:3.2em;font:inherit;font-size:13.5px;line-height:1.5;color:var(--ink);",
-          "outline:0;padding:0}",
-          ".card__body textarea::placeholder{color:var(--ink-faint)}",
-          // THE ONE QUIET ACTION REGISTER FOR ANYTHING INSIDE A CARD. Every tab owner
-          // that puts a control on a card uses it, so the rail has one button voice
-          // rather than one per file. It is deliberately small and outlined: these sit
-          // under the reviewer's own sentence and must not compete with it.
-          ".cardacts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}",
-          ".cardacts:not(:has(> :not([hidden]))){display:none}",
-          ".cardact[hidden]{display:none}",
-          // Send sits at the right end, like every other send in the rail, so its
-          // held tip (anchored right) stays inside the card.
-          ".cardact[data-lahe-act='send']{margin-left:auto}",
-          ".cardacts:empty{display:none}",
-          ".cardact{font-size:11.5px;font-weight:550;color:var(--ink-soft);border:1px solid var(--line);",
-          "border-radius:7px;padding:3px 9px;background:var(--paper)}",
-          ".cardact:hover{color:var(--ink);background:var(--surface)}",
-          ".cardact--quiet{border-color:transparent;background:none;padding:3px 5px}",
-          ".cardact--quiet:hover{background:var(--surface);border-color:var(--line-soft)}",
-          // A HANDLED CARD IS NOT AN ACTIVE ONE, AND IT SAYS EACH THING ONCE. The
-          // Active tab's row stays attached to a card that moved to Done (withdrawing
-          // it would re-parent a node the reviewer may be in, which is the rail's own
-          // law), so the pane it landed in decides what shows. On a handled card the
-          // Done row carries the reviewer's words and Reopen, the rail's own .agent
-          // block carries what the agent said and the files, and the Active row's copy
-          // of the note and its Reword/Delete are not drawn.
-          ".card[data-state='handled'] .card__body > [data-lahe-active-row]{display:none}",
-          ".card__badges{display:flex;flex-direction:column;gap:5px}",
-          ".card__badges:empty{display:none}",
-          ".badge{font-size:12px;color:var(--warn);background:var(--warn-wash);border-radius:7px;",
-          "padding:6px 8px}",
-          ".card__notice{font-size:12px;color:var(--ink-faint)}",
-          ".card__notice:empty{display:none}",
-          // --- the conversation ------------------------------------------------------
-          //
-          // Ken, 2026-10-12: the threaded cards had been "designed by accretion of
-          // new features". A card's exchange now reads like a chat: the reviewer's
-          // turns sit on the right in a tinted bubble, the agent's on the left in a
-          // plain one, each under one small caption (who, then when). Every turn on
-          // every card is drawn by fillTurn (beside timestampLabel), in the Active and Done tabs alike,
-          // so there is one bubble, one caption and one spacing step.
-          //
-          // THE SPACING SCALE. 3px from a caption to its bubble, and the card's own
-          // 8px between one turn and the next, wherever the two turns live. Nothing
-          // in a turn adds a margin of its own.
-          //
-          // THE GRAY RULE. Gray is for the caption and for the quoted page text, the
-          // two things that are about the words rather than the words. Both the
-          // reviewer's and the agent's words are full ink at the same size.
-          //
-          // A turn is 88% of the card wide and pushed to its own side; the bubble in
-          // it is as wide as its words. The caption stretches the turn's width so the
-          // file tip under the agent's name can be as wide as the card.
-          ".turn{display:flex;flex-direction:column;gap:3px;width:88%;min-width:0}",
-          ".turn[data-side='you']{align-self:flex-end;align-items:flex-end}",
-          ".turn[data-side='agent']{align-self:flex-start;align-items:flex-start}",
-          ".turn__cap{align-self:stretch;position:relative;display:flex;align-items:baseline;gap:6px;",
-          "min-width:0;padding:0 2px;font-size:11px;line-height:1.35;color:var(--ink-faint)}",
-          ".turn[data-side='you'] .turn__cap{justify-content:flex-end}",
-          ".turn__who{font-weight:600;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
-          "min-width:0}",
-          ".turn__time{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}",
-          ".bubble{display:block;max-width:100%;min-width:0;padding:7px 11px;border-radius:12px;",
-          "border:1px solid transparent;font-size:13.5px;line-height:1.5;color:var(--ink);",
-          "white-space:pre-wrap;overflow-wrap:anywhere}",
-          // The corner nearest the speaker is the tail, the way chat bubbles point.
-          ".turn[data-side='you'] .bubble{background:var(--you-wash);border-bottom-right-radius:4px}",
-          // Grey, not white: a white bubble reads as a box to type into, and the
-          // follow-up box right below it is white. (Ken, 2026-10-12.)
-          ".turn[data-side='agent'] .bubble{background:var(--sunken);",
-          "border-bottom-left-radius:4px}",
-          // THE FILES ARE ONE HOVER AWAY. The agent's name is a button when it
-          // changed files: hovering it, focusing it, or clicking it (which focuses it,
-          // so a touch screen gets it too) shows the list. The dotted underline is the
-          // only sign that there is something under the name. The list stays in the
-          // DOM, so a screen reader hears it through aria-describedby.
-          ".turn__who--files{font-weight:600;color:var(--ink-soft);cursor:help;padding:0;",
-          "text-decoration:underline dotted;text-decoration-color:var(--ink-faint);text-underline-offset:2px}",
-          ".turn__who--files:hover,.turn__who--files:focus{color:var(--ink)}",
-          ".turn__files{display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:6;",
-          "width:max-content;max-width:calc(100% / .88);flex-direction:column;gap:3px;",
-          "padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
-          "box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none;",
-          "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.4}",
-          ":host([data-lahe-scheme='dark']) .turn__files{background:#0b0d11;border:1px solid var(--line)}",
-          ".turn__who--files:hover~.turn__files,.turn__who--files:focus~.turn__files{display:flex}",
-          ".turn__fileshead{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;",
-          "font-size:10.5px;font-weight:600;color:rgba(255,255,255,.65)}",
-          // One path per line, and it breaks: repo paths have no natural break
-          // points, and the longest one still has to fit inside the card.
-          ".turn__file{overflow-wrap:anywhere;word-break:break-word}",
-          // The rail's own carrier for the agent's current answer is a turn like
-          // any other. A loud one (an agent message the reviewer has not dealt with)
-          // wears the accent on its bubble, all the way round.
-          ".agent:empty{display:none}",
-          ".agent.is-loud .bubble{background:var(--accent-wash);border:2px solid var(--accent)}",
-          ".agent.is-loud .turn__who{color:var(--accent-ink)}",
-          // --- the missing-pandoc line ---------------------------------------------
-          //
-          // A rendered Markdown page whose fenced divs (::: blocks) show as plain
-          // text because the machine has no pandoc carries a meta tag
-          // (markers.RENDER_NOTE_NAME). The rail says why, once, in quiet words under
-          // the head. The text is the rail's own (RENDER_NOTE_TEXT); the page only
-          // says that it happened. Ken's wording, docs/features/20261017.02_pandoc_render.
-          ".render-note{margin:10px 10px 0;padding:9px 12px;border-radius:var(--radius-sm);",
-          "background:var(--sunken);border:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--ink-soft)}",
-          ".render-note[hidden]{display:none}",
-          // --- the overdue banner ---------------------------------------------------
-          //
-          // At the top of the rail, under the head, where it is read before any card.
-          // Shown exactly while the footer line is loud, and gone when it is not.
-          // A full border on --warn carries the signal on all four sides, matching
-          // the late card's own ring (see CARD_LATE_ATTR below). No accent stripe on
-          // one side alone: that reads as a single-side colored border, which this
-          // rail's own style rules ban the same way the document style guide does.
-          ".late{display:none;flex-direction:column;gap:7px;margin:10px 10px 0;padding:11px 12px;",
-          "border-radius:var(--radius-sm);background:var(--warn-wash);border:1px solid var(--warn)}",
-          ".late[data-shown='true']{display:flex}",
-          ".late__title{font-size:12.5px;font-weight:700;color:var(--ink);line-height:1.4}",
-          ".late__check{font-size:12px;color:var(--ink-soft);line-height:1.45}",
-          ".late__btn{align-self:flex-start;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;",
-          "background:var(--accent);border:1px solid var(--accent);color:#fff;cursor:pointer}",
-          ":host([data-lahe-scheme='dark']) .late__btn{color:#12151a}",
-          ".late__btn:hover{filter:brightness(1.06)}",
-          ".late__note{font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
-          ".late__note:empty{display:none}",
-          ".late__message{display:none;font-size:11px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;",
-          "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--paper);",
-          "border:1px solid var(--line);border-radius:7px;padding:7px 8px;user-select:text;-webkit-user-select:text}",
-          ".late__message[data-shown='true']{display:block}",
-          // --- the Document style button and its dropdown ---------------------------
-          // The button is the head's third icon button, the menu's twin in size and
-          // register: a swatch glyph, because a word does not fit beside "Review"
-          // at the rail's narrowest and a palette is what the control changes.
-          // While a preview is on (or a removed style is still to be read about),
-          // a small dot sits on its corner, ringed in the rail's paper so it reads on
-          // either scheme: accent for a preview, warn for a removed style. It says
-          // the page is not in its own style with the dropdown closed.
-          ".stylewrap{display:flex;flex:none}",
-          ".stylewrap[hidden]{display:none}",
-          ".stylebtn{position:relative}",
-          ".stylebtn svg{width:16px;height:16px;display:block}",
-          ".stylebtn[data-indicator]{color:var(--ink)}",
-          ".stylebtn__dot{display:none;position:absolute;top:3px;right:3px;width:7px;height:7px;",
-          "border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--paper)}",
-          ".stylebtn[data-indicator] .stylebtn__dot{display:block}",
-          ".stylebtn[data-indicator='removed'] .stylebtn__dot{background:var(--warn)}",
-          // The dropdown hangs from the head under the button, on the menu's
-          // surface, and over the panes below it. Open, it is a title row, the status
-          // line with its actions, the list and its notes. The buttons are the rail's
-          // own: .refusal__btn for the one primary action, .endpanel__no for Back and
-          // Close. Nothing animates. Its height is held inside the rail, which clips.
-          ".stylepanel{display:none;position:absolute;top:calc(100% - 4px);right:10px;z-index:4;",
-          "width:min(340px,calc(100% - 20px));max-height:calc(100vh - 110px);overflow-y:auto;",
-          "flex-direction:column;gap:9px;padding:11px 12px;",
-          "border-radius:var(--radius-sm);background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow)}",
-          ".stylepanel[data-shown='open']{display:flex}",
-          ".keyspanel__list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}",
-          ".keyspanel__row{display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:1.45;color:var(--ink-soft)}",
-          ".keyspanel__row kbd{align-self:flex-start}",
-          // Which key sends a comment: a two-part switch above the list, on a sunken
-          // track with the picked part a paper chip.
-          ".keyspanel__send{display:flex;align-items:center;justify-content:space-between;gap:8px;",
-          "font-size:12px;color:var(--ink-soft);padding-bottom:10px;border-bottom:1px solid var(--line)}",
-          ".sendkey{display:flex;gap:2px;padding:2px;border-radius:7px;background:var(--sunken)}",
-          ".sendkey__opt{font:inherit;font-size:11.5px;font-weight:550;line-height:1.3;color:var(--ink-soft);",
-          "background:transparent;border:0;border-radius:5px;padding:3px 9px;cursor:pointer}",
-          ".sendkey__opt:hover{color:var(--ink)}",
-          ".sendkey__opt[aria-pressed='true']{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(18,20,26,.14)}",
-          ".sendkey__opt:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
-          ".stylepanel__head{display:flex;align-items:center;justify-content:space-between;gap:8px}",
-          ".stylepanel__title{font-size:12.5px;font-weight:700;color:var(--ink)}",
-          // A column: the line, then its buttons. The words wrap rather than clip,
-          // because the waiting sentence is the one a reviewer most needs to read
-          // whole, and Back beside it left no room for it.
-          ".stylepanel__line{display:flex;flex-direction:column;align-items:flex-start;gap:8px}",
-          ".stylepanel__status{font-size:12px;color:var(--ink-soft);line-height:1.45;overflow-wrap:anywhere}",
-          ".stylepanel__status:empty{display:none}",
-          ".stylepanel__acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}",
-          ".stylepanel__acts[hidden]{display:none}",
-          ".stylepanel .refusal__btn{align-self:auto}",
-          // Past eight rows the list scrolls. A name wraps; it is never clipped.
-          ".stylepanel__list{display:flex;flex-direction:column;gap:1px;max-height:250px;overflow-y:auto;",
-          "margin:0 -6px;padding:1px 6px}",
-          ".stylepanel__row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;",
-          "cursor:pointer;font-size:12.5px;color:var(--ink)}",
-          ".stylepanel__row:hover{background:var(--sunken)}",
-          ".stylepanel__row:has(input:checked){background:var(--accent-wash)}",
-          ".stylepanel__radio{flex:none;margin:0;width:14px;height:14px;accent-color:var(--accent);cursor:pointer}",
-          ".stylepanel__label{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 7px}",
-          ".stylepanel__name{font-weight:550;overflow-wrap:anywhere}",
-          ".stylepanel__row:has(input:checked) .stylepanel__name{font-weight:650}",
-          ".stylepanel__doc{font-size:11px;color:var(--ink-faint)}",
-          ".stylepanel__doc[hidden]{display:none}",
-          // Six 10px squares, right-aligned in a fixed width, so every row's strip
-          // lines up and a style with no palette leaves the space empty.
-          ".stylepanel__strip{flex:none;width:70px;display:flex;justify-content:flex-end;gap:2px}",
-          ".stylepanel__swatch{width:10px;height:10px;border:1px solid var(--line);border-radius:2px}",
-          ".stylepanel__notes{display:flex;flex-direction:column;gap:6px}",
-          ".stylepanel__notes:empty{display:none}",
-          ".stylepanel__note{font-size:11.5px;color:var(--ink-soft);line-height:1.55}",
-          ".stylepanel__note code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;",
-          "color:var(--ink)}",
-          ".stylepanel__link{color:var(--accent-ink);font-weight:600;text-decoration:underline;",
-          "text-underline-offset:2px}",
-          ".stylepanel__link:hover{color:var(--accent)}",
-          // --- footer -------------------------------------------------------------
-          ".foot{border-top:1px solid var(--line-soft);background:var(--paper);",
-          "padding:10px 12px 11px;display:flex;align-items:stretch;gap:10px}",
-          ".chips{display:flex;flex-direction:column;gap:6px}",
-          ".chips:empty{display:none}",
-          ".chip{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.4;",
-          "background:var(--warn-wash);color:var(--ink);border-radius:8px;padding:7px 8px 7px 10px}",
-          // min-width:0 and the wrap rules are load bearing: a chip is a flex item, a
-          // flex item will not shrink below its content, and one long unbroken path in
-          // the detail line pushed the whole chip wider than the rail so the first
-          // sentence was clipped off the side, unreadable (Ken, live, 2026-08-18).
-          ".chip__text{flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-word}",
-          // pre-line, so a detail that names several things one per line (the
-          // broken choice groups) keeps its lines; a one-line detail is unchanged.
-          ".chip__remedy{display:block;color:var(--ink-soft);font-size:11.5px;margin-top:2px;",
-          "overflow-wrap:anywhere;word-break:break-word;white-space:pre-line}",
-          // DETAILS. The technical half of a problem (addresses, ids, the browser's
-          // error), closed until asked for, so the sentence above it stays short.
-          ".details{margin-top:5px;font-size:11.5px;color:var(--ink-soft)}",
-          ".details__label{cursor:pointer;width:fit-content}",
-          ".details__label:hover{color:var(--ink)}",
-          ".details__line{margin-top:3px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}",
-          ".refusal .details{margin-top:0}",
-          ".chip__copy{display:block;margin-top:5px;padding:2px 8px;border-radius:6px;font-size:11.5px;",
-          "background:var(--ink);color:var(--paper,#fff);cursor:pointer}",
-          ".chip__action{display:block;margin-top:6px;padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;",
-          "background:var(--accent);color:var(--paper,#fff);cursor:pointer}",
-          ".chip__action[disabled]{opacity:.6;cursor:default}",
-          ".chip__x{width:20px;height:20px;border-radius:5px;color:var(--ink-soft);flex:none;",
-          "display:flex;align-items:center;justify-content:center;font-size:13px}",
-          ".chip__x:hover{background:rgba(0,0,0,.06);color:var(--ink)}",
-          ".chip__count{font-variant-numeric:tabular-nums;color:var(--ink-faint);font-size:11px}",
-          // THE ONE STATUS LINE: is the work stored, and has anything come back. Two
-          // rows here used to answer those separately and could contradict each other
-          // in front of the reviewer. Calm by default, because the healthy reading is
-          // most of the reviewer's session and a rail that shouts through it is a rail
-          // nobody reads by the third comment.
-          // The row is for screen readers now: the head's dot is what the eye reads,
-          // and the row's words are the dot's title. Kept as a live region so a
-          // change is still announced.
-          ".statusline{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;",
-          "clip:rect(0 0 0 0);white-space:nowrap;border:0}",
-          ".status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-soft);flex:1;min-width:0}",
-          // LOUD IS THE WAIT'S DOING. Last, so it wins over the calm rules above it:
-          // an item nobody has answered in ten minutes, or one the machine can see
-          // nothing has picked up, is the one thing on this line worth interrupting
-          // for.
-          ".status[data-loud='true']{color:var(--warn-ink,var(--ink));font-weight:600}",
-          ".status__text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-          // THE HOLD TOGGLE (docs/features/20260917.01_hold_toggle). Beside the
-          // status line, not a new zone: this is already the rail's place for "state
-          // of the conversation with the agent," and Hold is exactly that. A real
-          // switch, drawn with the rail's own neutral tokens: pressed reads as a
-          // filled pill on --sunken, the same surface the end-review panel's buttons
-          // use for their own pressed state, never a new hue.
-          // One full-width button that names what pressing it does: "Hold sending
-          // messages", then, while held, "Send N held messages", drawn as the
-          // primary action because that is the thing left to do.
-          ".holdrow{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}",
-          ".holdbtn{display:flex;align-items:center;justify-content:center;width:100%;",
-          "font-size:12px;font-weight:600;color:var(--ink-soft);padding:7px 10px;border-radius:var(--radius-sm);",
-          "border:1px solid var(--line);background:var(--paper)}",
-          ".holdbtn:hover{background:var(--surface);color:var(--ink)}",
-          ".holdbtn[aria-pressed='true']{background:var(--accent);border-color:var(--accent);color:#fff}",
-          ".holdbtn[aria-pressed='true']:hover{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff}",
-          // The count is said on the button now; this stays as the screen-reader
-          // announcement of a change.
-          ".holdcount{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);",
-          "white-space:nowrap;border:0}",
-          ".holdcount:empty{display:none}",
-          ".limit{font-size:11.5px;color:var(--ink-faint);line-height:1.4}",
-          ".limit:empty{display:none}",
-          // The refusal panel (D5): shown when this window lost the claim and is
-          // read-only. It carries the reason and the one control that undoes it,
-          // "Review here instead", which moves the review to this window.
-          ".refusal{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:var(--radius-sm);",
-          "background:var(--warn-wash);border:1px solid rgba(180,120,30,.28);margin-bottom:2px}",
-          ".refusal[data-shown='true']{display:flex}",
-          ".refusal__title{font-size:12px;font-weight:700;color:var(--warn);line-height:1.4;",
-          "display:flex;align-items:flex-start;justify-content:space-between;gap:8px}",
-          ".refusal__x{border:0;background:transparent;color:var(--ink-soft);font-size:14px;line-height:1;",
-          "cursor:pointer;padding:0 2px}",
-          ".refusal__x:hover{color:var(--ink)}",
-          ".refusal__reason{font-size:11.5px;color:var(--ink-soft);line-height:1.45;",
-          "overflow-wrap:anywhere;white-space:pre-wrap}",
-          ".refusal__btn{align-self:flex-start;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;",
-          "background:var(--accent);border:1px solid var(--accent);color:#fff;cursor:pointer}",
-          ":host([data-lahe-scheme='dark']) .refusal__btn{color:#12151a}",
-          ".refusal__btn:hover{filter:brightness(1.06)}",
-          ".refusal__btn[disabled]{opacity:.6;cursor:default}",
-          ".refusal__btn[hidden]{display:none}",
-          // THE NUDGE. A click or keypress on a locked box in a read-only window
-          // answers at once: the panel comes back if it was dismissed, and its
-          // button pulses twice so the eye lands on the way out (board row
-          // LAHE-readonly-click-feedback). One attribute, set for the length of the
-          // animation and then taken off, so the next nudge can run it again.
-          ".refusal[data-nudge='true']{animation:lahe-refusal-nudge .9s ease-out}",
-          ".refusal[data-nudge='true'] .refusal__btn{animation:lahe-refusal-btn-nudge .9s ease-out}",
-          "@keyframes lahe-refusal-nudge{0%,100%{box-shadow:0 0 0 0 rgba(180,120,30,0)}",
-          "20%,60%{box-shadow:0 0 0 3px rgba(180,120,30,.45)}40%,80%{box-shadow:0 0 0 1px rgba(180,120,30,.2)}}",
-          "@keyframes lahe-refusal-btn-nudge{0%,100%{transform:scale(1)}20%,60%{transform:scale(1.06)}40%,80%{transform:scale(1)}}",
-          "@media (prefers-reduced-motion:reduce){.refusal[data-nudge='true'],.refusal[data-nudge='true'] .refusal__btn{animation:none}}",
-          // The confirm before the door. There is no window.confirm anywhere in this
-          // library: a browser dialog is the page's chrome, not the rail's, and it
-          // cannot say what is unfinished. This can, which is the entire point of
-          // asking (D10: ending is a deliberate act, and the reviewer should know
-          // what they are ending on top of).
-          ".endpanel{display:none;flex-direction:column;gap:7px;padding:11px 12px;border-radius:var(--radius-sm);",
-          "background:var(--surface);border:1px solid var(--line);margin-bottom:2px}",
-          ".endpanel[data-shown='true']{display:flex}",
-          ".endpanel__title{font-size:12.5px;font-weight:700;color:var(--ink)}",
-          ".endpanel__what{font-size:11.5px;color:var(--ink-soft);line-height:1.45}",
-          ".endpanel__kept{font-size:11.5px;color:var(--ink-faint);line-height:1.45}",
-          ".endpanel__kept:empty{display:none}",
-          ".endpanel__acts{display:flex;align-items:center;gap:8px}",
-          ".endpanel__go,.endpanel__no{font-size:12px;font-weight:550;padding:5px 11px;border-radius:7px;",
-          "border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}",
-          ".endpanel__go:hover,.endpanel__no:hover{background:var(--sunken)}",
-          ".endpanel__go[disabled],.endpanel__no[disabled]{opacity:.6;cursor:default}",
-          ".endpanel__go[hidden],.endpanel__no[hidden]{display:none}",
-          "kbd{font-family:inherit;font-size:11px;font-weight:600;color:var(--ink);",
-          "background:var(--sunken);border:1px solid var(--line);border-bottom-width:2px;",
-          "border-radius:5px;padding:1px 5px;letter-spacing:.01em}",
-          // THE DOOR, BESIDE THE HINTS. Ending a review is the one control that
-          // closes the session, so it is standing UI rather than a menu item: a
-          // reviewer looking for the way out should not have to open a menu to find
-          // it. The row keeps the hints on flex:1 so they wrap exactly as they did,
-          // and the button is a narrow strip beside them, spanning both hint rows.
-          // Its register is deliberately quiet, and never readable as a submit
-          // button under the reviewer's own words.
-          // The door is as tall as the whole bottom bar, not just the hints. Ken asked
-          // for that and it is also what makes it read as a way OUT rather than one more
-          // control in a row of them: it is the full height of the thing it closes.
-          // .foot is the row now and .footmain is the column that used to be .foot, so
-          // everything the footer stacks keeps stacking and the door sits beside all of
-          // it. align-items:stretch is what gives the button its height.
-          ".footmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}",
-          ".endbtn{flex:none;width:38px;display:flex;align-items:center;justify-content:center;",
-          "border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink-soft);cursor:pointer}",
-          ".endbtn:hover{background:var(--surface);color:var(--ink)}",
-          ".endbtn[disabled]{opacity:.55;cursor:default}",
-          ".endbtn svg{width:18px;height:18px;display:block}",
-          // --- the collapsed pill --------------------------------------------------
-          // It never overlaps the open rail because it only exists while the rail is
-          // hidden. Two elements that are never on screen together cannot overlap.
-          // right/bottom are the DEFAULT corner, not the only one. A reviewer can drag
-          // the pill off it (see "Moving the pill out of the page's way"), and the
-          // inline offsets that lands write over these.
-          //
-          // touch-action:none is what makes that possible on the device that needs it.
-          // Without it the browser claims a finger drag as a scroll before the layer
-          // sees a second pointermove, so the pill cannot be moved on a phone at all,
-          // which is the only place anyone wanted to move it.
-          ".pill{position:fixed;right:16px;bottom:16px;pointer-events:auto;display:flex;align-items:center;gap:8px;",
-          "height:38px;padding:0 14px;border-radius:999px;background:var(--paper);color:var(--ink);",
-          "border:1px solid var(--line);box-shadow:var(--shadow);font-size:12.5px;font-weight:550;",
-          "touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}",
-          ".pill[data-lahe-dragging]{cursor:grabbing;box-shadow:var(--shadow),0 0 0 1px var(--accent)}",
-          ".pill[hidden]{display:none}",
-          ".pill:hover{background:var(--surface)}",
-          // The pill's dot is the head's status dot, same shapes and colors (.mark),
-          // so the rail closed says what the rail open says.
-          ".pill__count{font-variant-numeric:tabular-nums;color:var(--ink-faint);font-weight:500}",
-          ".pill__count[hidden]{display:none}",
-          // THE PILL, LATE. The rail can be closed for most of a session, and the
-          // banner is inside it. So the pill wears the late card's signal: the amber
-          // border and ring, an amber dot, and the wait. No motion and no sound.
-          ".pill__wait{display:none;font-variant-numeric:tabular-nums;font-weight:650;color:var(--warn)}",
-          ".pill[data-lahe-late='true']{border-color:var(--warn);box-shadow:var(--shadow),0 0 0 1px var(--warn)}",
-          ".pill[data-lahe-late='true'] .pill__wait{display:inline}",
-          // THE PILL, HELD (docs/features/20260917.01_hold_toggle). Neutral, on the
-          // same tokens as the held card, and never at the same time as late above:
-          // renderStatus shows held whenever it applies, because held is the more
-          // actionable of the two ("you did this on purpose") and a card only ever
-          // reads as held while Hold suppresses it from the overdue clock entirely.
-          ".pill[data-lahe-held='true']{border-color:var(--line);box-shadow:var(--shadow),0 0 0 1px var(--line)}",
-          ".pill[data-lahe-held='true'] .pill__wait{display:inline;color:var(--ink-soft)}",
-          // THE JEWEL: the same number the Done tab badge carries, on the one surface
-          // that is still on screen once the rail is put away. A reviewer works with
-          // the rail collapsed, and a question or a refusal was badging a tab strip
-          // nobody could see. Same accent, same size, same restraint as .newmark: no
-          // motion, no pulsing, and nothing at all when the count is zero.
-          ".pill__jewel{font-variant-numeric:tabular-nums;font-size:10px;font-weight:700;line-height:1;",
-          "color:#fff;background:var(--accent);border-radius:999px;padding:2px 5px;min-width:14px;text-align:center}",
-          ":host([data-lahe-scheme='dark']) .pill__jewel{color:#12151a}",
-          ".pill__jewel[hidden]{display:none}",
-          // --- the toast ------------------------------------------------------------
-          // TOP RIGHT. Bottom-left was where it started and Ken kept nearly missing
-          // it: the eye is not down there, and a notification that has to be hunted
-          // for is a notification that gets hunted for later, which is the whole
-          // problem this exists to solve. Top right is where a person looks for one.
-          // right:16px here is the COLLAPSED case, which is the one the toast exists
-          // for: nothing else is on screen, so the corner is free. With the rail open
-          // the column is moved left of it from JS (placeToasts), because a rail the
-          // reviewer can drag to most of the window is no longer something a toast
-          // can politely sit on top of for a few seconds. The collapsed pill is
-          // bottom-right, so there is nothing to collide with either way.
-          //
-          // It borrows nothing new: the card's own paper, the card's own border. No
-          // accent stripe down one edge on top of that. A stripe is how the layer
-          // says "you have not seen this yet," and a toast does not need to say it:
-          // it slides in, which is the loudest attention signal the layer has. Ken:
-          // "the pop-up toast should not have it because that's gonna be seen
-          // already by virtue of its movement, its animation."
-          ".toasts{position:fixed;top:16px;right:16px;pointer-events:none;display:flex;",
-          "flex-direction:column;align-items:flex-end;gap:8px;",
-          "width:min(560px,calc(100vw - 32px))}",
-          ".toasts[hidden]{display:none}",
-          ".toast{pointer-events:auto;width:100%;display:flex;align-items:flex-start;gap:8px;",
-          "padding:10px 11px;background:var(--paper);color:var(--ink);text-align:left;",
-          "border:1px solid var(--line);",
-          "border-radius:var(--radius-sm);box-shadow:var(--shadow);cursor:pointer;",
-          // SWIPED, NOT SELECTED. Ken: "because the toasts slide in like a Mac
-          // notification, my inclination is to grab them with the mouse and slide
-          // them back away ... of course that just highlights text and then opens the
-          // card instead." A toast is chrome, nobody has ever wanted to copy half of
-          // one, and a press that starts a text selection is a press that cannot
-          // start a gesture. touch-action keeps vertical scrolling the page's, and
-          // takes the horizontal axis for the swipe.
-          "-webkit-user-select:none;user-select:none;touch-action:pan-y}",
-          ".toast:hover{background:var(--surface)}",
-          ".toast[data-lahe-dragging='true']{cursor:grabbing;box-shadow:var(--shadow),0 0 0 1px var(--accent)}",
-          // THE MOVEMENT IS THE POINT. A toast that fades in place is a thing that was
-          // always there; a toast that arrives from the edge is a thing that just
-          // happened, and the reviewer's eye goes to it without being asked to. It
-          // slides in from the right, which is the edge it is anchored to, so the
-          // motion reads as "this came in" rather than as decoration.
-          //
-          // Transform and opacity only: neither one costs a layout, so a page with its
-          // own scroll and resize handlers is untouched by a toast arriving.
-          "@keyframes lahe-toast-in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}",
-          "@keyframes lahe-toast-fade{from{opacity:0}to{opacity:1}}",
-          ".toast{animation:lahe-toast-in 200ms cubic-bezier(.2,.7,.3,1) both}",
-          // Going: shorter than arriving, and pointer-events off the moment it starts,
-          // so a half-faded toast can never eat a click meant for the page under it.
-          // The node itself is removed when the fade ends (see dismissToast); this
-          // never leaves a transparent box sitting over the page.
-          ".toast[data-lahe-leaving='true']{opacity:0;transform:translateX(24px);pointer-events:none;",
-          "transition:opacity 120ms ease-in,transform 120ms ease-in}",
-          // Someone who asked their machine for less motion gets a plain fade, and
-          // nothing slides. The toast still arrives and still leaves.
-          "@media (prefers-reduced-motion:reduce){",
-          ".toast{animation:lahe-toast-fade 160ms ease-out both}",
-          ".toast[data-lahe-leaving='true']{transform:none;transition:opacity 120ms ease-in}}",
-          ".toast__body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}",
-          ".toast__label{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;",
-          "color:var(--accent-ink)}",
-          // The whole answer, not the first two lines of it. Ken's first day with the
-          // toast: a clamped answer sent him to the rail anyway, which is the trip the
-          // toast exists to save. The box grows down to fit; tab_done's TOAST_TEXT_MAX
-          // is the ceiling that keeps an essay from becoming a wall.
-          // 15px, up from 13: Ken read toasts from a laptop on his lap and had to
-          // pull the screen to his face. A toast is read from farther away than the
-          // rail, so it is set a size larger than the card text (2026-09-11).
-          ".toast__text{font-size:15px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere;",
-          "white-space:pre-line}",
-          // One line, quieter: this is what the answer is ABOUT, not the answer.
-          // The passage the reply is about, drawn as the cards draw a quote: the
-          // same rule down its left, so it reads as the page's words and not a dek.
-          ".toast__about{font-size:12.5px;line-height:1.35;color:var(--ink-soft);",
-          "border-left:3px solid var(--ink-faint);padding-left:9px;margin-top:2px;",
-          "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-          ".toast__about:empty{display:none}",
-          ".toast__x{flex:none;width:20px;height:20px;border-radius:6px;color:var(--ink-faint);",
-          "display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1}",
-          ".toast__x:hover{background:var(--sunken);color:var(--ink)}",
-          // pointer-events STAYS off: it is a count, there is nothing to press on it,
-          // and a line of text that swallows clicks is exactly the kind of guest this
-          // tool must not be on someone else's page.
-          ".toast__more{pointer-events:none;font-size:11px;color:var(--ink-faint);padding:0 4px}",
-          ".toast__more[hidden]{display:none}"
-        ].join("");
+        var clampRailWidth2 = parts.clampRailWidth;
+        var CHEVRON_ICON2 = parts.CHEVRON_ICON;
+        var CARD_COLLAPSED_ATTR2 = parts.CARD_COLLAPSED_ATTR;
+        var CARD_UNSEEN_ATTR2 = parts.CARD_UNSEEN_ATTR;
+        var CARD_UNREAD_ATTR2 = parts.CARD_UNREAD_ATTR;
+        var CARD_ASKING_ATTR2 = parts.CARD_ASKING_ATTR;
+        var CARD_LATE_ATTR2 = parts.CARD_LATE_ATTR;
+        var COLLAPSED_LINE_MAX2 = parts.COLLAPSED_LINE_MAX;
+        var CSS = parts.RAIL_CSS;
         var TOAST_MS = 1e4;
-        var TOAST_MAX = 3;
+        var TOAST_MAX2 = parts.TOAST_MAX;
         var TOAST_RAIL_GAP = 8;
         var TOAST_MIN_WIDTH = 220;
         var GRIP_DOUBLE_MS = 400;
         var TOAST_OUT_MS = 120;
-        var TOAST_GONE = { USER: "user", TIMEOUT: "timeout", REPLACED: "replaced" };
-        var TOAST_SWIPE_SLOP = 6;
-        var TOAST_SWIPE_FRACTION = 0.4;
-        var TOAST_SWIPE_MAX_PX = 120;
-        var TOAST_FLING_SPEED = 0.5;
-        var TOAST_FLING_MIN_PX = 24;
-        var SWIPE_VELOCITY_WINDOW_MS = 12;
+        var TOAST_GONE2 = parts.TOAST_GONE;
+        var TOAST_SWIPE_SLOP2 = parts.TOAST_SWIPE_SLOP;
         var TOAST_SPRING_MS = 160;
-        function sampleSwipeVelocity(sampler, x, at) {
-          if (!sampler) return 0;
-          var since = at - sampler.lastAt;
-          if (!(since >= SWIPE_VELOCITY_WINDOW_MS)) return sampler.velocity || 0;
-          sampler.velocity = (x - sampler.lastX) / since;
-          sampler.lastX = x;
-          sampler.lastAt = at;
-          return sampler.velocity;
-        }
-        function toastSwipeThreshold(width) {
-          var w = typeof width === "number" && width > 0 ? width : 0;
-          return Math.max(TOAST_SWIPE_SLOP, Math.min(TOAST_SWIPE_MAX_PX, w * TOAST_SWIPE_FRACTION));
-        }
-        function shouldDismissSwipe(gesture) {
-          var g = gesture || {};
-          var dx = typeof g.dx === "number" ? g.dx : 0;
-          if (dx <= TOAST_SWIPE_SLOP) return false;
-          if (dx >= toastSwipeThreshold(g.width)) return true;
-          if (dx < TOAST_FLING_MIN_PX) return false;
-          var velocity = typeof g.velocity === "number" ? g.velocity : 0;
-          return velocity >= TOAST_FLING_SPEED;
-        }
-        var PRESENT = {
-          ACTION: "present",
-          KEYS: "Cmd-Shift-X",
-          LABEL: "Hide for presenting",
-          // What the rail's own footer teaches. The chord is the ONLY way back, and
-          // the reviewer has to know that before they use it, not after.
-          MENU_LABEL: "Hide chat bar for presenting (Cmd-Shift-X)"
-        };
-        var PILL_TITLE = "Open the review panel (Cmd-Shift-1)";
+        var sampleSwipeVelocity2 = parts.sampleSwipeVelocity;
+        var toastSwipeThreshold2 = parts.toastSwipeThreshold;
+        var shouldDismissSwipe2 = parts.shouldDismissSwipe;
+        var PRESENT2 = parts.PRESENT;
+        var PILL_TITLE2 = parts.PILL_TITLE;
         var FOLD_ALL = { COLLAPSE: "collapse-cards", EXPAND: "expand-cards" };
-        var DOT_COPY_HINT = "Click to copy a message you can send to an agent.";
-        var DOT_WORDS = {
-          connected: "Agent listening",
-          working: "Agent is working, {age}",
-          absent: "No agent listening. Your edits are saved in the browser but not in your files. " + DOT_COPY_HINT,
-          waiting: "No response, {age}. Your edits are saved in the browser but not in your files. You may need to check your agent isn't stuck. " + DOT_COPY_HINT,
-          no_agent: "Nobody has picked this up, {age}. " + DOT_COPY_HINT,
-          helper_down: "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + DOT_COPY_HINT
-        };
-        var HELPER_RESTART_MESSAGE = "The Lahe helper on my computer is down, so my review page cannot save my comments. Please restart it by running: lahe serve";
-        var DOT_COPIES = { absent: true, waiting: true, no_agent: true };
+        var DOT_WORDS2 = parts.DOT_WORDS;
+        var HELPER_RESTART_MESSAGE2 = parts.HELPER_RESTART_MESSAGE;
         var EXPORT_GROUP = "export-review";
         var MENU_LEAVE_GRACE_MS = 300;
         var VIEW_GROUP = "view";
@@ -1280,223 +212,24 @@
           { action: VIEW_GROUP, label: "View", group: true },
           { action: FOLD_ALL.COLLAPSE, label: "Collapse all threads", parent: VIEW_GROUP },
           { action: FOLD_ALL.EXPAND, label: "Expand all threads", parent: VIEW_GROUP },
-          { action: PRESENT.ACTION, label: PRESENT.MENU_LABEL, parent: VIEW_GROUP },
+          { action: PRESENT2.ACTION, label: PRESENT2.MENU_LABEL, parent: VIEW_GROUP },
           { action: SHORTCUTS.ACTION, label: SHORTCUTS.LABEL }
         ];
-        var STYLE_ICON_PATH = "M4.09835 19.9017C5.56282 21.3661 7.93719 21.3661 9.40165 19.9017L15.8033 13.5M6.75 21C4.67893 21 3 19.3211 3 17.25V4.125C3 3.50368 3.50368 3 4.125 3H9.375C9.99632 3 10.5 3.50368 10.5 4.125V8.1967M6.75 21C8.82107 21 10.5 19.3211 10.5 17.25V8.1967M6.75 21H19.875C20.4963 21 21 20.4963 21 19.875V14.625C21 14.0037 20.4963 13.5 19.875 13.5H15.8033M10.5 8.1967L13.3791 5.31757C13.8185 4.87823 14.5308 4.87823 14.9701 5.31757L18.6824 9.02988C19.1218 9.46922 19.1218 10.1815 18.6824 10.6209L15.8033 13.5M6.75 17.25H6.7575V17.2575H6.75V17.25Z";
-        var STYLE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + STYLE_ICON_PATH + '"/></svg>';
-        var PDF = {
-          ACTION: "pdf",
-          TITLE: "Ask the agent for a PDF",
-          ITEM: "Save as PDF",
-          // The note the agent gets, in the words a reviewer would type themselves.
-          REQUEST: "Make a PDF of this page."
-        };
-        var PDF_ICON_PATH = "M19.5 14.25V11.625C19.5 9.76104 17.989 8.25 16.125 8.25H14.625C14.0037 8.25 13.5 7.74632 13.5 7.125V5.625C13.5 3.76104 11.989 2.25 10.125 2.25H8.25M9 14.25L12 17.25M12 17.25L15 14.25M12 17.25L12 11.25M10.5 2.25H5.625C5.00368 2.25 4.5 2.75368 4.5 3.375V20.625C4.5 21.2463 5.00368 21.75 5.625 21.75H18.375C18.9963 21.75 19.5 21.2463 19.5 20.625V11.25C19.5 6.27944 15.4706 2.25 10.5 2.25Z";
-        var PDF_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + PDF_ICON_PATH + '"/></svg>';
-        var END_REVIEW = {
-          // Both the tooltip and the accessible name, deliberately the same sentence.
-          LABEL: "End this review, close it and show your hand edits",
-          TITLE: "End this review?",
-          ENDED_TITLE: "Review ended",
-          NOTHING_PENDING: "Nothing is waiting on an agent.",
-          // Always under the count, because the reviewer's real question at the door
-          // is whether ending costs them anything.
-          KEPT: "Your work is kept either way. Ending closes the review and shows your hand edits.",
-          CONFIRM: "End review",
-          CANCEL: "Keep reviewing",
-          CLOSE: "Close",
-          WORKING: "Ending\u2026",
-          // The heading already says "Review ended", so these do not repeat it. A panel
-          // whose first two words restate its own title reads as filler and costs the
-          // reviewer the one line that could have told them something (Ken, 2026-08-24).
-          ENDED: "Your work is saved.",
-          ENDED_WITH_LIST: "Your hand edits are listed under Active, and saved to a file.",
-          ENDED_NO_EDITS: "You made no hand edits this session.",
-          UNSENT: "Some of your typing had not reached the helper yet. It is kept in this browser and goes out on the next load.",
-          FAILED: "The review was not ended: "
-        };
-        var EXIT_ICON_PATH = "M15.75 9V5.25C15.75 4.00736 14.7426 3 13.5 3L7.5 3C6.25736 3 5.25 4.00736 5.25 5.25L5.25 18.75C5.25 19.9926 6.25736 21 7.5 21H13.5C14.7426 21 15.75 19.9926 15.75 18.75V15M18.75 15L21.75 12M21.75 12L18.75 9M21.75 12L9 12";
-        var END_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + EXIT_ICON_PATH + '"/></svg>';
-        function oneLine(value) {
-          return String(value === null || value === void 0 ? "" : value).replace(/\s+/g, " ").trim();
-        }
-        function clipAtWord(text, max) {
-          var value = oneLine(text);
-          var limit = typeof max === "number" && max > 0 ? max : COLLAPSED_LINE_MAX;
-          if (value.length <= limit) return value;
-          var head = value.slice(0, limit + 1);
-          var space = head.lastIndexOf(" ");
-          var kept = space > 0 ? head.slice(0, space) : value.slice(0, limit);
-          return kept.replace(/[\s,.;:!?-]+$/, "") + "\u2026";
-        }
-        var RUN_FIRST_WORDS = 6;
-        var RUN_HEADING_WORDS = 8;
-        function wordsOfHtml(html) {
-          return normalize.normalizeText(normalize.textOf(typeof html === "string" ? html : ""));
-        }
-        function firstWordsOf(text, max) {
-          return normalize.firstWords(text, max, "...");
-        }
-        function blockLabel(tag) {
-          var types = gestures.BLOCK_TYPES;
-          for (var i = 0; i < types.length; i += 1) if (types[i].tag === tag) return types[i].label;
-          return gestures.OTHER_BLOCK_LABEL;
-        }
-        function listItemCount(html) {
-          var found = String(html || "").match(/<li[\s>]/gi);
-          return found ? found.length : 0;
-        }
-        function shapePhrase(block) {
-          var tag = block.tag;
-          if (tag === "h1" || tag === "h2" || tag === "h3" || tag === "h4") {
-            var name = blockLabel(tag === "h1" ? "h2" : tag).toLowerCase();
-            return "a " + name + ", '" + firstWordsOf(wordsOfHtml(block.html), RUN_HEADING_WORDS) + "'";
-          }
-          if (tag === "ul" || tag === "ol") {
-            return "a " + listItemCount(block.html) + "-item " + (tag === "ol" ? "numbered list" : "list");
-          }
-          return "a block";
-        }
-        function shapeLine(list) {
-          var parts = [];
-          var i = 0;
-          while (i < list.length) {
-            var b = list[i];
-            if (b.from_anchor === true) {
-              parts.push("a " + blockLabel(b.tag).toLowerCase() + " moved out of it");
-              i += 1;
-              continue;
-            }
-            if (b.tag === "p") {
-              var n = 0;
-              while (i < list.length && list[i].tag === "p" && list[i].from_anchor !== true) {
-                n += 1;
-                i += 1;
-              }
-              parts.push(n === 1 ? "a paragraph" : n + " paragraphs");
-              continue;
-            }
-            parts.push(shapePhrase(b));
-            i += 1;
-          }
-          if (!parts.length) return "";
-          var head = parts[0].charAt(0).toUpperCase() + parts[0].slice(1);
-          if (parts.length === 1) return head + ".";
-          var rest = parts.slice(1);
-          var tail = rest.length === 1 ? rest[0] : rest.slice(0, -1).join(", ") + " and " + rest[rest.length - 1];
-          return head + ", then " + tail + ".";
-        }
-        function runSummary(item) {
-          var F = record.FIELD;
-          if (!item || !Array.isArray(item[F.NEW_BLOCKS]) || !item[F.NEW_BLOCKS].length) return null;
-          var list = item[F.NEW_BLOCKS];
-          var added = list.filter(function(b) {
-            return b && b.from_anchor !== true;
-          });
-          var first;
-          if (item[F.PLACEMENT] === record.PLACEMENT.START_OF_CONTAINER) {
-            first = "New text at the start of the page";
-          } else {
-            var beforeHtml = typeof item[F.BEFORE_HTML] === "string" ? item[F.BEFORE_HTML] : item[F.BEFORE] || "";
-            var anchorAfter = typeof item[F.ANCHOR_AFTER_HTML] === "string" ? item[F.ANCHOR_AFTER_HTML] : beforeHtml;
-            var tagAfter = item[F.ANCHOR_TAG_AFTER];
-            var changed = wordsOfHtml(anchorAfter) !== wordsOfHtml(beforeHtml) || typeof tagAfter === "string" && !!tagAfter;
-            var quoted = "'" + firstWordsOf(wordsOfHtml(beforeHtml), RUN_FIRST_WORDS) + "'";
-            if (!changed) first = "New text after " + quoted;
-            else first = "Edit of " + quoted + (added.length ? " plus new text" : "");
-          }
-          return {
-            first,
-            second: shapeLine(list),
-            blocks: list.map(function(b) {
-              return {
-                label: blockLabel(b.tag),
-                moved: b.from_anchor === true,
-                // A list's items one to a line, not a blank line apart.
-                text: normalize.blockText(typeof b.html === "string" ? "<" + b.tag + ">" + b.html + "</" + b.tag + ">" : "").replace(/\n{2,}/g, "\n")
-              };
-            })
-          };
-        }
-        function isBlankStartDraft(item) {
-          var F = record.FIELD;
-          if (!item || item[F.STATE] !== record.STATE.DRAFT) return false;
-          if (item[F.PLACEMENT] !== record.PLACEMENT.START_OF_CONTAINER) return false;
-          var list = Array.isArray(item[F.NEW_BLOCKS]) ? item[F.NEW_BLOCKS] : [];
-          for (var i = 0; i < list.length; i += 1) if (wordsOfHtml(list[i] && list[i].html)) return false;
-          return !normalize.normalizeText(String(item[F.AFTER] || ""));
-        }
-        function isUnchangedDraft(item) {
-          var F = record.FIELD;
-          if (!item || item[F.STATE] !== record.STATE.DRAFT) return false;
-          if (item[F.KIND] !== record.KIND.EDIT && item[F.KIND] !== record.KIND.FORMAT_ONLY) return false;
-          if (item[F.ANCHOR_TAG_AFTER]) return false;
-          var list = Array.isArray(item[F.NEW_BLOCKS]) ? item[F.NEW_BLOCKS] : [];
-          for (var i = 0; i < list.length; i += 1) if (list[i] && wordsOfHtml(list[i].html)) return false;
-          if (Array.isArray(item[F.REMOVE_BLOCKS]) && item[F.REMOVE_BLOCKS].length) return false;
-          var noAfter = item[F.AFTER] === null || item[F.AFTER] === void 0;
-          var noAfterHtml = item[F.AFTER_HTML] === null || item[F.AFTER_HTML] === void 0;
-          if (noAfter && noAfterHtml && typeof item[F.ANCHOR_AFTER_HTML] !== "string") return true;
-          var before = normalize.normalizeText(String(item[F.BEFORE] || ""));
-          var after = normalize.normalizeText(String(item[F.AFTER] || ""));
-          if (before !== after) return false;
-          var bh = typeof item[F.BEFORE_HTML] === "string" ? item[F.BEFORE_HTML] : null;
-          var ah = typeof item[F.ANCHOR_AFTER_HTML] === "string" ? item[F.ANCHOR_AFTER_HTML] : typeof item[F.AFTER_HTML] === "string" ? item[F.AFTER_HTML] : null;
-          if (bh === null || ah === null) return bh === ah;
-          return JSON.stringify(normalize.emphasisRuns(bh)) === JSON.stringify(normalize.emphasisRuns(ah));
-        }
-        function isQuietDraft(item) {
-          return isBlankStartDraft(item) || isUnchangedDraft(item);
-        }
-        function emptyPageLines(fileName2) {
-          var name = typeof fileName2 === "string" ? fileName2.trim() : "";
-          return [
-            "Nothing written yet",
-            name ? "Start typing. Your notes go to " + name + "." : "Start typing.",
-            "Each time you stop writing, everything you wrote in that sitting becomes one thread here, and the agent places it in the file.",
-            "The agent only places your words. It organizes the notes when you ask it to."
-          ];
-        }
-        function collapsedLineText(item, max) {
-          if (!item) return "";
-          var run = runSummary(item);
-          if (run) return clipAtWord(run.first, max);
-          var kind = item[record.FIELD.KIND];
-          var context = item[record.FIELD.CONTEXT] || {};
-          var quote = oneLine(context.quote);
-          var change = oneLine(item[record.FIELD.CHANGE]);
-          var note = oneLine(record.reviewerNote(item));
-          var picked;
-          if (kind === record.KIND.CHOICE) picked = oneLine(choiceAnswerText(item)) || quote;
-          else if (kind === record.KIND.NOTE) picked = note || quote || change;
-          else if (kind === record.KIND.EDIT || kind === record.KIND.FORMAT_ONLY || kind === record.KIND.DELETE) {
-            picked = change || quote || note;
-          } else picked = quote || note || change;
-          return clipAtWord(picked, max);
-        }
-        function endReviewCounts(items) {
-          var out = { unanswered: 0, drafts: 0 };
-          (items || []).forEach(function(item) {
-            if (!item) return;
-            if (item[record.FIELD.STATE] === record.STATE.DRAFT) out.drafts += 1;
-            else if (record.isUnansweredReady(item)) out.unanswered += 1;
-          });
-          return out;
-        }
-        function plural(n, one, many) {
-          return n === 1 ? one : many;
-        }
-        function unfinishedSentence(counts2) {
-          var c = counts2 || {};
-          var unanswered = c.unanswered || 0;
-          var drafts = c.drafts || 0;
-          var waiting = unanswered + " " + plural(unanswered, "thread is", "threads are") + " still waiting on an agent";
-          var unsent = drafts + " " + plural(drafts, "draft has", "drafts have") + " not been marked ready, so no agent has seen " + plural(drafts, "it", "them");
-          if (unanswered && drafts) return waiting + ", and " + unsent + ".";
-          if (unanswered) return waiting + ".";
-          if (drafts) return unsent[0].toUpperCase() + unsent.slice(1) + ".";
-          return END_REVIEW.NOTHING_PENDING;
+        var STYLE_ICON2 = parts.STYLE_ICON;
+        var PDF2 = parts.PDF;
+        var PDF_ICON2 = parts.PDF_ICON;
+        var END_REVIEW2 = parts.END_REVIEW;
+        var END_ICON = parts.EXIT_ICON;
+        var endReviewCounts2 = parts.endReviewCounts;
+        var unfinishedSentence2 = parts.unfinishedSentence;
+        var clipAtWord2 = parts.clipAtWord;
+        var runSummary2 = parts.runSummary;
+        var emptyPageLines2 = parts.emptyPageLines;
+        var isBlankStartDraft2 = parts.isBlankStartDraft;
+        var isUnchangedDraft2 = parts.isUnchangedDraft;
+        var isQuietDraft2 = parts.isQuietDraft;
+        function collapsedLineText2(item, max) {
+          return parts.collapsedLineText(item, max, typeof document !== "undefined" ? document : null);
         }
         function timersFrom(doc) {
           var view = doc && doc.defaultView ? doc.defaultView : null;
@@ -1538,7 +271,7 @@
             renderStatus();
           }
           var status = null;
-          var activeTab = TAB.ACTIVE;
+          var activeTab = TAB2.ACTIVE;
           var tabNewCounts = /* @__PURE__ */ Object.create(null);
           var tabSelectHandlers = [];
           var collapseHandlers = [];
@@ -1565,6 +298,7 @@
           var mounted = false;
           var limitText = null;
           var agentLiveness = null;
+          var agentAnswer = null;
           var agentAgeTimer = null;
           var refusalInfo = null;
           var endPrompt = null;
@@ -1591,6 +325,8 @@
           var dom = null;
           var viewportClamp = null;
           var pendingPlacement = /* @__PURE__ */ Object.create(null);
+          var press = null;
+          var pressWatch = null;
           function el(tag, className, text) {
             var node = doc.createElement(tag);
             if (className) node.className = className;
@@ -1627,7 +363,7 @@
             grip.setAttribute("role", "separator");
             grip.setAttribute("aria-orientation", "vertical");
             grip.setAttribute("aria-label", RAIL_GRIP_LABEL);
-            grip.setAttribute("aria-valuemin", String(RAIL_MIN_WIDTH));
+            grip.setAttribute("aria-valuemin", String(RAIL_MIN_WIDTH2));
             grip.tabIndex = 0;
             grip.title = RAIL_GRIP_LABEL;
             rail.appendChild(grip);
@@ -1654,7 +390,7 @@
             styleBtn.setAttribute("aria-label", STYLE_WORDS.TITLE);
             styleBtn.setAttribute("aria-expanded", "false");
             styleBtn.title = STYLE_WORDS.TITLE;
-            styleBtn.innerHTML = STYLE_ICON;
+            styleBtn.innerHTML = STYLE_ICON2;
             var styleDot = el("span", "stylebtn__dot");
             styleDot.setAttribute("aria-hidden", "true");
             styleBtn.appendChild(styleDot);
@@ -1710,24 +446,24 @@
             var pdfWrap = el("div", "pdfwrap");
             var pdfBtn = el("button", "iconbtn pdfbtn");
             pdfBtn.setAttribute("type", "button");
-            pdfBtn.setAttribute("aria-label", PDF.TITLE);
+            pdfBtn.setAttribute("aria-label", PDF2.TITLE);
             pdfBtn.setAttribute("aria-haspopup", "menu");
             pdfBtn.setAttribute("aria-expanded", "false");
-            pdfBtn.title = PDF.TITLE;
-            pdfBtn.innerHTML = PDF_ICON;
+            pdfBtn.title = PDF2.TITLE;
+            pdfBtn.innerHTML = PDF_ICON2;
             pdfBtn.disabled = !pdfEnabled;
             var pdfTray = el("div", "menu");
             pdfTray.setAttribute("role", "menu");
-            pdfTray.setAttribute("aria-label", PDF.TITLE);
+            pdfTray.setAttribute("aria-label", PDF2.TITLE);
             pdfTray.hidden = true;
-            var pdfItem = el("button", "menuitem", PDF.ITEM);
+            var pdfItem = el("button", "menuitem", PDF2.ITEM);
             pdfItem.setAttribute("type", "button");
             pdfItem.setAttribute("role", "menuitem");
-            pdfItem.setAttribute("data-action", PDF.ACTION);
+            pdfItem.setAttribute("data-action", PDF2.ACTION);
             pdfItem.addEventListener("click", function() {
               closePdfTray(true);
               if (!pdfEnabled) return;
-              runAction(PDF.ACTION);
+              runAction(PDF2.ACTION);
             });
             pdfTray.appendChild(pdfItem);
             pdfBtn.addEventListener("click", function() {
@@ -1794,7 +530,7 @@
               }
               item.addEventListener("click", function() {
                 closeMenu(true);
-                if (entry.action === PRESENT.ACTION) {
+                if (entry.action === PRESENT2.ACTION) {
                   setPresenting(true);
                   return;
                 }
@@ -1894,9 +630,9 @@
             var tabs = el("div", "tabs");
             tabs.setAttribute("role", "tablist");
             var tabButtons = /* @__PURE__ */ Object.create(null);
-            var counts2 = /* @__PURE__ */ Object.create(null);
+            var counts = /* @__PURE__ */ Object.create(null);
             var newmarks = /* @__PURE__ */ Object.create(null);
-            TABS.forEach(function(name) {
+            TABS2.forEach(function(name) {
               var button = el("button", "tab");
               button.setAttribute("role", "tab");
               button.setAttribute("data-tab", name);
@@ -1912,13 +648,13 @@
               });
               tabs.appendChild(button);
               tabButtons[name] = button;
-              counts2[name] = count3;
+              counts[name] = count3;
               newmarks[name] = newmark;
             });
             rail.appendChild(tabs);
             var panes = el("div", "panes");
             var paneNodes = /* @__PURE__ */ Object.create(null);
-            TABS.forEach(function(name) {
+            TABS2.forEach(function(name) {
               var pane = el("div", "pane");
               pane.setAttribute("data-pane", name);
               pane.setAttribute("role", "tabpanel");
@@ -1927,14 +663,13 @@
               paneNodes[name] = pane;
             });
             rail.appendChild(panes);
-            var FUNNEL = "M3 5h18l-7 8v5l-4 2v-7L3 5z";
             var filterButtons = /* @__PURE__ */ Object.create(null);
             var filterToggles = /* @__PURE__ */ Object.create(null);
             var filterPops = /* @__PURE__ */ Object.create(null);
             var filterEmpties = /* @__PURE__ */ Object.create(null);
             var searchInputs = /* @__PURE__ */ Object.create(null);
             var searchEmpties = /* @__PURE__ */ Object.create(null);
-            TABS.forEach(function(name) {
+            TABS2.forEach(function(name) {
               var head2 = el("div", "panehead");
               head2.setAttribute("data-lahe-pane-head", name);
               var input = el("input", "search");
@@ -1957,7 +692,7 @@
               toggle.setAttribute("aria-label", "Filter: show all, comments, or edits");
               toggle.title = "Show all, only comments, or only hand edits";
               toggle.setAttribute("data-lahe-filter-toggle", name);
-              toggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + FUNNEL + '"></path></svg>';
+              toggle.innerHTML = parts.FILTER_ICON;
               var toggleLabel = el("span", "filterbtn__label", "");
               toggle.appendChild(toggleLabel);
               toggle.addEventListener("click", function() {
@@ -2052,15 +787,15 @@
             footMain.appendChild(limit);
             var endPanel = el("div", "endpanel");
             endPanel.setAttribute("role", "group");
-            endPanel.setAttribute("aria-label", END_REVIEW.TITLE);
+            endPanel.setAttribute("aria-label", END_REVIEW2.TITLE);
             endPanel.setAttribute("data-shown", "false");
-            var endTitle = el("div", "endpanel__title", END_REVIEW.TITLE);
+            var endTitle = el("div", "endpanel__title", END_REVIEW2.TITLE);
             var endWhat = el("div", "endpanel__what", "");
-            var endKept = el("div", "endpanel__kept", END_REVIEW.KEPT);
+            var endKept = el("div", "endpanel__kept", END_REVIEW2.KEPT);
             var endActs = el("div", "endpanel__acts");
-            var endGo = el("button", "endpanel__go", END_REVIEW.CONFIRM);
+            var endGo = el("button", "endpanel__go", END_REVIEW2.CONFIRM);
             endGo.setAttribute("type", "button");
-            var endNo = el("button", "endpanel__no", END_REVIEW.CANCEL);
+            var endNo = el("button", "endpanel__no", END_REVIEW2.CANCEL);
             endNo.setAttribute("type", "button");
             endGo.addEventListener("click", function() {
               confirmEndReview(endRun);
@@ -2082,8 +817,8 @@
             footMain.appendChild(endPanel);
             var endBtn = el("button", "endbtn");
             endBtn.setAttribute("type", "button");
-            endBtn.setAttribute("aria-label", END_REVIEW.LABEL);
-            endBtn.title = END_REVIEW.LABEL;
+            endBtn.setAttribute("aria-label", END_REVIEW2.LABEL);
+            endBtn.title = END_REVIEW2.LABEL;
             endBtn.innerHTML = END_ICON;
             endBtn.addEventListener("click", function() {
               askEndReview();
@@ -2094,8 +829,8 @@
             var pill = el("button", "pill");
             pill.hidden = true;
             pill.setAttribute("type", "button");
-            pill.setAttribute("aria-label", PILL_TITLE);
-            pill.title = PILL_TITLE;
+            pill.setAttribute("aria-label", PILL_TITLE2);
+            pill.title = PILL_TITLE2;
             var pillDot = el("span", "mark pill__dot");
             pillDot.setAttribute("aria-hidden", "true");
             pill.appendChild(pillDot);
@@ -2205,6 +940,7 @@
             shadow.addEventListener("focusout", function() {
               flushPendingPlacements();
             });
+            watchCardPresses(shadow);
             dom = {
               host,
               // The library's ONE page-level host, kept because the rail's width is
@@ -2214,7 +950,7 @@
               rail,
               grip,
               tabButtons,
-              counts: counts2,
+              counts,
               newmarks,
               panes: paneNodes,
               filterButtons,
@@ -2332,7 +1068,7 @@
           function paintEmptyPanes() {
             if (!dom) return;
             var empty = pageIsEmpty();
-            [TAB.ACTIVE].forEach(function(name) {
+            [TAB2.ACTIVE].forEach(function(name) {
               var node = dom.panes[name] && dom.panes[name].querySelector(".empty");
               if (!node) return;
               var want = empty ? "page" : "plain";
@@ -2343,7 +1079,7 @@
                 node.textContent = emptyTextFor(name);
                 return;
               }
-              emptyPageLines(fileTitleText()).forEach(function(line, i) {
+              emptyPageLines2(fileTitleText()).forEach(function(line, i) {
                 var child = el(i === 0 ? "p" : "p", i === 0 ? "empty__title" : "empty__line", line);
                 child.setAttribute("data-lahe-empty-line", "");
                 node.appendChild(child);
@@ -2351,7 +1087,7 @@
             });
           }
           function emptyTextFor(name) {
-            if (name === TAB.ACTIVE) return "No unanswered or active threads. Check the done tab, or select some text and press Cmd-Shift-C.";
+            if (name === TAB2.ACTIVE) return "No unanswered or active threads. Check the done tab, or select some text and press Cmd-Shift-C.";
             return "Nothing done yet.";
           }
           function setTextIfChanged(node, text) {
@@ -2359,13 +1095,13 @@
           }
           function paintFilter() {
             if (!dom || !dom.filterButtons) return;
-            TABS.forEach(function(tab) {
+            TABS2.forEach(function(tab) {
               dom.panes[tab].setAttribute("data-lahe-filter", activeFilter);
               FILTERS.forEach(function(name) {
                 dom.filterButtons[tab][name].setAttribute("aria-pressed", name === activeFilter ? "true" : "false");
               });
               var toggle = dom.filterToggles[tab];
-              var filtering = activeFilter !== FILTER.ALL;
+              var filtering = activeFilter !== FILTER2.ALL;
               toggle.setAttribute("data-lahe-filtering", filtering ? "true" : "false");
               setTextIfChanged(toggle.querySelector(".filterbtn__label"), filtering ? FILTER_LABEL[activeFilter] : "");
               setTextIfChanged(dom.filterEmpties[tab], FILTER_EMPTY[activeFilter] || "");
@@ -2445,33 +1181,33 @@
           function revealCard(id) {
             var card = cards[id];
             if (!card) return activeFilter;
-            if (card.node && card.node.hasAttribute(SEARCH_MISS_ATTR) && TABS.indexOf(card.pane) !== -1) {
+            if (card.node && card.node.hasAttribute(SEARCH_MISS_ATTR) && TABS2.indexOf(card.pane) !== -1) {
               setSearch(card.pane, "");
             }
-            if (TABS.indexOf(card.pane) === -1 || activeFilter === FILTER.ALL) return activeFilter;
+            if (TABS2.indexOf(card.pane) === -1 || activeFilter === FILTER2.ALL) return activeFilter;
             var hand = isHandEditKind(card.item);
-            if (activeFilter === FILTER.EDITS && !hand || activeFilter === FILTER.COMMENTS && hand) {
-              setActiveFilter(FILTER.ALL);
+            if (activeFilter === FILTER2.EDITS && !hand || activeFilter === FILTER2.COMMENTS && hand) {
+              setActiveFilter(FILTER2.ALL);
             }
             return activeFilter;
           }
           var SEARCH_SKIP = "button,textarea,input,select,style,time,.card__state,.statemenu";
           function searchTextOf(node) {
             if (!doc || typeof doc.createTreeWalker !== "function") return node.textContent || "";
-            var parts = [];
+            var parts2 = [];
             var walker = doc.createTreeWalker(node, 4, null);
             for (var t = walker.nextNode(); t; t = walker.nextNode()) {
               var parent = t.parentNode;
               if (parent && typeof parent.closest === "function" && parent.closest(SEARCH_SKIP)) continue;
-              parts.push(t.nodeValue);
+              parts2.push(t.nodeValue);
             }
-            return parts.join(" ");
+            return parts2.join(" ");
           }
           function passesKindFilter(tab, node) {
-            if (TABS.indexOf(tab) === -1 || activeFilter === FILTER.ALL) return true;
-            if (!node.classList.contains("card")) return activeFilter !== FILTER.EDITS;
-            var hand = node.hasAttribute(HAND_EDIT_ATTR);
-            return activeFilter === FILTER.EDITS ? hand : !hand;
+            if (TABS2.indexOf(tab) === -1 || activeFilter === FILTER2.ALL) return true;
+            if (!node.classList.contains("card")) return activeFilter !== FILTER2.EDITS;
+            var hand = node.hasAttribute(HAND_EDIT_ATTR2);
+            return activeFilter === FILTER2.EDITS ? hand : !hand;
           }
           function applySearch(tab) {
             if (!dom || !dom.panes || !dom.searchEmpties) return;
@@ -2500,10 +1236,10 @@
             if (said2.hidden !== !want) said2.hidden = !want;
           }
           function applySearchAll() {
-            TABS.forEach(applySearch);
+            TABS2.forEach(applySearch);
           }
           function syncSearchObserver() {
-            var wanted = !!dom && TABS.some(function(name) {
+            var wanted = !!dom && TABS2.some(function(name) {
               return !!searchQueries[name];
             });
             if (!wanted) {
@@ -2518,13 +1254,13 @@
             searchObserver = new Observer(function() {
               applySearchAll();
             });
-            TABS.forEach(function(name) {
+            TABS2.forEach(function(name) {
               searchObserver.observe(dom.panes[name], { childList: true, subtree: true, characterData: true });
             });
           }
           function setSearch(tab, text) {
-            if (tab === LEGACY_EDITS_TAB) tab = TAB.ACTIVE;
-            if (TABS.indexOf(tab) === -1) throw new Error("setSearch: unknown tab " + String(tab));
+            if (tab === LEGACY_EDITS_TAB) tab = TAB2.ACTIVE;
+            if (TABS2.indexOf(tab) === -1) throw new Error("setSearch: unknown tab " + String(tab));
             var typed = text === null || text === void 0 ? "" : String(text);
             searchQueries[tab] = typed.trim() ? typed : "";
             if (dom && dom.searchInputs && dom.searchInputs[tab].value !== typed) dom.searchInputs[tab].value = typed;
@@ -2536,12 +1272,12 @@
             return searchQueries[tab] || "";
           }
           function readFilterPreference() {
-            if (!reviewId || !store || typeof store.readUiPreferences !== "function") return FILTER.ALL;
+            if (!reviewId || !store || typeof store.readUiPreferences !== "function") return FILTER2.ALL;
             try {
               var got = store.readUiPreferences(reviewId).filter;
-              return FILTERS.indexOf(got) === -1 ? FILTER.ALL : got;
+              return FILTERS.indexOf(got) === -1 ? FILTER2.ALL : got;
             } catch (err) {
-              return FILTER.ALL;
+              return FILTER2.ALL;
             }
           }
           function unmount() {
@@ -2563,6 +1299,7 @@
             });
             toastLeaving = [];
             releaseViewportClamp();
+            releasePressWatch();
             if (dom && dom.host && dom.host.parentNode) dom.host.parentNode.removeChild(dom.host);
             Object.keys(cards).forEach(function(id) {
               cards[id].node = null;
@@ -2761,7 +1498,7 @@
                 parts: null,
                 item,
                 state: cardDisplayState(item),
-                pane: paneForItem(item),
+                pane: paneForItem2(item),
                 badges: [],
                 agentMessage: null,
                 notice: null,
@@ -2776,7 +1513,7 @@
             } else {
               cards[id].item = item;
               cards[id].state = cardDisplayState(item);
-              cards[id].pane = paneForItem(item);
+              cards[id].pane = paneForItem2(item);
               placeCard(cards[id]);
             }
             paintCard(cards[id]);
@@ -2896,13 +1633,13 @@
           function applyCardCollapsed(card) {
             if (!card || !card.node || !card.parts) return false;
             var folded = isCardCollapsed(card.id);
-            if (folded) card.node.setAttribute(CARD_COLLAPSED_ATTR, "true");
-            else card.node.removeAttribute(CARD_COLLAPSED_ATTR);
+            if (folded) card.node.setAttribute(CARD_COLLAPSED_ATTR2, "true");
+            else card.node.removeAttribute(CARD_COLLAPSED_ATTR2);
             card.parts.disclose.setAttribute("aria-expanded", folded ? "false" : "true");
             var label = folded ? "Expand this thread" : "Collapse this thread";
             card.parts.disclose.setAttribute("aria-label", label);
             card.parts.disclose.title = label;
-            card.parts.lineText.textContent = collapsedLineText(card.item, COLLAPSED_LINE_MAX);
+            card.parts.lineText.textContent = collapsedLineText2(card.item, COLLAPSED_LINE_MAX2);
             return folded;
           }
           function setCardCollapsed(id, collapsed2) {
@@ -2986,7 +1723,7 @@
               p.state.setAttribute("aria-expanded", stateMenuId === card.id ? "true" : "false");
               p.state.setAttribute("aria-label", (p.state.textContent || "") + ": thread actions");
               p.state.setAttribute("data-lahe-no-jump", "");
-              p.stateWrap.setAttribute("data-lahe-tip", MARK_DONE.TIP);
+              p.stateWrap.setAttribute("data-lahe-tip", MARK_DONE2.TIP);
               return;
             }
             ["role", "tabindex", "aria-haspopup", "aria-expanded", "aria-label", "data-lahe-no-jump"].forEach(function(name) {
@@ -3109,10 +1846,10 @@
               pressPoint = { x: event.clientX, y: event.clientY };
             });
             node.addEventListener("click", function(event) {
-              var press = pressPoint;
+              var press2 = pressPoint;
               pressPoint = null;
               if (isInteractiveTarget(event.target, node)) return;
-              if (press && Math.abs(event.clientX - press.x) + Math.abs(event.clientY - press.y) > CLICK_SLOP) return;
+              if (press2 && Math.abs(event.clientX - press2.x) + Math.abs(event.clientY - press2.y) > CLICK_SLOP) return;
               if (selectionInside(node)) return;
               if (withinHead(event.target, node)) {
                 toggleCardCollapsed(card.id);
@@ -3124,7 +1861,7 @@
             top.setAttribute("data-lahe-card-head", "true");
             var disclose = el("button", "carddisclose");
             disclose.setAttribute("type", "button");
-            disclose.innerHTML = CHEVRON_ICON;
+            disclose.innerHTML = CHEVRON_ICON2;
             disclose.addEventListener("click", function() {
               toggleCardCollapsed(card.id);
             });
@@ -3142,12 +1879,12 @@
             var stateMenu = el("div", "menu statemenu");
             stateMenu.setAttribute("role", "menu");
             stateMenu.hidden = true;
-            var stateDone = el("button", "menuitem", MARK_DONE.LABEL);
+            var stateDone = el("button", "menuitem", MARK_DONE2.LABEL);
             stateDone.setAttribute("type", "button");
             stateDone.setAttribute("role", "menuitem");
-            stateDone.setAttribute("data-action", MARK_DONE.ACTION);
+            stateDone.setAttribute("data-action", MARK_DONE2.ACTION);
             stateDone.addEventListener("click", function() {
-              chooseCardClose(card.id, MARK_DONE.ACTION);
+              chooseCardClose(card.id, MARK_DONE2.ACTION);
             });
             stateMenu.appendChild(stateDone);
             stateWrap.appendChild(stateMenu);
@@ -3233,32 +1970,52 @@
           function placeCard(card) {
             if (!dom || !card.node) return;
             var pane = dom.panes[card.pane];
-            if (holdsFocus(card.id)) {
+            if (press && card.node.parentNode || holdsFocus(card.id)) {
               pendingPlacement[card.id] = true;
               return;
             }
             var before = null;
-            var at = activityAt(card.item);
+            var placed = { at: parts.activityAt(card.item), sequence: card.sequence };
             Array.prototype.some.call(pane.children, function(node) {
               var other = cards[node.getAttribute && node.getAttribute("data-card-id")];
               if (!other || other === card) return false;
-              var otherAt = activityAt(other.item);
-              if (at > otherAt || at === otherAt && card.sequence > other.sequence) {
+              if (parts.standsBefore(placed, { at: parts.activityAt(other.item), sequence: other.sequence })) {
                 before = node;
                 return true;
               }
               return false;
             });
-            if (before !== card.node) pane.insertBefore(card.node, before);
+            if (card.node.parentNode !== pane || card.node.nextSibling !== before) pane.insertBefore(card.node, before);
             delete pendingPlacement[card.id];
           }
-          function activityAt(item) {
-            if (!item) return -Infinity;
-            var reply = item[record.FIELD.REPLY] || {};
-            var parsed = Date.parse(reply.at || item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || "");
-            return Number.isFinite(parsed) ? parsed : -Infinity;
+          function watchCardPresses(shadow) {
+            shadow.addEventListener("pointerdown", function(event) {
+              var onCard = event.button === 0 && event.target.closest && event.target.closest("[data-card-id]");
+              press = onCard ? {} : null;
+            }, true);
+            if (!doc) return;
+            var released = function() {
+              var ended = press;
+              if (!ended) return;
+              setTimeout(function() {
+                if (press !== ended) return;
+                press = null;
+                if (dom) flushPendingPlacements();
+              }, 0);
+            };
+            pressWatch = released;
+            doc.addEventListener("pointerup", released, true);
+            doc.addEventListener("pointercancel", released, true);
+          }
+          function releasePressWatch() {
+            if (!pressWatch) return;
+            doc.removeEventListener("pointerup", pressWatch, true);
+            doc.removeEventListener("pointercancel", pressWatch, true);
+            pressWatch = null;
+            press = null;
           }
           function flushPendingPlacements() {
+            if (press) return;
             Object.keys(pendingPlacement).forEach(function(id) {
               if (!cards[id]) {
                 delete pendingPlacement[id];
@@ -3276,7 +2033,7 @@
             var p = card.parts;
             p.kind.textContent = KIND_LABEL[item[record.FIELD.KIND]] || item[record.FIELD.KIND];
             var reviewerAt = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
-            p.time.textContent = timestampLabel(reviewerAt);
+            p.time.textContent = timestampLabel2(reviewerAt);
             if (reviewerAt) {
               p.time.setAttribute("datetime", reviewerAt);
               p.time.setAttribute("title", new Date(reviewerAt).toLocaleString());
@@ -3284,18 +2041,18 @@
               p.time.removeAttribute("datetime");
               p.time.removeAttribute("title");
             }
-            var refused = refusalOf(card.id);
+            var refused2 = refusalOf(card.id);
             var closedByReviewer = card.state === record.STATE.HANDLED && record.isClosedByReviewer(item);
-            p.state.textContent = refused ? NOT_SENT_LABEL : closedByReviewer ? MARK_DONE.CLOSED_CHIP : isAskingReviewer(card) ? QUESTION_CHIP : STATE_LABEL[card.state] || card.state;
-            p.state.setAttribute("data-state", refused ? "refused" : card.state);
+            p.state.textContent = refused2 ? NOT_SENT_LABEL : closedByReviewer ? MARK_DONE2.CLOSED_CHIP : isAskingReviewer(card) ? QUESTION_CHIP : STATE_LABEL[card.state] || card.state;
+            p.state.setAttribute("data-state", refused2 ? "refused" : card.state);
             if (closedByReviewer) p.state.setAttribute("data-lahe-closed-by", record.CLOSED_BY_REVIEWER);
             else p.state.removeAttribute("data-lahe-closed-by");
             paintStateChip(card);
             card.node.setAttribute("data-state", card.state);
-            if (isQuietDraft(item)) card.node.setAttribute("data-lahe-blank", "true");
+            if (isQuietDraft2(item)) card.node.setAttribute("data-lahe-blank", "true");
             else card.node.removeAttribute("data-lahe-blank");
-            if (isHandEditKind(item)) card.node.setAttribute(HAND_EDIT_ATTR, "true");
-            else card.node.removeAttribute(HAND_EDIT_ATTR);
+            if (isHandEditKind(item)) card.node.setAttribute(HAND_EDIT_ATTR2, "true");
+            else card.node.removeAttribute(HAND_EDIT_ATTR2);
             paintCardWait(card);
             var quote = item[record.FIELD.CONTEXT] && item[record.FIELD.CONTEXT].quote || "";
             if (p.quote.textContent !== quote) {
@@ -3319,7 +2076,7 @@
             var currentReply = item[record.FIELD.REPLY];
             (currentReply && currentReply.previous || []).forEach(function(prior) {
               var turn = el("div", "agent");
-              fillTurn(turn, el, { side: "agent", who: prior.agent || "agent", at: prior.at, text: [prior.text, prior.reason !== prior.text ? prior.reason : null].filter(Boolean).join("\n\n") || prior.status, files: prior.files });
+              fillTurn2(turn, el, { side: "agent", who: prior.agent || "agent", at: prior.at, text: [prior.text, prior.reason !== prior.text ? prior.reason : null].filter(Boolean).join("\n\n") || prior.status, files: prior.files });
               p.previousReplies.appendChild(turn);
             });
             p.agent.textContent = "";
@@ -3328,7 +2085,7 @@
             if (card.agentMessage) {
               var who = card.agentMessage.agent || "agent";
               var label = card.agentMessage.status === record.REPLY_STATUS.QUESTION ? "Question from " + who : who;
-              fillTurn(p.agent, el, {
+              fillTurn2(p.agent, el, {
                 side: "agent",
                 who: label,
                 at: card.agentMessage.at || null,
@@ -3395,7 +2152,7 @@
             return true;
           }
           function tabBody(tab) {
-            if (TABS.indexOf(tab) === -1) throw new Error("tabBody: unknown tab " + String(tab));
+            if (TABS2.indexOf(tab) === -1) throw new Error("tabBody: unknown tab " + String(tab));
             return dom ? dom.panes[tab] : null;
           }
           function removeCard(id) {
@@ -3411,7 +2168,7 @@
             return true;
           }
           function releaseCard(id, tab) {
-            if (TABS.indexOf(tab) === -1) throw new Error("releaseCard: unknown tab " + String(tab));
+            if (TABS2.indexOf(tab) === -1) throw new Error("releaseCard: unknown tab " + String(tab));
             if (!cards[id]) return false;
             if (cards[id].pane === tab) return removeCard(id);
             if (!itemIsStored(id)) return removeCard(id);
@@ -3429,7 +2186,7 @@
             cards[id].state = state === record.STATE.READY && isItemHeld(id) ? "held" : state;
             cards[id].item = Object.assign({}, cards[id].item);
             cards[id].item[record.FIELD.STATE] = state;
-            cards[id].pane = paneForItem(cards[id].item);
+            cards[id].pane = paneForItem2(cards[id].item);
             placeCard(cards[id]);
             paintCard(cards[id]);
             railChanged(false);
@@ -3476,10 +2233,10 @@
           function cardBadges(id) {
             if (!cards[id]) return [];
             var out = cards[id].badges.slice();
-            var refused = refusalOf(id);
-            if (refused && !out.some(function(b) {
-              return b.code === refused.code;
-            })) out.unshift(refused);
+            var refused2 = refusalOf(id);
+            if (refused2 && !out.some(function(b) {
+              return b.code === refused2.code;
+            })) out.unshift(refused2);
             return out;
           }
           function setAgentMessage(id, reply) {
@@ -3541,12 +2298,12 @@
           }
           function countFor(tab) {
             return Object.keys(cards).filter(function(id) {
-              return cards[id].pane === tab && !isQuietDraft(cards[id].item);
+              return cards[id].pane === tab && !isQuietDraft2(cards[id].item);
             }).length;
           }
           function countIncomplete() {
             return Object.keys(cards).filter(function(id) {
-              if (isQuietDraft(cards[id].item)) return false;
+              if (isQuietDraft2(cards[id].item)) return false;
               return cards[id].state !== record.STATE.HANDLED;
             }).length;
           }
@@ -3763,9 +2520,9 @@
               renderStatus();
               return null;
             }
-            if (!Object.prototype.hasOwnProperty.call(STATUS_TEXT, state)) {
+            if (!Object.prototype.hasOwnProperty.call(STATUS_TEXT2, state)) {
               throw new Error(
-                "setStatusLine: unknown status " + String(state) + "; expected one of " + Object.keys(STATUS_TEXT).join(", ")
+                "setStatusLine: unknown status " + String(state) + "; expected one of " + Object.keys(STATUS_TEXT2).join(", ")
               );
             }
             status = state;
@@ -3776,100 +2533,19 @@
             return status;
           }
           function statusText() {
-            return status ? STATUS_TEXT[status] : null;
+            return status ? STATUS_TEXT2[status] : null;
           }
           function setAgentLiveness(liveness) {
             agentLiveness = liveness && typeof liveness === "object" ? liveness : null;
+            agentAnswer = parts.readAgentAnswer(agentLiveness);
             renderAgent();
             return agentLiveness;
           }
           function getAgentState() {
             return agentLiveness && typeof agentLiveness[AGENT_FIELD.STATE] === "string" ? agentLiveness[AGENT_FIELD.STATE] : null;
           }
-          function agentAge(iso, atMs) {
-            if (typeof iso !== "string" || !iso) return null;
-            var then = Date.parse(iso);
-            if (Number.isNaN(then)) return null;
-            var seconds = Math.max(0, Math.round(((typeof atMs === "number" ? atMs : now()) - then) / 1e3));
-            if (seconds < 60) return seconds + "s";
-            if (seconds < 3600) return Math.round(seconds / 60) + "m";
-            if (seconds < 86400) return Math.round(seconds / 3600) + "h";
-            return Math.round(seconds / 86400) + "d";
-          }
-          function sinceMs(field, atMs) {
-            var iso = agentLiveness ? agentLiveness[field] : null;
-            if (typeof iso !== "string" || !iso) return null;
-            var then = Date.parse(iso);
-            if (Number.isNaN(then)) return null;
-            return Math.max(0, (typeof atMs === "number" ? atMs : now()) - then);
-          }
-          function agentLine() {
-            var state = getAgentState();
-            var waitedMs = sinceMs(AGENT_FIELD.OLDEST_UNANSWERED_AT);
-            var speaking = !!state && Object.prototype.hasOwnProperty.call(AGENT_TEXT, state) && waitedMs !== null && waitedMs >= AGENT_QUIET_MS;
-            if (speaking) {
-              return {
-                state,
-                text: fillAge(AGENT_TEXT[state], waitedMs),
-                // LOUD IS THE WAIT'S DOING, and only where the wait means something is
-                // wrong. An agent that is mid-task stays calm however long the queue
-                // behind it has grown, because the wait is explained. Nothing coming
-                // back for ten minutes is not, and neither is nobody having picked it
-                // up: a file tail can be armed all afternoon over an agent that
-                // stopped reading, so no amount of listening buys quiet here.
-                loud: agentOverdue(state, waitedMs),
-                speaking: true,
-                waitedMs
-              };
-            }
-            var listening = agentLiveness ? agentLiveness[AGENT_FIELD.LISTENING] : null;
-            if (listening !== true && listening !== false) return null;
-            return {
-              state: listening ? "connected" : "absent",
-              text: listening ? AGENT_CONNECTION.connected : AGENT_CONNECTION.absent,
-              loud: false,
-              speaking: false,
-              waitedMs
-            };
-          }
-          function statusTitle(line) {
-            var parts = [];
-            parts.push(status === STATUS2.STORED ? AGENT_DETAIL.helper_up : AGENT_DETAIL.helper_down);
-            if (status === STATUS2.STORED) {
-              var listening = agentLiveness ? agentLiveness[AGENT_FIELD.LISTENING] : null;
-              if (listening === true) parts.push(AGENT_DETAIL.agent_connected);
-              else if (listening === false) parts.push(AGENT_DETAIL.agent_absent);
-              else parts.push(AGENT_DETAIL.agent_unknown);
-              var agentName = sessionName();
-              if (agentName) parts.push(fillName(AGENT_DETAIL.agent_named, agentName));
-              var repliedMs = sinceMs(AGENT_FIELD.LAST_REPLY_AT);
-              parts.push(
-                repliedMs === null ? AGENT_DETAIL.never_replied : AGENT_DETAIL.replied.replace("{reply}", ageLabel(repliedMs))
-              );
-              var waitedMs = sinceMs(AGENT_FIELD.OLDEST_UNANSWERED_AT);
-              if (waitedMs !== null) parts.push(fillAge(AGENT_DETAIL.waiting, waitedMs));
-            }
-            parts.push(AGENT_DETAIL.stored);
-            if (line && line.speaking) parts.push(AGENT_DETAIL.save);
-            return parts.join(" ");
-          }
-          function ageLabel(ms) {
-            var seconds = Math.max(0, Math.round(ms / 1e3));
-            if (seconds < 60) return seconds + "s";
-            if (seconds < 3600) return Math.round(seconds / 60) + "m";
-            if (seconds < 86400) return Math.round(seconds / 3600) + "h";
-            return Math.round(seconds / 86400) + "d";
-          }
-          function fillAge(template, ms) {
-            return String(template).replace("{age}", ageLabel(ms));
-          }
-          function dotHeadline(line) {
-            if (line && line.status === STATUS2.KEPT_LOCALLY) {
-              return pageRefused ? pageRefused.message + " " + DOT_COPY_HINT : DOT_WORDS.helper_down;
-            }
-            var words = line && line.agentState ? DOT_WORDS[line.agentState] : null;
-            if (!words) return line ? line.text : "";
-            return words.indexOf("{age}") === -1 ? words : fillAge(words, line.agedMs || 0);
+          function agentLine2() {
+            return parts.agentLine(agentAnswer, now());
           }
           function copiedNote(text) {
             var words = String(text || "").replace(/\s+/g, " ").trim();
@@ -3879,7 +2555,7 @@
           var dotCopyNote = null;
           function copyFromDot() {
             if (!dom || dom.statusDotWrap.getAttribute("data-lahe-copy") !== "true") return null;
-            var copying = status === STATUS2.KEPT_LOCALLY ? copyText(pageRefused && pageRefused.detail || HELPER_RESTART_MESSAGE) : copyHandoff();
+            var copying = status === STATUS3.KEPT_LOCALLY ? copyText(pageRefused && pageRefused.detail || HELPER_RESTART_MESSAGE2) : copyHandoff();
             return copying.then(function(result) {
               dotCopyNote = result.ok ? copiedNote(result.text) : AGENT_PROMINENT.COPY_FAILED;
               if (dom) dom.statusDotWrap.setAttribute("data-lahe-tip", dotCopyNote);
@@ -3891,69 +2567,42 @@
               return name;
             });
           }
-          function cardWaitFor(card, agentState) {
+          function cardWaitFor(card) {
             var item = card && card.item;
             var none = { overdue: false, waitedMs: null, text: "" };
-            if (!item || status !== STATUS2.STORED || !record.isUnansweredReady(item)) return none;
-            if (refusalOf(item[record.FIELD.ID])) return none;
-            if (item[record.FIELD.HANDLED_NOT_ON_PAGE] === true) return none;
-            if (isItemHeld(item[record.FIELD.ID])) return none;
-            var at = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
-            var then = typeof at === "string" ? Date.parse(at) : NaN;
-            if (Number.isNaN(then)) return none;
-            var waitedMs = Math.max(0, now() - then);
-            var state = agentState === void 0 ? getAgentState() : agentState;
-            if (!agentOverdue(state, waitedMs)) return { overdue: false, waitedMs, text: "" };
-            return { overdue: true, waitedMs, text: fillAge(AGENT_PROMINENT.CARD, waitedMs) };
+            if (!item || status !== STATUS3.STORED || !parts.waitsOnAgent(item)) return none;
+            var id = item[record.FIELD.ID];
+            return parts.cardWait(item, {
+              status,
+              answer: agentAnswer,
+              refused: !!refusalOf(id),
+              held: isItemHeld(id),
+              now: now()
+            });
           }
-          function cardWait(id) {
+          function cardWait2(id) {
             return cardWaitFor(cards[id]);
           }
-          function paintCardWait(card, agentState) {
+          function paintCardWait(card) {
             if (!dom || !card || !card.node || !card.parts) return;
-            var wait = cardWaitFor(card, agentState);
-            if (wait.overdue) card.node.setAttribute(CARD_LATE_ATTR, "true");
-            else card.node.removeAttribute(CARD_LATE_ATTR);
+            var wait = cardWaitFor(card);
+            if (wait.overdue) card.node.setAttribute(CARD_LATE_ATTR2, "true");
+            else card.node.removeAttribute(CARD_LATE_ATTR2);
             card.parts.wait.textContent = wait.text;
             var sentAt = card.parts.time.getAttribute("title");
             if (wait.overdue && sentAt) card.parts.wait.setAttribute("title", sentAt);
             else card.parts.wait.removeAttribute("title");
           }
           function waitBanner(line) {
-            var current2 = line || statusLine();
-            var sessionId = agentLiveness ? agentLiveness[AGENT_FIELD.SESSION_ID] : null;
-            var name = agentLiveness && agentLiveness[AGENT_FIELD.NAME_FROM_PAGE] === true ? null : sessionName();
-            var message = protocol.handoffMessage({
-              from: "rail",
-              sessionId: typeof sessionId === "string" ? sessionId : null,
-              name,
-              stateDirFlagNeeded: !!(agentLiveness && agentLiveness[AGENT_FIELD.STATE_DIR_FLAG] === true)
-            });
-            var shown = !!current2.loud;
-            var state = shown ? current2.agentState : null;
-            var template = state && AGENT_PROMINENT.BANNER[state] ? AGENT_PROMINENT.BANNER[state] : AGENT_PROMINENT.BANNER.waiting;
-            return {
-              shown,
-              state,
-              text: shown ? fillAge(template, current2.agedMs || 0) : "",
-              check: name ? fillName(AGENT_PROMINENT.CHECK_NAMED, name) : AGENT_PROMINENT.CHECK,
-              agedMs: current2.agedMs || 0,
-              name,
-              button: AGENT_PROMINENT.HANDOFF_BUTTON,
-              message
-            };
-          }
-          function sessionName() {
-            var value = agentLiveness ? agentLiveness[AGENT_FIELD.NAME] : null;
-            return typeof value === "string" && value.trim() ? value.trim() : null;
+            return parts.bannerView(line || statusLine(), agentAnswer);
           }
           function pillWait(banner) {
             var b = banner || waitBanner();
-            if (!b.shown) return { late: false, text: "", title: PILL_TITLE };
+            if (!b.shown) return { late: false, text: "", title: PILL_TITLE2 };
             return {
               late: true,
-              text: ageLabel(b.agedMs),
-              title: b.text + " " + b.check + " " + PILL_TITLE
+              text: parts.ageLabel(b.agedMs),
+              title: b.text + " " + b.check + " " + PILL_TITLE2
             };
           }
           function raiseOverdueToast(banner) {
@@ -3961,9 +2610,9 @@
             var was = overdueShown;
             overdueShown = banner.shown;
             if (!banner.shown || was) return null;
-            var itemId = agentLiveness ? agentLiveness[AGENT_FIELD.OLDEST_ITEM] : null;
-            var waitStart = agentLiveness ? agentLiveness[AGENT_FIELD.OLDEST_UNANSWERED_AT] : null;
-            if (typeof itemId !== "string" || !itemId || typeof waitStart !== "string" || !waitStart) return null;
+            var itemId = agentAnswer ? agentAnswer.oldestItem : null;
+            var waitStart = agentAnswer ? agentAnswer.oldestUnansweredText : null;
+            if (!itemId || !waitStart) return null;
             var key = "overdue:" + String(reviewId || "") + ":" + itemId + ":" + waitStart;
             if (overdueSeen(key)) return null;
             rememberOverdue(key);
@@ -3992,8 +2641,8 @@
             try {
               var storage = overdueStorage();
               if (!storage) return [];
-              var parsed = JSON.parse(storage.getItem(OVERDUE_SEEN_PREFIX + String(reviewId || "")) || "[]");
-              return Array.isArray(parsed) ? parsed : [];
+              var parsed2 = JSON.parse(storage.getItem(OVERDUE_SEEN_PREFIX + String(reviewId || "")) || "[]");
+              return Array.isArray(parsed2) ? parsed2 : [];
             } catch (err) {
               return [];
             }
@@ -4017,7 +2666,7 @@
             var view = dom.pill.ownerDocument ? dom.pill.ownerDocument.defaultView : null;
             var computed = view ? view.getComputedStyle(dom.pill) : null;
             var waitComputed = view ? view.getComputedStyle(dom.pillWait) : null;
-            var box = dom.pill.getBoundingClientRect();
+            var box2 = dom.pill.getBoundingClientRect();
             return {
               present: true,
               visible: !!computed && computed.display !== "none",
@@ -4027,7 +2676,7 @@
               waitVisible: !!waitComputed && waitComputed.display !== "none",
               border: computed ? computed.borderTopColor : null,
               title: dom.pill.title || "",
-              box: { x: box.left, y: box.top, width: box.width, height: box.height }
+              box: { x: box2.left, y: box2.top, width: box2.width, height: box2.height }
             };
           }
           function holdInfo() {
@@ -4102,7 +2751,7 @@
             var view = dom.late.ownerDocument ? dom.late.ownerDocument.defaultView : null;
             var computed = view ? view.getComputedStyle(dom.late) : null;
             var railBox = dom.rail.getBoundingClientRect();
-            var box = dom.late.getBoundingClientRect();
+            var box2 = dom.late.getBoundingClientRect();
             var tabsNode = dom.rail.querySelector(".tabs");
             var tabsBox = tabsNode ? tabsNode.getBoundingClientRect() : null;
             return {
@@ -4123,8 +2772,8 @@
                 return { x: b.left, y: b.top, width: b.width, height: b.height };
               })(),
               railBox: { x: railBox.left, y: railBox.top, width: railBox.width, height: railBox.height },
-              topInRail: box.top - railBox.top,
-              aboveTabs: !!tabsBox && box.bottom <= tabsBox.top + 0.5
+              topInRail: box2.top - railBox.top,
+              aboveTabs: !!tabsBox && box2.bottom <= tabsBox.top + 0.5
             };
           }
           function cardWaitInfo(id) {
@@ -4135,25 +2784,19 @@
             var waitComputed = view ? view.getComputedStyle(card.parts.wait) : null;
             return {
               present: true,
-              late: card.node.getAttribute(CARD_LATE_ATTR) === "true",
+              late: card.node.getAttribute(CARD_LATE_ATTR2) === "true",
               background: computed ? computed.backgroundColor : null,
               border: computed ? computed.borderTopColor : null,
               waitText: card.parts.wait.textContent || "",
               waitVisible: !!waitComputed && waitComputed.display !== "none"
             };
           }
+          function standingNow() {
+            if (!pageRefused) return null;
+            return { code: pageRefused.code, message: pageRefused.message, copy: pageRefused.detail || null };
+          }
           function statusLine() {
-            var storage = status ? STATUS_SHORT[status] : "Kept in this browser";
-            var agent = status === STATUS2.STORED ? agentLine() : null;
-            return {
-              status,
-              agentState: agent ? agent.state : null,
-              text: agent ? storage + " \xB7 " + agent.text : storage,
-              title: statusTitle(agent),
-              loud: !!(agent && agent.loud),
-              speaking: !!(agent && agent.speaking),
-              agedMs: agent ? agent.waitedMs : null
-            };
+            return parts.statusView({ status, answer: agentAnswer, standing: standingNow(), now: now() });
           }
           function renderAgent() {
             armAgentAgeTick();
@@ -4177,7 +2820,7 @@
           function waitingSoon() {
             var state = getAgentState();
             if (!state || !Object.prototype.hasOwnProperty.call(AGENT_TEXT, state)) return false;
-            return sinceMs(AGENT_FIELD.OLDEST_UNANSWERED_AT) !== null;
+            return !!agentAnswer && agentAnswer.oldestUnansweredAt !== null;
           }
           function statusRowCount() {
             if (!dom || !dom.foot) return 0;
@@ -4268,6 +2911,8 @@
             refusalInfo = null;
             dismissedRefusal = null;
             if (!dom) return false;
+            var active = dom.shadow.activeElement;
+            if (active && dom.refusal.contains(active)) active.blur();
             dom.refusal.removeAttribute("data-shown");
             dom.refusalMore.open = false;
             dom.refusalBtn.disabled = false;
@@ -4321,13 +2966,13 @@
             var o = options2 || {};
             if (!dom || !dom.endPanel) return Promise.resolve({ confirmed: false, result: null });
             if (endPrompt) return endPrompt;
-            dom.endTitle.textContent = END_REVIEW.TITLE;
-            dom.endWhat.textContent = unfinishedSentence({ unanswered: o.unanswered || 0, drafts: o.drafts || 0 });
-            dom.endKept.textContent = END_REVIEW.KEPT;
-            dom.endGo.textContent = END_REVIEW.CONFIRM;
+            dom.endTitle.textContent = END_REVIEW2.TITLE;
+            dom.endWhat.textContent = unfinishedSentence2({ unanswered: o.unanswered || 0, drafts: o.drafts || 0 });
+            dom.endKept.textContent = END_REVIEW2.KEPT;
+            dom.endGo.textContent = END_REVIEW2.CONFIRM;
             dom.endGo.hidden = false;
             dom.endGo.disabled = false;
-            dom.endNo.textContent = END_REVIEW.CANCEL;
+            dom.endNo.textContent = END_REVIEW2.CANCEL;
             dom.endNo.disabled = false;
             dom.endPanel.setAttribute("data-shown", "true");
             setCollapsed(false, false);
@@ -4338,11 +2983,11 @@
             });
             return endPrompt;
           }
-          function settleEndPrompt(answer) {
+          function settleEndPrompt(answer2) {
             var resolve2 = endResolve;
             endPrompt = null;
             endResolve = null;
-            if (resolve2) resolve2(answer);
+            if (resolve2) resolve2(answer2);
           }
           function cancelEndReview() {
             if (endRunning) return false;
@@ -4361,25 +3006,25 @@
             endRunning = true;
             dom.endGo.disabled = true;
             dom.endNo.disabled = true;
-            dom.endGo.textContent = END_REVIEW.WORKING;
+            dom.endGo.textContent = END_REVIEW2.WORKING;
             var ran = typeof run === "function" ? run() : null;
-            var settled = ran && typeof ran.then === "function" ? ran : Promise.resolve(ran || { ok: true, message: END_REVIEW.ENDED });
+            var settled = ran && typeof ran.then === "function" ? ran : Promise.resolve(ran || { ok: true, message: END_REVIEW2.ENDED });
             return settled.then(paintEndResult, function(error) {
-              return paintEndResult({ ok: false, message: END_REVIEW.FAILED + String(error && error.message || error) });
+              return paintEndResult({ ok: false, message: END_REVIEW2.FAILED + String(error && error.message || error) });
             });
           }
           function paintEndResult(result) {
             var r = result || {};
             endRunning = false;
             if (dom) {
-              dom.endTitle.textContent = r.ok === false ? END_REVIEW.TITLE : END_REVIEW.ENDED_TITLE;
-              dom.endWhat.textContent = r.message || (r.ok === false ? END_REVIEW.FAILED : END_REVIEW.ENDED);
+              dom.endTitle.textContent = r.ok === false ? END_REVIEW2.TITLE : END_REVIEW2.ENDED_TITLE;
+              dom.endWhat.textContent = r.message || (r.ok === false ? END_REVIEW2.FAILED : END_REVIEW2.ENDED);
               dom.endKept.textContent = "";
               dom.endGo.hidden = r.ok !== false;
               dom.endGo.disabled = false;
-              dom.endGo.textContent = END_REVIEW.CONFIRM;
+              dom.endGo.textContent = END_REVIEW2.CONFIRM;
               dom.endNo.disabled = false;
-              dom.endNo.textContent = END_REVIEW.CLOSE;
+              dom.endNo.textContent = END_REVIEW2.CLOSE;
             }
             settleEndPrompt({ confirmed: true, result: r });
             return r;
@@ -4443,28 +3088,22 @@
               dot.setAttribute("data-agent", line.agentState || "");
               dot.setAttribute("data-loud", line.loud ? "true" : "");
             });
-            var headline = dotHeadline(line);
-            var under = pageRefused && line.status === STATUS2.KEPT_LOCALLY ? "" : line.title;
-            if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", under ? headline + "\n\n" + under : headline);
-            dom.statusDotWrap.setAttribute(
-              "data-lahe-copy",
-              DOT_COPIES[line.agentState] || line.status === STATUS2.KEPT_LOCALLY ? "true" : "false"
-            );
+            if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", line.tip);
+            dom.statusDotWrap.setAttribute("data-lahe-copy", line.copies ? "true" : "false");
             renderWaitBanner(banner);
             repaintHoldChrome();
-            var agentState = getAgentState();
             Object.keys(cards).forEach(function(id) {
               paintCardHeld(cards[id]);
-              paintCardWait(cards[id], agentState);
+              paintCardWait(cards[id]);
             });
-            var showLimit = status === STATUS2.KEPT_LOCALLY;
+            var showLimit = status === STATUS3.KEPT_LOCALLY;
             dom.limit.textContent = showLimit && limitText ? limitText : "";
           }
           function renderTabs() {
             if (!dom) return;
             paintEmptyPanes();
             paintFilter();
-            TABS.forEach(function(name) {
+            TABS2.forEach(function(name) {
               dom.tabButtons[name].setAttribute("aria-selected", name === activeTab ? "true" : "false");
               dom.panes[name].setAttribute("data-current", name === activeTab ? "true" : "false");
               setTextIfChanged(dom.counts[name], String(countFor(name)));
@@ -4482,14 +3121,14 @@
           }
           function pillNewCount() {
             var total = 0;
-            TABS.forEach(function(name) {
+            TABS2.forEach(function(name) {
               total += tabNewCounts[name] || 0;
             });
             return total;
           }
           function selectTab(tab) {
-            if (tab === LEGACY_EDITS_TAB) tab = TAB.ACTIVE;
-            if (TABS.indexOf(tab) === -1) throw new Error("selectTab: unknown tab " + String(tab));
+            if (tab === LEGACY_EDITS_TAB) tab = TAB2.ACTIVE;
+            if (TABS2.indexOf(tab) === -1) throw new Error("selectTab: unknown tab " + String(tab));
             activeTab = tab;
             tabSelectHandlers.forEach(function(fn) {
               try {
@@ -4509,7 +3148,7 @@
             };
           }
           function setTabNewCount(tab, count3) {
-            if (TABS.indexOf(tab) === -1) throw new Error("setTabNewCount: unknown tab " + String(tab));
+            if (TABS2.indexOf(tab) === -1) throw new Error("setTabNewCount: unknown tab " + String(tab));
             var n = typeof count3 === "number" && count3 > 0 ? Math.floor(count3) : 0;
             if (tabNewCounts[tab] === n) return n;
             tabNewCounts[tab] = n;
@@ -4971,12 +3610,12 @@
             var inDoc = el("span", "stylepanel__doc", STYLE_WORDS.IN_DOCUMENT);
             label.appendChild(name);
             label.appendChild(inDoc);
-            var strip = el("span", "stylepanel__strip");
-            strip.setAttribute("aria-hidden", "true");
+            var strip2 = el("span", "stylepanel__strip");
+            strip2.setAttribute("aria-hidden", "true");
             row2.appendChild(input);
             row2.appendChild(label);
-            row2.appendChild(strip);
-            return { node: row2, input, name, inDoc, strip, swatches: null };
+            row2.appendChild(strip2);
+            return { node: row2, input, name, inDoc, strip: strip2, swatches: null };
           }
           function renderStyleRows(rows) {
             var known = dom.styleRows;
@@ -5013,9 +3652,9 @@
             if (dom.styleNotes.getAttribute("data-key") === key) return;
             dom.styleNotes.setAttribute("data-key", key);
             while (dom.styleNotes.firstChild) dom.styleNotes.removeChild(dom.styleNotes.firstChild);
-            notes.forEach(function(parts) {
+            notes.forEach(function(parts2) {
               var line = el("div", "stylepanel__note");
-              (parts || []).forEach(function(part) {
+              (parts2 || []).forEach(function(part) {
                 if (part.link) {
                   var out = el("a", "stylepanel__link", String(part.text || part.link));
                   out.setAttribute("href", part.link);
@@ -5374,7 +4013,7 @@
             '[contenteditable="true"]',
             '[tabindex]:not([tabindex="-1"])'
           ].join(",");
-          function isShown(node) {
+          function isShown3(node) {
             if (!node || node.hidden === true) return false;
             if (typeof node.getClientRects !== "function") return true;
             return node.getClientRects().length > 0;
@@ -5384,7 +4023,7 @@
             var found = root.querySelectorAll(FOCUSABLE);
             for (var i = 0; i < found.length; i += 1) {
               if (skipFilter && typeof found[i].closest === "function" && found[i].closest(".panehead")) continue;
-              if (isShown(found[i]) && typeof found[i].focus === "function") return found[i];
+              if (isShown3(found[i]) && typeof found[i].focus === "function") return found[i];
             }
             return null;
           }
@@ -5430,11 +4069,6 @@
               return null;
             }
           }
-          function defaultRailWidth(viewWidth) {
-            if (!isFinite(viewWidth) || viewWidth <= 0) return RAIL_DEFAULT_MAX;
-            var want = viewWidth * RAIL_DEFAULT_VW / 100;
-            return Math.min(RAIL_DEFAULT_MAX, Math.max(RAIL_DEFAULT_MIN, want));
-          }
           function railViewWidth() {
             var view = dom ? viewportOf(dom.rail) : null;
             return view ? view.w : null;
@@ -5445,12 +4079,12 @@
               if (rect && rect.width > 0) return rect.width;
             }
             var view = railViewWidth();
-            var chosen = clampRailWidth(railWidth, view);
-            return chosen === null ? defaultRailWidth(view === null ? NaN : view) : chosen;
+            var chosen2 = clampRailWidth2(railWidth, view);
+            return chosen2 === null ? parts.defaultRailWidth(view) : chosen2;
           }
           function publishRailAllowance() {
             if (!dom) return null;
-            var allowance = Math.round(currentRailWidth() + RAIL_EDGE_GAP);
+            var allowance = Math.round(currentRailWidth() + RAIL_EDGE_GAP2);
             if (dom.surfaceHost && dom.surfaceHost.style) {
               dom.surfaceHost.style.setProperty(highlightModule.RAIL_ALLOWANCE_PROP, allowance + "px");
             }
@@ -5474,21 +4108,21 @@
             var right = allowance + TOAST_RAIL_GAP;
             dom.toastHost.style.right = right + "px";
             if (view !== null) {
-              dom.toastHost.style.maxWidth = Math.max(TOAST_MIN_WIDTH, view - right - RAIL_EDGE_GAP) + "px";
+              dom.toastHost.style.maxWidth = Math.max(TOAST_MIN_WIDTH, view - right - RAIL_EDGE_GAP2) + "px";
             }
           }
           function paintGrip() {
             if (!dom || !dom.grip) return;
             var view = railViewWidth();
             var width2 = Math.round(currentRailWidth());
-            var max = clampRailWidth(view === null ? RAIL_MIN_WIDTH : view, view);
+            var max = clampRailWidth2(view === null ? RAIL_MIN_WIDTH2 : view, view);
             dom.grip.setAttribute("aria-valuenow", String(width2));
             dom.grip.setAttribute("aria-valuemax", String(max === null ? width2 : max));
             dom.grip.setAttribute("aria-valuetext", width2 + " pixels wide");
           }
           function applyRailWidth() {
             if (!dom) return null;
-            var want = clampRailWidth(railWidth, railViewWidth());
+            var want = clampRailWidth2(railWidth, railViewWidth());
             dom.rail.style.width = want === null ? "" : want + "px";
             publishRailAllowance();
             paintGrip();
@@ -5496,7 +4130,7 @@
           }
           function setRailWidth(next, options2) {
             var opts2 = options2 || {};
-            railWidth = next === null || next === void 0 ? null : clampRailWidth(next, railViewWidth());
+            railWidth = next === null || next === void 0 ? null : clampRailWidth2(next, railViewWidth());
             var applied = applyRailWidth();
             if (opts2.persist !== false) persistCollapsedPreference();
             return applied;
@@ -5505,7 +4139,7 @@
             return dom ? Math.round(currentRailWidth()) : null;
           }
           function railAllowance() {
-            return Math.round(currentRailWidth() + RAIL_EDGE_GAP);
+            return Math.round(currentRailWidth() + RAIL_EDGE_GAP2);
           }
           function onWidth(fn) {
             if (typeof fn !== "function") throw new TypeError("onWidth: a function is required");
@@ -5548,10 +4182,10 @@
             } else if (key === "ArrowRight") {
               stepRailWidth(-RAIL_KEY_STEP);
             } else if (key === "Home") {
-              setRailWidth(RAIL_MIN_WIDTH);
+              setRailWidth(RAIL_MIN_WIDTH2);
             } else if (key === "End") {
               var view = railViewWidth();
-              setRailWidth(view === null ? RAIL_MIN_WIDTH : view);
+              setRailWidth(view === null ? RAIL_MIN_WIDTH2 : view);
             } else if (key === "Escape") {
               if (!cancelGripDrag()) return;
             } else {
@@ -5680,13 +4314,13 @@
             if (!view || typeof view.setTimeout !== "function") return null;
             toast.timer = view.setTimeout(function() {
               toast.timer = null;
-              dismissToast(toast.id, TOAST_GONE.TIMEOUT);
+              dismissToast(toast.id, TOAST_GONE2.TIMEOUT);
             }, toastMs);
             return toast.timer;
           }
           function paintToastDrag(node, dx) {
             node.style.transform = "translateX(" + Math.round(dx) + "px)";
-            var span = Math.max(1, toastSwipeThreshold(node.offsetWidth || 0));
+            var span = Math.max(1, toastSwipeThreshold2(node.offsetWidth || 0));
             var fade = dx > 0 ? Math.min(0.75, dx / (span * 1.4)) : 0;
             node.style.opacity = String(1 - fade);
           }
@@ -5712,7 +4346,7 @@
               node.style.transform = "translateX(" + String(Math.round((node.offsetWidth || 0) + 48)) + "px)";
               node.style.opacity = "0";
             }
-            return dismissToast(toast.id, TOAST_GONE.USER);
+            return dismissToast(toast.id, TOAST_GONE2.USER);
           }
           function reducedMotion() {
             var view = doc && doc.defaultView;
@@ -5735,7 +4369,7 @@
           function dismissToast(id, reason) {
             var toast = toastById(id);
             if (!toast) return false;
-            var why = reason || TOAST_GONE.USER;
+            var why = reason || TOAST_GONE2.USER;
             clearToastTimer(toast);
             var at = toasts.indexOf(toast);
             if (at !== -1) toasts.splice(at, 1);
@@ -5858,7 +4492,7 @@
               var dx = event.clientX - drag.startX;
               var dy = event.clientY - drag.startY;
               if (!drag.moved) {
-                if (Math.abs(dx) <= TOAST_SWIPE_SLOP) return;
+                if (Math.abs(dx) <= TOAST_SWIPE_SLOP2) return;
                 if (Math.abs(dy) > Math.abs(dx)) {
                   toast.drag = null;
                   return;
@@ -5870,7 +4504,7 @@
                 node.setAttribute("data-lahe-dragging", "true");
                 pauseToast(toast);
               }
-              sampleSwipeVelocity(drag, event.clientX, now());
+              sampleSwipeVelocity2(drag, event.clientX, now());
               drag.dx = dx > 0 ? dx : Math.max(-14, dx * 0.2);
               paintToastDrag(node, drag.dx);
               if (typeof event.preventDefault === "function") event.preventDefault();
@@ -5882,7 +4516,7 @@
               releaseToastPointer(node, event.pointerId);
               node.removeAttribute("data-lahe-dragging");
               if (!drag.moved) return;
-              if (shouldDismissSwipe({ dx: drag.dx, velocity: drag.velocity, width: node.offsetWidth || 0 })) {
+              if (shouldDismissSwipe2({ dx: drag.dx, velocity: drag.velocity, width: node.offsetWidth || 0 })) {
                 flingToast(toast);
                 return;
               }
@@ -5922,9 +4556,9 @@
           function renderToasts() {
             if (!dom || !dom.toastHost) return false;
             var host = dom.toastHost;
-            var shown = toasts.slice(0, TOAST_MAX);
+            var shown = toasts.slice(0, TOAST_MAX2);
             toasts.forEach(function(toast, index2) {
-              if (index2 < TOAST_MAX) {
+              if (index2 < TOAST_MAX2) {
                 if (!toast.timer && !toast.sticky && !toast.paused) armToast(toast);
               } else {
                 clearToastTimer(toast);
@@ -5953,7 +4587,7 @@
           function toastInfo() {
             return {
               count: toasts.length,
-              more: Math.max(0, toasts.length - TOAST_MAX),
+              more: Math.max(0, toasts.length - TOAST_MAX2),
               toasts: toasts.map(function(toast, index2) {
                 var rect = toast.node && typeof toast.node.getBoundingClientRect === "function" ? toast.node.getBoundingClientRect() : null;
                 var closeNode = toast.node ? toast.node.querySelector(".toast__x") : null;
@@ -5968,7 +4602,7 @@
                   sticky: toast.sticky,
                   paused: toast.paused,
                   armed: !!toast.timer,
-                  visible: index2 < TOAST_MAX,
+                  visible: index2 < TOAST_MAX2,
                   rect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null
                 };
               })
@@ -5994,7 +4628,7 @@
               setCollapsed(s.collapsed, false);
               done.collapsed = true;
             }
-            if (s.tab && TABS.indexOf(s.tab) !== -1) {
+            if (s.tab && TABS2.indexOf(s.tab) !== -1) {
               selectTab(s.tab);
               done.tab = s.tab;
             }
@@ -6052,9 +4686,9 @@
             };
           }
           return {
-            TAB,
-            TABS,
-            FILTER,
+            TAB: TAB2,
+            TABS: TABS2,
+            FILTER: FILTER2,
             FILTERS,
             setActiveFilter,
             currentFilter,
@@ -6064,14 +4698,14 @@
             revealCard,
             setSearch,
             searchFor,
-            STATUS: STATUS2,
-            STATUS_TEXT,
-            STATUS_SHORT,
+            STATUS: STATUS3,
+            STATUS_TEXT: STATUS_TEXT2,
+            STATUS_SHORT: STATUS_SHORT2,
             AGENT_STATE,
             AGENT_TEXT,
             setAgentLiveness,
             agentState: getAgentState,
-            agentLine,
+            agentLine: agentLine2,
             statusLine,
             statusLineInfo,
             // The overdue wait, made prominent: the banner, the late cards, and the
@@ -6080,7 +4714,7 @@
               return waitBanner();
             },
             waitBannerInfo,
-            cardWait,
+            cardWait: cardWait2,
             cardWaitInfo,
             pillWait: function() {
               return pillWait();
@@ -6097,7 +4731,7 @@
             heldCount: heldQueuedCount,
             holdInfo,
             statusRowCount,
-            LIMIT_SEPARATE_STORAGE_NO_HELPER,
+            LIMIT_SEPARATE_STORAGE_NO_HELPER: LIMIT_SEPARATE_STORAGE_NO_HELPER2,
             SHEET_ATTR,
             mount,
             unmount,
@@ -6112,7 +4746,7 @@
             focusedControl,
             releaseFocus,
             // Present mode: the whole library off the screen, and still working.
-            PRESENT,
+            PRESENT: PRESENT2,
             setPresenting,
             isPresenting,
             onPresent,
@@ -6148,7 +4782,7 @@
             tabBody,
             upsertCard,
             batchCards,
-            paneForItem,
+            paneForItem: paneForItem2,
             getCard,
             cardNode,
             cardBody,
@@ -6216,9 +4850,9 @@
             toastInfo,
             toastDuration,
             TOAST_MS,
-            TOAST_MAX,
+            TOAST_MAX: TOAST_MAX2,
             TOAST_OUT_MS,
-            TOAST_GONE,
+            TOAST_GONE: TOAST_GONE2,
             openMenu,
             closeMenu,
             showRefusal,
@@ -6242,81 +4876,81 @@
         }
         var shared5 = createRail();
         return {
-          PRESENT,
-          PDF,
-          MARK_DONE,
+          PRESENT: PRESENT2,
+          PDF: PDF2,
+          MARK_DONE: MARK_DONE2,
           // Folding a card to one line: the attributes the rule is written in, the
           // icon both disclosures wear, and the pure line builder.
           FOLD_ALL,
-          CARD_COLLAPSED_ATTR,
-          CARD_UNSEEN_ATTR,
-          CARD_UNREAD_ATTR,
-          CARD_ASKING_ATTR,
-          DOT_WORDS,
-          HELPER_RESTART_MESSAGE,
+          CARD_COLLAPSED_ATTR: CARD_COLLAPSED_ATTR2,
+          CARD_UNSEEN_ATTR: CARD_UNSEEN_ATTR2,
+          CARD_UNREAD_ATTR: CARD_UNREAD_ATTR2,
+          CARD_ASKING_ATTR: CARD_ASKING_ATTR2,
+          DOT_WORDS: DOT_WORDS2,
+          HELPER_RESTART_MESSAGE: HELPER_RESTART_MESSAGE2,
           paintSendButton: highlightModule.paintSendButton,
           paintSendForField: highlightModule.paintSendForField,
           setLocked: highlightModule.setLocked,
           isLocked: highlightModule.isLocked,
           isTypingKey: highlightModule.isTypingKey,
-          COLLAPSED_LINE_MAX,
-          CHEVRON_ICON,
-          collapsedLineText,
-          runSummary,
-          emptyPageLines,
-          isBlankStartDraft,
-          isUnchangedDraft,
-          isQuietDraft,
-          clipAtWord,
-          TAB,
-          TABS,
-          FILTER,
+          COLLAPSED_LINE_MAX: COLLAPSED_LINE_MAX2,
+          CHEVRON_ICON: CHEVRON_ICON2,
+          collapsedLineText: collapsedLineText2,
+          runSummary: runSummary2,
+          emptyPageLines: emptyPageLines2,
+          isBlankStartDraft: isBlankStartDraft2,
+          isUnchangedDraft: isUnchangedDraft2,
+          isQuietDraft: isQuietDraft2,
+          clipAtWord: clipAtWord2,
+          TAB: TAB2,
+          TABS: TABS2,
+          FILTER: FILTER2,
           FILTERS,
           FILTER_LABEL,
           FILTER_EMPTY,
-          HAND_EDIT_ATTR,
+          HAND_EDIT_ATTR: HAND_EDIT_ATTR2,
           isHandEditKind,
-          choiceAnswerText,
+          choiceAnswerText: choiceAnswerText2,
           SEARCH_PLACEHOLDER,
           searchMatches,
           searchEmptyText,
-          STATUS: STATUS2,
-          STATUS_TEXT,
-          STATUS_SHORT,
+          STATUS: STATUS3,
+          STATUS_TEXT: STATUS_TEXT2,
+          STATUS_SHORT: STATUS_SHORT2,
           AGENT_STATE,
           AGENT_TEXT,
-          LIMIT_SEPARATE_STORAGE_NO_HELPER,
+          LIMIT_SEPARATE_STORAGE_NO_HELPER: LIMIT_SEPARATE_STORAGE_NO_HELPER2,
           TOAST_MS,
-          TOAST_MAX,
+          TOAST_MAX: TOAST_MAX2,
           TOAST_OUT_MS,
-          TOAST_GONE,
+          TOAST_GONE: TOAST_GONE2,
           // Swipe to dismiss: the numbers, and the one decision, pure so the feel can
           // be argued about in a unit test rather than by dragging things.
-          TOAST_SWIPE_SLOP,
-          TOAST_FLING_MIN_PX,
-          SWIPE_VELOCITY_WINDOW_MS,
-          sampleSwipeVelocity,
-          TOAST_SWIPE_FRACTION,
-          TOAST_SWIPE_MAX_PX,
-          TOAST_FLING_SPEED,
-          toastSwipeThreshold,
-          shouldDismissSwipe,
-          END_REVIEW,
-          endReviewCounts,
-          unfinishedSentence,
+          TOAST_SWIPE_SLOP: TOAST_SWIPE_SLOP2,
+          TOAST_FLING_MIN_PX: parts.TOAST_FLING_MIN_PX,
+          SWIPE_VELOCITY_WINDOW_MS: parts.SWIPE_VELOCITY_WINDOW_MS,
+          sampleSwipeVelocity: sampleSwipeVelocity2,
+          TOAST_SWIPE_FRACTION: parts.TOAST_SWIPE_FRACTION,
+          TOAST_SWIPE_MAX_PX: parts.TOAST_SWIPE_MAX_PX,
+          TOAST_FLING_SPEED: parts.TOAST_FLING_SPEED,
+          toastSwipeThreshold: toastSwipeThreshold2,
+          shouldDismissSwipe: shouldDismissSwipe2,
+          END_REVIEW: END_REVIEW2,
+          endReviewCounts: endReviewCounts2,
+          unfinishedSentence: unfinishedSentence2,
           SHEET_ATTR,
-          RAIL_MIN_WIDTH,
-          RAIL_MAX_FRACTION,
-          RAIL_MAX_MARGIN,
-          RAIL_EDGE_GAP,
+          RAIL_MIN_WIDTH: RAIL_MIN_WIDTH2,
+          RAIL_MAX_FRACTION: parts.RAIL_MAX_FRACTION,
+          RAIL_MAX_MARGIN: parts.RAIL_MAX_MARGIN,
+          RAIL_EDGE_GAP: RAIL_EDGE_GAP2,
           RAIL_KEY_STEP,
           RAIL_GRIP_LABEL,
-          clampRailWidth,
-          timestampLabel,
-          captionTimeLabel,
-          fillTurn,
-          setTurnTime,
-          paneForItem,
+          clampRailWidth: clampRailWidth2,
+          timestampLabel: timestampLabel2,
+          captionTimeLabel: captionTimeLabel2,
+          fillTurn: fillTurn2,
+          setTurnTime: setTurnTime2,
+          paneForItem: paneForItem2,
           createRail,
           shared: shared5,
           OVERLAY_ROOT_ID: markers.OVERLAY_ROOT_ID,
@@ -6861,9 +5495,9 @@
             return !!(store && reviewId && typeof store.readFollowupDraft === "function");
           }
           function buildAddBox(id) {
-            var box = el("section", "lahe-rail-add");
-            box.setAttribute("data-lahe-add", id);
-            box.hidden = true;
+            var box2 = el("section", "lahe-rail-add");
+            box2.setAttribute("data-lahe-add", id);
+            box2.hidden = true;
             var input = el("textarea", "");
             input.id = "lahe-add-" + id;
             input.setAttribute("rows", "1");
@@ -6887,12 +5521,12 @@
                 }
               }
               input.value = "";
-              paintAddBox(box);
+              paintAddBox(box2);
             }
             input.addEventListener("input", function() {
               if (isReadOnly()) return;
               if (keepsDrafts()) store.writeFollowupDraft(reviewId, id, input.value);
-              paintAddBox(box);
+              paintAddBox(box2);
             });
             input.addEventListener("keydown", function(event) {
               if (isReadOnly()) {
@@ -6904,7 +5538,7 @@
                 submit();
               }
             });
-            box.addEventListener("pointerdown", function() {
+            box2.addEventListener("pointerdown", function() {
               if (isReadOnly()) nudgeRefusal();
             });
             var acts = el("div", "lahe-rail-addacts");
@@ -6914,22 +5548,22 @@
             send.title = "Send this message (" + sendKeys() + ")";
             highlightModule.paintSendButton(send, isHeld(), "Send");
             acts.appendChild(send);
-            box.appendChild(input);
-            box.appendChild(acts);
-            paintAddBox(box);
-            return box;
+            box2.appendChild(input);
+            box2.appendChild(acts);
+            paintAddBox(box2);
+            return box2;
           }
-          function paintAddBox(box) {
-            if (!box) return;
-            var field = box.querySelector("textarea");
-            var send = box.querySelector(".lahe-rail-send");
+          function paintAddBox(box2) {
+            if (!box2) return;
+            var field = box2.querySelector("textarea");
+            var send = box2.querySelector(".lahe-rail-send");
             if (!field || !send) return;
-            var answered = box.getAttribute("data-answered") === "true";
+            var answered2 = box2.getAttribute("data-answered") === "true";
             var locked = isReadOnly();
             highlightModule.setLocked(field, locked);
             highlightModule.setLocked(send, locked);
-            field.disabled = !locked && answered;
-            highlightModule.paintSendForField(send, field, answered);
+            field.disabled = !locked && answered2;
+            highlightModule.paintSendForField(send, field, answered2);
           }
           function nudgeRefusal() {
             if (rail && typeof rail.nudgeRefusal === "function") rail.nudgeRefusal();
@@ -6948,23 +5582,23 @@
             row2.setAttribute("data-kind", record.KIND.CHOICE);
             if (hosted) row2.setAttribute("data-lahe-active-row", "");
             if (!hosted) row2.appendChild(el("p", "lahe-rail-quote", ""));
-            var answer = el("p", "lahe-rail-answer", "");
-            answer.setAttribute("data-lahe-choice-answer", "");
-            answer.appendChild(el("span", "lahe-rail-answer__value", ""));
+            var answer2 = el("p", "lahe-rail-answer", "");
+            answer2.setAttribute("data-lahe-choice-answer", "");
+            answer2.appendChild(el("span", "lahe-rail-answer__value", ""));
             var said2 = el("span", "lahe-rail-answer__note", "");
             said2.hidden = true;
-            answer.appendChild(said2);
+            answer2.appendChild(said2);
             if (hosted) {
               var turn = el("div", "lahe-rail-turn");
               overlayModule.fillTurn(turn, el, {
                 side: "you",
                 who: "You",
                 at: item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null,
-                bubble: answer
+                bubble: answer2
               });
               row2.appendChild(turn);
             } else {
-              row2.appendChild(answer);
+              row2.appendChild(answer2);
             }
             var foot = el("div", hosted ? "cardacts" : "lahe-rail-rowfoot");
             if (!hosted) foot.appendChild(el("span", "lahe-rail-state", ""));
@@ -6981,13 +5615,13 @@
             if (hosted) row2.appendChild(del);
             else foot.appendChild(del);
             row2.appendChild(foot);
-            var box = buildAddBox(id);
-            var field = box.querySelector("textarea");
+            var box2 = buildAddBox(id);
+            var field = box2.querySelector("textarea");
             if (field) {
               field.setAttribute("placeholder", "Add a message");
               field.setAttribute("aria-label", "Add a message to this answer");
             }
-            row2.appendChild(box);
+            row2.appendChild(box2);
             return row2;
           }
           function updateChoiceRow(row2, item) {
@@ -7005,15 +5639,15 @@
               said2.textContent = words;
               said2.hidden = !words;
             }
-            var answered = !!item[record.FIELD.REPLY];
+            var answered2 = !!item[record.FIELD.REPLY];
             var add = row2.querySelector(".lahe-rail-add");
             if (add) {
-              add.hidden = answered || item[record.FIELD.STATE] !== record.STATE.READY;
-              add.setAttribute("data-answered", answered ? "true" : "false");
+              add.hidden = answered2 || item[record.FIELD.STATE] !== record.STATE.READY;
+              add.setAttribute("data-answered", answered2 ? "true" : "false");
               paintAddBox(add);
             }
             var del = row2.querySelector('[data-lahe-act="delete"]');
-            if (del && hosted) del.hidden = answered;
+            if (del && hosted) del.hidden = answered2;
             var cap = row2.querySelector(".lahe-rail-turn .turn__cap");
             if (cap) {
               var at = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
@@ -7093,12 +5727,12 @@
             return "Done";
           }
           function dropRow(id) {
-            comments.detachNoteEditor(id);
             var row2 = rows[id];
+            delete rows[id];
+            comments.detachNoteEditor(id);
             if (row2 && !rail.detachCardNode(id, row2) && row2.parentNode) {
               row2.parentNode.removeChild(row2);
             }
-            delete rows[id];
             rail.releaseCard(id, overlayModule.TAB.ACTIVE);
           }
           function focusNote() {
@@ -7172,7 +5806,7 @@
             mounted = false;
             hostedStyleNode = null;
           }
-          function quoteOf(item) {
+          function quoteOf2(item) {
             var region = item && item.region;
             if (region && typeof region.label === "string" && region.label) return region.label;
             if (typeof item.before === "string" && item.before) return item.before;
@@ -7196,9 +5830,9 @@
             (Array.isArray(groups) ? groups : []).forEach(function(group2) {
               var records = Array.isArray(group2 && group2.records) ? group2.records : [];
               if (!records.length) return;
-              var box = el("div", "lahe-rail-othergroup");
-              box.appendChild(el("span", "lahe-rail-footlabel", "Filed in another review"));
-              box.appendChild(el(
+              var box2 = el("div", "lahe-rail-othergroup");
+              box2.appendChild(el("span", "lahe-rail-footlabel", "Filed in another review"));
+              box2.appendChild(el(
                 "p",
                 "lahe-rail-otherfrom",
                 "Filed with \u201C" + String(group2.title || "another review") + "\u201D, worked by " + String(group2.agent || "an agent") + ". To work on these, ask your agent to pick that review up from the Library."
@@ -7211,14 +5845,14 @@
                 kind.appendChild(el("span", null, String(item.kind || "comment")));
                 kind.appendChild(el("span", null, item.state ? stateLabel(item) : ""));
                 card.appendChild(kind);
-                var quote = quoteOf(item);
+                var quote = quoteOf2(item);
                 if (quote) card.appendChild(el("div", "lahe-rail-otherquote", quote));
                 if (typeof item.note === "string" && item.note) card.appendChild(el("div", "lahe-rail-othernote", item.note));
-                box.appendChild(card);
+                box2.appendChild(card);
                 otherCards[String(group2.key) + "\0" + item.id] = card;
                 shown += 1;
               });
-              othersEl.appendChild(box);
+              othersEl.appendChild(box2);
             });
             othersEl.hidden = shown === 0;
             return shown;
@@ -7403,16 +6037,16 @@
           (items || []).forEach(function(item) {
             byId[item[record.FIELD.ID]] = item;
           });
-          var counts2 = { total: 0, questions: 0 };
+          var counts = { total: 0, questions: 0 };
           unseenReplyIds2(items, marks).forEach(function(id) {
             var reply = byId[id] && byId[id][record.FIELD.REPLY];
-            counts2.total += 1;
-            if (reply && reply.status === record.REPLY_STATUS.QUESTION) counts2.questions += 1;
+            counts.total += 1;
+            if (reply && reply.status === record.REPLY_STATUS.QUESTION) counts.questions += 1;
           });
-          return counts2;
+          return counts;
         }
-        function waitingSentence(counts2) {
-          var c = counts2 || {};
+        function waitingSentence(counts) {
+          var c = counts || {};
           var total = c.total || 0;
           var questions = c.questions || 0;
           if (total < 1) return "";
@@ -7441,7 +6075,7 @@
         var NOT_ON_PAGE_NOTICE = "says this is done, but I could not find the change on your page. It is still open.";
         var CLOSED_NOTICE = "You marked this done.";
         var SHEET_KEY = "tab_done";
-        var STYLE = [
+        var STYLE2 = [
           "." + ROW_CLASS + "{display:flex;flex-direction:column;gap:8px}",
           // Reopen wears the rail's own card-action register (`.cardact`), so every
           // control that sits on a card has one voice rather than one per file.
@@ -7607,7 +6241,8 @@
           var threads = /* @__PURE__ */ Object.create(null);
           var roundState = /* @__PURE__ */ Object.create(null);
           var composers = /* @__PURE__ */ Object.create(null);
-          var counters2 = { folded: 0, refused: 0, rejected: 0, reopened: 0, questions: 0 };
+          var counters3 = { folded: 0, refused: 0, rejected: 0, reopened: 0, questions: 0 };
+          var waitingAnswers = [];
           var unseenNow = /* @__PURE__ */ Object.create(null);
           var freshNow = /* @__PURE__ */ Object.create(null);
           var freshTab = null;
@@ -7629,13 +6264,13 @@
             if (!doc) return;
             if (styleNode && styleNode.isConnected) return;
             if (rail && typeof rail.ensureStyleSheet === "function") {
-              styleNode = rail.ensureStyleSheet(SHEET_KEY, STYLE);
+              styleNode = rail.ensureStyleSheet(SHEET_KEY, STYLE2);
               if (styleNode) return;
             }
             if (!node) return;
             var style = doc.createElement("style");
             style.setAttribute("data-lahe-sheet", SHEET_KEY);
-            style.textContent = STYLE;
+            style.textContent = STYLE2;
             node.appendChild(style);
             styleNode = style;
           }
@@ -7812,6 +6447,7 @@
             return typeof rail.isCollapsed === "function" ? rail.isCollapsed() !== true : true;
           }
           function refresh() {
+            applyWaitingAnswers();
             return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
           }
           function refreshNow() {
@@ -7897,8 +6533,8 @@
           function saidBy(item) {
             var note = record.reviewerNote(item);
             if (record.isChoice(item)) {
-              var answer = overlayModule.choiceAnswerText(item, doc);
-              return note ? answer + "\n" + note : answer;
+              var answer2 = overlayModule.choiceAnswerText(item, doc);
+              return note ? answer2 + "\n" + note : answer2;
             }
             if (record.isHandEdit(item)) return note || "";
             var change = item[record.FIELD.CHANGE];
@@ -8008,18 +6644,18 @@
             button.appendChild(chev);
             var label = el("span", "lahe-thread-earlier-label", "");
             button.appendChild(label);
-            var paint = function(open3) {
+            var paint2 = function(open3) {
               button.setAttribute("aria-expanded", open3 ? "true" : "false");
               label.textContent = open3 ? "Hide earlier messages" : hidden === 1 ? "Show 1 earlier message" : "Show " + hidden + " earlier messages";
             };
-            paint(roundState[id].earlierOpen === true);
+            paint2(roundState[id].earlierOpen === true);
             button.addEventListener("click", function() {
               var open3 = roundState[id].earlierOpen !== true;
               roundState[id].earlierOpen = open3;
               Array.prototype.forEach.call(thread.querySelectorAll(".lahe-thread-round"), function(pair, index2) {
                 if (index2 < folded) applyRound(pair, open3);
               });
-              paint(open3);
+              paint2(open3);
             });
             return button;
           }
@@ -8036,11 +6672,11 @@
             appendPrevious(turns, round.agent);
             var agent = round.agent || {};
             var name = agent.agent || "agent";
-            var answer = [];
-            if (agent.text) answer.push(agent.text);
-            if (agent.reason && agent.reason !== agent.text) answer.push(agent.reason);
-            if (!answer.length) answer.push(STATUS_WORDS[agent.status] || agent.status || "");
-            appendTurn(turns, name, answer.join("\n\n"), agent.at, "agent", agent.files);
+            var answer2 = [];
+            if (agent.text) answer2.push(agent.text);
+            if (agent.reason && agent.reason !== agent.text) answer2.push(agent.reason);
+            if (!answer2.length) answer2.push(STATUS_WORDS[agent.status] || agent.status || "");
+            appendTurn(turns, name, answer2.join("\n\n"), agent.at, "agent", agent.files);
             pair.appendChild(turns);
             return pair;
           }
@@ -8211,7 +6847,7 @@
                 reopened[record.FIELD.NOTE] = record.appendNoteOnce(reopened[record.FIELD.NOTE], opts2.note);
               }
             }
-            counters2.reopened += 1;
+            counters3.reopened += 1;
             var quiet = !!record.toolRoundOf(reopened);
             return continueItem(
               item,
@@ -8241,6 +6877,21 @@
             if (client && typeof client.flush === "function") client.flush();
             return event;
           }
+          function mustWait(event) {
+            var item = itemById(event[protocol.EVENT_FIELD.ITEM]);
+            return !!item && record.isDraft(item) && event.accepted === true;
+          }
+          function applyWaitingAnswers() {
+            if (!waitingAnswers.length) return;
+            var due = waitingAnswers.filter(function(event) {
+              return !mustWait(event);
+            });
+            if (!due.length) return;
+            waitingAnswers = waitingAnswers.filter(mustWait);
+            due.map(foldedReply).forEach(function(result) {
+              if (result && result.toast === true) toastReply(result.item);
+            });
+          }
           function applyReplies(events) {
             var applied = [];
             (events || []).forEach(function(event) {
@@ -8254,6 +6905,10 @@
                 return;
               }
               if (type !== protocol.EVENT.REPLY_FOLDED) return;
+              if (mustWait(event)) {
+                waitingAnswers.push(event);
+                return;
+              }
               applied.push(foldedReply(event));
             });
             refresh();
@@ -8268,11 +6923,11 @@
           }
           function aboutWords(item) {
             if (!item) return "";
-            var context = item[record.FIELD.CONTEXT] || {};
+            var context2 = item[record.FIELD.CONTEXT] || {};
             var run = overlayModule.runSummary(item);
             if (run) return run.first;
-            if (record.isHandEdit(item)) return item[record.FIELD.CHANGE] || context.quote || "";
-            return context.quote || item[record.FIELD.NOTE] || item[record.FIELD.CHANGE] || "";
+            if (record.isHandEdit(item)) return item[record.FIELD.CHANGE] || context2.quote || "";
+            return context2.quote || item[record.FIELD.NOTE] || item[record.FIELD.CHANGE] || "";
           }
           function toastText(item) {
             var reply = item[record.FIELD.REPLY] || {};
@@ -8325,20 +6980,20 @@
             ids.forEach(function(id) {
               wanted[id] = true;
             });
-            var counts2 = { total: 0, questions: 0 };
+            var counts = { total: 0, questions: 0 };
             itemsNow().forEach(function(item) {
               if (!wanted[item[record.FIELD.ID]]) return;
               var reply = item[record.FIELD.REPLY];
-              counts2.total += 1;
-              if (reply && reply.status === record.REPLY_STATUS.QUESTION) counts2.questions += 1;
+              counts.total += 1;
+              if (reply && reply.status === record.REPLY_STATUS.QUESTION) counts.questions += 1;
             });
-            if (!counts2.total) return null;
+            if (!counts.total) return null;
             if (life.summaryToast && typeof rail.dismissToast === "function") {
               rail.dismissToast(life.summaryToast, "replaced");
             }
             life.summaryToast = rail.showToast({
               label: "Waiting",
-              text: waitingSentence(counts2),
+              text: waitingSentence(counts),
               about: "Open the review to read them.",
               // IT DOES NOT TIME OUT. This toast exists because a message already
               // timed out unread; letting the reminder do the same thing is the tool
@@ -8414,9 +7069,9 @@
           function sweepNeglected() {
             if (!canToast()) return null;
             var unread = unseenReplyIds2(itemsNow(), readSeen());
-            var onScreen = toastedIdsOnScreen();
+            var onScreen2 = toastedIdsOnScreen();
             var ids = Object.keys(life.neglected).filter(function(id) {
-              return unread.indexOf(id) !== -1 && onScreen.indexOf(id) === -1;
+              return unread.indexOf(id) !== -1 && onScreen2.indexOf(id) === -1;
             });
             if (!ids.length) return null;
             return showWaiting(ids);
@@ -8473,7 +7128,7 @@
             return best;
           }
           function rejectedLine(event) {
-            counters2.rejected += 1;
+            counters3.rejected += 1;
             var detail = String(event.file || "a reply file") + " line " + String(event.line === void 0 || event.line === null ? "?" : event.line) + ": " + String(event.reason || "unreadable");
             rail.failures.add(failures.failure("REPLY_LINE_MALFORMED", detail));
             return { kind: "rejected", detail };
@@ -8502,12 +7157,12 @@
               return { kind: "closed", item: id, state: item[record.FIELD.STATE], toast: false };
             }
             if (event.accepted !== true || !lifecycle.replyApplies(item, replyRev)) {
-              counters2.refused += 1;
+              counters3.refused += 1;
               rail.upsertCard(item);
               rail.setCardNotice(id, agentName(reply) + " " + STALE_NOTICE);
               return { kind: "refused", item: id, state: item[record.FIELD.STATE] };
             }
-            counters2.folded += 1;
+            counters3.folded += 1;
             var hadStamp = replyStamp2(item);
             var heldReply = item[record.FIELD.REPLY];
             var foldAt = event[protocol.EVENT_FIELD.TS] || null;
@@ -8587,7 +7242,7 @@
               asks[id] = buildQuestion(id);
               ensureStyle(asks[id]);
               rail.attachCardNode(id, asks[id]);
-              counters2.questions += 1;
+              counters3.questions += 1;
             }
             var node = asks[id];
             node.querySelector(".lahe-ask-name").textContent = agentName(reply) + " is asking";
@@ -8821,7 +7476,7 @@
             isMounted: function() {
               return mounted;
             },
-            counters: counters2
+            counters: counters3
           };
           return api;
         }
@@ -8836,7 +7491,7 @@
           PROOFREAD,
           proofreadOffer,
           keepMineRecord,
-          STYLE,
+          STYLE: STYLE2,
           TOAST_LABEL,
           NEGLECT_MS,
           forgetPageLife,
@@ -8927,7 +7582,7 @@
           };
         }
         var EXPORT_MISSING = "The export module is not on this page, so the hand-edit list could not be saved.";
-        var STYLE = [
+        var STYLE2 = [
           // The card's own 8px step, the same one between turns of a conversation.
           "." + ROW_CLASS + "{display:flex;flex-direction:column;gap:8px}",
           // The rule per pair stays, and so does the accent on an edit row. This is
@@ -8990,15 +7645,15 @@
           return record.isHandEdit(item);
         }
         function tagCounts(html) {
-          var counts2 = /* @__PURE__ */ Object.create(null);
+          var counts = /* @__PURE__ */ Object.create(null);
           var reduced = normalize.structureOf(String(html || ""));
           var re = /<([a-z0-9-]+)>/g;
           var found = re.exec(reduced);
           while (found) {
-            counts2[found[1]] = (counts2[found[1]] || 0) + 1;
+            counts[found[1]] = (counts[found[1]] || 0) + 1;
             found = re.exec(reduced);
           }
-          return counts2;
+          return counts;
         }
         var RESET_PHRASE = {};
         RESET_PHRASE[normalize.NOT_BOLD_TAG] = { off: "took the bold off", back: "put the bold back" };
@@ -9137,7 +7792,7 @@
             var style = doc.createElement("style");
             style.setAttribute("data-lahe-edits-style", "");
             markers.markChrome(style);
-            style.textContent = STYLE;
+            style.textContent = STYLE2;
             host.insertBefore(style, host.firstChild);
           }
           function refresh() {
@@ -9408,7 +8063,7 @@
         return {
           ROW_ATTR,
           ROW_CLASS,
-          STYLE,
+          STYLE: STYLE2,
           DELETED_TEXT,
           focusPair,
           EXPORT_MISSING,
@@ -9438,9 +8093,7 @@
             root.LAHE.failures,
             root.LAHE.record,
             root.LAHE.overlay,
-            root.LAHE.normalize,
-            root.LAHE.markers,
-            root.LAHE.selection
+            root.LAHE.reloadParts
           );
         } else {
           module.exports = factory(
@@ -9448,12 +8101,10 @@
             __require("../shared/failures.js"),
             __require("../shared/record.js"),
             __require("./overlay.js"),
-            __require("../shared/normalize.js"),
-            __require("../shared/markers.js"),
-            __require("./selection.js")
+            __require("./reload_parts.js")
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(protocol, failures, record, overlay, normalize, markers, selection) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(protocol, failures, record, overlay, reloadParts) {
         "use strict";
         var STATE2 = {
           IDLE: "idle",
@@ -9496,659 +8147,6 @@
         function nowMs() {
           return Date.now();
         }
-        var RELOAD_DEBOUNCE_MS = 1500;
-        var RELOAD_NOTICE_MS = 250;
-        var VIEWPORT_MARKER_VERSION = 1;
-        var VIEWPORT_MARKER_KEY = "lahe.viewport.v1";
-        var RAIL_MARKER_VERSION = 1;
-        var RAIL_MARKER_KEY = "lahe.rail.v1";
-        function removeViewportMarker(storage) {
-          try {
-            if (storage && typeof storage.removeItem === "function") storage.removeItem(VIEWPORT_MARKER_KEY);
-          } catch (error) {
-          }
-        }
-        function setScrollRestoration(win, mode) {
-          try {
-            if (!win || !win.history || !("scrollRestoration" in win.history)) return false;
-            win.history.scrollRestoration = mode;
-            return win.history.scrollRestoration === mode;
-          } catch (error) {
-            return false;
-          }
-        }
-        function restoreNativeScrollingAfterPageShow(win) {
-          if (!win || typeof win.addEventListener !== "function") {
-            setScrollRestoration(win, "auto");
-            return;
-          }
-          try {
-            if (win.document && win.document.readyState !== "complete") {
-              win.addEventListener(
-                "pageshow",
-                function() {
-                  setScrollRestoration(win, "auto");
-                },
-                { once: true }
-              );
-              return;
-            }
-          } catch (error) {
-          }
-          setScrollRestoration(win, "auto");
-        }
-        function navigationType(win) {
-          try {
-            if (!win || !win.performance || typeof win.performance.getEntriesByType !== "function") return null;
-            var entries = win.performance.getEntriesByType("navigation");
-            return entries && entries[0] && typeof entries[0].type === "string" ? entries[0].type : null;
-          } catch (error) {
-            return null;
-          }
-        }
-        var BLOCK_SELECTOR = selection.BLOCK_TAGS.join(",");
-        var MAX_BLOCKS_SCANNED = 4e3;
-        function blockCandidates(doc) {
-          if (!doc || typeof doc.querySelectorAll !== "function") return [];
-          var found;
-          try {
-            found = doc.querySelectorAll(BLOCK_SELECTOR);
-          } catch (error) {
-            return [];
-          }
-          var withText = [];
-          for (var i = 0; i < found.length && withText.length <= MAX_BLOCKS_SCANNED; i += 1) {
-            var el = found[i];
-            if (markers.isInsideOverlay(el)) continue;
-            if (isInsideMirror(el)) continue;
-            var text = "";
-            try {
-              text = normalize.normalizeText(el.textContent || "");
-            } catch (error) {
-              text = "";
-            }
-            if (!text) continue;
-            withText.push({ el, text });
-          }
-          var out = [];
-          for (var j = 0; j < withText.length; j += 1) {
-            var next = withText[j + 1];
-            var el2 = withText[j].el;
-            if (next && typeof el2.contains === "function" && el2.contains(next.el)) continue;
-            out.push(withText[j]);
-          }
-          return out;
-        }
-        var LIVE_ROLES = ["status", "alert", "log"];
-        function isInsideMirror(el) {
-          var node = el;
-          var guard = 0;
-          while (node && node.nodeType === 1 && guard < 60) {
-            if (typeof node.hasAttribute === "function") {
-              if (node.hasAttribute("aria-live")) return true;
-              var role = node.getAttribute("role");
-              if (role && LIVE_ROLES.indexOf(String(role).toLowerCase()) !== -1) return true;
-            }
-            node = node.parentNode;
-            guard += 1;
-          }
-          return false;
-        }
-        function isVisuallyHidden(el) {
-          if (!el || typeof el.getBoundingClientRect !== "function") return false;
-          try {
-            if (typeof el.getClientRects === "function" && el.getClientRects().length === 0) return false;
-            var rect = el.getBoundingClientRect();
-            return rect.width <= 1 && rect.height <= 1;
-          } catch (error) {
-            return false;
-          }
-        }
-        function blockPath(el) {
-          if (!el || el.nodeType !== 1) return "";
-          var parts = [];
-          var node = el;
-          var guard = 0;
-          while (node && node.nodeType === 1 && node.tagName !== "BODY" && guard < 40) {
-            var index2 = 0;
-            var sibling = node.previousElementSibling;
-            while (sibling) {
-              if (sibling.tagName === node.tagName) index2 += 1;
-              sibling = sibling.previousElementSibling;
-            }
-            parts.push(node.tagName + "[" + index2 + "]");
-            node = node.parentElement;
-            guard += 1;
-          }
-          return parts.reverse().join("/");
-        }
-        function blockTextsIn(doc) {
-          return blockCandidates(doc).map(function(entry) {
-            return entry.text;
-          });
-        }
-        function topBlockAnchor(win) {
-          var doc = win && win.document;
-          if (!doc || typeof win.innerHeight !== "number") return null;
-          var blocks = blockCandidates(doc);
-          for (var i = 0; i < blocks.length; i += 1) {
-            var el = blocks[i].el;
-            if (typeof el.getBoundingClientRect !== "function") continue;
-            var rect = el.getBoundingClientRect();
-            if (!rect) continue;
-            if (rect.width === 0 && rect.height === 0) continue;
-            if (rect.bottom <= 0) continue;
-            if (rect.top >= win.innerHeight) continue;
-            return { text: blocks[i].text, offset: rect.top };
-          }
-          return null;
-        }
-        function findUniqueBlock(doc, text) {
-          if (!doc || typeof text !== "string" || !text) return null;
-          var blocks = blockCandidates(doc);
-          var hit = null;
-          for (var i = 0; i < blocks.length; i += 1) {
-            if (blocks[i].text !== text) continue;
-            if (hit) return null;
-            hit = blocks[i].el;
-          }
-          return hit;
-        }
-        function scrollToMarker(win, marker) {
-          var el = typeof marker.blockText === "string" ? findUniqueBlock(win.document, marker.blockText) : null;
-          if (el && typeof el.getBoundingClientRect === "function" && typeof win.scrollY === "number") {
-            var rect = el.getBoundingClientRect();
-            var top = win.scrollY + rect.top - marker.blockOffset;
-            if (Number.isFinite(top)) {
-              win.scrollTo({ left: marker.x, top: Math.max(0, Math.round(top)), behavior: "instant" });
-              return { byBlock: true, text: marker.blockText, offset: marker.blockOffset };
-            }
-          }
-          win.scrollTo({ left: marker.x, top: marker.y, behavior: "instant" });
-          return { byBlock: false, text: null, offset: null };
-        }
-        var lastRestore = null;
-        function lastReloadRestore() {
-          return lastRestore;
-        }
-        var BLOCK_SNAPSHOT_VERSION = 1;
-        var BLOCK_SNAPSHOT_KEY = "lahe.blocks.v1";
-        var RELOAD_REASON = { REBUILT: "target_mtime" };
-        var SNAPSHOT_MAX_BLOCKS = MAX_BLOCKS_SCANNED;
-        var SNAPSHOT_MAX_BYTES = 1048576;
-        var stableBlockTexts = null;
-        function noteStableBlocks(texts) {
-          stableBlockTexts = Array.isArray(texts) ? texts.slice() : null;
-          return stableBlockTexts;
-        }
-        function stableBlocks() {
-          return stableBlockTexts;
-        }
-        function selfChangingBlocks(baseline, current2) {
-          var indexes = [];
-          var texts = [];
-          if (!Array.isArray(baseline) || !Array.isArray(current2)) return { indexes, texts };
-          var span = Math.max(baseline.length, current2.length);
-          for (var i = 0; i < span; i += 1) {
-            var was = baseline[i];
-            var now = current2[i];
-            if (was === now) continue;
-            indexes.push(i);
-            if (typeof was === "string" && texts.indexOf(was) === -1) texts.push(was);
-            if (typeof now === "string" && texts.indexOf(now) === -1) texts.push(now);
-          }
-          return { indexes, texts };
-        }
-        var COUNTER_TEXT_MAX = 12;
-        function looksLikeACounter(text) {
-          if (typeof text !== "string") return false;
-          if (!text || text.length >= COUNTER_TEXT_MAX) return false;
-          if (!/\d/.test(text)) return false;
-          return text.replace(/of/gi, "").replace(/[\d\s:/%.,-]/g, "") === "";
-        }
-        function snapshotPayload(review, href, texts, excluded, reason) {
-          if (!Array.isArray(texts) || texts.length === 0) return null;
-          if (texts.length > SNAPSHOT_MAX_BLOCKS) return null;
-          var json;
-          try {
-            json = JSON.stringify({
-              version: BLOCK_SNAPSHOT_VERSION,
-              exactHref: href,
-              review,
-              reason: reason || RELOAD_REASON.REBUILT,
-              texts,
-              excludedPaths: excluded && excluded.paths || [],
-              excludedTexts: excluded && excluded.texts || []
-            });
-          } catch (error) {
-            return null;
-          }
-          if (json.length > SNAPSHOT_MAX_BYTES) return null;
-          return json;
-        }
-        function saveBlockSnapshot(win, review, reason) {
-          if (!win || !win.location || !review) return false;
-          var storage = null;
-          try {
-            storage = win.sessionStorage;
-          } catch (error) {
-            return false;
-          }
-          if (!storage || typeof storage.setItem !== "function") return false;
-          var href = typeof win.location.href === "string" ? win.location.href : "";
-          var json = null;
-          try {
-            var entries = blockCandidates(win.document);
-            var texts = entries.map(function(entry) {
-              return entry.text;
-            });
-            var moving = selfChangingBlocks(stableBlockTexts, texts);
-            var excluded = { paths: [], texts: moving.texts };
-            moving.indexes.forEach(function(index2) {
-              var entry = entries[index2];
-              var path = entry ? blockPath(entry.el) : "";
-              if (path && excluded.paths.indexOf(path) === -1) excluded.paths.push(path);
-            });
-            json = snapshotPayload(review, href, texts, excluded, reason);
-          } catch (error) {
-            json = null;
-          }
-          try {
-            if (!json) {
-              if (typeof storage.removeItem === "function") storage.removeItem(BLOCK_SNAPSHOT_KEY);
-              return false;
-            }
-            storage.setItem(BLOCK_SNAPSHOT_KEY, json);
-          } catch (error) {
-            return false;
-          }
-          return true;
-        }
-        function takeBlockSnapshot2(win, review) {
-          if (!win || !win.location || !review) return null;
-          var raw = null;
-          try {
-            var storage = win.sessionStorage;
-            if (!storage || typeof storage.getItem !== "function") return null;
-            raw = storage.getItem(BLOCK_SNAPSHOT_KEY);
-            if (raw !== null && typeof storage.removeItem === "function") storage.removeItem(BLOCK_SNAPSHOT_KEY);
-          } catch (error) {
-            return null;
-          }
-          if (!raw) return null;
-          var stored = null;
-          try {
-            stored = JSON.parse(raw);
-          } catch (error) {
-            return null;
-          }
-          var href = typeof win.location.href === "string" ? win.location.href : "";
-          if (!stored || stored.version !== BLOCK_SNAPSHOT_VERSION) return null;
-          if (stored.review !== review || stored.exactHref !== href) return null;
-          if (stored.reason !== RELOAD_REASON.REBUILT) return null;
-          if (!Array.isArray(stored.texts)) return null;
-          return {
-            texts: stored.texts,
-            excludedPaths: Array.isArray(stored.excludedPaths) ? stored.excludedPaths : [],
-            excludedTexts: Array.isArray(stored.excludedTexts) ? stored.excludedTexts : []
-          };
-        }
-        function diffBlockTexts(before, after) {
-          var changed = [];
-          if (!Array.isArray(after) || after.length === 0) return changed;
-          var snapshot2 = Array.isArray(before) ? { texts: before } : before || {};
-          var texts = Array.isArray(snapshot2.texts) ? snapshot2.texts : null;
-          if (!texts || texts.length === 0) return changed;
-          var counts2 = /* @__PURE__ */ Object.create(null);
-          for (var i = 0; i < texts.length; i += 1) {
-            var key = "t:" + texts[i];
-            counts2[key] = (counts2[key] || 0) + 1;
-          }
-          for (var j = 0; j < after.length; j += 1) {
-            var k = "t:" + after[j];
-            if (counts2[k] > 0) counts2[k] -= 1;
-            else changed.push(j);
-          }
-          return changed;
-        }
-        function isExcludedBlock(snapshot2, text, path) {
-          if (looksLikeACounter(text)) return true;
-          if (!snapshot2) return false;
-          var texts = Array.isArray(snapshot2.excludedTexts) ? snapshot2.excludedTexts : [];
-          if (texts.indexOf(text) !== -1) return true;
-          var paths = Array.isArray(snapshot2.excludedPaths) ? snapshot2.excludedPaths : [];
-          return !!path && paths.indexOf(path) !== -1;
-        }
-        var STEADY_HIDE_MS = 300;
-        var STEADY_FADE_MS = 120;
-        var STEADY_DRIFT_PX = 2;
-        var STEADY_SETTLE_MS = 2e3;
-        function prefersReducedMotion(win) {
-          try {
-            if (!win || typeof win.matchMedia !== "function") return false;
-            return !!win.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          } catch (error) {
-            return false;
-          }
-        }
-        function steadyAfterReload(win, options) {
-          var opts = options || {};
-          var handle = null;
-          var doc = win && win.document;
-          var root = doc && doc.documentElement;
-          var settleMs = typeof opts.settleMs === "number" && opts.settleMs > 0 ? opts.settleMs : STEADY_SETTLE_MS;
-          var reduced = prefersReducedMotion(win);
-          var timers = [];
-          var unbinders = [];
-          var revealed = false;
-          var stopped = false;
-          var corrections = 0;
-          var expectedY = typeof win.scrollY === "number" ? win.scrollY : null;
-          var previousStyle = null;
-          var hidden = false;
-          function writeToRoot(reason, fn) {
-            return fn();
-          }
-          function later(fn, ms) {
-            if (!win || typeof win.setTimeout !== "function") return null;
-            var id = win.setTimeout(fn, ms);
-            timers.push(id);
-            return id;
-          }
-          function hide() {
-            if (!root || typeof root.setAttribute !== "function") return false;
-            if (reduced) return false;
-            try {
-              previousStyle = root.getAttribute("style");
-              writeToRoot("sync.steady-reload-hide", function() {
-                root.setAttribute("style", (previousStyle ? previousStyle + ";" : "") + "opacity:0");
-              });
-              hidden = true;
-            } finally {
-              later(reveal, STEADY_HIDE_MS);
-            }
-            return hidden;
-          }
-          function restoreStyle() {
-            writeToRoot("sync.steady-reload-show", function() {
-              if (previousStyle === null) root.removeAttribute("style");
-              else root.setAttribute("style", previousStyle);
-            });
-          }
-          function reveal() {
-            if (revealed) return false;
-            revealed = true;
-            if (!hidden || !root) return true;
-            if (reduced) {
-              restoreStyle();
-              return true;
-            }
-            writeToRoot("sync.steady-reload-fade", function() {
-              root.setAttribute(
-                "style",
-                (previousStyle ? previousStyle + ";" : "") + "opacity:1;transition:opacity " + STEADY_FADE_MS + "ms linear"
-              );
-            });
-            later(restoreStyle, STEADY_FADE_MS + 20);
-            return true;
-          }
-          function correct() {
-            if (stopped || !doc) return false;
-            var moved = false;
-            try {
-              var el = findUniqueBlock(doc, opts.text);
-              if (el && typeof el.getBoundingClientRect === "function" && typeof win.scrollY === "number") {
-                var delta = el.getBoundingClientRect().top - opts.offset;
-                if (Math.abs(delta) > STEADY_DRIFT_PX && typeof win.scrollTo === "function") {
-                  var top = Math.max(0, Math.round(win.scrollY + delta));
-                  expectedY = top;
-                  win.scrollTo({ left: win.scrollX, top, behavior: "instant" });
-                  corrections += 1;
-                  moved = true;
-                }
-              }
-            } catch (error) {
-            } finally {
-              reveal();
-            }
-            return moved;
-          }
-          function stop() {
-            if (stopped) return false;
-            stopped = true;
-            unbinders.splice(0).forEach(function(off) {
-              try {
-                off();
-              } catch (error) {
-              }
-            });
-            restoreNativeScrollingAfterPageShow(win);
-            reveal();
-            return true;
-          }
-          function bind2(name, handler, opts2) {
-            if (!win || typeof win.addEventListener !== "function") return;
-            win.addEventListener(name, handler, opts2 || false);
-            unbinders.push(function() {
-              if (typeof win.removeEventListener === "function") win.removeEventListener(name, handler);
-            });
-          }
-          function onScroll() {
-            if (expectedY !== null && typeof win.scrollY === "number" && Math.abs(win.scrollY - expectedY) <= 1) return;
-            stop();
-          }
-          function onReviewer() {
-            stop();
-          }
-          if (typeof opts.text === "string" && opts.text && typeof opts.offset === "number") {
-            hide();
-            bind2("scroll", onScroll, { passive: true });
-            bind2("keydown", onReviewer, true);
-            bind2("pointerdown", onReviewer, true);
-            bind2("wheel", onReviewer, { passive: true });
-            bind2("touchstart", onReviewer, { passive: true });
-            if (typeof win.requestAnimationFrame === "function") win.requestAnimationFrame(correct);
-            else later(correct, 0);
-            if (doc.readyState !== "complete") bind2("load", correct, { once: true });
-            try {
-              if (doc.fonts && doc.fonts.ready && typeof doc.fonts.ready.then === "function") {
-                doc.fonts.ready.then(function() {
-                  correct();
-                }, function() {
-                });
-              }
-            } catch (error) {
-            }
-            later(function() {
-              correct();
-              stop();
-            }, settleMs + 50);
-          } else {
-            revealed = true;
-          }
-          handle = {
-            correct,
-            reveal,
-            stop,
-            state: function() {
-              return { corrections, revealed, stopped, hidden, reduced };
-            }
-          };
-          lastSteadyHandle = handle;
-          return handle;
-        }
-        var lastSteadyHandle = null;
-        function lastSteady() {
-          return lastSteadyHandle;
-        }
-        var RELOADED_FROM_KEY = "lahe:reloaded-from";
-        function reloadedFrom(win) {
-          try {
-            var saved = JSON.parse(win.sessionStorage.getItem(RELOADED_FROM_KEY));
-            return saved && saved.path === win.location.pathname ? saved.version : null;
-          } catch (error) {
-            return null;
-          }
-        }
-        function noteReloadedFrom(win, version) {
-          if (!version) return;
-          try {
-            win.sessionStorage.setItem(RELOADED_FROM_KEY, JSON.stringify({ path: win.location.pathname, version }));
-          } catch (error) {
-          }
-        }
-        function saveViewportForReload(win, review) {
-          if (!win || !win.location || !review) return false;
-          var storage = null;
-          try {
-            storage = win.sessionStorage;
-          } catch (error) {
-            return false;
-          }
-          if (!storage || typeof storage.setItem !== "function") return false;
-          if (typeof win.location.hash === "string" && win.location.hash) {
-            removeViewportMarker(storage);
-            setScrollRestoration(win, "auto");
-            return false;
-          }
-          var href = typeof win.location.href === "string" ? win.location.href : "";
-          var x = typeof win.scrollX === "number" ? win.scrollX : 0;
-          var y = typeof win.scrollY === "number" ? win.scrollY : 0;
-          if (!href || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-          var marker = { version: VIEWPORT_MARKER_VERSION, exactHref: href, review, x, y };
-          var top = null;
-          try {
-            top = topBlockAnchor(win);
-          } catch (error) {
-            top = null;
-          }
-          if (top && typeof top.offset === "number" && Number.isFinite(top.offset)) {
-            marker.blockText = top.text;
-            marker.blockOffset = Math.round(top.offset);
-          }
-          try {
-            storage.setItem(VIEWPORT_MARKER_KEY, JSON.stringify(marker));
-          } catch (error) {
-            return false;
-          }
-          if (!setScrollRestoration(win, "manual")) {
-            removeViewportMarker(storage);
-            setScrollRestoration(win, "auto");
-            return false;
-          }
-          return true;
-        }
-        function saveRailForReload(win, review, state) {
-          if (!win || !win.location || !review || !state) return false;
-          var storage = null;
-          try {
-            storage = win.sessionStorage;
-          } catch (error) {
-            return false;
-          }
-          if (!storage || typeof storage.setItem !== "function") return false;
-          var href = typeof win.location.href === "string" ? win.location.href : "";
-          if (!href) return false;
-          try {
-            storage.setItem(
-              RAIL_MARKER_KEY,
-              JSON.stringify({
-                version: RAIL_MARKER_VERSION,
-                exactHref: href,
-                review,
-                collapsed: state.collapsed === true,
-                tab: state.tab || null,
-                scroll: typeof state.scroll === "number" && Number.isFinite(state.scroll) ? state.scroll : 0,
-                focused: state.focused || null
-              })
-            );
-          } catch (error) {
-            return false;
-          }
-          return true;
-        }
-        function restoreRailAfterReload(win, review) {
-          if (!win || !win.location || !review) return null;
-          var raw = null;
-          try {
-            var storage = win.sessionStorage;
-            if (!storage || typeof storage.getItem !== "function") return null;
-            raw = storage.getItem(RAIL_MARKER_KEY);
-            if (raw !== null && typeof storage.removeItem === "function") storage.removeItem(RAIL_MARKER_KEY);
-          } catch (error) {
-            return null;
-          }
-          if (!raw) return null;
-          var marker = null;
-          try {
-            marker = JSON.parse(raw);
-          } catch (error) {
-            return null;
-          }
-          var href = typeof win.location.href === "string" ? win.location.href : "";
-          if (!marker || marker.version !== RAIL_MARKER_VERSION) return null;
-          if (marker.exactHref !== href || marker.review !== review) return null;
-          if (navigationType(win) === "back_forward") return null;
-          return {
-            collapsed: marker.collapsed === true,
-            tab: marker.tab || null,
-            scroll: typeof marker.scroll === "number" ? marker.scroll : 0,
-            focused: marker.focused || null
-          };
-        }
-        function restoreViewportAfterReload(win, review) {
-          if (!win || !win.location || !review) return false;
-          var storage = null;
-          var raw = null;
-          try {
-            storage = win.sessionStorage;
-            if (!storage || typeof storage.getItem !== "function") return false;
-            raw = storage.getItem(VIEWPORT_MARKER_KEY);
-            if (raw !== null) removeViewportMarker(storage);
-          } catch (error) {
-            return false;
-          }
-          if (!raw) return false;
-          var marker = null;
-          try {
-            marker = JSON.parse(raw);
-          } catch (error) {
-            setScrollRestoration(win, "auto");
-            return false;
-          }
-          var hash = typeof win.location.hash === "string" ? win.location.hash : "";
-          var href = typeof win.location.href === "string" ? win.location.href : "";
-          var valid = marker && marker.version === VIEWPORT_MARKER_VERSION && marker.exactHref === href && marker.review === review && typeof marker.x === "number" && Number.isFinite(marker.x) && typeof marker.y === "number" && Number.isFinite(marker.y);
-          var backForward = navigationType(win) === "back_forward";
-          if (hash || backForward || !valid) {
-            setScrollRestoration(win, "auto");
-            return false;
-          }
-          if (!setScrollRestoration(win, "manual")) {
-            setScrollRestoration(win, "auto");
-            return false;
-          }
-          var holdManual = false;
-          try {
-            if (typeof win.scrollTo !== "function") return false;
-            var landed = scrollToMarker(win, marker);
-            lastRestore = { ok: true, byBlock: landed.byBlock, text: landed.text, offset: landed.offset };
-            holdManual = landed.byBlock;
-            return true;
-          } catch (error) {
-            return false;
-          } finally {
-            if (holdManual) {
-              if (typeof win.setTimeout === "function") {
-                win.setTimeout(function() {
-                  restoreNativeScrollingAfterPageShow(win);
-                }, STEADY_SETTLE_MS + 500);
-              }
-            } else {
-              restoreNativeScrollingAfterPageShow(win);
-            }
-          }
-        }
         function decideFailureCode(facts) {
           var f = facts || {};
           if (f.cspRefused) return "CSP_REFUSED";
@@ -10186,8 +8184,6 @@
           var onPageChanged = opts.onPageChanged || function() {
           };
           var railState = typeof opts.railState === "function" ? opts.railState : null;
-          var reloadDebounceMs = typeof opts.reloadDebounceMs === "number" ? opts.reloadDebounceMs : RELOAD_DEBOUNCE_MS;
-          var reloadNoticeMs = typeof opts.reloadNoticeMs === "number" ? opts.reloadNoticeMs : RELOAD_NOTICE_MS;
           var onRefused = opts.onRefused || function() {
           };
           var onHeld = opts.onHeld || function() {
@@ -10235,22 +8231,25 @@
           var rerun = null;
           var deliveredOnce = false;
           var unloading = false;
+          var gone = false;
           var cursor = 0;
-          var drawnFrom = win && win.document && typeof win.document.querySelector === "function" ? win.document.querySelector("meta[name='" + markers.DRAWN_FROM_NAME + "']") : null;
-          drawnFrom = drawnFrom ? drawnFrom.getAttribute("content") : null;
-          var targetMtime = drawnFrom && drawnFrom !== reloadedFrom(win) ? drawnFrom : null;
+          var reloader = reloadParts.createPageReloader({
+            review: review || "",
+            window: win,
+            isBusy,
+            onPageChanged,
+            railState,
+            debounceMs: opts.reloadDebounceMs,
+            noticeMs: opts.reloadNoticeMs
+          });
           var agentLiveness = null;
           var agentLivenessKey = null;
           var stampCarriable = null;
-          var reloadPending = false;
-          var reloadTimer = null;
-          var reloadsFired = 0;
-          var reloadChecks = 0;
           var repliesSeen = [];
           var REPLIES_KEPT = 50;
           var seenItems = /* @__PURE__ */ Object.create(null);
           var lock = { checked: false, acquired: null, holder: null, reason: null, unchecked: false };
-          var counters2 = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, timeouts: 0, recordsRead: 0 };
+          var counters3 = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, timeouts: 0, recordsRead: 0 };
           function requireReview2() {
             if (!review) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
             return review;
@@ -10445,8 +8444,7 @@
             recomputeStatus();
             return event;
           }
-          var RUN_REFUSAL_CODES = ["RUN_BLOCK_REFUSED", "RUN_OVER_CEILING", "RUN_PLACEMENT_REFUSED", "RUN_TAKEBACK_CARRIES_RUN"];
-          function refuseRunEvents(sent, rejected, accepted) {
+          function refuseEvents(sent, rejected, accepted) {
             var byId = /* @__PURE__ */ Object.create(null);
             sent.forEach(function(ev) {
               byId[ev.event_id] = ev;
@@ -10463,14 +8461,14 @@
             });
             var ids = [];
             rejected.forEach(function(entry) {
-              if (!entry || RUN_REFUSAL_CODES.indexOf(entry.code) === -1) return;
-              var ev = byId[entry.event_id];
+              var ev = entry ? byId[entry.event_id] : null;
               if (!ev) return;
               ids.push(entry.event_id);
               var itemId = ev[protocol.EVENT_FIELD.ITEM];
+              if (!itemId || ev[protocol.EVENT_FIELD.EVENT] === protocol.EVENT.REPLY_SEEN) return;
               var raised = failures.failure("RUN_EVENT_REFUSED", {
                 item: itemId,
-                helper_code: entry.code,
+                helper_code: typeof entry.code === "string" ? entry.code : null,
                 reason: typeof entry.reason === "string" ? entry.reason : null
               });
               refusedRuns[itemId] = raised;
@@ -10569,7 +8567,7 @@
             }
             var limit = !controller ? null : setTimeout(function() {
               timedOut = true;
-              counters2.timeouts += 1;
+              counters3.timeouts += 1;
               controller.abort();
             }, REQUEST_TIMEOUT_MS);
             if (controller) config.signal = controller.signal;
@@ -10638,7 +8636,7 @@
               sending[event.event_id] = true;
             });
             state = STATE2.IN_FLIGHT;
-            counters2.posts += 1;
+            counters3.posts += 1;
             if (events.some(isChoiceEvent)) pressHold.firstAt = null;
             var floorBefore = /* @__PURE__ */ Object.create(null);
             events.forEach(function(event) {
@@ -10658,7 +8656,7 @@
               });
               if (result.ok) {
                 var accepted = result.body && result.body.accepted || [];
-                var refusedIds = refuseRunEvents(events, result.body && result.body.rejected || [], accepted);
+                var refusedIds = refuseEvents(events, result.body && result.body.rejected || [], accepted);
                 failures.tolerateStorageQuota(function() {
                   store.acknowledge(requireReview2(), accepted.concat(refusedIds));
                 }, onFailure);
@@ -10679,14 +8677,11 @@
                   }, onFailure);
                 }
                 deliveredOnce = true;
-                counters2.acknowledged += accepted.length;
+                counters3.acknowledged += accepted.length;
                 postFailingSince = null;
                 markReachable();
                 backoffIndex = 0;
                 state = STATE2.IDLE;
-                if (typeof (result.body && result.body.seq) === "number" && cursor === 0) {
-                  cursor = result.body.seq;
-                }
                 recomputeStatus();
                 if (accepted.length) {
                   try {
@@ -10708,7 +8703,7 @@
                 recomputeStatus();
                 return { sent: 0, remaining: pendingCount(), aborted: true };
               }
-              counters2.postsFailed += 1;
+              counters3.postsFailed += 1;
               state = STATE2.RETRYING;
               noteFailedRequest(result, now);
               recomputeStatus();
@@ -10740,8 +8735,8 @@
               debounceTimer = null;
             }
             var settled = flushing && flushInFlight ? flushInFlight : Promise.resolve(null);
-            return settled.then(function(last) {
-              if (last && last.timedOut) return last;
+            return settled.then(function(last2) {
+              if (last2 && last2.timedOut) return last2;
               return flush({ force: true });
             }).then(function(result) {
               var r = result || {};
@@ -10822,7 +8817,7 @@
                   return;
                 }
                 owedRecords = null;
-                counters2.recordsRead += 1;
+                counters3.recordsRead += 1;
                 owed.resolve({ records: body.records, others: Array.isArray(body.others) ? body.others : [] });
               }
             );
@@ -10831,7 +8826,7 @@
             return win && win.location && typeof win.location.pathname === "string" ? win.location.pathname : doc && doc.location && typeof doc.location.pathname === "string" ? doc.location.pathname : null;
           }
           function poll() {
-            counters2.polls += 1;
+            counters3.polls += 1;
             var askedAt = nowMs();
             var query = { review: requireReview2(), since: cursor };
             var pagePath2 = pagePathNow();
@@ -10849,7 +8844,7 @@
                 askOwedRecords();
                 var events = result.body && result.body.events || [];
                 if (typeof (result.body && result.body.seq) === "number") cursor = result.body.seq;
-                noteTargetMtime(result.body && result.body.target_mtime);
+                reloader.noteTargetMtime(result.body && result.body.target_mtime);
                 noteStampCarriable(result.body && result.body.stamp_carriable);
                 noteAgentLiveness(result.body && result.body.agent_liveness);
                 if (events.length) {
@@ -10892,57 +8887,6 @@
             var first = stampCarriable === null;
             stampCarriable = value;
             if (first) onStampCarriable(value);
-            return true;
-          }
-          function noteTargetMtime(value) {
-            if (typeof value !== "string" || !value) return false;
-            if (targetMtime === null) {
-              targetMtime = value;
-              return false;
-            }
-            if (value === targetMtime) {
-              if (reloadPending && !reloadTimer) armReload(0);
-              return false;
-            }
-            targetMtime = value;
-            reloadPending = true;
-            armReload(reloadDebounceMs);
-            return true;
-          }
-          function armReload(delayMs) {
-            if (reloadTimer) clearTimeout(reloadTimer);
-            reloadTimer = setTimeout(function() {
-              reloadTimer = null;
-              fireReload();
-            }, delayMs);
-          }
-          function fireReload() {
-            if (!reloadPending) return false;
-            reloadChecks += 1;
-            var busy = false;
-            try {
-              busy = !!isBusy();
-            } catch (error) {
-              busy = true;
-            }
-            if (busy) return false;
-            reloadPending = false;
-            reloadsFired += 1;
-            onPageChanged();
-            setTimeout(function() {
-              if (win && win.location && typeof win.location.reload === "function") {
-                saveViewportForReload(win, review);
-                saveBlockSnapshot(win, review, RELOAD_REASON.REBUILT);
-                if (typeof railState === "function") {
-                  try {
-                    saveRailForReload(win, review, railState());
-                  } catch (error) {
-                  }
-                }
-                noteReloadedFrom(win, drawnFrom);
-                win.location.reload();
-              }
-            }, reloadNoticeMs);
             return true;
           }
           function schedulePoll() {
@@ -11010,7 +8954,8 @@
             if (livenessTimer) clearTimeout(livenessTimer);
             livenessTimer = null;
           }
-          function onReturnEvent() {
+          function onReturnEvent(event) {
+            if (unloading && !gone && !(event && event.isTrusted === false)) staysOpen();
             if (attention !== ATTENTION.FOCUSED) onAttention(null);
           }
           function pageHref() {
@@ -11173,8 +9118,8 @@
             }
             if (win && typeof win.addEventListener === "function") {
               win.addEventListener("pagehide", commitOnUnload);
-              win.addEventListener("beforeunload", commitOnUnload);
-              win.addEventListener("pageshow", onPageShow);
+              win.addEventListener("beforeunload", mayLeave);
+              win.addEventListener("pageshow", staysOpen);
               win.addEventListener("focus", onAttention);
               win.addEventListener("blur", onAttention);
             }
@@ -11220,13 +9165,13 @@
             var quiet = attention !== ATTENTION.FOCUSED && quietHeartbeatMs !== null;
             body.quiet = quiet;
             body.claim_nonce = claimNonce;
-            return request("window.claim", { method: "POST", body: JSON.stringify(body) }).then(parseClaim).then(function(parsed) {
-              parsed.seq = seq;
-              if (parsed.granted || parsed.refused) {
-                quietHeartbeatMs = parsed.quietHeartbeatSeconds ? parsed.quietHeartbeatSeconds * 1e3 : null;
+            return request("window.claim", { method: "POST", body: JSON.stringify(body) }).then(parseClaim).then(function(parsed2) {
+              parsed2.seq = seq;
+              if (parsed2.granted || parsed2.refused) {
+                quietHeartbeatMs = parsed2.quietHeartbeatSeconds ? parsed2.quietHeartbeatSeconds * 1e3 : null;
               }
-              if (parsed.granted && seq === claimSeq) toldQuiet = quiet;
-              return parsed;
+              if (parsed2.granted && seq === claimSeq) toldQuiet = quiet;
+              return parsed2;
             });
           }
           function parseClaim(result) {
@@ -11246,8 +9191,8 @@
             }
             var body = result.body || {};
             var code = body.error && body.error.code;
-            var refused = body.granted === false || code === "PROTO_SECOND_WINDOW";
-            if (refused) {
+            var refused2 = body.granted === false || code === "PROTO_SECOND_WINDOW";
+            if (refused2) {
               endGap();
               lastAcceptedAt = nowMs();
               helperReachable = true;
@@ -11259,7 +9204,7 @@
             }
             return {
               granted: false,
-              refused,
+              refused: refused2,
               // The one refusal the page acts on immediately: a person in another
               // window pressed Review here instead. Everything else is waited out.
               deposed: body.deposed === true,
@@ -11278,17 +9223,17 @@
               window_id: store.windowId,
               session_secret: sessionSecret || void 0,
               takeover: false
-            }).then(function(parsed) {
-              if (parsed.granted) {
+            }).then(function(parsed2) {
+              if (parsed2.granted) {
                 lock.helperGranted = true;
-                rememberSecret(parsed.sessionSecret, parsed.seq);
-                if (parsed.heartbeatSeconds) heartbeatMs = parsed.heartbeatSeconds * 1e3;
+                rememberSecret(parsed2.sessionSecret, parsed2.seq);
+                if (parsed2.heartbeatSeconds) heartbeatMs = parsed2.heartbeatSeconds * 1e3;
                 return lock;
               }
-              if (parsed.refused) {
+              if (parsed2.refused) {
                 lock.acquired = false;
                 lock.refusedBy = "helper";
-                lock.reason = reasonFromBody(parsed.body);
+                lock.reason = reasonFromBody(parsed2.body);
                 raise(failures.failure("SECOND_WINDOW_REFUSED", lock.reason));
                 return lock;
               }
@@ -11332,12 +9277,12 @@
             onRefused({ reason: lock.reason, refusedBy: lock.refusedBy });
             startLiveness();
           }
-          function becomeHolder(parsed) {
+          function becomeHolder(parsed2) {
             if (contractRefused) return;
             readOnly = false;
             claimMisses = 0;
-            rememberSecret(parsed.sessionSecret, parsed.seq);
-            if (parsed.heartbeatSeconds) heartbeatMs = parsed.heartbeatSeconds * 1e3;
+            rememberSecret(parsed2.sessionSecret, parsed2.seq);
+            if (parsed2.heartbeatSeconds) heartbeatMs = parsed2.heartbeatSeconds * 1e3;
             lock.acquired = true;
             lock.helperGranted = true;
             lock.refusedBy = null;
@@ -11351,12 +9296,12 @@
           }
           function takeover() {
             if (contractRefused) return Promise.resolve({ ok: false, reason: contractRefused.message });
-            return claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: true }).then(function(parsed) {
-              if (parsed.granted) {
-                becomeHolder(parsed);
+            return claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: true }).then(function(parsed2) {
+              if (parsed2.granted) {
+                becomeHolder(parsed2);
                 return { ok: true };
               }
-              return { ok: false, reason: parsed.refused ? reasonFromBody(parsed.body) : "the helper could not be reached" };
+              return { ok: false, reason: parsed2.refused ? reasonFromBody(parsed2.body) : "the helper could not be reached" };
             });
           }
           function endReview() {
@@ -11453,33 +9398,33 @@
               window_id: store.windowId,
               session_secret: sessionSecret,
               takeover: false
-            }).then(function(parsed) {
-              if (parsed.granted) {
+            }).then(function(parsed2) {
+              if (parsed2.granted) {
                 lock.helperGranted = true;
                 claimMisses = 0;
-                if (parsed.sessionSecret) rememberSecret(parsed.sessionSecret, parsed.seq);
+                if (parsed2.sessionSecret) rememberSecret(parsed2.sessionSecret, parsed2.seq);
                 onLimit(null);
-                return parsed;
+                return parsed2;
               }
-              if (parsed.refused && parsed.deposed) {
+              if (parsed2.refused && parsed2.deposed) {
                 claimMisses = 0;
-                loseTheReview(reasonFromBody(parsed.body));
-                return parsed;
+                loseTheReview(reasonFromBody(parsed2.body));
+                return parsed2;
               }
               claimMisses += 1;
-              if (parsed.refused) {
+              if (parsed2.refused) {
                 if (claimMisses >= CLAIM_MISSES_BEFORE_READ_ONLY) {
                   claimMisses = 0;
-                  loseTheReview(reasonFromBody(parsed.body));
-                  return parsed;
+                  loseTheReview(reasonFromBody(parsed2.body));
+                  return parsed2;
                 }
                 retryHeartbeatSoon();
-                return parsed;
+                return parsed2;
               }
               lock.helperGranted = false;
               onLimit(overlay.LIMIT_SEPARATE_STORAGE_NO_HELPER);
               if (attention === ATTENTION.FOCUSED) retryHeartbeatSoon();
-              return parsed;
+              return parsed2;
             });
           }
           function startLiveness() {
@@ -11505,9 +9450,9 @@
           function pollLiveness() {
             if (livenessInFlight) return;
             livenessInFlight = true;
-            claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: false }).then(function(parsed) {
+            claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: false }).then(function(parsed2) {
               livenessInFlight = false;
-              if (parsed.granted) becomeHolder(parsed);
+              if (parsed2.granted) becomeHolder(parsed2);
             });
           }
           function releaseOnUnload() {
@@ -11519,9 +9464,13 @@
             sessionSecret = null;
             return request("window.release", { method: "POST", body, keepalive: true });
           }
-          function commitOnUnload() {
+          function mayLeave() {
             unloading = true;
-            var flushed = flush({ unload: true });
+            return flush({ unload: true });
+          }
+          function commitOnUnload() {
+            gone = true;
+            var flushed = mayLeave();
             var released = releaseOnUnload();
             var settled = released && typeof released.catch === "function" ? released.catch(function() {
               return null;
@@ -11530,8 +9479,9 @@
               return both[0];
             });
           }
-          function onPageShow() {
+          function staysOpen() {
             unloading = false;
+            gone = false;
             if (pendingCount() > 0) scheduleFlush(0);
           }
           function stop() {
@@ -11540,8 +9490,7 @@
             if (pollTimer) clearTimeout(pollTimer);
             if (firstPollTimer) clearTimeout(firstPollTimer);
             firstPollTimer = null;
-            if (reloadTimer) clearTimeout(reloadTimer);
-            reloadTimer = null;
+            reloader.stop();
             endGap();
             waiting.forEach(function(ask) {
               if (ask.mark) clearTimeout(ask.mark);
@@ -11561,8 +9510,8 @@
             }
             if (win && typeof win.removeEventListener === "function") {
               win.removeEventListener("pagehide", commitOnUnload);
-              win.removeEventListener("beforeunload", commitOnUnload);
-              win.removeEventListener("pageshow", onPageShow);
+              win.removeEventListener("beforeunload", mayLeave);
+              win.removeEventListener("pageshow", staysOpen);
               win.removeEventListener("focus", onAttention);
               win.removeEventListener("blur", onAttention);
             }
@@ -11571,17 +9520,13 @@
             return true;
           }
           function statusOf2() {
-            return {
+            return Object.assign(reloader.report(), {
               state,
               status,
               queued: pendingCount(),
               cursor,
-              targetMtime,
               stampCarriable,
               agentLiveness,
-              reloadPending,
-              reloadsFired,
-              reloadChecks,
               readOnly,
               attention,
               polling: !!pollTimer || pollInFlight,
@@ -11589,8 +9534,8 @@
               toldQuiet,
               cspRefused,
               lastFailure: lastFailure ? lastFailure.code : null,
-              counters: Object.assign({}, counters2)
-            };
+              counters: Object.assign({}, counters3)
+            });
           }
           return {
             STATE: STATE2,
@@ -11619,6 +9564,7 @@
             flushNow,
             drainOutbox,
             commitOnUnload,
+            mayLeave,
             takeover,
             endReview,
             // Exposed so a test can drive one beat instead of waiting ten seconds for
@@ -11633,7 +9579,7 @@
             },
             poll,
             readRecords,
-            noteTargetMtime,
+            noteTargetMtime: reloader.noteTargetMtime,
             noteAgentLiveness,
             agentLiveness: function() {
               return agentLiveness;
@@ -11647,7 +9593,7 @@
             status: statusOf2
           };
         }
-        return {
+        return Object.assign({}, reloadParts, {
           STATE: STATE2,
           BACKOFF_MS,
           REQUEST_TIMEOUT_MS,
@@ -11659,1701 +9605,9 @@
           attentionOf,
           isAway,
           pollIntervalFor,
-          RELOAD_DEBOUNCE_MS,
-          RELOAD_NOTICE_MS,
-          VIEWPORT_MARKER_VERSION,
-          VIEWPORT_MARKER_KEY,
-          STEADY_HIDE_MS,
-          STEADY_FADE_MS,
-          STEADY_DRIFT_PX,
-          STEADY_SETTLE_MS,
-          MAX_BLOCKS_SCANNED,
-          blockCandidates,
-          blockTextsIn,
-          BLOCK_SNAPSHOT_KEY,
-          BLOCK_SNAPSHOT_VERSION,
-          SNAPSHOT_MAX_BLOCKS,
-          SNAPSHOT_MAX_BYTES,
-          RELOAD_REASON,
-          COUNTER_TEXT_MAX,
-          looksLikeACounter,
-          selfChangingBlocks,
-          isExcludedBlock,
-          isInsideMirror,
-          isVisuallyHidden,
-          blockPath,
-          noteStableBlocks,
-          stableBlocks,
-          snapshotPayload,
-          saveBlockSnapshot,
-          takeBlockSnapshot: takeBlockSnapshot2,
-          diffBlockTexts,
-          topBlockAnchor,
-          findUniqueBlock,
-          saveViewportForReload,
-          RAIL_MARKER_KEY,
-          RAIL_MARKER_VERSION,
-          saveRailForReload,
-          restoreRailAfterReload,
-          restoreViewportAfterReload,
-          lastReloadRestore,
-          steadyAfterReload,
-          lastSteady,
           decideFailureCode,
           createSync
-        };
-      });
-    }
-  });
-
-  // src/layer/comments.js
-  var require_comments = __commonJS({
-    "src/layer/comments.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.comments = factory(
-            root.LAHE.markers,
-            root.LAHE.record,
-            root.LAHE.store,
-            root.LAHE.gestures,
-            root.LAHE.anchor,
-            root.LAHE.highlight,
-            root.LAHE.listeners,
-            root.LAHE.commentWords
-          );
-        } else {
-          module.exports = factory(
-            __require("../shared/markers.js"),
-            __require("../shared/record.js"),
-            __require("./store.js"),
-            __require("../shared/gestures.js"),
-            __require("./anchor.js"),
-            __require("./highlight.js"),
-            __require("./listeners.js"),
-            Object.assign(
-              {},
-              __require("../browser/review-layer/review/comment-records.ts"),
-              __require("../browser/review-layer/review/comment-session.ts"),
-              __require("../browser/review-layer/review/comment-target.ts"),
-              __require("../browser/review-layer/review/selection-region.ts"),
-              __require("../browser/review-layer/review/slide-context.ts"),
-              __require("../browser/review-layer/review/quote-text.ts"),
-              __require("../browser/review-layer/review/repaint-range.ts")
-            )
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, record, storeModule, gestures, anchor, highlightModule, listeners, commentWords) {
-        "use strict";
-        var BOX_CLASS = "lahe-comment-box";
-        var INPUT_CLASS = "lahe-comment-input";
-        var MIRROR_CLASS = "lahe-comment-mirror";
-        var OUTLINE_CLASS = "lahe-pick-outline";
-        var PILL_CLASS = "lahe-sel-pill";
-        var PILL_BTN_CLASS = "lahe-sel-act";
-        var PILL_TIP_CLASS = "lahe-sel-tip";
-        var LISTENER_GROUP = listeners.GROUP.COMMENTS;
-        function hintReady(sendKey) {
-          return gestures.hintFor(gestures.GESTURE.MARK_READY, sendKey);
-        }
-        var EDITABLE_PLAIN = "plaintext-only";
-        var EDITABLE_ANY = "true";
-        function editableValue(doc) {
-          if (!doc || typeof doc.createElement !== "function") return EDITABLE_ANY;
-          try {
-            var probe = doc.createElement("div");
-            probe.setAttribute("contenteditable", EDITABLE_PLAIN);
-            return probe.contentEditable === EDITABLE_PLAIN ? EDITABLE_PLAIN : EDITABLE_ANY;
-          } catch (err) {
-            return EDITABLE_ANY;
-          }
-        }
-        function plainTextOf(node) {
-          if (!node) return "";
-          var out = "";
-          var children = node.childNodes || [];
-          for (var i = 0; i < children.length; i += 1) {
-            var child = children[i];
-            if (child.nodeType === 3) {
-              out += child.nodeValue;
-            } else if (child.nodeType === 1) {
-              var tag = String(child.tagName || "").toUpperCase();
-              if (tag === "BR") {
-                out += "\n";
-              } else {
-                if (out && !/\n$/.test(out)) out += "\n";
-                out += plainTextOf(child);
-              }
-            }
-          }
-          return out;
-        }
-        var POPOVER_DELAY_MS = 150;
-        var POPOVER_GAP = 8;
-        function isMacPlatform() {
-          var nav = typeof navigator !== "undefined" ? navigator : null;
-          if (!nav) return false;
-          var uaData = nav.userAgentData;
-          var name = uaData && uaData.platform || nav.platform || nav.userAgent || "";
-          return /mac/i.test(String(name));
-        }
-        var IS_MAC = isMacPlatform();
-        var PRIMARY_CAP = IS_MAC ? "\u2318" : "Ctrl";
-        var SHIFT_CAP = IS_MAC ? "\u21E7" : "Shift";
-        var POPOVER_KEYS = {
-          comment: [PRIMARY_CAP, SHIFT_CAP, "C"],
-          edit: [PRIMARY_CAP, SHIFT_CAP, "E"]
-        };
-        var POPOVER_ACTIONS = [
-          { action: "comment", label: "Comment", keys: POPOVER_KEYS.comment, aria: "Comment on this selection" },
-          { action: "edit", label: "Edit", keys: POPOVER_KEYS.edit, aria: "Edit the block holding this selection" }
-        ];
-        var PILL_STYLE = [
-          "." + PILL_CLASS + " {",
-          "  position: fixed;",
-          "  display: none;",
-          "  align-items: center;",
-          "  gap: 2px;",
-          "  padding: 3px;",
-          "  border-radius: 999px;",
-          "  border: 1px solid rgba(17, 17, 17, 0.12);",
-          "  background: #ffffff;",
-          "  box-shadow: 0 6px 20px rgba(17, 17, 17, 0.16), 0 1px 2px rgba(17, 17, 17, 0.08);",
-          "  font: 12.5px/1 ui-sans-serif, system-ui, -apple-system, sans-serif;",
-          "  color: #15171c;",
-          "  pointer-events: auto;",
-          // Not selectable, and not something a drag can extend a selection into. The
-          // reviewer dragging upward crosses the pill's own rectangle; without this
-          // the browser treats it as text and the selection runs away to the end of
-          // the page.
-          "  user-select: none;",
-          "  -webkit-user-select: none;",
-          "  z-index: 3;",
-          "}",
-          "." + PILL_CLASS + "[data-lahe-shown='true'] { display: flex; }",
-          // Belt and braces for the rule above: while a button is held, a drag passes
-          // straight through the pill even if one is somehow on screen.
-          "." + PILL_CLASS + "[data-lahe-drag='true'] { pointer-events: none; }",
-          "." + PILL_BTN_CLASS + " {",
-          "  border: 0;",
-          "  background: transparent;",
-          "  border-radius: 999px;",
-          "  padding: 6px 12px;",
-          "  font: inherit;",
-          "  font-weight: 550;",
-          "  color: inherit;",
-          "  cursor: pointer;",
-          "  white-space: nowrap;",
-          // Said again on the button: a form control carries its own UA rule for this
-          // and does not always take the one it inherits.
-          "  user-select: none;",
-          "  -webkit-user-select: none;",
-          "}",
-          "." + PILL_BTN_CLASS + ":hover { background: rgba(60, 86, 165, 0.10); color: #2c3f7d; }",
-          "." + PILL_BTN_CLASS + ":focus-visible { outline: 2px solid #3c56a5; outline-offset: -1px; }",
-          ".lahe-sel-sep { width: 1px; height: 15px; background: rgba(17, 17, 17, 0.12); flex: none; }",
-          // The tooltip. Never over the passage: it goes on the far side of the pill
-          // from the selection, which is what the placement attribute decides.
-          "." + PILL_TIP_CLASS + " {",
-          "  position: absolute;",
-          "  display: none;",
-          "  align-items: center;",
-          "  gap: 3px;",
-          "  padding: 5px 7px;",
-          "  border-radius: 8px;",
-          "  border: 1px solid rgba(17, 17, 17, 0.12);",
-          "  background: #ffffff;",
-          "  box-shadow: 0 4px 14px rgba(17, 17, 17, 0.14);",
-          "  transform: translateX(-50%);",
-          "  white-space: nowrap;",
-          "  pointer-events: none;",
-          "}",
-          "." + PILL_TIP_CLASS + "[data-lahe-shown='true'] { display: flex; }",
-          "." + PILL_CLASS + "[data-lahe-placement='above'] ." + PILL_TIP_CLASS + " { bottom: calc(100% + 6px); }",
-          "." + PILL_CLASS + "[data-lahe-placement='below'] ." + PILL_TIP_CLASS + " { top: calc(100% + 6px); }",
-          // The rail's keycap, value for value.
-          ".lahe-sel-cap {",
-          "  font-family: inherit;",
-          "  font-size: 11px;",
-          "  font-weight: 600;",
-          "  color: #15171c;",
-          "  background: #eef0f4;",
-          "  border: 1px solid #e2e5eb;",
-          "  border-bottom-width: 2px;",
-          "  border-radius: 5px;",
-          "  padding: 1px 5px;",
-          "  letter-spacing: 0.01em;",
-          "}",
-          ":host([data-lahe-scheme='dark']) ." + PILL_CLASS + " { background: #1c2028; color: #e9ebf0;",
-          "  border-color: rgba(255,255,255,0.16);",
-          "  box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.45); }",
-          ":host([data-lahe-scheme='dark']) ." + PILL_BTN_CLASS + ":hover { background: rgba(147, 167, 234, 0.18);",
-          "  color: #b7c4f2; }",
-          ":host([data-lahe-scheme='dark']) .lahe-sel-sep { background: rgba(255,255,255,0.16); }",
-          ":host([data-lahe-scheme='dark']) ." + PILL_TIP_CLASS + " { background: #1c2028;",
-          "  border-color: rgba(255,255,255,0.16); }",
-          ":host([data-lahe-scheme='dark']) .lahe-sel-cap { background: #0f1216; border-color: #2c313b;",
-          "  color: #e9ebf0; }"
-        ].join("\n");
-        var BOX_STYLE = [
-          ":host, * { box-sizing: border-box; }",
-          "." + BOX_CLASS + " {",
-          "  position: fixed;",
-          "  width: 288px;",
-          "  max-width: calc(100vw - 32px);",
-          "  pointer-events: auto;",
-          "  display: flex;",
-          "  flex-direction: column;",
-          "  gap: 8px;",
-          "  padding: 12px;",
-          "  border-radius: 10px;",
-          "  border: 1px solid rgba(17, 17, 17, 0.12);",
-          "  background: #ffffff;",
-          "  box-shadow: 0 8px 28px rgba(17, 17, 17, 0.16), 0 1px 2px rgba(17, 17, 17, 0.08);",
-          "  font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;",
-          "  color: #111111;",
-          "}",
-          "." + BOX_CLASS + "[data-lahe-placement='inline'] {",
-          "  position: static;",
-          "  width: auto;",
-          "  box-shadow: none;",
-          "  border-color: rgba(17, 17, 17, 0.16);",
-          "}",
-          // The drag strip. The rail's dotted idiom, quiet enough to read as texture
-          // until the reviewer wants to move the box.
-          ".lahe-comment-grip {",
-          "  height: 10px;",
-          "  margin: -4px -4px 0 -4px;",
-          "  border-radius: 6px;",
-          "  cursor: grab;",
-          "  touch-action: none;",
-          "  user-select: none;",
-          "  -webkit-user-select: none;",
-          "  background-image: radial-gradient(rgba(17,17,17,0.28) 1px, transparent 1px);",
-          "  background-size: 5px 5px;",
-          "  background-position: center;",
-          "  background-repeat: repeat-x;",
-          "}",
-          "." + BOX_CLASS + "[data-lahe-placement='inline'] .lahe-comment-grip { display: none; }",
-          "." + BOX_CLASS + "[data-lahe-dragging='true'] { user-select: none; -webkit-user-select: none; }",
-          "." + BOX_CLASS + "[data-lahe-dragging='true'] .lahe-comment-grip { cursor: grabbing; }",
-          // The two controls, in the rail's own card-action register: small, outlined,
-          // under the reviewer's sentence and never competing with it.
-          ".lahe-comment-acts {",
-          "  display: flex;",
-          "  align-items: center;",
-          "  justify-content: space-between;",
-          "  gap: 8px;",
-          "}",
-          // Send always sits at the right, whether or not Delete is beside it.
-          ".lahe-comment-act[data-lahe-act='send'] { margin-left: auto; }",
-          ".lahe-comment-act {",
-          "  font: inherit;",
-          "  font-size: 11.5px;",
-          "  font-weight: 550;",
-          "  color: rgba(17, 17, 17, 0.62);",
-          "  border: 1px solid rgba(17, 17, 17, 0.12);",
-          "  border-radius: 7px;",
-          "  padding: 3px 9px;",
-          "  background: #ffffff;",
-          "  cursor: pointer;",
-          "}",
-          ".lahe-comment-act:hover { color: #111111; background: rgba(17, 17, 17, 0.04); }",
-          ".lahe-comment-act:focus-visible { outline: 2px solid rgba(60, 86, 165, 0.9); outline-offset: 1px; }",
-          ".lahe-comment-act[disabled] { opacity: 0.45; cursor: default; }",
-          ".lahe-comment-act--quiet { border-color: transparent; background: none; padding: 3px 5px; }",
-          ".lahe-comment-act--quiet:hover { background: rgba(17, 17, 17, 0.04);",
-          "  border-color: rgba(17, 17, 17, 0.08); }",
-          ".lahe-comment-quote {",
-          "  margin: 0;",
-          "  padding-left: 8px;",
-          // The accent, not the amber. Amber means "this needs you" everywhere else in
-          // the product, and a quote of the passage being commented on needs nobody.
-          "  border-left: 2px solid rgba(60, 86, 165, 0.75);",
-          "  color: rgba(17, 17, 17, 0.62);",
-          "  font-size: 12px;",
-          "  max-height: 3.2em;",
-          "  overflow: hidden;",
-          "}",
-          "." + INPUT_CLASS + " {",
-          "  width: 100%;",
-          "  min-height: 66px;",
-          // No native grabber. It is the one place the box looked like a form control
-          // dropped on the page instead of a surface, and the box already grows.
-          "  resize: none;",
-          "  border: 1px solid rgba(17, 17, 17, 0.16);",
-          "  border-radius: 6px;",
-          "  padding: 7px 8px;",
-          "  font: inherit;",
-          "  color: inherit;",
-          "  background: #ffffff;",
-          "}",
-          // The measuring twin. Out of flow and invisible, so it costs the box no
-          // layout and the reviewer never sees it. Everything about how text wraps in
-          // it is copied from the textarea at measure time; what is here is only what
-          // keeps it out of the way.
-          "." + MIRROR_CLASS + " {",
-          "  position: absolute;",
-          "  top: 0;",
-          "  left: -99999px;",
-          "  visibility: hidden;",
-          "  pointer-events: none;",
-          "  height: auto;",
-          "  overflow: hidden;",
-          "  white-space: pre-wrap;",
-          "  overflow-wrap: break-word;",
-          "  word-break: break-word;",
-          "}",
-          "." + INPUT_CLASS + ":focus-visible, ." + INPUT_CLASS + ":focus {",
-          "  outline: 2px solid rgba(60, 86, 165, 0.9);",
-          "  outline-offset: 1px;",
-          "  border-color: transparent;",
-          "}",
-          // Pick mode is the reviewer choosing something, not the tool warning them,
-          // so the outline is the one accent rather than a saturated orange. It was
-          // the loudest colour moment anywhere in the product and it meant "normal".
-          "." + OUTLINE_CLASS + " {",
-          "  position: fixed;",
-          "  pointer-events: none;",
-          "  border-radius: 4px;",
-          "  outline: 2px solid rgba(60, 86, 165, 0.95);",
-          "  outline-offset: 2px;",
-          "  background: rgba(60, 86, 165, 0.10);",
-          "  z-index: 1;",
-          "  display: none;",
-          "}",
-          // The PAGE picks the scheme, not the OS: a black comment card floating on a
-          // white page is the loudest possible way to be a polite overlay.
-          // highlight.js samples the page's background and stamps the surface host.
-          ":host([data-lahe-scheme='dark']) ." + BOX_CLASS + " { background: #1b1b1d; color: #f2f2f2; border-color: rgba(255,255,255,0.16); }",
-          ":host([data-lahe-scheme='dark']) ." + INPUT_CLASS + " { background: #111113; color: inherit; border-color: rgba(255,255,255,0.18); }",
-          ":host([data-lahe-scheme='dark']) ." + OUTLINE_CLASS + " { outline-color: rgba(147, 167, 234, 0.95);",
-          "  background: rgba(147, 167, 234, 0.12); }",
-          ":host([data-lahe-scheme='dark']) .lahe-comment-quote { color: rgba(242,242,242,0.66);",
-          "  border-left-color: rgba(147, 167, 234, 0.8); }",
-          ":host([data-lahe-scheme='dark']) .lahe-comment-grip {",
-          "  background-image: radial-gradient(rgba(255,255,255,0.3) 1px, transparent 1px); }",
-          ":host([data-lahe-scheme='dark']) .lahe-comment-act { color: rgba(242,242,242,0.66);",
-          "  background: #1b1b1d; border-color: rgba(255,255,255,0.16); }",
-          ":host([data-lahe-scheme='dark']) .lahe-comment-act:hover { color: #f2f2f2;",
-          "  background: rgba(255,255,255,0.06); }",
-          ":host([data-lahe-scheme='dark']) .lahe-comment-act--quiet { border-color: transparent; background: none; }",
-          PILL_STYLE,
-          ".lahe-comment-act[hidden] { display: none; }",
-          highlightModule.SEND_TIP_CSS
-        ].join("\n");
-        var BOX_WIDTH = 288;
-        var INPUT_MIN_HEIGHT = 66;
-        var BOX_MAX_VIEWPORT_SHARE = 0.4;
-        var BOX_WIDTH_CAP = 480;
-        var BOX_WIDTH_STEP = 24;
-        var BOX_EDGE = 16;
-        var SHRINK_BAND = 24;
-        function clamp(value, low, high) {
-          if (high < low) return low;
-          if (value < low) return low;
-          if (value > high) return high;
-          return value;
-        }
-        function growthFor(m) {
-          var g = m || {};
-          var vw = g.viewportWidth > 0 ? g.viewportWidth : 1024;
-          var vh = g.viewportHeight > 0 ? g.viewportHeight : 768;
-          var lineHeight = g.lineHeight > 0 ? g.lineHeight : 20;
-          var chrome = g.chromeHeight > 0 ? g.chromeHeight : 0;
-          var baseWidth = g.baseWidth > 0 ? g.baseWidth : BOX_WIDTH;
-          var restHeight = Math.max(INPUT_MIN_HEIGHT, g.restHeight > 0 ? g.restHeight : INPUT_MIN_HEIGHT);
-          var boxCap = Math.round(vh * BOX_MAX_VIEWPORT_SHARE);
-          var inputCap = Math.max(restHeight, boxCap - chrome);
-          var wanted = g.contentHeight > 0 ? Math.ceil(g.contentHeight) : restHeight;
-          var allowShrink = g.allowShrink !== false;
-          var inputHeight = clamp(wanted, restHeight, inputCap);
-          var capped = wanted > inputCap;
-          var raw = 1 + Math.max(0, Math.ceil((wanted - restHeight) / lineHeight));
-          var held = g.heldLines > 0 ? Math.round(g.heldLines) : 1;
-          var lines = raw;
-          if (raw < held) {
-            var won = restHeight + (held - 2) * lineHeight;
-            var band = Math.max(lineHeight, SHRINK_BAND);
-            if (!allowShrink || wanted > won - band) lines = held;
-          }
-          if (!allowShrink && g.heldHeight > 0) {
-            inputHeight = clamp(Math.max(inputHeight, g.heldHeight), restHeight, inputCap);
-          }
-          var widthCap = Math.min(Math.round(baseWidth * 1.5), BOX_WIDTH_CAP);
-          var roomy = Math.max(baseWidth, vw - BOX_EDGE * 2);
-          var width = clamp(baseWidth + BOX_WIDTH_STEP * (lines - 1), baseWidth, Math.min(widthCap, roomy));
-          var boxHeight = inputHeight + chrome;
-          var left = typeof g.left === "number" ? g.left : BOX_EDGE;
-          var top = typeof g.top === "number" ? g.top : BOX_EDGE;
-          left = clamp(left, BOX_EDGE, Math.max(BOX_EDGE, vw - BOX_EDGE - width));
-          top = clamp(top, BOX_EDGE, Math.max(BOX_EDGE, vh - BOX_EDGE - boxHeight));
-          return {
-            width,
-            inputHeight,
-            boxHeight,
-            lines,
-            top,
-            left,
-            capped
-          };
-        }
-        function dragTo(m) {
-          var g = m || {};
-          var vw = g.viewportWidth > 0 ? g.viewportWidth : 1024;
-          var vh = g.viewportHeight > 0 ? g.viewportHeight : 768;
-          return {
-            left: clamp(g.left || 0, BOX_EDGE, Math.max(BOX_EDGE, vw - BOX_EDGE - (g.width || 0))),
-            top: clamp(g.top || 0, BOX_EDGE, Math.max(BOX_EDGE, vh - BOX_EDGE - (g.height || 0)))
-          };
-        }
-        function createComments(options) {
-          var opts = options || {};
-          var store = opts.store || storeModule.shared;
-          var reviewId = opts.reviewId || null;
-          var hasDoc = Object.prototype.hasOwnProperty.call(opts, "document");
-          var doc = hasDoc ? opts.document : typeof document !== "undefined" ? document : null;
-          var win = opts.window || (typeof window !== "undefined" ? window : null);
-          var isRealDocument = doc && typeof document !== "undefined" && doc === document;
-          var highlights = opts.highlights || (isRealDocument ? highlightModule.shared : doc ? highlightModule.createHighlights({ document: doc }) : null);
-          var defaultPage = opts.page || null;
-          var onFailure = typeof opts.onFailure === "function" ? opts.onFailure : null;
-          var records = commentWords.createCommentRecords({
-            store,
-            reviewId: reviewId || "",
-            onFailure
-          });
-          var onLeave = typeof opts.onLeave === "function" ? opts.onLeave : null;
-          function left() {
-            if (onLeave) onLeave();
-          }
-          var open3 = /* @__PURE__ */ Object.create(null);
-          var listenerHandles = [];
-          var pick = { active: false, element: null };
-          var RAIL_ALLOWANCE_DEFAULT = 340;
-          var outlineNode = null;
-          var surfaceRoot = null;
-          var pill = null;
-          var pillTimer = null;
-          var pillShown = false;
-          var pillPlacement = "above";
-          var pillTipFor = null;
-          var pointerHeld = false;
-          var noteEditors = /* @__PURE__ */ Object.create(null);
-          var gesturesBound = false;
-          var EDITABLE = editableValue(doc);
-          function requireReview2() {
-            if (!reviewId) throw new Error("comments: a reviewId is required before a comment can be stored");
-            return reviewId;
-          }
-          function surface() {
-            if (!doc || !highlights) return null;
-            var cachedHost = surfaceRoot ? surfaceRoot.host || surfaceRoot : null;
-            if (surfaceRoot && cachedHost && cachedHost.isConnected) return surfaceRoot;
-            surfaceRoot = null;
-            var got = highlights.surface();
-            surfaceRoot = got.root || got.host;
-            highlights.addSurfaceStyle("comments", BOX_STYLE);
-            return surfaceRoot;
-          }
-          function railAllowance() {
-            if (!doc || !win || typeof win.getComputedStyle !== "function") return RAIL_ALLOWANCE_DEFAULT;
-            var host = doc.getElementById(highlightModule.SURFACE_ID);
-            if (!host) return RAIL_ALLOWANCE_DEFAULT;
-            var raw = win.getComputedStyle(host).getPropertyValue(highlightModule.RAIL_ALLOWANCE_PROP);
-            var px = parseFloat(raw);
-            if (!isFinite(px) || px < 0) return RAIL_ALLOWANCE_DEFAULT;
-            return px;
-          }
-          var styledRoots = [];
-          function ensureBoxStyleIn(host) {
-            if (!doc || !host || typeof host.getRootNode !== "function") return null;
-            var rootNode = host.getRootNode();
-            if (!rootNode || rootNode === doc) return null;
-            if (styledRoots.indexOf(rootNode) !== -1) return null;
-            styledRoots.push(rootNode);
-            var style = doc.createElement("style");
-            style.textContent = BOX_STYLE;
-            rootNode.appendChild(style);
-            return style;
-          }
-          function elementOfRange(range) {
-            var node = range && range.commonAncestorContainer;
-            if (node && node.nodeType !== 1) node = node.parentElement;
-            return node || null;
-          }
-          function openBox(input) {
-            var src = input || {};
-            var page = src.page || defaultPage || {};
-            requireReview2();
-            var item;
-            if (src.kind === record.KIND.NOTE) {
-              item = records.mintNote(page);
-            } else {
-              item = records.mint(
-                src.target || {
-                  region: record.emptyRegion(),
-                  context: Object.assign(record.emptyContext(), { quote: src.quote || null }),
-                  element: elementOfRange(src.range)
-                },
-                page
-              );
-            }
-            if (!src.deferred) records.save(item, "opened");
-            hidePopover();
-            var handle = buildHandle(item, src);
-            open3[item[record.FIELD.ID]] = handle;
-            if (src.range && highlights) {
-              highlights.paint(item[record.FIELD.ID], src.range, highlightModule.NAME.ACTIVE, record.paintQuoteOf(item));
-            }
-            return handle;
-          }
-          function reopen(id, options2) {
-            var where = options2 || {};
-            if (open3[id]) return open3[id];
-            var item = records.current(id);
-            if (!item) throw new Error("comments.reopen: no item " + String(id) + " in review " + requireReview2());
-            var handle = buildHandle(item, {
-              quote: item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null,
-              range: highlights ? highlights.rangeFor(id) : null,
-              host: where.host || null,
-              placement: where.host ? where.placement || "inline" : "anchored"
-            });
-            open3[id] = handle;
-            return handle;
-          }
-          function buildHandle(item, src) {
-            var id = item[record.FIELD.ID];
-            var session = commentWords.createCommentSession({
-              item,
-              records,
-              slide: src && src.captureSlide ? function() {
-                return commentWords.slideContextOf(doc);
-              } : null
-            });
-            var node = null;
-            var inputEl = null;
-            var gripEl = null;
-            var sendEl = null;
-            var deleteEl = null;
-            var dragPos = null;
-            var dragFrom = null;
-            var restHeight = null;
-            var mirrorEl = null;
-            var heldLines = 1;
-            var heldHeight = 0;
-            var lastLength = null;
-            var inNote = src && src.inputNode || null;
-            var placement = inNote ? "in-note" : src && src.placement === "inline" ? "inline" : "anchored";
-            var sessionOff = [];
-            if (inNote) {
-              node = inNote;
-              inputEl = inNote;
-              sessionOff.push(listenOn(inNote, "input", onInput));
-              sessionOff.push(listenOn(inNote, "keydown", onKeydown2));
-              sessionOff.push(listenOn(inNote, "focusout", onFocusOut));
-            } else if (doc) {
-              var host = src && src.host || surface();
-              ensureBoxStyleIn(host);
-              node = doc.createElement("div");
-              node.className = BOX_CLASS;
-              markers.markChrome(node);
-              node.setAttribute("data-lahe-item", id);
-              node.setAttribute("data-lahe-placement", placement);
-              gripEl = doc.createElement("div");
-              gripEl.className = "lahe-comment-grip";
-              gripEl.setAttribute("data-lahe-grip", "");
-              gripEl.setAttribute("aria-hidden", "true");
-              gripEl.setAttribute("title", "Drag to move this box");
-              markers.markChrome(gripEl);
-              node.appendChild(gripEl);
-              var quote = item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null;
-              if (quote) {
-                var quoteEl = doc.createElement("p");
-                quoteEl.className = "lahe-comment-quote";
-                quoteEl.textContent = quote;
-                node.appendChild(quoteEl);
-              }
-              inputEl = doc.createElement("textarea");
-              inputEl.className = INPUT_CLASS;
-              inputEl.setAttribute("spellcheck", "false");
-              inputEl.setAttribute("rows", "3");
-              inputEl.setAttribute(
-                "placeholder",
-                item[record.FIELD.KIND] === record.KIND.NOTE ? "Not tied to any passage" : "What should change here?"
-              );
-              inputEl.value = item[record.FIELD.NOTE] || "";
-              node.appendChild(inputEl);
-              mirrorEl = doc.createElement("div");
-              mirrorEl.className = MIRROR_CLASS;
-              mirrorEl.setAttribute("aria-hidden", "true");
-              markers.markChrome(mirrorEl);
-              node.appendChild(mirrorEl);
-              var acts = doc.createElement("div");
-              acts.className = "lahe-comment-acts";
-              deleteEl = actionButton("Delete", "lahe-comment-act lahe-comment-act--quiet", "delete", discardDraft);
-              sendEl = actionButton("Send", "lahe-comment-act", "send", commitFromControl);
-              highlightModule.paintSendButton(sendEl, store.isHeld(requireReview2()), "Send");
-              acts.appendChild(deleteEl);
-              acts.appendChild(sendEl);
-              node.appendChild(acts);
-              inputEl.addEventListener("input", onInput);
-              inputEl.addEventListener("keydown", onKeydown2);
-              inputEl.addEventListener("blur", function() {
-                grow({ allowShrink: true });
-                left();
-              });
-              bindGrip();
-              if (host) host.appendChild(node);
-              if (placement === "anchored") positionAt(node, src && src.range ? src.range : null);
-              paintSendable();
-              grow();
-            }
-            function actionButton(label, className, act, run) {
-              var button = doc.createElement("button");
-              button.type = "button";
-              button.className = className;
-              button.setAttribute("data-lahe-act", act);
-              button.textContent = label;
-              markers.markChrome(button);
-              button.addEventListener("mousedown", function(event) {
-                event.preventDefault();
-              });
-              button.addEventListener("click", function(event) {
-                event.preventDefault();
-                event.stopPropagation();
-                run();
-              });
-              return button;
-            }
-            function readInput() {
-              if (!inputEl) return "";
-              return inNote ? plainTextOf(inputEl) : String(inputEl.value || "");
-            }
-            function writeInput(text) {
-              if (!inputEl) return;
-              if (inNote) {
-                if (plainTextOf(inputEl) !== text) inputEl.textContent = text;
-                return;
-              }
-              if (inputEl.value !== text) inputEl.value = text;
-            }
-            function onInput() {
-              type(readInput());
-            }
-            function measureText(text, boxWidth, inputWidth) {
-              if (!mirrorEl || !win || !win.getComputedStyle) return 0;
-              var from = win.getComputedStyle(inputEl);
-              var style = mirrorEl.style;
-              style.boxSizing = from.boxSizing;
-              style.font = from.font;
-              style.fontFamily = from.fontFamily;
-              style.fontSize = from.fontSize;
-              style.fontWeight = from.fontWeight;
-              style.lineHeight = from.lineHeight;
-              style.letterSpacing = from.letterSpacing;
-              style.padding = from.padding;
-              style.borderStyle = "solid";
-              style.borderWidth = from.borderWidth;
-              style.minHeight = from.minHeight;
-              var inset = Math.max(0, boxWidth - inputWidth);
-              style.width = Math.max(1, BOX_WIDTH - inset) + "px";
-              mirrorEl.textContent = String(text == null ? "" : text) + "\n";
-              return mirrorEl.scrollHeight;
-            }
-            function grow(options2) {
-              if (!node || !inputEl || inNote || !win || !node.isConnected) return null;
-              var boxRect = node.getBoundingClientRect();
-              var inputRect = inputEl.getBoundingClientRect();
-              var chrome = Math.max(0, boxRect.height - inputRect.height);
-              var lineHeight = 20;
-              if (win.getComputedStyle) {
-                var parsed = parseFloat(win.getComputedStyle(inputEl).lineHeight);
-                if (parsed > 0) lineHeight = parsed;
-              }
-              if (restHeight === null) restHeight = measureText("", boxRect.width, inputRect.width);
-              var text = readInput();
-              var content = measureText(text, boxRect.width, inputRect.width);
-              var forced = !!(options2 && options2.allowShrink);
-              var deleted = lastLength !== null && text.length < lastLength;
-              lastLength = text.length;
-              var size = growthFor({
-                restHeight,
-                contentHeight: content,
-                lineHeight,
-                chromeHeight: chrome,
-                baseWidth: BOX_WIDTH,
-                heldLines,
-                heldHeight,
-                allowShrink: forced || deleted,
-                top: dragPos ? dragPos.top : boxRect.top,
-                left: dragPos ? dragPos.left : boxRect.left,
-                viewportWidth: win.innerWidth,
-                viewportHeight: win.innerHeight
-              });
-              heldLines = size.lines;
-              heldHeight = size.inputHeight;
-              inputEl.style.height = size.inputHeight + "px";
-              inputEl.style.overflowY = size.capped ? "auto" : "hidden";
-              if (placement !== "anchored") return size;
-              node.style.width = size.width + "px";
-              node.style.top = Math.round(size.top) + "px";
-              node.style.left = Math.round(size.left) + "px";
-              if (dragPos) dragPos = { top: size.top, left: size.left };
-              return size;
-            }
-            function bindGrip() {
-              if (!gripEl) return null;
-              gripEl.addEventListener("pointerdown", onGripDown);
-              gripEl.addEventListener("pointermove", onGripMove);
-              gripEl.addEventListener("pointerup", onGripUp);
-              gripEl.addEventListener("pointercancel", onGripUp);
-              return gripEl;
-            }
-            function onGripDown(event) {
-              if (placement !== "anchored" || !node || !win) return;
-              if (typeof event.button === "number" && event.button !== 0) return;
-              event.preventDefault();
-              var rect = node.getBoundingClientRect();
-              dragFrom = {
-                dx: event.clientX - rect.left,
-                dy: event.clientY - rect.top,
-                width: rect.width,
-                height: rect.height
-              };
-              node.setAttribute("data-lahe-dragging", "true");
-              if (typeof gripEl.setPointerCapture === "function" && event.pointerId !== void 0) {
-                try {
-                  gripEl.setPointerCapture(event.pointerId);
-                } catch (err) {
-                  dragFrom.captured = false;
-                }
-              }
-            }
-            function onGripMove(event) {
-              if (!dragFrom || !node || !win) return;
-              event.preventDefault();
-              var placed = dragTo({
-                left: event.clientX - dragFrom.dx,
-                top: event.clientY - dragFrom.dy,
-                width: dragFrom.width,
-                height: dragFrom.height,
-                viewportWidth: win.innerWidth,
-                viewportHeight: win.innerHeight
-              });
-              dragPos = placed;
-              node.style.top = Math.round(placed.top) + "px";
-              node.style.left = Math.round(placed.left) + "px";
-            }
-            function onGripUp(event) {
-              if (!dragFrom) return;
-              dragFrom = null;
-              if (node) node.removeAttribute("data-lahe-dragging");
-              if (gripEl && typeof gripEl.releasePointerCapture === "function" && event.pointerId !== void 0) {
-                try {
-                  gripEl.releasePointerCapture(event.pointerId);
-                } catch (err) {
-                }
-              }
-            }
-            function commitFromControl() {
-              var next = session.send();
-              if (!next) return null;
-              if (!inNote || !isFocused(inputEl)) close();
-              return next;
-            }
-            function discardDraft() {
-              if (records.current(id) || session.item()[record.FIELD.NOTE]) return remove(id);
-              writeInput("");
-              close();
-              return false;
-            }
-            function paintSendable() {
-              if (!sendEl) return null;
-              var empty = !readInput().trim();
-              sendEl.disabled = empty;
-              if (deleteEl && item[record.FIELD.KIND] === record.KIND.NOTE) deleteEl.hidden = empty;
-              return sendEl;
-            }
-            function onFocusOut() {
-              close();
-            }
-            function onKeydown2(event) {
-              var got = gestures.gestureFor({
-                type: "keydown",
-                key: event.key,
-                metaKey: event.metaKey,
-                ctrlKey: event.ctrlKey,
-                shiftKey: event.shiftKey,
-                altKey: event.altKey,
-                // keyCode 229 is how Safari reports a key an input method took.
-                isComposing: event.isComposing === true || event.keyCode === 229,
-                sendKey: store.readSendKey(),
-                inCommentBox: true
-              });
-              if (got.gesture === gestures.GESTURE.MARK_READY) {
-                if (got.preventDefault) event.preventDefault();
-                if (!readInput().trim()) return;
-                commitFromControl();
-              } else if (got.gesture === gestures.GESTURE.CANCEL) {
-                if (got.preventDefault) event.preventDefault();
-                if (pick.active) exitPickMode();
-                else if (inNote) leaveNote();
-                else if (src && src.standing) inputEl.blur();
-                else close();
-              } else if (got.gesture === gestures.GESTURE.ENTER_ELEMENT_PICK) {
-                if (got.preventDefault) event.preventDefault();
-                if (inNote) leaveNote();
-                enterPickMode();
-              }
-            }
-            function leaveNote() {
-              if (!session.leave()) return null;
-              drop();
-              if (inputEl && typeof inputEl.blur === "function") inputEl.blur();
-              return handleItem();
-            }
-            function type(text) {
-              var words = String(text);
-              writeInput(words);
-              var next = session.type(words);
-              paintSendable();
-              grow();
-              return next;
-            }
-            function discard() {
-              sessionOff.forEach(function(off) {
-                off();
-              });
-              sessionOff = [];
-              if (!inNote && node && node.parentNode) node.parentNode.removeChild(node);
-              delete open3[id];
-              if (highlights) highlights.setActive(id, false);
-              return true;
-            }
-            function drop() {
-              discard();
-              records.tell(handleItem(), "closed");
-              left();
-              return handleItem();
-            }
-            function close() {
-              return session.settle() ? drop() : null;
-            }
-            function takeDown() {
-              session.settle();
-              return drop();
-            }
-            function focus() {
-              if (inputEl && typeof inputEl.focus === "function") inputEl.focus();
-              if (inNote) caretToEnd(inputEl);
-              return inputEl;
-            }
-            function handleItem() {
-              return session.item();
-            }
-            return {
-              id,
-              get item() {
-                return handleItem();
-              },
-              node,
-              input: inputEl,
-              grip: gripEl,
-              send: sendEl,
-              placement,
-              focus,
-              type,
-              markReady: session.send,
-              // What the box measures to right now, for a caller that cannot reach
-              // into the closed root: the specs' way in.
-              size: function() {
-                if (!node || !node.isConnected) return null;
-                var rect = node.getBoundingClientRect();
-                var grip = gripEl ? gripEl.getBoundingClientRect() : null;
-                var field = inputEl && inputEl.getBoundingClientRect ? inputEl.getBoundingClientRect() : null;
-                return {
-                  width: rect.width,
-                  height: rect.height,
-                  top: rect.top,
-                  left: rect.left,
-                  dragged: !!dragPos,
-                  sendDisabled: sendEl ? !!sendEl.disabled : null,
-                  input: field ? { width: field.width, height: field.height } : null,
-                  grip: grip ? { x: grip.x, y: grip.y, width: grip.width, height: grip.height } : null
-                };
-              },
-              grow,
-              commit: commitFromControl,
-              discardDraft,
-              discard,
-              // Ending a rewording session without closing the box. Cmd-Enter and
-              // close both go through it; this is the same seam for a caller that has
-              // neither.
-              commitReword: session.settle,
-              close,
-              takeDown,
-              // Put an anchored box back beside its passage. A box is placed only
-              // when it opens, so anything that moves the page's text under it (a
-              // document style switch, style_switch.js) asks for this. A box the
-              // reviewer dragged stays where they put it, and a box with no passage
-              // has nothing to follow.
-              replace: function() {
-                if (placement !== "anchored" || dragPos || !node || !node.isConnected) return false;
-                var range = highlights && highlights.rangeFor(id) || src && src.range || null;
-                if (!range) return false;
-                positionAt(node, range);
-                return true;
-              }
-            };
-          }
-          var GUTTER_GAP = 14;
-          var BOX_HEIGHT_ESTIMATE = 180;
-          function positionAt(node, range) {
-            if (!node || !win) return node;
-            var vw = win.innerWidth || 1024;
-            var vh = win.innerHeight || 768;
-            var rect = range && typeof range.getBoundingClientRect === "function" ? range.getBoundingClientRect() : null;
-            var rightLimit = Math.max(16, vw - BOX_WIDTH - 16 - railAllowance());
-            var top;
-            var left2;
-            var columnRight = columnEdge(range, rect);
-            if (columnRight !== null && columnRight + GUTTER_GAP <= rightLimit) {
-              left2 = columnRight + GUTTER_GAP;
-              top = rect.top;
-            } else {
-              top = rect ? rect.bottom + 10 : 24;
-              left2 = rect ? rect.left : 24;
-            }
-            if (left2 > rightLimit) left2 = rightLimit;
-            if (left2 < 16) left2 = 16;
-            if (top > vh - BOX_HEIGHT_ESTIMATE) top = Math.max(16, (rect ? rect.top : vh) - BOX_HEIGHT_ESTIMATE);
-            if (top < 16) top = 16;
-            top = nudgeOffEditBar(node, top, left2);
-            node.style.top = Math.round(top) + "px";
-            node.style.left = Math.round(left2) + "px";
-            return node;
-          }
-          function columnEdge(range, rect) {
-            if (!rect) return null;
-            var node = range && range.commonAncestorContainer;
-            var element = node && node.nodeType === 1 ? node : node && node.parentElement;
-            if (!element || typeof element.getBoundingClientRect !== "function") return rect.right;
-            var block = element.getBoundingClientRect();
-            return Math.max(rect.right, block.right);
-          }
-          function nudgeOffEditBar(node, top, left2) {
-            var root = surfaceRoot;
-            if (!root || typeof root.querySelector !== "function") return top;
-            var bar = root.querySelector(".lahe-edit-bar");
-            if (!bar || !bar.getBoundingClientRect) return top;
-            if (bar.style && bar.style.display === "none") return top;
-            var b = bar.getBoundingClientRect();
-            if (!b.width || !b.height) return top;
-            var overlapsX = left2 < b.right && b.left < left2 + BOX_WIDTH;
-            var overlapsY = top < b.bottom && b.top < top + BOX_HEIGHT_ESTIMATE;
-            if (!overlapsX || !overlapsY) return top;
-            return b.bottom + 10;
-          }
-          function commentOnSelection(input) {
-            var src = input || {};
-            var selection = src.selection || (win && win.getSelection ? win.getSelection() : null);
-            var target = commentWords.targetOfSelection(selection, doc);
-            if (!target) return null;
-            var handle = openBox({ page: src.page, range: target.range, target });
-            if (selection.removeAllRanges) selection.removeAllRanges();
-            handle.focus();
-            return handle;
-          }
-          function enterPickMode() {
-            if (!doc) return pickState();
-            hidePopover();
-            pick.active = true;
-            pick.element = null;
-            showOutline(null);
-            return pickState();
-          }
-          function exitPickMode() {
-            pick.active = false;
-            pick.element = null;
-            showOutline(null);
-            return pickState();
-          }
-          function pickState() {
-            return {
-              active: pick.active,
-              outlining: pick.element ? pick.element.id || pick.element.tagName : null,
-              element: pick.element
-            };
-          }
-          function commentOnElement(element, input) {
-            var src = input || {};
-            if (!element) return null;
-            var target = commentWords.targetOfElement(element, doc);
-            var handle = openBox({ page: src.page, range: target.range, target });
-            handle.focus();
-            return handle;
-          }
-          function openNote(input) {
-            var src = input || {};
-            var handle = openBox({
-              page: src.page,
-              kind: record.KIND.NOTE,
-              captureSlide: true,
-              standing: !!src.host,
-              host: src.host,
-              placement: src.host ? "inline" : "anchored",
-              deferred: src.deferred !== false
-            });
-            if (src.focus !== false) handle.focus();
-            return handle;
-          }
-          function ensureOutline() {
-            var host = surface();
-            if (!host) return null;
-            if (outlineNode && outlineNode.parentNode) return outlineNode;
-            outlineNode = doc.createElement("div");
-            outlineNode.className = OUTLINE_CLASS;
-            markers.markChrome(outlineNode);
-            host.appendChild(outlineNode);
-            return outlineNode;
-          }
-          function showOutline(element) {
-            var el = ensureOutline();
-            if (!el) return null;
-            if (!element) {
-              el.style.display = "none";
-              return el;
-            }
-            var r = element.getBoundingClientRect();
-            el.style.display = "block";
-            el.style.top = r.top + "px";
-            el.style.left = r.left + "px";
-            el.style.width = r.width + "px";
-            el.style.height = r.height + "px";
-            return el;
-          }
-          function ensurePill() {
-            if (!doc) return null;
-            if (pill && pill.node && pill.node.isConnected) return pill;
-            var host = surface();
-            if (!host) return null;
-            var node = doc.createElement("div");
-            node.className = PILL_CLASS;
-            node.setAttribute("role", "toolbar");
-            node.setAttribute("aria-label", "What to do with this selection");
-            node.setAttribute("data-lahe-placement", "above");
-            node.setAttribute("data-lahe-drag", pointerHeld ? "true" : "false");
-            markers.markChrome(node);
-            var tip = doc.createElement("span");
-            tip.className = PILL_TIP_CLASS;
-            markers.markChrome(tip);
-            var buttons = [];
-            POPOVER_ACTIONS.forEach(function(spec, index2) {
-              if (index2 > 0) {
-                var sep = doc.createElement("span");
-                sep.className = "lahe-sel-sep";
-                markers.markChrome(sep);
-                node.appendChild(sep);
-              }
-              var button = doc.createElement("button");
-              button.type = "button";
-              button.className = PILL_BTN_CLASS;
-              button.setAttribute("data-lahe-action", spec.action);
-              button.setAttribute("aria-label", spec.aria + " (" + spec.keys.join("") + ")");
-              button.textContent = spec.label;
-              markers.markChrome(button);
-              button.addEventListener("mousedown", function(event) {
-                event.preventDefault();
-                event.stopPropagation();
-              });
-              button.addEventListener("click", function(event) {
-                event.preventDefault();
-                event.stopPropagation();
-                runPopoverAction(spec.action);
-              });
-              button.addEventListener("mouseenter", function() {
-                showTip(spec);
-              });
-              button.addEventListener("mouseleave", function() {
-                hideTip();
-              });
-              button.addEventListener("focus", function() {
-                showTip(spec);
-              });
-              button.addEventListener("blur", function() {
-                hideTip();
-              });
-              node.appendChild(button);
-              buttons.push({ spec, node: button });
-            });
-            node.appendChild(tip);
-            host.appendChild(node);
-            pill = { node, tip, buttons };
-            return pill;
-          }
-          function showTip(spec) {
-            if (!pill || !pillShown) return null;
-            pillTipFor = spec.action;
-            pill.tip.textContent = "";
-            spec.keys.forEach(function(key) {
-              var cap = doc.createElement("kbd");
-              cap.className = "lahe-sel-cap";
-              cap.textContent = key;
-              pill.tip.appendChild(cap);
-            });
-            var button = pill.buttons.filter(function(b) {
-              return b.spec.action === spec.action;
-            })[0];
-            if (button) {
-              var pillRect = pill.node.getBoundingClientRect();
-              var btnRect = button.node.getBoundingClientRect();
-              pill.tip.style.left = Math.round(btnRect.left + btnRect.width / 2 - pillRect.left) + "px";
-            }
-            pill.tip.setAttribute("data-lahe-shown", "true");
-            return pill.tip;
-          }
-          function hideTip() {
-            pillTipFor = null;
-            if (pill && pill.tip) pill.tip.setAttribute("data-lahe-shown", "false");
-            return null;
-          }
-          function runPopoverAction(action) {
-            if (action === "comment") {
-              hidePopover();
-              return commentOnSelection({});
-            }
-            if (action === "edit") {
-              var sent = pressEditGesture();
-              hidePopover();
-              return sent;
-            }
-            return null;
-          }
-          function pressEditGesture() {
-            if (!doc || !win || typeof win.KeyboardEvent !== "function") return false;
-            var event = new win.KeyboardEvent("keydown", {
-              key: "e",
-              code: "KeyE",
-              metaKey: IS_MAC,
-              ctrlKey: !IS_MAC,
-              shiftKey: true,
-              bubbles: true,
-              cancelable: true,
-              composed: true
-            });
-            doc.dispatchEvent(event);
-            return true;
-          }
-          function selectionWorthOffering() {
-            if (!doc || !win || !win.getSelection) return null;
-            if (pick.active) return null;
-            if (focusedBox()) return null;
-            var selection = win.getSelection();
-            if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
-            if (!String(selection.toString()).trim()) return null;
-            var range = selection.getRangeAt(0);
-            var node = range.commonAncestorContainer;
-            var element = node && node.nodeType === 1 ? node : node && node.parentElement;
-            if (!element) return null;
-            if (markers.isInsideOverlay(element)) return null;
-            if (typeof element.closest === "function" && element.closest("[contenteditable='true']")) return null;
-            return range;
-          }
-          function evaluatePopover() {
-            pillTimer = null;
-            var range = selectionWorthOffering();
-            if (!range) return hidePopover();
-            return showPopover(range);
-          }
-          function schedulePopover() {
-            if (!win) return null;
-            if (pillTimer) win.clearTimeout(pillTimer);
-            if (!selectionWorthOffering()) return hidePopover();
-            if (pointerHeld) return null;
-            pillTimer = win.setTimeout(evaluatePopover, POPOVER_DELAY_MS);
-            return pillTimer;
-          }
-          function showPopover(range) {
-            if (pointerHeld) return null;
-            var made = ensurePill();
-            if (!made) return null;
-            made.node.setAttribute("data-lahe-shown", "true");
-            pillShown = true;
-            hideTip();
-            positionPill(range);
-            return made.node;
-          }
-          function hidePopover() {
-            if (win && pillTimer) {
-              win.clearTimeout(pillTimer);
-              pillTimer = null;
-            }
-            pillShown = false;
-            hideTip();
-            if (pill && pill.node) pill.node.setAttribute("data-lahe-shown", "false");
-            return null;
-          }
-          function focusAtRangeStart() {
-            if (!doc || !win || !win.getSelection) return false;
-            var selection = win.getSelection();
-            if (!selection || !selection.anchorNode || !selection.focusNode) return false;
-            if (typeof doc.createRange !== "function") return false;
-            try {
-              var probe = doc.createRange();
-              probe.setStart(selection.anchorNode, selection.anchorOffset);
-              probe.setEnd(selection.anchorNode, selection.anchorOffset);
-              if (typeof probe.comparePoint !== "function") return false;
-              return probe.comparePoint(selection.focusNode, selection.focusOffset) < 0;
-            } catch (err) {
-              return false;
-            }
-          }
-          function positionPill(range) {
-            if (!pill || !win) return null;
-            var rects = typeof range.getClientRects === "function" ? range.getClientRects() : null;
-            var upward = focusAtRangeStart();
-            var end;
-            if (rects && rects.length) end = upward ? rects[0] : rects[rects.length - 1];
-            else end = range.getBoundingClientRect();
-            var size = pill.node.getBoundingClientRect();
-            var vw = win.innerWidth || 1024;
-            var vh = win.innerHeight || 768;
-            var placement = "above";
-            var top = end.top - size.height - POPOVER_GAP;
-            if (top < POPOVER_GAP) {
-              placement = "below";
-              top = end.bottom + POPOVER_GAP;
-            }
-            if (top > vh - size.height - POPOVER_GAP) top = Math.max(POPOVER_GAP, vh - size.height - POPOVER_GAP);
-            var left2 = (upward ? end.left : end.right) - size.width / 2;
-            var railLimit = vw - railAllowance() - size.width - POPOVER_GAP;
-            var rightLimit = railLimit > POPOVER_GAP ? railLimit : vw - size.width - POPOVER_GAP;
-            if (left2 > rightLimit) left2 = rightLimit;
-            if (left2 < POPOVER_GAP) left2 = POPOVER_GAP;
-            pillPlacement = placement;
-            pill.node.setAttribute("data-lahe-placement", placement);
-            pill.node.style.top = Math.round(top) + "px";
-            pill.node.style.left = Math.round(left2) + "px";
-            return pill.node;
-          }
-          function selectionPopover() {
-            var node = pill && pill.node ? pill.node : null;
-            var visible = !!(pillShown && node && node.isConnected);
-            var rect = visible ? node.getBoundingClientRect() : { x: 0, y: 0, width: 0, height: 0 };
-            var tipRect = visible && pillTipFor ? pill.tip.getBoundingClientRect() : null;
-            return {
-              visible,
-              placement: pillPlacement,
-              rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-              buttons: !visible ? [] : pill.buttons.map(function(b) {
-                var r = b.node.getBoundingClientRect();
-                return {
-                  action: b.spec.action,
-                  label: b.spec.label,
-                  keys: b.spec.keys.slice(),
-                  rect: { x: r.x, y: r.y, width: r.width, height: r.height }
-                };
-              }),
-              tooltip: {
-                visible: !!(visible && pillTipFor),
-                for: visible ? pillTipFor : null,
-                keys: visible && pillTipFor ? keysFor(pillTipFor) : null,
-                text: tipRect ? String(pill.tip.textContent) : null
-              }
-            };
-          }
-          function selectionPopoverStyles() {
-            var node = pill && pill.node ? pill.node : null;
-            if (!node || !win || typeof win.getComputedStyle !== "function") {
-              return { userSelect: null, drag: null, buttons: [] };
-            }
-            var read2 = function(el) {
-              var style = win.getComputedStyle(el);
-              return style.userSelect || style.webkitUserSelect || null;
-            };
-            return {
-              userSelect: read2(node),
-              drag: node.getAttribute("data-lahe-drag"),
-              buttons: pill.buttons.map(function(b) {
-                return read2(b.node);
-              })
-            };
-          }
-          function keysFor(action) {
-            var spec = POPOVER_ACTIONS.filter(function(s) {
-              return s.action === action;
-            })[0];
-            return spec ? spec.keys.slice() : null;
-          }
-          function listenOn(node, type, fn) {
-            node.addEventListener(type, fn);
-            return function() {
-              node.removeEventListener(type, fn);
-            };
-          }
-          function caretToEnd(node) {
-            if (!doc || !win || !node || typeof win.getSelection !== "function") return null;
-            try {
-              var range = doc.createRange();
-              range.selectNodeContents(node);
-              range.collapse(false);
-              var selection = win.getSelection();
-              if (!selection) return null;
-              selection.removeAllRanges();
-              selection.addRange(range);
-              return range;
-            } catch (err) {
-              return null;
-            }
-          }
-          function setNoteEditable(entry, editable) {
-            if (!entry || !entry.node) return null;
-            var wanted = editable ? EDITABLE : "false";
-            if (entry.node.getAttribute("contenteditable") !== wanted) {
-              entry.node.setAttribute("contenteditable", wanted);
-            }
-            return entry.node;
-          }
-          function attachNoteEditor(id, node) {
-            if (!doc || !node) return null;
-            detachNoteEditor(id);
-            var entry = { node, off: [] };
-            node.setAttribute("data-lahe-note-editor", "");
-            node.setAttribute("role", "textbox");
-            node.setAttribute("aria-multiline", "true");
-            node.setAttribute("aria-label", noteLabel());
-            node.setAttribute("spellcheck", "false");
-            entry.off.push(
-              listenOn(node, "focus", function() {
-                var current2 = records.current(id);
-                if (current2 && current2[record.FIELD.REPLY]) return;
-                editInPlace(id, node);
-              })
-            );
-            noteEditors[id] = entry;
-            setNoteEditable(entry, gesturesBound);
-            return entry;
-          }
-          function setNoteEditorEnabled(id, enabled) {
-            var entry = noteEditors[id];
-            if (!entry) return null;
-            return setNoteEditable(entry, !!enabled && gesturesBound);
-          }
-          function detachNoteEditor(id) {
-            var entry = noteEditors[id];
-            if (!entry) return false;
-            if (open3[id] && open3[id].placement === "in-note") open3[id].takeDown();
-            entry.off.forEach(function(off) {
-              off();
-            });
-            delete noteEditors[id];
-            return true;
-          }
-          function noteLabel() {
-            return "Your comment. " + hintReady(store.readSendKey());
-          }
-          function refreshSendKeyLabels() {
-            eachNoteEditor(function(entry) {
-              entry.node.setAttribute("aria-label", noteLabel());
-            });
-          }
-          function eachNoteEditor(fn) {
-            Object.keys(noteEditors).forEach(function(id) {
-              fn(noteEditors[id], id);
-            });
-          }
-          function editInPlace(id, node) {
-            var target = node || (noteEditors[id] ? noteEditors[id].node : null);
-            if (!target || !gesturesBound) return null;
-            if (open3[id]) return open3[id];
-            var item = records.current(id);
-            if (!item) throw new Error("comments.editInPlace: no item " + String(id) + " in review " + requireReview2());
-            hidePopover();
-            var handle = buildHandle(item, { inputNode: target });
-            open3[id] = handle;
-            return handle;
-          }
-          function noteEditor(id) {
-            var entry = noteEditors[id];
-            if (!entry) return null;
-            return {
-              id,
-              node: entry.node,
-              editable: entry.node.getAttribute("contenteditable") !== "false",
-              editing: !!(open3[id] && open3[id].placement === "in-note")
-            };
-          }
-          function appendToNote(id, text) {
-            var addition = String(text == null ? "" : text).trim();
-            if (!addition) return null;
-            var current2 = records.current(id);
-            if (!current2 || current2[record.FIELD.REPLY]) return null;
-            if (open3[id] && !open3[id].close()) return null;
-            return records.append(id, addition);
-          }
-          function remove(id) {
-            if (open3[id]) open3[id].discard();
-            var removed = records.remove(id);
-            if (removed && highlights) highlights.clear(id);
-            return removed;
-          }
-          function unpaint(id) {
-            if (!highlights) return false;
-            return highlights.clear(id);
-          }
-          function repaint(id) {
-            if (!highlights || !doc) return false;
-            return anchor.withPageReading(doc, function() {
-              var item = records.current(id);
-              var ref = item && item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
-              if (!ref) return false;
-              var verdict = anchor.resolve(ref, doc);
-              if (!verdict || !verdict.element) return false;
-              var range = commentWords.repaintRange(verdict.element, item, doc);
-              if (!range) return false;
-              return !!highlights.paint(id, range, highlightModule.NAME.COMMENT, record.paintQuoteOf(item));
-            });
-          }
-          function openBoxes() {
-            return Object.keys(open3).map(function(id) {
-              return open3[id];
-            });
-          }
-          function closeAll() {
-            openBoxes().forEach(function(handle) {
-              handle.takeDown();
-            });
-          }
-          function replaceOpenBoxes() {
-            var moved = 0;
-            openBoxes().forEach(function(handle) {
-              if (typeof handle.replace === "function" && handle.replace()) moved += 1;
-            });
-            return moved;
-          }
-          function mintReadyNote(words, page) {
-            requireReview2();
-            return records.mintReadyNote(words, page || defaultPage || {});
-          }
-          function boxFor(id) {
-            return open3[id] || null;
-          }
-          function focusedBox() {
-            return openBoxes().filter(function(handle) {
-              return handle.node && handle.input && isFocused(handle.input);
-            })[0] || null;
-          }
-          function busyBoxes() {
-            var busy = openBoxes().filter(function(handle) {
-              if (!handle.node || !handle.input) return false;
-              if (isFocused(handle.input)) return true;
-              var text = typeof handle.input.value === "string" ? handle.input.value : handle.input.textContent || "";
-              return text.trim().length > 0;
-            });
-            records.unsaved().forEach(function(id) {
-              if (!busy.some(function(handle) {
-                return handle.id === id;
-              })) busy.push(open3[id] || { id });
-            });
-            return busy;
-          }
-          function isFocused(el) {
-            var rootNode = el.getRootNode ? el.getRootNode() : doc;
-            return rootNode && rootNode.activeElement === el;
-          }
-          function bind2(input) {
-            var src = input || {};
-            var target = src.document || doc;
-            if (!target) return { bound: false, reason: "no document" };
-            if (src.page) defaultPage = src.page;
-            releaseListeners2();
-            listenerHandles.push(listeners.on(target, "keydown", onKeydown, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "mousemove", onMouseMove, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "click", onClick, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "selectionchange", onSelectionChange, false, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "pointerdown", onPointerDown, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "pointerup", onPointerUp, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "pointercancel", onPointerLost, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "mouseup", onPointerUp, true, LISTENER_GROUP));
-            if (win) {
-              listenerHandles.push(listeners.on(win, "scroll", onScroll, true, LISTENER_GROUP));
-              listenerHandles.push(listeners.on(win, "blur", onPointerLost, false, LISTENER_GROUP));
-            }
-            schedulePopover();
-            gesturesBound = true;
-            eachNoteEditor(function(entry) {
-              setNoteEditable(entry, true);
-            });
-            return { bound: true, listeners: listenerHandles.length };
-          }
-          function releaseListeners2() {
-            listenerHandles.forEach(function(handle) {
-              handle.off();
-            });
-            listenerHandles = [];
-            setPointerHeld(false);
-            hidePopover();
-          }
-          function unbind() {
-            releaseListeners2();
-            gesturesBound = false;
-            eachNoteEditor(function(entry) {
-              setNoteEditable(entry, false);
-            });
-          }
-          function describe3(event) {
-            var selection = win && win.getSelection ? win.getSelection() : null;
-            return {
-              type: event.type,
-              key: event.key,
-              metaKey: event.metaKey === true,
-              ctrlKey: event.ctrlKey === true,
-              shiftKey: event.shiftKey === true,
-              hasSelection: !!(selection && selection.rangeCount > 0 && !selection.isCollapsed),
-              inOverlay: markers.isInsideOverlay(event.target),
-              pickMode: pick.active === true,
-              inCommentBox: !!focusedBox()
-            };
-          }
-          function onSelectionChange() {
-            schedulePopover();
-          }
-          function onScroll() {
-            hidePopover();
-          }
-          function setPointerHeld(held) {
-            pointerHeld = held === true;
-            if (pill && pill.node) pill.node.setAttribute("data-lahe-drag", pointerHeld ? "true" : "false");
-            return pointerHeld;
-          }
-          function onPointerDown(event) {
-            if (markers.isInsideOverlay(event.target)) return;
-            setPointerHeld(true);
-            hidePopover();
-          }
-          function onPointerUp() {
-            if (!pointerHeld) return;
-            setPointerHeld(false);
-            schedulePopover();
-          }
-          function onPointerLost() {
-            onPointerUp();
-          }
-          function onKeydown(event) {
-            if (markers.isInsideOverlay(event.target)) return;
-            if (event.key === "Escape") hidePopover();
-            var got = gestures.gestureFor(describe3(event));
-            if (got.gesture === gestures.GESTURE.COMMENT_ON_SELECTION) {
-              if (got.preventDefault) event.preventDefault();
-              commentOnSelection({});
-            } else if (got.gesture === gestures.GESTURE.ENTER_ELEMENT_PICK) {
-              if (got.preventDefault) event.preventDefault();
-              enterPickMode();
-            } else if (got.gesture === gestures.GESTURE.CANCEL) {
-              if (got.preventDefault) event.preventDefault();
-              if (pick.active) exitPickMode();
-            }
-          }
-          function onMouseMove(event) {
-            if (!pick.active) return;
-            var el = commentWords.elementForPick(event.target);
-            if (!el || markers.isInsideOverlay(el)) return;
-            if (el === doc.documentElement || el === doc.body) {
-              pick.element = null;
-              showOutline(null);
-              return;
-            }
-            pick.element = el;
-            showOutline(el);
-          }
-          function onClick(event) {
-            if (markers.isInsideOverlay(event.target)) return;
-            var got = gestures.gestureFor(describe3(event));
-            if (got.gesture !== gestures.GESTURE.PICK_ELEMENT) return;
-            if (got.preventDefault) event.preventDefault();
-            event.stopPropagation();
-            var element = pick.element || commentWords.elementForPick(event.target);
-            exitPickMode();
-            if (element) commentOnElement(element, {});
-          }
-          function teardown() {
-            unbind();
-            closeAll();
-            Object.keys(noteEditors).forEach(detachNoteEditor);
-            if (highlights) highlights.teardown();
-            surfaceRoot = null;
-            outlineNode = null;
-            pill = null;
-          }
-          return {
-            BOX_CLASS,
-            INPUT_CLASS,
-            OUTLINE_CLASS,
-            PILL_CLASS,
-            POPOVER_KEYS,
-            hintReady,
-            refreshSendKeyLabels,
-            onChange: records.onChange,
-            openBox,
-            openNote,
-            reopen,
-            attachNoteEditor,
-            detachNoteEditor,
-            setNoteEditorEnabled,
-            editInPlace,
-            appendToNote,
-            noteEditor,
-            remove,
-            unpaint,
-            repaint,
-            outstanding: records.outstanding,
-            boxFor,
-            openBoxes,
-            busyBoxes,
-            closeAll,
-            replaceOpenBoxes,
-            mintReadyNote,
-            focusedBox,
-            commentOnSelection,
-            commentOnElement,
-            enterPickMode,
-            exitPickMode,
-            pickMode: pickState,
-            selectionPopover,
-            selectionPopoverStyles,
-            hideSelectionPopover: hidePopover,
-            highlights,
-            bind: bind2,
-            unbind,
-            teardown
-          };
-        }
-        return {
-          BOX_CLASS,
-          INPUT_CLASS,
-          OUTLINE_CLASS,
-          PILL_CLASS,
-          PILL_BTN_CLASS,
-          PILL_TIP_CLASS,
-          POPOVER_KEYS,
-          POPOVER_ACTIONS,
-          POPOVER_DELAY_MS,
-          hintReady,
-          BOX_STYLE,
-          BOX_WIDTH,
-          BOX_WIDTH_CAP,
-          BOX_MAX_VIEWPORT_SHARE,
-          INPUT_MIN_HEIGHT,
-          BOX_EDGE,
-          SHRINK_BAND,
-          growthFor,
-          dragTo,
-          headingTextFor: commentWords.headingTextFor,
-          createComments
-        };
+        });
       });
     }
   });
@@ -13415,12 +9669,12 @@
             }
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, normalize, record, lifecycle, regions, epoch2, gestures, selection, storeModule, anchor, highlightModule, listeners, protect, commentsModule, failuresModule, blocks, replayRef) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, normalize, record, lifecycle, regions, epoch2, gestures, selection, storeModule, anchor, highlightModule, listeners2, protect, commentsModule, failuresModule, blocks, replayRef) {
         "use strict";
         var FORMATTING_MECHANISM = "execCommand";
         var FRAME_CLASS = "lahe-edit-frame";
         var BAR_CLASS = "lahe-edit-bar";
-        var LISTENER_GROUP = listeners.GROUP.EDITING;
+        var LISTENER_GROUP = listeners2.GROUP.EDITING;
         var COMMANDS = {
           bold: "bold",
           italic: "italic"
@@ -13453,7 +9707,7 @@
           START_OF_PAGE: "Writing at the start of the page",
           COMMIT: "Sent to the agent"
         };
-        var FIRST_WORDS = 6;
+        var FIRST_WORDS3 = 6;
         var CEILING_WARN_RATIO = 0.9;
         var SESSION_HISTORY_MAX = 100;
         var TYPING_BURST_IDLE_MS = 1e3;
@@ -13466,9 +9720,9 @@
         var RUN_DRAFT_MAX_WAIT_MS = 1500;
         function appendHistoryTo(item, committed) {
           var history = (item[record.FIELD.AFTER_HISTORY] || []).slice();
-          var last = history.length ? history[history.length - 1] : null;
+          var last2 = history.length ? history[history.length - 1] : null;
           var value = committed[record.FIELD.AFTER];
-          if (typeof value === "string" && (!last || last.after !== value)) {
+          if (typeof value === "string" && (!last2 || last2.after !== value)) {
             history.push(record.historyEntry(committed, committed[record.FIELD.UPDATED_AT]));
           }
           return history;
@@ -13505,7 +9759,7 @@
         function runRecordBytes(item, fields, wasCommitted) {
           return record.recordBytes(committedRecord(item, runChanges(item, fields, record.KIND.EDIT), wasCommitted));
         }
-        var counters2 = { blocksCaptured: 0, refused: 0 };
+        var counters3 = { blocksCaptured: 0, refused: 0 };
         var FRAME_STYLE = [
           ":host, * { box-sizing: border-box; }",
           "." + FRAME_CLASS + " {",
@@ -13685,6 +9939,7 @@
           var frameRaf = null;
           var itemForElement = [];
           var deleted = /* @__PURE__ */ Object.create(null);
+          var undoneUnanswered = /* @__PURE__ */ Object.create(null);
           function requireReview2() {
             if (!reviewId) throw new Error("editing: a reviewId is required before an edit can be stored");
             return reviewId;
@@ -13716,7 +9971,7 @@
             return failuresModule.tolerateStorageQuota(run, onFailure);
           }
           function persist(item, event, immediate, postOptions) {
-            var refused = durably(function() {
+            var refused2 = durably(function() {
               store.write(requireReview2(), item);
             });
             if (event !== "opened") {
@@ -13724,7 +9979,7 @@
                 emit(item, event);
               });
             }
-            if (!refused && sync && typeof sync.recordItem === "function") {
+            if (!refused2 && sync && typeof sync.recordItem === "function") {
               durably(function() {
                 var post = Object.assign({}, postOptions || {});
                 if (immediate) post.immediate = immediate;
@@ -13733,12 +9988,12 @@
             }
             return item;
           }
-          var LIST_TAGS2 = { ul: 1, ol: 1 };
+          var LIST_TAGS3 = { ul: 1, ol: 1 };
           var TYPE_LABELS = {};
           gestures.BLOCK_TYPES.forEach(function(t) {
             TYPE_LABELS[t.tag] = t.label;
           });
-          function tagOf3(el) {
+          function tagOf4(el) {
             return el && typeof el.tagName === "string" ? el.tagName.toLowerCase() : "";
           }
           function isRun() {
@@ -13753,9 +10008,9 @@
             return out;
           }
           function unitsOf(block) {
-            if (LIST_TAGS2[tagOf3(block)]) {
+            if (LIST_TAGS3[tagOf4(block)]) {
               var items = [];
-              for (var c = block.firstElementChild; c; c = c.nextElementSibling) if (tagOf3(c) === "li") items.push(c);
+              for (var c = block.firstElementChild; c; c = c.nextElementSibling) if (tagOf4(c) === "li") items.push(c);
               return items.length ? items : [block];
             }
             return [block];
@@ -13790,15 +10045,15 @@
             if (!session || !node) return null;
             var blocks2 = sessionBlocks();
             var el = node.nodeType === 1 ? node : node.parentNode;
-            while (el && tagOf3(el) !== "li") {
+            while (el && tagOf4(el) !== "li") {
               if (blocks2.indexOf(el) !== -1) return null;
               el = el.parentNode;
             }
             if (!el || !inSession(el)) return null;
             var list = el.parentNode;
-            if (!list || !LIST_TAGS2[tagOf3(list)]) return null;
+            if (!list || !LIST_TAGS3[tagOf4(list)]) return null;
             if (unitsOf(list).length > 1) return el;
-            if (blocks2.indexOf(list) === -1 && tagOf3(list.parentNode) === "li") return list;
+            if (blocks2.indexOf(list) === -1 && tagOf4(list.parentNode) === "li") return list;
             return null;
           }
           function runEntryOf(el) {
@@ -13886,7 +10141,7 @@
             entry.moved = parent.moved;
           }
           function entryBlocks(r) {
-            var tag = tagOf3(r.el);
+            var tag = tagOf4(r.el);
             var whole = runBlockHtml(r.el);
             if (whole === null) return [];
             if (!r.fromAnchor || !r.moved) return [{ tag, html: whole }];
@@ -13939,24 +10194,24 @@
             var end = caretSpot(range.endContainer, range.endOffset);
             return start ? { start, end: end || start } : null;
           }
-          function pointAt(spot) {
+          function pointAt2(spot) {
             var units = sessionUnits();
             var unit = units[Math.max(0, Math.min(units.length - 1, spot.unit))];
             if (!unit) return null;
-            var nodes = textNodes(unit);
+            var nodes2 = textNodes(unit);
             var left = spot.offset;
-            for (var i = 0; i < nodes.length; i += 1) {
-              var len = nodes[i].nodeValue.length;
-              if (left <= len) return { node: nodes[i], offset: left };
+            for (var i = 0; i < nodes2.length; i += 1) {
+              var len = nodes2[i].nodeValue.length;
+              if (left <= len) return { node: nodes2[i], offset: left };
               left -= len;
             }
-            if (nodes.length) return { node: nodes[nodes.length - 1], offset: nodes[nodes.length - 1].nodeValue.length };
+            if (nodes2.length) return { node: nodes2[nodes2.length - 1], offset: nodes2[nodes2.length - 1].nodeValue.length };
             return { node: unit, offset: 0 };
           }
           function restoreCaret(saved) {
             if (!saved || !win) return false;
-            var a = pointAt(saved.start);
-            var b = pointAt(saved.end);
+            var a = pointAt2(saved.start);
+            var b = pointAt2(saved.end);
             if (!a) return false;
             var r = doc.createRange();
             r.setStart(a.node, a.offset);
@@ -14047,7 +10302,7 @@
                 continue;
               }
               if (child.nodeType !== 1 || markers.isInsideOverlay(child)) continue;
-              var tag = tagOf3(child);
+              var tag = tagOf4(child);
               var inline = normalize.inlineTagFor(tag);
               if (tag === "br") out += "<br>";
               else if (tag === "li") out += "<li>" + inlineMarkup(child) + "</li>";
@@ -14057,7 +10312,7 @@
             return out;
           }
           function runBlockHtml(el) {
-            var cleaned = normalize.cleanBlock(tagOf3(el), inlineMarkup(el));
+            var cleaned = normalize.cleanBlock(tagOf4(el), inlineMarkup(el));
             return typeof cleaned.html === "string" ? cleaned.html : null;
           }
           function anchorMarkup() {
@@ -14077,14 +10332,14 @@
                   return b.html;
                 }).join("") : null;
                 r.dirty = false;
-                counters2.blocksCaptured += 1;
+                counters3.blocksCaptured += 1;
               }
               r.pieces.forEach(function(b) {
                 list.push(Object.assign({}, b));
               });
             });
             var anchorHtml = anchorMarkup();
-            var tag = session.container ? null : tagOf3(session.anchor);
+            var tag = session.container ? null : tagOf4(session.anchor);
             var tagAfter = !session.container && tag !== session.anchorTag ? tag : null;
             var built = record.buildRunAfter(anchorHtml, list);
             return {
@@ -14098,7 +10353,7 @@
           }
           var SHAPE = { RUN: "run", PLAIN: "plain", CLEARED: "cleared" };
           function liveRun(fields) {
-            return session.container || fields.new_blocks.length > 0 || !!fields.anchor_tag_after || !!LIST_TAGS2[session.anchorTag];
+            return session.container || fields.new_blocks.length > 0 || !!fields.anchor_tag_after || !!LIST_TAGS3[session.anchorTag];
           }
           function shapeFor(fields) {
             if (liveRun(fields) || session.runUnseen) return SHAPE.RUN;
@@ -14191,13 +10446,13 @@
             return text;
           }
           function firstWords2(text) {
-            return normalize.firstWords(text, FIRST_WORDS);
+            return normalize.firstWords(text, FIRST_WORDS3);
           }
           function anchorBlockFor(el) {
             var node = el;
             while (node && node.nodeType === 1) {
-              if (LIST_TAGS2[tagOf3(node)]) return node;
-              if (tagOf3(node) === "li") {
+              if (LIST_TAGS3[tagOf4(node)]) return node;
+              if (tagOf4(node) === "li") {
                 node = node.parentElement;
                 continue;
               }
@@ -14287,13 +10542,13 @@
               persist(item, "opened");
             }
             var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
-            var mintedTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf3(anchorEl);
+            var mintedTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf4(anchorEl);
             var host = blocks.hostFor(anchorEl, placement);
             session = {
               mode: MODE.RUN,
               block: anchorEl,
               anchor: anchorEl,
-              anchorTag: container ? tagOf3(anchorEl) : mintedTag,
+              anchorTag: container ? tagOf4(anchorEl) : mintedTag,
               container,
               placement,
               host,
@@ -14361,8 +10616,8 @@
               sel.removeAllRanges();
               sel.addRange(saved);
             } else if (!container) {
-              var last = textNodes(anchorEl).pop();
-              if (last) setCaret(last, last.nodeValue.length);
+              var last2 = textNodes(anchorEl).pop();
+              if (last2) setCaret(last2, last2.nodeValue.length);
               else setCaret(anchorEl, 0);
             }
             if (protect && typeof protect.snapshot === "function") protect.snapshot();
@@ -14374,7 +10629,7 @@
           }
           function rememberSession() {
             if (!session) return;
-            remember(session.anchor, session.itemId);
+            remember2(session.anchor, session.itemId);
             session.run.forEach(function(r) {
               rememberAlso(r.el, session.itemId);
             });
@@ -14418,9 +10673,9 @@
             return tail;
           }
           function trimEdgeSpace(el, leading) {
-            var nodes = textNodes(el);
-            if (!nodes.length) return;
-            var n = leading ? nodes[0] : nodes[nodes.length - 1];
+            var nodes2 = textNodes(el);
+            if (!nodes2.length) return;
+            var n = leading ? nodes2[0] : nodes2[nodes2.length - 1];
             n.nodeValue = leading ? n.nodeValue.replace(/^[ \u00a0]+/, "") : n.nodeValue.replace(/[ \u00a0]+$/, "");
           }
           function runEnter(shiftKey) {
@@ -14434,7 +10689,7 @@
               if (!unit) return false;
             }
             var block = blockOf(unit);
-            var inItem = tagOf3(unit) === "li";
+            var inItem = tagOf4(unit) === "li";
             var intent = gestures.enterIntentFor({
               shiftKey,
               atEnd: atUnitEnd(range, unit),
@@ -14485,7 +10740,7 @@
                 insertAfterBlock(block, sib, false);
                 setCaret(sib, 0);
               } else {
-                var tail = extractTail(range, unit, tagOf3(unit));
+                var tail = extractTail(range, unit, tagOf4(unit));
                 insertAfterBlock(block, tail, isFromAnchor(block));
                 markSplit(block, tail);
                 setCaret(tail, 0);
@@ -14498,12 +10753,12 @@
             var spot = at ? { node: at, offset: at.nodeValue.length } : null;
             var lastEl = a.lastChild;
             while (lastEl && lastEl.nodeType === 3 && lastEl.nodeValue === "") lastEl = lastEl.previousSibling;
-            if (lastEl && tagOf3(lastEl) === "br") a.removeChild(lastEl);
+            if (lastEl && tagOf4(lastEl) === "br") a.removeChild(lastEl);
             var firstMoved = null;
             while (b.firstChild) {
               var child = b.firstChild;
               if (!firstMoved) firstMoved = child;
-              if (tagOf3(child) === "br" && !child.nextSibling) {
+              if (tagOf4(child) === "br" && !child.nextSibling) {
                 b.removeChild(child);
                 continue;
               }
@@ -14523,9 +10778,9 @@
             var range = liveRange();
             if (!range || range.collapsed) return false;
             var first = unitOf(range.startContainer);
-            var last = unitOf(range.endContainer);
-            if (!first || !last) return false;
-            if (first === last) {
+            var last2 = unitOf(range.endContainer);
+            if (!first || !last2) return false;
+            if (first === last2) {
               epoch2.write("editing.run:delete", function() {
                 range.deleteContents();
                 ensureLine(first);
@@ -14535,14 +10790,14 @@
             }
             var units = sessionUnits();
             var from = units.indexOf(first);
-            var to = units.indexOf(last);
+            var to = units.indexOf(last2);
             epoch2.write("editing.run:delete_span", function() {
               var head = doc.createRange();
               head.setStart(range.startContainer, range.startOffset);
               head.setEnd(first, first.childNodes.length);
               head.deleteContents();
               var tail = doc.createRange();
-              tail.setStart(last, 0);
+              tail.setStart(last2, 0);
               tail.setEnd(range.endContainer, range.endOffset);
               tail.deleteContents();
               for (var i = from + 1; i < to; i += 1) {
@@ -14554,7 +10809,7 @@
                   if (!ub.firstElementChild && ub !== session.anchor) removeRunBlock(ub);
                 }
               }
-              mergeUnits(first, last);
+              mergeUnits(first, last2);
             });
             afterStructural();
             return true;
@@ -14596,7 +10851,7 @@
             range.deleteContents();
             range.insertNode(node);
             var next = node.nextSibling;
-            if (next && tagOf3(next) === "br" && !next.nextSibling && text) next.parentNode.removeChild(next);
+            if (next && tagOf4(next) === "br" && !next.nextSibling && text) next.parentNode.removeChild(next);
             setCaret(node, node.nodeValue.length);
             markDirtyAt(node);
             return true;
@@ -14641,7 +10896,7 @@
             var unit = unitOf(range.startContainer);
             var block = blockOf(unit);
             epoch2.write("editing.run:paste_break", function() {
-              if (tagOf3(unit) === "li") {
+              if (tagOf4(unit) === "li") {
                 var li = extractTail(range, unit, "li");
                 unit.parentNode.insertBefore(li, unit.nextSibling);
                 setCaret(li, 0);
@@ -14653,7 +10908,7 @@
                 setCaret(p, 0);
                 return;
               }
-              var tail = extractTail(range, unit, tagOf3(unit));
+              var tail = extractTail(range, unit, tagOf4(unit));
               insertAfterBlock(block, tail, isFromAnchor(block));
               markSplit(block, tail);
               setCaret(tail, 0);
@@ -14672,14 +10927,14 @@
             if (!unit && session.caretUnit && session.caretUnit.isConnected) unit = session.caretUnit;
             if (!unit) return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled, tag: null };
             var block = blockOf(unit);
-            var tag = tagOf3(block);
+            var tag = tagOf4(block);
             if (!Object.prototype.hasOwnProperty.call(TYPE_LABELS, tag)) {
               return { label: gestures.OTHER_BLOCK_LABEL, other: true, enabled, tag };
             }
-            if (LIST_TAGS2[tag]) {
+            if (LIST_TAGS3[tag]) {
               enabled.ul = true;
               enabled.ol = true;
-              enabled.p = tagOf3(unit) === "li" && !unit.nextElementSibling;
+              enabled.p = tagOf4(unit) === "li" && !unit.nextElementSibling;
             } else {
               Object.keys(enabled).forEach(function(k) {
                 enabled[k] = true;
@@ -14692,7 +10947,7 @@
               session.anchor = nextEl;
               session.block = nextEl;
               if (protect && typeof protect.rebindTo === "function") protect.rebindTo(nextEl);
-              remember(nextEl, session.itemId);
+              remember2(nextEl, session.itemId);
             } else {
               var entry = runEntryOf(oldEl);
               if (entry) entry.el = nextEl;
@@ -14707,16 +10962,16 @@
             var unit = range ? unitOf(range.startContainer) : session.caretUnit;
             if (!unit) return false;
             var block = blockOf(unit);
-            var current2 = tagOf3(block);
-            if (current2 === tag && !(tag === "p" && tagOf3(unit) === "li")) return false;
+            var current2 = tagOf4(block);
+            if (current2 === tag && !(tag === "p" && tagOf4(unit) === "li")) return false;
             var caret = saveCaret();
             pushHistory();
             var caretBlockIndex = sessionBlocks().indexOf(block);
             var moved = null;
             structural("type:" + tag, function() {
-              if (LIST_TAGS2[current2] && LIST_TAGS2[tag]) {
+              if (LIST_TAGS3[current2] && LIST_TAGS3[tag]) {
                 replaceBlock(block, blocks.swapTag(block, tag));
-              } else if (LIST_TAGS2[current2] && tag === "p") {
+              } else if (LIST_TAGS3[current2] && tag === "p") {
                 var items = unitsOf(block);
                 if (items.length === 1) {
                   var p = replaceBlock(block, blocks.swapTag(block, "p"));
@@ -14733,7 +10988,7 @@
                   markSplit(block, para);
                   moved = para;
                 }
-              } else if (LIST_TAGS2[tag]) {
+              } else if (LIST_TAGS3[tag]) {
                 var list = replaceBlock(block, blocks.swapTag(block, tag));
                 var li = doc.createElement("li");
                 while (list.firstChild) li.appendChild(list.firstChild);
@@ -14763,7 +11018,7 @@
             var range = liveRange();
             if (!range || !range.collapsed) return false;
             var unit = unitOf(range.startContainer);
-            if (!unit || tagOf3(unit) === "li") return false;
+            if (!unit || tagOf4(unit) === "li") return false;
             var head = doc.createRange();
             head.setStart(unit, 0);
             head.setEnd(range.startContainer, range.startOffset);
@@ -14801,10 +11056,10 @@
             var anchorHtml = session.container ? null : share(prev && prev.anchorHtml, session.anchor.innerHTML);
             var run = session.run.map(function(r, i) {
               var was = prev && prev.run[i];
-              return { tag: tagOf3(r.el), html: share(was && was.html, r.el.innerHTML), fromAnchor: r.fromAnchor, moved: r.moved || null };
+              return { tag: tagOf4(r.el), html: share(was && was.html, r.el.innerHTML), fromAnchor: r.fromAnchor, moved: r.moved || null };
             });
             return {
-              anchorTag: session.container ? null : tagOf3(session.anchor),
+              anchorTag: session.container ? null : tagOf4(session.anchor),
               anchorHtml,
               run,
               caret: saveCaret(),
@@ -14873,7 +11128,7 @@
           function applyState(state) {
             epoch2.write("editing.run:history", function() {
               if (!session.container) {
-                if (tagOf3(session.anchor) !== state.anchorTag) replaceBlock(session.anchor, blocks.swapTag(session.anchor, state.anchorTag));
+                if (tagOf4(session.anchor) !== state.anchorTag) replaceBlock(session.anchor, blocks.swapTag(session.anchor, state.anchorTag));
                 session.anchor.innerHTML = state.anchorHtml;
               }
               session.run.slice().forEach(function(r) {
@@ -14921,7 +11176,7 @@
             if (session.composing || type === "insertCompositionText") return;
             var refuse5 = function() {
               if (typeof event.preventDefault === "function") event.preventDefault();
-              counters2.refused += 1;
+              counters3.refused += 1;
             };
             var sel = liveRange();
             if (!rangeInSession(sel) || !rangeInSession(targetRange(event))) {
@@ -15072,8 +11327,8 @@
             if (!units.length) return false;
             var r = doc.createRange();
             r.setStart(units[0], 0);
-            var last = units[units.length - 1];
-            r.setEnd(last, last.childNodes.length);
+            var last2 = units[units.length - 1];
+            r.setEnd(last2, last2.childNodes.length);
             var sel = win.getSelection();
             sel.removeAllRanges();
             sel.addRange(r);
@@ -15190,7 +11445,7 @@
             leaveEditState();
             var existing = itemFor(block) || itemFor(anchorBlockFor(block));
             var existingEl = existing ? elementFor(existing) : null;
-            if (existing && (isOldShape(existing) || tagOf3(existingEl) === "li")) return openLegacy(block, existing);
+            if (existing && (isOldShape(existing) || tagOf4(existingEl) === "li")) return openLegacy(block, existing);
             if (existing && record.hasRunFields(existing) && existingEl) {
               return openRun(existingEl, {
                 existing,
@@ -15238,7 +11493,7 @@
                 context: contextFor2(block, editRegion)
               });
               persist(item, "opened");
-              remember(block, item[record.FIELD.ID]);
+              remember2(block, item[record.FIELD.ID]);
             }
             session = {
               mode: MODE.LEGACY,
@@ -15299,7 +11554,7 @@
             session.block = el;
             applyEditableAttrs(el);
             bindBlock(el);
-            remember(el, session.itemId);
+            remember2(el, session.itemId);
             positionFrame();
             return true;
           }
@@ -15344,10 +11599,10 @@
             };
             if (isRun()) {
               var t = typeState();
-              info.anchorTag = session.container ? null : tagOf3(session.anchor);
+              info.anchorTag = session.container ? null : tagOf4(session.anchor);
               info.placement = session.placement;
               info.runTags = session.run.map(function(r) {
-                return tagOf3(r.el);
+                return tagOf4(r.el);
               });
               info.menuLabel = t.label;
               info.menuDisabled = t.other;
@@ -15362,23 +11617,23 @@
           var blockHandles = [];
           function bindBlock(block) {
             unbindBlock();
-            blockHandles.push(listeners.on(block, "beforeinput", askReveal, false, LISTENER_GROUP));
-            blockHandles.push(listeners.on(block, "input", askReveal, false, LISTENER_GROUP));
-            blockHandles.push(listeners.on(block, "paste", askReveal, false, LISTENER_GROUP));
+            blockHandles.push(listeners2.on(block, "beforeinput", askReveal, false, LISTENER_GROUP));
+            blockHandles.push(listeners2.on(block, "input", askReveal, false, LISTENER_GROUP));
+            blockHandles.push(listeners2.on(block, "paste", askReveal, false, LISTENER_GROUP));
             if (isRun()) {
-              blockHandles.push(listeners.on(block, "beforeinput", onRunBeforeInput, false, LISTENER_GROUP));
-              blockHandles.push(listeners.on(block, "input", onRunInput, false, LISTENER_GROUP));
-              blockHandles.push(listeners.on(block, "paste", onRunPaste, false, LISTENER_GROUP));
-              blockHandles.push(listeners.on(block, "drop", onRunDrop, false, LISTENER_GROUP));
-              blockHandles.push(listeners.on(block, "cut", onRunCut, false, LISTENER_GROUP));
-              blockHandles.push(listeners.on(block, "compositionstart", onRunCompositionStart, false, LISTENER_GROUP));
-              blockHandles.push(listeners.on(block, "compositionend", onRunCompositionEnd, false, LISTENER_GROUP));
+              blockHandles.push(listeners2.on(block, "beforeinput", onRunBeforeInput, false, LISTENER_GROUP));
+              blockHandles.push(listeners2.on(block, "input", onRunInput, false, LISTENER_GROUP));
+              blockHandles.push(listeners2.on(block, "paste", onRunPaste, false, LISTENER_GROUP));
+              blockHandles.push(listeners2.on(block, "drop", onRunDrop, false, LISTENER_GROUP));
+              blockHandles.push(listeners2.on(block, "cut", onRunCut, false, LISTENER_GROUP));
+              blockHandles.push(listeners2.on(block, "compositionstart", onRunCompositionStart, false, LISTENER_GROUP));
+              blockHandles.push(listeners2.on(block, "compositionend", onRunCompositionEnd, false, LISTENER_GROUP));
               return;
             }
-            blockHandles.push(listeners.on(block, "beforeinput", onBeforeInput, false, LISTENER_GROUP));
-            blockHandles.push(listeners.on(block, "input", onInput, false, LISTENER_GROUP));
-            blockHandles.push(listeners.on(block, "compositionstart", onCompositionStart, false, LISTENER_GROUP));
-            blockHandles.push(listeners.on(block, "compositionend", onCompositionEnd, false, LISTENER_GROUP));
+            blockHandles.push(listeners2.on(block, "beforeinput", onBeforeInput, false, LISTENER_GROUP));
+            blockHandles.push(listeners2.on(block, "input", onInput, false, LISTENER_GROUP));
+            blockHandles.push(listeners2.on(block, "compositionstart", onCompositionStart, false, LISTENER_GROUP));
+            blockHandles.push(listeners2.on(block, "compositionend", onCompositionEnd, false, LISTENER_GROUP));
           }
           function unbindBlock() {
             blockHandles.forEach(function(handle) {
@@ -15696,7 +11951,7 @@
             );
             record.validateItem(committed);
             persist(committed, "committed", immediate);
-            remember(block, committed[record.FIELD.ID]);
+            remember2(block, committed[record.FIELD.ID]);
             protect.release(block);
             return committed;
           }
@@ -15716,9 +11971,9 @@
             epoch2.write("editing.run:tidy", function() {
               open3.run.forEach(function(r) {
                 if (!r.el.parentNode) return;
-                if (LIST_TAGS2[tagOf3(r.el)]) {
+                if (LIST_TAGS3[tagOf4(r.el)]) {
                   unitsOf(r.el).forEach(function(li) {
-                    if (tagOf3(li) === "li" && isEmptyUnit(li)) li.parentNode.removeChild(li);
+                    if (tagOf4(li) === "li" && isEmptyUnit(li)) li.parentNode.removeChild(li);
                   });
                 }
                 if (r.html === null || isEmptyUnit(r.el)) r.el.parentNode.removeChild(r.el);
@@ -15778,7 +12033,7 @@
             var committed = committedRecord(item, changes, open3.wasCommitted);
             record.validateItem(committed);
             persist(committed, "committed", immediate);
-            remember(open3.anchor, committed[record.FIELD.ID]);
+            remember2(open3.anchor, committed[record.FIELD.ID]);
             open3.run.forEach(function(r) {
               if (r.el.parentNode) rememberAlso(r.el, committed[record.FIELD.ID]);
             });
@@ -15796,7 +12051,7 @@
               var item = deletableItemAt(range ? range.startContainer : unit);
               if (item) {
                 pushHistory();
-                var nested = tagOf3(item) !== "li";
+                var nested = tagOf4(item) !== "li";
                 var above = nested ? item.parentNode : item.previousElementSibling;
                 var below = nested ? null : item.nextElementSibling;
                 structural("delete_item", function() {
@@ -15817,8 +12072,8 @@
                 structural("delete_block", function() {
                   removeRunBlock(target);
                 });
-                var last = prev ? textNodes(prev).pop() : null;
-                if (last) setCaret(last, last.nodeValue.length);
+                var last2 = prev ? textNodes(prev).pop() : null;
+                if (last2) setCaret(last2, last2.nodeValue.length);
                 else if (prev) setCaret(prev, 0);
                 return null;
               }
@@ -15954,9 +12209,9 @@
             var contents = doc.createRange();
             contents.selectNodeContents(el);
             var first = edgeNode(el, "firstChild");
-            var last = edgeNode(el, "lastChild");
+            var last2 = edgeNode(el, "lastChild");
             if (first) contents.setStart(first, 0);
-            if (last) contents.setEnd(last, endOffsetOf(last));
+            if (last2) contents.setEnd(last2, endOffsetOf(last2));
             try {
               return range.compareBoundaryPoints(range.START_TO_START, contents) <= 0 && range.compareBoundaryPoints(range.END_TO_END, contents) >= 0;
             } catch (err) {
@@ -15984,8 +12239,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted28 = convertResets(command, authors);
-            if (converted28) return true;
+            var converted32 = convertResets(command, authors);
+            if (converted32) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -15995,26 +12250,26 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted28 = 0;
-            var last = null;
+            var converted32 = 0;
+            var last2 = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
               if (skip && skip.indexOf(el) !== -1) continue;
               el.style.removeProperty(property);
               if (!String(el.getAttribute("style") || "").trim()) el.removeAttribute("style");
-              var marker = doc.createElement(tag);
-              el.parentNode.insertBefore(marker, el);
+              var marker3 = doc.createElement(tag);
+              el.parentNode.insertBefore(marker3, el);
               if (el.tagName.toLowerCase() === "span" && el.attributes.length === 0) {
-                while (el.firstChild) marker.appendChild(el.firstChild);
+                while (el.firstChild) marker3.appendChild(el.firstChild);
                 el.parentNode.removeChild(el);
               } else {
-                marker.appendChild(el);
+                marker3.appendChild(el);
               }
-              converted28 += 1;
-              last = marker;
+              converted32 += 1;
+              last2 = marker3;
             }
-            if (last) selectContents(last);
-            return converted28;
+            if (last2) selectContents(last2);
+            return converted32;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -16038,10 +12293,10 @@
             var range = selectionRange(block);
             if (!range || range.collapsed) return false;
             if (closestTag(range.commonAncestorContainer, tag, block)) return false;
-            var marker = doc.createElement(tag);
-            marker.appendChild(range.extractContents());
-            range.insertNode(marker);
-            selectContents(marker);
+            var marker3 = doc.createElement(tag);
+            marker3.appendChild(range.extractContents());
+            range.insertNode(marker3);
+            selectContents(marker3);
             return true;
           }
           function closestTag(node, tag, block) {
@@ -16097,7 +12352,7 @@
               var revert = record.revertOf(item, { region, context: contextFor2(restored.element, region) });
               forget(itemId);
               delete deleted[itemId];
-              remember(restored.element, revert[record.FIELD.ID]);
+              remember2(restored.element, revert[record.FIELD.ID]);
               persist(revert, "reverted", "ready");
               if (item[record.FIELD.STATE] !== record.STATE.HANDLED) {
                 store.remove(requireReview2(), itemId);
@@ -16108,6 +12363,8 @@
               scheduleReplay("undo");
               return { reverted: true, kind, reason: null, revert: revert[record.FIELD.ID] };
             }
+            var place = regionFor2(restored.element);
+            undoneUnanswered[itemId] = { item, region: place, context: contextFor2(restored.element, place) };
             store.remove(requireReview2(), itemId);
             unpersist(item);
             forget(itemId);
@@ -16117,7 +12374,19 @@
             scheduleReplay("undo");
             return { reverted: true, kind, reason: null, revert: null };
           }
-          function retire(itemId) {
+          function replyAfterUndo(itemId, rev, status) {
+            var undone = undoneUnanswered[itemId];
+            if (!undone || !lifecycle.replyApplies(undone.item, rev)) return null;
+            delete undoneUnanswered[itemId];
+            if (status === record.REPLY_STATUS.NOT_HANDLED) return null;
+            var revert = record.revertOf(undone.item, { region: undone.region, context: undone.context });
+            var element = elementFor(revert);
+            if (element) remember2(element, revert[record.FIELD.ID]);
+            persist(revert, "reverted", "ready");
+            scheduleReplay("undo");
+            return revert[record.FIELD.ID];
+          }
+          function retire2(itemId) {
             var item = store.readItem(requireReview2(), itemId);
             if (!item) return { retired: false, kind: null, reason: "no record " + String(itemId) };
             if (session && session.itemId === itemId) {
@@ -16157,11 +12426,11 @@
             var found = blocks.runElementsFor(item, doc, anchorEl);
             var leaves = blocks.leafWalk(doc.body, found.start);
             var next = 0;
-            var last = null;
+            var last2 = null;
             for (var b = 0; b < found.blocks.length; b += 1) {
               var els = found.blocks[b].elements;
               if (!els.length) break;
-              if (els.length === 1 && els[0] === last) continue;
+              if (els.length === 1 && els[0] === last2) continue;
               var inOrder = true;
               for (var k = 0; k < els.length; k += 1) {
                 if (leaves[next + k] !== els[k]) inOrder = false;
@@ -16169,7 +12438,7 @@
               if (!inOrder) break;
               els.forEach(add);
               next += els.length;
-              last = els[els.length - 1];
+              last2 = els[els.length - 1];
             }
             return out;
           }
@@ -16179,14 +12448,14 @@
             var own = record.isRunRecord(item) ? ownRunElements(item, el) : [];
             var container = item[record.FIELD.PLACEMENT] === record.PLACEMENT.START_OF_CONTAINER;
             var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
-            var oldTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf3(el);
+            var oldTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf4(el);
             var beforeHtml = item[record.FIELD.BEFORE_HTML];
             epoch2.write("editing.undo_run", function() {
               own.forEach(function(node) {
                 if (node !== el && node.parentNode) node.parentNode.removeChild(node);
               });
               if (container) return;
-              if (tagOf3(el) !== oldTag) {
+              if (tagOf4(el) !== oldTag) {
                 var swapped = blocks.swapTag(el, oldTag);
                 if (swapped) el = swapped;
               }
@@ -16229,7 +12498,7 @@
             });
             return { element: node, reason: null };
           }
-          function remember(el, id) {
+          function remember2(el, id) {
             forget(id);
             itemForElement.push({ el, id });
           }
@@ -16330,17 +12599,17 @@
             return parent && doc && parent !== doc.body ? headingTextFor2(parent) : null;
           }
           function contextFor2(element, region) {
-            var context = record.emptyContext();
-            if (!element) return context;
-            context.element = element.tagName;
-            context.heading = headingTextFor2(element);
+            var context2 = record.emptyContext();
+            if (!element) return context2;
+            context2.element = element.tagName;
+            context2.heading = headingTextFor2(element);
             var ref = region && region.ref;
             if (ref) {
-              if (typeof ref.prefix === "string") context.prefix = ref.prefix;
-              if (typeof ref.suffix === "string") context.suffix = ref.suffix;
+              if (typeof ref.prefix === "string") context2.prefix = ref.prefix;
+              if (typeof ref.suffix === "string") context2.suffix = ref.suffix;
             }
-            context.subject = anchor.subjectFor(element, doc);
-            return context;
+            context2.subject = anchor.subjectFor(element, doc);
+            return context2;
           }
           function surface() {
             if (!doc || !highlights) return null;
@@ -16575,8 +12844,8 @@
             return sessionInfo();
           }
           function updatePlaceholder(unit) {
-            var show2 = !!session && isRun() && !!unit && unit !== session.anchor && blockOf(unit) !== session.anchor && isEmptyUnit(unit);
-            if (!show2) return hidePlaceholder();
+            var show3 = !!session && isRun() && !!unit && unit !== session.anchor && blockOf(unit) !== session.anchor && isEmptyUnit(unit);
+            if (!show3) return hidePlaceholder();
             var host = surface();
             if (!host) return;
             if (!placeholderNode) {
@@ -16789,20 +13058,20 @@
             sep.className = "lahe-edit-bar__sep";
             return sep;
           }
-          function show(el, on2) {
+          function show2(el, on2) {
             if (el) el.style.display = on2 ? "" : "none";
           }
           function refreshBar() {
             if (!barNode || !barParts) return;
             var run = isRun();
             var noBlock = !!editState && !session;
-            show(barParts.typeWrap, run);
-            show(barParts.typeSep, run);
+            show2(barParts.typeWrap, run);
+            show2(barParts.typeSep, run);
             barParts.formatButtons.forEach(function(b) {
-              show(b, !noBlock);
+              show2(b, !noBlock);
             });
-            show(barParts.remove, !noBlock);
-            show(barParts.firstSep, !noBlock);
+            show2(barParts.remove, !noBlock);
+            show2(barParts.firstSep, !noBlock);
             barNode.setAttribute("data-lahe-edit-state", noBlock ? "none" : "block");
             var hintText = noBlock ? HINT_EDIT_STATE : HINT_FINISH;
             var notice = false;
@@ -16922,7 +13191,7 @@
             if (!session) return [];
             if (!isRun()) return [session.block];
             var out = [];
-            var anchorChanged = !session.container && (tagOf3(session.anchor) !== session.anchorTag || anchorMarkup() !== session.openedAnchorHtml);
+            var anchorChanged = !session.container && (tagOf4(session.anchor) !== session.anchorTag || anchorMarkup() !== session.openedAnchorHtml);
             if (anchorChanged) out.push(session.anchor);
             session.run.forEach(function(r) {
               out.push(r.el);
@@ -16935,19 +13204,19 @@
             return out;
           }
           function unionRect(list) {
-            var box = null;
+            var box2 = null;
             list.forEach(function(el) {
               if (!el || typeof el.getBoundingClientRect !== "function") return;
               var r = el.getBoundingClientRect();
-              if (!box) box = { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
+              if (!box2) box2 = { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
               else {
-                box.top = Math.min(box.top, r.top);
-                box.left = Math.min(box.left, r.left);
-                box.right = Math.max(box.right, r.right);
-                box.bottom = Math.max(box.bottom, r.bottom);
+                box2.top = Math.min(box2.top, r.top);
+                box2.left = Math.min(box2.left, r.left);
+                box2.right = Math.max(box2.right, r.right);
+                box2.bottom = Math.max(box2.bottom, r.bottom);
               }
             });
-            return box;
+            return box2;
           }
           function positionFrame() {
             if (!barNode || !win) return null;
@@ -17029,7 +13298,7 @@
             };
             shrink();
             if (!highlights.pageRoom() || roomRelease) return;
-            roomRelease = listeners.on(win, "scroll", shrink, { passive: true }, LISTENER_GROUP);
+            roomRelease = listeners2.on(win, "scroll", shrink, { passive: true }, LISTENER_GROUP);
           }
           function stopRoomRelease() {
             if (roomRelease) roomRelease.off();
@@ -17099,9 +13368,9 @@
               var rects = r.getClientRects();
               var best = null;
               for (var k = 0; k < rects.length; k += 1) {
-                var box = rects[k];
-                if (!box.width && !box.height) continue;
-                if (box.bottom <= top + 1 && (best === null || box.bottom > best)) best = box.bottom;
+                var box2 = rects[k];
+                if (!box2.width && !box2.height) continue;
+                if (box2.bottom <= top + 1 && (best === null || box2.bottom > best)) best = box2.bottom;
               }
               if (best !== null) return best;
             }
@@ -17109,15 +13378,15 @@
           }
           function contentTopBelow(list, bottom) {
             if (!doc || !doc.body || !list.length) return null;
-            var last = list[0];
+            var last2 = list[0];
             for (var i = 1; i < list.length; i += 1) {
-              if (list[i] && last.compareDocumentPosition(list[i]) & 4) last = list[i];
+              if (list[i] && last2.compareDocumentPosition(list[i]) & 4) last2 = list[i];
             }
             var walker = doc.createTreeWalker(doc.body, 4, null);
-            walker.currentNode = last;
+            walker.currentNode = last2;
             var looked = 0;
             for (var n = walker.nextNode(); n && looked < 200; n = walker.nextNode()) {
-              if (last.contains(n)) continue;
+              if (last2.contains(n)) continue;
               looked += 1;
               if (!/\S/.test(n.nodeValue || "")) continue;
               var parent = n.parentElement;
@@ -17127,9 +13396,9 @@
               var rects = r.getClientRects();
               var best = null;
               for (var k = 0; k < rects.length; k += 1) {
-                var box = rects[k];
-                if (!box.width && !box.height) continue;
-                if (box.top >= bottom - 1 && (best === null || box.top < best)) best = box.top;
+                var box2 = rects[k];
+                if (!box2.width && !box2.height) continue;
+                if (box2.top >= bottom - 1 && (best === null || box2.top < best)) best = box2.top;
               }
               if (best !== null) return best;
             }
@@ -17242,21 +13511,21 @@
             if (!target) return { bound: false, reason: "no document" };
             if (src.page) setPage(src.page);
             unbind();
-            listenerHandles.push(listeners.on(target, "keydown", onKeydown, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "click", onClick, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "pointerdown", onPointerDown, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "mousedown", onPointerDown, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "keyup", onRunKeyup, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "selectionchange", onRunSelectionChange, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "mousemove", onLineMove, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "mouseout", onLineAway, true, LISTENER_GROUP));
-            listenerHandles.push(listeners.on(target, "focusin", onLineAway, true, LISTENER_GROUP));
+            listenerHandles.push(listeners2.on(target, "keydown", onKeydown, true, LISTENER_GROUP));
+            listenerHandles.push(listeners2.on(target, "click", onClick, true, LISTENER_GROUP));
+            listenerHandles.push(listeners2.on(target, "pointerdown", onPointerDown, true, LISTENER_GROUP));
+            listenerHandles.push(listeners2.on(target, "mousedown", onPointerDown, true, LISTENER_GROUP));
+            listenerHandles.push(listeners2.on(target, "keyup", onRunKeyup, true, LISTENER_GROUP));
+            listenerHandles.push(listeners2.on(target, "selectionchange", onRunSelectionChange, true, LISTENER_GROUP));
+            listenerHandles.push(listeners2.on(target, "mousemove", onLineMove, true, LISTENER_GROUP));
+            listenerHandles.push(listeners2.on(target, "mouseout", onLineAway, true, LISTENER_GROUP));
+            listenerHandles.push(listeners2.on(target, "focusin", onLineAway, true, LISTENER_GROUP));
             if (win) {
-              listenerHandles.push(listeners.on(win, "blur", onWindowBlur, false, LISTENER_GROUP));
+              listenerHandles.push(listeners2.on(win, "blur", onWindowBlur, false, LISTENER_GROUP));
             }
             if (win) {
-              listenerHandles.push(listeners.on(win, "pagehide", onUnload, false, LISTENER_GROUP));
-              listenerHandles.push(listeners.on(win, "beforeunload", onUnload, false, LISTENER_GROUP));
+              listenerHandles.push(listeners2.on(win, "pagehide", onUnload, false, LISTENER_GROUP));
+              listenerHandles.push(listeners2.on(win, "beforeunload", onUnload, false, LISTENER_GROUP));
             }
             if (session && session.block) bindBlock(isRun() ? session.host : session.block);
             scheduleEmptyPage();
@@ -17455,9 +13724,10 @@
             if (got.gesture !== gestures.GESTURE.COMMIT_EDIT) return;
             commit({ reason: "click outside" });
           }
-          function onUnload() {
+          function onUnload(event) {
             var committed = commit({ reason: "navigation" });
-            if (sync && typeof sync.commitOnUnload === "function") sync.commitOnUnload();
+            if (sync && event && event.type === "beforeunload" && typeof sync.mayLeave === "function") sync.mayLeave();
+            else if (sync && typeof sync.commitOnUnload === "function") sync.commitOnUnload();
             return committed;
           }
           function teardown() {
@@ -17514,7 +13784,8 @@
             deleteBlock,
             format,
             undo,
-            retire,
+            replyAfterUndo,
+            retire: retire2,
             recoverWithdrawn,
             capture,
             itemFor,
@@ -17555,7 +13826,7 @@
             },
             typeActions,
             historyStep,
-            counters: counters2,
+            counters: counters3,
             items: function() {
               return store.read(requireReview2());
             }
@@ -17579,7 +13850,7 @@
           CEILING_FULL,
           CEILING_WARN_RATIO,
           ANNOUNCE,
-          FIRST_WORDS,
+          FIRST_WORDS: FIRST_WORDS3,
           SESSION_HISTORY_MAX,
           TYPING_BURST_IDLE_MS,
           SESSION_HISTORY_MAX_CHARS,
@@ -17590,7 +13861,7 @@
           RUN_DRAFT_IDLE_MS,
           RUN_DRAFT_MAX_WAIT_MS,
           runRecordBytes,
-          counters: counters2,
+          counters: counters3,
           TOOL_ATTR: markers.TOOL_ATTR,
           BREAK_SHAPE,
           breakShapeFor,
@@ -17601,3317 +13872,6 @@
           kindFor,
           UNDO_ALREADY_TAKEN_BACK,
           createEditing
-        };
-      });
-    }
-  });
-
-  // src/layer/zoom.js
-  var require_zoom = __commonJS({
-    "src/layer/zoom.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.zoom = factory(root.LAHE.markers, root.LAHE.listeners, root.LAHE.highlight);
-        } else {
-          module.exports = factory(__require("../shared/markers.js"), __require("./listeners.js"), __require("./highlight.js"));
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, listeners, highlightModule) {
-        "use strict";
-        var SVG_MIN_SIDE = 120;
-        var IMG_MIN_LONG = 300;
-        var MIN_SIDE = 40;
-        var MARGIN2 = 48;
-        var MIN_SCALE = 0.1;
-        var MAX_SCALE = 20;
-        var KEY_ZOOM = 1.25;
-        var PAN_STEP = 48;
-        var DRAG_SLOP = 4;
-        var WHEEL_RATE = 2e-3;
-        var PINCH_RATE = 0.01;
-        var LINE_PX = 16;
-        var BUTTON_SIZE = 30;
-        var BUTTON_INSET = 8;
-        var HIDE_DELAY_MS = 250;
-        var WORDS2 = {
-          OPEN: "Zoom: open a full-screen view",
-          DIALOG: "Zoomed view",
-          TOOLBAR: "Zoom controls",
-          ZOOM_IN: "Zoom in",
-          ZOOM_OUT: "Zoom out",
-          FIT: "Fit to window",
-          ACTUAL: "Actual size",
-          CLOSE: "Close (Esc)"
-        };
-        var MAGNIFIER_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5M10.5 7.75v5.5M7.75 10.5h5.5"/></svg>';
-        var CSS = [
-          // Fixed, and one above the rail's own host (overlay.js, z-index
-          // 2147483000), so the open view covers the rail and its pill instead of
-          // being drawn under them. pointer-events stays off on the host itself; the
-          // button and the open view turn it back on.
-          ":host{all:initial;position:fixed;inset:0;z-index:2147483001;pointer-events:none;",
-          "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
-          "--ink:#15171c;--ink-soft:#565e6d;--paper:#fff;--surface:#f6f7f9;--line:#e2e5eb;--accent:#3c56a5;",
-          "--shadow:0 1px 2px rgba(18,20,26,.06),0 14px 34px rgba(18,20,26,.13);--dim:rgba(18,20,26,.74)}",
-          ":host([data-lahe-scheme='dark']){",
-          "--ink:#e9ebf0;--ink-soft:#a8b0be;--paper:#1c2028;--surface:#14171c;--line:#2c313b;--accent:#93a7ea;",
-          "--shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45);--dim:rgba(0,0,0,.8)}",
-          "*{box-sizing:border-box;margin:0;padding:0}",
-          "button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}",
-          ":focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
-          // --- the button -----------------------------------------------------------
-          // visibility rides the opacity transition, so a faded button can be neither
-          // clicked nor tabbed to, and comes back without a flash.
-          ".zbtn{position:fixed;top:0;left:0;width:" + BUTTON_SIZE + "px;height:" + BUTTON_SIZE + "px;",
-          "display:flex;align-items:center;justify-content:center;border-radius:8px;",
-          "background:var(--paper);color:var(--ink-soft);border:1px solid var(--line);box-shadow:var(--shadow);",
-          "pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s linear .15s}",
-          ".zbtn[data-shown='true']{opacity:1;visibility:visible;transition:opacity .15s}",
-          ".zbtn:hover{color:var(--ink);background:var(--surface)}",
-          // --- the viewer -----------------------------------------------------------
-          ".zv{position:fixed;inset:0;pointer-events:auto;background:var(--dim);overflow:hidden;",
-          "cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;outline:none}",
-          ".zv[hidden]{display:none}",
-          ".zv[data-dragging='true']{cursor:grabbing}",
-          ".zv__content{position:absolute;left:0;top:0;box-shadow:0 10px 40px rgba(0,0,0,.35)}",
-          ".zv__content>svg,.zv__content>img{display:block;width:100%;height:100%;max-width:none;max-height:none}",
-          ".zv__bar{position:absolute;top:16px;right:16px;display:flex;align-items:center;gap:2px;padding:4px;",
-          "background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;",
-          "box-shadow:var(--shadow);font-size:12.5px;cursor:default}",
-          ".zv__btn{min-width:30px;height:28px;padding:0 8px;border-radius:7px;color:var(--ink-soft);",
-          "font-size:13px;font-weight:550;display:flex;align-items:center;justify-content:center}",
-          ".zv__btn:hover{background:var(--surface);color:var(--ink)}",
-          ".zv__pct{min-width:52px;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}",
-          ".zv__sep{width:1px;height:18px;background:var(--line);margin:0 4px}"
-        ].join("");
-        function clampScale(s) {
-          if (!(s > MIN_SCALE)) return MIN_SCALE;
-          if (s > MAX_SCALE) return MAX_SCALE;
-          return s;
-        }
-        function svgQualifies(shown, own, mermaid) {
-          if (!shown || shown.width < MIN_SIDE || shown.height < MIN_SIDE) return false;
-          if (Math.min(shown.width, shown.height) >= SVG_MIN_SIDE) return true;
-          if (mermaid) return true;
-          if (Math.max(shown.width, shown.height) < IMG_MIN_LONG) return false;
-          return !!own && (shown.width < own.width - 1 || shown.height < own.height - 1);
-        }
-        function imgQualifies(shown, natural) {
-          if (!shown || !natural || !(natural.width > 0) || !(natural.height > 0)) return false;
-          if (shown.width < MIN_SIDE || shown.height < MIN_SIDE) return false;
-          if (shown.width < natural.width - 1 || shown.height < natural.height - 1) return true;
-          return Math.max(shown.width, shown.height) >= IMG_MIN_LONG;
-        }
-        function buttonSpot(r, vw, vh, railLeft) {
-          var right = Math.min(r.right, vw);
-          if (railLeft !== null && railLeft !== void 0) right = Math.min(right, railLeft);
-          var left = Math.max(r.left, 0);
-          var top = Math.max(r.top, 0);
-          var bottom = Math.min(r.bottom, vh);
-          var need = BUTTON_SIZE + 2 * BUTTON_INSET;
-          if (right - left < need || bottom - top < need) return null;
-          return { left: right - BUTTON_INSET - BUTTON_SIZE, top: top + BUTTON_INSET };
-        }
-        function fitView(vw, vh, w, h, margin) {
-          var m = margin === void 0 ? MARGIN2 : margin;
-          var scale = clampScale(Math.min((vw - 2 * m) / w, (vh - 2 * m) / h));
-          return { scale, x: (vw - w * scale) / 2, y: (vh - h * scale) / 2 };
-        }
-        function zoomAbout(view, nextScale, px, py) {
-          var scale = clampScale(nextScale);
-          var ratio = scale / view.scale;
-          return { scale, x: px - (px - view.x) * ratio, y: py - (py - view.y) * ratio };
-        }
-        function wheelFactor(deltaY, deltaMode, ctrlKey, pageHeight) {
-          var dy = deltaY;
-          if (deltaMode === 1) dy *= LINE_PX;
-          else if (deltaMode === 2) dy *= pageHeight || 800;
-          return Math.exp(-dy * (ctrlKey ? PINCH_RATE : WHEEL_RATE));
-        }
-        function percentLabel(scale) {
-          return Math.round(scale * 100) + "%";
-        }
-        function tagOf3(node) {
-          return node && node.nodeType === 1 ? String(node.tagName || "").toLowerCase() : "";
-        }
-        function outermostSvg(node) {
-          var found = null;
-          var current2 = node;
-          while (current2 && current2.nodeType === 1) {
-            if (tagOf3(current2) === "svg") found = current2;
-            current2 = current2.parentElement;
-          }
-          return found;
-        }
-        function pxAttr(svg, name) {
-          var raw = svg.getAttribute(name);
-          var m = raw === null || raw === void 0 ? null : String(raw).trim().match(/^(\d+(?:\.\d+)?|\.\d+)(px)?$/i);
-          return m ? Number(m[1]) : 0;
-        }
-        function svgOwnSize(svg) {
-          var vb = null;
-          try {
-            var base = svg.viewBox && svg.viewBox.baseVal;
-            if (base && base.width > 0 && base.height > 0) vb = base;
-          } catch (e) {
-          }
-          var w = pxAttr(svg, "width");
-          var h = pxAttr(svg, "height");
-          if (w > 0 && h > 0) return { width: w, height: h, viewBox: !!vb };
-          if (vb) return { width: vb.width, height: vb.height, viewBox: true };
-          return null;
-        }
-        function inertCopy(root) {
-          var nodes = [root];
-          var all = root.querySelectorAll ? root.querySelectorAll("*") : [];
-          for (var i = 0; i < all.length; i += 1) nodes.push(all[i]);
-          nodes.forEach(function(node) {
-            var names = [];
-            for (var j = 0; j < node.attributes.length; j += 1) names.push(node.attributes[j].name);
-            names.forEach(function(name) {
-              var lower = name.toLowerCase();
-              if (lower === "href" || lower === "xlink:href" || lower.indexOf("on") === 0) node.removeAttribute(name);
-            });
-          });
-          return root;
-        }
-        function isMermaid(svg) {
-          if (svg.hasAttribute("aria-roledescription")) return true;
-          return typeof svg.closest === "function" && !!svg.closest(".mermaid");
-        }
-        function isShown(el, win) {
-          if (!el.getClientRects || el.getClientRects().length === 0) return false;
-          var cs = win && win.getComputedStyle ? win.getComputedStyle(el) : null;
-          if (cs && (cs.visibility === "hidden" || cs.visibility === "collapse" || Number(cs.opacity) === 0)) return false;
-          return true;
-        }
-        function backdropOf(el, win) {
-          var node = el;
-          while (node && node.nodeType === 1) {
-            var bg = win.getComputedStyle(node).backgroundColor;
-            var m = String(bg).replace(/\s+/g, "").match(/^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i);
-            if (m && (m[4] === void 0 || Number(m[4]) >= 0.5)) return bg;
-            node = node.parentElement;
-          }
-          return "#ffffff";
-        }
-        function createZoom(options) {
-          var opts = options || {};
-          var doc = opts.document || (typeof document !== "undefined" ? document : null);
-          var win = opts.window || doc && doc.defaultView || (typeof window !== "undefined" ? window : null);
-          var highlights = opts.highlights || highlightModule.shared;
-          var registry = opts.listeners || listeners.shared;
-          var blockedBy = typeof opts.blocked === "function" ? opts.blocked : function() {
-            return false;
-          };
-          var railOpen = typeof opts.railOpen === "function" ? opts.railOpen : function() {
-            return false;
-          };
-          var dom = null;
-          var handles = [];
-          var bound = false;
-          var target = null;
-          var shown = false;
-          var overButton = false;
-          var hideTimer = null;
-          var focusOrigin = null;
-          var openOn = null;
-          var view = { scale: 1, x: 0, y: 0 };
-          var press = null;
-          var gestureBase = 1;
-          var returnFocus = null;
-          function blocked() {
-            if (typeof highlights.isHidden === "function" && highlights.isHidden()) return true;
-            try {
-              return blockedBy() === true;
-            } catch (err) {
-              return false;
-            }
-          }
-          function el(tag, className, text) {
-            var node = doc.createElement(tag);
-            if (className) node.className = className;
-            if (text !== void 0) node.textContent = text;
-            return node;
-          }
-          function ensureDom() {
-            if (dom && dom.host.isConnected) return dom;
-            if (dom) {
-              openOn = null;
-              shown = false;
-            }
-            dom = null;
-            if (!doc || !doc.body) return null;
-            var surface = highlights.surface();
-            var surfaceRoot = surface.root || surface.host;
-            if (!surfaceRoot) return null;
-            var host = doc.createElement("div");
-            markers.markChrome(host);
-            host.setAttribute(highlightModule.SCHEME_ATTR, highlights.pageScheme());
-            var shadow = host.attachShadow({ mode: "closed" });
-            highlightModule.fenceTypingKeys(shadow);
-            var style = doc.createElement("style");
-            style.textContent = CSS;
-            shadow.appendChild(style);
-            var button = el("button", "zbtn");
-            button.type = "button";
-            button.setAttribute("aria-label", WORDS2.OPEN);
-            button.title = WORDS2.OPEN;
-            button.innerHTML = MAGNIFIER_ICON;
-            shadow.appendChild(button);
-            var viewer = el("div", "zv");
-            viewer.hidden = true;
-            viewer.tabIndex = -1;
-            viewer.setAttribute("role", "dialog");
-            viewer.setAttribute("aria-modal", "true");
-            viewer.setAttribute("aria-label", WORDS2.DIALOG);
-            var content = el("div", "zv__content");
-            viewer.appendChild(content);
-            var bar = el("div", "zv__bar");
-            bar.setAttribute("role", "toolbar");
-            bar.setAttribute("aria-label", WORDS2.TOOLBAR);
-            var controls = {};
-            function control(name, label, text) {
-              var b = el("button", "zv__btn", text);
-              b.type = "button";
-              b.setAttribute("aria-label", label);
-              b.title = label;
-              controls[name] = b;
-              return b;
-            }
-            var pct = el("span", "zv__pct", "100%");
-            pct.setAttribute("aria-live", "polite");
-            bar.appendChild(control("out", WORDS2.ZOOM_OUT, "\u2212"));
-            bar.appendChild(pct);
-            bar.appendChild(control("in", WORDS2.ZOOM_IN, "+"));
-            bar.appendChild(el("span", "zv__sep"));
-            bar.appendChild(control("fit", WORDS2.FIT, "Fit"));
-            bar.appendChild(control("actual", WORDS2.ACTUAL, "100%"));
-            bar.appendChild(el("span", "zv__sep"));
-            bar.appendChild(control("close", WORDS2.CLOSE, "\xD7"));
-            viewer.appendChild(bar);
-            shadow.appendChild(viewer);
-            surfaceRoot.appendChild(host);
-            dom = { host, shadow, button, viewer, content, bar, pct, controls };
-            wireButton();
-            wireViewer();
-            return dom;
-          }
-          function targetFor(node) {
-            if (!node || node.nodeType !== 1 || markers.isInsideOverlay(node)) return null;
-            var tag = tagOf3(node);
-            var candidate = tag === "img" ? node : outermostSvg(node);
-            if (!candidate || !isShown(candidate, win)) return null;
-            var r = candidate.getBoundingClientRect();
-            if (tagOf3(candidate) === "img") {
-              if (!candidate.complete) return null;
-              return imgQualifies(r, { width: candidate.naturalWidth, height: candidate.naturalHeight }) ? candidate : null;
-            }
-            return svgQualifies(r, svgOwnSize(candidate), isMermaid(candidate)) ? candidate : null;
-          }
-          function targetInside(node) {
-            if (!node || node.nodeType !== 1 || typeof node.querySelectorAll !== "function") return null;
-            var found = null;
-            var list = node.querySelectorAll("img, svg");
-            for (var i = 0; i < list.length; i += 1) {
-              var t = targetFor(list[i]);
-              if (t && t !== found) {
-                if (found) return null;
-                found = t;
-              }
-            }
-            return found;
-          }
-          function railLeft() {
-            if (!railOpen()) return null;
-            var host = doc.getElementById(highlightModule.SURFACE_ID);
-            if (!host) return null;
-            var px = parseFloat(win.getComputedStyle(host).getPropertyValue(highlightModule.RAIL_ALLOWANCE_PROP));
-            return isFinite(px) && px > 0 ? win.innerWidth - px : null;
-          }
-          function placeButton() {
-            if (!dom || !target) return false;
-            var spot = buttonSpot(target.getBoundingClientRect(), win.innerWidth, win.innerHeight, railLeft());
-            if (!spot) return false;
-            dom.button.style.transform = "translate(" + Math.round(spot.left) + "px," + Math.round(spot.top) + "px)";
-            return true;
-          }
-          function cancelHide() {
-            if (hideTimer !== null) {
-              win.clearTimeout(hideTimer);
-              hideTimer = null;
-            }
-          }
-          function showFor(next, origin) {
-            if (openOn || blocked()) return;
-            if (!ensureDom()) return;
-            cancelHide();
-            if (next !== target || !shown) {
-              dom.host.setAttribute(highlightModule.SCHEME_ATTR, highlights.pageScheme());
-            }
-            target = next;
-            focusOrigin = origin || null;
-            if (!placeButton()) {
-              hideNow();
-              return;
-            }
-            dom.button.setAttribute("data-shown", "true");
-            shown = true;
-          }
-          function hideNow() {
-            cancelHide();
-            if (dom && dom.shadow.activeElement === dom.button) dom.button.blur();
-            if (dom) dom.button.removeAttribute("data-shown");
-            shown = false;
-            target = null;
-            focusOrigin = null;
-            overButton = false;
-          }
-          function scheduleHide() {
-            if (!shown || hideTimer !== null) return;
-            hideTimer = win.setTimeout(function() {
-              hideTimer = null;
-              if (overButton || dom && dom.shadow.activeElement === dom.button) return;
-              hideNow();
-            }, HIDE_DELAY_MS);
-          }
-          function wireButton() {
-            var b = dom.button;
-            b.addEventListener("pointerenter", function() {
-              overButton = true;
-              cancelHide();
-            });
-            b.addEventListener("pointerleave", function() {
-              overButton = false;
-              scheduleHide();
-            });
-            b.addEventListener("click", function(event) {
-              event.preventDefault();
-              event.stopPropagation();
-              if (target) open3(target);
-            });
-            b.addEventListener("keydown", function(event) {
-              if (event.key !== "Tab" || !focusOrigin || !focusOrigin.isConnected) return;
-              if (event.shiftKey) event.preventDefault();
-              focusOrigin.focus();
-            });
-            b.addEventListener("blur", function() {
-              if (!overButton) scheduleHide();
-            });
-          }
-          var lastNode = null;
-          var lastTarget = null;
-          var movesSeen = 0;
-          function onPointerMove(event) {
-            movesSeen += 1;
-            if (openOn) return;
-            if (blocked()) {
-              if (shown) hideNow();
-              return;
-            }
-            if (event.target !== lastNode) {
-              lastNode = event.target;
-              lastTarget = targetFor(lastNode);
-            }
-            var next = lastTarget;
-            if (next) {
-              if (next !== target || !shown) showFor(next, null);
-              else cancelHide();
-              return;
-            }
-            if (overButton) {
-              cancelHide();
-              return;
-            }
-            scheduleHide();
-          }
-          function onPointerOut(event) {
-            if (!event.relatedTarget) {
-              overButton = false;
-              scheduleHide();
-            }
-          }
-          function onFocusIn(event) {
-            if (openOn || blocked()) return;
-            var node = event.target;
-            if (markers.isInsideOverlay(node)) return;
-            var next = targetFor(node) || targetInside(node);
-            pendingFocus = null;
-            if (next) {
-              showFor(next, node);
-              if (!shown) pendingFocus = { node, target: next };
-            } else if (shown && !overButton) scheduleHide();
-          }
-          function onKeyDown(event) {
-            if (event.key !== "Tab" || event.shiftKey || !shown || !focusOrigin || openOn) return;
-            if (doc.activeElement !== focusOrigin || !dom) return;
-            event.preventDefault();
-            dom.button.focus();
-          }
-          var placeFrame = null;
-          var pendingFocus = null;
-          function onScrollOrResize() {
-            lastNode = null;
-            if (!shown && !pendingFocus || openOn || placeFrame !== null) return;
-            placeFrame = win.requestAnimationFrame(function() {
-              placeFrame = null;
-              if (openOn) return;
-              if (!shown && pendingFocus) {
-                var p = pendingFocus;
-                if (doc.activeElement !== p.node || !p.node.isConnected) pendingFocus = null;
-                else {
-                  showFor(p.target, p.node);
-                  if (shown) pendingFocus = null;
-                }
-                return;
-              }
-              if (shown && !placeButton()) hideNow();
-            });
-          }
-          function viewport() {
-            return { width: win.innerWidth, height: win.innerHeight };
-          }
-          function paint() {
-            if (!dom || !openOn) return;
-            var c = dom.content.style;
-            c.left = view.x + "px";
-            c.top = view.y + "px";
-            c.width = openOn.width * view.scale + "px";
-            c.height = openOn.height * view.scale + "px";
-            dom.pct.textContent = percentLabel(view.scale);
-          }
-          function fit() {
-            var vp = viewport();
-            view = fitView(vp.width, vp.height, openOn.width, openOn.height, MARGIN2);
-            paint();
-          }
-          function actualSize() {
-            var vp = viewport();
-            view = { scale: 1, x: (vp.width - openOn.width) / 2, y: (vp.height - openOn.height) / 2 };
-            paint();
-          }
-          function zoomBy(factor, px, py) {
-            var vp = viewport();
-            var x = px === void 0 ? vp.width / 2 : px;
-            var y = py === void 0 ? vp.height / 2 : py;
-            view = zoomAbout(view, view.scale * factor, x, y);
-            paint();
-          }
-          function panBy(dx, dy) {
-            view = { scale: view.scale, x: view.x + dx, y: view.y + dy };
-            paint();
-          }
-          function copyOf2(source) {
-            if (tagOf3(source) === "img") {
-              var img = doc.createElement("img");
-              img.src = source.currentSrc || source.src;
-              img.alt = source.alt || "";
-              img.draggable = false;
-              return { node: img, kind: "img", width: source.naturalWidth, height: source.naturalHeight };
-            }
-            var own = svgOwnSize(source);
-            var r = source.getBoundingClientRect();
-            var width = own ? own.width : r.width;
-            var height = own ? own.height : r.height;
-            var clone = inertCopy(source.cloneNode(true));
-            if (!own || !own.viewBox) clone.setAttribute("viewBox", "0 0 " + width + " " + height);
-            clone.setAttribute("width", "100%");
-            clone.setAttribute("height", "100%");
-            clone.style.maxWidth = "none";
-            clone.style.maxHeight = "none";
-            var cs = win.getComputedStyle(source);
-            clone.style.color = cs.color;
-            clone.style.fontFamily = cs.fontFamily;
-            return { node: clone, kind: "svg", width, height };
-          }
-          function open3(source) {
-            if (!source || openOn || blocked() || !ensureDom()) return false;
-            var copy = copyOf2(source);
-            if (!(copy.width > 0) || !(copy.height > 0)) return false;
-            returnFocus = dom.shadow.activeElement === dom.button ? { button: true, target: source, origin: focusOrigin } : { node: doc.activeElement };
-            hideNow();
-            dom.host.setAttribute(highlightModule.SCHEME_ATTR, highlights.pageScheme());
-            dom.content.textContent = "";
-            dom.content.style.background = backdropOf(source, win);
-            dom.content.appendChild(copy.node);
-            openOn = { el: source, kind: copy.kind, width: copy.width, height: copy.height, node: copy.node };
-            dom.viewer.hidden = false;
-            fit();
-            dom.viewer.focus();
-            return true;
-          }
-          function close() {
-            if (!openOn) return false;
-            openOn = null;
-            press = null;
-            if (dom) {
-              dom.viewer.hidden = true;
-              dom.viewer.removeAttribute("data-dragging");
-              dom.content.textContent = "";
-            }
-            var back = returnFocus;
-            returnFocus = null;
-            if (back && back.button && back.target && back.target.isConnected && !blocked()) {
-              showFor(back.target, back.origin);
-              if (dom) dom.button.focus();
-            } else if (back && back.node && back.node !== doc.body && typeof back.node.focus === "function" && back.node.isConnected) {
-              back.node.focus();
-            }
-            return true;
-          }
-          function insideRect(node, x, y) {
-            var r = node.getBoundingClientRect();
-            return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-          }
-          function onBackdrop(x, y) {
-            return !insideRect(dom.content, x, y) && !insideRect(dom.bar, x, y);
-          }
-          function wireViewer() {
-            var v = dom.viewer;
-            var c = dom.controls;
-            c["in"].addEventListener("click", function() {
-              zoomBy(KEY_ZOOM);
-            });
-            c.out.addEventListener("click", function() {
-              zoomBy(1 / KEY_ZOOM);
-            });
-            c.fit.addEventListener("click", fit);
-            c.actual.addEventListener("click", actualSize);
-            c.close.addEventListener("click", close);
-            v.addEventListener(
-              "wheel",
-              function(event) {
-                event.preventDefault();
-                event.stopPropagation();
-                if (!openOn) return;
-                zoomBy(wheelFactor(event.deltaY, event.deltaMode, event.ctrlKey, win.innerHeight), event.clientX, event.clientY);
-              },
-              { passive: false }
-            );
-            v.addEventListener("gesturestart", function(event) {
-              event.preventDefault();
-              gestureBase = view.scale;
-            });
-            v.addEventListener("gesturechange", function(event) {
-              event.preventDefault();
-              if (!openOn) return;
-              view = zoomAbout(view, gestureBase * event.scale, event.clientX, event.clientY);
-              paint();
-            });
-            v.addEventListener("touchmove", function(event) {
-              event.preventDefault();
-            }, { passive: false });
-            v.addEventListener("pointerdown", function(event) {
-              if (!openOn || event.button !== 0) return;
-              if (dom.bar.contains(event.target)) return;
-              event.preventDefault();
-              press = {
-                id: event.pointerId,
-                sx: event.clientX,
-                sy: event.clientY,
-                vx: view.x,
-                vy: view.y,
-                moved: false,
-                backdrop: onBackdrop(event.clientX, event.clientY)
-              };
-              try {
-                v.setPointerCapture(event.pointerId);
-              } catch (err) {
-              }
-              v.focus();
-            });
-            v.addEventListener("pointermove", function(event) {
-              if (!press || event.pointerId !== press.id) return;
-              var dx = event.clientX - press.sx;
-              var dy = event.clientY - press.sy;
-              if (!press.moved && Math.abs(dx) + Math.abs(dy) > DRAG_SLOP) {
-                press.moved = true;
-                v.setAttribute("data-dragging", "true");
-              }
-              view = { scale: view.scale, x: press.vx + dx, y: press.vy + dy };
-              paint();
-            });
-            function release2(event) {
-              if (!press || event.pointerId !== press.id) return;
-              var was = press;
-              press = null;
-              v.removeAttribute("data-dragging");
-              if (event.type === "pointerup" && !was.moved && was.backdrop && onBackdrop(event.clientX, event.clientY)) close();
-            }
-            v.addEventListener(
-              "click",
-              function(event) {
-                if (!dom.bar.contains(event.target)) event.preventDefault();
-              },
-              true
-            );
-            v.addEventListener("pointerup", release2);
-            v.addEventListener("pointercancel", release2);
-          }
-          function onViewerKey(event) {
-            if (!openOn || !dom) return;
-            event.stopPropagation();
-            var key = event.key;
-            var handled = true;
-            var step = event.shiftKey ? PAN_STEP * 4 : PAN_STEP;
-            if (key === "Escape") close();
-            else if (key === "+" || key === "=") zoomBy(KEY_ZOOM);
-            else if (key === "-" || key === "_") zoomBy(1 / KEY_ZOOM);
-            else if (key === "0") fit();
-            else if (key === "1") actualSize();
-            else if (key === "ArrowLeft") panBy(step, 0);
-            else if (key === "ArrowRight") panBy(-step, 0);
-            else if (key === "ArrowUp") panBy(0, step);
-            else if (key === "ArrowDown") panBy(0, -step);
-            else if (key === "Tab") trapTab(event);
-            else if (key !== " " && key !== "PageUp" && key !== "PageDown" && key !== "Home" && key !== "End") handled = false;
-            if (handled) event.preventDefault();
-          }
-          function trapTab(event) {
-            var list = ["out", "in", "fit", "actual", "close"].map(function(k) {
-              return dom.controls[k];
-            });
-            var at = list.indexOf(dom.shadow.activeElement);
-            var next = event.shiftKey ? at <= 0 ? list.length - 1 : at - 1 : at === -1 || at === list.length - 1 ? 0 : at + 1;
-            event.preventDefault();
-            list[next].focus();
-          }
-          function bind2() {
-            if (bound || !doc || !win) return;
-            bound = true;
-            var group2 = listeners.GROUP.OVERLAY;
-            handles.push(registry.on(doc, "pointermove", onPointerMove, { capture: true, passive: true }, group2));
-            handles.push(registry.on(doc, "pointerout", onPointerOut, { capture: true, passive: true }, group2));
-            handles.push(registry.on(doc, "focusin", onFocusIn, true, group2));
-            handles.push(registry.on(doc, "keydown", onKeyDown, true, group2));
-            handles.push(registry.on(win, "keydown", onViewerKey, true, group2));
-            handles.push(registry.on(win, "scroll", onScrollOrResize, { capture: true, passive: true }, group2));
-            handles.push(registry.on(win, "resize", onScrollOrResize, { passive: true }, group2));
-          }
-          function unbind() {
-            handles.forEach(function(h) {
-              h.off();
-            });
-            handles = [];
-            bound = false;
-          }
-          function teardown() {
-            if (placeFrame !== null) win.cancelAnimationFrame(placeFrame);
-            placeFrame = null;
-            close();
-            hideNow();
-            unbind();
-            if (dom && dom.host.parentNode) dom.host.parentNode.removeChild(dom.host);
-            dom = null;
-          }
-          function rectOf(node) {
-            var r = node.getBoundingClientRect();
-            return { x: r.left, y: r.top, width: r.width, height: r.height };
-          }
-          function info() {
-            var live = dom && dom.host.isConnected ? dom : null;
-            var isOpen = !!(live && openOn);
-            var out = {
-              button: {
-                shown: !!(live && shown),
-                focused: !!(live && live.shadow.activeElement === live.button),
-                // A fade is waiting to start, and the button's opacity as drawn.
-                hidePending: hideTimer !== null,
-                opacity: live ? Number(win.getComputedStyle(live.button).opacity) : 0,
-                movesSeen,
-                rect: live && shown ? rectOf(live.button) : null,
-                targetId: shown && target ? target.id || null : null,
-                targetTag: shown && target ? tagOf3(target) : null
-              },
-              viewer: { open: isOpen }
-            };
-            if (isOpen) {
-              var v = out.viewer;
-              v.kind = openOn.kind;
-              v.scale = view.scale;
-              v.x = view.x;
-              v.y = view.y;
-              v.width = openOn.width;
-              v.height = openOn.height;
-              v.label = live.pct.textContent;
-              v.scheme = live.host.getAttribute(highlightModule.SCHEME_ATTR);
-              v.contentRect = rectOf(live.content);
-              v.markup = openOn.kind === "svg" ? openOn.node.outerHTML : null;
-              v.src = openOn.kind === "img" ? openOn.node.src : null;
-              v.controls = {};
-              Object.keys(live.controls).forEach(function(k) {
-                v.controls[k] = rectOf(live.controls[k]);
-              });
-            }
-            return out;
-          }
-          function probeRect(selector) {
-            if (!openOn || !dom) return null;
-            var node = dom.content.querySelector(selector);
-            return node ? rectOf(node) : null;
-          }
-          function probe(selector, property) {
-            if (!openOn || !dom) return null;
-            var node = dom.content.querySelector(selector);
-            return node ? win.getComputedStyle(node).getPropertyValue(property) : null;
-          }
-          return {
-            bind: bind2,
-            unbind,
-            teardown,
-            open: open3,
-            close,
-            isOpen: function() {
-              return !!openOn;
-            },
-            hideButton: hideNow,
-            info,
-            probe,
-            probeRect
-          };
-        }
-        return {
-          SVG_MIN_SIDE,
-          IMG_MIN_LONG,
-          MIN_SIDE,
-          BUTTON_SIZE,
-          BUTTON_INSET,
-          buttonSpot,
-          MARGIN: MARGIN2,
-          MIN_SCALE,
-          MAX_SCALE,
-          KEY_ZOOM,
-          PAN_STEP,
-          HIDE_DELAY_MS,
-          WORDS: WORDS2,
-          svgQualifies,
-          svgOwnSize,
-          imgQualifies,
-          fitView,
-          zoomAbout,
-          wheelFactor,
-          percentLabel,
-          createZoom
-        };
-      });
-    }
-  });
-
-  // src/layer/replay.js
-  var require_replay = __commonJS({
-    "src/layer/replay.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.replay = factory(
-            root.LAHE.epoch,
-            root.LAHE.uniqueness,
-            root.LAHE.normalize,
-            root.LAHE.record,
-            root.LAHE.failures,
-            root.LAHE.anchor,
-            root.LAHE.protect,
-            root.LAHE.markers,
-            root.LAHE.pointing,
-            root.LAHE.highlight,
-            root.LAHE.blocks
-          );
-        } else {
-          module.exports = factory(
-            __require("../shared/epoch.js"),
-            __require("../shared/uniqueness.js"),
-            __require("../shared/normalize.js"),
-            __require("../shared/record.js"),
-            __require("../shared/failures.js"),
-            __require("./anchor.js"),
-            __require("./protect.js"),
-            __require("../shared/markers.js"),
-            __require("./pointing.js"),
-            __require("./highlight.js"),
-            __require("./blocks.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(epoch2, uniqueness, normalize, record, failures, anchorEngine, protectModule, markers, pointingModule, highlightModule, blocks) {
-        "use strict";
-        var REASON3 = {
-          REMOUNT: "remount",
-          // a morph, a load, a popstate, a bfcache restore
-          MUTATION: "mutation",
-          // the MutationObserver saw the page change
-          REPLY: "reply",
-          // a reply arrived and was folded
-          COMMIT: "commit",
-          // an edit committed and protection lifted
-          UNDO: "undo",
-          // the reviewer undid one record
-          MANUAL: "manual",
-          // the reviewer asked for a refresh
-          BOOT: "boot",
-          // first pass after the library loads
-          SETTLE: "settle"
-          // the recheck that closes the settling window after a load
-        };
-        var REASONS = Object.keys(REASON3).map(function(k) {
-          return REASON3[k];
-        });
-        var PASS_ORDER = [
-          { step: "fold_replies", why: "D7: replies are folded before replay, so a handled item is retired first" },
-          { step: "merge_store", why: "D5: browser wins on content, store wins on lifecycle per revision" },
-          { step: "retire_handled", why: "R37: handled items lose their highlight and move to the Done tab" },
-          { step: "resolve_anchors", why: "identity is re-resolved every pass; a repaint destroys anything on the node" },
-          { step: "apply_records", why: "D7: the four-branch compare, protected regions skipped" },
-          { step: "update_rail", why: "D10: in place, and a card holding focus is never re-created" }
-        ];
-        var counters2 = {
-          passes: 0,
-          // how many passes have run
-          regionsWritten: 0,
-          // how many regions replay actually wrote
-          regionsSkippedProtected: 0,
-          regionsSkippedEqual: 0,
-          // branch one: the idempotence path
-          regionsEarlierRevision: 0,
-          // branch three
-          regionsConflicted: 0,
-          // branch four: flagged, nothing written
-          regionsRefusedDuplicate: 0,
-          // a write the page's own blocks would have doubled
-          regionsWroteMissingPiece: 0,
-          // only the piece the page was missing was written
-          regionsLost: 0,
-          // the anchor bound to zero matches, or to more than one
-          regionsLostDeferred: 0,
-          // a lost verdict held back while the page was still settling
-          regionsLostCleared: 0,
-          // a later pass found the anchor, so the lost state ended
-          regionsProbable: 0,
-          // a lost comment was pointed at its probable place instead
-          regionsProbableCleared: 0,
-          // a later pass found it for certain, so the guess ended
-          choicesPainted: 0
-          // a choice group's state or pressed button changed on the page
-        };
-        function resetCounters2() {
-          Object.keys(counters2).forEach(function(k) {
-            counters2[k] = 0;
-          });
-        }
-        var scheduled = null;
-        var lastReason = null;
-        var SETTLE_MS = 2e3;
-        var SETTLE_RECHECK_SLACK_MS = 50;
-        var settleUntil = 0;
-        var settleTimer = null;
-        function noteSettling(ms) {
-          var span = typeof ms === "number" ? ms : SETTLE_MS;
-          if (span <= 0) {
-            settleUntil = 0;
-            return settleUntil;
-          }
-          var until = Date.now() + span;
-          if (until > settleUntil) settleUntil = until;
-          return settleUntil;
-        }
-        function isSettling() {
-          return Date.now() < settleUntil;
-        }
-        function armSettleRecheck() {
-          if (settleTimer !== null) return;
-          if (typeof setTimeout !== "function") return;
-          var wait = settleUntil - Date.now() + SETTLE_RECHECK_SLACK_MS;
-          settleTimer = setTimeout(function() {
-            settleTimer = null;
-            schedule(REASON3.SETTLE, { immediate: true });
-          }, wait > 0 ? wait : 0);
-          if (settleTimer && typeof settleTimer.unref === "function") settleTimer.unref();
-        }
-        var context = {
-          root: null,
-          items: null,
-          cards: null,
-          protect: null,
-          anchor: null,
-          document: null,
-          editing: null,
-          persist: null,
-          // Puts a refused card back in front of the agent (Keep mine on a refused
-          // card's clash). index.js wires it to the Done tab's reopen.
-          reopen: null,
-          hooks: null,
-          pointing: null,
-          highlights: null,
-          onPass: null,
-          onResolved: null
-        };
-        function notify(ctx, name, arg) {
-          if (!ctx || typeof ctx[name] !== "function") return false;
-          try {
-            ctx[name](arg);
-          } catch (err) {
-            return false;
-          }
-          return true;
-        }
-        function persistItem(ctx, item) {
-          if (!ctx || typeof ctx.persist !== "function" || !item) return false;
-          ctx.persist(item);
-          return true;
-        }
-        function configure2(next) {
-          var patch = next || {};
-          Object.keys(patch).forEach(function(key) {
-            context[key] = patch[key];
-          });
-          return context;
-        }
-        function contextFor2(override) {
-          var merged = {};
-          Object.keys(context).forEach(function(key) {
-            merged[key] = context[key];
-          });
-          var patch = override || {};
-          Object.keys(patch).forEach(function(key) {
-            merged[key] = patch[key];
-          });
-          if (!merged.anchor) merged.anchor = anchorEngine;
-          if (!merged.protect) merged.protect = protectModule;
-          if (!merged.pointing) merged.pointing = pointingModule || null;
-          if (!merged.document && typeof document !== "undefined") merged.document = document;
-          if (!merged.root && merged.document) merged.root = merged.document;
-          return merged;
-        }
-        function itemsIn(ctx) {
-          var items = typeof ctx.items === "function" ? ctx.items() : ctx.items;
-          return Array.isArray(items) ? items : [];
-        }
-        function schedule(reason, options) {
-          if (REASONS.indexOf(reason) === -1) {
-            throw new Error(
-              "replay.schedule: reason must be one of " + REASONS.join(", ") + ", got " + String(reason)
-            );
-          }
-          if (epoch2.isWriting()) {
-            epoch2.noteExternalMutation();
-            return false;
-          }
-          if (reason === REASON3.BOOT || reason === REASON3.REMOUNT) noteSettling();
-          lastReason = reason;
-          var opts = options || {};
-          var override = opts.commit ? { commit: opts.commit } : null;
-          if (opts.immediate) {
-            runPass(reason, override);
-            return true;
-          }
-          if (scheduled) return true;
-          scheduled = defer(function() {
-            scheduled = null;
-            runPass(reason, override);
-          });
-          return true;
-        }
-        var FRAME_FALLBACK_MS = 50;
-        var deferMicrotask = typeof queueMicrotask === "function" ? queueMicrotask : function(fn) {
-          Promise.resolve().then(fn);
-        };
-        function scheduleOwedPass() {
-          deferMicrotask(function() {
-            if (epoch2.takePendingExternal()) schedule(REASON3.MUTATION);
-          });
-        }
-        epoch2.onIdle(function() {
-          if (epoch2.takePendingExternal()) schedule(REASON3.MUTATION);
-        });
-        function defer(fn) {
-          var done = false;
-          var frame = null;
-          var timer = null;
-          function run() {
-            if (done) return;
-            done = true;
-            if (frame !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
-            if (timer !== null) clearTimeout(timer);
-            fn();
-          }
-          if (typeof requestAnimationFrame === "function") frame = requestAnimationFrame(run);
-          timer = setTimeout(run, frame === null ? 0 : FRAME_FALLBACK_MS);
-          return timer;
-        }
-        var QUIET_MS = 250;
-        var QUIET_MAX_WAIT_MS = 2e3;
-        function skipTags() {
-          return anchorEngine && anchorEngine.SKIP_TAGS || {};
-        }
-        function insideSkippedTag(node) {
-          var tags = skipTags();
-          var at = node && node.nodeType === 1 ? node : node ? node.parentNode : null;
-          while (at && typeof at.tagName === "string") {
-            if (Object.prototype.hasOwnProperty.call(tags, at.tagName.toLowerCase())) return true;
-            at = at.parentElement || at.parentNode || null;
-          }
-          return false;
-        }
-        function isInertMutation(rec, ctx) {
-          if (!rec || !rec.target) return false;
-          return insideSkippedTag(rec.target) || insideReviewerEdit(rec.target, ctx);
-        }
-        function insideReviewerEdit(node, ctx) {
-          var protect = ctx && ctx.protect;
-          if (!protect || typeof protect.isProtected !== "function") return false;
-          var el = node.nodeType === 1 ? node : node.parentNode;
-          if (!el || el.nodeType !== 1) return false;
-          return protect.isProtected(el) === true;
-        }
-        function isInertBatch(records, ctx) {
-          if (!records || !records.length) return false;
-          for (var i = 0; i < records.length; i += 1) {
-            if (!isInertMutation(records[i], ctx)) return false;
-          }
-          return true;
-        }
-        function createMutationGate(options) {
-          var o = options || {};
-          var run = o.schedule;
-          function setT(fn, ms) {
-            return (o.setTimeout || setTimeout)(fn, ms);
-          }
-          function clearT(id) {
-            return (o.clearTimeout || clearTimeout)(id);
-          }
-          var now = o.now || Date.now;
-          var quietMs = typeof o.quietMs === "number" ? o.quietMs : QUIET_MS;
-          var maxWaitMs = typeof o.maxWaitMs === "number" ? o.maxWaitMs : QUIET_MAX_WAIT_MS;
-          var timer = null;
-          var since = 0;
-          function cancel() {
-            if (timer !== null) clearT(timer);
-            timer = null;
-            since = 0;
-          }
-          function fire() {
-            timer = null;
-            since = 0;
-            run();
-          }
-          var inert = o.isInertBatch || isInertBatch;
-          function note(records) {
-            if (!inert(records)) return run();
-            var at = now();
-            if (timer === null) since = at;
-            else clearT(timer);
-            var wait = Math.max(0, Math.min(quietMs, since + maxWaitMs - at));
-            timer = setT(fire, wait);
-            if (timer && typeof timer.unref === "function") timer.unref();
-            return false;
-          }
-          return {
-            note,
-            cancel,
-            pending: function() {
-              return timer !== null;
-            }
-          };
-        }
-        var mutationGate = createMutationGate({
-          schedule: function() {
-            return schedule(REASON3.MUTATION);
-          },
-          isInertBatch: function(records) {
-            return isInertBatch(records, { protect: context.protect || protectModule });
-          }
-        });
-        function noteMutations(records) {
-          return mutationGate.note(records);
-        }
-        function inOnePageReading(ctx, run) {
-          var engine = ctx.anchor;
-          if (!engine || typeof engine.withPageReading !== "function") return run();
-          return engine.withPageReading(ctx.root, run);
-        }
-        function runPass(reason, override) {
-          counters2.passes += 1;
-          mutationGate.cancel();
-          var ctx = contextFor2(override);
-          var hooks = ctx.hooks || {};
-          var summary = {
-            reason: reason || lastReason,
-            epoch: epoch2.epoch(),
-            steps: [],
-            wrote: 0,
-            skipped: 0,
-            conflicts: 0,
-            lost: 0,
-            results: []
-          };
-          inOnePageReading(ctx, function() {
-            for (var i = 0; i < PASS_ORDER.length; i += 1) {
-              var step = PASS_ORDER[i].step;
-              if (step === "resolve_anchors") {
-                summary.steps.push({ step, ran: true, note: "resolved per record, in apply_records" });
-                continue;
-              }
-              if (step === "apply_records") {
-                var items = itemsIn(ctx);
-                for (var j = 0; j < items.length; j += 1) {
-                  var outcome = applyRecord(items[j], ctx);
-                  summary.results.push(outcome);
-                  if (outcome.wrote) summary.wrote += 1;
-                  else summary.skipped += 1;
-                  if (outcome.branch === BRANCH.CONTENT_CHANGED) summary.conflicts += 1;
-                  if (outcome.lost) summary.lost += 1;
-                }
-                summary.steps.push({ step, ran: true, records: items.length });
-                continue;
-              }
-              if (typeof hooks[step] === "function") {
-                hooks[step](ctx, summary);
-                summary.steps.push({ step, ran: true });
-              } else {
-                summary.steps.push({ step, ran: false, why: "no hook supplied" });
-              }
-            }
-          });
-          paintChoicesIn(ctx);
-          lastSummary = summary;
-          releaseRetired(ctx);
-          notify(ctx, "onPass", summary);
-          scheduleOwedPass();
-          return summary;
-        }
-        function releaseRetired(ctx) {
-          var known = typeof ctx.hasItem === "function" ? ctx.hasItem : null;
-          var onThisPage = /* @__PURE__ */ Object.create(null);
-          itemsIn(ctx).forEach(function(item) {
-            onThisPage[item[record.FIELD.ID]] = item;
-          });
-          Object.keys(lastElement).forEach(function(id) {
-            if (known && known(id) !== true) {
-              delete lastElement[id];
-              return;
-            }
-            var element = lastElement[id];
-            if (!element) {
-              delete lastElement[id];
-              return;
-            }
-            if (element.isConnected === false && refindableByText(onThisPage[id])) delete lastElement[id];
-          });
-          if (!known) return;
-          Object.keys(probable).forEach(function(id) {
-            if (known(id) !== true) delete probable[id];
-          });
-          Object.keys(conflictNodes).forEach(function(id) {
-            if (known(id) === true) return;
-            delete conflicts[id];
-            dropConflictNode(ctx, id);
-          });
-        }
-        function refindableByText(item) {
-          if (!item) return false;
-          var region = item[record.FIELD.REGION];
-          if (!region || region.lost) return false;
-          var ref = region.ref;
-          if (!ref || typeof ref.probe !== "string" || !ref.probe) return false;
-          var elementProbe = anchorEngine && anchorEngine.PROBE ? anchorEngine.PROBE.ELEMENT : "element";
-          return ref.probe_kind !== elementProbe;
-        }
-        var lastSummary = null;
-        function lastPass() {
-          return lastSummary;
-        }
-        var BRANCH = {
-          ALREADY_APPLIED: "already_applied",
-          // 1
-          REAPPLY: "reapply",
-          // 2
-          EARLIER_REVISION: "earlier_revision",
-          // 3
-          CONTENT_CHANGED: "content_changed"
-          // 4
-        };
-        var BRANCHES = [BRANCH.ALREADY_APPLIED, BRANCH.REAPPLY, BRANCH.EARLIER_REVISION, BRANCH.CONTENT_CHANGED];
-        function compare(item, domText, domHtml, following2) {
-          var mode = record.comparisonMode(item);
-          var F = record.FIELD;
-          var fields = record.comparisonFields(item);
-          if (item[F.KIND] === record.KIND.DELETE) {
-            if (domText === null || domText === void 0) {
-              return { branch: BRANCH.ALREADY_APPLIED, earlierAfter: null };
-            }
-            if (typeof item[F.BEFORE] === "string" && normalize.equalsInMode(mode, domText, item[F.BEFORE])) {
-              return { branch: BRANCH.REAPPLY, earlierAfter: null };
-            }
-            if (matchesAcceptedPageState(item, mode, domText)) {
-              return { branch: BRANCH.REAPPLY, earlierAfter: null, accepted: true };
-            }
-            return { branch: BRANCH.CONTENT_CHANGED, earlierAfter: null };
-          }
-          if (typeof domText !== "string") {
-            throw new TypeError("replay.compare: domText must be a string for a " + item[F.KIND] + " record");
-          }
-          if (typeof item[fields.after] === "string" && normalize.equalsInMode(mode, domText, item[fields.after])) {
-            if (formattingLost(item, domHtml)) {
-              return { branch: BRANCH.REAPPLY, earlierAfter: null, formatting: true };
-            }
-            return { branch: BRANCH.ALREADY_APPLIED, earlierAfter: null };
-          }
-          if (splitApplied(item, mode, domText, following2)) {
-            return { branch: BRANCH.ALREADY_APPLIED, earlierAfter: null, split: true };
-          }
-          if (typeof item[fields.before] === "string" && normalize.equalsInMode(mode, domText, item[fields.before])) {
-            return { branch: BRANCH.REAPPLY, earlierAfter: null };
-          }
-          var priors = record.priorAfters(item, fields.after);
-          for (var i = 0; i < priors.length; i += 1) {
-            if (normalize.equalsInMode(mode, domText, priors[i])) {
-              return { branch: BRANCH.EARLIER_REVISION, earlierAfter: priors[i] };
-            }
-          }
-          if (matchesAcceptedPageState(item, mode, domText)) {
-            return { branch: BRANCH.REAPPLY, earlierAfter: null, accepted: true };
-          }
-          var reflowed = reflowMatch(item, mode, domText);
-          if (reflowed === "after") return { branch: BRANCH.ALREADY_APPLIED, earlierAfter: null, reflowed: true };
-          if (reflowed === "before") return { branch: BRANCH.REAPPLY, earlierAfter: null, reflowed: true };
-          return { branch: BRANCH.CONTENT_CHANGED, earlierAfter: null };
-        }
-        function piecesOf(value) {
-          var text = normalize.textOf(value);
-          var lines = text.split("\n");
-          var out = [];
-          for (var i = 0; i < lines.length; i += 1) {
-            var line = normalize.normalizeText(lines[i]);
-            if (line) out.push(line);
-          }
-          return out;
-        }
-        function samePiece(a, b, fold) {
-          if (a === b) return true;
-          return fold === true && folded(a) === folded(b);
-        }
-        var FOLD_MEMO_MAX = 500;
-        var foldMemo = /* @__PURE__ */ Object.create(null);
-        var foldMemoSize = 0;
-        function folded(text) {
-          var hit = foldMemo[text];
-          if (typeof hit === "string") return hit;
-          var value = normalize.foldTypography(text);
-          if (foldMemoSize >= FOLD_MEMO_MAX) {
-            foldMemo = /* @__PURE__ */ Object.create(null);
-            foldMemoSize = 0;
-          }
-          foldMemo[text] = value;
-          foldMemoSize += 1;
-          return value;
-        }
-        function mayFold(item) {
-          var before = item ? item[record.FIELD.BEFORE] : null;
-          var after = item ? item[record.FIELD.AFTER] : null;
-          if (typeof before !== "string" || typeof after !== "string") return true;
-          return folded(before) !== folded(after);
-        }
-        function splitPieces(item, mode) {
-          if (mode !== normalize.COMPARISON_MODE.TEXT) return null;
-          if (!item || item[record.FIELD.KIND] !== record.KIND.EDIT) return null;
-          var after = item[record.FIELD.AFTER];
-          if (typeof after !== "string" || after.indexOf("\n") === -1) return null;
-          var pieces = piecesOf(after);
-          return pieces.length > 1 ? pieces : null;
-        }
-        function blocksSpell(blocks2, pieces, fold) {
-          var at = 0;
-          for (var b = 0; b < blocks2.length && b < pieces.length && at < pieces.length; b += 1) {
-            if (typeof blocks2[b] !== "string") return false;
-            var own = piecesOf(blocks2[b]);
-            if (!own.length) return false;
-            for (var k = 0; k < own.length; k += 1) {
-              if (at >= pieces.length || !samePiece(own[k], pieces[at], fold)) return false;
-              at += 1;
-            }
-          }
-          return at === pieces.length;
-        }
-        function splitApplied(item, mode, domText, following2) {
-          var pieces = splitPieces(item, mode);
-          if (!pieces || typeof domText !== "string") return false;
-          var blocks2 = [domText].concat(Array.isArray(following2) ? following2 : []);
-          if (blocksSpell(blocks2, pieces, false)) return true;
-          return mayFold(item) && blocksSpell(blocks2, pieces, true);
-        }
-        function wouldDuplicate(item, element) {
-          var pieces = splitPieces(item, record.comparisonMode(item));
-          if (!pieces || !element || element.nodeType !== 1) return false;
-          var next = followingTexts(element, 1);
-          if (!next.length) return false;
-          var own = piecesOf(next[0]);
-          if (!own.length) return false;
-          return samePiece(own[0], pieces[1], true);
-        }
-        function splitWritePlan(item, element) {
-          if (!wouldDuplicate(item, element)) return null;
-          var pieces = splitPieces(item, record.comparisonMode(item));
-          var fold = mayFold(item);
-          var here = piecesOf(normalize.blockTextFromNode(element));
-          var saysFirst = here.length === 1 && samePiece(here[0], pieces[0], fold);
-          var rest = pieces.slice(1);
-          var below = followingTexts(element, rest.length);
-          return {
-            write: saysFirst ? null : pieces[0],
-            markup: saysFirst ? null : pieceMarkup(item, pieces, 0),
-            rest: blocksSpell(below, rest, false) || fold && blocksSpell(below, rest, true)
-          };
-        }
-        function pieceMarkup(item, pieces, index2) {
-          var html = item ? item[record.FIELD.AFTER_HTML] : null;
-          if (typeof html !== "string" || !html) return null;
-          var blocks2 = normalize.topLevelBlocks(html);
-          if (!blocks2 || blocks2.length !== pieces.length) return null;
-          for (var i = 0; i < blocks2.length; i += 1) {
-            var own = piecesOf(decodeBasicEntities(blocks2[i]));
-            if (own.length !== 1 || own[0] !== pieces[i]) return null;
-          }
-          return inlineOnly(blocks2[index2]) ? blocks2[index2] : null;
-        }
-        function inlineOnly(markup) {
-          var tagName = /<\/?([a-z][a-z0-9-]*)/g;
-          var match = tagName.exec(markup);
-          while (match) {
-            var name = match[1];
-            if (name === "br" || normalize.isBlockTag(name)) return false;
-            match = tagName.exec(markup);
-          }
-          return true;
-        }
-        function decodeBasicEntities(markup) {
-          return markup.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&apos;/g, "'").replace(/&amp;/g, "&");
-        }
-        function reflowMatch(item, mode, domText) {
-          if (mode !== normalize.COMPARISON_MODE.TEXT || typeof domText !== "string") return null;
-          if (!item || item[record.FIELD.KIND] !== record.KIND.EDIT) return null;
-          var after = item[record.FIELD.AFTER];
-          var before = item[record.FIELD.BEFORE];
-          var afterWords = typeof after === "string" ? wordsOf3(after) : null;
-          var beforeWords = typeof before === "string" ? wordsOf3(before) : null;
-          if (afterWords !== null && afterWords === beforeWords) return null;
-          var here = wordsOf3(domText);
-          if (!here) return null;
-          if (afterWords !== null && here === afterWords) return "after";
-          if (beforeWords !== null && here === beforeWords) {
-            return piecesOf(domText).length <= piecesOf(before).length ? "before" : null;
-          }
-          return null;
-        }
-        function wordsOf3(value) {
-          return normalize.normalizeText(normalize.textOf(value));
-        }
-        var NOT_A_BLOCK = {};
-        function nextBlock(node) {
-          var hop = node ? node.nextSibling : null;
-          while (hop) {
-            if (hop.nodeType === 1) {
-              if (markers && typeof markers.isToolNode === "function" && markers.isToolNode(hop)) {
-                hop = hop.nextSibling;
-                continue;
-              }
-              return hop;
-            }
-            if (hop.nodeType === 3 || hop.nodeType === 4) {
-              var data = typeof hop.data === "string" ? hop.data : String(hop.nodeValue || "");
-              if (data.trim()) return NOT_A_BLOCK;
-            }
-            hop = hop.nextSibling;
-          }
-          return null;
-        }
-        function followingTexts(element, count3) {
-          var out = [];
-          var hop = element;
-          while (out.length < count3) {
-            hop = nextBlock(hop);
-            if (!hop || hop === NOT_A_BLOCK) break;
-            out.push(normalize.blockTextFromNode(hop));
-          }
-          return out;
-        }
-        function runAt(element, text, pieces, fold) {
-          var own = piecesOf(text);
-          if (!own.length || !samePiece(own[0], pieces[0], fold)) return null;
-          var following2 = followingTexts(element, pieces.length - 1);
-          return blocksSpell([text].concat(following2), pieces, fold) ? following2 : null;
-        }
-        function splitRegion(item, element, searchInside) {
-          var pieces = splitPieces(item, record.comparisonMode(item));
-          if (!pieces || !element || element.nodeType !== 1) return null;
-          var strict = regionAt(item, element, pieces, searchInside, false);
-          if (strict || !mayFold(item)) return strict;
-          return regionAt(item, element, pieces, searchInside, true);
-        }
-        function regionAt(item, element, pieces, searchInside, fold) {
-          var here = runAt(element, normalize.blockTextFromNode(element), pieces, fold);
-          if (here) return { element, following: here };
-          if (searchInside === false) return null;
-          var starts = [];
-          collectRunStarts(element, pieces, starts, fold);
-          return starts.length === 1 ? starts[0] : null;
-        }
-        function collectRunStarts(node, pieces, out, fold) {
-          var wanted = fold === true ? folded(pieces[0]) : pieces[0];
-          for (var child = node.firstChild; child; child = child.nextSibling) {
-            if (child.nodeType !== 1) continue;
-            if (markers && typeof markers.isToolNode === "function" && markers.isToolNode(child)) continue;
-            var text = normalize.blockTextFromNode(child);
-            var words = fold === true ? folded(wordsOf3(text)) : wordsOf3(text);
-            if (words.indexOf(wanted) === -1) continue;
-            var following2 = runAt(child, text, pieces, fold);
-            if (following2) {
-              out.push({ element: child, following: following2 });
-              continue;
-            }
-            collectRunStarts(child, pieces, out, fold);
-          }
-        }
-        function formattingLost(item, domHtml) {
-          if (typeof domHtml !== "string") return false;
-          if (!item || item[record.FIELD.KIND] !== record.KIND.EDIT) return false;
-          if (!markupSaysAfter(item)) return false;
-          return missingEmphasis(item[record.FIELD.AFTER_HTML], domHtml);
-        }
-        var DENIES = {};
-        DENIES[normalize.NOT_BOLD_TAG] = "strong";
-        DENIES[normalize.NOT_ITALIC_TAG] = "em";
-        function missingEmphasis(afterHtml, html) {
-          if (typeof afterHtml !== "string" || !afterHtml) return false;
-          var wanted = normalize.emphasisRuns(afterHtml);
-          if (!wanted.length) return false;
-          var have = normalize.emphasisRuns(html);
-          for (var i = 0; i < wanted.length; i += 1) {
-            var run = wanted[i];
-            if (Object.prototype.hasOwnProperty.call(DENIES, run.tag)) {
-              if (coversAny(have, DENIES[run.tag], run.text)) return true;
-              continue;
-            }
-            if (!coversAny(have, run.tag, run.text)) return true;
-          }
-          return false;
-        }
-        function coversAny(runs, tag, text) {
-          for (var i = 0; i < runs.length; i += 1) {
-            if (runs[i].tag !== tag) continue;
-            if (runs[i].text.indexOf(text) !== -1) return true;
-          }
-          return false;
-        }
-        function markupSaysAfter(item) {
-          var afterText = item[record.FIELD.AFTER];
-          var afterHtml = item[record.FIELD.AFTER_HTML];
-          if (typeof afterHtml !== "string" || !afterHtml) return false;
-          if (typeof afterText !== "string") return false;
-          return normalize.blockText(afterHtml) === normalize.normalizeBlockText(afterText);
-        }
-        function matchesAcceptedPageState(item, mode, domText) {
-          if (typeof domText !== "string") return false;
-          var accepted = record.acceptedPageTexts(item);
-          for (var i = 0; i < accepted.length; i += 1) {
-            if (normalize.equalsInMode(mode, domText, accepted[i])) return true;
-          }
-          return false;
-        }
-        var STAMP_LOST_NOTE = record.PAGE_CHECK_STAMP_NOTE;
-        var CHECK_REOPEN_COOLDOWN_MS = 6e4;
-        var CHECK_REASON = { STAMP: "stamp" };
-        function pageCheckReasonFor(item, pageText, options) {
-          if (!item || typeof pageText !== "string") return null;
-          if (!record.isHandEdit(item)) return null;
-          if (item[record.FIELD.STATE] !== record.STATE.HANDLED) return null;
-          if (record.answeredPageCheckReopen(item)) return null;
-          if (withinCheckCooldown(item, options)) return null;
-          if (!wordsOnPage(item, pageText)) return null;
-          return stampMissingFromPage(item, options) ? CHECK_REASON.STAMP : null;
-        }
-        function wordsOnPage(item, pageText) {
-          var pageKey2 = normalize.normalizeText(pageText);
-          if (!pageKey2) return false;
-          var blocks2 = record.isRunRecord(item) ? runList(item, RUN_FIELD.NEW_BLOCKS) : [];
-          if (blocks2.length) {
-            return blocks2.every(function(block) {
-              var key = exactWords(block && block.html);
-              return !key || pageKey2.indexOf(key) !== -1;
-            });
-          }
-          var after = item[record.FIELD.AFTER];
-          var afterKey = typeof after === "string" ? normalize.normalizeText(after) : "";
-          if (!afterKey) return false;
-          return pageKey2.indexOf(afterKey) !== -1;
-        }
-        function stampOf(item) {
-          var region = item && item[record.FIELD.REGION];
-          var ref = region && region.ref;
-          var stamp2 = ref && ref.stamp;
-          return typeof stamp2 === "string" && stamp2 ? stamp2 : null;
-        }
-        function stampMissingFromPage(item, options) {
-          var opts = options || {};
-          var stamps = opts.stamps && typeof opts.stamps === "object" ? opts.stamps : null;
-          if (!stamps) return false;
-          if (typeof opts.stampCarriable !== "boolean") return false;
-          if (!opts.stampCarriable) return false;
-          var stamp2 = stampOf(item);
-          if (!stamp2) return false;
-          return !Object.prototype.hasOwnProperty.call(stamps, stamp2);
-        }
-        function withinCheckCooldown(item, options) {
-          var stamp2 = record.pageCheckReopen(item);
-          if (!stamp2 || typeof stamp2.at !== "string") return false;
-          var then = Date.parse(stamp2.at);
-          if (!Number.isFinite(then)) return false;
-          var opts = options || {};
-          var now = typeof opts.now === "number" ? opts.now : Date.now();
-          return now - then < CHECK_REOPEN_COOLDOWN_MS;
-        }
-        function pageCheckIds(items, pageText, options) {
-          var list = Array.isArray(items) ? items : [];
-          var takenBack = record.takenBackIds(list);
-          var out = [];
-          for (var i = 0; i < list.length; i += 1) {
-            if (takenBack.has(list[i][record.FIELD.ID])) continue;
-            if (pageCheckReasonFor(list[i], pageText, options) !== null) out.push(list[i][record.FIELD.ID]);
-          }
-          return out;
-        }
-        function pageTextOf(root) {
-          if (!root) return "";
-          return normalize.blockTextFromNode(root, { skip: markers.isToolNode });
-        }
-        function pageCheckOptions(root, options) {
-          var opts = options || {};
-          var out = { stamps: stampsOn(root) };
-          if (typeof opts.stampCarriable === "boolean") out.stampCarriable = opts.stampCarriable;
-          if (typeof opts.now === "number") out.now = opts.now;
-          return out;
-        }
-        function stampsOn(root) {
-          if (!root || typeof root.querySelectorAll !== "function") return null;
-          var found = {};
-          var nodes;
-          try {
-            nodes = root.querySelectorAll("[" + markers.STAMP_ATTR + "]");
-          } catch (err) {
-            return null;
-          }
-          for (var i = 0; i < nodes.length; i += 1) {
-            var value = nodes[i].getAttribute(markers.STAMP_ATTR);
-            if (typeof value === "string" && value) found[value] = true;
-          }
-          return found;
-        }
-        var EARLIER_REVISION_MESSAGE = "An earlier version of this edit had already landed. Your current version was re-applied.";
-        var KEEP_MINE_PARTIAL_MESSAGE = "Part of your version is still missing from the page. The page holds those paragraphs in its own blocks, so nothing was written over them. Your agent has your full version.";
-        var CONFLICT_TITLE = "Which version stands?";
-        var YOURS_LABEL = "Your version";
-        var THEIRS_LABEL = "On the page now";
-        var KEEP_MINE_LABEL = "Keep mine";
-        var TAKE_THEIRS_LABEL = "Take the page's";
-        var CONFLICT_STYLE = [
-          "[data-lahe-conflict]{display:flex;flex-direction:column;gap:9px;",
-          "border-top:1px solid var(--line-soft);padding-top:9px}",
-          "[data-lahe-conflict][hidden]{display:none}",
-          "[data-lahe-conflict-title]{font-size:12.5px;font-weight:600;line-height:1.45;color:var(--ink)}",
-          "[data-lahe-conflict-sides]{display:flex;flex-direction:column;gap:8px}",
-          "[data-lahe-conflict-side]{padding-left:9px;border-left:2px solid var(--line);",
-          "display:flex;flex-direction:column;gap:3px}",
-          "[data-lahe-conflict-side='yours']{border-left-color:var(--accent)}",
-          "[data-lahe-conflict-label]{font-size:10px;font-weight:600;letter-spacing:.08em;",
-          "text-transform:uppercase;color:var(--ink-faint)}",
-          "[data-lahe-conflict-side='yours'] [data-lahe-conflict-label]{color:var(--accent-ink)}",
-          "[data-lahe-conflict-text]{font-size:12.5px;line-height:1.45;color:var(--ink-soft);",
-          "white-space:pre-wrap;overflow-wrap:anywhere}",
-          "[data-lahe-conflict-side='yours'] [data-lahe-conflict-text]{color:var(--ink)}",
-          // The run that actually differs, so the reviewer is comparing two sentences
-          // rather than reading two nearly identical ones and hunting for the change.
-          "[data-lahe-conflict-diff]{background:var(--accent-wash);border-radius:3px;",
-          "padding:0 2px;box-shadow:0 1px 0 var(--accent)}",
-          "[data-lahe-conflict-side='theirs'] [data-lahe-conflict-diff]{background:var(--warn-wash);",
-          "box-shadow:0 1px 0 var(--warn)}",
-          // A held run (free writing): the reviewer's new blocks, drawn like their
-          // own side, under the line that says either answer keeps them.
-          "[data-lahe-conflict-run]{display:flex;flex-direction:column;gap:3px;padding-left:9px;",
-          "border-left:2px solid var(--accent)}",
-          "[data-lahe-conflict-run-line]{font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
-          "[data-lahe-conflict-run-block]{font-size:12.5px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}"
-        ].join("");
-        var conflictNodes = /* @__PURE__ */ Object.create(null);
-        var conflicts = /* @__PURE__ */ Object.create(null);
-        var conflictStyleAttached = null;
-        function cardsIn(ctx) {
-          return ctx && ctx.cards ? ctx.cards : null;
-        }
-        function callCard(ctx, method, a, b) {
-          var cards = cardsIn(ctx);
-          if (!cards || typeof cards[method] !== "function") return null;
-          return cards[method](a, b);
-        }
-        function conflictNodeFor(ctx, id, yours, theirs) {
-          var doc = ctx.document || (typeof document !== "undefined" ? document : null);
-          if (!doc || typeof doc.createElement !== "function") return null;
-          var node = conflictNodes[id];
-          if (!node) {
-            node = doc.createElement("div");
-            node.setAttribute("data-lahe-conflict", id);
-            var title = doc.createElement("div");
-            title.setAttribute("data-lahe-conflict-title", "");
-            node.appendChild(title);
-            var sides = doc.createElement("div");
-            sides.setAttribute("data-lahe-conflict-sides", "");
-            sides.appendChild(sideNode(doc, "yours", YOURS_LABEL));
-            sides.appendChild(sideNode(doc, "theirs", THEIRS_LABEL));
-            node.appendChild(sides);
-            node.appendChild(decideNode(ctx, doc, id));
-            conflictNodes[id] = node;
-          }
-          ensureConflictStyle(doc, node);
-          node.firstChild.textContent = CONFLICT_TITLE;
-          writeSide(doc, node, "yours", yours, theirs);
-          writeSide(doc, node, "theirs", theirs, yours);
-          node.removeAttribute("hidden");
-          return node;
-        }
-        function ensureConflictStyle(doc, node) {
-          if (conflictStyleAttached && conflictStyleAttached.isConnected !== false) return;
-          var style = doc.createElement("style");
-          style.textContent = CONFLICT_STYLE;
-          node.appendChild(style);
-          conflictStyleAttached = style;
-        }
-        function sideNode(doc, side, label) {
-          var wrap = doc.createElement("div");
-          wrap.setAttribute("data-lahe-conflict-side", side);
-          var head = doc.createElement("div");
-          head.setAttribute("data-lahe-conflict-label", "");
-          head.textContent = label;
-          var body = doc.createElement("div");
-          body.setAttribute("data-lahe-conflict-text", "");
-          wrap.appendChild(head);
-          wrap.appendChild(body);
-          return wrap;
-        }
-        function writeSide(doc, node, side, text, other) {
-          var body = textIn3(node, side);
-          if (!body) return;
-          body.textContent = "";
-          var mine = text === null || text === void 0 ? "" : String(text);
-          var theirs = other === null || other === void 0 ? "" : String(other);
-          var span = commonAffixes(mine, theirs);
-          if (!mine) return;
-          if (span.head) body.appendChild(doc.createTextNode(span.head));
-          var middle = mine.slice(span.head.length, mine.length - span.tail.length);
-          if (middle) {
-            var mark2 = doc.createElement("span");
-            mark2.setAttribute("data-lahe-conflict-diff", "");
-            mark2.textContent = middle;
-            body.appendChild(mark2);
-          }
-          if (span.tail) body.appendChild(doc.createTextNode(span.tail));
-        }
-        function commonAffixes(a, b) {
-          var head = 0;
-          while (head < a.length && head < b.length && a.charAt(head) === b.charAt(head)) head += 1;
-          var tail = 0;
-          while (tail < a.length - head && tail < b.length - head && a.charAt(a.length - 1 - tail) === b.charAt(b.length - 1 - tail)) {
-            tail += 1;
-          }
-          return { head: a.slice(0, head), tail: tail ? a.slice(a.length - tail) : "" };
-        }
-        function textIn3(node, side) {
-          return node.querySelector('[data-lahe-conflict-side="' + side + '"] [data-lahe-conflict-text]');
-        }
-        function decideNode(ctx, doc, id) {
-          var acts = doc.createElement("div");
-          acts.setAttribute("data-lahe-conflict-actions", "");
-          acts.className = "cardacts";
-          acts.appendChild(button(doc, "cardact", KEEP_MINE_LABEL, "keep_mine", id));
-          acts.appendChild(button(doc, "cardact", TAKE_THEIRS_LABEL, "take_theirs", id));
-          return acts;
-        }
-        function button(doc, className, label, choice, id) {
-          var b = doc.createElement("button");
-          b.className = className;
-          b.setAttribute("type", "button");
-          b.setAttribute("data-lahe-conflict-choice", choice);
-          b.textContent = label;
-          if (typeof b.addEventListener === "function") {
-            b.addEventListener("click", function() {
-              resolveConflict(id, choice);
-            });
-          }
-          return b;
-        }
-        function resolveConflict(id, choice) {
-          var ctx = contextFor2(null);
-          var flagged = conflicts[id];
-          if (!flagged) return { resolved: false, choice, reason: "no conflict is flagged on " + String(id) };
-          var refusedItem = choice === "keep_mine" ? itemWithId(ctx, id) : null;
-          if (refusedItem && refusedItem[record.FIELD.STATE] === record.STATE.NOT_HANDLED) {
-            if (typeof ctx.reopen !== "function") {
-              return { resolved: false, choice, reason: "no way to send the card back to the agent" };
-            }
-            if (typeof flagged.theirs === "string") record.acceptPageText(refusedItem, flagged.theirs);
-            persistItem(ctx, refusedItem);
-            ctx.reopen(id);
-            forceClearConflict(ctx, id);
-            notify(ctx, "onResolved", id);
-            return { resolved: true, choice, reason: null };
-          }
-          if (flagged.run) {
-            var runItem = itemWithId(ctx, id);
-            if (runItem && record.hasRunFields(runItem) && flagged.block) return resolveBlockClash(ctx, id, choice, runItem, flagged);
-            if (runItem && record.hasRunFields(runItem)) return resolveRunConflict(ctx, id, choice, runItem, flagged);
-          }
-          if (choice === "take_theirs") {
-            if (!ctx.editing || typeof ctx.editing.retire !== "function") {
-              return { resolved: false, choice, reason: "no editing surface to retire the record with" };
-            }
-            var retired = ctx.editing.retire(id);
-            if (!retired || retired.retired !== true) {
-              return { resolved: false, choice, reason: retired && retired.reason || "the record was not retired" };
-            }
-            delete conflicts[id];
-            forceClearConflict(ctx, id);
-            callCard(ctx, "removeCard", id);
-            notify(ctx, "onResolved", id);
-            return { resolved: true, choice, reason: null };
-          }
-          if (choice !== "keep_mine") {
-            return { resolved: false, choice, reason: "unknown choice " + String(choice) };
-          }
-          var item = itemWithId(ctx, id);
-          if (!item) return { resolved: false, choice, reason: "no record " + String(id) };
-          record.acceptPageText(item, flagged.theirs);
-          persistItem(ctx, item);
-          var element = lastElement[id];
-          if (!element || element.isConnected === false) {
-            var ref = item[record.FIELD.REGION] ? item[record.FIELD.REGION].ref : null;
-            var verdict = ref ? resolveRegion(item, ref, ctx) : null;
-            element = verdict ? verdict.element : null;
-          }
-          if (!element) {
-            return { resolved: false, choice, reason: "the region this record points at is not on the page" };
-          }
-          var keepPlan = splitWritePlan(item, element);
-          var wrote = !keepPlan || keepPlan.write !== null;
-          if (keepPlan && wrote) counters2.regionsWroteMissingPiece += 1;
-          epoch2.write("replay.keep_mine", function() {
-            if (wrote) writeRegion(element, item, keepPlan ? keepPlan.write : null, keepPlan ? keepPlan.markup : null);
-          });
-          if (wrote) counters2.regionsWritten += 1;
-          if (keepPlan && keepPlan.rest !== true) {
-            callCard(ctx, "setCardNotice", id, KEEP_MINE_PARTIAL_MESSAGE);
-            lastElement[id] = element;
-            return { resolved: false, choice, reason: KEEP_MINE_PARTIAL_MESSAGE };
-          }
-          clearLost(ctx, item);
-          persistItem(ctx, item);
-          lastElement[id] = element;
-          delete conflicts[id];
-          forceClearConflict(ctx, id);
-          notify(ctx, "onResolved", id);
-          return { resolved: true, choice, reason: null };
-        }
-        function itemWithId(ctx, id) {
-          var found = null;
-          itemsIn(ctx).forEach(function(item) {
-            if (item[record.FIELD.ID] === id) found = item;
-          });
-          return found;
-        }
-        function forceClearConflict(ctx, id) {
-          delete conflicts[id];
-          clearConflict(ctx, id);
-        }
-        function clearConflict(ctx, id) {
-          if (conflicts[id] && conflicts[id].displaced) return;
-          if (conflicts[id]) delete conflicts[id];
-          callCard(ctx, "clearCardBadge", id, "REPLAY_NEITHER_MATCHES");
-          dropConflictNode(ctx, id);
-        }
-        function dropConflictNode(ctx, id) {
-          var node = conflictNodes[id];
-          if (!node) return false;
-          blankConflictNode(node);
-          if (typeof node.setAttribute === "function") node.setAttribute("hidden", "hidden");
-          if (callCard(ctx, "holdsFocus", id) === true) return false;
-          delete conflictNodes[id];
-          if (!callCard(ctx, "detachCardNode", id, node)) {
-            if (node.parentNode && typeof node.parentNode.removeChild === "function") {
-              node.parentNode.removeChild(node);
-            }
-          }
-          return true;
-        }
-        function blankConflictNode(node) {
-          if (node.firstChild) node.firstChild.textContent = "";
-          var yours = textIn3(node, "yours");
-          var theirs = textIn3(node, "theirs");
-          if (yours) yours.textContent = "";
-          if (theirs) theirs.textContent = "";
-        }
-        function conflictFor(id) {
-          return conflicts[id] || null;
-        }
-        function conflictIds() {
-          return Object.keys(conflicts);
-        }
-        var lastElement = /* @__PURE__ */ Object.create(null);
-        var GUESSABLE_KINDS = {};
-        GUESSABLE_KINDS[record.KIND.COMMENT] = 1;
-        GUESSABLE_KINDS[record.KIND.NOTE] = 1;
-        var PROBABLE_NOTICE = "probable";
-        var probable = /* @__PURE__ */ Object.create(null);
-        var guessing = false;
-        function probableReason(guess) {
-          if (!guess) return "";
-          if (guess.via === "position") return "same place, words changed";
-          var reasons = (guess.reasons || []).slice(0, 2);
-          if (!reasons.length) return "closest match on the page";
-          return reasons.join(" and ") + " match, words changed";
-        }
-        function highlightsIn(ctx) {
-          if (ctx && ctx.highlights) return ctx.highlights;
-          var shared5 = highlightModule && highlightModule.shared;
-          if (!shared5 || typeof shared5.paint !== "function") return null;
-          if (typeof shared5.supported === "function" && !shared5.supported()) return null;
-          return shared5;
-        }
-        function rangeOver2(ctx, element) {
-          var doc = ctx.document || (typeof document !== "undefined" ? document : null);
-          if (!doc || typeof doc.createRange !== "function" || !element) return null;
-          var range = doc.createRange();
-          range.selectNodeContents(element);
-          return range;
-        }
-        function quoteFor(ctx, id) {
-          var list = ctx && Array.isArray(ctx.items) ? ctx.items : [];
-          for (var i = 0; i < list.length; i += 1) {
-            if (list[i] && list[i][record.FIELD.ID] === id) return record.paintQuoteOf(list[i]);
-          }
-          return null;
-        }
-        function paintAs(ctx, id, element, name) {
-          var highlights = highlightsIn(ctx);
-          if (!highlights) return false;
-          var range = rangeOver2(ctx, element);
-          if (!range) return false;
-          return !!highlights.paint(id, range, name, quoteFor(ctx, id));
-        }
-        function bindProbable(item, ref, ctx) {
-          var id = item[record.FIELD.ID];
-          if (!ref || !GUESSABLE_KINDS[item[record.FIELD.KIND]]) return null;
-          var ladder = ctx.pointing;
-          if (!ladder || typeof ladder.bestGuess !== "function") return null;
-          var guess;
-          guessing = true;
-          try {
-            guess = ladder.bestGuess(ref, ctx.root);
-          } finally {
-            guessing = false;
-          }
-          if (!guess || !guess.element) {
-            clearProbable(ctx, id, null);
-            return null;
-          }
-          var standing = probable[id];
-          var reason = probableReason(guess);
-          probable[id] = { element: guess.element, reason };
-          if (!standing || standing.element !== guess.element) counters2.regionsProbable += 1;
-          paintAs(ctx, id, guess.element, highlightModule.NAME.PROBABLE);
-          callCard(ctx, "setCardNotice", id, PROBABLE_NOTICE + ": " + reason);
-          return probable[id];
-        }
-        function clearProbable(ctx, id, element) {
-          if (!probable[id]) return false;
-          delete probable[id];
-          counters2.regionsProbableCleared += 1;
-          callCard(ctx, "setCardNotice", id, null);
-          if (element) paintAs(ctx, id, element, highlightModule.NAME.COMMENT);
-          else {
-            var highlights = highlightsIn(ctx);
-            if (highlights && typeof highlights.clear === "function") highlights.clear(id);
-          }
-          return true;
-        }
-        function stampedPlace(item, ref, verdict, ctx) {
-          if (!ref || !GUESSABLE_KINDS[item[record.FIELD.KIND]]) return null;
-          if (!verdict || verdict.via !== "stamp" || verdict.element) return null;
-          var engine = ctx.anchor || anchorEngine;
-          if (!engine || typeof engine.findByStamp !== "function" || typeof engine.scopeOf !== "function") return null;
-          if (!engine.STAMP_REASON || verdict.reason !== engine.STAMP_REASON.TEXT_MOVED) return null;
-          var scope = engine.scopeOf(ctx.root, null);
-          if (!scope) return null;
-          var found = engine.findByStamp(scope, ref.stamp);
-          if (found.length !== 1) return null;
-          if (highlightModule && typeof highlightModule.refusesWholeElement === "function" && highlightModule.refusesWholeElement(found[0], record.paintQuoteOf(item))) {
-            return null;
-          }
-          return found[0];
-        }
-        function paintCertain(ctx, item, element) {
-          var id = item[record.FIELD.ID];
-          if (!GUESSABLE_KINDS[item[record.FIELD.KIND]]) return false;
-          var highlights = highlightsIn(ctx);
-          if (!highlights) return false;
-          if (typeof highlights.rangeFor === "function" && highlights.rangeFor(id)) return false;
-          return paintAs(ctx, id, element, highlightModule.NAME.COMMENT);
-        }
-        function probableElement(id) {
-          var standing = probable[id];
-          if (!standing || !standing.element) return null;
-          return standing.element.isConnected === false ? null : standing.element;
-        }
-        function locate(id, override) {
-          var ctx = contextFor2(override);
-          var item = itemWithId(ctx, id);
-          if (!item) return null;
-          var region = item[record.FIELD.REGION] || null;
-          if (record.isChoice(item)) {
-            var ref0 = region ? region.ref : null;
-            var found = ref0 ? ctx.anchor.resolve(ref0, ctx.root) : null;
-            return found && found.element ? found.element : null;
-          }
-          if (region && region.lost) return probableElement(id);
-          var bound = lastElement[id];
-          if (bound && bound.isConnected !== false) return bound;
-          var ref = region ? region.ref : null;
-          if (!ref) return null;
-          var verdict = resolveRegion(item, ref, ctx);
-          return verdict && verdict.element ? verdict.element : null;
-        }
-        function isProtectedNow(ctx, element) {
-          if (!element) return false;
-          if (!ctx.protect || typeof ctx.protect.isProtected !== "function") return false;
-          return ctx.protect.isProtected(element);
-        }
-        function protectedForItem(ctx, id) {
-          if (!ctx.protect) return false;
-          if (typeof ctx.protect.protectedItemId === "function") {
-            var open3 = ctx.protect.protectedItemId();
-            if (open3) return open3 === id;
-          }
-          return isProtectedNow(ctx, lastElement[id]);
-        }
-        function commitFor(ctx, id) {
-          if (!ctx.commit || !id) return null;
-          return ctx.commit.item === id ? ctx.commit : null;
-        }
-        var WRITING_KINDS = {};
-        WRITING_KINDS[record.KIND.EDIT] = 1;
-        WRITING_KINDS[record.KIND.DELETE] = 1;
-        WRITING_KINDS[record.KIND.FORMAT_ONLY] = 1;
-        function writes(item) {
-          return Object.prototype.hasOwnProperty.call(WRITING_KINDS, item[record.FIELD.KIND]);
-        }
-        function observedValue(commit) {
-          if (!commit) return null;
-          if (typeof commit.observedHtml === "string") return normalize.blockText(commit.observedHtml);
-          return typeof commit.observed === "string" ? commit.observed : null;
-        }
-        function domValueOf(element, item) {
-          if (!element) return null;
-          if (item[record.FIELD.KIND] === record.KIND.FORMAT_ONLY) {
-            return typeof element.innerHTML === "string" ? element.innerHTML : String(element.textContent || "");
-          }
-          return normalize.blockTextFromNode(element);
-        }
-        function lostReason(verdict) {
-          if (verdict && verdict.via === "choice") return verdict.reason + ", so nothing was marked on the page";
-          if (verdict && verdict.via === "stamp" && isStampReason(verdict.reason)) {
-            return verdict.reason + ", so nothing was written or moved";
-          }
-          if (verdict.reason === uniqueness.REASON.AMBIGUOUS) {
-            return "more than one place on this page matches this item (" + verdict.considered + " candidates), so nothing was written or moved";
-          }
-          if (verdict.reason === uniqueness.REASON.STRUCTURE_ONLY) {
-            return "a structurally similar place is still present, but its text does not match, so nothing was written or moved";
-          }
-          return "this feedback could not be safely matched to the current page, so nothing was written or moved";
-        }
-        function isStampReason(reason) {
-          var table = anchorEngine && anchorEngine.STAMP_REASON;
-          if (!table || typeof reason !== "string") return false;
-          var names = Object.keys(table);
-          for (var i = 0; i < names.length; i += 1) {
-            if (table[names[i]] === reason) return true;
-          }
-          return false;
-        }
-        var ANCHOR_FAILURE_CODES2 = failures && failures.ANCHOR_FAILURE_CODES || [];
-        function anchorFailureCode(verdict) {
-          if (verdict && typeof verdict.failureCode === "string" && verdict.failureCode) return verdict.failureCode;
-          return uniqueness.REASON_FAILURE_CODE[verdict && verdict.reason] || "ANCHOR_NO_TEXT_MATCH";
-        }
-        function clearAnchorBadges(ctx, itemId) {
-          ANCHOR_FAILURE_CODES2.forEach(function(code) {
-            callCard(ctx, "clearCardBadge", itemId, code);
-          });
-        }
-        function probesFor(item, ref) {
-          var out = [];
-          function push(value) {
-            if (typeof value !== "string" || !value) return;
-            var text = normalize.textOf(value);
-            if (!text) return;
-            if (out.indexOf(text) === -1) out.push(text);
-          }
-          var fields = record.comparisonFields(item);
-          push(item[fields.after]);
-          push(item[record.FIELD.AFTER]);
-          push(item[fields.before]);
-          push(item[record.FIELD.BEFORE]);
-          record.priorAfters(item, fields.after).forEach(push);
-          record.acceptedPageTexts(item).forEach(push);
-          if (ref && typeof ref.probe === "string") push(ref.probe);
-          return out;
-        }
-        function refWithProbe(ref, probe) {
-          var next = {};
-          Object.keys(ref).forEach(function(key) {
-            next[key] = ref[key];
-          });
-          next.probe = probe;
-          return next;
-        }
-        function resolveRegion(item, ref, ctx, options) {
-          var probes = probesFor(item, ref);
-          var worst = null;
-          for (var i = 0; i < probes.length; i += 1) {
-            var verdict = options ? ctx.anchor.resolve(refWithProbe(ref, probes[i]), ctx.root, options) : ctx.anchor.resolve(refWithProbe(ref, probes[i]), ctx.root);
-            if (verdict.bound) return verdict;
-            if (!worst || verdict.reason === uniqueness.REASON.AMBIGUOUS && worst.reason !== uniqueness.REASON.AMBIGUOUS) {
-              worst = verdict;
-            }
-          }
-          return worst || (options ? ctx.anchor.resolve(ref, ctx.root, options) : ctx.anchor.resolve(ref, ctx.root));
-        }
-        function markLost(item, verdict, ctx) {
-          if (item && item[record.FIELD.STATE] === record.STATE.HANDLED) {
-            return { wrote: false, branch: null, lost: false, reason: "handled: the fix was expected to change this passage", item, element: null };
-          }
-          if (isSettling()) {
-            counters2.regionsLostDeferred += 1;
-            armSettleRecheck();
-            return {
-              wrote: false,
-              branch: null,
-              lost: false,
-              deferred: true,
-              reason: "the page is still settling, so this is rechecked before anything is said",
-              item,
-              element: null
-            };
-          }
-          counters2.regionsLost += 1;
-          var region = item[record.FIELD.REGION] || record.emptyRegion();
-          var reason = lostReason(verdict);
-          var code = anchorFailureCode(verdict);
-          if (region.lost && region.lost.code === code && region.lost.reason === reason) {
-            return { wrote: false, branch: null, lost: true, reason: verdict.reason, item, element: null };
-          }
-          var next = {};
-          Object.keys(region).forEach(function(key) {
-            next[key] = region[key];
-          });
-          next.lost = { code, reason, at: (/* @__PURE__ */ new Date()).toISOString() };
-          item[record.FIELD.REGION] = next;
-          persistItem(ctx, item);
-          if (failures) {
-            clearAnchorBadges(ctx, item[record.FIELD.ID]);
-            callCard(
-              ctx,
-              "setCardBadge",
-              item[record.FIELD.ID],
-              failures.failure(code, {
-                verdict: verdict.reason,
-                candidates: verdict.considered,
-                survivors: verdict.survivors
-              })
-            );
-          }
-          return { wrote: false, branch: null, lost: true, reason: verdict.reason, item, element: null };
-        }
-        function clearLost(ctx, item) {
-          var region = item[record.FIELD.REGION];
-          clearAnchorBadges(ctx, item[record.FIELD.ID]);
-          if (!region || !region.lost) return false;
-          var next = {};
-          Object.keys(region).forEach(function(key) {
-            next[key] = region[key];
-          });
-          next.lost = null;
-          item[record.FIELD.REGION] = next;
-          counters2.regionsLostCleared += 1;
-          persistItem(ctx, item);
-          return true;
-        }
-        function releaseRefused(ctx, item) {
-          var id = item[record.FIELD.ID];
-          if (conflicts[id]) {
-            forceClearConflict(ctx, id);
-            notify(ctx, "onResolved", id);
-          }
-          var region = item[record.FIELD.REGION];
-          if (region && region.lost) clearLost(ctx, item);
-        }
-        function applyRecord(item, override) {
-          var ctx = contextFor2(override);
-          var id = item[record.FIELD.ID];
-          var kind = item[record.FIELD.KIND];
-          if (!record.isOutstanding(item)) {
-            return { wrote: false, branch: null, lost: false, reason: "not outstanding", item, element: null };
-          }
-          if (!record.isReplayable(item)) {
-            if (item[record.FIELD.STATE] === record.STATE.NOT_HANDLED) releaseRefused(ctx, item);
-            return { wrote: false, branch: null, lost: false, reason: "not replayed", item, element: null };
-          }
-          if (record.isChoice(item)) return applyChoice(item, ctx);
-          if (record.hasRunFields(item)) return applyRun(item, ctx);
-          var ref = item[record.FIELD.REGION] ? item[record.FIELD.REGION].ref : null;
-          var commit = commitFor(ctx, id);
-          var element = ctx.element || commit && commit.element || null;
-          var verdict = null;
-          if (!element && protectedForItem(ctx, id)) {
-            counters2.regionsSkippedProtected += 1;
-            return {
-              wrote: false,
-              branch: null,
-              lost: false,
-              reason: "the reviewer is in this region",
-              item,
-              element: lastElement[id]
-            };
-          }
-          if (!element) {
-            if (!ref) {
-              return { wrote: false, branch: null, lost: false, reason: "no reference", item, element: null };
-            }
-            verdict = resolveRegion(item, ref, ctx);
-            element = verdict.element;
-          }
-          if (!element) {
-            if (kind === record.KIND.DELETE && verdict && verdict.reason === uniqueness.REASON.NO_TEXT_MATCH) {
-              counters2.regionsSkippedEqual += 1;
-              clearLost(ctx, item);
-              clearConflict(ctx, id);
-              return {
-                wrote: false,
-                branch: BRANCH.ALREADY_APPLIED,
-                lost: false,
-                reason: "the block is gone, which is what this record asked for",
-                item,
-                element: null
-              };
-            }
-            var bound = lastElement[id];
-            if (bound && bound.isConnected) {
-              clearLost(ctx, item);
-              clearProbable(ctx, id, bound);
-              element = bound;
-            } else {
-              var stamped2 = stampedPlace(item, ref, verdict, ctx);
-              if (stamped2) {
-                clearLost(ctx, item);
-                clearProbable(ctx, id, stamped2);
-                paintCertain(ctx, item, stamped2);
-                element = stamped2;
-              } else {
-                bindProbable(item, ref, ctx);
-                return markLost(item, verdict, ctx);
-              }
-            }
-          }
-          var split = null;
-          if (splitPieces(item, record.comparisonMode(item))) {
-            var holdsNone = compare(item, domValueOf(element, item)).branch === BRANCH.CONTENT_CHANGED;
-            split = splitRegion(item, element, holdsNone);
-            if (split) element = split.element;
-          }
-          lastElement[id] = element;
-          clearProbable(ctx, id, element);
-          if (isProtectedNow(ctx, element)) {
-            counters2.regionsSkippedProtected += 1;
-            return {
-              wrote: false,
-              branch: null,
-              lost: false,
-              reason: "the reviewer is in this region",
-              item,
-              element
-            };
-          }
-          clearLost(ctx, item);
-          if (!writes(item)) {
-            return { wrote: false, branch: null, lost: false, reason: "nothing to write", item, element };
-          }
-          if (commit && writes(item)) {
-            if (conflicts[id] && conflicts[id].displaced) delete conflicts[id];
-            var observed = observedValue(commit);
-            var seamFollowing = splitPieces(item, record.comparisonMode(item)) ? followingTexts(element, splitPieces(item, record.comparisonMode(item)).length - 1) : null;
-            if (typeof observed === "string" && compare(item, observed, null, seamFollowing).branch === BRANCH.CONTENT_CHANGED) {
-              return flagConflict(ctx, item, id, element, observed, true);
-            }
-          }
-          var domValue = domValueOf(element, item);
-          var following2 = split ? split.following : null;
-          var verdictBranch = compare(
-            item,
-            domValue,
-            typeof element.innerHTML === "string" ? element.innerHTML : null,
-            following2
-          );
-          var branch = verdictBranch.branch;
-          if (branch === BRANCH.ALREADY_APPLIED) {
-            counters2.regionsSkippedEqual += 1;
-            clearConflict(ctx, id);
-            return { wrote: false, branch, lost: false, reason: "idempotent", item, element };
-          }
-          if (branch === BRANCH.CONTENT_CHANGED) {
-            return flagConflict(ctx, item, id, element, domValue);
-          }
-          var plan = splitWritePlan(item, element);
-          if (plan && plan.write === null) {
-            counters2.regionsRefusedDuplicate += 1;
-            return flagConflict(ctx, item, id, element, domValue);
-          }
-          if (plan) counters2.regionsWroteMissingPiece += 1;
-          epoch2.write("replay", function() {
-            writeRegion(element, item, plan ? plan.write : null, plan ? plan.markup : null);
-          });
-          counters2.regionsWritten += 1;
-          clearConflict(ctx, id);
-          if (branch === BRANCH.EARLIER_REVISION) {
-            counters2.regionsEarlierRevision += 1;
-            callCard(ctx, "setCardNotice", id, EARLIER_REVISION_MESSAGE);
-          }
-          return {
-            wrote: true,
-            branch,
-            lost: false,
-            reason: branch === BRANCH.EARLIER_REVISION ? "an earlier revision had landed" : "re-applied",
-            earlierAfter: verdictBranch.earlierAfter,
-            item,
-            element
-          };
-        }
-        function applyChoice(item, ctx) {
-          var id = item[record.FIELD.ID];
-          var region = item[record.FIELD.REGION];
-          var ref = region ? region.ref : null;
-          if (!ref) return { wrote: false, branch: null, lost: false, reason: "no reference", item, element: null };
-          var verdict = ctx.anchor.resolve(ref, ctx.root);
-          if (!verdict.element) return markLost(item, verdict, ctx);
-          lastElement[id] = verdict.element;
-          clearLost(ctx, item);
-          return { wrote: false, branch: null, lost: false, reason: "nothing to write", item, element: verdict.element };
-        }
-        function choiceButtonsIn(group2) {
-          if (!group2) return [];
-          if (typeof group2.querySelectorAll === "function") return Array.prototype.slice.call(group2.querySelectorAll("button"));
-          var out = [];
-          (function walk(node) {
-            var kids = node && node.children ? node.children : [];
-            for (var i = 0; i < kids.length; i += 1) {
-              if (String(kids[i].tagName || "").toLowerCase() === "button") out.push(kids[i]);
-              else walk(kids[i]);
-            }
-          })(group2);
-          return out;
-        }
-        function isKeptNow(ctx, item) {
-          if (typeof ctx.isKept === "function") return !!ctx.isKept(item);
-          return item.acknowledged !== true;
-        }
-        function choicePaintPlan(ctx) {
-          var plan = [];
-          var latest = record.latestChoiceByGroup(itemsIn(ctx).filter(record.isChoice));
-          latest.forEach(function(item, name) {
-            var verdict = ctx.anchor.resolve(record.choiceRef(name), ctx.root);
-            if (!verdict.element) return;
-            plan.push({
-              group: verdict.element,
-              answer: item[record.FIELD.CHOICE].answer,
-              state: record.choiceStateOf(item, isKeptNow(ctx, item))
-            });
-          });
-          return plan;
-        }
-        function paintChoicesIn(ctx) {
-          var M = record.CHOICE_MARKUP;
-          var plan = choicePaintPlan(ctx);
-          var writes2 = [];
-          var keep = [];
-          plan.forEach(function(entry) {
-            keep.push(entry.group);
-            if (entry.group.getAttribute(M.STATE_ATTR) !== entry.state) {
-              writes2.push({ node: entry.group, attr: M.STATE_ATTR, value: entry.state });
-            }
-            choiceButtonsIn(entry.group).forEach(function(button2) {
-              keep.push(button2);
-              var pressed = button2.getAttribute("value") === entry.answer;
-              var has = typeof button2.hasAttribute === "function" ? button2.hasAttribute(M.PRESSED_ATTR) : button2.getAttribute(M.PRESSED_ATTR) !== null;
-              if (pressed && !has) writes2.push({ node: button2, attr: M.PRESSED_ATTR, value: "" });
-              if (!pressed && has) writes2.push({ node: button2, attr: M.PRESSED_ATTR, value: null });
-            });
-          });
-          var root = ctx.root;
-          if (root && typeof root.querySelectorAll === "function") {
-            var stale = root.querySelectorAll("[" + M.STATE_ATTR + "],[" + M.PRESSED_ATTR + "]");
-            for (var i = 0; i < stale.length; i += 1) {
-              if (keep.indexOf(stale[i]) !== -1) continue;
-              if (stale[i].getAttribute(M.STATE_ATTR) !== null) writes2.push({ node: stale[i], attr: M.STATE_ATTR, value: null });
-              if (stale[i].getAttribute(M.PRESSED_ATTR) !== null) writes2.push({ node: stale[i], attr: M.PRESSED_ATTR, value: null });
-            }
-          }
-          if (!writes2.length) return 0;
-          epoch2.write("replay", function() {
-            writes2.forEach(function(w) {
-              if (w.value === null) w.node.removeAttribute(w.attr);
-              else w.node.setAttribute(w.attr, w.value);
-            });
-          });
-          counters2.choicesPainted += 1;
-          return writes2.length;
-        }
-        function paintChoices(override) {
-          return paintChoicesIn(contextFor2(override));
-        }
-        var RUN_FIELD = {
-          NEW_BLOCKS: "new_blocks",
-          REMOVE_BLOCKS: "remove_blocks",
-          ANCHOR_AFTER_HTML: "anchor_after_html",
-          ANCHOR_TAG_AFTER: "anchor_tag_after",
-          PLACEMENT: "placement"
-        };
-        var START_OF_CONTAINER = record.PLACEMENT && record.PLACEMENT.START_OF_CONTAINER || "start_of_container";
-        var TAKE_THEIRS_RUN_LABEL = "Take the page's, keep my new text";
-        var RUN_CONFLICT_LINE = "Your {n} new blocks after this {type} are waiting on this choice. Either answer keeps them.";
-        var RUN_CONFLICT_LINE_ONE = "Your 1 new block after this {type} is waiting on this choice. Either answer keeps it.";
-        var RUN_SHOWN_LINE = "Your {n} new blocks are on the page after this {type}. Either answer keeps them.";
-        var RUN_SHOWN_LINE_ONE = "Your 1 new block is on the page after this {type}. Either answer keeps it.";
-        var RUN_ANCHOR_CONFLICT_NOTE = "The page's {type} changed after you edited it, so Lahe did not write your version over it. Your new text is kept.";
-        var RUN_BLOCK_CLASH_NOTE = "On the page, your new {type} has words you did not write. Lahe changed nothing. Pick the version that stands.";
-        var BLOCK_TYPE_NAMES = {
-          p: "paragraph",
-          h1: "heading",
-          h2: "heading",
-          h3: "subheading",
-          h4: "small heading",
-          h5: "heading",
-          h6: "heading",
-          ul: "bulleted list",
-          ol: "numbered list"
-        };
-        function tagOfEl(el) {
-          return el && typeof el.tagName === "string" ? el.tagName.toLowerCase() : "";
-        }
-        function runList(item, field) {
-          var list = item ? item[field] : null;
-          return Array.isArray(list) ? list : [];
-        }
-        function isTakeBack(item) {
-          return runList(item, RUN_FIELD.REMOVE_BLOCKS).length > 0;
-        }
-        function isContainerPlacement(item) {
-          return !!item && item[RUN_FIELD.PLACEMENT] === START_OF_CONTAINER;
-        }
-        function blockTypeName(tag) {
-          return Object.prototype.hasOwnProperty.call(BLOCK_TYPE_NAMES, tag) ? BLOCK_TYPE_NAMES[tag] : "block";
-        }
-        function blockOpen(b) {
-          return "<" + b.tag + ">" + b.html + "</" + b.tag + ">";
-        }
-        function wordCount(html) {
-          var words = normalize.blockWords(typeof html === "string" ? html : "");
-          return words ? words.split(" ").length : 0;
-        }
-        var FIRST_WORDS = 6;
-        function firstWords2(html) {
-          return normalize.firstWords(normalize.textOf(typeof html === "string" ? html : ""), FIRST_WORDS, "...");
-        }
-        function runAnchorView(item) {
-          var F = record.FIELD;
-          var view = Object.assign({}, record.anchorView(item));
-          if (isTakeBack(item)) {
-            var suffix = runList(item, RUN_FIELD.REMOVE_BLOCKS).map(blockOpen).join("");
-            var bh = item[F.BEFORE_HTML];
-            if (typeof bh === "string" && suffix && bh.length >= suffix.length && bh.slice(bh.length - suffix.length) === suffix) {
-              view[F.BEFORE_HTML] = bh.slice(0, bh.length - suffix.length);
-              view[F.BEFORE] = normalize.blockText(view[F.BEFORE_HTML]);
-            }
-            return view;
-          }
-          var history = item[F.AFTER_HISTORY];
-          if (Array.isArray(history)) {
-            view[F.AFTER_HISTORY] = history.map(function(entry) {
-              var out = Object.assign({}, entry);
-              if (entry && typeof entry[RUN_FIELD.ANCHOR_AFTER_HTML] === "string") {
-                out.after_html = entry[RUN_FIELD.ANCHOR_AFTER_HTML];
-                out.after = normalize.blockText(entry[RUN_FIELD.ANCHOR_AFTER_HTML]);
-              } else {
-                out.after_html = null;
-                out.after = null;
-              }
-              return out;
-            });
-          }
-          return view;
-        }
-        function runBlocksWritable(item) {
-          var list = runList(item, RUN_FIELD.NEW_BLOCKS);
-          for (var i = 0; i < list.length; i += 1) {
-            var b = list[i];
-            if (!b || normalize.WRITABLE_BLOCK_TAGS.indexOf(b.tag) === -1) return false;
-            if (typeof normalize.cleanBlock(b.tag, b.html).html !== "string") return false;
-          }
-          var tag = item[RUN_FIELD.ANCHOR_TAG_AFTER];
-          return tag === null || tag === void 0 || normalize.WRITABLE_BLOCK_TAGS.indexOf(tag) !== -1;
-        }
-        function containerFor(item, ctx) {
-          var doc = ctx.document;
-          var root = ctx.root && ctx.root.nodeType === 9 ? ctx.root.body : ctx.root;
-          var tag = record.anchorTagOf(item);
-          if (tag === "body") return doc && doc.body ? doc.body : null;
-          if (root && tagOfEl(root) === "main") return root;
-          var found = root && typeof root.querySelectorAll === "function" ? root.querySelectorAll("main") : [];
-          if (found.length === 1) return found[0];
-          if (!found.length && tag !== "main") return doc && doc.body ? doc.body : null;
-          return null;
-        }
-        function writeAnchor(element, view, tagAfter) {
-          var tag = tagAfter || tagOfEl(element);
-          var html = view[record.FIELD.AFTER_HTML];
-          var built = blocks.writeBlock(tag, html, element.ownerDocument);
-          if (!built) {
-            if (tagAfter) element = blocks.swapTag(element, tagAfter) || element;
-            var safe = Object.assign({}, view);
-            safe[record.FIELD.AFTER_HTML] = typeof html === "string" ? normalize.cleanMarkup(html) : html;
-            writeRegion(element, safe);
-            return element;
-          }
-          if (tagAfter) element = blocks.swapTag(element, tagAfter) || element;
-          moveChildren(built, element);
-          return element;
-        }
-        function moveChildren(from, to) {
-          while (to.firstChild) to.removeChild(to.firstChild);
-          while (from.firstChild) to.appendChild(from.firstChild);
-        }
-        function setRunNote(ctx, id, code, message) {
-          if (!failures) return;
-          var f = failures.failure(code, null);
-          f.message = message;
-          callCard(ctx, "setCardBadge", id, f);
-        }
-        function lostVerdict() {
-          return { bound: false, element: null, reason: uniqueness.REASON.NO_TEXT_MATCH, considered: 0 };
-        }
-        function protectedResult(item, element) {
-          counters2.regionsSkippedProtected += 1;
-          return { wrote: false, branch: null, lost: false, reason: "the reviewer is in this region", item, element };
-        }
-        var SWAPPABLE_TAGS = { p: 1, h1: 1, h2: 1, h3: 1, h4: 1, h5: 1, h6: 1, ul: 1, ol: 1, blockquote: 1, pre: 1, div: 1 };
-        function blockHolding(el) {
-          if (!el || el.nodeType !== 1) return null;
-          var words = normalize.normalizeText(el.textContent || "");
-          var hop = el;
-          while (hop && hop.nodeType === 1) {
-            if (Object.prototype.hasOwnProperty.call(SWAPPABLE_TAGS, tagOfEl(hop))) return hop;
-            var parent = hop.parentNode;
-            if (!parent || parent.nodeType !== 1 || normalize.normalizeText(parent.textContent || "") !== words) return null;
-            hop = parent;
-          }
-          return null;
-        }
-        function runTagHint(item, ctx) {
-          var own = item[RUN_FIELD.ANCHOR_TAG_AFTER] || null;
-          if (!record.isRevert(item)) return own;
-          var undone = itemsIn(ctx).filter(function(other) {
-            return other && other[record.FIELD.ID] === item[record.FIELD.REVERTS];
-          })[0];
-          return undone && undone[RUN_FIELD.ANCHOR_TAG_AFTER] || own;
-        }
-        function anchorUntouched(item, view) {
-          var F = record.FIELD;
-          if (item[RUN_FIELD.ANCHOR_TAG_AFTER]) return false;
-          var before = view[F.BEFORE_HTML];
-          if (typeof before !== "string" || view[F.AFTER_HTML] !== before) return false;
-          var history = view[F.AFTER_HISTORY];
-          if (!Array.isArray(history)) return true;
-          return history.every(function(entry) {
-            return !entry || typeof entry.after_html !== "string" || entry.after_html === before;
-          });
-        }
-        function guessedAnchor(item, view, ctx, verdict) {
-          if (isContainerPlacement(item) || anchorUntouched(item, view)) return null;
-          if (verdict && verdict.reason === uniqueness.REASON.AMBIGUOUS) return null;
-          var ref = item[record.FIELD.REGION] ? item[record.FIELD.REGION].ref : null;
-          var ladder = ctx.pointing;
-          if (!ref || !ladder || typeof ladder.bestGuess !== "function") return null;
-          var guess = null;
-          guessing = true;
-          try {
-            guess = ladder.bestGuess(ref, ctx.root);
-          } finally {
-            guessing = false;
-          }
-          var picked = guess && guess.element ? guess.element : null;
-          var el = picked ? blockHolding(picked) || picked : null;
-          if (!el || el.nodeType !== 1 || el.isConnected === false) return null;
-          if (markers && typeof markers.isToolNode === "function" && markers.isToolNode(el)) return null;
-          if (tagOfEl(el) === "main" || tagOfEl(el) === "body") return null;
-          var engine = ctx.anchor || anchorEngine;
-          if (engine && typeof engine.isPageSized === "function" && typeof engine.scopeOf === "function") {
-            var scope = engine.scopeOf(ctx.root, null);
-            if (scope && engine.isPageSized(el, scope)) return null;
-          }
-          var words = normalize.normalizeText(el.textContent || "");
-          if (!words) return null;
-          return el;
-        }
-        function applyRun(item, ctx) {
-          var F = record.FIELD;
-          var id = item[F.ID];
-          var view = runAnchorView(item);
-          var container = isContainerPlacement(item);
-          var commit = commitFor(ctx, id);
-          var element = ctx.element || commit && commit.element || null;
-          var taken2 = record.takenBackIds(itemsIn(ctx));
-          if (taken2.has(id)) return { wrote: false, branch: null, lost: false, reason: "taken back", item, element: null };
-          if (!element && protectedForItem(ctx, id)) return protectedResult(item, lastElement[id]);
-          var verdict = null;
-          if (!element) {
-            if (container) {
-              element = containerFor(item, ctx);
-              if (!element) verdict = lostVerdict();
-            } else {
-              var ref = item[F.REGION] ? item[F.REGION].ref : null;
-              if (!ref) return { wrote: false, branch: null, lost: false, reason: "no reference", item, element: null };
-              verdict = resolveRegion(view, ref, ctx, {
-                tagAfter: runTagHint(item, ctx),
-                placement: item[RUN_FIELD.PLACEMENT] || null
-              });
-              element = verdict.element;
-            }
-          }
-          var guessed = false;
-          if (!element) {
-            var bound = lastElement[id];
-            if (bound && bound.isConnected) element = bound;
-            else {
-              element = guessedAnchor(item, view, ctx, verdict);
-              if (!element) return markLost(item, verdict || lostVerdict(), ctx);
-              guessed = true;
-            }
-          }
-          var tagAfter = container ? null : item[RUN_FIELD.ANCHOR_TAG_AFTER] || null;
-          if (tagAfter) {
-            var holder = blockHolding(element);
-            if (holder) element = holder;
-            else tagAfter = null;
-          }
-          lastElement[id] = element;
-          if (isProtectedNow(ctx, element)) return protectedResult(item, element);
-          clearLost(ctx, item);
-          if (!runBlocksWritable(item)) {
-            return { wrote: false, branch: null, lost: false, reason: "a block in this record is not one Lahe writes", item, element };
-          }
-          var wrote = false;
-          var branch = null;
-          var earlierAfter = null;
-          var untouched = !container && anchorUntouched(item, view);
-          if (untouched) branch = BRANCH.ALREADY_APPLIED;
-          if (!container && !untouched) {
-            if (commit) {
-              if (conflicts[id] && conflicts[id].displaced) delete conflicts[id];
-              var observed = observedValue(commit);
-              if (typeof observed === "string" && compare(view, observed, null, null).branch === BRANCH.CONTENT_CHANGED) {
-                return holdRun(ctx, item, view, element, observed, true);
-              }
-            }
-            var domValue = domValueOf(element, view);
-            var verdictBranch = compare(view, domValue, typeof element.innerHTML === "string" ? element.innerHTML : null, null);
-            branch = verdictBranch.branch;
-            earlierAfter = verdictBranch.earlierAfter;
-            if (branch === BRANCH.CONTENT_CHANGED || guessed) return holdRun(ctx, item, view, element, domValue, false);
-          }
-          var later = laterRun(ctx, item);
-          var clash = blocks.runClashFor(later.item, element.ownerDocument, element);
-          if (clash && later.handed[clash.index]) clash = null;
-          var clashWrote = false;
-          if (clash) {
-            if (!clashAccepted(item, clash)) return holdBlockClash(ctx, item, element, clash);
-            clashWrote = writeClashMine(item, clash);
-          }
-          if (!container && !untouched) {
-            if (branch !== BRANCH.ALREADY_APPLIED) {
-              epoch2.write("replay", function() {
-                element = writeAnchor(element, view, tagAfter);
-              });
-              wrote = true;
-              if (branch === BRANCH.EARLIER_REVISION) {
-                counters2.regionsEarlierRevision += 1;
-                callCard(ctx, "setCardNotice", id, EARLIER_REVISION_MESSAGE);
-              }
-            } else if (tagAfter && tagOfEl(element) !== tagAfter) {
-              epoch2.write("replay", function() {
-                element = writeAnchor(element, view, tagAfter);
-              });
-              wrote = true;
-            }
-          }
-          clearConflict(ctx, id);
-          if (clashWrote) wrote = true;
-          var placed = placeRun(ctx, item, element);
-          if (placed.wrote) wrote = true;
-          lastElement[id] = element;
-          if (wrote) counters2.regionsWritten += 1;
-          else counters2.regionsSkippedEqual += 1;
-          return {
-            wrote,
-            branch,
-            lost: false,
-            reason: wrote ? "re-applied" : "idempotent",
-            earlierAfter,
-            run: placed,
-            item,
-            element
-          };
-        }
-        function priorRunLeaves(item, doc, anchor) {
-          var out = {};
-          var current2 = runList(item, RUN_FIELD.NEW_BLOCKS);
-          var history = item[record.FIELD.AFTER_HISTORY];
-          if (!Array.isArray(history)) return out;
-          for (var h = history.length - 1; h >= 0; h -= 1) {
-            var entry = history[h];
-            if (!entry || entry.rev === item[record.FIELD.REV]) continue;
-            var prior = runList(entry, RUN_FIELD.NEW_BLOCKS);
-            if (!prior.length) continue;
-            var found = blocks.runElementsFor({ new_blocks: prior, placement: item[RUN_FIELD.PLACEMENT] }, doc, anchor);
-            found.blocks.forEach(function(b) {
-              if (b.status !== "whole" || out[b.index] || !current2[b.index]) return;
-              if (normalize.blockWords(prior[b.index].html) === normalize.blockWords(current2[b.index].html)) return;
-              out[b.index] = b.elements[0];
-            });
-          }
-          return out;
-        }
-        function leafWords(el) {
-          return normalize.blockWords(normalize.cleanMarkup(el.innerHTML));
-        }
-        function sameBlockWords(el, block) {
-          return leafWords(el) === normalize.blockWords(block.html);
-        }
-        var FOLLOWING2 = 4;
-        function pageLeafIndex(doc) {
-          var leaves = null;
-          var words = null;
-          function load() {
-            if (leaves) return;
-            leaves = blocks.leafWalk(doc.body);
-            words = leaves.map(leafWords);
-          }
-          return {
-            // The leaf the page walk reaches right after this one, if any.
-            after: function(el) {
-              load();
-              var at = leaves.indexOf(el);
-              return at === -1 ? null : leaves[at + 1] || null;
-            },
-            // Is a leaf with these words on the page, outside `skip`?
-            holds: function(w, skip) {
-              load();
-              for (var i = 0; i < leaves.length; i += 1) {
-                if (words[i] === w && skip.indexOf(leaves[i]) === -1) return true;
-              }
-              return false;
-            },
-            // A leaf was rewritten, or replaced by a new element (a tag swap).
-            replaced: function(from, to) {
-              if (!leaves) return;
-              var at = leaves.indexOf(from);
-              if (at === -1) return;
-              leaves[at] = to;
-              words[at] = leafWords(to);
-            },
-            // A block was inserted: it goes before the first leaf that follows it.
-            inserted: function(el) {
-              if (!leaves) return;
-              var at = leaves.length;
-              for (var i = 0; i < leaves.length; i += 1) {
-                if (el.compareDocumentPosition(leaves[i]) & FOLLOWING2) {
-                  at = i;
-                  break;
-                }
-              }
-              leaves.splice(at, 0, el);
-              words.splice(at, 0, leafWords(el));
-            }
-          };
-        }
-        var LIST_TAGS2 = { ul: 1, ol: 1 };
-        function isListTag2(tag) {
-          return Object.prototype.hasOwnProperty.call(LIST_TAGS2, tag);
-        }
-        var RUN_NOTE_WRONG_TAG = "REPLAY_RUN_WRONG_TAG";
-        var RUN_NOTE_ELSEWHERE = "REPLAY_RUN_PLACED_ELSEWHERE";
-        var runSwapped = /* @__PURE__ */ Object.create(null);
-        function clearRunNotes(ctx, id) {
-          callCard(ctx, "clearCardBadge", id, RUN_NOTE_ELSEWHERE);
-          var mine = (runSwapped[id] || []).filter(function(el) {
-            return el && el.isConnected;
-          });
-          if (mine.length) runSwapped[id] = mine;
-          else {
-            delete runSwapped[id];
-            callCard(ctx, "clearCardBadge", id, RUN_NOTE_WRONG_TAG);
-          }
-        }
-        function fixBlock(ctx, id, el, block, force, index2) {
-          var doc = el.ownerDocument;
-          var pageTag = tagOfEl(el);
-          var wrote = false;
-          var from = el;
-          if (isListTag2(pageTag) !== isListTag2(block.tag)) force = true;
-          if (pageTag !== block.tag) {
-            var swapped = null;
-            epoch2.write("replay", function() {
-              swapped = blocks.swapTag(el, block.tag);
-            });
-            if (swapped) {
-              el = swapped;
-              wrote = true;
-              (runSwapped[id] = runSwapped[id] || []).push(swapped);
-              setRunNote(
-                ctx,
-                id,
-                RUN_NOTE_WRONG_TAG,
-                "The agent placed '" + firstWords2(block.html) + "' as a " + blockTypeName(pageTag) + ". You wrote a " + blockTypeName(block.tag) + ", so Lahe sent it back."
-              );
-            }
-          }
-          if (force || missingEmphasis(block.html, el.innerHTML)) {
-            var built = blocks.writeBlock(block.tag, block.html, doc);
-            if (built) {
-              epoch2.write("replay", function() {
-                moveChildren(built, el);
-              });
-              wrote = true;
-            }
-          }
-          if (wrote && index2) index2.replaced(from, el);
-          return { element: el, wrote };
-        }
-        function insertAfterPoint(point, el) {
-          point.parent.insertBefore(el, point.before && point.before.parentNode === point.parent ? point.before : null);
-        }
-        function placeRun(ctx, item, anchor) {
-          var id = item[record.FIELD.ID];
-          var out = { wrote: false, inserted: 0, removed: 0, rewritten: 0, elsewhere: 0 };
-          var doc = anchor.ownerDocument;
-          clearRunNotes(ctx, id);
-          if (isTakeBack(item)) {
-            var gone = blocks.runElementsFor(item, doc, anchor);
-            gone.blocks.forEach(function(b) {
-              if (b.status !== "whole") return;
-              epoch2.write("replay", function() {
-                b.elements[0].parentNode.removeChild(b.elements[0]);
-              });
-              out.removed += 1;
-              out.wrote = true;
-            });
-            return out;
-          }
-          var later = laterRun(ctx, item);
-          var list = runList(later.item, RUN_FIELD.NEW_BLOCKS);
-          if (!list.length) return out;
-          var found = blocks.runElementsFor(later.item, doc, anchor);
-          var priors = priorRunLeaves(item, doc, anchor);
-          var index2 = pageLeafIndex(doc);
-          var seen = [];
-          found.blocks.forEach(function(b) {
-            seen = seen.concat(b.elements);
-          });
-          var last = null;
-          found.blocks.forEach(function(b) {
-            var block = list[b.index];
-            if (later.handed[b.index]) {
-              if (b.status !== "missing") last = b.elements[b.elements.length - 1];
-              return;
-            }
-            if (b.status === "whole") {
-              var stale = showsEarlierRevision(item, b.index, b.elements[0].innerHTML);
-              var fixed = fixBlock(ctx, id, b.elements[0], block, stale, index2);
-              if (fixed.wrote) {
-                out.rewritten += 1;
-                out.wrote = true;
-              }
-              last = fixed.element;
-              return;
-            }
-            if (b.status !== "missing") {
-              last = b.elements[b.elements.length - 1];
-              return;
-            }
-            var prior = priors[b.index];
-            if (prior && prior.isConnected !== false && seen.indexOf(prior) === -1) {
-              var again = fixBlock(ctx, id, prior, block, true, index2);
-              out.rewritten += 1;
-              out.wrote = true;
-              seen.push(again.element);
-              last = again.element;
-              return;
-            }
-            var next = last ? index2.after(last) : null;
-            if (next && seen.indexOf(next) === -1 && sameBlockWords(next, block)) {
-              var kept = fixBlock(ctx, id, next, block, false, index2);
-              if (kept.wrote) {
-                out.rewritten += 1;
-                out.wrote = true;
-              }
-              seen.push(kept.element);
-              last = kept.element;
-              return;
-            }
-            if (wordCount(block.html) >= normalize.SHORT_BLOCK_WORDS && index2.holds(normalize.blockWords(block.html), seen)) {
-              out.elsewhere += 1;
-              setRunNote(
-                ctx,
-                id,
-                RUN_NOTE_ELSEWHERE,
-                "'" + firstWords2(block.html) + "' is already further down the page, so Lahe did not add it again."
-              );
-              return;
-            }
-            var el = blocks.writeBlock(block.tag, block.html, doc);
-            if (!el) return;
-            var point = last ? blocks.insertPointAfter(last) : found.start;
-            epoch2.write("replay", function() {
-              insertAfterPoint(point, el);
-            });
-            index2.inserted(el);
-            out.inserted += 1;
-            out.wrote = true;
-            seen.push(el);
-            last = el;
-          });
-          return out;
-        }
-        function laterRun(ctx, item) {
-          var handed = record.handedOverBlocks(item, itemsIn(ctx));
-          var indexes = Object.keys(handed).filter(function(k) {
-            return k !== "anchor";
-          });
-          if (!indexes.length) return { item, handed };
-          var copy = Object.assign({}, item);
-          copy[RUN_FIELD.NEW_BLOCKS] = runList(item, RUN_FIELD.NEW_BLOCKS).map(function(b, index2) {
-            var h = handed[index2];
-            if (!h || typeof h.html !== "string") return b;
-            return { tag: h.tag || b.tag, html: h.html };
-          });
-          return { item: copy, handed };
-        }
-        function holdRun(ctx, item, view, element, theirs, displaced) {
-          var id = item[record.FIELD.ID];
-          var result = flagConflict(ctx, view, id, element, theirs, displaced);
-          if (conflicts[id]) conflicts[id].run = true;
-          setConflictNote(ctx, id, RUN_ANCHOR_CONFLICT_NOTE.replace("{type}", record.anchorTypeName(item)), result);
-          lastElement[id] = element;
-          var clash = blocks.runClashFor(laterRun(ctx, item).item, element.ownerDocument, element);
-          if (!clash) {
-            var placed = placeRun(ctx, item, element);
-            result.run = placed;
-            if (placed.wrote) {
-              result.wrote = true;
-              counters2.regionsWritten += 1;
-            }
-          }
-          if (conflicts[id]) conflicts[id].shown = !clash;
-          decorateRunConflict(ctx, id, item);
-          result.item = item;
-          result.held = true;
-          return result;
-        }
-        function setConflictNote(ctx, id, message, result) {
-          if (!failures || !result || result.branch !== BRANCH.CONTENT_CHANGED) return;
-          var f = failures.failure("REPLAY_NEITHER_MATCHES", { yours: result.yours, theirs: result.theirs });
-          f.message = message;
-          callCard(ctx, "setCardBadge", id, f);
-        }
-        function leafText(el) {
-          return normalize.normalizeText(el && typeof el.textContent === "string" ? el.textContent : "");
-        }
-        function clashBlocks(item, clash) {
-          return runList(item, RUN_FIELD.NEW_BLOCKS).slice(clash.index, clash.index + clash.blocks);
-        }
-        function clashAccepted(item, clash) {
-          var words = normalize.foldTypography(leafText(clash.element));
-          return record.acceptedPageTexts(item).some(function(text) {
-            return normalize.foldTypography(text) === words;
-          });
-        }
-        function writeClashMine(item, clash) {
-          var leaf = clash.element;
-          var doc = leaf.ownerDocument;
-          var built = clashBlocks(item, clash).map(function(b) {
-            return blocks.writeBlock(b.tag, b.html, doc);
-          });
-          if (!built.length || built.some(function(el) {
-            return !el;
-          })) return false;
-          epoch2.write("replay", function() {
-            var parent = leaf.parentNode;
-            var next = leaf.nextSibling;
-            parent.replaceChild(built[0], leaf);
-            for (var i = 1; i < built.length; i += 1) parent.insertBefore(built[i], next);
-          });
-          return true;
-        }
-        function holdBlockClash(ctx, item, element, clash) {
-          var id = item[record.FIELD.ID];
-          var yours = clashBlocks(item, clash).map(function(b) {
-            return normalize.normalizeText(normalize.textOf(b.html));
-          }).join("\n\n");
-          var result = flagConflict(ctx, item, id, element, leafText(clash.element), false, yours);
-          var first = runList(item, RUN_FIELD.NEW_BLOCKS)[clash.index];
-          setConflictNote(ctx, id, RUN_BLOCK_CLASH_NOTE.replace("{type}", blockTypeName(first ? first.tag : "")), result);
-          if (conflicts[id]) {
-            conflicts[id].run = true;
-            conflicts[id].block = { index: clash.index, blocks: clash.blocks };
-          }
-          var node = conflictNodes[id];
-          if (node && typeof node.querySelector === "function") {
-            var section = node.querySelector("[data-lahe-conflict-run]");
-            if (section && section.parentNode) section.parentNode.removeChild(section);
-            var take = node.querySelector('[data-lahe-conflict-choice="take_theirs"]');
-            if (take) take.textContent = TAKE_THEIRS_LABEL;
-          }
-          result.item = item;
-          result.held = true;
-          return result;
-        }
-        function takePageBlock(item, clash) {
-          var F = record.FIELD;
-          var list = runList(item, RUN_FIELD.NEW_BLOCKS);
-          var first = list[clash.index];
-          var leaf = clash.element;
-          var pageTag = tagOfEl(leaf);
-          var tag = normalize.WRITABLE_BLOCK_TAGS.indexOf(pageTag) !== -1 ? pageTag : first.tag;
-          var cleaned = normalize.cleanBlock(tag, normalize.cleanMarkup(leaf.innerHTML));
-          var html = typeof cleaned.html === "string" ? cleaned.html : leafText(leaf).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-          var taken2 = Object.assign({}, first, { tag, html });
-          var next = list.slice(0, clash.index).concat([taken2], list.slice(clash.index + clash.blocks));
-          var anchorHtml = typeof item[RUN_FIELD.ANCHOR_AFTER_HTML] === "string" ? item[RUN_FIELD.ANCHOR_AFTER_HTML] : "";
-          var built = record.buildRunAfter(anchorHtml, next);
-          var changes = {};
-          changes[RUN_FIELD.NEW_BLOCKS] = next;
-          changes[F.AFTER_HTML] = built.after_html;
-          changes[F.AFTER] = built.after;
-          var target = record.bumpRev(item, changes);
-          target[F.CHANGE] = record.runChangeText(target);
-          return target;
-        }
-        function resolveBlockClash(ctx, id, choice, item, flagged) {
-          if (choice !== "keep_mine" && choice !== "take_theirs") {
-            return { resolved: false, choice, reason: "unknown choice " + String(choice) };
-          }
-          var element = runElementFor(ctx, item);
-          if (!element) return { resolved: false, choice, reason: "the region this record points at is not on the page" };
-          var clash = blocks.runClashFor(item, element.ownerDocument, element);
-          var target = item;
-          if (clash && choice === "keep_mine") {
-            record.acceptPageText(item, flagged.theirs);
-            persistItem(ctx, item);
-            writeClashMine(item, clash);
-          } else if (clash) {
-            target = takePageBlock(item, clash);
-            persistItem(ctx, target);
-          }
-          counters2.regionsWritten += 1;
-          placeRun(ctx, target, element);
-          clearLost(ctx, target);
-          lastElement[id] = element;
-          delete conflicts[id];
-          forceClearConflict(ctx, id);
-          notify(ctx, "onResolved", id);
-          return { resolved: true, choice, reason: null };
-        }
-        function runConflictLine(item, shown) {
-          var n = runList(item, RUN_FIELD.NEW_BLOCKS).length;
-          var type = record.anchorTypeName(item);
-          var one = shown ? RUN_SHOWN_LINE_ONE : RUN_CONFLICT_LINE_ONE;
-          var many = shown ? RUN_SHOWN_LINE : RUN_CONFLICT_LINE;
-          return (n === 1 ? one : many.replace("{n}", String(n))).replace("{type}", type);
-        }
-        function decorateRunConflict(ctx, id, item) {
-          var node = conflictNodes[id];
-          if (!node || typeof node.querySelector !== "function") return;
-          var doc = node.ownerDocument;
-          var section = node.querySelector("[data-lahe-conflict-run]");
-          if (!section) {
-            section = doc.createElement("div");
-            section.setAttribute("data-lahe-conflict-run", "");
-            var acts = node.querySelector("[data-lahe-conflict-actions]");
-            node.insertBefore(section, acts || null);
-          }
-          section.textContent = "";
-          var line = doc.createElement("div");
-          line.setAttribute("data-lahe-conflict-run-line", "");
-          line.textContent = runConflictLine(item, !!(conflicts[id] && conflicts[id].shown));
-          section.appendChild(line);
-          runList(item, RUN_FIELD.NEW_BLOCKS).forEach(function(b) {
-            var row2 = doc.createElement("div");
-            row2.setAttribute("data-lahe-conflict-run-block", b.tag);
-            row2.textContent = normalize.normalizeText(normalize.textOf(b.html));
-            section.appendChild(row2);
-          });
-          var take = node.querySelector('[data-lahe-conflict-choice="take_theirs"]');
-          if (take) take.textContent = TAKE_THEIRS_RUN_LABEL;
-        }
-        function runElementFor(ctx, item) {
-          var id = item[record.FIELD.ID];
-          var element = lastElement[id];
-          if (element && element.isConnected !== false) return element;
-          var ref = item[record.FIELD.REGION] ? item[record.FIELD.REGION].ref : null;
-          var verdict = ref ? resolveRegion(runAnchorView(item), ref, ctx) : null;
-          return verdict ? verdict.element : null;
-        }
-        function resolveRunConflict(ctx, id, choice, item, flagged) {
-          if (choice !== "keep_mine" && choice !== "take_theirs") {
-            return { resolved: false, choice, reason: "unknown choice " + String(choice) };
-          }
-          var element = runElementFor(ctx, item);
-          if (!element) return { resolved: false, choice, reason: "the region this record points at is not on the page" };
-          var target = item;
-          if (choice === "keep_mine") {
-            record.acceptPageText(item, flagged.theirs);
-            persistItem(ctx, item);
-            var view = runAnchorView(item);
-            var tagAfter = item[RUN_FIELD.ANCHOR_TAG_AFTER] || null;
-            epoch2.write("replay.keep_mine", function() {
-              element = writeAnchor(element, view, tagAfter);
-            });
-          } else {
-            var F = record.FIELD;
-            var pageHtml = normalize.cleanMarkup(element.innerHTML);
-            var built = record.buildRunAfter(pageHtml, runList(item, RUN_FIELD.NEW_BLOCKS));
-            var changes = {};
-            changes[RUN_FIELD.ANCHOR_AFTER_HTML] = pageHtml;
-            changes[RUN_FIELD.ANCHOR_TAG_AFTER] = null;
-            changes[F.AFTER_HTML] = built.after_html;
-            changes[F.AFTER] = built.after;
-            target = record.bumpRev(item, changes);
-            target[F.CHANGE] = record.runChangeText(target);
-            persistItem(ctx, target);
-          }
-          counters2.regionsWritten += 1;
-          placeRun(ctx, target, element);
-          clearLost(ctx, target);
-          lastElement[id] = element;
-          delete conflicts[id];
-          forceClearConflict(ctx, id);
-          notify(ctx, "onResolved", id);
-          return { resolved: true, choice, reason: null };
-        }
-        function exactWords(html) {
-          return normalize.normalizeText(normalize.decodeEntities(normalize.textOf(typeof html === "string" ? html : "")));
-        }
-        function foldedPriorBlocks(item, index2) {
-          var out = [];
-          var current2 = runList(item, RUN_FIELD.NEW_BLOCKS)[index2];
-          var history = item[record.FIELD.AFTER_HISTORY];
-          if (!current2 || !Array.isArray(history)) return out;
-          var now = exactWords(current2.html);
-          history.forEach(function(entry) {
-            if (!entry || entry.rev === item[record.FIELD.REV]) return;
-            var prior = runList(entry, RUN_FIELD.NEW_BLOCKS)[index2];
-            if (!prior || typeof prior.html !== "string") return;
-            var then = exactWords(prior.html);
-            if (then !== now && out.indexOf(prior) === -1) out.push(prior);
-          });
-          return out;
-        }
-        function showsEarlierRevision(item, index2, leafHtml) {
-          var current2 = runList(item, RUN_FIELD.NEW_BLOCKS)[index2];
-          if (!current2) return false;
-          var page = exactWords(normalize.cleanMarkup(leafHtml));
-          if (page === exactWords(current2.html)) return false;
-          return foldedPriorBlocks(item, index2).some(function(prior) {
-            return exactWords(prior.html) === page;
-          });
-        }
-        function flagConflict(ctx, item, id, element, theirs, displaced, yoursOverride) {
-          if (!conflicts[id]) counters2.regionsConflicted += 1;
-          var yours = typeof yoursOverride === "string" ? yoursOverride : ours(item);
-          conflicts[id] = {
-            id,
-            yours,
-            theirs,
-            displaced: !!displaced,
-            at: (/* @__PURE__ */ new Date()).toISOString()
-          };
-          if (failures) {
-            callCard(ctx, "setCardBadge", id, failures.failure("REPLAY_NEITHER_MATCHES", { yours, theirs }));
-          }
-          var node = conflictNodeFor(ctx, id, yours, theirs);
-          if (node) callCard(ctx, "attachCardNode", id, node);
-          return {
-            wrote: false,
-            branch: BRANCH.CONTENT_CHANGED,
-            lost: false,
-            reason: "neither your version nor the one you edited is on the page",
-            yours,
-            theirs,
-            item,
-            element
-          };
-        }
-        function ours(item) {
-          var fields = record.comparisonFields(item);
-          if (item[record.FIELD.KIND] === record.KIND.DELETE) return null;
-          return item[fields.after];
-        }
-        function writeRegion(element, item, onlyText, onlyHtml) {
-          var kind = item[record.FIELD.KIND];
-          var standing = probable[item[record.FIELD.ID]];
-          if (guessing || standing && standing.element === element) {
-            throw new Error(
-              "replay: a probable place never receives a write. The point ladder serves the reviewer, the write ladder serves the agent, and this record is still lost for the agent."
-            );
-          }
-          if (typeof onlyText === "string") {
-            if (typeof onlyHtml === "string" && onlyHtml) element.innerHTML = onlyHtml;
-            else writeTextWithBreaks(element, onlyText);
-            return;
-          }
-          if (kind === record.KIND.DELETE) {
-            if (typeof element.remove === "function") {
-              element.remove();
-            } else if (element.parentNode && typeof element.parentNode.removeChild === "function") {
-              element.parentNode.removeChild(element);
-            }
-            return;
-          }
-          if (kind === record.KIND.FORMAT_ONLY) {
-            element.innerHTML = item[record.FIELD.AFTER_HTML];
-            return;
-          }
-          if (markupSaysAfter(item)) {
-            element.innerHTML = item[record.FIELD.AFTER_HTML];
-            return;
-          }
-          writeTextWithBreaks(element, item[record.FIELD.AFTER]);
-        }
-        function writeTextWithBreaks(element, after) {
-          var text = typeof after === "string" ? after : "";
-          if (text.indexOf("\n") === -1) {
-            element.textContent = text;
-            return;
-          }
-          var doc = element.ownerDocument;
-          element.textContent = "";
-          var lines = text.split("\n");
-          for (var i = 0; i < lines.length; i += 1) {
-            if (i > 0) element.appendChild(doc.createElement("br"));
-            if (lines[i]) element.appendChild(doc.createTextNode(lines[i]));
-          }
-        }
-        protectModule.onRelease(function(released) {
-          var said2 = released.pageSaid;
-          schedule(REASON3.COMMIT, {
-            immediate: true,
-            commit: {
-              item: released.item,
-              element: released.element,
-              observed: said2 ? said2.text : null,
-              observedHtml: said2 ? said2.html : null
-            }
-          });
-        });
-        return {
-          configure: configure2,
-          context,
-          paintChoices,
-          lastPass,
-          conflictFor,
-          conflictIds,
-          resolveConflict,
-          CONFLICT_TITLE,
-          YOURS_LABEL,
-          THEIRS_LABEL,
-          KEEP_MINE_LABEL,
-          TAKE_THEIRS_LABEL,
-          REASON: REASON3,
-          REASONS,
-          PASS_ORDER,
-          BRANCH,
-          formattingLost,
-          // Read-only, for the unit tests: where a split run starts under an element.
-          splitRegion,
-          BRANCHES,
-          EARLIER_REVISION_MESSAGE,
-          KEEP_MINE_PARTIAL_MESSAGE,
-          counters: counters2,
-          resetCounters: resetCounters2,
-          SETTLE_MS,
-          PROBABLE_NOTICE,
-          probableElement,
-          noteSettling,
-          isSettling,
-          // The creation-time seed for the still-bound rule: an item made ON an
-          // element starts bound to it, so a matcher that can never re-find it (an
-          // element pick with no unique text) does not get to call it lost while it
-          // sits connected in the document. Boot calls this from comments' change
-          // events; see the createdOn note in comments.js.
-          bindElement: function(id, element) {
-            if (id && element && element.nodeType === 1) lastElement[id] = element;
-          },
-          // Which records this file is holding a node for. Read-only, and for the
-          // retention tests: the map is module-level, so "it let go of that one" is
-          // otherwise unobservable from outside.
-          boundIds: function() {
-            return Object.keys(lastElement);
-          },
-          locate,
-          schedule,
-          noteMutations,
-          isInertMutation,
-          isInertBatch,
-          createMutationGate,
-          QUIET_MS,
-          QUIET_MAX_WAIT_MS,
-          // Read-only, for the unit tests: is a quiet pass held right now.
-          quietPassPending: function() {
-            return mutationGate.pending();
-          },
-          // Drop a held quiet pass. The boot handle's teardown calls it, so a
-          // torn-down library does not run one more pass.
-          cancelQuietPass: function() {
-            mutationGate.cancel();
-          },
-          runPass,
-          compare,
-          applyRecord,
-          STAMP_LOST_NOTE,
-          TAKE_THEIRS_RUN_LABEL,
-          runAnchorView,
-          runConflictLine,
-          CHECK_REOPEN_COOLDOWN_MS,
-          pageCheckReasonFor,
-          PAGE_CHECK_REASON: CHECK_REASON,
-          pageCheckIds,
-          pageTextOf,
-          pageCheckOptions,
-          uniqueness
         };
       });
     }
@@ -20941,7 +13901,7 @@
             __require("./protect.js")
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(listeners, replay, markers, failures, protect) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(listeners2, replay, markers, failures, protect) {
         "use strict";
         var MORPH_EVENTS2 = protect && protect.MORPH_EVENTS || ["turbo:morph"];
         var REMOUNT_TRIGGERS = MORPH_EVENTS2.map(function(name) {
@@ -20961,10 +13921,10 @@
         ];
         var HISTORY_HOOKS = ["pushState", "replaceState"];
         var CLEARED_GROUPS = [
-          listeners.GROUP.DOCUMENT,
-          listeners.GROUP.NAVIGATION,
-          listeners.GROUP.COMMENTS,
-          listeners.GROUP.EDITING
+          listeners2.GROUP.DOCUMENT,
+          listeners2.GROUP.NAVIGATION,
+          listeners2.GROUP.COMMENTS,
+          listeners2.GROUP.EDITING
         ];
         var LOG_LIMIT = 50;
         function noop() {
@@ -20974,7 +13934,7 @@
           var doc = opts.document || (typeof document !== "undefined" ? document : null);
           var win = opts.window || (typeof window !== "undefined" ? window : null);
           if (!doc) throw new Error("inject.install: a document is required");
-          var registry = opts.registry || listeners.shared;
+          var registry = opts.registry || listeners2.shared;
           var ensureRoot = opts.ensureRoot || function() {
             return false;
           };
@@ -20982,7 +13942,7 @@
           var merge = opts.merge || noop;
           var onRemount = opts.onRemount || noop;
           var groups = opts.groups || CLEARED_GROUPS;
-          var counters2 = {
+          var counters3 = {
             remounts: 0,
             rootsRecreated: 0,
             handlersCleared: 0,
@@ -21015,25 +13975,25 @@
             groups.forEach(function(group2) {
               cleared += registry.offGroup(group2);
             });
-            counters2.handlersCleared += cleared;
+            counters3.handlersCleared += cleared;
             detail.handlersCleared = cleared;
             var created = false;
             if (detail.rootWasMissing) {
               created = ensureRoot() === true;
-              if (created) counters2.rootsRecreated += 1;
+              if (created) counters3.rootsRecreated += 1;
             }
             detail.rootRecreated = created;
             rebind();
             registerNavigation();
             merge();
             detail.replayScheduled = replay.schedule(replay.REASON.REMOUNT) === true;
-            counters2.remounts += 1;
+            counters3.remounts += 1;
             note(detail);
             onRemount(detail);
             return detail;
           }
           function registerNavigation() {
-            var group2 = listeners.GROUP.NAVIGATION;
+            var group2 = listeners2.GROUP.NAVIGATION;
             MORPH_EVENTS2.forEach(function(name) {
               registry.on(doc, name, function() {
                 remount(name);
@@ -21049,7 +14009,7 @@
             registry.on(win, "pageshow", function(event) {
               var persisted = !!(event && event.persisted);
               if (!persisted) return;
-              counters2.bfcacheRestores += 1;
+              counters3.bfcacheRestores += 1;
               remount("pageshow-persisted", { persisted: true });
             }, false, group2);
           }
@@ -21057,7 +14017,7 @@
             if (observer || !win || typeof win.MutationObserver !== "function") return null;
             observer = new win.MutationObserver(function() {
               if (!rootMissing()) return;
-              counters2.mutationFallbacks += 1;
+              counters3.mutationFallbacks += 1;
               remount("mutation");
             });
             observer.observe(doc.documentElement, { childList: true, subtree: true });
@@ -21072,7 +14032,7 @@
               originals[name] = history[name];
               history[name] = function() {
                 var result = originals[name].apply(history, arguments);
-                counters2.historyHooks += 1;
+                counters3.historyHooks += 1;
                 remount("history:" + name);
                 return result;
               };
@@ -21095,9 +14055,9 @@
               if (directive.indexOf("connect-src") !== 0) return;
               var blocked = String(event && event.blockedURI || "");
               if (blocked && helperOrigin && blocked.indexOf(helperOrigin) !== 0) return;
-              counters2.cspRefusals += 1;
+              counters3.cspRefusals += 1;
             };
-            registry.on(doc, "securitypolicyviolation", handler, false, listeners.GROUP.NETWORK);
+            registry.on(doc, "securitypolicyviolation", handler, false, listeners2.GROUP.NETWORK);
             return { watching: true, handler };
           }
           function start() {
@@ -21117,7 +14077,7 @@
             groups.forEach(function(group2) {
               registry.offGroup(group2);
             });
-            registry.offGroup(listeners.GROUP.NETWORK);
+            registry.offGroup(listeners2.GROUP.NETWORK);
             installed2 = false;
           }
           var api = {
@@ -21125,7 +14085,7 @@
             remount,
             teardown,
             watchForCspRefusal,
-            counters: counters2,
+            counters: counters3,
             byTrigger,
             rootMissing,
             isInstalled: function() {
@@ -21197,7 +14157,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+dd5cf5233d7e";
+        var VERSION = "0.4.0+0db199ae289d";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -21310,7 +14270,7 @@
           return { framed: true, skip: true, reason: SKIPPED_FRAMED };
         }
         var current2 = null;
-        var skipped = null;
+        var skipped2 = null;
         var api = null;
         function boot(options) {
           var opts = options || {};
@@ -21322,7 +14282,7 @@
           var config = resolveConfig(doc, opts, opts.script || ownScript);
           var frames = frameDecision(win, config.frames);
           if (frames.skip) {
-            skipped = frames.reason;
+            skipped2 = frames.reason;
             if (api) api.skipped = frames.reason;
             return { booted: false, skipped: frames.reason, reason: FRAMED_REASON, version: VERSION };
           }
@@ -21504,7 +14464,7 @@
           }
           var statusLog = [];
           var STATUS_KEPT = 200;
-          var counters2 = { merges: 0, cardsDrawn: 0, revertChecks: 0, revertReopens: 0, changesPainted: 0, adopted: 0, othersShown: 0 };
+          var counters3 = { merges: 0, cardsDrawn: 0, revertChecks: 0, revertReopens: 0, changesPainted: 0, adopted: 0, othersShown: 0 };
           var readOnlyActive = false;
           var choices = null;
           function enterReadOnly(info) {
@@ -21599,6 +14559,10 @@
               exitReadOnly();
             },
             onReplies: function(events) {
+              events.forEach(function(event) {
+                if (event.event !== ns.protocol.EVENT.REPLY_FOLDED || event.accepted !== true) return;
+                editing.replyAfterUndo(event.item, event.rev, event.reply && event.reply.status);
+              });
               done.applyReplies(events);
               if (choices) {
                 refreshItems();
@@ -21807,10 +14771,10 @@
           );
           if (rail.isPresenting()) applyPresent(true);
           rail.onAction("end", function() {
-            var counts2 = ns.overlay.endReviewCounts(store.read(reviewId));
+            var counts = ns.overlay.endReviewCounts(store.read(reviewId));
             return rail.promptEndReview({
-              unanswered: counts2.unanswered,
-              drafts: counts2.drafts,
+              unanswered: counts.unanswered,
+              drafts: counts.drafts,
               run: function() {
                 return sync.endReview().then(function(result) {
                   var words = ns.overlay.END_REVIEW;
@@ -21872,10 +14836,10 @@
             var merged = refreshItems();
             merged.forEach(function(item) {
               rail.upsertCard(item);
-              counters2.cardsDrawn += 1;
+              counters3.cardsDrawn += 1;
             });
             repaintHighlights(merged);
-            counters2.merges += 1;
+            counters3.merges += 1;
             return merged;
           }
           var PAINTED_KINDS = [record.KIND.COMMENT, record.KIND.NOTE];
@@ -22212,7 +15176,7 @@
               if (comments.highlights.markChanged(index2 + ":" + entries[index2].text, range)) marked += 1;
             });
             ns.sync.noteStableBlocks(texts);
-            counters2.changesPainted += marked;
+            counters3.changesPainted += marked;
             return marked;
           }
           var pageObserver = null;
@@ -22276,10 +15240,10 @@
           var onSite = !!(win.location && /\.lahe(\.localhost)?$/.test(String(win.location.hostname || "")));
           var hasOldSpellings = config.aliases && config.aliases.length || config.spellings && config.spellings.length;
           if (opts.startSync !== false && (hasOldSpellings || onSite) && typeof sync.readRecords === "function" && typeof store.adopt === "function") {
-            adopting = sync.readRecords().then(function(answer) {
-              if (tab && typeof tab.showOthers === "function") counters2.othersShown = tab.showOthers(answer.others);
+            adopting = sync.readRecords().then(function(answer2) {
+              if (tab && typeof tab.showOthers === "function") counters3.othersShown = tab.showOthers(answer2.others);
               if (readOnlyActive || typeof sync.isReadOnly === "function" && sync.isReadOnly()) return [];
-              var mine = answer.records.filter(function(item) {
+              var mine = answer2.records.filter(function(item) {
                 return item && record.samePage(item, page);
               });
               var adopted = [];
@@ -22288,7 +15252,7 @@
               }, function(failure2) {
                 rail.failures.add(failure2);
               });
-              counters2.adopted += adopted.length;
+              counters3.adopted += adopted.length;
               if (adopted.length) {
                 merge();
                 ns.replay.schedule(ns.replay.REASON.BOOT);
@@ -22297,15 +15261,13 @@
             });
           }
           ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
-          if (typeof win.setTimeout === "function") {
-            win.setTimeout(function() {
-              if (!handle || current2 !== handle) return;
-              repaintHighlights(refreshItems());
-              settledOnce = true;
-              runRevertCheck();
-              paintWhatChanged(ns.sync.takeBlockSnapshot(win, reviewId));
-            }, ns.replay.SETTLE_MS + 100);
-          }
+          ns.replay.onSettled(function() {
+            if (!handle || current2 !== handle) return;
+            repaintHighlights(refreshItems());
+            settledOnce = true;
+            runRevertCheck();
+            paintWhatChanged(ns.sync.takeBlockSnapshot(win, reviewId));
+          });
           var checkReopened = {};
           var settledOnce = false;
           function runRevertCheck() {
@@ -22320,7 +15282,7 @@
             var ids = ns.replay.pageCheckIds(items2, pageText, options2).filter(function(id) {
               return !checkReopened[id];
             });
-            counters2.revertChecks += 1;
+            counters3.revertChecks += 1;
             ids.forEach(function(id) {
               checkReopened[id] = true;
               done.reopen(id, {
@@ -22329,7 +15291,7 @@
                 tool: ns.record.TOOL_ROUND.PAGE_CHECK_STAMP,
                 pageCheck: true
               });
-              counters2.revertReopens += 1;
+              counters3.revertReopens += 1;
             });
             if (ids.length) refreshItems();
             return ids;
@@ -22411,7 +15373,7 @@
             statusLog: function() {
               return statusLog.slice();
             },
-            counters: counters2,
+            counters: counters3,
             teardown: function() {
               sync.stop();
               if (choices) choices.unbind();
@@ -22436,9 +15398,9 @@
           return handle;
         }
         function publish(win, handle) {
-          var counters2 = {};
+          var counters3 = {};
           function live(name, read2) {
-            Object.defineProperty(counters2, name, { enumerable: true, get: read2 });
+            Object.defineProperty(counters3, name, { enumerable: true, get: read2 });
           }
           live("replayPasses", function() {
             return ns.replay.counters.passes;
@@ -22490,7 +15452,7 @@
             review: handle.review,
             rootId: markers.OVERLAY_ROOT_ID,
             handle,
-            counters: counters2,
+            counters: counters3,
             // The store, and what is in it right now.
             store: function() {
               return handle.store;
@@ -22592,17 +15554,17 @@
             },
             // The comment surface, for the gesture waits.
             focusedBoxQuote: function() {
-              var box = handle.comments.focusedBox();
-              return box ? box.item.context.quote || box.id : null;
+              var box2 = handle.comments.focusedBox();
+              return box2 ? box2.item.context.quote || box2.id : null;
             },
             // What is actually typed in the focused box. A spec that presses a chord
             // while a comment is half written has to be able to prove the chord's own
             // character did not land in the words.
             focusedBoxText: function() {
-              var box = handle.comments.focusedBox();
-              if (!box || !box.input) return null;
-              if (typeof box.input.value === "string") return box.input.value;
-              return box.input.textContent || "";
+              var box2 = handle.comments.focusedBox();
+              if (!box2 || !box2.input) return null;
+              if (typeof box2.input.value === "string") return box2.input.value;
+              return box2.input.textContent || "";
             },
             pickMode: function() {
               return handle.comments.pickMode().active;
@@ -22666,7 +15628,7 @@
           GLOBAL,
           // Why this page has no rail on it, or null when it has one. The ONLY value
           // it takes today is SKIPPED_FRAMED, and it is static: nothing sets it back.
-          skipped,
+          skipped: skipped2,
           SKIPPED_FRAMED,
           isFramed,
           frameDecision,
@@ -22701,6 +15663,7 @@
     FILE_TITLE_VALUE: () => FILE_TITLE_VALUE,
     OVERLAY_ROOT_ID: () => OVERLAY_ROOT_ID,
     PROTECTED_ATTR: () => PROTECTED_ATTR,
+    RENDER_NOTE: () => RENDER_NOTE,
     RENDER_NOTE_NAME: () => RENDER_NOTE_NAME,
     ROLE_CHROME: () => ROLE_CHROME,
     ROLE_WRAP: () => ROLE_WRAP,
@@ -22728,6 +15691,7 @@
   var AUTHOR_REGION_ATTR = "data-review-region";
   var RENDER_NOTE_NAME = "lahe-render-note";
   var DRAWN_FROM_NAME = "lahe-drawn-from";
+  var RENDER_NOTE = { MISSING: "pandoc", SLOW: "slow", FAILED: "failed" };
   var TOOL_ATTR_PREFIX = "data-lahe";
   var TOOL_CLASS_PREFIX = "lahe-";
   var ELEMENT_NODE = 1;
@@ -23227,9 +16191,9 @@
         break;
       }
       if (lt > i) emitText(html.slice(i, lt));
-      const skipped = skipDeclaration(html, lt);
-      if (skipped !== null) {
-        i = skipped;
+      const skipped2 = skipDeclaration(html, lt);
+      if (skipped2 !== null) {
+        i = skipped2;
         continue;
       }
       const tag = readTag(html, lt);
@@ -23356,11 +16320,11 @@
       parts.push(preDepth > 0 ? protectPreformatted(data) : collapseSpaces(data));
       return;
     }
-    const isElement7 = type === NODE_TYPE.ELEMENT;
-    if (!isElement7 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
+    const isElement14 = type === NODE_TYPE.ELEMENT;
+    if (!isElement14 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
     let childDepth = preDepth;
     let isBlock = false;
-    if (isElement7) {
+    if (isElement14) {
       if (skip(node)) return;
       const tag = node.tagName?.toLowerCase() ?? "";
       if (isDroppedSubtreeTag(tag)) return;
@@ -23563,42 +16527,42 @@
     return { ok: true, suggestions };
   }
   function parseReplyLine(line, options) {
-    let parsed;
+    let parsed2;
     try {
-      parsed = JSON.parse(line);
+      parsed2 = JSON.parse(line);
     } catch (error) {
       return malformed("not JSON: " + (error instanceof Error ? error.message : String(error)));
     }
-    if (!isJsonObject(parsed)) return malformed("a reply line must be a JSON object");
-    const status = parsed[REPLY_FIELD.STATUS];
+    if (!isJsonObject(parsed2)) return malformed("a reply line must be a JSON object");
+    const status = parsed2[REPLY_FIELD.STATUS];
     if (!isReplyStatus(status)) {
       return malformed("status must be one of " + REPLY_STATUSES.join(", ") + ", got " + JSON.stringify(status));
     }
-    const item = nonBlankText(parsed[REPLY_FIELD.ITEM]);
-    const givenRev = parsed[REPLY_FIELD.REV];
+    const item = nonBlankText(parsed2[REPLY_FIELD.ITEM]);
+    const givenRev = parsed2[REPLY_FIELD.REV];
     const rev = typeof givenRev === "number" ? givenRev : null;
-    const givenReason = parsed[REPLY_FIELD.REASON];
-    const givenText = parsed[REPLY_FIELD.TEXT];
+    const givenReason = parsed2[REPLY_FIELD.REASON];
+    const givenText = parsed2[REPLY_FIELD.TEXT];
     const reason = nonBlankText(givenReason);
     const text = nonBlankText(givenText);
     const found = { item, rev, status, reason, text };
     const missing = REQUIRED[status].filter((field) => found[field] === null);
     const incomplete = () => malformed("status " + status + " needs " + REQUIRED[status].join(", ") + "; missing or wrong type: " + missing.join(", "));
     if (missing.length > 0 || item === null || rev === null) return incomplete();
-    const marksProofread = parsed[REPLY_FIELD.PROOFREAD] !== void 0 || parsed[REPLY_FIELD.SUGGESTIONS] !== void 0;
+    const marksProofread = parsed2[REPLY_FIELD.PROOFREAD] !== void 0 || parsed2[REPLY_FIELD.SUGGESTIONS] !== void 0;
     let proofread = null;
     if (marksProofread) {
       if (status !== REPLY_STATUS.QUESTION) return malformed("proofread and suggestions belong on a question reply only");
-      if (parsed[REPLY_FIELD.PROOFREAD] !== true) return malformed("proofread must be true when suggestions are given");
-      const given = parsed[REPLY_FIELD.SUGGESTIONS];
+      if (parsed2[REPLY_FIELD.PROOFREAD] !== true) return malformed("proofread must be true when suggestions are given");
+      const given = parsed2[REPLY_FIELD.SUGGESTIONS];
       const checked = parseSuggestions(given === void 0 ? [] : given);
       if (!checked.ok) return malformed(checked.reason);
       proofread = checked.suggestions;
     }
-    const lineAgent = parsed[REPLY_FIELD.AGENT];
+    const lineAgent = parsed2[REPLY_FIELD.AGENT];
     const filenameAgent = options?.filenameAgent;
     const agent = typeof lineAgent === "string" && lineAgent !== "" ? lineAgent : filenameAgent === void 0 || filenameAgent === "" ? null : filenameAgent;
-    const files = parsed[REPLY_FIELD.FILES];
+    const files = parsed2[REPLY_FIELD.FILES];
     const common = {
       item,
       rev,
@@ -23607,7 +16571,7 @@
       reason: typeof givenReason === "string" ? givenReason : null,
       text: typeof givenText === "string" ? givenText : null,
       files: Array.isArray(files) ? files.slice() : [],
-      user_needs_to_see_reply: parsed[REPLY_FIELD.NEEDS_SEE] === true
+      user_needs_to_see_reply: parsed2[REPLY_FIELD.NEEDS_SEE] === true
     };
     switch (status) {
       case "handled":
@@ -23859,7 +16823,7 @@
     if (node.kind === "break") return false;
     return node.children.some(hasWords);
   }
-  function pruneEmpty(nodes) {
+  function pruneEmpty(nodes2) {
     const out = [];
     let pending = [];
     function flush() {
@@ -23867,7 +16831,7 @@
       out.push({ kind: "text", text: pending.join("").replace(/ +/g, " ") });
       pending = [];
     }
-    for (const node of nodes) {
+    for (const node of nodes2) {
       if (node.kind === "element") {
         if (!hasWords(node)) continue;
         flush();
@@ -23882,9 +16846,9 @@
     flush();
     return out;
   }
-  function trimStart(nodes) {
+  function trimStart(nodes2) {
     let removable = 0;
-    for (const node of nodes) {
+    for (const node of nodes2) {
       if (node.kind === "break") {
         removable += 1;
         continue;
@@ -23904,35 +16868,35 @@
       }
       break;
     }
-    nodes.splice(0, removable);
+    nodes2.splice(0, removable);
   }
-  function trimEnd(nodes) {
-    while (nodes.length > 0) {
-      const last = nodes[nodes.length - 1];
-      if (last === void 0) return;
-      if (last.kind === "break") {
-        nodes.pop();
+  function trimEnd(nodes2) {
+    while (nodes2.length > 0) {
+      const last2 = nodes2[nodes2.length - 1];
+      if (last2 === void 0) return;
+      if (last2.kind === "break") {
+        nodes2.pop();
         continue;
       }
-      if (last.kind === "text") {
-        last.text = last.text.replace(/ +$/, "");
-        if (last.text === "") {
-          nodes.pop();
+      if (last2.kind === "text") {
+        last2.text = last2.text.replace(/ +$/, "");
+        if (last2.text === "") {
+          nodes2.pop();
           continue;
         }
         return;
       }
-      trimEnd(last.children);
-      if (last.children.length === 0) {
-        nodes.pop();
+      trimEnd(last2.children);
+      if (last2.children.length === 0) {
+        nodes2.pop();
         continue;
       }
       return;
     }
   }
-  function serialize(nodes) {
+  function serialize(nodes2) {
     let out = "";
-    for (const node of nodes) {
+    for (const node of nodes2) {
       if (node.kind === "text") out += escapeText(node.text);
       else if (node.kind === "break") out += "<br>";
       else out += "<" + node.name + ">" + serialize(node.children) + "</" + node.name + ">";
@@ -23940,10 +16904,10 @@
     return out;
   }
   function finishInline(children) {
-    const nodes = pruneEmpty(children);
-    trimStart(nodes);
-    trimEnd(nodes);
-    return serialize(pruneEmpty(nodes));
+    const nodes2 = pruneEmpty(children);
+    trimStart(nodes2);
+    trimEnd(nodes2);
+    return serialize(pruneEmpty(nodes2));
   }
   function cleanBlock(tag, html) {
     const blockTag = typeof tag === "string" ? tag.toLowerCase() : "";
@@ -23967,16 +16931,16 @@
       }
       if (lt === -1) break;
       if (skipDeclaration(html, lt) !== null) return refuse("a comment or declaration in a block");
-      const parsed = readTag(html, lt);
-      if (parsed === null) {
+      const parsed2 = readTag(html, lt);
+      if (parsed2 === null) {
         if (isList3 && top === root) return refuse("words outside an item in a list block");
         top.children.push({ kind: "text", text: "<" });
         i = lt + 1;
         continue;
       }
-      i = parsed.end;
-      if (parsed.kind === "end") {
-        const written = inlineTagFor(parsed.name) ?? parsed.name;
+      i = parsed2.end;
+      if (parsed2.kind === "end") {
+        const written = inlineTagFor(parsed2.name) ?? parsed2.name;
         for (let s = stack.length - 1; s > 0; s -= 1) {
           if (stack[s]?.name === written) {
             stack.length = s;
@@ -23985,26 +16949,26 @@
         }
         continue;
       }
-      if (parsed.name === "br") {
+      if (parsed2.name === "br") {
         if (isList3 && top === root) return refuse("a break outside an item in a list block");
         top.children.push({ kind: "break" });
         continue;
       }
-      if (parsed.name === "li") {
+      if (parsed2.name === "li") {
         if (!isList3) return refuse("li inside a " + blockTag + " block");
         if (top !== root) return refuse("a nested item");
         const item = { kind: "element", name: "li", children: [] };
         root.children.push(item);
         stack.push(item);
-        if (parsed.selfClosing) stack.pop();
+        if (parsed2.selfClosing) stack.pop();
         continue;
       }
-      const inline = inlineTagFor(parsed.name);
-      if (inline === null) return refuse("element " + parsed.name + " is not allowed in a block");
+      const inline = inlineTagFor(parsed2.name);
+      if (inline === null) return refuse("element " + parsed2.name + " is not allowed in a block");
       if (isList3 && top === root) return refuse("formatting outside an item in a list block");
       const element = { kind: "element", name: inline, children: [] };
       top.children.push(element);
-      if (parsed.selfClosing) continue;
+      if (parsed2.selfClosing) continue;
       if (stack.length > MAX_BLOCK_NESTING) return refuse("nesting deeper than " + String(MAX_BLOCK_NESTING));
       stack.push(element);
     }
@@ -24108,9 +17072,9 @@
       const end = lt === -1 ? html.length : lt;
       if (end > i) current2.children.push({ kind: "text", text: html.slice(i, end) });
       if (lt === -1) break;
-      const skipped = skipDeclaration(html, lt);
-      if (skipped !== null) {
-        i = skipped;
+      const skipped2 = skipDeclaration(html, lt);
+      if (skipped2 !== null) {
+        i = skipped2;
         continue;
       }
       const tag = readTag(html, lt);
@@ -24159,9 +17123,9 @@
   function isSkippedElement(element) {
     return isNotContent(element) || attributeOf(element, FILE_TITLE_ATTR) === FILE_TITLE_VALUE;
   }
-  function serializeTree(nodes) {
+  function serializeTree(nodes2) {
     let out = "";
-    for (const node of nodes) {
+    for (const node of nodes2) {
       if (node.kind === "text") {
         out += node.text;
         continue;
@@ -24182,8 +17146,8 @@
   }
   function leafBlocks(html) {
     const leaves = [];
-    function walk(nodes) {
-      for (const node of nodes) {
+    function walk(nodes2) {
+      for (const node of nodes2) {
         if (node.kind === "text" || isSkippedElement(node)) continue;
         const name = node.name;
         if (isBlockTag(name) && (name === "ul" || name === "ol" || !hasBlockInside(node))) {
@@ -24210,14 +17174,14 @@
   function wordTotal(words) {
     return words === "" ? 0 : words.split(" ").length;
   }
-  function isWholeWordsInside(leafWords, words) {
-    if (words === "" || leafWords === "" || leafWords === words || leafWords.length <= words.length) return false;
+  function isWholeWordsInside(leafWords2, words) {
+    if (words === "" || leafWords2 === "" || leafWords2 === words || leafWords2.length <= words.length) return false;
     let from = 0;
     for (; ; ) {
-      const at = leafWords.indexOf(words, from);
+      const at = leafWords2.indexOf(words, from);
       if (at === -1) return false;
-      const before = at === 0 ? "" : leafWords.charAt(at - 1);
-      const after = leafWords.charAt(at + words.length);
+      const before = at === 0 ? "" : leafWords2.charAt(at - 1);
+      const after = leafWords2.charAt(at + words.length);
       if ((before === "" || !WORD_CHARACTER.test(before)) && (after === "" || !WORD_CHARACTER.test(after))) return true;
       from = at + 1;
     }
@@ -24298,15 +17262,15 @@
       }
       if (i > 0 && matches[i - 1]?.status === MATCH_STATUS.MISSING) continue;
       if (nextLeaf >= limit || used.has(nextLeaf)) continue;
-      const leafWords = wordAt(leafList, nextLeaf);
+      const leafWords2 = wordAt(leafList, nextLeaf);
       const words = wordAt(blockList2, i);
       if (nextLeaf === 0 && wordTotal(words) < SHORT_BLOCK_WORDS) continue;
-      if (!isWholeWordsInside(leafWords, words)) continue;
+      if (!isWholeWordsInside(leafWords2, words)) continue;
       let count3 = 1;
       let together = words;
       for (let k = i + 1; k < matches.length && matches[k]?.status === MATCH_STATUS.MISSING; k += 1) {
         together = joinWords([together, wordAt(blockList2, k)]);
-        if (!isWholeWordsInside(leafWords, together)) break;
+        if (!isWholeWordsInside(leafWords2, together)) break;
         count3 += 1;
       }
       return { index: i, blocks: count3, leaf: nextLeaf };
@@ -25235,10 +18199,10 @@
   ];
   function extensionOf(path) {
     if (typeof path !== "string" || path === "") return "";
-    const last = (path.split("#")[0] ?? "").split("?")[0]?.split("/").pop() ?? "";
-    const dot = last.lastIndexOf(".");
-    if (dot <= 0 || dot === last.length - 1) return "";
-    return last.slice(dot + 1).toLowerCase();
+    const last2 = (path.split("#")[0] ?? "").split("?")[0]?.split("/").pop() ?? "";
+    const dot = last2.lastIndexOf(".");
+    if (dot <= 0 || dot === last2.length - 1) return "";
+    return last2.slice(dot + 1).toLowerCase();
   }
   function sourceCanCarryStamp(path) {
     const extension = extensionOf(path);
@@ -25370,10 +18334,10 @@
     delete next.closed_by;
     delete next.closed_at;
     const history = [...listOf(item.after_history)];
-    const last = history[history.length - 1];
-    const afterMoved = typeof next.after === "string" && (last === void 0 || last.after !== next.after);
-    const htmlMoved = typeof next.after_html === "string" && (last === void 0 || last.after_html !== next.after_html);
-    const tagMoved = last !== void 0 && hasRunFields(next) && (last.anchor_tag_after || null) !== (next.anchor_tag_after || null);
+    const last2 = history[history.length - 1];
+    const afterMoved = typeof next.after === "string" && (last2 === void 0 || last2.after !== next.after);
+    const htmlMoved = typeof next.after_html === "string" && (last2 === void 0 || last2.after_html !== next.after_html);
+    const tagMoved = last2 !== void 0 && hasRunFields(next) && (last2.anchor_tag_after || null) !== (next.anchor_tag_after || null);
     if (afterMoved || htmlMoved || tagMoved) history.push(historyEntry(next, next.updated_at));
     next.after_history = isRunRecord(next) ? trimRunHistory(history) : history;
     return next;
@@ -25706,9 +18670,9 @@
   });
   var SRC_POINTER = ' src="' + SUBJECT_SRC_REF + '"';
   function paintQuoteOf(item) {
-    const context = item?.context;
-    if (!context || context.subject) return null;
-    return typeof context.quote === "string" ? context.quote : null;
+    const context2 = item?.context;
+    if (!context2 || context2.subject) return null;
+    return typeof context2.quote === "string" ? context2.quote : null;
   }
   function subjectHtmlOf(subject) {
     if (!subject || typeof subject.html !== "string") return null;
@@ -25799,16 +18763,16 @@
     return span.removed.includes("\n") ? BREAK_REMOVED : "";
   }
   function countRuns(runs) {
-    const counts2 = /* @__PURE__ */ new Map();
+    const counts = /* @__PURE__ */ new Map();
     for (const run of runs) {
-      const byText = counts2.get(run.tag) ?? /* @__PURE__ */ new Map();
+      const byText = counts.get(run.tag) ?? /* @__PURE__ */ new Map();
       byText.set(run.text, (byText.get(run.text) ?? 0) + 1);
-      counts2.set(run.tag, byText);
+      counts.set(run.tag, byText);
     }
-    return counts2;
+    return counts;
   }
-  function takeOne(counts2, tag, text) {
-    const byText = counts2.get(tag);
+  function takeOne(counts, tag, text) {
+    const byText = counts.get(tag);
     const left = byText?.get(text) ?? 0;
     if (byText === void 0 || left === 0) return false;
     byText.set(text, left - 1);
@@ -26162,11 +19126,11 @@
     if (list.length > NEW_BLOCKS_MAX) return refuse3("RUN_OVER_CEILING", String(list.length) + " blocks");
     if (blocksBytes(list) > NEW_BLOCKS_MAX_BYTES) return refuse3("RUN_OVER_CEILING", "the run's markup is over the byte ceiling");
     if (recordBytes(value) > RUN_RECORD_MAX_BYTES) return refuse3("RUN_OVER_CEILING", "the record is over the size ceiling");
-    const parsed = parseBlocks(list);
-    if ("refusal" in parsed) return refuse3("RUN_BLOCK_REFUSED", parsed.refusal);
+    const parsed2 = parseBlocks(list);
+    if ("refusal" in parsed2) return refuse3("RUN_BLOCK_REFUSED", parsed2.refusal);
     const anchorSet = value[FIELD.ANCHOR_AFTER_HTML] !== void 0 && value[FIELD.ANCHOR_AFTER_HTML] !== null;
-    let problem = run.length > 0 || anchorSet ? sittingRefusal(value, run.length > 0 ? parsed.blocks : []) : null;
-    if (problem === null && remove.length > 0) problem = takeBackRefusal(value, parsed.blocks);
+    let problem = run.length > 0 || anchorSet ? sittingRefusal(value, run.length > 0 ? parsed2.blocks : []) : null;
+    if (problem === null && remove.length > 0) problem = takeBackRefusal(value, parsed2.blocks);
     return problem === null ? null : refuse3("RUN_BLOCK_REFUSED", problem);
   }
 
@@ -26271,15 +19235,15 @@
     return item?.reply?.status === REPLY_STATUS.QUESTION ? CHOICE_STATE.QUESTION : CHOICE_STATE.OPEN;
   }
   function latestChoiceByGroup(items) {
-    const latest = /* @__PURE__ */ new Map();
+    const latest2 = /* @__PURE__ */ new Map();
     for (const item of items ?? []) {
       if (!isChoice(item)) continue;
       const group2 = item.choice?.group;
       if (!isChoiceToken(group2)) continue;
-      const held = latest.get(group2);
-      if (held === void 0 || (item.created_at || "") >= (held.created_at || "")) latest.set(group2, item);
+      const held = latest2.get(group2);
+      if (held === void 0 || (item.created_at || "") >= (held.created_at || "")) latest2.set(group2, item);
     }
-    return latest;
+    return latest2;
   }
 
   // lahe-register:src/contract/record.ts
@@ -27154,10 +20118,10 @@
   });
   var SECONDS_PER_MINUTE = 60;
   var RECENT_MINUTES_MAX = 90;
-  function elapsedPhrase(since, options = {}) {
-    const startedAt = since instanceof Date ? since : new Date(since);
+  function elapsedPhrase(since2, options = {}) {
+    const startedAt = since2 instanceof Date ? since2 : new Date(since2);
     const startedMs = startedAt.getTime();
-    if (Number.isNaN(startedMs)) return "since " + String(since);
+    if (Number.isNaN(startedMs)) return "since " + String(since2);
     const now = options.now ?? Date.now();
     const seconds = Math.round((now - startedMs) / 1e3);
     if (seconds < SECONDS_PER_MINUTE) return "for less than a minute";
@@ -27264,6 +20228,7 @@
     refusal: () => refusal,
     route: () => route,
     scriptTag: () => scriptTag,
+    shellWord: () => shellWord,
     siteNameFromOrigin: () => siteNameFromOrigin,
     siteOrigin: () => siteOrigin,
     splitCompleteLines: () => splitCompleteLines,
@@ -27731,20 +20696,20 @@
     return JSON.stringify(event) + "\n";
   }
   function parseEventLine(line) {
-    let parsed;
+    let parsed2;
     try {
-      parsed = JSON.parse(line);
+      parsed2 = JSON.parse(line);
     } catch (error) {
       return { ok: false, reason: "not JSON: " + (error instanceof Error ? error.message : String(error)) };
     }
-    if (!isJsonObject(parsed)) return { ok: false, reason: "not an object" };
-    const type = parsed[EVENT_FIELD.EVENT];
+    if (!isJsonObject(parsed2)) return { ok: false, reason: "not an object" };
+    const type = parsed2[EVENT_FIELD.EVENT];
     if (!isEventType(type)) return { ok: false, reason: "unknown event type " + String(type) };
-    const eventId = parsed[EVENT_FIELD.EVENT_ID];
+    const eventId = parsed2[EVENT_FIELD.EVENT_ID];
     if (typeof eventId !== "string" || eventId === "") {
       return { ok: false, reason: "missing event_id, which is the idempotence key" };
     }
-    return { ok: true, event: { ...parsed, event: type, event_id: eventId } };
+    return { ok: true, event: { ...parsed2, event: type, event_id: eventId } };
   }
 
   // src/contract/flush.ts
@@ -27885,11 +20850,11 @@
   }
   function monitorCommand(sessions, stateDir, handoffRevisions) {
     const ids = typeof sessions === "string" ? [sessions] : sessions;
-    const watched = ids.map((id) => {
+    const watched2 = ids.map((id) => {
       const revision = handoffRevisions?.[id];
       return " --session " + id + (revision !== void 0 && Number.isInteger(revision) ? " --handoff-rev " + String(revision) : "");
     });
-    return "lahe monitor" + watched.join("") + stateDirFlag(stateDir);
+    return "lahe monitor" + watched2.join("") + stateDirFlag(stateDir);
   }
   function takeoverCommand(sessionId, stateDir, requestId) {
     return "lahe session takeover " + sessionId + stateDirFlag(stateDir) + (isSafeId(requestId) ? " --request " + requestId : "");
@@ -28318,12 +21283,12 @@
     };
   }
   function countItems(review) {
-    const counts2 = { total: 0, draft: 0, ready: 0, handled: 0, not_handled: 0 };
+    const counts = { total: 0, draft: 0, ready: 0, handled: 0, not_handled: 0 };
     for (const item of review.items) {
-      counts2.total += 1;
-      if (isItemState(item.state)) counts2[item.state] += 1;
+      counts.total += 1;
+      if (isItemState(item.state)) counts[item.state] += 1;
     }
-    return counts2;
+    return counts;
   }
   function projectBlocks(list) {
     const blocks = listOf(list);
@@ -28388,9 +21353,9 @@
     return right > left ? right : left;
   }
   function projectItem(item, source, options) {
-    const context = item.context || {};
-    const subject = context.subject;
-    const slide = slideContext(context.slide);
+    const context2 = item.context || {};
+    const subject = context2.subject;
+    const slide = slideContext(context2.slide);
     const run = isRunRecord(item);
     const words = run ? runWords(item.new_blocks) : null;
     const sittingMax = run ? Infinity : BEFORE_MAX;
@@ -28407,14 +21372,14 @@
       note: item.note ?? null,
       change: item.change ?? null,
       thread: chronologicalThread(item).map(projectRound),
-      quote: boundData(context.quote),
+      quote: boundData(context2.quote),
       before: boundData(item.before),
       after_full: boundData(item.after, sittingMax),
       context: {
-        prefix: boundData(context.prefix, CONTEXT_MAX),
-        suffix: boundData(context.suffix, CONTEXT_MAX),
-        heading: boundData(context.heading, CONTEXT_MAX),
-        element: boundData(context.element, CONTEXT_MAX),
+        prefix: boundData(context2.prefix, CONTEXT_MAX),
+        suffix: boundData(context2.suffix, CONTEXT_MAX),
+        heading: boundData(context2.heading, CONTEXT_MAX),
+        element: boundData(context2.element, CONTEXT_MAX),
         ...slide === null ? {} : { slide }
       },
       subject: subject ? {
@@ -28563,7 +21528,7 @@
     return lines;
   }
   function itemText(item) {
-    const context = item.context || {};
+    const context2 = item.context || {};
     const lines = [item.kind + " " + item.id + " rev " + String(item.rev) + " (" + item.state + ")"];
     const label = item.region?.label;
     if (label) lines.push("  Where: " + wrapped(bounded(label, CONTEXT_MAX)));
@@ -28578,8 +21543,8 @@
     for (const round of chronologicalThread(item)) lines.push(...roundLines(round));
     if (item.note) lines.push("  Note (the reviewer's words)" + stamped(item.updated_at) + ": " + item.note);
     if (item.change) lines.push("  Change (the reviewer's words)" + stamped(item.updated_at) + ": " + item.change);
-    if (context.subject?.html) lines.push("  The element (page markup): " + wrapped(bounded(subjectHtmlOf(context.subject))));
-    const slide = slideContext(context.slide);
+    if (context2.subject?.html) lines.push("  The element (page markup): " + wrapped(bounded(subjectHtmlOf(context2.subject))));
+    const slide = slideContext(context2.slide);
     if (slide) {
       lines.push(
         "  Slide when this note began (page data): " + (slide.uncounted ? "uncounted" : String(slide.index) + " of " + String(slide.total)) + (slide.heading ? ", " + wrapped(slide.heading) : "") + (slide.id ? " [" + wrapped(slide.id) + "]" : "")
@@ -28588,11 +21553,11 @@
     }
     if (isChoice(item)) {
       const press = item.choice || {};
-      if (context.quote) lines.push("  Question (page text): " + wrapped(bounded(context.quote)));
-      if (context.heading) lines.push("  Under the heading (page text): " + wrapped(bounded(context.heading, CONTEXT_MAX)));
+      if (context2.quote) lines.push("  Question (page text): " + wrapped(bounded(context2.quote)));
+      if (context2.heading) lines.push("  Under the heading (page text): " + wrapped(bounded(context2.heading, CONTEXT_MAX)));
       lines.push("  Answer (the reviewer's press): " + wrapped(press.answer) + ", in the group " + wrapped(press.group));
-    } else if (context.quote) {
-      lines.push("  Quoted from the page: " + wrapped(bounded(context.quote)));
+    } else if (context2.quote) {
+      lines.push("  Quoted from the page: " + wrapped(bounded(context2.quote)));
     }
     if (typeof item.before === "string") lines.push("  Before (page text): " + wrapped(bounded(item.before)));
     if (isRunRecord(item)) lines.push(...runLines(item));
@@ -28602,11 +21567,11 @@
   }
   function renderText(review) {
     requireReview(review);
-    const counts2 = countItems(review);
+    const counts = countItems(review);
     const title = typeof review.title === "string" ? review.title.trim() : "";
     const out = [
       title ? 'Review of "' + wrapped(title) + '" (' + review.id + ")" : "Review " + review.id,
-      String(counts2.total) + " item" + (counts2.total === 1 ? "" : "s") + ", " + String(counts2.ready) + " ready, " + String(counts2.draft) + " still draft, " + String(counts2.handled) + " handled, " + String(counts2.not_handled) + " not handled.",
+      String(counts.total) + " item" + (counts.total === 1 ? "" : "s") + ", " + String(counts.ready) + " ready, " + String(counts.draft) + " still draft, " + String(counts.handled) + " handled, " + String(counts.not_handled) + " not handled.",
       ""
     ];
     for (const group2 of pageGroups(review.items, review.origin_aliases)) {
@@ -29132,8 +22097,8 @@
     const raw = storage.getItem(key);
     if (!raw) return null;
     try {
-      const parsed = JSON.parse(raw);
-      return parsed;
+      const parsed2 = JSON.parse(raw);
+      return parsed2;
     } catch (err) {
       throw new Error("store: " + key + " is not readable JSON (" + messageOf(err) + ")");
     }
@@ -29377,12 +22342,12 @@
           held.pending.delete(item.id);
         }
         held.stamp = stamps.move(indexKey(reviewId));
-      } catch (refused) {
+      } catch (refused2) {
         if (landed) {
           cache.delete(reviewId);
           scanned.delete(reviewId);
         }
-        throw refused;
+        throw refused2;
       }
     }
     return {
@@ -29518,9 +22483,9 @@
   }
   function stringsIn(value) {
     if (!isJsonObject(value)) return {};
-    const strings = [];
-    for (const [id, mark2] of Object.entries(value)) if (typeof mark2 === "string") strings.push([id, mark2]);
-    return Object.fromEntries(strings);
+    const strings2 = [];
+    for (const [id, mark2] of Object.entries(value)) if (typeof mark2 === "string") strings2.push([id, mark2]);
+    return Object.fromEntries(strings2);
   }
   function createPreferences(storage) {
     let chosenSendKey = SEND_KEY2.ENTER;
@@ -29539,8 +22504,8 @@
       return quietly(
         () => {
           const raw = storage.getItem(keyFor2(prefix, reviewId));
-          const parsed = raw ? JSON.parse(raw) : null;
-          return parsed;
+          const parsed2 = raw ? JSON.parse(raw) : null;
+          return parsed2;
         },
         () => null
       );
@@ -29596,13 +22561,13 @@
         const stamp2 = writer + ":" + String(moves);
         try {
           writeText(storage, STAMP_PREFIX + key, stamp2);
-        } catch (refused) {
+        } catch (refused2) {
           try {
             storage.removeItem(STAMP_PREFIX + key);
           } catch {
-            throw refused;
+            throw refused2;
           }
-          throw refused;
+          throw refused2;
         }
         return stamp2;
       }
@@ -29665,14 +22630,14 @@
       onTaken(reviewId);
       return { acquired: true, holder, failure: null, reason: null, unchecked };
     }
-    function ask(webLocks, reviewId, first, answer) {
+    function ask(webLocks, reviewId, first, answer2) {
       const name = LOCK_PREFIX + reviewId;
-      let answered = false;
+      let answered2 = false;
       let deadline;
       function settle(claim) {
-        answered = true;
+        answered2 = true;
         clearTimeout(deadline);
-        answer(claim);
+        answer2(claim);
       }
       function keep() {
         const kept = new Promise((release2) => {
@@ -29683,7 +22648,7 @@
       }
       function request(options, granted) {
         const unchecked = () => {
-          if (!answered) settle(take(reviewId, true));
+          if (!answered2) settle(take(reviewId, true));
         };
         try {
           Promise.resolve(webLocks.request(name, options, granted)).catch(unchecked);
@@ -29701,7 +22666,7 @@
         deadline = setTimeout(() => {
           settle(refusedBy(holder));
         }, RELOAD_WAIT_MS);
-        request({}, () => answered ? null : keep());
+        request({}, () => answered2 ? null : keep());
         return null;
       });
     }
@@ -29875,19 +22840,19 @@
     if (probe.kind === "none") return "";
     return probe.kind === "words" ? probe.words : probe.signature;
   }
-  function contentOf(reading, element, probe) {
+  function contentOf(reading2, element, probe) {
     if (probe.kind === "none") return "";
-    return probe.kind === "words" ? reading.words(element) : reading.signature(element, probe.spelling);
+    return probe.kind === "words" ? reading2.words(element) : reading2.signature(element, probe.spelling);
   }
-  function holdsProbe(reading, element, probe) {
+  function holdsProbe(reading2, element, probe) {
     const text = probeText(probe);
-    return text !== "" && contentOf(reading, element, probe).includes(text);
+    return text !== "" && contentOf(reading2, element, probe).includes(text);
   }
-  function innermostByWords(reading, element, probe, found) {
-    if (!holdsProbe(reading, element, probe)) return false;
+  function innermostByWords(reading2, element, probe, found) {
+    if (!holdsProbe(reading2, element, probe)) return false;
     let below = false;
-    for (const child of reading.inner(element)) {
-      if (innermostByWords(reading, child, probe, found)) below = true;
+    for (const child of reading2.inner(element)) {
+      if (innermostByWords(reading2, child, probe, found)) below = true;
     }
     if (!below) found.push(element);
     return true;
@@ -29900,51 +22865,51 @@
     }
     return false;
   }
-  function elementsHolding(reading, probe) {
+  function elementsHolding(reading2, probe) {
     if (probe.kind === "none") return [];
     if (probe.kind === "words") {
       const found = [];
-      innermostByWords(reading, reading.scope, probe, found);
+      innermostByWords(reading2, reading2.scope, probe, found);
       return found;
     }
-    const holding = [reading.scope, ...reading.elements()].filter((element) => holdsProbe(reading, element, probe));
+    const holding = [reading2.scope, ...reading2.elements()].filter((element) => holdsProbe(reading2, element, probe));
     return holding.filter((element, at) => {
       const next = holding[at + 1];
       return !next || !contains(element, next);
     });
   }
-  function sidesAt(reading, element, context) {
-    const { prefix, suffix } = context;
+  function sidesAt(reading2, element, context2) {
+    const { prefix, suffix } = context2;
     if (!prefix && !suffix) return { before: "", after: "" };
-    const rings = reading.rings(element);
-    const want = context.level > 0 ? Math.min(context.level, rings.length - 1) : 0;
+    const rings = reading2.rings(element);
+    const want = context2.level > 0 ? Math.min(context2.level, rings.length - 1) : 0;
     const ring = rings[want] ?? rings[0] ?? element;
-    const sides = reading.sides(ring);
+    const sides = reading2.sides(ring);
     return {
       before: prefix ? sides.before.slice(Math.max(0, sides.before.length - prefix.length)) : "",
       after: suffix ? sides.after.slice(0, suffix.length) : ""
     };
   }
-  function candidatesAmong(reading, found, probe, context) {
+  function candidatesAmong(reading2, found, probe, context2) {
     const text = probeText(probe);
     const rivals = found.length > 1;
     return found.map((element) => {
-      const sides = rivals ? sidesAt(reading, element, context) : null;
+      const sides = rivals ? sidesAt(reading2, element, context2) : null;
       return {
         key: element,
-        match: contentOf(reading, element, probe) === text ? MATCH.EXACT : MATCH.CONTAINS,
+        match: contentOf(reading2, element, probe) === text ? MATCH.EXACT : MATCH.CONTAINS,
         prefix: sides ? sides.before : null,
         suffix: sides ? sides.after : null
       };
     });
   }
-  function climbToTag(reading, bound, tags) {
+  function climbToTag(reading2, bound, tags) {
     if (tags.size === 0 || tags.has(tagOf2(bound))) return bound;
-    const words = reading.words(bound);
+    const words = reading2.words(bound);
     let hop = bound;
-    while (hop !== reading.scope) {
+    while (hop !== reading2.scope) {
       const parent = hop.parentElement;
-      if (!parent || reading.words(parent) !== words) return bound;
+      if (!parent || reading2.words(parent) !== words) return bound;
       if (tags.has(tagOf2(parent))) return parent;
       hop = parent;
     }
@@ -30048,10 +23013,10 @@
       const known = behind.get(list);
       if (known) return known;
       const nearest = [];
-      let latest = null;
+      let latest2 = null;
       for (const sibling of list) {
-        latest = headingWords(sibling) === null ? lastWithin(sibling) ?? latest : sibling;
-        nearest.push(latest);
+        latest2 = headingWords(sibling) === null ? lastWithin(sibling) ?? latest2 : sibling;
+        nearest.push(latest2);
       }
       behind.set(list, nearest);
       return nearest;
@@ -30192,6 +23157,11 @@
   }
 
   // src/browser/review-layer/anchoring/page-reading.ts
+  function countsAsChange(change) {
+    if (change.type !== "attributes" || change.attributeName === null) return true;
+    const name = change.attributeName;
+    return !isToolAttrName(name) || name === STAMP_ATTR || name === TOOL_ATTR;
+  }
   var ELEMENT_NODE7 = 1;
   var NAMING_ATTRIBUTES = [STAMP_ATTR, AUTHOR_REGION_ATTR, CHOICE_MARKUP.NAME_ATTR];
   var NO_SIBLINGS = { list: [], at: 0, after: 0 };
@@ -30282,7 +23252,7 @@
     return readingOf(scope, facts, { rings: /* @__PURE__ */ new Map() }, {});
   }
   function readingOf(scope, facts, tree, names) {
-    const skipped = (node) => cached(facts.skipped, node, () => isSkipped(node));
+    const skipped2 = (node) => cached(facts.skipped, node, () => isSkipped(node));
     const drawing = (element) => cached(facts.drawings, element, () => isDrawing(element));
     const partsOf = (node) => cached(facts.parts, node, () => {
       const found = [];
@@ -30293,8 +23263,8 @@
       };
       for (let child = node.firstChild; child; child = child.nextSibling) {
         if (!isBlockTag(nameOf(child))) {
-          loose += rawTextOf(child, skipped);
-        } else if (!skipped(child)) {
+          loose += rawTextOf(child, skipped2);
+        } else if (!skipped2(child)) {
           endLoose();
           found.push(child);
         }
@@ -30308,7 +23278,7 @@
       return read2.filter((text) => text !== "").join(" ");
     });
     const children = (element) => cached(facts.children, element, () => Array.from(element.children));
-    const inner = (element) => cached(facts.inner, element, () => children(element).filter((child) => !skipped(child)));
+    const inner = (element) => cached(facts.inner, element, () => children(element).filter((child) => !skipped2(child)));
     const family = (parent) => cached(facts.families, parent, () => {
       const list = [];
       const places = /* @__PURE__ */ new Map();
@@ -30317,7 +23287,7 @@
         const tag = tagOf2(child);
         const tagOrdinal = (seen.get(tag) ?? 0) + 1;
         seen.set(tag, tagOrdinal);
-        const hidden = skipped(child);
+        const hidden = skipped2(child);
         const at = list.length;
         places.set(child, { at, after: hidden ? at : at + 1, tagOrdinal });
         if (!hidden) list.push(child);
@@ -30359,7 +23329,7 @@
       const found = [];
       const visit = (parent) => {
         for (const child of children(parent)) {
-          const hidden = skipped(child);
+          const hidden = skipped2(child);
           if (hidden && !drawing(child)) continue;
           found.push(child);
           if (!hidden) visit(child);
@@ -30399,7 +23369,7 @@
       },
       withAuthorName: (name) => {
         names.authors ??= index(elements(), (element) => {
-          const value = skipped(element) ? null : element.getAttribute(AUTHOR_REGION_ATTR);
+          const value = skipped2(element) ? null : element.getAttribute(AUTHOR_REGION_ATTR);
           return value === null ? [] : [value];
         });
         return named(names.authors, name);
@@ -30432,17 +23402,12 @@
 
   // src/browser/review-layer/anchoring/reading-session.ts
   var open = null;
-  function counts(change) {
-    if (change.type !== "attributes" || change.attributeName === null) return true;
-    const name = change.attributeName;
-    return !isToolAttrName(name) || name === STAMP_ATTR || name === TOOL_ATTR;
-  }
   function reread(session) {
     session.reading = readPage(session.scope);
     return session.reading;
   }
   function current(session) {
-    const changes = session.watcher?.takeRecords().filter(counts) ?? [];
+    const changes = session.watcher?.takeRecords().filter(countsAsChange) ?? [];
     if (changes.length === 0) return session.reading;
     session.reading = session.reading.renew(changes) ?? readPage(session.scope);
     return session.reading;
@@ -30557,35 +23522,35 @@
     const failureCode = reason === STAMP_REASON.DUPLICATED ? "ANCHOR_AMBIGUOUS" : "ANCHOR_NO_TEXT_MATCH";
     return { bound: false, element: null, via: "stamp", reason, failureCode, considered, survivors: 0 };
   }
-  function stillSays(reading, element, saved) {
+  function stillSays(reading2, element, saved) {
     const { probe } = saved;
     if (probe.kind === "none") return true;
-    const content = probe.kind === "words" ? reading.words(element) : reading.signature(element, probe.spelling);
+    const content = probe.kind === "words" ? reading2.words(element) : reading2.signature(element, probe.spelling);
     const now = normalizeText(content);
     return now !== "" && now.includes(probe.kind === "words" ? probe.words : probe.signature);
   }
-  function byStamp(reading, saved, keep) {
-    const found = saved.stamp ? reading.withStamp(saved.stamp) : [];
+  function byStamp(reading2, saved, keep) {
+    const found = saved.stamp ? reading2.withStamp(saved.stamp) : [];
     const [only, second] = found;
     if (!only) return null;
     if (second) return refusedStamp(STAMP_REASON.DUPLICATED, found.length);
-    const element = stillSays(reading, only, saved) ? keep(only) : null;
+    const element = stillSays(reading2, only, saved) ? keep(only) : null;
     if (!element) return refusedStamp(STAMP_REASON.TEXT_MOVED, 1);
     return { bound: true, element, via: "stamp", reason: "stamp", failureCode: null, considered: 1, survivors: 1 };
   }
-  function stillNamed(reading, name) {
-    return reading.withAuthorName(name).map((key) => ({ key, match: MATCH.STRUCTURE, prefix: null, suffix: null }));
+  function stillNamed(reading2, name) {
+    return reading2.withAuthorName(name).map((key) => ({ key, match: MATCH.STRUCTURE, prefix: null, suffix: null }));
   }
-  function byWords(reading, saved, options, keep) {
+  function byWords(reading2, saved, options, keep) {
     const { probe, attr } = saved;
-    const holding = reading ? elementsHolding(reading, probe) : [];
+    const holding = reading2 ? elementsHolding(reading2, probe) : [];
     let candidates = [];
-    if (reading && holding.length > 0) candidates = candidatesAmong(reading, holding, probe, saved);
-    else if (reading && attr && probe.kind !== "none") candidates = stillNamed(reading, attr);
+    if (reading2 && holding.length > 0) candidates = candidatesAmong(reading2, holding, probe, saved);
+    else if (reading2 && attr && probe.kind !== "none") candidates = stillNamed(reading2, attr);
     const verdict = selectUnique(candidates, saved);
     const after = typeof options?.tagAfter === "string" ? options.tagAfter.toLowerCase() : "";
     const tags = new Set(saved.tag ? [saved.tag, after || saved.tag] : []);
-    const element = verdict.bound && reading ? keep(climbToTag(reading, verdict.key, tags)) : null;
+    const element = verdict.bound && reading2 ? keep(climbToTag(reading2, verdict.key, tags)) : null;
     if (verdict.bound && element) {
       return {
         bound: true,
@@ -30610,18 +23575,18 @@
   function resolve(stored, root, options) {
     const saved = readReference(stored);
     const scope = scopeOf(root);
-    const reading = scope ? pageReadingOf(scope) : null;
+    const reading2 = scope ? pageReadingOf(scope) : null;
     const inPage = (node) => scope && isInside(scope, node) ? node : null;
     if (saved.kind === "choice") {
-      return chooseGroup(saved, reading && saved.group ? reading.choiceGroups(saved.group) : [], inPage);
+      return chooseGroup(saved, reading2 && saved.group ? reading2.choiceGroups(saved.group) : [], inPage);
     }
     const container = containerTagOf(saved, options);
-    if (container) return chooseContainer(container, reading ? reading.withTag(container) : [], inPage);
-    if (reading) {
-      const stamped2 = byStamp(reading, saved, inPage);
+    if (container) return chooseContainer(container, reading2 ? reading2.withTag(container) : [], inPage);
+    if (reading2) {
+      const stamped2 = byStamp(reading2, saved, inPage);
       if (stamped2) return stamped2;
     }
-    return byWords(reading, saved, options, inPage);
+    return byWords(reading2, saved, options, inPage);
   }
 
   // src/browser/review-layer/anchoring/mint-reference.ts
@@ -30633,24 +23598,24 @@
   // src/browser/review-layer/anchoring/identity.ts
   var FINGERPRINT_DEPTH = 4;
   var WHERE_DEPTH = 8;
-  function pathIn(reading, element) {
+  function pathIn(reading2, element) {
     const parts = [];
     let current2 = element;
-    while (current2 !== reading.scope && current2.parentElement) {
-      parts.push(tagOf2(current2) + ":" + String(reading.tagOrdinal(current2)));
+    while (current2 !== reading2.scope && current2.parentElement) {
+      parts.push(tagOf2(current2) + ":" + String(reading2.tagOrdinal(current2)));
       current2 = current2.parentElement;
     }
-    return tagOf2(reading.scope) + ">" + parts.reverse().join(">");
+    return tagOf2(reading2.scope) + ">" + parts.reverse().join(">");
   }
   function hopOf(element) {
     return { tag: tagOf2(element), id: element.getAttribute("id") || null, classes: classesOf(element) };
   }
-  function fingerprintIn(reading, element) {
+  function fingerprintIn(reading2, element) {
     const chain = [];
     let hop = element.parentElement;
     while (hop && chain.length < FINGERPRINT_DEPTH) {
       chain.push(hopOf(hop));
-      if (hop === reading.scope) break;
+      if (hop === reading2.scope) break;
       hop = hop.parentElement;
     }
     return {
@@ -30658,26 +23623,26 @@
       element_id: element.getAttribute("id") || null,
       classes: classesOf(element),
       chain,
-      ordinal: reading.tagOrdinal(element)
+      ordinal: reading2.tagOrdinal(element)
     };
   }
   function hopName(element) {
     const { tag, id, classes } = hopOf(element);
     return tag + (id ? "#" + id : "") + classes.map((name) => "." + name).join("");
   }
-  function whereIn(reading, element) {
+  function whereIn(reading2, element) {
     const hops = [hopName(element)];
     let hop = element.parentElement;
-    while (hop && hop !== reading.scope && hops.length < WHERE_DEPTH) {
+    while (hop && hop !== reading2.scope && hops.length < WHERE_DEPTH) {
       hops.push(hopName(hop));
       hop = hop.parentElement;
     }
     return hops.reverse().join(" > ");
   }
-  function twinOrdinalIn(reading, element) {
-    const words = reading.words(element);
-    const where = whereIn(reading, element);
-    const twins = reading.withTag(tagOf2(element)).filter((other) => other !== reading.scope && reading.words(other) === words && whereIn(reading, other) === where);
+  function twinOrdinalIn(reading2, element) {
+    const words = reading2.words(element);
+    const where = whereIn(reading2, element);
+    const twins = reading2.withTag(tagOf2(element)).filter((other) => other !== reading2.scope && reading2.words(other) === words && whereIn(reading2, other) === where);
     return twins.length === 0 ? { index: 1, of: 1 } : { index: twins.indexOf(element) + 1 || 1, of: twins.length };
   }
 
@@ -30696,37 +23661,37 @@
     }
     return stamp2;
   }
-  function probeOf(reading, element) {
-    const words = isDrawing(element) ? "" : reading.words(element);
+  function probeOf(reading2, element) {
+    const words = isDrawing(element) ? "" : reading2.words(element);
     if (words !== "") return { probe: words, kind: PROBE.TEXT };
-    return { probe: reading.signature(element, "embedded"), kind: PROBE.ELEMENT };
+    return { probe: reading2.signature(element, "embedded"), kind: PROBE.ELEMENT };
   }
-  function sidesWithin(reading, ring, depth) {
-    if (ring === reading.scope) return { before: "", after: "" };
-    const { list, at, after } = reading.siblings(ring);
-    const joined = (siblings) => normalizeText(siblings.map((sibling) => reading.words(sibling)).join(" "));
+  function sidesWithin(reading2, ring, depth) {
+    if (ring === reading2.scope) return { before: "", after: "" };
+    const { list, at, after } = reading2.siblings(ring);
+    const joined = (siblings) => normalizeText(siblings.map((sibling) => reading2.words(sibling)).join(" "));
     return { before: joined(list.slice(Math.max(0, at - depth), at)), after: joined(list.slice(after, after + depth)) };
   }
-  function widen(reading, element, saved) {
-    const holding = elementsHolding(reading, saved);
+  function widen(reading2, element, saved) {
+    const holding = elementsHolding(reading2, saved);
     const tags = /* @__PURE__ */ new Set([tagOf2(element)]);
-    const reachable = holding.some((candidate) => climbToTag(reading, candidate, tags) === element);
-    const rings = reading.rings(element);
+    const reachable = holding.some((candidate) => climbToTag(reading2, candidate, tags) === element);
+    const rings = reading2.rings(element);
     for (let level = 0; reachable && level < rings.length; level += 1) {
       const ring = rings[level] ?? element;
-      const { list, at, after } = reading.siblings(ring);
-      const widest = ring === reading.scope ? 0 : Math.max(at, list.length - after);
+      const { list, at, after } = reading2.siblings(ring);
+      const widest = ring === reading2.scope ? 0 : Math.max(at, list.length - after);
       let survivors = -1;
       for (let depth = 1; depth <= Math.max(1, widest); depth += 1) {
-        const { before, after: following2 } = sidesWithin(reading, ring, depth);
-        const context = { level, prefix: before, suffix: following2 };
-        const verdict = selectUnique(candidatesAmong(reading, holding, saved, context), context);
-        if (verdict.bound && climbToTag(reading, verdict.key, tags) === element) return { context, unique: null };
+        const { before, after: following2 } = sidesWithin(reading2, ring, depth);
+        const context2 = { level, prefix: before, suffix: following2 };
+        const verdict = selectUnique(candidatesAmong(reading2, holding, saved, context2), context2);
+        if (verdict.bound && climbToTag(reading2, verdict.key, tags) === element) return { context: context2, unique: null };
         if (survivors !== -1 && verdict.survivors >= survivors) break;
         survivors = verdict.survivors;
       }
     }
-    const nearest = sidesWithin(reading, rings[0] ?? element, 1);
+    const nearest = sidesWithin(reading2, rings[0] ?? element, 1);
     return {
       context: { level: 0, prefix: nearest.before, suffix: nearest.after },
       unique: holding.length > 1 ? NOT_UNIQUE.SEVERAL : NOT_UNIQUE.NOT_FOUND
@@ -30734,27 +23699,27 @@
   }
   function mint({ element, root }) {
     const stamp2 = stampOn(element);
-    const reading = pageReadingOf(scopeFor(element, root));
-    const { probe, kind } = probeOf(reading, element);
+    const reading2 = pageReadingOf(scopeFor(element, root));
+    const { probe, kind } = probeOf(reading2, element);
     const saved = readReference({ probe, probe_kind: kind });
-    const { context, unique } = widen(reading, element, saved.kind === "region" ? saved.probe : { kind: "none" });
+    const { context: context2, unique } = widen(reading2, element, saved.kind === "region" ? saved.probe : { kind: "none" });
     const fields = {
       id: "ref_" + Math.random().toString(16).slice(2, ID_CHARS),
       probe,
       probe_kind: kind,
-      prefix: context.prefix,
-      suffix: context.suffix,
-      path: pathIn(reading, element),
-      heading: reading.heading(element),
+      prefix: context2.prefix,
+      suffix: context2.suffix,
+      path: pathIn(reading2, element),
+      heading: reading2.heading(element),
       attr: element.getAttribute(AUTHOR_REGION_ATTR),
       minted_at: (/* @__PURE__ */ new Date()).toISOString(),
       stamp: stamp2,
-      where: whereIn(reading, element),
-      ordinal: twinOrdinalIn(reading, element)
+      where: whereIn(reading2, element),
+      ordinal: twinOrdinalIn(reading2, element)
     };
     const rest = {
-      context_level: context.level,
-      fingerprint: fingerprintIn(reading, element),
+      context_level: context2.level,
+      fingerprint: fingerprintIn(reading2, element),
       ok: true,
       failure: null
     };
@@ -30772,8 +23737,8 @@
   var NEAR_MAX = 160;
   function fileName(value) {
     if (isEmbeddedValue(value)) return null;
-    const last = value.split("#")[0]?.split("?")[0]?.split("/").at(-1) ?? "";
-    return last === "" ? null : normalizeText(last);
+    const last2 = value.split("#")[0]?.split("?")[0]?.split("/").at(-1) ?? "";
+    return last2 === "" ? null : normalizeText(last2);
   }
   function contentName(element) {
     const tag = tagOf2(element);
@@ -30782,56 +23747,56 @@
     }
     return tag === "svg" ? describedIn(element, "title") || null : null;
   }
-  function ordinalUnderHeading(reading, element) {
-    const heading = reading.heading(element);
-    const alike = reading.withTag(tagOf2(element)).filter((other) => other !== reading.scope && reading.heading(other) === heading);
+  function ordinalUnderHeading(reading2, element) {
+    const heading = reading2.heading(element);
+    const alike = reading2.withTag(tagOf2(element)).filter((other) => other !== reading2.scope && reading2.heading(other) === heading);
     return alike.indexOf(element) + 1 || 1;
   }
   function descriptorFor(element, root) {
-    const reading = pageReadingOf(scopeFor(element, root));
+    const reading2 = pageReadingOf(scopeFor(element, root));
     return {
       authorName: element.getAttribute(AUTHOR_REGION_ATTR),
       id: element.getAttribute("id"),
       ariaLabel: element.getAttribute("aria-label"),
       name: contentName(element),
-      heading: reading.heading(element),
-      ordinal: ordinalUnderHeading(reading, element),
+      heading: reading2.heading(element),
+      ordinal: ordinalUnderHeading(reading2, element),
       tag: tagOf2(element),
-      text: reading.words(element) || null
+      text: reading2.words(element) || null
     };
   }
-  function nearText(reading, element) {
-    const ring = reading.rings(element)[0];
-    if (!ring || ring === reading.scope) return null;
-    const { list, at, after } = reading.siblings(ring);
+  function nearText(reading2, element) {
+    const ring = reading2.rings(element)[0];
+    if (!ring || ring === reading2.scope) return null;
+    const { list, at, after } = reading2.siblings(ring);
     for (const sibling of list.slice(after)) {
-      const words = reading.words(sibling);
+      const words = reading2.words(sibling);
       if (words !== "") return words.slice(0, NEAR_MAX);
     }
     for (const sibling of list.slice(0, at).reverse()) {
-      const words = reading.words(sibling);
+      const words = reading2.words(sibling);
       if (words !== "") return words.slice(0, NEAR_MAX);
     }
     return null;
   }
   function subjectFor(element, root) {
-    const reading = pageReadingOf(scopeFor(element, root));
+    const reading2 = pageReadingOf(scopeFor(element, root));
     return {
       tag: tagOf2(element),
       src: element.getAttribute("src"),
       alt: element.getAttribute("alt"),
       html: subjectMarkup(element),
-      near: nearText(reading, element)
+      near: nearText(reading2, element)
     };
   }
   function isContainerOfBlocks(element) {
-    const reading = elementReadingOf(element, { anyScope: true });
+    const reading2 = elementReadingOf(element, { anyScope: true });
     let node = element;
     for (; ; ) {
-      const worded = reading.inner(node).filter((child) => isBlockTag(tagOf2(child)) && reading.words(child) !== "");
+      const worded = reading2.inner(node).filter((child) => isBlockTag(tagOf2(child)) && reading2.words(child) !== "");
       const [only, second] = worded;
       if (second) return true;
-      if (!only || reading.words(only) !== reading.words(node)) return false;
+      if (!only || reading2.words(only) !== reading2.words(node)) return false;
       node = only;
     }
   }
@@ -30900,7 +23865,7 @@
   };
   var TEXT_POINTS = 40;
   var readings = /* @__PURE__ */ new WeakMap();
-  function group(reading) {
+  function group(reading2) {
     const hops = /* @__PURE__ */ new Map();
     const parentsOf = /* @__PURE__ */ new Map();
     const looks = /* @__PURE__ */ new Map();
@@ -30918,13 +23883,13 @@
       let hop = parent;
       while (hop && chain.length < PARENT_LEVELS) {
         chain.push(hopOf2(hop));
-        hop = hop === reading.scope ? null : hop.parentElement;
+        hop = hop === reading2.scope ? null : hop.parentElement;
       }
       const made = { chain, key: JSON.stringify(chain) };
       parentsOf.set(parent, made);
       return made;
     };
-    for (const element of reading.elements()) {
+    for (const element of reading2.elements()) {
       const attr = normalizeText(element.getAttribute(AUTHOR_REGION_ATTR) ?? "");
       const { tag, id, classes } = hopOf2(element);
       const above = element.parentElement ? parents(element.parentElement) : { chain: [], key: "" };
@@ -30935,18 +23900,18 @@
     }
     return [...looks.values()];
   }
-  function keptFor(reading) {
-    const known = readings.get(reading);
+  function keptFor(reading2) {
+    const known = readings.get(reading2);
     if (known) return known;
-    const made = { looks: group(reading), texts: /* @__PURE__ */ new Map() };
-    readings.set(reading, made);
+    const made = { looks: group(reading2), texts: /* @__PURE__ */ new Map() };
+    readings.set(reading2, made);
     return made;
   }
-  function looksOn(reading) {
-    return keptFor(reading).looks;
+  function looksOn(reading2) {
+    return keptFor(reading2).looks;
   }
-  function textOf3(reading, element) {
-    const { texts } = keptFor(reading);
+  function textOf3(reading2, element) {
+    const { texts } = keptFor(reading2);
     const known = texts.get(element);
     if (known !== void 0) return known;
     const read2 = normalizeText(element.textContent ?? "");
@@ -30985,12 +23950,12 @@
     const there = found.trim();
     return saved !== "" && there !== "" && (saved.includes(there) || there.includes(saved));
   }
-  function likenessOf(reading, saved, look, element) {
-    const sides = sidesAt(reading, element, saved.context);
+  function likenessOf(reading2, saved, look, element) {
+    const sides = sidesAt(reading2, element, saved.context);
     const around = [
       ["text before", agree(saved.wordsBefore, sides.before) ? WEIGHT.before : 0],
       ["text after", agree(saved.wordsAfter, sides.after) ? WEIGHT.after : 0],
-      ["under the same heading", saved.heading !== null && saved.heading === reading.heading(element) ? WEIGHT.heading : 0]
+      ["under the same heading", saved.heading !== null && saved.heading === reading2.heading(element) ? WEIGHT.heading : 0]
     ];
     return {
       score: around.reduce((sum, [, points]) => sum + points, pointsOfLook(saved, look)),
@@ -31046,25 +24011,25 @@
     const { attr, elementId, tag, classes, chain } = saved;
     return attr === "" && elementId === null && tag === null && classes.length === 0 && chain.length === 0;
   }
-  function scoredOn(reading, saved) {
-    const looks = looksOn(reading).map((look) => ({ look, points: pointsOfLook(saved, look) }));
+  function scoredOn(reading2, saved) {
+    const looks = looksOn(reading2).map((look) => ({ look, points: pointsOfLook(saved, look) }));
     const most = looks.reduce((best, { points }) => Math.max(best, points), 0);
     if (most < FLOOR - TEXT_POINTS) return [];
     const outOfReach = Math.max(FLOOR, most) - TEXT_POINTS - MARGIN;
     return looks.filter(({ points }) => points > outOfReach).flatMap(
-      ({ look }) => look.elements.map((element) => ({ element, likeness: likenessOf(reading, saved, look, element) }))
+      ({ look }) => look.elements.map((element) => ({ element, likeness: likenessOf(reading2, saved, look, element) }))
     );
   }
-  function wasRemoved(reading, saved, standing) {
-    const text = textOf3(reading, standing);
+  function wasRemoved(reading2, saved, standing) {
+    const text = textOf3(reading2, standing);
     return text !== "" && (text === saved.wordsBefore || text === saved.wordsAfter);
   }
   function bestGuess(stored, root) {
     const saved = readIdentity(stored);
     const scope = scopeOf(root);
     if (!scope || namesNothing(saved)) return NO_GUESS;
-    const reading = pageReadingOf(scope);
-    const scored = scoredOn(reading, saved);
+    const reading2 = pageReadingOf(scope);
+    const scored = scoredOn(reading2, saved);
     const top = scored.reduce((most, { likeness }) => Math.max(most, likeness.score), 0);
     if (top < FLOOR) return NO_GUESS;
     const rivals = scored.filter(({ likeness }) => top - likeness.score < MARGIN);
@@ -31073,8 +24038,8 @@
       const { element, likeness } = only;
       return isInside(scope, element) ? { element, via: "identity", reasons: likeness.reasons } : NO_GUESS;
     }
-    const standing = rivals.find(({ element }) => pathIn(reading, element) === saved.path)?.element;
-    if (!standing || wasRemoved(reading, saved, standing) || !isInside(scope, standing)) return NO_GUESS;
+    const standing = rivals.find(({ element }) => pathIn(reading2, element) === saved.path)?.element;
+    if (!standing || wasRemoved(reading2, saved, standing) || !isInside(scope, standing)) return NO_GUESS;
     return { element: standing, via: "position" };
   }
 
@@ -31120,11 +24085,17 @@
     for (let node = walker.nextNode(); node; node = walker.nextNode()) found.push(node);
     return found;
   }
+  function isBeforeSpot(text, node, offset) {
+    const next = node.childNodes[offset];
+    if (next) return (next.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+    return node.contains(text) || (node.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+  }
   function offsetWithin(element, node, offset) {
     if (!element.contains(node)) return null;
     let total = 0;
     for (const text of textNodesIn(element)) {
       if (text === node) return total + offset;
+      if (!isBeforeSpot(text, node, offset)) return total;
       total += lengthOf(text);
     }
     return total;
@@ -31141,14 +24112,14 @@
   }
   function nodeSpotAt(texts, offset) {
     let left = offset;
-    let last = null;
+    let last2 = null;
     for (const node of texts) {
       const length = lengthOf(node);
       if (left <= length) return { node, offset: left };
       left -= length;
-      last = { node, offset: length };
+      last2 = { node, offset: length };
     }
-    return last;
+    return last2;
   }
   function placeCaret(element, spot) {
     const texts = textNodesIn(element);
@@ -31538,7 +24509,7 @@
       edit.isUnsure = !isSame;
       return false;
     }
-    if (isSame) edit.pageSaid = versionOf(element);
+    if (isSame && !blockIsWhole(kept, element)) edit.pageSaid = versionOf(element);
     const placed = restoreDuring("protect_restore", () => {
       const back = putBlockBack(kept, element);
       if (!isSame) {
@@ -32030,7 +25001,7 @@
       if (hidden) host.setAttribute(HIDDEN_ATTR, "true");
       else host.removeAttribute(HIDDEN_ATTR);
     };
-    const build = (page) => {
+    const build2 = (page) => {
       if (page.getElementById(SURFACE_ID)) {
         throw new Error(
           "highlight.surface: the page already holds " + SURFACE_ID + ", so this would be the second one. Everything the library draws goes in the ONE surface: pass the same highlights instance around (highlight.shared), or call teardown() first."
@@ -32052,7 +25023,7 @@
     };
     const current2 = () => {
       if (!doc) return null;
-      if (!built?.host.isConnected) built = build(doc);
+      if (!built?.host.isConnected) built = build2(doc);
       return built;
     };
     return {
@@ -32138,7 +25109,7 @@
     const stylesheet = createPageStylesheet(doc);
     const layer = createSurface(doc, win);
     const supported = () => doc !== null && hasHighlights(win);
-    const paint = (id, range, name = NAME.COMMENT, quote) => {
+    const paint2 = (id, range, name = NAME.COMMENT, quote) => {
       if (!supported()) {
         throw new Error(
           "highlight: this browser has no CSS Custom Highlight API (CSS.highlights and Highlight). Comment highlights need it, and wrapping the range in an element instead is exactly what D8 forbids. Current Chrome, Edge, Safari, and Firefox all have it."
@@ -32159,7 +25130,7 @@
       ensureStylesheet: stylesheet.ensure,
       setPageRoom: stylesheet.setPageRoom,
       pageRoom: stylesheet.pageRoom,
-      paint,
+      paint: paint2,
       setActive: (id) => {
         const range = painted.rangeFor(id);
         if (range && painted.nameOf(id) === NAME.ACTIVE) painted.paint(id, range, NAME.COMMENT);
@@ -32386,14 +25357,14 @@
   var UNREADABLE = { state: "unreadable" };
   function decode(value) {
     if (isStyleId(value)) return { state: "kept", id: value, name: null };
-    let parsed;
+    let parsed2;
     try {
-      parsed = JSON.parse(value);
+      parsed2 = JSON.parse(value);
     } catch {
       return UNREADABLE;
     }
-    if (!isJsonObject(parsed)) return UNREADABLE;
-    const { id, name } = parsed;
+    if (!isJsonObject(parsed2)) return UNREADABLE;
+    const { id, name } = parsed2;
     if (!isStyleId(id)) return UNREADABLE;
     return { state: "kept", id, name: isStyleName(name) ? name : null };
   }
@@ -32408,12 +25379,12 @@
     }
     return {
       read: () => {
-        let reading = NOTHING;
+        let reading2 = NOTHING;
         onStorage((held, key) => {
           const value = held.getItem(key);
-          if (value !== null) reading = decode(value);
+          if (value !== null) reading2 = decode(value);
         });
-        return reading;
+        return reading2;
       },
       write: (id, name) => {
         onStorage((held, key) => {
@@ -32450,8 +25421,8 @@
       return linked ?? inlined;
     }
     function documentStyle() {
-      const last = documentLinks().at(-1);
-      return (last ? styleIdFromHref(last.getAttribute("href")) : null) ?? RESERVED_ID;
+      const last2 = documentLinks().at(-1);
+      return (last2 ? styleIdFromHref(last2.getAttribute("href")) : null) ?? RESERVED_ID;
     }
     function setDocumentLinksDisabled(disabled) {
       for (const link of documentLinks()) link.disabled = disabled;
@@ -32459,7 +25430,7 @@
     function dropPreviewLinks(keep) {
       for (const link of previewLinks()) if (link !== keep) link.remove();
     }
-    function load(id, answered) {
+    function load(id, answered2) {
       const link = doc.createElement("link");
       markChrome(link);
       link.setAttribute(PREVIEW_ATTR, id);
@@ -32475,11 +25446,11 @@
       };
       link.addEventListener("load", () => {
         if (dropped) link.remove();
-        else answered(true);
+        else answered2(true);
       });
       link.addEventListener("error", () => {
         link.remove();
-        if (!dropped) answered(false);
+        if (!dropped) answered2(false);
       });
       let after = houseElement();
       for (const other of [...documentLinks(), ...previewLinks()]) if (after) after = laterOf2(after, other);
@@ -32569,16 +25540,16 @@
   var nameOrNull = (name) => isStyleName(name) ? name : null;
   function createStylePreview(ports) {
     const { page, positions, kept } = ports;
-    let latest = 0;
+    let latest2 = 0;
     let settled = 0;
     let picked = null;
-    let onScreen = null;
+    let onScreen2 = null;
     let loading = null;
     let removed = null;
     const settledListeners = [];
     const changeListeners = [];
-    function tell(listeners) {
-      for (const listener of listeners) {
+    function tell(listeners2) {
+      for (const listener of listeners2) {
         try {
           listener();
         } catch {
@@ -32596,7 +25567,7 @@
     }
     async function settle(mine, position) {
       await page.fontsReady();
-      if (mine !== latest) return SUPERSEDED;
+      if (mine !== latest2) return SUPERSEDED;
       settled = mine;
       positions.restore(position);
       const result = { ok: true, shown: shown(), documentId: page.documentStyle(), previewing: picked !== null };
@@ -32606,22 +25577,22 @@
     }
     function clear(position) {
       cancelLoading();
-      latest += 1;
+      latest2 += 1;
       page.showDocument();
-      onScreen = null;
+      onScreen2 = null;
       picked = null;
       kept.clear();
-      return settle(latest, position);
+      return settle(latest2, position);
     }
     function back() {
       removed = null;
       return clear(positions.capture());
     }
     async function failed(mine, id, position) {
-      if (mine !== latest) return SUPERSEDED;
-      if (onScreen) {
-        picked = onScreen;
-        kept.write(onScreen.id, onScreen.name);
+      if (mine !== latest2) return SUPERSEDED;
+      if (onScreen2) {
+        picked = onScreen2;
+        kept.write(onScreen2.id, onScreen2.name);
         settled = mine;
         tell(changeListeners);
         return { ok: false, failed: id };
@@ -32635,15 +25606,15 @@
       if (id === page.documentStyle()) return back();
       const position = how.keepPosition === false ? null : positions.capture();
       cancelLoading();
-      latest += 1;
-      const mine = latest;
+      latest2 += 1;
+      const mine = latest2;
       const pick = { id, name: nameOrNull(how.name) };
       removed = null;
       picked = pick;
       kept.write(id, pick.name);
       if (id === RESERVED_ID) {
         page.show(null);
-        onScreen = { id, name: nameOrNull(RESERVED_NAME) };
+        onScreen2 = { id, name: nameOrNull(RESERVED_NAME) };
         tell(changeListeners);
         return settle(mine, position);
       }
@@ -32653,7 +25624,7 @@
           loading = null;
           if (loaded) {
             page.show(sheet);
-            onScreen = pick;
+            onScreen2 = pick;
             resolve2(settle(mine, position));
           } else {
             sheet.drop();
@@ -32676,12 +25647,12 @@
       back,
       restore: () => {
         if (!page.usesHouseStyle()) return { landed: null };
-        const reading = kept.read();
-        if (reading.state !== "kept" || reading.id === page.documentStyle()) {
-          if (reading.state !== "none") kept.clear();
+        const reading2 = kept.read();
+        if (reading2.state !== "kept" || reading2.id === page.documentStyle()) {
+          if (reading2.state !== "none") kept.clear();
           return { landed: null };
         }
-        return { landed: preview(reading.id, { keepPosition: false, name: reading.name }) };
+        return { landed: preview(reading2.id, { keepPosition: false, name: reading2.name }) };
       },
       dropMissing: (name) => {
         if (!picked || picked.id === RESERVED_ID) return;
@@ -32699,14 +25670,14 @@
         changeListeners.push(listener);
       },
       info: () => {
-        const reading = kept.read();
+        const reading2 = kept.read();
         return {
           usesHouseStyle: page.usesHouseStyle(),
           documentId: page.documentStyle(),
           shown: shown(),
           previewing: picked !== null,
-          settled: settled === latest,
-          stored: reading.state === "kept" ? reading.id : null,
+          settled: settled === latest2,
+          stored: reading2.state === "kept" ? reading2.id : null,
           removed,
           ...page.marks()
         };
@@ -32851,6 +25822,1276 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.styleSwitch = converted23;
 
+  // src/browser/review-layer/rail/rail-names.ts
+  var rail_names_exports = {};
+  __export(rail_names_exports, {
+    CARD_ASKING_ATTR: () => CARD_ASKING_ATTR,
+    CARD_COLLAPSED_ATTR: () => CARD_COLLAPSED_ATTR,
+    CARD_LATE_ATTR: () => CARD_LATE_ATTR,
+    CARD_UNREAD_ATTR: () => CARD_UNREAD_ATTR,
+    CARD_UNSEEN_ATTR: () => CARD_UNSEEN_ATTR,
+    FILTER: () => FILTER,
+    HAND_EDIT_ATTR: () => HAND_EDIT_ATTR,
+    STATUS: () => STATUS2,
+    TAB: () => TAB,
+    TABS: () => TABS,
+    TOAST_GONE: () => TOAST_GONE,
+    TOAST_MAX: () => TOAST_MAX,
+    isTabName: () => isTabName
+  });
+  var TAB = { ACTIVE: "active", DONE: "done" };
+  var TABS = [TAB.ACTIVE, TAB.DONE];
+  function isTabName(value) {
+    return TABS.some((tab) => tab === value);
+  }
+  var FILTER = {
+    ALL: "all",
+    COMMENTS: "comments",
+    EDITS: "edits"
+  };
+  var STATUS2 = {
+    KEPT_LOCALLY: "kept_locally",
+    KEPT_UNCONFIRMED: "kept_unconfirmed",
+    STORED: "stored",
+    PAGE_RELOADING: "page_reloading"
+  };
+  var CARD_COLLAPSED_ATTR = "data-lahe-collapsed";
+  var CARD_UNSEEN_ATTR = "data-lahe-unseen";
+  var CARD_UNREAD_ATTR = "data-lahe-unread";
+  var CARD_ASKING_ATTR = "data-lahe-asking";
+  var CARD_LATE_ATTR = "data-lahe-late";
+  var HAND_EDIT_ATTR = "data-lahe-hand-edit";
+  var TOAST_MAX = 3;
+  var TOAST_GONE = {
+    USER: "user",
+    TIMEOUT: "timeout",
+    REPLACED: "replaced"
+  };
+
+  // src/browser/review-layer/rail/rail-theme.ts
+  var rail_theme_exports = {};
+  __export(rail_theme_exports, {
+    RAIL_CSS: () => RAIL_CSS,
+    RAIL_TOKENS: () => RAIL_TOKENS,
+    RAIL_TOKENS_DARK: () => RAIL_TOKENS_DARK
+  });
+
+  // src/browser/review-layer/rail/card-css.ts
+  var CARD_CSS = [
+    ".card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-sm);",
+    "padding:11px 12px 12px;display:flex;flex-direction:column;gap:8px;",
+    "box-shadow:0 1px 1px rgba(18,20,26,.03)}",
+    ".card[data-state='draft']{background:var(--draft-wash);border-color:var(--draft-line)}",
+    ".card[data-state='ready']{background:var(--paper);border-color:var(--accent)}",
+    ".card[data-state='handled']{background:var(--paper);border-color:var(--line)}",
+    ".card[data-state='held']{background:var(--surface);border-color:var(--line);border-style:dashed}",
+    ".card[" + CARD_LATE_ATTR + "='true']{background:var(--paper);border-color:var(--warn);",
+    "box-shadow:0 0 0 1px var(--warn)}",
+    ".card__wait{display:none;font-size:10px;font-weight:600;color:var(--warn);white-space:nowrap;",
+    "font-variant-numeric:tabular-nums}",
+    ".card[" + CARD_LATE_ATTR + "='true'] .card__wait{display:inline}",
+    ".card[" + CARD_LATE_ATTR + "='true'] .card__time{display:none}",
+    ".card:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-wash)}",
+    ".card__top{display:flex;align-items:center;gap:8px}",
+    ".card__kind{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;",
+    "color:var(--ink-faint)}",
+    ".carddisclose{flex:none;position:relative;z-index:1;display:inline-flex;",
+    "align-items:center;justify-content:center;width:44px;height:44px;",
+    "margin:-12px -10px -12px -12px;padding:0;border:0;background:none;",
+    "color:var(--ink-faint);cursor:pointer}",
+    ".carddisclose:hover{color:var(--ink-soft)}",
+    ".carddisclose:focus-visible{outline:2px solid var(--accent);outline-offset:-10px;border-radius:7px}",
+    ".carddisclose svg{width:13px;height:13px;transform:rotate(90deg);",
+    "transition:transform 120ms ease}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] .carddisclose svg{transform:rotate(0deg)}",
+    "@media (prefers-reduced-motion:reduce){.carddisclose svg{transition:none}}",
+    ".card__line{display:none;align-items:baseline;gap:7px;min-width:0}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] .card__line{display:flex}",
+    ".card__linetext{flex:1;min-width:0;font-size:12.5px;color:var(--ink-soft);",
+    "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".card__tag{flex:none;display:none;font-size:10px;font-weight:700;line-height:1;",
+    "letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 6px;",
+    "color:#fff;background:var(--accent)}",
+    ":host([data-lahe-scheme='dark']) .card__tag{color:#12151a}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_UNREAD_ATTR + "='true'] .card__tag--new{display:inline-block}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_ASKING_ATTR + "='true'] .card__tag--ask{display:inline-block}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_ASKING_ATTR + "='true'] .card__tag--new{display:none}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__quote,",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__body,",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__badges,",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .agent,",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__continuation,",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__notice{display:none}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true']{gap:6px;padding-bottom:10px}",
+    ".card__top .spacer{flex:1}",
+    ".card__time,.agent__time{font-size:10px;color:var(--ink-faint);font-variant-numeric:tabular-nums;white-space:nowrap}",
+    ".card__state{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;",
+    "padding:2px 7px;border-radius:999px;background:var(--surface);color:var(--ink-soft)}",
+    ".card__state[data-state='ready']{background:var(--accent-wash);color:var(--accent-ink)}",
+    ".card__state[data-state='handled']{color:var(--good);background:transparent;",
+    "border:1px solid currentColor}",
+    ".card__state[data-state='not_handled']{color:var(--warn);background:var(--warn-wash)}",
+    ".card__state[data-state='refused']{color:var(--warn);background:var(--warn-wash)}",
+    ".statewrap{position:relative;display:inline-flex;flex:none}",
+    ".card__state[role='button']{cursor:pointer}",
+    ".card__state[role='button']:hover,.card__state[aria-expanded='true']{box-shadow:inset 0 0 0 1px currentColor}",
+    ".card__state[role='button']:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+    ".statewrap[data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;right:0;",
+    "top:calc(100% + 6px);width:200px;padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
+    "font-size:11.5px;font-weight:500;line-height:1.45;white-space:pre-line;z-index:10;text-transform:none;",
+    "letter-spacing:normal;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}",
+    ".statewrap[data-lahe-open='true']::after{display:none}",
+    ".statemenu{min-width:150px;z-index:11}",
+    ".card__quote{font-size:12px;color:var(--ink-soft);border-left:3px solid var(--ink-faint);",
+    "padding-left:9px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
+    ".card__quote[data-lahe-more='true']{cursor:pointer}",
+    ".card__quote[data-lahe-more='true']:hover{color:var(--ink)}",
+    ".card__quote[data-lahe-more='true']:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}",
+    ".card__quote[data-lahe-quote-open='true']{display:block;-webkit-line-clamp:unset;overflow:visible}",
+    ".card__body{font-size:13.5px;line-height:1.5;color:var(--ink);display:flex;",
+    "flex-direction:column;gap:8px}",
+    ".card__body:empty{display:none}",
+    ".card__continuation:empty{display:none}",
+    ".card__body textarea,.card__body input[type='text']{width:100%;border:0;background:transparent;",
+    "resize:none;min-height:3.2em;font:inherit;font-size:13.5px;line-height:1.5;color:var(--ink);",
+    "outline:0;padding:0}",
+    ".card__body textarea::placeholder{color:var(--ink-faint)}",
+    ".cardacts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}",
+    ".cardacts:not(:has(> :not([hidden]))){display:none}",
+    ".cardact[hidden]{display:none}",
+    ".cardact[data-lahe-act='send']{margin-left:auto}",
+    ".cardacts:empty{display:none}",
+    ".cardact{font-size:11.5px;font-weight:550;color:var(--ink-soft);border:1px solid var(--line);",
+    "border-radius:7px;padding:3px 9px;background:var(--paper)}",
+    ".cardact:hover{color:var(--ink);background:var(--surface)}",
+    ".cardact--quiet{border-color:transparent;background:none;padding:3px 5px}",
+    ".cardact--quiet:hover{background:var(--surface);border-color:var(--line-soft)}",
+    ".card[data-state='handled'] .card__body > [data-lahe-active-row]{display:none}",
+    ".card__badges{display:flex;flex-direction:column;gap:5px}",
+    ".card__badges:empty{display:none}",
+    ".badge{font-size:12px;color:var(--warn);background:var(--warn-wash);border-radius:7px;",
+    "padding:6px 8px}",
+    ".card__notice{font-size:12px;color:var(--ink-faint)}",
+    ".card__notice:empty{display:none}",
+    ".turn{display:flex;flex-direction:column;gap:3px;width:88%;min-width:0}",
+    ".turn[data-side='you']{align-self:flex-end;align-items:flex-end}",
+    ".turn[data-side='agent']{align-self:flex-start;align-items:flex-start}",
+    ".turn__cap{align-self:stretch;position:relative;display:flex;align-items:baseline;gap:6px;",
+    "min-width:0;padding:0 2px;font-size:11px;line-height:1.35;color:var(--ink-faint)}",
+    ".turn[data-side='you'] .turn__cap{justify-content:flex-end}",
+    ".turn__who{font-weight:600;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
+    "min-width:0}",
+    ".turn__time{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}",
+    ".bubble{display:block;max-width:100%;min-width:0;padding:7px 11px;border-radius:12px;",
+    "border:1px solid transparent;font-size:13.5px;line-height:1.5;color:var(--ink);",
+    "white-space:pre-wrap;overflow-wrap:anywhere}",
+    ".turn[data-side='you'] .bubble{background:var(--you-wash);border-bottom-right-radius:4px}",
+    ".turn[data-side='agent'] .bubble{background:var(--sunken);",
+    "border-bottom-left-radius:4px}",
+    ".turn__who--files{font-weight:600;color:var(--ink-soft);cursor:help;padding:0;",
+    "text-decoration:underline dotted;text-decoration-color:var(--ink-faint);text-underline-offset:2px}",
+    ".turn__who--files:hover,.turn__who--files:focus{color:var(--ink)}",
+    ".turn__files{display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:6;",
+    "width:max-content;max-width:calc(100% / .88);flex-direction:column;gap:3px;",
+    "padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
+    "box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none;",
+    "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.4}",
+    ":host([data-lahe-scheme='dark']) .turn__files{background:#0b0d11;border:1px solid var(--line)}",
+    ".turn__who--files:hover~.turn__files,.turn__who--files:focus~.turn__files{display:flex}",
+    ".turn__fileshead{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;",
+    "font-size:10.5px;font-weight:600;color:rgba(255,255,255,.65)}",
+    ".turn__file{overflow-wrap:anywhere;word-break:break-word}",
+    ".agent:empty{display:none}",
+    ".agent.is-loud .bubble{background:var(--accent-wash);border:2px solid var(--accent)}",
+    ".agent.is-loud .turn__who{color:var(--accent-ink)}"
+  ].join("");
+
+  // src/browser/review-layer/rail/foot-css.ts
+  var FOOT_CSS = [
+    ".render-note{margin:10px 10px 0;padding:9px 12px;border-radius:var(--radius-sm);",
+    "background:var(--sunken);border:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--ink-soft)}",
+    ".render-note[hidden]{display:none}",
+    ".late{display:none;flex-direction:column;gap:7px;margin:10px 10px 0;padding:11px 12px;",
+    "border-radius:var(--radius-sm);background:var(--warn-wash);border:1px solid var(--warn)}",
+    ".late[data-shown='true']{display:flex}",
+    ".late__title{font-size:12.5px;font-weight:700;color:var(--ink);line-height:1.4}",
+    ".late__check{font-size:12px;color:var(--ink-soft);line-height:1.45}",
+    ".late__btn{align-self:flex-start;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;",
+    "background:var(--accent);border:1px solid var(--accent);color:#fff;cursor:pointer}",
+    ":host([data-lahe-scheme='dark']) .late__btn{color:#12151a}",
+    ".late__btn:hover{filter:brightness(1.06)}",
+    ".late__note{font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
+    ".late__note:empty{display:none}",
+    ".late__message{display:none;font-size:11px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;",
+    "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--paper);",
+    "border:1px solid var(--line);border-radius:7px;padding:7px 8px;user-select:text;-webkit-user-select:text}",
+    ".late__message[data-shown='true']{display:block}",
+    ".stylewrap{display:flex;flex:none}",
+    ".stylewrap[hidden]{display:none}",
+    ".stylebtn{position:relative}",
+    ".stylebtn svg{width:16px;height:16px;display:block}",
+    ".stylebtn[data-indicator]{color:var(--ink)}",
+    ".stylebtn__dot{display:none;position:absolute;top:3px;right:3px;width:7px;height:7px;",
+    "border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--paper)}",
+    ".stylebtn[data-indicator] .stylebtn__dot{display:block}",
+    ".stylebtn[data-indicator='removed'] .stylebtn__dot{background:var(--warn)}",
+    ".stylepanel{display:none;position:absolute;top:calc(100% - 4px);right:10px;z-index:4;",
+    "width:min(340px,calc(100% - 20px));max-height:calc(100vh - 110px);overflow-y:auto;",
+    "flex-direction:column;gap:9px;padding:11px 12px;",
+    "border-radius:var(--radius-sm);background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow)}",
+    ".stylepanel[data-shown='open']{display:flex}",
+    ".keyspanel__list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}",
+    ".keyspanel__row{display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:1.45;color:var(--ink-soft)}",
+    ".keyspanel__row kbd{align-self:flex-start}",
+    ".keyspanel__send{display:flex;align-items:center;justify-content:space-between;gap:8px;",
+    "font-size:12px;color:var(--ink-soft);padding-bottom:10px;border-bottom:1px solid var(--line)}",
+    ".sendkey{display:flex;gap:2px;padding:2px;border-radius:7px;background:var(--sunken)}",
+    ".sendkey__opt{font:inherit;font-size:11.5px;font-weight:550;line-height:1.3;color:var(--ink-soft);",
+    "background:transparent;border:0;border-radius:5px;padding:3px 9px;cursor:pointer}",
+    ".sendkey__opt:hover{color:var(--ink)}",
+    ".sendkey__opt[aria-pressed='true']{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(18,20,26,.14)}",
+    ".sendkey__opt:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
+    ".stylepanel__head{display:flex;align-items:center;justify-content:space-between;gap:8px}",
+    ".stylepanel__title{font-size:12.5px;font-weight:700;color:var(--ink)}",
+    ".stylepanel__line{display:flex;flex-direction:column;align-items:flex-start;gap:8px}",
+    ".stylepanel__status{font-size:12px;color:var(--ink-soft);line-height:1.45;overflow-wrap:anywhere}",
+    ".stylepanel__status:empty{display:none}",
+    ".stylepanel__acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}",
+    ".stylepanel__acts[hidden]{display:none}",
+    ".stylepanel .refusal__btn{align-self:auto}",
+    ".stylepanel__list{display:flex;flex-direction:column;gap:1px;max-height:250px;overflow-y:auto;",
+    "margin:0 -6px;padding:1px 6px}",
+    ".stylepanel__row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;",
+    "cursor:pointer;font-size:12.5px;color:var(--ink)}",
+    ".stylepanel__row:hover{background:var(--sunken)}",
+    ".stylepanel__row:has(input:checked){background:var(--accent-wash)}",
+    ".stylepanel__radio{flex:none;margin:0;width:14px;height:14px;accent-color:var(--accent);cursor:pointer}",
+    ".stylepanel__label{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 7px}",
+    ".stylepanel__name{font-weight:550;overflow-wrap:anywhere}",
+    ".stylepanel__row:has(input:checked) .stylepanel__name{font-weight:650}",
+    ".stylepanel__doc{font-size:11px;color:var(--ink-faint)}",
+    ".stylepanel__doc[hidden]{display:none}",
+    ".stylepanel__strip{flex:none;width:70px;display:flex;justify-content:flex-end;gap:2px}",
+    ".stylepanel__swatch{width:10px;height:10px;border:1px solid var(--line);border-radius:2px}",
+    ".stylepanel__notes{display:flex;flex-direction:column;gap:6px}",
+    ".stylepanel__notes:empty{display:none}",
+    ".stylepanel__note{font-size:11.5px;color:var(--ink-soft);line-height:1.55}",
+    ".stylepanel__note code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;",
+    "color:var(--ink)}",
+    ".stylepanel__link{color:var(--accent-ink);font-weight:600;text-decoration:underline;",
+    "text-underline-offset:2px}",
+    ".stylepanel__link:hover{color:var(--accent)}",
+    ".foot{border-top:1px solid var(--line-soft);background:var(--paper);",
+    "padding:10px 12px 11px;display:flex;align-items:stretch;gap:10px}",
+    ".chips{display:flex;flex-direction:column;gap:6px}",
+    ".chips:empty{display:none}",
+    ".chip{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.4;",
+    "background:var(--warn-wash);color:var(--ink);border-radius:8px;padding:7px 8px 7px 10px}",
+    ".chip__text{flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-word}",
+    ".chip__remedy{display:block;color:var(--ink-soft);font-size:11.5px;margin-top:2px;",
+    "overflow-wrap:anywhere;word-break:break-word;white-space:pre-line}",
+    ".details{margin-top:5px;font-size:11.5px;color:var(--ink-soft)}",
+    ".details__label{cursor:pointer;width:fit-content}",
+    ".details__label:hover{color:var(--ink)}",
+    ".details__line{margin-top:3px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}",
+    ".refusal .details{margin-top:0}",
+    ".chip__copy{display:block;margin-top:5px;padding:2px 8px;border-radius:6px;font-size:11.5px;",
+    "background:var(--ink);color:var(--paper,#fff);cursor:pointer}",
+    ".chip__action{display:block;margin-top:6px;padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;",
+    "background:var(--accent);color:var(--paper,#fff);cursor:pointer}",
+    ".chip__action[disabled]{opacity:.6;cursor:default}",
+    ".chip__x{width:20px;height:20px;border-radius:5px;color:var(--ink-soft);flex:none;",
+    "display:flex;align-items:center;justify-content:center;font-size:13px}",
+    ".chip__x:hover{background:rgba(0,0,0,.06);color:var(--ink)}",
+    ".chip__count{font-variant-numeric:tabular-nums;color:var(--ink-faint);font-size:11px}",
+    ".statusline{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;",
+    "clip:rect(0 0 0 0);white-space:nowrap;border:0}",
+    ".status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-soft);flex:1;min-width:0}",
+    ".status[data-loud='true']{color:var(--warn-ink,var(--ink));font-weight:600}",
+    ".status__text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    ".holdrow{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}",
+    ".holdbtn{display:flex;align-items:center;justify-content:center;width:100%;",
+    "font-size:12px;font-weight:600;color:var(--ink-soft);padding:7px 10px;border-radius:var(--radius-sm);",
+    "border:1px solid var(--line);background:var(--paper)}",
+    ".holdbtn:hover{background:var(--surface);color:var(--ink)}",
+    ".holdbtn[aria-pressed='true']{background:var(--accent);border-color:var(--accent);color:#fff}",
+    ".holdbtn[aria-pressed='true']:hover{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff}",
+    ".holdcount{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);",
+    "white-space:nowrap;border:0}",
+    ".holdcount:empty{display:none}",
+    ".limit{font-size:11.5px;color:var(--ink-faint);line-height:1.4}",
+    ".limit:empty{display:none}",
+    ".refusal{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:var(--radius-sm);",
+    "background:var(--warn-wash);border:1px solid rgba(180,120,30,.28);margin-bottom:2px}",
+    ".refusal[data-shown='true']{display:flex}",
+    ".refusal__title{font-size:12px;font-weight:700;color:var(--warn);line-height:1.4;",
+    "display:flex;align-items:flex-start;justify-content:space-between;gap:8px}",
+    ".refusal__x{border:0;background:transparent;color:var(--ink-soft);font-size:14px;line-height:1;",
+    "cursor:pointer;padding:0 2px}",
+    ".refusal__x:hover{color:var(--ink)}",
+    ".refusal__reason{font-size:11.5px;color:var(--ink-soft);line-height:1.45;",
+    "overflow-wrap:anywhere;white-space:pre-wrap}",
+    ".refusal__btn{align-self:flex-start;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;",
+    "background:var(--accent);border:1px solid var(--accent);color:#fff;cursor:pointer}",
+    ":host([data-lahe-scheme='dark']) .refusal__btn{color:#12151a}",
+    ".refusal__btn:hover{filter:brightness(1.06)}",
+    ".refusal__btn[disabled]{opacity:.6;cursor:default}",
+    ".refusal__btn[hidden]{display:none}",
+    ".refusal[data-nudge='true']{animation:lahe-refusal-nudge .9s ease-out}",
+    ".refusal[data-nudge='true'] .refusal__btn{animation:lahe-refusal-btn-nudge .9s ease-out}",
+    "@keyframes lahe-refusal-nudge{0%,100%{box-shadow:0 0 0 0 rgba(180,120,30,0)}",
+    "20%,60%{box-shadow:0 0 0 3px rgba(180,120,30,.45)}40%,80%{box-shadow:0 0 0 1px rgba(180,120,30,.2)}}",
+    "@keyframes lahe-refusal-btn-nudge{0%,100%{transform:scale(1)}20%,60%{transform:scale(1.06)}40%,80%{transform:scale(1)}}",
+    "@media (prefers-reduced-motion:reduce){.refusal[data-nudge='true'],.refusal[data-nudge='true'] .refusal__btn{animation:none}}",
+    ".endpanel{display:none;flex-direction:column;gap:7px;padding:11px 12px;border-radius:var(--radius-sm);",
+    "background:var(--surface);border:1px solid var(--line);margin-bottom:2px}",
+    ".endpanel[data-shown='true']{display:flex}",
+    ".endpanel__title{font-size:12.5px;font-weight:700;color:var(--ink)}",
+    ".endpanel__what{font-size:11.5px;color:var(--ink-soft);line-height:1.45}",
+    ".endpanel__kept{font-size:11.5px;color:var(--ink-faint);line-height:1.45}",
+    ".endpanel__kept:empty{display:none}",
+    ".endpanel__acts{display:flex;align-items:center;gap:8px}",
+    ".endpanel__go,.endpanel__no{font-size:12px;font-weight:550;padding:5px 11px;border-radius:7px;",
+    "border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}",
+    ".endpanel__go:hover,.endpanel__no:hover{background:var(--sunken)}",
+    ".endpanel__go[disabled],.endpanel__no[disabled]{opacity:.6;cursor:default}",
+    ".endpanel__go[hidden],.endpanel__no[hidden]{display:none}",
+    "kbd{font-family:inherit;font-size:11px;font-weight:600;color:var(--ink);",
+    "background:var(--sunken);border:1px solid var(--line);border-bottom-width:2px;",
+    "border-radius:5px;padding:1px 5px;letter-spacing:.01em}",
+    ".footmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}",
+    ".endbtn{flex:none;width:38px;display:flex;align-items:center;justify-content:center;",
+    "border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink-soft);cursor:pointer}",
+    ".endbtn:hover{background:var(--surface);color:var(--ink)}",
+    ".endbtn[disabled]{opacity:.55;cursor:default}",
+    ".endbtn svg{width:18px;height:18px;display:block}",
+    ".pill{position:fixed;right:16px;bottom:16px;pointer-events:auto;display:flex;align-items:center;gap:8px;",
+    "height:38px;padding:0 14px;border-radius:999px;background:var(--paper);color:var(--ink);",
+    "border:1px solid var(--line);box-shadow:var(--shadow);font-size:12.5px;font-weight:550;",
+    "touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}",
+    ".pill[data-lahe-dragging]{cursor:grabbing;box-shadow:var(--shadow),0 0 0 1px var(--accent)}",
+    ".pill[hidden]{display:none}",
+    ".pill:hover{background:var(--surface)}",
+    ".pill__count{font-variant-numeric:tabular-nums;color:var(--ink-faint);font-weight:500}",
+    ".pill__count[hidden]{display:none}",
+    ".pill__wait{display:none;font-variant-numeric:tabular-nums;font-weight:650;color:var(--warn)}",
+    ".pill[data-lahe-late='true']{border-color:var(--warn);box-shadow:var(--shadow),0 0 0 1px var(--warn)}",
+    ".pill[data-lahe-late='true'] .pill__wait{display:inline}",
+    ".pill[data-lahe-held='true']{border-color:var(--line);box-shadow:var(--shadow),0 0 0 1px var(--line)}",
+    ".pill[data-lahe-held='true'] .pill__wait{display:inline;color:var(--ink-soft)}",
+    ".pill__jewel{font-variant-numeric:tabular-nums;font-size:10px;font-weight:700;line-height:1;",
+    "color:#fff;background:var(--accent);border-radius:999px;padding:2px 5px;min-width:14px;text-align:center}",
+    ":host([data-lahe-scheme='dark']) .pill__jewel{color:#12151a}",
+    ".pill__jewel[hidden]{display:none}"
+  ].join("");
+
+  // src/browser/review-layer/rail/rail-width.ts
+  var rail_width_exports = {};
+  __export(rail_width_exports, {
+    RAIL_DEFAULT_CSS_WIDTH: () => RAIL_DEFAULT_CSS_WIDTH,
+    RAIL_EDGE_GAP: () => RAIL_EDGE_GAP,
+    RAIL_MAX_FRACTION: () => RAIL_MAX_FRACTION,
+    RAIL_MAX_MARGIN: () => RAIL_MAX_MARGIN,
+    RAIL_MIN_WIDTH: () => RAIL_MIN_WIDTH,
+    clampRailWidth: () => clampRailWidth,
+    defaultRailWidth: () => defaultRailWidth
+  });
+  var RAIL_MIN_WIDTH = 280;
+  var RAIL_MAX_FRACTION = 0.7;
+  var RAIL_MAX_MARGIN = 48;
+  var RAIL_EDGE_GAP = 16;
+  var DEFAULT_MIN = 320;
+  var DEFAULT_VW = 26;
+  var DEFAULT_MAX = 392;
+  var RAIL_DEFAULT_CSS_WIDTH = "clamp(" + String(DEFAULT_MIN) + "px," + String(DEFAULT_VW) + "vw," + String(DEFAULT_MAX) + "px)";
+  function clampRailWidth(width, viewportWidth) {
+    const want = Number(width);
+    if (!Number.isFinite(want) || want <= 0) return null;
+    const view = viewportWidth ?? 0;
+    const floored = Math.max(RAIL_MIN_WIDTH, want);
+    if (!Number.isFinite(view) || view <= 0) return Math.round(floored);
+    const max = Math.max(RAIL_MIN_WIDTH, Math.min(view * RAIL_MAX_FRACTION, view - RAIL_MAX_MARGIN));
+    return Math.round(Math.min(floored, max));
+  }
+  function defaultRailWidth(viewportWidth) {
+    if (viewportWidth === null || !Number.isFinite(viewportWidth) || viewportWidth <= 0) return DEFAULT_MAX;
+    return Math.min(DEFAULT_MAX, Math.max(DEFAULT_MIN, viewportWidth * DEFAULT_VW / 100));
+  }
+
+  // src/browser/review-layer/rail/frame-css.ts
+  var FRAME_CSS = [
+    "*{box-sizing:border-box;margin:0;padding:0;font:inherit;color:inherit}",
+    "button{background:none;border:0;cursor:pointer;font:inherit;color:inherit}",
+    ":focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}",
+    ".rail{position:fixed;top:16px;right:" + String(RAIL_EDGE_GAP) + "px;bottom:16px;",
+    "width:" + RAIL_DEFAULT_CSS_WIDTH + ";",
+    "pointer-events:auto;",
+    "display:flex;flex-direction:column;background:var(--paper);color:var(--ink);",
+    "border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);",
+    "overflow:hidden;font-size:13px;line-height:1.45;letter-spacing:.005em}",
+    ".rail[hidden]{display:none}",
+    ".grip{position:absolute;left:0;top:0;bottom:0;width:8px;z-index:6;",
+    "cursor:col-resize;touch-action:none;background:none;border:0;padding:0}",
+    ".grip::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:transparent}",
+    ".grip:hover::after,.grip:focus-visible::after{background:var(--line)}",
+    ".grip[data-lahe-dragging]::after{background:var(--accent)}",
+    ".rail[data-lahe-resizing]{-webkit-user-select:none;user-select:none}",
+    ".rail[data-lahe-resizing]>*:not(.grip){pointer-events:none}"
+  ].join("");
+
+  // src/browser/review-layer/rail/head-css.ts
+  var HEAD_CSS = [
+    ".head{position:relative;z-index:3;display:flex;align-items:center;gap:10px;padding:13px 14px 12px;",
+    "border-bottom:1px solid var(--line-soft)}",
+    ".markwrap{position:relative;display:flex;align-items:center;justify-content:center;",
+    "width:17px;height:17px;margin:-4px;flex:none}",
+    ".markwrap[data-lahe-copy='true']{cursor:pointer}",
+    ".markwrap[data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;left:0;",
+    "top:calc(100% + 6px);width:260px;padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
+    "font-size:11.5px;font-weight:500;line-height:1.45;white-space:pre-line;z-index:10;",
+    "box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}",
+    ".mark{width:9px;height:9px;border-radius:50%;background:var(--ink-faint);flex:none;",
+    "box-sizing:border-box;cursor:default}",
+    ".mark[data-status='stored']{background:var(--good)}",
+    ".mark[data-status='kept_unconfirmed']{border-radius:2px;width:8px;height:8px}",
+    ".mark[data-status='kept_locally']{background:linear-gradient(#fff,#fff) center/62% 2px no-repeat,var(--bad);",
+    "border-radius:0;width:12px;height:12px;",
+    "clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}",
+    ".mark[data-agent='working']{background:var(--accent);animation:lahe-mark-pulse 1.6s ease-out infinite}",
+    "@keyframes lahe-mark-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}",
+    "70%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 0%,transparent)}",
+    "100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent)}}",
+    "@media (prefers-reduced-motion:reduce){.mark[data-agent='working']{animation:none;",
+    "box-shadow:0 0 0 3px var(--accent-wash)}}",
+    ".mark[data-agent='absent'],.mark[data-agent='no_agent']{background:transparent;border:1.5px solid var(--ink-faint)}",
+    ".mark[data-loud='true']{background:var(--warn);border:0;border-radius:0;width:11px;height:10px;",
+    "clip-path:polygon(50% 0,100% 100%,0 100%)}",
+    ".title{font-size:13px;font-weight:600;letter-spacing:-.005em}",
+    ".head .spacer{flex:1}",
+    ".iconbtn{width:26px;height:26px;border-radius:7px;color:var(--ink-soft);",
+    "display:flex;align-items:center;justify-content:center;font-size:14px}",
+    ".iconbtn:hover{background:var(--surface);color:var(--ink)}",
+    ".iconbtn[aria-expanded='true']{background:var(--surface);color:var(--ink)}",
+    ".pdfwrap{position:relative;display:flex;flex:none}",
+    ".pdfbtn svg{width:16px;height:16px;display:block}",
+    ".pdfbtn:disabled{opacity:.4;cursor:default;background:none;color:var(--ink-soft)}",
+    ".menuwrap{position:relative;display:flex;flex:none}",
+    ".menu{position:absolute;top:calc(100% + 7px);right:0;min-width:172px;z-index:4;",
+    "display:flex;flex-direction:column;gap:1px;padding:5px;background:var(--paper);",
+    "border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:var(--shadow)}",
+    ".menu[hidden]{display:none}",
+    ".menuitem{display:block;width:100%;text-align:left;white-space:nowrap;font-size:12.5px;",
+    "font-weight:500;color:var(--ink);padding:7px 10px;border-radius:7px}",
+    ".menuitem:hover{background:var(--surface)}",
+    ".menuitem[hidden]{display:none}",
+    ".menugroup{position:relative}",
+    ".menuitem--group{display:flex;align-items:center;justify-content:space-between;gap:12px}",
+    ".menuitem--group::after{content:'\u203A';font-size:14px;line-height:1;color:var(--ink-faint)}",
+    ".menuitem--group[aria-expanded='true']{background:var(--surface)}",
+    ".submenu{position:fixed;top:auto;right:auto;min-width:190px}",
+    ".submenu::before{content:'';position:absolute;top:0;bottom:0;right:-12px;width:12px}",
+    ".submenu:not(:has(> .menuitem:not([hidden]))){display:none}",
+    ".tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line-soft)}",
+    ".tab{position:relative;padding:6px 10px 10px;font-size:12px;font-weight:500;",
+    "color:var(--ink-soft);display:flex;align-items:center;gap:6px}",
+    ".tab:hover{color:var(--ink)}",
+    ".tab[aria-selected='true']{color:var(--ink);font-weight:600}",
+    ".tab[aria-selected='true']::after{content:'';position:absolute;left:8px;right:8px;bottom:-1px;",
+    "height:2px;background:var(--accent);border-radius:2px}",
+    ".count{font-variant-numeric:tabular-nums;font-size:11px;color:var(--ink-faint);",
+    "background:var(--surface);border-radius:999px;padding:1px 6px;min-width:20px;text-align:center}",
+    ".tab[aria-selected='true'] .count{color:var(--accent-ink);background:var(--accent-wash)}",
+    ".newmark{font-variant-numeric:tabular-nums;font-size:10px;font-weight:700;line-height:1;",
+    "color:#fff;background:var(--accent);border-radius:999px;padding:2px 5px;min-width:14px;text-align:center}",
+    ":host([data-lahe-scheme='dark']) .newmark{color:#12151a}",
+    ".newmark[hidden]{display:none}",
+    ".panes{flex:1;overflow:hidden;display:flex;background:var(--surface)}",
+    ".pane{flex:1;overflow-y:auto;padding:12px;display:none;flex-direction:column;gap:10px}",
+    ".pane[data-current='true']{display:flex}",
+    ".empty{color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center}",
+    ".pane:not(:has(.card:not([data-lahe-blank]))) .empty{display:block}",
+    ".pane:has(.card:not([data-lahe-blank])) .empty{display:none}",
+    ".card[data-lahe-blank]{display:none}",
+    ".empty[data-lahe-empty='page']{text-align:left;padding:14px 6px;flex-direction:column;gap:7px}",
+    ".pane:not(:has(.card:not([data-lahe-blank]))) .empty[data-lahe-empty='page']{display:flex}",
+    ".empty__title{margin:0;font-size:13px;font-weight:600;color:var(--ink)}",
+    ".empty__line{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
+    ".panehead{order:-1;flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+    ".pane:not(:has(.card:not([data-lahe-blank]))) .panehead{display:none}",
+    ".filterwrap{position:relative;flex:none}",
+    ".filterbtn{display:flex;align-items:center;gap:5px;font:inherit;font-size:11.5px;font-weight:550;",
+    "line-height:1.3;color:var(--ink-soft);background:var(--paper);border:1px solid var(--line);",
+    "border-radius:7px;padding:4px 7px;cursor:pointer}",
+    ".filterbtn svg{width:13px;height:13px;flex:none}",
+    ".filterbtn:hover{color:var(--ink)}",
+    ".filterbtn[data-lahe-filtering='true']{color:var(--accent-ink);border-color:var(--accent);",
+    "background:var(--accent-wash)}",
+    ".filterbtn:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
+    ".filterbtn__label:empty{display:none}",
+    ".filter{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;",
+    "gap:1px;padding:4px;min-width:124px;background:var(--paper);border:1px solid var(--line);",
+    "border-radius:8px;box-shadow:0 6px 18px rgba(18,20,26,.12)}",
+    ".filter[hidden]{display:none}",
+    ".filter__opt{font-size:12px;font-weight:500;color:var(--ink);padding:5px 10px;text-align:left;",
+    "border-radius:5px;line-height:1.3;background:transparent;border:0;font-family:inherit;cursor:pointer}",
+    ".filter__opt:hover,.filter__opt:focus-visible{background:var(--sunken);outline:0}",
+    ".filter__opt[aria-pressed='true']{color:var(--accent-ink);font-weight:600}",
+    ".filter__opt[aria-pressed='true']::before{content:'\\2713\\00a0';}",
+    ".search{flex:1 1 110px;min-width:0;box-sizing:border-box;font:inherit;font-size:11.5px;",
+    "line-height:1.3;color:var(--ink);background:var(--paper);border:1px solid var(--line);",
+    "border-radius:7px;padding:4px 8px;margin:0}",
+    ".search::placeholder{color:var(--ink-faint)}",
+    ".search:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
+    ".card[data-lahe-search-miss],.lahe-rail-othercard[data-lahe-search-miss]{display:none}",
+    ".searchempty{color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center;",
+    "overflow-wrap:anywhere}",
+    ".searchempty[hidden]{display:none}",
+    ".pane[data-lahe-filter='edits'] .card:not([" + HAND_EDIT_ATTR + "]),",
+    ".pane[data-lahe-filter='edits'] [data-lahe-others],",
+    ".pane[data-lahe-filter='comments'] .card[" + HAND_EDIT_ATTR + "]{display:none}",
+    ".filterempty{display:none;color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center}",
+    ".pane[data-lahe-filter='edits']:has(.card:not([data-lahe-blank]))",
+    ":not(:has(.card[" + HAND_EDIT_ATTR + "]:not([data-lahe-blank]))) .filterempty,",
+    ".pane[data-lahe-filter='comments']:has(.card:not([data-lahe-blank]))",
+    ":not(:has(.card:not([" + HAND_EDIT_ATTR + "]):not([data-lahe-blank]))) .filterempty{display:block}",
+    ".pane[data-lahe-searching] .filterempty{display:none !important}"
+  ].join("");
+
+  // src/browser/review-layer/rail/toast-css.ts
+  var TOAST_CSS = [
+    ".toasts{position:fixed;top:16px;right:16px;pointer-events:none;display:flex;",
+    "flex-direction:column;align-items:flex-end;gap:8px;",
+    "width:min(560px,calc(100vw - 32px))}",
+    ".toasts[hidden]{display:none}",
+    ".toast{pointer-events:auto;width:100%;display:flex;align-items:flex-start;gap:8px;",
+    "padding:10px 11px;background:var(--paper);color:var(--ink);text-align:left;",
+    "border:1px solid var(--line);",
+    "border-radius:var(--radius-sm);box-shadow:var(--shadow);cursor:pointer;",
+    "-webkit-user-select:none;user-select:none;touch-action:pan-y}",
+    ".toast:hover{background:var(--surface)}",
+    ".toast[data-lahe-dragging='true']{cursor:grabbing;box-shadow:var(--shadow),0 0 0 1px var(--accent)}",
+    "@keyframes lahe-toast-in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}",
+    "@keyframes lahe-toast-fade{from{opacity:0}to{opacity:1}}",
+    ".toast{animation:lahe-toast-in 200ms cubic-bezier(.2,.7,.3,1) both}",
+    ".toast[data-lahe-leaving='true']{opacity:0;transform:translateX(24px);pointer-events:none;",
+    "transition:opacity 120ms ease-in,transform 120ms ease-in}",
+    "@media (prefers-reduced-motion:reduce){",
+    ".toast{animation:lahe-toast-fade 160ms ease-out both}",
+    ".toast[data-lahe-leaving='true']{transform:none;transition:opacity 120ms ease-in}}",
+    ".toast__body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}",
+    ".toast__label{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;",
+    "color:var(--accent-ink)}",
+    ".toast__text{font-size:15px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere;",
+    "white-space:pre-line}",
+    ".toast__about{font-size:12.5px;line-height:1.35;color:var(--ink-soft);",
+    "border-left:3px solid var(--ink-faint);padding-left:9px;margin-top:2px;",
+    "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".toast__about:empty{display:none}",
+    ".toast__x{flex:none;width:20px;height:20px;border-radius:6px;color:var(--ink-faint);",
+    "display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1}",
+    ".toast__x:hover{background:var(--sunken);color:var(--ink)}",
+    ".toast__more{pointer-events:none;font-size:11px;color:var(--ink-faint);padding:0 4px}",
+    ".toast__more[hidden]{display:none}"
+  ].join("");
+
+  // src/browser/review-layer/rail/rail-theme.ts
+  var RAIL_TOKENS = [
+    "--ink:#15171c;--ink-soft:#565e6d;--ink-faint:#868f9f;--paper:#fff;--surface:#f6f7f9;",
+    "--sunken:#eef0f4;--line:#e2e5eb;--line-soft:#eceef2;--accent:#3c56a5;--accent-ink:#2c3f7d;",
+    "--accent-wash:rgba(60,86,165,.09);--warn:#8d5715;--warn-wash:rgba(180,120,30,.12);--bad:#c4372c;",
+    "--good:#2c6f52;--shadow:0 1px 2px rgba(18,20,26,.06),0 14px 34px rgba(18,20,26,.13);",
+    "--draft-wash:#fdf8ef;--draft-line:#ecdcbe;",
+    "--you-wash:color-mix(in srgb,var(--accent) 9%,var(--paper));",
+    "--radius:14px;--radius-sm:10px"
+  ].join("");
+  var RAIL_TOKENS_DARK = [
+    "--ink:#e9ebf0;--ink-soft:#a8b0be;--ink-faint:#7b8496;--paper:#1c2028;--surface:#14171c;",
+    "--sunken:#0f1216;--line:#2c313b;--line-soft:#242932;--accent:#93a7ea;",
+    "--accent-ink:#b7c4f2;--accent-wash:rgba(147,167,234,.22);--warn:#dfae6a;--bad:#ef7a6f;",
+    "--warn-wash:rgba(223,174,106,.14);--good:#7fc4a2;",
+    "--draft-wash:#26221b;--draft-line:#3b3327;",
+    "--you-wash:color-mix(in srgb,var(--accent) 17%,var(--paper));",
+    "--shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45)"
+  ].join("");
+  var RAIL_CSS = [
+    ":host{all:initial;position:fixed;z-index:2147483000;top:0;right:0;bottom:0;width:0;height:0;",
+    "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
+    RAIL_TOKENS,
+    "}",
+    ":host([data-lahe-scheme='dark']){",
+    RAIL_TOKENS_DARK,
+    "}",
+    FRAME_CSS,
+    HEAD_CSS,
+    CARD_CSS,
+    FOOT_CSS,
+    TOAST_CSS
+  ].join("");
+
+  // src/browser/review-layer/rail/icons.ts
+  var icons_exports = {};
+  __export(icons_exports, {
+    CHEVRON_ICON: () => CHEVRON_ICON,
+    EXIT_ICON: () => EXIT_ICON,
+    EXIT_ICON_PATH: () => EXIT_ICON_PATH,
+    FILTER_ICON: () => FILTER_ICON,
+    PDF_ICON: () => PDF_ICON,
+    PDF_ICON_PATH: () => PDF_ICON_PATH,
+    STYLE_ICON: () => STYLE_ICON,
+    STYLE_ICON_PATH: () => STYLE_ICON_PATH
+  });
+  var EXIT_ICON_PATH = "M15.75 9V5.25C15.75 4.00736 14.7426 3 13.5 3L7.5 3C6.25736 3 5.25 4.00736 5.25 5.25L5.25 18.75C5.25 19.9926 6.25736 21 7.5 21H13.5C14.7426 21 15.75 19.9926 15.75 18.75V15M18.75 15L21.75 12M21.75 12L18.75 9M21.75 12L9 12";
+  var STYLE_ICON_PATH = "M4.09835 19.9017C5.56282 21.3661 7.93719 21.3661 9.40165 19.9017L15.8033 13.5M6.75 21C4.67893 21 3 19.3211 3 17.25V4.125C3 3.50368 3.50368 3 4.125 3H9.375C9.99632 3 10.5 3.50368 10.5 4.125V8.1967M6.75 21C8.82107 21 10.5 19.3211 10.5 17.25V8.1967M6.75 21H19.875C20.4963 21 21 20.4963 21 19.875V14.625C21 14.0037 20.4963 13.5 19.875 13.5H15.8033M10.5 8.1967L13.3791 5.31757C13.8185 4.87823 14.5308 4.87823 14.9701 5.31757L18.6824 9.02988C19.1218 9.46922 19.1218 10.1815 18.6824 10.6209L15.8033 13.5M6.75 17.25H6.7575V17.2575H6.75V17.25Z";
+  var PDF_ICON_PATH = "M19.5 14.25V11.625C19.5 9.76104 17.989 8.25 16.125 8.25H14.625C14.0037 8.25 13.5 7.74632 13.5 7.125V5.625C13.5 3.76104 11.989 2.25 10.125 2.25H8.25M9 14.25L12 17.25M12 17.25L15 14.25M12 17.25L12 11.25M10.5 2.25H5.625C5.00368 2.25 4.5 2.75368 4.5 3.375V20.625C4.5 21.2463 5.00368 21.75 5.625 21.75H18.375C18.9963 21.75 19.5 21.2463 19.5 20.625V11.25C19.5 6.27944 15.4706 2.25 10.5 2.25Z";
+  var CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>';
+  var EXIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + EXIT_ICON_PATH + '"/></svg>';
+  var STYLE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + STYLE_ICON_PATH + '"/></svg>';
+  var PDF_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + PDF_ICON_PATH + '"/></svg>';
+  var FILTER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5h18l-7 8v5l-4 2v-7L3 5z"></path></svg>';
+
+  // src/browser/review-layer/rail/head-words.ts
+  var head_words_exports = {};
+  __export(head_words_exports, {
+    MARK_DONE: () => MARK_DONE,
+    PDF: () => PDF,
+    PILL_TITLE: () => PILL_TITLE,
+    PRESENT: () => PRESENT
+  });
+  var PRESENT = {
+    ACTION: "present",
+    KEYS: "Cmd-Shift-X",
+    LABEL: "Hide for presenting",
+    MENU_LABEL: "Hide chat bar for presenting (Cmd-Shift-X)"
+  };
+  var PDF = {
+    ACTION: "pdf",
+    TITLE: "Ask the agent for a PDF",
+    ITEM: "Save as PDF",
+    REQUEST: "Make a PDF of this page."
+  };
+  var MARK_DONE = {
+    ACTION: "done",
+    LABEL: "Mark as done",
+    TIP: "Mark this thread as done without waiting for the agent",
+    CLOSED_CHIP: "Done"
+  };
+  var PILL_TITLE = "Open the review panel (Cmd-Shift-1)";
+
+  // src/browser/review-layer/rail/end-review-words.ts
+  var end_review_words_exports = {};
+  __export(end_review_words_exports, {
+    END_REVIEW: () => END_REVIEW,
+    endReviewCounts: () => endReviewCounts,
+    unfinishedSentence: () => unfinishedSentence
+  });
+  var END_REVIEW = {
+    LABEL: "End this review, close it and show your hand edits",
+    TITLE: "End this review?",
+    ENDED_TITLE: "Review ended",
+    NOTHING_PENDING: "Nothing is waiting on an agent.",
+    KEPT: "Your work is kept either way. Ending closes the review and shows your hand edits.",
+    CONFIRM: "End review",
+    CANCEL: "Keep reviewing",
+    CLOSE: "Close",
+    WORKING: "Ending\u2026",
+    ENDED: "Your work is saved.",
+    ENDED_WITH_LIST: "Your hand edits are listed under Active, and saved to a file.",
+    ENDED_NO_EDITS: "You made no hand edits this session.",
+    UNSENT: "Some of your typing had not reached the helper yet. It is kept in this browser and goes out on the next load.",
+    FAILED: "The review was not ended: "
+  };
+  function endReviewCounts(items) {
+    let unanswered = 0;
+    let drafts = 0;
+    for (const item of items ?? []) {
+      if (item.state === STATE.DRAFT) drafts += 1;
+      else if (isUnansweredReady(item)) unanswered += 1;
+    }
+    return { unanswered, drafts };
+  }
+  function plural(count3, one, many) {
+    return count3 === 1 ? one : many;
+  }
+  function unfinishedSentence(counts) {
+    const unanswered = counts?.unanswered ?? 0;
+    const drafts = counts?.drafts ?? 0;
+    const waiting = String(unanswered) + " " + plural(unanswered, "thread is", "threads are") + " still waiting on an agent";
+    const unsent = String(drafts) + " " + plural(drafts, "draft has", "drafts have") + " not been marked ready, so no agent has seen " + plural(drafts, "it", "them");
+    if (unanswered && drafts) return waiting + ", and " + unsent + ".";
+    if (unanswered) return waiting + ".";
+    if (drafts) return unsent + ".";
+    return END_REVIEW.NOTHING_PENDING;
+  }
+
+  // src/browser/review-layer/rail/agent-answer.ts
+  var agent_answer_exports = {};
+  __export(agent_answer_exports, {
+    readAgentAnswer: () => readAgentAnswer
+  });
+  var STATES2 = Object.values(AGENT_LIVENESS.STATE);
+  function textOrNull3(value) {
+    return typeof value === "string" && value !== "" ? value : null;
+  }
+  function timeOrNull(value) {
+    const at = typeof value === "string" ? Date.parse(value) : NaN;
+    return Number.isNaN(at) ? null : at;
+  }
+  function latest(...times) {
+    const known = times.filter((time) => time !== null);
+    return known.length === 0 ? null : Math.max(...known);
+  }
+  function readAgentAnswer(value) {
+    if (!isJsonObject(value)) return null;
+    const field = AGENT_LIVENESS.FIELD;
+    const listening = value[field.LISTENING];
+    const sessionId = value[field.SESSION_ID];
+    const name = value[field.NAME];
+    return {
+      state: STATES2.find((state) => state === value[field.STATE]) ?? null,
+      listening: typeof listening === "boolean" ? listening : null,
+      oldestUnansweredAt: timeOrNull(value[field.OLDEST_UNANSWERED_AT]),
+      oldestUnansweredText: textOrNull3(value[field.OLDEST_UNANSWERED_AT]),
+      oldestItem: textOrNull3(value[field.OLDEST_ITEM]),
+      lastReplyAt: timeOrNull(value[field.LAST_REPLY_AT]),
+      lastHeardAt: latest(timeOrNull(value[field.MONITOR_AT]), timeOrNull(value[field.ACTIVITY_AT])),
+      sessionId: typeof sessionId === "string" ? sessionId : null,
+      name: typeof name === "string" ? textOrNull3(name.trim()) : null,
+      nameFromPage: value[field.NAME_FROM_PAGE] === true,
+      stateDirFlagNeeded: value[field.STATE_DIR_FLAG] === true
+    };
+  }
+
+  // src/browser/review-layer/rail/status-words.ts
+  var status_words_exports = {};
+  __export(status_words_exports, {
+    DOT_WORDS: () => DOT_WORDS,
+    HELPER_RESTART_MESSAGE: () => HELPER_RESTART_MESSAGE,
+    LIMIT_SEPARATE_STORAGE_NO_HELPER: () => LIMIT_SEPARATE_STORAGE_NO_HELPER,
+    STATUS_SHORT: () => STATUS_SHORT,
+    STATUS_TEXT: () => STATUS_TEXT,
+    ageLabel: () => ageLabel,
+    agentLine: () => agentLine,
+    bannerView: () => bannerView,
+    statusView: () => statusView
+  });
+  var STATUS_TEXT = {
+    kept_locally: "Kept in this browser. Nothing is lost; it will be stored when the helper is back.",
+    kept_unconfirmed: "Kept in this browser. It is stored the moment the helper confirms it.",
+    stored: "Stored.",
+    page_reloading: "Page updated. Reloading, your comments and edits come with it."
+  };
+  var STATUS_SHORT = {
+    kept_locally: "Kept in this browser",
+    kept_unconfirmed: "Kept in this browser",
+    stored: "Stored",
+    page_reloading: "Page updated. Reloading..."
+  };
+  var LIMIT_SEPARATE_STORAGE_NO_HELPER = "A second window in a separate browser profile cannot be detected.";
+  var COPY_HINT = "Click to copy a message you can send to an agent.";
+  var DOT_WORDS = {
+    connected: "Agent listening",
+    working: "Agent is working, {age}",
+    absent: "No agent listening. Your edits are saved in the browser but not in your files. " + COPY_HINT,
+    waiting: "No response, {age}. Your edits are saved in the browser but not in your files. You may need to check your agent isn't stuck. " + COPY_HINT,
+    no_agent: "Nobody has picked this up, {age}. " + COPY_HINT,
+    helper_down: "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + COPY_HINT
+  };
+  var HELPER_RESTART_MESSAGE = "The Lahe helper on my computer is down, so my review page cannot save my comments. Please restart it by running: lahe serve";
+  var HANDOFF_STATES = ["absent", "waiting", "no_agent"];
+  function ageLabel(ms) {
+    const seconds = Math.max(0, Math.round(ms / 1e3));
+    if (seconds < 60) return String(seconds) + "s";
+    if (seconds < 3600) return String(Math.round(seconds / 60)) + "m";
+    if (seconds < 86400) return String(Math.round(seconds / 3600)) + "h";
+    return String(Math.round(seconds / 86400)) + "d";
+  }
+  function withAge(template, ms) {
+    return template.replace("{age}", ageLabel(ms));
+  }
+  function withName(template, name) {
+    return template.replace("{name}", () => name);
+  }
+  function since(at, now) {
+    return at === null ? null : Math.max(0, now - at);
+  }
+  function agentLine(answer2, now) {
+    if (answer2 === null) return null;
+    const state = answer2.state;
+    const waitedMs = since(answer2.oldestUnansweredAt, now);
+    const speaks = state === "working" || state === "waiting" || state === "no_agent";
+    if (speaks && waitedMs !== null && waitedMs >= AGENT_LIVENESS.QUIET_MS) {
+      return {
+        state,
+        text: withAge(AGENT_LIVENESS.TEXT[state], waitedMs),
+        loud: livenessOverdue(state, waitedMs),
+        speaking: true,
+        waitedMs
+      };
+    }
+    if (answer2.listening === null) return null;
+    const connection = answer2.listening ? "connected" : "absent";
+    return { state: connection, text: AGENT_LIVENESS.CONNECTION[connection], loud: false, speaking: false, waitedMs };
+  }
+  function agentDetails(answer2, now) {
+    const detail = AGENT_LIVENESS.DETAIL;
+    const listening = answer2?.listening ?? null;
+    const parts = [
+      listening === null ? detail.agent_unknown : listening ? detail.agent_connected : detail.agent_absent
+    ];
+    if (answer2?.name) parts.push(withName(detail.agent_named, answer2.name));
+    const replied = since(answer2?.lastReplyAt ?? null, now);
+    parts.push(replied === null ? detail.never_replied : detail.replied.replace("{reply}", ageLabel(replied)));
+    const waited = since(answer2?.oldestUnansweredAt ?? null, now);
+    if (waited !== null) parts.push(withAge(detail.waiting, waited));
+    return parts;
+  }
+  function hoverLine(facts, line) {
+    const detail = AGENT_LIVENESS.DETAIL;
+    const parts = facts.status === STATUS2.STORED ? [detail.helper_up, ...agentDetails(facts.answer, facts.now)] : [detail.helper_down];
+    parts.push(detail.stored);
+    if (line?.speaking) parts.push(detail.save);
+    return parts.join(" ");
+  }
+  function dotTip(facts, line, text, title) {
+    if (facts.status === STATUS2.KEPT_LOCALLY) {
+      if (facts.standing) return facts.standing.message + " " + COPY_HINT;
+      return DOT_WORDS.helper_down + "\n\n" + title;
+    }
+    const headline = line ? withAge(DOT_WORDS[line.state], line.waitedMs ?? 0) : text;
+    return headline + "\n\n" + title;
+  }
+  function copiesFor(status, line) {
+    if (status === STATUS2.KEPT_LOCALLY) return "standing";
+    return line && HANDOFF_STATES.includes(line.state) ? "handoff" : null;
+  }
+  function statusView(facts) {
+    const status = facts.status;
+    const storage = status === null ? STATUS_SHORT.kept_unconfirmed : STATUS_SHORT[status];
+    const line = status === STATUS2.STORED ? agentLine(facts.answer, facts.now) : null;
+    const text = line ? storage + " \xB7 " + line.text : storage;
+    const title = hoverLine(facts, line);
+    return {
+      status,
+      agentState: line?.state ?? null,
+      text,
+      title,
+      loud: line?.loud ?? false,
+      speaking: line?.speaking ?? false,
+      agedMs: line?.waitedMs ?? null,
+      tip: dotTip(facts, line, text, title),
+      copies: copiesFor(status, line)
+    };
+  }
+  function bannerView(view, answer2) {
+    const words = AGENT_LIVENESS.PROMINENT;
+    const name = answer2 && !answer2.nameFromPage ? answer2.name : null;
+    const state = view.loud ? view.agentState : null;
+    const template = state === "no_agent" ? words.BANNER.no_agent : words.BANNER.waiting;
+    return {
+      shown: view.loud,
+      state,
+      text: view.loud ? withAge(template, view.agedMs ?? 0) : "",
+      check: name === null ? words.CHECK : withName(words.CHECK_NAMED, name),
+      agedMs: view.agedMs ?? 0,
+      name,
+      button: words.HANDOFF_BUTTON,
+      message: handoffMessage({
+        from: "rail",
+        sessionId: answer2?.sessionId ?? null,
+        name,
+        stateDirFlagNeeded: answer2?.stateDirFlagNeeded ?? false
+      })
+    };
+  }
+
+  // src/browser/review-layer/rail/card-wait.ts
+  var card_wait_exports = {};
+  __export(card_wait_exports, {
+    cardWait: () => cardWait,
+    waitsOnAgent: () => waitsOnAgent
+  });
+  var NOT_WAITING = { overdue: false, waitedMs: null, text: "" };
+  function waitsOnAgent(item) {
+    return isUnansweredReady(item) && !item.handled_not_on_page;
+  }
+  function cardWait(item, facts) {
+    if (facts.status !== STATUS2.STORED || facts.refused || facts.held || !waitsOnAgent(item)) return NOT_WAITING;
+    const sent = Date.parse(item.updated_at || item.created_at || "");
+    if (Number.isNaN(sent)) return NOT_WAITING;
+    const waitedMs = Math.max(0, facts.now - sent);
+    if (!livenessOverdue(facts.answer?.state ?? null, waitedMs)) return { overdue: false, waitedMs, text: "" };
+    return { overdue: true, waitedMs, text: AGENT_LIVENESS.PROMINENT.CARD.replace("{age}", ageLabel(waitedMs)) };
+  }
+
+  // src/browser/review-layer/rail/card-words.ts
+  var card_words_exports = {};
+  __export(card_words_exports, {
+    COLLAPSED_LINE_MAX: () => COLLAPSED_LINE_MAX,
+    clipAtWord: () => clipAtWord,
+    collapsedLineText: () => collapsedLineText,
+    emptyPageLines: () => emptyPageLines,
+    isBlankStartDraft: () => isBlankStartDraft,
+    isQuietDraft: () => isQuietDraft,
+    isUnchangedDraft: () => isUnchangedDraft
+  });
+
+  // src/browser/review-layer/rail/choice-answer.ts
+  var choice_answer_exports = {};
+  __export(choice_answer_exports, {
+    choiceAnswerText: () => choiceAnswerText
+  });
+  function buttonWords(group2, answer2) {
+    for (const button of group2.getElementsByTagName("button")) {
+      if (button.getAttribute("value") !== answer2) continue;
+      const words = (button.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (words) return words;
+    }
+    return "";
+  }
+  function choiceAnswerText(item, page) {
+    const press = item?.choice;
+    if (!press || typeof press.answer !== "string") return "";
+    const name = press.group;
+    if (!page || !isChoiceToken(name)) return press.answer;
+    const groups = Array.from(page.getElementsByClassName(CHOICE_MARKUP.GROUP_CLASS)).filter(
+      (group2) => group2.getAttribute(CHOICE_MARKUP.NAME_ATTR) === name
+    );
+    const only = groups.length === 1 ? groups[0] : void 0;
+    return only && buttonWords(only, press.answer) || press.answer;
+  }
+
+  // src/browser/review-layer/rail/run-summary.ts
+  var run_summary_exports = {};
+  __export(run_summary_exports, {
+    runSummary: () => runSummary
+  });
+  var FIRST_WORDS = 6;
+  var HEADING_WORDS = 8;
+  var HEADING_TAGS2 = ["h1", "h2", "h3", "h4"];
+  function wordsOfHtml(html) {
+    return normalizeText(textOf(typeof html === "string" ? html : ""));
+  }
+  function quoteOf(words, max) {
+    return "'" + firstWords(words, max, "...") + "'";
+  }
+  function blockLabel(tag) {
+    return blockTypeLabel(tag) ?? OTHER_BLOCK_LABEL;
+  }
+  function listItemCount(html) {
+    return html.match(/<li[\s>]/gi)?.length ?? 0;
+  }
+  function shapePhrase(block) {
+    const tag = block.tag;
+    if (HEADING_TAGS2.includes(tag)) {
+      const name = blockLabel(tag === "h1" ? "h2" : tag).toLowerCase();
+      return "a " + name + ", " + quoteOf(wordsOfHtml(block.html), HEADING_WORDS);
+    }
+    if (tag === "ul" || tag === "ol") {
+      return "a " + String(listItemCount(block.html)) + "-item " + (tag === "ol" ? "numbered list" : "list");
+    }
+    return "a block";
+  }
+  function shapeParts(blocks) {
+    const parts = [];
+    let paragraphs = 0;
+    const closeParagraphs = () => {
+      if (paragraphs > 0) parts.push(paragraphs === 1 ? "a paragraph" : String(paragraphs) + " paragraphs");
+      paragraphs = 0;
+    };
+    for (const block of blocks) {
+      if (block.from_anchor === true) {
+        closeParagraphs();
+        parts.push("a " + blockLabel(block.tag).toLowerCase() + " moved out of it");
+      } else if (block.tag === "p") {
+        paragraphs += 1;
+      } else {
+        closeParagraphs();
+        parts.push(shapePhrase(block));
+      }
+    }
+    closeParagraphs();
+    return parts;
+  }
+  function shapeLine(blocks) {
+    const [first, ...rest] = shapeParts(blocks);
+    if (first === void 0) return "";
+    const head = first.charAt(0).toUpperCase() + first.slice(1);
+    const last2 = rest.pop();
+    if (last2 === void 0) return head + ".";
+    return head + ", then " + (rest.length === 0 ? last2 : rest.join(", ") + " and " + last2) + ".";
+  }
+  function whereItWent(item, added) {
+    if (item.placement === PLACEMENT.START_OF_CONTAINER) return "New text at the start of the page";
+    const before = typeof item.before_html === "string" ? item.before_html : item.before || "";
+    const after = typeof item.anchor_after_html === "string" ? item.anchor_after_html : before;
+    const tag = item.anchor_tag_after;
+    const changed = wordsOfHtml(after) !== wordsOfHtml(before) || typeof tag === "string" && tag !== "";
+    const quoted = quoteOf(wordsOfHtml(before), FIRST_WORDS);
+    if (!changed) return "New text after " + quoted;
+    return "Edit of " + quoted + (added > 0 ? " plus new text" : "");
+  }
+  function runSummary(item) {
+    const blocks = item?.new_blocks;
+    if (!item || !blocks || blocks.length === 0) return null;
+    const added = blocks.filter((block) => block.from_anchor !== true).length;
+    return {
+      first: whereItWent(item, added),
+      second: shapeLine(blocks),
+      blocks: blocks.map((block) => ({
+        label: blockLabel(block.tag),
+        moved: block.from_anchor === true,
+        text: blockText("<" + block.tag + ">" + block.html + "</" + block.tag + ">").replace(/\n{2,}/g, "\n")
+      }))
+    };
+  }
+
+  // src/browser/review-layer/rail/card-words.ts
+  var COLLAPSED_LINE_MAX = 60;
+  function oneLine(value) {
+    return (value ?? "").replace(/\s+/g, " ").trim();
+  }
+  function clipAtWord(text, max = COLLAPSED_LINE_MAX) {
+    const value = oneLine(text);
+    const limit = max > 0 ? max : COLLAPSED_LINE_MAX;
+    if (value.length <= limit) return value;
+    const space = value.slice(0, limit + 1).lastIndexOf(" ");
+    const kept = value.slice(0, space > 0 ? space : limit);
+    return kept.replace(/[\s,.;:!?-]+$/, "") + "\u2026";
+  }
+  function collapsedLineText(item, max, page) {
+    if (!item) return "";
+    const run = runSummary(item);
+    if (run) return clipAtWord(run.first, max);
+    const quote = oneLine(item.context?.quote);
+    const change = oneLine(item.change);
+    const note = oneLine(reviewerNote({ note: stringOrNull(item.note) }));
+    const kind = item.kind;
+    if (kind === KIND.CHOICE) return clipAtWord(oneLine(choiceAnswerText(item, page)) || quote, max);
+    if (kind === KIND.NOTE) return clipAtWord(note || quote || change, max);
+    if (kind === KIND.EDIT || kind === KIND.FORMAT_ONLY || kind === KIND.DELETE) {
+      return clipAtWord(change || quote || note, max);
+    }
+    return clipAtWord(quote || note || change, max);
+  }
+  function wordsOfHtml2(html) {
+    return normalizeText(textOf(typeof html === "string" ? html : ""));
+  }
+  function hasNewWords(item) {
+    return (item.new_blocks ?? []).some((block) => wordsOfHtml2(block.html) !== "");
+  }
+  function isBlankStartDraft(item) {
+    if (!item || item.state !== STATE.DRAFT || item.placement !== PLACEMENT.START_OF_CONTAINER) return false;
+    return !hasNewWords(item) && normalizeText(item.after || "") === "";
+  }
+  function isUnchangedDraft(item) {
+    if (!item || item.state !== STATE.DRAFT) return false;
+    if (item.kind !== KIND.EDIT && item.kind !== KIND.FORMAT_ONLY) return false;
+    if (item.anchor_tag_after || hasNewWords(item) || (item.remove_blocks ?? []).length > 0) return false;
+    const noAfter = item.after === null || item.after === void 0;
+    const noAfterHtml = item.after_html === null || item.after_html === void 0;
+    if (noAfter && noAfterHtml && typeof item.anchor_after_html !== "string") return true;
+    if (normalizeText(item.before || "") !== normalizeText(item.after || "")) return false;
+    const before = stringOrNull(item.before_html);
+    const after = stringOrNull(item.anchor_after_html) ?? stringOrNull(item.after_html);
+    if (before === null || after === null) return before === after;
+    return JSON.stringify(emphasisRuns(before)) === JSON.stringify(emphasisRuns(after));
+  }
+  function isQuietDraft(item) {
+    return isBlankStartDraft(item) || isUnchangedDraft(item);
+  }
+  function emptyPageLines(fileName2) {
+    const name = fileName2?.trim() ?? "";
+    return [
+      "Nothing written yet",
+      name ? "Start typing. Your notes go to " + name + "." : "Start typing.",
+      "Each time you stop writing, everything you wrote in that sitting becomes one thread here, and the agent places it in the file.",
+      "The agent only places your words. It organizes the notes when you ask it to."
+    ];
+  }
+
+  // src/browser/review-layer/rail/time-words.ts
+  var time_words_exports = {};
+  __export(time_words_exports, {
+    captionTimeLabel: () => captionTimeLabel,
+    fullTime: () => fullTime,
+    timestampLabel: () => timestampLabel
+  });
+  var STAMP_FORMAT = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+  var CLOCK_FORMAT = { hour: "numeric", minute: "2-digit" };
+  var stampFormat = null;
+  var clockFormat = null;
+  function parsed(at) {
+    if (!at) return null;
+    const date = new Date(at);
+    return Number.isFinite(date.getTime()) ? date : null;
+  }
+  function timestampLabel(at) {
+    const date = parsed(at);
+    if (date === null) return "";
+    try {
+      stampFormat ??= new Intl.DateTimeFormat(void 0, STAMP_FORMAT);
+      return stampFormat.format(date);
+    } catch {
+      return date.toLocaleString();
+    }
+  }
+  function captionTimeLabel(at, now = /* @__PURE__ */ new Date()) {
+    const date = parsed(at);
+    if (date === null) return "";
+    const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+    if (!sameDay) return timestampLabel(at);
+    try {
+      clockFormat ??= new Intl.DateTimeFormat(void 0, CLOCK_FORMAT);
+      return clockFormat.format(date);
+    } catch {
+      return date.toLocaleTimeString();
+    }
+  }
+  function fullTime(at) {
+    return parsed(at)?.toLocaleString() ?? null;
+  }
+
+  // src/browser/review-layer/rail/card-place.ts
+  var card_place_exports = {};
+  __export(card_place_exports, {
+    activityAt: () => activityAt,
+    paneForItem: () => paneForItem,
+    placeIn: () => placeIn,
+    standsBefore: () => standsBefore
+  });
+  function paneForItem(item) {
+    return displayState(item) === STATE.HANDLED ? TAB.DONE : TAB.ACTIVE;
+  }
+  function activityAt(item) {
+    const at = Date.parse(item.reply?.at || item.updated_at || item.created_at || "");
+    return Number.isFinite(at) ? at : -Infinity;
+  }
+  function standsBefore(first, second) {
+    return first.at > second.at || first.at === second.at && first.sequence > second.sequence;
+  }
+  function placeIn(order2, card) {
+    let low = 0;
+    let high = order2.length;
+    while (low < high) {
+      const middle = low + high >> 1;
+      const other = order2[middle];
+      if (other !== void 0 && standsBefore(card, other)) high = middle;
+      else low = middle + 1;
+    }
+    return low;
+  }
+
+  // src/browser/review-layer/rail/turn.ts
+  var turn_exports = {};
+  __export(turn_exports, {
+    fillTurn: () => fillTurn,
+    setTurnTime: () => setTurnTime
+  });
+  var fileLists = 0;
+  function withName2(base, extra) {
+    return extra ? base + " " + extra : base;
+  }
+  function fileList(make, files, names) {
+    fileLists += 1;
+    const list = make("div", withName2("turn__files", names.files));
+    list.id = "lahe-turn-files-" + String(fileLists);
+    list.setAttribute("role", "tooltip");
+    const count3 = files.length === 1 ? "Changed 1 file" : "Changed " + String(files.length) + " files";
+    list.appendChild(make("div", "turn__fileshead", count3));
+    for (const file of files) list.appendChild(make("div", withName2("turn__file", names.file), file));
+    return list;
+  }
+  function fillTurn(host, make, options) {
+    const names = options.names ?? {};
+    host.classList.add("turn");
+    host.setAttribute("data-side", options.side === "agent" ? "agent" : "you");
+    const cap = make("div", withName2("turn__cap", names.cap));
+    const files = Array.isArray(options.files) ? options.files.filter((file) => typeof file === "string" && file !== "") : [];
+    const hasFiles = files.length > 0;
+    const who = hasFiles ? make("button", withName2("turn__who turn__who--files", names.who), options.who || "") : make("span", withName2("turn__who", names.who), options.who || "");
+    if (hasFiles) who.setAttribute("type", "button");
+    cap.appendChild(who);
+    let time = null;
+    if (options.at) {
+      time = make("time", withName2("turn__time", names.time), captionTimeLabel(options.at));
+      time.setAttribute("datetime", options.at);
+      const full = fullTime(options.at);
+      if (full !== null) time.setAttribute("title", full);
+      cap.appendChild(time);
+    }
+    let list = null;
+    if (hasFiles) {
+      list = fileList(make, files, names);
+      cap.appendChild(list);
+      who.setAttribute("aria-describedby", list.id);
+    }
+    host.appendChild(cap);
+    const bubble = options.bubble ?? make("div", withName2("bubble", names.text), options.text ?? "");
+    if (options.bubble) {
+      bubble.classList.add("bubble");
+      if (names.text) bubble.classList.add(names.text);
+    }
+    host.appendChild(bubble);
+    return { cap, who, time, bubble, files: list };
+  }
+  function setTurnTime(time, at) {
+    if (!time) return;
+    time.textContent = captionTimeLabel(at);
+    if (!at) {
+      time.removeAttribute("datetime");
+      time.removeAttribute("title");
+      return;
+    }
+    time.setAttribute("datetime", at);
+    const full = fullTime(at);
+    if (full !== null) time.setAttribute("title", full);
+    else time.removeAttribute("title");
+  }
+
+  // src/browser/review-layer/rail/toast-swipe.ts
+  var toast_swipe_exports = {};
+  __export(toast_swipe_exports, {
+    SWIPE_VELOCITY_WINDOW_MS: () => SWIPE_VELOCITY_WINDOW_MS,
+    TOAST_FLING_MIN_PX: () => TOAST_FLING_MIN_PX,
+    TOAST_FLING_SPEED: () => TOAST_FLING_SPEED,
+    TOAST_SWIPE_FRACTION: () => TOAST_SWIPE_FRACTION,
+    TOAST_SWIPE_MAX_PX: () => TOAST_SWIPE_MAX_PX,
+    TOAST_SWIPE_SLOP: () => TOAST_SWIPE_SLOP,
+    sampleSwipeVelocity: () => sampleSwipeVelocity,
+    shouldDismissSwipe: () => shouldDismissSwipe,
+    toastSwipeThreshold: () => toastSwipeThreshold
+  });
+  var TOAST_SWIPE_SLOP = 6;
+  var TOAST_SWIPE_FRACTION = 0.4;
+  var TOAST_SWIPE_MAX_PX = 120;
+  var TOAST_FLING_MIN_PX = 24;
+  var TOAST_FLING_SPEED = 0.5;
+  var SWIPE_VELOCITY_WINDOW_MS = 12;
+  function sampleSwipeVelocity(sampler, x, at) {
+    const since2 = at - sampler.lastAt;
+    if (!(since2 >= SWIPE_VELOCITY_WINDOW_MS)) return sampler.velocity;
+    sampler.velocity = (x - sampler.lastX) / since2;
+    sampler.lastX = x;
+    sampler.lastAt = at;
+    return sampler.velocity;
+  }
+  function toastSwipeThreshold(width) {
+    const wide = width > 0 ? width : 0;
+    return Math.max(TOAST_SWIPE_SLOP, Math.min(TOAST_SWIPE_MAX_PX, wide * TOAST_SWIPE_FRACTION));
+  }
+  function shouldDismissSwipe(gesture) {
+    const { dx, velocity, width } = gesture;
+    if (dx <= TOAST_SWIPE_SLOP) return false;
+    if (dx >= toastSwipeThreshold(width)) return true;
+    if (dx < TOAST_FLING_MIN_PX) return false;
+    return velocity >= TOAST_FLING_SPEED;
+  }
+
+  // lahe-register:src/browser/review-layer/rail/rail-names.ts
+  var converted24 = Object.assign({}, rail_names_exports, rail_theme_exports, icons_exports, head_words_exports, end_review_words_exports, agent_answer_exports, status_words_exports, card_wait_exports, card_words_exports, run_summary_exports, choice_answer_exports, time_words_exports, card_place_exports, turn_exports, rail_width_exports, toast_swipe_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.railParts = converted24;
+
   // lahe-entry.js
   var import_overlay = __toESM(require_overlay());
   var import_tab_active = __toESM(require_tab_active());
@@ -32887,16 +27128,16 @@
     return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
   }
   function parseNotices(text) {
-    let parsed = null;
+    let parsed2 = null;
     try {
-      parsed = JSON.parse(text ?? "null");
+      parsed2 = JSON.parse(text ?? "null");
     } catch {
-      parsed = null;
+      parsed2 = null;
     }
-    if (typeof parsed !== "object" || parsed === null) return { raised: [], dealt: [] };
+    if (typeof parsed2 !== "object" || parsed2 === null) return { raised: [], dealt: [] };
     return {
-      raised: "raised" in parsed ? stringsIn2(parsed.raised) : [],
-      dealt: "dealt" in parsed ? stringsIn2(parsed.dealt) : []
+      raised: "raised" in parsed2 ? stringsIn2(parsed2.raised) : [],
+      dealt: "dealt" in parsed2 ? stringsIn2(parsed2.dealt) : []
     };
   }
   function union(first, second) {
@@ -32905,7 +27146,7 @@
   function createConflictToasts(options) {
     const { rail, storage } = options;
     const storageKey = SEEN_PREFIX2 + options.reviewId;
-    let memory = { raised: [], dealt: [] };
+    let memory2 = { raised: [], dealt: [] };
     let standing = null;
     let lastOpen = [];
     let raises = 0;
@@ -32918,12 +27159,12 @@
     }
     function readState() {
       const stored = parseNotices(readStored());
-      return { raised: union(memory.raised, stored.raised), dealt: union(memory.dealt, stored.dealt) };
+      return { raised: union(memory2.raised, stored.raised), dealt: union(memory2.dealt, stored.dealt) };
     }
     function writeState(state) {
-      memory = { raised: state.raised.slice(-SEEN_MAX), dealt: state.dealt.slice(-SEEN_MAX) };
+      memory2 = { raised: state.raised.slice(-SEEN_MAX), dealt: state.dealt.slice(-SEEN_MAX) };
       try {
-        storage?.setItem(storageKey, JSON.stringify(memory));
+        storage?.setItem(storageKey, JSON.stringify(memory2));
       } catch {
         return;
       }
@@ -32951,8 +27192,8 @@
       rail.dismissToast(toastId, "replaced");
     }
     function openCard(ids) {
-      const flagged = options.conflictIds();
-      const id = ids.find((candidate) => flagged.includes(candidate)) ?? ids[0];
+      const flagged2 = options.conflictIds();
+      const id = ids.find((candidate) => flagged2.includes(candidate)) ?? ids[0];
       rail.collapse(false);
       if (id === void 0) return;
       const item = options.itemById(id);
@@ -33028,9 +27269,9 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/conflict-toast.ts
-  var converted24 = Object.assign({}, conflict_toast_exports);
+  var converted25 = Object.assign({}, conflict_toast_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.conflictToast = converted24;
+  globalThis.LAHE.conflictToast = converted25;
 
   // src/browser/review-layer/review/export.ts
   var export_exports = {};
@@ -33160,7 +27401,7 @@
     const fetching = options.fetch ?? ambientFetch();
     const given = options.document ?? null;
     const ambient = given === null && "document" in globalThis ? document : null;
-    let latest = null;
+    let latest2 = null;
     function requireReview2() {
       if (!isReviewId(options.review)) {
         throw new Error("export: a review id is required; the text names the review it came from");
@@ -33213,10 +27454,10 @@
     }
     async function gather() {
       const mine = localRecords();
-      const answer = await probe();
-      if (!answer.reachable) return { scope: SCOPE.SLICE, records: mine, probe: answer };
-      const theirs = recordsFromBody(answer.body);
-      return { scope: SCOPE.FULL, records: theirs === null ? mine : unionById(mine, theirs), probe: answer };
+      const answer2 = await probe();
+      if (!answer2.reachable) return { scope: SCOPE.SLICE, records: mine, probe: answer2 };
+      const theirs = recordsFromBody(answer2.body);
+      return { scope: SCOPE.FULL, records: theirs === null ? mine : unionById(mine, theirs), probe: answer2 };
     }
     function render(records, scope) {
       return renderReviewText({ records, scope, review: requireReview2(), title: pageTitle() });
@@ -33236,8 +27477,8 @@
       options.rail?.failures.add(failure(code, message));
       return message;
     }
-    function remember(result) {
-      latest = result;
+    function remember2(result) {
+      latest2 = result;
       return result;
     }
     return {
@@ -33249,10 +27490,10 @@
           scope = got.scope;
           text = render(got.records, scope);
           await writeClipboard(text);
-          return remember({ ok: true, action: "copy", scope, text, characters: text.length });
+          return remember2({ ok: true, action: "copy", scope, text, characters: text.length });
         } catch (error) {
           const message = raise("COPY_FAILED", error);
-          return remember({ ok: false, action: "copy", scope, text, code: "COPY_FAILED", error: message });
+          return remember2({ ok: false, action: "copy", scope, text, code: "COPY_FAILED", error: message });
         }
       },
       async exportReview() {
@@ -33265,10 +27506,10 @@
           text = render(got.records, scope);
           filename = filenameFor({ review: requireReview2(), scope, title: pageTitle() });
           download(text, filename);
-          return remember({ ok: true, action: "export", scope, text, filename });
+          return remember2({ ok: true, action: "export", scope, text, filename });
         } catch (error) {
           const message = raise("EXPORT_FAILED", error);
-          return remember({ ok: false, action: "export", scope, text, filename, code: "EXPORT_FAILED", error: message });
+          return remember2({ ok: false, action: "export", scope, text, filename, code: "EXPORT_FAILED", error: message });
         }
       },
       async exportRecords(records, how = {}) {
@@ -33278,10 +27519,10 @@
           const filename = how.filename || filenameFor({ review: requireReview2(), scope, label: how.label ?? null, title: pageTitle() });
           const wantsFile = how.download !== false;
           if (wantsFile) download(text, filename);
-          return remember({ ok: true, action: "export_records", scope, text, filename: wantsFile ? filename : null });
+          return remember2({ ok: true, action: "export_records", scope, text, filename: wantsFile ? filename : null });
         } catch (error) {
           const message = raise("EXPORT_FAILED", error);
-          return remember({
+          return remember2({
             ok: false,
             action: "export_records",
             scope: how.scope ?? null,
@@ -33296,7 +27537,7 @@
         const got = await gather();
         return { scope: got.scope, records: got.records.length, probe: got.probe };
       },
-      last: () => latest
+      last: () => latest2
     };
   }
   var configured = { exporter: null };
@@ -33309,10 +27550,802 @@
   }
 
   // lahe-register:src/browser/review-layer/review/export.ts
-  var converted25 = Object.assign({}, export_exports);
+  var converted26 = Object.assign({}, export_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.exporter = converted25;
-  globalThis.LAHE.export = converted25;
+  globalThis.LAHE.exporter = converted26;
+  globalThis.LAHE.export = converted26;
+
+  // src/browser/review-layer/review/reload/tab-memory.ts
+  var tab_memory_exports = {};
+  __export(tab_memory_exports, {
+    createTabMemory: () => createTabMemory,
+    isBackForward: () => isBackForward,
+    storedObject: () => storedObject,
+    tabStorageOf: () => tabStorageOf
+  });
+  function isStorage2(value) {
+    return typeof value === "object" && value !== null && "getItem" in value && typeof value.getItem === "function" && "setItem" in value && typeof value.setItem === "function" && "removeItem" in value && typeof value.removeItem === "function";
+  }
+  function tabStorageOf(win) {
+    try {
+      const storage = win.sessionStorage;
+      return isStorage2(storage) ? storage : null;
+    } catch {
+      return null;
+    }
+  }
+  function storedObject(raw) {
+    try {
+      const value = JSON.parse(raw);
+      return isRecord(value) ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  function isRecord(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+  function isBackForward(win) {
+    try {
+      const entry = win.performance?.getEntriesByType("navigation")[0];
+      return typeof entry === "object" && entry !== null && "type" in entry && entry.type === "back_forward";
+    } catch {
+      return false;
+    }
+  }
+  function createTabMemory(spec) {
+    const { key, version, maxLength, parse } = spec;
+    function read2(win) {
+      try {
+        return tabStorageOf(win)?.getItem(key) ?? null;
+      } catch {
+        return null;
+      }
+    }
+    function forget(win) {
+      try {
+        tabStorageOf(win)?.removeItem(key);
+      } catch {
+        return;
+      }
+    }
+    return {
+      key,
+      forget,
+      has: (win) => (read2(win) ?? "") !== "",
+      save(win, review, value) {
+        const storage = tabStorageOf(win);
+        const exactHref = win.location?.href;
+        if (storage === null || review === "" || !exactHref) return false;
+        try {
+          const json = JSON.stringify({ version, exactHref, review, ...value });
+          if (maxLength !== void 0 && json.length > maxLength) {
+            forget(win);
+            return false;
+          }
+          storage.setItem(key, json);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      take(win, review) {
+        const raw = read2(win);
+        if (raw === null) return null;
+        forget(win);
+        const stored = storedObject(raw);
+        if (stored === null || stored["version"] !== version || stored["review"] !== review) return null;
+        if (stored["exactHref"] !== win.location?.href || isBackForward(win)) return null;
+        return parse(stored);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/reload/block-scan.ts
+  var block_scan_exports = {};
+  __export(block_scan_exports, {
+    MAX_BLOCKS_SCANNED: () => MAX_BLOCKS_SCANNED,
+    MAX_TAGS_SCANNED: () => MAX_TAGS_SCANNED,
+    blockCandidates: () => blockCandidates,
+    blockPath: () => blockPath,
+    blockTextsIn: () => blockTextsIn,
+    createPathReader: () => createPathReader,
+    isInsideMirror: () => isInsideMirror,
+    isTooLongToScan: () => isTooLongToScan,
+    isVisuallyHidden: () => isVisuallyHidden
+  });
+  var MAX_BLOCKS_SCANNED = 4e3;
+  var MAX_TAGS_SCANNED = 12e3;
+  var BLOCK_SELECTOR = BLOCK_TAGS2.join(",");
+  var REGION_SELECTOR = "[aria-live],[role]";
+  var LIVE_ROLES = /* @__PURE__ */ new Set(["status", "alert", "log"]);
+  var ELEMENT_NODE10 = 1;
+  var MAX_CLIMB = 60;
+  var MAX_PATH_STEPS = 40;
+  function matching(doc, selector) {
+    try {
+      return Array.from(doc.querySelectorAll(selector));
+    } catch {
+      return [];
+    }
+  }
+  function isLiveRegion(node) {
+    if (typeof node.getAttribute !== "function") return false;
+    if (node.getAttribute("aria-live") !== null) return true;
+    return LIVE_ROLES.has((node.getAttribute("role") ?? "").toLowerCase());
+  }
+  function isAtOrUnder(node, matches) {
+    let current2 = node;
+    for (let step = 0; step < MAX_CLIMB && current2?.nodeType === ELEMENT_NODE10; step += 1) {
+      if (matches(current2)) return true;
+      current2 = current2.parentNode;
+    }
+    return false;
+  }
+  function isInsideMirror(el) {
+    return isAtOrUnder(el, isLiveRegion);
+  }
+  function isVisuallyHidden(el) {
+    try {
+      if (el.getClientRects().length === 0) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width <= 1 && rect.height <= 1;
+    } catch {
+      return false;
+    }
+  }
+  function wordsOf3(el) {
+    try {
+      return normalizeText(el.textContent ?? "");
+    } catch {
+      return "";
+    }
+  }
+  function isTooLongToScan(doc) {
+    return matching(doc, BLOCK_SELECTOR).length > MAX_TAGS_SCANNED;
+  }
+  function blockCandidates(doc) {
+    if (!doc) return [];
+    const tags = matching(doc, BLOCK_SELECTOR);
+    const regions = new Set(matching(doc, REGION_SELECTOR).filter(isLiveRegion));
+    const inRegion = (el) => regions.size > 0 && isAtOrUnder(el, (node) => regions.has(node));
+    const firstUnscanned = tags[MAX_TAGS_SCANNED] ?? null;
+    const leaves = [];
+    let following2 = firstUnscanned;
+    for (let i = Math.min(tags.length, MAX_TAGS_SCANNED) - 1; i >= 0; i -= 1) {
+      const el = tags[i];
+      if (el === void 0 || isInsideOverlay(el) || inRegion(el)) continue;
+      if (following2 !== null && el.contains(following2)) continue;
+      const text = wordsOf3(el);
+      if (text === "") continue;
+      leaves.push({ el, text });
+      following2 = el;
+    }
+    return leaves.reverse().slice(0, MAX_BLOCKS_SCANNED + 1);
+  }
+  function blockTextsIn(doc) {
+    return blockCandidates(doc).map((block) => block.text);
+  }
+  function placeAmongSiblings(node) {
+    let place = 0;
+    for (let sibling = node.previousElementSibling; sibling !== null; sibling = sibling.previousElementSibling) {
+      if (sibling.tagName === node.tagName) place += 1;
+    }
+    return place;
+  }
+  function pathOf2(el, placeOf2) {
+    const steps = [];
+    let node = el;
+    while (node !== null && node.nodeType === ELEMENT_NODE10 && node.tagName !== "BODY" && steps.length < MAX_PATH_STEPS) {
+      steps.push(node.tagName + "[" + String(placeOf2(node)) + "]");
+      node = node.parentElement;
+    }
+    return steps.reverse().join("/");
+  }
+  function createPathReader() {
+    const places = /* @__PURE__ */ new Map();
+    function placeSiblingsOf(node) {
+      let first = node;
+      while (first.previousElementSibling !== null) first = first.previousElementSibling;
+      const counted = /* @__PURE__ */ new Map();
+      for (let at = first; at !== null; at = at.nextElementSibling) {
+        const place = counted.get(at.tagName) ?? 0;
+        places.set(at, place);
+        counted.set(at.tagName, place + 1);
+      }
+    }
+    function placeOf2(node) {
+      if (!places.has(node)) placeSiblingsOf(node);
+      return places.get(node) ?? 0;
+    }
+    return (el) => pathOf2(el, placeOf2);
+  }
+  function blockPath(el) {
+    return pathOf2(el, placeAmongSiblings);
+  }
+
+  // src/browser/review-layer/review/reload/changed-blocks.ts
+  var changed_blocks_exports = {};
+  __export(changed_blocks_exports, {
+    BLOCK_SNAPSHOT_KEY: () => BLOCK_SNAPSHOT_KEY,
+    COUNTER_TEXT_MAX: () => COUNTER_TEXT_MAX,
+    SNAPSHOT_MAX_BLOCKS: () => SNAPSHOT_MAX_BLOCKS,
+    SNAPSHOT_MAX_BYTES: () => SNAPSHOT_MAX_BYTES,
+    diffBlockTexts: () => diffBlockTexts,
+    isExcludedBlock: () => isExcludedBlock,
+    looksLikeACounter: () => looksLikeACounter,
+    noteStableBlocks: () => noteStableBlocks,
+    saveBlockSnapshot: () => saveBlockSnapshot,
+    selfChangingBlocks: () => selfChangingBlocks,
+    stableBlocks: () => stableBlocks,
+    takeBlockSnapshot: () => takeBlockSnapshot2
+  });
+  var BLOCK_SNAPSHOT_KEY = "lahe.blocks.v1";
+  var SNAPSHOT_MAX_BLOCKS = 4e3;
+  var SNAPSHOT_MAX_BYTES = 1048576;
+  var COUNTER_TEXT_MAX = 12;
+  var SNAPSHOT_VERSION = 1;
+  var REBUILT = "target_mtime";
+  function strings(value) {
+    return Array.isArray(value) ? value.map((entry) => typeof entry === "string" ? entry : "") : [];
+  }
+  var memory = createTabMemory({
+    key: BLOCK_SNAPSHOT_KEY,
+    version: SNAPSHOT_VERSION,
+    maxLength: SNAPSHOT_MAX_BYTES,
+    parse: (stored) => stored["reason"] === REBUILT && Array.isArray(stored["texts"]) ? {
+      reason: REBUILT,
+      texts: strings(stored["texts"]),
+      excludedPaths: strings(stored["excludedPaths"]),
+      excludedTexts: strings(stored["excludedTexts"])
+    } : null
+  });
+  var stable = null;
+  function noteStableBlocks(texts) {
+    stable = texts === null ? null : [...texts];
+    return stable;
+  }
+  function stableBlocks() {
+    return stable;
+  }
+  function selfChangingBlocks(before, now) {
+    const indexes = [];
+    const texts = /* @__PURE__ */ new Set();
+    if (before === null) return { indexes, texts: [] };
+    for (let i = 0; i < Math.max(before.length, now.length); i += 1) {
+      const was = before[i];
+      const is = now[i];
+      if (was === is) continue;
+      indexes.push(i);
+      if (was !== void 0) texts.add(was);
+      if (is !== void 0) texts.add(is);
+    }
+    return { indexes, texts: [...texts] };
+  }
+  function saveBlockSnapshot(win, review, blocks) {
+    const whole = !win.document || !isTooLongToScan(win.document);
+    if (!whole || blocks.length === 0 || blocks.length > SNAPSHOT_MAX_BLOCKS) {
+      memory.forget(win);
+      return false;
+    }
+    const texts = blocks.map((block) => block.text);
+    const moving = selfChangingBlocks(stable, texts);
+    const pathOf3 = createPathReader();
+    const paths = /* @__PURE__ */ new Set();
+    for (const index2 of moving.indexes) {
+      const block = blocks[index2];
+      const path = block === void 0 ? "" : pathOf3(block.el);
+      if (path !== "") paths.add(path);
+    }
+    return memory.save(win, review, { reason: REBUILT, texts, excludedPaths: [...paths], excludedTexts: moving.texts });
+  }
+  function takeBlockSnapshot2(win, review) {
+    const stored = memory.take(win, review);
+    if (stored === null) return null;
+    return {
+      texts: stored.texts,
+      excludedPaths: new Set(stored.excludedPaths),
+      excludedTexts: new Set(stored.excludedTexts)
+    };
+  }
+  function diffBlockTexts(before, after) {
+    if (before === null || before.texts.length === 0) return [];
+    const unmatched = /* @__PURE__ */ new Map();
+    for (const text of before.texts) unmatched.set(text, (unmatched.get(text) ?? 0) + 1);
+    const changed = [];
+    after.forEach((text, index2) => {
+      const left = unmatched.get(text) ?? 0;
+      if (left > 0) unmatched.set(text, left - 1);
+      else changed.push(index2);
+    });
+    return changed;
+  }
+  function looksLikeACounter(text) {
+    if (text === "" || text.length >= COUNTER_TEXT_MAX || !/\d/.test(text)) return false;
+    return text.replace(/of/gi, "").replace(/[\d\s:/%.,-]/g, "") === "";
+  }
+  function isExcludedBlock(before, text, path) {
+    if (looksLikeACounter(text)) return true;
+    if (before === null) return false;
+    return before.excludedTexts.has(text) || path !== "" && before.excludedPaths.has(path);
+  }
+
+  // src/browser/review-layer/review/reload/reading-place.ts
+  var reading_place_exports = {};
+  __export(reading_place_exports, {
+    VIEWPORT_MARKER_KEY: () => VIEWPORT_MARKER_KEY,
+    VIEWPORT_MARKER_VERSION: () => VIEWPORT_MARKER_VERSION,
+    findUniqueBlock: () => findUniqueBlock,
+    giveScrollingBack: () => giveScrollingBack,
+    lastReloadRestore: () => lastReloadRestore,
+    restoreViewportAfterReload: () => restoreViewportAfterReload,
+    saveViewportForReload: () => saveViewportForReload,
+    topBlockAnchor: () => topBlockAnchor
+  });
+  var VIEWPORT_MARKER_KEY = "lahe.viewport.v1";
+  var VIEWPORT_MARKER_VERSION = 1;
+  var MANUAL_SCROLLING_LIMIT_MS = 2500;
+  function finite(value) {
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  }
+  var marker = createTabMemory({
+    key: VIEWPORT_MARKER_KEY,
+    version: VIEWPORT_MARKER_VERSION,
+    parse: (stored) => {
+      const x = finite(stored["x"]);
+      const y = finite(stored["y"]);
+      if (x === null || y === null) return null;
+      const blockText2 = stored["blockText"];
+      const blockOffset = finite(stored["blockOffset"]);
+      return typeof blockText2 === "string" && blockOffset !== null ? { x, y, blockText: blockText2, blockOffset } : { x, y };
+    }
+  });
+  var lastLanding = null;
+  function lastReloadRestore() {
+    return lastLanding;
+  }
+  function setScrollRestoration(win, mode) {
+    try {
+      if (!win.history || !("scrollRestoration" in win.history)) return false;
+      win.history.scrollRestoration = mode;
+      return win.history.scrollRestoration === mode;
+    } catch {
+      return false;
+    }
+  }
+  function giveScrollingBack(win) {
+    try {
+      if (win.addEventListener && win.document && win.document.readyState !== "complete") {
+        win.addEventListener("pageshow", () => setScrollRestoration(win, "auto"), { once: true });
+        return;
+      }
+    } catch {
+      setScrollRestoration(win, "auto");
+      return;
+    }
+    setScrollRestoration(win, "auto");
+  }
+  function topBlockAnchor(win, blocks) {
+    const height = win.innerHeight;
+    if (height === void 0) return null;
+    for (const block of blocks) {
+      const rect = block.el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0 || rect.bottom <= 0 || rect.top >= height) continue;
+      return { text: block.text, offset: rect.top };
+    }
+    return null;
+  }
+  function findUniqueBlock(blocks, text) {
+    if (text === "") return null;
+    const found = blocks.filter((block) => block.text === text);
+    return found.length === 1 ? found[0]?.el ?? null : null;
+  }
+  function visibleBlock(win, blocks) {
+    try {
+      return topBlockAnchor(win, blocks ?? blockCandidates(win.document));
+    } catch {
+      return null;
+    }
+  }
+  function saveViewportForReload(win, review, blocks) {
+    if (!win.location || review === "") return false;
+    if (win.location.hash !== "") {
+      marker.forget(win);
+      setScrollRestoration(win, "auto");
+      return false;
+    }
+    const x = finite(win.scrollX);
+    const y = finite(win.scrollY);
+    if (x === null || y === null) return false;
+    const top = visibleBlock(win, blocks);
+    const block = top !== null && Number.isFinite(top.offset) ? { blockText: top.text, blockOffset: Math.round(top.offset) } : {};
+    if (!marker.save(win, review, { x, y, ...block })) return false;
+    if (setScrollRestoration(win, "manual")) return true;
+    marker.forget(win);
+    setScrollRestoration(win, "auto");
+    return false;
+  }
+  function land(win, place) {
+    const { blockText: text, blockOffset: offset } = place;
+    if (text !== void 0 && offset !== void 0) {
+      const el = findUniqueBlock(blockCandidates(win.document), text);
+      const top = el === null ? NaN : win.scrollY + el.getBoundingClientRect().top - offset;
+      if (Number.isFinite(top)) {
+        win.scrollTo?.({ left: place.x, top: Math.max(0, Math.round(top)), behavior: "instant" });
+        return { byBlock: true, text, offset };
+      }
+    }
+    win.scrollTo?.({ left: place.x, top: place.y, behavior: "instant" });
+    return { byBlock: false, text: null, offset: null };
+  }
+  function restoreViewportAfterReload(win, review) {
+    if (!win.location || review === "") return false;
+    const marked = marker.has(win);
+    const place = marker.take(win, review);
+    if (!marked) return false;
+    if (place === null || win.location.hash !== "" || !setScrollRestoration(win, "manual")) {
+      setScrollRestoration(win, "auto");
+      return false;
+    }
+    let held = false;
+    try {
+      if (!win.scrollTo) return false;
+      lastLanding = land(win, place);
+      held = lastLanding.byBlock;
+      return true;
+    } catch {
+      return false;
+    } finally {
+      if (held) win.setTimeout?.(() => {
+        giveScrollingBack(win);
+      }, MANUAL_SCROLLING_LIMIT_MS);
+      else giveScrollingBack(win);
+    }
+  }
+
+  // src/browser/review-layer/review/reload/steady-page.ts
+  var steady_page_exports = {};
+  __export(steady_page_exports, {
+    STEADY_DRIFT_PX: () => STEADY_DRIFT_PX,
+    STEADY_FADE_MS: () => STEADY_FADE_MS,
+    STEADY_HIDE_MS: () => STEADY_HIDE_MS,
+    STEADY_SETTLE_MS: () => STEADY_SETTLE_MS,
+    lastSteady: () => lastSteady,
+    steadyAfterReload: () => steadyAfterReload
+  });
+  var STEADY_HIDE_MS = 300;
+  var STEADY_FADE_MS = 120;
+  var STEADY_DRIFT_PX = 2;
+  var STEADY_SETTLE_MS = 2e3;
+  var last = null;
+  function lastSteady() {
+    return last;
+  }
+  function prefersReducedMotion(win) {
+    try {
+      return win.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    } catch {
+      return false;
+    }
+  }
+  function steadyAfterReload(win, place) {
+    const doc = win.document;
+    const root = doc?.documentElement;
+    const settleMs = place.settleMs !== void 0 && place.settleMs > 0 ? place.settleMs : STEADY_SETTLE_MS;
+    const reduced = prefersReducedMotion(win);
+    const unbinders = [];
+    let expectedY = win.scrollY;
+    let previousStyle = null;
+    let hidden = false;
+    let revealed = false;
+    let stopped = false;
+    let corrections = 0;
+    function later(run, ms) {
+      win.setTimeout?.(run, ms);
+    }
+    function styled(added) {
+      return (previousStyle ? previousStyle + ";" : "") + added;
+    }
+    function hide() {
+      if (!root || reduced) return;
+      try {
+        previousStyle = root.getAttribute("style");
+        root.setAttribute("style", styled("opacity:0"));
+        hidden = true;
+      } finally {
+        later(reveal, STEADY_HIDE_MS);
+      }
+    }
+    function restoreStyle() {
+      if (previousStyle === null) root?.removeAttribute("style");
+      else root?.setAttribute("style", previousStyle);
+    }
+    function reveal() {
+      if (revealed) return false;
+      revealed = true;
+      if (!hidden || !root) return true;
+      root.setAttribute("style", styled("opacity:1;transition:opacity " + String(STEADY_FADE_MS) + "ms linear"));
+      later(restoreStyle, STEADY_FADE_MS + 20);
+      return true;
+    }
+    function correct() {
+      if (stopped || !doc) return false;
+      let moved = false;
+      try {
+        const el = findUniqueBlock(blockCandidates(doc), place.text);
+        const delta = el === null ? 0 : el.getBoundingClientRect().top - place.offset;
+        if (Math.abs(delta) > STEADY_DRIFT_PX && win.scrollTo) {
+          expectedY = Math.max(0, Math.round(win.scrollY + delta));
+          win.scrollTo({ left: win.scrollX, top: expectedY, behavior: "instant" });
+          corrections += 1;
+          moved = true;
+        }
+      } catch {
+        return false;
+      } finally {
+        reveal();
+      }
+      return moved;
+    }
+    function stop() {
+      if (stopped) return false;
+      stopped = true;
+      for (const unbind of unbinders.splice(0)) {
+        try {
+          unbind();
+        } catch {
+          continue;
+        }
+      }
+      giveScrollingBack(win);
+      reveal();
+      return true;
+    }
+    function bind2(type, run, options) {
+      if (!win.addEventListener) return;
+      win.addEventListener(type, run, options);
+      unbinders.push(() => win.removeEventListener?.(type, run, options));
+    }
+    function onScroll() {
+      if (Math.abs(win.scrollY - expectedY) > 1) stop();
+    }
+    function onReader() {
+      stop();
+    }
+    const onFrame = () => {
+      correct();
+    };
+    function whenFontsReady() {
+      try {
+        doc?.fonts?.ready?.then(onFrame, () => void 0);
+      } catch {
+        return;
+      }
+    }
+    if (place.text === "") {
+      revealed = true;
+    } else {
+      hide();
+      bind2("scroll", onScroll, { passive: true });
+      bind2("keydown", onReader, true);
+      bind2("pointerdown", onReader, true);
+      bind2("wheel", onReader, { passive: true });
+      bind2("touchstart", onReader, { passive: true });
+      if (win.requestAnimationFrame) win.requestAnimationFrame(onFrame);
+      else later(onFrame, 0);
+      if (doc && doc.readyState !== "complete") bind2("load", onFrame, { once: true });
+      whenFontsReady();
+      later(() => {
+        correct();
+        stop();
+      }, settleMs + 50);
+    }
+    last = {
+      correct,
+      reveal,
+      stop,
+      state: () => ({ corrections, revealed, stopped, hidden, reduced })
+    };
+    return last;
+  }
+
+  // src/browser/review-layer/review/reload/rail-marker.ts
+  var rail_marker_exports = {};
+  __export(rail_marker_exports, {
+    RAIL_MARKER_KEY: () => RAIL_MARKER_KEY,
+    RAIL_MARKER_VERSION: () => RAIL_MARKER_VERSION,
+    restoreRailAfterReload: () => restoreRailAfterReload,
+    saveRailForReload: () => saveRailForReload
+  });
+  var RAIL_MARKER_KEY = "lahe.rail.v1";
+  var RAIL_MARKER_VERSION = 1;
+  var marker2 = createTabMemory({
+    key: RAIL_MARKER_KEY,
+    version: RAIL_MARKER_VERSION,
+    parse: (stored) => ({
+      collapsed: stored["collapsed"] === true,
+      tab: isTabName(stored["tab"]) ? stored["tab"] : null,
+      scroll: typeof stored["scroll"] === "number" ? stored["scroll"] : 0,
+      focused: typeof stored["focused"] === "string" && stored["focused"] !== "" ? stored["focused"] : null
+    })
+  });
+  function saveRailForReload(win, review, state) {
+    return marker2.save(win, review, {
+      collapsed: state.collapsed,
+      tab: state.tab,
+      scroll: Number.isFinite(state.scroll) ? state.scroll : 0,
+      focused: state.focused
+    });
+  }
+  function restoreRailAfterReload(win, review) {
+    return marker2.take(win, review);
+  }
+
+  // src/browser/review-layer/review/reload/page-version.ts
+  var page_version_exports = {};
+  __export(page_version_exports, {
+    createPageVersion: () => createPageVersion
+  });
+  var RELOADED_FROM_KEY = "lahe:reloaded-from";
+  var MAX_CATCH_UPS = 3;
+  function drawnFrom(win) {
+    try {
+      return win?.document?.querySelector("meta[name='" + DRAWN_FROM_NAME + "']")?.getAttribute("content") ?? null;
+    } catch {
+      return null;
+    }
+  }
+  function leftVersion(win) {
+    const none = { version: null, catchUps: 0 };
+    if (!win) return none;
+    try {
+      const saved = storedObject(tabStorageOf(win)?.getItem(RELOADED_FROM_KEY) ?? "");
+      if (saved === null || saved["path"] !== win.location?.pathname) return none;
+      const version = typeof saved["version"] === "string" ? saved["version"] : null;
+      return { version, catchUps: typeof saved["catchUps"] === "number" ? saved["catchUps"] : 0 };
+    } catch {
+      return none;
+    }
+  }
+  function askedForAt(win) {
+    const sinceAsked = win?.performance?.now?.();
+    return sinceAsked === void 0 ? null : Date.now() - sinceAsked;
+  }
+  function createPageVersion(win) {
+    const drawn = drawnFrom(win);
+    const left = leftVersion(win);
+    const askedAt = askedForAt(win);
+    let current2 = drawn && drawn !== left.version ? drawn : null;
+    let catchUps = 0;
+    function remember2(version) {
+      const storage = win ? tabStorageOf(win) : null;
+      if (storage === null) return false;
+      try {
+        storage.setItem(RELOADED_FROM_KEY, JSON.stringify({ path: win?.location?.pathname, version, catchUps }));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    function builtSinceAsked(fileTime) {
+      return !drawn && askedAt !== null && Date.parse(fileTime) > askedAt;
+    }
+    function catchUp(fileTime) {
+      if (!builtSinceAsked(fileTime)) {
+        if (left.catchUps > 0) remember2(fileTime);
+        return false;
+      }
+      if (fileTime === left.version || left.catchUps >= MAX_CATCH_UPS) return false;
+      catchUps = left.catchUps + 1;
+      return remember2(fileTime);
+    }
+    return {
+      current: () => current2,
+      see(fileTime) {
+        if (typeof fileTime !== "string" || fileTime === "" || fileTime === current2) return "same";
+        const first = current2 === null;
+        current2 = fileTime;
+        return first && !catchUp(fileTime) ? "first" : "newer";
+      },
+      leaving() {
+        const version = drawn || current2;
+        if (version) remember2(version);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/reload/page-reloader.ts
+  var page_reloader_exports = {};
+  __export(page_reloader_exports, {
+    RELOAD_DEBOUNCE_MS: () => RELOAD_DEBOUNCE_MS,
+    RELOAD_NOTICE_MS: () => RELOAD_NOTICE_MS,
+    createPageReloader: () => createPageReloader
+  });
+  var RELOAD_DEBOUNCE_MS = 1500;
+  var RELOAD_NOTICE_MS = 250;
+  function attempt(run) {
+    try {
+      run();
+    } catch {
+      return;
+    }
+  }
+  function createPageReloader(options) {
+    const { review, window: win, isBusy, onPageChanged, railState } = options;
+    const debounceMs = options.debounceMs ?? RELOAD_DEBOUNCE_MS;
+    const noticeMs = options.noticeMs ?? RELOAD_NOTICE_MS;
+    const version = createPageVersion(win);
+    let pending = false;
+    let waiting = null;
+    let notice = null;
+    let fired = 0;
+    let checks = 0;
+    function clearWait() {
+      if (waiting !== null) clearTimeout(waiting);
+      waiting = null;
+    }
+    function arm(delayMs) {
+      clearWait();
+      waiting = setTimeout(decide, delayMs);
+    }
+    function busy() {
+      try {
+        return isBusy();
+      } catch {
+        return true;
+      }
+    }
+    function decide() {
+      waiting = null;
+      checks += 1;
+      if (busy()) return;
+      pending = false;
+      fired += 1;
+      attempt(onPageChanged);
+      notice = setTimeout(leave, noticeMs);
+    }
+    function leave() {
+      notice = null;
+      if (!win?.location?.reload) return;
+      let blocks = [];
+      attempt(() => {
+        blocks = blockCandidates(win.document);
+      });
+      attempt(() => saveViewportForReload(win, review, blocks));
+      attempt(() => saveBlockSnapshot(win, review, blocks));
+      if (railState) attempt(() => saveRailForReload(win, review, railState()));
+      version.leaving();
+      win.location.reload();
+    }
+    return {
+      noteTargetMtime(value) {
+        const seen = version.see(value);
+        if (seen === "newer") {
+          pending = true;
+          arm(debounceMs);
+          return true;
+        }
+        if (seen === "same" && typeof value === "string" && value !== "" && pending && waiting === null) arm(0);
+        return false;
+      },
+      report: () => ({
+        targetMtime: version.current(),
+        reloadPending: pending,
+        reloadsFired: fired,
+        reloadChecks: checks
+      }),
+      stop() {
+        clearWait();
+        if (notice !== null) clearTimeout(notice);
+        notice = null;
+      }
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/review/reload/tab-memory.ts
+  var converted27 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.reloadParts = converted27;
 
   // lahe-entry.js
   var import_sync = __toESM(require_sync());
@@ -33337,7 +28370,7 @@
   };
   var PRESS_SNAPSHOT_MS = 2e3;
   var INERT_CODE = "CHOICE_GROUP_INERT";
-  var ELEMENT_NODE10 = 1;
+  var ELEMENT_NODE11 = 1;
   var GROUP_SELECTOR = "." + CHOICE_MARKUP.GROUP_CLASS;
   function textOf4(node) {
     return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -33348,14 +28381,14 @@
   function questionOf(group2) {
     return textOf4(group2.querySelector("." + CHOICE_MARKUP.QUESTION_CLASS)) || null;
   }
-  function judge(group2, counts2) {
+  function judge(group2, counts) {
     const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
     const refuse5 = (refusal2, detail) => ({ group: group2, name, refusal: refusal2, detail });
     if (name === null || name === "") return refuse5(REFUSAL.NO_NAME, "it has no data-choice name");
     if (!isChoiceToken(name)) {
       return refuse5(REFUSAL.BAD_NAME, 'its name "' + clip(name, 40) + '" is not ' + CHOICE_TOKEN_RULE);
     }
-    const named = counts2.get(name) ?? 0;
+    const named = counts.get(name) ?? 0;
     if (named > 1) return refuse5(REFUSAL.DUPLICATE, String(named) + " groups on this page are named " + name);
     const all = Array.from(group2.querySelectorAll("button"));
     const buttons = all.filter((button) => button.parentElement === group2);
@@ -33366,7 +28399,7 @@
       return refuse5(REFUSAL.TOO_FEW, buttons.length === 1 ? "it has only one button" : "it has no buttons");
     }
     const seen = /* @__PURE__ */ new Set();
-    let chosen = 0;
+    let chosen2 = 0;
     for (const button of buttons) {
       const value = button.getAttribute("value");
       if (!isChoiceToken(value)) {
@@ -33375,9 +28408,9 @@
       }
       if (seen.has(value)) return refuse5(REFUSAL.SAME_VALUE, "two buttons have the value " + value);
       seen.add(value);
-      if (button.hasAttribute(CHOICE_MARKUP.CHOSEN_ATTR)) chosen += 1;
+      if (button.hasAttribute(CHOICE_MARKUP.CHOSEN_ATTR)) chosen2 += 1;
     }
-    if (chosen > 1) return refuse5(REFUSAL.TWO_CHOSEN, "more than one button carries data-chosen");
+    if (chosen2 > 1) return refuse5(REFUSAL.TWO_CHOSEN, "more than one button carries data-chosen");
     return { group: group2, name, refusal: null, detail: null };
   }
   function labelOf(verdict) {
@@ -33385,12 +28418,12 @@
     const question = questionOf(verdict.group);
     return question === null ? "A choice with no name or question" : 'The choice asking "' + clip(question, 60) + '"';
   }
-  function chipDetail(refused) {
-    const lines = refused.flatMap((verdict) => verdict.refusal === null ? [] : [labelOf(verdict) + ": " + verdict.detail + "."]);
+  function chipDetail(refused2) {
+    const lines = refused2.flatMap((verdict) => verdict.refusal === null ? [] : [labelOf(verdict) + ": " + verdict.detail + "."]);
     return [...new Set(lines)].join("\n");
   }
   function isPressElement(value) {
-    return typeof value === "object" && value !== null && "nodeType" in value && value.nodeType === ELEMENT_NODE10 && "closest" in value && typeof value.closest === "function";
+    return typeof value === "object" && value !== null && "nodeType" in value && value.nodeType === ELEMENT_NODE11 && "closest" in value && typeof value.closest === "function";
   }
   function elementAt(target) {
     if (isPressElement(target)) return target;
@@ -33414,26 +28447,26 @@
   function createChoices(options) {
     const { document: doc, isDocument, store, reviewId } = options;
     let armed = [];
-    let refused = [];
-    const counters2 = { arms: 0, presses: 0, refusedPresses: 0 };
+    let refused2 = [];
+    const counters3 = { arms: 0, presses: 0, refusedPresses: 0 };
     let bound = null;
     let down = null;
     function arm() {
-      counters2.arms += 1;
+      counters3.arms += 1;
       if (!isDocument) {
         armed = [];
-        refused = [];
+        refused2 = [];
         return { armed: [], refused: [] };
       }
       const groups = doc === null ? [] : Array.from(doc.querySelectorAll(GROUP_SELECTOR));
-      const counts2 = /* @__PURE__ */ new Map();
+      const counts = /* @__PURE__ */ new Map();
       for (const group2 of groups) {
         const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
-        if (isChoiceToken(name)) counts2.set(name, (counts2.get(name) ?? 0) + 1);
+        if (isChoiceToken(name)) counts.set(name, (counts.get(name) ?? 0) + 1);
       }
-      const verdicts = groups.map((group2) => judge(group2, counts2));
+      const verdicts = groups.map((group2) => judge(group2, counts));
       armed = verdicts.filter((verdict) => verdict.refusal === null);
-      refused = verdicts.filter((verdict) => verdict.refusal !== null);
+      refused2 = verdicts.filter((verdict) => verdict.refusal !== null);
       const stale = verdicts.filter((verdict) => verdict.group.getAttribute(CHOICE_MARKUP.INERT_ATTR) !== verdict.refusal);
       if (stale.length > 0) {
         write("choices", () => {
@@ -33444,10 +28477,10 @@
         });
       }
       if (options.rail) {
-        if (refused.length > 0) options.rail.failures.add(failure(INERT_CODE, chipDetail(refused)));
+        if (refused2.length > 0) options.rail.failures.add(failure(INERT_CODE, chipDetail(refused2)));
         else options.rail.failures.clear(INERT_CODE);
       }
-      return { armed: [...armed], refused: [...refused] };
+      return { armed: [...armed], refused: [...refused2] };
     }
     function armedTarget(target) {
       const at = choiceButtonAt(target);
@@ -33475,7 +28508,7 @@
     function onClick(event) {
       if (!isDocument) return;
       if (event.defaultPrevented) {
-        if (choiceButtonAt(event.target) !== null) counters2.refusedPresses += 1;
+        if (choiceButtonAt(event.target) !== null) counters3.refusedPresses += 1;
         return;
       }
       const hit = armedTarget(event.target);
@@ -33487,39 +28520,39 @@
         documentPage: isDocument
       });
       if (hit === null || decided.gesture !== GESTURE.PRESS_CHOICE) {
-        if (hit !== null) counters2.refusedPresses += 1;
+        if (hit !== null) counters3.refusedPresses += 1;
         return;
       }
       if (decided.preventDefault) event.preventDefault();
       press(hit.group, hit.button.getAttribute("value"));
     }
-    function freshPress(group2, name, answer) {
+    function freshPress(group2, name, answer2) {
       return newItem({
         kind: KIND.CHOICE,
         state: STATE.DRAFT,
         page: options.page(),
-        choice: { group: name, answer },
+        choice: { group: name, answer: answer2 },
         context: { ...emptyContext(), quote: questionOf(group2), heading: options.headingFor(group2) || null },
         region: { ref: choiceRef(name), label: "choice", lost: null, accepted_page_texts: [], check_reopen: null }
       });
     }
-    function writesFor(group2, name, answer) {
-      const latest = latestChoiceByGroup(store.read(reviewId)).get(name);
-      if (latest === void 0 || latest.state === STATE.HANDLED) {
-        const draft = freshPress(group2, name, answer);
+    function writesFor(group2, name, answer2) {
+      const latest2 = latestChoiceByGroup(store.read(reviewId)).get(name);
+      if (latest2 === void 0 || latest2.state === STATE.HANDLED) {
+        const draft = freshPress(group2, name, answer2);
         return [draft, { ...draft, state: STATE.READY }];
       }
-      const same = latest.choice?.answer === answer;
-      const choice = { group: name, answer };
-      if (latest.state === STATE.NOT_HANDLED || latest.state === STATE.READY && latest.reply) {
-        return same && latest.state === STATE.READY ? [] : [{ ...continueThread(latest), choice }];
+      const same = latest2.choice?.answer === answer2;
+      const choice = { group: name, answer: answer2 };
+      if (latest2.state === STATE.NOT_HANDLED || latest2.state === STATE.READY && latest2.reply) {
+        return same && latest2.state === STATE.READY ? [] : [{ ...continueThread(latest2), choice }];
       }
-      return same ? [] : [bumpRev(latest, { choice, state: STATE.READY })];
+      return same ? [] : [bumpRev(latest2, { choice, state: STATE.READY })];
     }
-    function press(group2, answer) {
+    function press(group2, answer2) {
       const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
-      if (!isChoiceToken(name) || !isChoiceToken(answer)) return;
-      const items = writesFor(group2, name, answer);
+      if (!isChoiceToken(name) || !isChoiceToken(answer2)) return;
+      const items = writesFor(group2, name, answer2);
       for (const item of items) {
         validateItem(item);
         store.write(reviewId, item);
@@ -33527,18 +28560,18 @@
       }
       const stored = items[items.length - 1];
       if (stored === void 0) return;
-      counters2.presses += 1;
+      counters3.presses += 1;
       options.onPress?.(stored);
     }
     return {
       arm,
       bind() {
-        const listeners = options.listeners;
-        if (bound !== null || doc === null || !listeners) return;
+        const listeners2 = options.listeners;
+        if (bound !== null || doc === null || !listeners2) return;
         const capture = { capture: true };
         bound = [
-          listeners.registry.on(options.window ?? doc, "pointerdown", onPointerDown, capture, listeners.group),
-          listeners.registry.on(doc, "click", onClick, capture, listeners.group)
+          listeners2.registry.on(options.window ?? doc, "pointerdown", onPointerDown, capture, listeners2.group),
+          listeners2.registry.on(doc, "click", onClick, capture, listeners2.group)
         ];
       },
       unbind() {
@@ -33546,22 +28579,907 @@
         bound = null;
       },
       armedNames: () => armed.map((verdict) => verdict.name),
-      refused: () => refused.map(({ name, refusal: refusal2, detail }) => ({ name, refusal: refusal2, detail })),
+      refused: () => refused2.map(({ name, refusal: refusal2, detail }) => ({ name, refusal: refusal2, detail })),
       isDocument: () => isDocument,
-      counters: counters2
+      counters: counters3
     };
   }
 
   // lahe-register:src/browser/review-layer/review/choices.ts
-  var converted26 = Object.assign({}, choices_exports);
+  var converted28 = Object.assign({}, choices_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.choices = converted26;
+  globalThis.LAHE.choices = converted28;
+
+  // src/browser/review-layer/review/comments.ts
+  var comments_exports = {};
+  __export(comments_exports, {
+    createComments: () => createComments
+  });
+
+  // src/browser/review-layer/review/pill-styles.ts
+  var PILL_CLASS = "lahe-sel-pill";
+  var PILL_BTN_CLASS = "lahe-sel-act";
+  var PILL_TIP_CLASS = "lahe-sel-tip";
+  var PILL_STYLE = [
+    "." + PILL_CLASS + " {",
+    "  position: fixed;",
+    "  display: none;",
+    "  align-items: center;",
+    "  gap: 2px;",
+    "  padding: 3px;",
+    "  border-radius: 999px;",
+    "  border: 1px solid rgba(17, 17, 17, 0.12);",
+    "  background: #ffffff;",
+    "  box-shadow: 0 6px 20px rgba(17, 17, 17, 0.16), 0 1px 2px rgba(17, 17, 17, 0.08);",
+    "  font: 12.5px/1 ui-sans-serif, system-ui, -apple-system, sans-serif;",
+    "  color: #15171c;",
+    "  pointer-events: auto;",
+    "  user-select: none;",
+    "  -webkit-user-select: none;",
+    "  z-index: 3;",
+    "}",
+    "." + PILL_CLASS + "[data-lahe-shown='true'] { display: flex; }",
+    "." + PILL_CLASS + "[data-lahe-drag='true'] { pointer-events: none; }",
+    "." + PILL_BTN_CLASS + " {",
+    "  border: 0;",
+    "  background: transparent;",
+    "  border-radius: 999px;",
+    "  padding: 6px 12px;",
+    "  font: inherit;",
+    "  font-weight: 550;",
+    "  color: inherit;",
+    "  cursor: pointer;",
+    "  white-space: nowrap;",
+    "  user-select: none;",
+    "  -webkit-user-select: none;",
+    "}",
+    "." + PILL_BTN_CLASS + ":hover { background: rgba(60, 86, 165, 0.10); color: #2c3f7d; }",
+    "." + PILL_BTN_CLASS + ":focus-visible { outline: 2px solid #3c56a5; outline-offset: -1px; }",
+    ".lahe-sel-sep { width: 1px; height: 15px; background: rgba(17, 17, 17, 0.12); flex: none; }",
+    "." + PILL_TIP_CLASS + " {",
+    "  position: absolute;",
+    "  display: none;",
+    "  align-items: center;",
+    "  gap: 3px;",
+    "  padding: 5px 7px;",
+    "  border-radius: 8px;",
+    "  border: 1px solid rgba(17, 17, 17, 0.12);",
+    "  background: #ffffff;",
+    "  box-shadow: 0 4px 14px rgba(17, 17, 17, 0.14);",
+    "  transform: translateX(-50%);",
+    "  white-space: nowrap;",
+    "  pointer-events: none;",
+    "}",
+    "." + PILL_TIP_CLASS + "[data-lahe-shown='true'] { display: flex; }",
+    "." + PILL_CLASS + "[data-lahe-placement='above'] ." + PILL_TIP_CLASS + " { bottom: calc(100% + 6px); }",
+    "." + PILL_CLASS + "[data-lahe-placement='below'] ." + PILL_TIP_CLASS + " { top: calc(100% + 6px); }",
+    ".lahe-sel-cap {",
+    "  font-family: inherit;",
+    "  font-size: 11px;",
+    "  font-weight: 600;",
+    "  color: #15171c;",
+    "  background: #eef0f4;",
+    "  border: 1px solid #e2e5eb;",
+    "  border-bottom-width: 2px;",
+    "  border-radius: 5px;",
+    "  padding: 1px 5px;",
+    "  letter-spacing: 0.01em;",
+    "}",
+    ":host([data-lahe-scheme='dark']) ." + PILL_CLASS + " { background: #1c2028; color: #e9ebf0;",
+    "  border-color: rgba(255,255,255,0.16);",
+    "  box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.45); }",
+    ":host([data-lahe-scheme='dark']) ." + PILL_BTN_CLASS + ":hover { background: rgba(147, 167, 234, 0.18);",
+    "  color: #b7c4f2; }",
+    ":host([data-lahe-scheme='dark']) .lahe-sel-sep { background: rgba(255,255,255,0.16); }",
+    ":host([data-lahe-scheme='dark']) ." + PILL_TIP_CLASS + " { background: #1c2028;",
+    "  border-color: rgba(255,255,255,0.16); }",
+    ":host([data-lahe-scheme='dark']) .lahe-sel-cap { background: #0f1216; border-color: #2c313b;",
+    "  color: #e9ebf0; }"
+  ].join("\n");
+
+  // src/browser/review-layer/review/box-styles.ts
+  var BOX_CLASS = "lahe-comment-box";
+  var INPUT_CLASS = "lahe-comment-input";
+  var MIRROR_CLASS = "lahe-comment-mirror";
+  var OUTLINE_CLASS = "lahe-pick-outline";
+  var BOX_STYLE = [
+    ":host, * { box-sizing: border-box; }",
+    "." + BOX_CLASS + " {",
+    "  position: fixed;",
+    "  width: 288px;",
+    "  max-width: calc(100vw - 32px);",
+    "  pointer-events: auto;",
+    "  display: flex;",
+    "  flex-direction: column;",
+    "  gap: 8px;",
+    "  padding: 12px;",
+    "  border-radius: 10px;",
+    "  border: 1px solid rgba(17, 17, 17, 0.12);",
+    "  background: #ffffff;",
+    "  box-shadow: 0 8px 28px rgba(17, 17, 17, 0.16), 0 1px 2px rgba(17, 17, 17, 0.08);",
+    "  font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;",
+    "  color: #111111;",
+    "}",
+    "." + BOX_CLASS + "[data-lahe-placement='inline'] {",
+    "  position: static;",
+    "  width: auto;",
+    "  box-shadow: none;",
+    "  border-color: rgba(17, 17, 17, 0.16);",
+    "}",
+    ".lahe-comment-grip {",
+    "  height: 10px;",
+    "  margin: -4px -4px 0 -4px;",
+    "  border-radius: 6px;",
+    "  cursor: grab;",
+    "  touch-action: none;",
+    "  user-select: none;",
+    "  -webkit-user-select: none;",
+    "  background-image: radial-gradient(rgba(17,17,17,0.28) 1px, transparent 1px);",
+    "  background-size: 5px 5px;",
+    "  background-position: center;",
+    "  background-repeat: repeat-x;",
+    "}",
+    "." + BOX_CLASS + "[data-lahe-placement='inline'] .lahe-comment-grip { display: none; }",
+    "." + BOX_CLASS + "[data-lahe-dragging='true'] { user-select: none; -webkit-user-select: none; }",
+    "." + BOX_CLASS + "[data-lahe-dragging='true'] .lahe-comment-grip { cursor: grabbing; }",
+    ".lahe-comment-acts {",
+    "  display: flex;",
+    "  align-items: center;",
+    "  justify-content: space-between;",
+    "  gap: 8px;",
+    "}",
+    ".lahe-comment-act[data-lahe-act='send'] { margin-left: auto; }",
+    ".lahe-comment-act {",
+    "  font: inherit;",
+    "  font-size: 11.5px;",
+    "  font-weight: 550;",
+    "  color: rgba(17, 17, 17, 0.62);",
+    "  border: 1px solid rgba(17, 17, 17, 0.12);",
+    "  border-radius: 7px;",
+    "  padding: 3px 9px;",
+    "  background: #ffffff;",
+    "  cursor: pointer;",
+    "}",
+    ".lahe-comment-act:hover { color: #111111; background: rgba(17, 17, 17, 0.04); }",
+    ".lahe-comment-act:focus-visible { outline: 2px solid rgba(60, 86, 165, 0.9); outline-offset: 1px; }",
+    ".lahe-comment-act[disabled] { opacity: 0.45; cursor: default; }",
+    ".lahe-comment-act--quiet { border-color: transparent; background: none; padding: 3px 5px; }",
+    ".lahe-comment-act--quiet:hover { background: rgba(17, 17, 17, 0.04);",
+    "  border-color: rgba(17, 17, 17, 0.08); }",
+    ".lahe-comment-quote {",
+    "  margin: 0;",
+    "  padding-left: 8px;",
+    "  border-left: 2px solid rgba(60, 86, 165, 0.75);",
+    "  color: rgba(17, 17, 17, 0.62);",
+    "  font-size: 12px;",
+    "  max-height: 3.2em;",
+    "  overflow: hidden;",
+    "}",
+    "." + INPUT_CLASS + " {",
+    "  width: 100%;",
+    "  min-height: 66px;",
+    "  resize: none;",
+    "  border: 1px solid rgba(17, 17, 17, 0.16);",
+    "  border-radius: 6px;",
+    "  padding: 7px 8px;",
+    "  font: inherit;",
+    "  color: inherit;",
+    "  background: #ffffff;",
+    "}",
+    "." + MIRROR_CLASS + " {",
+    "  position: absolute;",
+    "  top: 0;",
+    "  left: -99999px;",
+    "  visibility: hidden;",
+    "  pointer-events: none;",
+    "  height: auto;",
+    "  overflow: hidden;",
+    "  white-space: pre-wrap;",
+    "  overflow-wrap: break-word;",
+    "  word-break: break-word;",
+    "}",
+    "." + INPUT_CLASS + ":focus-visible, ." + INPUT_CLASS + ":focus {",
+    "  outline: 2px solid rgba(60, 86, 165, 0.9);",
+    "  outline-offset: 1px;",
+    "  border-color: transparent;",
+    "}",
+    "." + OUTLINE_CLASS + " {",
+    "  position: fixed;",
+    "  pointer-events: none;",
+    "  border-radius: 4px;",
+    "  outline: 2px solid rgba(60, 86, 165, 0.95);",
+    "  outline-offset: 2px;",
+    "  background: rgba(60, 86, 165, 0.10);",
+    "  z-index: 1;",
+    "  display: none;",
+    "}",
+    ":host([data-lahe-scheme='dark']) ." + BOX_CLASS + " { background: #1b1b1d; color: #f2f2f2; border-color: rgba(255,255,255,0.16); }",
+    ":host([data-lahe-scheme='dark']) ." + INPUT_CLASS + " { background: #111113; color: inherit; border-color: rgba(255,255,255,0.18); }",
+    ":host([data-lahe-scheme='dark']) ." + OUTLINE_CLASS + " { outline-color: rgba(147, 167, 234, 0.95);",
+    "  background: rgba(147, 167, 234, 0.12); }",
+    ":host([data-lahe-scheme='dark']) .lahe-comment-quote { color: rgba(242,242,242,0.66);",
+    "  border-left-color: rgba(147, 167, 234, 0.8); }",
+    ":host([data-lahe-scheme='dark']) .lahe-comment-grip {",
+    "  background-image: radial-gradient(rgba(255,255,255,0.3) 1px, transparent 1px); }",
+    ":host([data-lahe-scheme='dark']) .lahe-comment-act { color: rgba(242,242,242,0.66);",
+    "  background: #1b1b1d; border-color: rgba(255,255,255,0.16); }",
+    ":host([data-lahe-scheme='dark']) .lahe-comment-act:hover { color: #f2f2f2;",
+    "  background: rgba(255,255,255,0.06); }",
+    ":host([data-lahe-scheme='dark']) .lahe-comment-act--quiet { border-color: transparent; background: none; }",
+    PILL_STYLE,
+    ".lahe-comment-act[hidden] { display: none; }",
+    SEND_TIP_CSS
+  ].join("\n");
+
+  // src/browser/review-layer/review/note-text.ts
+  var ELEMENT = 1;
+  var TEXT = 3;
+  function isElement6(node) {
+    return node.nodeType === ELEMENT;
+  }
+  function plainTextOf(node) {
+    if (!node) return "";
+    let words = "";
+    for (const child of node.childNodes) {
+      if (child.nodeType === TEXT) {
+        words += child.nodeValue ?? "";
+      } else if (isElement6(child)) {
+        if (child.tagName.toUpperCase() === "BR") {
+          words += "\n";
+        } else {
+          if (words && !words.endsWith("\n")) words += "\n";
+          words += plainTextOf(child);
+        }
+      }
+    }
+    return words;
+  }
+  function caretToEnd(node, view) {
+    const selection = view.getSelection();
+    if (!selection) return;
+    const range = node.ownerDocument.createRange();
+    range.selectNodeContents(node);
+    range.collapse(false);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  function editableValue(page) {
+    const probe = page.createElement("div");
+    try {
+      probe.setAttribute("contenteditable", "plaintext-only");
+      return probe.contentEditable === "plaintext-only" ? "plaintext-only" : "true";
+    } catch {
+      return "true";
+    }
+  }
+
+  // src/browser/review-layer/review/card-notes.ts
+  function createCardNotes(options) {
+    const page = options.document;
+    const editable = page ? editableValue(page) : "true";
+    const notes = /* @__PURE__ */ new Map();
+    let allowed = false;
+    const paint2 = (note) => {
+      const wanted = allowed && note.enabled ? editable : "false";
+      if (note.node.getAttribute("contenteditable") !== wanted) note.node.setAttribute("contenteditable", wanted);
+    };
+    const detach = (id) => {
+      const note = notes.get(id);
+      if (!note) return false;
+      notes.delete(id);
+      note.stop();
+      options.onDetach(id);
+      return true;
+    };
+    return {
+      attach: (id, node) => {
+        if (!page) return;
+        detach(id);
+        node.setAttribute("data-lahe-note-editor", "");
+        node.setAttribute("role", "textbox");
+        node.setAttribute("aria-multiline", "true");
+        node.setAttribute("aria-label", options.label());
+        node.setAttribute("spellcheck", "false");
+        const focused = () => {
+          if (!options.isAnswered(id)) options.onFocus(id, node);
+        };
+        node.addEventListener("focus", focused);
+        const note = {
+          node,
+          stop: () => {
+            node.removeEventListener("focus", focused);
+          },
+          enabled: true
+        };
+        notes.set(id, note);
+        paint2(note);
+      },
+      detach,
+      nodeOf: (id) => notes.get(id)?.node ?? null,
+      setEnabled: (id, enabled) => {
+        const note = notes.get(id);
+        if (!note) return;
+        note.enabled = enabled;
+        paint2(note);
+      },
+      setAllowed: (next) => {
+        allowed = next;
+        for (const note of notes.values()) paint2(note);
+      },
+      isAllowed: () => allowed,
+      relabel: () => {
+        for (const note of notes.values()) note.node.setAttribute("aria-label", options.label());
+      },
+      detachAll: () => {
+        for (const id of [...notes.keys()]) detach(id);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/box-size.ts
+  var BOX_WIDTH = 288;
+  var INPUT_MIN_HEIGHT = 66;
+  var BOX_MAX_VIEWPORT_SHARE = 0.4;
+  var BOX_WIDTH_CAP = 480;
+  var BOX_EDGE = 16;
+  var SHRINK_BAND = 24;
+  var WIDTH_STEP = 24;
+  function clamp(value, low, high) {
+    if (high < low) return low;
+    return Math.min(Math.max(value, low), high);
+  }
+  function onScreen(corner, box2, viewport) {
+    return {
+      top: clamp(corner.top, BOX_EDGE, viewport.height - BOX_EDGE - box2.height),
+      left: clamp(corner.left, BOX_EDGE, viewport.width - BOX_EDGE - box2.width)
+    };
+  }
+  function linesFor(wanted, rest, measure) {
+    const lines = 1 + Math.max(0, Math.ceil((wanted - rest) / measure.lineHeight));
+    if (lines >= measure.heldLines) return lines;
+    const wonAt = rest + (measure.heldLines - 2) * measure.lineHeight;
+    const band = Math.max(measure.lineHeight, SHRINK_BAND);
+    return !measure.mayShrink || wanted > wonAt - band ? measure.heldLines : lines;
+  }
+  function sizeFor(measure) {
+    const { viewport, chromeHeight } = measure;
+    const rest = Math.max(INPUT_MIN_HEIGHT, measure.restHeight);
+    const inputCap = Math.max(rest, Math.round(viewport.height * BOX_MAX_VIEWPORT_SHARE) - chromeHeight);
+    const wanted = measure.contentHeight > 0 ? Math.ceil(measure.contentHeight) : rest;
+    const fitted = clamp(wanted, rest, inputCap);
+    const inputHeight = measure.mayShrink ? fitted : clamp(Math.max(fitted, measure.heldHeight), rest, inputCap);
+    const lines = linesFor(wanted, rest, measure);
+    const widest = Math.min(Math.round(BOX_WIDTH * 1.5), BOX_WIDTH_CAP, Math.max(BOX_WIDTH, viewport.width - BOX_EDGE * 2));
+    const width = clamp(BOX_WIDTH + WIDTH_STEP * (lines - 1), BOX_WIDTH, widest);
+    const corner = onScreen(measure.corner, { width, height: inputHeight + chromeHeight }, viewport);
+    return { ...corner, width, inputHeight, lines, capped: wanted > inputCap };
+  }
+  function dragTo(corner, box2, viewport) {
+    return onScreen(corner, box2, viewport);
+  }
+
+  // src/browser/review-layer/review/box-drag.ts
+  var DRAGGING = "data-lahe-dragging";
+  function createBoxDrag(options) {
+    const { box: box2, grip } = options;
+    const view = options.window;
+    let from = null;
+    const captured = (change) => {
+      try {
+        change();
+      } catch {
+        return;
+      }
+    };
+    const release2 = (event) => {
+      if (!from) return;
+      from = null;
+      box2.removeAttribute(DRAGGING);
+      captured(() => {
+        grip.releasePointerCapture(event.pointerId);
+      });
+    };
+    grip.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      const rect = box2.getBoundingClientRect();
+      from = { dx: event.clientX - rect.left, dy: event.clientY - rect.top, width: rect.width, height: rect.height };
+      box2.setAttribute(DRAGGING, "true");
+      captured(() => {
+        grip.setPointerCapture(event.pointerId);
+      });
+    });
+    grip.addEventListener("pointermove", (event) => {
+      if (!from) return;
+      event.preventDefault();
+      const corner = dragTo(
+        { top: event.clientY - from.dy, left: event.clientX - from.dx },
+        from,
+        { width: view.innerWidth, height: view.innerHeight }
+      );
+      box2.style.top = String(Math.round(corner.top)) + "px";
+      box2.style.left = String(Math.round(corner.left)) + "px";
+      options.onMove(corner);
+    });
+    grip.addEventListener("pointerup", release2);
+    grip.addEventListener("pointercancel", release2);
+  }
+
+  // src/browser/review-layer/review/box-fit.ts
+  var LINE_HEIGHT_DEFAULT = 20;
+  function createBoxFit(options) {
+    const { box: box2, field } = options;
+    const view = options.window;
+    const mirror = box2.ownerDocument.createElement("div");
+    mirror.className = MIRROR_CLASS;
+    mirror.setAttribute("aria-hidden", "true");
+    markChrome(mirror);
+    let lineHeight = null;
+    let restHeight = null;
+    let heldLines = 1;
+    let heldHeight = 0;
+    let lastLength = null;
+    const copyStyle = () => {
+      const from = view.getComputedStyle(field);
+      const style = mirror.style;
+      style.boxSizing = from.boxSizing;
+      style.font = from.font;
+      style.fontFamily = from.fontFamily;
+      style.fontSize = from.fontSize;
+      style.fontWeight = from.fontWeight;
+      style.lineHeight = from.lineHeight;
+      style.letterSpacing = from.letterSpacing;
+      style.padding = from.padding;
+      style.borderStyle = "solid";
+      style.borderWidth = from.borderWidth;
+      style.minHeight = from.minHeight;
+      const parsed2 = parseFloat(from.lineHeight);
+      return parsed2 > 0 ? parsed2 : LINE_HEIGHT_DEFAULT;
+    };
+    const heightOf = (words) => {
+      mirror.textContent = words + "\n";
+      return mirror.scrollHeight;
+    };
+    return {
+      mirror,
+      fit: ({ mayShrink, corner }) => {
+        if (!box2.isConnected) return null;
+        const outer = box2.getBoundingClientRect();
+        const inner = field.getBoundingClientRect();
+        lineHeight ??= copyStyle();
+        const width = String(Math.max(1, BOX_WIDTH - Math.max(0, outer.width - inner.width))) + "px";
+        if (mirror.style.width !== width) mirror.style.width = width;
+        restHeight ??= heightOf("");
+        const words = field.value;
+        const deleted = lastLength !== null && words.length < lastLength;
+        lastLength = words.length;
+        const size = sizeFor({
+          contentHeight: heightOf(words),
+          restHeight,
+          lineHeight,
+          chromeHeight: Math.max(0, outer.height - inner.height),
+          heldLines,
+          heldHeight,
+          mayShrink: mayShrink || deleted,
+          corner: corner ?? { top: outer.top, left: outer.left },
+          viewport: { width: view.innerWidth, height: view.innerHeight }
+        });
+        heldLines = size.lines;
+        heldHeight = size.inputHeight;
+        field.style.height = String(size.inputHeight) + "px";
+        field.style.overflowY = size.capped ? "auto" : "hidden";
+        if (options.moves) {
+          box2.style.width = String(size.width) + "px";
+          box2.style.top = String(Math.round(size.top)) + "px";
+          box2.style.left = String(Math.round(size.left)) + "px";
+        }
+        return size;
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/box-place.ts
+  var RAIL_ROOM_DEFAULT = 340;
+  var MARGIN2 = 16;
+  var GUTTER_GAP = 14;
+  var BELOW_GAP = 10;
+  var UNPLACED = 24;
+  var HEIGHT_ESTIMATE = 180;
+  function beside(facts, rightLimit) {
+    const { passage, columnRight } = facts;
+    if (!passage) return { top: UNPLACED, left: UNPLACED };
+    if (columnRight !== null && columnRight + GUTTER_GAP <= rightLimit) {
+      return { top: passage.top, left: columnRight + GUTTER_GAP };
+    }
+    return { top: passage.bottom + BELOW_GAP, left: passage.left };
+  }
+  function clearOf(bar, corner) {
+    if (!bar) return corner.top;
+    const overlapsX = corner.left < bar.right && bar.left < corner.left + BOX_WIDTH;
+    const overlapsY = corner.top < bar.bottom && bar.top < corner.top + HEIGHT_ESTIMATE;
+    return overlapsX && overlapsY ? bar.bottom + BELOW_GAP : corner.top;
+  }
+  function cornerFor(facts) {
+    const { viewport, passage } = facts;
+    const rightLimit = Math.max(MARGIN2, viewport.width - BOX_WIDTH - MARGIN2 - facts.railRoom);
+    const wanted = beside(facts, rightLimit);
+    const left = Math.max(MARGIN2, Math.min(wanted.left, rightLimit));
+    let top = wanted.top;
+    if (top > viewport.height - HEIGHT_ESTIMATE) {
+      top = Math.max(MARGIN2, (passage ? passage.top : viewport.height) - HEIGHT_ESTIMATE);
+    }
+    top = Math.max(MARGIN2, top);
+    return { top: clearOf(facts.editBar, { top, left }), left };
+  }
+  function railRoomOf(page, view) {
+    const host = page?.getElementById(SURFACE_ID);
+    if (!host || !view) return RAIL_ROOM_DEFAULT;
+    const room = parseFloat(view.getComputedStyle(host).getPropertyValue(RAIL_ALLOWANCE_PROP));
+    return Number.isFinite(room) && room >= 0 ? room : RAIL_ROOM_DEFAULT;
+  }
+  function isElement7(node) {
+    return node.nodeType === 1;
+  }
+  function elementAround(range) {
+    const node = range.commonAncestorContainer;
+    return isElement7(node) ? node : node.parentElement;
+  }
+  function barIn(surface) {
+    const bar = surface.querySelector(".lahe-edit-bar");
+    if (!bar || bar.style.display === "none") return null;
+    const box2 = bar.getBoundingClientRect();
+    return box2.width && box2.height ? box2 : null;
+  }
+  function placeBeside(box2, range, surface, view) {
+    const passage = range?.getBoundingClientRect() ?? null;
+    const around = range ? elementAround(range) : null;
+    const columnRight = passage ? Math.max(passage.right, around?.getBoundingClientRect().right ?? passage.right) : null;
+    const corner = cornerFor({
+      passage,
+      columnRight,
+      editBar: barIn(surface),
+      railRoom: railRoomOf(box2.ownerDocument, view),
+      viewport: { width: view.innerWidth, height: view.innerHeight }
+    });
+    box2.style.top = String(Math.round(corner.top)) + "px";
+    box2.style.left = String(Math.round(corner.left)) + "px";
+  }
+
+  // src/browser/review-layer/review/box-nodes.ts
+  var STYLE_MARK = "data-lahe-box-style";
+  function styleOwnRoot(page, inside) {
+    const root = inside.getRootNode();
+    if (root === page || !(root instanceof ShadowRoot)) return;
+    if (root.querySelector("style[" + STYLE_MARK + "]")) return;
+    const style = page.createElement("style");
+    style.setAttribute(STYLE_MARK, "");
+    style.textContent = BOX_STYLE;
+    root.append(style);
+  }
+  function actionButton(page, label, className, act, run) {
+    const button = page.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.setAttribute("data-lahe-act", act);
+    button.textContent = label;
+    markChrome(button);
+    button.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+    });
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      run();
+    });
+    return button;
+  }
+  function boxNodes(page, item, placement) {
+    const node = page.createElement("div");
+    node.className = BOX_CLASS;
+    markChrome(node);
+    node.setAttribute("data-lahe-item", item.id);
+    node.setAttribute("data-lahe-placement", placement);
+    const grip = page.createElement("div");
+    grip.className = "lahe-comment-grip";
+    grip.setAttribute("data-lahe-grip", "");
+    grip.setAttribute("aria-hidden", "true");
+    grip.setAttribute("title", "Drag to move this box");
+    markChrome(grip);
+    node.append(grip);
+    const quoted = item.context.quote;
+    if (quoted) {
+      const quote = page.createElement("p");
+      quote.className = "lahe-comment-quote";
+      quote.textContent = quoted;
+      node.append(quote);
+    }
+    const input = page.createElement("textarea");
+    input.className = INPUT_CLASS;
+    input.setAttribute("spellcheck", "false");
+    input.setAttribute("rows", "3");
+    input.setAttribute("placeholder", item.kind === KIND.NOTE ? "Not tied to any passage" : "What should change here?");
+    input.value = item.note ?? "";
+    node.append(input);
+    return { node, grip, input };
+  }
+  function boxButtons(page, box2, run) {
+    const row2 = page.createElement("div");
+    row2.className = "lahe-comment-acts";
+    const remove = actionButton(page, "Delete", "lahe-comment-act lahe-comment-act--quiet", "delete", run.remove);
+    const send = actionButton(page, "Send", "lahe-comment-act", "send", run.send);
+    row2.append(remove, send);
+    box2.append(row2);
+    return { remove, send };
+  }
+
+  // src/browser/review-layer/review/comment-box.ts
+  var INPUT_METHOD_KEY_CODE = 229;
+  function keyHandler(host, field, actions) {
+    return (event) => {
+      const got = gestureFor({
+        type: "keydown",
+        key: event.key,
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        isComposing: event.isComposing || event.keyCode === INPUT_METHOD_KEY_CODE,
+        sendKey: host.sendKey(),
+        inCommentBox: true
+      });
+      const { gesture } = got;
+      if (gesture !== GESTURE.MARK_READY && gesture !== GESTURE.CANCEL && gesture !== GESTURE.ENTER_ELEMENT_PICK) return;
+      if (got.preventDefault) event.preventDefault();
+      if (gesture === GESTURE.MARK_READY) {
+        if (field().read().trim()) actions.commit();
+      } else if (gesture === GESTURE.ENTER_ELEMENT_PICK) {
+        actions.pick();
+      } else if (host.pick.isActive()) {
+        host.pick.stop();
+      } else {
+        actions.escape();
+      }
+    };
+  }
+  function detachedField(placement) {
+    return {
+      node: null,
+      input: null,
+      placement,
+      read: () => "",
+      write: () => void 0,
+      refit: () => void 0,
+      removeNodes: () => void 0,
+      report: () => null,
+      replace: () => false
+    };
+  }
+  function sizeReport(node, input, extras) {
+    if (!node.isConnected) return null;
+    const { width, height, top, left } = node.getBoundingClientRect();
+    const field = input.getBoundingClientRect();
+    const strip2 = extras?.grip.getBoundingClientRect();
+    return {
+      width,
+      height,
+      top,
+      left,
+      dragged: extras?.dragged ?? false,
+      sendDisabled: extras?.send.disabled ?? null,
+      input: { width: field.width, height: field.height },
+      grip: strip2 ? { x: strip2.x, y: strip2.y, width: strip2.width, height: strip2.height } : null
+    };
+  }
+  function drawBox(page, view, drawing) {
+    const { item, host, range, inside, actions } = drawing;
+    const placement = inside ? "inline" : "anchored";
+    const surface = inside ? null : host.surface();
+    const parent = inside ?? surface;
+    if (inside) styleOwnRoot(page, inside);
+    const { node, grip, input } = boxNodes(page, item, placement);
+    const fitting = createBoxFit({ box: node, field: input, moves: placement === "anchored", window: view });
+    node.append(fitting.mirror);
+    const { send, remove } = boxButtons(page, node, { remove: drawing.remove, send: actions.commit });
+    paintSendButton(send, host.isHeld(), "Send");
+    let dragged = null;
+    const fit = (mayShrink) => {
+      const size = fitting.fit({ mayShrink, corner: dragged });
+      if (size && dragged) dragged = { top: size.top, left: size.left };
+    };
+    const paintSendable = () => {
+      const empty = !input.value.trim();
+      send.disabled = empty;
+      if (item.kind === KIND.NOTE) remove.hidden = empty;
+    };
+    input.addEventListener("input", () => {
+      actions.type(input.value);
+    });
+    input.addEventListener("keydown", keyHandler(host, () => drawn, actions));
+    input.addEventListener("blur", () => {
+      fit(true);
+      host.left();
+    });
+    if (placement === "anchored") {
+      createBoxDrag({
+        box: node,
+        grip,
+        window: view,
+        onMove: (corner) => {
+          dragged = corner;
+        }
+      });
+    }
+    parent?.append(node);
+    if (surface) placeBeside(node, range, surface, view);
+    const drawn = {
+      node,
+      input,
+      placement,
+      read: () => input.value,
+      write: (words) => {
+        if (input.value !== words) input.value = words;
+      },
+      refit: () => {
+        paintSendable();
+        fit(false);
+      },
+      removeNodes: () => {
+        node.remove();
+      },
+      report: () => sizeReport(node, input, { grip, send, dragged: dragged !== null }),
+      replace: () => {
+        if (placement !== "anchored" || dragged || !node.isConnected) return false;
+        const passage = host.passage(item.id) ?? range;
+        const root = host.surface();
+        if (!passage || !root) return false;
+        placeBeside(node, passage, root, view);
+        return true;
+      }
+    };
+    drawn.refit();
+    return drawn;
+  }
+  function handleOver(session, host, field, close) {
+    const { input } = field;
+    const id = session.item().id;
+    const holdsFocus = () => {
+      if (!input) return false;
+      const root = input.getRootNode();
+      return (root instanceof ShadowRoot || root instanceof Document) && root.activeElement === input;
+    };
+    const type = (words) => {
+      field.write(words);
+      const next = session.type(words);
+      field.refit();
+      return next;
+    };
+    const commit = () => {
+      const next = session.send();
+      if (!next) return null;
+      if (field.placement !== "in-note" || !holdsFocus()) close();
+      return next;
+    };
+    return {
+      id,
+      get item() {
+        return session.item();
+      },
+      node: field.node,
+      input,
+      placement: field.placement,
+      focus: () => {
+        input?.focus();
+        if (input && field.placement === "in-note" && host.window) caretToEnd(input, host.window);
+        return input;
+      },
+      type,
+      markReady: session.send,
+      commit,
+      commitReword: session.settle,
+      close,
+      size: field.report,
+      takeDown: () => {
+        if (field.placement === "in-note") field.removeNodes();
+        session.settle();
+        field.removeNodes();
+        host.closed(id);
+        host.left();
+      },
+      discard: field.removeNodes,
+      replace: field.replace,
+      holdsFocus,
+      words: field.read
+    };
+  }
+  function closer(session, host, field) {
+    return () => {
+      if (!session.settle()) return null;
+      const id = session.item().id;
+      field().removeNodes();
+      host.closed(id);
+      host.left();
+      return session.item();
+    };
+  }
+  function openCommentBox(options) {
+    const { session, host, range, inside } = options;
+    const item = session.item();
+    const close = closer(session, host, () => field);
+    const actions = {
+      type: (words) => handle.type(words),
+      commit: () => handle.commit(),
+      escape: () => {
+        if (field.placement === "inline") field.input?.blur();
+        else close();
+      },
+      pick: () => {
+        host.pick.start();
+      }
+    };
+    const field = host.document && host.window ? drawBox(host.document, host.window, {
+      item,
+      host,
+      range,
+      inside,
+      actions,
+      remove: () => {
+        host.remove(item.id);
+      }
+    }) : detachedField(inside ? "inline" : "anchored");
+    const handle = handleOver(session, host, field, close);
+    return handle;
+  }
+  function openNoteSession(options) {
+    const { session, host, note } = options;
+    const off = [];
+    const field = {
+      ...detachedField("in-note"),
+      node: note,
+      input: note,
+      report: () => sizeReport(note, note, null),
+      read: () => plainTextOf(note),
+      write: (words) => {
+        if (plainTextOf(note) !== words) note.textContent = words;
+      },
+      removeNodes: () => {
+        for (const stop of off.splice(0)) stop();
+      }
+    };
+    const close = closer(session, host, () => field);
+    const leaveNote = () => {
+      if (!session.leave()) return;
+      field.removeNodes();
+      host.closed(session.item().id);
+      host.left();
+      note.blur();
+    };
+    const actions = {
+      type: (words) => handle.type(words),
+      commit: () => handle.commit(),
+      escape: leaveNote,
+      pick: () => {
+        leaveNote();
+        host.pick.start();
+      }
+    };
+    const handle = handleOver(session, host, field, close);
+    const listen = (type, run) => {
+      note.addEventListener(type, run);
+      off.push(() => {
+        note.removeEventListener(type, run);
+      });
+    };
+    listen("input", () => {
+      handle.type(plainTextOf(note));
+    });
+    listen("keydown", keyHandler(host, () => field, actions));
+    listen("focusout", () => {
+      close();
+    });
+    return handle;
+  }
 
   // src/browser/review-layer/review/comment-records.ts
-  var comment_records_exports = {};
-  __export(comment_records_exports, {
-    createCommentRecords: () => createCommentRecords
-  });
   function laidOver(stored, waiting) {
     const slide = waiting.item.context.slide;
     return {
@@ -33583,7 +29501,7 @@
     const unsent = /* @__PURE__ */ new Set();
     const written = /* @__PURE__ */ new Set();
     const madeOn = /* @__PURE__ */ new Map();
-    let listeners = [];
+    let listeners2 = [];
     const durably = (run) => tolerateStorageQuota(run, onFailure) === null;
     const current2 = (id) => {
       const stored = store.readItem(reviewId, id);
@@ -33594,7 +29512,7 @@
     const tell = (item, event, note) => {
       const element = madeOn.get(item.id) ?? null;
       madeOn.delete(item.id);
-      for (const listener of listeners) {
+      for (const listener of listeners2) {
         durably(() => {
           listener(item, event, element, note);
         });
@@ -33620,6 +29538,7 @@
     };
     const landed = (item, event, note) => {
       waiting.delete(item.id);
+      if (event === "reworded" && item.state === STATE.DRAFT) unsent.add(item.id);
       tell(item, event, note);
       tryWaitingAgain();
     };
@@ -33699,34 +29618,30 @@
         return newestFirst(merged.filter((item) => item.state !== STATE.HANDLED));
       },
       unsaved: () => [...waiting.keys()],
-      neverSent: (id) => unsent.has(id),
+      revisionUnsent: (id) => unsent.has(id),
       onChange: (listener) => {
-        listeners = [...listeners, listener];
+        listeners2 = [...listeners2, listener];
         return () => {
-          listeners = listeners.filter((each) => each !== listener);
+          listeners2 = listeners2.filter((each) => each !== listener);
         };
       }
     };
   }
 
   // src/browser/review-layer/review/comment-session.ts
-  var comment_session_exports = {};
-  __export(comment_session_exports, {
-    createCommentSession: () => createCommentSession
-  });
   function createCommentSession(options) {
     const { records } = options;
-    let last = options.item;
-    let committed = last.note ?? "";
-    let sent = !isDraft(last) ? "sent" : records.neverSent(last.id) ? "new" : "unknown";
-    let wasReady = isReady(last);
+    let last2 = options.item;
+    let committed = last2.note ?? "";
+    let sent = !isDraft(last2) ? "sent" : records.revisionUnsent(last2.id) ? "new" : "unknown";
+    let wasReady = isReady(last2);
     let kept = "saved";
     let slide;
     const base = () => {
-      const stored = records.current(last.id);
-      if (!stored) return last;
-      const context = last.context.slide ? { ...stored.context, slide: last.context.slide } : stored.context;
-      return { ...stored, note: last.note, context };
+      const stored = records.current(last2.id);
+      if (!stored) return last2;
+      const context2 = last2.context.slide ? { ...stored.context, slide: last2.context.slide } : stored.context;
+      return { ...stored, note: last2.note, context: context2 };
     };
     const save = (item, event, note) => {
       kept = records.save(item, event, note);
@@ -33743,7 +29658,7 @@
         updated_at: nowIso()
       };
       const withdrawn = isReady(current2) && next.state === STATE.DRAFT;
-      last = next;
+      last2 = next;
       save(next, "typed", withdrawn ? { withdrawnFromReady: true } : void 0);
       return next;
     };
@@ -33755,11 +29670,11 @@
       const next = bumpRev(current2, {});
       if (!save(next, "reworded")) return null;
       committed = words;
-      last = next;
+      last2 = next;
       return next;
     };
     const send = () => {
-      if (!(last.note ?? "").trim()) return null;
+      if (!(last2.note ?? "").trim()) return null;
       const settled = settle();
       if (!settled) return null;
       const current2 = sent === "unknown" ? bumpRev(settled, {}) : settled;
@@ -33769,16 +29684,16 @@
       committed = next.note ?? "";
       sent = "sent";
       wasReady = true;
-      last = next;
+      last2 = next;
       return next;
     };
     return {
-      item: () => records.current(last.id) ?? last,
+      item: () => records.current(last2.id) ?? last2,
       type,
       send,
       settle,
       leave: () => {
-        const words = last.note ?? "";
+        const words = last2.note ?? "";
         return wasReady && words !== committed && words.trim() ? send() : settle();
       }
     };
@@ -33794,11 +29709,6 @@
   });
 
   // src/browser/review-layer/review/selection-region.ts
-  var selection_region_exports = {};
-  __export(selection_region_exports, {
-    WHOLE_SELECTION_SHARE: () => WHOLE_SELECTION_SHARE,
-    selectionElementOf: () => selectionElementOf
-  });
   var WHOLE_SELECTION_SHARE = 0.9;
   function isTextNode(node) {
     return node.nodeType === 3;
@@ -33859,13 +29769,13 @@
     while (back && back !== first && !isSelectedText(back, range)) back = preceding(back);
     return { first, last: back && isTextNode(back) ? back : first };
   }
-  function elementAround(node) {
+  function elementAround2(node) {
     let current2 = node;
     while (current2 && !isElementNode(current2)) current2 = current2.parentNode;
     return current2 && isElementNode(current2) ? current2 : null;
   }
   function innermostBlockOf(node) {
-    let element = elementAround(node);
+    let element = elementAround2(node);
     while (element) {
       if (isBlockTag(element.tagName.toLowerCase())) return element;
       element = element.parentElement;
@@ -33925,11 +29835,11 @@
   function selectionElementOf(range) {
     if (!range) return null;
     const ends = selectedEnds(range);
-    if (!ends) return elementAround(range.commonAncestorContainer);
+    if (!ends) return elementAround2(range.commonAncestorContainer);
     const tight = ends.first.ownerDocument.createRange();
     tight.setStart(ends.first, 0);
     tight.setEnd(ends.last, 0);
-    const holder = elementAround(tight.commonAncestorContainer);
+    const holder = elementAround2(tight.commonAncestorContainer);
     if (!holder) return null;
     const firstBlock = innermostBlockOf(ends.first);
     const lastBlock = innermostBlockOf(ends.last);
@@ -33943,7 +29853,7 @@
   function isNode2(value) {
     return typeof value === "object" && value !== null && "nodeType" in value && "parentNode" in value;
   }
-  function isElement6(node) {
+  function isElement8(node) {
     return node.nodeType === 1;
   }
   function headingTextFor(element, page) {
@@ -33951,8 +29861,8 @@
   }
   function elementForPick(node) {
     let current2 = isNode2(node) ? node : null;
-    while (current2 && !isElement6(current2)) current2 = current2.parentNode;
-    if (!current2 || !isElement6(current2)) return null;
+    while (current2 && !isElement8(current2)) current2 = current2.parentNode;
+    if (!current2 || !isElement8(current2)) return null;
     const picked = current2;
     let outermostDrawing = null;
     for (let element = picked; element; element = element.parentElement) {
@@ -33997,76 +29907,274 @@
     range.selectNodeContents(element);
     return withPageReading(page, () => {
       const region = regionFor(element, page);
-      const context = {
+      const context2 = {
         ...contextFor(element, region, element.textContent.trim(), page),
         element: element.tagName,
         subject: subjectFor(element, page)
       };
-      return { range, element, region, context };
+      return { range, element, region, context: context2 };
     });
   }
 
-  // src/browser/review-layer/review/slide-context.ts
-  var slide_context_exports = {};
-  __export(slide_context_exports, {
-    slideContextOf: () => slideContextOf
-  });
-  function isNotes(element) {
-    return element.tagName.toLowerCase() === "aside" && element.classList.contains("notes");
+  // src/browser/review-layer/review/element-pick.ts
+  function createElementPick(options) {
+    const page = options.document;
+    let active = false;
+    let element = null;
+    let outline = null;
+    let drawn = "";
+    const made = () => {
+      if (outline?.parentNode) return outline;
+      const surface = options.surface();
+      if (!page || !surface) return null;
+      outline = page.createElement("div");
+      outline.className = OUTLINE_CLASS;
+      markChrome(outline);
+      surface.append(outline);
+      drawn = "";
+      return outline;
+    };
+    const show2 = (over) => {
+      const node = made();
+      if (!node) return;
+      if (!over) {
+        node.style.display = "none";
+        drawn = "";
+        return;
+      }
+      const rect = over.getBoundingClientRect();
+      const place = [rect.top, rect.left, rect.width, rect.height].join(" ");
+      if (place === drawn) return;
+      drawn = place;
+      node.style.display = "block";
+      node.style.top = String(rect.top) + "px";
+      node.style.left = String(rect.left) + "px";
+      node.style.width = String(rect.width) + "px";
+      node.style.height = String(rect.height) + "px";
+    };
+    const state = () => ({
+      active,
+      outlining: element ? element.id || element.tagName : null,
+      element
+    });
+    const turn = (on2) => {
+      active = on2;
+      element = null;
+      show2(null);
+      return state();
+    };
+    return {
+      start: () => turn(true),
+      stop: () => turn(false),
+      state,
+      isActive: () => active,
+      over: (target) => {
+        if (!active || !page) return;
+        const over = elementForPick(target);
+        if (!over || isInsideOverlay(over)) return;
+        element = over === page.documentElement || over === page.body ? null : over;
+        show2(element);
+      },
+      take: (target) => {
+        const taken2 = element?.isConnected ? element : elementForPick(target);
+        turn(false);
+        return taken2;
+      },
+      forget: () => {
+        outline = null;
+      }
+    };
   }
-  function isElementSource(node) {
+
+  // src/browser/review-layer/review/page-gestures.ts
+  function createPageGestures(options) {
+    const page = options.document;
+    const view = options.window;
+    const { pick, offer } = options;
+    let bound = [];
+    const inOverlay = (target) => target instanceof Node && isInsideOverlay(target);
+    const stateAt = (target) => {
+      const selection = view?.getSelection();
+      return {
+        hasSelection: !!selection && selection.rangeCount > 0 && !selection.isCollapsed,
+        inOverlay: inOverlay(target),
+        pickMode: pick.isActive(),
+        inCommentBox: options.isTyping()
+      };
+    };
+    const decide = (event, input) => {
+      const got = gestureFor(input);
+      if (got.preventDefault) event.preventDefault();
+      return got;
+    };
+    const keydown = (event) => {
+      if (inOverlay(event.target)) return;
+      if (event.key === "Escape") offer.withdraw();
+      const got = decide(event, {
+        ...stateAt(event.target),
+        type: "keydown",
+        key: event.key,
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey
+      });
+      if (got.gesture === GESTURE.COMMENT_ON_SELECTION) {
+        options.commentOnSelection();
+      } else if (got.gesture === GESTURE.ENTER_ELEMENT_PICK) {
+        offer.withdraw();
+        pick.start();
+      } else if (got.gesture === GESTURE.CANCEL && pick.isActive()) {
+        pick.stop();
+      }
+    };
+    const click = (event) => {
+      if (inOverlay(event.target)) return;
+      const got = gestureFor({
+        ...stateAt(event.target),
+        type: "click",
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey
+      });
+      if (got.gesture !== GESTURE.PICK_ELEMENT) return;
+      if (got.preventDefault) event.preventDefault();
+      event.stopPropagation();
+      const element = pick.take(event.target);
+      if (element) options.commentOnElement(element);
+    };
+    const release2 = () => {
+      for (const handle of bound) handle.off();
+      bound = [];
+    };
+    const releasedPointer = () => {
+      offer.released();
+    };
+    return {
+      bind: () => {
+        release2();
+        offer.withdraw();
+        const listen = (type, run, capture) => on(page, type, run, capture, GROUP.COMMENTS);
+        const handles = [
+          listen("keydown", keydown, true),
+          listen("mousemove", (event) => {
+            pick.over(event.target);
+          }, true),
+          listen("click", click, true),
+          listen("selectionchange", () => {
+            offer.selectionMoved();
+          }, false),
+          listen("pointerdown", (event) => {
+            if (!inOverlay(event.target)) offer.pressed();
+          }, true),
+          listen("pointermove", (event) => {
+            offer.pointerMoved(event.buttons);
+          }, true),
+          listen("pointerup", releasedPointer, true),
+          listen("pointercancel", releasedPointer, true),
+          listen("mouseup", releasedPointer, true)
+        ];
+        if (view) {
+          handles.push(
+            on(view, "scroll", () => {
+              offer.withdraw();
+            }, true, GROUP.COMMENTS)
+          );
+        }
+        bound = handles;
+        offer.selectionMoved();
+        return handles.length;
+      },
+      release: release2
+    };
+  }
+
+  // src/browser/review-layer/review/pill-offer.ts
+  var pill_offer_exports = {};
+  __export(pill_offer_exports, {
+    POPOVER_DELAY_MS: () => POPOVER_DELAY_MS,
+    createPillOffer: () => createPillOffer,
+    offeredSelection: () => offeredSelection
+  });
+  var POPOVER_DELAY_MS = 150;
+  function isElement9(node) {
     return node.nodeType === 1;
   }
-  function headingWordsOf(slide) {
-    for (const heading of slide.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
-      if (heading.closest("aside.notes") || isToolNode(heading)) continue;
-      const words = wordsOf2(heading).slice(0, NEAR_MAX);
-      if (words) return words;
+  function draggedUpward(page, selection) {
+    const { anchorNode, focusNode, anchorOffset, focusOffset } = selection;
+    if (!anchorNode || !focusNode) return false;
+    try {
+      const anchor = page.createRange();
+      anchor.setStart(anchorNode, anchorOffset);
+      anchor.setEnd(anchorNode, anchorOffset);
+      return anchor.comparePoint(focusNode, focusOffset) < 0;
+    } catch {
+      return false;
     }
-    return null;
   }
-  function textOfSlide(slide) {
-    const text = blockTextFromNode(slide, {
-      skip: (node) => {
-        if (node === slide || !isElementSource(node)) return false;
-        return isToolNode(node) || Object.hasOwn(SKIP_TAGS, node.tagName.toLowerCase()) || isNotes(node);
+  function offeredSelection(page, view) {
+    const selection = view.getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+    if (!selection.toString().trim()) return null;
+    const range = selection.getRangeAt(0);
+    const node = range.commonAncestorContainer;
+    const element = isElement9(node) ? node : node.parentElement;
+    if (!element || isInsideOverlay(element) || element.closest("[contenteditable='true']")) return null;
+    return { range, upward: draggedUpward(page, selection) };
+  }
+  function createPillOffer(options) {
+    const { clock, pill } = options;
+    let held = false;
+    let timer = null;
+    const stopWaiting = () => {
+      if (timer !== null) clock.clearTimeout(timer);
+      timer = null;
+    };
+    const withdraw = () => {
+      stopWaiting();
+      if (pill.isShown()) pill.hide();
+    };
+    const offer = () => {
+      timer = null;
+      const found = options.isBusy() ? null : options.offered();
+      if (found) pill.show(found.range, found.upward);
+      else withdraw();
+    };
+    const selectionMoved = () => {
+      if (!options.isSelected() || options.isBusy()) {
+        withdraw();
+        return;
       }
-    });
-    return normalizeText(text).slice(0, NEAR_MAX) || null;
-  }
-  function slideContextOf(page) {
-    if (!page) return null;
-    let found = null;
-    for (const deck of page.querySelectorAll(".reveal .slides")) {
-      const leaves = [...deck.querySelectorAll("section:not(.stack)")];
-      const slides = leaves.filter((slide) => slide.getAttribute("data-visibility") !== "uncounted");
-      const present = leaves.filter((slide) => slide.classList.contains("present"));
-      const [current2, second] = present;
-      if (!current2 || second) continue;
-      if (found) return null;
-      const uncounted = current2.getAttribute("data-visibility") === "uncounted";
-      found = {
-        index: uncounted ? null : slides.indexOf(current2) + 1,
-        total: slides.length,
-        uncounted,
-        id: current2.getAttribute("id"),
-        heading: headingWordsOf(current2),
-        text: textOfSlide(current2)
-      };
-    }
-    return found;
+      stopWaiting();
+      if (!held) timer = clock.setTimeout(offer, POPOVER_DELAY_MS);
+    };
+    const hold = (next) => {
+      held = next;
+      pill.setDragging(next);
+    };
+    const released = () => {
+      if (!held) return;
+      hold(false);
+      selectionMoved();
+    };
+    return {
+      selectionMoved,
+      pressed: () => {
+        hold(true);
+        withdraw();
+      },
+      released,
+      pointerMoved: (buttons) => {
+        if (buttons === 0) released();
+      },
+      withdraw,
+      reset: () => {
+        hold(false);
+        withdraw();
+      }
+    };
   }
 
   // src/browser/review-layer/review/quote-text.ts
-  var quote_text_exports = {};
-  __export(quote_text_exports, {
-    PAINT_MAX_TEXT_RATIO: () => PAINT_MAX_TEXT_RATIO,
-    collapseForMatch: () => collapseForMatch,
-    paintableSize: () => paintableSize,
-    rawIndexOfCollapsed: () => rawIndexOfCollapsed,
-    soleIndexOf: () => soleIndexOf,
-    tailBegins: () => tailBegins
-  });
   var PAINT_MAX_TEXT_RATIO = 2;
   var INVISIBLES2 = "\u200B\u200C\u200D\u2060";
   function collapseWalk(raw, stopAt) {
@@ -34118,10 +30226,6 @@
   }
 
   // src/browser/review-layer/review/repaint-range.ts
-  var repaint_range_exports = {};
-  __export(repaint_range_exports, {
-    repaintRange: () => repaintRange
-  });
   var scansByReading = /* @__PURE__ */ new WeakMap();
   function isTextNode2(node) {
     return node.nodeType === 3;
@@ -34168,12 +30272,12 @@
   }
   function rangeOver(scan, start, length, page) {
     const first = placeAt(scan, rawIndexOfCollapsed(scan.raw, start));
-    const last = placeAt(scan, rawIndexOfCollapsed(scan.raw, start + length - 1));
-    if (!first || !last) return null;
+    const last2 = placeAt(scan, rawIndexOfCollapsed(scan.raw, start + length - 1));
+    if (!first || !last2) return null;
     const range = page.createRange();
     try {
       range.setStart(first.node, first.offset);
-      range.setEnd(last.node, last.offset + 1);
+      range.setEnd(last2.node, last2.offset + 1);
     } catch {
       return null;
     }
@@ -34205,11 +30309,11 @@
     if (!isJsonObject(ref)) return null;
     if (ref["probe_kind"] === PROBE.ELEMENT) return wholeContentsOf(element, page);
     const scope = scopeFor(element, page);
-    const reading = pageReadingOf(scope);
-    let scans = scansByReading.get(reading);
+    const reading2 = pageReadingOf(scope);
+    let scans = scansByReading.get(reading2);
     if (!scans) {
       scans = /* @__PURE__ */ new Map();
-      scansByReading.set(reading, scans);
+      scansByReading.set(reading2, scans);
     }
     const scan = scanOf(scans, element);
     const quote = collapseForMatch(item.context.quote);
@@ -34224,16 +30328,3514 @@
     return paintableSize(typeof saved === "string" ? saved : null, scan.text) ? wholeContentsOf(element, page) : null;
   }
 
-  // lahe-register:src/browser/review-layer/review/comment-records.ts
-  var converted27 = Object.assign({}, comment_records_exports, comment_session_exports, comment_target_exports, selection_region_exports, slide_context_exports, quote_text_exports, repaint_range_exports);
+  // src/browser/review-layer/review/selection-pill.ts
+  var selection_pill_exports = {};
+  __export(selection_pill_exports, {
+    POPOVER_KEYS: () => POPOVER_KEYS,
+    createSelectionPill: () => createSelectionPill,
+    spotFor: () => spotFor
+  });
+  function platformName() {
+    if (typeof navigator === "undefined") return "";
+    const hints = "userAgentData" in navigator ? navigator.userAgentData : null;
+    if (typeof hints === "object" && hints !== null && "platform" in hints && typeof hints.platform === "string") {
+      if (hints.platform) return hints.platform;
+    }
+    const names = navigator;
+    return names.platform || names.userAgent;
+  }
+  var IS_MAC = /mac/i.test(platformName());
+  var PRIMARY_CAP = IS_MAC ? "\u2318" : "Ctrl";
+  var SHIFT_CAP = IS_MAC ? "\u21E7" : "Shift";
+  var POPOVER_KEYS = {
+    comment: [PRIMARY_CAP, SHIFT_CAP, "C"],
+    edit: [PRIMARY_CAP, SHIFT_CAP, "E"]
+  };
+  var OFFERS = [
+    { action: "comment", label: "Comment", aria: "Comment on this selection" },
+    { action: "edit", label: "Edit", aria: "Edit the block holding this selection" }
+  ];
+  var GAP = 8;
+  function spotFor(facts) {
+    const { end, size, viewport } = facts;
+    let placement = "above";
+    let top = end.top - size.height - GAP;
+    if (top < GAP) {
+      placement = "below";
+      top = end.bottom + GAP;
+    }
+    if (top > viewport.height - size.height - GAP) top = Math.max(GAP, viewport.height - size.height - GAP);
+    const clearOfRail = viewport.width - facts.railRoom - size.width - GAP;
+    const rightLimit = clearOfRail > GAP ? clearOfRail : viewport.width - size.width - GAP;
+    const centred = (facts.upward ? end.left : end.right) - size.width / 2;
+    return { top, left: Math.max(GAP, Math.min(centred, rightLimit)), placement };
+  }
+  function pixels(node) {
+    const rect = node.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  }
+  var NOWHERE = { x: 0, y: 0, width: 0, height: 0 };
+  function createSelectionPill(options) {
+    const page = options.document;
+    const view = options.window;
+    let built = null;
+    let shown = false;
+    let dragging = false;
+    let placement = "above";
+    let tipFor = null;
+    const pressEditChord = (within) => {
+      if (!view) return;
+      within.dispatchEvent(
+        new view.KeyboardEvent("keydown", {
+          key: "e",
+          code: "KeyE",
+          metaKey: IS_MAC,
+          ctrlKey: !IS_MAC,
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+          composed: true
+        })
+      );
+    };
+    const hideTip = () => {
+      tipFor = null;
+      built?.tip.setAttribute("data-lahe-shown", "false");
+    };
+    const showTip = (within, action) => {
+      if (!built || !shown) return;
+      tipFor = action;
+      const { node, tip, buttons } = built;
+      tip.textContent = "";
+      for (const key of POPOVER_KEYS[action]) {
+        const cap = within.createElement("kbd");
+        cap.className = "lahe-sel-cap";
+        cap.textContent = key;
+        tip.append(cap);
+      }
+      const button = buttons.find((each) => each.offer.action === action);
+      if (button) {
+        const pill = node.getBoundingClientRect();
+        const own = button.node.getBoundingClientRect();
+        tip.style.left = String(Math.round(own.left + own.width / 2 - pill.left)) + "px";
+      }
+      tip.setAttribute("data-lahe-shown", "true");
+    };
+    const buttonFor = (within, offer) => {
+      const button = within.createElement("button");
+      button.type = "button";
+      button.className = PILL_BTN_CLASS;
+      button.setAttribute("data-lahe-action", offer.action);
+      button.setAttribute("aria-label", offer.aria + " (" + POPOVER_KEYS[offer.action].join("") + ")");
+      button.textContent = offer.label;
+      markChrome(button);
+      button.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (offer.action === "edit") pressEditChord(within);
+        options.run(offer.action);
+      });
+      const tipHere = () => {
+        showTip(within, offer.action);
+      };
+      button.addEventListener("mouseenter", tipHere);
+      button.addEventListener("mouseleave", hideTip);
+      button.addEventListener("focus", tipHere);
+      button.addEventListener("blur", hideTip);
+      return button;
+    };
+    const made = () => {
+      if (built?.node.isConnected) return built;
+      const surface = page ? options.surface() : null;
+      if (!page || !surface) return null;
+      const node = page.createElement("div");
+      node.className = PILL_CLASS;
+      node.setAttribute("role", "toolbar");
+      node.setAttribute("aria-label", "What to do with this selection");
+      node.setAttribute("data-lahe-placement", "above");
+      node.setAttribute("data-lahe-drag", String(dragging));
+      markChrome(node);
+      const tip = page.createElement("span");
+      tip.className = PILL_TIP_CLASS;
+      markChrome(tip);
+      const buttons = OFFERS.map((offer, index2) => {
+        if (index2 > 0) {
+          const separator = page.createElement("span");
+          separator.className = "lahe-sel-sep";
+          markChrome(separator);
+          node.append(separator);
+        }
+        const button = buttonFor(page, offer);
+        node.append(button);
+        return { offer, node: button };
+      });
+      node.append(tip);
+      surface.append(node);
+      built = { node, tip, buttons };
+      return built;
+    };
+    const place = (node, range, upward, within) => {
+      const rects = range.getClientRects();
+      const end = (upward ? rects[0] : rects[rects.length - 1]) ?? range.getBoundingClientRect();
+      const spot = spotFor({
+        end,
+        upward,
+        size: node.getBoundingClientRect(),
+        railRoom: railRoomOf(page, within),
+        viewport: { width: within.innerWidth, height: within.innerHeight }
+      });
+      placement = spot.placement;
+      node.setAttribute("data-lahe-placement", placement);
+      node.style.top = String(Math.round(spot.top)) + "px";
+      node.style.left = String(Math.round(spot.left)) + "px";
+    };
+    const visible = () => shown && built?.node.isConnected ? built : null;
+    return {
+      show: (range, upward) => {
+        const pill = made();
+        if (!pill || !view) return;
+        pill.node.setAttribute("data-lahe-shown", "true");
+        shown = true;
+        hideTip();
+        place(pill.node, range, upward, view);
+      },
+      hide: () => {
+        shown = false;
+        hideTip();
+        built?.node.setAttribute("data-lahe-shown", "false");
+      },
+      isShown: () => shown,
+      setDragging: (next) => {
+        dragging = next;
+        built?.node.setAttribute("data-lahe-drag", String(next));
+      },
+      report: () => {
+        const pill = visible();
+        const tipped = pill ? tipFor : null;
+        return {
+          visible: pill !== null,
+          placement,
+          rect: pill ? pixels(pill.node) : NOWHERE,
+          buttons: (pill?.buttons ?? []).map(({ offer, node }) => ({
+            action: offer.action,
+            label: offer.label,
+            keys: [...POPOVER_KEYS[offer.action]],
+            rect: pixels(node)
+          })),
+          tooltip: {
+            visible: tipped !== null,
+            for: tipped,
+            keys: tipped ? [...POPOVER_KEYS[tipped]] : null,
+            text: tipped && pill ? pill.tip.textContent : null
+          }
+        };
+      },
+      styles: () => {
+        if (!built || !view) return { userSelect: null, drag: null, buttons: [] };
+        const read2 = (node) => {
+          const style = view.getComputedStyle(node);
+          return style.userSelect || style.getPropertyValue("-webkit-user-select") || null;
+        };
+        return {
+          userSelect: read2(built.node),
+          drag: built.node.getAttribute("data-lahe-drag"),
+          buttons: built.buttons.map((button) => read2(button.node))
+        };
+      },
+      forget: () => {
+        built = null;
+        shown = false;
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/slide-context.ts
+  function isNotes(element) {
+    return element.tagName.toLowerCase() === "aside" && element.classList.contains("notes");
+  }
+  function isElementSource(node) {
+    return node.nodeType === 1;
+  }
+  function headingWordsOf(slide) {
+    for (const heading of slide.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
+      if (heading.closest("aside.notes") || isToolNode(heading)) continue;
+      const words = wordsOf2(heading).slice(0, NEAR_MAX);
+      if (words) return words;
+    }
+    return null;
+  }
+  function textOfSlide(slide) {
+    const text = blockTextFromNode(slide, {
+      skip: (node) => {
+        if (node === slide || !isElementSource(node)) return false;
+        return isToolNode(node) || Object.hasOwn(SKIP_TAGS, node.tagName.toLowerCase()) || isNotes(node);
+      }
+    });
+    return normalizeText(text).slice(0, NEAR_MAX) || null;
+  }
+  function slideContextOf(page) {
+    if (!page) return null;
+    let found = null;
+    for (const deck of page.querySelectorAll(".reveal .slides")) {
+      const leaves = [...deck.querySelectorAll("section:not(.stack)")];
+      const slides = leaves.filter((slide) => slide.getAttribute("data-visibility") !== "uncounted");
+      const present = leaves.filter((slide) => slide.classList.contains("present"));
+      const [current2, second] = present;
+      if (!current2 || second) continue;
+      if (found) return null;
+      const uncounted = current2.getAttribute("data-visibility") === "uncounted";
+      found = {
+        index: uncounted ? null : slides.indexOf(current2) + 1,
+        total: slides.length,
+        uncounted,
+        id: current2.getAttribute("id"),
+        heading: headingWordsOf(current2),
+        text: textOfSlide(current2)
+      };
+    }
+    return found;
+  }
+
+  // src/browser/review-layer/review/comments.ts
+  var NOTE_LABEL = "Your comment. ";
+  function isElement10(node) {
+    return node.nodeType === 1;
+  }
+  function elementAround3(range) {
+    const node = range?.commonAncestorContainer;
+    if (!node) return null;
+    return isElement10(node) ? node : node.parentElement;
+  }
+  function createComments(options) {
+    const store = options.store ?? shared2;
+    const { reviewId, onLeave } = options;
+    const view = typeof window === "undefined" ? null : window;
+    const page = options.document !== void 0 ? options.document : view?.document ?? null;
+    const highlights = options.highlights ?? (page ? page === view?.document ? shared4 : createHighlights({ document: page }) : null);
+    let defaultPage = options.page ?? {};
+    const open3 = /* @__PURE__ */ new Map();
+    const records = createCommentRecords({ store, reviewId, onFailure: options.onFailure ?? null });
+    const surface = () => {
+      if (!page || !highlights) return null;
+      const { root } = highlights.surface();
+      if (root) highlights.addSurfaceStyle("comments", BOX_STYLE);
+      return root;
+    };
+    const boxes = () => [...open3.values()];
+    const focused = () => boxes().find((box2) => box2.node && box2.holdsFocus()) ?? null;
+    const pick = createElementPick({ document: page, surface });
+    const pill = createSelectionPill({
+      document: page,
+      window: view,
+      surface,
+      run: (action) => {
+        offer.withdraw();
+        if (action === "comment") commentOnSelection();
+      }
+    });
+    const offer = createPillOffer({
+      clock: {
+        setTimeout: (run, ms) => view?.setTimeout(run, ms) ?? 0,
+        clearTimeout: (timer) => view?.clearTimeout(timer)
+      },
+      pill,
+      isSelected: () => {
+        const selection = view?.getSelection();
+        return !!page && !!selection && selection.rangeCount > 0 && !selection.isCollapsed;
+      },
+      offered: () => page && view ? offeredSelection(page, view) : null,
+      isBusy: () => pick.isActive() || focused() !== null
+    });
+    const enterPickMode = () => {
+      if (!page) return pick.state();
+      offer.withdraw();
+      return pick.start();
+    };
+    const unmount = (id) => {
+      open3.delete(id);
+      highlights?.setActive(id, false);
+    };
+    const host = {
+      document: page,
+      window: view,
+      sendKey: () => store.readSendKey(),
+      isHeld: () => store.isHeld(reviewId),
+      surface,
+      passage: (id) => highlights?.rangeFor(id) ?? null,
+      remove: (id) => remove(id),
+      closed: (id) => {
+        const box2 = open3.get(id);
+        if (!box2) return;
+        const { item } = box2;
+        unmount(id);
+        records.tell(item, "closed");
+      },
+      left: () => onLeave?.(),
+      pick: {
+        isActive: pick.isActive,
+        start: () => {
+          enterPickMode();
+        },
+        stop: () => {
+          pick.stop();
+        }
+      }
+    };
+    const sessionFor = (item, slide) => createCommentSession({ item, records, slide: slide ? () => slideContextOf(page) : null });
+    const known = (id, what) => {
+      const item = records.current(id);
+      if (!item) throw new Error("comments." + what + ": no item " + id + " in review " + reviewId);
+      return item;
+    };
+    const show2 = (item, range, inside, slide) => {
+      offer.withdraw();
+      const box2 = openCommentBox({ session: sessionFor(item, slide), host, range, inside });
+      open3.set(item.id, box2);
+      if (range && highlights) highlights.paint(item.id, range, NAME.ACTIVE, paintQuoteOf(item));
+      return box2;
+    };
+    const needReview = () => {
+      if (!reviewId) throw new Error("comments: a reviewId is required before a comment can be stored");
+    };
+    const comment = (target, range, at) => {
+      needReview();
+      const item = records.mint(target, at);
+      records.save(item, "opened");
+      return show2(item, range, null, false);
+    };
+    const commentOnSelection = () => {
+      const selection = view?.getSelection() ?? null;
+      const target = page ? targetOfSelection(selection, page) : null;
+      if (!target) return null;
+      const box2 = comment(target, target.range, defaultPage);
+      selection?.removeAllRanges();
+      box2.focus();
+      return box2;
+    };
+    const commentOnElement = (element) => {
+      if (!element || !page) return null;
+      const target = targetOfElement(element, page);
+      const box2 = comment(target, target.range, defaultPage);
+      box2.focus();
+      return box2;
+    };
+    const editInPlace = (id, note) => {
+      const target = note ?? cardNotes.nodeOf(id);
+      if (!target || !cardNotes.isAllowed()) return null;
+      const already = open3.get(id);
+      if (already?.placement === "in-note") return already;
+      already?.takeDown();
+      const item = known(id, "editInPlace");
+      offer.withdraw();
+      const box2 = openNoteSession({ session: sessionFor(item, false), host, note: target });
+      open3.set(id, box2);
+      return box2;
+    };
+    const cardNotes = createCardNotes({
+      document: page,
+      label: () => NOTE_LABEL + (hintFor(GESTURE.MARK_READY, store.readSendKey()) ?? ""),
+      isAnswered: (id) => !!records.current(id)?.reply,
+      onFocus: (id, node) => {
+        editInPlace(id, node);
+      },
+      onDetach: (id) => {
+        const box2 = open3.get(id);
+        if (box2?.placement === "in-note") box2.takeDown();
+      }
+    });
+    const gestures = page ? createPageGestures({
+      document: page,
+      window: view,
+      pick,
+      offer,
+      isTyping: () => focused() !== null,
+      commentOnSelection: () => {
+        commentOnSelection();
+      },
+      commentOnElement: (element) => {
+        commentOnElement(element);
+      }
+    }) : null;
+    function remove(id) {
+      const box2 = open3.get(id);
+      if (box2) {
+        box2.discard();
+        unmount(id);
+      }
+      const removed = records.remove(id);
+      if (removed) highlights?.clear(id);
+      return removed;
+    }
+    const unbind = () => {
+      gestures?.release();
+      offer.reset();
+      cardNotes.setAllowed(false);
+    };
+    const closeAll = () => {
+      for (const box2 of boxes()) box2.takeDown();
+    };
+    return {
+      highlights,
+      onChange: records.onChange,
+      bind: (bindOptions) => {
+        if (!gestures) return { bound: false, listeners: 0 };
+        if (bindOptions?.page) defaultPage = bindOptions.page;
+        const listeners2 = gestures.bind();
+        cardNotes.setAllowed(true);
+        return { bound: true, listeners: listeners2 };
+      },
+      unbind,
+      teardown: () => {
+        unbind();
+        closeAll();
+        cardNotes.detachAll();
+        highlights?.teardown();
+        pick.forget();
+        pill.forget();
+      },
+      commentOnSelection,
+      commentOnElement,
+      openBox: (input) => {
+        const context2 = { ...emptyContext(), quote: input?.quote ?? null };
+        const target = { region: emptyRegion(), context: context2, element: elementAround3(input?.range) };
+        return comment(target, input?.range ?? null, input?.page ?? defaultPage);
+      },
+      openNote: (input) => {
+        needReview();
+        const box2 = show2(records.mintNote(defaultPage), null, input?.host ?? null, true);
+        if (input?.focus !== false) box2.focus();
+        return box2;
+      },
+      reopen: (id) => {
+        const already = open3.get(id);
+        if (already) return already;
+        const box2 = openCommentBox({
+          session: sessionFor(known(id, "reopen"), false),
+          host,
+          range: highlights?.rangeFor(id) ?? null,
+          inside: null
+        });
+        open3.set(id, box2);
+        return box2;
+      },
+      editInPlace,
+      attachNoteEditor: cardNotes.attach,
+      detachNoteEditor: cardNotes.detach,
+      setNoteEditorEnabled: cardNotes.setEnabled,
+      refreshSendKeyLabels: cardNotes.relabel,
+      appendToNote: (id, words) => {
+        const addition = words.trim();
+        const current2 = addition ? records.current(id) : null;
+        if (!current2 || current2.reply) return null;
+        const box2 = open3.get(id);
+        if (box2 && !box2.close()) return null;
+        return records.append(id, addition);
+      },
+      mintReadyNote: (words, at) => {
+        needReview();
+        return records.mintReadyNote(words, at ?? defaultPage);
+      },
+      remove,
+      unpaint: (id) => highlights?.clear(id) ?? false,
+      repaint: (id) => {
+        if (!highlights || !page) return false;
+        return withPageReading(page, () => {
+          const item = records.current(id);
+          const element = item?.region.ref ? resolve(item.region.ref, page).element : null;
+          const range = item && element ? repaintRange(element, item, page) : null;
+          return !!item && !!range && !!highlights.paint(id, range, NAME.COMMENT, paintQuoteOf(item));
+        });
+      },
+      outstanding: records.outstanding,
+      boxFor: (id) => open3.get(id) ?? null,
+      openBoxes: boxes,
+      focusedBox: focused,
+      busyBoxes: () => {
+        const busy = boxes().filter(
+          (box2) => box2.node && (box2.holdsFocus() || box2.words().trim().length > 0)
+        );
+        for (const id of records.unsaved()) {
+          if (!busy.some((box2) => box2.id === id)) busy.push(open3.get(id) ?? { id });
+        }
+        return busy;
+      },
+      closeAll,
+      replaceOpenBoxes: () => boxes().filter((box2) => box2.replace()).length,
+      enterPickMode,
+      exitPickMode: pick.stop,
+      pickMode: pick.state,
+      selectionPopover: pill.report,
+      selectionPopoverStyles: pill.styles
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/review/comments.ts
+  var converted29 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.commentWords = converted27;
+  globalThis.LAHE.comments = converted29;
 
   // lahe-entry.js
-  var import_comments = __toESM(require_comments());
   var import_editing = __toESM(require_editing());
-  var import_zoom = __toESM(require_zoom());
-  var import_replay = __toESM(require_replay());
+
+  // src/browser/review-layer/rail/zoom.ts
+  var zoom_exports = {};
+  __export(zoom_exports, {
+    createZoom: () => createZoom
+  });
+
+  // src/browser/review-layer/rail/zoom-rules.ts
+  var zoom_rules_exports = {};
+  __export(zoom_rules_exports, {
+    BUTTON_SIZE: () => BUTTON_SIZE,
+    KEY_ZOOM: () => KEY_ZOOM,
+    MARGIN: () => MARGIN3,
+    MAX_SCALE: () => MAX_SCALE,
+    MIN_SCALE: () => MIN_SCALE,
+    PAN_STEP: () => PAN_STEP,
+    buttonSpot: () => buttonSpot,
+    fitView: () => fitView,
+    imgQualifies: () => imgQualifies,
+    percentLabel: () => percentLabel,
+    svgQualifies: () => svgQualifies,
+    wheelFactor: () => wheelFactor,
+    zoomAbout: () => zoomAbout
+  });
+  var MARGIN3 = 48;
+  var MIN_SCALE = 0.1;
+  var MAX_SCALE = 20;
+  var KEY_ZOOM = 1.25;
+  var PAN_STEP = 48;
+  var BUTTON_SIZE = 30;
+  var SVG_MIN_SIDE = 120;
+  var IMG_MIN_LONG = 300;
+  var MIN_SIDE = 40;
+  var BUTTON_INSET = 8;
+  var WHEEL_RATE = 2e-3;
+  var PINCH_RATE = 0.01;
+  var LINE_PX = 16;
+  var PAGE_PX = 800;
+  var tooSmall = (shown) => shown.width < MIN_SIDE || shown.height < MIN_SIDE;
+  var isShrunk = (shown, own) => shown.width < own.width - 1 || shown.height < own.height - 1;
+  function svgQualifies(shown, own, mermaid) {
+    if (tooSmall(shown)) return false;
+    if (Math.min(shown.width, shown.height) >= SVG_MIN_SIDE || mermaid) return true;
+    if (Math.max(shown.width, shown.height) < IMG_MIN_LONG) return false;
+    return own !== null && isShrunk(shown, own);
+  }
+  function imgQualifies(shown, natural) {
+    if (!(natural.width > 0) || !(natural.height > 0) || tooSmall(shown)) return false;
+    return isShrunk(shown, natural) || Math.max(shown.width, shown.height) >= IMG_MIN_LONG;
+  }
+  function buttonSpot(picture, window2, railLeft) {
+    const right = Math.min(picture.right, window2.width, railLeft ?? window2.width);
+    const left = Math.max(picture.left, 0);
+    const top = Math.max(picture.top, 0);
+    const bottom = Math.min(picture.bottom, window2.height);
+    const need = BUTTON_SIZE + 2 * BUTTON_INSET;
+    if (right - left < need || bottom - top < need) return null;
+    return { left: right - BUTTON_INSET - BUTTON_SIZE, top: top + BUTTON_INSET };
+  }
+  function clampScale(scale) {
+    if (!(scale > MIN_SCALE)) return MIN_SCALE;
+    return Math.min(scale, MAX_SCALE);
+  }
+  function fitView(window2, picture) {
+    const scale = clampScale(
+      Math.min((window2.width - 2 * MARGIN3) / picture.width, (window2.height - 2 * MARGIN3) / picture.height)
+    );
+    return { scale, x: (window2.width - picture.width * scale) / 2, y: (window2.height - picture.height * scale) / 2 };
+  }
+  function zoomAbout(view, scale, x, y) {
+    const next = clampScale(scale);
+    const ratio = next / view.scale;
+    return { scale: next, x: x - (x - view.x) * ratio, y: y - (y - view.y) * ratio };
+  }
+  function wheelFactor(event, pageHeight) {
+    const unit = event.deltaMode === 1 ? LINE_PX : event.deltaMode === 2 ? pageHeight || PAGE_PX : 1;
+    return Math.exp(-event.deltaY * unit * (event.ctrlKey ? PINCH_RATE : WHEEL_RATE));
+  }
+  function percentLabel(scale) {
+    return String(Math.round(scale * 100)) + "%";
+  }
+
+  // src/browser/review-layer/rail/zoom-css.ts
+  var ZOOM_WORDS = {
+    OPEN: "Zoom: open a full-screen view",
+    DIALOG: "Zoomed view",
+    TOOLBAR: "Zoom controls",
+    ZOOM_IN: "Zoom in",
+    ZOOM_OUT: "Zoom out",
+    FIT: "Fit to window",
+    ACTUAL: "Actual size",
+    CLOSE: "Close (Esc)"
+  };
+  var MAGNIFIER_ICON = [
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" ',
+    'stroke-linecap="round" aria-hidden="true" focusable="false">',
+    '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5M10.5 7.75v5.5M7.75 10.5h5.5"/>',
+    "</svg>"
+  ].join("");
+  var ZOOM_CSS = [
+    ":host{all:initial;position:fixed;inset:0;z-index:2147483001;pointer-events:none;",
+    "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
+    RAIL_TOKENS + ";--dim:rgba(18,20,26,.74)}",
+    ":host([data-lahe-scheme='dark']){",
+    RAIL_TOKENS_DARK + ";--dim:rgba(0,0,0,.8)}",
+    "*{box-sizing:border-box;margin:0;padding:0}",
+    "button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}",
+    ":focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+    ".zbtn{position:fixed;top:0;left:0;width:" + String(BUTTON_SIZE) + "px;height:" + String(BUTTON_SIZE) + "px;",
+    "display:flex;align-items:center;justify-content:center;border-radius:8px;",
+    "background:var(--paper);color:var(--ink-soft);border:1px solid var(--line);box-shadow:var(--shadow);",
+    "pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s linear .15s}",
+    ".zbtn[data-shown='true']{opacity:1;visibility:visible;transition:opacity .15s}",
+    ".zbtn:hover{color:var(--ink);background:var(--surface)}",
+    ".zv{position:fixed;inset:0;pointer-events:auto;background:var(--dim);overflow:hidden;",
+    "cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;outline:none}",
+    ".zv[hidden]{display:none}",
+    ".zv[data-dragging='true']{cursor:grabbing}",
+    ".zv__content{position:absolute;left:0;top:0;box-shadow:0 10px 40px rgba(0,0,0,.35)}",
+    ".zv__content>svg,.zv__content>img{display:block;width:100%;height:100%;max-width:none;max-height:none}",
+    ".zv__bar{position:absolute;top:16px;right:16px;display:flex;align-items:center;gap:2px;padding:4px;",
+    "background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;",
+    "box-shadow:var(--shadow);font-size:12.5px;cursor:default}",
+    ".zv__btn{min-width:30px;height:28px;padding:0 8px;border-radius:7px;color:var(--ink-soft);",
+    "font-size:13px;font-weight:550;display:flex;align-items:center;justify-content:center}",
+    ".zv__btn:hover{background:var(--surface);color:var(--ink)}",
+    ".zv__pct{min-width:52px;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}",
+    ".zv__sep{width:1px;height:18px;background:var(--line);margin:0 4px}"
+  ].join("");
+
+  // src/browser/review-layer/rail/zoom-button.ts
+  var HIDE_DELAY_MS = 250;
+  var canFocus2 = (node) => "focus" in node;
+  function createZoomButton(options) {
+    const node = options.document.createElement("button");
+    node.className = "zbtn";
+    node.type = "button";
+    node.setAttribute("aria-label", ZOOM_WORDS.OPEN);
+    node.title = ZOOM_WORDS.OPEN;
+    node.innerHTML = MAGNIFIER_ICON;
+    let on2 = null;
+    let from = null;
+    let pointerOn = false;
+    let timer = null;
+    const hasFocus = () => {
+      const root = node.getRootNode();
+      return "activeElement" in root && root.activeElement === node;
+    };
+    const keep = () => {
+      if (timer !== null) options.window.clearTimeout(timer);
+      timer = null;
+    };
+    const hide = () => {
+      keep();
+      if (hasFocus()) node.blur();
+      node.removeAttribute("data-shown");
+      on2 = null;
+      from = null;
+      pointerOn = false;
+    };
+    const leave = () => {
+      if (pointerOn) {
+        keep();
+        return;
+      }
+      if (on2 === null || timer !== null) return;
+      timer = options.window.setTimeout(() => {
+        timer = null;
+        if (!pointerOn && !hasFocus()) hide();
+      }, HIDE_DELAY_MS);
+    };
+    const place = (picture) => {
+      const spot = options.spot(picture);
+      if (spot === null) return false;
+      node.style.transform = "translate(" + String(Math.round(spot.left)) + "px," + String(Math.round(spot.top)) + "px)";
+      return true;
+    };
+    node.addEventListener("pointerenter", () => {
+      pointerOn = true;
+      keep();
+    });
+    node.addEventListener("pointerleave", () => {
+      pointerOn = false;
+      leave();
+    });
+    node.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (on2 !== null) options.open(on2);
+    });
+    node.addEventListener("keydown", (event) => {
+      if (event.key !== "Tab" || !from?.isConnected || !canFocus2(from)) return;
+      if (event.shiftKey) event.preventDefault();
+      from.focus();
+    });
+    node.addEventListener("blur", () => {
+      if (!pointerOn) leave();
+    });
+    return {
+      node,
+      show: (picture, origin) => {
+        keep();
+        on2 = picture;
+        from = origin;
+        if (!place(picture)) {
+          hide();
+          return false;
+        }
+        node.setAttribute("data-shown", "true");
+        return true;
+      },
+      keep,
+      leave,
+      hide,
+      follow: () => {
+        if (on2 !== null && !place(on2)) hide();
+      },
+      picture: () => on2,
+      origin: () => from,
+      isWaitingToHide: () => timer !== null
+    };
+  }
+
+  // src/browser/review-layer/rail/zoom-picture.ts
+  var PX = /^(\d+(?:\.\d+)?|\.\d+)(px)?$/i;
+  var RGB2 = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
+  var tagOf3 = (element) => element.tagName.toLowerCase();
+  var isElement11 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isSvg = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
+  var isImage = (element) => tagOf3(element) === "img";
+  function pxOf(svg, name) {
+    const found = svg.getAttribute(name)?.trim().match(PX);
+    return found ? Number(found[1]) : 0;
+  }
+  function viewBoxOf(svg) {
+    try {
+      const { width, height } = svg.viewBox.baseVal;
+      return width > 0 && height > 0 ? { width, height } : null;
+    } catch {
+      return null;
+    }
+  }
+  function svgOwnSize(svg) {
+    const box2 = viewBoxOf(svg);
+    const width = pxOf(svg, "width");
+    const height = pxOf(svg, "height");
+    if (width > 0 && height > 0) return { width, height, viewBox: box2 !== null };
+    return box2 === null ? null : { ...box2, viewBox: true };
+  }
+  function pictureOf(node) {
+    if (!isElement11(node) || isInsideOverlay(node)) return null;
+    if (isImage(node)) return node;
+    let found = null;
+    for (let current2 = node; current2 !== null; current2 = current2.parentElement) {
+      if (isSvg(current2)) found = current2;
+    }
+    return found;
+  }
+  function isShown(element, win) {
+    if (element.getClientRects().length === 0) return false;
+    const style = win.getComputedStyle(element);
+    return style.visibility !== "hidden" && style.visibility !== "collapse" && Number(style.opacity) !== 0;
+  }
+  var isMermaid = (svg) => svg.hasAttribute("aria-roledescription") || svg.closest(".mermaid") !== null;
+  function earnsButton(picture, win) {
+    if (!isShown(picture, win)) return false;
+    const shown = picture.getBoundingClientRect();
+    if (isImage(picture)) {
+      return picture.complete && imgQualifies(shown, { width: picture.naturalWidth, height: picture.naturalHeight });
+    }
+    return svgQualifies(shown, svgOwnSize(picture), isMermaid(picture));
+  }
+  function onlyPictureIn(node, win) {
+    let found = null;
+    for (const inside of node.querySelectorAll("img, svg")) {
+      const picture = pictureOf(inside);
+      if (picture === null || picture === found || !earnsButton(picture, win)) continue;
+      if (found !== null) return null;
+      found = picture;
+    }
+    return found;
+  }
+  function backdropOf(picture, win) {
+    for (let current2 = picture; current2 !== null; current2 = current2.parentElement) {
+      const color = win.getComputedStyle(current2).backgroundColor;
+      const found = color.replace(/\s+/g, "").match(RGB2);
+      if (found && (found[4] === void 0 || Number(found[4]) >= 0.5)) return color;
+    }
+    return "#ffffff";
+  }
+  function strip(svg) {
+    for (const element of [svg, ...svg.querySelectorAll("*")]) {
+      for (const { name } of Array.from(element.attributes)) {
+        const lower = name.toLowerCase();
+        if (lower === "href" || lower === "xlink:href" || lower.startsWith("on")) element.removeAttribute(name);
+      }
+    }
+  }
+  function imageCopy(source, win) {
+    const node = source.ownerDocument.createElement("img");
+    node.src = source.currentSrc || source.src;
+    node.alt = source.alt;
+    node.draggable = false;
+    return {
+      node,
+      kind: "img",
+      width: source.naturalWidth,
+      height: source.naturalHeight,
+      backdrop: backdropOf(source, win)
+    };
+  }
+  function drawingCopy(source, win) {
+    const node = source.cloneNode(true);
+    if (!isSvg(node)) return null;
+    const own = svgOwnSize(source);
+    const { width, height } = own ?? source.getBoundingClientRect();
+    strip(node);
+    if (!own?.viewBox) node.setAttribute("viewBox", "0 0 " + String(width) + " " + String(height));
+    node.setAttribute("width", "100%");
+    node.setAttribute("height", "100%");
+    node.style.maxWidth = "none";
+    node.style.maxHeight = "none";
+    const inherited = win.getComputedStyle(source);
+    node.style.color = inherited.color;
+    node.style.fontFamily = inherited.fontFamily;
+    return { node, kind: "svg", width, height, backdrop: backdropOf(source, win) };
+  }
+  function copyOf2(picture, win) {
+    const copy = isImage(picture) ? imageCopy(picture, win) : drawingCopy(picture, win);
+    return copy !== null && copy.width > 0 && copy.height > 0 ? copy : null;
+  }
+
+  // src/browser/review-layer/rail/zoom-report.ts
+  function boxOf(node) {
+    const rect = node.getBoundingClientRect();
+    return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+  }
+
+  // src/browser/review-layer/rail/zoom-view.ts
+  var DRAG_SLOP = 4;
+  var VIEW_KEYS = /* @__PURE__ */ new Set([" ", "PageUp", "PageDown", "Home", "End"]);
+  var TAB_ORDER = ["out", "in", "fit", "actual", "close"];
+  var isNode3 = (target) => target !== null && "nodeType" in target;
+  var gestureOf = (event) => "scale" in event && "clientX" in event && "clientY" in event ? { scale: Number(event.scale), x: Number(event.clientX), y: Number(event.clientY) } : { scale: 1, x: 0, y: 0 };
+  function createZoomView(options) {
+    const page = options.document;
+    const win = options.window;
+    const element = (tag, className, text) => {
+      const made = page.createElement(tag);
+      made.className = className;
+      if (text !== void 0) made.textContent = text;
+      return made;
+    };
+    const control = (label, text) => {
+      const made = element("button", "zv__btn", text);
+      made.type = "button";
+      made.setAttribute("aria-label", label);
+      made.title = label;
+      return made;
+    };
+    const node = element("div", "zv");
+    node.hidden = true;
+    node.tabIndex = -1;
+    node.setAttribute("role", "dialog");
+    node.setAttribute("aria-modal", "true");
+    node.setAttribute("aria-label", ZOOM_WORDS.DIALOG);
+    const content = element("div", "zv__content");
+    const bar = element("div", "zv__bar");
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", ZOOM_WORDS.TOOLBAR);
+    const percent = element("span", "zv__pct", "100%");
+    percent.setAttribute("aria-live", "polite");
+    const controls = {
+      out: control(ZOOM_WORDS.ZOOM_OUT, "\u2212"),
+      in: control(ZOOM_WORDS.ZOOM_IN, "+"),
+      fit: control(ZOOM_WORDS.FIT, "Fit"),
+      actual: control(ZOOM_WORDS.ACTUAL, "100%"),
+      close: control(ZOOM_WORDS.CLOSE, "\xD7")
+    };
+    bar.append(
+      controls.out,
+      percent,
+      controls.in,
+      element("span", "zv__sep"),
+      controls.fit,
+      controls.actual,
+      element("span", "zv__sep"),
+      controls.close
+    );
+    node.append(content, bar);
+    let open3 = null;
+    let press = null;
+    let gestureBase = 1;
+    const size = () => ({ width: win.innerWidth, height: win.innerHeight });
+    const paint2 = (next) => {
+      if (open3 === null) return;
+      open3.view = next;
+      content.style.left = String(next.x) + "px";
+      content.style.top = String(next.y) + "px";
+      content.style.width = String(open3.copy.width * next.scale) + "px";
+      content.style.height = String(open3.copy.height * next.scale) + "px";
+      percent.textContent = percentLabel(next.scale);
+    };
+    const fit = () => {
+      if (open3 !== null) paint2(fitView(size(), open3.copy));
+    };
+    const actual = () => {
+      if (open3 === null) return;
+      paint2({ scale: 1, x: (win.innerWidth - open3.copy.width) / 2, y: (win.innerHeight - open3.copy.height) / 2 });
+    };
+    const zoomTo = (scale, x, y) => {
+      if (open3 !== null) paint2(zoomAbout(open3.view, scale, x, y));
+    };
+    const zoomBy = (factor, x = win.innerWidth / 2, y = win.innerHeight / 2) => {
+      zoomTo((open3?.view.scale ?? 1) * factor, x, y);
+    };
+    const panBy = (dx, dy) => {
+      if (open3 !== null) paint2({ scale: open3.view.scale, x: open3.view.x + dx, y: open3.view.y + dy });
+    };
+    const close = () => {
+      if (open3 === null) return;
+      open3 = null;
+      press = null;
+      node.hidden = true;
+      node.removeAttribute("data-dragging");
+      content.textContent = "";
+      options.closed();
+    };
+    const tab = (back) => {
+      const root = node.getRootNode();
+      const focused = "activeElement" in root ? root.activeElement : null;
+      const at = TAB_ORDER.findIndex((name2) => controls[name2] === focused);
+      const last2 = TAB_ORDER.length - 1;
+      const next = back ? at <= 0 ? last2 : at - 1 : at === -1 || at === last2 ? 0 : at + 1;
+      const name = TAB_ORDER[next];
+      if (name !== void 0) controls[name].focus();
+    };
+    const act = (event) => {
+      const step = event.shiftKey ? PAN_STEP * 4 : PAN_STEP;
+      switch (event.key) {
+        case "Escape":
+          close();
+          return true;
+        case "+":
+        case "=":
+          zoomBy(KEY_ZOOM);
+          return true;
+        case "-":
+        case "_":
+          zoomBy(1 / KEY_ZOOM);
+          return true;
+        case "0":
+          fit();
+          return true;
+        case "1":
+          actual();
+          return true;
+        case "ArrowLeft":
+          panBy(step, 0);
+          return true;
+        case "ArrowRight":
+          panBy(-step, 0);
+          return true;
+        case "ArrowUp":
+          panBy(0, step);
+          return true;
+        case "ArrowDown":
+          panBy(0, -step);
+          return true;
+        case "Tab":
+          tab(event.shiftKey);
+          return true;
+        default:
+          return VIEW_KEYS.has(event.key);
+      }
+    };
+    const isOnGround = (x, y) => [content, bar].every((part) => {
+      const rect = part.getBoundingClientRect();
+      return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom;
+    });
+    const inBar = (target) => isNode3(target) && bar.contains(target);
+    const capture = (pointerId) => {
+      try {
+        node.setPointerCapture(pointerId);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const release2 = (event) => {
+      if (press === null || event.pointerId !== press.id) return;
+      const was = press;
+      press = null;
+      node.removeAttribute("data-dragging");
+      const clicked = event.type === "pointerup" && !was.moved && was.onGround;
+      if (clicked && isOnGround(event.clientX, event.clientY)) close();
+    };
+    controls.in.addEventListener("click", () => {
+      zoomBy(KEY_ZOOM);
+    });
+    controls.out.addEventListener("click", () => {
+      zoomBy(1 / KEY_ZOOM);
+    });
+    controls.fit.addEventListener("click", fit);
+    controls.actual.addEventListener("click", actual);
+    controls.close.addEventListener("click", close);
+    node.addEventListener(
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        zoomBy(wheelFactor(event, win.innerHeight), event.clientX, event.clientY);
+      },
+      { passive: false }
+    );
+    node.addEventListener("gesturestart", (event) => {
+      event.preventDefault();
+      gestureBase = open3?.view.scale ?? 1;
+    });
+    node.addEventListener("gesturechange", (event) => {
+      event.preventDefault();
+      const gesture = gestureOf(event);
+      zoomTo(gestureBase * gesture.scale, gesture.x, gesture.y);
+    });
+    node.addEventListener(
+      "touchmove",
+      (event) => {
+        event.preventDefault();
+      },
+      { passive: false }
+    );
+    node.addEventListener("pointerdown", (event) => {
+      if (open3 === null || event.button !== 0 || inBar(event.target)) return;
+      event.preventDefault();
+      press = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        from: open3.view,
+        onGround: isOnGround(event.clientX, event.clientY),
+        moved: false
+      };
+      capture(event.pointerId);
+      node.focus();
+    });
+    node.addEventListener("pointermove", (event) => {
+      if (press === null || event.pointerId !== press.id) return;
+      const dx = event.clientX - press.x;
+      const dy = event.clientY - press.y;
+      if (!press.moved && Math.abs(dx) + Math.abs(dy) > DRAG_SLOP) {
+        press.moved = true;
+        node.setAttribute("data-dragging", "true");
+      }
+      if (open3 !== null) paint2({ scale: open3.view.scale, x: press.from.x + dx, y: press.from.y + dy });
+    });
+    node.addEventListener("pointerup", release2);
+    node.addEventListener("pointercancel", release2);
+    node.addEventListener(
+      "click",
+      (event) => {
+        if (!inBar(event.target)) event.preventDefault();
+      },
+      true
+    );
+    return {
+      node,
+      content,
+      controls,
+      open: (copy) => {
+        content.textContent = "";
+        content.style.background = copy.backdrop;
+        content.append(copy.node);
+        open3 = { copy, view: { scale: 1, x: 0, y: 0 } };
+        node.hidden = false;
+        fit();
+        node.focus();
+      },
+      close,
+      key: (event) => {
+        if (open3 === null) return;
+        event.stopPropagation();
+        if (act(event)) event.preventDefault();
+      },
+      shown: () => open3 === null ? null : { copy: open3.copy, view: open3.view, label: percent.textContent }
+    };
+  }
+
+  // src/browser/review-layer/rail/zoom.ts
+  var isElement12 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var canFocus3 = (node) => "focus" in node;
+  function createZoom(options) {
+    const page = options.document;
+    const win = options.window;
+    const highlights = options.highlights ?? shared4;
+    const registry = options.listeners ?? shared;
+    let built = null;
+    let handles = [];
+    let back = null;
+    let earned = null;
+    let waiting = null;
+    let frame = null;
+    let movesSeen = 0;
+    const isBlocked = () => {
+      if (highlights.isHidden()) return true;
+      try {
+        return options.blocked();
+      } catch {
+        return false;
+      }
+    };
+    const live = () => built?.host.isConnected ? built : null;
+    const isViewing = () => (live()?.view.shown() ?? null) !== null;
+    const isUp = () => (live()?.button.picture() ?? null) !== null;
+    const railLeft = () => {
+      const host = options.railOpen() ? page.getElementById(SURFACE_ID) : null;
+      if (host === null) return null;
+      const taken2 = parseFloat(win.getComputedStyle(host).getPropertyValue(RAIL_ALLOWANCE_PROP));
+      return Number.isFinite(taken2) && taken2 > 0 ? win.innerWidth - taken2 : null;
+    };
+    const spotFor2 = (picture) => buttonSpot(picture.getBoundingClientRect(), { width: win.innerWidth, height: win.innerHeight }, railLeft());
+    const ensureBuilt = () => {
+      if (built?.host.isConnected) return built;
+      built?.button.hide();
+      built = null;
+      back = null;
+      const surface = highlights.surface();
+      const within = surface.root ?? surface.host;
+      if (within === null) return null;
+      const host = page.createElement("div");
+      markChrome(host);
+      host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
+      const shadow = host.attachShadow({ mode: "closed" });
+      fenceTypingKeys(shadow);
+      const style = page.createElement("style");
+      style.textContent = ZOOM_CSS;
+      const button = createZoomButton({ document: page, window: win, spot: spotFor2, open: (picture) => open3(picture) });
+      const view = createZoomView({ document: page, window: win, closed: () => {
+        giveBack();
+      } });
+      shadow.append(style, button.node, view.node);
+      within.append(host);
+      built = { host, shadow, button, view };
+      return built;
+    };
+    const show2 = (picture, origin) => {
+      if (isViewing() || isBlocked()) return;
+      const made = ensureBuilt();
+      if (made === null) return;
+      made.button.keep();
+      if (picture !== made.button.picture()) made.host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
+      made.button.show(picture, origin);
+    };
+    const giveBack = () => {
+      const to = back;
+      back = null;
+      if (to?.kind === "button") {
+        if (!to.picture.isConnected || isBlocked()) return;
+        show2(to.picture, to.origin);
+        live()?.button.node.focus();
+        return;
+      }
+      const node = to?.node;
+      if (node && node !== page.body && node.isConnected && canFocus3(node)) node.focus();
+    };
+    function open3(picture) {
+      if (isViewing() || isBlocked()) return false;
+      const made = ensureBuilt();
+      const copy = made === null ? null : copyOf2(picture, win);
+      if (made === null || copy === null) return false;
+      back = made.shadow.activeElement === made.button.node ? { kind: "button", picture, origin: made.button.origin() } : { kind: "page", node: page.activeElement };
+      made.button.hide();
+      made.host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
+      made.view.open(copy);
+      return true;
+    }
+    const close = () => {
+      const made = live();
+      if (made === null || made.view.shown() === null) return false;
+      made.view.close();
+      return true;
+    };
+    const hideButton = () => {
+      built?.button.hide();
+    };
+    const judge2 = (node) => {
+      const picture = pictureOf(node);
+      if (picture !== earned) earned = picture !== null && earnsButton(picture, win) ? picture : null;
+      return earned;
+    };
+    const onPointerMove = (event) => {
+      movesSeen += 1;
+      if (isViewing()) return;
+      if (isBlocked()) {
+        if (isUp()) hideButton();
+        return;
+      }
+      const picture = judge2(event.target);
+      if (picture === null) live()?.button.leave();
+      else if (picture === live()?.button.picture()) live()?.button.keep();
+      else show2(picture, null);
+    };
+    const onPointerOut = (event) => {
+      if (!event.relatedTarget) live()?.button.leave();
+    };
+    const onFocusIn = (event) => {
+      const node = event.target;
+      if (isViewing() || isBlocked() || !isElement12(node) || isInsideOverlay(node)) return;
+      const own = pictureOf(node);
+      const picture = own !== null && earnsButton(own, win) ? own : onlyPictureIn(node, win);
+      waiting = null;
+      if (picture === null) {
+        live()?.button.leave();
+        return;
+      }
+      show2(picture, node);
+      if (!isUp()) waiting = { node, picture };
+    };
+    const onKeyDown = (event) => {
+      const button = live()?.button;
+      const origin = button?.origin();
+      if (event.key !== "Tab" || event.shiftKey || !button || !origin || isViewing()) return;
+      if (page.activeElement !== origin) return;
+      event.preventDefault();
+      button.node.focus();
+    };
+    const onViewKey = (event) => {
+      live()?.view.key(event);
+    };
+    const onFrame = () => {
+      frame = null;
+      if (isViewing()) return;
+      if (isUp() || waiting === null) {
+        live()?.button.follow();
+        return;
+      }
+      if (page.activeElement !== waiting.node || !waiting.node.isConnected) {
+        waiting = null;
+        return;
+      }
+      show2(waiting.picture, waiting.node);
+      if (isUp()) waiting = null;
+    };
+    const onScrollOrResize = () => {
+      earned = null;
+      if (!isUp() && waiting === null || isViewing() || frame !== null) return;
+      frame = win.requestAnimationFrame(onFrame);
+    };
+    const bind2 = () => {
+      if (handles.length > 0) return;
+      const group2 = GROUP.OVERLAY;
+      const still = { capture: true, passive: true };
+      handles = [
+        registry.on(page, "pointermove", onPointerMove, still, group2),
+        registry.on(page, "pointerout", onPointerOut, still, group2),
+        registry.on(page, "focusin", onFocusIn, true, group2),
+        registry.on(page, "keydown", onKeyDown, true, group2),
+        registry.on(win, "keydown", onViewKey, true, group2),
+        registry.on(win, "scroll", onScrollOrResize, still, group2),
+        registry.on(win, "resize", onScrollOrResize, { passive: true }, group2)
+      ];
+    };
+    const teardown = () => {
+      if (frame !== null) win.cancelAnimationFrame(frame);
+      frame = null;
+      close();
+      hideButton();
+      for (const handle of handles) handle.off();
+      handles = [];
+      built?.host.remove();
+      built = null;
+    };
+    const info = () => {
+      const made = live();
+      const picture = made?.button.picture() ?? null;
+      const viewing = made?.view.shown() ?? null;
+      const button = {
+        shown: picture !== null,
+        focused: made !== null && made.shadow.activeElement === made.button.node,
+        hidePending: made?.button.isWaitingToHide() ?? false,
+        opacity: made === null ? 0 : Number(win.getComputedStyle(made.button.node).opacity),
+        movesSeen,
+        rect: made !== null && picture !== null ? boxOf(made.button.node) : null,
+        targetId: picture?.id || null,
+        targetTag: picture?.tagName.toLowerCase() ?? null
+      };
+      if (made === null || viewing === null) return { button, viewer: { open: false } };
+      const { copy, view, label } = viewing;
+      const { controls } = made.view;
+      return {
+        button,
+        viewer: {
+          open: true,
+          kind: copy.kind,
+          scale: view.scale,
+          x: view.x,
+          y: view.y,
+          width: copy.width,
+          height: copy.height,
+          label,
+          scheme: made.host.getAttribute(SCHEME_ATTR),
+          contentRect: boxOf(made.view.content),
+          markup: copy.kind === "svg" ? copy.node.outerHTML : null,
+          src: "src" in copy.node ? copy.node.src : null,
+          controls: {
+            out: boxOf(controls.out),
+            in: boxOf(controls.in),
+            fit: boxOf(controls.fit),
+            actual: boxOf(controls.actual),
+            close: boxOf(controls.close)
+          }
+        }
+      };
+    };
+    const inCopy = (selector) => {
+      const made = live();
+      return made === null || made.view.shown() === null ? null : made.view.content.querySelector(selector);
+    };
+    return {
+      bind: bind2,
+      teardown,
+      open: open3,
+      close,
+      hideButton,
+      info,
+      probe: (selector, property) => {
+        const node = inCopy(selector);
+        return node === null ? null : win.getComputedStyle(node).getPropertyValue(property);
+      },
+      probeRect: (selector) => {
+        const node = inCopy(selector);
+        return node === null ? null : boxOf(node);
+      }
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/zoom.ts
+  var converted30 = Object.assign({}, zoom_exports, zoom_rules_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.zoom = converted30;
+
+  // src/browser/review-layer/review/replay.ts
+  var replay_exports = {};
+  __export(replay_exports, {
+    REASON: () => REASON3,
+    applyRecord: () => applyRecord,
+    bindElement: () => bindElement,
+    boundIds: () => boundIds,
+    cancelQuietPass: () => cancelQuietPass,
+    isSettling: () => isSettling,
+    lastPass: () => lastPass,
+    locate: () => locate,
+    noteMutations: () => noteMutations,
+    noteSettling: () => noteSettling,
+    onSettled: () => onSettled,
+    paintChoices: () => paintChoices,
+    quietPassPending: () => quietPassPending,
+    runPass: () => runPass,
+    schedule: () => schedule
+  });
+
+  // src/browser/review-layer/review/apply-record.ts
+  var apply_record_exports = {};
+  __export(apply_record_exports, {
+    EARLIER_REVISION_MESSAGE: () => EARLIER_REVISION_MESSAGE,
+    applyItem: () => applyItem
+  });
+
+  // src/browser/review-layer/review/conflicts.ts
+  var conflicts_exports = {};
+  __export(conflicts_exports, {
+    CONFLICT_TITLE: () => CONFLICT_TITLE,
+    clearConflict: () => clearConflict,
+    conflictFor: () => conflictFor,
+    conflictIds: () => conflictIds,
+    dropConflict: () => dropConflict,
+    endDisplaced: () => endDisplaced,
+    flagConflict: () => flagConflict,
+    letGoOfConflicts: () => letGoOfConflicts,
+    whenChosen: () => whenChosen
+  });
+
+  // src/browser/review-layer/review/card-marks.ts
+  function clearBadges(id, codes, { cards }) {
+    const standing = cards?.cardBadges?.(id);
+    for (const code of codes) {
+      if (!standing || standing.some((badge) => badge.code === code)) cards?.clearCardBadge?.(id, code);
+    }
+  }
+  function hasBadge(id, code, { cards }) {
+    return cards?.cardBadges?.(id).some((badge) => badge.code === code) ?? false;
+  }
+  function setBadge(id, badge, { cards }, isDetailNew = false) {
+    const made = failure(badge.code, badge.detail);
+    const message = badge.message ?? made.message;
+    const isSaid = cards?.cardBadges?.(id).some((standing) => standing.code === badge.code && standing.message === message);
+    if (!isSaid || isDetailNew) cards?.setCardBadge?.(id, { ...made, message });
+  }
+
+  // src/browser/review-layer/review/conflict-card.ts
+  var CONFLICT_TITLE = "Which version stands?";
+  var TAKE_THEIRS_LABEL = "Take the page's";
+  var TAKE_THEIRS_RUN_LABEL = "Take the page's, keep my new text";
+  var KEEP_MINE_LABEL = "Keep mine";
+  var SIDE_LABEL = { yours: "Your version", theirs: "On the page now" };
+  var STYLE = [
+    "[data-lahe-conflict]{display:flex;flex-direction:column;gap:9px;",
+    "border-top:1px solid var(--line-soft);padding-top:9px}",
+    "[data-lahe-conflict][hidden]{display:none}",
+    "[data-lahe-conflict-title]{font-size:12.5px;font-weight:600;line-height:1.45;color:var(--ink)}",
+    "[data-lahe-conflict-sides]{display:flex;flex-direction:column;gap:8px}",
+    "[data-lahe-conflict-side]{padding-left:9px;border-left:2px solid var(--line);",
+    "display:flex;flex-direction:column;gap:3px}",
+    "[data-lahe-conflict-side='yours']{border-left-color:var(--accent)}",
+    "[data-lahe-conflict-label]{font-size:10px;font-weight:600;letter-spacing:.08em;",
+    "text-transform:uppercase;color:var(--ink-faint)}",
+    "[data-lahe-conflict-side='yours'] [data-lahe-conflict-label]{color:var(--accent-ink)}",
+    "[data-lahe-conflict-text]{font-size:12.5px;line-height:1.45;color:var(--ink-soft);",
+    "white-space:pre-wrap;overflow-wrap:anywhere}",
+    "[data-lahe-conflict-side='yours'] [data-lahe-conflict-text]{color:var(--ink)}",
+    "[data-lahe-conflict-diff]{background:var(--accent-wash);border-radius:3px;",
+    "padding:0 2px;box-shadow:0 1px 0 var(--accent)}",
+    "[data-lahe-conflict-side='theirs'] [data-lahe-conflict-diff]{background:var(--warn-wash);",
+    "box-shadow:0 1px 0 var(--warn)}",
+    "[data-lahe-conflict-run]{display:flex;flex-direction:column;gap:3px;padding-left:9px;",
+    "border-left:2px solid var(--accent)}",
+    "[data-lahe-conflict-run-line]{font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
+    "[data-lahe-conflict-run-block]{font-size:12.5px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}"
+  ].join("");
+  function box(doc, attribute, value, ...children) {
+    const made = doc.createElement("div");
+    made.setAttribute(attribute, value);
+    made.append(...children);
+    return made;
+  }
+  function sideBox(doc, side) {
+    const label = box(doc, "data-lahe-conflict-label", "", SIDE_LABEL[side]);
+    return box(doc, "data-lahe-conflict-side", side, label, box(doc, "data-lahe-conflict-text", ""));
+  }
+  function makeConflictNode(doc, id, choose) {
+    const button = (label, choice) => {
+      const made = doc.createElement("button");
+      made.className = "cardact";
+      made.setAttribute("type", "button");
+      made.setAttribute("data-lahe-conflict-choice", choice);
+      made.textContent = label;
+      made.addEventListener("click", () => {
+        choose(id, choice);
+      });
+      return made;
+    };
+    const style = doc.createElement("style");
+    style.textContent = STYLE;
+    const sides = box(doc, "data-lahe-conflict-sides", "", sideBox(doc, "yours"), sideBox(doc, "theirs"));
+    const actions = box(doc, "data-lahe-conflict-actions", "", button(KEEP_MINE_LABEL, "keep_mine"), button(TAKE_THEIRS_LABEL, "take_theirs"));
+    actions.className = "cardacts";
+    return box(doc, "data-lahe-conflict", id, box(doc, "data-lahe-conflict-title", ""), sides, actions, style);
+  }
+  function commonEnds(a, b) {
+    const most = Math.min(a.length, b.length);
+    let head = 0;
+    while (head < most && a.charAt(head) === b.charAt(head)) head += 1;
+    let tail = 0;
+    while (tail < most - head && a.charAt(a.length - 1 - tail) === b.charAt(b.length - 1 - tail)) tail += 1;
+    return { head: a.slice(0, head), tail: a.slice(a.length - tail) };
+  }
+  function fillSide(node, side, text, other) {
+    const body = node.querySelector('[data-lahe-conflict-side="' + side + '"] [data-lahe-conflict-text]');
+    if (!body) return;
+    const { head, tail } = commonEnds(text, other);
+    const middle = text.slice(head.length, text.length - tail.length);
+    const mark2 = node.ownerDocument.createElement("span");
+    mark2.setAttribute("data-lahe-conflict-diff", "");
+    mark2.textContent = middle;
+    body.replaceChildren(...[head, middle && mark2, tail].filter((part) => part !== ""));
+  }
+  function fillTitle(node, title) {
+    const line = node.querySelector("[data-lahe-conflict-title]");
+    if (line) line.textContent = title;
+  }
+  function runBox(doc, { line, blocks }) {
+    const rows = blocks.map(({ tag, words }) => box(doc, "data-lahe-conflict-run-block", tag, words));
+    return box(doc, "data-lahe-conflict-run", "", box(doc, "data-lahe-conflict-run-line", "", line), ...rows);
+  }
+  function fillConflictNode(node, { yours, theirs, run, takeLabel }) {
+    fillTitle(node, CONFLICT_TITLE);
+    fillSide(node, "yours", yours ?? "", theirs);
+    fillSide(node, "theirs", theirs, yours ?? "");
+    node.querySelector("[data-lahe-conflict-run]")?.remove();
+    if (run) node.querySelector("[data-lahe-conflict-actions]")?.before(runBox(node.ownerDocument, run));
+    const take = node.querySelector('[data-lahe-conflict-choice="take_theirs"]');
+    if (take) take.textContent = takeLabel;
+    node.removeAttribute("hidden");
+  }
+  function blankConflictNode(node) {
+    fillTitle(node, "");
+    fillSide(node, "yours", "", "");
+    fillSide(node, "theirs", "", "");
+    node.setAttribute("hidden", "hidden");
+  }
+
+  // src/browser/review-layer/review/replay-context.ts
+  var replay_context_exports = {};
+  __export(replay_context_exports, {
+    configure: () => configure2,
+    context: () => context,
+    counters: () => counters2,
+    replaying: () => replaying,
+    resetCounters: () => resetCounters2,
+    resultOf: () => resultOf
+  });
+
+  // src/browser/review-layer/review/leaf-index.ts
+  function createLeafIndex(leaves, wordsOf5) {
+    let byWords2 = null;
+    const add = (index3, leaf) => {
+      const words = wordsOf5(leaf);
+      const same = index3.get(words);
+      if (same) same.add(leaf);
+      else index3.set(words, /* @__PURE__ */ new Set([leaf]));
+    };
+    const index2 = () => {
+      if (byWords2) return byWords2;
+      byWords2 = /* @__PURE__ */ new Map();
+      for (const leaf of leaves()) add(byWords2, leaf);
+      return byWords2;
+    };
+    return {
+      holds: (words, except) => [...index2().get(words) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf5(leaf) === words),
+      wrote: (come) => {
+        if (byWords2) for (const leaf of come()) add(byWords2, leaf);
+      }
+    };
+  }
+  function nextLeafAfter(last2) {
+    return leavesAfter(last2.ownerDocument.body, insertPointAfter(last2), 1)[0] ?? null;
+  }
+
+  // src/browser/review-layer/review/record-compare.ts
+  var record_compare_exports = {};
+  __export(record_compare_exports, {
+    BRANCH: () => BRANCH,
+    compare: () => compare,
+    formattingLost: () => formattingLost,
+    markupSaysAfter: () => markupSaysAfter,
+    missingEmphasis: () => missingEmphasis
+  });
+
+  // src/browser/review-layer/review/split-pieces.ts
+  var FOLD_MEMO_MAX = 500;
+  var TAG_NAME = /<\/?([a-z][a-z0-9-]*)/g;
+  var foldMemo = /* @__PURE__ */ new Map();
+  function piecesOf(value) {
+    return textOf(value).split("\n").map(normalizeText).filter((line) => line !== "");
+  }
+  function foldedWords(text) {
+    const known = foldMemo.get(text);
+    if (known !== void 0) return known;
+    if (foldMemo.size >= FOLD_MEMO_MAX) foldMemo.clear();
+    const words = foldTypography(text);
+    foldMemo.set(text, words);
+    return words;
+  }
+  function samePiece(a, b, fold) {
+    return a === b || fold && foldedWords(a) === foldedWords(b);
+  }
+  function mayFold(item) {
+    if (typeof item.before !== "string" || typeof item.after !== "string") return true;
+    return foldedWords(item.before) !== foldedWords(item.after);
+  }
+  function splitPieces(item) {
+    if (item.kind !== KIND.EDIT || !item.after?.includes("\n")) return null;
+    const pieces = piecesOf(item.after);
+    return pieces.length > 1 ? pieces : null;
+  }
+  function blocksSpell(blocks, pieces, fold) {
+    let at = 0;
+    for (const block of blocks) {
+      if (at === pieces.length) return true;
+      const own = piecesOf(block);
+      if (own.length === 0) return false;
+      for (const line of own) {
+        const piece = pieces[at];
+        if (piece === void 0 || !samePiece(line, piece, fold)) return false;
+        at += 1;
+      }
+    }
+    return at === pieces.length;
+  }
+  function splitApplied(item, domText, following2) {
+    const pieces = splitPieces(item);
+    if (!pieces) return false;
+    const blocks = [domText, ...following2 ?? []];
+    return blocksSpell(blocks, pieces, false) || mayFold(item) && blocksSpell(blocks, pieces, true);
+  }
+  function decodeBasicEntities(markup) {
+    return markup.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  }
+  function isInline(markup) {
+    return [...markup.matchAll(TAG_NAME)].every(([, name = ""]) => name !== "br" && !isBlockTag(name));
+  }
+  function pieceMarkup(item, pieces, index2) {
+    const blocks = item.after_html ? topLevelBlocks(item.after_html) : null;
+    if (blocks?.length !== pieces.length) return null;
+    const spellsThePieces = blocks.every((block, i) => {
+      const [only, second] = piecesOf(decodeBasicEntities(block));
+      return second === void 0 && only === pieces[i];
+    });
+    const piece = blocks[index2];
+    return spellsThePieces && piece !== void 0 && isInline(piece) ? piece : null;
+  }
+
+  // src/browser/review-layer/review/record-compare.ts
+  var BRANCH = {
+    ALREADY_APPLIED: "already_applied",
+    REAPPLY: "reapply",
+    EARLIER_REVISION: "earlier_revision",
+    CONTENT_CHANGED: "content_changed"
+  };
+  var APPLIED = { branch: BRANCH.ALREADY_APPLIED };
+  var REAPPLY = { branch: BRANCH.REAPPLY };
+  var CHANGED = { branch: BRANCH.CONTENT_CHANGED };
+  function markupSaysAfter(item) {
+    if (!item.after_html || typeof item.after !== "string") return false;
+    return blockText(item.after_html) === normalizeBlockText(item.after);
+  }
+  function covers(have, tag, text) {
+    return have.some((run) => run.tag === tag && run.text.includes(text));
+  }
+  function missingEmphasis(afterHtml, html) {
+    const wanted = emphasisRuns(afterHtml);
+    if (wanted.length === 0) return false;
+    const have = emphasisRuns(html);
+    return wanted.some(({ tag, text }) => {
+      if (tag === "not-bold") return covers(have, "strong", text);
+      if (tag === "not-italic") return covers(have, "em", text);
+      return !covers(have, tag, text);
+    });
+  }
+  function formattingLost(item, html) {
+    if (item.kind !== KIND.EDIT || !item.after_html || !markupSaysAfter(item)) return false;
+    return missingEmphasis(item.after_html, html);
+  }
+  function wordsOf4(value) {
+    return normalizeText(textOf(value));
+  }
+  function reflowed(item, pageText) {
+    if (item.kind !== KIND.EDIT) return null;
+    const after = item.after === null ? null : wordsOf4(item.after);
+    const before = item.before === null ? null : wordsOf4(item.before);
+    const here = wordsOf4(pageText);
+    if (here === "" || after === before) return null;
+    if (here === after) return APPLIED;
+    if (item.before === null || here !== before) return null;
+    return piecesOf(pageText).length <= piecesOf(item.before).length ? REAPPLY : null;
+  }
+  function compare(item, page) {
+    const isDelete = item.kind === KIND.DELETE;
+    if (page === null) {
+      if (isDelete) return APPLIED;
+      throw new TypeError("replay.compare: only a delete can be compared with a block that is gone, not a " + item.kind + " record");
+    }
+    const mode = comparisonMode(item);
+    const fields = comparisonFields(item);
+    const pageSays = (value) => typeof value === "string" && equalsInMode(mode, page.text, value);
+    const isAccepted = () => acceptedPageTexts(item).some(pageSays);
+    if (isDelete) return pageSays(item[fields.before]) || isAccepted() ? REAPPLY : CHANGED;
+    if (pageSays(item[fields.after])) {
+      return typeof page.html === "string" && formattingLost(item, page.html) ? REAPPLY : APPLIED;
+    }
+    if (splitApplied(item, page.text, page.following ?? null)) return APPLIED;
+    if (pageSays(item[fields.before])) return REAPPLY;
+    const earlierAfter = priorAfters(item, fields.after).find(pageSays);
+    if (earlierAfter !== void 0) return { branch: BRANCH.EARLIER_REVISION, earlierAfter };
+    if (isAccepted()) return REAPPLY;
+    return reflowed(item, page.text) ?? CHANGED;
+  }
+
+  // src/browser/review-layer/review/run-view.ts
+  var FIRST_WORDS2 = 6;
+  var TYPE_NAMES2 = /* @__PURE__ */ new Map([
+    ["p", "paragraph"],
+    ["h1", "heading"],
+    ["h2", "heading"],
+    ["h3", "subheading"],
+    ["h4", "small heading"],
+    ["h5", "heading"],
+    ["h6", "heading"],
+    ["ul", "bulleted list"],
+    ["ol", "numbered list"]
+  ]);
+  var WAITING = "Your {n} new blocks after this {type} are waiting on this choice. Either answer keeps them.";
+  var WAITING_ONE = "Your 1 new block after this {type} is waiting on this choice. Either answer keeps it.";
+  var SHOWN = "Your {n} new blocks are on the page after this {type}. Either answer keeps them.";
+  var SHOWN_ONE = "Your 1 new block is on the page after this {type}. Either answer keeps it.";
+  function isTakeBack(item) {
+    return listOf(item.remove_blocks).length > 0;
+  }
+  function exactWords(html) {
+    return normalizeText(decodeEntities(textOf(html)));
+  }
+  function leafWords(leaf) {
+    return blockWords(cleanMarkup(leaf.innerHTML));
+  }
+  function takeBackView(item) {
+    const removed = buildRunAfter("", listOf(item.remove_blocks)).after_html;
+    const view = { ...anchorView(item) };
+    if (!item.before_html?.endsWith(removed)) return view;
+    const before = item.before_html.slice(0, item.before_html.length - removed.length);
+    return { ...view, before_html: before, before: blockText(before) };
+  }
+  function runAnchorView(item) {
+    if (isTakeBack(item)) return takeBackView(item);
+    return {
+      ...anchorView(item),
+      after_history: listOf(item.after_history).map((entry) => {
+        const html = entry.anchor_after_html ?? null;
+        return { ...entry, after_html: html, after: html === null ? null : blockText(html) };
+      })
+    };
+  }
+  function anchorUntouched(item, view) {
+    if (item.anchor_tag_after) return false;
+    const before = view.before_html;
+    if (typeof before !== "string" || view.after_html !== before) return false;
+    return listOf(view.after_history).every(({ after_html: html }) => typeof html !== "string" || html === before);
+  }
+  function runBlocksWritable(item) {
+    const tag = item.anchor_tag_after ?? null;
+    if (tag !== null && !isWritableBlockTag(tag)) return false;
+    return listOf(item.new_blocks).every((block) => isWritableBlockTag(block.tag) && "html" in cleanBlock(block.tag, block.html));
+  }
+  function laterRun(item, items) {
+    const handed = handedOverBlocks(item, items);
+    const blocks = listOf(item.new_blocks);
+    if (![...blocks.keys()].some((index2) => handed[index2])) return { item, handed };
+    const next = blocks.map((block, index2) => {
+      const taken2 = handed[index2];
+      return typeof taken2?.html === "string" ? { tag: taken2.tag ?? block.tag, html: taken2.html } : block;
+    });
+    return { item: { ...item, new_blocks: next }, handed };
+  }
+  function laterRunsAmong(items) {
+    const known = /* @__PURE__ */ new Map();
+    let byStart = null;
+    const startingFrom = () => {
+      if (byStart) return byStart;
+      byStart = /* @__PURE__ */ new Map();
+      for (const item of items) {
+        if (!isHandEdit(item) || isRevert(item)) continue;
+        const words = blockWords(item.before_html ?? item.before);
+        const same = byStart.get(words);
+        if (same) same.push(item);
+        else byStart.set(words, [item]);
+      }
+      return byStart;
+    };
+    return (item) => {
+      const before = known.get(item);
+      if (before) return before;
+      const own = /* @__PURE__ */ new Set([...listOf(item.new_blocks).map((block) => blockWords(block.html)), blockWords(item.anchor_after_html)]);
+      const later = laterRun(item, [...own].flatMap((words) => startingFrom().get(words) ?? []));
+      known.set(item, later);
+      return later;
+    };
+  }
+  function showsEarlierRevision(item, index2, leafHtml) {
+    const current2 = item.new_blocks?.[index2];
+    if (!current2) return false;
+    const now = exactWords(current2.html);
+    const page = exactWords(cleanMarkup(leafHtml));
+    if (page === now) return false;
+    return listOf(item.after_history).some((entry) => {
+      const prior = entry.rev === item.rev ? void 0 : entry.new_blocks?.[index2];
+      return prior !== void 0 && exactWords(prior.html) === page;
+    });
+  }
+  function runTagHint(item, undone) {
+    return undone?.anchor_tag_after || item.anchor_tag_after || null;
+  }
+  function blockTypeName(tag) {
+    return TYPE_NAMES2.get(tag) ?? "block";
+  }
+  function firstWordsOf(html) {
+    return firstWords(textOf(html), FIRST_WORDS2, "...");
+  }
+  function runConflictLine(item, shown) {
+    const count3 = listOf(item.new_blocks).length;
+    const many = shown ? SHOWN : WAITING;
+    const one = shown ? SHOWN_ONE : WAITING_ONE;
+    return (count3 === 1 ? one : many.replace("{n}", String(count3))).replace("{type}", anchorTypeName(item));
+  }
+
+  // src/browser/review-layer/review/replay-context.ts
+  var ZERO = {
+    passes: 0,
+    regionsWritten: 0,
+    regionsSkippedProtected: 0,
+    regionsSkippedEqual: 0,
+    regionsEarlierRevision: 0,
+    regionsConflicted: 0,
+    regionsRefusedDuplicate: 0,
+    regionsWroteMissingPiece: 0,
+    regionsLost: 0,
+    regionsLostDeferred: 0,
+    regionsLostCleared: 0,
+    regionsProbable: 0,
+    regionsProbableCleared: 0,
+    recordsFailed: 0,
+    choicesPainted: 0
+  };
+  var counters2 = { ...ZERO };
+  function resetCounters2() {
+    Object.assign(counters2, ZERO);
+  }
+  var context = {
+    root: null,
+    document: null,
+    items: null,
+    cards: null,
+    protect: null,
+    highlights: null,
+    pointing: null,
+    editing: null,
+    persist: null,
+    reopen: null,
+    hasItem: null,
+    isKept: null,
+    onPass: null,
+    onResolved: null
+  };
+  function configure2(next) {
+    return Object.assign(context, next);
+  }
+  function onceAsked(make) {
+    let made = null;
+    return () => {
+      made ??= { value: make() };
+      return made.value;
+    };
+  }
+  function replaying(overrides = {}) {
+    const { items: given, protect, commit, element, ...rest } = { ...context, commit: null, element: null, ...overrides };
+    const items = (typeof given === "function" ? given() : given) ?? [];
+    const document2 = rest.document ?? ("document" in globalThis ? globalThis.document : null);
+    const byId = onceAsked(() => new Map(items.map((item) => [item.id, item])));
+    const takenBack = onceAsked(() => takenBackIds(items));
+    return {
+      ...rest,
+      document: document2,
+      root: rest.root ?? document2,
+      protect: protect ?? { isProtected, protectedItemId },
+      items,
+      commit,
+      element,
+      leaves: createLeafIndex(() => leafWalk(document2?.body ?? null), leafWords),
+      itemWithId: (id) => byId().get(id) ?? null,
+      isTakenBack: (id) => takenBack().has(id),
+      laterRun: laterRunsAmong(items)
+    };
+  }
+  var SKIPPED = {
+    "not outstanding": "not outstanding",
+    "not replayed": "not replayed",
+    "taken back": "taken back",
+    "no reference": "no reference",
+    "not writable": "a block in this record is not one Lahe writes",
+    "nothing to write": "nothing to write"
+  };
+  function resultOf(item, outcome) {
+    const nothing = { item, branch: null, wrote: false, lost: false, deferred: false, failed: false, element: null };
+    switch (outcome.kind) {
+      case "skipped":
+        return { ...nothing, reason: SKIPPED[outcome.why], element: outcome.element };
+      case "protected":
+        return { ...nothing, reason: "the reviewer is in this region", element: outcome.element };
+      case "lost":
+        if (!outcome.deferred) return { ...nothing, reason: outcome.reason, lost: true };
+        return { ...nothing, reason: "the page is still settling, so this is rechecked before anything is said", deferred: true };
+      case "applied":
+        return {
+          ...nothing,
+          branch: BRANCH.ALREADY_APPLIED,
+          reason: outcome.element ? "idempotent" : "the block is gone, which is what this record asked for",
+          element: outcome.element
+        };
+      case "written":
+        return {
+          ...nothing,
+          branch: outcome.earlierRevision ? BRANCH.EARLIER_REVISION : BRANCH.REAPPLY,
+          wrote: true,
+          reason: outcome.earlierRevision ? "an earlier revision had landed" : "re-applied",
+          element: outcome.element
+        };
+      case "run placed": {
+        const { branch, wrote, element } = outcome;
+        return { ...nothing, branch, wrote, reason: wrote ? "re-applied" : "idempotent", element };
+      }
+      case "conflict":
+        return {
+          ...nothing,
+          branch: BRANCH.CONTENT_CHANGED,
+          wrote: outcome.wrote,
+          reason: "neither your version nor the one you edited is on the page",
+          element: outcome.element
+        };
+      case "failed":
+        return { ...nothing, failed: true, reason: "failed: " + (outcome.error instanceof Error ? outcome.error.message : String(outcome.error)) };
+    }
+  }
+
+  // src/browser/review-layer/review/conflicts.ts
+  var CODE = "REPLAY_NEITHER_MATCHES";
+  var flagged = /* @__PURE__ */ new Map();
+  var nodes = /* @__PURE__ */ new Map();
+  var chosen = () => void 0;
+  function whenChosen(choose) {
+    chosen = choose;
+  }
+  function versionOf2(item) {
+    return item.kind === KIND.DELETE ? null : item[comparisonFields(item).after];
+  }
+  function showOnCard(id, view, on2) {
+    const isOnCard = hasBadge(id, CODE, on2);
+    const shows = JSON.stringify(view);
+    const known = nodes.get(id);
+    if (known?.shows === shows && isOnCard) return;
+    const card = known ?? newNode(id, on2);
+    if (!card) return;
+    if (card.shows !== shows) fillConflictNode(card.node, view);
+    card.shows = shows;
+    on2.cards?.attachCardNode?.(id, card.node);
+  }
+  function newNode(id, on2) {
+    if (!on2.document) return null;
+    const choose = (forId, choice) => {
+      chosen(forId, choice);
+    };
+    const card = { node: makeConflictNode(on2.document, id, choose), shows: null };
+    nodes.set(id, card);
+    return card;
+  }
+  function flagConflict(item, element, clash, on2) {
+    const { id } = item;
+    const { theirs, displaced, run = false, blockClash = false, shown = false, note = null } = clash;
+    const yours = clash.yours ?? versionOf2(item);
+    const before = flagged.get(id);
+    if (!before) counters2.regionsConflicted += 1;
+    flagged.set(id, { id, yours, theirs, displaced, at: (/* @__PURE__ */ new Date()).toISOString(), run, blockClash, shown });
+    showOnCard(id, { yours, theirs, run: note, takeLabel: note ? TAKE_THEIRS_RUN_LABEL : TAKE_THEIRS_LABEL }, on2);
+    const badge = { code: CODE, detail: { yours, theirs }, ...clash.message === void 0 ? {} : { message: clash.message } };
+    setBadge(id, badge, on2, before?.theirs !== theirs || before.yours !== yours);
+    return { kind: "conflict", element, yours, theirs, wrote: false };
+  }
+  function takeNodeOff(id, on2) {
+    const card = nodes.get(id);
+    if (!card) return;
+    if (card.shows !== null) blankConflictNode(card.node);
+    card.shows = null;
+    if (on2.cards?.holdsFocus?.(id)) return;
+    nodes.delete(id);
+    if (!on2.cards?.detachCardNode?.(id, card.node)) card.node.remove();
+  }
+  function dropConflict(id, on2) {
+    flagged.delete(id);
+    clearBadges(id, [CODE], on2);
+    takeNodeOff(id, on2);
+  }
+  function clearConflict(id, on2) {
+    if (!flagged.get(id)?.displaced) dropConflict(id, on2);
+  }
+  function endDisplaced(id) {
+    if (flagged.get(id)?.displaced) flagged.delete(id);
+  }
+  function letGoOfConflicts(on2) {
+    const { hasItem } = on2;
+    for (const id of nodes.keys()) if (!flagged.has(id)) takeNodeOff(id, on2);
+    if (!hasItem) return;
+    for (const id of flagged.keys()) if (!hasItem(id)) dropConflict(id, on2);
+  }
+  function conflictFor(id) {
+    return flagged.get(id) ?? null;
+  }
+  function conflictIds() {
+    return [...flagged.keys()];
+  }
+
+  // src/browser/review-layer/review/lost-state.ts
+  function lostReason(refusal2) {
+    if (refusal2.via === "choice") return refusal2.reason + ", so nothing was marked on the page";
+    if (refusal2.via === "stamp") return refusal2.reason + ", so nothing was written or moved";
+    if (refusal2.reason === "ambiguous") {
+      const count3 = String(refusal2.considered);
+      return "more than one place on this page matches this item (" + count3 + " candidates), so nothing was written or moved";
+    }
+    if (refusal2.reason === "structure_only") {
+      return "a structurally similar place is still present, but its text does not match, so nothing was written or moved";
+    }
+    return "this feedback could not be safely matched to the current page, so nothing was written or moved";
+  }
+  function markLost(item, refusal2, on2, { settling: settling2 }) {
+    if (settling2.isSettling()) {
+      counters2.regionsLostDeferred += 1;
+      settling2.owe();
+      return { kind: "lost", reason: refusal2.reason, deferred: true };
+    }
+    counters2.regionsLost += 1;
+    const { region } = item;
+    const code = refusal2.failureCode;
+    const reason = lostReason(refusal2);
+    if (region.lost?.code !== code || region.lost.reason !== reason) {
+      item.region = { ...region, lost: { code, reason, at: (/* @__PURE__ */ new Date()).toISOString() } };
+      on2.persist?.(item);
+      clearBadges(item.id, ANCHOR_FAILURE_CODES.filter((other) => other !== code), on2);
+      const { considered: candidates, survivors } = refusal2;
+      setBadge(item.id, { code, detail: { verdict: refusal2.reason, candidates, survivors } }, on2);
+    }
+    return { kind: "lost", reason: refusal2.reason, deferred: false };
+  }
+  function clearLost(item, on2) {
+    clearBadges(item.id, ANCHOR_FAILURE_CODES, on2);
+    if (!item.region.lost) return;
+    item.region = { ...item.region, lost: null };
+    counters2.regionsLostCleared += 1;
+    on2.persist?.(item);
+  }
+
+  // src/browser/review-layer/review/swappable-block.ts
+  var SWAPPABLE_TAGS = /* @__PURE__ */ new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "blockquote", "pre", "div"]);
+  function blockHolding(element) {
+    const words = normalizeText(element.textContent);
+    for (let at = element; at; at = at.parentElement) {
+      if (normalizeText(at.textContent) !== words) return null;
+      if (SWAPPABLE_TAGS.has(at.tagName.toLowerCase())) return at;
+    }
+    return null;
+  }
+
+  // src/browser/review-layer/review/probable-place.ts
+  var PROBABLE_NOTICE = "probable";
+  var guesses = /* @__PURE__ */ new Map();
+  var runAnchors = /* @__PURE__ */ new Map();
+  function isGuessable(item) {
+    return item.kind === KIND.COMMENT || item.kind === KIND.NOTE;
+  }
+  function probableReason(guess, wholeSection) {
+    if (wholeSection) return "somewhere in this section, words changed";
+    if (guess.via === "position") return "same place, words changed";
+    const reasons = guess.reasons.slice(0, 2);
+    return reasons.length === 0 ? "closest match on the page" : reasons.join(" and ") + " match, words changed";
+  }
+  function highlightsOn(on2) {
+    return on2.highlights ?? (shared4.supported() ? shared4 : null);
+  }
+  function paint(item, element, name, on2) {
+    const range = on2.document?.createRange();
+    range?.selectNodeContents(element);
+    if (range) highlightsOn(on2)?.paint(item.id, range, name, paintQuoteOf(item));
+  }
+  function paintCertain(item, element, on2) {
+    if (isGuessable(item) && !isPainted(item.id, on2)) paint(item, element, NAME.COMMENT, on2);
+  }
+  function isPainted(id, on2) {
+    const highlights = highlightsOn(on2);
+    return highlights !== null && "rangeFor" in highlights && highlights.rangeFor(id) !== null;
+  }
+  function askGuess(item, on2) {
+    const { ref } = item.region;
+    return on2.pointing ? on2.pointing.bestGuess(ref, on2.root) : bestGuess(ref, on2.root);
+  }
+  function stillHolds(known, item, changes) {
+    if (!known || !changes || known.version !== changes.version()) return false;
+    return known.ref === JSON.stringify(item.region.ref);
+  }
+  function remember(item, changes, found) {
+    return { version: changes?.version() ?? null, ref: JSON.stringify(item.region.ref), found };
+  }
+  function isShown2(id, place, on2) {
+    if (place.wholeSection) return true;
+    const highlights = highlightsOn(on2);
+    return highlights === null || !("rangeFor" in highlights) || highlights.rangeFor(id) !== null;
+  }
+  function show(item, place, on2) {
+    if (place.wholeSection) highlightsOn(on2)?.clear(item.id);
+    else paint(item, place.element, NAME.PROBABLE, on2);
+  }
+  function pointAt(item, on2, changes) {
+    if (!isGuessable(item) || !item.region.ref) return null;
+    const known = guesses.get(item.id);
+    if (stillHolds(known, item, changes) && known.found?.element.isConnected !== false) {
+      if (known.found && !isShown2(item.id, known.found, on2)) show(item, known.found, on2);
+      return known.found;
+    }
+    const guess = askGuess(item, on2);
+    if (!guess.element) {
+      forgetGuess(item, null, on2);
+      guesses.set(item.id, remember(item, changes, null));
+      return null;
+    }
+    const { element } = guess;
+    const wholeSection = refusesWholeElement(element, paintQuoteOf(item));
+    const place = { kind: "probable", element, reason: probableReason(guess, wholeSection), wholeSection };
+    if (known?.found?.element !== element) counters2.regionsProbable += 1;
+    guesses.set(item.id, remember(item, changes, place));
+    show(item, place, on2);
+    if (known?.found?.reason !== place.reason) on2.cards?.setCardNotice?.(item.id, PROBABLE_NOTICE + ": " + place.reason);
+    return place;
+  }
+  function forgetGuess(item, found, on2) {
+    const standing = guesses.get(item.id)?.found;
+    guesses.delete(item.id);
+    runAnchors.delete(item.id);
+    if (!standing) return;
+    counters2.regionsProbableCleared += 1;
+    on2.cards?.setCardNotice?.(item.id, null);
+    if (found) paint(item, found, NAME.COMMENT, on2);
+    else highlightsOn(on2)?.clear(item.id);
+  }
+  function letGoOfGuess(id) {
+    guesses.delete(id);
+    runAnchors.delete(id);
+  }
+  function probableElement(id) {
+    const element = guesses.get(id)?.found?.element;
+    return element?.isConnected ? element : null;
+  }
+  function guessedIds() {
+    return [.../* @__PURE__ */ new Set([...guesses.keys(), ...runAnchors.keys()])];
+  }
+  function isGuessedRunAnchor(id, element) {
+    return runAnchors.get(id)?.found === element;
+  }
+  function mayAskAbout(block, item) {
+    if (!block.isConnected || isToolNode(block) || isContainerAnchor(block) || normalizeText(block.textContent) === "") return false;
+    return !refusesWholeElement(block, runAnchorView(item).after);
+  }
+  function guessedRunAnchor(item, on2, changes) {
+    const known = runAnchors.get(item.id);
+    if (stillHolds(known, item, changes) && known.found?.isConnected !== false) return known.found;
+    const picked = item.region.ref ? askGuess(item, on2).element : null;
+    const block = picked && (blockHolding(picked) ?? picked);
+    const found = block && mayAskAbout(block, item) ? block : null;
+    runAnchors.set(item.id, remember(item, changes, found));
+    return found;
+  }
+
+  // src/browser/review-layer/review/page-write.ts
+  var listeners = /* @__PURE__ */ new Set();
+  function onPageWrite(listener) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }
+  function told(come) {
+    for (const listener of listeners) listener(come);
+  }
+  function leavesIn(element) {
+    if (!element.isConnected) return [];
+    const [first] = leavesAfter(element.ownerDocument.body, { parent: element.parentNode, before: element }, 1);
+    if (!first) return [];
+    if (first.contains(element)) return [first];
+    return element.contains(first) ? leafWalk(element) : [];
+  }
+  function refuseGuess({ element }, item) {
+    if (probableElement(item.id) !== element) return;
+    throw new Error(
+      "replay: a probable place never receives a write. The point ladder serves the reviewer, the write ladder serves the agent, and this record is still lost for the agent."
+    );
+  }
+  function writeText2(element, text) {
+    const [first = "", ...rest] = text.split("\n");
+    element.textContent = first;
+    for (const line of rest) {
+      element.appendChild(element.ownerDocument.createElement("br"));
+      if (line !== "") element.appendChild(element.ownerDocument.createTextNode(line));
+    }
+  }
+  function fill(element, item, plan) {
+    if (plan.kind === "first") {
+      if (plan.html) element.innerHTML = plan.html;
+      else writeText2(element, plan.text);
+    } else if (item.kind === KIND.DELETE) {
+      element.remove();
+    } else if (item.after_html !== null && (item.kind === KIND.FORMAT_ONLY || markupSaysAfter(item))) {
+      element.innerHTML = item.after_html;
+    } else {
+      writeText2(element, item.after ?? "");
+    }
+  }
+  function moveChildren(from, to) {
+    while (to.firstChild) to.firstChild.remove();
+    while (from.firstChild) to.appendChild(from.firstChild);
+  }
+  function build(block, doc) {
+    return writeBlock(block.tag, block.html, doc);
+  }
+  function writeRegion(place, item, plan, reason = "replay") {
+    refuseGuess(place, item);
+    const { element } = place;
+    write(reason, () => {
+      fill(element, item, plan);
+    });
+    told(() => leavesIn(element));
+  }
+  function writeRunAnchor(place, view, tagAfter, reason = "replay") {
+    refuseGuess(place, view);
+    const { element } = place;
+    const html = view.after_html;
+    const written = write(reason, () => {
+      const built = html === null ? null : build({ tag: tagAfter ?? element.tagName, html }, element.ownerDocument);
+      const target = (tagAfter ? swapTag(element, tagAfter) : null) ?? element;
+      if (built) moveChildren(built, target);
+      else fill(target, { ...view, after_html: html === null ? null : cleanMarkup(html) }, { kind: "whole" });
+      return target;
+    });
+    told(() => [written]);
+    return written;
+  }
+  function swapBlockTag(element, tag) {
+    const swapped = write("replay", () => swapTag(element, tag));
+    if (swapped) told(() => [swapped]);
+    return swapped;
+  }
+  function refillBlock(element, block) {
+    const built = build(block, element.ownerDocument);
+    if (!built) return false;
+    write("replay", () => {
+      moveChildren(built, element);
+    });
+    told(() => [element]);
+    return true;
+  }
+  function insertBlock({ parent, before }, block, doc) {
+    const built = parent && build(block, doc);
+    if (!built) return null;
+    write("replay", () => {
+      parent.insertBefore(built, before?.parentNode === parent ? before : null);
+    });
+    told(() => [built]);
+    return built;
+  }
+  function removeBlock(element) {
+    write("replay", () => {
+      element.remove();
+    });
+  }
+  function replaceLeaf(leaf, blocks) {
+    const built = blocks.map((block) => build(block, leaf.ownerDocument)).filter((element) => element !== null);
+    if (built.length === 0 || built.length !== blocks.length) return false;
+    write("replay", () => {
+      leaf.replaceWith(...built);
+    });
+    told(() => built);
+    return true;
+  }
+
+  // src/browser/review-layer/review/place-run.ts
+  var WRONG_TAG = "REPLAY_RUN_WRONG_TAG";
+  var ELSEWHERE = "REPLAY_RUN_PLACED_ELSEWHERE";
+  var LIST_TAGS2 = /* @__PURE__ */ new Set(["ul", "ol"]);
+  var swappedBack = /* @__PURE__ */ new Map();
+  function wroteAny({ inserted, removed, rewritten }) {
+    return inserted + removed + rewritten > 0;
+  }
+  function sayNotes(id, notes, on2) {
+    const standing = (swappedBack.get(id) ?? []).filter((element) => element.isConnected);
+    if (standing.length > 0) swappedBack.set(id, standing);
+    else swappedBack.delete(id);
+    if (notes.wrongTag !== null) setBadge(id, { code: WRONG_TAG, detail: null, message: notes.wrongTag }, on2);
+    else if (standing.length === 0) clearBadges(id, [WRONG_TAG], on2);
+    if (notes.elsewhere !== null) setBadge(id, { code: ELSEWHERE, detail: null, message: notes.elsewhere }, on2);
+    else clearBadges(id, [ELSEWHERE], on2);
+  }
+  function fixBlock(id, found, block, isStale, notes) {
+    const pageTag = found.tagName.toLowerCase();
+    const swapped = pageTag === block.tag ? null : swapBlockTag(found, block.tag);
+    const element = swapped ?? found;
+    if (swapped) {
+      swappedBack.set(id, [...swappedBack.get(id) ?? [], swapped]);
+      notes.wrongTag = "The agent placed '" + firstWordsOf(block.html) + "' as a " + blockTypeName(pageTag) + ". You wrote a " + blockTypeName(block.tag) + ", so Lahe sent it back.";
+    }
+    const isRebuilt = isStale || LIST_TAGS2.has(pageTag) !== LIST_TAGS2.has(block.tag);
+    const refilled = (isRebuilt || missingEmphasis(block.html, element.innerHTML)) && refillBlock(element, block);
+    return { element, wrote: swapped !== null || refilled };
+  }
+  function leavesOfEarlierRevisions(item, anchor) {
+    const leaves = /* @__PURE__ */ new Map();
+    const current2 = listOf(item.new_blocks);
+    for (const entry of listOf(item.after_history).toReversed()) {
+      const prior = listOf(entry.new_blocks);
+      if (entry.rev === item.rev || prior.length === 0) continue;
+      const source = { new_blocks: [...prior], ...item.placement ? { placement: item.placement } : {} };
+      for (const { index: index2, status, elements } of runElementsFor(source, anchor.ownerDocument, anchor).blocks) {
+        const [leaf] = elements;
+        if (status !== "whole" || !leaf || leaves.has(index2)) continue;
+        const now = current2[index2];
+        if (now && blockWords(prior[index2]?.html) !== blockWords(now.html)) leaves.set(index2, leaf);
+      }
+    }
+    return leaves;
+  }
+  function takeOff(item, anchor) {
+    const whole = runElementsFor(item, anchor.ownerDocument, anchor).blocks.filter(({ status }) => status === "whole");
+    const gone = whole.flatMap(({ elements }) => elements.slice(0, 1));
+    for (const element of gone) removeBlock(element);
+    return gone.length;
+  }
+  function placeRun(item, anchor, on2) {
+    const notes = { wrongTag: null, elsewhere: null };
+    const placed = isTakeBack(item) ? { inserted: 0, removed: takeOff(item, anchor), rewritten: 0, elsewhere: 0 } : placeBlocks(item, anchor, on2, notes);
+    sayNotes(item.id, notes, on2);
+    return placed;
+  }
+  function placeBlocks(item, anchor, on2, notes) {
+    const later = on2.laterRun(item);
+    const blocks = listOf(later.item.new_blocks);
+    const tally = { inserted: 0, removed: 0, rewritten: 0, elsewhere: 0 };
+    if (blocks.length === 0) return tally;
+    const doc = anchor.ownerDocument;
+    const found = runElementsFor(later.item, doc, anchor);
+    const seen = new Set(found.blocks.flatMap(({ elements }) => elements));
+    const isAnyMissing = found.blocks.some(({ status }) => status === "missing");
+    const earlier = isAnyMissing ? leavesOfEarlierRevisions(item, anchor) : /* @__PURE__ */ new Map();
+    let last2 = null;
+    const fix = (element, block, isStale) => {
+      const fixed = fixBlock(item.id, element, block, isStale, notes);
+      if (fixed.wrote) tally.rewritten += 1;
+      seen.add(fixed.element);
+      return fixed.element;
+    };
+    const placeMissing = (index2, block) => {
+      const words = blockWords(block.html);
+      const prior = earlier.get(index2);
+      if (prior?.isConnected && !seen.has(prior)) return fix(prior, block, true);
+      const next = last2 && nextLeafAfter(last2);
+      if (next && !seen.has(next) && leafWords(next) === words) return fix(next, block, false);
+      if (words.split(" ").length >= SHORT_BLOCK_WORDS && on2.leaves.holds(words, seen)) {
+        tally.elsewhere += 1;
+        notes.elsewhere = "'" + firstWordsOf(block.html) + "' is already further down the page, so Lahe did not add it again.";
+        return null;
+      }
+      const inserted = insertBlock(last2 ? insertPointAfter(last2) : found.start, block, doc);
+      if (!inserted) return null;
+      tally.inserted += 1;
+      seen.add(inserted);
+      return inserted;
+    };
+    const placeOne = ({ index: index2, status, elements }) => {
+      const block = blocks[index2];
+      const shown = elements[elements.length - 1] ?? null;
+      if (!block || later.handed[index2]) return shown;
+      if (status === "missing") return placeMissing(index2, block);
+      if (status !== "whole" || !shown) return shown;
+      return fix(shown, block, showsEarlierRevision(item, index2, shown.innerHTML));
+    };
+    for (const match of found.blocks) last2 = placeOne(match) ?? last2;
+    return tally;
+  }
+
+  // src/browser/review-layer/review/bindings.ts
+  function createBindings() {
+    const elements = /* @__PURE__ */ new Map();
+    return {
+      bind(id, element) {
+        elements.set(id, element);
+      },
+      of(id) {
+        return elements.get(id) ?? null;
+      },
+      live(id) {
+        const element = elements.get(id);
+        return element?.isConnected ? element : null;
+      },
+      ids() {
+        return [...elements.keys()];
+      },
+      forget(id) {
+        elements.delete(id);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/record-place.ts
+  var bindings = createBindings();
+  function certain(element) {
+    return { kind: "certain", element };
+  }
+  function textsOf(item, ref) {
+    const fields = comparisonFields(item);
+    const known = [
+      item[fields.after],
+      item.after,
+      item[fields.before],
+      item.before,
+      ...priorAfters(item, fields.after),
+      ...acceptedPageTexts(item),
+      isJsonObject(ref) ? ref["probe"] : null
+    ];
+    const texts = known.map((value) => typeof value === "string" ? textOf(value) : "").filter((text) => text !== "");
+    return [...new Set(texts)];
+  }
+  function placeOf(item, on2, options) {
+    const { ref } = item.region;
+    if (!ref) return { kind: "no reference" };
+    let refusal2 = null;
+    for (const probe of textsOf(item, ref)) {
+      const found2 = resolve({ ...ref, probe }, on2.root, options);
+      if (found2.bound) return certain(found2.element);
+      if (!refusal2 || found2.reason === "ambiguous" && refusal2.reason !== "ambiguous") refusal2 = found2;
+    }
+    if (refusal2) return { kind: "refused", refusal: refusal2 };
+    const found = resolve(ref, on2.root, options);
+    return found.bound ? certain(found.element) : { kind: "refused", refusal: found };
+  }
+  function groupOf(item, on2) {
+    const { ref } = item.region;
+    if (!ref) return { kind: "no reference" };
+    const found = resolve(ref, on2.root);
+    return found.bound ? certain(found.element) : { kind: "refused", refusal: found };
+  }
+  function committedPlace(item, on2) {
+    const element = on2.element ?? (on2.commit?.item === item.id ? on2.commit.element : null);
+    return element ? certain(element) : null;
+  }
+  function boundPlace(item) {
+    const element = bindings.live(item.id);
+    return element ? certain(element) : null;
+  }
+  function stampedPlace(item, refusal2, on2) {
+    const stamp2 = item.region.ref?.stamp;
+    if (!stamp2 || item.kind !== KIND.COMMENT && item.kind !== KIND.NOTE) return null;
+    if (refusal2.via !== "stamp" || refusal2.reason !== STAMP_REASON.TEXT_MOVED) return null;
+    const scope = scopeOf(on2.root);
+    const [only, second] = scope ? findByStamp(scope, stamp2) : [];
+    if (!only || second || refusesWholeElement(only, paintQuoteOf(item))) return null;
+    return certain(only);
+  }
+  function containerPlace(item, on2) {
+    const body = on2.document?.body ?? null;
+    const tag = anchorTagOf(item);
+    const root = scopeOf(on2.root);
+    if (tag === "body") return body && certain(body);
+    if (root?.tagName.toLowerCase() === "main") return certain(root);
+    const [main, another] = root?.getElementsByTagName("main") ?? [];
+    if (main) return another ? null : certain(main);
+    return body && tag !== "main" ? certain(body) : null;
+  }
+  function movedTo(place, element) {
+    return { ...place, element };
+  }
+
+  // src/browser/review-layer/review/run-conflict.ts
+  var ANCHOR_NOTE = "The page's {type} changed after you edited it, so Lahe did not write your version over it. Your new text is kept.";
+  var BLOCK_NOTE = "On the page, your new {type} has words you did not write. Lahe changed nothing. Pick the version that stands.";
+  function leafText(leaf) {
+    return normalizeText(leaf.textContent);
+  }
+  function plainText(html) {
+    return normalizeText(textOf(html));
+  }
+  function clashingBlocks(item, clash) {
+    return listOf(item.new_blocks).slice(clash.index, clash.index + clash.blocks);
+  }
+  function clashAccepted(item, clash) {
+    const words = foldTypography(leafText(clash.element));
+    return acceptedPageTexts(item).some((text) => foldTypography(text) === words);
+  }
+  function holdRun(item, view, { element, theirs, displaced }, on2) {
+    const shown = !runClashFor(on2.laterRun(item).item, element.ownerDocument, element);
+    const wrote = shown && wroteAny(placeRun(item, element, on2));
+    if (wrote) counters2.regionsWritten += 1;
+    const note = {
+      line: runConflictLine(item, shown),
+      blocks: listOf(item.new_blocks).map(({ tag, html }) => ({ tag, words: plainText(html) }))
+    };
+    const message = ANCHOR_NOTE.replace("{type}", anchorTypeName(item));
+    const outcome = flagConflict(view, element, { theirs, displaced, run: true, note, shown, message }, on2);
+    return outcome.kind === "conflict" ? { ...outcome, wrote } : outcome;
+  }
+  function holdBlockClash(item, anchor, clash, on2) {
+    const mine = clashingBlocks(item, clash);
+    const yours = mine.map(({ html }) => plainText(html)).join("\n\n");
+    const message = BLOCK_NOTE.replace("{type}", blockTypeName(mine[0]?.tag ?? ""));
+    const theirs = leafText(clash.element);
+    return flagConflict(item, anchor, { theirs, displaced: false, run: true, blockClash: true, yours, message }, on2);
+  }
+  function revised(item, changes) {
+    const { anchor_after_html: anchorHtml, new_blocks: blocks } = { ...item, ...changes };
+    const built = buildRunAfter(anchorHtml, blocks);
+    const next = bumpRev(item, { ...changes, after_html: built.after_html, after: built.after });
+    next.change = runChangeText(next);
+    return next;
+  }
+  function takePageBlock(item, clash) {
+    const blocks = listOf(item.new_blocks);
+    const [first] = clashingBlocks(item, clash);
+    if (!first) return item;
+    const pageTag = clash.element.tagName.toLowerCase();
+    const tag = isWritableBlockTag(pageTag) ? pageTag : first.tag;
+    const cleaned = cleanBlock(tag, cleanMarkup(clash.element.innerHTML));
+    const escaped = leafText(clash.element).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const taken2 = { ...first, tag, html: "html" in cleaned ? cleaned.html : escaped };
+    const next = [...blocks.slice(0, clash.index), taken2, ...blocks.slice(clash.index + clash.blocks)];
+    return revised(item, { new_blocks: next });
+  }
+  function takePageAnchor(item, anchor) {
+    return revised(item, { anchor_after_html: cleanMarkup(anchor.innerHTML), anchor_tag_after: null });
+  }
+
+  // src/browser/review-layer/review/apply-run.ts
+  var EARLIER_REVISION_MESSAGE = "An earlier version of this edit had already landed. Your current version was re-applied.";
+  var NO_CONTAINER = {
+    bound: false,
+    element: null,
+    via: "words",
+    reason: "no_text_match",
+    failureCode: "ANCHOR_NO_TEXT_MATCH",
+    considered: 0,
+    survivors: 0
+  };
+  function isAtContainerStart(item) {
+    return item.placement === PLACEMENT.START_OF_CONTAINER;
+  }
+  function anchorOf2(item, view, on2, page) {
+    const committed = committedPlace(item, on2);
+    if (committed) return { kind: "found", place: committed };
+    const isContainer = isAtContainerStart(item);
+    let refusal2 = NO_CONTAINER;
+    if (isContainer) {
+      const container = containerPlace(item, on2);
+      if (container) return { kind: "found", place: container };
+    } else {
+      const undone = isRevert(item) && item.reverts !== null ? on2.itemWithId(item.reverts) : null;
+      const place = placeOf(view, on2, { tagAfter: runTagHint(item, undone), placement: item.placement ?? null });
+      if (place.kind === "no reference") return place;
+      if (place.kind === "certain") return { kind: "found", place };
+      refusal2 = place.refusal;
+    }
+    const bound = boundPlace(item);
+    if (bound) return isGuessedRunAnchor(item.id, bound.element) ? { kind: "guessed", element: bound.element } : { kind: "found", place: bound };
+    const mayGuess = !isContainer && !anchorUntouched(item, view) && refusal2.reason !== "ambiguous";
+    const guess = mayGuess ? guessedRunAnchor(item, on2, page.changes()) : null;
+    return guess ? { kind: "guessed", element: guess } : { kind: "refused", refusal: refusal2 };
+  }
+  function compareAnchor(view, element) {
+    const theirs = view.kind === "format_only" ? element.innerHTML : blockTextFromNode(element);
+    return { verdict: compare(view, { text: theirs, html: element.innerHTML }), theirs };
+  }
+  function applyRun(item, on2, page) {
+    const { id } = item;
+    if (on2.isTakenBack(id)) return { kind: "skipped", why: "taken back", element: null };
+    const view = runAnchorView(item);
+    if (!on2.element && on2.commit?.item !== id && isReviewerIn(item, on2)) return protectedOutcome(bindings.of(id));
+    const anchor = anchorOf2(item, view, on2, page);
+    if (anchor.kind === "no reference") return { kind: "skipped", why: "no reference", element: null };
+    if (anchor.kind === "refused") return markLost(item, anchor.refusal, on2, page);
+    const isContainer = isAtContainerStart(item);
+    const found = anchor.kind === "found" ? anchor.place.element : anchor.element;
+    const holder = isContainer || !item.anchor_tag_after ? null : blockHolding(found);
+    const element = holder ?? found;
+    bindings.bind(id, element);
+    if (anchor.kind === "found") forgetGuess(item, element, on2);
+    if (on2.protect.isProtected(element)) return protectedOutcome(element);
+    clearLost(item, on2);
+    if (!runBlocksWritable(item)) return { kind: "skipped", why: "not writable", element };
+    const isCompared = !isContainer && !anchorUntouched(item, view);
+    if (isCompared && on2.commit?.item === id) {
+      endDisplaced(id);
+      const said2 = on2.commit.pageSaid;
+      const theirs2 = said2 ? blockText(said2.html) : null;
+      if (theirs2 !== null && compare(view, { text: theirs2 }).branch === BRANCH.CONTENT_CHANGED) {
+        return holdRun(item, view, { element, theirs: theirs2, displaced: true }, on2);
+      }
+    }
+    const { verdict, theirs } = isCompared ? compareAnchor(view, element) : { verdict: null, theirs: "" };
+    if (verdict?.branch === BRANCH.CONTENT_CHANGED || verdict && anchor.kind === "guessed") {
+      return holdRun(item, view, { element, theirs, displaced: false }, on2);
+    }
+    if (anchor.kind === "guessed") return markLost(item, NO_CONTAINER, on2, page);
+    return writeRun(item, view, movedTo(anchor.place, element), verdict, holder ? item.anchor_tag_after ?? null : null, on2);
+  }
+  function writeRun(item, view, place, verdict, tagAfter, on2) {
+    const { id } = item;
+    const later = on2.laterRun(item);
+    const clash = runClashFor(later.item, place.element.ownerDocument, place.element);
+    let wrote = false;
+    if (clash && !later.handed[clash.index]) {
+      if (!clashAccepted(item, clash)) return holdBlockClash(item, place.element, clash, on2);
+      wrote = replaceLeaf(clash.element, clashingBlocks(item, clash));
+    }
+    let { element } = place;
+    const isTagWrong = tagAfter !== null && element.tagName.toLowerCase() !== tagAfter;
+    if (verdict && (verdict.branch !== BRANCH.ALREADY_APPLIED || isTagWrong)) {
+      element = writeRunAnchor(place, view, tagAfter);
+      wrote = true;
+      if (verdict.branch === BRANCH.EARLIER_REVISION) {
+        counters2.regionsEarlierRevision += 1;
+        on2.cards?.setCardNotice?.(id, EARLIER_REVISION_MESSAGE);
+      }
+    }
+    clearConflict(id, on2);
+    if (wroteAny(placeRun(item, element, on2))) wrote = true;
+    bindings.bind(id, element);
+    if (wrote) counters2.regionsWritten += 1;
+    else counters2.regionsSkippedEqual += 1;
+    const branch = verdict?.branch ?? (isAtContainerStart(item) ? null : BRANCH.ALREADY_APPLIED);
+    return { kind: "run placed", element, branch, wrote };
+  }
+  function isReviewerIn(item, on2) {
+    const open3 = on2.protect.protectedItemId?.();
+    return open3 ? open3 === item.id : on2.protect.isProtected(bindings.of(item.id));
+  }
+  function protectedOutcome(element) {
+    counters2.regionsSkippedProtected += 1;
+    return { kind: "protected", element };
+  }
+
+  // src/browser/review-layer/review/split-region.ts
+  var split_region_exports = {};
+  __export(split_region_exports, {
+    followingTexts: () => followingTexts,
+    splitRegion: () => splitRegion,
+    splitWritePlan: () => splitWritePlan
+  });
+  var ELEMENT_NODE12 = 1;
+  var TEXT_NODES = /* @__PURE__ */ new Set([3, 4]);
+  function isElement13(node) {
+    return node.nodeType === ELEMENT_NODE12;
+  }
+  function nextBlock(element) {
+    for (let node = element.nextSibling; node; node = node.nextSibling) {
+      if (isElement13(node)) {
+        if (!isToolNode(node)) return node;
+      } else if (TEXT_NODES.has(node.nodeType) && node.nodeValue?.trim()) {
+        return null;
+      }
+    }
+    return null;
+  }
+  function followingTexts(element, count3) {
+    const texts = [];
+    for (let block = nextBlock(element); block && texts.length < count3; block = nextBlock(block)) texts.push(blockTextFromNode(block));
+    return texts;
+  }
+  function runAt(element, text, pieces, fold) {
+    const [first] = piecesOf(text);
+    const [piece] = pieces;
+    if (first === void 0 || piece === void 0 || !samePiece(first, piece, fold)) return null;
+    const following2 = followingTexts(element, pieces.length - 1);
+    return blocksSpell([text, ...following2], pieces, fold) ? { element, following: following2 } : null;
+  }
+  function runsInside(parent, pieces, fold) {
+    const [piece = ""] = pieces;
+    const wanted = fold ? foldedWords(piece) : piece;
+    const runs = [];
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (!isElement13(child) || isToolNode(child)) continue;
+      const text = blockTextFromNode(child);
+      const words = normalizeText(textOf(text));
+      if (!(fold ? foldedWords(words) : words).includes(wanted)) continue;
+      const run = runAt(child, text, pieces, fold);
+      if (run) runs.push(run);
+      else runs.push(...runsInside(child, pieces, fold));
+    }
+    return runs;
+  }
+  function splitRegion(item, element, searchInside = true) {
+    const pieces = splitPieces(item);
+    if (!pieces) return null;
+    const find = (fold) => {
+      const here = runAt(element, blockTextFromNode(element), pieces, fold);
+      if (here || !searchInside) return here;
+      const [only, second] = runsInside(element, pieces, fold);
+      return only && !second ? only : null;
+    };
+    return find(false) ?? (mayFold(item) ? find(true) : null);
+  }
+  function splitWritePlan(item, element) {
+    const [first, ...rest] = splitPieces(item) ?? [];
+    const [second] = rest;
+    if (first === void 0 || second === void 0) return { kind: "whole" };
+    const below = followingTexts(element, rest.length);
+    const [next] = piecesOf(below[0] ?? "");
+    if (next === void 0 || !samePiece(next, second, true)) return { kind: "whole" };
+    const fold = mayFold(item);
+    const restIsThere = blocksSpell(below, rest, false) || fold && blocksSpell(below, rest, true);
+    const [here, more] = piecesOf(blockTextFromNode(element));
+    if (here !== void 0 && more === void 0 && samePiece(here, first, fold)) return { kind: "nothing", restIsThere };
+    return { kind: "first", text: first, html: pieceMarkup(item, [first, ...rest], 0), restIsThere };
+  }
+
+  // src/browser/review-layer/review/apply-record.ts
+  function skipped(why, element = null) {
+    return { kind: "skipped", why, element };
+  }
+  function releaseRefused(item, on2) {
+    if (conflictFor(item.id)) {
+      dropConflict(item.id, on2);
+      on2.onResolved?.(item.id);
+    }
+    if (item.region.lost) clearLost(item, on2);
+  }
+  function applyChoice(item, on2, page) {
+    const group2 = groupOf(item, on2);
+    if (group2.kind === "no reference") return skipped("no reference");
+    if (group2.kind === "refused") return markLost(item, group2.refusal, on2, page);
+    bindings.bind(item.id, group2.element);
+    clearLost(item, on2);
+    return skipped("nothing to write", group2.element);
+  }
+  function applyItem(item, on2, page) {
+    if (!isOutstanding(item)) return skipped("not outstanding");
+    if (!isReplayable(item)) {
+      if (item.state === STATE.NOT_HANDLED) releaseRefused(item, on2);
+      return skipped("not replayed");
+    }
+    if (isChoice(item)) return applyChoice(item, on2, page);
+    if (hasRunFields(item)) return applyRun(item, on2, page);
+    const committed = committedPlace(item, on2);
+    if (committed) return applyAt(item, committed, on2);
+    if (isReviewerIn(item, on2)) return protectedOutcome(bindings.of(item.id));
+    const found = placeOf(item, on2);
+    if (found.kind === "no reference") return skipped("no reference");
+    if (found.kind === "certain") return applyAt(item, found, on2);
+    const { refusal: refusal2 } = found;
+    if (item.kind === KIND.DELETE && refusal2.reason === "no_text_match") {
+      counters2.regionsSkippedEqual += 1;
+      clearLost(item, on2);
+      clearConflict(item.id, on2);
+      return { kind: "applied", element: null };
+    }
+    const bound = boundPlace(item);
+    if (bound) return applyAt(item, bound, on2);
+    const stamped2 = stampedPlace(item, refusal2, on2);
+    if (!stamped2) return markLost(item, refusal2, on2, page);
+    forgetGuess(item, stamped2.element, on2);
+    paintCertain(item, stamped2.element, on2);
+    return applyAt(item, stamped2, on2);
+  }
+  function valueOf(item, element) {
+    return item.kind === KIND.FORMAT_ONLY ? element.innerHTML : blockTextFromNode(element);
+  }
+  function splitAt(item, element) {
+    if (!splitPieces(item)) return null;
+    const holdsNoVersion = compare(item, { text: valueOf(item, element) }).branch === BRANCH.CONTENT_CHANGED;
+    return splitRegion(item, element, holdsNoVersion);
+  }
+  function applyAt(item, found, on2) {
+    const { id } = item;
+    const split = splitAt(item, found.element);
+    const place = split ? movedTo(found, split.element) : found;
+    const { element } = place;
+    bindings.bind(id, element);
+    forgetGuess(item, element, on2);
+    if (on2.protect.isProtected(element)) return protectedOutcome(element);
+    clearLost(item, on2);
+    if (!isHandEdit(item)) return skipped("nothing to write", element);
+    if (on2.commit?.item === id) {
+      endDisplaced(id);
+      const theirs2 = on2.commit.pageSaid ? blockText(on2.commit.pageSaid.html) : null;
+      if (theirs2 !== null) {
+        const following2 = followingTexts(element, (splitPieces(item)?.length ?? 1) - 1);
+        if (compare(item, { text: theirs2, following: following2 }).branch === BRANCH.CONTENT_CHANGED) {
+          return flagConflict(item, element, { theirs: theirs2, displaced: true }, on2);
+        }
+      }
+    }
+    const theirs = valueOf(item, element);
+    const { branch } = compare(item, { text: theirs, html: element.innerHTML, following: split?.following ?? null });
+    if (branch === BRANCH.ALREADY_APPLIED) {
+      counters2.regionsSkippedEqual += 1;
+      clearConflict(id, on2);
+      return { kind: "applied", element };
+    }
+    if (branch === BRANCH.CONTENT_CHANGED) return flagConflict(item, element, { theirs, displaced: false }, on2);
+    const plan = splitWritePlan(item, element);
+    if (plan.kind === "nothing") {
+      counters2.regionsRefusedDuplicate += 1;
+      return flagConflict(item, element, { theirs, displaced: false }, on2);
+    }
+    if (plan.kind === "first") counters2.regionsWroteMissingPiece += 1;
+    writeRegion(place, item, plan);
+    counters2.regionsWritten += 1;
+    clearConflict(id, on2);
+    const earlierRevision = branch === BRANCH.EARLIER_REVISION;
+    if (earlierRevision) {
+      counters2.regionsEarlierRevision += 1;
+      on2.cards?.setCardNotice?.(id, EARLIER_REVISION_MESSAGE);
+    }
+    return { kind: "written", element, earlierRevision };
+  }
+
+  // src/browser/review-layer/review/choice-paint.ts
+  var { STATE_ATTR, PRESSED_ATTR } = CHOICE_MARKUP;
+  function differencesOn(on2) {
+    const wanted = /* @__PURE__ */ new Map();
+    for (const [name, item] of latestChoiceByGroup(on2.items)) {
+      const group2 = resolve(choiceRef(name), on2.root).element;
+      if (!group2) continue;
+      const isKept = on2.isKept ? on2.isKept(item) : !("acknowledged" in item && item.acknowledged === true);
+      wanted.set(group2, { state: choiceStateOf(item, isKept), pressed: null });
+      for (const button of group2.querySelectorAll("button")) {
+        if (button.getAttribute("value") === item.choice?.answer) wanted.set(button, { state: null, pressed: "" });
+      }
+    }
+    const { root } = on2;
+    const wearing = root && "querySelectorAll" in root ? root.querySelectorAll("[" + STATE_ATTR + "],[" + PRESSED_ATTR + "]") : [];
+    return [.../* @__PURE__ */ new Set([...wanted.keys(), ...wearing])].flatMap((element) => {
+      const { state = null, pressed = null } = wanted.get(element) ?? {};
+      return [
+        { element, name: STATE_ATTR, value: state },
+        { element, name: PRESSED_ATTR, value: pressed }
+      ].filter(({ name, value }) => value === "" ? !element.hasAttribute(name) : element.getAttribute(name) !== value);
+    });
+  }
+  function paintChoicesOn(on2) {
+    const differences = differencesOn(on2);
+    if (differences.length === 0) return 0;
+    write("replay", () => {
+      for (const { element, name, value } of differences) {
+        if (value === null) element.removeAttribute(name);
+        else element.setAttribute(name, value);
+      }
+    });
+    counters2.choicesPainted += 1;
+    return differences.length;
+  }
+
+  // src/browser/review-layer/review/conflict-answer.ts
+  var conflict_answer_exports = {};
+  __export(conflict_answer_exports, {
+    KEEP_MINE_PARTIAL_MESSAGE: () => KEEP_MINE_PARTIAL_MESSAGE,
+    resolveConflict: () => resolveConflict
+  });
+  var KEEP_MINE_PARTIAL_MESSAGE = "Part of your version is still missing from the page. The page holds those paragraphs in its own blocks, so nothing was written over them. Your agent has your full version.";
+  var NOT_ON_PAGE = "the region this record points at is not on the page";
+  function refused(choice, reason) {
+    return { resolved: false, choice, reason };
+  }
+  function answered(id, choice, on2) {
+    dropConflict(id, on2);
+    on2.onResolved?.(id);
+    return { resolved: true, choice, reason: null };
+  }
+  function accept(item, theirs, on2) {
+    acceptPageText(item, theirs);
+    on2.persist?.(item);
+  }
+  function placeNow(item, view, on2) {
+    const bound = boundPlace(item);
+    if (bound) return bound;
+    const found = placeOf(view, on2);
+    return found.kind === "certain" ? found : null;
+  }
+  function sendBack(item, theirs, on2) {
+    if (!on2.reopen) return refused("keep_mine", "no way to send the card back to the agent");
+    accept(item, theirs, on2);
+    on2.reopen(item.id);
+    return answered(item.id, "keep_mine", on2);
+  }
+  function retire(id, on2) {
+    if (!on2.editing) return refused("take_theirs", "no editing surface to retire the record with");
+    const retired = on2.editing.retire(id);
+    if (!retired?.retired) return refused("take_theirs", retired?.reason || "the record was not retired");
+    dropConflict(id, on2);
+    on2.cards?.removeCard?.(id);
+    on2.onResolved?.(id);
+    return { resolved: true, choice: "take_theirs", reason: null };
+  }
+  function keepMine(item, theirs, on2) {
+    accept(item, theirs, on2);
+    const place = placeNow(item, item, on2);
+    if (!place) return refused("keep_mine", NOT_ON_PAGE);
+    const plan = splitWritePlan(item, place.element);
+    if (plan.kind === "first") counters2.regionsWroteMissingPiece += 1;
+    if (plan.kind !== "nothing") {
+      writeRegion(place, item, plan, "replay.keep_mine");
+      counters2.regionsWritten += 1;
+    }
+    bindings.bind(item.id, place.element);
+    if (plan.kind !== "whole" && !plan.restIsThere) {
+      on2.cards?.setCardNotice?.(item.id, KEEP_MINE_PARTIAL_MESSAGE);
+      return refused("keep_mine", KEEP_MINE_PARTIAL_MESSAGE);
+    }
+    clearLost(item, on2);
+    on2.persist?.(item);
+    return answered(item.id, "keep_mine", on2);
+  }
+  function answerRun(item, choice, { theirs, blockClash }, on2) {
+    const view = runAnchorView(item);
+    const place = placeNow(item, view, on2);
+    if (!place) return refused(choice, NOT_ON_PAGE);
+    let target = item;
+    let { element } = place;
+    const clash = blockClash ? runClashFor(item, element.ownerDocument, element) : null;
+    if (choice === "keep_mine") {
+      if (clash || !blockClash) accept(item, theirs, on2);
+      if (clash) replaceLeaf(clash.element, clashingBlocks(item, clash));
+      else if (!blockClash) element = writeRunAnchor(place, view, item.anchor_tag_after ?? null, "replay.keep_mine");
+    } else if (clash || !blockClash) {
+      target = clash ? takePageBlock(item, clash) : takePageAnchor(item, element);
+      on2.persist?.(target);
+    }
+    counters2.regionsWritten += 1;
+    placeRun(target, element, on2);
+    clearLost(target, on2);
+    forgetGuess(target, element, on2);
+    bindings.bind(item.id, element);
+    return answered(item.id, choice, on2);
+  }
+  function answer(id, choice, on2) {
+    const conflict = conflictFor(id);
+    if (!conflict) return refused(choice, "no conflict is flagged on " + id);
+    const item = on2.itemWithId(id);
+    if (choice === "keep_mine" && item?.state === STATE.NOT_HANDLED) return sendBack(item, conflict.theirs, on2);
+    if (item && conflict.run && hasRunFields(item)) return answerRun(item, choice, conflict, on2);
+    if (choice === "take_theirs") return retire(id, on2);
+    return item ? keepMine(item, conflict.theirs, on2) : refused(choice, "no record " + id);
+  }
+  function resolveConflict(id, choice) {
+    if (choice !== "keep_mine" && choice !== "take_theirs") return refused(choice, "unknown choice " + choice);
+    const on2 = replaying();
+    const stop = onPageWrite(on2.leaves.wrote);
+    try {
+      return answer(id, choice, on2);
+    } finally {
+      stop();
+    }
+  }
+
+  // src/browser/review-layer/review/mutation-gate.ts
+  var mutation_gate_exports = {};
+  __export(mutation_gate_exports, {
+    QUIET_MAX_WAIT_MS: () => QUIET_MAX_WAIT_MS,
+    QUIET_MS: () => QUIET_MS,
+    createMutationGate: () => createMutationGate,
+    isInertBatch: () => isInertBatch
+  });
+  var QUIET_MS = 250;
+  var QUIET_MAX_WAIT_MS = 2e3;
+  function isInsideSkippedTag(node) {
+    for (let at = node; at; at = at.parentNode) {
+      if (at.tagName !== void 0 && Object.hasOwn(SKIP_TAGS, at.tagName.toLowerCase())) return true;
+    }
+    return false;
+  }
+  function isInertBatch(changes, insideOpenEdit) {
+    return changes.length > 0 && changes.every(({ target }) => isInsideSkippedTag(target) || insideOpenEdit(target));
+  }
+  function createMutationGate(options) {
+    let held = null;
+    const cancel = () => {
+      if (held) options.clock().clearTimeout(held.timer);
+      held = null;
+    };
+    return {
+      note(changes) {
+        if (!isInertBatch(changes, options.insideOpenEdit())) return options.schedule("change");
+        const clock = options.clock();
+        const now = clock.now();
+        const since2 = held?.since ?? now;
+        cancel();
+        const wait = Math.max(0, Math.min(QUIET_MS, since2 + QUIET_MAX_WAIT_MS - now));
+        const run = () => {
+          held = null;
+          options.schedule("quiet");
+        };
+        held = { timer: clock.setTimeout(run, wait), since: since2 };
+        return false;
+      },
+      pending() {
+        return held !== null;
+      },
+      cancel
+    };
+  }
+
+  // src/browser/review-layer/review/page-changes.ts
+  function watchPageChanges(root, insideOpenEdit) {
+    if (!("MutationObserver" in globalThis)) return null;
+    let version = 0;
+    const read2 = (changes) => {
+      if (changes.length === 0) return;
+      const isInside2 = insideOpenEdit();
+      if (changes.some((change) => countsAsChange(change) && !isInside2(change.target))) version += 1;
+    };
+    const observer = new MutationObserver(read2);
+    observer.observe(root, { childList: true, characterData: true, attributes: true, subtree: true });
+    return {
+      version() {
+        read2(observer.takeRecords());
+        return version;
+      },
+      bump() {
+        version += 1;
+      },
+      stop() {
+        observer.disconnect();
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/page-clock.ts
+  function letProcessEnd(timer) {
+    if (typeof timer !== "object" || timer === null || !("unref" in timer)) return;
+    if (typeof timer.unref === "function") Reflect.apply(timer.unref, timer, []);
+  }
+  var pageClock = {
+    now: () => performance.now(),
+    setTimeout: (run, ms) => setTimeout(run, ms),
+    clearTimeout: (timer) => {
+      clearTimeout(timer);
+    },
+    get requestAnimationFrame() {
+      return "requestAnimationFrame" in globalThis ? (run) => requestAnimationFrame(run) : null;
+    },
+    cancelAnimationFrame: (frame) => {
+      cancelAnimationFrame(frame);
+    }
+  };
+  var quietClock = {
+    now: () => performance.now(),
+    setTimeout: (run, ms) => {
+      const timer = setTimeout(run, ms);
+      letProcessEnd(timer);
+      return timer;
+    },
+    clearTimeout: (timer) => {
+      clearTimeout(timer);
+    },
+    requestAnimationFrame: null,
+    cancelAnimationFrame: () => void 0
+  };
+
+  // src/browser/review-layer/review/pass-schedule.ts
+  var FRAME_FALLBACK_MS = 50;
+  var REST_FACTOR = 4;
+  var REST_MAX_MS = 2e3;
+  function createPassSchedule(clock, run) {
+    let waiting = null;
+    let restsUntil = -Infinity;
+    const cancel = () => {
+      if (!waiting) return;
+      if (waiting.frame !== null) clock.cancelAnimationFrame(waiting.frame);
+      clock.clearTimeout(waiting.timer);
+      waiting = null;
+    };
+    const runNow = () => {
+      cancel();
+      run();
+    };
+    const waitForFrame = () => {
+      const frame = clock.requestAnimationFrame?.(runNow) ?? null;
+      waiting = { isResting: false, frame, timer: clock.setTimeout(runNow, frame === null ? 0 : FRAME_FALLBACK_MS) };
+    };
+    const restLeft = () => Math.max(0, restsUntil - clock.now());
+    return {
+      request(rested) {
+        if (waiting && (rested || !waiting.isResting)) return;
+        cancel();
+        const rest = rested ? restLeft() : 0;
+        if (rest === 0) waitForFrame();
+        else waiting = { isResting: true, frame: null, timer: clock.setTimeout(waitForFrame, rest) };
+      },
+      ran(startedAt, endedAt) {
+        restsUntil = endedAt + Math.min(REST_FACTOR * (endedAt - startedAt), REST_MAX_MS);
+      },
+      restLeft,
+      cancel
+    };
+  }
+
+  // src/browser/review-layer/review/settling.ts
+  var settling_exports = {};
+  __export(settling_exports, {
+    SETTLE_AFTER_CHANGE_MS: () => SETTLE_AFTER_CHANGE_MS,
+    SETTLE_MAX_MS: () => SETTLE_MAX_MS,
+    SETTLE_MS: () => SETTLE_MS,
+    createSettling: () => createSettling
+  });
+  var SETTLE_MS = 2e3;
+  var SETTLE_AFTER_CHANGE_MS = 500;
+  var SETTLE_MAX_MS = 1e4;
+  var CLOSED = { state: "closed" };
+  function createSettling(clock, recheck) {
+    const listeners2 = /* @__PURE__ */ new Set();
+    let current2 = CLOSED;
+    let timer = null;
+    let isOwed = false;
+    const stopTimer = () => {
+      if (timer !== null) clock.clearTimeout(timer);
+      timer = null;
+    };
+    const end = () => {
+      stopTimer();
+      current2 = CLOSED;
+      const isCheckOwed = isOwed;
+      isOwed = false;
+      if (isCheckOwed) recheck();
+      const waiting = [...listeners2];
+      listeners2.clear();
+      for (const listener of waiting) listener();
+    };
+    const wait = () => {
+      if (current2.state !== "running") return;
+      const left = current2.endsAt - clock.now();
+      if (left <= 0) end();
+      else timer = clock.setTimeout(wait, left);
+    };
+    const run = (firstPassAt, endsAt) => {
+      stopTimer();
+      current2 = { state: "running", firstPassAt, endsAt };
+      timer = clock.setTimeout(wait, Math.max(0, endsAt - clock.now()));
+    };
+    return {
+      open() {
+        stopTimer();
+        current2 = {
+          state: "waiting for a pass",
+          firstPassAt: current2.state === "closed" ? null : current2.firstPassAt,
+          notBefore: current2.state === "waiting for a pass" ? current2.notBefore : -Infinity
+        };
+      },
+      passEnded() {
+        if (current2.state !== "waiting for a pass") return;
+        const now = clock.now();
+        const firstPassAt = current2.firstPassAt ?? now;
+        run(firstPassAt, Math.max(current2.notBefore, Math.min(now + SETTLE_MS, firstPassAt + SETTLE_MAX_MS)));
+      },
+      pageChanged() {
+        if (current2.state !== "running") return;
+        const endsAt = Math.min(clock.now() + SETTLE_AFTER_CHANGE_MS, current2.firstPassAt + SETTLE_MAX_MS);
+        if (endsAt > current2.endsAt) current2 = { ...current2, endsAt };
+      },
+      noteSettling(ms = SETTLE_MS) {
+        const now = clock.now();
+        if (ms <= 0) {
+          if (current2.state !== "closed") end();
+          return now;
+        }
+        const until = now + ms;
+        if (current2.state === "closed") run(now, until);
+        else if (current2.state === "running") current2 = { ...current2, endsAt: Math.max(current2.endsAt, until) };
+        else current2 = { ...current2, notBefore: Math.max(current2.notBefore, until) };
+        return until;
+      },
+      isSettling() {
+        return current2.state !== "closed";
+      },
+      owe() {
+        isOwed = true;
+      },
+      onSettled(listener) {
+        listeners2.add(listener);
+        return () => {
+          listeners2.delete(listener);
+        };
+      },
+      cancel() {
+        stopTimer();
+        current2 = CLOSED;
+        isOwed = false;
+        listeners2.clear();
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/replay.ts
+  var REASON3 = {
+    REMOUNT: "remount",
+    MUTATION: "mutation",
+    REPLY: "reply",
+    COMMIT: "commit",
+    UNDO: "undo",
+    MANUAL: "manual",
+    BOOT: "boot",
+    SETTLE: "settle"
+  };
+  var REASONS = Object.values(REASON3);
+  var passes = createPassSchedule(pageClock, () => {
+    const reason = waitingFor ?? REASON3.MUTATION;
+    waitingFor = null;
+    runPass(reason);
+  });
+  var settling = createSettling(quietClock, () => {
+    schedule(REASON3.SETTLE, { immediate: true });
+  });
+  var gate = createMutationGate({
+    clock: () => quietClock,
+    schedule: (cause) => {
+      if (cause === "change" && !isWriting()) settling.pageChanged();
+      return schedule(REASON3.MUTATION);
+    },
+    insideOpenEdit: openEditTest
+  });
+  var errorsSaid = /* @__PURE__ */ new Set();
+  var waitingFor = null;
+  var watched = null;
+  var lastSummary = null;
+  function changesOf(root) {
+    if (!root) return null;
+    if (watched?.root !== root) {
+      watched?.changes?.stop();
+      watched = { root, changes: watchPageChanges(root, openEditTest) };
+    }
+    return watched.changes;
+  }
+  function watchOf(on2) {
+    return { settling, changes: () => changesOf(on2.root) };
+  }
+  function stopWatching() {
+    watched?.changes?.stop();
+    watched = null;
+  }
+  function reading(on2, run) {
+    const stop = onPageWrite(on2.leaves.wrote);
+    try {
+      return withPageReading(on2.root, run);
+    } finally {
+      stop();
+    }
+  }
+  function sayError(error) {
+    const message = String(error);
+    if (errorsSaid.has(message)) return;
+    errorsSaid.add(message);
+    queueMicrotask(() => {
+      throw error;
+    });
+  }
+  function attempt2(run) {
+    try {
+      return run();
+    } catch (error) {
+      counters2.recordsFailed += 1;
+      sayError(error);
+      return { kind: "failed", error };
+    }
+  }
+  function pointAtLost(item, outcome, on2, page) {
+    if (outcome.kind !== "lost") return outcome;
+    return attempt2(() => {
+      pointAt(item, on2, page.changes());
+      return outcome;
+    });
+  }
+  function applyRecord(item, overrides = {}) {
+    const on2 = replaying(overrides);
+    const page = watchOf(on2);
+    const stop = onPageWrite(on2.leaves.wrote);
+    try {
+      const outcome = applyItem(item, on2, page);
+      if (outcome.kind === "lost") pointAt(item, on2, page.changes());
+      return resultOf(item, outcome);
+    } finally {
+      stop();
+    }
+  }
+  function isFoundByWords(item) {
+    if (!item || item.region.lost) return false;
+    const saved = readReference(item.region.ref);
+    return saved.kind === "region" && saved.probe.kind === "words";
+  }
+  function letGo(on2) {
+    const isGone = (id) => on2.hasItem !== null && !on2.hasItem(id);
+    for (const id of bindings.ids()) {
+      const isDetached = bindings.live(id) === null;
+      if (isGone(id) || isDetached && isFoundByWords(on2.itemWithId(id))) bindings.forget(id);
+    }
+    for (const id of guessedIds()) if (isGone(id)) letGoOfGuess(id);
+    letGoOfConflicts(on2);
+  }
+  function tellPass(on2, summary) {
+    try {
+      on2.onPass?.(summary);
+    } catch {
+      return;
+    }
+  }
+  function runOwedPass() {
+    if (takePendingExternal()) schedule(REASON3.MUTATION);
+  }
+  function runPass(reason, overrides = {}) {
+    counters2.passes += 1;
+    gate.cancel();
+    const startedAt = pageClock.now();
+    const startedIn = epoch();
+    try {
+      const on2 = replaying(overrides);
+      const page = watchOf(on2);
+      const results = reading(on2, () => {
+        const applied = on2.items.map((item) => ({ item, outcome: attempt2(() => applyItem(item, on2, page)) }));
+        const pointed = applied.map(({ item, outcome }) => resultOf(item, pointAtLost(item, outcome, on2, page)));
+        paintChoicesOn(on2);
+        return pointed;
+      });
+      const wrote = results.filter((result) => result.wrote).length;
+      const summary = {
+        reason,
+        epoch: startedIn,
+        wrote,
+        skipped: results.length - wrote,
+        conflicts: results.filter((result) => result.branch === "content_changed").length,
+        lost: results.filter((result) => result.lost).length,
+        failed: results.filter((result) => result.failed).length,
+        results
+      };
+      lastSummary = summary;
+      letGo(on2);
+      tellPass(on2, summary);
+      return summary;
+    } finally {
+      passes.ran(startedAt, pageClock.now());
+      settling.passEnded();
+      queueMicrotask(runOwedPass);
+    }
+  }
+  function schedule(reason, options = {}) {
+    if (!REASONS.includes(reason)) {
+      throw new Error("replay.schedule: reason must be one of " + REASONS.join(", ") + ", got " + reason);
+    }
+    if (reason === REASON3.BOOT || reason === REASON3.REMOUNT) settling.open();
+    if (isWriting()) {
+      noteExternalMutation();
+      return false;
+    }
+    if (options.immediate) {
+      dropWaitingPass();
+      runPass(reason);
+      return true;
+    }
+    waitingFor ??= reason;
+    passes.request(reason === REASON3.MUTATION);
+    return true;
+  }
+  function dropWaitingPass() {
+    waitingFor = null;
+    passes.cancel();
+  }
+  function lastPass() {
+    return lastSummary;
+  }
+  function paintChoices(overrides = {}) {
+    const on2 = replaying(overrides);
+    return withPageReading(on2.root, () => paintChoicesOn(on2));
+  }
+  function locate(id, overrides = {}) {
+    const on2 = replaying(overrides);
+    const item = on2.itemWithId(id);
+    if (!item) return null;
+    if (isChoice(item)) {
+      const group2 = groupOf(item, on2);
+      return group2.kind === "certain" ? group2.element : null;
+    }
+    if (item.region.lost) return probableElement(id);
+    const bound = bindings.live(id);
+    if (bound) return bound;
+    const place = placeOf(item, on2);
+    return place.kind === "certain" ? place.element : null;
+  }
+  function bindElement(id, element) {
+    if (element) bindings.bind(id, element);
+  }
+  function boundIds() {
+    return bindings.ids();
+  }
+  function noteMutations(changes) {
+    return gate.note(changes);
+  }
+  function quietPassPending() {
+    return gate.pending();
+  }
+  function cancelQuietPass() {
+    gate.cancel();
+    dropWaitingPass();
+    settling.cancel();
+    stopWatching();
+  }
+  function noteSettling(ms) {
+    return settling.noteSettling(ms);
+  }
+  function isSettling() {
+    return settling.isSettling();
+  }
+  function onSettled(listener) {
+    return settling.onSettled(listener);
+  }
+  whenChosen(resolveConflict);
+  onIdle(runOwedPass);
+  onRelease((released) => {
+    watched?.changes?.bump();
+    dropWaitingPass();
+    runPass(REASON3.COMMIT, { commit: released });
+  });
+
+  // src/browser/review-layer/review/page-check.ts
+  var page_check_exports2 = {};
+  __export(page_check_exports2, {
+    CHECK_REOPEN_COOLDOWN_MS: () => CHECK_REOPEN_COOLDOWN_MS,
+    PAGE_CHECK_REASON: () => PAGE_CHECK_REASON,
+    STAMP_LOST_NOTE: () => STAMP_LOST_NOTE,
+    pageCheckIds: () => pageCheckIds,
+    pageCheckOptions: () => pageCheckOptions,
+    pageCheckReasonFor: () => pageCheckReasonFor,
+    pageTextOf: () => pageTextOf
+  });
+  var STAMP_LOST_NOTE = PAGE_CHECK_STAMP_NOTE;
+  var CHECK_REOPEN_COOLDOWN_MS = 6e4;
+  var PAGE_CHECK_REASON = { STAMP: "stamp" };
+  function wordsLanded(item, pageWords) {
+    const blocks = listOf(item.new_blocks);
+    if (blocks.length > 0) return blocks.every((block) => pageWords.includes(exactWords(block.html)));
+    const after = normalizeText(item.after ?? "");
+    return after !== "" && pageWords.includes(after);
+  }
+  function stampIsMissing(item, { stamps, stampCarriable }) {
+    const stamp2 = item.region.ref?.stamp;
+    if (!stamps || stampCarriable !== true || !stamp2) return false;
+    return !stamps.has(stamp2);
+  }
+  function askedLately(item, now) {
+    const asked = pageCheckReopen(item);
+    return asked !== null && now - Date.parse(asked.at) < CHECK_REOPEN_COOLDOWN_MS;
+  }
+  function reasonFor(item, pageWords, options) {
+    if (!isHandEdit(item) || item.state !== STATE.HANDLED) return null;
+    if (answeredPageCheckReopen(item) || !stampIsMissing(item, options) || askedLately(item, options.now)) return null;
+    return pageWords !== "" && wordsLanded(item, pageWords) ? PAGE_CHECK_REASON.STAMP : null;
+  }
+  function pageCheckReasonFor(item, pageText, options) {
+    return reasonFor(item, normalizeText(pageText), options);
+  }
+  function pageCheckIds(items, pageText, options) {
+    const takenBack = takenBackIds(items);
+    const pageWords = normalizeText(pageText);
+    return items.filter((item) => !takenBack.has(item.id) && reasonFor(item, pageWords, options) !== null).map((item) => item.id);
+  }
+  function pageTextOf(root) {
+    return root ? blockTextFromNode(root) : "";
+  }
+  function pageCheckOptions(root, given = {}) {
+    const carriers = root ? [...root.querySelectorAll("[" + STAMP_ATTR + "]")] : null;
+    const stamps = carriers?.flatMap((carrier) => carrier.getAttribute(STAMP_ATTR) || []);
+    return {
+      stamps: stamps ? new Set(stamps) : null,
+      stampCarriable: given.stampCarriable ?? null,
+      now: given.now ?? Date.now()
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/review/replay.ts
+  var converted31 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.replay = converted31;
+
+  // lahe-entry.js
   var import_inject = __toESM(require_inject());
   var import_layer = __toESM(require_layer());
 })();

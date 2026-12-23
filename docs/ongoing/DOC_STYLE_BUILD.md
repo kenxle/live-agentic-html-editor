@@ -13,7 +13,7 @@ progress record. The board row keeps the "why"; this file keeps the "how".
 Every new document LAHE puts in front of Ken gets the St. Clair AI document
 style instead of the system-font default. Two surfaces:
 
-1. Rendered Markdown (`src/service/markdown.js`). The inline stylesheet is
+1. Rendered Markdown (`src/server/rendering/markdown.ts`). The inline stylesheet is
    replaced with the vendored style.
 2. Agent-authored HTML review pages. The lahe skill and AGENTS.md tell an agent
    to link one stylesheet that the helper serves beside any page.
@@ -37,7 +37,7 @@ Pages that already carry their own styles are never touched.
   Mermaid script (around line 525). Fonts are served the same way at
   `.lahe-fonts/<file>.woff2`.
 
-- **A file-name title is chrome.** A Markdown file with no `#` heading shows its file name as the hero title. `markdown.js` marks that `h1` (`data-lahe-file-title`) so free writing never counts it as a content block. On a blank notes page the first run goes after it. See `docs/ongoing/FREE_WRITING.md`.
+- **A file-name title is chrome.** A Markdown file with no `#` heading shows its file name as the hero title. `marked-body.ts` marks that `h1` (`data-lahe-file-title`) so free writing never counts it as a content block. On a blank notes page the first run goes after it. See `docs/ongoing/FREE_WRITING.md`.
 
 ## Source of truth for the style
 
@@ -86,14 +86,14 @@ three files:
   woff2 files, `LICENSE` (OFL text for the fonts; the CSS is Ken's own), and
   `README.md` naming the source path, copy date, font versions, and the
   light-only decision.
-- `src/service/markdown.js`: replace the inline `<style>` block with the
+- `src/server/rendering/markdown.ts`: replace the inline `<style>` block with the
   concatenated vendored CSS plus `@font-face` rules; export the asset
   basenames the way `MERMAID_ASSET` is exported; copy fonts beside the artifact
   in `writeArtifact` the way the Mermaid script is copied.
 - `src/service/page_routes.js`: extend the basename fallback so
   `.lahe-doc-style.css` and `.lahe-fonts/*` resolve to the vendored files from
   any served directory.
-- `test/unit/markdown_render.test.js`: the `max-width:52rem` assertion goes;
+- `test/unit/server/rendering/markdown.test.ts`: the `max-width:52rem` assertion goes;
   assert the tokens are present (`--ink:#1f1e1a`, `--purple:#46188c`) and that
   no `prefers-color-scheme` rule remains.
 - `test/browser/markdown_render.spec.js`: a Mermaid fixture still renders an
@@ -126,7 +126,7 @@ Not touched: `src/shared/manifest.js` (nothing new under `src/`),
   eight and each `@font-face` declares a weight range. The other departure:
   `document.css` opens with an `@import` of `system-tokens.css`, which is wrong
   once the files are concatenated, since an `@import` has to come before every
-  other rule. `markdown.js` drops that line as it reads, so the vendored copies
+  other rule. `doc-style.ts` drops that line as it reads, so the vendored copies
   stay byte-identical to the personal repo's. `npm run gate:builder` is green.
 - 2026-09-16: Ken reviewed that first pass and said it was not close enough to
   his reference document. The gap was not type or colour, both of which had
@@ -163,7 +163,7 @@ Not touched: `src/shared/manifest.js` (nothing new under `src/`),
 
   Mermaid was still drawing in its stock lavender next to a cobalt and sage
   page. Its theme variables are read by JavaScript before any stylesheet
-  exists, so they cannot be `var(--token)`. `MERMAID_THEME` in `markdown.js`
+  exists, so they cannot be `var(--token)`. `MERMAID_THEME` in `doc-style.ts`
   carries the hexes with a comment naming the token each one came from, and
   `securityLevel: "strict"` is unchanged.
 

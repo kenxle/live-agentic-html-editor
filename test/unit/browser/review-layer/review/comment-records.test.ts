@@ -214,10 +214,10 @@ test("a record is new until it has been sent", () => {
   const { records } = rig();
   const item = records.mint(target("q"), PAGE);
   records.save(item, "opened");
-  assert.equal(records.neverSent(item.id), true);
+  assert.equal(records.revisionUnsent(item.id), true);
   records.save({ ...item, note: "n", state: STATE.READY }, "ready");
-  assert.equal(records.neverSent(item.id), false);
-  assert.equal(records.neverSent("itm_from_before_the_reload"), false);
+  assert.equal(records.revisionUnsent(item.id), false);
+  assert.equal(records.revisionUnsent("itm_from_before_the_reload"), false);
 });
 
 test("outstanding is newest first, the later of two alike first, and a handled item is not outstanding", () => {

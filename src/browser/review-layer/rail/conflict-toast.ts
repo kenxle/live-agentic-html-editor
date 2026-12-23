@@ -2,6 +2,8 @@
  * read-when: Changing when the conflict toast shows, what it says or where pressing it goes, or when a clash goes unannounced.
  */
 
+import type { ToastGoneReason } from "./rail-names.ts";
+
 export const SEEN_PREFIX = "lahe:conflict-notices:";
 
 const SEEN_MAX = 50;
@@ -18,7 +20,6 @@ export function bodyFor(count: number): string {
   return count <= 1 ? BODY_ONE : BODY_MANY;
 }
 
-export type ToastGoneReason = "user" | "timeout" | "replaced";
 export interface ConflictToastSpec {
   readonly key: string;
   readonly label: string;
