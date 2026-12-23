@@ -457,7 +457,7 @@ test("an origin that is no text is named as text in the refusal", (t) => {
   const r = rig(t);
   const { changes } = r.start();
   changes.create({ id: "r1" });
-  const none: unknown = null;
-  assert.ok(typeof none === "object");
-  assert.throws(() => changes.removeOrigin("r1", String(none)), { message: "removeOrigin: only a loopback http origin is ever removed, not \"null\"" });
+  assert.throws(() => {
+    Reflect.apply(changes.removeOrigin, null, ["r1", null]);
+  }, { message: "removeOrigin: only a loopback http origin is ever removed, not \"null\"" });
 });
