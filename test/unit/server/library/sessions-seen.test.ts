@@ -231,3 +231,15 @@ test("a session's answer for the menu bar says when it can change", (t) => {
   assert.equal(busy.watching?.state, "working");
   assert.equal(busy.settled, false);
 });
+
+test("a session folder swapped for a link after the first look is not read through", (t) => {
+  const w = world(t);
+  w.session("s1", { name: "inside" });
+  w.session("s2", { name: "outside" });
+  const seen = w.seen();
+  assert.equal(seen.factsOf("s1").name, "inside");
+  fs.renameSync(w.folder("s1"), w.folder("s1") + "-away");
+  fs.symlinkSync(w.folder("s2"), w.folder("s1"));
+  seen.look(["s1"]);
+  assert.deepEqual([seen.factsOf("s1").state, seen.factsOf("s1").name], ["bad", null]);
+});

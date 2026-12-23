@@ -131,10 +131,14 @@ export function createSessionsSeen(options: SessionsSeenOptions): SessionsSeen {
   let listFailed = false;
   let closedAt = 0;
 
+  const folders = new Map<string, string>();
+
   function folderStat(id: string): { readonly folder: string | null; readonly stat: fs.Stats | null; readonly refused: boolean } {
     try {
-      const folder = agentSessionDir(dir, id);
-      return { folder, stat: fs.lstatSync(folder), refused: false };
+      const folder = folders.get(id) ?? agentSessionDir(dir, id);
+      folders.set(id, folder);
+      const stat = fs.lstatSync(folder);
+      return { folder, stat, refused: stat.isSymbolicLink() };
     } catch (error) {
       const coded = error instanceof Error && "code" in error;
       return { folder: null, stat: null, refused: !coded && !isMissing(error) };

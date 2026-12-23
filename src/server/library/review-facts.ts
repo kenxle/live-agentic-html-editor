@@ -17,7 +17,7 @@ import type { ReviewMeta } from "../store/review-files.ts";
 import { createFold, foldEvents } from "../store/review-fold.ts";
 import type { ReviewFold } from "../store/review-fold.ts";
 import { projectFold } from "../store/review-projection.ts";
-import { FILES, reviewDir } from "../store/state-dir.ts";
+import { assertSafeReviewId, FILES, reviewDir, reviewsRoot } from "../store/state-dir.ts";
 import type { LoggedEvent } from "../../contract/events.ts";
 import { newestWorkIn } from "./last-worked.ts";
 import type { CountedPage, ReviewCounts, ReviewFacts } from "./listed-parts.ts";
@@ -210,9 +210,8 @@ export function createReviewReader(options: ReviewReaderOptions): ReviewReader {
   }
 
   function keyOf(id: string): string {
-    const folder = folderOf(dir, id);
-    if (typeof folder === "string") return folder;
-    return keyPart(path.join(folder.folder, FILES.events)) + "|" + keyPart(path.join(folder.folder, FILES.review));
+    const folder = path.join(reviewsRoot(dir), assertSafeReviewId(id));
+    return keyPart(path.join(folder, FILES.events)) + "|" + keyPart(path.join(folder, FILES.review));
   }
 
   function* reading(id: string, held: ReviewMeta | null): Generator<undefined, ReadReview> {
