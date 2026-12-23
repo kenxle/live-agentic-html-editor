@@ -1483,7 +1483,7 @@ Each step is test first and committed when its tests pass. Each part ends with i
 
 The spec is written as if every recommendation were accepted.
 
-1. **Fix some of this in the old file now?** D12 (a mail link gives the review away), D14 (a skipped reply) and D7 (the flood) are each a few lines in `sync.js` with a unit test, and the slices are weeks of work away from the owner. **Recommend yes for these three, as one small pull request.**
+1. **Fix some of this in the old file now?** D12 (a mail link gives the review away), D14 (a skipped reply) and D7 (the flood) are each a few lines in `sync.js` with a unit test. They lose work or ownership today, and all three parts must merge before the slice cures them. **Recommend yes for these three, as one small pull request.**
 2. **D9, D12 and D16, security.** Recommend yes to each (section 6).
 3. **The words** of section 5's last table. Recommend them. The owner sees old beside new.
 4. **D15: a real second window hears it 2.4 s later,** after B2 made a duplicated tab wait 5 s. Recommend yes. It can type for that long, and its words are its own records.
@@ -1508,3 +1508,47 @@ One Linux machine, 4 cores, Node 24.24, Chromium. The scripts are outside the re
 | The `sendBeacon` rule | refuses both ways of naming it |
 
 `lahe` helpers running before and after: 0 and 0. No browser spec of the suite was run, no full suite, nothing in Firefox or WebKit.
+
+## Hand-back
+
+**Size.** 97 statements, 24 modules, 293 old cases in 24 files: 101 move, 191 stay, 1 dropped. Two callers change, by a few lines. `Rail` serves as it is.
+
+**What someone would notice.**
+- A click on a mail, download or empty link no longer gives the review away (D12).
+- Replies that were skipped after a reload arrive (D14).
+- "Lahe isn't answering" only when it is not: not on an error, after sleep, or when another window took the review (D5, D17, D20).
+- "Open in another window" needs three refusals, and a window that is alone recovers in 10 s (D15, D16, D18). A true second window learns it 2.4 s later.
+- "Doesn't know this page's address" only on the server's word (D10).
+- A page read-only for an old server wakes up by itself (D19).
+- "Stored" ends 10 s after work was due and not taken (D21).
+- A page rebuilt in its first second reloads (D1).
+- New words: one chip changed, one new, one shown for the first time.
+
+**Security, for the owner.** D9, no redirects: Chromium sends the token on to the new address. D12, an open page keeps its review. D16, the kept secret is used once the browser's lock is held. Yes to each.
+
+**Work that grew too fast.**
+- Marks of an answer: the square of the batch, now one write.
+- A refused event: posted without pause, now once.
+- With Hold on, the queue was copied each second, now not.
+- The page scan read containers' words, and a reload ran it twice.
+- Left: each key writes the whole unsent queue (board row).
+
+**Limits changed.** 30 s per request doubles to 60 and 120. Posts: 200 events, 1 MiB. A closing page: 60,000 bytes. Unanswered beats: every 10 s, not 1.2. New: 2 s for a late timer, 10 s for "Stored".
+
+**Open questions, with my recommendation.**
+1. Fix D12, D14 and D7 in the old file now: yes, one small pull request.
+2. D9, D12, D16: yes.
+3. The new words: yes, shown beside the old.
+4. The 2.4 s: yes.
+5. 10 s for "Stored", not 3: yes.
+6. SV5b forgives a holder the server's own stall: yes.
+7. Two folders under `review/`: yes.
+8. A read-only window posts what it had queued: keep.
+
+**The cut.** B9a, the reload: Sonnet. B9b, requests, events, words: Sonnet. B9c, timers and window: Opus. In that order, each merging alone.
+
+**Proved by running:** the faults marked so, on today's client with a made-up server; the links, the 64 KB and the redirect in Chromium with real ones; the counts; the new scan against the old; that the signatures compile; the lint rule.
+
+**Only read:** most statements, the server's side, rows 7, 8 and 12 of the false statements, D1's rule, D13 in a real browser, and everything about Firefox and WebKit. No module body was written.
+
+**Not settled here:** a page at `<name>.lahe` after a server start (SV7), a retired review's address chip (SV5b), and an undo kept over a reload (B11).
