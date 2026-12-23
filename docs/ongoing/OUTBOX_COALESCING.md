@@ -17,7 +17,7 @@ changes that all sit on the same hot path:
 
 Every keystroke in an edit or a comment became its own event in the browser
 outbox, and every event carried the whole record. Idempotence in
-`store.queueEvent` was by `event_id`, and `sync.js` `eventFor` mints a fresh id
+`store.queueEvent` was by `event_id`, and `written` in `review/sync/item-events.ts` mints a fresh id
 per call, so the rule never fired and every keystroke appended.
 
 What that cost, measured on disk on 2026-09-16:
@@ -165,7 +165,7 @@ and `tab_done.js` write a region stamp straight onto an item they got from the
 store and only then persist it, and `overlay.js` writes a card's state onto its
 copy and never persists it at all. Without the copy all three would reach the
 held list with no write behind them. Queued events are copied two levels for the
-same reason: `sync.js` builds the event around the record the surface is holding,
+same reason: `review/sync/item-events.ts` builds the event around the record the surface is holding,
 and the surface goes on editing that object.
 
 The `collapsePageCheckNote` repair runs on BOTH sides, the cold parse and the
@@ -195,7 +195,7 @@ release, ending a review, and the first keystroke that withdraws a ready item
 back to draft all post immediately. So coalescing answers how many events one
 wording costs, and the floor answers how often the queue is emptied.
 
-A free-writing run record carries the whole run in every draft, so its floor is longer: 30 seconds (`FLUSH.RUN_DRAFT_FLOOR_MS`). A refused run event (over the size ceiling) is not re-posted. See `docs/ongoing/FREE_WRITING.md`.
+A free-writing run record carries the whole run in every draft, so its floor is longer: 30 seconds (`FLUSH.RUN_DRAFT_FLOOR_MS`). An event the helper refuses, whatever its code, leaves the queue and is not posted again (`review/sync/refusals.ts`); a run over the size ceiling is one. See `docs/ongoing/FREE_WRITING.md`.
 
 ### The one upgrade hazard
 
