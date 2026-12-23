@@ -20,6 +20,7 @@ import type { PartSeams, ServerParts } from "./server-parts.ts";
 import { createAddresses } from "./sites/addresses.ts";
 import type { AddressOptions, Addresses } from "./sites/addresses.ts";
 import { ensureCliSecret } from "./sites/cli-secret.ts";
+import { provedByLastServer } from "./sites/kept-proof.ts";
 import { activate, deactivate } from "./sites/site-registry.ts";
 import { createSites } from "./sites/sites.ts";
 import type { Sites } from "./sites/sites.ts";
@@ -214,6 +215,7 @@ async function started(options: ServeOptions, took: Took): Promise<RunningServer
     pagesPort: bound.pagesPort,
     pagesServers: listeners.servers("pages"),
     log: say,
+    proved: provedByLastServer(dir, installed),
     onChange: () => {
       reviews.writeReadyFile(readyDetails(serving));
     },

@@ -88,7 +88,11 @@ The file types that count as a page or as Markdown are spelled here too, because
 
 **Slow is not no.** A Mac at a load average of 60 can take longer than any limit. A port 80 that was proved stays proved through two silent checks, because the cost of being wrong is one address that does not load, and the cost of a flap is every address changing. A check that got no answer runs again in 30 seconds, then 1, 2 and 4 minutes.
 
-**`.lahe` works the same way.** While it is on, requests for `.lahe` hosts are answered; if some other resolver answers those names, a web page can point one at this computer and talk to Lahe as if from inside (DNS rebinding). So a check that is refuted turns it off at once. A silence refutes nothing. One used to turn it off too, and every open `.lahe` page then said that it was not registered, because the computer was busy. Three in a row turn it off. The two test settings count only for a state folder under the temp folder.
+**`.lahe` works the same way.** While it is on, requests for `.lahe` hosts are answered; if some other resolver answers those names, a web page can point one at this computer and talk to Lahe as if from inside (DNS rebinding). So a check that is refuted turns it off at once. A silence refutes nothing. One used to turn it off too, and every open `.lahe` page then said that it was not registered, because the computer was busy. Three in a row turn it off.
+
+**A proof outlives a restart, once** (`kept-proof.ts`). Without that, every restart refuses the open `.lahe` pages until the first check has ended, which is seconds on a busy computer. A new server believes the last one when that one proved it itself, for the same port of the name server, and Lahe's marked resolver file is still in place and still names that port. The first check confirms it, and any other outcome, a silence too, ends it. That check waits for the one of port 80, so it can take thirty seconds. A server that only believed does not hand the belief on: otherwise a server that crashes again and again would never have to prove anything. What this gives away: somebody with the admin password who sent `.lahe` elsewhere while the server was down, and left Lahe's file as it was, is answered for those seconds.
+
+The two test settings count only for a state folder under the temp folder.
 
 **A lookup cannot be cancelled,** and it runs on one of Node's four worker threads. So while one that ran out of time is still going, no second one is started: four stuck lookups would stop every file read in the server.
 

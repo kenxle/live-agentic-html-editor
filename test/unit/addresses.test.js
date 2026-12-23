@@ -108,6 +108,40 @@ test("V55, V57 in the helper: the name server starts from install.json, and serv
   assert.match(fs.readFileSync(stateDir.helperLogPath(dir), "utf8"), /\.lahe names: verified/);
 });
 
+test("a proved .lahe page is served from the first moment of a restart, and a proof nobody confirms is not handed on", async (t) => {
+  const { raw } = require("../helpers/sites_world.js");
+  const dir = tempState();
+  const root = path.dirname(dir);
+  const port = await freePort();
+  const pagesPort = await freePort();
+  const udp = await freeUdpPort();
+  const resolver = path.join(root, "resolver");
+  fs.writeFileSync(resolver, "# lahe-managed\nport " + udp + "\n");
+  fs.writeFileSync(path.join(root, "a.html"), "<p>here</p>");
+  loginItem.writeInstall(dir, installed({ port, lahe_names: true, resolver, name_server_port: udp }));
+  const start = (lookup) => service.serve({ port, stateDir: dir, sitesHome: root, quiet: true, alwaysOn: true, pagesPort, addresses: { lookup, intervalMs: 0 } });
+  const never = () => new Promise(() => {});
+  const page = (name) => raw(pagesPort, { path: "/a.html", headers: { host: name + ".lahe:" + pagesPort } });
+
+  const first = await start(resolverTo(udp));
+  t.after(() => first.close());
+  const { name } = first.sites.bind({ root, mode: "folder", entry: "a.html" });
+  await first.addresses().verifyNow();
+  assert.equal(pagesBlock(dir).lahe_proved_on, udp);
+  await first.close();
+
+  const second = await start(never);
+  t.after(() => second.close());
+  assert.equal((await page(name)).status, 200, "its own first check has no answer yet");
+  assert.equal(pagesBlock(dir).lahe_names.verified, true);
+  assert.equal(pagesBlock(dir).lahe_proved_on, undefined);
+  await second.close();
+
+  const third = await start(never);
+  t.after(() => third.close());
+  assert.equal((await page(name)).status, 400, "a proof is handed on once");
+});
+
 test("V76 in the helper: service.json prints port 80 once the forward is proved, and the pages port once it is gone", async (t) => {
   const dir = tempState();
   const port = await freePort();

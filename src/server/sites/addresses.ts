@@ -41,6 +41,7 @@ export interface AddressOptions {
   readonly pagesPort: number;
   readonly pagesServers: readonly EventEmitter[];
   readonly stateDir?: string | undefined;
+  readonly proved?: boolean | undefined;
   readonly forwardPort?: number | undefined;
   readonly lookup?: Lookup | undefined;
   readonly intervalMs?: number | undefined;
@@ -57,6 +58,7 @@ export interface Addresses {
   report(): AddressReport;
   close(): Promise<void>;
   nameServerPort(): number | null;
+  laheProvedOn(): number | null;
   laheNamesVerified(): boolean;
   printedPort(): number;
 }
@@ -181,6 +183,7 @@ export function createAddresses(options: AddressOptions): Addresses {
   let overdueLookups = 0;
   let forwardSilences = 0;
   let nameSilences = 0;
+  let provedHere = false;
   let unanswered = 0;
   let scheduling = false;
   let timer: NodeJS.Timeout | null = null;
@@ -193,6 +196,12 @@ export function createAddresses(options: AddressOptions): Addresses {
     } catch {
       return;
     }
+  }
+
+  if (namesOn && options.proved === true) {
+    laheNames = { on: true, verified: true, reason: null };
+    nameSilences = SILENCES_TO_OFF - 1;
+    say(".lahe names: taken as verified, as the last helper left them, until the first check");
   }
 
   if (seams.ignored.length > 0) {
@@ -373,9 +382,12 @@ export function createAddresses(options: AddressOptions): Addresses {
     const answer = await askForName();
     if (isClosed()) return false;
     switch (answer.is) {
-      case "proved":
+      case "proved": {
+        const first = !provedHere;
         nameSilences = 0;
-        return setLaheNames(true, null);
+        provedHere = true;
+        return setLaheNames(true, null) || first;
+      }
       case "refuted":
         nameSilences = 0;
         return setLaheNames(false, answer.reason);
@@ -449,6 +461,7 @@ export function createAddresses(options: AddressOptions): Addresses {
         " (" +
         (typeof code === "string" ? code : messageOf(error)) +
         ")";
+      setLaheNames(false, serverError);
       await candidate.close();
     }
   }
@@ -478,6 +491,7 @@ export function createAddresses(options: AddressOptions): Addresses {
       await open?.close();
     },
     nameServerPort: () => server?.port() ?? null,
+    laheProvedOn: () => (provedHere && laheNames.verified ? (server?.port() ?? null) : null),
     laheNamesVerified: () => laheNames.verified,
     printedPort: () => (portFree.verified ? 80 : options.pagesPort)
   };

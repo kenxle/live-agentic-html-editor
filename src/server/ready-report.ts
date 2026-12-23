@@ -17,12 +17,13 @@ export interface PagesReport {
   readonly printed_ending_reason: string;
   readonly port_free: OptionReport;
   readonly lahe_names: OptionReport;
+  readonly lahe_proved_on?: number;
   readonly printed_port: number;
 }
 
 export interface Serving {
   readonly bound: Bound;
-  readonly addresses: Pick<Addresses, "report" | "printedPort">;
+  readonly addresses: Pick<Addresses, "report" | "printedPort" | "laheProvedOn">;
   readonly startedAt: string;
   readonly alwaysOn: boolean;
   readonly installed: JsonObject | null;
@@ -30,6 +31,7 @@ export interface Serving {
 
 export function pagesReport(bound: Bound, addresses: Serving["addresses"]): PagesReport {
   const { port_free: portFree, lahe_names: laheNames } = addresses.report();
+  const provedOn = addresses.laheProvedOn();
   return {
     mode: PAGES.MODE_SITES,
     port: bound.pagesPort,
@@ -37,6 +39,7 @@ export function pagesReport(bound: Bound, addresses: Serving["addresses"]): Page
     printed_ending_reason: PAGES.PRINTED_ENDING_REASON,
     port_free: portFree,
     lahe_names: laheNames,
+    ...(provedOn !== null && { lahe_proved_on: provedOn }),
     printed_port: addresses.printedPort()
   };
 }

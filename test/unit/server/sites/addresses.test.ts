@@ -482,3 +482,47 @@ test("a name our server saw counts, though the lookup itself never came back", a
   await made.verifyNow();
   assert.equal(made.laheNamesVerified(), true);
 });
+
+test("a proof from the last server counts until the first check, which confirms it or ends it", async (t) => {
+  const cases: readonly (readonly [string, (udp: number) => Lookup, boolean, string | null])[] = [
+    ["confirmed", (udp) => (name) => ask(udp, name), true, null],
+    ["no answer", () => failing("EAI_AGAIN"), false, NO_ANSWER],
+    ["refuted", () => failing("ENOTFOUND"), false, NOT_SENT]
+  ];
+  for (const [what, lookup, verified, reason] of cases) {
+    const told: boolean[] = [];
+    const { made, udp, lines } = await names(t, lookup, { proved: true, onChange: (report) => told.push(report.lahe_names.verified) });
+    await made.listen();
+    assert.equal(made.laheNamesVerified(), true, what);
+    assert.equal(made.laheProvedOn(), null, "it is not this server's own proof yet");
+    await made.verifyNow();
+    assert.deepEqual(made.report().lahe_names, { on: true, verified, reason }, what);
+    assert.equal(made.laheProvedOn(), verified ? udp : null);
+    assert.deepEqual(told, [verified], "the file is written with what the check found");
+    assert.match(lines[0] ?? "", /^\.lahe names: taken as verified/);
+  }
+});
+
+test("a proof that was confirmed survives two silent checks like any other", async (t) => {
+  let answering = true;
+  const { made } = await names(t, (udp) => (name) => (answering ? ask(udp, name) : failing("EAI_AGAIN")(name)), { proved: true });
+  await made.start();
+  answering = false;
+  await made.verifyNow();
+  await made.verifyNow();
+  assert.equal(made.laheNamesVerified(), true);
+  await made.verifyNow();
+  assert.equal(made.laheNamesVerified(), false);
+});
+
+test("a proof from the last server is nothing without a name server of our own, or with .lahe not set up", async (t) => {
+  const squatter = dgram.createSocket("udp4");
+  await new Promise<void>((resolve) => {
+    squatter.bind(0, "127.0.0.1", resolve);
+  });
+  t.after(() => squatter.close());
+  const made = addresses(t, { lahe_names: true, resolver: RESOLVER, name_server_port: squatter.address().port }, { proved: true });
+  await made.listen();
+  assert.equal(made.laheNamesVerified(), false, "before any check has run");
+  assert.equal(addresses(t, null, { proved: true }).laheNamesVerified(), false);
+});
