@@ -83,6 +83,10 @@ const EXPORTS = {
     "timestampLabel", "toastSwipeThreshold", "unfinishedSentence"
   ],
   tabDone: ["createDoneTab"],
+  bootRules: [
+    "FRAMED_REASON", "SKIPPED_FRAMED", "createPageStore", "createRecordBook", "createThisPage", "frameDecision", "isFramed",
+    "readScriptConfig", "resolveConfig"
+  ],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
   store: ["createStore", "shared"],
   zoom: [

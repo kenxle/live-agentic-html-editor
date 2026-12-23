@@ -79,7 +79,15 @@
         editing: require("./editing.js"),
         zoom: require("./zoom.js"),
         protect: require("./protect.js"),
-        exporter: require("./export.js")
+        exporter: require("./export.js"),
+        bootRules: Object.assign(
+          {},
+          require("../browser/review-layer/boot/script-config.ts"),
+          require("../browser/review-layer/boot/frame-rule.ts"),
+          require("../browser/review-layer/boot/this-page.ts"),
+          require("../browser/review-layer/storage/page-store.ts"),
+          require("../browser/review-layer/review/record-book.ts")
+        )
       }),
       null
     );
@@ -94,6 +102,9 @@
   var record = ns.record;
   var markers = ns.markers;
   var failures = ns.failures;
+  // What the script tag says, the frame rule, which page this is, and the
+  // records of this page: src/browser/review-layer/boot/ and beside it.
+  var rules = ns.bootRules;
 
   // The global the library publishes about itself. The browser test harness
   // reads counters off it (test/helpers/README.md, "the counter contract"), and
@@ -117,181 +128,6 @@
   // A page server answers a local stylesheet in milliseconds; this bounds the
   // case where it never answers at all.
   var STYLE_RESTORE_WAIT_MS = 1500;
-
-  // ---------------------------------------------------------------------------
-  // Configuration
-  // ---------------------------------------------------------------------------
-
-  /**
-   * The script tag's config, read the way protocol.js specifies: the running
-   * script first, then the selector, which is what covers `defer` and any case
-   * where currentScript is null by the time boot is called.
-   *
-   * @param {Document} doc
-   * @param {HTMLScriptElement} [script]
-   * @returns {{review: string|null, token: string|null, helper: string|null, from: string|null}}
-   */
-  function readScriptConfig(doc, script) {
-    var attr = protocol.SCRIPT_ATTR;
-    var tag = script && script.getAttribute && script.getAttribute(attr.REVIEW) ? script : null;
-    var from = tag ? "currentScript" : null;
-    if (!tag && doc && typeof doc.querySelector === "function") {
-      tag = doc.querySelector(protocol.SCRIPT_SELECTOR);
-      from = tag ? "selector" : null;
-    }
-    if (!tag) return { review: null, token: null, helper: null, frames: null, start: null, notes: null, documentPage: null, from: null };
-    var config = {
-      review: tag.getAttribute(attr.REVIEW) || null,
-      token: tag.getAttribute(attr.TOKEN) || null,
-      helper: tag.getAttribute(attr.HELPER) || null,
-      // The two opt-ins (protocol.SCRIPT_ATTR): boot in a frame anyway, and
-      // start with nothing of the library's on screen.
-      frames: tag.getAttribute(attr.FRAMES) || null,
-      start: tag.getAttribute(attr.START) || null,
-      // A `lahe write` notes review: the one value protocol.NOTES_ON, or null.
-      notes: tag.getAttribute(attr.NOTES) || null,
-      // A page the helper serves itself (choice buttons): the one value
-      // protocol.DOCUMENT_ON, or null.
-      documentPage: tag.getAttribute(attr.DOCUMENT) || null,
-      from: from
-    };
-    // Only a tag on a stable address carries aliases, so only then is the
-    // key there at all.
-    if (tag.getAttribute(attr.ALIASES)) config.aliases = parseAliases(tag.getAttribute(attr.ALIASES));
-    if (tag.getAttribute(attr.PATH_ALIASES)) config.pathAliases = parsePathAliases(tag.getAttribute(attr.PATH_ALIASES));
-    if (tag.getAttribute(attr.SPELLINGS)) config.spellings = parseSpellings(tag.getAttribute(attr.SPELLINGS));
-    return config;
-  }
-
-  /**
-   * The old origins of this page's stable address (protocol.SCRIPT_ATTR.ALIASES),
-   * or []. Only plain loopback origins, at most protocol.ALIAS_MAX: the helper
-   * writes nothing else, so anything else was not the helper's.
-   */
-  function parseAliases(value) {
-    if (!value) return [];
-    var list;
-    try { list = JSON.parse(value); } catch (err) { return []; }
-    if (!Array.isArray(list) || list.length > protocol.ALIAS_MAX) return [];
-    return list.filter(function (alias) {
-      return typeof alias === "string" && /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(alias);
-    });
-  }
-
-  /**
-   * The old paths of this page (protocol.SCRIPT_ATTR.PATH_ALIASES), or []. Only
-   * absolute paths, at most protocol.ALIAS_MAX, as the helper writes them.
-   */
-  function parsePathAliases(value) {
-    if (!value) return [];
-    var list;
-    try { list = JSON.parse(value); } catch (err) { return []; }
-    if (!Array.isArray(list) || list.length > protocol.ALIAS_MAX) return [];
-    return list.filter(protocol.isPathAlias);
-  }
-
-  /** This page's other addresses in its review ("origin path"), or []. */
-  function parseSpellings(value) {
-    if (!value) return [];
-    var list;
-    try { list = JSON.parse(value); } catch (err) { return []; }
-    if (!Array.isArray(list) || list.length > protocol.ALIAS_MAX) return [];
-    return list.filter(protocol.isSpelling);
-  }
-
-  /** Explicit options win over the tag; the tag is the default, not the law. */
-  function resolveConfig(doc, options, script) {
-    var opts = options || {};
-    var fromTag = readScriptConfig(doc, script);
-    return {
-      review: opts.review || fromTag.review,
-      token: opts.token !== undefined ? opts.token : fromTag.token,
-      helper: opts.helper || fromTag.helper || protocol.DEFAULT_HELPER_ORIGIN,
-      frames: opts.frames !== undefined ? opts.frames : fromTag.frames,
-      start: opts.start !== undefined ? opts.start : fromTag.start,
-      // True only on a notes review (design call 2). Editing reads it to open
-      // an empty page for typing; every other empty page stays in reading.
-      notes: opts.notes !== undefined ? opts.notes === true : fromTag.notes === protocol.NOTES_ON,
-      // True only on a page the helper serves itself. choices.js arms choice
-      // groups only then; a dev server's page never carries the attribute.
-      documentPage:
-        opts.documentPage !== undefined ? opts.documentPage === true : fromTag.documentPage === protocol.DOCUMENT_ON,
-      aliases: Array.isArray(opts.aliases) ? opts.aliases : fromTag.aliases || [],
-      pathAliases: Array.isArray(opts.pathAliases) ? opts.pathAliases : fromTag.pathAliases || [],
-      spellings: Array.isArray(opts.spellings) ? opts.spellings : fromTag.spellings || [],
-      from: opts.review ? "options" : fromTag.from
-    };
-  }
-
-  // ---------------------------------------------------------------------------
-  // A page inside a frame is not a page to review
-  // ---------------------------------------------------------------------------
-  //
-  // reveal.js's speaker-notes window is what found this. Pressing S on a deck
-  // opens a second window whose job is to show the notes, and the way it shows
-  // the current slide is to embed THE SAME DECK in an iframe (older versions
-  // load plugin/notes/notes.html, newer ones write an inline document; both
-  // frame the deck with a `?receiver` style query and talk to the real window
-  // over postMessage). That embedded copy carries the deck's own script tags,
-  // so the library booted a second time, on the same review, in a window the
-  // reviewer never asked to review anything in.
-  //
-  // What the reviewer then saw was the two windows fighting over the review's
-  // window claim: refusal panels, a read-only rail, and a heartbeat churning
-  // between them. Ken, presenting: "something is happening when I pull up
-  // speaker notes where LAHE is trying to interact with them."
-  //
-  // So a framed document boots NOTHING: no rail, no pill, no sync, no
-  // listeners, no storage writes. It is not an error and it is not announced on
-  // the page, because the page is the notes window's business and the reviewer
-  // is looking at the real one. The decision is readable afterwards as
-  // LAHE.layer.skipped, which is how a test and a curious developer tell "the
-  // library was framed" from "the script tag is wrong".
-  //
-  // A page that genuinely wants to review an embedded document opts back in
-  // with data-lahe-frames="allow" on the script tag.
-
-  var SKIPPED_FRAMED = "framed";
-
-  var FRAMED_REASON =
-    "this document is inside a frame, so the library did not boot. The window that framed it owns the review. " +
-    'Add ' + protocol.SCRIPT_ATTR.FRAMES + '="' + protocol.FRAMES_ALLOW + '" to the script tag to review a framed document anyway.';
-
-  /**
-   * Are we inside a frame?
-   *
-   * Pure over a window-shaped object, so the rule is unit-testable with no
-   * browser. A cross-origin top THROWS on access, and that throw is itself the
-   * answer: only a framed document can have a top it is not allowed to read.
-   *
-   * @param {Object} win anything with a `top`
-   * @returns {boolean}
-   */
-  function isFramed(win) {
-    if (!win) return false;
-    try {
-      if (!win.top) return false;
-      return win.top !== win;
-    } catch (error) {
-      return true;
-    }
-  }
-
-  /**
-   * Should this document boot?
-   *
-   * @param {Object} win
-   * @param {string|null} [frames] the script tag's data-lahe-frames value
-   * @returns {{framed: boolean, skip: boolean, reason: (string|null)}}
-   */
-  function frameDecision(win, frames) {
-    var framed = isFramed(win);
-    if (!framed) return { framed: false, skip: false, reason: null };
-    if (String(frames || "").toLowerCase() === protocol.FRAMES_ALLOW) {
-      return { framed: true, skip: false, reason: null };
-    }
-    return { framed: true, skip: true, reason: SKIPPED_FRAMED };
-  }
 
   // ---------------------------------------------------------------------------
   // Boot
@@ -326,16 +162,16 @@
       return { booted: false, reason: "no document: the layer needs a page", version: VERSION };
     }
 
-    var config = resolveConfig(doc, opts, opts.script || ownScript);
+    var config = rules.resolveConfig(doc, opts, opts.script || ownScript);
 
     // BEFORE the missing-review throw, and before anything is bound, mounted or
     // written: a framed document is not this library's business at all, and a
     // frame with no review id on it should be silent rather than loud.
-    var frames = frameDecision(win, config.frames);
+    var frames = rules.frameDecision(win, config.frames);
     if (frames.skip) {
       skipped = frames.reason;
       if (api) api.skipped = frames.reason;
-      return { booted: false, skipped: frames.reason, reason: FRAMED_REASON, version: VERSION };
+      return { booted: false, skipped: frames.reason, reason: rules.FRAMED_REASON, version: VERSION };
     }
 
     if (!config.review) {
@@ -356,6 +192,19 @@
 
     var reviewId = config.review;
 
+    // The page in front of the reviewer. Everything reads `page` when it is
+    // called, and only a remount moves it (refreshPage).
+    var thisPage = rules.createThisPage({
+      location: function () {
+        return win.location;
+      },
+      title: function () {
+        return doc.title;
+      },
+      addresses: config
+    });
+    var page = thisPage.now();
+
     // THE DOCUMENT STYLE PREVIEW, put back first (docs/features/
     // 20260930.01_style_switcher). A kept preview survives the agent's rebuild,
     // and it goes on BEFORE the reading position is restored just below, so the
@@ -368,10 +217,9 @@
         document: doc,
         window: win,
         reviewId: reviewId,
-        // The page's identity as records spell it, read at call time. pageNow
-        // is a declaration further down and is hoisted.
+        // The page's identity as records spell it, read at call time.
         pagePath: function () {
-          return pageNow().path;
+          return thisPage.look().path;
         },
         blocks: function () {
           return ns.sync.blockCandidates(doc);
@@ -435,41 +283,15 @@
         // is reviewed comes up with nothing of the library's on screen. The
         // reviewer's own stored choice does the same job on an ordinary page;
         // the rail reads that one itself.
-        present: String(config.start || "").toLowerCase() === protocol.START_HIDDEN
+        present: config.startsHidden
       });
     rail.mount();
 
-    // The page in front of the reviewer RIGHT NOW, re-read rather than pinned at
-    // boot. An SPA or a Turbo app changes the document under one boot: inject.js
-    // remounts on pushState, turbo:load and popstate, and a `page` computed once
-    // kept stamping the OLD path onto records made after the navigation. The
-    // record then belonged to a page the reviewer was no longer on, and the
-    // scope filter hid it on the next real load: their own comment, gone.
-    function pageNow() {
-      return record.pageFrom(
-        { origin: win.location.origin, pathname: win.location.pathname, href: win.location.href, title: doc.title },
-        { seq: 1, aliases: config.aliases, path_aliases: config.pathAliases, spellings: config.spellings }
-      );
-    }
-
-    var page = pageNow();
-
     // Called on every remount (inject.js's rebind), which is the moment the
-    // document may have become a different page. Everything downstream reads
-    // `page` at call time: the scoped store's filter, comments.bind, and the
-    // handle the tests read.
-    /**
-     * Re-read which page this is, and say whether it CHANGED.
-     *
-     * The boolean matters. Everything downstream reads `page` at call time, so a
-     * new page identity is enough to make the next read correct, and that is
-     * where this stopped. What it never did was tell anything that the reads
-     * already on screen were now wrong.
-     */
+    // document may have become a different page.
     function refreshPage() {
-      var next = pageNow();
-      if (record.pageKeyFor(next) === record.pageKeyFor(page)) return false;
-      page = next;
+      if (!thisPage.moved()) return false;
+      page = thisPage.now();
       if (handle) handle.page = page;
       return true;
     }
@@ -499,52 +321,22 @@
       if (editsTab && typeof editsTab.refresh === "function") editsTab.refresh();
     }
 
-    // -------------------------------------------------------------------------
-    // THIS PAGE'S RECORDS, AND NOBODY ELSE'S
-    // -------------------------------------------------------------------------
-    //
-    // A review MAY span pages: the records carry page_origin and page_path,
-    // review.json groups by page, and `lahe add` re-attaches a second page to an
-    // existing review on purpose. But browser storage is keyed by REVIEW ID (it
-    // has to be, so one page's rail is one review), so store.read hands back
-    // every record the review holds, whichever page made it.
-    //
-    // The layer can only act on the ONE document it is loaded into, so anything
-    // from another page is filtered out HERE, at the single read boundary, and
-    // every surface below is handed the scoped store: replay and anchoring, the
-    // rail's Active and Done lists, the count pill, and the highlights. A
-    // second page attached to a live review otherwise inherited all 78 of the
-    // first page's items, tried to re-anchor them here, and listed them in the
-    // rail (Ken, live, 2026-08-17).
-    //
-    // FILTERED, NEVER DELETED. A foreign record is another page's outstanding
-    // work: it is not removed, not acknowledged, not re-posted, and not touched
-    // in any way. It is simply not this page's business. `lahe status` and
-    // review.json still show the whole review, which is where an agent looks.
-    //
-    // record.samePage carries the rule, including what file:// does to it.
-    // Export keeps the UNSCOPED store deliberately: Copy and Export are the
-    // reviewer handing over the review, not this page's slice of it.
-    var scopedStore = pageScoped(store);
+    // This page's records only. The rail, sync, Copy and Export get the whole
+    // store: they answer for the review, not for this page.
+    var scopedStore = rules.createPageStore(store, thisPage.holds);
 
-    // Reads `page` at call time, never a copy: after a navigation the filter has
-    // to answer for the page the reviewer is on now (see refreshPage).
-    function pageScoped(inner) {
-      var wrapper = Object.create(null);
-      Object.keys(inner).forEach(function (name) {
-        wrapper[name] = inner[name];
-      });
-      wrapper.read = function (id) {
-        return inner.read(id).filter(function (item) {
-          return record.samePage(item, page);
-        });
-      };
-      wrapper.readItem = function (id, itemId) {
-        var got = inner.readItem(id, itemId);
-        return got && record.samePage(got, page) ? got : null;
-      };
-      return wrapper;
-    }
+    // The list replay reads, one record changed at a time.
+    var book = rules.createRecordBook({ store: scopedStore, whole: store, reviewId: reviewId });
+
+    // The Done tab also writes on its own, when an answer or a follow-up that a
+    // full storage refused lands later. Its writes tell the book themselves.
+    var doneStore = Object.assign({}, scopedStore, {
+      write: function (review, item) {
+        var written = scopedStore.write(review, item);
+        book.took(item.id);
+        return written;
+      }
+    });
 
     // A failure the comment surface cannot act on, most of all a browser storage
     // that is full while the reviewer is typing, goes to the rail's own failure
@@ -626,7 +418,7 @@
 
     function createDoneTab() {
       var made = ns.tabDone.createDoneTab({
-        store: scopedStore,
+        store: doneStore,
         // The whole review, for the one question that is not about this page:
         // whether a record it already announced is still in the review at all.
         allStore: store,
@@ -643,14 +435,12 @@
           // list has to show the fixed words.
           if (editsTab && typeof editsTab.refresh === "function") editsTab.refresh();
           // A continuation that leaves the record waiting for the agent has
-          // to reach the page now, and replay reads the items CACHE, so the
-          // cache is refreshed first. Two cases need it: "Use the fixes" on a
+          // to reach the page now. Two cases need it: "Use the fixes" on a
           // placed run (branch three rewrites the blocks in place), and a
           // refused card the reviewer sends back (a reply, or Keep mine on its
           // clash). Replay skips a refused card, so without this its words
           // stay off the page until the next reload (spec 20261011.01).
           if (next && ns.record.isReplayable(next)) {
-            refreshItems();
             ns.replay.schedule(ns.replay.REASON.REPLY, { immediate: true });
           }
         },
@@ -794,10 +584,7 @@
       // A choice group shows "kept" until the helper stores its press, and
       // "open" from then on.
       onAcknowledged: function () {
-        if (choices) {
-          refreshItems();
-          ns.replay.paintChoices();
-        }
+        if (choices) ns.replay.paintChoices();
       },
       // The helper refused a run event (record.validateRun), so the agent has
       // not seen it. The refusal lives in sync; the card asks for it through
@@ -822,12 +609,8 @@
         // file decides what each one does to a card.
         done.applyReplies(events);
         // A reply moves a choice group's state (open to done, question, not
-        // handled) without a repaint of the page. Replay reads the items
-        // cache, so the cache is read again from the store first.
-        if (choices) {
-          refreshItems();
-          ns.replay.paintChoices();
-        }
+        // handled) without a repaint of the page.
+        if (choices) ns.replay.paintChoices();
         // The Active tab's rows depend on the reply too, and nothing else tells
         // them it arrived. Two things on an outstanding row turn on "has this
         // been answered yet": the note's own editability, and the box for adding
@@ -1086,7 +869,7 @@
       if (presenting) return;
       // Back on screen: the reviewer's own marks first (nothing repainted them
       // while they were unregistered), then whatever answered during the talk.
-      repaintHighlights(refreshItems());
+      repaintHighlights(book.all());
       if (!done) return;
       // Two different piles, and both of them are the reviewer's:
       //   toastWaiting    answers that arrived during the talk and have never
@@ -1335,24 +1118,12 @@
       return made;
     }
 
-    // The records replay runs over. Read from the store and CACHED between
-    // changes, not re-read per pass: replay stamps a lost region on the object
-    // it was handed, and a fresh copy every pass would throw that stamp away and
-    // re-stamp it, which turns "this record was untouched" into a diff on every
-    // pass. Every write refreshes the cache.
-    var items = scopedStore.read(reviewId);
-
-    function refreshItems() {
-      items = scopedStore.read(reviewId);
-      return items;
-    }
-
     // The load-merge. Everything browser storage holds for this review comes
     // back as a card, drafts included. It runs on boot AND after every remount:
     // a page restored from the back/forward cache never re-ran boot, and its
     // rail would otherwise show whatever it showed before the reviewer left.
     function merge() {
-      var merged = refreshItems();
+      var merged = book.reread();
       merged.forEach(function (item) {
         rail.upsertCard(item);
         counters.cardsDrawn += 1;
@@ -1429,14 +1200,13 @@
       // ordinary scheduler; a second one scheduled from this callback would run
       // against the same page for no reason and would hide a regression in the
       // one that matters.
-      refreshItems();
       // The record may be GONE: undo reverts the region and removes the record,
       // and it emits the item it removed. Upserting it put the card back that
       // the store had just dropped, so an undone hand edit left a ghost card
       // with no row in any tab. Ask the store what is true rather than trusting
       // the event's payload.
       var id = item[record.FIELD.ID];
-      var still = scopedStore.readItem(reviewId, id);
+      var still = book.took(id);
       if (still) rail.upsertCard(still);
       else rail.removeCard(id);
       // A TAKE-BACK arrives as a new record, and the card it takes back says so.
@@ -1474,7 +1244,7 @@
       var closed = ns.lifecycle.closeItem(item, new Date().toISOString());
       scopedStore.write(reviewId, closed);
       sync.closeItem(closed);
-      refreshItems();
+      book.took(id);
       rail.upsertCard(closed);
       rail.setCardState(id, record.STATE.HANDLED);
       if (tab && typeof tab.refresh === "function") tab.refresh();
@@ -1495,11 +1265,9 @@
       if (event === "removed") {
         rail.removeCard(item[record.FIELD.ID]);
         sync.deleteItem(item);
+        book.took(item[record.FIELD.ID]);
         // A deleted press takes its mark off its group.
-        if (record.isChoice(item)) {
-          refreshItems();
-          ns.replay.paintChoices();
-        }
+        if (record.isChoice(item)) ns.replay.paintChoices();
         return;
       }
       // "closed" is not a change to the record: the state it would post was
@@ -1512,7 +1280,7 @@
       // load-bearing; it stays because a rail, a replay pass and an exporter
       // reading a list that is one item behind the store is its own small class
       // of bug.
-      refreshItems();
+      book.took(item[record.FIELD.ID]);
       // Creation is a binding: hand replay the node the item was made on, so
       // the still-bound rule covers element picks the text matcher can never
       // re-find (comments loads before replay, so the bridge is here).
@@ -1704,12 +1472,23 @@
     // refreshing the rail run on their own schedules (replies on the sync poll,
     // merge on remount, rail on onChange), so a replay pass may raise a
     // provisional collision that a later fold clears. That is the intended trade.
+    // Replay asks each open record's card for the badges it put there itself.
+    // rail.cardBadges adds a refusal by the helper, which costs a storage read
+    // for each card at every pass, and replay has no use for it. The rest is the
+    // rail's own, read through it so that a spec can count the calls.
+    var replayCards = Object.create(rail, {
+      cardBadges: {
+        value: function (id) {
+          var card = rail.getCard(id);
+          return card ? card.badges : [];
+        }
+      }
+    });
+
     ns.replay.configure({
       root: doc.body || doc,
-      items: function () {
-        return items;
-      },
-      cards: rail,
+      items: book.all,
+      cards: replayCards,
       protect: protect,
       document: doc,
       // For one thing only: the conflict card's "take the page's" button, which
@@ -1747,14 +1526,10 @@
         conflictToasts.resolved(id);
       },
       // Is this record still in the review at all? Replay asks before it lets
-      // go of anything it holds per record, and the answer comes from the
-      // UNSCOPED store rather than from `items` above. `items` is a page-scoped
-      // cache that a change updates afterwards, so it answers "no" for a record
-      // made a moment ago and for every record made on another page of the same
-      // review, and neither of those is gone. See replay's releaseRetired.
-      hasItem: function (id) {
-        return !!store.readItem(reviewId, id);
-      },
+      // go of anything it holds per record, and the answer is for the whole
+      // review, not for this page's list: a record made on another page of the
+      // same review is not gone. See replay's releaseRetired.
+      hasItem: book.isInReview,
       // How a record replay changed gets written down. `items` above is a
       // CACHE, and merge() replaces it from the store on every remount, so a
       // change replay only made in memory dies at the next morph. That is what
@@ -1771,7 +1546,7 @@
           rail.upsertCard(item);
           return;
         }
-        refreshItems();
+        book.took(item[record.FIELD.ID]);
         rail.upsertCard(item);
         // AND THE HELPER HEARS IT TOO. The lost stamp is the reviewer's answer
         // on the card and the AGENT'S answer in review.json, and until this
@@ -1821,7 +1596,7 @@
       },
       listeners: { registry: ns.listeners.shared, group: ns.listeners.GROUP.CHOICES },
       onPress: function (item) {
-        refreshItems();
+        book.took(item[record.FIELD.ID]);
         rail.upsertCard(item);
         if (tab && typeof tab.refresh === "function") tab.refresh();
         done.refresh();
@@ -2198,7 +1973,7 @@
     ns.replay.onSettled(function () {
       // A torn-down library paints nothing: teardown drops `current`.
       if (!handle || current !== handle) return;
-      repaintHighlights(refreshItems());
+      repaintHighlights(book.all());
       settledOnce = true;
       runRevertCheck();
       // And what the agent changed, now that the page has finished drawing
@@ -2250,8 +2025,7 @@
       var options = ns.replay.pageCheckOptions(body, {
         stampCarriable: typeof sync.stampCarriable === "function" ? sync.stampCarriable() : null
       });
-      var items = refreshItems();
-      var ids = ns.replay.pageCheckIds(items, pageText, options).filter(function (id) {
+      var ids = ns.replay.pageCheckIds(book.all(), pageText, options).filter(function (id) {
         return !checkReopened[id];
       });
       counters.revertChecks += 1;
@@ -2266,7 +2040,6 @@
         counters.revertReopens += 1;
       });
       // No replay pass is scheduled: a stamp round writes nothing on the page.
-      if (ids.length) refreshItems();
       return ids;
     }
 
@@ -2340,9 +2113,7 @@
       protect: protect,
       injector: injector,
       merge: merge,
-      items: function () {
-        return items;
-      },
+      items: book.all,
       remount: injector.remount,
       statusLog: function () {
         return statusLog.slice();
@@ -2638,7 +2409,7 @@
 
   function autoBoot() {
     if (typeof document === "undefined" || typeof window === "undefined") return null;
-    var config = readScriptConfig(document, ownScript);
+    var config = rules.readScriptConfig(document, ownScript);
     if (!config.review) return null;
     return boot({ script: ownScript });
   }
@@ -2649,15 +2420,15 @@
     // Why this page has no rail on it, or null when it has one. The ONLY value
     // it takes today is SKIPPED_FRAMED, and it is static: nothing sets it back.
     skipped: skipped,
-    SKIPPED_FRAMED: SKIPPED_FRAMED,
-    isFramed: isFramed,
-    frameDecision: frameDecision,
+    SKIPPED_FRAMED: rules.SKIPPED_FRAMED,
+    isFramed: rules.isFramed,
+    frameDecision: rules.frameDecision,
     boot: boot,
     booted: function () {
       return current;
     },
-    readScriptConfig: readScriptConfig,
-    resolveConfig: resolveConfig
+    readScriptConfig: rules.readScriptConfig,
+    resolveConfig: rules.resolveConfig
   };
 
   // Runs at the bottom of the concatenated bundle, which is the bottom of the

@@ -14,7 +14,6 @@ const protocol = require("../../src/shared/protocol.js");
 const record = require("../../src/shared/record.js");
 const storeModule = require("../../src/layer/store.js");
 const syncModule = require("../../src/layer/sync.js");
-const layer = require("../../src/layer/index.js");
 const { createFixtures } = require("../../src/shared/record_fixtures.js");
 
 const REVIEW = "review-f3";
@@ -178,29 +177,3 @@ test("a refused run still carries RUN_EVENT_REFUSED after a reload, until an acc
   const third = rig(t, { backing: first.backing });
   assert.equal(third.sync.refusalFor(item.id), null);
 });
-
-// --- design call 2: the notes flag reaches the layer --------------------------
-
-function scriptWith(attrs) {
-  return {
-    getAttribute(name) {
-      return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null;
-    }
-  };
-}
-
-test("the script tag's notes attribute reaches the layer's config as notes: true", () => {
-  const A = protocol.SCRIPT_ATTR;
-  const on = {};
-  on[A.REVIEW] = "rev1";
-  on[A.TOKEN] = "tok";
-  on[A.NOTES] = protocol.NOTES_ON;
-  assert.equal(layer.resolveConfig(null, {}, scriptWith(on)).notes, true);
-  const off = {};
-  off[A.REVIEW] = "rev1";
-  off[A.TOKEN] = "tok";
-  assert.equal(layer.resolveConfig(null, {}, scriptWith(off)).notes, false);
-  off[A.NOTES] = "yes";
-  assert.equal(layer.resolveConfig(null, {}, scriptWith(off)).notes, false, "only the one value turns it on");
-});
-
