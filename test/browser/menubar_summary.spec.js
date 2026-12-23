@@ -22,7 +22,6 @@ read-when: Changing the menu bar's count of what needs attention, or when it sho
 
 const fs = require("node:fs");
 const os = require("node:os");
-const net = require("node:net");
 const http = require("node:http");
 const crypto = require("node:crypto");
 const path = require("node:path");
@@ -30,6 +29,7 @@ const { execFileSync } = require("node:child_process");
 
 const { test, expect, pollPage, pollUntil, claimDecided, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
+const { onFreePort } = require("../helpers/free_port.js");
 const protocol = require("../../src/shared/protocol.js");
 const auth = require("../../src/service/auth.js");
 
@@ -39,19 +39,6 @@ const SITE_FIXTURE = path.join(REPO_ROOT, "test", "fixtures", "site");
 
 const QUESTION = "Which week is this about?";
 const ROUTINE = "Tighten this sentence.";
-
-function freePort() {
-  return new Promise(function (resolve, reject) {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", function () {
-      const port = server.address().port;
-      server.close(function () {
-        resolve(port);
-      });
-    });
-  });
-}
 
 function labelled(output, label) {
   const match = new RegExp("^\\s*" + label + "\\s+(\\S+)", "m").exec(output);
@@ -95,13 +82,18 @@ for (const kind of KINDS) {
       const stateDir = path.join(root, "state");
       const env = Object.assign({}, process.env, { LAHE_STATE_DIR: stateDir });
       delete env.XDG_STATE_HOME;
-      world = { root, stateDir, env, port: await freePort() };
-      const output = execFileSync(process.execPath, [CLI, "review", kind.make(root), "--port", String(world.port)], {
-        cwd: REPO_ROOT,
-        env,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"]
-      });
+      world = { root, stateDir, env };
+      const target = kind.make(root);
+      const started = await onFreePort((port) =>
+        execFileSync(process.execPath, [CLI, "review", target, "--port", String(port)], {
+          cwd: REPO_ROOT,
+          env,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"]
+        })
+      );
+      world.port = started.port;
+      const output = started.result;
       world.session = labelled(output, "session");
       world.review = labelled(output, "review");
       world.open = labelled(output, "open");
