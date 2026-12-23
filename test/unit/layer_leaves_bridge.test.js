@@ -34,7 +34,7 @@ const EXPORTS = {
     "QUIET_MAX_WAIT_MS", "QUIET_MS", "REASON", "SETTLE_AFTER_CHANGE_MS", "SETTLE_MAX_MS", "SETTLE_MS", "STAMP_LOST_NOTE",
     "applyItem", "applyRecord", "bindElement", "boundIds", "cancelQuietPass", "clearConflict", "compare", "configure",
     "conflictFor", "conflictIds", "context", "counters", "createMutationGate", "createSettling", "dropConflict",
-    "endDisplaced", "flagConflict", "followingTexts", "formattingLost", "isInertBatch", "isSettling", "lastPass",
+    "elementOf", "endDisplaced", "flagConflict", "followingTexts", "formattingLost", "isInertBatch", "isSettling", "lastPass",
     "letGoOfConflicts", "locate", "markupSaysAfter", "missingEmphasis", "noteMutations", "noteSettling", "onSettled",
     "pageCheckIds", "pageCheckOptions", "pageCheckReasonFor", "pageTextOf", "paintChoices", "quietPassPending", "replaying",
     "resetCounters", "resolveConflict", "resultOf", "runPass", "schedule", "splitRegion", "splitWritePlan", "whenChosen"

@@ -47,7 +47,7 @@ function textsOf(item: Item, ref: RegionRef): readonly string[] {
   return [...new Set(texts)];
 }
 
-export function placeOf(item: Item, on: Replaying, options?: ResolveOptions): Place {
+export function placeOf(item: Item, on: Pick<Replaying, "root">, options?: ResolveOptions): Place {
   const { ref } = item.region;
   if (!ref) return { kind: "no reference" };
   let refusal: Refusal | null = null;
