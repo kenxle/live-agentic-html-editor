@@ -9,6 +9,7 @@ import { committedEdit } from "../../../../../src/browser/review-layer/editing/e
 import type { Sitting } from "../../../../../src/browser/review-layer/editing/run-fields.ts";
 import { sittingIn } from "../../../../../src/browser/review-layer/editing/run-fields.ts";
 import { CEILING_WARN_RATIO, RUN_BLOCK_OVERHEAD, RUN_BYTES_FACTOR, createSizeLimit } from "../../../../../src/browser/review-layer/editing/size-limit.ts";
+import type { EditSize } from "../../../../../src/browser/review-layer/editing/size-limit.ts";
 import { STATE } from "../../../../../src/contract/record.ts";
 import type { Item, RunBlock } from "../../../../../src/contract/record.ts";
 import { NEW_BLOCKS_MAX, NEW_BLOCKS_MAX_BYTES, RUN_RECORD_MAX_BYTES } from "../../../../../src/contract/run-limits.ts";
@@ -31,8 +32,8 @@ function committedBytes(item: Item, sitting: Sitting, wasCommitted: boolean): nu
   return recordBytes(committed);
 }
 
-function sizeOf(blocks: readonly RunBlock[]): { blocks: number; bytes: number } {
-  return { blocks: blocks.length, bytes: blocksBytes(blocks) };
+function sizeOf(blocks: readonly RunBlock[]): EditSize {
+  return { blocks: blocks.length, bytes: blocksBytes(blocks), anchorBytes: 0 };
 }
 
 test("the size is what the commit writes, also after twelve revisions", () => {
@@ -62,24 +63,24 @@ test("the bar warns from nine tenths", () => {
 
 test("an edit is as full as the fullest of its three limits", () => {
   const limit = createSizeLimit(() => 0);
-  limit.note({ blocks: NEW_BLOCKS_MAX / 2, bytes: 10 });
+  limit.note({ blocks: NEW_BLOCKS_MAX / 2, bytes: 10, anchorBytes: 0 });
   assert.equal(limit.ratio(), 0.5);
-  limit.note({ blocks: 1, bytes: NEW_BLOCKS_MAX_BYTES * 0.75 });
+  limit.note({ blocks: 1, bytes: NEW_BLOCKS_MAX_BYTES * 0.75, anchorBytes: 0 });
   assert.equal(limit.ratio(), 0.75);
   const heavy = createSizeLimit(() => RUN_RECORD_MAX_BYTES * CEILING_WARN_RATIO);
-  heavy.note({ blocks: 1, bytes: 1 });
+  heavy.note({ blocks: 1, bytes: 1, anchorBytes: 0 });
   assert.equal(heavy.ratio(), CEILING_WARN_RATIO);
 });
 
 test("what would pass a limit is refused, and what just fits is not", () => {
   const limit = createSizeLimit(() => 0);
-  limit.note({ blocks: NEW_BLOCKS_MAX - 1, bytes: 100 });
+  limit.note({ blocks: NEW_BLOCKS_MAX - 1, bytes: 100, anchorBytes: 0 });
   assert.equal(limit.allows({ blocks: 1, bytes: 0 }), true);
   assert.equal(limit.allows({ blocks: 2, bytes: 0 }), false);
   assert.equal(limit.allows({ blocks: 0, bytes: NEW_BLOCKS_MAX_BYTES - 100 }), true);
   assert.equal(limit.allows({ blocks: 0, bytes: NEW_BLOCKS_MAX_BYTES }), false);
   const full = createSizeLimit(() => RUN_RECORD_MAX_BYTES);
-  full.note({ blocks: 1, bytes: 1 });
+  full.note({ blocks: 1, bytes: 1, anchorBytes: 0 });
   assert.equal(full.allows({ blocks: 0, bytes: 1 }), false);
 });
 
@@ -90,7 +91,7 @@ test("the record is measured when the edit opens and again only near a limit", (
     measured += 1;
     return size;
   });
-  for (let blocks = 0; blocks < 300; blocks += 1) limit.note({ blocks, bytes: blocks * 100 });
+  for (let blocks = 0; blocks < 300; blocks += 1) limit.note({ blocks, bytes: blocks * 100, anchorBytes: 0 });
   assert.equal(measured, 1);
   size = RUN_RECORD_MAX_BYTES * 0.95;
   const near = createSizeLimit(() => {
@@ -98,17 +99,31 @@ test("the record is measured when the edit opens and again only near a limit", (
     return size;
   });
   measured = 0;
-  for (let typed = 0; typed < 100; typed += 1) near.note({ blocks: 1, bytes: typed });
+  for (let typed = 0; typed < 100; typed += 1) near.note({ blocks: 1, bytes: typed, anchorBytes: 0 });
   assert.equal(measured, 1, "a key near the limit does not measure the whole record");
 });
 
 test("an estimate over the limit is checked against the real size before anything is refused", () => {
   let size = RUN_RECORD_MAX_BYTES - 100;
   const limit = createSizeLimit(() => size);
-  limit.note({ blocks: 1, bytes: 0 });
-  limit.note({ blocks: 1, bytes: 20 });
+  limit.note({ blocks: 1, bytes: 0, anchorBytes: 0 });
+  limit.note({ blocks: 1, bytes: 20, anchorBytes: 0 });
   assert.equal(limit.allows({ blocks: 0, bytes: 1 }), true);
   size = RUN_RECORD_MAX_BYTES;
-  limit.note({ blocks: 1, bytes: 80 });
+  limit.note({ blocks: 1, bytes: 80, anchorBytes: 0 });
   assert.equal(limit.allows({ blocks: 0, bytes: 1 }), false);
+});
+
+test("words typed into the first block count toward the record and not toward the new blocks", () => {
+  let record = 1000;
+  const limit = createSizeLimit(() => record);
+  limit.note({ blocks: 0, bytes: 0, anchorBytes: 100 });
+  record = RUN_RECORD_MAX_BYTES + 1;
+  limit.note({ blocks: 0, bytes: 0, anchorBytes: RUN_RECORD_MAX_BYTES / 4 });
+  assert.ok(limit.ratio() >= 1);
+  assert.equal(limit.allows({ blocks: 0, bytes: 1 }), false);
+  record = 1000;
+  const roomy = createSizeLimit(() => record);
+  roomy.note({ blocks: 0, bytes: 0, anchorBytes: NEW_BLOCKS_MAX_BYTES });
+  assert.equal(roomy.allows({ blocks: 0, bytes: 1 }), true);
 });

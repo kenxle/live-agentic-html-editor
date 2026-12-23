@@ -380,9 +380,17 @@ var LAYER_FILES = [
       "src/browser/review-layer/editing/draft-clock.ts",
       "src/browser/review-layer/editing/edit-origin.ts",
       "src/browser/review-layer/editing/record-finder.ts",
-      "src/browser/review-layer/editing/take-back.ts"
+      "src/browser/review-layer/editing/take-back.ts",
+      "src/browser/review-layer/editing/key-rules.ts",
+      "src/browser/review-layer/editing/step-history.ts",
+      "src/browser/review-layer/editing/open-blocks.ts",
+      "src/browser/review-layer/editing/edit-caret.ts",
+      "src/browser/review-layer/editing/block-reading.ts",
+      "src/browser/review-layer/editing/block-writes.ts",
+      "src/browser/review-layer/editing/block-types.ts",
+      "src/browser/review-layer/editing/format-words.ts"
     ],
-    why: "the words and the records of an edit, for editing.js: what is stored, when, where a record is, and taking one back"
+    why: "the words and the records of an edit, for editing.js: what is stored, when, where a record is, and taking one back; and writing on the page: what each key means, the edit's own undo, its blocks and caret, and every write to them"
   },
   {
     path: "src/layer/editing.js",

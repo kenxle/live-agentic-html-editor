@@ -128,7 +128,10 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
    (`mutation-gate.ts`).
 7. **A key reads the block it was typed in.** An open edit can hold hundreds of
    blocks. Protection reads only the ones the browser's own list of changes
-   names (`page-guard.ts`).
+   names (`page-guard.ts`), and the editor only the ones something touched
+   (`open-blocks.ts`, `block-reading.ts`). Enter reads the two blocks of the
+   split. The frame measures its first and last block and the caret's, and all
+   of them only when the list of blocks changed.
 8. **A run reads its own blocks and two more.** Finding a reviewer's new blocks
    starts at their anchor and stops there, never at the end of the page
    (`leavesAfter`).

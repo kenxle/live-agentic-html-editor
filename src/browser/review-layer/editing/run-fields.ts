@@ -46,7 +46,7 @@ export function versionOfMarkup(markup: string): BlockVersion {
   return { text: blockText(html), html };
 }
 
-function escaped(text: string): string {
+export function escaped(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 

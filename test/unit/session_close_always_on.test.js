@@ -20,7 +20,7 @@ const agentSessions = require("../../src/service/agent_sessions.js");
 const stateDir = require("../../src/service/state_dir.js");
 const { spawn } = require("node:child_process");
 const { tempRoot } = require("../helpers/sites_world.js");
-const { freePort } = require("../helpers/free_port.js");
+const { freePort, ownHelper } = require("../helpers/free_port.js");
 const { pollUntil } = require("../helpers/poll.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 
@@ -35,7 +35,7 @@ async function closeLast(t, extraArgs) {
     detached: true, stdio: "ignore", env: Object.assign({}, process.env, { LAHE_PAGES_PORT: "0" })
   });
   child.unref();
-  await pollUntil(() => service.probeHealth("127.0.0.1", port), { timeoutMs: 15000, message: "the helper to answer" });
+  await pollUntil(() => ownHelper(dir, port), { timeoutMs: 15000, message: "the helper to answer" });
   agentSessions.createStore({ dir }).create({ id: "s_last" });
   const out = [];
   const code = await sessionCommand.run(["close", "s_last", "--state-dir", dir, "--port", String(port)], {
