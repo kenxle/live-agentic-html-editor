@@ -1,9 +1,9 @@
 -- LAHE's pandoc filter: the page shape marked's renderer writes, from pandoc's
--- syntax tree. src/service/pandoc.js runs it; markdown.js finishes the page.
+-- syntax tree. pandoc.ts runs it; pandoc-body.ts finishes the page.
 --
 -- What it does, in order:
 --   1. tags every Markdown link with data-lahe-link="<nonce>:<n>" and writes
---      <!--/lahe-link <nonce>:<n>--> right after its </a>, so markdown.js
+--      <!--/lahe-link <nonce>:<n>--> right after its </a>, so pandoc-body.ts
 --      classifies exactly the links the author wrote in Markdown, never an
 --      anchor in raw HTML (the nonce comes from the command line, never from
 --      the document), and can swap a whole link even when its text holds raw
@@ -87,7 +87,7 @@ local function task_item(blocks)
 end
 
 -- Inline text keeps marked's escaping. pandoc writes a double quote in text
--- and in inline code as a bare ", and markdown.js's relative-URL pass would
+-- and in inline code as a bare ", and markdown.ts's relative-URL pass would
 -- then read `href="./x"` inside a sentence or a code span as a real attribute
 -- and rewrite the words on the page. marked writes &quot;, so these do too.
 local function inline_code(el)
@@ -118,7 +118,7 @@ local function split(doc)
   if title_at then
     table.insert(out, blocks[title_at])
   else
-    -- markdown.js writes the file-name title here; it owns the escaping and
+    -- pandoc-body.ts writes the file-name title here; it owns the escaping and
     -- the attribute that says the title is page chrome.
     table.insert(out, raw("<!--lahe:file-title-->"))
   end

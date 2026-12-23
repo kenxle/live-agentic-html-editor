@@ -47,6 +47,8 @@ A run is never offered in a table cell, a caption or a definition term, or under
 
 A take-back never clashes: it only removes blocks it found one to one.
 
+**The run walk stops early.** The matcher looks at two leaves more than the run has blocks, so reading further was for nothing, for every run, on every pass. `leavesAfter` starts at the point and stops at the limit. A point inside a leaf, a tool node or the file title first climbs out of it, because the whole walk never enters those either.
+
 Replay counts its own direct page walks, and `replay_run_fix_round.spec.js` holds a 250-block run to two per pass by replacing `leafWalk` on the registered object. `runElementsFor` walks the page inside this module, so that count does not see it.
 
 The interfaces are generic over the node and element types, so the real DOM gets its own `Node` and `Element` back and a test passes a small fake, with no cast either way.
@@ -87,9 +89,13 @@ Saved signatures and probes are compared as text with what the page gives now. C
 
 Every question the engine asks is about text, and asked one element at a time each reads the page again. That froze a 4,000-element page for 26 seconds. A reading works each fact out at most once, when first asked.
 
-A reading is only good until the page changes. The session watches the page and starts again when it has, so a caller cannot forget to say so. It watches with a `MutationObserver` and reads its pending records directly, which works in the middle of a task. Lahe's own attributes are ignored, apart from the stamp and the role, or every pass would throw its reading away. With no window to watch (a simulated page) the engine reads again for every lookup: slower, never wrong. The root handed in may be an element, and replay hands in `body`, so the window is found through the element's own document. Looking for it on the root alone rebuilt the reading for every record and made loading a large review four times slower.
+A reading is only good until the page changes. The session watches the page and renews the reading when it has, so a caller cannot forget to say so. It watches with a `MutationObserver` and reads its pending records directly, which works in the middle of a task. Lahe's own attributes are ignored, apart from the stamp and the role, or every pass would throw its reading away. With no window to watch (a simulated page) the engine reads again for every lookup: slower, never wrong. The root handed in may be an element, and replay hands in `body`, so the window is found through the element's own document. Looking for it on the root alone rebuilt the reading for every record and made loading a large review four times slower.
 
 An icon looks forward for its heading because it sits above its own panel's title; words look back.
+
+**A reading that survives a write.** Replay finds a record, writes it, finds the next. Each write threw the reading away, so 50 edits read the page 51 times. `renew` forgets only the changed place and the containers around it. An attribute change forgets everything: too many answers depend on attributes, and a pass writes none that count. The random comparison in `page-reading.test.ts` is what holds this; a new kind of answer in `PageReading` must be added to it (`support/reading-comparison.ts`) and to `renew`.
+
+An element's words are put together from its own loose text and its block children's words, so a changed paragraph does not make its containers read the page again. Loose text is normalized twice, because one pass can bring an accent next to its letter by removing the zero-width character between them, and only the next joins the two. The renewed reading is a new object, because `likeness.ts` remembers by reading. The rings are made again whenever an element came or went: one new neighbor changes the rings of everything below it.
 
 ## `signature.ts`, `element-markup.ts`: elements with no words
 

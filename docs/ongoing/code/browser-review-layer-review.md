@@ -52,3 +52,39 @@ The file name carries the scope as well as the text, because a file gets forward
 The download link is added to the document, not the rail's shadow root, because a download click has to come from a connected node. The object URL is revoked a tick later: revoking it in the same task cancels the download in some browsers.
 
 The module registers as both `exporter` and `export`, one object. `index` builds the page's exporter at boot and configures it here; the hand-edit list export (`tab_edits`) reaches it through `export.exportRecords`, with the slice scope, since a list of hand edits is never the whole review.
+
+## `comment-session.ts`, `comment-records.ts`: the words
+
+A key is saved in its own task, before anything is drawn. The session keeps the newest words itself. It once read them back from storage at Send, so words a full storage had refused were thrown away, and a page that had moved on in the browser sent nothing. The other fields still come from storage each time, so an answer folded in while the reviewer types is kept. When storage holds no such record for this page (after a client-side move), the session's own last copy is used.
+
+**Revisions.** The agent's answer names a revision, and an answer to an older one is refused. Counting every key made each answer stale the moment the reviewer touched the box: one sentence went from 1 to 29. So keys are content, and one rewording is one revision, moved when the session ends with other words than it started with. A draft left by a reload may be a sent comment caught in the middle of a rewording, and nothing on the record says so. So a draft is sent at a new revision, because at the old one no agent is woken (the wake feed writes one line per item and revision). The exception is a draft whose revision this page made and never sent: a new comment is first sent at 1, and a rewording that was left and then sent from its card is still one revision (`revisionUnsent`).
+
+**Taking it back.** The first changed key makes a sent comment a draft: nobody should act on words being rewritten. Typing them back puts it back. Leaving a comment that was sent, with new words, sends them; with no change it writes nothing; cleared, it stays a draft, because sending a blank comment asks the agent for nothing.
+
+**`comment-records.ts` is the only place that calls `store.write` and `store.remove`.** A refused save tells nobody: if it did, the helper would confirm words this browser does not hold, and on the next load `merge.js`'s SAME_REV_ACKED rule would keep the older ones. The refused note, state, slide and time are kept by id, laid over the stored record, and tried again by the next key, Send, close, or any other save that lands. A refused Send or rewording keeps the words but never the send itself or the bumped revision, so a retry cannot deliver one revision with two wordings. A refused "Add another message" keeps nothing: its words are still in the field. Only a quota failure is swallowed; any other error is thrown. Each listener is guarded on its own, so one that cannot write does not silence the rest.
+
+A comment's creation node is given to the first event told and then let go: a kept node holds a page the reviewer has already left alive. It matters because an element pick (a chart, an image) has no text for the anchor to find again, and boot hands the node to replay as the first binding.
+
+`outstanding()` reverses the list before a stable sort, so of two records with the same time the later one comes first.
+
+**Delete takes the box down first, saving nothing.** Closing saves, and a deleted draft came back that way.
+
+## `selection-region.ts`: what a selection is about
+
+A triple click ends at the start of the next block, so the element around both ends was the whole page, and any change on it washed all of it. Ends that select nothing visible do not count. A selection over several blocks is tied to its first, because their parent is often the page. A reviewer who selects nearly all of something (0.9 of its visible characters) means that thing: "if *I* highlighted the entire page, then that's the highlight." Both sides of that share skip what the anchor engine skips; a count that read `<script>` on one side made a selection look bigger. The counting walks the selection's own text first, then the rest of the element only until a tenth of it is passed, and never climbs from a text node to ask whether it is skipped. The old climbing read 78,000 of the 98,618 attributes a three-section comment cost.
+
+## `comment-target.ts`: the words and the place
+
+The page's facts (mint, label, heading, subject) are read inside one `withPageReading`: reading them apart read the page twice. A mint that failed is stamped lost, or `review.json` calls an item healthy while its anchor points at nothing. A click inside an `<svg>` lands on a path, so a pick takes the outermost drawing, which is what the anchor engine can find again. A picked element's `context.subject` says what it is; a selection has none.
+
+## `slide-context.ts`: which slide a page note is about
+
+Only when exactly one slide of one deck is present. The note records it at its first visible character, not when the box opens.
+
+## `repaint-range.ts`, `quote-text.ts`: finding may be loose, painting may not
+
+A record may be found in an element that only contains its words, because an agent wraps paragraphs. While a page is still drawing, that element can hold the whole document, and once every comment painted all of it. A missing wash comes a moment later; a wash over everything is a map that says nothing. So: a region with no words paints its element; else the reviewer's quote when it is there exactly once (or running on past the element, found from the nearest ancestor that has it once and starting inside the element); else the element, when its text is at most twice the saved text; else nothing. Twice is the limit because an agent's addition is a sentence, and a container is twenty times the passage.
+
+Both sides of every comparison collapse white space and drop invisible characters, and never run an NFC pass: it can change a string's length, and every character has to keep pointing at a place in the document.
+
+The ancestors are read only when the element's last words begin the quote. Without that check, 300 rewritten comments read the page 300 times and froze it for eleven seconds. An element's text is read once per page reading, for all records together.

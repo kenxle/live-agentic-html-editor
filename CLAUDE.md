@@ -85,12 +85,13 @@ Third-party files are vendored under `vendor/` rather than installed:
 Each folder carries the upstream LICENSE and a README naming the package and
 version. Never add any of them to `dependencies`.
 
-The two Markdown packages are loaded: `src/service/markdown.js` requires them by
-relative path. To take a newer version, copy the new file and its license over
+The two Markdown packages are loaded from `vendor/` by relative path:
+`src/server/rendering/marked-body.ts` imports marked, and
+`src/server/rendering/doc-style.ts` names the mermaid file. To take a newer version, copy the new file and its license over
 the old ones and update the README (for mermaid, also update `MERMAID_ASSET` in
-`src/service/markdown.js`, which names the version in the served filename).
+`src/server/rendering/doc-style.ts`, which names the version in the served filename).
 
-The document style is read, not required: `src/service/markdown.js` joins the
+The document style is read, not required: `src/server/rendering/doc-style.ts` joins the
 three CSS files into one bundle, inlines it into every rendered Markdown page,
 and serves it at `.lahe-doc-style.css` for pages an agent writes. The fonts are
 copied beside a written artifact and served at `.lahe-fonts/<file>.woff2`. To

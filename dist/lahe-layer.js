@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+e89869d57147
+ * version 0.4.0+a3d0057bef3a
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+e89869d57147";
+  g.LAHE.version = "0.4.0+a3d0057bef3a";
 })();
 (() => {
   var __create = Object.create;
@@ -54,754 +54,6 @@
     mod
   ));
 
-  // src/layer/protect.js
-  var require_protect = __commonJS({
-    "src/layer/protect.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.protect = factory(root.LAHE.markers, root.LAHE.selection, root.LAHE.epoch, function() {
-            return root.LAHE.replay;
-          }, root.LAHE.blocks, root.LAHE.normalize);
-        } else {
-          module.exports = factory(
-            __require("../shared/markers.js"),
-            __require("./selection.js"),
-            __require("../shared/epoch.js"),
-            function() {
-              return __require("./replay.js");
-            },
-            __require("./blocks.js"),
-            __require("../shared/normalize.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, selection, epoch2, replayModule, blocks, normalize) {
-        "use strict";
-        var LAYER = {
-          COOPERATIVE_SKIP: "cooperative_skip",
-          VETO: "veto",
-          SNAPSHOT_RESTORE: "snapshot_restore"
-        };
-        var LAYERS = [LAYER.COOPERATIVE_SKIP, LAYER.VETO, LAYER.SNAPSHOT_RESTORE];
-        var FRAMEWORKS = [
-          {
-            name: "turbo",
-            skipAttribute: markers.TURBO_PERMANENT_ATTR,
-            beforeMorphEvent: "turbo:before-morph-element",
-            morphEvent: "turbo:morph",
-            present: function(win) {
-              return !!(win && win.Turbo);
-            }
-          },
-          {
-            name: "harness_repaint_engine",
-            skipAttribute: "data-lahe-permanent",
-            beforeMorphEvent: "lahe:before-morph-element",
-            morphEvent: "lahe:repainted",
-            present: function(win) {
-              return !!(win && win.__lahe && win.__lahe.fixture);
-            }
-          },
-          {
-            name: "app_fixture_morph_engine",
-            skipAttribute: "data-app-permanent",
-            beforeMorphEvent: "app:before-morph-element",
-            morphEvent: "app:morph",
-            present: function(win) {
-              return !!(win && win.__app && win.__app.morph);
-            }
-          }
-        ];
-        function unique(list) {
-          var out = [];
-          list.forEach(function(value) {
-            if (value && out.indexOf(value) === -1) out.push(value);
-          });
-          return out;
-        }
-        var SKIP_ATTRIBUTES = unique(
-          FRAMEWORKS.map(function(f) {
-            return f.skipAttribute;
-          })
-        );
-        var BEFORE_MORPH_EVENTS = unique(
-          FRAMEWORKS.map(function(f) {
-            return f.beforeMorphEvent;
-          })
-        );
-        var MORPH_EVENTS = unique(
-          FRAMEWORKS.map(function(f) {
-            return f.morphEvent;
-          })
-        );
-        var PROTECTED_ATTRIBUTE = markers.PROTECTED_ATTR;
-        var MINTED_REGION_ATTRIBUTE = "data-lahe-region";
-        var REGION_KEY_ATTRIBUTES = [markers.AUTHOR_REGION_ATTR, "data-region", "id"];
-        var SURFACE_ATTRIBUTES = [
-          "contenteditable",
-          "spellcheck",
-          "autocorrect",
-          "autocapitalize",
-          "tabindex",
-          "role"
-        ];
-        var counters = {
-          marked: 0,
-          // layer 1: blocks marked for cooperative skip
-          vetoes: 0,
-          // layer 2: morphs cancelled before they happened
-          snapshots: 0,
-          // layer 3: selections snapshotted
-          restores: 0,
-          // layer 3: selections restored after a repaint
-          restoreFailures: 0
-          // layer 3 ran and could not put the caret back
-        };
-        function resetCounters() {
-          Object.keys(counters).forEach(function(k) {
-            counters[k] = 0;
-          });
-        }
-        var active = null;
-        var snapshots = /* @__PURE__ */ Object.create(null);
-        var restoring = false;
-        var installation = null;
-        var lastFailure = null;
-        function enabled(layer) {
-          if (!installation) return true;
-          return installation.layers.indexOf(layer) !== -1;
-        }
-        function ownerDocument(el) {
-          if (el && el.ownerDocument) return el.ownerDocument;
-          return typeof document !== "undefined" ? document : null;
-        }
-        var mintSeq = 0;
-        function regionKeyFor(el) {
-          if (!el || typeof el.getAttribute !== "function") {
-            throw new TypeError("protect.regionKeyFor: an element is required");
-          }
-          for (var i = 0; i < REGION_KEY_ATTRIBUTES.length; i += 1) {
-            var name = REGION_KEY_ATTRIBUTES[i];
-            var value = el.getAttribute(name);
-            if (typeof value === "string" && value && value.indexOf('"') === -1) {
-              return {
-                attribute: name,
-                value,
-                selector: "[" + name + '="' + value + '"]',
-                minted: false
-              };
-            }
-          }
-          mintSeq += 1;
-          var minted = "r" + mintSeq + "-" + Date.now();
-          el.setAttribute(MINTED_REGION_ATTRIBUTE, minted);
-          return {
-            attribute: MINTED_REGION_ATTRIBUTE,
-            value: minted,
-            selector: "[" + MINTED_REGION_ATTRIBUTE + '="' + minted + '"]',
-            minted: true
-          };
-        }
-        function findRegion(key, doc) {
-          var d = doc || (typeof document !== "undefined" ? document : null);
-          if (!d || !key) return null;
-          return d.querySelector(key.selector);
-        }
-        function applySkipAttributes(el) {
-          SKIP_ATTRIBUTES.forEach(function(name) {
-            el.setAttribute(name, "");
-          });
-        }
-        function removeSkipAttributes(el) {
-          SKIP_ATTRIBUTES.forEach(function(name) {
-            el.removeAttribute(name);
-          });
-        }
-        function mark(el, options) {
-          if (!el) throw new TypeError("protect.mark: an element is required");
-          if (active && active.element !== el) release(active.element);
-          counters.marked += 1;
-          var key = regionKeyFor(el);
-          el.setAttribute(PROTECTED_ATTRIBUTE, "");
-          if (enabled(LAYER.COOPERATIVE_SKIP)) applySkipAttributes(el);
-          active = {
-            element: el,
-            key,
-            reason: (options || {}).reason || null,
-            // The record this block is being edited under. 2C asked for it at
-            // CP2-mid: replay was answering "is the reviewer in this record's
-            // region" from the node it last bound the record to, and the side that
-            // actually knows the id is this one. Optional, because a caller that
-            // marks a block outside an edit session has no record.
-            item: (options || {}).item || null,
-            at: Date.now(),
-            snapshot: null,
-            // The last thing the page tried to say in this block while it was
-            // protected, taken off the page by layer three's restore. See
-            // displacedChange() below.
-            displaced: null,
-            // Free writing: a run session protects the anchor AND every run block,
-            // read through the caller's `blocks()` each time, because the run grows
-            // with every Enter. Null for a single-block edit.
-            run: typeof (options || {}).blocks === "function" ? runModeFrom(options) : null,
-            elements: null
-          };
-          if (enabled(LAYER.SNAPSHOT_RESTORE)) snapshot(el);
-          return active;
-        }
-        function runModeFrom(options) {
-          return {
-            blocks: options.blocks,
-            host: typeof options.host === "function" ? options.host : function() {
-              return null;
-            },
-            refind: typeof options.refind === "function" ? options.refind : null,
-            container: options.container === true
-          };
-        }
-        function runBlocksNow() {
-          if (!active || !active.run) return active ? [active.element] : [];
-          var list = active.run.blocks() || [];
-          return list.filter(function(b) {
-            return !!b;
-          });
-        }
-        function isProtected(el) {
-          if (!active || !el) return false;
-          if (active.element === el) return true;
-          if (active.run) {
-            var list = runBlocksNow();
-            for (var i = 0; i < list.length; i += 1) {
-              if (list[i] === el || typeof list[i].contains === "function" && list[i].contains(el)) return true;
-            }
-            return false;
-          }
-          return typeof active.element.contains === "function" && active.element.contains(el);
-        }
-        function touches(el) {
-          if (!active || !el) return false;
-          if (isProtected(el)) return true;
-          if (typeof el.contains !== "function") return false;
-          if (el.contains(active.element)) return true;
-          if (!active.run) return false;
-          var list = runBlocksNow();
-          for (var i = 0; i < list.length; i += 1) if (el.contains(list[i])) return true;
-          return false;
-        }
-        function protectedElement() {
-          return active ? active.element : null;
-        }
-        function veto(el, event) {
-          if (!touches(el)) return false;
-          counters.vetoes += 1;
-          if (event && typeof event.preventDefault === "function") event.preventDefault();
-          return true;
-        }
-        function textNodesIn(el) {
-          var doc = ownerDocument(el);
-          if (!doc || !doc.createTreeWalker) return [];
-          var walker = doc.createTreeWalker(el, 4, null);
-          var out = [];
-          var node = walker.nextNode();
-          while (node) {
-            out.push(node);
-            node = walker.nextNode();
-          }
-          return out;
-        }
-        function offsetWithin(el, node, offsetInNode) {
-          if (!el || !node) return null;
-          if (!(el === node || typeof el.contains === "function" && el.contains(node))) return null;
-          var nodes = textNodesIn(el);
-          var total = 0;
-          for (var i = 0; i < nodes.length; i += 1) {
-            if (nodes[i] === node) return total + offsetInNode;
-            total += nodes[i].nodeValue.length;
-          }
-          return total;
-        }
-        function adoptLiveCaret(el, snap) {
-          if (!el || !snap) return false;
-          var node = selection.caretNode();
-          if (!node) return false;
-          if (!(el === node || typeof el.contains === "function" && el.contains(node))) return false;
-          var range = selection.currentRange();
-          if (!range) return false;
-          var startOffset = offsetWithin(el, range.startContainer, range.startOffset);
-          if (startOffset === null) return false;
-          var endOffset = offsetWithin(el, range.endContainer, range.endOffset);
-          snap.startOffset = startOffset;
-          snap.endOffset = endOffset === null ? startOffset : endOffset;
-          snap.collapsed = !selection.hasSelection();
-          return true;
-        }
-        function placeCaretAt(el, startOffset, endOffset) {
-          var doc = ownerDocument(el);
-          var win = doc && doc.defaultView;
-          if (!doc || !win || !doc.createRange) return false;
-          var nodes = textNodesIn(el);
-          if (nodes.length === 0) return false;
-          function locate(offset) {
-            var remaining = offset;
-            for (var i = 0; i < nodes.length; i += 1) {
-              var length = nodes[i].nodeValue.length;
-              if (remaining <= length) return { node: nodes[i], offset: remaining };
-              remaining -= length;
-            }
-            var last = nodes[nodes.length - 1];
-            return { node: last, offset: last.nodeValue.length };
-          }
-          var start = locate(startOffset);
-          var end = typeof endOffset === "number" && endOffset !== startOffset ? locate(endOffset) : start;
-          var range = doc.createRange();
-          range.setStart(start.node, start.offset);
-          range.setEnd(end.node, end.offset);
-          var sel = win.getSelection();
-          if (!sel) return false;
-          sel.removeAllRanges();
-          sel.addRange(range);
-          return true;
-        }
-        function readSurfaceAttributes(el) {
-          var out = {};
-          SURFACE_ATTRIBUTES.forEach(function(name) {
-            if (el.hasAttribute(name)) out[name] = el.getAttribute(name);
-          });
-          return out;
-        }
-        function snapshot(regionEl) {
-          if (active && active.run && !restoring) return runSnapshot();
-          var el = regionEl || protectedElement();
-          if (!el || restoring) return null;
-          counters.snapshots += 1;
-          var key = active && active.element === el ? active.key : regionKeyFor(el);
-          var range = selection.currentRange();
-          var startOffset = range ? offsetWithin(el, range.startContainer, range.startOffset) : null;
-          var endOffset = range ? offsetWithin(el, range.endContainer, range.endOffset) : null;
-          var snap = {
-            regionKey: key,
-            selector: key.selector,
-            html: el.innerHTML,
-            text: typeof el.textContent === "string" ? el.textContent : "",
-            attributes: readSurfaceAttributes(el),
-            startOffset,
-            endOffset: endOffset === null ? startOffset : endOffset,
-            collapsed: !selection.hasSelection(),
-            at: Date.now()
-          };
-          snapshots[key.value] = snap;
-          if (active && active.element === el) active.snapshot = snap;
-          return snap;
-        }
-        function caretIn(list, node, offsetInNode) {
-          for (var i = 0; i < list.length; i += 1) {
-            var at = offsetWithin(list[i], node, offsetInNode);
-            if (at !== null) return { block: i, offset: at };
-          }
-          return null;
-        }
-        function runCaret(list) {
-          var range = selection.currentRange();
-          if (!range) return null;
-          var start = caretIn(list, range.startContainer, range.startOffset);
-          if (!start) return null;
-          var end = caretIn(list, range.endContainer, range.endOffset) || start;
-          return { start, end };
-        }
-        function runSnapshot() {
-          counters.snapshots += 1;
-          var list = runBlocksNow();
-          var snap = {
-            run: true,
-            regionKey: active.key,
-            selector: active.key.selector,
-            container: active.run.container,
-            anchorTag: active.run.container ? String(active.element.tagName || "").toLowerCase() : null,
-            entries: list.map(function(b) {
-              return { tag: String(b.tagName || "").toLowerCase(), html: b.innerHTML, text: b.textContent };
-            }),
-            caret: runCaret(list),
-            at: Date.now()
-          };
-          snapshots[active.key.value] = snap;
-          active.snapshot = snap;
-          return snap;
-        }
-        function runUndamaged(snap, list) {
-          if (list.length !== snap.entries.length) return false;
-          for (var i = 0; i < list.length; i += 1) {
-            var el = list[i];
-            var entry = snap.entries[i];
-            if (!el.isConnected || el.textContent !== entry.text) return false;
-            if (String(el.tagName || "").toLowerCase() !== entry.tag || el.innerHTML !== entry.html) return false;
-          }
-          return true;
-        }
-        function rebuildRunBlock(doc, entry) {
-          var cleaned = normalize.cleanMarkup(entry.html);
-          var built = entry.text ? blocks.writeBlock(entry.tag, cleaned, doc) : null;
-          if (built) return built;
-          var el = doc.createElement(blocks.writeBlock(entry.tag, "", doc) ? entry.tag : "p");
-          el.innerHTML = cleaned;
-          return el;
-        }
-        function refindAnchor(snap) {
-          var doc = ownerDocument(active.element);
-          if (snap.container) {
-            if (active.element.isConnected) return active.element;
-            var mains = doc.getElementsByTagName("main");
-            return mains.length === 1 ? mains[0] : doc.body;
-          }
-          if (active.element.isConnected) return active.element;
-          var byKey = findRegion(snap.regionKey, doc);
-          if (byKey) return byKey;
-          return active.run.refind ? active.run.refind() : null;
-        }
-        function placeRunCaret(list, caret) {
-          if (!caret) return true;
-          var start = list[caret.start.block];
-          if (!start) return false;
-          var end = list[caret.end.block] || start;
-          if (!textNodesIn(start).length) {
-            var doc = ownerDocument(start);
-            var r = doc.createRange();
-            r.setStart(start, 0);
-            r.collapse(true);
-            var sel = doc.defaultView.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(r);
-            return true;
-          }
-          if (start !== end) {
-            return placeCaretAt(start, caret.start.offset, caret.start.offset);
-          }
-          return placeCaretAt(start, caret.start.offset, caret.end.offset);
-        }
-        function runRestore(snap) {
-          var list = runBlocksNow();
-          if (runUndamaged(snap, list)) {
-            var live = runCaret(list);
-            if (live) snap.caret = live;
-            return false;
-          }
-          var anchorEl = refindAnchor(snap);
-          if (!anchorEl) {
-            lastFailure = "the anchor of the run could not be found again after the repaint";
-            counters.restoreFailures += 1;
-            return false;
-          }
-          var said2 = snap.container ? null : snap.entries[0];
-          if (said2 && anchorEl === active.element && anchorEl.isConnected) {
-            if (anchorEl.textContent !== said2.text || anchorEl.innerHTML !== said2.html) {
-              active.displaced = {
-                text: typeof anchorEl.textContent === "string" ? anchorEl.textContent : "",
-                html: anchorEl.innerHTML,
-                at: Date.now()
-              };
-            }
-          }
-          var doc = ownerDocument(anchorEl);
-          var built = [];
-          restoring = true;
-          try {
-            epoch2.write("protect_restore_run", function() {
-              list.forEach(function(b) {
-                if (b !== anchorEl && b !== active.element && b.parentNode) b.parentNode.removeChild(b);
-              });
-              var entries = snap.entries.slice();
-              var point;
-              if (snap.container) {
-                point = blocks.startPointIn(anchorEl);
-              } else {
-                var first = entries.shift();
-                if (String(anchorEl.tagName).toLowerCase() !== first.tag) {
-                  anchorEl = blocks.swapTag(anchorEl, first.tag) || anchorEl;
-                }
-                if (anchorEl.innerHTML !== first.html) {
-                  anchorEl.innerHTML = normalize.cleanMarkup(first.html, { keepWhitespace: true });
-                }
-                built.push(anchorEl);
-                point = blocks.insertPointAfter(anchorEl);
-              }
-              entries.forEach(function(entry) {
-                var el = rebuildRunBlock(doc, entry);
-                point.parent.insertBefore(el, point.before);
-                built.push(el);
-              });
-              active.element = anchorEl;
-              active.elements = { anchor: anchorEl, run: snap.container ? built : built.slice(1) };
-              anchorEl.setAttribute(PROTECTED_ATTRIBUTE, "");
-              if (enabled(LAYER.COOPERATIVE_SKIP)) applySkipAttributes(anchorEl);
-            });
-          } finally {
-            restoring = false;
-          }
-          if (installation && installation.onRestore) installation.onRestore(anchorEl, snap);
-          var host = active && active.run ? active.run.host() : null;
-          if (host && typeof host.focus === "function") {
-            try {
-              host.focus({ preventScroll: true });
-            } catch (err) {
-              host.focus();
-            }
-          }
-          var placed = placeRunCaret(built, snap.caret);
-          if (placed) counters.restores += 1;
-          else {
-            lastFailure = "the caret could not be put back in the run";
-            counters.restoreFailures += 1;
-          }
-          if (active) active.elements = null;
-          runSnapshot();
-          return placed;
-        }
-        function protectedBlocks() {
-          return active && active.elements ? active.elements : null;
-        }
-        function rebindTo(el) {
-          if (!active || !el) return false;
-          if (active.element && active.element !== el) {
-            active.element.removeAttribute && active.element.removeAttribute(PROTECTED_ATTRIBUTE);
-          }
-          active.element = el;
-          el.setAttribute(PROTECTED_ATTRIBUTE, "");
-          if (enabled(LAYER.COOPERATIVE_SKIP)) applySkipAttributes(el);
-          return true;
-        }
-        function restore(snapOrKey, regionEl) {
-          var snap = null;
-          if (typeof snapOrKey === "string") snap = snapshots[snapOrKey];
-          else if (snapOrKey && typeof snapOrKey === "object") snap = snapOrKey;
-          else if (active) snap = active.snapshot;
-          if (snap && snap.run) return active && active.run ? runRestore(snap) : false;
-          if (!snap) {
-            lastFailure = "restore called with no snapshot to restore";
-            counters.restoreFailures += 1;
-            return false;
-          }
-          var el = regionEl || findRegion(snap.regionKey);
-          if (!el) {
-            lastFailure = "the region " + snap.selector + " is not in the document" + (snap.regionKey.minted ? ". Its identity was MINTED because the page's markup carried none, and a minted attribute does not come back when a repaint rebuilds the element from the server's HTML" : "");
-            counters.restoreFailures += 1;
-            return false;
-          }
-          if (el.textContent === snap.text && el.isConnected) {
-            if (adoptLiveCaret(el, snap)) return false;
-            if (snap.startOffset === null) return false;
-          }
-          var rebuilt = !!active && active.element !== el && !active.element.isConnected;
-          var placed = false;
-          if (active && active.element === el) {
-            active.displaced = {
-              text: typeof el.textContent === "string" ? el.textContent : "",
-              html: el.innerHTML,
-              at: Date.now()
-            };
-          }
-          restoring = true;
-          try {
-            epoch2.write("protect_restore", function() {
-              el.innerHTML = snap.html;
-              Object.keys(snap.attributes).forEach(function(name) {
-                if (el.getAttribute(name) !== snap.attributes[name]) el.setAttribute(name, snap.attributes[name]);
-              });
-              if (rebuilt) {
-                active.element = el;
-                active.key = snap.regionKey;
-                el.setAttribute(PROTECTED_ATTRIBUTE, "");
-                if (enabled(LAYER.COOPERATIVE_SKIP)) applySkipAttributes(el);
-              }
-              if (typeof el.focus === "function") el.focus();
-              placed = snap.startOffset === null ? true : placeCaretAt(el, snap.startOffset, snap.endOffset);
-            });
-          } finally {
-            restoring = false;
-          }
-          if (placed) counters.restores += 1;
-          else {
-            lastFailure = "the caret could not be placed at offset " + snap.startOffset + " in " + snap.selector;
-            counters.restoreFailures += 1;
-          }
-          if (installation && installation.onRestore) installation.onRestore(el, snap);
-          return placed;
-        }
-        function normalizeLayers(asked) {
-          if (!asked) return LAYERS.slice();
-          var list = [].concat(asked);
-          list.forEach(function(name) {
-            if (LAYERS.indexOf(name) === -1) {
-              throw new Error("protect.install: unknown layer " + JSON.stringify(name) + ", expected one of " + LAYERS.join(", "));
-            }
-          });
-          return list;
-        }
-        function install(options) {
-          var opts = options || {};
-          var layers = normalizeLayers(opts.layers);
-          var doc = opts.document || (typeof document !== "undefined" ? document : null);
-          if (!doc) throw new Error("protect.install: there is no document to install into");
-          if (installation) installation.uninstall();
-          function onBeforeMorph(event) {
-            if (!enabled(LAYER.VETO)) return;
-            veto(event.target, event);
-          }
-          function onSelectionMoved() {
-            if (!enabled(LAYER.SNAPSHOT_RESTORE) || restoring || !active) return;
-            var el = active.element;
-            var snap = snapshots[active.key.value];
-            if (snap && snap.run) {
-              var list = runBlocksNow();
-              if (runUndamaged(snap, list)) {
-                var live = runCaret(list);
-                if (live) snap.caret = live;
-              }
-              return;
-            }
-            if (!snap || !el || el.textContent !== snap.text) return;
-            if (adoptLiveCaret(el, snap) && active.snapshot === snap) active.snapshot = snap;
-          }
-          function onTyping(event) {
-            if (!enabled(LAYER.SNAPSHOT_RESTORE) || restoring || !active) return;
-            var target = event.target;
-            if (active.run) {
-              var host = active.run.host();
-              if (host && target && (host === target || host.contains && host.contains(target))) runSnapshot();
-              return;
-            }
-            if (!(target === active.element || target && active.element.contains && active.element.contains(target))) return;
-            snapshot(active.element);
-          }
-          var observer = null;
-          function onMutations() {
-            if (!enabled(LAYER.SNAPSHOT_RESTORE) || restoring || !active) return;
-            if (observer) observer.takeRecords();
-            Object.keys(snapshots).forEach(function(key) {
-              restore(key);
-            });
-          }
-          BEFORE_MORPH_EVENTS.forEach(function(name) {
-            doc.addEventListener(name, onBeforeMorph, true);
-          });
-          doc.addEventListener("input", onTyping, true);
-          doc.addEventListener("keyup", onTyping, true);
-          doc.addEventListener("selectionchange", onSelectionMoved, true);
-          if (layers.indexOf(LAYER.SNAPSHOT_RESTORE) !== -1 && typeof MutationObserver === "function") {
-            observer = new MutationObserver(onMutations);
-            observer.observe(doc.documentElement, { childList: true, characterData: true, subtree: true });
-          }
-          installation = {
-            document: doc,
-            layers,
-            frameworks: detect(doc.defaultView),
-            onRestore: typeof opts.onRestore === "function" ? opts.onRestore : null,
-            uninstall: function() {
-              BEFORE_MORPH_EVENTS.forEach(function(name) {
-                doc.removeEventListener(name, onBeforeMorph, true);
-              });
-              doc.removeEventListener("input", onTyping, true);
-              doc.removeEventListener("keyup", onTyping, true);
-              doc.removeEventListener("selectionchange", onSelectionMoved, true);
-              if (observer) observer.disconnect();
-              installation = null;
-            }
-          };
-          return installation;
-        }
-        function uninstall() {
-          if (installation) installation.uninstall();
-        }
-        function detect(win) {
-          var w = win || (typeof window !== "undefined" ? window : null);
-          return FRAMEWORKS.filter(function(f) {
-            return f.present(w);
-          }).map(function(f) {
-            return f.name;
-          });
-        }
-        function release(el) {
-          if (!active) return false;
-          if (el && active.element !== el) return false;
-          var element = active.element;
-          var commit = {
-            item: active.item,
-            element,
-            observed: active.displaced ? active.displaced.text : null,
-            observedHtml: active.displaced ? active.displaced.html : null
-          };
-          if (element && typeof element.removeAttribute === "function") {
-            element.removeAttribute(PROTECTED_ATTRIBUTE);
-            removeSkipAttributes(element);
-          }
-          delete snapshots[active.key.value];
-          active = null;
-          var replay = replayModule();
-          if (!replay) {
-            throw new Error(
-              "protect.release: the replay module is not loaded, so the pass that runs on commit cannot run. Load src/layer/replay.js beside protect.js."
-            );
-          }
-          runCommitPass(replay, commit);
-          return true;
-        }
-        function runCommitPass(replay, commit) {
-          function run() {
-            replay.schedule(replay.REASON.COMMIT, { immediate: true, commit });
-          }
-          if (!epoch2.isWriting()) {
-            run();
-            return;
-          }
-          if (typeof queueMicrotask === "function") queueMicrotask(run);
-          else Promise.resolve().then(run);
-        }
-        return {
-          LAYER,
-          LAYERS,
-          FRAMEWORKS,
-          SKIP_ATTRIBUTES,
-          BEFORE_MORPH_EVENTS,
-          MORPH_EVENTS,
-          PROTECTED_ATTRIBUTE,
-          REGION_KEY_ATTRIBUTES,
-          MINTED_REGION_ATTRIBUTE,
-          SURFACE_ATTRIBUTES,
-          counters,
-          resetCounters,
-          install,
-          uninstall,
-          detect,
-          regionKeyFor,
-          mark,
-          isProtected,
-          touches,
-          protectedElement,
-          // The record the protected block is being edited under, or null. Replay
-          // asks this first, because an id from the side that knows it beats replay's
-          // own memory of the node a record was last bound to.
-          protectedItemId: function() {
-            return active ? active.item : null;
-          },
-          // The last change the page made to the protected block that layer three
-          // took back off, or null. Read by release(); a caller may read it too.
-          displacedChange: function() {
-            return active ? active.displaced : null;
-          },
-          veto,
-          snapshot,
-          protectedBlocks,
-          rebindTo,
-          restore,
-          release,
-          lastFailure: function() {
-            return lastFailure;
-          }
-        };
-      });
-    }
-  });
-
   // src/layer/overlay.js
   var require_overlay = __commonJS({
     "src/layer/overlay.js"(exports, module) {
@@ -817,9 +69,9 @@
             root.LAHE.highlight,
             root.LAHE.protocol,
             root.LAHE.gestures,
-            root.LAHE.normalize,
             root.LAHE.blocks,
-            root.LAHE.styleSwitch
+            root.LAHE.styleSwitch,
+            root.LAHE.railParts
           );
         } else {
           module.exports = factory(
@@ -829,19 +81,19 @@
             __require("./highlight.js"),
             __require("../shared/protocol.js"),
             __require("../shared/gestures.js"),
-            __require("../shared/normalize.js"),
             __require("./blocks.js"),
-            __require("./style_switch.js")
+            __require("./style_switch.js"),
+            __require("./rail_parts.js")
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, failuresModule, record, highlightModule, protocol, gestures, normalize, blocksModule, styleSwitchModule) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, failuresModule, record, highlightModule, protocol, gestures, blocksModule, styleSwitchModule, parts) {
         "use strict";
-        var TAB = { ACTIVE: "active", DONE: "done" };
-        var TABS = [TAB.ACTIVE, TAB.DONE];
+        var TAB2 = parts.TAB;
+        var TABS2 = parts.TABS;
         var TAB_LABEL = { active: "Active", done: "Done" };
         var LEGACY_EDITS_TAB = "edits";
-        var FILTER = { ALL: "all", COMMENTS: "comments", EDITS: "edits" };
-        var FILTERS = [FILTER.ALL, FILTER.COMMENTS, FILTER.EDITS];
+        var FILTER2 = parts.FILTER;
+        var FILTERS = [FILTER2.ALL, FILTER2.COMMENTS, FILTER2.EDITS];
         var FILTER_LABEL = { all: "All", comments: "Comments", edits: "Edits" };
         var FILTER_EMPTY = {
           comments: "No comments here. Pick All to see your hand edits too.",
@@ -858,60 +110,16 @@
           if (!q) return true;
           return String(text || "").replace(/\s+/g, " ").toLowerCase().indexOf(q) !== -1;
         }
-        var HAND_EDIT_ATTR = "data-lahe-hand-edit";
-        function isHandEditKind(item) {
-          var kind = item && item[record.FIELD.KIND];
-          return kind === record.KIND.EDIT || kind === record.KIND.FORMAT_ONLY || kind === record.KIND.DELETE;
-        }
-        function paneForItem(item) {
-          var state = record.displayState(item);
-          if (state === record.STATE.HANDLED) return TAB.DONE;
-          return TAB.ACTIVE;
-        }
-        var STATUS2 = {
-          // Something FAILED: a request the helper refused, could not take, or never
-          // answered. Saying the helper is away is a fact here.
-          KEPT_LOCALLY: "kept_locally",
-          // Nothing has failed and the helper has not confirmed anything yet. The work
-          // is in this browser, which is true, and no outage is asserted, because
-          // asserting one before a single request has failed is an invention (the
-          // status line lied on every freshly loaded page; walkers, 2026-08-14).
-          KEPT_UNCONFIRMED: "kept_unconfirmed",
-          // STORED IS ABOUT STORAGE, and that is all this state machine decides. There
-          // used to be a fourth state, `agent_connected`, which read "Stored · agent
-          // reading" the moment the first reply of the session arrived. It never aged
-          // out, so it kept saying an agent was reading for the rest of the session,
-          // sitting directly above a second line that read "No agent watching · oldest
-          // item 6m" (Ken, live, 2026-08-23). The page cannot know whether an agent is
-          // reading; the helper can, from the machine. So the storage half stops here,
-          // and the agent half is added by the one renderer below, from the helper's
-          // answer.
-          STORED: "stored",
-          // R36: the agent rebuilt the page and the library is about to reload it.
-          // A moment long, and it exists so the reload is something the reviewer was
-          // told about rather than something that happened to them.
-          PAGE_RELOADING: "page_reloading"
-        };
-        var STATUS_TEXT = {
-          kept_locally: "Kept in this browser. Nothing is lost; it will be stored when the helper is back.",
-          kept_unconfirmed: "Kept in this browser. It is stored the moment the helper confirms it.",
-          stored: "Stored.",
-          page_reloading: "Page updated. Reloading, your comments and edits come with it."
-        };
-        var STATUS_SHORT = {
-          kept_locally: "Kept in this browser",
-          kept_unconfirmed: "Kept in this browser",
-          stored: "Stored",
-          page_reloading: "Page updated. Reloading..."
-        };
+        var HAND_EDIT_ATTR2 = parts.HAND_EDIT_ATTR;
+        var isHandEditKind = record.isHandEdit;
+        var paneForItem2 = parts.paneForItem;
+        var STATUS3 = parts.STATUS;
+        var STATUS_TEXT2 = parts.STATUS_TEXT;
+        var STATUS_SHORT2 = parts.STATUS_SHORT;
         var AGENT_STATE = protocol.AGENT_LIVENESS.STATE;
         var AGENT_FIELD = protocol.AGENT_LIVENESS.FIELD;
         var AGENT_AGE_TICK_MS = 3e4;
         var AGENT_TEXT = protocol.AGENT_LIVENESS.TEXT;
-        var AGENT_CONNECTION = protocol.AGENT_LIVENESS.CONNECTION;
-        var AGENT_DETAIL = protocol.AGENT_LIVENESS.DETAIL;
-        var AGENT_QUIET_MS = protocol.AGENT_LIVENESS.QUIET_MS;
-        var agentOverdue = protocol.livenessOverdue;
         var AGENT_PROMINENT = protocol.AGENT_LIVENESS.PROMINENT;
         var RENDER_NOTE_TEXT = "Ask your agent to install pandoc to get the correct styles";
         var STATE_LABEL = {
@@ -929,14 +137,7 @@
           held: "Held"
         };
         var QUESTION_CHIP = "Question";
-        var MARK_DONE = {
-          ACTION: "done",
-          LABEL: "Mark as done",
-          TIP: "Mark this thread as done without waiting for the agent",
-          // The chip on a card the reviewer closed. The same word as an agent's
-          // handled chip; the card's own line says who closed it.
-          CLOSED_CHIP: "Done"
-        };
+        var MARK_DONE2 = parts.MARK_DONE;
         var CLOSEABLE_CHIP_STATES = ["ready", "not_handled"];
         var HOLD_LABEL = "Hold sending messages";
         function holdReleaseLabel(n) {
@@ -956,1063 +157,46 @@
           note: "Note",
           choice: "Choice"
         };
-        function choiceAnswerText(item, doc) {
-          var press = item && item[record.FIELD.CHOICE];
-          if (!press || typeof press.answer !== "string") return "";
-          var d = doc || (typeof document !== "undefined" ? document : null);
-          var M = record.CHOICE_MARKUP;
-          if (d && typeof d.querySelectorAll === "function" && record.isChoiceToken(press.group)) {
-            var groups = d.querySelectorAll("." + M.GROUP_CLASS + "[" + M.NAME_ATTR + '="' + press.group + '"]');
-            if (groups.length === 1) {
-              var buttons = groups[0].querySelectorAll("button");
-              for (var i = 0; i < buttons.length; i += 1) {
-                if (buttons[i].getAttribute("value") !== press.answer) continue;
-                var words = String(buttons[i].textContent || "").replace(/\s+/g, " ").trim();
-                if (words) return words;
-              }
-            }
-          }
-          return press.answer;
+        function choiceAnswerText2(item, doc) {
+          var page = doc || (typeof document !== "undefined" ? document : null);
+          return parts.choiceAnswerText(item, page && typeof page.getElementsByClassName === "function" ? page : null);
         }
-        var dateFormats = /* @__PURE__ */ Object.create(null);
-        function formatWith(name, options, date, fallback) {
-          try {
-            if (!dateFormats[name]) dateFormats[name] = new Intl.DateTimeFormat(void 0, options);
-            return dateFormats[name].format(date);
-          } catch (err) {
-            return fallback();
-          }
-        }
-        function timestampLabel(value) {
-          if (!value) return "";
-          var date = new Date(value);
-          if (!Number.isFinite(date.getTime())) return "";
-          return formatWith("stamp", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }, date, function() {
-            return date.toLocaleString();
-          });
-        }
-        function captionTimeLabel(value, now) {
-          if (!value) return "";
-          var date = new Date(value);
-          if (!Number.isFinite(date.getTime())) return "";
-          var today = now instanceof Date ? now : /* @__PURE__ */ new Date();
-          var sameDay = date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
-          if (!sameDay) return timestampLabel(value);
-          return formatWith("time", { hour: "numeric", minute: "2-digit" }, date, function() {
-            return date.toLocaleTimeString();
-          });
-        }
-        var turnFilesSeq = 0;
-        function fillTurn(host, make, opts) {
-          var o = opts || {};
-          var names = o.names || {};
-          var withName = function(base, extra) {
-            return extra ? base + " " + extra : base;
-          };
-          var side = o.side === "agent" ? "agent" : "you";
-          host.classList.add("turn");
-          host.setAttribute("data-side", side);
-          var cap = make("div", withName("turn__cap", names.cap));
-          var files = Array.isArray(o.files) ? o.files.filter(function(one) {
-            return typeof one === "string" && one !== "";
-          }) : [];
-          var who;
-          if (files.length) {
-            who = make("button", withName("turn__who turn__who--files", names.who), o.who || "");
-            who.setAttribute("type", "button");
-          } else {
-            who = make("span", withName("turn__who", names.who), o.who || "");
-          }
-          cap.appendChild(who);
-          var time = null;
-          if (o.at) {
-            time = make("time", withName("turn__time", names.time), captionTimeLabel(o.at));
-            time.setAttribute("datetime", o.at);
-            var when = new Date(o.at);
-            if (Number.isFinite(when.getTime())) time.setAttribute("title", when.toLocaleString());
-          }
-          if (time) cap.appendChild(time);
-          var list = null;
-          if (files.length) {
-            turnFilesSeq += 1;
-            list = make("div", withName("turn__files", names.files));
-            list.id = "lahe-turn-files-" + turnFilesSeq;
-            list.setAttribute("role", "tooltip");
-            list.appendChild(
-              make("div", "turn__fileshead", files.length === 1 ? "Changed 1 file" : "Changed " + files.length + " files")
-            );
-            files.forEach(function(name) {
-              list.appendChild(make("div", withName("turn__file", names.file), name));
-            });
-            cap.appendChild(list);
-            who.setAttribute("aria-describedby", list.id);
-          }
-          host.appendChild(cap);
-          var bubble = o.bubble || make("div", withName("bubble", names.text), o.text === void 0 ? "" : String(o.text));
-          if (o.bubble) {
-            bubble.classList.add("bubble");
-            if (names.text) bubble.classList.add(names.text);
-          }
-          host.appendChild(bubble);
-          return { cap, who, time, bubble, files: list };
-        }
-        function setTurnTime(time, at) {
-          if (!time) return;
-          time.textContent = captionTimeLabel(at);
-          if (at) {
-            time.setAttribute("datetime", at);
-            var when = new Date(at);
-            if (Number.isFinite(when.getTime())) time.setAttribute("title", when.toLocaleString());
-            else time.removeAttribute("title");
-          } else {
-            time.removeAttribute("datetime");
-            time.removeAttribute("title");
-          }
-        }
-        var LIMIT_SEPARATE_STORAGE_NO_HELPER = "A second window in a separate browser profile cannot be detected.";
+        var timestampLabel2 = parts.timestampLabel;
+        var captionTimeLabel2 = parts.captionTimeLabel;
+        var fillTurn2 = parts.fillTurn;
+        var setTurnTime2 = parts.setTurnTime;
+        var LIMIT_SEPARATE_STORAGE_NO_HELPER2 = parts.LIMIT_SEPARATE_STORAGE_NO_HELPER;
         var SHEET_ATTR = "data-lahe-sheet";
-        var RAIL_DEFAULT_MIN = 320;
-        var RAIL_DEFAULT_VW = 26;
-        var RAIL_DEFAULT_MAX = 392;
-        var RAIL_MIN_WIDTH = 280;
-        var RAIL_MAX_FRACTION = 0.7;
-        var RAIL_MAX_MARGIN = 48;
-        var RAIL_EDGE_GAP = 16;
+        var RAIL_MIN_WIDTH2 = parts.RAIL_MIN_WIDTH;
+        var RAIL_EDGE_GAP2 = parts.RAIL_EDGE_GAP;
         var RAIL_KEY_STEP = 16;
         var RAIL_GRIP_LABEL = "Resize the review panel";
-        function clampRailWidth(width, viewportWidth) {
-          var want = Number(width);
-          if (!isFinite(want) || want <= 0) return null;
-          var view = Number(viewportWidth);
-          var max = null;
-          if (isFinite(view) && view > 0) {
-            max = Math.max(RAIL_MIN_WIDTH, Math.min(view * RAIL_MAX_FRACTION, view - RAIL_MAX_MARGIN));
-          }
-          if (want < RAIL_MIN_WIDTH) want = RAIL_MIN_WIDTH;
-          if (max !== null && want > max) want = max;
-          return Math.round(want);
-        }
-        var CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>';
-        var CARD_COLLAPSED_ATTR = "data-lahe-collapsed";
-        var CARD_UNSEEN_ATTR = "data-lahe-unseen";
-        var CARD_UNREAD_ATTR = "data-lahe-unread";
-        var CARD_ASKING_ATTR = "data-lahe-asking";
-        var CARD_LATE_ATTR = "data-lahe-late";
-        var COLLAPSED_LINE_MAX = 60;
-        var CSS = [
-          // all: initial stops every inheritable property of the host page (font,
-          // color, line-height, letter-spacing) from reaching the rail. A closed
-          // shadow root blocks the page's SELECTORS, never its inheritance.
-          ":host{all:initial;position:fixed;z-index:2147483000;top:0;right:0;bottom:0;width:0;height:0;",
-          "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
-          "--ink:#15171c;--ink-soft:#565e6d;--ink-faint:#868f9f;--paper:#fff;--surface:#f6f7f9;",
-          "--sunken:#eef0f4;--line:#e2e5eb;--line-soft:#eceef2;--accent:#3c56a5;--accent-ink:#2c3f7d;",
-          "--accent-wash:rgba(60,86,165,.09);--warn:#8d5715;--warn-wash:rgba(180,120,30,.12);--bad:#c4372c;",
-          "--good:#2c6f52;--shadow:0 1px 2px rgba(18,20,26,.06),0 14px 34px rgba(18,20,26,.13);",
-          // THE CARD'S STATE IS A COLOR AS WELL AS A WORD. A draft the reviewer has
-          // not submitted wears a quiet warm wash, and a card an agent has HANDLED
-          // wears green, because green means done. A card that is sent and waiting is
-          // not done, so it is not green (Ken, 2026-09-16: a waiting card "is green,
-          // signifying success"): it is the plain card with the accent border. They
-          // are washes over the card's paper, not fills: the reviewer's own sentence
-          // stays the strongest thing on the card.
-          "--draft-wash:#fdf8ef;--draft-line:#ecdcbe;",
-          // The reviewer's own chat bubble: the accent mixed into the card's paper,
-          // opaque so it reads the same on a draft, a ready and a handled card.
-          "--you-wash:color-mix(in srgb,var(--accent) 9%,var(--paper));",
-          "--radius:14px;--radius-sm:10px}",
-          // THE PAGE PICKS THE SCHEME, NOT THE OS. highlight.js samples the reviewed
-          // page's own background and stamps data-lahe-scheme on this rail's host, so
-          // a dark-mode OS over a light page leaves the rail light and the tool stays
-          // a quiet object on someone else's page instead of a black slab.
-          ":host([data-lahe-scheme='dark']){",
-          // Dark keeps the same relationship light has: the card and the rail are the
-          // lit surface, the pane behind them is the ground. Inverting that is what
-          // makes a dark UI read as a stack of holes.
-          "--ink:#e9ebf0;--ink-soft:#a8b0be;--ink-faint:#7b8496;--paper:#1c2028;--surface:#14171c;",
-          "--sunken:#0f1216;--line:#2c313b;--line-soft:#242932;--accent:#93a7ea;",
-          // Raised from .14: at the lower alpha the question block was barely
-          // separable from the card behind it, so the block's loudness rested on the
-          // rule alone and D10's promise (a question cannot be scrolled past) was
-          // thinner in dark than in light. Same relationship, not the same alpha.
-          "--accent-ink:#b7c4f2;--accent-wash:rgba(147,167,234,.22);--warn:#dfae6a;--bad:#ef7a6f;",
-          "--warn-wash:rgba(223,174,106,.14);--good:#7fc4a2;",
-          // The same two washes, derived the way every other dark token here is: the
-          // same relationship to the card's paper, not the same numbers. A light tint
-          // carried into dark reads as a lit panel; these are the dark paper with the
-          // hue mixed into it.
-          "--draft-wash:#26221b;--draft-line:#3b3327;",
-          "--you-wash:color-mix(in srgb,var(--accent) 17%,var(--paper));",
-          "--shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45)}",
-          "*{box-sizing:border-box;margin:0;padding:0;font:inherit;color:inherit}",
-          "button{background:none;border:0;cursor:pointer;font:inherit;color:inherit}",
-          ":focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}",
-          // --- the rail -----------------------------------------------------------
-          // pointer-events comes back on here: the ONE page-level host is
-          // pointer-events:none so the page stays clickable through it, and the two
-          // things the rail actually draws turn it back on.
-          ".rail{position:fixed;top:16px;right:" + RAIL_EDGE_GAP + "px;bottom:16px;",
-          "width:clamp(" + RAIL_DEFAULT_MIN + "px," + RAIL_DEFAULT_VW + "vw," + RAIL_DEFAULT_MAX + "px);",
-          "pointer-events:auto;",
-          "display:flex;flex-direction:column;background:var(--paper);color:var(--ink);",
-          "border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);",
-          "overflow:hidden;font-size:13px;line-height:1.45;letter-spacing:.005em}",
-          ".rail[hidden]{display:none}",
-          // --- the resize grip ------------------------------------------------------
-          // The rail is fixed to the right edge, so its LEFT edge is the one that
-          // moves. The grip is an 8px hit area along that edge: wide enough to catch
-          // with a mouse, narrow enough that it is not stealing presses from the
-          // cards beside it.
-          //
-          // Inside the rail rather than straddling its border, because .rail is
-          // overflow:hidden and anything hanging outside it would simply be clipped.
-          // The visible affordance is the 2px line, which is what the reviewer aims
-          // at, and it only appears on hover, focus or during a drag: a permanent
-          // line down the inside edge would read as a second border.
-          //
-          // NO TRANSITION ON WIDTH anywhere. A rail that eases toward the pointer
-          // feels broken while you are dragging it.
-          ".grip{position:absolute;left:0;top:0;bottom:0;width:8px;z-index:6;",
-          "cursor:col-resize;touch-action:none;background:none;border:0;padding:0}",
-          ".grip::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:transparent}",
-          ".grip:hover::after,.grip:focus-visible::after{background:var(--line)}",
-          ".grip[data-lahe-dragging]::after{background:var(--accent)}",
-          // The drag must not select the words it passes over, and it must not land a
-          // press on a card when the pointer is released. The grip itself keeps its
-          // events: it is the thing being dragged.
-          ".rail[data-lahe-resizing]{-webkit-user-select:none;user-select:none}",
-          ".rail[data-lahe-resizing]>*:not(.grip){pointer-events:none}",
-          // position/z-index so the head's menu can hang over the panes below it.
-          ".head{position:relative;z-index:3;display:flex;align-items:center;gap:10px;padding:13px 14px 12px;",
-          "border-bottom:1px solid var(--line-soft)}",
-          // THE STATUS DOT. The head's dot is the status line's dot: one reading of
-          // "is my work stored, and is an agent on it", drawn where the eye starts.
-          // Shape as well as color, so it reads without color vision:
-          //   circle         stored, and an agent is listening or nothing is waiting
-          //   circle + halo  an agent is working on it
-          //   ring           stored, but no agent is listening
-          //   square         kept in this browser, not stored yet
-          //   triangle       work has waited too long; the rail also says so in words
-          // The words live in the dot's title and in the screen-reader status row.
-          // Its words show at once on hover, drawn here rather than as a title,
-          // which the browser shows late.
-          ".markwrap{position:relative;display:flex;align-items:center;justify-content:center;",
-          "width:17px;height:17px;margin:-4px;flex:none}",
-          ".markwrap[data-lahe-copy='true']{cursor:pointer}",
-          ".markwrap[data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;left:0;",
-          "top:calc(100% + 6px);width:260px;padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
-          "font-size:11.5px;font-weight:500;line-height:1.45;white-space:pre-line;z-index:10;",
-          "box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}",
-          ".mark{width:9px;height:9px;border-radius:50%;background:var(--ink-faint);flex:none;",
-          "box-sizing:border-box;cursor:default}",
-          ".mark[data-status='stored']{background:var(--good)}",
-          ".mark[data-status='kept_unconfirmed']{border-radius:2px;width:8px;height:8px}",
-          // The helper is down: a red octagon, the one stop sign on the rail.
-          // A white bar across it, like a stop sign, so it does not read as a dot.
-          ".mark[data-status='kept_locally']{background:linear-gradient(#fff,#fff) center/62% 2px no-repeat,var(--bad);",
-          "border-radius:0;width:12px;height:12px;",
-          "clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}",
-          // Working pulses: a halo that swells and fades while the agent is on it.
-          ".mark[data-agent='working']{background:var(--accent);animation:lahe-mark-pulse 1.6s ease-out infinite}",
-          "@keyframes lahe-mark-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}",
-          "70%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 0%,transparent)}",
-          "100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent)}}",
-          "@media (prefers-reduced-motion:reduce){.mark[data-agent='working']{animation:none;",
-          "box-shadow:0 0 0 3px var(--accent-wash)}}",
-          ".mark[data-agent='absent'],.mark[data-agent='no_agent']{background:transparent;border:1.5px solid var(--ink-faint)}",
-          ".mark[data-loud='true']{background:var(--warn);border:0;border-radius:0;width:11px;height:10px;",
-          "clip-path:polygon(50% 0,100% 100%,0 100%)}",
-          ".title{font-size:13px;font-weight:600;letter-spacing:-.005em}",
-          ".head .spacer{flex:1}",
-          ".iconbtn{width:26px;height:26px;border-radius:7px;color:var(--ink-soft);",
-          "display:flex;align-items:center;justify-content:center;font-size:14px}",
-          ".iconbtn:hover{background:var(--surface);color:var(--ink)}",
-          ".iconbtn[aria-expanded='true']{background:var(--surface);color:var(--ink)}",
-          // The PDF button: the swatch's twin in size, drawn the same way.
-          ".pdfwrap{position:relative;display:flex;flex:none}",
-          ".pdfbtn svg{width:16px;height:16px;display:block}",
-          ".pdfbtn:disabled{opacity:.4;cursor:default;background:none;color:var(--ink-soft)}",
-          // --- the head's menu ------------------------------------------------------
-          // Copy and Export are HERE now, not standing in the footer (D10, revised
-          // from Ken's real use): reachable in one click, in the reviewer's face
-          // never. The button is the collapse arrow's twin, same hit area and same
-          // quiet register, so the head reads as two controls rather than as one
-          // control and one advertisement.
-          ".menuwrap{position:relative;display:flex;flex:none}",
-          ".menu{position:absolute;top:calc(100% + 7px);right:0;min-width:172px;z-index:4;",
-          "display:flex;flex-direction:column;gap:1px;padding:5px;background:var(--paper);",
-          "border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:var(--shadow)}",
-          ".menu[hidden]{display:none}",
-          ".menuitem{display:block;width:100%;text-align:left;white-space:nowrap;font-size:12.5px;",
-          "font-weight:500;color:var(--ink);padding:7px 10px;border-radius:7px}",
-          ".menuitem:hover{background:var(--surface)}",
-          ".menuitem[hidden]{display:none}",
-          // A group flies out to the side on hover, the way a desktop menu does. To
-          // the LEFT, because the rail is against the window's right edge.
-          ".menugroup{position:relative}",
-          ".menuitem--group{display:flex;align-items:center;justify-content:space-between;gap:12px}",
-          ".menuitem--group::after{content:'\u203A';font-size:14px;line-height:1;color:var(--ink-faint)}",
-          ".menuitem--group[aria-expanded='true']{background:var(--surface)}",
-          // Fixed, and placed by setMenuGroupOpen from the group's own rect: the rail
-          // clips what overflows it, and a fly-out has to stand outside the rail.
-          ".submenu{position:fixed;top:auto;right:auto;min-width:190px}",
-          // A bridge over the gap between the group and its fly-out, so a pointer
-          // crossing it never counts as leaving.
-          ".submenu::before{content:'';position:absolute;top:0;bottom:0;right:-12px;width:12px}",
-          ".submenu:not(:has(> .menuitem:not([hidden]))){display:none}",
-          // --- tabs ---------------------------------------------------------------
-          ".tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line-soft)}",
-          ".tab{position:relative;padding:6px 10px 10px;font-size:12px;font-weight:500;",
-          "color:var(--ink-soft);display:flex;align-items:center;gap:6px}",
-          ".tab:hover{color:var(--ink)}",
-          ".tab[aria-selected='true']{color:var(--ink);font-weight:600}",
-          ".tab[aria-selected='true']::after{content:'';position:absolute;left:8px;right:8px;bottom:-1px;",
-          "height:2px;background:var(--accent);border-radius:2px}",
-          ".count{font-variant-numeric:tabular-nums;font-size:11px;color:var(--ink-faint);",
-          "background:var(--surface);border-radius:999px;padding:1px 6px;min-width:20px;text-align:center}",
-          ".tab[aria-selected='true'] .count{color:var(--accent-ink);background:var(--accent-wash)}",
-          // The unseen badge, next to (never instead of) the total count. The count
-          // says how much is in the tab; this says how much of it is NEW since the
-          // reviewer last looked. Accent-filled so it reads at a glance, small enough
-          // that a question card is still the loudest thing in the rail.
-          ".newmark{font-variant-numeric:tabular-nums;font-size:10px;font-weight:700;line-height:1;",
-          "color:#fff;background:var(--accent);border-radius:999px;padding:2px 5px;min-width:14px;text-align:center}",
-          ":host([data-lahe-scheme='dark']) .newmark{color:#12151a}",
-          ".newmark[hidden]{display:none}",
-          // --- panes --------------------------------------------------------------
-          ".panes{flex:1;overflow:hidden;display:flex;background:var(--surface)}",
-          ".pane{flex:1;overflow-y:auto;padding:12px;display:none;flex-direction:column;gap:10px}",
-          ".pane[data-current='true']{display:flex}",
-          ".empty{color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center}",
-          ".pane:not(:has(.card:not([data-lahe-blank]))) .empty{display:block}",
-          ".pane:has(.card:not([data-lahe-blank])) .empty{display:none}",
-          ".card[data-lahe-blank]{display:none}",
-          // The empty-page lines: read left to right like the card text they stand in
-          // for, with the first line as a small heading.
-          ".empty[data-lahe-empty='page']{text-align:left;padding:14px 6px;flex-direction:column;gap:7px}",
-          ".pane:not(:has(.card:not([data-lahe-blank]))) .empty[data-lahe-empty='page']{display:flex}",
-          ".empty__title{margin:0;font-size:13px;font-weight:600;color:var(--ink)}",
-          ".empty__line{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
-          // --- the pane head: the Active filter and the search box ------------------
-          // One row above the cards (order -1, so a card placed before it never lands
-          // on top). Not drawn on a pane with no cards, where it would narrow nothing
-          // and push the "how to start" lines down.
-          ".panehead{order:-1;flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-          ".pane:not(:has(.card:not([data-lahe-blank]))) .panehead{display:none}",
-          // The kind filter: a small segmented control in the tab strip's quiet
-          // register. The picked segment is a paper chip on a sunken track, the rest
-          // are plain text.
-          // The kind filter: one small button beside the search box, so the box
-          // takes most of the row (Ken, 2026-10-12). It opens a popover holding the
-          // three picks; a pick other than All shows its name on the button.
-          ".filterwrap{position:relative;flex:none}",
-          ".filterbtn{display:flex;align-items:center;gap:5px;font:inherit;font-size:11.5px;font-weight:550;",
-          "line-height:1.3;color:var(--ink-soft);background:var(--paper);border:1px solid var(--line);",
-          "border-radius:7px;padding:4px 7px;cursor:pointer}",
-          ".filterbtn svg{width:13px;height:13px;flex:none}",
-          ".filterbtn:hover{color:var(--ink)}",
-          ".filterbtn[data-lahe-filtering='true']{color:var(--accent-ink);border-color:var(--accent);",
-          "background:var(--accent-wash)}",
-          ".filterbtn:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
-          ".filterbtn__label:empty{display:none}",
-          ".filter{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;",
-          "gap:1px;padding:4px;min-width:124px;background:var(--paper);border:1px solid var(--line);",
-          "border-radius:8px;box-shadow:0 6px 18px rgba(18,20,26,.12)}",
-          ".filter[hidden]{display:none}",
-          ".filter__opt{font-size:12px;font-weight:500;color:var(--ink);padding:5px 10px;text-align:left;",
-          "border-radius:5px;line-height:1.3;background:transparent;border:0;font-family:inherit;cursor:pointer}",
-          ".filter__opt:hover,.filter__opt:focus-visible{background:var(--sunken);outline:0}",
-          ".filter__opt[aria-pressed='true']{color:var(--accent-ink);font-weight:600}",
-          ".filter__opt[aria-pressed='true']::before{content:'\\2713\\00a0';}",
-          // The search box: the card-action outline at the card-action size, taking
-          // whatever the row leaves after the filter.
-          ".search{flex:1 1 110px;min-width:0;box-sizing:border-box;font:inherit;font-size:11.5px;",
-          "line-height:1.3;color:var(--ink);background:var(--paper);border:1px solid var(--line);",
-          "border-radius:7px;padding:4px 8px;margin:0}",
-          ".search::placeholder{color:var(--ink-faint)}",
-          ".search:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
-          // A card whose words do not contain the search is not drawn. Set by the
-          // search pass, never by a tab owner.
-          ".card[data-lahe-search-miss],.lahe-rail-othercard[data-lahe-search-miss]{display:none}",
-          ".searchempty{color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center;",
-          "overflow-wrap:anywhere}",
-          ".searchempty[hidden]{display:none}",
-          // The pick hides cards and the filed-elsewhere comments with them. It never
-          // touches what a card holds, only whether the card is drawn.
-          ".pane[data-lahe-filter='edits'] .card:not([" + HAND_EDIT_ATTR + "]),",
-          ".pane[data-lahe-filter='edits'] [data-lahe-others],",
-          ".pane[data-lahe-filter='comments'] .card[" + HAND_EDIT_ATTR + "]{display:none}",
-          // Said only when the pane HAS cards and the pick hides all of them. An empty
-          // pane keeps its own "nothing here" line instead.
-          ".filterempty{display:none;color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center}",
-          ".pane[data-lahe-filter='edits']:has(.card:not([data-lahe-blank]))",
-          ":not(:has(.card[" + HAND_EDIT_ATTR + "]:not([data-lahe-blank]))) .filterempty,",
-          ".pane[data-lahe-filter='comments']:has(.card:not([data-lahe-blank]))",
-          ":not(:has(.card:not([" + HAND_EDIT_ATTR + "]):not([data-lahe-blank]))) .filterempty{display:block}",
-          // While a search is typed, the search's own line speaks for an empty pane,
-          // so the two are never stacked.
-          ".pane[data-lahe-searching] .filterempty{display:none !important}",
-          // --- cards --------------------------------------------------------------
-          ".card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-sm);",
-          "padding:11px 12px 12px;display:flex;flex-direction:column;gap:8px;",
-          "box-shadow:0 1px 1px rgba(18,20,26,.03)}",
-          // The state, in color. Draft is a quiet warm wash: unsent, and only the
-          // reviewer can see it. Ready is the plain card with the accent border: sent,
-          // and not done yet. Handled is the plain card with the plain border: the
-          // green HANDLED chip says done. A green wash under the grey captions and
-          // grey agent bubbles made the two fight (Ken, 2026-10-14).
-          ".card[data-state='draft']{background:var(--draft-wash);border-color:var(--draft-line)}",
-          ".card[data-state='ready']{background:var(--paper);border-color:var(--accent)}",
-          ".card[data-state='handled']{background:var(--paper);border-color:var(--line)}",
-          // HELD (docs/features/20260917.01_hold_toggle). Not a fifth meaning added to
-          // the three colors above: green stays "handled", the warm wash stays
-          // "draft", so held is neutral, built only from tokens this rail already
-          // has (--surface, --line). A dashed line is the whole signal; no accent
-          // stripe layered on top (Ken flagged exactly that pattern as a banned
-          // single-side colored border on the overdue banner, commit 51bfd2a: this
-          // rail's own border already carries the meaning, on all four sides).
-          ".card[data-state='held']{background:var(--surface);border-color:var(--line);border-style:dashed}",
-          // A READY CARD NOBODY HAS PICKED UP, past the overdue rule. The signal is a
-          // strong amber border (drawn two pixels wide with a ring, so nothing moves)
-          // and the "waiting 12m" label, on the plain card. It is deliberately NOT a
-          // wash: a warm wash is what a draft wears, and the two must not blur. After
-          // the state rules so it wins over the ready accent, and it goes the moment a
-          // reply lands, because the reply takes the item out of waiting.
-          ".card[" + CARD_LATE_ATTR + "='true']{background:var(--paper);border-color:var(--warn);",
-          "box-shadow:0 0 0 1px var(--warn)}",
-          ".card__wait{display:none;font-size:10px;font-weight:600;color:var(--warn);white-space:nowrap;",
-          "font-variant-numeric:tabular-nums}",
-          ".card[" + CARD_LATE_ATTR + "='true'] .card__wait{display:inline}",
-          // The wait takes the timestamp's place rather than sitting beside it: at
-          // rail width both together pushed the state chip off the card. The exact
-          // time is still one hover away on the wait itself.
-          ".card[" + CARD_LATE_ATTR + "='true'] .card__time{display:none}",
-          ".card:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-wash)}",
-          ".card__top{display:flex;align-items:center;gap:8px}",
-          ".card__kind{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;",
-          "color:var(--ink-faint)}",
-          // --- folding a card to one line -----------------------------------------
-          //
-          // The chevron is the same quiet weight as the head it sits in, and its TAP
-          // TARGET IS 44px while its drawn box is not: the negative margins pull the
-          // hit area out over the card's own padding, which is space nothing else
-          // wants, so a thumb gets a real target and the head keeps its height.
-          ".carddisclose{flex:none;position:relative;z-index:1;display:inline-flex;",
-          "align-items:center;justify-content:center;width:44px;height:44px;",
-          "margin:-12px -10px -12px -12px;padding:0;border:0;background:none;",
-          "color:var(--ink-faint);cursor:pointer}",
-          ".carddisclose:hover{color:var(--ink-soft)}",
-          ".carddisclose:focus-visible{outline:2px solid var(--accent);outline-offset:-10px;border-radius:7px}",
-          // Pointing right when the card is folded, a quarter turn down when it is
-          // open. 120ms, which is long enough to read as a turn and short enough that
-          // it never delays the reading underneath it.
-          ".carddisclose svg{width:13px;height:13px;transform:rotate(90deg);",
-          "transition:transform 120ms ease}",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] .carddisclose svg{transform:rotate(0deg)}",
-          "@media (prefers-reduced-motion:reduce){.carddisclose svg{transition:none}}",
-          // The folded line itself. Drawn always, shown only when the card is folded,
-          // so nothing is built at the moment of the click.
-          ".card__line{display:none;align-items:baseline;gap:7px;min-width:0}",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] .card__line{display:flex}",
-          ".card__linetext{flex:1;min-width:0;font-size:12.5px;color:var(--ink-soft);",
-          "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-          // The tag that keeps a folded card honest: something on it is worth reading
-          // and the words for it are off the screen. Driven entirely by the two marks
-          // tab_done already sets on the card, so it can never disagree with them.
-          ".card__tag{flex:none;display:none;font-size:10px;font-weight:700;line-height:1;",
-          "letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 6px;",
-          "color:#fff;background:var(--accent)}",
-          ":host([data-lahe-scheme='dark']) .card__tag{color:#12151a}",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_UNREAD_ATTR + "='true'] .card__tag--new{display:inline-block}",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_ASKING_ATTR + "='true'] .card__tag--ask{display:inline-block}",
-          // A card that is both is a question, which is the louder of the two.
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_ASKING_ATTR + "='true'] .card__tag--new{display:none}",
-          // Everything a folded card puts away. The card keeps its head (kind, time,
-          // state chip) and gains the line above; the reading goes.
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__quote,",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__body,",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__badges,",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .agent,",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__continuation,",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__notice{display:none}",
-          ".card[" + CARD_COLLAPSED_ATTR + "='true']{gap:6px;padding-bottom:10px}",
-          ".card__top .spacer{flex:1}",
-          ".card__time,.agent__time{font-size:10px;color:var(--ink-faint);font-variant-numeric:tabular-nums;white-space:nowrap}",
-          ".card__state{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;",
-          "padding:2px 7px;border-radius:999px;background:var(--surface);color:var(--ink-soft)}",
-          ".card__state[data-state='ready']{background:var(--accent-wash);color:var(--accent-ink)}",
-          ".card__state[data-state='handled']{color:var(--good);background:transparent;",
-          "border:1px solid currentColor}",
-          ".card__state[data-state='not_handled']{color:var(--warn);background:var(--warn-wash)}",
-          ".card__state[data-state='refused']{color:var(--warn);background:var(--warn-wash)}",
-          // The chip is a button on an outstanding card: it opens the card's own
-          // one-item menu, "Mark as done". The tip is the status dot's, anchored to
-          // the right because the chip sits at the card's right edge.
-          ".statewrap{position:relative;display:inline-flex;flex:none}",
-          ".card__state[role='button']{cursor:pointer}",
-          ".card__state[role='button']:hover,.card__state[aria-expanded='true']{box-shadow:inset 0 0 0 1px currentColor}",
-          ".card__state[role='button']:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
-          ".statewrap[data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;right:0;",
-          "top:calc(100% + 6px);width:200px;padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
-          "font-size:11.5px;font-weight:500;line-height:1.45;white-space:pre-line;z-index:10;text-transform:none;",
-          "letter-spacing:normal;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}",
-          ".statewrap[data-lahe-open='true']::after{display:none}",
-          ".statemenu{min-width:150px;z-index:11}",
-          // A quote rule, which is what a quote has looked like since print. It is
-          // decoration, not a signal: it says "these are the page's words, not the
-          // reviewer's," and it never means anything is new or unread.
-          ".card__quote{font-size:12px;color:var(--ink-soft);border-left:3px solid var(--ink-faint);",
-          "padding-left:9px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
-          // A passage longer than two lines can be opened out: the quote itself is
-          // the control, so there is no extra row on a card whose passage is short.
-          ".card__quote[data-lahe-more='true']{cursor:pointer}",
-          ".card__quote[data-lahe-more='true']:hover{color:var(--ink)}",
-          ".card__quote[data-lahe-more='true']:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}",
-          ".card__quote[data-lahe-quote-open='true']{display:block;-webkit-line-clamp:unset;overflow:visible}",
-          ".card__body{font-size:13.5px;line-height:1.5;color:var(--ink);display:flex;",
-          "flex-direction:column;gap:8px}",
-          ".card__body:empty{display:none}",
-          ".card__continuation:empty{display:none}",
-          // A text box a tab owner hosts in a card reads as part of the card rather
-          // than as a form control dropped into one. 1D owns the box; the rail owns
-          // how anything inside its own surface looks, and specificity this low is
-          // overridable by the owner.
-          ".card__body textarea,.card__body input[type='text']{width:100%;border:0;background:transparent;",
-          "resize:none;min-height:3.2em;font:inherit;font-size:13.5px;line-height:1.5;color:var(--ink);",
-          "outline:0;padding:0}",
-          ".card__body textarea::placeholder{color:var(--ink-faint)}",
-          // THE ONE QUIET ACTION REGISTER FOR ANYTHING INSIDE A CARD. Every tab owner
-          // that puts a control on a card uses it, so the rail has one button voice
-          // rather than one per file. It is deliberately small and outlined: these sit
-          // under the reviewer's own sentence and must not compete with it.
-          ".cardacts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}",
-          ".cardacts:not(:has(> :not([hidden]))){display:none}",
-          ".cardact[hidden]{display:none}",
-          // Send sits at the right end, like every other send in the rail, so its
-          // held tip (anchored right) stays inside the card.
-          ".cardact[data-lahe-act='send']{margin-left:auto}",
-          ".cardacts:empty{display:none}",
-          ".cardact{font-size:11.5px;font-weight:550;color:var(--ink-soft);border:1px solid var(--line);",
-          "border-radius:7px;padding:3px 9px;background:var(--paper)}",
-          ".cardact:hover{color:var(--ink);background:var(--surface)}",
-          ".cardact--quiet{border-color:transparent;background:none;padding:3px 5px}",
-          ".cardact--quiet:hover{background:var(--surface);border-color:var(--line-soft)}",
-          // A HANDLED CARD IS NOT AN ACTIVE ONE, AND IT SAYS EACH THING ONCE. The
-          // Active tab's row stays attached to a card that moved to Done (withdrawing
-          // it would re-parent a node the reviewer may be in, which is the rail's own
-          // law), so the pane it landed in decides what shows. On a handled card the
-          // Done row carries the reviewer's words and Reopen, the rail's own .agent
-          // block carries what the agent said and the files, and the Active row's copy
-          // of the note and its Reword/Delete are not drawn.
-          ".card[data-state='handled'] .card__body > [data-lahe-active-row]{display:none}",
-          ".card__badges{display:flex;flex-direction:column;gap:5px}",
-          ".card__badges:empty{display:none}",
-          ".badge{font-size:12px;color:var(--warn);background:var(--warn-wash);border-radius:7px;",
-          "padding:6px 8px}",
-          ".card__notice{font-size:12px;color:var(--ink-faint)}",
-          ".card__notice:empty{display:none}",
-          // --- the conversation ------------------------------------------------------
-          //
-          // Ken, 2026-10-12: the threaded cards had been "designed by accretion of
-          // new features". A card's exchange now reads like a chat: the reviewer's
-          // turns sit on the right in a tinted bubble, the agent's on the left in a
-          // plain one, each under one small caption (who, then when). Every turn on
-          // every card is drawn by fillTurn (beside timestampLabel), in the Active and Done tabs alike,
-          // so there is one bubble, one caption and one spacing step.
-          //
-          // THE SPACING SCALE. 3px from a caption to its bubble, and the card's own
-          // 8px between one turn and the next, wherever the two turns live. Nothing
-          // in a turn adds a margin of its own.
-          //
-          // THE GRAY RULE. Gray is for the caption and for the quoted page text, the
-          // two things that are about the words rather than the words. Both the
-          // reviewer's and the agent's words are full ink at the same size.
-          //
-          // A turn is 88% of the card wide and pushed to its own side; the bubble in
-          // it is as wide as its words. The caption stretches the turn's width so the
-          // file tip under the agent's name can be as wide as the card.
-          ".turn{display:flex;flex-direction:column;gap:3px;width:88%;min-width:0}",
-          ".turn[data-side='you']{align-self:flex-end;align-items:flex-end}",
-          ".turn[data-side='agent']{align-self:flex-start;align-items:flex-start}",
-          ".turn__cap{align-self:stretch;position:relative;display:flex;align-items:baseline;gap:6px;",
-          "min-width:0;padding:0 2px;font-size:11px;line-height:1.35;color:var(--ink-faint)}",
-          ".turn[data-side='you'] .turn__cap{justify-content:flex-end}",
-          ".turn__who{font-weight:600;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
-          "min-width:0}",
-          ".turn__time{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}",
-          ".bubble{display:block;max-width:100%;min-width:0;padding:7px 11px;border-radius:12px;",
-          "border:1px solid transparent;font-size:13.5px;line-height:1.5;color:var(--ink);",
-          "white-space:pre-wrap;overflow-wrap:anywhere}",
-          // The corner nearest the speaker is the tail, the way chat bubbles point.
-          ".turn[data-side='you'] .bubble{background:var(--you-wash);border-bottom-right-radius:4px}",
-          // Grey, not white: a white bubble reads as a box to type into, and the
-          // follow-up box right below it is white. (Ken, 2026-10-12.)
-          ".turn[data-side='agent'] .bubble{background:var(--sunken);",
-          "border-bottom-left-radius:4px}",
-          // THE FILES ARE ONE HOVER AWAY. The agent's name is a button when it
-          // changed files: hovering it, focusing it, or clicking it (which focuses it,
-          // so a touch screen gets it too) shows the list. The dotted underline is the
-          // only sign that there is something under the name. The list stays in the
-          // DOM, so a screen reader hears it through aria-describedby.
-          ".turn__who--files{font-weight:600;color:var(--ink-soft);cursor:help;padding:0;",
-          "text-decoration:underline dotted;text-decoration-color:var(--ink-faint);text-underline-offset:2px}",
-          ".turn__who--files:hover,.turn__who--files:focus{color:var(--ink)}",
-          ".turn__files{display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:6;",
-          "width:max-content;max-width:calc(100% / .88);flex-direction:column;gap:3px;",
-          "padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
-          "box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none;",
-          "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.4}",
-          ":host([data-lahe-scheme='dark']) .turn__files{background:#0b0d11;border:1px solid var(--line)}",
-          ".turn__who--files:hover~.turn__files,.turn__who--files:focus~.turn__files{display:flex}",
-          ".turn__fileshead{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;",
-          "font-size:10.5px;font-weight:600;color:rgba(255,255,255,.65)}",
-          // One path per line, and it breaks: repo paths have no natural break
-          // points, and the longest one still has to fit inside the card.
-          ".turn__file{overflow-wrap:anywhere;word-break:break-word}",
-          // The rail's own carrier for the agent's current answer is a turn like
-          // any other. A loud one (an agent message the reviewer has not dealt with)
-          // wears the accent on its bubble, all the way round.
-          ".agent:empty{display:none}",
-          ".agent.is-loud .bubble{background:var(--accent-wash);border:2px solid var(--accent)}",
-          ".agent.is-loud .turn__who{color:var(--accent-ink)}",
-          // --- the missing-pandoc line ---------------------------------------------
-          //
-          // A rendered Markdown page whose fenced divs (::: blocks) show as plain
-          // text because the machine has no pandoc carries a meta tag
-          // (markers.RENDER_NOTE_NAME). The rail says why, once, in quiet words under
-          // the head. The text is the rail's own (RENDER_NOTE_TEXT); the page only
-          // says that it happened. Ken's wording, docs/features/20261017.02_pandoc_render.
-          ".render-note{margin:10px 10px 0;padding:9px 12px;border-radius:var(--radius-sm);",
-          "background:var(--sunken);border:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--ink-soft)}",
-          ".render-note[hidden]{display:none}",
-          // --- the overdue banner ---------------------------------------------------
-          //
-          // At the top of the rail, under the head, where it is read before any card.
-          // Shown exactly while the footer line is loud, and gone when it is not.
-          // A full border on --warn carries the signal on all four sides, matching
-          // the late card's own ring (see CARD_LATE_ATTR below). No accent stripe on
-          // one side alone: that reads as a single-side colored border, which this
-          // rail's own style rules ban the same way the document style guide does.
-          ".late{display:none;flex-direction:column;gap:7px;margin:10px 10px 0;padding:11px 12px;",
-          "border-radius:var(--radius-sm);background:var(--warn-wash);border:1px solid var(--warn)}",
-          ".late[data-shown='true']{display:flex}",
-          ".late__title{font-size:12.5px;font-weight:700;color:var(--ink);line-height:1.4}",
-          ".late__check{font-size:12px;color:var(--ink-soft);line-height:1.45}",
-          ".late__btn{align-self:flex-start;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;",
-          "background:var(--accent);border:1px solid var(--accent);color:#fff;cursor:pointer}",
-          ":host([data-lahe-scheme='dark']) .late__btn{color:#12151a}",
-          ".late__btn:hover{filter:brightness(1.06)}",
-          ".late__note{font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
-          ".late__note:empty{display:none}",
-          ".late__message{display:none;font-size:11px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;",
-          "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--paper);",
-          "border:1px solid var(--line);border-radius:7px;padding:7px 8px;user-select:text;-webkit-user-select:text}",
-          ".late__message[data-shown='true']{display:block}",
-          // --- the Document style button and its dropdown ---------------------------
-          // The button is the head's third icon button, the menu's twin in size and
-          // register: a swatch glyph, because a word does not fit beside "Review"
-          // at the rail's narrowest and a palette is what the control changes.
-          // While a preview is on (or a removed style is still to be read about),
-          // a small dot sits on its corner, ringed in the rail's paper so it reads on
-          // either scheme: accent for a preview, warn for a removed style. It says
-          // the page is not in its own style with the dropdown closed.
-          ".stylewrap{display:flex;flex:none}",
-          ".stylewrap[hidden]{display:none}",
-          ".stylebtn{position:relative}",
-          ".stylebtn svg{width:16px;height:16px;display:block}",
-          ".stylebtn[data-indicator]{color:var(--ink)}",
-          ".stylebtn__dot{display:none;position:absolute;top:3px;right:3px;width:7px;height:7px;",
-          "border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--paper)}",
-          ".stylebtn[data-indicator] .stylebtn__dot{display:block}",
-          ".stylebtn[data-indicator='removed'] .stylebtn__dot{background:var(--warn)}",
-          // The dropdown hangs from the head under the button, on the menu's
-          // surface, and over the panes below it. Open, it is a title row, the status
-          // line with its actions, the list and its notes. The buttons are the rail's
-          // own: .refusal__btn for the one primary action, .endpanel__no for Back and
-          // Close. Nothing animates. Its height is held inside the rail, which clips.
-          ".stylepanel{display:none;position:absolute;top:calc(100% - 4px);right:10px;z-index:4;",
-          "width:min(340px,calc(100% - 20px));max-height:calc(100vh - 110px);overflow-y:auto;",
-          "flex-direction:column;gap:9px;padding:11px 12px;",
-          "border-radius:var(--radius-sm);background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow)}",
-          ".stylepanel[data-shown='open']{display:flex}",
-          ".keyspanel__list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}",
-          ".keyspanel__row{display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:1.45;color:var(--ink-soft)}",
-          ".keyspanel__row kbd{align-self:flex-start}",
-          // Which key sends a comment: a two-part switch above the list, on a sunken
-          // track with the picked part a paper chip.
-          ".keyspanel__send{display:flex;align-items:center;justify-content:space-between;gap:8px;",
-          "font-size:12px;color:var(--ink-soft);padding-bottom:10px;border-bottom:1px solid var(--line)}",
-          ".sendkey{display:flex;gap:2px;padding:2px;border-radius:7px;background:var(--sunken)}",
-          ".sendkey__opt{font:inherit;font-size:11.5px;font-weight:550;line-height:1.3;color:var(--ink-soft);",
-          "background:transparent;border:0;border-radius:5px;padding:3px 9px;cursor:pointer}",
-          ".sendkey__opt:hover{color:var(--ink)}",
-          ".sendkey__opt[aria-pressed='true']{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(18,20,26,.14)}",
-          ".sendkey__opt:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
-          ".stylepanel__head{display:flex;align-items:center;justify-content:space-between;gap:8px}",
-          ".stylepanel__title{font-size:12.5px;font-weight:700;color:var(--ink)}",
-          // A column: the line, then its buttons. The words wrap rather than clip,
-          // because the waiting sentence is the one a reviewer most needs to read
-          // whole, and Back beside it left no room for it.
-          ".stylepanel__line{display:flex;flex-direction:column;align-items:flex-start;gap:8px}",
-          ".stylepanel__status{font-size:12px;color:var(--ink-soft);line-height:1.45;overflow-wrap:anywhere}",
-          ".stylepanel__status:empty{display:none}",
-          ".stylepanel__acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}",
-          ".stylepanel__acts[hidden]{display:none}",
-          ".stylepanel .refusal__btn{align-self:auto}",
-          // Past eight rows the list scrolls. A name wraps; it is never clipped.
-          ".stylepanel__list{display:flex;flex-direction:column;gap:1px;max-height:250px;overflow-y:auto;",
-          "margin:0 -6px;padding:1px 6px}",
-          ".stylepanel__row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;",
-          "cursor:pointer;font-size:12.5px;color:var(--ink)}",
-          ".stylepanel__row:hover{background:var(--sunken)}",
-          ".stylepanel__row:has(input:checked){background:var(--accent-wash)}",
-          ".stylepanel__radio{flex:none;margin:0;width:14px;height:14px;accent-color:var(--accent);cursor:pointer}",
-          ".stylepanel__label{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 7px}",
-          ".stylepanel__name{font-weight:550;overflow-wrap:anywhere}",
-          ".stylepanel__row:has(input:checked) .stylepanel__name{font-weight:650}",
-          ".stylepanel__doc{font-size:11px;color:var(--ink-faint)}",
-          ".stylepanel__doc[hidden]{display:none}",
-          // Six 10px squares, right-aligned in a fixed width, so every row's strip
-          // lines up and a style with no palette leaves the space empty.
-          ".stylepanel__strip{flex:none;width:70px;display:flex;justify-content:flex-end;gap:2px}",
-          ".stylepanel__swatch{width:10px;height:10px;border:1px solid var(--line);border-radius:2px}",
-          ".stylepanel__notes{display:flex;flex-direction:column;gap:6px}",
-          ".stylepanel__notes:empty{display:none}",
-          ".stylepanel__note{font-size:11.5px;color:var(--ink-soft);line-height:1.55}",
-          ".stylepanel__note code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;",
-          "color:var(--ink)}",
-          ".stylepanel__link{color:var(--accent-ink);font-weight:600;text-decoration:underline;",
-          "text-underline-offset:2px}",
-          ".stylepanel__link:hover{color:var(--accent)}",
-          // --- footer -------------------------------------------------------------
-          ".foot{border-top:1px solid var(--line-soft);background:var(--paper);",
-          "padding:10px 12px 11px;display:flex;align-items:stretch;gap:10px}",
-          ".chips{display:flex;flex-direction:column;gap:6px}",
-          ".chips:empty{display:none}",
-          ".chip{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.4;",
-          "background:var(--warn-wash);color:var(--ink);border-radius:8px;padding:7px 8px 7px 10px}",
-          // min-width:0 and the wrap rules are load bearing: a chip is a flex item, a
-          // flex item will not shrink below its content, and one long unbroken path in
-          // the detail line pushed the whole chip wider than the rail so the first
-          // sentence was clipped off the side, unreadable (Ken, live, 2026-08-18).
-          ".chip__text{flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-word}",
-          // pre-line, so a detail that names several things one per line (the
-          // broken choice groups) keeps its lines; a one-line detail is unchanged.
-          ".chip__remedy{display:block;color:var(--ink-soft);font-size:11.5px;margin-top:2px;",
-          "overflow-wrap:anywhere;word-break:break-word;white-space:pre-line}",
-          // DETAILS. The technical half of a problem (addresses, ids, the browser's
-          // error), closed until asked for, so the sentence above it stays short.
-          ".details{margin-top:5px;font-size:11.5px;color:var(--ink-soft)}",
-          ".details__label{cursor:pointer;width:fit-content}",
-          ".details__label:hover{color:var(--ink)}",
-          ".details__line{margin-top:3px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}",
-          ".refusal .details{margin-top:0}",
-          ".chip__copy{display:block;margin-top:5px;padding:2px 8px;border-radius:6px;font-size:11.5px;",
-          "background:var(--ink);color:var(--paper,#fff);cursor:pointer}",
-          ".chip__action{display:block;margin-top:6px;padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;",
-          "background:var(--accent);color:var(--paper,#fff);cursor:pointer}",
-          ".chip__action[disabled]{opacity:.6;cursor:default}",
-          ".chip__x{width:20px;height:20px;border-radius:5px;color:var(--ink-soft);flex:none;",
-          "display:flex;align-items:center;justify-content:center;font-size:13px}",
-          ".chip__x:hover{background:rgba(0,0,0,.06);color:var(--ink)}",
-          ".chip__count{font-variant-numeric:tabular-nums;color:var(--ink-faint);font-size:11px}",
-          // THE ONE STATUS LINE: is the work stored, and has anything come back. Two
-          // rows here used to answer those separately and could contradict each other
-          // in front of the reviewer. Calm by default, because the healthy reading is
-          // most of the reviewer's session and a rail that shouts through it is a rail
-          // nobody reads by the third comment.
-          // The row is for screen readers now: the head's dot is what the eye reads,
-          // and the row's words are the dot's title. Kept as a live region so a
-          // change is still announced.
-          ".statusline{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;",
-          "clip:rect(0 0 0 0);white-space:nowrap;border:0}",
-          ".status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-soft);flex:1;min-width:0}",
-          // LOUD IS THE WAIT'S DOING. Last, so it wins over the calm rules above it:
-          // an item nobody has answered in ten minutes, or one the machine can see
-          // nothing has picked up, is the one thing on this line worth interrupting
-          // for.
-          ".status[data-loud='true']{color:var(--warn-ink,var(--ink));font-weight:600}",
-          ".status__text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-          // THE HOLD TOGGLE (docs/features/20260917.01_hold_toggle). Beside the
-          // status line, not a new zone: this is already the rail's place for "state
-          // of the conversation with the agent," and Hold is exactly that. A real
-          // switch, drawn with the rail's own neutral tokens: pressed reads as a
-          // filled pill on --sunken, the same surface the end-review panel's buttons
-          // use for their own pressed state, never a new hue.
-          // One full-width button that names what pressing it does: "Hold sending
-          // messages", then, while held, "Send N held messages", drawn as the
-          // primary action because that is the thing left to do.
-          ".holdrow{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}",
-          ".holdbtn{display:flex;align-items:center;justify-content:center;width:100%;",
-          "font-size:12px;font-weight:600;color:var(--ink-soft);padding:7px 10px;border-radius:var(--radius-sm);",
-          "border:1px solid var(--line);background:var(--paper)}",
-          ".holdbtn:hover{background:var(--surface);color:var(--ink)}",
-          ".holdbtn[aria-pressed='true']{background:var(--accent);border-color:var(--accent);color:#fff}",
-          ".holdbtn[aria-pressed='true']:hover{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff}",
-          // The count is said on the button now; this stays as the screen-reader
-          // announcement of a change.
-          ".holdcount{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);",
-          "white-space:nowrap;border:0}",
-          ".holdcount:empty{display:none}",
-          ".limit{font-size:11.5px;color:var(--ink-faint);line-height:1.4}",
-          ".limit:empty{display:none}",
-          // The refusal panel (D5): shown when this window lost the claim and is
-          // read-only. It carries the reason and the one control that undoes it,
-          // "Review here instead", which moves the review to this window.
-          ".refusal{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:var(--radius-sm);",
-          "background:var(--warn-wash);border:1px solid rgba(180,120,30,.28);margin-bottom:2px}",
-          ".refusal[data-shown='true']{display:flex}",
-          ".refusal__title{font-size:12px;font-weight:700;color:var(--warn);line-height:1.4;",
-          "display:flex;align-items:flex-start;justify-content:space-between;gap:8px}",
-          ".refusal__x{border:0;background:transparent;color:var(--ink-soft);font-size:14px;line-height:1;",
-          "cursor:pointer;padding:0 2px}",
-          ".refusal__x:hover{color:var(--ink)}",
-          ".refusal__reason{font-size:11.5px;color:var(--ink-soft);line-height:1.45;",
-          "overflow-wrap:anywhere;white-space:pre-wrap}",
-          ".refusal__btn{align-self:flex-start;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;",
-          "background:var(--accent);border:1px solid var(--accent);color:#fff;cursor:pointer}",
-          ":host([data-lahe-scheme='dark']) .refusal__btn{color:#12151a}",
-          ".refusal__btn:hover{filter:brightness(1.06)}",
-          ".refusal__btn[disabled]{opacity:.6;cursor:default}",
-          ".refusal__btn[hidden]{display:none}",
-          // THE NUDGE. A click or keypress on a locked box in a read-only window
-          // answers at once: the panel comes back if it was dismissed, and its
-          // button pulses twice so the eye lands on the way out (board row
-          // LAHE-readonly-click-feedback). One attribute, set for the length of the
-          // animation and then taken off, so the next nudge can run it again.
-          ".refusal[data-nudge='true']{animation:lahe-refusal-nudge .9s ease-out}",
-          ".refusal[data-nudge='true'] .refusal__btn{animation:lahe-refusal-btn-nudge .9s ease-out}",
-          "@keyframes lahe-refusal-nudge{0%,100%{box-shadow:0 0 0 0 rgba(180,120,30,0)}",
-          "20%,60%{box-shadow:0 0 0 3px rgba(180,120,30,.45)}40%,80%{box-shadow:0 0 0 1px rgba(180,120,30,.2)}}",
-          "@keyframes lahe-refusal-btn-nudge{0%,100%{transform:scale(1)}20%,60%{transform:scale(1.06)}40%,80%{transform:scale(1)}}",
-          "@media (prefers-reduced-motion:reduce){.refusal[data-nudge='true'],.refusal[data-nudge='true'] .refusal__btn{animation:none}}",
-          // The confirm before the door. There is no window.confirm anywhere in this
-          // library: a browser dialog is the page's chrome, not the rail's, and it
-          // cannot say what is unfinished. This can, which is the entire point of
-          // asking (D10: ending is a deliberate act, and the reviewer should know
-          // what they are ending on top of).
-          ".endpanel{display:none;flex-direction:column;gap:7px;padding:11px 12px;border-radius:var(--radius-sm);",
-          "background:var(--surface);border:1px solid var(--line);margin-bottom:2px}",
-          ".endpanel[data-shown='true']{display:flex}",
-          ".endpanel__title{font-size:12.5px;font-weight:700;color:var(--ink)}",
-          ".endpanel__what{font-size:11.5px;color:var(--ink-soft);line-height:1.45}",
-          ".endpanel__kept{font-size:11.5px;color:var(--ink-faint);line-height:1.45}",
-          ".endpanel__kept:empty{display:none}",
-          ".endpanel__acts{display:flex;align-items:center;gap:8px}",
-          ".endpanel__go,.endpanel__no{font-size:12px;font-weight:550;padding:5px 11px;border-radius:7px;",
-          "border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}",
-          ".endpanel__go:hover,.endpanel__no:hover{background:var(--sunken)}",
-          ".endpanel__go[disabled],.endpanel__no[disabled]{opacity:.6;cursor:default}",
-          ".endpanel__go[hidden],.endpanel__no[hidden]{display:none}",
-          "kbd{font-family:inherit;font-size:11px;font-weight:600;color:var(--ink);",
-          "background:var(--sunken);border:1px solid var(--line);border-bottom-width:2px;",
-          "border-radius:5px;padding:1px 5px;letter-spacing:.01em}",
-          // THE DOOR, BESIDE THE HINTS. Ending a review is the one control that
-          // closes the session, so it is standing UI rather than a menu item: a
-          // reviewer looking for the way out should not have to open a menu to find
-          // it. The row keeps the hints on flex:1 so they wrap exactly as they did,
-          // and the button is a narrow strip beside them, spanning both hint rows.
-          // Its register is deliberately quiet, and never readable as a submit
-          // button under the reviewer's own words.
-          // The door is as tall as the whole bottom bar, not just the hints. Ken asked
-          // for that and it is also what makes it read as a way OUT rather than one more
-          // control in a row of them: it is the full height of the thing it closes.
-          // .foot is the row now and .footmain is the column that used to be .foot, so
-          // everything the footer stacks keeps stacking and the door sits beside all of
-          // it. align-items:stretch is what gives the button its height.
-          ".footmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}",
-          ".endbtn{flex:none;width:38px;display:flex;align-items:center;justify-content:center;",
-          "border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink-soft);cursor:pointer}",
-          ".endbtn:hover{background:var(--surface);color:var(--ink)}",
-          ".endbtn[disabled]{opacity:.55;cursor:default}",
-          ".endbtn svg{width:18px;height:18px;display:block}",
-          // --- the collapsed pill --------------------------------------------------
-          // It never overlaps the open rail because it only exists while the rail is
-          // hidden. Two elements that are never on screen together cannot overlap.
-          // right/bottom are the DEFAULT corner, not the only one. A reviewer can drag
-          // the pill off it (see "Moving the pill out of the page's way"), and the
-          // inline offsets that lands write over these.
-          //
-          // touch-action:none is what makes that possible on the device that needs it.
-          // Without it the browser claims a finger drag as a scroll before the layer
-          // sees a second pointermove, so the pill cannot be moved on a phone at all,
-          // which is the only place anyone wanted to move it.
-          ".pill{position:fixed;right:16px;bottom:16px;pointer-events:auto;display:flex;align-items:center;gap:8px;",
-          "height:38px;padding:0 14px;border-radius:999px;background:var(--paper);color:var(--ink);",
-          "border:1px solid var(--line);box-shadow:var(--shadow);font-size:12.5px;font-weight:550;",
-          "touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}",
-          ".pill[data-lahe-dragging]{cursor:grabbing;box-shadow:var(--shadow),0 0 0 1px var(--accent)}",
-          ".pill[hidden]{display:none}",
-          ".pill:hover{background:var(--surface)}",
-          // The pill's dot is the head's status dot, same shapes and colors (.mark),
-          // so the rail closed says what the rail open says.
-          ".pill__count{font-variant-numeric:tabular-nums;color:var(--ink-faint);font-weight:500}",
-          ".pill__count[hidden]{display:none}",
-          // THE PILL, LATE. The rail can be closed for most of a session, and the
-          // banner is inside it. So the pill wears the late card's signal: the amber
-          // border and ring, an amber dot, and the wait. No motion and no sound.
-          ".pill__wait{display:none;font-variant-numeric:tabular-nums;font-weight:650;color:var(--warn)}",
-          ".pill[data-lahe-late='true']{border-color:var(--warn);box-shadow:var(--shadow),0 0 0 1px var(--warn)}",
-          ".pill[data-lahe-late='true'] .pill__wait{display:inline}",
-          // THE PILL, HELD (docs/features/20260917.01_hold_toggle). Neutral, on the
-          // same tokens as the held card, and never at the same time as late above:
-          // renderStatus shows held whenever it applies, because held is the more
-          // actionable of the two ("you did this on purpose") and a card only ever
-          // reads as held while Hold suppresses it from the overdue clock entirely.
-          ".pill[data-lahe-held='true']{border-color:var(--line);box-shadow:var(--shadow),0 0 0 1px var(--line)}",
-          ".pill[data-lahe-held='true'] .pill__wait{display:inline;color:var(--ink-soft)}",
-          // THE JEWEL: the same number the Done tab badge carries, on the one surface
-          // that is still on screen once the rail is put away. A reviewer works with
-          // the rail collapsed, and a question or a refusal was badging a tab strip
-          // nobody could see. Same accent, same size, same restraint as .newmark: no
-          // motion, no pulsing, and nothing at all when the count is zero.
-          ".pill__jewel{font-variant-numeric:tabular-nums;font-size:10px;font-weight:700;line-height:1;",
-          "color:#fff;background:var(--accent);border-radius:999px;padding:2px 5px;min-width:14px;text-align:center}",
-          ":host([data-lahe-scheme='dark']) .pill__jewel{color:#12151a}",
-          ".pill__jewel[hidden]{display:none}",
-          // --- the toast ------------------------------------------------------------
-          // TOP RIGHT. Bottom-left was where it started and Ken kept nearly missing
-          // it: the eye is not down there, and a notification that has to be hunted
-          // for is a notification that gets hunted for later, which is the whole
-          // problem this exists to solve. Top right is where a person looks for one.
-          // right:16px here is the COLLAPSED case, which is the one the toast exists
-          // for: nothing else is on screen, so the corner is free. With the rail open
-          // the column is moved left of it from JS (placeToasts), because a rail the
-          // reviewer can drag to most of the window is no longer something a toast
-          // can politely sit on top of for a few seconds. The collapsed pill is
-          // bottom-right, so there is nothing to collide with either way.
-          //
-          // It borrows nothing new: the card's own paper, the card's own border. No
-          // accent stripe down one edge on top of that. A stripe is how the layer
-          // says "you have not seen this yet," and a toast does not need to say it:
-          // it slides in, which is the loudest attention signal the layer has. Ken:
-          // "the pop-up toast should not have it because that's gonna be seen
-          // already by virtue of its movement, its animation."
-          ".toasts{position:fixed;top:16px;right:16px;pointer-events:none;display:flex;",
-          "flex-direction:column;align-items:flex-end;gap:8px;",
-          "width:min(560px,calc(100vw - 32px))}",
-          ".toasts[hidden]{display:none}",
-          ".toast{pointer-events:auto;width:100%;display:flex;align-items:flex-start;gap:8px;",
-          "padding:10px 11px;background:var(--paper);color:var(--ink);text-align:left;",
-          "border:1px solid var(--line);",
-          "border-radius:var(--radius-sm);box-shadow:var(--shadow);cursor:pointer;",
-          // SWIPED, NOT SELECTED. Ken: "because the toasts slide in like a Mac
-          // notification, my inclination is to grab them with the mouse and slide
-          // them back away ... of course that just highlights text and then opens the
-          // card instead." A toast is chrome, nobody has ever wanted to copy half of
-          // one, and a press that starts a text selection is a press that cannot
-          // start a gesture. touch-action keeps vertical scrolling the page's, and
-          // takes the horizontal axis for the swipe.
-          "-webkit-user-select:none;user-select:none;touch-action:pan-y}",
-          ".toast:hover{background:var(--surface)}",
-          ".toast[data-lahe-dragging='true']{cursor:grabbing;box-shadow:var(--shadow),0 0 0 1px var(--accent)}",
-          // THE MOVEMENT IS THE POINT. A toast that fades in place is a thing that was
-          // always there; a toast that arrives from the edge is a thing that just
-          // happened, and the reviewer's eye goes to it without being asked to. It
-          // slides in from the right, which is the edge it is anchored to, so the
-          // motion reads as "this came in" rather than as decoration.
-          //
-          // Transform and opacity only: neither one costs a layout, so a page with its
-          // own scroll and resize handlers is untouched by a toast arriving.
-          "@keyframes lahe-toast-in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}",
-          "@keyframes lahe-toast-fade{from{opacity:0}to{opacity:1}}",
-          ".toast{animation:lahe-toast-in 200ms cubic-bezier(.2,.7,.3,1) both}",
-          // Going: shorter than arriving, and pointer-events off the moment it starts,
-          // so a half-faded toast can never eat a click meant for the page under it.
-          // The node itself is removed when the fade ends (see dismissToast); this
-          // never leaves a transparent box sitting over the page.
-          ".toast[data-lahe-leaving='true']{opacity:0;transform:translateX(24px);pointer-events:none;",
-          "transition:opacity 120ms ease-in,transform 120ms ease-in}",
-          // Someone who asked their machine for less motion gets a plain fade, and
-          // nothing slides. The toast still arrives and still leaves.
-          "@media (prefers-reduced-motion:reduce){",
-          ".toast{animation:lahe-toast-fade 160ms ease-out both}",
-          ".toast[data-lahe-leaving='true']{transform:none;transition:opacity 120ms ease-in}}",
-          ".toast__body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}",
-          ".toast__label{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;",
-          "color:var(--accent-ink)}",
-          // The whole answer, not the first two lines of it. Ken's first day with the
-          // toast: a clamped answer sent him to the rail anyway, which is the trip the
-          // toast exists to save. The box grows down to fit; tab_done's TOAST_TEXT_MAX
-          // is the ceiling that keeps an essay from becoming a wall.
-          // 15px, up from 13: Ken read toasts from a laptop on his lap and had to
-          // pull the screen to his face. A toast is read from farther away than the
-          // rail, so it is set a size larger than the card text (2026-09-11).
-          ".toast__text{font-size:15px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere;",
-          "white-space:pre-line}",
-          // One line, quieter: this is what the answer is ABOUT, not the answer.
-          // The passage the reply is about, drawn as the cards draw a quote: the
-          // same rule down its left, so it reads as the page's words and not a dek.
-          ".toast__about{font-size:12.5px;line-height:1.35;color:var(--ink-soft);",
-          "border-left:3px solid var(--ink-faint);padding-left:9px;margin-top:2px;",
-          "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-          ".toast__about:empty{display:none}",
-          ".toast__x{flex:none;width:20px;height:20px;border-radius:6px;color:var(--ink-faint);",
-          "display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1}",
-          ".toast__x:hover{background:var(--sunken);color:var(--ink)}",
-          // pointer-events STAYS off: it is a count, there is nothing to press on it,
-          // and a line of text that swallows clicks is exactly the kind of guest this
-          // tool must not be on someone else's page.
-          ".toast__more{pointer-events:none;font-size:11px;color:var(--ink-faint);padding:0 4px}",
-          ".toast__more[hidden]{display:none}"
-        ].join("");
+        var clampRailWidth2 = parts.clampRailWidth;
+        var CHEVRON_ICON2 = parts.CHEVRON_ICON;
+        var CARD_COLLAPSED_ATTR2 = parts.CARD_COLLAPSED_ATTR;
+        var CARD_UNSEEN_ATTR2 = parts.CARD_UNSEEN_ATTR;
+        var CARD_UNREAD_ATTR2 = parts.CARD_UNREAD_ATTR;
+        var CARD_ASKING_ATTR2 = parts.CARD_ASKING_ATTR;
+        var CARD_LATE_ATTR2 = parts.CARD_LATE_ATTR;
+        var COLLAPSED_LINE_MAX2 = parts.COLLAPSED_LINE_MAX;
+        var CSS = parts.RAIL_CSS;
         var TOAST_MS = 1e4;
-        var TOAST_MAX = 3;
+        var TOAST_MAX2 = parts.TOAST_MAX;
         var TOAST_RAIL_GAP = 8;
         var TOAST_MIN_WIDTH = 220;
         var GRIP_DOUBLE_MS = 400;
         var TOAST_OUT_MS = 120;
-        var TOAST_GONE = { USER: "user", TIMEOUT: "timeout", REPLACED: "replaced" };
-        var TOAST_SWIPE_SLOP = 6;
-        var TOAST_SWIPE_FRACTION = 0.4;
-        var TOAST_SWIPE_MAX_PX = 120;
-        var TOAST_FLING_SPEED = 0.5;
-        var TOAST_FLING_MIN_PX = 24;
-        var SWIPE_VELOCITY_WINDOW_MS = 12;
+        var TOAST_GONE2 = parts.TOAST_GONE;
+        var TOAST_SWIPE_SLOP2 = parts.TOAST_SWIPE_SLOP;
         var TOAST_SPRING_MS = 160;
-        function sampleSwipeVelocity(sampler, x, at) {
-          if (!sampler) return 0;
-          var since = at - sampler.lastAt;
-          if (!(since >= SWIPE_VELOCITY_WINDOW_MS)) return sampler.velocity || 0;
-          sampler.velocity = (x - sampler.lastX) / since;
-          sampler.lastX = x;
-          sampler.lastAt = at;
-          return sampler.velocity;
-        }
-        function toastSwipeThreshold(width) {
-          var w = typeof width === "number" && width > 0 ? width : 0;
-          return Math.max(TOAST_SWIPE_SLOP, Math.min(TOAST_SWIPE_MAX_PX, w * TOAST_SWIPE_FRACTION));
-        }
-        function shouldDismissSwipe(gesture) {
-          var g = gesture || {};
-          var dx = typeof g.dx === "number" ? g.dx : 0;
-          if (dx <= TOAST_SWIPE_SLOP) return false;
-          if (dx >= toastSwipeThreshold(g.width)) return true;
-          if (dx < TOAST_FLING_MIN_PX) return false;
-          var velocity = typeof g.velocity === "number" ? g.velocity : 0;
-          return velocity >= TOAST_FLING_SPEED;
-        }
-        var PRESENT = {
-          ACTION: "present",
-          KEYS: "Cmd-Shift-X",
-          LABEL: "Hide for presenting",
-          // What the rail's own footer teaches. The chord is the ONLY way back, and
-          // the reviewer has to know that before they use it, not after.
-          MENU_LABEL: "Hide chat bar for presenting (Cmd-Shift-X)"
-        };
-        var PILL_TITLE = "Open the review panel (Cmd-Shift-1)";
+        var sampleSwipeVelocity2 = parts.sampleSwipeVelocity;
+        var toastSwipeThreshold2 = parts.toastSwipeThreshold;
+        var shouldDismissSwipe2 = parts.shouldDismissSwipe;
+        var PRESENT2 = parts.PRESENT;
+        var PILL_TITLE2 = parts.PILL_TITLE;
         var FOLD_ALL = { COLLAPSE: "collapse-cards", EXPAND: "expand-cards" };
-        var DOT_COPY_HINT = "Click to copy a message you can send to an agent.";
-        var DOT_WORDS = {
-          connected: "Agent listening",
-          working: "Agent is working, {age}",
-          absent: "No agent listening. Your edits are saved in the browser but not in your files. " + DOT_COPY_HINT,
-          waiting: "No response, {age}. Your edits are saved in the browser but not in your files. You may need to check your agent isn't stuck. " + DOT_COPY_HINT,
-          no_agent: "Nobody has picked this up, {age}. " + DOT_COPY_HINT,
-          helper_down: "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + DOT_COPY_HINT
-        };
-        var HELPER_RESTART_MESSAGE = "The Lahe helper on my computer is down, so my review page cannot save my comments. Please restart it by running: lahe serve";
-        var DOT_COPIES = { absent: true, waiting: true, no_agent: true };
+        var DOT_WORDS2 = parts.DOT_WORDS;
+        var HELPER_RESTART_MESSAGE2 = parts.HELPER_RESTART_MESSAGE;
         var EXPORT_GROUP = "export-review";
         var MENU_LEAVE_GRACE_MS = 300;
         var VIEW_GROUP = "view";
@@ -2028,223 +212,24 @@
           { action: VIEW_GROUP, label: "View", group: true },
           { action: FOLD_ALL.COLLAPSE, label: "Collapse all threads", parent: VIEW_GROUP },
           { action: FOLD_ALL.EXPAND, label: "Expand all threads", parent: VIEW_GROUP },
-          { action: PRESENT.ACTION, label: PRESENT.MENU_LABEL, parent: VIEW_GROUP },
+          { action: PRESENT2.ACTION, label: PRESENT2.MENU_LABEL, parent: VIEW_GROUP },
           { action: SHORTCUTS.ACTION, label: SHORTCUTS.LABEL }
         ];
-        var STYLE_ICON_PATH = "M4.09835 19.9017C5.56282 21.3661 7.93719 21.3661 9.40165 19.9017L15.8033 13.5M6.75 21C4.67893 21 3 19.3211 3 17.25V4.125C3 3.50368 3.50368 3 4.125 3H9.375C9.99632 3 10.5 3.50368 10.5 4.125V8.1967M6.75 21C8.82107 21 10.5 19.3211 10.5 17.25V8.1967M6.75 21H19.875C20.4963 21 21 20.4963 21 19.875V14.625C21 14.0037 20.4963 13.5 19.875 13.5H15.8033M10.5 8.1967L13.3791 5.31757C13.8185 4.87823 14.5308 4.87823 14.9701 5.31757L18.6824 9.02988C19.1218 9.46922 19.1218 10.1815 18.6824 10.6209L15.8033 13.5M6.75 17.25H6.7575V17.2575H6.75V17.25Z";
-        var STYLE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + STYLE_ICON_PATH + '"/></svg>';
-        var PDF = {
-          ACTION: "pdf",
-          TITLE: "Ask the agent for a PDF",
-          ITEM: "Save as PDF",
-          // The note the agent gets, in the words a reviewer would type themselves.
-          REQUEST: "Make a PDF of this page."
-        };
-        var PDF_ICON_PATH = "M19.5 14.25V11.625C19.5 9.76104 17.989 8.25 16.125 8.25H14.625C14.0037 8.25 13.5 7.74632 13.5 7.125V5.625C13.5 3.76104 11.989 2.25 10.125 2.25H8.25M9 14.25L12 17.25M12 17.25L15 14.25M12 17.25L12 11.25M10.5 2.25H5.625C5.00368 2.25 4.5 2.75368 4.5 3.375V20.625C4.5 21.2463 5.00368 21.75 5.625 21.75H18.375C18.9963 21.75 19.5 21.2463 19.5 20.625V11.25C19.5 6.27944 15.4706 2.25 10.5 2.25Z";
-        var PDF_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + PDF_ICON_PATH + '"/></svg>';
-        var END_REVIEW = {
-          // Both the tooltip and the accessible name, deliberately the same sentence.
-          LABEL: "End this review, close it and show your hand edits",
-          TITLE: "End this review?",
-          ENDED_TITLE: "Review ended",
-          NOTHING_PENDING: "Nothing is waiting on an agent.",
-          // Always under the count, because the reviewer's real question at the door
-          // is whether ending costs them anything.
-          KEPT: "Your work is kept either way. Ending closes the review and shows your hand edits.",
-          CONFIRM: "End review",
-          CANCEL: "Keep reviewing",
-          CLOSE: "Close",
-          WORKING: "Ending\u2026",
-          // The heading already says "Review ended", so these do not repeat it. A panel
-          // whose first two words restate its own title reads as filler and costs the
-          // reviewer the one line that could have told them something (Ken, 2026-08-24).
-          ENDED: "Your work is saved.",
-          ENDED_WITH_LIST: "Your hand edits are listed under Active, and saved to a file.",
-          ENDED_NO_EDITS: "You made no hand edits this session.",
-          UNSENT: "Some of your typing had not reached the helper yet. It is kept in this browser and goes out on the next load.",
-          FAILED: "The review was not ended: "
-        };
-        var EXIT_ICON_PATH = "M15.75 9V5.25C15.75 4.00736 14.7426 3 13.5 3L7.5 3C6.25736 3 5.25 4.00736 5.25 5.25L5.25 18.75C5.25 19.9926 6.25736 21 7.5 21H13.5C14.7426 21 15.75 19.9926 15.75 18.75V15M18.75 15L21.75 12M21.75 12L18.75 9M21.75 12L9 12";
-        var END_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + EXIT_ICON_PATH + '"/></svg>';
-        function oneLine(value) {
-          return String(value === null || value === void 0 ? "" : value).replace(/\s+/g, " ").trim();
-        }
-        function clipAtWord(text, max) {
-          var value = oneLine(text);
-          var limit = typeof max === "number" && max > 0 ? max : COLLAPSED_LINE_MAX;
-          if (value.length <= limit) return value;
-          var head = value.slice(0, limit + 1);
-          var space = head.lastIndexOf(" ");
-          var kept = space > 0 ? head.slice(0, space) : value.slice(0, limit);
-          return kept.replace(/[\s,.;:!?-]+$/, "") + "\u2026";
-        }
-        var RUN_FIRST_WORDS = 6;
-        var RUN_HEADING_WORDS = 8;
-        function wordsOfHtml(html) {
-          return normalize.normalizeText(normalize.textOf(typeof html === "string" ? html : ""));
-        }
-        function firstWordsOf(text, max) {
-          return normalize.firstWords(text, max, "...");
-        }
-        function blockLabel(tag) {
-          var types = gestures.BLOCK_TYPES;
-          for (var i = 0; i < types.length; i += 1) if (types[i].tag === tag) return types[i].label;
-          return gestures.OTHER_BLOCK_LABEL;
-        }
-        function listItemCount(html) {
-          var found = String(html || "").match(/<li[\s>]/gi);
-          return found ? found.length : 0;
-        }
-        function shapePhrase(block) {
-          var tag = block.tag;
-          if (tag === "h1" || tag === "h2" || tag === "h3" || tag === "h4") {
-            var name = blockLabel(tag === "h1" ? "h2" : tag).toLowerCase();
-            return "a " + name + ", '" + firstWordsOf(wordsOfHtml(block.html), RUN_HEADING_WORDS) + "'";
-          }
-          if (tag === "ul" || tag === "ol") {
-            return "a " + listItemCount(block.html) + "-item " + (tag === "ol" ? "numbered list" : "list");
-          }
-          return "a block";
-        }
-        function shapeLine(list) {
-          var parts = [];
-          var i = 0;
-          while (i < list.length) {
-            var b = list[i];
-            if (b.from_anchor === true) {
-              parts.push("a " + blockLabel(b.tag).toLowerCase() + " moved out of it");
-              i += 1;
-              continue;
-            }
-            if (b.tag === "p") {
-              var n = 0;
-              while (i < list.length && list[i].tag === "p" && list[i].from_anchor !== true) {
-                n += 1;
-                i += 1;
-              }
-              parts.push(n === 1 ? "a paragraph" : n + " paragraphs");
-              continue;
-            }
-            parts.push(shapePhrase(b));
-            i += 1;
-          }
-          if (!parts.length) return "";
-          var head = parts[0].charAt(0).toUpperCase() + parts[0].slice(1);
-          if (parts.length === 1) return head + ".";
-          var rest = parts.slice(1);
-          var tail = rest.length === 1 ? rest[0] : rest.slice(0, -1).join(", ") + " and " + rest[rest.length - 1];
-          return head + ", then " + tail + ".";
-        }
-        function runSummary(item) {
-          var F = record.FIELD;
-          if (!item || !Array.isArray(item[F.NEW_BLOCKS]) || !item[F.NEW_BLOCKS].length) return null;
-          var list = item[F.NEW_BLOCKS];
-          var added = list.filter(function(b) {
-            return b && b.from_anchor !== true;
-          });
-          var first;
-          if (item[F.PLACEMENT] === record.PLACEMENT.START_OF_CONTAINER) {
-            first = "New text at the start of the page";
-          } else {
-            var beforeHtml = typeof item[F.BEFORE_HTML] === "string" ? item[F.BEFORE_HTML] : item[F.BEFORE] || "";
-            var anchorAfter = typeof item[F.ANCHOR_AFTER_HTML] === "string" ? item[F.ANCHOR_AFTER_HTML] : beforeHtml;
-            var tagAfter = item[F.ANCHOR_TAG_AFTER];
-            var changed = wordsOfHtml(anchorAfter) !== wordsOfHtml(beforeHtml) || typeof tagAfter === "string" && !!tagAfter;
-            var quoted = "'" + firstWordsOf(wordsOfHtml(beforeHtml), RUN_FIRST_WORDS) + "'";
-            if (!changed) first = "New text after " + quoted;
-            else first = "Edit of " + quoted + (added.length ? " plus new text" : "");
-          }
-          return {
-            first,
-            second: shapeLine(list),
-            blocks: list.map(function(b) {
-              return {
-                label: blockLabel(b.tag),
-                moved: b.from_anchor === true,
-                // A list's items one to a line, not a blank line apart.
-                text: normalize.blockText(typeof b.html === "string" ? "<" + b.tag + ">" + b.html + "</" + b.tag + ">" : "").replace(/\n{2,}/g, "\n")
-              };
-            })
-          };
-        }
-        function isBlankStartDraft(item) {
-          var F = record.FIELD;
-          if (!item || item[F.STATE] !== record.STATE.DRAFT) return false;
-          if (item[F.PLACEMENT] !== record.PLACEMENT.START_OF_CONTAINER) return false;
-          var list = Array.isArray(item[F.NEW_BLOCKS]) ? item[F.NEW_BLOCKS] : [];
-          for (var i = 0; i < list.length; i += 1) if (wordsOfHtml(list[i] && list[i].html)) return false;
-          return !normalize.normalizeText(String(item[F.AFTER] || ""));
-        }
-        function isUnchangedDraft(item) {
-          var F = record.FIELD;
-          if (!item || item[F.STATE] !== record.STATE.DRAFT) return false;
-          if (item[F.KIND] !== record.KIND.EDIT && item[F.KIND] !== record.KIND.FORMAT_ONLY) return false;
-          if (item[F.ANCHOR_TAG_AFTER]) return false;
-          var list = Array.isArray(item[F.NEW_BLOCKS]) ? item[F.NEW_BLOCKS] : [];
-          for (var i = 0; i < list.length; i += 1) if (list[i] && wordsOfHtml(list[i].html)) return false;
-          if (Array.isArray(item[F.REMOVE_BLOCKS]) && item[F.REMOVE_BLOCKS].length) return false;
-          var noAfter = item[F.AFTER] === null || item[F.AFTER] === void 0;
-          var noAfterHtml = item[F.AFTER_HTML] === null || item[F.AFTER_HTML] === void 0;
-          if (noAfter && noAfterHtml && typeof item[F.ANCHOR_AFTER_HTML] !== "string") return true;
-          var before = normalize.normalizeText(String(item[F.BEFORE] || ""));
-          var after = normalize.normalizeText(String(item[F.AFTER] || ""));
-          if (before !== after) return false;
-          var bh = typeof item[F.BEFORE_HTML] === "string" ? item[F.BEFORE_HTML] : null;
-          var ah = typeof item[F.ANCHOR_AFTER_HTML] === "string" ? item[F.ANCHOR_AFTER_HTML] : typeof item[F.AFTER_HTML] === "string" ? item[F.AFTER_HTML] : null;
-          if (bh === null || ah === null) return bh === ah;
-          return JSON.stringify(normalize.emphasisRuns(bh)) === JSON.stringify(normalize.emphasisRuns(ah));
-        }
-        function isQuietDraft(item) {
-          return isBlankStartDraft(item) || isUnchangedDraft(item);
-        }
-        function emptyPageLines(fileName2) {
-          var name = typeof fileName2 === "string" ? fileName2.trim() : "";
-          return [
-            "Nothing written yet",
-            name ? "Start typing. Your notes go to " + name + "." : "Start typing.",
-            "Each time you stop writing, everything you wrote in that sitting becomes one thread here, and the agent places it in the file.",
-            "The agent only places your words. It organizes the notes when you ask it to."
-          ];
-        }
-        function collapsedLineText(item, max) {
-          if (!item) return "";
-          var run = runSummary(item);
-          if (run) return clipAtWord(run.first, max);
-          var kind = item[record.FIELD.KIND];
-          var context = item[record.FIELD.CONTEXT] || {};
-          var quote = oneLine(context.quote);
-          var change = oneLine(item[record.FIELD.CHANGE]);
-          var note = oneLine(record.reviewerNote(item));
-          var picked;
-          if (kind === record.KIND.CHOICE) picked = oneLine(choiceAnswerText(item)) || quote;
-          else if (kind === record.KIND.NOTE) picked = note || quote || change;
-          else if (kind === record.KIND.EDIT || kind === record.KIND.FORMAT_ONLY || kind === record.KIND.DELETE) {
-            picked = change || quote || note;
-          } else picked = quote || note || change;
-          return clipAtWord(picked, max);
-        }
-        function endReviewCounts(items) {
-          var out = { unanswered: 0, drafts: 0 };
-          (items || []).forEach(function(item) {
-            if (!item) return;
-            if (item[record.FIELD.STATE] === record.STATE.DRAFT) out.drafts += 1;
-            else if (record.isUnansweredReady(item)) out.unanswered += 1;
-          });
-          return out;
-        }
-        function plural(n, one, many) {
-          return n === 1 ? one : many;
-        }
-        function unfinishedSentence(counts2) {
-          var c = counts2 || {};
-          var unanswered = c.unanswered || 0;
-          var drafts = c.drafts || 0;
-          var waiting = unanswered + " " + plural(unanswered, "thread is", "threads are") + " still waiting on an agent";
-          var unsent = drafts + " " + plural(drafts, "draft has", "drafts have") + " not been marked ready, so no agent has seen " + plural(drafts, "it", "them");
-          if (unanswered && drafts) return waiting + ", and " + unsent + ".";
-          if (unanswered) return waiting + ".";
-          if (drafts) return unsent[0].toUpperCase() + unsent.slice(1) + ".";
-          return END_REVIEW.NOTHING_PENDING;
+        var STYLE_ICON2 = parts.STYLE_ICON;
+        var PDF2 = parts.PDF;
+        var PDF_ICON2 = parts.PDF_ICON;
+        var END_REVIEW2 = parts.END_REVIEW;
+        var END_ICON = parts.EXIT_ICON;
+        var endReviewCounts2 = parts.endReviewCounts;
+        var unfinishedSentence2 = parts.unfinishedSentence;
+        var clipAtWord2 = parts.clipAtWord;
+        var runSummary2 = parts.runSummary;
+        var emptyPageLines2 = parts.emptyPageLines;
+        var isBlankStartDraft2 = parts.isBlankStartDraft;
+        var isUnchangedDraft2 = parts.isUnchangedDraft;
+        var isQuietDraft2 = parts.isQuietDraft;
+        function collapsedLineText2(item, max) {
+          return parts.collapsedLineText(item, max, typeof document !== "undefined" ? document : null);
         }
         function timersFrom(doc) {
           var view = doc && doc.defaultView ? doc.defaultView : null;
@@ -2286,7 +271,7 @@
             renderStatus();
           }
           var status = null;
-          var activeTab = TAB.ACTIVE;
+          var activeTab = TAB2.ACTIVE;
           var tabNewCounts = /* @__PURE__ */ Object.create(null);
           var tabSelectHandlers = [];
           var collapseHandlers = [];
@@ -2313,6 +298,7 @@
           var mounted = false;
           var limitText = null;
           var agentLiveness = null;
+          var agentAnswer = null;
           var agentAgeTimer = null;
           var refusalInfo = null;
           var endPrompt = null;
@@ -2339,6 +325,8 @@
           var dom = null;
           var viewportClamp = null;
           var pendingPlacement = /* @__PURE__ */ Object.create(null);
+          var press = null;
+          var pressWatch = null;
           function el(tag, className, text) {
             var node = doc.createElement(tag);
             if (className) node.className = className;
@@ -2375,7 +363,7 @@
             grip.setAttribute("role", "separator");
             grip.setAttribute("aria-orientation", "vertical");
             grip.setAttribute("aria-label", RAIL_GRIP_LABEL);
-            grip.setAttribute("aria-valuemin", String(RAIL_MIN_WIDTH));
+            grip.setAttribute("aria-valuemin", String(RAIL_MIN_WIDTH2));
             grip.tabIndex = 0;
             grip.title = RAIL_GRIP_LABEL;
             rail.appendChild(grip);
@@ -2402,7 +390,7 @@
             styleBtn.setAttribute("aria-label", STYLE_WORDS.TITLE);
             styleBtn.setAttribute("aria-expanded", "false");
             styleBtn.title = STYLE_WORDS.TITLE;
-            styleBtn.innerHTML = STYLE_ICON;
+            styleBtn.innerHTML = STYLE_ICON2;
             var styleDot = el("span", "stylebtn__dot");
             styleDot.setAttribute("aria-hidden", "true");
             styleBtn.appendChild(styleDot);
@@ -2458,24 +446,24 @@
             var pdfWrap = el("div", "pdfwrap");
             var pdfBtn = el("button", "iconbtn pdfbtn");
             pdfBtn.setAttribute("type", "button");
-            pdfBtn.setAttribute("aria-label", PDF.TITLE);
+            pdfBtn.setAttribute("aria-label", PDF2.TITLE);
             pdfBtn.setAttribute("aria-haspopup", "menu");
             pdfBtn.setAttribute("aria-expanded", "false");
-            pdfBtn.title = PDF.TITLE;
-            pdfBtn.innerHTML = PDF_ICON;
+            pdfBtn.title = PDF2.TITLE;
+            pdfBtn.innerHTML = PDF_ICON2;
             pdfBtn.disabled = !pdfEnabled;
             var pdfTray = el("div", "menu");
             pdfTray.setAttribute("role", "menu");
-            pdfTray.setAttribute("aria-label", PDF.TITLE);
+            pdfTray.setAttribute("aria-label", PDF2.TITLE);
             pdfTray.hidden = true;
-            var pdfItem = el("button", "menuitem", PDF.ITEM);
+            var pdfItem = el("button", "menuitem", PDF2.ITEM);
             pdfItem.setAttribute("type", "button");
             pdfItem.setAttribute("role", "menuitem");
-            pdfItem.setAttribute("data-action", PDF.ACTION);
+            pdfItem.setAttribute("data-action", PDF2.ACTION);
             pdfItem.addEventListener("click", function() {
               closePdfTray(true);
               if (!pdfEnabled) return;
-              runAction(PDF.ACTION);
+              runAction(PDF2.ACTION);
             });
             pdfTray.appendChild(pdfItem);
             pdfBtn.addEventListener("click", function() {
@@ -2542,7 +530,7 @@
               }
               item.addEventListener("click", function() {
                 closeMenu(true);
-                if (entry.action === PRESENT.ACTION) {
+                if (entry.action === PRESENT2.ACTION) {
                   setPresenting(true);
                   return;
                 }
@@ -2644,13 +632,13 @@
             var tabButtons = /* @__PURE__ */ Object.create(null);
             var counts2 = /* @__PURE__ */ Object.create(null);
             var newmarks = /* @__PURE__ */ Object.create(null);
-            TABS.forEach(function(name) {
+            TABS2.forEach(function(name) {
               var button = el("button", "tab");
               button.setAttribute("role", "tab");
               button.setAttribute("data-tab", name);
               button.appendChild(el("span", null, TAB_LABEL[name]));
-              var count2 = el("span", "count", "0");
-              button.appendChild(count2);
+              var count3 = el("span", "count", "0");
+              button.appendChild(count3);
               var newmark = el("span", "newmark", "");
               newmark.setAttribute("data-tab-new", name);
               newmark.hidden = true;
@@ -2660,13 +648,13 @@
               });
               tabs.appendChild(button);
               tabButtons[name] = button;
-              counts2[name] = count2;
+              counts2[name] = count3;
               newmarks[name] = newmark;
             });
             rail.appendChild(tabs);
             var panes = el("div", "panes");
             var paneNodes = /* @__PURE__ */ Object.create(null);
-            TABS.forEach(function(name) {
+            TABS2.forEach(function(name) {
               var pane = el("div", "pane");
               pane.setAttribute("data-pane", name);
               pane.setAttribute("role", "tabpanel");
@@ -2675,14 +663,13 @@
               paneNodes[name] = pane;
             });
             rail.appendChild(panes);
-            var FUNNEL = "M3 5h18l-7 8v5l-4 2v-7L3 5z";
             var filterButtons = /* @__PURE__ */ Object.create(null);
             var filterToggles = /* @__PURE__ */ Object.create(null);
             var filterPops = /* @__PURE__ */ Object.create(null);
             var filterEmpties = /* @__PURE__ */ Object.create(null);
             var searchInputs = /* @__PURE__ */ Object.create(null);
             var searchEmpties = /* @__PURE__ */ Object.create(null);
-            TABS.forEach(function(name) {
+            TABS2.forEach(function(name) {
               var head2 = el("div", "panehead");
               head2.setAttribute("data-lahe-pane-head", name);
               var input = el("input", "search");
@@ -2705,7 +692,7 @@
               toggle.setAttribute("aria-label", "Filter: show all, comments, or edits");
               toggle.title = "Show all, only comments, or only hand edits";
               toggle.setAttribute("data-lahe-filter-toggle", name);
-              toggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + FUNNEL + '"></path></svg>';
+              toggle.innerHTML = parts.FILTER_ICON;
               var toggleLabel = el("span", "filterbtn__label", "");
               toggle.appendChild(toggleLabel);
               toggle.addEventListener("click", function() {
@@ -2800,15 +787,15 @@
             footMain.appendChild(limit);
             var endPanel = el("div", "endpanel");
             endPanel.setAttribute("role", "group");
-            endPanel.setAttribute("aria-label", END_REVIEW.TITLE);
+            endPanel.setAttribute("aria-label", END_REVIEW2.TITLE);
             endPanel.setAttribute("data-shown", "false");
-            var endTitle = el("div", "endpanel__title", END_REVIEW.TITLE);
+            var endTitle = el("div", "endpanel__title", END_REVIEW2.TITLE);
             var endWhat = el("div", "endpanel__what", "");
-            var endKept = el("div", "endpanel__kept", END_REVIEW.KEPT);
+            var endKept = el("div", "endpanel__kept", END_REVIEW2.KEPT);
             var endActs = el("div", "endpanel__acts");
-            var endGo = el("button", "endpanel__go", END_REVIEW.CONFIRM);
+            var endGo = el("button", "endpanel__go", END_REVIEW2.CONFIRM);
             endGo.setAttribute("type", "button");
-            var endNo = el("button", "endpanel__no", END_REVIEW.CANCEL);
+            var endNo = el("button", "endpanel__no", END_REVIEW2.CANCEL);
             endNo.setAttribute("type", "button");
             endGo.addEventListener("click", function() {
               confirmEndReview(endRun);
@@ -2830,8 +817,8 @@
             footMain.appendChild(endPanel);
             var endBtn = el("button", "endbtn");
             endBtn.setAttribute("type", "button");
-            endBtn.setAttribute("aria-label", END_REVIEW.LABEL);
-            endBtn.title = END_REVIEW.LABEL;
+            endBtn.setAttribute("aria-label", END_REVIEW2.LABEL);
+            endBtn.title = END_REVIEW2.LABEL;
             endBtn.innerHTML = END_ICON;
             endBtn.addEventListener("click", function() {
               askEndReview();
@@ -2842,8 +829,8 @@
             var pill = el("button", "pill");
             pill.hidden = true;
             pill.setAttribute("type", "button");
-            pill.setAttribute("aria-label", PILL_TITLE);
-            pill.title = PILL_TITLE;
+            pill.setAttribute("aria-label", PILL_TITLE2);
+            pill.title = PILL_TITLE2;
             var pillDot = el("span", "mark pill__dot");
             pillDot.setAttribute("aria-hidden", "true");
             pill.appendChild(pillDot);
@@ -2953,6 +940,7 @@
             shadow.addEventListener("focusout", function() {
               flushPendingPlacements();
             });
+            watchCardPresses(shadow);
             dom = {
               host,
               // The library's ONE page-level host, kept because the rail's width is
@@ -3080,7 +1068,7 @@
           function paintEmptyPanes() {
             if (!dom) return;
             var empty = pageIsEmpty();
-            [TAB.ACTIVE].forEach(function(name) {
+            [TAB2.ACTIVE].forEach(function(name) {
               var node = dom.panes[name] && dom.panes[name].querySelector(".empty");
               if (!node) return;
               var want = empty ? "page" : "plain";
@@ -3091,7 +1079,7 @@
                 node.textContent = emptyTextFor(name);
                 return;
               }
-              emptyPageLines(fileTitleText()).forEach(function(line, i) {
+              emptyPageLines2(fileTitleText()).forEach(function(line, i) {
                 var child = el(i === 0 ? "p" : "p", i === 0 ? "empty__title" : "empty__line", line);
                 child.setAttribute("data-lahe-empty-line", "");
                 node.appendChild(child);
@@ -3099,7 +1087,7 @@
             });
           }
           function emptyTextFor(name) {
-            if (name === TAB.ACTIVE) return "No unanswered or active threads. Check the done tab, or select some text and press Cmd-Shift-C.";
+            if (name === TAB2.ACTIVE) return "No unanswered or active threads. Check the done tab, or select some text and press Cmd-Shift-C.";
             return "Nothing done yet.";
           }
           function setTextIfChanged(node, text) {
@@ -3107,13 +1095,13 @@
           }
           function paintFilter() {
             if (!dom || !dom.filterButtons) return;
-            TABS.forEach(function(tab) {
+            TABS2.forEach(function(tab) {
               dom.panes[tab].setAttribute("data-lahe-filter", activeFilter);
               FILTERS.forEach(function(name) {
                 dom.filterButtons[tab][name].setAttribute("aria-pressed", name === activeFilter ? "true" : "false");
               });
               var toggle = dom.filterToggles[tab];
-              var filtering = activeFilter !== FILTER.ALL;
+              var filtering = activeFilter !== FILTER2.ALL;
               toggle.setAttribute("data-lahe-filtering", filtering ? "true" : "false");
               setTextIfChanged(toggle.querySelector(".filterbtn__label"), filtering ? FILTER_LABEL[activeFilter] : "");
               setTextIfChanged(dom.filterEmpties[tab], FILTER_EMPTY[activeFilter] || "");
@@ -3193,33 +1181,33 @@
           function revealCard(id) {
             var card = cards[id];
             if (!card) return activeFilter;
-            if (card.node && card.node.hasAttribute(SEARCH_MISS_ATTR) && TABS.indexOf(card.pane) !== -1) {
+            if (card.node && card.node.hasAttribute(SEARCH_MISS_ATTR) && TABS2.indexOf(card.pane) !== -1) {
               setSearch(card.pane, "");
             }
-            if (TABS.indexOf(card.pane) === -1 || activeFilter === FILTER.ALL) return activeFilter;
+            if (TABS2.indexOf(card.pane) === -1 || activeFilter === FILTER2.ALL) return activeFilter;
             var hand = isHandEditKind(card.item);
-            if (activeFilter === FILTER.EDITS && !hand || activeFilter === FILTER.COMMENTS && hand) {
-              setActiveFilter(FILTER.ALL);
+            if (activeFilter === FILTER2.EDITS && !hand || activeFilter === FILTER2.COMMENTS && hand) {
+              setActiveFilter(FILTER2.ALL);
             }
             return activeFilter;
           }
           var SEARCH_SKIP = "button,textarea,input,select,style,time,.card__state,.statemenu";
           function searchTextOf(node) {
             if (!doc || typeof doc.createTreeWalker !== "function") return node.textContent || "";
-            var parts = [];
+            var parts2 = [];
             var walker = doc.createTreeWalker(node, 4, null);
             for (var t = walker.nextNode(); t; t = walker.nextNode()) {
               var parent = t.parentNode;
               if (parent && typeof parent.closest === "function" && parent.closest(SEARCH_SKIP)) continue;
-              parts.push(t.nodeValue);
+              parts2.push(t.nodeValue);
             }
-            return parts.join(" ");
+            return parts2.join(" ");
           }
           function passesKindFilter(tab, node) {
-            if (TABS.indexOf(tab) === -1 || activeFilter === FILTER.ALL) return true;
-            if (!node.classList.contains("card")) return activeFilter !== FILTER.EDITS;
-            var hand = node.hasAttribute(HAND_EDIT_ATTR);
-            return activeFilter === FILTER.EDITS ? hand : !hand;
+            if (TABS2.indexOf(tab) === -1 || activeFilter === FILTER2.ALL) return true;
+            if (!node.classList.contains("card")) return activeFilter !== FILTER2.EDITS;
+            var hand = node.hasAttribute(HAND_EDIT_ATTR2);
+            return activeFilter === FILTER2.EDITS ? hand : !hand;
           }
           function applySearch(tab) {
             if (!dom || !dom.panes || !dom.searchEmpties) return;
@@ -3248,10 +1236,10 @@
             if (said2.hidden !== !want) said2.hidden = !want;
           }
           function applySearchAll() {
-            TABS.forEach(applySearch);
+            TABS2.forEach(applySearch);
           }
           function syncSearchObserver() {
-            var wanted = !!dom && TABS.some(function(name) {
+            var wanted = !!dom && TABS2.some(function(name) {
               return !!searchQueries[name];
             });
             if (!wanted) {
@@ -3266,13 +1254,13 @@
             searchObserver = new Observer(function() {
               applySearchAll();
             });
-            TABS.forEach(function(name) {
+            TABS2.forEach(function(name) {
               searchObserver.observe(dom.panes[name], { childList: true, subtree: true, characterData: true });
             });
           }
           function setSearch(tab, text) {
-            if (tab === LEGACY_EDITS_TAB) tab = TAB.ACTIVE;
-            if (TABS.indexOf(tab) === -1) throw new Error("setSearch: unknown tab " + String(tab));
+            if (tab === LEGACY_EDITS_TAB) tab = TAB2.ACTIVE;
+            if (TABS2.indexOf(tab) === -1) throw new Error("setSearch: unknown tab " + String(tab));
             var typed = text === null || text === void 0 ? "" : String(text);
             searchQueries[tab] = typed.trim() ? typed : "";
             if (dom && dom.searchInputs && dom.searchInputs[tab].value !== typed) dom.searchInputs[tab].value = typed;
@@ -3284,12 +1272,12 @@
             return searchQueries[tab] || "";
           }
           function readFilterPreference() {
-            if (!reviewId || !store || typeof store.readUiPreferences !== "function") return FILTER.ALL;
+            if (!reviewId || !store || typeof store.readUiPreferences !== "function") return FILTER2.ALL;
             try {
               var got = store.readUiPreferences(reviewId).filter;
-              return FILTERS.indexOf(got) === -1 ? FILTER.ALL : got;
+              return FILTERS.indexOf(got) === -1 ? FILTER2.ALL : got;
             } catch (err) {
-              return FILTER.ALL;
+              return FILTER2.ALL;
             }
           }
           function unmount() {
@@ -3311,6 +1299,7 @@
             });
             toastLeaving = [];
             releaseViewportClamp();
+            releasePressWatch();
             if (dom && dom.host && dom.host.parentNode) dom.host.parentNode.removeChild(dom.host);
             Object.keys(cards).forEach(function(id) {
               cards[id].node = null;
@@ -3509,7 +1498,7 @@
                 parts: null,
                 item,
                 state: cardDisplayState(item),
-                pane: paneForItem(item),
+                pane: paneForItem2(item),
                 badges: [],
                 agentMessage: null,
                 notice: null,
@@ -3524,7 +1513,7 @@
             } else {
               cards[id].item = item;
               cards[id].state = cardDisplayState(item);
-              cards[id].pane = paneForItem(item);
+              cards[id].pane = paneForItem2(item);
               placeCard(cards[id]);
             }
             paintCard(cards[id]);
@@ -3644,13 +1633,13 @@
           function applyCardCollapsed(card) {
             if (!card || !card.node || !card.parts) return false;
             var folded = isCardCollapsed(card.id);
-            if (folded) card.node.setAttribute(CARD_COLLAPSED_ATTR, "true");
-            else card.node.removeAttribute(CARD_COLLAPSED_ATTR);
+            if (folded) card.node.setAttribute(CARD_COLLAPSED_ATTR2, "true");
+            else card.node.removeAttribute(CARD_COLLAPSED_ATTR2);
             card.parts.disclose.setAttribute("aria-expanded", folded ? "false" : "true");
             var label = folded ? "Expand this thread" : "Collapse this thread";
             card.parts.disclose.setAttribute("aria-label", label);
             card.parts.disclose.title = label;
-            card.parts.lineText.textContent = collapsedLineText(card.item, COLLAPSED_LINE_MAX);
+            card.parts.lineText.textContent = collapsedLineText2(card.item, COLLAPSED_LINE_MAX2);
             return folded;
           }
           function setCardCollapsed(id, collapsed2) {
@@ -3692,14 +1681,14 @@
           }
           function markQuoteOverflow(quote) {
             if (!quote.isConnected || quote.style.display === "none") return;
-            var open2 = quote.getAttribute("data-lahe-quote-open") === "true";
-            var more = open2 || quote.scrollHeight > quote.clientHeight + 1;
+            var open3 = quote.getAttribute("data-lahe-quote-open") === "true";
+            var more = open3 || quote.scrollHeight > quote.clientHeight + 1;
             if (more) {
               quote.setAttribute("data-lahe-more", "true");
               quote.setAttribute("role", "button");
               quote.setAttribute("tabindex", "0");
-              quote.setAttribute("aria-expanded", open2 ? "true" : "false");
-              quote.setAttribute("title", open2 ? "Click to shorten the passage" : "Click to show the whole passage");
+              quote.setAttribute("aria-expanded", open3 ? "true" : "false");
+              quote.setAttribute("title", open3 ? "Click to shorten the passage" : "Click to show the whole passage");
             } else {
               quote.removeAttribute("data-lahe-more");
               quote.removeAttribute("role");
@@ -3710,8 +1699,8 @@
           }
           function toggleQuote(quote) {
             if (quote.getAttribute("data-lahe-more") !== "true") return;
-            var open2 = quote.getAttribute("data-lahe-quote-open") === "true";
-            if (open2) quote.removeAttribute("data-lahe-quote-open");
+            var open3 = quote.getAttribute("data-lahe-quote-open") === "true";
+            if (open3) quote.removeAttribute("data-lahe-quote-open");
             else quote.setAttribute("data-lahe-quote-open", "true");
             markQuoteOverflow(quote);
           }
@@ -3734,7 +1723,7 @@
               p.state.setAttribute("aria-expanded", stateMenuId === card.id ? "true" : "false");
               p.state.setAttribute("aria-label", (p.state.textContent || "") + ": thread actions");
               p.state.setAttribute("data-lahe-no-jump", "");
-              p.stateWrap.setAttribute("data-lahe-tip", MARK_DONE.TIP);
+              p.stateWrap.setAttribute("data-lahe-tip", MARK_DONE2.TIP);
               return;
             }
             ["role", "tabindex", "aria-haspopup", "aria-expanded", "aria-label", "data-lahe-no-jump"].forEach(function(name) {
@@ -3764,8 +1753,8 @@
               closeStateMenu(false);
             };
             stateMenuShadow = function(event) {
-              var open2 = stateMenuId && cards[stateMenuId];
-              if (open2 && open2.parts && open2.parts.stateWrap.contains(event.target)) return;
+              var open3 = stateMenuId && cards[stateMenuId];
+              if (open3 && open3.parts && open3.parts.stateWrap.contains(event.target)) return;
               closeStateMenu(false);
             };
             doc.addEventListener("pointerdown", stateMenuOutside, true);
@@ -3857,10 +1846,10 @@
               pressPoint = { x: event.clientX, y: event.clientY };
             });
             node.addEventListener("click", function(event) {
-              var press = pressPoint;
+              var press2 = pressPoint;
               pressPoint = null;
               if (isInteractiveTarget(event.target, node)) return;
-              if (press && Math.abs(event.clientX - press.x) + Math.abs(event.clientY - press.y) > CLICK_SLOP) return;
+              if (press2 && Math.abs(event.clientX - press2.x) + Math.abs(event.clientY - press2.y) > CLICK_SLOP) return;
               if (selectionInside(node)) return;
               if (withinHead(event.target, node)) {
                 toggleCardCollapsed(card.id);
@@ -3872,7 +1861,7 @@
             top.setAttribute("data-lahe-card-head", "true");
             var disclose = el("button", "carddisclose");
             disclose.setAttribute("type", "button");
-            disclose.innerHTML = CHEVRON_ICON;
+            disclose.innerHTML = CHEVRON_ICON2;
             disclose.addEventListener("click", function() {
               toggleCardCollapsed(card.id);
             });
@@ -3890,12 +1879,12 @@
             var stateMenu = el("div", "menu statemenu");
             stateMenu.setAttribute("role", "menu");
             stateMenu.hidden = true;
-            var stateDone = el("button", "menuitem", MARK_DONE.LABEL);
+            var stateDone = el("button", "menuitem", MARK_DONE2.LABEL);
             stateDone.setAttribute("type", "button");
             stateDone.setAttribute("role", "menuitem");
-            stateDone.setAttribute("data-action", MARK_DONE.ACTION);
+            stateDone.setAttribute("data-action", MARK_DONE2.ACTION);
             stateDone.addEventListener("click", function() {
-              chooseCardClose(card.id, MARK_DONE.ACTION);
+              chooseCardClose(card.id, MARK_DONE2.ACTION);
             });
             stateMenu.appendChild(stateDone);
             stateWrap.appendChild(stateMenu);
@@ -3981,32 +1970,52 @@
           function placeCard(card) {
             if (!dom || !card.node) return;
             var pane = dom.panes[card.pane];
-            if (holdsFocus(card.id)) {
+            if (press && card.node.parentNode || holdsFocus(card.id)) {
               pendingPlacement[card.id] = true;
               return;
             }
             var before = null;
-            var at = activityAt(card.item);
+            var placed = { at: parts.activityAt(card.item), sequence: card.sequence };
             Array.prototype.some.call(pane.children, function(node) {
               var other = cards[node.getAttribute && node.getAttribute("data-card-id")];
               if (!other || other === card) return false;
-              var otherAt = activityAt(other.item);
-              if (at > otherAt || at === otherAt && card.sequence > other.sequence) {
+              if (parts.standsBefore(placed, { at: parts.activityAt(other.item), sequence: other.sequence })) {
                 before = node;
                 return true;
               }
               return false;
             });
-            if (before !== card.node) pane.insertBefore(card.node, before);
+            if (card.node.parentNode !== pane || card.node.nextSibling !== before) pane.insertBefore(card.node, before);
             delete pendingPlacement[card.id];
           }
-          function activityAt(item) {
-            if (!item) return -Infinity;
-            var reply = item[record.FIELD.REPLY] || {};
-            var parsed = Date.parse(reply.at || item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || "");
-            return Number.isFinite(parsed) ? parsed : -Infinity;
+          function watchCardPresses(shadow) {
+            shadow.addEventListener("pointerdown", function(event) {
+              var onCard = event.button === 0 && event.target.closest && event.target.closest("[data-card-id]");
+              press = onCard ? {} : null;
+            }, true);
+            if (!doc) return;
+            var released = function() {
+              var ended = press;
+              if (!ended) return;
+              setTimeout(function() {
+                if (press !== ended) return;
+                press = null;
+                if (dom) flushPendingPlacements();
+              }, 0);
+            };
+            pressWatch = released;
+            doc.addEventListener("pointerup", released, true);
+            doc.addEventListener("pointercancel", released, true);
+          }
+          function releasePressWatch() {
+            if (!pressWatch) return;
+            doc.removeEventListener("pointerup", pressWatch, true);
+            doc.removeEventListener("pointercancel", pressWatch, true);
+            pressWatch = null;
+            press = null;
           }
           function flushPendingPlacements() {
+            if (press) return;
             Object.keys(pendingPlacement).forEach(function(id) {
               if (!cards[id]) {
                 delete pendingPlacement[id];
@@ -4024,7 +2033,7 @@
             var p = card.parts;
             p.kind.textContent = KIND_LABEL[item[record.FIELD.KIND]] || item[record.FIELD.KIND];
             var reviewerAt = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
-            p.time.textContent = timestampLabel(reviewerAt);
+            p.time.textContent = timestampLabel2(reviewerAt);
             if (reviewerAt) {
               p.time.setAttribute("datetime", reviewerAt);
               p.time.setAttribute("title", new Date(reviewerAt).toLocaleString());
@@ -4034,16 +2043,16 @@
             }
             var refused = refusalOf(card.id);
             var closedByReviewer = card.state === record.STATE.HANDLED && record.isClosedByReviewer(item);
-            p.state.textContent = refused ? NOT_SENT_LABEL : closedByReviewer ? MARK_DONE.CLOSED_CHIP : isAskingReviewer(card) ? QUESTION_CHIP : STATE_LABEL[card.state] || card.state;
+            p.state.textContent = refused ? NOT_SENT_LABEL : closedByReviewer ? MARK_DONE2.CLOSED_CHIP : isAskingReviewer(card) ? QUESTION_CHIP : STATE_LABEL[card.state] || card.state;
             p.state.setAttribute("data-state", refused ? "refused" : card.state);
             if (closedByReviewer) p.state.setAttribute("data-lahe-closed-by", record.CLOSED_BY_REVIEWER);
             else p.state.removeAttribute("data-lahe-closed-by");
             paintStateChip(card);
             card.node.setAttribute("data-state", card.state);
-            if (isQuietDraft(item)) card.node.setAttribute("data-lahe-blank", "true");
+            if (isQuietDraft2(item)) card.node.setAttribute("data-lahe-blank", "true");
             else card.node.removeAttribute("data-lahe-blank");
-            if (isHandEditKind(item)) card.node.setAttribute(HAND_EDIT_ATTR, "true");
-            else card.node.removeAttribute(HAND_EDIT_ATTR);
+            if (isHandEditKind(item)) card.node.setAttribute(HAND_EDIT_ATTR2, "true");
+            else card.node.removeAttribute(HAND_EDIT_ATTR2);
             paintCardWait(card);
             var quote = item[record.FIELD.CONTEXT] && item[record.FIELD.CONTEXT].quote || "";
             if (p.quote.textContent !== quote) {
@@ -4067,7 +2076,7 @@
             var currentReply = item[record.FIELD.REPLY];
             (currentReply && currentReply.previous || []).forEach(function(prior) {
               var turn = el("div", "agent");
-              fillTurn(turn, el, { side: "agent", who: prior.agent || "agent", at: prior.at, text: [prior.text, prior.reason !== prior.text ? prior.reason : null].filter(Boolean).join("\n\n") || prior.status, files: prior.files });
+              fillTurn2(turn, el, { side: "agent", who: prior.agent || "agent", at: prior.at, text: [prior.text, prior.reason !== prior.text ? prior.reason : null].filter(Boolean).join("\n\n") || prior.status, files: prior.files });
               p.previousReplies.appendChild(turn);
             });
             p.agent.textContent = "";
@@ -4076,7 +2085,7 @@
             if (card.agentMessage) {
               var who = card.agentMessage.agent || "agent";
               var label = card.agentMessage.status === record.REPLY_STATUS.QUESTION ? "Question from " + who : who;
-              fillTurn(p.agent, el, {
+              fillTurn2(p.agent, el, {
                 side: "agent",
                 who: label,
                 at: card.agentMessage.at || null,
@@ -4143,7 +2152,7 @@
             return true;
           }
           function tabBody(tab) {
-            if (TABS.indexOf(tab) === -1) throw new Error("tabBody: unknown tab " + String(tab));
+            if (TABS2.indexOf(tab) === -1) throw new Error("tabBody: unknown tab " + String(tab));
             return dom ? dom.panes[tab] : null;
           }
           function removeCard(id) {
@@ -4159,7 +2168,7 @@
             return true;
           }
           function releaseCard(id, tab) {
-            if (TABS.indexOf(tab) === -1) throw new Error("releaseCard: unknown tab " + String(tab));
+            if (TABS2.indexOf(tab) === -1) throw new Error("releaseCard: unknown tab " + String(tab));
             if (!cards[id]) return false;
             if (cards[id].pane === tab) return removeCard(id);
             if (!itemIsStored(id)) return removeCard(id);
@@ -4177,7 +2186,7 @@
             cards[id].state = state === record.STATE.READY && isItemHeld(id) ? "held" : state;
             cards[id].item = Object.assign({}, cards[id].item);
             cards[id].item[record.FIELD.STATE] = state;
-            cards[id].pane = paneForItem(cards[id].item);
+            cards[id].pane = paneForItem2(cards[id].item);
             placeCard(cards[id]);
             paintCard(cards[id]);
             railChanged(false);
@@ -4289,12 +2298,12 @@
           }
           function countFor(tab) {
             return Object.keys(cards).filter(function(id) {
-              return cards[id].pane === tab && !isQuietDraft(cards[id].item);
+              return cards[id].pane === tab && !isQuietDraft2(cards[id].item);
             }).length;
           }
           function countIncomplete() {
             return Object.keys(cards).filter(function(id) {
-              if (isQuietDraft(cards[id].item)) return false;
+              if (isQuietDraft2(cards[id].item)) return false;
               return cards[id].state !== record.STATE.HANDLED;
             }).length;
           }
@@ -4511,9 +2520,9 @@
               renderStatus();
               return null;
             }
-            if (!Object.prototype.hasOwnProperty.call(STATUS_TEXT, state)) {
+            if (!Object.prototype.hasOwnProperty.call(STATUS_TEXT2, state)) {
               throw new Error(
-                "setStatusLine: unknown status " + String(state) + "; expected one of " + Object.keys(STATUS_TEXT).join(", ")
+                "setStatusLine: unknown status " + String(state) + "; expected one of " + Object.keys(STATUS_TEXT2).join(", ")
               );
             }
             status = state;
@@ -4524,100 +2533,19 @@
             return status;
           }
           function statusText() {
-            return status ? STATUS_TEXT[status] : null;
+            return status ? STATUS_TEXT2[status] : null;
           }
           function setAgentLiveness(liveness) {
             agentLiveness = liveness && typeof liveness === "object" ? liveness : null;
+            agentAnswer = parts.readAgentAnswer(agentLiveness);
             renderAgent();
             return agentLiveness;
           }
           function getAgentState() {
             return agentLiveness && typeof agentLiveness[AGENT_FIELD.STATE] === "string" ? agentLiveness[AGENT_FIELD.STATE] : null;
           }
-          function agentAge(iso, atMs) {
-            if (typeof iso !== "string" || !iso) return null;
-            var then = Date.parse(iso);
-            if (Number.isNaN(then)) return null;
-            var seconds = Math.max(0, Math.round(((typeof atMs === "number" ? atMs : now()) - then) / 1e3));
-            if (seconds < 60) return seconds + "s";
-            if (seconds < 3600) return Math.round(seconds / 60) + "m";
-            if (seconds < 86400) return Math.round(seconds / 3600) + "h";
-            return Math.round(seconds / 86400) + "d";
-          }
-          function sinceMs(field, atMs) {
-            var iso = agentLiveness ? agentLiveness[field] : null;
-            if (typeof iso !== "string" || !iso) return null;
-            var then = Date.parse(iso);
-            if (Number.isNaN(then)) return null;
-            return Math.max(0, (typeof atMs === "number" ? atMs : now()) - then);
-          }
-          function agentLine() {
-            var state = getAgentState();
-            var waitedMs = sinceMs(AGENT_FIELD.OLDEST_UNANSWERED_AT);
-            var speaking = !!state && Object.prototype.hasOwnProperty.call(AGENT_TEXT, state) && waitedMs !== null && waitedMs >= AGENT_QUIET_MS;
-            if (speaking) {
-              return {
-                state,
-                text: fillAge(AGENT_TEXT[state], waitedMs),
-                // LOUD IS THE WAIT'S DOING, and only where the wait means something is
-                // wrong. An agent that is mid-task stays calm however long the queue
-                // behind it has grown, because the wait is explained. Nothing coming
-                // back for ten minutes is not, and neither is nobody having picked it
-                // up: a file tail can be armed all afternoon over an agent that
-                // stopped reading, so no amount of listening buys quiet here.
-                loud: agentOverdue(state, waitedMs),
-                speaking: true,
-                waitedMs
-              };
-            }
-            var listening = agentLiveness ? agentLiveness[AGENT_FIELD.LISTENING] : null;
-            if (listening !== true && listening !== false) return null;
-            return {
-              state: listening ? "connected" : "absent",
-              text: listening ? AGENT_CONNECTION.connected : AGENT_CONNECTION.absent,
-              loud: false,
-              speaking: false,
-              waitedMs
-            };
-          }
-          function statusTitle(line) {
-            var parts = [];
-            parts.push(status === STATUS2.STORED ? AGENT_DETAIL.helper_up : AGENT_DETAIL.helper_down);
-            if (status === STATUS2.STORED) {
-              var listening = agentLiveness ? agentLiveness[AGENT_FIELD.LISTENING] : null;
-              if (listening === true) parts.push(AGENT_DETAIL.agent_connected);
-              else if (listening === false) parts.push(AGENT_DETAIL.agent_absent);
-              else parts.push(AGENT_DETAIL.agent_unknown);
-              var agentName = sessionName();
-              if (agentName) parts.push(fillName(AGENT_DETAIL.agent_named, agentName));
-              var repliedMs = sinceMs(AGENT_FIELD.LAST_REPLY_AT);
-              parts.push(
-                repliedMs === null ? AGENT_DETAIL.never_replied : AGENT_DETAIL.replied.replace("{reply}", ageLabel(repliedMs))
-              );
-              var waitedMs = sinceMs(AGENT_FIELD.OLDEST_UNANSWERED_AT);
-              if (waitedMs !== null) parts.push(fillAge(AGENT_DETAIL.waiting, waitedMs));
-            }
-            parts.push(AGENT_DETAIL.stored);
-            if (line && line.speaking) parts.push(AGENT_DETAIL.save);
-            return parts.join(" ");
-          }
-          function ageLabel(ms) {
-            var seconds = Math.max(0, Math.round(ms / 1e3));
-            if (seconds < 60) return seconds + "s";
-            if (seconds < 3600) return Math.round(seconds / 60) + "m";
-            if (seconds < 86400) return Math.round(seconds / 3600) + "h";
-            return Math.round(seconds / 86400) + "d";
-          }
-          function fillAge(template, ms) {
-            return String(template).replace("{age}", ageLabel(ms));
-          }
-          function dotHeadline(line) {
-            if (line && line.status === STATUS2.KEPT_LOCALLY) {
-              return pageRefused ? pageRefused.message + " " + DOT_COPY_HINT : DOT_WORDS.helper_down;
-            }
-            var words = line && line.agentState ? DOT_WORDS[line.agentState] : null;
-            if (!words) return line ? line.text : "";
-            return words.indexOf("{age}") === -1 ? words : fillAge(words, line.agedMs || 0);
+          function agentLine2() {
+            return parts.agentLine(agentAnswer, now());
           }
           function copiedNote(text) {
             var words = String(text || "").replace(/\s+/g, " ").trim();
@@ -4627,7 +2555,7 @@
           var dotCopyNote = null;
           function copyFromDot() {
             if (!dom || dom.statusDotWrap.getAttribute("data-lahe-copy") !== "true") return null;
-            var copying = status === STATUS2.KEPT_LOCALLY ? copyText(pageRefused && pageRefused.detail || HELPER_RESTART_MESSAGE) : copyHandoff();
+            var copying = status === STATUS3.KEPT_LOCALLY ? copyText(pageRefused && pageRefused.detail || HELPER_RESTART_MESSAGE2) : copyHandoff();
             return copying.then(function(result) {
               dotCopyNote = result.ok ? copiedNote(result.text) : AGENT_PROMINENT.COPY_FAILED;
               if (dom) dom.statusDotWrap.setAttribute("data-lahe-tip", dotCopyNote);
@@ -4639,69 +2567,42 @@
               return name;
             });
           }
-          function cardWaitFor(card, agentState) {
+          function cardWaitFor(card) {
             var item = card && card.item;
             var none = { overdue: false, waitedMs: null, text: "" };
-            if (!item || status !== STATUS2.STORED || !record.isUnansweredReady(item)) return none;
-            if (refusalOf(item[record.FIELD.ID])) return none;
-            if (item[record.FIELD.HANDLED_NOT_ON_PAGE] === true) return none;
-            if (isItemHeld(item[record.FIELD.ID])) return none;
-            var at = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
-            var then = typeof at === "string" ? Date.parse(at) : NaN;
-            if (Number.isNaN(then)) return none;
-            var waitedMs = Math.max(0, now() - then);
-            var state = agentState === void 0 ? getAgentState() : agentState;
-            if (!agentOverdue(state, waitedMs)) return { overdue: false, waitedMs, text: "" };
-            return { overdue: true, waitedMs, text: fillAge(AGENT_PROMINENT.CARD, waitedMs) };
+            if (!item || status !== STATUS3.STORED || !parts.waitsOnAgent(item)) return none;
+            var id = item[record.FIELD.ID];
+            return parts.cardWait(item, {
+              status,
+              answer: agentAnswer,
+              refused: !!refusalOf(id),
+              held: isItemHeld(id),
+              now: now()
+            });
           }
-          function cardWait(id) {
+          function cardWait2(id) {
             return cardWaitFor(cards[id]);
           }
-          function paintCardWait(card, agentState) {
+          function paintCardWait(card) {
             if (!dom || !card || !card.node || !card.parts) return;
-            var wait = cardWaitFor(card, agentState);
-            if (wait.overdue) card.node.setAttribute(CARD_LATE_ATTR, "true");
-            else card.node.removeAttribute(CARD_LATE_ATTR);
+            var wait = cardWaitFor(card);
+            if (wait.overdue) card.node.setAttribute(CARD_LATE_ATTR2, "true");
+            else card.node.removeAttribute(CARD_LATE_ATTR2);
             card.parts.wait.textContent = wait.text;
             var sentAt = card.parts.time.getAttribute("title");
             if (wait.overdue && sentAt) card.parts.wait.setAttribute("title", sentAt);
             else card.parts.wait.removeAttribute("title");
           }
           function waitBanner(line) {
-            var current2 = line || statusLine();
-            var sessionId = agentLiveness ? agentLiveness[AGENT_FIELD.SESSION_ID] : null;
-            var name = agentLiveness && agentLiveness[AGENT_FIELD.NAME_FROM_PAGE] === true ? null : sessionName();
-            var message = protocol.handoffMessage({
-              from: "rail",
-              sessionId: typeof sessionId === "string" ? sessionId : null,
-              name,
-              stateDirFlagNeeded: !!(agentLiveness && agentLiveness[AGENT_FIELD.STATE_DIR_FLAG] === true)
-            });
-            var shown = !!current2.loud;
-            var state = shown ? current2.agentState : null;
-            var template = state && AGENT_PROMINENT.BANNER[state] ? AGENT_PROMINENT.BANNER[state] : AGENT_PROMINENT.BANNER.waiting;
-            return {
-              shown,
-              state,
-              text: shown ? fillAge(template, current2.agedMs || 0) : "",
-              check: name ? fillName(AGENT_PROMINENT.CHECK_NAMED, name) : AGENT_PROMINENT.CHECK,
-              agedMs: current2.agedMs || 0,
-              name,
-              button: AGENT_PROMINENT.HANDOFF_BUTTON,
-              message
-            };
-          }
-          function sessionName() {
-            var value = agentLiveness ? agentLiveness[AGENT_FIELD.NAME] : null;
-            return typeof value === "string" && value.trim() ? value.trim() : null;
+            return parts.bannerView(line || statusLine(), agentAnswer);
           }
           function pillWait(banner) {
             var b = banner || waitBanner();
-            if (!b.shown) return { late: false, text: "", title: PILL_TITLE };
+            if (!b.shown) return { late: false, text: "", title: PILL_TITLE2 };
             return {
               late: true,
-              text: ageLabel(b.agedMs),
-              title: b.text + " " + b.check + " " + PILL_TITLE
+              text: parts.ageLabel(b.agedMs),
+              title: b.text + " " + b.check + " " + PILL_TITLE2
             };
           }
           function raiseOverdueToast(banner) {
@@ -4709,9 +2610,9 @@
             var was = overdueShown;
             overdueShown = banner.shown;
             if (!banner.shown || was) return null;
-            var itemId = agentLiveness ? agentLiveness[AGENT_FIELD.OLDEST_ITEM] : null;
-            var waitStart = agentLiveness ? agentLiveness[AGENT_FIELD.OLDEST_UNANSWERED_AT] : null;
-            if (typeof itemId !== "string" || !itemId || typeof waitStart !== "string" || !waitStart) return null;
+            var itemId = agentAnswer ? agentAnswer.oldestItem : null;
+            var waitStart = agentAnswer ? agentAnswer.oldestUnansweredText : null;
+            if (!itemId || !waitStart) return null;
             var key = "overdue:" + String(reviewId || "") + ":" + itemId + ":" + waitStart;
             if (overdueSeen(key)) return null;
             rememberOverdue(key);
@@ -4740,8 +2641,8 @@
             try {
               var storage = overdueStorage();
               if (!storage) return [];
-              var parsed = JSON.parse(storage.getItem(OVERDUE_SEEN_PREFIX + String(reviewId || "")) || "[]");
-              return Array.isArray(parsed) ? parsed : [];
+              var parsed2 = JSON.parse(storage.getItem(OVERDUE_SEEN_PREFIX + String(reviewId || "")) || "[]");
+              return Array.isArray(parsed2) ? parsed2 : [];
             } catch (err) {
               return [];
             }
@@ -4883,25 +2784,19 @@
             var waitComputed = view ? view.getComputedStyle(card.parts.wait) : null;
             return {
               present: true,
-              late: card.node.getAttribute(CARD_LATE_ATTR) === "true",
+              late: card.node.getAttribute(CARD_LATE_ATTR2) === "true",
               background: computed ? computed.backgroundColor : null,
               border: computed ? computed.borderTopColor : null,
               waitText: card.parts.wait.textContent || "",
               waitVisible: !!waitComputed && waitComputed.display !== "none"
             };
           }
+          function standingNow() {
+            if (!pageRefused) return null;
+            return { code: pageRefused.code, message: pageRefused.message, copy: pageRefused.detail || null };
+          }
           function statusLine() {
-            var storage = status ? STATUS_SHORT[status] : "Kept in this browser";
-            var agent = status === STATUS2.STORED ? agentLine() : null;
-            return {
-              status,
-              agentState: agent ? agent.state : null,
-              text: agent ? storage + " \xB7 " + agent.text : storage,
-              title: statusTitle(agent),
-              loud: !!(agent && agent.loud),
-              speaking: !!(agent && agent.speaking),
-              agedMs: agent ? agent.waitedMs : null
-            };
+            return parts.statusView({ status, answer: agentAnswer, standing: standingNow(), now: now() });
           }
           function renderAgent() {
             armAgentAgeTick();
@@ -4925,7 +2820,7 @@
           function waitingSoon() {
             var state = getAgentState();
             if (!state || !Object.prototype.hasOwnProperty.call(AGENT_TEXT, state)) return false;
-            return sinceMs(AGENT_FIELD.OLDEST_UNANSWERED_AT) !== null;
+            return !!agentAnswer && agentAnswer.oldestUnansweredAt !== null;
           }
           function statusRowCount() {
             if (!dom || !dom.foot) return 0;
@@ -5016,6 +2911,8 @@
             refusalInfo = null;
             dismissedRefusal = null;
             if (!dom) return false;
+            var active = dom.shadow.activeElement;
+            if (active && dom.refusal.contains(active)) active.blur();
             dom.refusal.removeAttribute("data-shown");
             dom.refusalMore.open = false;
             dom.refusalBtn.disabled = false;
@@ -5069,13 +2966,13 @@
             var o = options2 || {};
             if (!dom || !dom.endPanel) return Promise.resolve({ confirmed: false, result: null });
             if (endPrompt) return endPrompt;
-            dom.endTitle.textContent = END_REVIEW.TITLE;
-            dom.endWhat.textContent = unfinishedSentence({ unanswered: o.unanswered || 0, drafts: o.drafts || 0 });
-            dom.endKept.textContent = END_REVIEW.KEPT;
-            dom.endGo.textContent = END_REVIEW.CONFIRM;
+            dom.endTitle.textContent = END_REVIEW2.TITLE;
+            dom.endWhat.textContent = unfinishedSentence2({ unanswered: o.unanswered || 0, drafts: o.drafts || 0 });
+            dom.endKept.textContent = END_REVIEW2.KEPT;
+            dom.endGo.textContent = END_REVIEW2.CONFIRM;
             dom.endGo.hidden = false;
             dom.endGo.disabled = false;
-            dom.endNo.textContent = END_REVIEW.CANCEL;
+            dom.endNo.textContent = END_REVIEW2.CANCEL;
             dom.endNo.disabled = false;
             dom.endPanel.setAttribute("data-shown", "true");
             setCollapsed(false, false);
@@ -5109,25 +3006,25 @@
             endRunning = true;
             dom.endGo.disabled = true;
             dom.endNo.disabled = true;
-            dom.endGo.textContent = END_REVIEW.WORKING;
+            dom.endGo.textContent = END_REVIEW2.WORKING;
             var ran = typeof run === "function" ? run() : null;
-            var settled = ran && typeof ran.then === "function" ? ran : Promise.resolve(ran || { ok: true, message: END_REVIEW.ENDED });
+            var settled = ran && typeof ran.then === "function" ? ran : Promise.resolve(ran || { ok: true, message: END_REVIEW2.ENDED });
             return settled.then(paintEndResult, function(error) {
-              return paintEndResult({ ok: false, message: END_REVIEW.FAILED + String(error && error.message || error) });
+              return paintEndResult({ ok: false, message: END_REVIEW2.FAILED + String(error && error.message || error) });
             });
           }
           function paintEndResult(result) {
             var r = result || {};
             endRunning = false;
             if (dom) {
-              dom.endTitle.textContent = r.ok === false ? END_REVIEW.TITLE : END_REVIEW.ENDED_TITLE;
-              dom.endWhat.textContent = r.message || (r.ok === false ? END_REVIEW.FAILED : END_REVIEW.ENDED);
+              dom.endTitle.textContent = r.ok === false ? END_REVIEW2.TITLE : END_REVIEW2.ENDED_TITLE;
+              dom.endWhat.textContent = r.message || (r.ok === false ? END_REVIEW2.FAILED : END_REVIEW2.ENDED);
               dom.endKept.textContent = "";
               dom.endGo.hidden = r.ok !== false;
               dom.endGo.disabled = false;
-              dom.endGo.textContent = END_REVIEW.CONFIRM;
+              dom.endGo.textContent = END_REVIEW2.CONFIRM;
               dom.endNo.disabled = false;
-              dom.endNo.textContent = END_REVIEW.CLOSE;
+              dom.endNo.textContent = END_REVIEW2.CLOSE;
             }
             settleEndPrompt({ confirmed: true, result: r });
             return r;
@@ -5191,28 +3088,22 @@
               dot.setAttribute("data-agent", line.agentState || "");
               dot.setAttribute("data-loud", line.loud ? "true" : "");
             });
-            var headline = dotHeadline(line);
-            var under = pageRefused && line.status === STATUS2.KEPT_LOCALLY ? "" : line.title;
-            if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", under ? headline + "\n\n" + under : headline);
-            dom.statusDotWrap.setAttribute(
-              "data-lahe-copy",
-              DOT_COPIES[line.agentState] || line.status === STATUS2.KEPT_LOCALLY ? "true" : "false"
-            );
+            if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", line.tip);
+            dom.statusDotWrap.setAttribute("data-lahe-copy", line.copies ? "true" : "false");
             renderWaitBanner(banner);
             repaintHoldChrome();
-            var agentState = getAgentState();
             Object.keys(cards).forEach(function(id) {
               paintCardHeld(cards[id]);
-              paintCardWait(cards[id], agentState);
+              paintCardWait(cards[id]);
             });
-            var showLimit = status === STATUS2.KEPT_LOCALLY;
+            var showLimit = status === STATUS3.KEPT_LOCALLY;
             dom.limit.textContent = showLimit && limitText ? limitText : "";
           }
           function renderTabs() {
             if (!dom) return;
             paintEmptyPanes();
             paintFilter();
-            TABS.forEach(function(name) {
+            TABS2.forEach(function(name) {
               dom.tabButtons[name].setAttribute("aria-selected", name === activeTab ? "true" : "false");
               dom.panes[name].setAttribute("data-current", name === activeTab ? "true" : "false");
               setTextIfChanged(dom.counts[name], String(countFor(name)));
@@ -5220,9 +3111,9 @@
               setTextIfChanged(dom.newmarks[name], fresh2 ? String(fresh2) : "");
               dom.newmarks[name].hidden = fresh2 === 0;
             });
-            var open2 = countIncomplete();
+            var open3 = countIncomplete();
             var total = Object.keys(cards).length;
-            setTextIfChanged(dom.pillCount, total ? String(open2) + " (" + String(total) + ")" : "");
+            setTextIfChanged(dom.pillCount, total ? String(open3) + " (" + String(total) + ")" : "");
             dom.pillCount.hidden = total === 0;
             var fresh = pillNewCount();
             setTextIfChanged(dom.pillJewel, fresh ? String(fresh) : "");
@@ -5230,14 +3121,14 @@
           }
           function pillNewCount() {
             var total = 0;
-            TABS.forEach(function(name) {
+            TABS2.forEach(function(name) {
               total += tabNewCounts[name] || 0;
             });
             return total;
           }
           function selectTab(tab) {
-            if (tab === LEGACY_EDITS_TAB) tab = TAB.ACTIVE;
-            if (TABS.indexOf(tab) === -1) throw new Error("selectTab: unknown tab " + String(tab));
+            if (tab === LEGACY_EDITS_TAB) tab = TAB2.ACTIVE;
+            if (TABS2.indexOf(tab) === -1) throw new Error("selectTab: unknown tab " + String(tab));
             activeTab = tab;
             tabSelectHandlers.forEach(function(fn) {
               try {
@@ -5256,9 +3147,9 @@
               if (at !== -1) tabSelectHandlers.splice(at, 1);
             };
           }
-          function setTabNewCount(tab, count2) {
-            if (TABS.indexOf(tab) === -1) throw new Error("setTabNewCount: unknown tab " + String(tab));
-            var n = typeof count2 === "number" && count2 > 0 ? Math.floor(count2) : 0;
+          function setTabNewCount(tab, count3) {
+            if (TABS2.indexOf(tab) === -1) throw new Error("setTabNewCount: unknown tab " + String(tab));
+            var n = typeof count3 === "number" && count3 > 0 ? Math.floor(count3) : 0;
             if (tabNewCounts[tab] === n) return n;
             tabNewCounts[tab] = n;
             renderTabs();
@@ -5416,24 +3307,24 @@
             if (returnFocus) dom.menuBtn.focus();
             return true;
           }
-          function setMenuGroupOpen(group2, open2) {
+          function setMenuGroupOpen(group2, open3) {
             if (!dom) return false;
             var groupNode = null;
             dom.menuItems.forEach(function(node) {
               if (node.getAttribute("data-action") === group2) {
                 groupNode = node;
-                node.setAttribute("aria-expanded", open2 ? "true" : "false");
+                node.setAttribute("aria-expanded", open3 ? "true" : "false");
               }
-              if (node.getAttribute("data-parent") === group2) node.hidden = !open2;
+              if (node.getAttribute("data-parent") === group2) node.hidden = !open3;
             });
             var sub = groupNode && groupNode.parentNode ? groupNode.parentNode.querySelector(".submenu") : null;
             var subView = doc && doc.defaultView;
-            if (open2 && sub && subView) {
+            if (open3 && sub && subView) {
               var r = groupNode.getBoundingClientRect();
               sub.style.top = Math.max(8, r.top - 6) + "px";
               sub.style.right = Math.max(8, subView.innerWidth - r.left + 2) + "px";
             }
-            return open2;
+            return open3;
           }
           function toggleMenu() {
             return menuOpen ? closeMenu(true) : openMenu(0);
@@ -5447,8 +3338,8 @@
           function focusMenuItem(index2) {
             var items = visibleMenuItems();
             if (!items.length) return -1;
-            var count2 = items.length;
-            var next = (index2 % count2 + count2) % count2;
+            var count3 = items.length;
+            var next = (index2 % count3 + count3) % count3;
             items[next].focus();
             return next;
           }
@@ -5761,9 +3652,9 @@
             if (dom.styleNotes.getAttribute("data-key") === key) return;
             dom.styleNotes.setAttribute("data-key", key);
             while (dom.styleNotes.firstChild) dom.styleNotes.removeChild(dom.styleNotes.firstChild);
-            notes.forEach(function(parts) {
+            notes.forEach(function(parts2) {
               var line = el("div", "stylepanel__note");
-              (parts || []).forEach(function(part) {
+              (parts2 || []).forEach(function(part) {
                 if (part.link) {
                   var out = el("a", "stylepanel__link", String(part.text || part.link));
                   out.setAttribute("href", part.link);
@@ -6178,11 +4069,6 @@
               return null;
             }
           }
-          function defaultRailWidth(viewWidth) {
-            if (!isFinite(viewWidth) || viewWidth <= 0) return RAIL_DEFAULT_MAX;
-            var want = viewWidth * RAIL_DEFAULT_VW / 100;
-            return Math.min(RAIL_DEFAULT_MAX, Math.max(RAIL_DEFAULT_MIN, want));
-          }
           function railViewWidth() {
             var view = dom ? viewportOf(dom.rail) : null;
             return view ? view.w : null;
@@ -6193,12 +4079,12 @@
               if (rect && rect.width > 0) return rect.width;
             }
             var view = railViewWidth();
-            var chosen = clampRailWidth(railWidth, view);
-            return chosen === null ? defaultRailWidth(view === null ? NaN : view) : chosen;
+            var chosen = clampRailWidth2(railWidth, view);
+            return chosen === null ? parts.defaultRailWidth(view) : chosen;
           }
           function publishRailAllowance() {
             if (!dom) return null;
-            var allowance = Math.round(currentRailWidth() + RAIL_EDGE_GAP);
+            var allowance = Math.round(currentRailWidth() + RAIL_EDGE_GAP2);
             if (dom.surfaceHost && dom.surfaceHost.style) {
               dom.surfaceHost.style.setProperty(highlightModule.RAIL_ALLOWANCE_PROP, allowance + "px");
             }
@@ -6222,21 +4108,21 @@
             var right = allowance + TOAST_RAIL_GAP;
             dom.toastHost.style.right = right + "px";
             if (view !== null) {
-              dom.toastHost.style.maxWidth = Math.max(TOAST_MIN_WIDTH, view - right - RAIL_EDGE_GAP) + "px";
+              dom.toastHost.style.maxWidth = Math.max(TOAST_MIN_WIDTH, view - right - RAIL_EDGE_GAP2) + "px";
             }
           }
           function paintGrip() {
             if (!dom || !dom.grip) return;
             var view = railViewWidth();
             var width2 = Math.round(currentRailWidth());
-            var max = clampRailWidth(view === null ? RAIL_MIN_WIDTH : view, view);
+            var max = clampRailWidth2(view === null ? RAIL_MIN_WIDTH2 : view, view);
             dom.grip.setAttribute("aria-valuenow", String(width2));
             dom.grip.setAttribute("aria-valuemax", String(max === null ? width2 : max));
             dom.grip.setAttribute("aria-valuetext", width2 + " pixels wide");
           }
           function applyRailWidth() {
             if (!dom) return null;
-            var want = clampRailWidth(railWidth, railViewWidth());
+            var want = clampRailWidth2(railWidth, railViewWidth());
             dom.rail.style.width = want === null ? "" : want + "px";
             publishRailAllowance();
             paintGrip();
@@ -6244,7 +4130,7 @@
           }
           function setRailWidth(next, options2) {
             var opts2 = options2 || {};
-            railWidth = next === null || next === void 0 ? null : clampRailWidth(next, railViewWidth());
+            railWidth = next === null || next === void 0 ? null : clampRailWidth2(next, railViewWidth());
             var applied = applyRailWidth();
             if (opts2.persist !== false) persistCollapsedPreference();
             return applied;
@@ -6253,7 +4139,7 @@
             return dom ? Math.round(currentRailWidth()) : null;
           }
           function railAllowance() {
-            return Math.round(currentRailWidth() + RAIL_EDGE_GAP);
+            return Math.round(currentRailWidth() + RAIL_EDGE_GAP2);
           }
           function onWidth(fn) {
             if (typeof fn !== "function") throw new TypeError("onWidth: a function is required");
@@ -6296,10 +4182,10 @@
             } else if (key === "ArrowRight") {
               stepRailWidth(-RAIL_KEY_STEP);
             } else if (key === "Home") {
-              setRailWidth(RAIL_MIN_WIDTH);
+              setRailWidth(RAIL_MIN_WIDTH2);
             } else if (key === "End") {
               var view = railViewWidth();
-              setRailWidth(view === null ? RAIL_MIN_WIDTH : view);
+              setRailWidth(view === null ? RAIL_MIN_WIDTH2 : view);
             } else if (key === "Escape") {
               if (!cancelGripDrag()) return;
             } else {
@@ -6428,13 +4314,13 @@
             if (!view || typeof view.setTimeout !== "function") return null;
             toast.timer = view.setTimeout(function() {
               toast.timer = null;
-              dismissToast(toast.id, TOAST_GONE.TIMEOUT);
+              dismissToast(toast.id, TOAST_GONE2.TIMEOUT);
             }, toastMs);
             return toast.timer;
           }
           function paintToastDrag(node, dx) {
             node.style.transform = "translateX(" + Math.round(dx) + "px)";
-            var span = Math.max(1, toastSwipeThreshold(node.offsetWidth || 0));
+            var span = Math.max(1, toastSwipeThreshold2(node.offsetWidth || 0));
             var fade = dx > 0 ? Math.min(0.75, dx / (span * 1.4)) : 0;
             node.style.opacity = String(1 - fade);
           }
@@ -6460,7 +4346,7 @@
               node.style.transform = "translateX(" + String(Math.round((node.offsetWidth || 0) + 48)) + "px)";
               node.style.opacity = "0";
             }
-            return dismissToast(toast.id, TOAST_GONE.USER);
+            return dismissToast(toast.id, TOAST_GONE2.USER);
           }
           function reducedMotion() {
             var view = doc && doc.defaultView;
@@ -6483,7 +4369,7 @@
           function dismissToast(id, reason) {
             var toast = toastById(id);
             if (!toast) return false;
-            var why = reason || TOAST_GONE.USER;
+            var why = reason || TOAST_GONE2.USER;
             clearToastTimer(toast);
             var at = toasts.indexOf(toast);
             if (at !== -1) toasts.splice(at, 1);
@@ -6606,7 +4492,7 @@
               var dx = event.clientX - drag.startX;
               var dy = event.clientY - drag.startY;
               if (!drag.moved) {
-                if (Math.abs(dx) <= TOAST_SWIPE_SLOP) return;
+                if (Math.abs(dx) <= TOAST_SWIPE_SLOP2) return;
                 if (Math.abs(dy) > Math.abs(dx)) {
                   toast.drag = null;
                   return;
@@ -6618,7 +4504,7 @@
                 node.setAttribute("data-lahe-dragging", "true");
                 pauseToast(toast);
               }
-              sampleSwipeVelocity(drag, event.clientX, now());
+              sampleSwipeVelocity2(drag, event.clientX, now());
               drag.dx = dx > 0 ? dx : Math.max(-14, dx * 0.2);
               paintToastDrag(node, drag.dx);
               if (typeof event.preventDefault === "function") event.preventDefault();
@@ -6630,7 +4516,7 @@
               releaseToastPointer(node, event.pointerId);
               node.removeAttribute("data-lahe-dragging");
               if (!drag.moved) return;
-              if (shouldDismissSwipe({ dx: drag.dx, velocity: drag.velocity, width: node.offsetWidth || 0 })) {
+              if (shouldDismissSwipe2({ dx: drag.dx, velocity: drag.velocity, width: node.offsetWidth || 0 })) {
                 flingToast(toast);
                 return;
               }
@@ -6670,9 +4556,9 @@
           function renderToasts() {
             if (!dom || !dom.toastHost) return false;
             var host = dom.toastHost;
-            var shown = toasts.slice(0, TOAST_MAX);
+            var shown = toasts.slice(0, TOAST_MAX2);
             toasts.forEach(function(toast, index2) {
-              if (index2 < TOAST_MAX) {
+              if (index2 < TOAST_MAX2) {
                 if (!toast.timer && !toast.sticky && !toast.paused) armToast(toast);
               } else {
                 clearToastTimer(toast);
@@ -6701,7 +4587,7 @@
           function toastInfo() {
             return {
               count: toasts.length,
-              more: Math.max(0, toasts.length - TOAST_MAX),
+              more: Math.max(0, toasts.length - TOAST_MAX2),
               toasts: toasts.map(function(toast, index2) {
                 var rect = toast.node && typeof toast.node.getBoundingClientRect === "function" ? toast.node.getBoundingClientRect() : null;
                 var closeNode = toast.node ? toast.node.querySelector(".toast__x") : null;
@@ -6716,7 +4602,7 @@
                   sticky: toast.sticky,
                   paused: toast.paused,
                   armed: !!toast.timer,
-                  visible: index2 < TOAST_MAX,
+                  visible: index2 < TOAST_MAX2,
                   rect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null
                 };
               })
@@ -6742,7 +4628,7 @@
               setCollapsed(s.collapsed, false);
               done.collapsed = true;
             }
-            if (s.tab && TABS.indexOf(s.tab) !== -1) {
+            if (s.tab && TABS2.indexOf(s.tab) !== -1) {
               selectTab(s.tab);
               done.tab = s.tab;
             }
@@ -6800,9 +4686,9 @@
             };
           }
           return {
-            TAB,
-            TABS,
-            FILTER,
+            TAB: TAB2,
+            TABS: TABS2,
+            FILTER: FILTER2,
             FILTERS,
             setActiveFilter,
             currentFilter,
@@ -6812,14 +4698,14 @@
             revealCard,
             setSearch,
             searchFor,
-            STATUS: STATUS2,
-            STATUS_TEXT,
-            STATUS_SHORT,
+            STATUS: STATUS3,
+            STATUS_TEXT: STATUS_TEXT2,
+            STATUS_SHORT: STATUS_SHORT2,
             AGENT_STATE,
             AGENT_TEXT,
             setAgentLiveness,
             agentState: getAgentState,
-            agentLine,
+            agentLine: agentLine2,
             statusLine,
             statusLineInfo,
             // The overdue wait, made prominent: the banner, the late cards, and the
@@ -6828,7 +4714,7 @@
               return waitBanner();
             },
             waitBannerInfo,
-            cardWait,
+            cardWait: cardWait2,
             cardWaitInfo,
             pillWait: function() {
               return pillWait();
@@ -6845,7 +4731,7 @@
             heldCount: heldQueuedCount,
             holdInfo,
             statusRowCount,
-            LIMIT_SEPARATE_STORAGE_NO_HELPER,
+            LIMIT_SEPARATE_STORAGE_NO_HELPER: LIMIT_SEPARATE_STORAGE_NO_HELPER2,
             SHEET_ATTR,
             mount,
             unmount,
@@ -6860,7 +4746,7 @@
             focusedControl,
             releaseFocus,
             // Present mode: the whole library off the screen, and still working.
-            PRESENT,
+            PRESENT: PRESENT2,
             setPresenting,
             isPresenting,
             onPresent,
@@ -6896,7 +4782,7 @@
             tabBody,
             upsertCard,
             batchCards,
-            paneForItem,
+            paneForItem: paneForItem2,
             getCard,
             cardNode,
             cardBody,
@@ -6964,9 +4850,9 @@
             toastInfo,
             toastDuration,
             TOAST_MS,
-            TOAST_MAX,
+            TOAST_MAX: TOAST_MAX2,
             TOAST_OUT_MS,
-            TOAST_GONE,
+            TOAST_GONE: TOAST_GONE2,
             openMenu,
             closeMenu,
             showRefusal,
@@ -6990,81 +4876,81 @@
         }
         var shared5 = createRail();
         return {
-          PRESENT,
-          PDF,
-          MARK_DONE,
+          PRESENT: PRESENT2,
+          PDF: PDF2,
+          MARK_DONE: MARK_DONE2,
           // Folding a card to one line: the attributes the rule is written in, the
           // icon both disclosures wear, and the pure line builder.
           FOLD_ALL,
-          CARD_COLLAPSED_ATTR,
-          CARD_UNSEEN_ATTR,
-          CARD_UNREAD_ATTR,
-          CARD_ASKING_ATTR,
-          DOT_WORDS,
-          HELPER_RESTART_MESSAGE,
+          CARD_COLLAPSED_ATTR: CARD_COLLAPSED_ATTR2,
+          CARD_UNSEEN_ATTR: CARD_UNSEEN_ATTR2,
+          CARD_UNREAD_ATTR: CARD_UNREAD_ATTR2,
+          CARD_ASKING_ATTR: CARD_ASKING_ATTR2,
+          DOT_WORDS: DOT_WORDS2,
+          HELPER_RESTART_MESSAGE: HELPER_RESTART_MESSAGE2,
           paintSendButton: highlightModule.paintSendButton,
           paintSendForField: highlightModule.paintSendForField,
           setLocked: highlightModule.setLocked,
           isLocked: highlightModule.isLocked,
           isTypingKey: highlightModule.isTypingKey,
-          COLLAPSED_LINE_MAX,
-          CHEVRON_ICON,
-          collapsedLineText,
-          runSummary,
-          emptyPageLines,
-          isBlankStartDraft,
-          isUnchangedDraft,
-          isQuietDraft,
-          clipAtWord,
-          TAB,
-          TABS,
-          FILTER,
+          COLLAPSED_LINE_MAX: COLLAPSED_LINE_MAX2,
+          CHEVRON_ICON: CHEVRON_ICON2,
+          collapsedLineText: collapsedLineText2,
+          runSummary: runSummary2,
+          emptyPageLines: emptyPageLines2,
+          isBlankStartDraft: isBlankStartDraft2,
+          isUnchangedDraft: isUnchangedDraft2,
+          isQuietDraft: isQuietDraft2,
+          clipAtWord: clipAtWord2,
+          TAB: TAB2,
+          TABS: TABS2,
+          FILTER: FILTER2,
           FILTERS,
           FILTER_LABEL,
           FILTER_EMPTY,
-          HAND_EDIT_ATTR,
+          HAND_EDIT_ATTR: HAND_EDIT_ATTR2,
           isHandEditKind,
-          choiceAnswerText,
+          choiceAnswerText: choiceAnswerText2,
           SEARCH_PLACEHOLDER,
           searchMatches,
           searchEmptyText,
-          STATUS: STATUS2,
-          STATUS_TEXT,
-          STATUS_SHORT,
+          STATUS: STATUS3,
+          STATUS_TEXT: STATUS_TEXT2,
+          STATUS_SHORT: STATUS_SHORT2,
           AGENT_STATE,
           AGENT_TEXT,
-          LIMIT_SEPARATE_STORAGE_NO_HELPER,
+          LIMIT_SEPARATE_STORAGE_NO_HELPER: LIMIT_SEPARATE_STORAGE_NO_HELPER2,
           TOAST_MS,
-          TOAST_MAX,
+          TOAST_MAX: TOAST_MAX2,
           TOAST_OUT_MS,
-          TOAST_GONE,
+          TOAST_GONE: TOAST_GONE2,
           // Swipe to dismiss: the numbers, and the one decision, pure so the feel can
           // be argued about in a unit test rather than by dragging things.
-          TOAST_SWIPE_SLOP,
-          TOAST_FLING_MIN_PX,
-          SWIPE_VELOCITY_WINDOW_MS,
-          sampleSwipeVelocity,
-          TOAST_SWIPE_FRACTION,
-          TOAST_SWIPE_MAX_PX,
-          TOAST_FLING_SPEED,
-          toastSwipeThreshold,
-          shouldDismissSwipe,
-          END_REVIEW,
-          endReviewCounts,
-          unfinishedSentence,
+          TOAST_SWIPE_SLOP: TOAST_SWIPE_SLOP2,
+          TOAST_FLING_MIN_PX: parts.TOAST_FLING_MIN_PX,
+          SWIPE_VELOCITY_WINDOW_MS: parts.SWIPE_VELOCITY_WINDOW_MS,
+          sampleSwipeVelocity: sampleSwipeVelocity2,
+          TOAST_SWIPE_FRACTION: parts.TOAST_SWIPE_FRACTION,
+          TOAST_SWIPE_MAX_PX: parts.TOAST_SWIPE_MAX_PX,
+          TOAST_FLING_SPEED: parts.TOAST_FLING_SPEED,
+          toastSwipeThreshold: toastSwipeThreshold2,
+          shouldDismissSwipe: shouldDismissSwipe2,
+          END_REVIEW: END_REVIEW2,
+          endReviewCounts: endReviewCounts2,
+          unfinishedSentence: unfinishedSentence2,
           SHEET_ATTR,
-          RAIL_MIN_WIDTH,
-          RAIL_MAX_FRACTION,
-          RAIL_MAX_MARGIN,
-          RAIL_EDGE_GAP,
+          RAIL_MIN_WIDTH: RAIL_MIN_WIDTH2,
+          RAIL_MAX_FRACTION: parts.RAIL_MAX_FRACTION,
+          RAIL_MAX_MARGIN: parts.RAIL_MAX_MARGIN,
+          RAIL_EDGE_GAP: RAIL_EDGE_GAP2,
           RAIL_KEY_STEP,
           RAIL_GRIP_LABEL,
-          clampRailWidth,
-          timestampLabel,
-          captionTimeLabel,
-          fillTurn,
-          setTurnTime,
-          paneForItem,
+          clampRailWidth: clampRailWidth2,
+          timestampLabel: timestampLabel2,
+          captionTimeLabel: captionTimeLabel2,
+          fillTurn: fillTurn2,
+          setTurnTime: setTurnTime2,
+          paneForItem: paneForItem2,
           createRail,
           shared: shared5,
           OVERLAY_ROOT_ID: markers.OVERLAY_ROOT_ID,
@@ -7920,7 +5806,7 @@
             mounted = false;
             hostedStyleNode = null;
           }
-          function quoteOf(item) {
+          function quoteOf2(item) {
             var region = item && item.region;
             if (region && typeof region.label === "string" && region.label) return region.label;
             if (typeof item.before === "string" && item.before) return item.before;
@@ -7959,7 +5845,7 @@
                 kind.appendChild(el("span", null, String(item.kind || "comment")));
                 kind.appendChild(el("span", null, item.state ? stateLabel(item) : ""));
                 card.appendChild(kind);
-                var quote = quoteOf(item);
+                var quote = quoteOf2(item);
                 if (quote) card.appendChild(el("div", "lahe-rail-otherquote", quote));
                 if (typeof item.note === "string" && item.note) card.appendChild(el("div", "lahe-rail-othernote", item.note));
                 box.appendChild(card);
@@ -8074,9 +5960,9 @@
         }
         function foldedRoundCount(rounds) {
           var list = rounds || [];
-          var count2 = 0;
-          while (count2 < list.length && !roundStartsExpanded(list[count2], count2, list.length)) count2 += 1;
-          return count2;
+          var count3 = 0;
+          while (count3 < list.length && !roundStartsExpanded(list[count3], count3, list.length)) count3 += 1;
+          return count3;
         }
         var STATUS_WORDS = {
           handled: "Did this.",
@@ -8355,7 +6241,7 @@
           var threads = /* @__PURE__ */ Object.create(null);
           var roundState = /* @__PURE__ */ Object.create(null);
           var composers = /* @__PURE__ */ Object.create(null);
-          var counters = { folded: 0, refused: 0, rejected: 0, reopened: 0, questions: 0 };
+          var counters2 = { folded: 0, refused: 0, rejected: 0, reopened: 0, questions: 0 };
           var unseenNow = /* @__PURE__ */ Object.create(null);
           var freshNow = /* @__PURE__ */ Object.create(null);
           var freshTab = null;
@@ -8543,12 +6429,12 @@
             return true;
           }
           function markRepliesSeen(tab) {
-            var read = function(item) {
+            var read2 = function(item) {
               if (cardIsFolded(item[record.FIELD.ID])) return false;
               if (!tab) return true;
               return paneOf(item) === tab;
             };
-            writeSeen(seenMarksFor(itemsNow(), readSeen(), read));
+            writeSeen(seenMarksFor(itemsNow(), readSeen(), read2));
             return paintUnseen();
           }
           function cardIsFolded(id) {
@@ -8756,18 +6642,18 @@
             button.appendChild(chev);
             var label = el("span", "lahe-thread-earlier-label", "");
             button.appendChild(label);
-            var paint = function(open2) {
-              button.setAttribute("aria-expanded", open2 ? "true" : "false");
-              label.textContent = open2 ? "Hide earlier messages" : hidden === 1 ? "Show 1 earlier message" : "Show " + hidden + " earlier messages";
+            var paint = function(open3) {
+              button.setAttribute("aria-expanded", open3 ? "true" : "false");
+              label.textContent = open3 ? "Hide earlier messages" : hidden === 1 ? "Show 1 earlier message" : "Show " + hidden + " earlier messages";
             };
             paint(roundState[id].earlierOpen === true);
             button.addEventListener("click", function() {
-              var open2 = roundState[id].earlierOpen !== true;
-              roundState[id].earlierOpen = open2;
+              var open3 = roundState[id].earlierOpen !== true;
+              roundState[id].earlierOpen = open3;
               Array.prototype.forEach.call(thread.querySelectorAll(".lahe-thread-round"), function(pair, index2) {
-                if (index2 < folded) applyRound(pair, open2);
+                if (index2 < folded) applyRound(pair, open3);
               });
-              paint(open2);
+              paint(open3);
             });
             return button;
           }
@@ -8792,9 +6678,9 @@
             pair.appendChild(turns);
             return pair;
           }
-          function applyRound(pair, open2) {
-            pair.setAttribute("data-lahe-open", open2 ? "true" : "false");
-            return open2;
+          function applyRound(pair, open3) {
+            pair.setAttribute("data-lahe-open", open3 ? "true" : "false");
+            return open3;
           }
           function appendPrevious(host, reply) {
             (reply && reply.previous || []).forEach(function(prior) {
@@ -8959,7 +6845,7 @@
                 reopened[record.FIELD.NOTE] = record.appendNoteOnce(reopened[record.FIELD.NOTE], opts2.note);
               }
             }
-            counters.reopened += 1;
+            counters2.reopened += 1;
             var quiet = !!record.toolRoundOf(reopened);
             return continueItem(
               item,
@@ -9221,7 +7107,7 @@
             return best;
           }
           function rejectedLine(event) {
-            counters.rejected += 1;
+            counters2.rejected += 1;
             var detail = String(event.file || "a reply file") + " line " + String(event.line === void 0 || event.line === null ? "?" : event.line) + ": " + String(event.reason || "unreadable");
             rail.failures.add(failures.failure("REPLY_LINE_MALFORMED", detail));
             return { kind: "rejected", detail };
@@ -9250,12 +7136,12 @@
               return { kind: "closed", item: id, state: item[record.FIELD.STATE], toast: false };
             }
             if (event.accepted !== true || !lifecycle.replyApplies(item, replyRev)) {
-              counters.refused += 1;
+              counters2.refused += 1;
               rail.upsertCard(item);
               rail.setCardNotice(id, agentName(reply) + " " + STALE_NOTICE);
               return { kind: "refused", item: id, state: item[record.FIELD.STATE] };
             }
-            counters.folded += 1;
+            counters2.folded += 1;
             var hadStamp = replyStamp2(item);
             var heldReply = item[record.FIELD.REPLY];
             var foldAt = event[protocol.EVENT_FIELD.TS] || null;
@@ -9335,7 +7221,7 @@
               asks[id] = buildQuestion(id);
               ensureStyle(asks[id]);
               rail.attachCardNode(id, asks[id]);
-              counters.questions += 1;
+              counters2.questions += 1;
             }
             var node = asks[id];
             node.querySelector(".lahe-ask-name").textContent = agentName(reply) + " is asking";
@@ -9569,7 +7455,7 @@
             isMounted: function() {
               return mounted;
             },
-            counters
+            counters: counters2
           };
           return api;
         }
@@ -10512,7 +8398,7 @@
           }
           return true;
         }
-        function takeBlockSnapshot(win, review) {
+        function takeBlockSnapshot2(win, review) {
           if (!win || !win.location || !review) return null;
           var raw = null;
           try {
@@ -10544,8 +8430,8 @@
         function diffBlockTexts(before, after) {
           var changed = [];
           if (!Array.isArray(after) || after.length === 0) return changed;
-          var snapshot = Array.isArray(before) ? { texts: before } : before || {};
-          var texts = Array.isArray(snapshot.texts) ? snapshot.texts : null;
+          var snapshot2 = Array.isArray(before) ? { texts: before } : before || {};
+          var texts = Array.isArray(snapshot2.texts) ? snapshot2.texts : null;
           if (!texts || texts.length === 0) return changed;
           var counts2 = /* @__PURE__ */ Object.create(null);
           for (var i = 0; i < texts.length; i += 1) {
@@ -10559,12 +8445,12 @@
           }
           return changed;
         }
-        function isExcludedBlock(snapshot, text, path) {
+        function isExcludedBlock(snapshot2, text, path) {
           if (looksLikeACounter(text)) return true;
-          if (!snapshot) return false;
-          var texts = Array.isArray(snapshot.excludedTexts) ? snapshot.excludedTexts : [];
+          if (!snapshot2) return false;
+          var texts = Array.isArray(snapshot2.excludedTexts) ? snapshot2.excludedTexts : [];
           if (texts.indexOf(text) !== -1) return true;
-          var paths = Array.isArray(snapshot.excludedPaths) ? snapshot.excludedPaths : [];
+          var paths = Array.isArray(snapshot2.excludedPaths) ? snapshot2.excludedPaths : [];
           return !!path && paths.indexOf(path) !== -1;
         }
         var STEADY_HIDE_MS = 300;
@@ -10998,7 +8884,7 @@
           var REPLIES_KEPT = 50;
           var seenItems = /* @__PURE__ */ Object.create(null);
           var lock = { checked: false, acquired: null, holder: null, reason: null, unchecked: false };
-          var counters = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, timeouts: 0, recordsRead: 0 };
+          var counters2 = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, timeouts: 0, recordsRead: 0 };
           function requireReview2() {
             if (!review) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
             return review;
@@ -11317,7 +9203,7 @@
             }
             var limit = !controller ? null : setTimeout(function() {
               timedOut = true;
-              counters.timeouts += 1;
+              counters2.timeouts += 1;
               controller.abort();
             }, REQUEST_TIMEOUT_MS);
             if (controller) config.signal = controller.signal;
@@ -11386,7 +9272,7 @@
               sending[event.event_id] = true;
             });
             state = STATE2.IN_FLIGHT;
-            counters.posts += 1;
+            counters2.posts += 1;
             if (events.some(isChoiceEvent)) pressHold.firstAt = null;
             var floorBefore = /* @__PURE__ */ Object.create(null);
             events.forEach(function(event) {
@@ -11427,7 +9313,7 @@
                   }, onFailure);
                 }
                 deliveredOnce = true;
-                counters.acknowledged += accepted.length;
+                counters2.acknowledged += accepted.length;
                 postFailingSince = null;
                 markReachable();
                 backoffIndex = 0;
@@ -11456,7 +9342,7 @@
                 recomputeStatus();
                 return { sent: 0, remaining: pendingCount(), aborted: true };
               }
-              counters.postsFailed += 1;
+              counters2.postsFailed += 1;
               state = STATE2.RETRYING;
               noteFailedRequest(result, now);
               recomputeStatus();
@@ -11570,7 +9456,7 @@
                   return;
                 }
                 owedRecords = null;
-                counters.recordsRead += 1;
+                counters2.recordsRead += 1;
                 owed.resolve({ records: body.records, others: Array.isArray(body.others) ? body.others : [] });
               }
             );
@@ -11579,7 +9465,7 @@
             return win && win.location && typeof win.location.pathname === "string" ? win.location.pathname : doc && doc.location && typeof doc.location.pathname === "string" ? doc.location.pathname : null;
           }
           function poll() {
-            counters.polls += 1;
+            counters2.polls += 1;
             var askedAt = nowMs();
             var query = { review: requireReview2(), since: cursor };
             var pagePath2 = pagePathNow();
@@ -11968,13 +9854,13 @@
             var quiet = attention !== ATTENTION.FOCUSED && quietHeartbeatMs !== null;
             body.quiet = quiet;
             body.claim_nonce = claimNonce;
-            return request("window.claim", { method: "POST", body: JSON.stringify(body) }).then(parseClaim).then(function(parsed) {
-              parsed.seq = seq;
-              if (parsed.granted || parsed.refused) {
-                quietHeartbeatMs = parsed.quietHeartbeatSeconds ? parsed.quietHeartbeatSeconds * 1e3 : null;
+            return request("window.claim", { method: "POST", body: JSON.stringify(body) }).then(parseClaim).then(function(parsed2) {
+              parsed2.seq = seq;
+              if (parsed2.granted || parsed2.refused) {
+                quietHeartbeatMs = parsed2.quietHeartbeatSeconds ? parsed2.quietHeartbeatSeconds * 1e3 : null;
               }
-              if (parsed.granted && seq === claimSeq) toldQuiet = quiet;
-              return parsed;
+              if (parsed2.granted && seq === claimSeq) toldQuiet = quiet;
+              return parsed2;
             });
           }
           function parseClaim(result) {
@@ -12026,17 +9912,17 @@
               window_id: store.windowId,
               session_secret: sessionSecret || void 0,
               takeover: false
-            }).then(function(parsed) {
-              if (parsed.granted) {
+            }).then(function(parsed2) {
+              if (parsed2.granted) {
                 lock.helperGranted = true;
-                rememberSecret(parsed.sessionSecret, parsed.seq);
-                if (parsed.heartbeatSeconds) heartbeatMs = parsed.heartbeatSeconds * 1e3;
+                rememberSecret(parsed2.sessionSecret, parsed2.seq);
+                if (parsed2.heartbeatSeconds) heartbeatMs = parsed2.heartbeatSeconds * 1e3;
                 return lock;
               }
-              if (parsed.refused) {
+              if (parsed2.refused) {
                 lock.acquired = false;
                 lock.refusedBy = "helper";
-                lock.reason = reasonFromBody(parsed.body);
+                lock.reason = reasonFromBody(parsed2.body);
                 raise(failures.failure("SECOND_WINDOW_REFUSED", lock.reason));
                 return lock;
               }
@@ -12080,12 +9966,12 @@
             onRefused({ reason: lock.reason, refusedBy: lock.refusedBy });
             startLiveness();
           }
-          function becomeHolder(parsed) {
+          function becomeHolder(parsed2) {
             if (contractRefused) return;
             readOnly = false;
             claimMisses = 0;
-            rememberSecret(parsed.sessionSecret, parsed.seq);
-            if (parsed.heartbeatSeconds) heartbeatMs = parsed.heartbeatSeconds * 1e3;
+            rememberSecret(parsed2.sessionSecret, parsed2.seq);
+            if (parsed2.heartbeatSeconds) heartbeatMs = parsed2.heartbeatSeconds * 1e3;
             lock.acquired = true;
             lock.helperGranted = true;
             lock.refusedBy = null;
@@ -12099,12 +9985,12 @@
           }
           function takeover() {
             if (contractRefused) return Promise.resolve({ ok: false, reason: contractRefused.message });
-            return claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: true }).then(function(parsed) {
-              if (parsed.granted) {
-                becomeHolder(parsed);
+            return claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: true }).then(function(parsed2) {
+              if (parsed2.granted) {
+                becomeHolder(parsed2);
                 return { ok: true };
               }
-              return { ok: false, reason: parsed.refused ? reasonFromBody(parsed.body) : "the helper could not be reached" };
+              return { ok: false, reason: parsed2.refused ? reasonFromBody(parsed2.body) : "the helper could not be reached" };
             });
           }
           function endReview() {
@@ -12201,33 +10087,33 @@
               window_id: store.windowId,
               session_secret: sessionSecret,
               takeover: false
-            }).then(function(parsed) {
-              if (parsed.granted) {
+            }).then(function(parsed2) {
+              if (parsed2.granted) {
                 lock.helperGranted = true;
                 claimMisses = 0;
-                if (parsed.sessionSecret) rememberSecret(parsed.sessionSecret, parsed.seq);
+                if (parsed2.sessionSecret) rememberSecret(parsed2.sessionSecret, parsed2.seq);
                 onLimit(null);
-                return parsed;
+                return parsed2;
               }
-              if (parsed.refused && parsed.deposed) {
+              if (parsed2.refused && parsed2.deposed) {
                 claimMisses = 0;
-                loseTheReview(reasonFromBody(parsed.body));
-                return parsed;
+                loseTheReview(reasonFromBody(parsed2.body));
+                return parsed2;
               }
               claimMisses += 1;
-              if (parsed.refused) {
+              if (parsed2.refused) {
                 if (claimMisses >= CLAIM_MISSES_BEFORE_READ_ONLY) {
                   claimMisses = 0;
-                  loseTheReview(reasonFromBody(parsed.body));
-                  return parsed;
+                  loseTheReview(reasonFromBody(parsed2.body));
+                  return parsed2;
                 }
                 retryHeartbeatSoon();
-                return parsed;
+                return parsed2;
               }
               lock.helperGranted = false;
               onLimit(overlay.LIMIT_SEPARATE_STORAGE_NO_HELPER);
               if (attention === ATTENTION.FOCUSED) retryHeartbeatSoon();
-              return parsed;
+              return parsed2;
             });
           }
           function startLiveness() {
@@ -12253,9 +10139,9 @@
           function pollLiveness() {
             if (livenessInFlight) return;
             livenessInFlight = true;
-            claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: false }).then(function(parsed) {
+            claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: false }).then(function(parsed2) {
               livenessInFlight = false;
-              if (parsed.granted) becomeHolder(parsed);
+              if (parsed2.granted) becomeHolder(parsed2);
             });
           }
           function releaseOnUnload() {
@@ -12337,7 +10223,7 @@
               toldQuiet,
               cspRefused,
               lastFailure: lastFailure ? lastFailure.code : null,
-              counters: Object.assign({}, counters)
+              counters: Object.assign({}, counters2)
             };
           }
           return {
@@ -12434,7 +10320,7 @@
           stableBlocks,
           snapshotPayload,
           saveBlockSnapshot,
-          takeBlockSnapshot,
+          takeBlockSnapshot: takeBlockSnapshot2,
           diffBlockTexts,
           topBlockAnchor,
           findUniqueBlock,
@@ -12464,31 +10350,36 @@
           root.LAHE = root.LAHE || {};
           root.LAHE.comments = factory(
             root.LAHE.markers,
-            root.LAHE.normalize,
             root.LAHE.record,
-            root.LAHE.regions,
             root.LAHE.store,
             root.LAHE.gestures,
             root.LAHE.anchor,
             root.LAHE.highlight,
             root.LAHE.listeners,
-            root.LAHE.failures
+            root.LAHE.commentWords
           );
         } else {
           module.exports = factory(
             __require("../shared/markers.js"),
-            __require("../shared/normalize.js"),
             __require("../shared/record.js"),
-            __require("../shared/regions.js"),
             __require("./store.js"),
             __require("../shared/gestures.js"),
             __require("./anchor.js"),
             __require("./highlight.js"),
             __require("./listeners.js"),
-            __require("../shared/failures.js")
+            Object.assign(
+              {},
+              __require("../browser/review-layer/review/comment-records.ts"),
+              __require("../browser/review-layer/review/comment-session.ts"),
+              __require("../browser/review-layer/review/comment-target.ts"),
+              __require("../browser/review-layer/review/selection-region.ts"),
+              __require("../browser/review-layer/review/slide-context.ts"),
+              __require("../browser/review-layer/review/quote-text.ts"),
+              __require("../browser/review-layer/review/repaint-range.ts")
+            )
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, normalize, record, regions, storeModule, gestures, anchor, highlightModule, listeners, failuresModule) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, record, storeModule, gestures, anchor, highlightModule, listeners, commentWords) {
         "use strict";
         var BOX_CLASS = "lahe-comment-box";
         var INPUT_CLASS = "lahe-comment-input";
@@ -12532,185 +10423,6 @@
             }
           }
           return out;
-        }
-        var PAINT_MAX_TEXT_RATIO = 2;
-        var PAINT_INVISIBLES = "\u200B\u200C\u200D\u2060";
-        function collapseWalk(input, stopAt) {
-          var raw = input === null || input === void 0 ? "" : String(input);
-          var want = typeof stopAt === "number" ? stopAt : -1;
-          var text = "";
-          var lastWasSpace = true;
-          for (var i = 0; i < raw.length; i += 1) {
-            var ch = raw.charAt(i);
-            if (PAINT_INVISIBLES.indexOf(ch) !== -1) continue;
-            if (/\s/.test(ch)) {
-              if (lastWasSpace) continue;
-              lastWasSpace = true;
-              text += " ";
-            } else {
-              lastWasSpace = false;
-              text += ch;
-            }
-            if (want >= 0 && text.length - 1 === want) return { text, at: i };
-          }
-          if (text.slice(-1) === " ") text = text.slice(0, -1);
-          return { text, at: -1 };
-        }
-        function collapseForMatch(input) {
-          return collapseWalk(input, -1).text;
-        }
-        function rawIndexOfCollapsed(raw, index2) {
-          if (typeof index2 !== "number" || index2 < 0) return -1;
-          return collapseWalk(raw, index2).at;
-        }
-        function soleIndexOf(haystack, needle) {
-          if (!haystack || !needle) return -1;
-          var first = haystack.indexOf(needle);
-          if (first === -1) return -1;
-          if (haystack.indexOf(needle, first + 1) !== -1) return -1;
-          return first;
-        }
-        function paintableSize(probe, elementText) {
-          var want = collapseForMatch(probe);
-          var have = collapseForMatch(elementText);
-          if (!want || !have) return false;
-          return have.length <= want.length * PAINT_MAX_TEXT_RATIO;
-        }
-        function selectedTextEnds(range) {
-          var within = range && range.commonAncestorContainer;
-          if (!within) return null;
-          var doc = within.ownerDocument || (within.nodeType === 9 ? within : null);
-          if (!doc || typeof doc.createTreeWalker !== "function") return null;
-          var walker = doc.createTreeWalker(
-            within,
-            4
-            /* NodeFilter.SHOW_TEXT */
-          );
-          var first = null;
-          var last = null;
-          var node = within.nodeType === 3 ? within : walker.nextNode();
-          while (node) {
-            if (typeof range.intersectsNode !== "function" || range.intersectsNode(node)) {
-              var data = String(node.data || "");
-              var from = node === range.startContainer ? range.startOffset : 0;
-              var to = node === range.endContainer ? range.endOffset : data.length;
-              if (/\S/.test(data.slice(from, to))) {
-                if (!first) first = node;
-                last = node;
-              }
-            }
-            node = within.nodeType === 3 ? null : walker.nextNode();
-          }
-          return first ? { first, last } : null;
-        }
-        function innermostBlockOf(node) {
-          var el = node;
-          while (el && el.nodeType !== 1) el = el.parentNode;
-          while (el && el.nodeType === 1) {
-            var tag = String(el.tagName || "").toLowerCase();
-            if (normalize.isBlockTag(tag)) return el;
-            el = el.parentElement;
-          }
-          return null;
-        }
-        function selectionElementOf(range) {
-          if (!range) return null;
-          var ends = selectedTextEnds(range);
-          var node = range.commonAncestorContainer;
-          if (ends) {
-            var doc = ends.first.ownerDocument;
-            var tight = doc.createRange();
-            tight.setStart(ends.first, 0);
-            tight.setEnd(ends.last, 0);
-            var holder = tight.commonAncestorContainer;
-            while (holder && holder.nodeType !== 1) holder = holder.parentNode;
-            var firstBlock = innermostBlockOf(ends.first);
-            var lastBlock = innermostBlockOf(ends.last);
-            if (firstBlock && lastBlock && firstBlock !== lastBlock && firstBlock.contains && !firstBlock.contains(lastBlock)) {
-              return selectsNearlyAllOf(range, holder) ? holder : firstBlock;
-            }
-            node = holder;
-          }
-          while (node && node.nodeType !== 1) node = node.parentNode;
-          return node && node.nodeType === 1 ? node : null;
-        }
-        var WHOLE_SELECTION_SHARE = 0.9;
-        function selectsNearlyAllOf(range, holder) {
-          if (!range || !holder) return false;
-          var whole = visibleCharsIn(holder, null);
-          if (!whole) return false;
-          return visibleCharsIn(holder, range) >= whole * WHOLE_SELECTION_SHARE;
-        }
-        function visibleCharsIn(holder, range) {
-          var doc = holder.ownerDocument;
-          if (!doc || typeof doc.createTreeWalker !== "function") return 0;
-          var walker = doc.createTreeWalker(
-            holder,
-            4
-            /* NodeFilter.SHOW_TEXT */
-          );
-          var count2 = 0;
-          var node = walker.nextNode();
-          while (node) {
-            if (!skippedBelow(node, holder) && (!range || range.intersectsNode(node))) {
-              var data = String(node.data || "");
-              var from = range && node === range.startContainer ? range.startOffset : 0;
-              var to = range && node === range.endContainer ? range.endOffset : data.length;
-              count2 += data.slice(from, to).replace(/\s+/g, "").length;
-            }
-            node = walker.nextNode();
-          }
-          return count2;
-        }
-        function skippedBelow(node, holder) {
-          var skip = anchor && anchor.SKIP_TAGS || {};
-          var el = node.parentNode;
-          while (el && el !== holder && el.nodeType === 1) {
-            var tag = String(el.tagName || "").toLowerCase();
-            if (Object.prototype.hasOwnProperty.call(skip, tag)) return true;
-            if (markers && typeof markers.isToolNode === "function" && markers.isToolNode(el)) return true;
-            el = el.parentNode;
-          }
-          return false;
-        }
-        function headingTextFor(element, doc) {
-          return element ? anchor.headingOf(element, anchor.scopeOf(doc, element)) : null;
-        }
-        function slideContextFor(doc) {
-          if (!doc || typeof doc.querySelectorAll !== "function") return null;
-          var decks = doc.querySelectorAll(".reveal .slides");
-          var snapshot = null;
-          for (var d = 0; d < decks.length; d += 1) {
-            var leaves = Array.prototype.slice.call(decks[d].querySelectorAll("section:not(.stack)"));
-            var slides = leaves.filter(function(slide) {
-              return slide.getAttribute("data-visibility") !== "uncounted";
-            });
-            var present = leaves.filter(function(slide) {
-              return slide.classList.contains("present");
-            });
-            if (present.length !== 1) continue;
-            if (snapshot) return null;
-            var current2 = present[0];
-            snapshot = record.emptySlideContext();
-            snapshot.uncounted = current2.getAttribute("data-visibility") === "uncounted";
-            snapshot.index = snapshot.uncounted ? null : slides.indexOf(current2) + 1;
-            snapshot.total = slides.length;
-            snapshot.id = current2.getAttribute("id");
-            var headings = current2.querySelectorAll("h1,h2,h3,h4,h5,h6");
-            for (var h = 0; h < headings.length; h += 1) {
-              if (headings[h].closest("aside.notes") || markers.isToolNode(headings[h])) continue;
-              snapshot.heading = anchor.wordsOf(headings[h]).slice(0, anchor.NEAR_MAX) || null;
-              if (snapshot.heading) break;
-            }
-            snapshot.text = normalize.normalizeText(normalize.blockTextFromNode(current2, {
-              skip: function(node) {
-                if (node === current2 || node.nodeType !== 1) return false;
-                var tag = String(node.tagName || "").toLowerCase();
-                return markers.isToolNode(node) || Object.prototype.hasOwnProperty.call(anchor.SKIP_TAGS, tag) || tag === "aside" && node.classList.contains("notes");
-              }
-            })).slice(0, anchor.NEAR_MAX) || null;
-          }
-          return snapshot;
         }
         var POPOVER_DELAY_MS = 150;
         var POPOVER_GAP = 8;
@@ -13042,13 +10754,17 @@
           var highlights = opts.highlights || (isRealDocument ? highlightModule.shared : doc ? highlightModule.createHighlights({ document: doc }) : null);
           var defaultPage = opts.page || null;
           var onFailure = typeof opts.onFailure === "function" ? opts.onFailure : null;
+          var records = commentWords.createCommentRecords({
+            store,
+            reviewId: reviewId || "",
+            onFailure
+          });
           var onLeave = typeof opts.onLeave === "function" ? opts.onLeave : null;
           function left() {
             if (onLeave) onLeave();
           }
-          var open2 = /* @__PURE__ */ Object.create(null);
+          var open3 = /* @__PURE__ */ Object.create(null);
           var listenerHandles = [];
-          var listenersState = [];
           var pick = { active: false, element: null };
           var RAIL_ALLOWANCE_DEFAULT = 340;
           var outlineNode = null;
@@ -13065,43 +10781,6 @@
           function requireReview2() {
             if (!reviewId) throw new Error("comments: a reviewId is required before a comment can be stored");
             return reviewId;
-          }
-          function setReview(id) {
-            reviewId = id;
-            return reviewId;
-          }
-          function setPage(page) {
-            defaultPage = page;
-            return defaultPage;
-          }
-          function onChange(fn) {
-            listenersState.push(fn);
-            return function() {
-              listenersState = listenersState.filter(function(f) {
-                return f !== fn;
-              });
-            };
-          }
-          var createdOn = /* @__PURE__ */ Object.create(null);
-          function emit(item, event, meta) {
-            var el = createdOn[item && item[record.FIELD.ID]] || null;
-            for (var i = 0; i < listenersState.length; i += 1) {
-              (function(listener) {
-                durably(function() {
-                  listener(item, event || "changed", el, meta);
-                });
-              })(listenersState[i]);
-            }
-          }
-          function durably(run) {
-            return failuresModule.tolerateStorageQuota(run, onFailure);
-          }
-          function persist(item, event) {
-            var refused = durably(function() {
-              store.write(requireReview2(), item);
-            });
-            if (!refused) emit(item, event);
-            return item;
           }
           function surface() {
             if (!doc || !highlights) return null;
@@ -13134,45 +10813,32 @@
             rootNode.appendChild(style);
             return style;
           }
+          function elementOfRange(range) {
+            var node = range && range.commonAncestorContainer;
+            if (node && node.nodeType !== 1) node = node.parentElement;
+            return node || null;
+          }
           function openBox(input) {
             var src = input || {};
             var page = src.page || defaultPage || {};
-            var kind = src.kind || record.KIND.COMMENT;
-            var context = record.emptyContext();
-            if (src.quote) context.quote = src.quote;
-            if (src.element && src.element.tagName) context.element = src.element.tagName;
-            if (src.heading) context.heading = src.heading;
-            var mintedRef = src.region && src.region.ref;
-            if (mintedRef) {
-              if (typeof mintedRef.prefix === "string") context.prefix = mintedRef.prefix;
-              if (typeof mintedRef.suffix === "string") context.suffix = mintedRef.suffix;
+            requireReview2();
+            var item;
+            if (src.kind === record.KIND.NOTE) {
+              item = records.mintNote(page);
+            } else {
+              item = records.mint(
+                src.target || {
+                  region: record.emptyRegion(),
+                  context: Object.assign(record.emptyContext(), { quote: src.quote || null }),
+                  element: elementOfRange(src.range)
+                },
+                page
+              );
             }
-            if (src.element && src.element.nodeType === 1) {
-              context.subject = anchor.subjectFor(src.element, doc);
-            }
-            var item = record.newItem({
-              kind,
-              state: record.STATE.DRAFT,
-              note: "",
-              page_origin: page.origin,
-              page_path: page.path,
-              page_title: page.title,
-              page_seq: page.seq,
-              source_hint: page.source_hint,
-              region: src.region || record.emptyRegion(),
-              context
-            });
-            if (src.element && src.element.nodeType === 1) {
-              createdOn[item[record.FIELD.ID]] = src.element;
-            } else if (src.range) {
-              var creationNode = src.range.commonAncestorContainer;
-              if (creationNode && creationNode.nodeType !== 1) creationNode = creationNode.parentElement;
-              if (creationNode) createdOn[item[record.FIELD.ID]] = creationNode;
-            }
-            if (!src.deferred) persist(item, "opened");
+            if (!src.deferred) records.save(item, "opened");
             hidePopover();
             var handle = buildHandle(item, src);
-            open2[item[record.FIELD.ID]] = handle;
+            open3[item[record.FIELD.ID]] = handle;
             if (src.range && highlights) {
               highlights.paint(item[record.FIELD.ID], src.range, highlightModule.NAME.ACTIVE, record.paintQuoteOf(item));
             }
@@ -13180,8 +10846,8 @@
           }
           function reopen(id, options2) {
             var where = options2 || {};
-            if (open2[id]) return open2[id];
-            var item = store.readItem(requireReview2(), id);
+            if (open3[id]) return open3[id];
+            var item = records.current(id);
             if (!item) throw new Error("comments.reopen: no item " + String(id) + " in review " + requireReview2());
             var handle = buildHandle(item, {
               quote: item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null,
@@ -13189,12 +10855,18 @@
               host: where.host || null,
               placement: where.host ? where.placement || "inline" : "anchored"
             });
-            open2[id] = handle;
+            open3[id] = handle;
             return handle;
           }
           function buildHandle(item, src) {
             var id = item[record.FIELD.ID];
-            var noteSlide;
+            var session = commentWords.createCommentSession({
+              item,
+              records,
+              slide: src && src.captureSlide ? function() {
+                return commentWords.slideContextOf(doc);
+              } : null
+            });
             var node = null;
             var inputEl = null;
             var gripEl = null;
@@ -13290,9 +10962,6 @@
               });
               return button;
             }
-            var committedNote = String(item[record.FIELD.NOTE] || "");
-            var committed = !record.isDraft(item);
-            var wasReady = record.isReady(item);
             function readInput() {
               if (!inputEl) return "";
               return inNote ? plainTextOf(inputEl) : String(inputEl.value || "");
@@ -13335,8 +11004,8 @@
               var chrome = Math.max(0, boxRect.height - inputRect.height);
               var lineHeight = 20;
               if (win.getComputedStyle) {
-                var parsed = parseFloat(win.getComputedStyle(inputEl).lineHeight);
-                if (parsed > 0) lineHeight = parsed;
+                var parsed2 = parseFloat(win.getComputedStyle(inputEl).lineHeight);
+                if (parsed2 > 0) lineHeight = parsed2;
               }
               if (restHeight === null) restHeight = measureText("", boxRect.width, inputRect.width);
               var text = readInput();
@@ -13424,13 +11093,13 @@
               }
             }
             function commitFromControl() {
-              var next = markReady();
-              if (!inNote) close();
+              var next = session.send();
+              if (!next) return null;
+              if (!inNote || !isFocused(inputEl)) close();
               return next;
             }
             function discardDraft() {
-              var existing = store.readItem(requireReview2(), id);
-              if (existing) return remove(id);
+              if (records.current(id) || session.item()[record.FIELD.NOTE]) return remove(id);
               writeInput("");
               close();
               return false;
@@ -13466,6 +11135,7 @@
                 if (got.preventDefault) event.preventDefault();
                 if (pick.active) exitPickMode();
                 else if (inNote) leaveNote();
+                else if (src && src.standing) inputEl.blur();
                 else close();
               } else if (got.gesture === gestures.GESTURE.ENTER_ELEMENT_PICK) {
                 if (got.preventDefault) event.preventDefault();
@@ -13474,59 +11144,17 @@
               }
             }
             function leaveNote() {
-              if (wasReady) markReady();
-              close();
+              if (!session.leave()) return null;
+              drop();
               if (inputEl && typeof inputEl.blur === "function") inputEl.blur();
               return handleItem();
             }
             function type(text) {
-              var current2 = handleItem();
-              var wasReadyBeforeThisKeystroke = current2[record.FIELD.STATE] === record.STATE.READY;
-              var next = Object.assign({}, current2);
-              next[record.FIELD.NOTE] = String(text);
-              if (src && src.captureSlide) {
-                if (noteSlide === void 0 && String(text).trim()) noteSlide = slideContextFor(doc);
-                if (noteSlide) next[record.FIELD.CONTEXT] = Object.assign({}, current2[record.FIELD.CONTEXT], { slide: noteSlide });
-              }
-              next[record.FIELD.UPDATED_AT] = record.nowIso();
-              if (wasReady) {
-                next[record.FIELD.STATE] = String(text) === committedNote ? record.STATE.READY : record.STATE.DRAFT;
-              }
-              var refused = durably(function() {
-                store.write(requireReview2(), next);
-              });
-              writeInput(next[record.FIELD.NOTE]);
+              var words = String(text);
+              writeInput(words);
+              var next = session.type(words);
               paintSendable();
               grow();
-              var withdrawnFromReady = wasReadyBeforeThisKeystroke && next[record.FIELD.STATE] === record.STATE.DRAFT;
-              if (!refused) emit(next, "typed", withdrawnFromReady ? { withdrawnFromReady: true } : void 0);
-              return next;
-            }
-            function flushReword() {
-              var current2 = handleItem();
-              var note = String(current2[record.FIELD.NOTE] || "");
-              if (!committed) {
-                committedNote = note;
-                return current2;
-              }
-              if (note === committedNote) return current2;
-              var next = record.bumpRev(current2, {});
-              committedNote = String(next[record.FIELD.NOTE] || "");
-              store.write(requireReview2(), next);
-              emit(next, "reworded");
-              return next;
-            }
-            function markReady() {
-              var current2 = flushReword();
-              var next = Object.assign({}, current2);
-              next[record.FIELD.STATE] = record.STATE.READY;
-              next[record.FIELD.UPDATED_AT] = record.nowIso();
-              record.validateItem(next);
-              store.write(requireReview2(), next);
-              committedNote = String(next[record.FIELD.NOTE] || "");
-              committed = true;
-              wasReady = true;
-              emit(next, "ready");
               return next;
             }
             function discard() {
@@ -13535,22 +11163,22 @@
               });
               sessionOff = [];
               if (!inNote && node && node.parentNode) node.parentNode.removeChild(node);
-              delete open2[id];
+              delete open3[id];
               if (highlights) highlights.setActive(id, false);
               return true;
             }
-            function close() {
-              flushReword();
-              sessionOff.forEach(function(off) {
-                off();
-              });
-              sessionOff = [];
-              if (!inNote && node && node.parentNode) node.parentNode.removeChild(node);
-              delete open2[id];
-              if (highlights) highlights.setActive(id, false);
-              emit(handleItem(), "closed");
+            function drop() {
+              discard();
+              records.tell(handleItem(), "closed");
               left();
               return handleItem();
+            }
+            function close() {
+              return session.settle() ? drop() : null;
+            }
+            function takeDown() {
+              session.settle();
+              return drop();
             }
             function focus() {
               if (inputEl && typeof inputEl.focus === "function") inputEl.focus();
@@ -13558,7 +11186,7 @@
               return inputEl;
             }
             function handleItem() {
-              return store.readItem(requireReview2(), id) || item;
+              return session.item();
             }
             return {
               id,
@@ -13572,7 +11200,7 @@
               placement,
               focus,
               type,
-              markReady,
+              markReady: session.send,
               // What the box measures to right now, for a caller that cannot reach
               // into the closed root: the specs' way in.
               size: function() {
@@ -13598,8 +11226,9 @@
               // Ending a rewording session without closing the box. Cmd-Enter and
               // close both go through it; this is the same seam for a caller that has
               // neither.
-              commitReword: flushReword,
+              commitReword: session.settle,
               close,
+              takeDown,
               // Put an anchored box back beside its passage. A box is placed only
               // when it opens, so anything that moves the page's text under it (a
               // document style switch, style_switch.js) asks for this. A box the
@@ -13665,19 +11294,9 @@
           function commentOnSelection(input) {
             var src = input || {};
             var selection = src.selection || (win && win.getSelection ? win.getSelection() : null);
-            if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
-            var range = selection.getRangeAt(0).cloneRange();
-            var quote = String(selection.toString()).trim();
-            if (!quote) return null;
-            var element = selectionElementOf(range);
-            var handle = openBox({
-              page: src.page,
-              quote,
-              range,
-              element: null,
-              region: regionFor(element, range),
-              heading: headingFor(element)
-            });
+            var target = commentWords.targetOfSelection(selection, doc);
+            if (!target) return null;
+            var handle = openBox({ page: src.page, range: target.range, target });
             if (selection.removeAllRanges) selection.removeAllRanges();
             handle.focus();
             return handle;
@@ -13706,16 +11325,8 @@
           function commentOnElement(element, input) {
             var src = input || {};
             if (!element) return null;
-            var range = doc.createRange();
-            range.selectNodeContents(element);
-            var handle = openBox({
-              page: src.page,
-              quote: String(element.textContent || "").trim(),
-              range,
-              element,
-              region: regionFor(element, range),
-              heading: headingFor(element)
-            });
+            var target = commentWords.targetOfElement(element, doc);
+            var handle = openBox({ page: src.page, range: target.range, target });
             handle.focus();
             return handle;
           }
@@ -13725,43 +11336,13 @@
               page: src.page,
               kind: record.KIND.NOTE,
               captureSlide: true,
+              standing: !!src.host,
               host: src.host,
               placement: src.host ? "inline" : "anchored",
               deferred: src.deferred !== false
             });
             if (src.focus !== false) handle.focus();
             return handle;
-          }
-          function blockOf(node) {
-            var el = node;
-            while (el && el.nodeType !== 1) el = el.parentNode;
-            return el && el.nodeType === 1 ? el : null;
-          }
-          function elementForPick(node) {
-            var el = blockOf(node);
-            if (!el) return null;
-            var current2 = el;
-            var outermostSvg = null;
-            while (current2 && current2.nodeType === 1) {
-              if (String(current2.tagName || "").toLowerCase() === "svg") outermostSvg = current2;
-              current2 = current2.parentElement;
-            }
-            return outermostSvg || el;
-          }
-          function headingFor(element) {
-            return headingTextFor(element, doc);
-          }
-          function regionFor(element, range) {
-            var region = record.emptyRegion();
-            if (!element) return region;
-            region.ref = anchor.mint({ element, range, root: doc });
-            region.lost = regions.lostFromMint(region.ref);
-            try {
-              regions.pinLabel(region, anchor.descriptorFor(element, doc));
-            } catch (err) {
-              region.label = null;
-            }
-            return region;
           }
           function ensureOutline() {
             var host = surface();
@@ -14023,15 +11604,15 @@
             if (!node || !win || typeof win.getComputedStyle !== "function") {
               return { userSelect: null, drag: null, buttons: [] };
             }
-            var read = function(el) {
+            var read2 = function(el) {
               var style = win.getComputedStyle(el);
               return style.userSelect || style.webkitUserSelect || null;
             };
             return {
-              userSelect: read(node),
+              userSelect: read2(node),
               drag: node.getAttribute("data-lahe-drag"),
               buttons: pill.buttons.map(function(b) {
-                return read(b.node);
+                return read2(b.node);
               })
             };
           }
@@ -14081,7 +11662,7 @@
             node.setAttribute("spellcheck", "false");
             entry.off.push(
               listenOn(node, "focus", function() {
-                var current2 = store.readItem(requireReview2(), id);
+                var current2 = records.current(id);
                 if (current2 && current2[record.FIELD.REPLY]) return;
                 editInPlace(id, node);
               })
@@ -14098,7 +11679,7 @@
           function detachNoteEditor(id) {
             var entry = noteEditors[id];
             if (!entry) return false;
-            if (open2[id] && open2[id].placement === "in-note") open2[id].close();
+            if (open3[id] && open3[id].placement === "in-note") open3[id].takeDown();
             entry.off.forEach(function(off) {
               off();
             });
@@ -14121,12 +11702,12 @@
           function editInPlace(id, node) {
             var target = node || (noteEditors[id] ? noteEditors[id].node : null);
             if (!target || !gesturesBound) return null;
-            if (open2[id]) return open2[id];
-            var item = store.readItem(requireReview2(), id);
+            if (open3[id]) return open3[id];
+            var item = records.current(id);
             if (!item) throw new Error("comments.editInPlace: no item " + String(id) + " in review " + requireReview2());
             hidePopover();
             var handle = buildHandle(item, { inputNode: target });
-            open2[id] = handle;
+            open3[id] = handle;
             return handle;
           }
           function noteEditor(id) {
@@ -14136,34 +11717,21 @@
               id,
               node: entry.node,
               editable: entry.node.getAttribute("contenteditable") !== "false",
-              editing: !!(open2[id] && open2[id].placement === "in-note")
+              editing: !!(open3[id] && open3[id].placement === "in-note")
             };
           }
           function appendToNote(id, text) {
             var addition = String(text == null ? "" : text).trim();
             if (!addition) return null;
-            var review = requireReview2();
-            var current2 = store.readItem(review, id);
-            if (!current2) return null;
-            if (current2[record.FIELD.REPLY]) return null;
-            if (open2[id]) {
-              open2[id].close();
-              current2 = store.readItem(review, id);
-              if (!current2 || current2[record.FIELD.REPLY]) return null;
-            }
-            var existing = String(current2[record.FIELD.NOTE] || "").trim();
-            var combined2 = existing ? existing + "\n\n" + addition : addition;
-            var next = record.bumpRev(current2, { note: combined2 });
-            record.validateItem(next);
-            return persist(next, "reworded");
+            var current2 = records.current(id);
+            if (!current2 || current2[record.FIELD.REPLY]) return null;
+            if (open3[id] && !open3[id].close()) return null;
+            return records.append(id, addition);
           }
           function remove(id) {
-            var doomed = store.readItem(requireReview2(), id);
-            if (open2[id]) open2[id].discard();
-            var removed = store.remove(requireReview2(), id);
-            if (highlights) highlights.clear(id);
-            if (removed) emit(doomed || { id }, "removed");
-            delete createdOn[id];
+            if (open3[id]) open3[id].discard();
+            var removed = records.remove(id);
+            if (removed && highlights) highlights.clear(id);
             return removed;
           }
           function unpaint(id) {
@@ -14172,126 +11740,25 @@
           }
           function repaint(id) {
             if (!highlights || !doc) return false;
-            var item = store.readItem(requireReview2(), id);
-            if (!item) return false;
-            var region = item[record.FIELD.REGION];
-            var ref = region && region.ref;
-            if (!ref) return false;
-            var verdict = anchor.resolve(ref, doc);
-            if (!verdict || !verdict.element) return false;
-            var range = paintRangeFor(verdict.element, ref, item);
-            if (!range) return false;
-            return !!highlights.paint(id, range, highlightModule.NAME.COMMENT, record.paintQuoteOf(item));
-          }
-          function wholeContentsOf(element) {
-            var range = doc.createRange();
-            range.selectNodeContents(element);
-            return range;
-          }
-          function textScanOf(element) {
-            var raw = "";
-            var segments = [];
-            collect(element);
-            return { raw, text: collapseForMatch(raw), segments };
-            function collect(node) {
-              var kids = node.childNodes || [];
-              for (var i = 0; i < kids.length; i += 1) {
-                var kid = kids[i];
-                if (kid.nodeType === 3) {
-                  var data = String(kid.nodeValue || "");
-                  if (!data) continue;
-                  segments.push({ node: kid, start: raw.length, length: data.length });
-                  raw += data;
-                } else if (kid.nodeType === 1 && !isPaintSkipped(kid)) {
-                  collect(kid);
-                }
-              }
-            }
-          }
-          function isPaintSkipped(node) {
-            if (!node || node.nodeType !== 1) return true;
-            var tag = String(node.tagName || "").toLowerCase();
-            if (Object.prototype.hasOwnProperty.call(anchor.SKIP_TAGS, tag)) return true;
-            return !!(markers && typeof markers.isToolNode === "function" && markers.isToolNode(node));
-          }
-          function segmentAt(segments, rawIndex) {
-            for (var i = 0; i < segments.length; i += 1) {
-              var segment = segments[i];
-              if (rawIndex >= segment.start && rawIndex < segment.start + segment.length) {
-                return { node: segment.node, offset: rawIndex - segment.start };
-              }
-            }
-            return null;
-          }
-          function paintRangeFor(element, ref, item) {
-            if (ref.probe_kind === anchor.PROBE.ELEMENT) return wholeContentsOf(element);
-            var scan = textScanOf(element);
-            var context = item[record.FIELD.CONTEXT];
-            var quote = collapseForMatch(context && context.quote ? context.quote : "");
-            if (quote) {
-              var at = soleIndexOf(scan.text, quote);
-              if (at !== -1) {
-                var narrowed = rangeOver(scan, at, quote.length);
-                if (narrowed) return narrowed;
-              }
-              var spanning = quoteRunningOnFrom(element, quote);
-              if (spanning) return spanning;
-            }
-            if (!paintableSize(ref.probe, scan.text)) return null;
-            return wholeContentsOf(element);
-          }
-          function quoteRunningOnFrom(element, quote) {
-            var scope = anchor.scopeOf(doc, element);
-            var node = element.parentElement;
-            while (node) {
-              var scan = textScanOf(node);
-              var first = scan.text.indexOf(quote);
-              if (first !== -1) {
-                if (scan.text.indexOf(quote, first + 1) !== -1) return null;
-                var range = rangeOver(scan, first, quote.length);
-                if (!range || !element.contains(range.startContainer)) return null;
-                return range;
-              }
-              if (node === scope) break;
-              node = node.parentElement;
-            }
-            return null;
-          }
-          function rangeOver(scan, start, length) {
-            var first = segmentAt(scan.segments, rawIndexOfCollapsed(scan.raw, start));
-            var last = segmentAt(scan.segments, rawIndexOfCollapsed(scan.raw, start + length - 1));
-            if (!first || !last) return null;
-            var range = doc.createRange();
-            try {
-              range.setStart(first.node, first.offset);
-              range.setEnd(last.node, last.offset + 1);
-            } catch (err) {
-              return null;
-            }
-            return range;
-          }
-          function items() {
-            return store.read(requireReview2());
-          }
-          function outstanding() {
-            var list = items().filter(function(item) {
-              return item[record.FIELD.STATE] !== record.STATE.HANDLED;
-            });
-            list.reverse();
-            return list.sort(function(a, b) {
-              var at = a[record.FIELD.UPDATED_AT] || a[record.FIELD.CREATED_AT] || "";
-              var bt = b[record.FIELD.UPDATED_AT] || b[record.FIELD.CREATED_AT] || "";
-              return String(bt).localeCompare(String(at));
+            return anchor.withPageReading(doc, function() {
+              var item = records.current(id);
+              var ref = item && item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
+              if (!ref) return false;
+              var verdict = anchor.resolve(ref, doc);
+              if (!verdict || !verdict.element) return false;
+              var range = commentWords.repaintRange(verdict.element, item, doc);
+              if (!range) return false;
+              return !!highlights.paint(id, range, highlightModule.NAME.COMMENT, record.paintQuoteOf(item));
             });
           }
           function openBoxes() {
-            return Object.keys(open2).map(function(id) {
-              return open2[id];
+            return Object.keys(open3).map(function(id) {
+              return open3[id];
             });
           }
           function closeAll() {
             openBoxes().forEach(function(handle) {
-              handle.close();
+              handle.takeDown();
             });
           }
           function replaceOpenBoxes() {
@@ -14302,25 +11769,11 @@
             return moved;
           }
           function mintReadyNote(words, page) {
-            if (typeof words !== "string" || !words.trim()) throw new Error("comments.mintReadyNote: words are required");
-            var p = page || defaultPage || {};
-            var item = record.newItem({
-              kind: record.KIND.NOTE,
-              state: record.STATE.READY,
-              note: words,
-              page_origin: p.origin,
-              page_path: p.path,
-              page_title: p.title,
-              page_seq: p.seq,
-              source_hint: p.source_hint,
-              region: record.emptyRegion(),
-              context: record.emptyContext()
-            });
-            record.validateItem(item);
-            return persist(item, "ready");
+            requireReview2();
+            return records.mintReadyNote(words, page || defaultPage || {});
           }
           function boxFor(id) {
-            return open2[id] || null;
+            return open3[id] || null;
           }
           function focusedBox() {
             return openBoxes().filter(function(handle) {
@@ -14328,12 +11781,18 @@
             })[0] || null;
           }
           function busyBoxes() {
-            return openBoxes().filter(function(handle) {
+            var busy = openBoxes().filter(function(handle) {
               if (!handle.node || !handle.input) return false;
               if (isFocused(handle.input)) return true;
               var text = typeof handle.input.value === "string" ? handle.input.value : handle.input.textContent || "";
               return text.trim().length > 0;
             });
+            records.unsaved().forEach(function(id) {
+              if (!busy.some(function(handle) {
+                return handle.id === id;
+              })) busy.push(open3[id] || { id });
+            });
+            return busy;
           }
           function isFocused(el) {
             var rootNode = el.getRootNode ? el.getRootNode() : doc;
@@ -14343,8 +11802,8 @@
             var src = input || {};
             var target = src.document || doc;
             if (!target) return { bound: false, reason: "no document" };
-            if (src.page) setPage(src.page);
-            releaseListeners();
+            if (src.page) defaultPage = src.page;
+            releaseListeners2();
             listenerHandles.push(listeners.on(target, "keydown", onKeydown, true, LISTENER_GROUP));
             listenerHandles.push(listeners.on(target, "mousemove", onMouseMove, true, LISTENER_GROUP));
             listenerHandles.push(listeners.on(target, "click", onClick, true, LISTENER_GROUP));
@@ -14364,7 +11823,7 @@
             });
             return { bound: true, listeners: listenerHandles.length };
           }
-          function releaseListeners() {
+          function releaseListeners2() {
             listenerHandles.forEach(function(handle) {
               handle.off();
             });
@@ -14373,7 +11832,7 @@
             hidePopover();
           }
           function unbind() {
-            releaseListeners();
+            releaseListeners2();
             gesturesBound = false;
             eachNoteEditor(function(entry) {
               setNoteEditable(entry, false);
@@ -14434,7 +11893,7 @@
           }
           function onMouseMove(event) {
             if (!pick.active) return;
-            var el = elementForPick(event.target);
+            var el = commentWords.elementForPick(event.target);
             if (!el || markers.isInsideOverlay(el)) return;
             if (el === doc.documentElement || el === doc.body) {
               pick.element = null;
@@ -14450,7 +11909,7 @@
             if (got.gesture !== gestures.GESTURE.PICK_ELEMENT) return;
             if (got.preventDefault) event.preventDefault();
             event.stopPropagation();
-            var element = pick.element || elementForPick(event.target);
+            var element = pick.element || commentWords.elementForPick(event.target);
             exitPickMode();
             if (element) commentOnElement(element, {});
           }
@@ -14471,15 +11930,7 @@
             POPOVER_KEYS,
             hintReady,
             refreshSendKeyLabels,
-            setReview,
-            setPage,
-            onChange,
-            // Which items this surface is still holding a creation node for.
-            // Read-only, and for the retention tests: the map is private and "it let
-            // go of that one" is otherwise unobservable from outside.
-            createdOnIds: function() {
-              return Object.keys(createdOn);
-            },
+            onChange: records.onChange,
             openBox,
             openNote,
             reopen,
@@ -14492,8 +11943,7 @@
             remove,
             unpaint,
             repaint,
-            items,
-            outstanding,
+            outstanding: records.outstanding,
             boxFor,
             openBoxes,
             busyBoxes,
@@ -14535,17 +11985,7 @@
           SHRINK_BAND,
           growthFor,
           dragTo,
-          // The paint rule's pure half. Exported so test/unit/comments_surface.test.js
-          // can hold its boundary without a browser: the DOM half is
-          // test/browser/late_render_highlights.spec.js.
-          PAINT_MAX_TEXT_RATIO,
-          collapseForMatch,
-          rawIndexOfCollapsed,
-          soleIndexOf,
-          paintableSize,
-          // The heading walk's pure half, exported for test/unit/comments_surface.test.js.
-          headingTextFor,
-          selectionElementOf,
+          headingTextFor: commentWords.headingTextFor,
           createComments
         };
       });
@@ -14647,7 +12087,7 @@
           START_OF_PAGE: "Writing at the start of the page",
           COMMIT: "Sent to the agent"
         };
-        var FIRST_WORDS = 6;
+        var FIRST_WORDS2 = 6;
         var CEILING_WARN_RATIO = 0.9;
         var SESSION_HISTORY_MAX = 100;
         var TYPING_BURST_IDLE_MS = 1e3;
@@ -14699,7 +12139,7 @@
         function runRecordBytes(item, fields, wasCommitted) {
           return record.recordBytes(committedRecord(item, runChanges(item, fields, record.KIND.EDIT), wasCommitted));
         }
-        var counters = { blocksCaptured: 0, refused: 0 };
+        var counters2 = { blocksCaptured: 0, refused: 0 };
         var FRAME_STYLE = [
           ":host, * { box-sizing: border-box; }",
           "." + FRAME_CLASS + " {",
@@ -14879,6 +12319,7 @@
           var frameRaf = null;
           var itemForElement = [];
           var deleted = /* @__PURE__ */ Object.create(null);
+          var undoneUnanswered = /* @__PURE__ */ Object.create(null);
           function requireReview2() {
             if (!reviewId) throw new Error("editing: a reviewId is required before an edit can be stored");
             return reviewId;
@@ -15271,7 +12712,7 @@
                   return b.html;
                 }).join("") : null;
                 r.dirty = false;
-                counters.blocksCaptured += 1;
+                counters2.blocksCaptured += 1;
               }
               r.pieces.forEach(function(b) {
                 list.push(Object.assign({}, b));
@@ -15338,19 +12779,19 @@
             return runRecordBytes(item, fields, session.wasCommitted);
           }
           function ceilingState(fields, remeasure) {
-            var count2 = fields.new_blocks.length;
+            var count3 = fields.new_blocks.length;
             var bytes = record.blocksBytes(fields.new_blocks);
             var cal = session.measured;
             if (remeasure || !cal || bytes - cal.bytes > RUN_REMEASURE_BYTES) {
-              cal = session.measured = { bytes, count: count2, size: measureCommitted(fields) };
+              cal = session.measured = { bytes, count: count3, size: measureCommitted(fields) };
             }
-            var estimate = cal.size + Math.max(0, bytes - cal.bytes) * RUN_BYTES_FACTOR + Math.max(0, count2 - cal.count) * RUN_BLOCK_OVERHEAD;
+            var estimate = cal.size + Math.max(0, bytes - cal.bytes) * RUN_BYTES_FACTOR + Math.max(0, count3 - cal.count) * RUN_BLOCK_OVERHEAD;
             var ratio = Math.max(
-              count2 / record.NEW_BLOCKS_MAX,
+              count3 / record.NEW_BLOCKS_MAX,
               bytes / record.NEW_BLOCKS_MAX_BYTES,
               estimate / record.RUN_RECORD_MAX_BYTES
             );
-            return { count: count2, bytes, estimate, ratio };
+            return { count: count3, bytes, estimate, ratio };
           }
           function overCeiling(moreBlocks, moreBytes) {
             var c = session.ceiling || { count: 0, bytes: 0, estimate: 0 };
@@ -15385,7 +12826,7 @@
             return text;
           }
           function firstWords2(text) {
-            return normalize.firstWords(text, FIRST_WORDS);
+            return normalize.firstWords(text, FIRST_WORDS2);
           }
           function anchorBlockFor(el) {
             var node = el;
@@ -15464,7 +12905,7 @@
               before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
             } else {
               before = container ? { text: "", html: "" } : capture(anchorEl);
-              var editRegion = regionFor(anchorEl);
+              var editRegion = regionFor2(anchorEl);
               item = record.newItem({
                 kind: record.KIND.EDIT,
                 state: record.STATE.DRAFT,
@@ -15476,7 +12917,7 @@
                 page_seq: pageField("seq"),
                 source_hint: pageField("source_hint"),
                 region: editRegion,
-                context: contextFor(anchorEl, editRegion)
+                context: contextFor2(anchorEl, editRegion)
               });
               persist(item, "opened");
             }
@@ -15585,12 +13026,12 @@
               });
             });
           }
-          function clearHostAttrs(open2) {
-            var host = open2.host;
+          function clearHostAttrs(open3) {
+            var host = open3.host;
             if (!host) return;
             epoch2.write("editing.leave", function() {
-              Object.keys(open2.hostAttrs).forEach(function(name) {
-                var was = open2.hostAttrs[name];
+              Object.keys(open3.hostAttrs).forEach(function(name) {
+                var was = open3.hostAttrs[name];
                 if (was === null) host.removeAttribute(name);
                 else host.setAttribute(name, was);
               });
@@ -16055,8 +13496,8 @@
               }, TYPING_BURST_IDLE_MS);
             }
           }
-          function closeBurstOf(open2) {
-            if (open2 && open2.history && open2.history.burst && open2.history.burst.timer && win) win.clearTimeout(open2.history.burst.timer);
+          function closeBurstOf(open3) {
+            if (open3 && open3.history && open3.history.burst && open3.history.burst.timer && win) win.clearTimeout(open3.history.burst.timer);
           }
           function closeBurst() {
             if (!session) return;
@@ -16115,7 +13556,7 @@
             if (session.composing || type === "insertCompositionText") return;
             var refuse5 = function() {
               if (typeof event.preventDefault === "function") event.preventDefault();
-              counters.refused += 1;
+              counters2.refused += 1;
             };
             var sel = liveRange();
             if (!rangeInSession(sel) || !rangeInSession(targetRange(event))) {
@@ -16417,7 +13858,7 @@
               before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
             } else {
               before = capture(block);
-              var editRegion = regionFor(block);
+              var editRegion = regionFor2(block);
               item = record.newItem({
                 kind: record.KIND.EDIT,
                 state: record.STATE.DRAFT,
@@ -16429,7 +13870,7 @@
                 page_seq: pageField("seq"),
                 source_hint: pageField("source_hint"),
                 region: editRegion,
-                context: contextFor(block, editRegion)
+                context: contextFor2(block, editRegion)
               });
               persist(item, "opened");
               remember(block, item[record.FIELD.ID]);
@@ -16730,8 +14171,8 @@
             }, RUN_DRAFT_IDLE_MS);
             return null;
           }
-          function cancelRunDraft(open2) {
-            var s = open2 || session;
+          function cancelRunDraft(open3) {
+            var s = open3 || session;
             if (s && s.draftTimer && win) win.clearTimeout(s.draftTimer);
             if (s) s.draftTimer = null;
           }
@@ -16832,29 +14273,29 @@
           function commit(options2) {
             if (!session) return null;
             if (isRun()) return commitRun(options2);
-            var open2 = session;
+            var open3 = session;
             session = null;
             var reason = (options2 || {}).reason || "commit";
             var immediate = reason === "navigation" ? null : "ready";
-            var block = open2.block;
+            var block = open3.block;
             var after = capture(block);
             unbindBlock();
             clearEditableAttrs(block);
             hideFrame();
-            var item = store.readItem(requireReview2(), open2.itemId);
+            var item = store.readItem(requireReview2(), open3.itemId);
             if (!item) {
               protect.release(block);
               return null;
             }
-            var verdict = kindFor(open2.before, after);
-            if (!open2.wasNew && !kindFor(open2.opened, after).changed) {
+            var verdict = kindFor(open3.before, after);
+            if (!open3.wasNew && !kindFor(open3.opened, after).changed) {
               protect.release(block);
               return null;
             }
-            if (!verdict.changed && open2.wasCommitted) {
-              if (open2.withdrawFrom && record.isDraft(item)) {
+            if (!verdict.changed && open3.wasCommitted) {
+              if (open3.withdrawFrom && record.isDraft(item)) {
                 var restored = Object.assign({}, item);
-                restored[record.FIELD.STATE] = open2.withdrawFrom;
+                restored[record.FIELD.STATE] = open3.withdrawFrom;
                 restored[record.FIELD.UPDATED_AT] = record.nowIso();
                 persist(restored, "typed", null, { existing: true });
               }
@@ -16862,9 +14303,9 @@
               return null;
             }
             if (!verdict.changed) {
-              if (open2.wasNew) {
-                store.remove(requireReview2(), open2.itemId);
-                forget(open2.itemId);
+              if (open3.wasNew) {
+                store.remove(requireReview2(), open3.itemId);
+                forget(open3.itemId);
                 emit(item, "discarded");
               }
               protect.release(block);
@@ -16872,9 +14313,9 @@
             }
             var changeText = record.editChangeText(
               verdict.kind,
-              open2.before ? open2.before.text : null,
+              open3.before ? open3.before.text : null,
               after.text,
-              open2.before ? open2.before.html : null,
+              open3.before ? open3.before.html : null,
               after.html
             );
             var committed = committedRecord(
@@ -16886,7 +14327,7 @@
                 after_html: after.html,
                 state: record.STATE.READY
               },
-              open2.wasCommitted
+              open3.wasCommitted
             );
             record.validateItem(committed);
             persist(committed, "committed", immediate);
@@ -16895,20 +14336,20 @@
             return committed;
           }
           function commitRun(options2) {
-            var open2 = session;
+            var open3 = session;
             var reason = (options2 || {}).reason || "commit";
             var immediate = reason === "navigation" ? null : "ready";
             flushRunDraft();
             var fields = captureRunFields();
             var shape = shapeFor(fields);
             var shaped = shape === SHAPE.RUN;
-            var changedSinceOpen = runKey(fields) !== open2.openedKey;
+            var changedSinceOpen = runKey(fields) !== open3.openedKey;
             closeBurst();
             session = null;
-            if (open2.barRaf && win && win.cancelAnimationFrame) win.cancelAnimationFrame(open2.barRaf);
+            if (open3.barRaf && win && win.cancelAnimationFrame) win.cancelAnimationFrame(open3.barRaf);
             unbindBlock();
             epoch2.write("editing.run:tidy", function() {
-              open2.run.forEach(function(r) {
+              open3.run.forEach(function(r) {
                 if (!r.el.parentNode) return;
                 if (LIST_TAGS2[tagOf3(r.el)]) {
                   unitsOf(r.el).forEach(function(li) {
@@ -16918,42 +14359,42 @@
                 if (r.html === null || isEmptyUnit(r.el)) r.el.parentNode.removeChild(r.el);
               });
             });
-            clearHostAttrs(open2);
+            clearHostAttrs(open3);
             hideFrame();
             hidePlaceholder();
-            var item = store.readItem(requireReview2(), open2.itemId);
+            var item = store.readItem(requireReview2(), open3.itemId);
             if (!item) {
-              protect.release(open2.anchor);
+              protect.release(open3.anchor);
               return null;
             }
             var verdict;
             var plain = null;
-            if (shaped) verdict = runVerdictFor(fields, open2.before);
+            if (shaped) verdict = runVerdictFor(fields, open3.before);
             else {
-              plain = capture(open2.anchor);
-              verdict = kindFor(open2.before, plain);
+              plain = capture(open3.anchor);
+              verdict = kindFor(open3.before, plain);
             }
-            if (!open2.wasNew && !changedSinceOpen) {
-              protect.release(open2.anchor);
+            if (!open3.wasNew && !changedSinceOpen) {
+              protect.release(open3.anchor);
               return null;
             }
-            if (!verdict.changed && open2.wasCommitted) {
-              if (open2.withdrawFrom && record.isDraft(item)) {
+            if (!verdict.changed && open3.wasCommitted) {
+              if (open3.withdrawFrom && record.isDraft(item)) {
                 var restored = Object.assign({}, item);
-                restored[record.FIELD.STATE] = open2.withdrawFrom;
+                restored[record.FIELD.STATE] = open3.withdrawFrom;
                 restored[record.FIELD.UPDATED_AT] = record.nowIso();
                 persist(restored, "typed", null, { existing: true });
               }
-              protect.release(open2.anchor);
+              protect.release(open3.anchor);
               return null;
             }
             if (!verdict.changed) {
-              if (open2.wasNew) {
-                store.remove(requireReview2(), open2.itemId);
-                forget(open2.itemId);
+              if (open3.wasNew) {
+                store.remove(requireReview2(), open3.itemId);
+                forget(open3.itemId);
                 emit(item, "discarded");
               }
-              protect.release(open2.anchor);
+              protect.release(open3.anchor);
               return null;
             }
             var changes;
@@ -16962,22 +14403,22 @@
             } else {
               changes = {
                 kind: verdict.kind,
-                change: record.editChangeText(verdict.kind, open2.before.text, plain.text, open2.before.html, plain.html),
+                change: record.editChangeText(verdict.kind, open3.before.text, plain.text, open3.before.html, plain.html),
                 after: plain.text,
                 after_html: plain.html,
                 state: record.STATE.READY
               };
               if (shape === SHAPE.CLEARED) clearRunFields(changes);
             }
-            var committed = committedRecord(item, changes, open2.wasCommitted);
+            var committed = committedRecord(item, changes, open3.wasCommitted);
             record.validateItem(committed);
             persist(committed, "committed", immediate);
-            remember(open2.anchor, committed[record.FIELD.ID]);
-            open2.run.forEach(function(r) {
+            remember(open3.anchor, committed[record.FIELD.ID]);
+            open3.run.forEach(function(r) {
               if (r.el.parentNode) rememberAlso(r.el, committed[record.FIELD.ID]);
             });
             announce(ANNOUNCE.COMMIT);
-            protect.release(open2.anchor);
+            protect.release(open3.anchor);
             return committed;
           }
           function runVerdictFor(fields, before) {
@@ -17037,15 +14478,15 @@
             var existing = itemFor(el);
             var before = existing ? { text: existing[record.FIELD.BEFORE], html: existing[record.FIELD.BEFORE_HTML] } : capture(el);
             if (session && session.block === el) {
-              var open2 = session;
+              var open3 = session;
               session = null;
               unbindBlock();
               clearEditableAttrs(el);
               protect.release(el);
               hideFrame();
-              if (open2.wasNew && existing && record.isDraft(existing)) {
-                store.remove(requireReview2(), open2.itemId);
-                forget(open2.itemId);
+              if (open3.wasNew && existing && record.isDraft(existing)) {
+                store.remove(requireReview2(), open3.itemId);
+                forget(open3.itemId);
                 existing = null;
               }
             }
@@ -17060,7 +14501,7 @@
                 state: record.STATE.READY
               });
             } else {
-              var deleteRegion = regionFor(el);
+              var deleteRegion = regionFor2(el);
               item = record.newItem({
                 kind: record.KIND.DELETE,
                 state: record.STATE.READY,
@@ -17073,7 +14514,7 @@
                 page_seq: pageField("seq"),
                 source_hint: pageField("source_hint"),
                 region: deleteRegion,
-                context: contextFor(el, deleteRegion)
+                context: contextFor2(el, deleteRegion)
               });
             }
             deleted[item[record.FIELD.ID]] = {
@@ -17178,8 +14619,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted26 = convertResets(command, authors);
-            if (converted26) return true;
+            var converted29 = convertResets(command, authors);
+            if (converted29) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -17189,7 +14630,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted26 = 0;
+            var converted29 = 0;
             var last = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -17204,11 +14645,11 @@
               } else {
                 marker.appendChild(el);
               }
-              converted26 += 1;
+              converted29 += 1;
               last = marker;
             }
             if (last) selectContents(last);
-            return converted26;
+            return converted29;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -17287,8 +14728,8 @@
               return { reverted: false, kind, reason: restored.reason };
             }
             if (!drops) {
-              var region = regionFor(restored.element);
-              var revert = record.revertOf(item, { region, context: contextFor(restored.element, region) });
+              var region = regionFor2(restored.element);
+              var revert = record.revertOf(item, { region, context: contextFor2(restored.element, region) });
               forget(itemId);
               delete deleted[itemId];
               remember(restored.element, revert[record.FIELD.ID]);
@@ -17302,6 +14743,8 @@
               scheduleReplay("undo");
               return { reverted: true, kind, reason: null, revert: revert[record.FIELD.ID] };
             }
+            var place = regionFor2(restored.element);
+            undoneUnanswered[itemId] = { item, region: place, context: contextFor2(restored.element, place) };
             store.remove(requireReview2(), itemId);
             unpersist(item);
             forget(itemId);
@@ -17310,6 +14753,18 @@
             emit(item, "undone");
             scheduleReplay("undo");
             return { reverted: true, kind, reason: null, revert: null };
+          }
+          function replyAfterUndo(itemId, rev, status) {
+            var undone = undoneUnanswered[itemId];
+            if (!undone || !lifecycle.replyApplies(undone.item, rev)) return null;
+            delete undoneUnanswered[itemId];
+            if (status === record.REPLY_STATUS.NOT_HANDLED) return null;
+            var revert = record.revertOf(undone.item, { region: undone.region, context: undone.context });
+            var element = elementFor(revert);
+            if (element) remember(element, revert[record.FIELD.ID]);
+            persist(revert, "reverted", "ready");
+            scheduleReplay("undo");
+            return revert[record.FIELD.ID];
           }
           function retire(itemId) {
             var item = store.readItem(requireReview2(), itemId);
@@ -17327,17 +14782,17 @@
           }
           function dropSession() {
             if (!session) return null;
-            var open2 = session;
+            var open3 = session;
             session = null;
-            closeBurstOf(open2);
-            cancelRunDraft(open2);
+            closeBurstOf(open3);
+            cancelRunDraft(open3);
             unbindBlock();
-            if (open2.mode === MODE.RUN) clearHostAttrs(open2);
-            else clearEditableAttrs(open2.block);
-            protect.release(open2.block);
+            if (open3.mode === MODE.RUN) clearHostAttrs(open3);
+            else clearEditableAttrs(open3.block);
+            protect.release(open3.block);
             hideFrame();
             hidePlaceholder();
-            return open2;
+            return open3;
           }
           function ownRunElements(item, anchorEl) {
             var id = item[record.FIELD.ID];
@@ -17493,7 +14948,7 @@
             });
             return verdict && verdict.bound ? verdict.element : null;
           }
-          function regionFor(element) {
+          function regionFor2(element) {
             var region = record.emptyRegion();
             if (!element) return region;
             var range = null;
@@ -17510,7 +14965,7 @@
             }
             return region;
           }
-          function headingTextFor(element) {
+          function headingTextFor2(element) {
             if (!element) return null;
             if (commentsModule && typeof commentsModule.headingTextFor === "function") {
               return commentsModule.headingTextFor(element, doc);
@@ -17521,13 +14976,13 @@
               el = el.previousElementSibling;
             }
             var parent = element.parentElement;
-            return parent && doc && parent !== doc.body ? headingTextFor(parent) : null;
+            return parent && doc && parent !== doc.body ? headingTextFor2(parent) : null;
           }
-          function contextFor(element, region) {
+          function contextFor2(element, region) {
             var context = record.emptyContext();
             if (!element) return context;
             context.element = element.tagName;
-            context.heading = headingTextFor(element);
+            context.heading = headingTextFor2(element);
             var ref = region && region.ref;
             if (ref) {
               if (typeof ref.prefix === "string") context.prefix = ref.prefix;
@@ -18660,12 +16115,12 @@
             editState = false;
             flushRunDraft();
             if (session) {
-              var open2 = session;
+              var open3 = session;
               session = null;
-              closeBurstOf(open2);
-              if (open2.mode === MODE.RUN) clearHostAttrs(open2);
-              else clearEditableAttrs(open2.block);
-              protect.release(open2.block);
+              closeBurstOf(open3);
+              if (open3.mode === MODE.RUN) clearHostAttrs(open3);
+              else clearEditableAttrs(open3.block);
+              protect.release(open3.block);
             }
             hideFrame();
             dropRoom();
@@ -18708,6 +16163,7 @@
             deleteBlock,
             format,
             undo,
+            replyAfterUndo,
             retire,
             recoverWithdrawn,
             capture,
@@ -18749,7 +16205,7 @@
             },
             typeActions,
             historyStep,
-            counters,
+            counters: counters2,
             items: function() {
               return store.read(requireReview2());
             }
@@ -18773,7 +16229,7 @@
           CEILING_FULL,
           CEILING_WARN_RATIO,
           ANNOUNCE,
-          FIRST_WORDS,
+          FIRST_WORDS: FIRST_WORDS2,
           SESSION_HISTORY_MAX,
           TYPING_BURST_IDLE_MS,
           SESSION_HISTORY_MAX_CHARS,
@@ -18784,7 +16240,7 @@
           RUN_DRAFT_IDLE_MS,
           RUN_DRAFT_MAX_WAIT_MS,
           runRecordBytes,
-          counters,
+          counters: counters2,
           TOOL_ATTR: markers.TOOL_ATTR,
           BREAK_SHAPE,
           breakShapeFor,
@@ -18808,11 +16264,16 @@
         var browser = typeof window !== "undefined" && !!window.document;
         if (browser) {
           root.LAHE = root.LAHE || {};
-          root.LAHE.zoom = factory(root.LAHE.markers, root.LAHE.listeners, root.LAHE.highlight);
+          root.LAHE.zoom = factory(root.LAHE.markers, root.LAHE.listeners, root.LAHE.highlight, root.LAHE.railParts);
         } else {
-          module.exports = factory(__require("../shared/markers.js"), __require("./listeners.js"), __require("./highlight.js"));
+          module.exports = factory(
+            __require("../shared/markers.js"),
+            __require("./listeners.js"),
+            __require("./highlight.js"),
+            __require("./rail_parts.js")
+          );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, listeners, highlightModule) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, listeners, highlightModule, railParts) {
         "use strict";
         var SVG_MIN_SIDE = 120;
         var IMG_MIN_LONG = 300;
@@ -18847,11 +16308,9 @@
           // button and the open view turn it back on.
           ":host{all:initial;position:fixed;inset:0;z-index:2147483001;pointer-events:none;",
           "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
-          "--ink:#15171c;--ink-soft:#565e6d;--paper:#fff;--surface:#f6f7f9;--line:#e2e5eb;--accent:#3c56a5;",
-          "--shadow:0 1px 2px rgba(18,20,26,.06),0 14px 34px rgba(18,20,26,.13);--dim:rgba(18,20,26,.74)}",
+          railParts.RAIL_TOKENS + ";--dim:rgba(18,20,26,.74)}",
           ":host([data-lahe-scheme='dark']){",
-          "--ink:#e9ebf0;--ink-soft:#a8b0be;--paper:#1c2028;--surface:#14171c;--line:#2c313b;--accent:#93a7ea;",
-          "--shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45);--dim:rgba(0,0,0,.8)}",
+          railParts.RAIL_TOKENS_DARK + ";--dim:rgba(0,0,0,.8)}",
           "*{box-sizing:border-box;margin:0;padding:0}",
           "button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}",
           ":focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
@@ -19184,7 +16643,7 @@
             b.addEventListener("click", function(event) {
               event.preventDefault();
               event.stopPropagation();
-              if (target) open2(target);
+              if (target) open3(target);
             });
             b.addEventListener("keydown", function(event) {
               if (event.key !== "Tab" || !focusOrigin || !focusOrigin.isConnected) return;
@@ -19320,7 +16779,7 @@
             clone.style.fontFamily = cs.fontFamily;
             return { node: clone, kind: "svg", width, height };
           }
-          function open2(source) {
+          function open3(source) {
             if (!source || openOn || blocked() || !ensureDom()) return false;
             var copy = copyOf2(source);
             if (!(copy.width > 0) || !(copy.height > 0)) return false;
@@ -19427,7 +16886,7 @@
               view = { scale: view.scale, x: press.vx + dx, y: press.vy + dy };
               paint();
             });
-            function release(event) {
+            function release2(event) {
               if (!press || event.pointerId !== press.id) return;
               var was = press;
               press = null;
@@ -19441,8 +16900,8 @@
               },
               true
             );
-            v.addEventListener("pointerup", release);
-            v.addEventListener("pointercancel", release);
+            v.addEventListener("pointerup", release2);
+            v.addEventListener("pointercancel", release2);
           }
           function onViewerKey(event) {
             if (!openOn || !dom) return;
@@ -19555,7 +17014,7 @@
             bind: bind2,
             unbind,
             teardown,
-            open: open2,
+            open: open3,
             close,
             isOpen: function() {
               return !!openOn;
@@ -19660,7 +17119,7 @@
           { step: "apply_records", why: "D7: the four-branch compare, protected regions skipped" },
           { step: "update_rail", why: "D10: in place, and a card holding focus is never re-created" }
         ];
-        var counters = {
+        var counters2 = {
           passes: 0,
           // how many passes have run
           regionsWritten: 0,
@@ -19689,9 +17148,9 @@
           choicesPainted: 0
           // a choice group's state or pressed button changed on the page
         };
-        function resetCounters() {
-          Object.keys(counters).forEach(function(k) {
-            counters[k] = 0;
+        function resetCounters2() {
+          Object.keys(counters2).forEach(function(k) {
+            counters2[k] = 0;
           });
         }
         var scheduled = null;
@@ -19762,7 +17221,7 @@
           });
           return context;
         }
-        function contextFor(override) {
+        function contextFor2(override) {
           var merged = {};
           Object.keys(context).forEach(function(key) {
             merged[key] = context[key];
@@ -19879,24 +17338,24 @@
           var quietMs = typeof o.quietMs === "number" ? o.quietMs : QUIET_MS;
           var maxWaitMs = typeof o.maxWaitMs === "number" ? o.maxWaitMs : QUIET_MAX_WAIT_MS;
           var timer = null;
-          var since = 0;
+          var since2 = 0;
           function cancel() {
             if (timer !== null) clearT(timer);
             timer = null;
-            since = 0;
+            since2 = 0;
           }
           function fire() {
             timer = null;
-            since = 0;
+            since2 = 0;
             run();
           }
           var inert = o.isInertBatch || isInertBatch;
           function note(records) {
             if (!inert(records)) return run();
             var at = now();
-            if (timer === null) since = at;
+            if (timer === null) since2 = at;
             else clearT(timer);
-            var wait = Math.max(0, Math.min(quietMs, since + maxWaitMs - at));
+            var wait = Math.max(0, Math.min(quietMs, since2 + maxWaitMs - at));
             timer = setT(fire, wait);
             if (timer && typeof timer.unref === "function") timer.unref();
             return false;
@@ -19926,9 +17385,9 @@
           return engine.withPageReading(ctx.root, run);
         }
         function runPass(reason, override) {
-          counters.passes += 1;
+          counters2.passes += 1;
           mutationGate.cancel();
-          var ctx = contextFor(override);
+          var ctx = contextFor2(override);
           var hooks = ctx.hooks || {};
           var summary = {
             reason: reason || lastReason,
@@ -20027,7 +17486,7 @@
           // 4
         };
         var BRANCHES = [BRANCH.ALREADY_APPLIED, BRANCH.REAPPLY, BRANCH.EARLIER_REVISION, BRANCH.CONTENT_CHANGED];
-        function compare(item, domText, domHtml, following) {
+        function compare(item, domText, domHtml, following2) {
           var mode = record.comparisonMode(item);
           var F = record.FIELD;
           var fields = record.comparisonFields(item);
@@ -20052,7 +17511,7 @@
             }
             return { branch: BRANCH.ALREADY_APPLIED, earlierAfter: null };
           }
-          if (splitApplied(item, mode, domText, following)) {
+          if (splitApplied(item, mode, domText, following2)) {
             return { branch: BRANCH.ALREADY_APPLIED, earlierAfter: null, split: true };
           }
           if (typeof item[fields.before] === "string" && normalize.equalsInMode(mode, domText, item[fields.before])) {
@@ -20128,10 +17587,10 @@
           }
           return at === pieces.length;
         }
-        function splitApplied(item, mode, domText, following) {
+        function splitApplied(item, mode, domText, following2) {
           var pieces = splitPieces(item, mode);
           if (!pieces || typeof domText !== "string") return false;
-          var blocks2 = [domText].concat(Array.isArray(following) ? following : []);
+          var blocks2 = [domText].concat(Array.isArray(following2) ? following2 : []);
           if (blocksSpell(blocks2, pieces, false)) return true;
           return mayFold(item) && blocksSpell(blocks2, pieces, true);
         }
@@ -20220,10 +17679,10 @@
           }
           return null;
         }
-        function followingTexts(element, count2) {
+        function followingTexts(element, count3) {
           var out = [];
           var hop = element;
-          while (out.length < count2) {
+          while (out.length < count3) {
             hop = nextBlock(hop);
             if (!hop || hop === NOT_A_BLOCK) break;
             out.push(normalize.blockTextFromNode(hop));
@@ -20233,8 +17692,8 @@
         function runAt(element, text, pieces, fold) {
           var own = piecesOf(text);
           if (!own.length || !samePiece(own[0], pieces[0], fold)) return null;
-          var following = followingTexts(element, pieces.length - 1);
-          return blocksSpell([text].concat(following), pieces, fold) ? following : null;
+          var following2 = followingTexts(element, pieces.length - 1);
+          return blocksSpell([text].concat(following2), pieces, fold) ? following2 : null;
         }
         function splitRegion(item, element, searchInside) {
           var pieces = splitPieces(item, record.comparisonMode(item));
@@ -20259,9 +17718,9 @@
             var text = normalize.blockTextFromNode(child);
             var words = fold === true ? folded(wordsOf3(text)) : wordsOf3(text);
             if (words.indexOf(wanted) === -1) continue;
-            var following = runAt(child, text, pieces, fold);
-            if (following) {
-              out.push({ element: child, following });
+            var following2 = runAt(child, text, pieces, fold);
+            if (following2) {
+              out.push({ element: child, following: following2 });
               continue;
             }
             collectRunStarts(child, pieces, out, fold);
@@ -20502,10 +17961,10 @@
           if (span.head) body.appendChild(doc.createTextNode(span.head));
           var middle = mine.slice(span.head.length, mine.length - span.tail.length);
           if (middle) {
-            var mark = doc.createElement("span");
-            mark.setAttribute("data-lahe-conflict-diff", "");
-            mark.textContent = middle;
-            body.appendChild(mark);
+            var mark2 = doc.createElement("span");
+            mark2.setAttribute("data-lahe-conflict-diff", "");
+            mark2.textContent = middle;
+            body.appendChild(mark2);
           }
           if (span.tail) body.appendChild(doc.createTextNode(span.tail));
         }
@@ -20543,7 +18002,7 @@
           return b;
         }
         function resolveConflict(id, choice) {
-          var ctx = contextFor(null);
+          var ctx = contextFor2(null);
           var flagged = conflicts[id];
           if (!flagged) return { resolved: false, choice, reason: "no conflict is flagged on " + String(id) };
           var refusedItem = choice === "keep_mine" ? itemWithId(ctx, id) : null;
@@ -20595,11 +18054,11 @@
           }
           var keepPlan = splitWritePlan(item, element);
           var wrote = !keepPlan || keepPlan.write !== null;
-          if (keepPlan && wrote) counters.regionsWroteMissingPiece += 1;
+          if (keepPlan && wrote) counters2.regionsWroteMissingPiece += 1;
           epoch2.write("replay.keep_mine", function() {
             if (wrote) writeRegion(element, item, keepPlan ? keepPlan.write : null, keepPlan ? keepPlan.markup : null);
           });
-          if (wrote) counters.regionsWritten += 1;
+          if (wrote) counters2.regionsWritten += 1;
           if (keepPlan && keepPlan.rest !== true) {
             callCard(ctx, "setCardNotice", id, KEEP_MINE_PARTIAL_MESSAGE);
             lastElement[id] = element;
@@ -20678,7 +18137,7 @@
           if (typeof shared5.supported === "function" && !shared5.supported()) return null;
           return shared5;
         }
-        function rangeOver(ctx, element) {
+        function rangeOver2(ctx, element) {
           var doc = ctx.document || (typeof document !== "undefined" ? document : null);
           if (!doc || typeof doc.createRange !== "function" || !element) return null;
           var range = doc.createRange();
@@ -20695,7 +18154,7 @@
         function paintAs(ctx, id, element, name) {
           var highlights = highlightsIn(ctx);
           if (!highlights) return false;
-          var range = rangeOver(ctx, element);
+          var range = rangeOver2(ctx, element);
           if (!range) return false;
           return !!highlights.paint(id, range, name, quoteFor(ctx, id));
         }
@@ -20718,7 +18177,7 @@
           var standing = probable[id];
           var reason = probableReason(guess);
           probable[id] = { element: guess.element, reason };
-          if (!standing || standing.element !== guess.element) counters.regionsProbable += 1;
+          if (!standing || standing.element !== guess.element) counters2.regionsProbable += 1;
           paintAs(ctx, id, guess.element, highlightModule.NAME.PROBABLE);
           callCard(ctx, "setCardNotice", id, PROBABLE_NOTICE + ": " + reason);
           return probable[id];
@@ -20726,7 +18185,7 @@
         function clearProbable(ctx, id, element) {
           if (!probable[id]) return false;
           delete probable[id];
-          counters.regionsProbableCleared += 1;
+          counters2.regionsProbableCleared += 1;
           callCard(ctx, "setCardNotice", id, null);
           if (element) paintAs(ctx, id, element, highlightModule.NAME.COMMENT);
           else {
@@ -20764,7 +18223,7 @@
           return standing.element.isConnected === false ? null : standing.element;
         }
         function locate(id, override) {
-          var ctx = contextFor(override);
+          var ctx = contextFor2(override);
           var item = itemWithId(ctx, id);
           if (!item) return null;
           var region = item[record.FIELD.REGION] || null;
@@ -20789,8 +18248,8 @@
         function protectedForItem(ctx, id) {
           if (!ctx.protect) return false;
           if (typeof ctx.protect.protectedItemId === "function") {
-            var open2 = ctx.protect.protectedItemId();
-            if (open2) return open2 === id;
+            var open3 = ctx.protect.protectedItemId();
+            if (open3) return open3 === id;
           }
           return isProtectedNow(ctx, lastElement[id]);
         }
@@ -20892,7 +18351,7 @@
             return { wrote: false, branch: null, lost: false, reason: "handled: the fix was expected to change this passage", item, element: null };
           }
           if (isSettling()) {
-            counters.regionsLostDeferred += 1;
+            counters2.regionsLostDeferred += 1;
             armSettleRecheck();
             return {
               wrote: false,
@@ -20904,7 +18363,7 @@
               element: null
             };
           }
-          counters.regionsLost += 1;
+          counters2.regionsLost += 1;
           var region = item[record.FIELD.REGION] || record.emptyRegion();
           var reason = lostReason(verdict);
           var code = anchorFailureCode(verdict);
@@ -20943,7 +18402,7 @@
           });
           next.lost = null;
           item[record.FIELD.REGION] = next;
-          counters.regionsLostCleared += 1;
+          counters2.regionsLostCleared += 1;
           persistItem(ctx, item);
           return true;
         }
@@ -20957,7 +18416,7 @@
           if (region && region.lost) clearLost(ctx, item);
         }
         function applyRecord(item, override) {
-          var ctx = contextFor(override);
+          var ctx = contextFor2(override);
           var id = item[record.FIELD.ID];
           var kind = item[record.FIELD.KIND];
           if (!record.isOutstanding(item)) {
@@ -20974,7 +18433,7 @@
           var element = ctx.element || commit && commit.element || null;
           var verdict = null;
           if (!element && protectedForItem(ctx, id)) {
-            counters.regionsSkippedProtected += 1;
+            counters2.regionsSkippedProtected += 1;
             return {
               wrote: false,
               branch: null,
@@ -20993,7 +18452,7 @@
           }
           if (!element) {
             if (kind === record.KIND.DELETE && verdict && verdict.reason === uniqueness.REASON.NO_TEXT_MATCH) {
-              counters.regionsSkippedEqual += 1;
+              counters2.regionsSkippedEqual += 1;
               clearLost(ctx, item);
               clearConflict(ctx, id);
               return {
@@ -21032,7 +18491,7 @@
           lastElement[id] = element;
           clearProbable(ctx, id, element);
           if (isProtectedNow(ctx, element)) {
-            counters.regionsSkippedProtected += 1;
+            counters2.regionsSkippedProtected += 1;
             return {
               wrote: false,
               branch: null,
@@ -21055,16 +18514,16 @@
             }
           }
           var domValue = domValueOf(element, item);
-          var following = split ? split.following : null;
+          var following2 = split ? split.following : null;
           var verdictBranch = compare(
             item,
             domValue,
             typeof element.innerHTML === "string" ? element.innerHTML : null,
-            following
+            following2
           );
           var branch = verdictBranch.branch;
           if (branch === BRANCH.ALREADY_APPLIED) {
-            counters.regionsSkippedEqual += 1;
+            counters2.regionsSkippedEqual += 1;
             clearConflict(ctx, id);
             return { wrote: false, branch, lost: false, reason: "idempotent", item, element };
           }
@@ -21073,17 +18532,17 @@
           }
           var plan = splitWritePlan(item, element);
           if (plan && plan.write === null) {
-            counters.regionsRefusedDuplicate += 1;
+            counters2.regionsRefusedDuplicate += 1;
             return flagConflict(ctx, item, id, element, domValue);
           }
-          if (plan) counters.regionsWroteMissingPiece += 1;
+          if (plan) counters2.regionsWroteMissingPiece += 1;
           epoch2.write("replay", function() {
             writeRegion(element, item, plan ? plan.write : null, plan ? plan.markup : null);
           });
-          counters.regionsWritten += 1;
+          counters2.regionsWritten += 1;
           clearConflict(ctx, id);
           if (branch === BRANCH.EARLIER_REVISION) {
-            counters.regionsEarlierRevision += 1;
+            counters2.regionsEarlierRevision += 1;
             callCard(ctx, "setCardNotice", id, EARLIER_REVISION_MESSAGE);
           }
           return {
@@ -21126,8 +18585,8 @@
         }
         function choicePaintPlan(ctx) {
           var plan = [];
-          var latest = record.latestChoiceByGroup(itemsIn(ctx).filter(record.isChoice));
-          latest.forEach(function(item, name) {
+          var latest2 = record.latestChoiceByGroup(itemsIn(ctx).filter(record.isChoice));
+          latest2.forEach(function(item, name) {
             var verdict = ctx.anchor.resolve(record.choiceRef(name), ctx.root);
             if (!verdict.element) return;
             plan.push({
@@ -21172,11 +18631,11 @@
               else w.node.setAttribute(w.attr, w.value);
             });
           });
-          counters.choicesPainted += 1;
+          counters2.choicesPainted += 1;
           return writes2.length;
         }
         function paintChoices(override) {
-          return paintChoicesIn(contextFor(override));
+          return paintChoicesIn(contextFor2(override));
         }
         var RUN_FIELD = {
           NEW_BLOCKS: "new_blocks",
@@ -21227,9 +18686,9 @@
           var words = normalize.blockWords(typeof html === "string" ? html : "");
           return words ? words.split(" ").length : 0;
         }
-        var FIRST_WORDS = 6;
+        var FIRST_WORDS2 = 6;
         function firstWords2(html) {
-          return normalize.firstWords(normalize.textOf(typeof html === "string" ? html : ""), FIRST_WORDS, "...");
+          return normalize.firstWords(normalize.textOf(typeof html === "string" ? html : ""), FIRST_WORDS2, "...");
         }
         function runAnchorView(item) {
           var F = record.FIELD;
@@ -21309,7 +18768,7 @@
           return { bound: false, element: null, reason: uniqueness.REASON.NO_TEXT_MATCH, considered: 0 };
         }
         function protectedResult(item, element) {
-          counters.regionsSkippedProtected += 1;
+          counters2.regionsSkippedProtected += 1;
           return { wrote: false, branch: null, lost: false, reason: "the reviewer is in this region", item, element };
         }
         var SWAPPABLE_TAGS = { p: 1, h1: 1, h2: 1, h3: 1, h4: 1, h5: 1, h6: 1, ul: 1, ol: 1, blockquote: 1, pre: 1, div: 1 };
@@ -21452,7 +18911,7 @@
               });
               wrote = true;
               if (branch === BRANCH.EARLIER_REVISION) {
-                counters.regionsEarlierRevision += 1;
+                counters2.regionsEarlierRevision += 1;
                 callCard(ctx, "setCardNotice", id, EARLIER_REVISION_MESSAGE);
               }
             } else if (tagAfter && tagOfEl(element) !== tagAfter) {
@@ -21467,8 +18926,8 @@
           var placed = placeRun(ctx, item, element);
           if (placed.wrote) wrote = true;
           lastElement[id] = element;
-          if (wrote) counters.regionsWritten += 1;
-          else counters.regionsSkippedEqual += 1;
+          if (wrote) counters2.regionsWritten += 1;
+          else counters2.regionsSkippedEqual += 1;
           return {
             wrote,
             branch,
@@ -21726,7 +19185,7 @@
             result.run = placed;
             if (placed.wrote) {
               result.wrote = true;
-              counters.regionsWritten += 1;
+              counters2.regionsWritten += 1;
             }
           }
           if (conflicts[id]) conflicts[id].shown = !clash;
@@ -21830,7 +19289,7 @@
             target = takePageBlock(item, clash);
             persistItem(ctx, target);
           }
-          counters.regionsWritten += 1;
+          counters2.regionsWritten += 1;
           placeRun(ctx, target, element);
           clearLost(ctx, target);
           lastElement[id] = element;
@@ -21907,7 +19366,7 @@
             target[F.CHANGE] = record.runChangeText(target);
             persistItem(ctx, target);
           }
-          counters.regionsWritten += 1;
+          counters2.regionsWritten += 1;
           placeRun(ctx, target, element);
           clearLost(ctx, target);
           lastElement[id] = element;
@@ -21944,7 +19403,7 @@
           });
         }
         function flagConflict(ctx, item, id, element, theirs, displaced, yoursOverride) {
-          if (!conflicts[id]) counters.regionsConflicted += 1;
+          if (!conflicts[id]) counters2.regionsConflicted += 1;
           var yours = typeof yoursOverride === "string" ? yoursOverride : ours(item);
           conflicts[id] = {
             id,
@@ -22019,6 +19478,18 @@
             if (lines[i]) element.appendChild(doc.createTextNode(lines[i]));
           }
         }
+        protectModule.onRelease(function(released) {
+          var said2 = released.pageSaid;
+          schedule(REASON3.COMMIT, {
+            immediate: true,
+            commit: {
+              item: released.item,
+              element: released.element,
+              observed: said2 ? said2.text : null,
+              observedHtml: said2 ? said2.html : null
+            }
+          });
+        });
         return {
           configure: configure2,
           context,
@@ -22042,8 +19513,8 @@
           BRANCHES,
           EARLIER_REVISION_MESSAGE,
           KEEP_MINE_PARTIAL_MESSAGE,
-          counters,
-          resetCounters,
+          counters: counters2,
+          resetCounters: resetCounters2,
           SETTLE_MS,
           PROBABLE_NOTICE,
           probableElement,
@@ -22125,8 +19596,8 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(listeners, replay, markers, failures, protect) {
         "use strict";
-        var MORPH_EVENTS = protect && protect.MORPH_EVENTS || ["turbo:morph"];
-        var REMOUNT_TRIGGERS = MORPH_EVENTS.map(function(name) {
+        var MORPH_EVENTS2 = protect && protect.MORPH_EVENTS || ["turbo:morph"];
+        var REMOUNT_TRIGGERS = MORPH_EVENTS2.map(function(name) {
           return { event: name, on: "document", why: "a framework replaced part of the page" };
         }).concat([
           { event: "turbo:load", on: "document", why: "a Turbo Drive navigation finished" },
@@ -22151,7 +19622,7 @@
         var LOG_LIMIT = 50;
         function noop() {
         }
-        function install(options) {
+        function install2(options) {
           var opts = options || {};
           var doc = opts.document || (typeof document !== "undefined" ? document : null);
           var win = opts.window || (typeof window !== "undefined" ? window : null);
@@ -22164,7 +19635,7 @@
           var merge = opts.merge || noop;
           var onRemount = opts.onRemount || noop;
           var groups = opts.groups || CLEARED_GROUPS;
-          var counters = {
+          var counters2 = {
             remounts: 0,
             rootsRecreated: 0,
             handlersCleared: 0,
@@ -22177,7 +19648,7 @@
           var log = [];
           var observer = null;
           var historyPatched = null;
-          var installed = false;
+          var installed2 = false;
           function rootMissing() {
             return !doc.getElementById(markers.OVERLAY_ROOT_ID);
           }
@@ -22197,26 +19668,26 @@
             groups.forEach(function(group2) {
               cleared += registry.offGroup(group2);
             });
-            counters.handlersCleared += cleared;
+            counters2.handlersCleared += cleared;
             detail.handlersCleared = cleared;
             var created = false;
             if (detail.rootWasMissing) {
               created = ensureRoot() === true;
-              if (created) counters.rootsRecreated += 1;
+              if (created) counters2.rootsRecreated += 1;
             }
             detail.rootRecreated = created;
             rebind();
             registerNavigation();
             merge();
             detail.replayScheduled = replay.schedule(replay.REASON.REMOUNT) === true;
-            counters.remounts += 1;
+            counters2.remounts += 1;
             note(detail);
             onRemount(detail);
             return detail;
           }
           function registerNavigation() {
             var group2 = listeners.GROUP.NAVIGATION;
-            MORPH_EVENTS.forEach(function(name) {
+            MORPH_EVENTS2.forEach(function(name) {
               registry.on(doc, name, function() {
                 remount(name);
               }, false, group2);
@@ -22231,7 +19702,7 @@
             registry.on(win, "pageshow", function(event) {
               var persisted = !!(event && event.persisted);
               if (!persisted) return;
-              counters.bfcacheRestores += 1;
+              counters2.bfcacheRestores += 1;
               remount("pageshow-persisted", { persisted: true });
             }, false, group2);
           }
@@ -22239,7 +19710,7 @@
             if (observer || !win || typeof win.MutationObserver !== "function") return null;
             observer = new win.MutationObserver(function() {
               if (!rootMissing()) return;
-              counters.mutationFallbacks += 1;
+              counters2.mutationFallbacks += 1;
               remount("mutation");
             });
             observer.observe(doc.documentElement, { childList: true, subtree: true });
@@ -22254,7 +19725,7 @@
               originals[name] = history[name];
               history[name] = function() {
                 var result = originals[name].apply(history, arguments);
-                counters.historyHooks += 1;
+                counters2.historyHooks += 1;
                 remount("history:" + name);
                 return result;
               };
@@ -22277,14 +19748,14 @@
               if (directive.indexOf("connect-src") !== 0) return;
               var blocked = String(event && event.blockedURI || "");
               if (blocked && helperOrigin && blocked.indexOf(helperOrigin) !== 0) return;
-              counters.cspRefusals += 1;
+              counters2.cspRefusals += 1;
             };
             registry.on(doc, "securitypolicyviolation", handler, false, listeners.GROUP.NETWORK);
             return { watching: true, handler };
           }
           function start() {
-            if (installed) return api;
-            installed = true;
+            if (installed2) return api;
+            installed2 = true;
             registerNavigation();
             startObserver();
             patchHistory();
@@ -22300,18 +19771,18 @@
               registry.offGroup(group2);
             });
             registry.offGroup(listeners.GROUP.NETWORK);
-            installed = false;
+            installed2 = false;
           }
           var api = {
             start,
             remount,
             teardown,
             watchForCspRefusal,
-            counters,
+            counters: counters2,
             byTrigger,
             rootMissing,
             isInstalled: function() {
-              return installed;
+              return installed2;
             },
             log: function() {
               return log.slice();
@@ -22325,12 +19796,12 @@
         }
         return {
           REMOUNT_TRIGGERS,
-          MORPH_EVENTS,
+          MORPH_EVENTS: MORPH_EVENTS2,
           REMOUNT_ORDER,
           HISTORY_HOOKS,
           CLEARED_GROUPS,
           OVERLAY_ROOT_ID: markers.OVERLAY_ROOT_ID,
-          install,
+          install: install2,
           replayReason: replay.REASON.REMOUNT
         };
       });
@@ -22379,7 +19850,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+e89869d57147";
+        var VERSION = "0.4.0+a3d0057bef3a";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -22686,7 +20157,7 @@
           }
           var statusLog = [];
           var STATUS_KEPT = 200;
-          var counters = { merges: 0, cardsDrawn: 0, revertChecks: 0, revertReopens: 0, changesPainted: 0, adopted: 0, othersShown: 0 };
+          var counters2 = { merges: 0, cardsDrawn: 0, revertChecks: 0, revertReopens: 0, changesPainted: 0, adopted: 0, othersShown: 0 };
           var readOnlyActive = false;
           var choices = null;
           function enterReadOnly(info) {
@@ -22781,6 +20252,10 @@
               exitReadOnly();
             },
             onReplies: function(events) {
+              events.forEach(function(event) {
+                if (event.event !== ns.protocol.EVENT.REPLY_FOLDED || event.accepted !== true) return;
+                editing.replyAfterUndo(event.item, event.rev, event.reply && event.reply.status);
+              });
               done.applyReplies(events);
               if (choices) {
                 refreshItems();
@@ -23016,18 +20491,18 @@
             });
           });
           function surfaceHandEdits() {
-            var count2 = editsTab && typeof editsTab.rowCount === "function" ? editsTab.rowCount() : 0;
+            var count3 = editsTab && typeof editsTab.rowCount === "function" ? editsTab.rowCount() : 0;
             rail.selectTab(ns.overlay.TAB.ACTIVE);
-            if (count2 && typeof rail.setActiveFilter === "function") rail.setActiveFilter(ns.overlay.FILTER.EDITS);
-            if (!count2 || !editsTab || typeof editsTab.exportList !== "function") {
-              return Promise.resolve({ count: count2, saved: false });
+            if (count3 && typeof rail.setActiveFilter === "function") rail.setActiveFilter(ns.overlay.FILTER.EDITS);
+            if (!count3 || !editsTab || typeof editsTab.exportList !== "function") {
+              return Promise.resolve({ count: count3, saved: false });
             }
             return editsTab.exportList().then(
               function(out) {
-                return { count: count2, saved: !!(out && out.ok) };
+                return { count: count3, saved: !!(out && out.ok) };
               },
               function() {
-                return { count: count2, saved: false };
+                return { count: count3, saved: false };
               }
             );
           }
@@ -23054,10 +20529,10 @@
             var merged = refreshItems();
             merged.forEach(function(item) {
               rail.upsertCard(item);
-              counters.cardsDrawn += 1;
+              counters2.cardsDrawn += 1;
             });
             repaintHighlights(merged);
-            counters.merges += 1;
+            counters2.merges += 1;
             return merged;
           }
           var PAINTED_KINDS = [record.KIND.COMMENT, record.KIND.NOTE];
@@ -23394,7 +20869,7 @@
               if (comments.highlights.markChanged(index2 + ":" + entries[index2].text, range)) marked += 1;
             });
             ns.sync.noteStableBlocks(texts);
-            counters.changesPainted += marked;
+            counters2.changesPainted += marked;
             return marked;
           }
           var pageObserver = null;
@@ -23459,7 +20934,7 @@
           var hasOldSpellings = config.aliases && config.aliases.length || config.spellings && config.spellings.length;
           if (opts.startSync !== false && (hasOldSpellings || onSite) && typeof sync.readRecords === "function" && typeof store.adopt === "function") {
             adopting = sync.readRecords().then(function(answer) {
-              if (tab && typeof tab.showOthers === "function") counters.othersShown = tab.showOthers(answer.others);
+              if (tab && typeof tab.showOthers === "function") counters2.othersShown = tab.showOthers(answer.others);
               if (readOnlyActive || typeof sync.isReadOnly === "function" && sync.isReadOnly()) return [];
               var mine = answer.records.filter(function(item) {
                 return item && record.samePage(item, page);
@@ -23470,7 +20945,7 @@
               }, function(failure2) {
                 rail.failures.add(failure2);
               });
-              counters.adopted += adopted.length;
+              counters2.adopted += adopted.length;
               if (adopted.length) {
                 merge();
                 ns.replay.schedule(ns.replay.REASON.BOOT);
@@ -23502,7 +20977,7 @@
             var ids = ns.replay.pageCheckIds(items2, pageText, options2).filter(function(id) {
               return !checkReopened[id];
             });
-            counters.revertChecks += 1;
+            counters2.revertChecks += 1;
             ids.forEach(function(id) {
               checkReopened[id] = true;
               done.reopen(id, {
@@ -23511,7 +20986,7 @@
                 tool: ns.record.TOOL_ROUND.PAGE_CHECK_STAMP,
                 pageCheck: true
               });
-              counters.revertReopens += 1;
+              counters2.revertReopens += 1;
             });
             if (ids.length) refreshItems();
             return ids;
@@ -23593,7 +21068,7 @@
             statusLog: function() {
               return statusLog.slice();
             },
-            counters,
+            counters: counters2,
             teardown: function() {
               sync.stop();
               if (choices) choices.unbind();
@@ -23618,9 +21093,9 @@
           return handle;
         }
         function publish(win, handle) {
-          var counters = {};
-          function live(name, read) {
-            Object.defineProperty(counters, name, { enumerable: true, get: read });
+          var counters2 = {};
+          function live(name, read2) {
+            Object.defineProperty(counters2, name, { enumerable: true, get: read2 });
           }
           live("replayPasses", function() {
             return ns.replay.counters.passes;
@@ -23672,7 +21147,7 @@
             review: handle.review,
             rootId: markers.OVERLAY_ROOT_ID,
             handle,
-            counters,
+            counters: counters2,
             // The store, and what is in it right now.
             store: function() {
               return handle.store;
@@ -24472,6 +21947,7 @@
   __export(block_text_exports, {
     blockText: () => blockText,
     blockTextFromNode: () => blockTextFromNode,
+    rawTextOf: () => rawTextOf,
     textOf: () => textOf,
     topLevelBlocks: () => topLevelBlocks
   });
@@ -24537,11 +22013,11 @@
       parts.push(preDepth > 0 ? protectPreformatted(data) : collapseSpaces(data));
       return;
     }
-    const isElement4 = type === NODE_TYPE.ELEMENT;
-    if (!isElement4 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
+    const isElement7 = type === NODE_TYPE.ELEMENT;
+    if (!isElement7 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
     let childDepth = preDepth;
     let isBlock = false;
-    if (isElement4) {
+    if (isElement7) {
       if (skip(node)) return;
       const tag = node.tagName?.toLowerCase() ?? "";
       if (isDroppedSubtreeTag(tag)) return;
@@ -24557,6 +22033,11 @@
       collectNodeText(child, parts, skip, childDepth);
     }
     if (isBlock) parts.push(PARAGRAPH_BREAK);
+  }
+  function rawTextOf(node, skip) {
+    const parts = [];
+    collectNodeText(node, parts, skip, 0);
+    return restorePreformatted(parts.join(""));
   }
   function blockTextFromNode(node, options = {}) {
     const parts = [];
@@ -24739,42 +22220,42 @@
     return { ok: true, suggestions };
   }
   function parseReplyLine(line, options) {
-    let parsed;
+    let parsed2;
     try {
-      parsed = JSON.parse(line);
+      parsed2 = JSON.parse(line);
     } catch (error) {
       return malformed("not JSON: " + (error instanceof Error ? error.message : String(error)));
     }
-    if (!isJsonObject(parsed)) return malformed("a reply line must be a JSON object");
-    const status = parsed[REPLY_FIELD.STATUS];
+    if (!isJsonObject(parsed2)) return malformed("a reply line must be a JSON object");
+    const status = parsed2[REPLY_FIELD.STATUS];
     if (!isReplyStatus(status)) {
       return malformed("status must be one of " + REPLY_STATUSES.join(", ") + ", got " + JSON.stringify(status));
     }
-    const item = nonBlankText(parsed[REPLY_FIELD.ITEM]);
-    const givenRev = parsed[REPLY_FIELD.REV];
+    const item = nonBlankText(parsed2[REPLY_FIELD.ITEM]);
+    const givenRev = parsed2[REPLY_FIELD.REV];
     const rev = typeof givenRev === "number" ? givenRev : null;
-    const givenReason = parsed[REPLY_FIELD.REASON];
-    const givenText = parsed[REPLY_FIELD.TEXT];
+    const givenReason = parsed2[REPLY_FIELD.REASON];
+    const givenText = parsed2[REPLY_FIELD.TEXT];
     const reason = nonBlankText(givenReason);
     const text = nonBlankText(givenText);
     const found = { item, rev, status, reason, text };
     const missing = REQUIRED[status].filter((field) => found[field] === null);
     const incomplete = () => malformed("status " + status + " needs " + REQUIRED[status].join(", ") + "; missing or wrong type: " + missing.join(", "));
     if (missing.length > 0 || item === null || rev === null) return incomplete();
-    const marksProofread = parsed[REPLY_FIELD.PROOFREAD] !== void 0 || parsed[REPLY_FIELD.SUGGESTIONS] !== void 0;
+    const marksProofread = parsed2[REPLY_FIELD.PROOFREAD] !== void 0 || parsed2[REPLY_FIELD.SUGGESTIONS] !== void 0;
     let proofread = null;
     if (marksProofread) {
       if (status !== REPLY_STATUS.QUESTION) return malformed("proofread and suggestions belong on a question reply only");
-      if (parsed[REPLY_FIELD.PROOFREAD] !== true) return malformed("proofread must be true when suggestions are given");
-      const given = parsed[REPLY_FIELD.SUGGESTIONS];
+      if (parsed2[REPLY_FIELD.PROOFREAD] !== true) return malformed("proofread must be true when suggestions are given");
+      const given = parsed2[REPLY_FIELD.SUGGESTIONS];
       const checked = parseSuggestions(given === void 0 ? [] : given);
       if (!checked.ok) return malformed(checked.reason);
       proofread = checked.suggestions;
     }
-    const lineAgent = parsed[REPLY_FIELD.AGENT];
+    const lineAgent = parsed2[REPLY_FIELD.AGENT];
     const filenameAgent = options?.filenameAgent;
     const agent = typeof lineAgent === "string" && lineAgent !== "" ? lineAgent : filenameAgent === void 0 || filenameAgent === "" ? null : filenameAgent;
-    const files = parsed[REPLY_FIELD.FILES];
+    const files = parsed2[REPLY_FIELD.FILES];
     const common = {
       item,
       rev,
@@ -24783,7 +22264,7 @@
       reason: typeof givenReason === "string" ? givenReason : null,
       text: typeof givenText === "string" ? givenText : null,
       files: Array.isArray(files) ? files.slice() : [],
-      user_needs_to_see_reply: parsed[REPLY_FIELD.NEEDS_SEE] === true
+      user_needs_to_see_reply: parsed2[REPLY_FIELD.NEEDS_SEE] === true
     };
     switch (status) {
       case "handled":
@@ -24968,23 +22449,23 @@
     if (text !== "") runs.push({ tag: run.tag, text });
   }
   function emphasisRuns(html) {
-    const open2 = [];
+    const open3 = [];
     const runs = [];
     for (const token of tokenizeMarkup(structureOf(html))) {
       if (token.kind === "text") {
-        for (const run of open2) run.text += token.text;
+        for (const run of open3) run.text += token.text;
         continue;
       }
       const name = token.tag.name;
       if (!isStructuralTag(name)) continue;
       if (token.tag.kind === "start") {
-        open2.push({ tag: name, text: "" });
+        open3.push({ tag: name, text: "" });
         continue;
       }
-      for (let i = open2.length - 1; i >= 0; i -= 1) {
-        const run = open2[i];
+      for (let i = open3.length - 1; i >= 0; i -= 1) {
+        const run = open3[i];
         if (run?.tag !== name) continue;
-        open2.splice(i, 1);
+        open3.splice(i, 1);
         finishRun(runs, run);
         break;
       }
@@ -25143,16 +22624,16 @@
       }
       if (lt === -1) break;
       if (skipDeclaration(html, lt) !== null) return refuse("a comment or declaration in a block");
-      const parsed = readTag(html, lt);
-      if (parsed === null) {
+      const parsed2 = readTag(html, lt);
+      if (parsed2 === null) {
         if (isList3 && top === root) return refuse("words outside an item in a list block");
         top.children.push({ kind: "text", text: "<" });
         i = lt + 1;
         continue;
       }
-      i = parsed.end;
-      if (parsed.kind === "end") {
-        const written = inlineTagFor(parsed.name) ?? parsed.name;
+      i = parsed2.end;
+      if (parsed2.kind === "end") {
+        const written = inlineTagFor(parsed2.name) ?? parsed2.name;
         for (let s = stack.length - 1; s > 0; s -= 1) {
           if (stack[s]?.name === written) {
             stack.length = s;
@@ -25161,26 +22642,26 @@
         }
         continue;
       }
-      if (parsed.name === "br") {
+      if (parsed2.name === "br") {
         if (isList3 && top === root) return refuse("a break outside an item in a list block");
         top.children.push({ kind: "break" });
         continue;
       }
-      if (parsed.name === "li") {
+      if (parsed2.name === "li") {
         if (!isList3) return refuse("li inside a " + blockTag + " block");
         if (top !== root) return refuse("a nested item");
         const item = { kind: "element", name: "li", children: [] };
         root.children.push(item);
         stack.push(item);
-        if (parsed.selfClosing) stack.pop();
+        if (parsed2.selfClosing) stack.pop();
         continue;
       }
-      const inline = inlineTagFor(parsed.name);
-      if (inline === null) return refuse("element " + parsed.name + " is not allowed in a block");
+      const inline = inlineTagFor(parsed2.name);
+      if (inline === null) return refuse("element " + parsed2.name + " is not allowed in a block");
       if (isList3 && top === root) return refuse("formatting outside an item in a list block");
       const element = { kind: "element", name: inline, children: [] };
       top.children.push(element);
-      if (parsed.selfClosing) continue;
+      if (parsed2.selfClosing) continue;
       if (stack.length > MAX_BLOCK_NESTING) return refuse("nesting deeper than " + String(MAX_BLOCK_NESTING));
       stack.push(element);
     }
@@ -25297,8 +22778,8 @@
       }
       i = tag.end;
       if (tag.kind === "end") {
-        const open2 = nearestOpen(tag.name, false);
-        if (open2 !== null) closeTo(open2);
+        const open3 = nearestOpen(tag.name, false);
+        if (open3 !== null) closeTo(open3);
         continue;
       }
       const name = tag.name;
@@ -25478,14 +22959,14 @@
       const words = wordAt(blockList2, i);
       if (nextLeaf === 0 && wordTotal(words) < SHORT_BLOCK_WORDS) continue;
       if (!isWholeWordsInside(leafWords, words)) continue;
-      let count2 = 1;
+      let count3 = 1;
       let together = words;
       for (let k = i + 1; k < matches.length && matches[k]?.status === MATCH_STATUS.MISSING; k += 1) {
         together = joinWords([together, wordAt(blockList2, k)]);
         if (!isWholeWordsInside(leafWords, together)) break;
-        count2 += 1;
+        count3 += 1;
       }
-      return { index: i, blocks: count2, leaf: nextLeaf };
+      return { index: i, blocks: count3, leaf: nextLeaf };
     }
     return null;
   }
@@ -26773,20 +24254,20 @@
     if (reply.user_needs_to_see_reply !== true) return false;
     return hasWords2(reply.text) || hasWords2(reply.reason);
   }
-  function isUnreadReply(item, mark) {
+  function isUnreadReply(item, mark2) {
     const stamp2 = replyStamp(item);
     if (!item || stamp2 === null) return false;
     if (toolRoundOf(item) !== null || isClosedByReviewer(item)) return false;
     if (!needsToSeeReply(item.reply)) return false;
     if (item.reply_seen === stamp2) return false;
-    return mark !== stamp2;
+    return mark2 !== stamp2;
   }
   function unseenReplyIds(items, marks) {
     const seen = isJsonObject(marks) ? marks : {};
     const out = [];
     for (const item of items ?? []) {
-      const mark = Object.hasOwn(seen, item.id) ? seen[item.id] : void 0;
-      if (isUnreadReply(item, mark)) out.push(item.id);
+      const mark2 = Object.hasOwn(seen, item.id) ? seen[item.id] : void 0;
+      if (isUnreadReply(item, mark2)) out.push(item.id);
     }
     return out;
   }
@@ -27338,11 +24819,11 @@
     if (list.length > NEW_BLOCKS_MAX) return refuse3("RUN_OVER_CEILING", String(list.length) + " blocks");
     if (blocksBytes(list) > NEW_BLOCKS_MAX_BYTES) return refuse3("RUN_OVER_CEILING", "the run's markup is over the byte ceiling");
     if (recordBytes(value) > RUN_RECORD_MAX_BYTES) return refuse3("RUN_OVER_CEILING", "the record is over the size ceiling");
-    const parsed = parseBlocks(list);
-    if ("refusal" in parsed) return refuse3("RUN_BLOCK_REFUSED", parsed.refusal);
+    const parsed2 = parseBlocks(list);
+    if ("refusal" in parsed2) return refuse3("RUN_BLOCK_REFUSED", parsed2.refusal);
     const anchorSet = value[FIELD.ANCHOR_AFTER_HTML] !== void 0 && value[FIELD.ANCHOR_AFTER_HTML] !== null;
-    let problem = run.length > 0 || anchorSet ? sittingRefusal(value, run.length > 0 ? parsed.blocks : []) : null;
-    if (problem === null && remove.length > 0) problem = takeBackRefusal(value, parsed.blocks);
+    let problem = run.length > 0 || anchorSet ? sittingRefusal(value, run.length > 0 ? parsed2.blocks : []) : null;
+    if (problem === null && remove.length > 0) problem = takeBackRefusal(value, parsed2.blocks);
     return problem === null ? null : refuse3("RUN_BLOCK_REFUSED", problem);
   }
 
@@ -27447,15 +24928,15 @@
     return item?.reply?.status === REPLY_STATUS.QUESTION ? CHOICE_STATE.QUESTION : CHOICE_STATE.OPEN;
   }
   function latestChoiceByGroup(items) {
-    const latest = /* @__PURE__ */ new Map();
+    const latest2 = /* @__PURE__ */ new Map();
     for (const item of items ?? []) {
       if (!isChoice(item)) continue;
       const group2 = item.choice?.group;
       if (!isChoiceToken(group2)) continue;
-      const held = latest.get(group2);
-      if (held === void 0 || (item.created_at || "") >= (held.created_at || "")) latest.set(group2, item);
+      const held = latest2.get(group2);
+      if (held === void 0 || (item.created_at || "") >= (held.created_at || "")) latest2.set(group2, item);
     }
-    return latest;
+    return latest2;
   }
 
   // lahe-register:src/contract/record.ts
@@ -28330,10 +25811,10 @@
   });
   var SECONDS_PER_MINUTE = 60;
   var RECENT_MINUTES_MAX = 90;
-  function elapsedPhrase(since, options = {}) {
-    const startedAt = since instanceof Date ? since : new Date(since);
+  function elapsedPhrase(since2, options = {}) {
+    const startedAt = since2 instanceof Date ? since2 : new Date(since2);
     const startedMs = startedAt.getTime();
-    if (Number.isNaN(startedMs)) return "since " + String(since);
+    if (Number.isNaN(startedMs)) return "since " + String(since2);
     const now = options.now ?? Date.now();
     const seconds = Math.round((now - startedMs) / 1e3);
     if (seconds < SECONDS_PER_MINUTE) return "for less than a minute";
@@ -28417,6 +25898,7 @@
     errorBody: () => errorBody,
     fitsKeepalive: () => fitsKeepalive,
     handoffMessage: () => handoffMessage,
+    headerValue: () => headerValue,
     helperContractVerdict: () => helperContractVerdict,
     hostAllowed: () => hostAllowed,
     isJsonObject: () => isJsonObject,
@@ -28436,6 +25918,7 @@
     originRegistered: () => originRegistered,
     parseEventLine: () => parseEventLine,
     parseReplyLine: () => parseReplyLine,
+    refusal: () => refusal,
     route: () => route,
     scriptTag: () => scriptTag,
     siteNameFromOrigin: () => siteNameFromOrigin,
@@ -28443,7 +25926,8 @@
     splitCompleteLines: () => splitCompleteLines,
     stateDirFlag: () => stateDirFlag,
     statusFor: () => statusFor,
-    takeoverCommand: () => takeoverCommand
+    takeoverCommand: () => takeoverCommand,
+    textOf: () => textOf2
   });
 
   // src/contract/service-contract.ts
@@ -28904,20 +26388,20 @@
     return JSON.stringify(event) + "\n";
   }
   function parseEventLine(line) {
-    let parsed;
+    let parsed2;
     try {
-      parsed = JSON.parse(line);
+      parsed2 = JSON.parse(line);
     } catch (error) {
       return { ok: false, reason: "not JSON: " + (error instanceof Error ? error.message : String(error)) };
     }
-    if (!isJsonObject(parsed)) return { ok: false, reason: "not an object" };
-    const type = parsed[EVENT_FIELD.EVENT];
+    if (!isJsonObject(parsed2)) return { ok: false, reason: "not an object" };
+    const type = parsed2[EVENT_FIELD.EVENT];
     if (!isEventType(type)) return { ok: false, reason: "unknown event type " + String(type) };
-    const eventId = parsed[EVENT_FIELD.EVENT_ID];
+    const eventId = parsed2[EVENT_FIELD.EVENT_ID];
     if (typeof eventId !== "string" || eventId === "") {
       return { ok: false, reason: "missing event_id, which is the idempotence key" };
     }
-    return { ok: true, event: { ...parsed, event: type, event_id: eventId } };
+    return { ok: true, event: { ...parsed2, event: type, event_id: eventId } };
   }
 
   // src/contract/flush.ts
@@ -29118,7 +26602,7 @@
       helper_down: "The helper is not answering right now, so your work is being kept in this browser until it is.",
       agent_connected: "An agent has this review open.",
       agent_absent: "No agent has this review open.",
-      agent_unknown: "Whether an agent has this review open cannot be checked on this computer.",
+      agent_unknown: "Lahe cannot tell whether an agent has this review open.",
       agent_named: "The agent on this review is named {name}.",
       replied: "The agent last replied {reply} ago.",
       never_replied: "The agent has not replied on this review yet.",
@@ -29993,6 +27477,7 @@
     insertPointAfter: () => insertPointAfter,
     isContainerAnchor: () => isContainerAnchor,
     leafWalk: () => leafWalk,
+    leavesAfter: () => leavesAfter,
     runClashFor: () => runClashFor,
     runElementsFor: () => runElementsFor,
     startPointIn: () => startPointIn
@@ -30046,23 +27531,50 @@
   function isContainerAnchor(anchor) {
     return CONTAINER_NAMES.has(anchor?.tagName?.toLowerCase() ?? "");
   }
+  function isPassedOver(el) {
+    return isNotContent2(el) || isFileTitle(el);
+  }
+  function takeLeaves(first, limit, out) {
+    for (let el = first; el !== null && out.length < limit; el = el.nextElementSibling) {
+      if (isPassedOver(el)) continue;
+      if (!isLeaf(el)) takeLeaves(el.firstElementChild, limit, out);
+      else if (wordsOf(el) !== "") out.push(el);
+    }
+  }
+  function elementFrom(node) {
+    for (let at = node; at !== null; at = at.nextSibling) if (isElement2(at)) return at;
+    return null;
+  }
   function leafWalk(root, from) {
     const out = [];
     if (root === null) return out;
-    function walk(el) {
-      for (let child = el.firstElementChild; child !== null; child = child.nextElementSibling) {
-        if (isNotContent2(child) || isFileTitle(child)) continue;
-        if (!isLeaf(child)) walk(child);
-        else if (wordsOf(child) !== "") out.push(child);
-      }
-    }
-    walk(root);
+    takeLeaves(root.firstElementChild, Infinity, out);
     const parent = from?.parent ?? null;
     if (!from || parent === null) return out;
     const range = root.ownerDocument.createRange();
     range.setStart(parent, offsetOf(parent, from.before));
     range.collapse(true);
     return out.filter((el) => range.comparePoint(el, 0) === AFTER_POINT);
+  }
+  function leavesAfter(root, from, limit) {
+    const out = [];
+    if (root === null) return out;
+    if (from.parent === null) {
+      takeLeaves(root.firstElementChild, limit, out);
+      return out;
+    }
+    const top = root;
+    const levels = [];
+    let next = from.before?.parentNode === from.parent ? from.before : null;
+    for (let parent = from.parent; ; parent = parent.parentNode) {
+      if (parent === null) return out;
+      levels.push(next);
+      if (parent === top) break;
+      if (isElement2(parent) && (isPassedOver(parent) || isLeaf(parent))) levels.length = 0;
+      next = parent.nextSibling;
+    }
+    for (const level of levels) takeLeaves(elementFrom(level), limit, out);
+    return out;
   }
   function kindBesideAnchor(node) {
     if (isNeutral(node)) return "neutral";
@@ -30127,9 +27639,10 @@
   }
   function runWalk(record, doc, anchor) {
     const start = record?.placement === PLACEMENT.START_OF_CONTAINER ? startPointIn(anchor) : insertPointAfter(anchor);
-    const leaves = leafWalk(doc?.body ?? anchor.ownerDocument.body, start);
+    const list = blockList(record);
+    const leaves = leavesAfter(doc?.body ?? anchor.ownerDocument.body, start, list.length + RUN_WALK_SLACK);
     const described = leaves.map((el) => ({ tag: tagOf(el), html: cleanMarkup(el.innerHTML), words: wordsOf(el) }));
-    return { list: blockList(record), start, leaves, described };
+    return { list, start, leaves, described };
   }
   function runElementsFor(record, doc, anchor) {
     const walk = runWalk(record, doc, anchor);
@@ -30179,9 +27692,9 @@
     const parts = cleaned.html.split(TAG_SPLIT).filter((part) => part !== "");
     if (parts.some((part) => isUnbuildable(part))) return null;
     const block = doc.createElement(name);
-    const open2 = [];
+    const open3 = [];
     for (const part of parts) {
-      const parent = open2[open2.length - 1] ?? block;
+      const parent = open3[open3.length - 1] ?? block;
       const found = TAG_PART.exec(part);
       const inline = BUILT_INLINE.get(found?.[2] ?? "");
       if (found === null || inline === void 0) {
@@ -30189,12 +27702,12 @@
         continue;
       }
       if (found[1] !== "") {
-        open2.pop();
+        open3.pop();
         continue;
       }
       const child = doc.createElement(inline);
       parent.appendChild(child);
-      if (inline !== "br") open2.push(child);
+      if (inline !== "br") open3.push(child);
     }
     return block;
   }
@@ -30276,8 +27789,8 @@
     const raw = storage.getItem(key);
     if (!raw) return null;
     try {
-      const parsed = JSON.parse(raw);
-      return parsed;
+      const parsed2 = JSON.parse(raw);
+      return parsed2;
     } catch (err) {
       throw new Error("store: " + key + " is not readable JSON (" + messageOf(err) + ")");
     }
@@ -30663,7 +28176,7 @@
   function stringsIn(value) {
     if (!isJsonObject(value)) return {};
     const strings = [];
-    for (const [id, mark] of Object.entries(value)) if (typeof mark === "string") strings.push([id, mark]);
+    for (const [id, mark2] of Object.entries(value)) if (typeof mark2 === "string") strings.push([id, mark2]);
     return Object.fromEntries(strings);
   }
   function createPreferences(storage) {
@@ -30683,8 +28196,8 @@
       return quietly(
         () => {
           const raw = storage.getItem(keyFor2(prefix, reviewId));
-          const parsed = raw ? JSON.parse(raw) : null;
-          return parsed;
+          const parsed2 = raw ? JSON.parse(raw) : null;
+          return parsed2;
         },
         () => null
       );
@@ -30819,8 +28332,8 @@
         answer(claim);
       }
       function keep() {
-        const kept = new Promise((release) => {
-          releases.set(reviewId, release);
+        const kept = new Promise((release2) => {
+          releases.set(reviewId, release2);
         });
         settle(take(reviewId, false));
         return kept;
@@ -31172,9 +28685,9 @@
     const headingWords = (element) => {
       const known = own.get(element);
       if (known !== void 0) return known;
-      const read = HEADING_TAGS.has(tagOf2(element)) ? normalizeText(element.textContent ?? "") || null : null;
-      own.set(element, read);
-      return read;
+      const read2 = HEADING_TAGS.has(tagOf2(element)) ? normalizeText(element.textContent ?? "") || null : null;
+      own.set(element, read2);
+      return read2;
     };
     const lastWithin = (element) => {
       const known = within.get(element);
@@ -31192,10 +28705,10 @@
       const known = behind.get(list);
       if (known) return known;
       const nearest = [];
-      let latest = null;
+      let latest2 = null;
       for (const sibling of list) {
-        latest = headingWords(sibling) === null ? lastWithin(sibling) ?? latest : sibling;
-        nearest.push(latest);
+        latest2 = headingWords(sibling) === null ? lastWithin(sibling) ?? latest2 : sibling;
+        nearest.push(latest2);
       }
       behind.set(list, nearest);
       return nearest;
@@ -31336,6 +28849,8 @@
   }
 
   // src/browser/review-layer/anchoring/page-reading.ts
+  var ELEMENT_NODE7 = 1;
+  var NAMING_ATTRIBUTES = [STAMP_ATTR, AUTHOR_REGION_ATTR, CHOICE_MARKUP.NAME_ATTR];
   var NO_SIBLINGS = { list: [], at: 0, after: 0 };
   var NO_SIDES = { before: "", after: "" };
   function cached(map, key, work) {
@@ -31378,31 +28893,80 @@
     startFrom.reverse();
     return { text: pieces.join(" "), endBefore, startFrom };
   }
+  function isElement3(node) {
+    return node.nodeType === ELEMENT_NODE7;
+  }
+  function nameOf(node) {
+    return isElement3(node) ? node.tagName?.toLowerCase() ?? "" : "";
+  }
+  function isWordless(node) {
+    const name = nameOf(node);
+    return name === "br" || isDroppedSubtreeTag(name);
+  }
+  function holdsName(node) {
+    if (NAMING_ATTRIBUTES.some((name) => (node.getAttribute?.(name) ?? null) !== null)) return true;
+    for (let child = node.firstChild; child; child = child.nextSibling) if (holdsName(child)) return true;
+    return false;
+  }
+  function forgetChildren(facts, parent) {
+    facts.children.delete(parent);
+    facts.inner.delete(parent);
+    facts.families.delete(parent);
+  }
+  function forgetWords(facts, changed) {
+    let below = null;
+    for (let node = changed; node; node = node.parentElement) {
+      facts.words.delete(node);
+      facts.lines.delete(node);
+      facts.signatures.embedded.delete(node);
+      facts.signatures.raw.delete(node);
+      if (!below || !isBlockTag(nameOf(below))) facts.parts.delete(node);
+      below = node;
+    }
+  }
   function readPage(scope) {
-    const skippedNodes = /* @__PURE__ */ new Map();
-    const drawings = /* @__PURE__ */ new Map();
-    const childLists = /* @__PURE__ */ new Map();
-    const innerLists = /* @__PURE__ */ new Map();
-    const families = /* @__PURE__ */ new Map();
-    const ringLists = /* @__PURE__ */ new Map();
-    const lines = /* @__PURE__ */ new Map();
-    const wordsRead = /* @__PURE__ */ new Map();
-    const signatures = { embedded: /* @__PURE__ */ new Map(), raw: /* @__PURE__ */ new Map() };
-    let reached = null;
-    let byTag = null;
-    let byStamp2 = null;
-    let byChoice = null;
-    let byAuthor = null;
-    const skipped = (node) => cached(skippedNodes, node, () => isSkipped(node));
-    const drawing = (element) => cached(drawings, element, () => isDrawing(element));
-    const words = (element) => cached(
-      wordsRead,
-      element,
-      () => normalizeText(blockTextFromNode(element, { skip: (node) => node !== element && skipped(node) }))
-    );
-    const children = (element) => cached(childLists, element, () => Array.from(element.children));
-    const inner = (element) => cached(innerLists, element, () => children(element).filter((child) => !skipped(child)));
-    const family = (parent) => cached(families, parent, () => {
+    const facts = {
+      skipped: /* @__PURE__ */ new Map(),
+      drawings: /* @__PURE__ */ new Map(),
+      children: /* @__PURE__ */ new Map(),
+      inner: /* @__PURE__ */ new Map(),
+      families: /* @__PURE__ */ new Map(),
+      parts: /* @__PURE__ */ new Map(),
+      words: /* @__PURE__ */ new Map(),
+      lines: /* @__PURE__ */ new Map(),
+      signatures: { embedded: /* @__PURE__ */ new Map(), raw: /* @__PURE__ */ new Map() }
+    };
+    return readingOf(scope, facts, { rings: /* @__PURE__ */ new Map() }, {});
+  }
+  function readingOf(scope, facts, tree, names) {
+    const skipped = (node) => cached(facts.skipped, node, () => isSkipped(node));
+    const drawing = (element) => cached(facts.drawings, element, () => isDrawing(element));
+    const partsOf = (node) => cached(facts.parts, node, () => {
+      const found = [];
+      let loose = "";
+      const endLoose = () => {
+        found.push(normalizeText(normalizeText(loose)));
+        loose = "";
+      };
+      for (let child = node.firstChild; child; child = child.nextSibling) {
+        if (!isBlockTag(nameOf(child))) {
+          loose += rawTextOf(child, skipped);
+        } else if (!skipped(child)) {
+          endLoose();
+          found.push(child);
+        }
+      }
+      endLoose();
+      return found.filter((part) => part !== "");
+    });
+    const words = (node) => cached(facts.words, node, () => {
+      if (isWordless(node)) return "";
+      const read2 = partsOf(node).map((part) => typeof part === "string" ? part : words(part));
+      return read2.filter((text) => text !== "").join(" ");
+    });
+    const children = (element) => cached(facts.children, element, () => Array.from(element.children));
+    const inner = (element) => cached(facts.inner, element, () => children(element).filter((child) => !skipped(child)));
+    const family = (parent) => cached(facts.families, parent, () => {
       const list = [];
       const places = /* @__PURE__ */ new Map();
       const seen = /* @__PURE__ */ new Map();
@@ -31428,7 +28992,7 @@
       const { list, at, after } = siblings(element);
       return list.length + (at === after ? 1 : 0) > 1;
     };
-    const rings = (element) => cached(ringLists, element, () => climb(element));
+    const rings = (element) => cached(tree.rings, element, () => climb(element));
     const climb = (element) => {
       const found = [];
       let current2 = element;
@@ -31444,11 +29008,11 @@
       const parent = ring.parentElement;
       if (ring === scope || !parent) return NO_SIDES;
       const { list, at, after } = siblings(ring);
-      const line = cached(lines, parent, () => joinedLine(list.map((sibling) => normalizeText(words(sibling)))));
+      const line = cached(facts.lines, parent, () => joinedLine(list.map((sibling) => normalizeText(words(sibling)))));
       return { before: line.text.slice(0, line.endBefore[at]), after: line.text.slice(line.startFrom[after]) };
     };
     const elements = () => {
-      if (reached) return reached;
+      if (tree.elements) return tree.elements;
       const found = [];
       const visit = (parent) => {
         for (const child of children(parent)) {
@@ -31459,7 +29023,7 @@
         }
       };
       visit(scope);
-      reached = found;
+      tree.elements = found;
       return found;
     };
     const everything = () => [scope, ...elements()];
@@ -31468,7 +29032,7 @@
     return {
       scope,
       words,
-      signature: (element, spelling) => cached(signatures[spelling], element, () => signatureOfElement(element, spelling)),
+      signature: (element, spelling) => cached(facts.signatures[spelling], element, () => signatureOfElement(element, spelling)),
       inner,
       siblings,
       rings,
@@ -31480,29 +29044,45 @@
         return parent ? family(parent).places.get(element)?.tagOrdinal ?? 0 : 0;
       },
       withTag: (tag) => {
-        byTag ??= index(everything(), (element) => [tagOf2(element)]);
-        return named(byTag, tag);
+        tree.tags ??= index(everything(), (element) => [tagOf2(element)]);
+        return named(tree.tags, tag);
       },
       withStamp: (stamp2) => {
-        byStamp2 ??= index(everything(), (element) => {
+        names.stamps ??= index(everything(), (element) => {
           const value = element.getAttribute(STAMP_ATTR);
           return value ? [value] : [];
         });
-        return named(byStamp2, stamp2);
+        return named(names.stamps, stamp2);
       },
       withAuthorName: (name) => {
-        byAuthor ??= index(elements(), (element) => {
+        names.authors ??= index(elements(), (element) => {
           const value = skipped(element) ? null : element.getAttribute(AUTHOR_REGION_ATTR);
           return value === null ? [] : [value];
         });
-        return named(byAuthor, name);
+        return named(names.authors, name);
       },
       choiceGroups: (name) => {
-        byChoice ??= index(everything(), (element) => {
+        names.choices ??= index(everything(), (element) => {
           const value = element.getAttribute(CHOICE_MARKUP.NAME_ATTR);
           return value !== null && classesOf(element).includes(CHOICE_MARKUP.GROUP_CLASS) ? [value] : [];
         });
-        return named(byChoice, name);
+        return named(names.choices, name);
+      },
+      renew: (changes) => {
+        if (changes.some((change) => change.type === "attributes")) return null;
+        const moved = [];
+        for (const change of changes) {
+          const inList = change.type === "childList";
+          if (inList) forgetChildren(facts, change.target);
+          forgetWords(facts, inList ? change.target : change.target.parentElement);
+          moved.push(...[...Array.from(change.addedNodes), ...Array.from(change.removedNodes)].filter(isElement3));
+        }
+        return readingOf(
+          scope,
+          facts,
+          moved.length > 0 ? { rings: /* @__PURE__ */ new Map() } : { ...tree },
+          moved.some(holdsName) ? {} : { ...names }
+        );
       }
     };
   }
@@ -31514,18 +29094,21 @@
     const name = change.attributeName;
     return !isToolAttrName(name) || name === STAMP_ATTR || name === TOOL_ATTR;
   }
-  function renewed(session) {
+  function reread(session) {
     session.reading = readPage(session.scope);
     return session.reading;
   }
   function current(session) {
-    return session.watcher?.takeRecords().some(counts) ? renewed(session) : session.reading;
+    const changes = session.watcher?.takeRecords().filter(counts) ?? [];
+    if (changes.length === 0) return session.reading;
+    session.reading = session.reading.renew(changes) ?? readPage(session.scope);
+    return session.reading;
   }
   function withPageReading(root, run) {
     const scope = scopeOf(root);
     if (!root || !scope) return run();
     if (open?.scope === scope) {
-      if (!open.watcher) renewed(open);
+      if (!open.watcher) reread(open);
       return run();
     }
     const view = root.defaultView ?? root.ownerDocument?.defaultView;
@@ -31542,7 +29125,7 @@
   }
   function pageReadingOf(scope) {
     if (open?.scope !== scope) return readPage(scope);
-    return open.watcher ? current(open) : renewed(open);
+    return open.watcher ? current(open) : reread(open);
   }
   function elementReadingOf(scope, options) {
     if (!open || open.scope !== scope && !options?.anyScope) return readPage(scope);
@@ -31792,8 +29375,8 @@
       const widest = ring === reading.scope ? 0 : Math.max(at, list.length - after);
       let survivors = -1;
       for (let depth = 1; depth <= Math.max(1, widest); depth += 1) {
-        const { before, after: following } = sidesWithin(reading, ring, depth);
-        const context = { level, prefix: before, suffix: following };
+        const { before, after: following2 } = sidesWithin(reading, ring, depth);
+        const context = { level, prefix: before, suffix: following2 };
         const verdict = selectUnique(candidatesAmong(reading, holding, saved, context), context);
         if (verdict.bound && climbToTag(reading, verdict.key, tags) === element) return { context, unique: null };
         if (survivors !== -1 && verdict.survivors >= survivors) break;
@@ -32023,9 +29606,9 @@
     const { texts } = keptFor(reading);
     const known = texts.get(element);
     if (known !== void 0) return known;
-    const read = normalizeText(element.textContent ?? "");
-    texts.set(element, read);
-    return read;
+    const read2 = normalizeText(element.textContent ?? "");
+    texts.set(element, read2);
+    return read2;
   }
   function shared3(saved, found) {
     if (saved.length === 0 || found.length === 0) return 0;
@@ -32157,8 +29740,615 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.pointing = converted20;
 
-  // lahe-entry.js
-  var import_protect = __toESM(require_protect());
+  // src/browser/review-layer/protection/protect.ts
+  var protect_exports = {};
+  __export(protect_exports, {
+    LAYER: () => LAYER,
+    PROTECTED_ATTRIBUTE: () => PROTECTED_ATTRIBUTE,
+    counters: () => counters,
+    displacedChange: () => displacedChange,
+    isProtected: () => isProtected,
+    mark: () => mark,
+    noteCaret: () => noteCaret,
+    onRelease: () => onRelease,
+    openEditTest: () => openEditTest,
+    protectedBlocks: () => protectedBlocks,
+    protectedElement: () => protectedElement,
+    protectedItemId: () => protectedItemId,
+    rebindTo: () => rebindTo,
+    release: () => release,
+    repairOpenEdit: () => repairOpenEdit,
+    resetCounters: () => resetCounters,
+    snapshot: () => snapshot,
+    snapshotAfterTyping: () => snapshotAfterTyping,
+    touches: () => touches,
+    useLayers: () => useLayers,
+    veto: () => veto
+  });
+
+  // src/browser/review-layer/protection/caret-offset.ts
+  var SHOW_TEXT = 4;
+  function lengthOf(text) {
+    return text.nodeValue?.length ?? 0;
+  }
+  function textNodesIn(element) {
+    const walker = element.ownerDocument.createTreeWalker(element, SHOW_TEXT);
+    const found = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) found.push(node);
+    return found;
+  }
+  function offsetWithin(element, node, offset) {
+    if (!element.contains(node)) return null;
+    let total = 0;
+    for (const text of textNodesIn(element)) {
+      if (text === node) return total + offset;
+      total += lengthOf(text);
+    }
+    return total;
+  }
+  function textLengthOf(element) {
+    return textNodesIn(element).reduce((total, text) => total + lengthOf(text), 0);
+  }
+  function liveCaretIn(element) {
+    const range = currentRange();
+    if (!range) return null;
+    const start = offsetWithin(element, range.startContainer, range.startOffset);
+    if (start === null) return null;
+    return { start, end: offsetWithin(element, range.endContainer, range.endOffset) ?? start };
+  }
+  function nodeSpotAt(texts, offset) {
+    let left = offset;
+    let last = null;
+    for (const node of texts) {
+      const length = lengthOf(node);
+      if (left <= length) return { node, offset: left };
+      left -= length;
+      last = { node, offset: length };
+    }
+    return last;
+  }
+  function placeCaret(element, spot) {
+    const texts = textNodesIn(element);
+    const atStart = spot.start === 0 ? { node: element, offset: 0 } : null;
+    const start = nodeSpotAt(texts, spot.start) ?? atStart;
+    const selection = element.ownerDocument.defaultView?.getSelection();
+    if (!start || !selection) return false;
+    const end = nodeSpotAt(texts, spot.end) ?? start;
+    const range = element.ownerDocument.createRange();
+    range.setStart(start.node, start.offset);
+    range.setEnd(end.node, end.offset);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return true;
+  }
+  function canFocus(element) {
+    return "focus" in element;
+  }
+  function focusOn(element, options) {
+    if (canFocus(element)) element.focus(options);
+  }
+
+  // src/browser/review-layer/protection/block-snapshot.ts
+  var SURFACE_ATTRIBUTES = ["contenteditable", "spellcheck", "autocorrect", "autocapitalize", "tabindex", "role"];
+  function surfaceOf(element) {
+    const found = /* @__PURE__ */ new Map();
+    for (const name of SURFACE_ATTRIBUTES) {
+      const value = element.getAttribute(name);
+      if (value !== null) found.set(name, value);
+    }
+    return found;
+  }
+  function takeBlockSnapshot(element) {
+    return {
+      kind: "block",
+      html: element.innerHTML,
+      text: element.textContent,
+      attributes: surfaceOf(element),
+      caret: liveCaretIn(element)
+    };
+  }
+  function blockIsWhole(snapshot2, element) {
+    return element.isConnected && element.textContent === snapshot2.text;
+  }
+  function putBlockBack(snapshot2, element) {
+    element.innerHTML = snapshot2.html;
+    for (const [name, value] of snapshot2.attributes) {
+      if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+    }
+    focusOn(element);
+    if (snapshot2.caret === null) return true;
+    return textLengthOf(element) > 0 && placeCaret(element, snapshot2.caret);
+  }
+
+  // src/browser/review-layer/protection/morph-frameworks.ts
+  var morph_frameworks_exports = {};
+  __export(morph_frameworks_exports, {
+    BEFORE_MORPH_EVENTS: () => BEFORE_MORPH_EVENTS,
+    FRAMEWORKS: () => FRAMEWORKS,
+    MORPH_EVENTS: () => MORPH_EVENTS,
+    SKIP_ATTRIBUTES: () => SKIP_ATTRIBUTES
+  });
+  var FRAMEWORKS = [
+    {
+      name: "turbo",
+      skipAttribute: TURBO_PERMANENT_ATTR,
+      beforeMorphEvent: "turbo:before-morph-element",
+      morphEvent: "turbo:morph"
+    },
+    {
+      name: "harness_repaint_engine",
+      skipAttribute: "data-lahe-permanent",
+      beforeMorphEvent: "lahe:before-morph-element",
+      morphEvent: "lahe:repainted"
+    },
+    {
+      name: "app_fixture_morph_engine",
+      skipAttribute: "data-app-permanent",
+      beforeMorphEvent: "app:before-morph-element",
+      morphEvent: "app:morph"
+    }
+  ];
+  var SKIP_ATTRIBUTES = FRAMEWORKS.map((framework) => framework.skipAttribute);
+  var BEFORE_MORPH_EVENTS = FRAMEWORKS.map((framework) => framework.beforeMorphEvent);
+  var MORPH_EVENTS = FRAMEWORKS.map((framework) => framework.morphEvent);
+
+  // src/browser/review-layer/protection/region-key.ts
+  var region_key_exports = {};
+  __export(region_key_exports, {
+    MINTED_REGION_ATTRIBUTE: () => MINTED_REGION_ATTRIBUTE,
+    findRegion: () => findRegion,
+    regionKeyFor: () => regionKeyFor
+  });
+  var MINTED_REGION_ATTRIBUTE = "data-lahe-region";
+  var PAGE_ATTRIBUTES = [AUTHOR_REGION_ATTR, "data-region", "id"];
+  var mintedSoFar = 0;
+  function keyOf(attribute, value, minted) {
+    return { attribute, value, selector: "[" + attribute + '="' + value + '"]', minted };
+  }
+  function regionKeyFor(element) {
+    for (const attribute of PAGE_ATTRIBUTES) {
+      const value2 = element.getAttribute(attribute);
+      if (value2 && !value2.includes('"')) return keyOf(attribute, value2, false);
+    }
+    mintedSoFar += 1;
+    const value = "r" + String(mintedSoFar) + "-" + String(Date.now());
+    element.setAttribute(MINTED_REGION_ATTRIBUTE, value);
+    return keyOf(MINTED_REGION_ATTRIBUTE, value, true);
+  }
+  function findRegion(key, doc) {
+    return doc.querySelector(key.selector);
+  }
+
+  // src/browser/review-layer/protection/run-snapshot.ts
+  function entryOf(element) {
+    return { element, tag: element.tagName, html: element.innerHTML, text: element.textContent };
+  }
+  function isTouched(touched, element) {
+    return touched === "all" || touched.has(element);
+  }
+  function takeRunSnapshot(blocks, container) {
+    return { kind: "run", container, entries: blocks.map(entryOf), caret: runCaretIn(blocks) };
+  }
+  function rereadRun(snapshot2, blocks, touched) {
+    const known = new Map(snapshot2.entries.map((entry) => [entry.element, entry]));
+    const entries = blocks.map((block) => isTouched(touched, block) ? entryOf(block) : known.get(block) ?? entryOf(block));
+    return { ...snapshot2, entries, caret: runCaretIn(blocks) };
+  }
+  function saysTheSame(entry, block) {
+    return block.textContent === entry.text && block.tagName === entry.tag && block.innerHTML === entry.html;
+  }
+  function runIsWhole(snapshot2, blocks, touched) {
+    if (blocks.length !== snapshot2.entries.length) return false;
+    return snapshot2.entries.every((entry, i) => {
+      const block = blocks[i];
+      if (!block?.isConnected) return false;
+      return block === entry.element && !isTouched(touched, block) || saysTheSame(entry, block);
+    });
+  }
+  function spotIn(blocks, node, offset) {
+    for (const [block, element] of blocks.entries()) {
+      const at = offsetWithin(element, node, offset);
+      if (at !== null) return { block, offset: at };
+    }
+    return null;
+  }
+  function runCaretIn(blocks) {
+    const range = currentRange();
+    if (!range) return null;
+    const start = spotIn(blocks, range.startContainer, range.startOffset);
+    return start && { start, end: spotIn(blocks, range.endContainer, range.endOffset) ?? start };
+  }
+  function rebuildBlock(entry, doc) {
+    const html = cleanMarkup(entry.html);
+    const built = entry.text === "" ? null : writeBlock(entry.tag, html, doc);
+    if (built) return built;
+    const tag = entry.tag.toLowerCase();
+    const plain = doc.createElement(isWritableBlockTag(tag) ? tag : "p");
+    plain.innerHTML = html;
+    return plain;
+  }
+  function putAnchorBack(entry, anchor) {
+    const restored = anchor.tagName === entry.tag ? anchor : swapTag(anchor, entry.tag) ?? anchor;
+    if (restored.innerHTML !== entry.html) restored.innerHTML = cleanMarkup(entry.html, { keepWhitespace: true });
+    return restored;
+  }
+  function rebuildRun(snapshot2, blocks, anchor) {
+    const doc = anchor.ownerDocument;
+    const [first, ...rest] = snapshot2.entries;
+    const added = snapshot2.container ? snapshot2.entries : rest;
+    const run = added.map((entry) => rebuildBlock(entry, doc));
+    for (const block of snapshot2.container ? blocks : blocks.slice(1)) if (block !== anchor) block.remove();
+    const restored = first && !snapshot2.container ? putAnchorBack(first, anchor) : anchor;
+    const { parent, before } = snapshot2.container ? startPointIn(restored) : insertPointAfter(restored);
+    for (const block of run) parent?.insertBefore(block, before);
+    return { anchor: restored, run };
+  }
+  function placeRunCaret(blocks, caret) {
+    if (!caret) return true;
+    const block = blocks[caret.start.block];
+    if (!block) return false;
+    const length = textLengthOf(block);
+    const start = Math.min(caret.start.offset, length);
+    const end = caret.end.block === caret.start.block ? Math.min(caret.end.offset, length) : start;
+    return placeCaret(block, { start, end });
+  }
+
+  // src/browser/review-layer/protection/protect.ts
+  var PROTECTED_ATTRIBUTE = PROTECTED_ATTR;
+  var LAYER = { COOPERATIVE_SKIP: "cooperative_skip", VETO: "veto", SNAPSHOT_RESTORE: "snapshot_restore" };
+  var NOTHING_TOUCHED = /* @__PURE__ */ new Set();
+  var counters = { marked: 0, vetoes: 0, snapshots: 0, restores: 0, restoreFailures: 0 };
+  var releaseListeners = /* @__PURE__ */ new Set();
+  var layersInUse = Object.values(LAYER);
+  var open2 = null;
+  var restoring = false;
+  function resetCounters() {
+    Object.assign(counters, { marked: 0, vetoes: 0, snapshots: 0, restores: 0, restoreFailures: 0 });
+  }
+  function useLayers(layers) {
+    layersInUse = layers;
+  }
+  function wearMarks(element) {
+    element.setAttribute(PROTECTED_ATTRIBUTE, "");
+    if (!layersInUse.includes(LAYER.COOPERATIVE_SKIP)) return;
+    for (const name of SKIP_ATTRIBUTES) element.setAttribute(name, "");
+  }
+  function contentFrom(options) {
+    const { blocks, host, refind, container } = options;
+    if (!blocks) return { kind: "block", snapshot: null };
+    return {
+      kind: "run",
+      blocks: () => (blocks() ?? []).filter((block) => block !== null && block !== void 0),
+      host: host ?? (() => null),
+      refind: refind ?? (() => null),
+      container: container === true,
+      snapshot: null,
+      built: null
+    };
+  }
+  function mark(element, options = {}) {
+    if (open2 && open2.element !== element) release(open2.element);
+    counters.marked += 1;
+    const key = regionKeyFor(element);
+    wearMarks(element);
+    open2 = { element, key, item: options.item ?? null, content: contentFrom(options), pageSaid: null, isUnsure: false };
+    if (layersInUse.includes(LAYER.SNAPSHOT_RESTORE)) snapshot();
+  }
+  function release(element) {
+    if (!open2 || element && open2.element !== element) return false;
+    const released = { item: open2.item, element: open2.element, pageSaid: open2.pageSaid };
+    for (const name of [PROTECTED_ATTRIBUTE, ...SKIP_ATTRIBUTES]) released.element.removeAttribute(name);
+    open2 = null;
+    if (releaseListeners.size === 0) {
+      throw new Error("protect.release: nothing listens for a released edit, so its commit pass cannot run. Load replay beside protect.");
+    }
+    handOver(released);
+    return true;
+  }
+  function handOver(released) {
+    if (isWriting()) {
+      queueMicrotask(() => {
+        handOver(released);
+      });
+      return;
+    }
+    for (const listener of [...releaseListeners]) listener(released);
+  }
+  function onRelease(listener) {
+    releaseListeners.add(listener);
+    return () => {
+      releaseListeners.delete(listener);
+    };
+  }
+  function blocksOf(edit) {
+    return edit.content.kind === "run" ? edit.content.blocks() : [edit.element];
+  }
+  function isOnPage(edit) {
+    return blocksOf(edit).every((block) => block.isConnected);
+  }
+  function isProtected(element) {
+    if (!open2 || !element) return false;
+    return open2.element === element || blocksOf(open2).some((block) => block.contains(element));
+  }
+  function openEditTest() {
+    if (!open2) return () => false;
+    const { element } = open2;
+    const blocks = new Set(blocksOf(open2));
+    return (node) => {
+      if (node === element) return true;
+      for (let at = node; at; at = at.parentNode) if (blocks.has(at)) return true;
+      return false;
+    };
+  }
+  function touches(element) {
+    if (!open2 || !element) return false;
+    return isProtected(element) || element.contains(open2.element) || blocksOf(open2).some((block) => element.contains(block));
+  }
+  function veto(element, event) {
+    if (!touches(element)) return false;
+    counters.vetoes += 1;
+    event?.preventDefault();
+    return true;
+  }
+  function protectedElement() {
+    return open2?.element ?? null;
+  }
+  function protectedItemId() {
+    return open2?.item ?? null;
+  }
+  function protectedBlocks() {
+    return open2?.content.kind === "run" ? open2.content.built : null;
+  }
+  function displacedChange() {
+    return open2?.pageSaid ?? null;
+  }
+  function rebindTo(element) {
+    if (!open2 || !element) return false;
+    if (open2.element !== element) open2.element.removeAttribute(PROTECTED_ATTRIBUTE);
+    open2.element = element;
+    wearMarks(element);
+    return true;
+  }
+  function snapshot(element) {
+    if (!open2 || restoring) return;
+    const { content } = open2;
+    if (content.kind === "run") {
+      content.snapshot = takeRunSnapshot(content.blocks(), content.container);
+    } else {
+      if (element && element !== open2.element) return;
+      content.snapshot = takeBlockSnapshot(open2.element);
+    }
+    open2.isUnsure = !isOnPage(open2);
+    counters.snapshots += 1;
+  }
+  function snapshotAfterTyping(target, takeTouched) {
+    if (!open2 || restoring) return true;
+    const { content, element } = open2;
+    const surface = content.kind === "run" ? content.host() : element;
+    if (!surface?.contains(target)) return true;
+    const touched = takeTouched();
+    if (content.kind === "run" && content.snapshot) {
+      content.snapshot = rereadRun(content.snapshot, content.blocks(), touched);
+      counters.snapshots += 1;
+    } else if (content.kind === "block" && content.snapshot && touched !== "all" && !touched.has(element)) {
+      content.snapshot = { ...content.snapshot, caret: liveCaretIn(element) };
+      counters.snapshots += 1;
+    } else {
+      snapshot();
+    }
+    if (isOnPage(open2)) return true;
+    open2.isUnsure = true;
+    return false;
+  }
+  function noteCaret() {
+    if (!open2 || restoring || open2.isUnsure) return;
+    const { content, element } = open2;
+    if (content.kind === "run") {
+      const blocks = content.blocks();
+      if (content.snapshot && runIsWhole(content.snapshot, blocks, NOTHING_TOUCHED)) adoptRunCaret(content, blocks);
+    } else if (element.isConnected) {
+      adoptBlockCaret(content, element);
+    }
+  }
+  function adoptRunCaret(content, blocks) {
+    const caret = runCaretIn(blocks);
+    if (content.snapshot && caret) content.snapshot = { ...content.snapshot, caret };
+  }
+  function adoptBlockCaret(content, element) {
+    const caret = liveCaretIn(element);
+    if (!content.snapshot || !caret) return false;
+    content.snapshot = { ...content.snapshot, caret };
+    return true;
+  }
+  function repairOpenEdit(touched, onRestore) {
+    if (!open2 || restoring) return false;
+    const toRead = open2.isUnsure ? "all" : touched;
+    open2.isUnsure = true;
+    return open2.content.kind === "run" ? repairRun(open2, open2.content, toRead, onRestore) : repairBlock(open2, open2.content, toRead, onRestore);
+  }
+  function restoreDuring(reason, run) {
+    restoring = true;
+    try {
+      return write(reason, run);
+    } finally {
+      restoring = false;
+    }
+  }
+  function count2(placed) {
+    if (placed) counters.restores += 1;
+    else counters.restoreFailures += 1;
+  }
+  function versionOf(element) {
+    return { text: element.textContent, html: element.innerHTML };
+  }
+  function repairBlock(edit, content, touched, onRestore) {
+    const { snapshot: kept } = content;
+    if (!kept) return false;
+    const isSame = edit.element.isConnected;
+    const element = isSame ? edit.element : findRegion(edit.key, edit.element.ownerDocument);
+    if (!element) {
+      counters.restoreFailures += 1;
+      return false;
+    }
+    const isUntouched = isSame && touched !== "all" && !touched.has(element);
+    if ((isUntouched || blockIsWhole(kept, element)) && (adoptBlockCaret(content, element) || !kept.caret)) {
+      edit.isUnsure = !isSame;
+      return false;
+    }
+    if (isSame) edit.pageSaid = versionOf(element);
+    const placed = restoreDuring("protect_restore", () => {
+      const back = putBlockBack(kept, element);
+      if (!isSame) {
+        edit.element = element;
+        wearMarks(element);
+      }
+      return back;
+    });
+    count2(placed);
+    onRestore(element);
+    edit.isUnsure = !blockIsWhole(kept, element);
+    return true;
+  }
+  function anchorOf(edit, content) {
+    if (edit.element.isConnected) return edit.element;
+    const doc = edit.element.ownerDocument;
+    if (!content.container) return findRegion(edit.key, doc) ?? content.refind();
+    const [main, another] = doc.getElementsByTagName("main");
+    return main && !another ? main : doc.body;
+  }
+  function repairRun(edit, content, touched, onRestore) {
+    const { snapshot: kept } = content;
+    if (!kept) return false;
+    const blocks = content.blocks();
+    if (runIsWhole(kept, blocks, touched)) {
+      edit.isUnsure = false;
+      adoptRunCaret(content, blocks);
+      return false;
+    }
+    const anchor = anchorOf(edit, content);
+    if (!anchor?.isConnected) {
+      counters.restoreFailures += 1;
+      return false;
+    }
+    const own = kept.entries[0];
+    if (own && !kept.container && anchor === edit.element) {
+      const said2 = versionOf(anchor);
+      if (said2.text !== own.text || said2.html !== own.html) edit.pageSaid = said2;
+    }
+    const built = restoreDuring("protect_restore_run", () => {
+      const made = rebuildRun(kept, blocks, anchor);
+      edit.element = made.anchor;
+      wearMarks(made.anchor);
+      return made;
+    });
+    content.built = built;
+    try {
+      onRestore(built.anchor);
+    } finally {
+      content.built = null;
+    }
+    const host = content.host();
+    if (host) focusOn(host, { preventScroll: true });
+    count2(placeRunCaret(kept.container ? built.run : [built.anchor, ...built.run], kept.caret));
+    if (open2 === edit) snapshot();
+    return true;
+  }
+
+  // src/browser/review-layer/protection/page-guard.ts
+  var page_guard_exports = {};
+  __export(page_guard_exports, {
+    install: () => install,
+    uninstall: () => uninstall
+  });
+  var ALL_LAYERS = Object.values(LAYER);
+  var installed = null;
+  function layersFrom(asked) {
+    const layers = [asked ?? ALL_LAYERS].flat();
+    for (const layer of layers) {
+      if (!ALL_LAYERS.includes(layer)) {
+        throw new Error("protect.install: unknown layer " + JSON.stringify(layer) + ", expected one of " + ALL_LAYERS.join(", "));
+      }
+    }
+    return layers;
+  }
+  function isNode(target) {
+    return target !== null && "nodeType" in target;
+  }
+  function isElement4(target) {
+    return target !== null && "tagName" in target;
+  }
+  function touchedBy(changes) {
+    const touched = /* @__PURE__ */ new Set();
+    for (const change of changes) {
+      for (let node = change.target; node && !touched.has(node); node = node.parentNode) touched.add(node);
+    }
+    return touched;
+  }
+  function install(options = {}) {
+    const layers = layersFrom(options.layers);
+    const doc = options.document ?? ("document" in globalThis ? document : null);
+    if (!doc) throw new Error("protect.install: there is no document to install into");
+    uninstall();
+    const onRestore = options.onRestore ?? (() => void 0);
+    const observer = "MutationObserver" in globalThis ? new MutationObserver((changes) => {
+      check(changes);
+    }) : null;
+    const check = (changes) => {
+      try {
+        repairOpenEdit(observer ? touchedBy([...changes, ...observer.takeRecords()]) : "all", onRestore);
+      } finally {
+        observer?.takeRecords();
+      }
+    };
+    const onBeforeMorph = (event) => {
+      if (isElement4(event.target)) veto(event.target, event);
+    };
+    const onTyping = (event) => {
+      if (!isNode(event.target)) return;
+      let taken2 = [];
+      const isOnPage2 = snapshotAfterTyping(event.target, () => {
+        if (!observer) return "all";
+        taken2 = observer.takeRecords();
+        return touchedBy(taken2);
+      });
+      if (!isOnPage2 && taken2.length > 0) queueMicrotask(() => {
+        check([]);
+      });
+    };
+    const onCaretMoved = () => {
+      const waiting = observer?.takeRecords() ?? [];
+      if (observer && waiting.length === 0) noteCaret();
+      else check(waiting);
+    };
+    const heard = [];
+    if (layers.includes(LAYER.VETO)) heard.push(...BEFORE_MORPH_EVENTS.map((name) => [name, onBeforeMorph]));
+    if (layers.includes(LAYER.SNAPSHOT_RESTORE)) {
+      heard.push(["input", onTyping], ["keyup", onTyping], ["selectionchange", onCaretMoved]);
+      observer?.observe(doc.documentElement, { childList: true, characterData: true, subtree: true });
+    }
+    for (const [name, run] of heard) doc.addEventListener(name, run, true);
+    useLayers(layers);
+    const guard = {
+      layers,
+      uninstall: () => {
+        for (const [name, run] of heard) doc.removeEventListener(name, run, true);
+        observer?.disconnect();
+        if (installed !== guard) return;
+        installed = null;
+        useLayers(ALL_LAYERS);
+      }
+    };
+    installed = guard;
+    return guard;
+  }
+  function uninstall() {
+    installed?.uninstall();
+  }
+
+  // lahe-register:src/browser/review-layer/protection/protect.ts
+  var converted21 = Object.assign({}, protect_exports, page_guard_exports, morph_frameworks_exports, region_key_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.protect = converted21;
 
   // src/browser/review-layer/protection/highlight.ts
   var highlight_exports = {};
@@ -32277,8 +30467,8 @@
       if (registry.get(name) !== own) registry.set(name, own);
       return own;
     };
-    const take = (mark) => {
-      setFor(mark.name).delete(mark.range);
+    const take = (mark2) => {
+      setFor(mark2.name).delete(mark2.range);
     };
     return {
       paint: (id, range, name) => {
@@ -32291,10 +30481,10 @@
       nameOf: (id) => marks.get(id)?.name ?? null,
       rangeFor: (id) => marks.get(id)?.range ?? null,
       clear: (id) => {
-        const mark = marks.get(id);
-        if (!mark) return false;
+        const mark2 = marks.get(id);
+        if (!mark2) return false;
         marks.delete(id);
-        take(mark);
+        take(mark2);
         return true;
       },
       ids: () => [...marks.keys()],
@@ -32451,9 +30641,9 @@
     fenceTypingKeys: () => fenceTypingKeys
   });
   var FIELD_TAGS = /* @__PURE__ */ new Set(["INPUT", "TEXTAREA", "SELECT"]);
-  var ELEMENT_NODE7 = 1;
+  var ELEMENT_NODE8 = 1;
   function isTypingTarget(node) {
-    if (!node || !("nodeType" in node) || node.nodeType !== ELEMENT_NODE7) return false;
+    if (!node || !("nodeType" in node) || node.nodeType !== ELEMENT_NODE8) return false;
     if ("tagName" in node && FIELD_TAGS.has(node.tagName)) return true;
     return "isContentEditable" in node && node.isContentEditable === true;
   }
@@ -32557,10 +30747,10 @@
     refusesWholeElement: () => refusesWholeElement,
     refusesWholePaint: () => refusesWholePaint
   });
-  var ELEMENT_NODE8 = 1;
+  var ELEMENT_NODE9 = 1;
   var MAX_TEXT_RATIO = 2;
-  function isElement3(node) {
-    return node.nodeType === ELEMENT_NODE8;
+  function isElement5(node) {
+    return node.nodeType === ELEMENT_NODE9;
   }
   function refusesWholeElement(element, quote) {
     if (typeof quote !== "string") return false;
@@ -32569,7 +30759,7 @@
   }
   function refusesWholePaint(range, quote) {
     const start = range.startContainer;
-    if (start !== range.endContainer || !isElement3(start)) return false;
+    if (start !== range.endContainer || !isElement5(start)) return false;
     if (range.startOffset !== 0 || range.endOffset !== start.childNodes.length) return false;
     return refusesWholeElement(start, quote);
   }
@@ -32762,9 +30952,9 @@
   }
 
   // lahe-register:src/browser/review-layer/protection/highlight.ts
-  var converted21 = Object.assign({}, highlight_exports, highlight_names_exports, surface_names_exports, whole_paint_exports, passing_marks_exports, typing_fence_exports, send_button_exports, locked_controls_exports);
+  var converted22 = Object.assign({}, highlight_exports, highlight_names_exports, surface_names_exports, whole_paint_exports, passing_marks_exports, typing_fence_exports, send_button_exports, locked_controls_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.highlight = converted21;
+  globalThis.LAHE.highlight = converted22;
 
   // src/browser/review-layer/rail/style-switch.ts
   var style_switch_exports = {};
@@ -32853,14 +31043,14 @@
   var UNREADABLE = { state: "unreadable" };
   function decode(value) {
     if (isStyleId(value)) return { state: "kept", id: value, name: null };
-    let parsed;
+    let parsed2;
     try {
-      parsed = JSON.parse(value);
+      parsed2 = JSON.parse(value);
     } catch {
       return UNREADABLE;
     }
-    if (!isJsonObject(parsed)) return UNREADABLE;
-    const { id, name } = parsed;
+    if (!isJsonObject(parsed2)) return UNREADABLE;
+    const { id, name } = parsed2;
     if (!isStyleId(id)) return UNREADABLE;
     return { state: "kept", id, name: isStyleName(name) ? name : null };
   }
@@ -33036,7 +31226,7 @@
   var nameOrNull = (name) => isStyleName(name) ? name : null;
   function createStylePreview(ports) {
     const { page, positions, kept } = ports;
-    let latest = 0;
+    let latest2 = 0;
     let settled = 0;
     let picked = null;
     let onScreen = null;
@@ -33063,7 +31253,7 @@
     }
     async function settle(mine, position) {
       await page.fontsReady();
-      if (mine !== latest) return SUPERSEDED;
+      if (mine !== latest2) return SUPERSEDED;
       settled = mine;
       positions.restore(position);
       const result = { ok: true, shown: shown(), documentId: page.documentStyle(), previewing: picked !== null };
@@ -33073,19 +31263,19 @@
     }
     function clear(position) {
       cancelLoading();
-      latest += 1;
+      latest2 += 1;
       page.showDocument();
       onScreen = null;
       picked = null;
       kept.clear();
-      return settle(latest, position);
+      return settle(latest2, position);
     }
     function back() {
       removed = null;
       return clear(positions.capture());
     }
     async function failed(mine, id, position) {
-      if (mine !== latest) return SUPERSEDED;
+      if (mine !== latest2) return SUPERSEDED;
       if (onScreen) {
         picked = onScreen;
         kept.write(onScreen.id, onScreen.name);
@@ -33102,8 +31292,8 @@
       if (id === page.documentStyle()) return back();
       const position = how.keepPosition === false ? null : positions.capture();
       cancelLoading();
-      latest += 1;
-      const mine = latest;
+      latest2 += 1;
+      const mine = latest2;
       const pick = { id, name: nameOrNull(how.name) };
       removed = null;
       picked = pick;
@@ -33172,7 +31362,7 @@
           documentId: page.documentStyle(),
           shown: shown(),
           previewing: picked !== null,
-          settled: settled === latest,
+          settled: settled === latest2,
           stored: reading.state === "kept" ? reading.id : null,
           removed,
           ...page.marks()
@@ -33183,12 +31373,12 @@
 
   // src/browser/review-layer/rail/style-switch.ts
   function createStyleSwitch(options) {
-    const { document: doc, window: win, reviewId, pagePath: pagePath2, blocks, nameOf } = options;
+    const { document: doc, window: win, reviewId, pagePath: pagePath2, blocks, nameOf: nameOf2 } = options;
     const preview = createStylePreview({
       page: createPageStyles(doc),
       positions: createReadingPositions(win, () => blocks().map((block) => block.el)),
       kept: createKeptStyle(() => win.localStorage, reviewId, pagePath2),
-      nameOf
+      nameOf: nameOf2
     });
     const fetchList = createStyleList({
       baseAddress: () => doc.baseURI,
@@ -33221,22 +31411,22 @@
   };
   function panelView(state) {
     const { documentId, list, listLoaded, knownNames } = state;
-    const installed = new Map(list.map((style) => [style.id, style]));
+    const installed2 = new Map(list.map((style) => [style.id, style]));
     const known = (id) => Object.hasOwn(knownNames, id) ? knownNames[id] ?? null : null;
     let shown = state.shown;
     let removed = state.removed;
-    if (shown !== documentId && shown !== RESERVED_ID && listLoaded && !installed.has(shown)) {
+    if (shown !== documentId && shown !== RESERVED_ID && listLoaded && !installed2.has(shown)) {
       removed ??= { id: shown, name: known(shown) };
       shown = documentId;
     }
     const previewing = shown !== documentId;
-    const nameOf = (id) => id === RESERVED_ID ? RESERVED_NAME : installed.get(id)?.name ?? known(id) ?? id;
-    const documentMissing = documentId !== RESERVED_ID && listLoaded && !installed.has(documentId);
+    const nameOf2 = (id) => id === RESERVED_ID ? RESERVED_NAME : installed2.get(id)?.name ?? known(id) ?? id;
+    const documentMissing = documentId !== RESERVED_ID && listLoaded && !installed2.has(documentId);
     const own = documentMissing ? RESERVED_ID : documentId;
     const checked = previewing ? shown : own;
     const entries = [{ id: RESERVED_ID, name: RESERVED_NAME, description: "", palette: [...HOUSE_PALETTE] }, ...list];
-    if (checked !== RESERVED_ID && !installed.has(checked)) {
-      entries.push({ id: checked, name: nameOf(checked), description: "", palette: [] });
+    if (checked !== RESERVED_ID && !installed2.has(checked)) {
+      entries.push({ id: checked, name: nameOf2(checked), description: "", palette: [] });
     }
     const rows = entries.map((entry) => ({
       id: entry.id,
@@ -33248,15 +31438,15 @@
     }));
     const waiting = previewing && state.waiting;
     function statusLine() {
-      if (waiting) return shown === RESERVED_ID ? WORDS.waitingBack(RESERVED_NAME) : WORDS.waiting(nameOf(shown));
-      if (previewing) return WORDS.previewing(nameOf(shown), nameOf(documentId));
-      return documentMissing ? "" : WORDS.uses(nameOf(documentId));
+      if (waiting) return shown === RESERVED_ID ? WORDS.waitingBack(RESERVED_NAME) : WORDS.waiting(nameOf2(shown));
+      if (previewing) return WORDS.previewing(nameOf2(shown), nameOf2(documentId));
+      return documentMissing ? "" : WORDS.uses(nameOf2(documentId));
     }
     const status = statusLine();
     const notes = [];
     let removedText = null;
     if (removed) {
-      const name = removed.name ?? installed.get(removed.id)?.name ?? known(removed.id);
+      const name = removed.name ?? installed2.get(removed.id)?.name ?? known(removed.id);
       removedText = WORDS.removed(name ?? removed.id);
       notes.push(name ? [{ text: removedText }] : [{ code: removed.id }, { text: removedText.slice(removed.id.length) }]);
     }
@@ -33275,19 +31465,19 @@
         { text: ", or ask your agent to." }
       ]);
     }
-    function mark() {
+    function mark2() {
       if (waiting) return { state: "waiting", text: status };
       if (previewing) {
-        const named = listLoaded || shown === RESERVED_ID || installed.has(shown) || known(shown) !== null;
-        return { state: "preview", text: named ? WORDS.indicator(nameOf(shown)) : null };
+        const named = listLoaded || shown === RESERVED_ID || installed2.has(shown) || known(shown) !== null;
+        return { state: "preview", text: named ? WORDS.indicator(nameOf2(shown)) : null };
       }
       return removedText === null ? null : { state: "removed", text: removedText };
     }
     const askId = previewing && !waiting ? shown : null;
     return {
       status,
-      indicator: mark(),
-      ask: askId === null ? null : WORDS.ask(nameOf(askId)),
+      indicator: mark2(),
+      ask: askId === null ? null : WORDS.ask(nameOf2(askId)),
       askId,
       back: previewing,
       rows,
@@ -33314,9 +31504,1279 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/style-switch.ts
-  var converted22 = Object.assign({}, style_switch_exports, style_panel_exports, style_request_exports);
+  var converted23 = Object.assign({}, style_switch_exports, style_panel_exports, style_request_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.styleSwitch = converted22;
+  globalThis.LAHE.styleSwitch = converted23;
+
+  // src/browser/review-layer/rail/rail-names.ts
+  var rail_names_exports = {};
+  __export(rail_names_exports, {
+    CARD_ASKING_ATTR: () => CARD_ASKING_ATTR,
+    CARD_COLLAPSED_ATTR: () => CARD_COLLAPSED_ATTR,
+    CARD_LATE_ATTR: () => CARD_LATE_ATTR,
+    CARD_UNREAD_ATTR: () => CARD_UNREAD_ATTR,
+    CARD_UNSEEN_ATTR: () => CARD_UNSEEN_ATTR,
+    FILTER: () => FILTER,
+    HAND_EDIT_ATTR: () => HAND_EDIT_ATTR,
+    STATUS: () => STATUS2,
+    TAB: () => TAB,
+    TABS: () => TABS,
+    TOAST_GONE: () => TOAST_GONE,
+    TOAST_MAX: () => TOAST_MAX,
+    isTabName: () => isTabName
+  });
+  var TAB = { ACTIVE: "active", DONE: "done" };
+  var TABS = [TAB.ACTIVE, TAB.DONE];
+  function isTabName(value) {
+    return TABS.some((tab) => tab === value);
+  }
+  var FILTER = {
+    ALL: "all",
+    COMMENTS: "comments",
+    EDITS: "edits"
+  };
+  var STATUS2 = {
+    KEPT_LOCALLY: "kept_locally",
+    KEPT_UNCONFIRMED: "kept_unconfirmed",
+    STORED: "stored",
+    PAGE_RELOADING: "page_reloading"
+  };
+  var CARD_COLLAPSED_ATTR = "data-lahe-collapsed";
+  var CARD_UNSEEN_ATTR = "data-lahe-unseen";
+  var CARD_UNREAD_ATTR = "data-lahe-unread";
+  var CARD_ASKING_ATTR = "data-lahe-asking";
+  var CARD_LATE_ATTR = "data-lahe-late";
+  var HAND_EDIT_ATTR = "data-lahe-hand-edit";
+  var TOAST_MAX = 3;
+  var TOAST_GONE = {
+    USER: "user",
+    TIMEOUT: "timeout",
+    REPLACED: "replaced"
+  };
+
+  // src/browser/review-layer/rail/rail-theme.ts
+  var rail_theme_exports = {};
+  __export(rail_theme_exports, {
+    RAIL_CSS: () => RAIL_CSS,
+    RAIL_TOKENS: () => RAIL_TOKENS,
+    RAIL_TOKENS_DARK: () => RAIL_TOKENS_DARK
+  });
+
+  // src/browser/review-layer/rail/card-css.ts
+  var CARD_CSS = [
+    ".card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-sm);",
+    "padding:11px 12px 12px;display:flex;flex-direction:column;gap:8px;",
+    "box-shadow:0 1px 1px rgba(18,20,26,.03)}",
+    ".card[data-state='draft']{background:var(--draft-wash);border-color:var(--draft-line)}",
+    ".card[data-state='ready']{background:var(--paper);border-color:var(--accent)}",
+    ".card[data-state='handled']{background:var(--paper);border-color:var(--line)}",
+    ".card[data-state='held']{background:var(--surface);border-color:var(--line);border-style:dashed}",
+    ".card[" + CARD_LATE_ATTR + "='true']{background:var(--paper);border-color:var(--warn);",
+    "box-shadow:0 0 0 1px var(--warn)}",
+    ".card__wait{display:none;font-size:10px;font-weight:600;color:var(--warn);white-space:nowrap;",
+    "font-variant-numeric:tabular-nums}",
+    ".card[" + CARD_LATE_ATTR + "='true'] .card__wait{display:inline}",
+    ".card[" + CARD_LATE_ATTR + "='true'] .card__time{display:none}",
+    ".card:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-wash)}",
+    ".card__top{display:flex;align-items:center;gap:8px}",
+    ".card__kind{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;",
+    "color:var(--ink-faint)}",
+    ".carddisclose{flex:none;position:relative;z-index:1;display:inline-flex;",
+    "align-items:center;justify-content:center;width:44px;height:44px;",
+    "margin:-12px -10px -12px -12px;padding:0;border:0;background:none;",
+    "color:var(--ink-faint);cursor:pointer}",
+    ".carddisclose:hover{color:var(--ink-soft)}",
+    ".carddisclose:focus-visible{outline:2px solid var(--accent);outline-offset:-10px;border-radius:7px}",
+    ".carddisclose svg{width:13px;height:13px;transform:rotate(90deg);",
+    "transition:transform 120ms ease}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] .carddisclose svg{transform:rotate(0deg)}",
+    "@media (prefers-reduced-motion:reduce){.carddisclose svg{transition:none}}",
+    ".card__line{display:none;align-items:baseline;gap:7px;min-width:0}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] .card__line{display:flex}",
+    ".card__linetext{flex:1;min-width:0;font-size:12.5px;color:var(--ink-soft);",
+    "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".card__tag{flex:none;display:none;font-size:10px;font-weight:700;line-height:1;",
+    "letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 6px;",
+    "color:#fff;background:var(--accent)}",
+    ":host([data-lahe-scheme='dark']) .card__tag{color:#12151a}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_UNREAD_ATTR + "='true'] .card__tag--new{display:inline-block}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_ASKING_ATTR + "='true'] .card__tag--ask{display:inline-block}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'][" + CARD_ASKING_ATTR + "='true'] .card__tag--new{display:none}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__quote,",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__body,",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__badges,",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .agent,",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__continuation,",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true'] > .card__notice{display:none}",
+    ".card[" + CARD_COLLAPSED_ATTR + "='true']{gap:6px;padding-bottom:10px}",
+    ".card__top .spacer{flex:1}",
+    ".card__time,.agent__time{font-size:10px;color:var(--ink-faint);font-variant-numeric:tabular-nums;white-space:nowrap}",
+    ".card__state{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;",
+    "padding:2px 7px;border-radius:999px;background:var(--surface);color:var(--ink-soft)}",
+    ".card__state[data-state='ready']{background:var(--accent-wash);color:var(--accent-ink)}",
+    ".card__state[data-state='handled']{color:var(--good);background:transparent;",
+    "border:1px solid currentColor}",
+    ".card__state[data-state='not_handled']{color:var(--warn);background:var(--warn-wash)}",
+    ".card__state[data-state='refused']{color:var(--warn);background:var(--warn-wash)}",
+    ".statewrap{position:relative;display:inline-flex;flex:none}",
+    ".card__state[role='button']{cursor:pointer}",
+    ".card__state[role='button']:hover,.card__state[aria-expanded='true']{box-shadow:inset 0 0 0 1px currentColor}",
+    ".card__state[role='button']:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+    ".statewrap[data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;right:0;",
+    "top:calc(100% + 6px);width:200px;padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
+    "font-size:11.5px;font-weight:500;line-height:1.45;white-space:pre-line;z-index:10;text-transform:none;",
+    "letter-spacing:normal;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}",
+    ".statewrap[data-lahe-open='true']::after{display:none}",
+    ".statemenu{min-width:150px;z-index:11}",
+    ".card__quote{font-size:12px;color:var(--ink-soft);border-left:3px solid var(--ink-faint);",
+    "padding-left:9px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
+    ".card__quote[data-lahe-more='true']{cursor:pointer}",
+    ".card__quote[data-lahe-more='true']:hover{color:var(--ink)}",
+    ".card__quote[data-lahe-more='true']:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}",
+    ".card__quote[data-lahe-quote-open='true']{display:block;-webkit-line-clamp:unset;overflow:visible}",
+    ".card__body{font-size:13.5px;line-height:1.5;color:var(--ink);display:flex;",
+    "flex-direction:column;gap:8px}",
+    ".card__body:empty{display:none}",
+    ".card__continuation:empty{display:none}",
+    ".card__body textarea,.card__body input[type='text']{width:100%;border:0;background:transparent;",
+    "resize:none;min-height:3.2em;font:inherit;font-size:13.5px;line-height:1.5;color:var(--ink);",
+    "outline:0;padding:0}",
+    ".card__body textarea::placeholder{color:var(--ink-faint)}",
+    ".cardacts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}",
+    ".cardacts:not(:has(> :not([hidden]))){display:none}",
+    ".cardact[hidden]{display:none}",
+    ".cardact[data-lahe-act='send']{margin-left:auto}",
+    ".cardacts:empty{display:none}",
+    ".cardact{font-size:11.5px;font-weight:550;color:var(--ink-soft);border:1px solid var(--line);",
+    "border-radius:7px;padding:3px 9px;background:var(--paper)}",
+    ".cardact:hover{color:var(--ink);background:var(--surface)}",
+    ".cardact--quiet{border-color:transparent;background:none;padding:3px 5px}",
+    ".cardact--quiet:hover{background:var(--surface);border-color:var(--line-soft)}",
+    ".card[data-state='handled'] .card__body > [data-lahe-active-row]{display:none}",
+    ".card__badges{display:flex;flex-direction:column;gap:5px}",
+    ".card__badges:empty{display:none}",
+    ".badge{font-size:12px;color:var(--warn);background:var(--warn-wash);border-radius:7px;",
+    "padding:6px 8px}",
+    ".card__notice{font-size:12px;color:var(--ink-faint)}",
+    ".card__notice:empty{display:none}",
+    ".turn{display:flex;flex-direction:column;gap:3px;width:88%;min-width:0}",
+    ".turn[data-side='you']{align-self:flex-end;align-items:flex-end}",
+    ".turn[data-side='agent']{align-self:flex-start;align-items:flex-start}",
+    ".turn__cap{align-self:stretch;position:relative;display:flex;align-items:baseline;gap:6px;",
+    "min-width:0;padding:0 2px;font-size:11px;line-height:1.35;color:var(--ink-faint)}",
+    ".turn[data-side='you'] .turn__cap{justify-content:flex-end}",
+    ".turn__who{font-weight:600;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;",
+    "min-width:0}",
+    ".turn__time{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}",
+    ".bubble{display:block;max-width:100%;min-width:0;padding:7px 11px;border-radius:12px;",
+    "border:1px solid transparent;font-size:13.5px;line-height:1.5;color:var(--ink);",
+    "white-space:pre-wrap;overflow-wrap:anywhere}",
+    ".turn[data-side='you'] .bubble{background:var(--you-wash);border-bottom-right-radius:4px}",
+    ".turn[data-side='agent'] .bubble{background:var(--sunken);",
+    "border-bottom-left-radius:4px}",
+    ".turn__who--files{font-weight:600;color:var(--ink-soft);cursor:help;padding:0;",
+    "text-decoration:underline dotted;text-decoration-color:var(--ink-faint);text-underline-offset:2px}",
+    ".turn__who--files:hover,.turn__who--files:focus{color:var(--ink)}",
+    ".turn__files{display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:6;",
+    "width:max-content;max-width:calc(100% / .88);flex-direction:column;gap:3px;",
+    "padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
+    "box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none;",
+    "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.4}",
+    ":host([data-lahe-scheme='dark']) .turn__files{background:#0b0d11;border:1px solid var(--line)}",
+    ".turn__who--files:hover~.turn__files,.turn__who--files:focus~.turn__files{display:flex}",
+    ".turn__fileshead{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;",
+    "font-size:10.5px;font-weight:600;color:rgba(255,255,255,.65)}",
+    ".turn__file{overflow-wrap:anywhere;word-break:break-word}",
+    ".agent:empty{display:none}",
+    ".agent.is-loud .bubble{background:var(--accent-wash);border:2px solid var(--accent)}",
+    ".agent.is-loud .turn__who{color:var(--accent-ink)}"
+  ].join("");
+
+  // src/browser/review-layer/rail/foot-css.ts
+  var FOOT_CSS = [
+    ".render-note{margin:10px 10px 0;padding:9px 12px;border-radius:var(--radius-sm);",
+    "background:var(--sunken);border:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--ink-soft)}",
+    ".render-note[hidden]{display:none}",
+    ".late{display:none;flex-direction:column;gap:7px;margin:10px 10px 0;padding:11px 12px;",
+    "border-radius:var(--radius-sm);background:var(--warn-wash);border:1px solid var(--warn)}",
+    ".late[data-shown='true']{display:flex}",
+    ".late__title{font-size:12.5px;font-weight:700;color:var(--ink);line-height:1.4}",
+    ".late__check{font-size:12px;color:var(--ink-soft);line-height:1.45}",
+    ".late__btn{align-self:flex-start;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;",
+    "background:var(--accent);border:1px solid var(--accent);color:#fff;cursor:pointer}",
+    ":host([data-lahe-scheme='dark']) .late__btn{color:#12151a}",
+    ".late__btn:hover{filter:brightness(1.06)}",
+    ".late__note{font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
+    ".late__note:empty{display:none}",
+    ".late__message{display:none;font-size:11px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;",
+    "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--paper);",
+    "border:1px solid var(--line);border-radius:7px;padding:7px 8px;user-select:text;-webkit-user-select:text}",
+    ".late__message[data-shown='true']{display:block}",
+    ".stylewrap{display:flex;flex:none}",
+    ".stylewrap[hidden]{display:none}",
+    ".stylebtn{position:relative}",
+    ".stylebtn svg{width:16px;height:16px;display:block}",
+    ".stylebtn[data-indicator]{color:var(--ink)}",
+    ".stylebtn__dot{display:none;position:absolute;top:3px;right:3px;width:7px;height:7px;",
+    "border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--paper)}",
+    ".stylebtn[data-indicator] .stylebtn__dot{display:block}",
+    ".stylebtn[data-indicator='removed'] .stylebtn__dot{background:var(--warn)}",
+    ".stylepanel{display:none;position:absolute;top:calc(100% - 4px);right:10px;z-index:4;",
+    "width:min(340px,calc(100% - 20px));max-height:calc(100vh - 110px);overflow-y:auto;",
+    "flex-direction:column;gap:9px;padding:11px 12px;",
+    "border-radius:var(--radius-sm);background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow)}",
+    ".stylepanel[data-shown='open']{display:flex}",
+    ".keyspanel__list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}",
+    ".keyspanel__row{display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:1.45;color:var(--ink-soft)}",
+    ".keyspanel__row kbd{align-self:flex-start}",
+    ".keyspanel__send{display:flex;align-items:center;justify-content:space-between;gap:8px;",
+    "font-size:12px;color:var(--ink-soft);padding-bottom:10px;border-bottom:1px solid var(--line)}",
+    ".sendkey{display:flex;gap:2px;padding:2px;border-radius:7px;background:var(--sunken)}",
+    ".sendkey__opt{font:inherit;font-size:11.5px;font-weight:550;line-height:1.3;color:var(--ink-soft);",
+    "background:transparent;border:0;border-radius:5px;padding:3px 9px;cursor:pointer}",
+    ".sendkey__opt:hover{color:var(--ink)}",
+    ".sendkey__opt[aria-pressed='true']{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(18,20,26,.14)}",
+    ".sendkey__opt:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
+    ".stylepanel__head{display:flex;align-items:center;justify-content:space-between;gap:8px}",
+    ".stylepanel__title{font-size:12.5px;font-weight:700;color:var(--ink)}",
+    ".stylepanel__line{display:flex;flex-direction:column;align-items:flex-start;gap:8px}",
+    ".stylepanel__status{font-size:12px;color:var(--ink-soft);line-height:1.45;overflow-wrap:anywhere}",
+    ".stylepanel__status:empty{display:none}",
+    ".stylepanel__acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}",
+    ".stylepanel__acts[hidden]{display:none}",
+    ".stylepanel .refusal__btn{align-self:auto}",
+    ".stylepanel__list{display:flex;flex-direction:column;gap:1px;max-height:250px;overflow-y:auto;",
+    "margin:0 -6px;padding:1px 6px}",
+    ".stylepanel__row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;",
+    "cursor:pointer;font-size:12.5px;color:var(--ink)}",
+    ".stylepanel__row:hover{background:var(--sunken)}",
+    ".stylepanel__row:has(input:checked){background:var(--accent-wash)}",
+    ".stylepanel__radio{flex:none;margin:0;width:14px;height:14px;accent-color:var(--accent);cursor:pointer}",
+    ".stylepanel__label{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 7px}",
+    ".stylepanel__name{font-weight:550;overflow-wrap:anywhere}",
+    ".stylepanel__row:has(input:checked) .stylepanel__name{font-weight:650}",
+    ".stylepanel__doc{font-size:11px;color:var(--ink-faint)}",
+    ".stylepanel__doc[hidden]{display:none}",
+    ".stylepanel__strip{flex:none;width:70px;display:flex;justify-content:flex-end;gap:2px}",
+    ".stylepanel__swatch{width:10px;height:10px;border:1px solid var(--line);border-radius:2px}",
+    ".stylepanel__notes{display:flex;flex-direction:column;gap:6px}",
+    ".stylepanel__notes:empty{display:none}",
+    ".stylepanel__note{font-size:11.5px;color:var(--ink-soft);line-height:1.55}",
+    ".stylepanel__note code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;",
+    "color:var(--ink)}",
+    ".stylepanel__link{color:var(--accent-ink);font-weight:600;text-decoration:underline;",
+    "text-underline-offset:2px}",
+    ".stylepanel__link:hover{color:var(--accent)}",
+    ".foot{border-top:1px solid var(--line-soft);background:var(--paper);",
+    "padding:10px 12px 11px;display:flex;align-items:stretch;gap:10px}",
+    ".chips{display:flex;flex-direction:column;gap:6px}",
+    ".chips:empty{display:none}",
+    ".chip{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.4;",
+    "background:var(--warn-wash);color:var(--ink);border-radius:8px;padding:7px 8px 7px 10px}",
+    ".chip__text{flex:1;min-width:0;overflow-wrap:anywhere;word-break:break-word}",
+    ".chip__remedy{display:block;color:var(--ink-soft);font-size:11.5px;margin-top:2px;",
+    "overflow-wrap:anywhere;word-break:break-word;white-space:pre-line}",
+    ".details{margin-top:5px;font-size:11.5px;color:var(--ink-soft)}",
+    ".details__label{cursor:pointer;width:fit-content}",
+    ".details__label:hover{color:var(--ink)}",
+    ".details__line{margin-top:3px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}",
+    ".refusal .details{margin-top:0}",
+    ".chip__copy{display:block;margin-top:5px;padding:2px 8px;border-radius:6px;font-size:11.5px;",
+    "background:var(--ink);color:var(--paper,#fff);cursor:pointer}",
+    ".chip__action{display:block;margin-top:6px;padding:3px 10px;border-radius:7px;font-size:11.5px;font-weight:600;",
+    "background:var(--accent);color:var(--paper,#fff);cursor:pointer}",
+    ".chip__action[disabled]{opacity:.6;cursor:default}",
+    ".chip__x{width:20px;height:20px;border-radius:5px;color:var(--ink-soft);flex:none;",
+    "display:flex;align-items:center;justify-content:center;font-size:13px}",
+    ".chip__x:hover{background:rgba(0,0,0,.06);color:var(--ink)}",
+    ".chip__count{font-variant-numeric:tabular-nums;color:var(--ink-faint);font-size:11px}",
+    ".statusline{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;",
+    "clip:rect(0 0 0 0);white-space:nowrap;border:0}",
+    ".status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-soft);flex:1;min-width:0}",
+    ".status[data-loud='true']{color:var(--warn-ink,var(--ink));font-weight:600}",
+    ".status__text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    ".holdrow{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}",
+    ".holdbtn{display:flex;align-items:center;justify-content:center;width:100%;",
+    "font-size:12px;font-weight:600;color:var(--ink-soft);padding:7px 10px;border-radius:var(--radius-sm);",
+    "border:1px solid var(--line);background:var(--paper)}",
+    ".holdbtn:hover{background:var(--surface);color:var(--ink)}",
+    ".holdbtn[aria-pressed='true']{background:var(--accent);border-color:var(--accent);color:#fff}",
+    ".holdbtn[aria-pressed='true']:hover{background:var(--accent-ink);border-color:var(--accent-ink);color:#fff}",
+    ".holdcount{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);",
+    "white-space:nowrap;border:0}",
+    ".holdcount:empty{display:none}",
+    ".limit{font-size:11.5px;color:var(--ink-faint);line-height:1.4}",
+    ".limit:empty{display:none}",
+    ".refusal{display:none;flex-direction:column;gap:8px;padding:11px 12px;border-radius:var(--radius-sm);",
+    "background:var(--warn-wash);border:1px solid rgba(180,120,30,.28);margin-bottom:2px}",
+    ".refusal[data-shown='true']{display:flex}",
+    ".refusal__title{font-size:12px;font-weight:700;color:var(--warn);line-height:1.4;",
+    "display:flex;align-items:flex-start;justify-content:space-between;gap:8px}",
+    ".refusal__x{border:0;background:transparent;color:var(--ink-soft);font-size:14px;line-height:1;",
+    "cursor:pointer;padding:0 2px}",
+    ".refusal__x:hover{color:var(--ink)}",
+    ".refusal__reason{font-size:11.5px;color:var(--ink-soft);line-height:1.45;",
+    "overflow-wrap:anywhere;white-space:pre-wrap}",
+    ".refusal__btn{align-self:flex-start;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;",
+    "background:var(--accent);border:1px solid var(--accent);color:#fff;cursor:pointer}",
+    ":host([data-lahe-scheme='dark']) .refusal__btn{color:#12151a}",
+    ".refusal__btn:hover{filter:brightness(1.06)}",
+    ".refusal__btn[disabled]{opacity:.6;cursor:default}",
+    ".refusal__btn[hidden]{display:none}",
+    ".refusal[data-nudge='true']{animation:lahe-refusal-nudge .9s ease-out}",
+    ".refusal[data-nudge='true'] .refusal__btn{animation:lahe-refusal-btn-nudge .9s ease-out}",
+    "@keyframes lahe-refusal-nudge{0%,100%{box-shadow:0 0 0 0 rgba(180,120,30,0)}",
+    "20%,60%{box-shadow:0 0 0 3px rgba(180,120,30,.45)}40%,80%{box-shadow:0 0 0 1px rgba(180,120,30,.2)}}",
+    "@keyframes lahe-refusal-btn-nudge{0%,100%{transform:scale(1)}20%,60%{transform:scale(1.06)}40%,80%{transform:scale(1)}}",
+    "@media (prefers-reduced-motion:reduce){.refusal[data-nudge='true'],.refusal[data-nudge='true'] .refusal__btn{animation:none}}",
+    ".endpanel{display:none;flex-direction:column;gap:7px;padding:11px 12px;border-radius:var(--radius-sm);",
+    "background:var(--surface);border:1px solid var(--line);margin-bottom:2px}",
+    ".endpanel[data-shown='true']{display:flex}",
+    ".endpanel__title{font-size:12.5px;font-weight:700;color:var(--ink)}",
+    ".endpanel__what{font-size:11.5px;color:var(--ink-soft);line-height:1.45}",
+    ".endpanel__kept{font-size:11.5px;color:var(--ink-faint);line-height:1.45}",
+    ".endpanel__kept:empty{display:none}",
+    ".endpanel__acts{display:flex;align-items:center;gap:8px}",
+    ".endpanel__go,.endpanel__no{font-size:12px;font-weight:550;padding:5px 11px;border-radius:7px;",
+    "border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}",
+    ".endpanel__go:hover,.endpanel__no:hover{background:var(--sunken)}",
+    ".endpanel__go[disabled],.endpanel__no[disabled]{opacity:.6;cursor:default}",
+    ".endpanel__go[hidden],.endpanel__no[hidden]{display:none}",
+    "kbd{font-family:inherit;font-size:11px;font-weight:600;color:var(--ink);",
+    "background:var(--sunken);border:1px solid var(--line);border-bottom-width:2px;",
+    "border-radius:5px;padding:1px 5px;letter-spacing:.01em}",
+    ".footmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}",
+    ".endbtn{flex:none;width:38px;display:flex;align-items:center;justify-content:center;",
+    "border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink-soft);cursor:pointer}",
+    ".endbtn:hover{background:var(--surface);color:var(--ink)}",
+    ".endbtn[disabled]{opacity:.55;cursor:default}",
+    ".endbtn svg{width:18px;height:18px;display:block}",
+    ".pill{position:fixed;right:16px;bottom:16px;pointer-events:auto;display:flex;align-items:center;gap:8px;",
+    "height:38px;padding:0 14px;border-radius:999px;background:var(--paper);color:var(--ink);",
+    "border:1px solid var(--line);box-shadow:var(--shadow);font-size:12.5px;font-weight:550;",
+    "touch-action:none;-webkit-user-select:none;user-select:none;cursor:grab}",
+    ".pill[data-lahe-dragging]{cursor:grabbing;box-shadow:var(--shadow),0 0 0 1px var(--accent)}",
+    ".pill[hidden]{display:none}",
+    ".pill:hover{background:var(--surface)}",
+    ".pill__count{font-variant-numeric:tabular-nums;color:var(--ink-faint);font-weight:500}",
+    ".pill__count[hidden]{display:none}",
+    ".pill__wait{display:none;font-variant-numeric:tabular-nums;font-weight:650;color:var(--warn)}",
+    ".pill[data-lahe-late='true']{border-color:var(--warn);box-shadow:var(--shadow),0 0 0 1px var(--warn)}",
+    ".pill[data-lahe-late='true'] .pill__wait{display:inline}",
+    ".pill[data-lahe-held='true']{border-color:var(--line);box-shadow:var(--shadow),0 0 0 1px var(--line)}",
+    ".pill[data-lahe-held='true'] .pill__wait{display:inline;color:var(--ink-soft)}",
+    ".pill__jewel{font-variant-numeric:tabular-nums;font-size:10px;font-weight:700;line-height:1;",
+    "color:#fff;background:var(--accent);border-radius:999px;padding:2px 5px;min-width:14px;text-align:center}",
+    ":host([data-lahe-scheme='dark']) .pill__jewel{color:#12151a}",
+    ".pill__jewel[hidden]{display:none}"
+  ].join("");
+
+  // src/browser/review-layer/rail/rail-width.ts
+  var rail_width_exports = {};
+  __export(rail_width_exports, {
+    RAIL_DEFAULT_CSS_WIDTH: () => RAIL_DEFAULT_CSS_WIDTH,
+    RAIL_EDGE_GAP: () => RAIL_EDGE_GAP,
+    RAIL_MAX_FRACTION: () => RAIL_MAX_FRACTION,
+    RAIL_MAX_MARGIN: () => RAIL_MAX_MARGIN,
+    RAIL_MIN_WIDTH: () => RAIL_MIN_WIDTH,
+    clampRailWidth: () => clampRailWidth,
+    defaultRailWidth: () => defaultRailWidth
+  });
+  var RAIL_MIN_WIDTH = 280;
+  var RAIL_MAX_FRACTION = 0.7;
+  var RAIL_MAX_MARGIN = 48;
+  var RAIL_EDGE_GAP = 16;
+  var DEFAULT_MIN = 320;
+  var DEFAULT_VW = 26;
+  var DEFAULT_MAX = 392;
+  var RAIL_DEFAULT_CSS_WIDTH = "clamp(" + String(DEFAULT_MIN) + "px," + String(DEFAULT_VW) + "vw," + String(DEFAULT_MAX) + "px)";
+  function clampRailWidth(width, viewportWidth) {
+    const want = Number(width);
+    if (!Number.isFinite(want) || want <= 0) return null;
+    const view = viewportWidth ?? 0;
+    const floored = Math.max(RAIL_MIN_WIDTH, want);
+    if (!Number.isFinite(view) || view <= 0) return Math.round(floored);
+    const max = Math.max(RAIL_MIN_WIDTH, Math.min(view * RAIL_MAX_FRACTION, view - RAIL_MAX_MARGIN));
+    return Math.round(Math.min(floored, max));
+  }
+  function defaultRailWidth(viewportWidth) {
+    if (viewportWidth === null || !Number.isFinite(viewportWidth) || viewportWidth <= 0) return DEFAULT_MAX;
+    return Math.min(DEFAULT_MAX, Math.max(DEFAULT_MIN, viewportWidth * DEFAULT_VW / 100));
+  }
+
+  // src/browser/review-layer/rail/frame-css.ts
+  var FRAME_CSS = [
+    "*{box-sizing:border-box;margin:0;padding:0;font:inherit;color:inherit}",
+    "button{background:none;border:0;cursor:pointer;font:inherit;color:inherit}",
+    ":focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}",
+    ".rail{position:fixed;top:16px;right:" + String(RAIL_EDGE_GAP) + "px;bottom:16px;",
+    "width:" + RAIL_DEFAULT_CSS_WIDTH + ";",
+    "pointer-events:auto;",
+    "display:flex;flex-direction:column;background:var(--paper);color:var(--ink);",
+    "border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);",
+    "overflow:hidden;font-size:13px;line-height:1.45;letter-spacing:.005em}",
+    ".rail[hidden]{display:none}",
+    ".grip{position:absolute;left:0;top:0;bottom:0;width:8px;z-index:6;",
+    "cursor:col-resize;touch-action:none;background:none;border:0;padding:0}",
+    ".grip::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:2px;background:transparent}",
+    ".grip:hover::after,.grip:focus-visible::after{background:var(--line)}",
+    ".grip[data-lahe-dragging]::after{background:var(--accent)}",
+    ".rail[data-lahe-resizing]{-webkit-user-select:none;user-select:none}",
+    ".rail[data-lahe-resizing]>*:not(.grip){pointer-events:none}"
+  ].join("");
+
+  // src/browser/review-layer/rail/head-css.ts
+  var HEAD_CSS = [
+    ".head{position:relative;z-index:3;display:flex;align-items:center;gap:10px;padding:13px 14px 12px;",
+    "border-bottom:1px solid var(--line-soft)}",
+    ".markwrap{position:relative;display:flex;align-items:center;justify-content:center;",
+    "width:17px;height:17px;margin:-4px;flex:none}",
+    ".markwrap[data-lahe-copy='true']{cursor:pointer}",
+    ".markwrap[data-lahe-tip]:hover::after{content:attr(data-lahe-tip);position:absolute;left:0;",
+    "top:calc(100% + 6px);width:260px;padding:8px 10px;border-radius:7px;background:#15171c;color:#fff;",
+    "font-size:11.5px;font-weight:500;line-height:1.45;white-space:pre-line;z-index:10;",
+    "box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}",
+    ".mark{width:9px;height:9px;border-radius:50%;background:var(--ink-faint);flex:none;",
+    "box-sizing:border-box;cursor:default}",
+    ".mark[data-status='stored']{background:var(--good)}",
+    ".mark[data-status='kept_unconfirmed']{border-radius:2px;width:8px;height:8px}",
+    ".mark[data-status='kept_locally']{background:linear-gradient(#fff,#fff) center/62% 2px no-repeat,var(--bad);",
+    "border-radius:0;width:12px;height:12px;",
+    "clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}",
+    ".mark[data-agent='working']{background:var(--accent);animation:lahe-mark-pulse 1.6s ease-out infinite}",
+    "@keyframes lahe-mark-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}",
+    "70%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 0%,transparent)}",
+    "100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent)}}",
+    "@media (prefers-reduced-motion:reduce){.mark[data-agent='working']{animation:none;",
+    "box-shadow:0 0 0 3px var(--accent-wash)}}",
+    ".mark[data-agent='absent'],.mark[data-agent='no_agent']{background:transparent;border:1.5px solid var(--ink-faint)}",
+    ".mark[data-loud='true']{background:var(--warn);border:0;border-radius:0;width:11px;height:10px;",
+    "clip-path:polygon(50% 0,100% 100%,0 100%)}",
+    ".title{font-size:13px;font-weight:600;letter-spacing:-.005em}",
+    ".head .spacer{flex:1}",
+    ".iconbtn{width:26px;height:26px;border-radius:7px;color:var(--ink-soft);",
+    "display:flex;align-items:center;justify-content:center;font-size:14px}",
+    ".iconbtn:hover{background:var(--surface);color:var(--ink)}",
+    ".iconbtn[aria-expanded='true']{background:var(--surface);color:var(--ink)}",
+    ".pdfwrap{position:relative;display:flex;flex:none}",
+    ".pdfbtn svg{width:16px;height:16px;display:block}",
+    ".pdfbtn:disabled{opacity:.4;cursor:default;background:none;color:var(--ink-soft)}",
+    ".menuwrap{position:relative;display:flex;flex:none}",
+    ".menu{position:absolute;top:calc(100% + 7px);right:0;min-width:172px;z-index:4;",
+    "display:flex;flex-direction:column;gap:1px;padding:5px;background:var(--paper);",
+    "border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:var(--shadow)}",
+    ".menu[hidden]{display:none}",
+    ".menuitem{display:block;width:100%;text-align:left;white-space:nowrap;font-size:12.5px;",
+    "font-weight:500;color:var(--ink);padding:7px 10px;border-radius:7px}",
+    ".menuitem:hover{background:var(--surface)}",
+    ".menuitem[hidden]{display:none}",
+    ".menugroup{position:relative}",
+    ".menuitem--group{display:flex;align-items:center;justify-content:space-between;gap:12px}",
+    ".menuitem--group::after{content:'\u203A';font-size:14px;line-height:1;color:var(--ink-faint)}",
+    ".menuitem--group[aria-expanded='true']{background:var(--surface)}",
+    ".submenu{position:fixed;top:auto;right:auto;min-width:190px}",
+    ".submenu::before{content:'';position:absolute;top:0;bottom:0;right:-12px;width:12px}",
+    ".submenu:not(:has(> .menuitem:not([hidden]))){display:none}",
+    ".tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line-soft)}",
+    ".tab{position:relative;padding:6px 10px 10px;font-size:12px;font-weight:500;",
+    "color:var(--ink-soft);display:flex;align-items:center;gap:6px}",
+    ".tab:hover{color:var(--ink)}",
+    ".tab[aria-selected='true']{color:var(--ink);font-weight:600}",
+    ".tab[aria-selected='true']::after{content:'';position:absolute;left:8px;right:8px;bottom:-1px;",
+    "height:2px;background:var(--accent);border-radius:2px}",
+    ".count{font-variant-numeric:tabular-nums;font-size:11px;color:var(--ink-faint);",
+    "background:var(--surface);border-radius:999px;padding:1px 6px;min-width:20px;text-align:center}",
+    ".tab[aria-selected='true'] .count{color:var(--accent-ink);background:var(--accent-wash)}",
+    ".newmark{font-variant-numeric:tabular-nums;font-size:10px;font-weight:700;line-height:1;",
+    "color:#fff;background:var(--accent);border-radius:999px;padding:2px 5px;min-width:14px;text-align:center}",
+    ":host([data-lahe-scheme='dark']) .newmark{color:#12151a}",
+    ".newmark[hidden]{display:none}",
+    ".panes{flex:1;overflow:hidden;display:flex;background:var(--surface)}",
+    ".pane{flex:1;overflow-y:auto;padding:12px;display:none;flex-direction:column;gap:10px}",
+    ".pane[data-current='true']{display:flex}",
+    ".empty{color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center}",
+    ".pane:not(:has(.card:not([data-lahe-blank]))) .empty{display:block}",
+    ".pane:has(.card:not([data-lahe-blank])) .empty{display:none}",
+    ".card[data-lahe-blank]{display:none}",
+    ".empty[data-lahe-empty='page']{text-align:left;padding:14px 6px;flex-direction:column;gap:7px}",
+    ".pane:not(:has(.card:not([data-lahe-blank]))) .empty[data-lahe-empty='page']{display:flex}",
+    ".empty__title{margin:0;font-size:13px;font-weight:600;color:var(--ink)}",
+    ".empty__line{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
+    ".panehead{order:-1;flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+    ".pane:not(:has(.card:not([data-lahe-blank]))) .panehead{display:none}",
+    ".filterwrap{position:relative;flex:none}",
+    ".filterbtn{display:flex;align-items:center;gap:5px;font:inherit;font-size:11.5px;font-weight:550;",
+    "line-height:1.3;color:var(--ink-soft);background:var(--paper);border:1px solid var(--line);",
+    "border-radius:7px;padding:4px 7px;cursor:pointer}",
+    ".filterbtn svg{width:13px;height:13px;flex:none}",
+    ".filterbtn:hover{color:var(--ink)}",
+    ".filterbtn[data-lahe-filtering='true']{color:var(--accent-ink);border-color:var(--accent);",
+    "background:var(--accent-wash)}",
+    ".filterbtn:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
+    ".filterbtn__label:empty{display:none}",
+    ".filter{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;",
+    "gap:1px;padding:4px;min-width:124px;background:var(--paper);border:1px solid var(--line);",
+    "border-radius:8px;box-shadow:0 6px 18px rgba(18,20,26,.12)}",
+    ".filter[hidden]{display:none}",
+    ".filter__opt{font-size:12px;font-weight:500;color:var(--ink);padding:5px 10px;text-align:left;",
+    "border-radius:5px;line-height:1.3;background:transparent;border:0;font-family:inherit;cursor:pointer}",
+    ".filter__opt:hover,.filter__opt:focus-visible{background:var(--sunken);outline:0}",
+    ".filter__opt[aria-pressed='true']{color:var(--accent-ink);font-weight:600}",
+    ".filter__opt[aria-pressed='true']::before{content:'\\2713\\00a0';}",
+    ".search{flex:1 1 110px;min-width:0;box-sizing:border-box;font:inherit;font-size:11.5px;",
+    "line-height:1.3;color:var(--ink);background:var(--paper);border:1px solid var(--line);",
+    "border-radius:7px;padding:4px 8px;margin:0}",
+    ".search::placeholder{color:var(--ink-faint)}",
+    ".search:focus-visible{outline:2px solid var(--accent);outline-offset:0}",
+    ".card[data-lahe-search-miss],.lahe-rail-othercard[data-lahe-search-miss]{display:none}",
+    ".searchempty{color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center;",
+    "overflow-wrap:anywhere}",
+    ".searchempty[hidden]{display:none}",
+    ".pane[data-lahe-filter='edits'] .card:not([" + HAND_EDIT_ATTR + "]),",
+    ".pane[data-lahe-filter='edits'] [data-lahe-others],",
+    ".pane[data-lahe-filter='comments'] .card[" + HAND_EDIT_ATTR + "]{display:none}",
+    ".filterempty{display:none;color:var(--ink-faint);font-size:12px;padding:18px 4px;text-align:center}",
+    ".pane[data-lahe-filter='edits']:has(.card:not([data-lahe-blank]))",
+    ":not(:has(.card[" + HAND_EDIT_ATTR + "]:not([data-lahe-blank]))) .filterempty,",
+    ".pane[data-lahe-filter='comments']:has(.card:not([data-lahe-blank]))",
+    ":not(:has(.card:not([" + HAND_EDIT_ATTR + "]):not([data-lahe-blank]))) .filterempty{display:block}",
+    ".pane[data-lahe-searching] .filterempty{display:none !important}"
+  ].join("");
+
+  // src/browser/review-layer/rail/toast-css.ts
+  var TOAST_CSS = [
+    ".toasts{position:fixed;top:16px;right:16px;pointer-events:none;display:flex;",
+    "flex-direction:column;align-items:flex-end;gap:8px;",
+    "width:min(560px,calc(100vw - 32px))}",
+    ".toasts[hidden]{display:none}",
+    ".toast{pointer-events:auto;width:100%;display:flex;align-items:flex-start;gap:8px;",
+    "padding:10px 11px;background:var(--paper);color:var(--ink);text-align:left;",
+    "border:1px solid var(--line);",
+    "border-radius:var(--radius-sm);box-shadow:var(--shadow);cursor:pointer;",
+    "-webkit-user-select:none;user-select:none;touch-action:pan-y}",
+    ".toast:hover{background:var(--surface)}",
+    ".toast[data-lahe-dragging='true']{cursor:grabbing;box-shadow:var(--shadow),0 0 0 1px var(--accent)}",
+    "@keyframes lahe-toast-in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}",
+    "@keyframes lahe-toast-fade{from{opacity:0}to{opacity:1}}",
+    ".toast{animation:lahe-toast-in 200ms cubic-bezier(.2,.7,.3,1) both}",
+    ".toast[data-lahe-leaving='true']{opacity:0;transform:translateX(24px);pointer-events:none;",
+    "transition:opacity 120ms ease-in,transform 120ms ease-in}",
+    "@media (prefers-reduced-motion:reduce){",
+    ".toast{animation:lahe-toast-fade 160ms ease-out both}",
+    ".toast[data-lahe-leaving='true']{transform:none;transition:opacity 120ms ease-in}}",
+    ".toast__body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}",
+    ".toast__label{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;",
+    "color:var(--accent-ink)}",
+    ".toast__text{font-size:15px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere;",
+    "white-space:pre-line}",
+    ".toast__about{font-size:12.5px;line-height:1.35;color:var(--ink-soft);",
+    "border-left:3px solid var(--ink-faint);padding-left:9px;margin-top:2px;",
+    "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".toast__about:empty{display:none}",
+    ".toast__x{flex:none;width:20px;height:20px;border-radius:6px;color:var(--ink-faint);",
+    "display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1}",
+    ".toast__x:hover{background:var(--sunken);color:var(--ink)}",
+    ".toast__more{pointer-events:none;font-size:11px;color:var(--ink-faint);padding:0 4px}",
+    ".toast__more[hidden]{display:none}"
+  ].join("");
+
+  // src/browser/review-layer/rail/rail-theme.ts
+  var RAIL_TOKENS = [
+    "--ink:#15171c;--ink-soft:#565e6d;--ink-faint:#868f9f;--paper:#fff;--surface:#f6f7f9;",
+    "--sunken:#eef0f4;--line:#e2e5eb;--line-soft:#eceef2;--accent:#3c56a5;--accent-ink:#2c3f7d;",
+    "--accent-wash:rgba(60,86,165,.09);--warn:#8d5715;--warn-wash:rgba(180,120,30,.12);--bad:#c4372c;",
+    "--good:#2c6f52;--shadow:0 1px 2px rgba(18,20,26,.06),0 14px 34px rgba(18,20,26,.13);",
+    "--draft-wash:#fdf8ef;--draft-line:#ecdcbe;",
+    "--you-wash:color-mix(in srgb,var(--accent) 9%,var(--paper));",
+    "--radius:14px;--radius-sm:10px"
+  ].join("");
+  var RAIL_TOKENS_DARK = [
+    "--ink:#e9ebf0;--ink-soft:#a8b0be;--ink-faint:#7b8496;--paper:#1c2028;--surface:#14171c;",
+    "--sunken:#0f1216;--line:#2c313b;--line-soft:#242932;--accent:#93a7ea;",
+    "--accent-ink:#b7c4f2;--accent-wash:rgba(147,167,234,.22);--warn:#dfae6a;--bad:#ef7a6f;",
+    "--warn-wash:rgba(223,174,106,.14);--good:#7fc4a2;",
+    "--draft-wash:#26221b;--draft-line:#3b3327;",
+    "--you-wash:color-mix(in srgb,var(--accent) 17%,var(--paper));",
+    "--shadow:0 1px 2px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.45)"
+  ].join("");
+  var RAIL_CSS = [
+    ":host{all:initial;position:fixed;z-index:2147483000;top:0;right:0;bottom:0;width:0;height:0;",
+    "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;",
+    RAIL_TOKENS,
+    "}",
+    ":host([data-lahe-scheme='dark']){",
+    RAIL_TOKENS_DARK,
+    "}",
+    FRAME_CSS,
+    HEAD_CSS,
+    CARD_CSS,
+    FOOT_CSS,
+    TOAST_CSS
+  ].join("");
+
+  // src/browser/review-layer/rail/icons.ts
+  var icons_exports = {};
+  __export(icons_exports, {
+    CHEVRON_ICON: () => CHEVRON_ICON,
+    EXIT_ICON: () => EXIT_ICON,
+    EXIT_ICON_PATH: () => EXIT_ICON_PATH,
+    FILTER_ICON: () => FILTER_ICON,
+    PDF_ICON: () => PDF_ICON,
+    PDF_ICON_PATH: () => PDF_ICON_PATH,
+    STYLE_ICON: () => STYLE_ICON,
+    STYLE_ICON_PATH: () => STYLE_ICON_PATH
+  });
+  var EXIT_ICON_PATH = "M15.75 9V5.25C15.75 4.00736 14.7426 3 13.5 3L7.5 3C6.25736 3 5.25 4.00736 5.25 5.25L5.25 18.75C5.25 19.9926 6.25736 21 7.5 21H13.5C14.7426 21 15.75 19.9926 15.75 18.75V15M18.75 15L21.75 12M21.75 12L18.75 9M21.75 12L9 12";
+  var STYLE_ICON_PATH = "M4.09835 19.9017C5.56282 21.3661 7.93719 21.3661 9.40165 19.9017L15.8033 13.5M6.75 21C4.67893 21 3 19.3211 3 17.25V4.125C3 3.50368 3.50368 3 4.125 3H9.375C9.99632 3 10.5 3.50368 10.5 4.125V8.1967M6.75 21C8.82107 21 10.5 19.3211 10.5 17.25V8.1967M6.75 21H19.875C20.4963 21 21 20.4963 21 19.875V14.625C21 14.0037 20.4963 13.5 19.875 13.5H15.8033M10.5 8.1967L13.3791 5.31757C13.8185 4.87823 14.5308 4.87823 14.9701 5.31757L18.6824 9.02988C19.1218 9.46922 19.1218 10.1815 18.6824 10.6209L15.8033 13.5M6.75 17.25H6.7575V17.2575H6.75V17.25Z";
+  var PDF_ICON_PATH = "M19.5 14.25V11.625C19.5 9.76104 17.989 8.25 16.125 8.25H14.625C14.0037 8.25 13.5 7.74632 13.5 7.125V5.625C13.5 3.76104 11.989 2.25 10.125 2.25H8.25M9 14.25L12 17.25M12 17.25L15 14.25M12 17.25L12 11.25M10.5 2.25H5.625C5.00368 2.25 4.5 2.75368 4.5 3.375V20.625C4.5 21.2463 5.00368 21.75 5.625 21.75H18.375C18.9963 21.75 19.5 21.2463 19.5 20.625V11.25C19.5 6.27944 15.4706 2.25 10.5 2.25Z";
+  var CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>';
+  var EXIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + EXIT_ICON_PATH + '"/></svg>';
+  var STYLE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + STYLE_ICON_PATH + '"/></svg>';
+  var PDF_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + PDF_ICON_PATH + '"/></svg>';
+  var FILTER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5h18l-7 8v5l-4 2v-7L3 5z"></path></svg>';
+
+  // src/browser/review-layer/rail/head-words.ts
+  var head_words_exports = {};
+  __export(head_words_exports, {
+    MARK_DONE: () => MARK_DONE,
+    PDF: () => PDF,
+    PILL_TITLE: () => PILL_TITLE,
+    PRESENT: () => PRESENT
+  });
+  var PRESENT = {
+    ACTION: "present",
+    KEYS: "Cmd-Shift-X",
+    LABEL: "Hide for presenting",
+    MENU_LABEL: "Hide chat bar for presenting (Cmd-Shift-X)"
+  };
+  var PDF = {
+    ACTION: "pdf",
+    TITLE: "Ask the agent for a PDF",
+    ITEM: "Save as PDF",
+    REQUEST: "Make a PDF of this page."
+  };
+  var MARK_DONE = {
+    ACTION: "done",
+    LABEL: "Mark as done",
+    TIP: "Mark this thread as done without waiting for the agent",
+    CLOSED_CHIP: "Done"
+  };
+  var PILL_TITLE = "Open the review panel (Cmd-Shift-1)";
+
+  // src/browser/review-layer/rail/end-review-words.ts
+  var end_review_words_exports = {};
+  __export(end_review_words_exports, {
+    END_REVIEW: () => END_REVIEW,
+    endReviewCounts: () => endReviewCounts,
+    unfinishedSentence: () => unfinishedSentence
+  });
+  var END_REVIEW = {
+    LABEL: "End this review, close it and show your hand edits",
+    TITLE: "End this review?",
+    ENDED_TITLE: "Review ended",
+    NOTHING_PENDING: "Nothing is waiting on an agent.",
+    KEPT: "Your work is kept either way. Ending closes the review and shows your hand edits.",
+    CONFIRM: "End review",
+    CANCEL: "Keep reviewing",
+    CLOSE: "Close",
+    WORKING: "Ending\u2026",
+    ENDED: "Your work is saved.",
+    ENDED_WITH_LIST: "Your hand edits are listed under Active, and saved to a file.",
+    ENDED_NO_EDITS: "You made no hand edits this session.",
+    UNSENT: "Some of your typing had not reached the helper yet. It is kept in this browser and goes out on the next load.",
+    FAILED: "The review was not ended: "
+  };
+  function endReviewCounts(items) {
+    let unanswered = 0;
+    let drafts = 0;
+    for (const item of items ?? []) {
+      if (item.state === STATE.DRAFT) drafts += 1;
+      else if (isUnansweredReady(item)) unanswered += 1;
+    }
+    return { unanswered, drafts };
+  }
+  function plural(count3, one, many) {
+    return count3 === 1 ? one : many;
+  }
+  function unfinishedSentence(counts2) {
+    const unanswered = counts2?.unanswered ?? 0;
+    const drafts = counts2?.drafts ?? 0;
+    const waiting = String(unanswered) + " " + plural(unanswered, "thread is", "threads are") + " still waiting on an agent";
+    const unsent = String(drafts) + " " + plural(drafts, "draft has", "drafts have") + " not been marked ready, so no agent has seen " + plural(drafts, "it", "them");
+    if (unanswered && drafts) return waiting + ", and " + unsent + ".";
+    if (unanswered) return waiting + ".";
+    if (drafts) return unsent + ".";
+    return END_REVIEW.NOTHING_PENDING;
+  }
+
+  // src/browser/review-layer/rail/agent-answer.ts
+  var agent_answer_exports = {};
+  __export(agent_answer_exports, {
+    readAgentAnswer: () => readAgentAnswer
+  });
+  var STATES2 = Object.values(AGENT_LIVENESS.STATE);
+  function textOrNull3(value) {
+    return typeof value === "string" && value !== "" ? value : null;
+  }
+  function timeOrNull(value) {
+    const at = typeof value === "string" ? Date.parse(value) : NaN;
+    return Number.isNaN(at) ? null : at;
+  }
+  function latest(...times) {
+    const known = times.filter((time) => time !== null);
+    return known.length === 0 ? null : Math.max(...known);
+  }
+  function readAgentAnswer(value) {
+    if (!isJsonObject(value)) return null;
+    const field = AGENT_LIVENESS.FIELD;
+    const listening = value[field.LISTENING];
+    const sessionId = value[field.SESSION_ID];
+    const name = value[field.NAME];
+    return {
+      state: STATES2.find((state) => state === value[field.STATE]) ?? null,
+      listening: typeof listening === "boolean" ? listening : null,
+      oldestUnansweredAt: timeOrNull(value[field.OLDEST_UNANSWERED_AT]),
+      oldestUnansweredText: textOrNull3(value[field.OLDEST_UNANSWERED_AT]),
+      oldestItem: textOrNull3(value[field.OLDEST_ITEM]),
+      lastReplyAt: timeOrNull(value[field.LAST_REPLY_AT]),
+      lastHeardAt: latest(timeOrNull(value[field.MONITOR_AT]), timeOrNull(value[field.ACTIVITY_AT])),
+      sessionId: typeof sessionId === "string" ? sessionId : null,
+      name: typeof name === "string" ? textOrNull3(name.trim()) : null,
+      nameFromPage: value[field.NAME_FROM_PAGE] === true,
+      stateDirFlagNeeded: value[field.STATE_DIR_FLAG] === true
+    };
+  }
+
+  // src/browser/review-layer/rail/status-words.ts
+  var status_words_exports = {};
+  __export(status_words_exports, {
+    DOT_WORDS: () => DOT_WORDS,
+    HELPER_RESTART_MESSAGE: () => HELPER_RESTART_MESSAGE,
+    LIMIT_SEPARATE_STORAGE_NO_HELPER: () => LIMIT_SEPARATE_STORAGE_NO_HELPER,
+    STATUS_SHORT: () => STATUS_SHORT,
+    STATUS_TEXT: () => STATUS_TEXT,
+    ageLabel: () => ageLabel,
+    agentLine: () => agentLine,
+    bannerView: () => bannerView,
+    statusView: () => statusView
+  });
+  var STATUS_TEXT = {
+    kept_locally: "Kept in this browser. Nothing is lost; it will be stored when the helper is back.",
+    kept_unconfirmed: "Kept in this browser. It is stored the moment the helper confirms it.",
+    stored: "Stored.",
+    page_reloading: "Page updated. Reloading, your comments and edits come with it."
+  };
+  var STATUS_SHORT = {
+    kept_locally: "Kept in this browser",
+    kept_unconfirmed: "Kept in this browser",
+    stored: "Stored",
+    page_reloading: "Page updated. Reloading..."
+  };
+  var LIMIT_SEPARATE_STORAGE_NO_HELPER = "A second window in a separate browser profile cannot be detected.";
+  var COPY_HINT = "Click to copy a message you can send to an agent.";
+  var DOT_WORDS = {
+    connected: "Agent listening",
+    working: "Agent is working, {age}",
+    absent: "No agent listening. Your edits are saved in the browser but not in your files. " + COPY_HINT,
+    waiting: "No response, {age}. Your edits are saved in the browser but not in your files. You may need to check your agent isn't stuck. " + COPY_HINT,
+    no_agent: "Nobody has picked this up, {age}. " + COPY_HINT,
+    helper_down: "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + COPY_HINT
+  };
+  var HELPER_RESTART_MESSAGE = "The Lahe helper on my computer is down, so my review page cannot save my comments. Please restart it by running: lahe serve";
+  var HANDOFF_STATES = ["absent", "waiting", "no_agent"];
+  function ageLabel(ms) {
+    const seconds = Math.max(0, Math.round(ms / 1e3));
+    if (seconds < 60) return String(seconds) + "s";
+    if (seconds < 3600) return String(Math.round(seconds / 60)) + "m";
+    if (seconds < 86400) return String(Math.round(seconds / 3600)) + "h";
+    return String(Math.round(seconds / 86400)) + "d";
+  }
+  function withAge(template, ms) {
+    return template.replace("{age}", ageLabel(ms));
+  }
+  function withName(template, name) {
+    return template.replace("{name}", () => name);
+  }
+  function since(at, now) {
+    return at === null ? null : Math.max(0, now - at);
+  }
+  function agentLine(answer, now) {
+    if (answer === null) return null;
+    const state = answer.state;
+    const waitedMs = since(answer.oldestUnansweredAt, now);
+    const speaks = state === "working" || state === "waiting" || state === "no_agent";
+    if (speaks && waitedMs !== null && waitedMs >= AGENT_LIVENESS.QUIET_MS) {
+      return {
+        state,
+        text: withAge(AGENT_LIVENESS.TEXT[state], waitedMs),
+        loud: livenessOverdue(state, waitedMs),
+        speaking: true,
+        waitedMs
+      };
+    }
+    if (answer.listening === null) return null;
+    const connection = answer.listening ? "connected" : "absent";
+    return { state: connection, text: AGENT_LIVENESS.CONNECTION[connection], loud: false, speaking: false, waitedMs };
+  }
+  function agentDetails(answer, now) {
+    const detail = AGENT_LIVENESS.DETAIL;
+    const listening = answer?.listening ?? null;
+    const parts = [
+      listening === null ? detail.agent_unknown : listening ? detail.agent_connected : detail.agent_absent
+    ];
+    if (answer?.name) parts.push(withName(detail.agent_named, answer.name));
+    const replied = since(answer?.lastReplyAt ?? null, now);
+    parts.push(replied === null ? detail.never_replied : detail.replied.replace("{reply}", ageLabel(replied)));
+    const waited = since(answer?.oldestUnansweredAt ?? null, now);
+    if (waited !== null) parts.push(withAge(detail.waiting, waited));
+    return parts;
+  }
+  function hoverLine(facts, line) {
+    const detail = AGENT_LIVENESS.DETAIL;
+    const parts = facts.status === STATUS2.STORED ? [detail.helper_up, ...agentDetails(facts.answer, facts.now)] : [detail.helper_down];
+    parts.push(detail.stored);
+    if (line?.speaking) parts.push(detail.save);
+    return parts.join(" ");
+  }
+  function dotTip(facts, line, text, title) {
+    if (facts.status === STATUS2.KEPT_LOCALLY) {
+      if (facts.standing) return facts.standing.message + " " + COPY_HINT;
+      return DOT_WORDS.helper_down + "\n\n" + title;
+    }
+    const headline = line ? withAge(DOT_WORDS[line.state], line.waitedMs ?? 0) : text;
+    return headline + "\n\n" + title;
+  }
+  function copiesFor(status, line) {
+    if (status === STATUS2.KEPT_LOCALLY) return "standing";
+    return line && HANDOFF_STATES.includes(line.state) ? "handoff" : null;
+  }
+  function statusView(facts) {
+    const status = facts.status;
+    const storage = status === null ? STATUS_SHORT.kept_unconfirmed : STATUS_SHORT[status];
+    const line = status === STATUS2.STORED ? agentLine(facts.answer, facts.now) : null;
+    const text = line ? storage + " \xB7 " + line.text : storage;
+    const title = hoverLine(facts, line);
+    return {
+      status,
+      agentState: line?.state ?? null,
+      text,
+      title,
+      loud: line?.loud ?? false,
+      speaking: line?.speaking ?? false,
+      agedMs: line?.waitedMs ?? null,
+      tip: dotTip(facts, line, text, title),
+      copies: copiesFor(status, line)
+    };
+  }
+  function bannerView(view, answer) {
+    const words = AGENT_LIVENESS.PROMINENT;
+    const name = answer && !answer.nameFromPage ? answer.name : null;
+    const state = view.loud ? view.agentState : null;
+    const template = state === "no_agent" ? words.BANNER.no_agent : words.BANNER.waiting;
+    return {
+      shown: view.loud,
+      state,
+      text: view.loud ? withAge(template, view.agedMs ?? 0) : "",
+      check: name === null ? words.CHECK : withName(words.CHECK_NAMED, name),
+      agedMs: view.agedMs ?? 0,
+      name,
+      button: words.HANDOFF_BUTTON,
+      message: handoffMessage({
+        from: "rail",
+        sessionId: answer?.sessionId ?? null,
+        name,
+        stateDirFlagNeeded: answer?.stateDirFlagNeeded ?? false
+      })
+    };
+  }
+
+  // src/browser/review-layer/rail/card-wait.ts
+  var card_wait_exports = {};
+  __export(card_wait_exports, {
+    cardWait: () => cardWait,
+    waitsOnAgent: () => waitsOnAgent
+  });
+  var NOT_WAITING = { overdue: false, waitedMs: null, text: "" };
+  function waitsOnAgent(item) {
+    return isUnansweredReady(item) && !item.handled_not_on_page;
+  }
+  function cardWait(item, facts) {
+    if (facts.status !== STATUS2.STORED || facts.refused || facts.held || !waitsOnAgent(item)) return NOT_WAITING;
+    const sent = Date.parse(item.updated_at || item.created_at || "");
+    if (Number.isNaN(sent)) return NOT_WAITING;
+    const waitedMs = Math.max(0, facts.now - sent);
+    if (!livenessOverdue(facts.answer?.state ?? null, waitedMs)) return { overdue: false, waitedMs, text: "" };
+    return { overdue: true, waitedMs, text: AGENT_LIVENESS.PROMINENT.CARD.replace("{age}", ageLabel(waitedMs)) };
+  }
+
+  // src/browser/review-layer/rail/card-words.ts
+  var card_words_exports = {};
+  __export(card_words_exports, {
+    COLLAPSED_LINE_MAX: () => COLLAPSED_LINE_MAX,
+    clipAtWord: () => clipAtWord,
+    collapsedLineText: () => collapsedLineText,
+    emptyPageLines: () => emptyPageLines,
+    isBlankStartDraft: () => isBlankStartDraft,
+    isQuietDraft: () => isQuietDraft,
+    isUnchangedDraft: () => isUnchangedDraft
+  });
+
+  // src/browser/review-layer/rail/choice-answer.ts
+  var choice_answer_exports = {};
+  __export(choice_answer_exports, {
+    choiceAnswerText: () => choiceAnswerText
+  });
+  function buttonWords(group2, answer) {
+    for (const button of group2.getElementsByTagName("button")) {
+      if (button.getAttribute("value") !== answer) continue;
+      const words = (button.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (words) return words;
+    }
+    return "";
+  }
+  function choiceAnswerText(item, page) {
+    const press = item?.choice;
+    if (!press || typeof press.answer !== "string") return "";
+    const name = press.group;
+    if (!page || !isChoiceToken(name)) return press.answer;
+    const groups = Array.from(page.getElementsByClassName(CHOICE_MARKUP.GROUP_CLASS)).filter(
+      (group2) => group2.getAttribute(CHOICE_MARKUP.NAME_ATTR) === name
+    );
+    const only = groups.length === 1 ? groups[0] : void 0;
+    return only && buttonWords(only, press.answer) || press.answer;
+  }
+
+  // src/browser/review-layer/rail/run-summary.ts
+  var run_summary_exports = {};
+  __export(run_summary_exports, {
+    runSummary: () => runSummary
+  });
+  var FIRST_WORDS = 6;
+  var HEADING_WORDS = 8;
+  var HEADING_TAGS2 = ["h1", "h2", "h3", "h4"];
+  function wordsOfHtml(html) {
+    return normalizeText(textOf(typeof html === "string" ? html : ""));
+  }
+  function quoteOf(words, max) {
+    return "'" + firstWords(words, max, "...") + "'";
+  }
+  function blockLabel(tag) {
+    return blockTypeLabel(tag) ?? OTHER_BLOCK_LABEL;
+  }
+  function listItemCount(html) {
+    return html.match(/<li[\s>]/gi)?.length ?? 0;
+  }
+  function shapePhrase(block) {
+    const tag = block.tag;
+    if (HEADING_TAGS2.includes(tag)) {
+      const name = blockLabel(tag === "h1" ? "h2" : tag).toLowerCase();
+      return "a " + name + ", " + quoteOf(wordsOfHtml(block.html), HEADING_WORDS);
+    }
+    if (tag === "ul" || tag === "ol") {
+      return "a " + String(listItemCount(block.html)) + "-item " + (tag === "ol" ? "numbered list" : "list");
+    }
+    return "a block";
+  }
+  function shapeParts(blocks) {
+    const parts = [];
+    let paragraphs = 0;
+    const closeParagraphs = () => {
+      if (paragraphs > 0) parts.push(paragraphs === 1 ? "a paragraph" : String(paragraphs) + " paragraphs");
+      paragraphs = 0;
+    };
+    for (const block of blocks) {
+      if (block.from_anchor === true) {
+        closeParagraphs();
+        parts.push("a " + blockLabel(block.tag).toLowerCase() + " moved out of it");
+      } else if (block.tag === "p") {
+        paragraphs += 1;
+      } else {
+        closeParagraphs();
+        parts.push(shapePhrase(block));
+      }
+    }
+    closeParagraphs();
+    return parts;
+  }
+  function shapeLine(blocks) {
+    const [first, ...rest] = shapeParts(blocks);
+    if (first === void 0) return "";
+    const head = first.charAt(0).toUpperCase() + first.slice(1);
+    const last = rest.pop();
+    if (last === void 0) return head + ".";
+    return head + ", then " + (rest.length === 0 ? last : rest.join(", ") + " and " + last) + ".";
+  }
+  function whereItWent(item, added) {
+    if (item.placement === PLACEMENT.START_OF_CONTAINER) return "New text at the start of the page";
+    const before = typeof item.before_html === "string" ? item.before_html : item.before || "";
+    const after = typeof item.anchor_after_html === "string" ? item.anchor_after_html : before;
+    const tag = item.anchor_tag_after;
+    const changed = wordsOfHtml(after) !== wordsOfHtml(before) || typeof tag === "string" && tag !== "";
+    const quoted = quoteOf(wordsOfHtml(before), FIRST_WORDS);
+    if (!changed) return "New text after " + quoted;
+    return "Edit of " + quoted + (added > 0 ? " plus new text" : "");
+  }
+  function runSummary(item) {
+    const blocks = item?.new_blocks;
+    if (!item || !blocks || blocks.length === 0) return null;
+    const added = blocks.filter((block) => block.from_anchor !== true).length;
+    return {
+      first: whereItWent(item, added),
+      second: shapeLine(blocks),
+      blocks: blocks.map((block) => ({
+        label: blockLabel(block.tag),
+        moved: block.from_anchor === true,
+        text: blockText("<" + block.tag + ">" + block.html + "</" + block.tag + ">").replace(/\n{2,}/g, "\n")
+      }))
+    };
+  }
+
+  // src/browser/review-layer/rail/card-words.ts
+  var COLLAPSED_LINE_MAX = 60;
+  function oneLine(value) {
+    return (value ?? "").replace(/\s+/g, " ").trim();
+  }
+  function clipAtWord(text, max = COLLAPSED_LINE_MAX) {
+    const value = oneLine(text);
+    const limit = max > 0 ? max : COLLAPSED_LINE_MAX;
+    if (value.length <= limit) return value;
+    const space = value.slice(0, limit + 1).lastIndexOf(" ");
+    const kept = value.slice(0, space > 0 ? space : limit);
+    return kept.replace(/[\s,.;:!?-]+$/, "") + "\u2026";
+  }
+  function collapsedLineText(item, max, page) {
+    if (!item) return "";
+    const run = runSummary(item);
+    if (run) return clipAtWord(run.first, max);
+    const quote = oneLine(item.context?.quote);
+    const change = oneLine(item.change);
+    const note = oneLine(reviewerNote({ note: stringOrNull(item.note) }));
+    const kind = item.kind;
+    if (kind === KIND.CHOICE) return clipAtWord(oneLine(choiceAnswerText(item, page)) || quote, max);
+    if (kind === KIND.NOTE) return clipAtWord(note || quote || change, max);
+    if (kind === KIND.EDIT || kind === KIND.FORMAT_ONLY || kind === KIND.DELETE) {
+      return clipAtWord(change || quote || note, max);
+    }
+    return clipAtWord(quote || note || change, max);
+  }
+  function wordsOfHtml2(html) {
+    return normalizeText(textOf(typeof html === "string" ? html : ""));
+  }
+  function hasNewWords(item) {
+    return (item.new_blocks ?? []).some((block) => wordsOfHtml2(block.html) !== "");
+  }
+  function isBlankStartDraft(item) {
+    if (!item || item.state !== STATE.DRAFT || item.placement !== PLACEMENT.START_OF_CONTAINER) return false;
+    return !hasNewWords(item) && normalizeText(item.after || "") === "";
+  }
+  function isUnchangedDraft(item) {
+    if (!item || item.state !== STATE.DRAFT) return false;
+    if (item.kind !== KIND.EDIT && item.kind !== KIND.FORMAT_ONLY) return false;
+    if (item.anchor_tag_after || hasNewWords(item) || (item.remove_blocks ?? []).length > 0) return false;
+    const noAfter = item.after === null || item.after === void 0;
+    const noAfterHtml = item.after_html === null || item.after_html === void 0;
+    if (noAfter && noAfterHtml && typeof item.anchor_after_html !== "string") return true;
+    if (normalizeText(item.before || "") !== normalizeText(item.after || "")) return false;
+    const before = stringOrNull(item.before_html);
+    const after = stringOrNull(item.anchor_after_html) ?? stringOrNull(item.after_html);
+    if (before === null || after === null) return before === after;
+    return JSON.stringify(emphasisRuns(before)) === JSON.stringify(emphasisRuns(after));
+  }
+  function isQuietDraft(item) {
+    return isBlankStartDraft(item) || isUnchangedDraft(item);
+  }
+  function emptyPageLines(fileName2) {
+    const name = fileName2?.trim() ?? "";
+    return [
+      "Nothing written yet",
+      name ? "Start typing. Your notes go to " + name + "." : "Start typing.",
+      "Each time you stop writing, everything you wrote in that sitting becomes one thread here, and the agent places it in the file.",
+      "The agent only places your words. It organizes the notes when you ask it to."
+    ];
+  }
+
+  // src/browser/review-layer/rail/time-words.ts
+  var time_words_exports = {};
+  __export(time_words_exports, {
+    captionTimeLabel: () => captionTimeLabel,
+    fullTime: () => fullTime,
+    timestampLabel: () => timestampLabel
+  });
+  var STAMP_FORMAT = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+  var CLOCK_FORMAT = { hour: "numeric", minute: "2-digit" };
+  var stampFormat = null;
+  var clockFormat = null;
+  function parsed(at) {
+    if (!at) return null;
+    const date = new Date(at);
+    return Number.isFinite(date.getTime()) ? date : null;
+  }
+  function timestampLabel(at) {
+    const date = parsed(at);
+    if (date === null) return "";
+    try {
+      stampFormat ??= new Intl.DateTimeFormat(void 0, STAMP_FORMAT);
+      return stampFormat.format(date);
+    } catch {
+      return date.toLocaleString();
+    }
+  }
+  function captionTimeLabel(at, now = /* @__PURE__ */ new Date()) {
+    const date = parsed(at);
+    if (date === null) return "";
+    const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+    if (!sameDay) return timestampLabel(at);
+    try {
+      clockFormat ??= new Intl.DateTimeFormat(void 0, CLOCK_FORMAT);
+      return clockFormat.format(date);
+    } catch {
+      return date.toLocaleTimeString();
+    }
+  }
+  function fullTime(at) {
+    return parsed(at)?.toLocaleString() ?? null;
+  }
+
+  // src/browser/review-layer/rail/card-place.ts
+  var card_place_exports = {};
+  __export(card_place_exports, {
+    activityAt: () => activityAt,
+    paneForItem: () => paneForItem,
+    placeIn: () => placeIn,
+    standsBefore: () => standsBefore
+  });
+  function paneForItem(item) {
+    return displayState(item) === STATE.HANDLED ? TAB.DONE : TAB.ACTIVE;
+  }
+  function activityAt(item) {
+    const at = Date.parse(item.reply?.at || item.updated_at || item.created_at || "");
+    return Number.isFinite(at) ? at : -Infinity;
+  }
+  function standsBefore(first, second) {
+    return first.at > second.at || first.at === second.at && first.sequence > second.sequence;
+  }
+  function placeIn(order2, card) {
+    let low = 0;
+    let high = order2.length;
+    while (low < high) {
+      const middle = low + high >> 1;
+      const other = order2[middle];
+      if (other !== void 0 && standsBefore(card, other)) high = middle;
+      else low = middle + 1;
+    }
+    return low;
+  }
+
+  // src/browser/review-layer/rail/turn.ts
+  var turn_exports = {};
+  __export(turn_exports, {
+    fillTurn: () => fillTurn,
+    setTurnTime: () => setTurnTime
+  });
+  var fileLists = 0;
+  function withName2(base, extra) {
+    return extra ? base + " " + extra : base;
+  }
+  function fileList(make, files, names) {
+    fileLists += 1;
+    const list = make("div", withName2("turn__files", names.files));
+    list.id = "lahe-turn-files-" + String(fileLists);
+    list.setAttribute("role", "tooltip");
+    const count3 = files.length === 1 ? "Changed 1 file" : "Changed " + String(files.length) + " files";
+    list.appendChild(make("div", "turn__fileshead", count3));
+    for (const file of files) list.appendChild(make("div", withName2("turn__file", names.file), file));
+    return list;
+  }
+  function fillTurn(host, make, options) {
+    const names = options.names ?? {};
+    host.classList.add("turn");
+    host.setAttribute("data-side", options.side === "agent" ? "agent" : "you");
+    const cap = make("div", withName2("turn__cap", names.cap));
+    const files = Array.isArray(options.files) ? options.files.filter((file) => typeof file === "string" && file !== "") : [];
+    const hasFiles = files.length > 0;
+    const who = hasFiles ? make("button", withName2("turn__who turn__who--files", names.who), options.who || "") : make("span", withName2("turn__who", names.who), options.who || "");
+    if (hasFiles) who.setAttribute("type", "button");
+    cap.appendChild(who);
+    let time = null;
+    if (options.at) {
+      time = make("time", withName2("turn__time", names.time), captionTimeLabel(options.at));
+      time.setAttribute("datetime", options.at);
+      const full = fullTime(options.at);
+      if (full !== null) time.setAttribute("title", full);
+      cap.appendChild(time);
+    }
+    let list = null;
+    if (hasFiles) {
+      list = fileList(make, files, names);
+      cap.appendChild(list);
+      who.setAttribute("aria-describedby", list.id);
+    }
+    host.appendChild(cap);
+    const bubble = options.bubble ?? make("div", withName2("bubble", names.text), options.text ?? "");
+    if (options.bubble) {
+      bubble.classList.add("bubble");
+      if (names.text) bubble.classList.add(names.text);
+    }
+    host.appendChild(bubble);
+    return { cap, who, time, bubble, files: list };
+  }
+  function setTurnTime(time, at) {
+    if (!time) return;
+    time.textContent = captionTimeLabel(at);
+    if (!at) {
+      time.removeAttribute("datetime");
+      time.removeAttribute("title");
+      return;
+    }
+    time.setAttribute("datetime", at);
+    const full = fullTime(at);
+    if (full !== null) time.setAttribute("title", full);
+    else time.removeAttribute("title");
+  }
+
+  // src/browser/review-layer/rail/toast-swipe.ts
+  var toast_swipe_exports = {};
+  __export(toast_swipe_exports, {
+    SWIPE_VELOCITY_WINDOW_MS: () => SWIPE_VELOCITY_WINDOW_MS,
+    TOAST_FLING_MIN_PX: () => TOAST_FLING_MIN_PX,
+    TOAST_FLING_SPEED: () => TOAST_FLING_SPEED,
+    TOAST_SWIPE_FRACTION: () => TOAST_SWIPE_FRACTION,
+    TOAST_SWIPE_MAX_PX: () => TOAST_SWIPE_MAX_PX,
+    TOAST_SWIPE_SLOP: () => TOAST_SWIPE_SLOP,
+    sampleSwipeVelocity: () => sampleSwipeVelocity,
+    shouldDismissSwipe: () => shouldDismissSwipe,
+    toastSwipeThreshold: () => toastSwipeThreshold
+  });
+  var TOAST_SWIPE_SLOP = 6;
+  var TOAST_SWIPE_FRACTION = 0.4;
+  var TOAST_SWIPE_MAX_PX = 120;
+  var TOAST_FLING_MIN_PX = 24;
+  var TOAST_FLING_SPEED = 0.5;
+  var SWIPE_VELOCITY_WINDOW_MS = 12;
+  function sampleSwipeVelocity(sampler, x, at) {
+    const since2 = at - sampler.lastAt;
+    if (!(since2 >= SWIPE_VELOCITY_WINDOW_MS)) return sampler.velocity;
+    sampler.velocity = (x - sampler.lastX) / since2;
+    sampler.lastX = x;
+    sampler.lastAt = at;
+    return sampler.velocity;
+  }
+  function toastSwipeThreshold(width) {
+    const wide = width > 0 ? width : 0;
+    return Math.max(TOAST_SWIPE_SLOP, Math.min(TOAST_SWIPE_MAX_PX, wide * TOAST_SWIPE_FRACTION));
+  }
+  function shouldDismissSwipe(gesture) {
+    const { dx, velocity, width } = gesture;
+    if (dx <= TOAST_SWIPE_SLOP) return false;
+    if (dx >= toastSwipeThreshold(width)) return true;
+    if (dx < TOAST_FLING_MIN_PX) return false;
+    return velocity >= TOAST_FLING_SPEED;
+  }
+
+  // lahe-register:src/browser/review-layer/rail/rail-names.ts
+  var converted24 = Object.assign({}, rail_names_exports, rail_theme_exports, icons_exports, head_words_exports, end_review_words_exports, agent_answer_exports, status_words_exports, card_wait_exports, card_words_exports, run_summary_exports, choice_answer_exports, time_words_exports, card_place_exports, turn_exports, rail_width_exports, toast_swipe_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.railParts = converted24;
 
   // lahe-entry.js
   var import_overlay = __toESM(require_overlay());
@@ -33338,11 +32798,11 @@
   var TITLE_ONE = "Your edit clashed with a change to the page";
   var BODY_ONE = "Nothing is lost. Both versions are on the thread. Click to choose which to keep.";
   var BODY_MANY = "Nothing is lost. Both versions are on each thread. Click to choose which to keep.";
-  function titleFor(count2) {
-    return count2 <= 1 ? TITLE_ONE : String(count2) + " of your edits clashed with changes to the page";
+  function titleFor(count3) {
+    return count3 <= 1 ? TITLE_ONE : String(count3) + " of your edits clashed with changes to the page";
   }
-  function bodyFor(count2) {
-    return count2 <= 1 ? BODY_ONE : BODY_MANY;
+  function bodyFor(count3) {
+    return count3 <= 1 ? BODY_ONE : BODY_MANY;
   }
   function keyFor(id, rev) {
     return id + ":" + String(rev);
@@ -33354,16 +32814,16 @@
     return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
   }
   function parseNotices(text) {
-    let parsed = null;
+    let parsed2 = null;
     try {
-      parsed = JSON.parse(text ?? "null");
+      parsed2 = JSON.parse(text ?? "null");
     } catch {
-      parsed = null;
+      parsed2 = null;
     }
-    if (typeof parsed !== "object" || parsed === null) return { raised: [], dealt: [] };
+    if (typeof parsed2 !== "object" || parsed2 === null) return { raised: [], dealt: [] };
     return {
-      raised: "raised" in parsed ? stringsIn2(parsed.raised) : [],
-      dealt: "dealt" in parsed ? stringsIn2(parsed.dealt) : []
+      raised: "raised" in parsed2 ? stringsIn2(parsed2.raised) : [],
+      dealt: "dealt" in parsed2 ? stringsIn2(parsed2.dealt) : []
     };
   }
   function union(first, second) {
@@ -33456,8 +32916,8 @@
       return toastId;
     }
     function sync() {
-      const open2 = openConflicts();
-      const openIds = new Set(open2.map((conflict) => conflict.id));
+      const open3 = openConflicts();
+      const openIds = new Set(open3.map((conflict) => conflict.id));
       const closed = lastOpen.filter((id) => !openIds.has(id));
       lastOpen = [...openIds];
       if (closed.length > 0) forget(new Set(closed));
@@ -33465,10 +32925,10 @@
         standing.conflicts = standing.conflicts.filter((conflict) => openIds.has(conflict.id));
         if (standing.conflicts.length === 0) dropStanding();
       }
-      if (open2.length === 0 || options.isHidden?.() === true) return null;
+      if (open3.length === 0 || options.isHidden?.() === true) return null;
       const state = readState();
       const named = standing?.conflicts ?? [];
-      const fresh = open2.filter(
+      const fresh = open3.filter(
         (conflict) => !state.dealt.includes(conflict.key) && !named.some((one) => one.id === conflict.id)
       );
       if (fresh.length === 0) return null;
@@ -33495,9 +32955,9 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/conflict-toast.ts
-  var converted23 = Object.assign({}, conflict_toast_exports);
+  var converted25 = Object.assign({}, conflict_toast_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.conflictToast = converted23;
+  globalThis.LAHE.conflictToast = converted25;
 
   // src/browser/review-layer/review/export.ts
   var export_exports = {};
@@ -33565,8 +33025,8 @@
   function filenameFor(input) {
     const id = safeName(input.review || "review");
     const label = input.label ? "-" + safeName(input.label) : "";
-    const mark = input.scope === SCOPE.SLICE ? SLICE_FILE_MARK : "";
-    return FILE_PREFIX + titlePart(input.title ?? "") + id + label + "-" + stamp(input.at ?? /* @__PURE__ */ new Date()) + mark + FILE_SUFFIX;
+    const mark2 = input.scope === SCOPE.SLICE ? SLICE_FILE_MARK : "";
+    return FILE_PREFIX + titlePart(input.title ?? "") + id + label + "-" + stamp(input.at ?? /* @__PURE__ */ new Date()) + mark2 + FILE_SUFFIX;
   }
   function isRecordList(value) {
     return Array.isArray(value) && value.length > 0 && value.every(isValidItem);
@@ -33627,7 +33087,7 @@
     const fetching = options.fetch ?? ambientFetch();
     const given = options.document ?? null;
     const ambient = given === null && "document" in globalThis ? document : null;
-    let latest = null;
+    let latest2 = null;
     function requireReview2() {
       if (!isReviewId(options.review)) {
         throw new Error("export: a review id is required; the text names the review it came from");
@@ -33704,7 +33164,7 @@
       return message;
     }
     function remember(result) {
-      latest = result;
+      latest2 = result;
       return result;
     }
     return {
@@ -33763,7 +33223,7 @@
         const got = await gather();
         return { scope: got.scope, records: got.records.length, probe: got.probe };
       },
-      last: () => latest
+      last: () => latest2
     };
   }
   var configured = { exporter: null };
@@ -33776,10 +33236,10 @@
   }
 
   // lahe-register:src/browser/review-layer/review/export.ts
-  var converted24 = Object.assign({}, export_exports);
+  var converted26 = Object.assign({}, export_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.exporter = converted24;
-  globalThis.LAHE.export = converted24;
+  globalThis.LAHE.exporter = converted26;
+  globalThis.LAHE.export = converted26;
 
   // lahe-entry.js
   var import_sync = __toESM(require_sync());
@@ -33804,7 +33264,7 @@
   };
   var PRESS_SNAPSHOT_MS = 2e3;
   var INERT_CODE = "CHOICE_GROUP_INERT";
-  var ELEMENT_NODE9 = 1;
+  var ELEMENT_NODE10 = 1;
   var GROUP_SELECTOR = "." + CHOICE_MARKUP.GROUP_CLASS;
   function textOf4(node) {
     return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -33857,7 +33317,7 @@
     return [...new Set(lines)].join("\n");
   }
   function isPressElement(value) {
-    return typeof value === "object" && value !== null && "nodeType" in value && value.nodeType === ELEMENT_NODE9 && "closest" in value && typeof value.closest === "function";
+    return typeof value === "object" && value !== null && "nodeType" in value && value.nodeType === ELEMENT_NODE10 && "closest" in value && typeof value.closest === "function";
   }
   function elementAt(target) {
     if (isPressElement(target)) return target;
@@ -33882,11 +33342,11 @@
     const { document: doc, isDocument, store, reviewId } = options;
     let armed = [];
     let refused = [];
-    const counters = { arms: 0, presses: 0, refusedPresses: 0 };
+    const counters2 = { arms: 0, presses: 0, refusedPresses: 0 };
     let bound = null;
     let down = null;
     function arm() {
-      counters.arms += 1;
+      counters2.arms += 1;
       if (!isDocument) {
         armed = [];
         refused = [];
@@ -33934,15 +33394,15 @@
     }
     function gateForClick(button) {
       const now = options.gate();
-      const snapshot = down;
+      const snapshot2 = down;
       down = null;
-      if (snapshot === null || snapshot.button !== button || Date.now() - snapshot.at > PRESS_SNAPSHOT_MS) return now;
-      return combined(now, snapshot.gate);
+      if (snapshot2 === null || snapshot2.button !== button || Date.now() - snapshot2.at > PRESS_SNAPSHOT_MS) return now;
+      return combined(now, snapshot2.gate);
     }
     function onClick(event) {
       if (!isDocument) return;
       if (event.defaultPrevented) {
-        if (choiceButtonAt(event.target) !== null) counters.refusedPresses += 1;
+        if (choiceButtonAt(event.target) !== null) counters2.refusedPresses += 1;
         return;
       }
       const hit = armedTarget(event.target);
@@ -33954,7 +33414,7 @@
         documentPage: isDocument
       });
       if (hit === null || decided.gesture !== GESTURE.PRESS_CHOICE) {
-        if (hit !== null) counters.refusedPresses += 1;
+        if (hit !== null) counters2.refusedPresses += 1;
         return;
       }
       if (decided.preventDefault) event.preventDefault();
@@ -33971,17 +33431,17 @@
       });
     }
     function writesFor(group2, name, answer) {
-      const latest = latestChoiceByGroup(store.read(reviewId)).get(name);
-      if (latest === void 0 || latest.state === STATE.HANDLED) {
+      const latest2 = latestChoiceByGroup(store.read(reviewId)).get(name);
+      if (latest2 === void 0 || latest2.state === STATE.HANDLED) {
         const draft = freshPress(group2, name, answer);
         return [draft, { ...draft, state: STATE.READY }];
       }
-      const same = latest.choice?.answer === answer;
+      const same = latest2.choice?.answer === answer;
       const choice = { group: name, answer };
-      if (latest.state === STATE.NOT_HANDLED || latest.state === STATE.READY && latest.reply) {
-        return same && latest.state === STATE.READY ? [] : [{ ...continueThread(latest), choice }];
+      if (latest2.state === STATE.NOT_HANDLED || latest2.state === STATE.READY && latest2.reply) {
+        return same && latest2.state === STATE.READY ? [] : [{ ...continueThread(latest2), choice }];
       }
-      return same ? [] : [bumpRev(latest, { choice, state: STATE.READY })];
+      return same ? [] : [bumpRev(latest2, { choice, state: STATE.READY })];
     }
     function press(group2, answer) {
       const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
@@ -33994,7 +33454,7 @@
       }
       const stored = items[items.length - 1];
       if (stored === void 0) return;
-      counters.presses += 1;
+      counters2.presses += 1;
       options.onPress?.(stored);
     }
     return {
@@ -34015,14 +33475,687 @@
       armedNames: () => armed.map((verdict) => verdict.name),
       refused: () => refused.map(({ name, refusal: refusal2, detail }) => ({ name, refusal: refusal2, detail })),
       isDocument: () => isDocument,
-      counters
+      counters: counters2
     };
   }
 
   // lahe-register:src/browser/review-layer/review/choices.ts
-  var converted25 = Object.assign({}, choices_exports);
+  var converted27 = Object.assign({}, choices_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.choices = converted25;
+  globalThis.LAHE.choices = converted27;
+
+  // src/browser/review-layer/review/comment-records.ts
+  var comment_records_exports = {};
+  __export(comment_records_exports, {
+    createCommentRecords: () => createCommentRecords
+  });
+  function laidOver(stored, waiting) {
+    const slide = waiting.item.context.slide;
+    return {
+      ...stored,
+      note: waiting.note,
+      state: waiting.state,
+      updated_at: waiting.updated_at,
+      ...slide ? { context: { ...stored.context, slide } } : {}
+    };
+  }
+  function newestFirst(items) {
+    const when = (item) => item.updated_at || item.created_at;
+    return [...items].reverse().sort((a, b) => when(b).localeCompare(when(a)));
+  }
+  function createCommentRecords(options) {
+    const { store, reviewId, onFailure } = options;
+    const waiting = /* @__PURE__ */ new Map();
+    const known = /* @__PURE__ */ new Map();
+    const unsent = /* @__PURE__ */ new Set();
+    const written = /* @__PURE__ */ new Set();
+    const madeOn = /* @__PURE__ */ new Map();
+    let listeners = [];
+    const durably = (run) => tolerateStorageQuota(run, onFailure) === null;
+    const current2 = (id) => {
+      const stored = store.readItem(reviewId, id);
+      const held = waiting.get(id);
+      if (!held) return stored;
+      return stored ? laidOver(stored, held) : held.item;
+    };
+    const tell = (item, event, note) => {
+      const element = madeOn.get(item.id) ?? null;
+      madeOn.delete(item.id);
+      for (const listener of listeners) {
+        durably(() => {
+          listener(item, event, element, note);
+        });
+      }
+    };
+    const write2 = (item) => {
+      const saved = durably(() => {
+        store.write(reviewId, item);
+      });
+      if (!saved) return false;
+      known.set(item.id, item);
+      written.add(item.id);
+      if (item.state === STATE.READY) unsent.delete(item.id);
+      return true;
+    };
+    const tryWaitingAgain = () => {
+      for (const [id, held] of [...waiting]) {
+        const item = current2(id) ?? held.item;
+        if (!write2(item)) continue;
+        waiting.delete(id);
+        tell(item, "typed");
+      }
+    };
+    const landed = (item, event, note) => {
+      waiting.delete(item.id);
+      if (event === "reworded" && item.state === STATE.DRAFT) unsent.add(item.id);
+      tell(item, event, note);
+      tryWaitingAgain();
+    };
+    const save = (item, event, note) => {
+      known.set(item.id, item);
+      if (!write2(item)) {
+        const sending = event === "ready" || event === "reworded";
+        const state = sending ? current2(item.id)?.state ?? STATE.DRAFT : item.state;
+        waiting.set(item.id, { item: { ...item, state }, note: item.note, state, updated_at: item.updated_at });
+        return "refused";
+      }
+      landed(item, event, note);
+      return "saved";
+    };
+    const draft = (page, target, kind) => {
+      const item = newItem({ kind, state: STATE.DRAFT, note: "", page, region: target.region, context: target.context });
+      unsent.add(item.id);
+      known.set(item.id, item);
+      return item;
+    };
+    return {
+      current: current2,
+      save,
+      tell: (item, event) => {
+        tell(item, event);
+      },
+      mint: (target, page) => {
+        const item = draft(page, target, KIND.COMMENT);
+        if (target.element) madeOn.set(item.id, target.element);
+        return item;
+      },
+      mintNote: (page) => draft(page, { region: emptyRegion(), context: emptyContext() }, KIND.NOTE),
+      mintReadyNote: (words, page) => {
+        if (typeof words !== "string" || !words.trim()) throw new Error("comments.mintReadyNote: words are required");
+        const item = newItem({ kind: KIND.NOTE, state: STATE.READY, note: words, page });
+        validateItem(item);
+        if (!write2(item)) return null;
+        landed(item, "ready");
+        return item;
+      },
+      append: (id, words) => {
+        const addition = words.trim();
+        const before = addition ? current2(id) : null;
+        if (!before || before.reply) return null;
+        const existing = (before.note ?? "").trim();
+        const next = bumpRev(before, { note: existing ? existing + "\n\n" + addition : addition });
+        validateItem(next);
+        if (!write2(next)) return null;
+        landed(next, "reworded");
+        return next;
+      },
+      remove: (id) => {
+        const doomed = current2(id) ?? known.get(id) ?? null;
+        const neverStored = waiting.has(id) && !written.has(id);
+        let removed = false;
+        const done = durably(() => {
+          removed = store.remove(reviewId, id);
+        });
+        if (!done) return false;
+        waiting.delete(id);
+        unsent.delete(id);
+        known.delete(id);
+        written.delete(id);
+        removed ||= neverStored;
+        if (removed && doomed) tell(doomed, "removed");
+        madeOn.delete(id);
+        return removed;
+      },
+      outstanding: () => {
+        const stored = store.read(reviewId);
+        const ids = new Set(stored.map((item) => item.id));
+        const merged = stored.map((item) => {
+          const held = waiting.get(item.id);
+          return held ? laidOver(item, held) : item;
+        });
+        for (const [id, held] of waiting) if (!ids.has(id) && !written.has(id)) merged.push(held.item);
+        return newestFirst(merged.filter((item) => item.state !== STATE.HANDLED));
+      },
+      unsaved: () => [...waiting.keys()],
+      revisionUnsent: (id) => unsent.has(id),
+      onChange: (listener) => {
+        listeners = [...listeners, listener];
+        return () => {
+          listeners = listeners.filter((each) => each !== listener);
+        };
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/comment-session.ts
+  var comment_session_exports = {};
+  __export(comment_session_exports, {
+    createCommentSession: () => createCommentSession
+  });
+  function createCommentSession(options) {
+    const { records } = options;
+    let last = options.item;
+    let committed = last.note ?? "";
+    let sent = !isDraft(last) ? "sent" : records.revisionUnsent(last.id) ? "new" : "unknown";
+    let wasReady = isReady(last);
+    let kept = "saved";
+    let slide;
+    const base = () => {
+      const stored = records.current(last.id);
+      if (!stored) return last;
+      const context = last.context.slide ? { ...stored.context, slide: last.context.slide } : stored.context;
+      return { ...stored, note: last.note, context };
+    };
+    const save = (item, event, note) => {
+      kept = records.save(item, event, note);
+      return kept === "saved";
+    };
+    const type = (words) => {
+      const current2 = base();
+      if (options.slide && slide === void 0 && words.trim()) slide = options.slide();
+      const next = {
+        ...current2,
+        note: words,
+        context: slide ? { ...current2.context, slide } : current2.context,
+        state: wasReady ? words === committed ? STATE.READY : STATE.DRAFT : current2.state,
+        updated_at: nowIso()
+      };
+      const withdrawn = isReady(current2) && next.state === STATE.DRAFT;
+      last = next;
+      save(next, "typed", withdrawn ? { withdrawnFromReady: true } : void 0);
+      return next;
+    };
+    const settle = () => {
+      if (kept === "refused" && !save(base(), "typed")) return null;
+      const current2 = base();
+      const words = current2.note ?? "";
+      if (sent !== "sent" || words === committed) return current2;
+      const next = bumpRev(current2, {});
+      if (!save(next, "reworded")) return null;
+      committed = words;
+      last = next;
+      return next;
+    };
+    const send = () => {
+      if (!(last.note ?? "").trim()) return null;
+      const settled = settle();
+      if (!settled) return null;
+      const current2 = sent === "unknown" ? bumpRev(settled, {}) : settled;
+      const next = { ...current2, state: STATE.READY, updated_at: nowIso() };
+      validateItem(next);
+      if (!save(next, "ready")) return null;
+      committed = next.note ?? "";
+      sent = "sent";
+      wasReady = true;
+      last = next;
+      return next;
+    };
+    return {
+      item: () => records.current(last.id) ?? last,
+      type,
+      send,
+      settle,
+      leave: () => {
+        const words = last.note ?? "";
+        return wasReady && words !== committed && words.trim() ? send() : settle();
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/comment-target.ts
+  var comment_target_exports = {};
+  __export(comment_target_exports, {
+    elementForPick: () => elementForPick,
+    headingTextFor: () => headingTextFor,
+    targetOfElement: () => targetOfElement,
+    targetOfSelection: () => targetOfSelection
+  });
+
+  // src/browser/review-layer/review/selection-region.ts
+  var selection_region_exports = {};
+  __export(selection_region_exports, {
+    WHOLE_SELECTION_SHARE: () => WHOLE_SELECTION_SHARE,
+    selectionElementOf: () => selectionElementOf
+  });
+  var WHOLE_SELECTION_SHARE = 0.9;
+  function isTextNode(node) {
+    return node.nodeType === 3;
+  }
+  function isElementNode(node) {
+    return node?.nodeType === 1;
+  }
+  function followingSubtree(node) {
+    let current2 = node;
+    while (current2) {
+      if (current2.nextSibling) return current2.nextSibling;
+      current2 = current2.parentNode;
+    }
+    return null;
+  }
+  function following(node) {
+    return node.firstChild ?? followingSubtree(node);
+  }
+  function preceding(node) {
+    if (!node.previousSibling) return node.parentNode;
+    let current2 = node.previousSibling;
+    while (current2.lastChild) current2 = current2.lastChild;
+    return current2;
+  }
+  function selectedPart(node, range) {
+    const from = node === range.startContainer ? range.startOffset : 0;
+    const to = node === range.endContainer ? range.endOffset : node.data.length;
+    return node.data.slice(from, to);
+  }
+  function isSelectedText(node, range) {
+    return isTextNode(node) && /\S/.test(selectedPart(node, range));
+  }
+  function startNodeOf(range) {
+    const { startContainer, startOffset } = range;
+    if (isTextNode(startContainer)) return startContainer;
+    return startContainer.childNodes[startOffset] ?? followingSubtree(startContainer);
+  }
+  function stopNodeOf(range) {
+    const { endContainer, endOffset } = range;
+    if (isTextNode(endContainer)) return followingSubtree(endContainer);
+    return endContainer.childNodes[endOffset] ?? followingSubtree(endContainer);
+  }
+  function lastNodeOf(range) {
+    const { endContainer, endOffset } = range;
+    if (isTextNode(endContainer)) return endContainer;
+    if (endOffset === 0) return preceding(endContainer);
+    let current2 = endContainer.childNodes[endOffset - 1] ?? null;
+    while (current2?.lastChild) current2 = current2.lastChild;
+    return current2;
+  }
+  function selectedEnds(range) {
+    const stop = stopNodeOf(range);
+    let node = startNodeOf(range);
+    while (node && node !== stop && !isSelectedText(node, range)) node = following(node);
+    if (!node || node === stop || !isSelectedText(node, range)) return null;
+    const first = node;
+    let back = lastNodeOf(range);
+    while (back && back !== first && !isSelectedText(back, range)) back = preceding(back);
+    return { first, last: back && isTextNode(back) ? back : first };
+  }
+  function elementAround(node) {
+    let current2 = node;
+    while (current2 && !isElementNode(current2)) current2 = current2.parentNode;
+    return current2 && isElementNode(current2) ? current2 : null;
+  }
+  function innermostBlockOf(node) {
+    let element = elementAround(node);
+    while (element) {
+      if (isBlockTag(element.tagName.toLowerCase())) return element;
+      element = element.parentElement;
+    }
+    return null;
+  }
+  function skippedAncestor(node, holder) {
+    let outermost = null;
+    let current2 = node.parentNode;
+    while (current2 && current2 !== holder && isElementNode(current2)) {
+      if (isSkipped(current2)) outermost = current2;
+      current2 = current2.parentNode;
+    }
+    return outermost;
+  }
+  function countedChars(text) {
+    return text.replace(/\s+/g, "").length;
+  }
+  function countBetween(from, stop, count3) {
+    let node = from;
+    while (node && node !== stop) {
+      if (isElementNode(node) && isSkipped(node)) {
+        node = followingSubtree(node);
+        continue;
+      }
+      if (isTextNode(node) && !count3(node)) return;
+      node = following(node);
+    }
+  }
+  function selectsNearlyAllOf(range, holder, ends) {
+    const skippedFirst = skippedAncestor(ends.first, holder);
+    const skippedLast = skippedAncestor(ends.last, holder);
+    const from = skippedFirst ? followingSubtree(skippedFirst) : ends.first;
+    const to = skippedLast ?? followingSubtree(ends.last);
+    let selected = 0;
+    if (!skippedFirst || skippedFirst !== skippedLast) {
+      countBetween(from, to, (node) => {
+        selected += countedChars(selectedPart(node, range));
+        return true;
+      });
+    }
+    if (selected === 0) return false;
+    let outside = 0;
+    const stillNearlyAll = () => selected >= (selected + outside) * WHOLE_SELECTION_SHARE;
+    const countOutside = (text) => {
+      outside += countedChars(text);
+      return stillNearlyAll();
+    };
+    if (!skippedFirst && ends.first === range.startContainer) countOutside(ends.first.data.slice(0, range.startOffset));
+    if (!skippedLast && ends.last === range.endContainer) countOutside(ends.last.data.slice(range.endOffset));
+    const after = skippedLast ?? ends.last;
+    const end = followingSubtree(holder);
+    if (stillNearlyAll()) countBetween(holder.firstChild, skippedFirst ?? ends.first, (node) => countOutside(node.data));
+    if (stillNearlyAll()) countBetween(followingSubtree(after), end, (node) => countOutside(node.data));
+    return stillNearlyAll();
+  }
+  function selectionElementOf(range) {
+    if (!range) return null;
+    const ends = selectedEnds(range);
+    if (!ends) return elementAround(range.commonAncestorContainer);
+    const tight = ends.first.ownerDocument.createRange();
+    tight.setStart(ends.first, 0);
+    tight.setEnd(ends.last, 0);
+    const holder = elementAround(tight.commonAncestorContainer);
+    if (!holder) return null;
+    const firstBlock = innermostBlockOf(ends.first);
+    const lastBlock = innermostBlockOf(ends.last);
+    if (firstBlock && lastBlock && firstBlock !== lastBlock && !firstBlock.contains(lastBlock)) {
+      return selectsNearlyAllOf(range, holder, ends) ? holder : firstBlock;
+    }
+    return holder;
+  }
+
+  // src/browser/review-layer/review/comment-target.ts
+  function isNode2(value) {
+    return typeof value === "object" && value !== null && "nodeType" in value && "parentNode" in value;
+  }
+  function isElement6(node) {
+    return node.nodeType === 1;
+  }
+  function headingTextFor(element, page) {
+    return element ? headingOf(element, scopeFor(element, page)) : null;
+  }
+  function elementForPick(node) {
+    let current2 = isNode2(node) ? node : null;
+    while (current2 && !isElement6(current2)) current2 = current2.parentNode;
+    if (!current2 || !isElement6(current2)) return null;
+    const picked = current2;
+    let outermostDrawing = null;
+    for (let element = picked; element; element = element.parentElement) {
+      if (element.tagName.toLowerCase() === "svg") outermostDrawing = element;
+    }
+    return outermostDrawing ?? picked;
+  }
+  function regionFor(element, page) {
+    if (!element) return emptyRegion();
+    const ref = mint({ element, root: page });
+    const region = { ...emptyRegion(), ref, lost: lostFromMint(ref) };
+    try {
+      pinLabel(region, descriptorFor(element, page));
+    } catch {
+      return { ...region, label: null };
+    }
+    return region;
+  }
+  function contextFor(element, region, quote, page) {
+    const ref = region.ref;
+    return {
+      ...emptyContext(),
+      quote: quote || null,
+      prefix: ref && "prefix" in ref && typeof ref.prefix === "string" ? ref.prefix : null,
+      suffix: ref && "suffix" in ref && typeof ref.suffix === "string" ? ref.suffix : null,
+      heading: headingTextFor(element, page)
+    };
+  }
+  function targetOfSelection(selection, page) {
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+    const range = selection.getRangeAt(0).cloneRange();
+    const quote = selection.toString().trim();
+    if (!quote) return null;
+    return withPageReading(page, () => {
+      const element = selectionElementOf(range);
+      const region = regionFor(element, page);
+      return { range, element, region, context: contextFor(element, region, quote, page) };
+    });
+  }
+  function targetOfElement(element, page) {
+    const range = page.createRange();
+    range.selectNodeContents(element);
+    return withPageReading(page, () => {
+      const region = regionFor(element, page);
+      const context = {
+        ...contextFor(element, region, element.textContent.trim(), page),
+        element: element.tagName,
+        subject: subjectFor(element, page)
+      };
+      return { range, element, region, context };
+    });
+  }
+
+  // src/browser/review-layer/review/slide-context.ts
+  var slide_context_exports = {};
+  __export(slide_context_exports, {
+    slideContextOf: () => slideContextOf
+  });
+  function isNotes(element) {
+    return element.tagName.toLowerCase() === "aside" && element.classList.contains("notes");
+  }
+  function isElementSource(node) {
+    return node.nodeType === 1;
+  }
+  function headingWordsOf(slide) {
+    for (const heading of slide.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
+      if (heading.closest("aside.notes") || isToolNode(heading)) continue;
+      const words = wordsOf2(heading).slice(0, NEAR_MAX);
+      if (words) return words;
+    }
+    return null;
+  }
+  function textOfSlide(slide) {
+    const text = blockTextFromNode(slide, {
+      skip: (node) => {
+        if (node === slide || !isElementSource(node)) return false;
+        return isToolNode(node) || Object.hasOwn(SKIP_TAGS, node.tagName.toLowerCase()) || isNotes(node);
+      }
+    });
+    return normalizeText(text).slice(0, NEAR_MAX) || null;
+  }
+  function slideContextOf(page) {
+    if (!page) return null;
+    let found = null;
+    for (const deck of page.querySelectorAll(".reveal .slides")) {
+      const leaves = [...deck.querySelectorAll("section:not(.stack)")];
+      const slides = leaves.filter((slide) => slide.getAttribute("data-visibility") !== "uncounted");
+      const present = leaves.filter((slide) => slide.classList.contains("present"));
+      const [current2, second] = present;
+      if (!current2 || second) continue;
+      if (found) return null;
+      const uncounted = current2.getAttribute("data-visibility") === "uncounted";
+      found = {
+        index: uncounted ? null : slides.indexOf(current2) + 1,
+        total: slides.length,
+        uncounted,
+        id: current2.getAttribute("id"),
+        heading: headingWordsOf(current2),
+        text: textOfSlide(current2)
+      };
+    }
+    return found;
+  }
+
+  // src/browser/review-layer/review/quote-text.ts
+  var quote_text_exports = {};
+  __export(quote_text_exports, {
+    PAINT_MAX_TEXT_RATIO: () => PAINT_MAX_TEXT_RATIO,
+    collapseForMatch: () => collapseForMatch,
+    paintableSize: () => paintableSize,
+    rawIndexOfCollapsed: () => rawIndexOfCollapsed,
+    soleIndexOf: () => soleIndexOf,
+    tailBegins: () => tailBegins
+  });
+  var PAINT_MAX_TEXT_RATIO = 2;
+  var INVISIBLES2 = "\u200B\u200C\u200D\u2060";
+  function collapseWalk(raw, stopAt) {
+    let text = "";
+    let lastWasSpace = true;
+    for (let i = 0; i < raw.length; i += 1) {
+      const ch = raw.charAt(i);
+      if (INVISIBLES2.includes(ch)) continue;
+      if (/\s/.test(ch)) {
+        if (lastWasSpace) continue;
+        lastWasSpace = true;
+        text += " ";
+      } else {
+        lastWasSpace = false;
+        text += ch;
+      }
+      if (stopAt >= 0 && text.length - 1 === stopAt) return { text, at: i };
+    }
+    if (text.endsWith(" ")) text = text.slice(0, -1);
+    return { text, at: -1 };
+  }
+  function collapseForMatch(raw) {
+    return collapseWalk(raw ?? "", -1).text;
+  }
+  function rawIndexOfCollapsed(raw, index2) {
+    return index2 < 0 ? -1 : collapseWalk(raw, index2).at;
+  }
+  function soleIndexOf(text, words) {
+    if (!text || !words) return -1;
+    const first = text.indexOf(words);
+    if (first === -1 || text.indexOf(words, first + 1) !== -1) return -1;
+    return first;
+  }
+  function tailBegins(text, quote) {
+    const head = quote.charAt(0);
+    if (!head) return false;
+    let at = text.indexOf(head, Math.max(0, text.length - quote.length));
+    while (at !== -1) {
+      if (quote.startsWith(text.slice(at))) return true;
+      at = text.indexOf(head, at + 1);
+    }
+    return false;
+  }
+  function paintableSize(saved, found) {
+    const want = collapseForMatch(saved);
+    const have = collapseForMatch(found);
+    if (!want || !have) return false;
+    return have.length <= want.length * PAINT_MAX_TEXT_RATIO;
+  }
+
+  // src/browser/review-layer/review/repaint-range.ts
+  var repaint_range_exports = {};
+  __export(repaint_range_exports, {
+    repaintRange: () => repaintRange
+  });
+  var scansByReading = /* @__PURE__ */ new WeakMap();
+  function isTextNode2(node) {
+    return node.nodeType === 3;
+  }
+  function isElementNode2(node) {
+    return node.nodeType === 1;
+  }
+  function read(element) {
+    const segments = [];
+    let raw = "";
+    const collect = (node) => {
+      for (const kid of node.childNodes) {
+        if (isTextNode2(kid)) {
+          if (!kid.data) continue;
+          segments.push({ node: kid, start: raw.length });
+          raw += kid.data;
+        } else if (isElementNode2(kid) && !isSkipped(kid)) {
+          collect(kid);
+        }
+      }
+    };
+    collect(element);
+    return { raw, text: collapseForMatch(raw), segments };
+  }
+  function scanOf(scans, element) {
+    const known = scans.get(element);
+    if (known) return known;
+    const made = read(element);
+    scans.set(element, made);
+    return made;
+  }
+  function placeAt(scan, rawIndex) {
+    let low = 0;
+    let high = scan.segments.length - 1;
+    while (low <= high) {
+      const middle = low + high >> 1;
+      const segment = scan.segments[middle];
+      if (!segment) return null;
+      if (rawIndex < segment.start) high = middle - 1;
+      else if (rawIndex >= segment.start + segment.node.data.length) low = middle + 1;
+      else return { node: segment.node, offset: rawIndex - segment.start };
+    }
+    return null;
+  }
+  function rangeOver(scan, start, length, page) {
+    const first = placeAt(scan, rawIndexOfCollapsed(scan.raw, start));
+    const last = placeAt(scan, rawIndexOfCollapsed(scan.raw, start + length - 1));
+    if (!first || !last) return null;
+    const range = page.createRange();
+    try {
+      range.setStart(first.node, first.offset);
+      range.setEnd(last.node, last.offset + 1);
+    } catch {
+      return null;
+    }
+    return range;
+  }
+  function wholeContentsOf(element, page) {
+    const range = page.createRange();
+    range.selectNodeContents(element);
+    return range;
+  }
+  function runningOnFrom(scans, element, scope, quote, page) {
+    if (!tailBegins(scanOf(scans, element).text, quote)) return null;
+    let node = element.parentElement;
+    while (node) {
+      const scan = scanOf(scans, node);
+      const first = scan.text.indexOf(quote);
+      if (first !== -1) {
+        if (scan.text.indexOf(quote, first + 1) !== -1) return null;
+        const range = rangeOver(scan, first, quote.length, page);
+        return range && element.contains(range.startContainer) ? range : null;
+      }
+      if (node === scope) return null;
+      node = node.parentElement;
+    }
+    return null;
+  }
+  function repaintRange(element, item, page) {
+    const ref = item.region.ref;
+    if (!isJsonObject(ref)) return null;
+    if (ref["probe_kind"] === PROBE.ELEMENT) return wholeContentsOf(element, page);
+    const scope = scopeFor(element, page);
+    const reading = pageReadingOf(scope);
+    let scans = scansByReading.get(reading);
+    if (!scans) {
+      scans = /* @__PURE__ */ new Map();
+      scansByReading.set(reading, scans);
+    }
+    const scan = scanOf(scans, element);
+    const quote = collapseForMatch(item.context.quote);
+    if (quote) {
+      const at = soleIndexOf(scan.text, quote);
+      const narrowed = at === -1 ? null : rangeOver(scan, at, quote.length, page);
+      if (narrowed) return narrowed;
+      const spanning = runningOnFrom(scans, element, scope, quote, page);
+      if (spanning) return spanning;
+    }
+    const saved = ref["probe"];
+    return paintableSize(typeof saved === "string" ? saved : null, scan.text) ? wholeContentsOf(element, page) : null;
+  }
+
+  // lahe-register:src/browser/review-layer/review/comment-records.ts
+  var converted28 = Object.assign({}, comment_records_exports, comment_session_exports, comment_target_exports, selection_region_exports, slide_context_exports, quote_text_exports, repaint_range_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.commentWords = converted28;
 
   // lahe-entry.js
   var import_comments = __toESM(require_comments());

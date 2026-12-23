@@ -11,6 +11,7 @@
 // are tested in test/unit/server/rendering/.
 
 const test = require("node:test");
+const childProcess = require("node:child_process");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -320,9 +321,9 @@ test("a page whose render ran out of time is never a marked one: the last good p
     assert.equal(drawnBy((await getPage(w, site.name, "/shown.md")).text), "pandoc");
 
     // The limit is two minutes; this asks for a short one.
-    const render = pandoc.render;
-    pandoc.render = (text, options) => render(text, Object.assign({}, options, { timeoutMs: 300 }));
-    t.after(() => { pandoc.render = render; });
+    const run = childProcess.execFile;
+    t.mock.method(childProcess, "execFile", (file, args, options, done) =>
+      run(file, args, Object.assign({}, options, { timeout: Math.min(options.timeout, 300) }), done));
 
     save(path.join(docs, "shown.md"), "# Shown\n\nHOLD the second words.\n");
     save(path.join(docs, "new.md"), "# New\n\nHOLD.\n");

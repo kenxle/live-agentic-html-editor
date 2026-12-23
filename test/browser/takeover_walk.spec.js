@@ -135,6 +135,47 @@ test.describe("the takeover walk, on the real boot", () => {
     }
   });
 
+  test("the keyboard is the page's again in the same moment the panel goes", async ({ browser }) => {
+    const ctxA = await browser.newContext();
+    const ctxB = await browser.newContext();
+    const winA = await ctxA.newPage();
+    const winB = await ctxB.newPage();
+    try {
+      await bootAndWait(winA, appServer.urlFor("/"));
+      await pollPage(winA, () => window.__lahe.handle.sync.lockState().helperGranted, undefined, {
+        message: "the first window to hold the helper session"
+      });
+      await bootAndWait(winB, appServer.urlFor("/"));
+      await pollPage(winB, () => window.__lahe.handle.rail.refusalShown(), undefined, {
+        message: "the second window to be refused"
+      });
+
+      // Read in the same turn that hides the panel. A browser takes focus off a
+      // hidden button by itself at its next drawing, so a later look would pass
+      // on a quick machine whatever the rail did, and a chord pressed before
+      // that drawing would still be lost.
+      await winB.evaluate(() => {
+        const rail = window.__lahe.handle.rail;
+        const hide = rail.hideRefusal;
+        const focusedTag = () => (document.activeElement ? document.activeElement.tagName : null);
+        rail.hideRefusal = function () {
+          const before = focusedTag();
+          const out = hide.apply(this, arguments);
+          window.__focusAtHide = { before: before, after: focusedTag() };
+          return out;
+        };
+      });
+      const rect = (await railState(winB)).button.rect;
+      await winB.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      await pollPage(winB, () => !!window.__focusAtHide, undefined, { message: "the takeover to hide the panel" });
+      const seen = await winB.evaluate(() => window.__focusAtHide);
+      expect(seen.after, "focus is back on the page, not on the hidden button").toBe("BODY");
+    } finally {
+      await ctxA.close();
+      await ctxB.close();
+    }
+  });
+
   test("a remount does not re-arm gestures in a refused window", async ({ browser }) => {
     const ctxA = await browser.newContext();
     const ctxB = await browser.newContext();

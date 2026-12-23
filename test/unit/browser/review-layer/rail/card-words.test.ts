@@ -33,6 +33,11 @@ function itemOf(overrides: Partial<NewItemInput> = {}): Item {
 
 const quoted = (quote: string): Item => itemOf({ context: { ...emptyContext(), quote } });
 
+test("a card of a kind this rail does not know still folds to its words", () => {
+  const later = Object.defineProperty({ ...quoted("the passage it is about") }, "kind", { value: "sketch" });
+  assert.equal(collapsedLineText(later), "the passage it is about");
+});
+
 test("a folded card says what it is about, and which words those are depends on the kind", () => {
   const comment = itemOf({ note: "cut this", context: { ...emptyContext(), quote: "The lede runs long" } });
   assert.equal(collapsedLineText(comment), "The lede runs long");

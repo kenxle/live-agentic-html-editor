@@ -222,9 +222,16 @@ var LAYER_FILES = [
     why: "where a comment points when its words are gone. Never reachable from a write"
   },
   {
-    path: "src/layer/protect.js",
-    owner: "2B",
-    why: "the three protection layers: cooperative skip, pre-morph veto, snapshot and restore"
+    path: "src/browser/review-layer/protection/protect.ts",
+    owner: "TypeScript B5",
+    registers: ["protect"],
+    modules: [
+      "src/browser/review-layer/protection/protect.ts",
+      "src/browser/review-layer/protection/page-guard.ts",
+      "src/browser/review-layer/protection/morph-frameworks.ts",
+      "src/browser/review-layer/protection/region-key.ts"
+    ],
+    why: "the three protection layers for the one open edit: cooperative skip, pre-morph veto, snapshot and restore, in four modules registered as one name. Replay subscribes to its releases"
   },
   {
     path: "src/browser/review-layer/protection/highlight.ts",
@@ -321,6 +328,21 @@ var LAYER_FILES = [
     why: "arm choice groups on a document page, mint a press, raise the refusal chip. Needs gestures, record, store, overlay, sync"
   },
   {
+    path: "src/browser/review-layer/review/comment-records.ts",
+    owner: "TypeScript B10a",
+    registers: ["commentWords"],
+    modules: [
+      "src/browser/review-layer/review/comment-records.ts",
+      "src/browser/review-layer/review/comment-session.ts",
+      "src/browser/review-layer/review/comment-target.ts",
+      "src/browser/review-layer/review/selection-region.ts",
+      "src/browser/review-layer/review/slide-context.ts",
+      "src/browser/review-layer/review/quote-text.ts",
+      "src/browser/review-layer/review/repaint-range.ts"
+    ],
+    why: "the comments' words and places: how one is saved and sent, what it is tied to and what a repaint may cover, in seven modules registered as one name. Needs record, anchor and store"
+  },
+  {
     path: "src/layer/comments.js",
     owner: "1D",
     why: "comment boxes, element-pick mode, the untethered note. 0A-kernel seeds a minimal real box"
@@ -360,17 +382,12 @@ var NON_BUNDLE_FILES = [
 
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
-  { path: "src/service/auth.js", owner: "1A", why: "the per-request check block, and the named refusal reason in the log" },
   { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
-  { path: "src/service/agent_sessions.js", owner: "1A", why: "durable top-level agent-session routing and lifecycle, plus the monitor heartbeat and liveness rule" },
-  { path: "src/service/sites.js", owner: "stable-addresses", why: "the name registry: one name per served folder or notes page, single writer, rebuilt from its log" },
-  { path: "src/service/site_index.js", owner: "stable-addresses", why: "the registry's sites by path, so no lookup walks every site" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
   { path: "src/service/review_files.js", owner: "1A", why: "every review's meta.json, read once and kept, with how a change by another process is seen" },
   { path: "src/service/real_paths.js", owner: "stable-addresses", why: "where a recorded path leads, remembered, so a page load does not resolve every review's paths" },
   { path: "src/service/page_routes.js", owner: "stable-addresses", why: "serve a site's pages from the helper: path safety, the page rule, injection, Markdown, mounts, unknown and gone pages" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
-  { path: "src/service/markdown.js", owner: "1A", why: "deterministic Markdown review artifacts" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
   { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
@@ -520,6 +537,11 @@ var FORWARDERS = [
     path: "src/layer/pointing.js",
     owner: "TypeScript B4",
     why: "forwards to src/browser/review-layer/anchoring/pointing.ts, for the layer's Node branches and tests"
+  },
+  {
+    path: "src/layer/protect.js",
+    owner: "TypeScript B5",
+    why: "forwards to the four registered modules of protection/, for the layer's Node branches and tests; loads replay too, which listens for a released edit"
   },
   {
     path: "src/layer/highlight.js",
@@ -687,9 +709,34 @@ var FORWARDERS = [
     why: "forwards to the four src/server/rendering/style*.ts modules, for the service, the CLI and tests"
   },
   {
+    path: "src/service/sites.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the site registry modules of src/server/sites/, for the service, the CLI, scripts and tests"
+  },
+  {
+    path: "src/service/site_index.js",
+    owner: "TypeScript SV3",
+    why: "forwards to src/server/sites/site-index.ts, for the service and tests"
+  },
+  {
+    path: "src/service/markdown.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the Markdown page modules of src/server/rendering/, for the service, the CLI, scripts and tests"
+  },
+  {
     path: "src/service/menubar.js",
     owner: "TypeScript SV2",
     why: "forwards to the three src/server/menu-bar/ modules, for the service, the CLI, the gate script and tests"
+  },
+  {
+    path: "src/service/auth.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the auth, catalog-check, site-check and proof modules of src/server/http/, for the service and tests"
+  },
+  {
+    path: "src/service/agent_sessions.js",
+    owner: "TypeScript SV3",
+    why: "forwards to the five session modules of src/server/sessions/, for the service, the CLI and tests"
   }
 ];
 

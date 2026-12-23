@@ -14,6 +14,7 @@ const { startService, SERVICE_ENTRY } = require("../helpers");
 const { pollPage } = require("../helpers/poll");
 
 const protocol = require("../../src/shared/protocol.js");
+const { gotoLibrary } = require("./support/library_page");
 
 const LIST = require("../fixtures/catalog_list.json");
 const NOW = "2026-09-28T16:00:00.000Z";
@@ -55,7 +56,7 @@ async function routeCatalog(page, options) {
 
 async function openLibrary(page, helper) {
   await page.clock.setFixedTime(new Date(NOW));
-  await page.goto(helper.url + protocol.CATALOG_PAGE_PATH);
+  await gotoLibrary(page, helper.url + protocol.CATALOG_PAGE_PATH);
   await pollPage(page, () => !!document.querySelector("#lahe-catalog-main .lib-section"), undefined, {
     message: "the Library to render its first list"
   });
@@ -264,7 +265,7 @@ test.describe("the Library page's drawing", () => {
       await route.continue();
     });
     await page.clock.setFixedTime(new Date(NOW));
-    await page.goto(helper.url + protocol.CATALOG_PAGE_PATH, { waitUntil: "commit" });
+    await gotoLibrary(page, helper.url + protocol.CATALOG_PAGE_PATH, "commit");
     await page.locator("#lahe-catalog-search").fill("legacy page");
     release();
     await expect(rowOf(page, "r_legacy")).toBeVisible();

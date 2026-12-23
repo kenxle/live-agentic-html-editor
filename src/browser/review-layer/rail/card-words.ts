@@ -35,18 +35,13 @@ export function collapsedLineText(item: StoredItem | null | undefined, max?: num
   const quote = oneLine(item.context?.quote);
   const change = oneLine(item.change);
   const note = oneLine(reviewerNote({ note: stringOrNull(item.note) }));
-  switch (item.kind) {
-    case KIND.CHOICE:
-      return clipAtWord(oneLine(choiceAnswerText(item, page)) || quote, max);
-    case KIND.NOTE:
-      return clipAtWord(note || quote || change, max);
-    case KIND.EDIT:
-    case KIND.FORMAT_ONLY:
-    case KIND.DELETE:
-      return clipAtWord(change || quote || note, max);
-    case KIND.COMMENT:
-      return clipAtWord(quote || note || change, max);
+  const kind = item.kind;
+  if (kind === KIND.CHOICE) return clipAtWord(oneLine(choiceAnswerText(item, page)) || quote, max);
+  if (kind === KIND.NOTE) return clipAtWord(note || quote || change, max);
+  if (kind === KIND.EDIT || kind === KIND.FORMAT_ONLY || kind === KIND.DELETE) {
+    return clipAtWord(change || quote || note, max);
   }
+  return clipAtWord(quote || note || change, max);
 }
 
 function wordsOfHtml(html: unknown): string {

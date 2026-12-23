@@ -3,11 +3,45 @@ read-when: Changing a file in src/browser/review-layer/protection/, or working o
 not-for: How the TypeScript projects and the lint gate are set up; see README.md in this folder.
 ---
 
-# `src/browser/review-layer/protection/`: what Lahe draws on the page, and how it stays out of the way
+# `src/browser/review-layer/protection/`: keeping an open edit safe, and what Lahe draws on the page
 
-This folder holds `highlight.ts`, `highlight-names.ts`, `surface-names.ts`, `whole-paint.ts`, `painted-ranges.ts`, `passing-marks.ts`, `page-stylesheet.ts`, `surface.ts`, `page-scheme.ts` and `typing-fence.ts`. The old path `src/layer/highlight.js` forwards here until the finishing slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
+This folder holds two things. The open edit: `protect.ts`, `page-guard.ts`, `morph-frameworks.ts`, `region-key.ts`, `caret-offset.ts`, `block-snapshot.ts` and `run-snapshot.ts`. What Lahe draws: `highlight.ts`, `highlight-names.ts`, `surface-names.ts`, `whole-paint.ts`, `painted-ranges.ts`, `passing-marks.ts`, `page-stylesheet.ts`, `surface.ts`, `page-scheme.ts` and `typing-fence.ts`. The old paths `src/layer/protect.js` and `src/layer/highlight.js` forward here until the finishing slice of the [TypeScript migration](../../features/20261112.01_typescript_migration/parts/target_layout.md).
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
+
+## `protect.ts` and the files beside it: the open edit
+
+Three layers, because each fails alone. An attribute asks the framework to leave the block. A canceled event stops one that asks first. A copy puts the block back after one that does neither. Turbo needs the second even with the first: it skips a marked element only when the new page has it too. Lahe does not work out which framework a page runs: an attribute a framework does not know does nothing, and a wrong guess costs the reviewer their caret, so it writes and listens for all of them. `protection_layers.spec.js` turns on one layer at a time, or a run could not say which one saved the caret.
+
+The veto covers any element that contains the block. Morphing a frame above it destroys it just the same.
+
+A whole block is never written to. The caret in use is right and the copy is out of date: `selectionchange` arrives as a task, a page change as a microtask, so a change in between once put the caret back where it had been, and a typed sentence went in at the front of the paragraph.
+
+What the page tried to say is kept before it is written over. Otherwise an agent that rewrote this very block is swallowed: the page holds the reviewer's words, the record holds the same, and nothing says the source moved. A block the page built new is not a change to this block; it is the server's own version.
+
+Protection does not know replay. It tells whoever listens that an edit was released, and throws if nobody does, because the commit pass is what puts the words into the page for good. The old path `src/layer/protect.js` loads replay for that reason, so a unit test that loads only the editor still has a listener. The hand-over waits until no write is open; a pass asked for during a write is refused.
+
+A restore gives the whole editing surface back, not only the words. A rebuilt block is ordinary page markup, with nothing editable on it, and a restore of the text alone works for exactly one keystroke. `onRestore` is where the editor moves its session onto the new elements.
+
+### `page-guard.ts`: what is read, and when
+
+Typing reads one block. It used to read all of them, four times a key. The browser's own list of changes says where a change landed: the guard walks up from each one and hands over every element it passed, and a block that is not among them is not read. An attribute the page changes is not in that list, so it is seen when its block next changes; an explicit `snapshot()` reads everything.
+
+Taking the list at a key means the observer is not called for it afterwards. So the guard takes it only when the key was in the open edit, and if a block is off the page at that moment it runs the repair itself, one microtask later.
+
+If the edit is off the page and cannot be found, its copy is kept and each page change tries again. A key typed beside it does not read the lost blocks, so what the page did to them never replaces the reviewer's words. The changes that came while it was lost are used up, and nothing inside a detached block is observed at all, so an edit whose last check did not end well (`isUnsure`) is read whole at the next one.
+
+### `region-key.ts`, `caret-offset.ts`
+
+A rebuild makes a new element, so a block is remembered by an attribute the page's own markup carries, and the caret by a number of characters. A name Lahe had to make itself does not come back with a rebuild; then the editor's own `refind` looks for the block by its words. A value with a quote in it is passed over, because escaping it in a selector differs between browsers.
+
+A caret that sits in an element and not in its text counts as the end of the text. That is how it has always been; it matters only for a caret set by a script.
+
+### `block-snapshot.ts`, `run-snapshot.ts`
+
+A single block is still edited alone in old records, list items, table cells, terms and captions. Its copy is put back as it was. A run is rebuilt after its anchor. The page's server has never heard of the new blocks, so a redraw drops all of them.
+
+A run block counts as damaged when its markup changed, not only its words: a redraw that kept the words and dropped the bold was once taken as the truth by the next copy. The new blocks are made before anything is removed, so a block that cannot be made leaves the page as it was. A block the page's own rules refuse keeps its tag and its cleaned markup. The anchor is the page's own and may hold a link, so it is cleaned, not rebuilt, and its spaces stay: folded, a space typed just before the redraw was gone, and the next word ran into the last.
 
 ## What Lahe may do to the reviewer's page
 

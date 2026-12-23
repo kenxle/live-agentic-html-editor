@@ -32,6 +32,7 @@ const DONE_EDITS = 40;
 const OPEN_COMMENTS = 40;
 const TYPED = "abcdefghij";
 const RUN_BLOCKS = 90;
+const TYPED_RUN_BLOCKS = 40;
 // The budget is 50 ms per task (PERFORMANCE.md). The spec fails at twice that
 // so a loaded machine does not fail it, while a regression like the one that
 // cost about 300 ms a keystroke still does.
@@ -317,6 +318,76 @@ test.describe("a large review stays responsive", () => {
     expect(counted.adds, "ranges added by 300 paints").toBe(300);
   });
 
+  test("repainting 300 comments whose words changed reads each record's own block, not the page", async ({ page }) => {
+    await page.goto(url(pages, "large-repaint"));
+    await booted(page);
+    const counted = await page.evaluate(() => {
+      const anchor = window.LAHE.anchor;
+      const comments = window.__lahe.handle.comments;
+      const blocks = Array.from({ length: 300 }, (unused, i) => document.getElementById("s" + i + "p1"));
+      const template = window.__laheEdits.commentOn("s400p1", "about the plan", "Template.");
+      const made = window.__laheEdits.items().find((item) => item.id === template);
+      const ids = blocks.map((element, i) => {
+        const item = JSON.parse(JSON.stringify(made));
+        item.id = "itm_" + (i + 1).toString(16).padStart(24, "0");
+        item.region.ref = anchor.mint({ element, root: document });
+        // The words the reviewer selected are not on the page any more.
+        item.context.quote = "words the agent has rewritten since, number " + i;
+        window.__lahe.store().write("large-repaint", item);
+        return item.id;
+      });
+      const childNodes = Object.getOwnPropertyDescriptor(Node.prototype, "childNodes");
+      let nodes = 0;
+      Object.defineProperty(Node.prototype, "childNodes", {
+        configurable: true,
+        get() {
+          const list = childNodes.get.call(this);
+          nodes += list.length;
+          return list;
+        }
+      });
+      // Only the finding is counted: the highlighter's own walk of the range it
+      // is handed is its concern.
+      const paint = comments.highlights.paint;
+      comments.highlights.paint = (id, range) => range;
+      let painted = 0;
+      // As boot's repaint does it: every record inside one reading of the page.
+      anchor.withPageReading(document, () => {
+        for (const id of ids) if (comments.repaint(id)) painted += 1;
+      });
+      Object.defineProperty(Node.prototype, "childNodes", childNodes);
+      comments.highlights.paint = paint;
+      return { nodes, painted, records: ids.length };
+    });
+    expect(counted.painted, "comments washed on their own block").toBe(counted.records);
+    expect(counted.nodes, "child nodes read by 300 repaints").toBeLessThanOrEqual(counted.records * 10);
+  });
+
+  test("a comment over three sections reads the page once", async ({ page }) => {
+    await page.goto(url(pages, "large-three"));
+    await booted(page);
+    const counted = await page.evaluate(() => {
+      const range = document.createRange();
+      range.setStart(document.querySelector("#s100 h2").firstChild, 0);
+      range.setEnd(document.getElementById("s102p3").lastChild, 1);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      const getAttribute = Element.prototype.getAttribute;
+      let calls = 0;
+      Element.prototype.getAttribute = function (name) {
+        calls += 1;
+        return getAttribute.call(this, name);
+      };
+      const box = window.__lahe.handle.comments.commentOnSelection();
+      Element.prototype.getAttribute = getAttribute;
+      return { calls, opened: !!box, elements: document.getElementsByTagName("*").length };
+    });
+    expect(counted.opened, "a comment box on the selection").toBe(true);
+    // One reading of the page is about one read an element. The old walk asked
+    // every text node's ancestors again, about ten times as many.
+    expect(counted.calls, "attributes read").toBeLessThanOrEqual(counted.elements * 2);
+  });
+
   test("loading a large review has no task near the old freeze", async ({ page }) => {
     await seedLargeReview(page, "large-load", pages);
     const tasks = await longTasksSinceLoad(page);
@@ -469,6 +540,41 @@ test.describe("a large review stays responsive", () => {
     const typing = await page.evaluate(() => window.__runCounts);
     expect(typing.records, "whole-record measurements for " + TYPED.length + " keystrokes").toBe(0);
     expect(typing.characters, "characters read as strings of their own").toBeLessThan(paragraph.length);
+  });
+
+  test("a key in an edit of forty blocks reads the markup of the block it was typed in, and no other", async ({ page }) => {
+    await page.goto(url(pages, "large-run-key"));
+    await booted(page);
+    await openEdit(page, "s13p2");
+    await page.keyboard.press("Enter");
+    await fw.pasteText(page, Array.from({ length: TYPED_RUN_BLOCKS }, (unused, i) => "New paragraph " + i + ".").join("\n\n"));
+    // The first key of a burst copies the whole run into the undo history, once.
+    await page.keyboard.type("x", { delay: 10 });
+    const pasted = await page.evaluate(() => {
+      const caret = window.getSelection().anchorNode;
+      const typedIn = (caret.nodeType === 1 ? caret : caret.parentElement).closest("p");
+      const run = Array.from(typedIn.parentElement.children).filter((el) => /^New paragraph /.test(el.textContent));
+      const read = new Set();
+      window.__markupRead = { read, typedIn };
+      const markup = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+      Object.defineProperty(Element.prototype, "innerHTML", {
+        ...markup,
+        get() {
+          if (run.includes(this)) read.add(this);
+          return markup.get.call(this);
+        }
+      });
+      return run.length;
+    });
+    expect(pasted, "the pasted blocks on the page").toBe(TYPED_RUN_BLOCKS);
+
+    await page.keyboard.type(TYPED, { delay: 10 });
+    await page.evaluate(`(${twoFrames.toString()})()`);
+    const seen = await page.evaluate((want) => {
+      const { read, typedIn } = window.__markupRead;
+      return { typed: typedIn.textContent.includes(want), blocks: read.size, own: read.has(typedIn) };
+    }, TYPED);
+    expect(seen, "the blocks whose markup " + TYPED.length + " keys read").toEqual({ typed: true, blocks: 1, own: true });
   });
 
   test("a commit refreshes the rail once per tab, not once per card", async ({ page }) => {
