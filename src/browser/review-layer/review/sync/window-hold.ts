@@ -8,6 +8,7 @@ import { SERVICE_CONTRACT } from "../../../../contract/service-contract.ts";
 import { randomId } from "../../../../domain/mint.ts";
 import { LIMIT_SEPARATE_STORAGE_NO_HELPER } from "../../rail/status-words.ts";
 import type { Store } from "../../storage/store.ts";
+import type { WindowHolder } from "../../storage/window-claim.ts";
 import { ATTENTION } from "./attention.ts";
 import type { Attention } from "./attention.ts";
 import { parseClaimAnswer } from "./claim-answer.ts";
@@ -32,6 +33,7 @@ export type TakeoverAnswer =
 export interface LockState {
   readonly checked: boolean;
   readonly acquired: boolean | null;
+  readonly holder: WindowHolder | null;
   readonly refusedBy: RefusedBy | null;
   readonly reason: string | null;
   readonly unchecked: boolean;
@@ -76,6 +78,7 @@ export function createWindowHold(options: {
   let state: HoldState = { kind: "asking" };
   let secret: string | null = null;
   let unchecked = false;
+  let holder: WindowHolder | null = null;
   let beatMs = HEARTBEAT_MS;
   let quietBeatMs: number | null = null;
   let toldQuiet = false;
@@ -214,6 +217,7 @@ export function createWindowHold(options: {
     options.onVersionKnown();
     const lock = await store.claimWindow(review);
     if (mine !== life) return lockState();
+    holder = lock.holder;
     if (!lock.acquired) {
       becomeReadOnly("lock", lock.reason, lock.failure);
       return lockState();
@@ -321,11 +325,11 @@ export function createWindowHold(options: {
   function lockState(): LockState {
     switch (state.kind) {
       case "asking":
-        return { checked: false, acquired: null, refusedBy: null, reason: null, unchecked: false };
+        return { checked: false, acquired: null, holder: null, refusedBy: null, reason: null, unchecked: false };
       case "holding":
-        return { checked: true, acquired: true, refusedBy: null, reason: null, unchecked, helperGranted: state.confirmed };
+        return { checked: true, acquired: true, holder, refusedBy: null, reason: null, unchecked, helperGranted: state.confirmed };
       case "read_only":
-        return { checked: true, acquired: false, refusedBy: state.by, reason: state.reason, unchecked: false };
+        return { checked: true, acquired: false, holder, refusedBy: state.by, reason: state.reason, unchecked: false };
     }
   }
 

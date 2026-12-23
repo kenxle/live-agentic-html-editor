@@ -156,7 +156,7 @@ test("a start asks the version, the lock and the server, in that order, and hold
   assert.ok(typeof nonce === "string" && nonce.length >= 16);
   assert.deepEqual(r.hold.state(), { kind: "holding", confirmed: true });
   assert.deepEqual(r.hold.lockState(), {
-    checked: true, acquired: true, refusedBy: null, reason: null, unchecked: false, helperGranted: true
+    checked: true, acquired: true, holder: HOLDER, refusedBy: null, reason: null, unchecked: false, helperGranted: true
   });
   assert.equal(r.tab.secret, "secret-1");
   await r.tick(10000);

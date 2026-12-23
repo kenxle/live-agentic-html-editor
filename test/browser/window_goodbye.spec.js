@@ -178,6 +178,54 @@ test.describe("closing the window hands the review back", () => {
     await first.context.close();
   });
 
+  for (const [what, link] of [
+    ["mail", '<a id="stays" href="mailto:nobody@example.com">write</a>'],
+    ["download", '<a id="stays" href="/plan.bin">fetch the plan</a>']
+  ]) {
+    test("a click on a " + what + " link gives nothing away, and a long comment after it is stored", async ({ browser }) => {
+      const first = await openHoldingWindow(browser, url);
+      await first.page.route("**/plan.bin", (route) =>
+        route.fulfill({ status: 200, headers: { "content-disposition": "attachment; filename=plan.bin" }, body: "x" })
+      );
+      await first.page.evaluate((html) => document.querySelector("main").insertAdjacentHTML("beforeend", html), link);
+      await first.page.click("#stays");
+
+      const second = await browser.newContext();
+      const page = await second.newPage();
+      await page.goto(url);
+      await pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, {
+        message: "the second window's layer to boot"
+      });
+      const answer = await helperAnswered(page);
+      expect(answer.granted, "the first window is open, and holds the review").toBe(false);
+
+      // A person goes on working, and an 80 KB comment is over what a closing page may send.
+      await first.page.mouse.move(40, 40);
+      await first.page.keyboard.press("Shift");
+      const queued = await first.page.evaluate(() => {
+        const { sync, allStore, review, page: where } = window.__lahe.handle;
+        const item = window.LAHE.record.newItem({
+          kind: "comment",
+          state: "ready",
+          note: "w".repeat(80000),
+          page_origin: where.origin || location.origin,
+          page_path: where.path || location.pathname
+        });
+        allStore.write(review, item);
+        sync.recordItem(item, { immediate: "ready" });
+        return sync.status().queued;
+      });
+      expect(queued).toBeGreaterThan(0);
+      await pollPage(first.page, () => window.__lahe.handle.sync.status().queued === 0, undefined, {
+        message: "the long comment to be stored"
+      });
+
+      await handBackTheReview(first.page);
+      await second.close();
+      await first.context.close();
+    });
+  }
+
   test("the goodbye is answered before commitOnUnload resolves, not merely sent", async ({ browser }) => {
     const first = await openHoldingWindow(browser, url);
     // The page's own goodbye, awaited, and nothing else. The next window opens
