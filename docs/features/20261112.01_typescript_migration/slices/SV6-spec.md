@@ -17,7 +17,7 @@ Most behavior stays. Running today's code turned up these faults. They matter mo
 - **A slow agent's session is moved with no question asked.** Its card says "not listening" 46 seconds after a heartbeat, while its process is alive (D5).
 - **After a restart the count is too low, and nothing says so.** The first answer said 0, the truth was 75 (D20).
 - **A launch that opened its window is answered as failed** when the disk is full at that moment, and the row says later that nobody answered (D13).
-- **29 of 59 checks that were broken on purpose failed no test** in the 16 unit files that cover these three. Each gets one (section 5).
+- **30 of 60 checks that were broken on purpose failed no test** in the 16 unit files that cover these three. Each gets one (section 5).
 
 **Cut it in five.** SV6-0, a small pull request of fixes in the old files, now. Then SV6a, the reader; SV6b, the actions and the sweep; and SV6c, the summary, side by side. Then SV6d, which sends the page only what changed. Section 11 has the cut.
 
@@ -1830,7 +1830,7 @@ The rules are D11 (every request proves itself), D12 (page text is data) and the
 
 ### Each check, and a way to show that its test can fail
 
-59 changes were made in copies of today's code, one at a time, and the 16 unit files of section 7 run (all but `review_follows_document`). 30 made a case fail. **29 did not**, and are marked **new**. A check marked new may be held by a file that was not run. The builder makes each change in the new module, sees the test fail, puts it back, and hands back this table.
+60 changes were made in copies of today's code, one at a time, and the 16 unit files of section 7 run (all but `review_follows_document`). 30 made a case fail. **30 did not**, and are marked **new**. A check marked new may be held by a file that was not run. The builder makes each change in the new module, sees the test fail, puts it back, and hands back this table.
 
 | Check | Protects | Test | The change that must fail it |
 | --- | --- | --- | --- |
@@ -1890,6 +1890,7 @@ The rules are D11 (every request proves itself), D12 (page text is data) and the
 | No absolute path (M11) | the machine's folders | 447 | show it |
 | No control characters in a title | a title that reads as another | 447, 656, 757 | show it raw |
 | In the text itself; its length | the app's decoder | 308, 649; 308, 447 | drop each |
+| A session's name in the reviewer's words is cleaned too | the same | **new** | show it raw |
 | A linked reply file is passed over (M8) | reading elsewhere; work at every poll | 883 | follow it |
 | A linked review folder is not listed | the same | **new** | list it |
 | **SV6d** | | | |
@@ -1934,3 +1935,607 @@ The rules are D11 (every request proves itself), D12 (page text is data) and the
 - `test/unit/browser/library-page/size.test.ts` and `library_large.spec.js` 85: one agent's time reads one session's rows.
 
 **Turns.** No single task may hold the server for 50 ms. Left over it: nothing in these files. In others: `holderOfFile` goes through every held review for each Open, 29 ms at 7,300 (a row for the board), and folding one answer can draw a page (SV4c).
+
+## 7. Tests
+
+### Old cases, accounted for
+
+293 cases in 17 files use the three old files. 16 move, 1 is dropped, 276 stay. New files are under `test/unit/server/`, `.test.ts`.
+
+Most stay for one reason: they rest on `test/fixtures/catalog_state.js` or `test/fixtures/menubar/state.js`, which are JavaScript, and a `.ts` test may not import those. They go through the forwarder to the new code, so they are the best proof that the list and the count did not change. T1 moves them with their fixtures.
+
+| Old file (cases) | Moves | Stays |
+| --- | --- | --- |
+| `catalog_reader` (65) | **Dropped: 549**, the reader's own copy of the 24-hour rule. `requests.test.ts` 340 to 354 pins the queue's | 64: 136, 150, 157, 169, 176, 184, 194 (once for each zone), 211 to 537, 558 to 1012 |
+| `catalog_kept_rows` (5) | | all: 43, 96, 155, 163, 172 |
+| `worktree_candidate_safety` (3) | | all: 37, 46, 54 |
+| `catalog_kind_rule` (5) | | all: 37, 44, 58, 65, 96 |
+| `library_trusted_paths` (7) | | all: 124, 141, 153, 165, 174, 192, 216 |
+| `launch_by_kind` (9) | | all: 56, 65, 74, 85, 91, 122 (65, 74 and 122 run once for each kind) |
+| `handoff_page_names` (5) | | all: 64, 73, 97, 114, 125 |
+| `library_handoff` (2) | | both: 31, 55 |
+| `status_catalog` (18) | | all: 80 to 418 |
+| `review_follows_document` (31) | | all: 169 to 629 |
+| `catalog_open_owner` (4) | 57, 65, 73, 80 to `library/open` (SV6b) | |
+| `catalog_launch` (10) | | all: 83 to 240 |
+| `catalog_routes` (34) | | all: 187 to 773 |
+| `library_open_sites` (26) | | all: 103 to 682 |
+| `library_session_autoclose` (14) | 76, 84, 92, 101, 110, 120, 128, 136, 168, 181, 190 to `library/idle-sessions` (SV6b) | 62: a command; 142, 198: a real server |
+| `menubar_summary` (38) | 649 to `menu-bar/menu-text` (SV6c) | 37: 166 to 626, 656 to 1035 |
+| `summary_routes` (17) | | all: 107 to 449 |
+
+### Stayed cases that change
+
+Only these. Another pinned test that fails is a bug in the slice.
+
+| Case | Edit | Part |
+| --- | --- | --- |
+| `catalog_reader` 475, 484, 782, 791, 802, 811; `catalog_routes` 575, 588, 604, 698; `menubar_summary` 926; `sessions/liveness.test.ts` 152, 158 | *Ran:* these fail with D5. Where the case means "this agent is gone", its process is made dead (`pidAlive` answers false for its number) and not its heartbeat old. 484, "stale exactly at 45 seconds", turns round: an old heartbeat with a live process listens, with a dead one it does not | 0 |
+| `catalog_reader` 707, and `test/fixtures/catalog_list.json` | One session's agent was away by its heartbeat's age. Give it a dead process, so that the file's bytes stay | 0 |
+| `sessions/liveness.test.ts` 152, 162; `catalog_reader` 782, 791; `catalog_routes` 588, 604; `contract/library.test.ts` 15 | D6: `WORKING_MS` is gone, `RECENT_COMMAND_MS` in its place. 162 turns round: the card and the queue agree | 0, the commit of D6 |
+| `catalog_reader` 104, 505, 552, 575, 614, 634, 762; `catalog_launch` 59, 165; `launch_by_kind` 106; `status_catalog` 385 | `queue: queue` for `queueInputs(queue)`. A case with a made-up request or attach hands in a small queue | a |
+| `catalog_launch` 102, 177; `library_command` 231, 250, 295; `library/requests.test.ts`, 22 lines | `requestsAt(at)(id)` for `requestFor(id, at)` | a |
+| `menubar_summary` 253 to 286, 612, 616 | The count of one review comes from `createUnreadReplies`, through a small helper in the test | c |
+| `menubar_summary` 731, 739 | `sessionIds().map(sessionAt)` for `sessionsAt` | a |
+| `library_session_autoclose` 168, as it moves | The first sweep reads the owners only when a session is about to be closed: its time goes past the 30 minutes, with a live monitor on a second one. *Ran:* the other cases pass on the new module unchanged | b |
+| `library/store.test.ts`, 10 calls | `setStars`, `setNames` | b |
+| `menubar_summary` 166 to 189, `test/fixtures/menubar/summary*.json`, `fake_helper.js` | `still_reading` | c |
+| `menubar_summary` 963, 986, 1018, 1035 | They count reviews for each poll. A piece can now be less than a review: they count the end, the answer, and that no poll runs past its budget by more than a piece | c |
+| `catalog_routes` 373 and others that read the list over HTTP | None: `stamp` is one more field | d |
+| `browser/library-page/helper-client`, `list-asker`, `list-reader` tests | The new argument and verdict | d |
+
+### New cases
+
+The rows marked **new** in section 5, the counts of section 6, and:
+
+| File | Case | Part |
+| --- | --- | --- |
+| `test/unit/library_one_failed_read.test.js` | One `EMFILE` each at: listing `reviews`, listing `agent-sessions`, `meta.json`, `session.json`, `summary.json`, `monitor.json`, `activity.json`, an `events.jsonl`. After each: the list, the count, the held reviews, the open sessions and `summary.json`'s bytes, at once and at the next ask. The same with `EACCES` and `EIO`. With nothing read before: an error, and the next ask is right | 0 |
+| `store/found-file` | The four answers; an array; a folder in its place; a link to nothing | 0 |
+| `library/review-facts` | Each row of F1 to F8. A log of 10 MB: the pieces, and the same facts as in one go. A torn last line | a |
+| `library/placing` | Each row of P1 and P2 | a |
+| `library/fold-rows` | W1 to W6 as tables, with equal times | a |
+| `library/placed-reviews` | Each of K2's four causes alone. A site's `mounts` changed in place. A document that goes away: within one list when it is near, within `reviews / 200` lists when not | a |
+| `library/sessions-seen` | N1's four rows at each limit; a heartbeat from before the computer started; a session taken over; `primary` closed | a |
+| `library/reader` | `describeReview` of a review changed since the last list: the disk's answer (K7) | a |
+| `library/open` | Every row of O1, with every earlier check passing and the next one failing, to pin the order. O3's third row. The queue's disk full: 200, the address, `not_written` | b |
+| `library/hand-over` | H1's order. The window open and the answer not written: "launched", and the row says so after the next list. Two clicks at once: one window | b |
+| `library/actions` | S2: the disk full at the write leaves every byte | b |
+| `library/idle-sessions` | I1 to I6. The last open session closed: the ask is written; with another open: not; `alwaysOn`: not. A close that fails three times: one line | b |
+| `menu-bar/cutoff` | Missing, damaged, unreadable with and without a held time; a disk that is full and then is not | c |
+| `menu-bar/unread` | Each way of U6. A log that grows while it is counted in pieces | c |
+| `menu-bar/summary` | `still_reading`: true at the first poll of 200 reviews, true after a failed listing, false when all is read. Two waiting replies in the two newest logs of 5,000: right in the first poll | c |
+| `domain/library-changes`, `library/list-answers` | The random runs of section 8, 50 of them, with a fixed seed. A session that leaves and comes back (L7). Two pages with their own stamps. 1,001 sessions gone | d |
+| `browser/library-page/held-list` | Each verdict. `since` that is not the held stamp: "ask-whole" | d |
+
+**Traps**
+
+- **`fs.readFileSync` is taken at the start by today's reader** (`opts.readFile || fs.readFileSync`). A test that replaces it later counts nothing. The new code calls it through the object.
+- **A folder's time settles after two seconds.** A test that counts must set the times back, as `catalog_kept_rows` 124 does.
+- **A clock from the past.** With `now` before the computer's start, every heartbeat is from before it. `sessions-seen.ts` works the start out from the time it is given (`nowMs - os.uptime() * 1000`).
+- `chmod 000` stops nobody who runs as root. Replace the `fs` function.
+- **A broken check can start a real server.** One of the 60 changes made `lahe library serve` go through, and left a server on port 7817 behind. Set `LAHE_PAGES_PORT=0`, and count `ps -axo command | grep -c "[l]ahe.js serve"` after each change.
+
+### Browser specs
+
+By name, in Chromium, on a bundle built from the branch; put `dist/` back with `git checkout -- dist/`.
+
+| Part | Specs |
+| --- | --- |
+| SV6-0, SV6a | `catalog_library`, `catalog_page`, `library_stable_address`, `library_large`, `menubar_summary` |
+| SV6b | `catalog_library`, `library_stable_address`, `catalog_cross_site` |
+| SV6c | `menubar_summary` |
+| SV6d | `catalog_library`, `catalog_page`, `library_drawing`, `library_large`, `library_stable_address`, `catalog_cross_site` |
+
+Only SV6d can show something new, one sentence (D12). A screenshot of the row that says it. Each part ends with `npm run gate:unit`.
+
+## 8. Old against new
+
+A script outside the repo, for each part. It loads the old side from a copy of the commit the part started from, gives both the same folder, clock and `pidAlive`, and stops at the first difference.
+
+**The made-up folders** (300, random): 0 to 60 reviews in 1 to 8 sessions, `legacy` among them; made before and after `FOLD_CUTOFF`; HTML, Markdown with and without a drawing, notes, folders, dev servers, no document; documents there, gone, moved by a link, in a live and in a removed worktree (real `git worktree`, 20 folders); logs that are missing, torn, compacted, ahead of `review.json`, over 5 MiB (3 folders); damaged `meta.json`, `review.json`, `session.json`, `catalog.json`; retired and ended ones; renames and stars on leads and on others; heartbeats fresh, old, dead, from an older hand-over, with another `primary`; old servers' records with mounts.
+
+| Part | What | Input | Must be equal |
+| --- | --- | --- | --- |
+| a | The list, `describeReview` of every review, `foldParts`, `sessionAt` | The folders, then 40 random changes to each (a write to a log, a new review, a new site, a document moved, a session closed, a rename), with a list after each. The new side keeps its reader; the old one has a new reader each time | The text, byte for byte. Expected: none on files that can be read, from SV6-0 on. The folder afterwards: every byte and time |
+| b | Every action | The folders, each review, with every mix of `handoff`, `confirmed`, an agent that is attached, gone, another's, the owner; each action twice; launchers that open and fail | The answer; then the whole state folder but for times and random ids; the log's lines. Expected: D10 (the number of writes, not the bytes), D14 |
+| b | The sweep | 1,000 random runs of 20 ticks over 12 sessions with commands, heartbeats, takeovers, reviews and closings in between | Which are closed, and when; `session.json`; the log. Expected: D16's file |
+| c | The summary | The folders with 40 changes, polled every 5 s, with window holders that come and go. Replies of each kind before and after the cutoff | The answer but for `generated_at` and `still_reading`, once `still_reading` is false. While it is true, no count is above the final one |
+| c | Its files | the same | `summary.json`, and the folder's bytes |
+| d | Changes against the whole | 300 runs of 30 steps with three pages that each miss some answers | What the page holds equals the whole list. *Ran by the writer:* 9,000 steps each with five seeds, no difference; 5.9 million characters sent for 27.9 |
+
+**Show that it can fail.** a: fold by the lead's folder and not the document's; `<=` for `<` at `FOLD_CUTOFF`. b: stamp before the confirm; leave one of a fold out of a star. The sweep: `<` for `<=` at 30 minutes. c: count at the cutoff's own millisecond as before it; leave a session out when it changed. d: take `gone` after `sessions`: *ran, stopped in the first run.* Hand back the counts and the stops.
+
+## 9. Deliberate differences
+
+"Shown" means that today's code was run and did it.
+
+| # | What changes | Noticed? | If refused |
+| --- | --- | --- | --- |
+| **SV6-0** | | | |
+| D1 | What could not be read is not taken for missing, and is not kept. Shown: a row "missing" and a session with no name until a restart; an empty list with status 200; a count of 0 on every beat after | **By the reviewer, then** | no good way |
+| D2 | One failed listing no longer empties the server's reviews. Shown: 30 held reviews became none, and stayed so; the file of an open page had no review | **By the reviewer, then:** the comments stay on the page | no good way |
+| D3 | A cutoff that cannot be read is left alone, and one that cannot be written does not fail the poll. Shown: two waiting replies gone for good, and `summary.json` with a new time | **By the reviewer, then** | no good way |
+| D4 | The sweep closes nothing when it cannot tell. Shown for a heartbeat, a command and an owner | **By an agent, then:** its session stays | no good way |
+| D5 | A live monitor listens, however old its heartbeat. Shown: at 46 s the card said away, and the session moved with no question | **By the reviewer:** fewer "not listening", and a question before a slow agent is cut off | revert the commit |
+| D6 | An agent counts as working for 10 minutes after its last command, not 2. The queue's rule since SV5a | **By the reviewer:** the question also comes for an agent that ran its last command up to 10 minutes ago and has gone since | revert the commit: the card and the header then disagree between 2 and 10 minutes |
+| **SV6a** | | | |
+| D7 | A list looks again only at what changed, at what is near, and at the rest in turn | A row outside the 200 newest, starred and waiting ones whose **document** was deleted, renamed or came back shows it up to 10 minutes later. A click on it is right at once (K7) | raise `NEAR_REVIEWS` |
+| D8 | A long log is folded in pieces. Shown: 113 to 120 ms in one turn | No | |
+| **SV6b** | | | |
+| D9 | Open gives the server a turn between its steps. Shown: 45 to 167 ms in one | No | |
+| D10 | A star or a rename is one write. Shown: 31 for 31, and a half-done one | No | |
+| D11 | When it cannot tell which review holds a file, Open stamps nothing. Shown by answering for it: the row's review was stamped, and took the page from the other | **By the reviewer, then** | no good way |
+| D12 | A hand-over that could not be written down does not fail the Open. Shown: `ENOSPC` after the stamp | **By the reviewer, then:** the document opens, and one sentence | answer `no_agent` |
+| D13 | A launch that opened its window says so. Shown: one window, an error, and "didn't answer" half an hour later | **By the reviewer, then** | no good way |
+| D14 | The body is parsed first | No | look the review up first |
+| D15 | The sweep looks only at the Library's own sessions. Shown: 640 looks a tick, now 1 | No | |
+| D16 | Closing the last open session asks the server to stop once quiet | The server stops, two minutes later, when no page is open and nobody has the Library | leave the call out |
+| **SV6c** | | | |
+| D17 | A review's fold leaves memory an hour after its log last grew | No | |
+| D19 | Only a changed session's rows are folded again. Shown: 42 ms for one changed review | No | |
+| D20 | The answer says `still_reading`, and looks at the newest logs first. Shown: 0 after a start, and 75 in truth | **By the reviewer,** when the app reads the field (question 3). Before: the right number comes sooner | |
+| **SV6d** | | | |
+| D21 | Only what changed is sent. Shown: 5.4 MB every 15 s for one agent at work | No | never send a stamp |
+
+D18 is not used.
+
+### Wording that changes, for the owner
+
+| Where | Today | New |
+| --- | --- | --- |
+| The Library, a row, D12 | "The Library couldn't load…" does not fit; it says: "Lahe could not do this just now." **[SV5b3]** | Opened. No agent was asked: Lahe could not write the request down. |
+| The menu bar, the first header while `still_reading`, D20, in the app | Waiting on you: 2 | Waiting on you: 2 so far |
+| The menu bar's icon while `still_reading` and the count is 0 | the filled mark, "nothing waiting" | the question mark, "can't tell" |
+| `helper.log`, D1 | summary: left out review `<id>`, which could not be read: `<why>` | the same; and: Library: review `<id>` could not be read just now (`<why>`). It is read again at the next look |
+| `helper.log`, D3 | | summary: summary.json could not be read just now (`<why>`). The time it had still counts |
+| `helper.log`, D11 | | Library Open of review `<id>`: could not tell which review holds its file (`<why>`). Nothing was stamped |
+| `helper.log`, D13 | | catalog launch `<request>`: its answer could not be written (`<why>`). It is tried again |
+
+"is listening", "is working, last active …", "last active …, not listening" and "stopped watching" stay as they are. They are true more often.
+
+## 10. Slow, and not broken
+
+"Slow" is a processor load of 50 to 90.
+
+| Limit | What it does | When the machine is slow | Verdict |
+| --- | --- | --- | --- |
+| 45 s | a heartbeat counted as fresh | A loop of the monitor takes longer, and its agent was "away" | Gone from the card (D5). `monitor.js` and `codex_monitor.js` still use it: CLI slice |
+| 2 min | a command counted as work | An agent thinking, or waiting for a build, was "away" | 10 minutes (D6) |
+| 10 min | the same, now | An agent that works for longer with no `lahe` command and no monitor reads as away | Kept: the queue's rule |
+| 15 s | the page's wait between lists | Counted from the end of the last answer. A slow list only makes the next one later | Kept |
+| 15 s | the sweep, `review-files`' tick, the icon's check | One run at a time. The flag that says "running" is put back only when the last step went well: an error in the middle would stop all three until a restart (read, not run). **Edit in SV6b:** each step is caught by itself, and the flag always goes back | Changed |
+| 30 min | an idle Library session | Longer in truth. Nothing slow makes it shorter: I1 needs a dead process | Kept |
+| 30 min | a request, a launch | SV5a's | Kept |
+| 24 h | an answered request leaves its row | | Kept, in the queue alone |
+| 7 days | "This week" | The page's | Kept |
+| 20 ms | a turn of the list | More turns. The answer is as long in coming as the processor is busy, and never thrown away | Was a count of units, up to 94 ms a turn |
+| 30 ms | a poll's work | Less is done in each, the rest between polls. `still_reading` until it is done | Kept, and said (D20) |
+| 5 s | the app's wait between polls | The app's | Kept |
+| 4 s | the app's patience | A poll that waits behind another task for longer shows "can't tell" for one poll. True: `LAHE-menubar-cant-tell-flicker` | Kept: Swift |
+| 10 min | reviews, sites and closed sessions looked at in turn | Longer with a page that asks less often. The summary's beat goes on as long as the app asks | Kept, and now the list's (D7) |
+| 5 MiB | a log that is folded when `review.json` is behind | Not time | Kept |
+| 60 s | projects worked out again | Every fourth list cost a third more looks | Gone (K6) |
+| 1 h | a fold kept in memory | Folded again when the log grows | New |
+| 1,000 | sessions that left | A whole list, once | New |
+| none | a retry | D13's owed answer: once at each list or request. D4's failed close: at each tick, one log line | |
+
+Nothing here throws away finished work and starts over. A list that a page no longer waits for is finished, and the next one starts from it.
+
+### Every false statement when everything is up
+
+| # | Says | When it is false | Slowness alone? | New |
+| --- | --- | --- | --- | --- |
+| 1 | "{agent} last active …, not listening", on a card | Its monitor's loop passed 45 s (*ran*) | **Yes** | Gone (D5) |
+| 2 | the same | It works on an answer for over 2 minutes, its monitor ended to hand the comment over | **Yes** | After 10 minutes (D6) |
+| 3 | the same | Its heartbeat could not be read, and no older one is held | No: file handles run out | Until the next look, 15 s |
+| 4 | "no agent listening" | An agent that only tails the wake feed and ran no command for 10 minutes | No | Stands. `isListening` never asks `lsof` (SV3a) |
+| 5 | "is listening" | The monitor's process number belongs to another program now, with no restart between | No | Stands (SV3a) |
+| 6 | "is listening" | The monitor lives and its agent's window is stuck | No | Stands |
+| 7 | "{agent} is attached but has stopped watching" | SV5a's rule: only 4 | | |
+| 8 | No question before a session moves | 1, 2 or 3 (*ran* for 1) | **Yes** | Gone but for 3 and 4 |
+| 9 | "File is gone. Open unavailable." | `meta.json` could not be read once (*ran:* until a restart) | No | Gone (D1) |
+| 10 | the same | The document came back, or was deleted, and the row is not near | No | Up to 10 minutes. The click is right |
+| 11 | "Some of this review's records can't be read." | Once true, said for ever (*ran*) | No | Gone (D1) |
+| 12 | "No reviews yet." | The folder could not be listed (*ran*) | No | Gone: "couldn't load the list", and the old list stays |
+| 13 | A review is missing from the list | A new one, made after the look had passed | Yes, by one list | Stands: an ask during a look gets the next one |
+| 14 | The menu bar's count is too low | After a restart, until every review was looked at (*ran:* 0 for 75) | **Yes:** longer the slower it is | Said (D20), and the newest first |
+| 15 | the same, for good | `summary.json` or the folder could not be read once (*ran*) | No | Gone (D1, D3) |
+| 16 | The count is too high | A reply was read in a page whose mark has not arrived | Yes, until the page's next post | Stands |
+| 17 | the same | A page with an old script posts no mark | No | Stands until a reload |
+| 18 | "sessions: open 0" | The folder could not be listed (*ran*) | No | Gone (D1) |
+| 19 | "Couldn't save the star" | Some of a fold had been changed (*ran*) | No: a full disk | Gone (D10): true when it is said |
+| 20 | Open failed | The review was stamped, and the page would open (*ran*) | No: a full disk | Gone (D12) |
+| 21 | Launch failed; "the Library didn't answer" | The window is open (*ran*) | No: a full disk | Gone (D13), unless the server stops before the disk has room |
+| 22 | "This file's review is …" is not said, and the page shows other comments | `holderOf` failed | Seldom | Gone (D11) |
+| 23 | `last active`, "This week" | The log could not be opened once: the row took `review.json`'s time (*ran*), and kept it | No | Gone (D1) |
+| 24 | "is listening" on the Library's agent, and its session closed under it | D4 (*ran*) | No | Gone |
+| 25 | "review ended", though the reviewer went on | SV5b's row 13 | No | Stands; on the board |
+| 26 | Waiting, with nothing left to do | An item held by the page check whose change is there by now (`LAHE-library-dismiss-and-hide`) | No | Stands: SV4c's rule |
+
+## 11. Order of work, and the cut
+
+**Five parts. Each merges on its own.** 3,561 lines are too many for one builder, and one of them, SV6-0, should not wait.
+
+| | SV6-0 | SV6a | SV6b | SV6c | SV6d |
+| --- | --- | --- | --- | --- | --- |
+| Holds | D1 to D6, in the old files | the reader | the actions, the sweep | the summary | only what changed |
+| Old code | 6 places | about 1,850 lines | 676 | 904, and 130 of the reader | |
+| New modules | 1 | 13 | 7, of which 2 are written | 8 | 3, all written |
+| Needs | nothing. **It can start now** | SV6-0 | SV6-0, SV5b3 | SV6-0 | SV6a, SV6b, SV5b3 |
+| Risk | what counts as "cannot tell" | P5 to P7, and K2 | O1's order, I1 | what is still to be read | the page's list |
+| Builder | the orchestrator, or Sonnet | Sonnet | Sonnet | Sonnet | Sonnet |
+
+**SV6a, SV6b and SV6c are built side by side,** each from the merge of SV6-0. They share one new file, `listed-parts.ts`, with the bytes of section 4, so git merges it with no conflict. They touch different old files, and different lines of `index.js`. The manifest and `target_layout.md` conflict by a line each.
+
+**Merge SV6b and SV6c first, in either order, and SV6a after them.** Until then both work with the old reader, which has the same functions and shapes. SV6c calls `reviewPart(id, { since: Infinity })`: the old reader then counts nothing itself (it stops at the log's time), and the new count is SV6c's. SV6a's last step takes that argument, `unreadOf`, `menuText` and the fold of replies away, when nothing uses them.
+
+Each step is test first, and committed when its own tests pass.
+
+**SV6-0**
+
+1. `found-file.ts`; `library_one_failed_read.test.js`, seen to fail
+2. The change below, which was tried: the cases of that file pass with it, and so do 617 of 618 cases of the 10 old unit files and `server/store` that were run. The one that failed, `summary_routes` 339, passes since `EISDIR` counts as damaged
+3. D5, a commit of its own: in `liveness.ts` `monitorAlive(input.monitor, rev, alive, input.bootedAtMs)` for `monitorFresh` on the line of `presence`; in `catalog_reader.js` 393 `bootedAtMs: nowMs - os.uptime() * 1000`. With its tests' edits
+4. D6, a commit of its own
+
+```diff
+--- src/server/store/review-files.ts
++++ src/server/store/review-files.ts
+@@ -103,2 +103,6 @@
+ 
++function isMissing(error: unknown): boolean {
++  return error instanceof Error && "code" in error && error.code === "ENOENT";
++}
++
+ function rootKeyOf(root: string): string | null {
+@@ -136,2 +140,6 @@
+     const text = file === null || stat === null ? null : textOf(file);
++    if (stat !== null && text === null && before !== undefined && before.meta !== null) {
++      held.set(id, { key: null, meta: before.meta });
++      return;
++    }
+     const meta = text === null ? null : parseMeta(id, parsed(text));
+@@ -145,4 +153,2 @@
+     if (listed && key !== null && key === rootKey) return [];
+-    rootKey = key;
+-    listed = true;
+     let entries: fs.Dirent[];
+@@ -150,5 +156,8 @@
+       entries = fs.readdirSync(root, { withFileTypes: true });
+-    } catch {
++    } catch (error) {
++      if (!isMissing(error)) return [];
+       entries = [];
+     }
++    rootKey = key;
++    listed = true;
+     const before = held;
+--- src/service/catalog_actions.js
++++ src/service/catalog_actions.js
+@@ -597,2 +597,12 @@
+ 
++  /** Is this file there and not readable just now? Then nothing is known. */
++  function cannotTell(file) {
++    try {
++      fs.readFileSync(file, "utf8");
++      return false;
++    } catch (err) {
++      return err.code !== "ENOENT";
++    }
++  }
++
+   function monitorLive(sessionId, session, nowMs) {
+@@ -628,3 +638,3 @@
+       if (owning[sessionId]) continue;
+-      if (monitorLive(sessionId, session, nowMs)) {
++      if (cannotTell(stateDir.monitorPath(dir, sessionId)) || cannotTell(stateDir.activityPath(dir, sessionId)) || monitorLive(sessionId, session, nowMs)) {
+         out.kept.push(sessionId);
+--- src/service/catalog_reader.js
++++ src/service/catalog_reader.js
+@@ -196,2 +196,4 @@
+       result = { state: "bad", stat: stat };
++      // Not read is not damaged: it is read again at the next ask.
++      if (err && err.code) return result;
+     }
+@@ -344,2 +346,3 @@
+     };
++    if (held.session.state === "bad") held.settled = false;
+     sessionSnaps[sessionId] = held;
+@@ -1082,2 +1085,3 @@
+     } catch (err) {
++      if (err.code !== "ENOENT") throw err;
+       return [];
+@@ -1555,2 +1559,3 @@
+     } catch (err) {
++      if (err.code !== "ENOENT") throw err;
+       return [];
+--- src/service/summary.js
++++ src/service/summary.js
+@@ -150,3 +150,8 @@
+     } catch (err) {
+-      // Missing or corrupt: seeded fresh below.
++      // Missing or corrupt: seeded fresh below. Not readable just now: the
++      // cutoff already held, and nothing is written over it.
++      if (err.code && err.code !== "ENOENT" && err.code !== "EISDIR") {
++        if (sinceMs !== null) return sinceMs;
++        throw err;
++      }
+     }
+@@ -468,6 +473,10 @@
+     if (since === null) return Promise.resolve(false);
++    try {
++      sessionIdList = reader.sessionIds();
++      ids = reader.reviewIds();
++    } catch (err) {
++      return Promise.resolve(false);
++    }
+     sinceMs = since;
+-    sessionIdList = reader.sessionIds();
+     var sessionQueue = sessionIdList.slice();
+-    ids = reader.reviewIds();
+     pending = ids.slice();
+@@ -630,3 +639,10 @@
+     var key = settledKey(sessionsRoot);
+-    if (first || key === null || key !== sessionsRootKey) sessionIdList = reader.sessionIds();
++    if (first || key === null || key !== sessionsRootKey) {
++      try {
++        sessionIdList = reader.sessionIds();
++      } catch (err) {
++        if (first) throw err;
++        key = null;
++      }
++    }
+     sessionsRootKey = key;
+@@ -654,3 +670,10 @@
+     var key = settledKey(reviewsRoot);
+-    if (first || key === null || key !== reviewsRootKey) ids = reader.reviewIds();
++    if (first || key === null || key !== reviewsRootKey) {
++      try {
++        ids = reader.reviewIds();
++      } catch (err) {
++        if (first) throw err;
++        key = null;
++      }
++    }
+     reviewsRootKey = key;
+```
+
+This is the smallest change to the old files. It does not have U4 (the cutoff held in memory when the disk is full); SV6c brings that. It reads a candidate's two files twice, which SV6b ends.
+
+**SV6a**
+
+1. `listed-parts.ts`, `document-checks.ts`, `projects.ts`, `old-servers.ts`, with section 5's rows
+2. `last-worked.ts`, `own-page.ts`, `review-facts.ts` with its pieces (D8), `placing.ts`
+3. `sessions-seen.ts`, `fold-rows.ts`, `row-answer.ts`
+4. `placed-reviews.ts`, `catalog.ts`, first building everything each time; the comparison; then what is kept (D7), the comparison again, and the counts
+5. `reader.ts`, the forwarder, `index.js`, `requestFor` out; docs; browser specs
+6. After SV6b and SV6c are merged: what only the old ones used goes; hand-back
+
+*In between:* the old actions and the old summary run on the old reader until step 5, then on the new one through the forwarder.
+
+**SV6b**
+
+1. `listed-parts.ts`, `action-bodies.ts`, `action-parts.ts`; `store.ts` (D10); `sites.ts` (D11)
+2. `idle-sessions.ts` and `stop-ask.ts` from section 4, with the moved cases; the sweep's comparison; `index.js` (D16, the timer's flag)
+3. `open.ts`, with O1's order pinned; D9, D11, D12
+4. `hand-over.ts`, D13; `actions.ts`, the forwarder; the comparison
+5. Docs; browser specs; hand-back
+
+*In between:* `catalog_actions.js` calls the new modules one after the other.
+
+**SV6c**
+
+1. `listed-parts.ts`, `menu-summary.ts`, `menu-text.ts`, `cutoff.ts`, `unread.ts`. `catalog_reader.js` takes `menuText` from the new module
+2. `sections.ts`, `reply-watch.ts`, `kept-parts.ts`
+3. `summary.ts` with today's rules, the forwarder, the comparison; then D17, D19, D20
+4. The fixtures; docs; browser spec; hand-back
+
+*In between:* `summary.js` stands whole until step 3.
+
+**SV6d**
+
+1. `library-changes.ts`, `list-answers.ts`, their random runs
+2. The server: `actions.ts` answers `catalogRaw` bytes, `route-types.ts`, `library-routes.ts`, `index.js`; `docs/CONTRACTS.md`
+3. The page: `held-list.ts`, then the six files; `library.ts` keeps a session's cards
+4. D12's sentence, a commit of its own; browser specs, a screenshot, hand-back
+
+*In between:* the server sends the whole list to a page that sends no stamp.
+
+**Linux with Chromium is enough to build all five.** For the Mac, at the checkpoint: `check:menubar` (the app decodes the new fixtures), Firefox and WebKit, and one press of Launch. The app's own part of D20 is Swift: a few lines, on a Mac, after SV6c (question 3).
+
+**Security review:** `document-checks`, `placing`, `open`, `hand-over`, `idle-sessions`, `list-answers`.
+
+## 12. Docs, what was carried in, and the board
+
+### File headers
+
+The `read-when` line of each module that section 4 gives whole is there. The others:
+
+| File | `read-when` |
+| --- | --- |
+| `listed-parts.ts` | Changing what the Library's list, its actions and the menu bar's summary know of one review or one row. |
+| `review-facts.ts` | Changing what the Library reads of one review, or when a review's title, counts or time are wrong. |
+| `last-worked.ts` | Changing what counts as work on a document, or when a review's last-worked time is wrong. |
+| `own-page.ts` | Changing how a review is named, or which of its pages leads. |
+| `document-checks.ts` | Changing which file a review's recorded path may lead to: a main copy, a script line's own page, or the page a folder opens on. |
+| `projects.ts` | Changing the project a row is labelled with, or how the Library shows a path. |
+| `old-servers.ts` | Changing how an old page server's record vouches for a review's file. |
+| `placing.ts` | Changing whether Open can open a row, or which kind of row it is. |
+| `sessions-seen.ts` | Changing which agent the Library says is on a session, or what it reads of a session's folder. |
+| `placed-reviews.ts` | Changing what the Library keeps between two asks, or when a row is out of date or costs too much to look at. |
+| `fold-rows.ts` | Changing which reviews show as one row, which of them a click opens, or what the row is called. |
+| `row-answer.ts` | Changing a field of a Library row, or what a row may show of a path. |
+| `catalog.ts` | Changing how the Library's list is built, or when it is slow, empty or out of order. |
+| `reader.ts` | Changing what the Library's reader offers the server, the menu bar or a command. |
+| `action-bodies.ts` | Changing what the body of a Library action may hold. |
+| `action-parts.ts` | Changing what every Library action is given, who counts as another agent, or the owner check on a document's files. |
+| `open.ts` | Changing what the Library's Open does, or when it opens the wrong page or moves a review it should not. |
+| `hand-over.ts` | Changing Pick this up or Launch, or when the Library says one failed that went through. |
+| `actions.ts` | Changing what the Library's list, star or rename does, or adding an action to the Library. |
+| `found-file.ts` | Reading a small JSON file of the state folder where "not there" and "could not be read just now" must not be mixed up. |
+| `stop-ask.ts` | Changing who asks the server to stop once nothing needs it, or what stop-when-quiet.json holds. |
+| `idle-sessions.ts` | Changing which agent sessions the Library closes by itself, or when one was closed under a working agent. |
+| `menu-summary.ts` | Changing what summary.read answers the menu bar app, or checking what an installed app reads. |
+| `menu-text.ts` | Changing which characters a menu title or path may hold, or how long it may be. |
+| `cutoff.ts` | Changing the time before which no reply counts for the menu bar, or when its count dropped to nothing. |
+| `unread.ts` | Changing how the menu bar counts one review's unread replies, or when a count is wrong for one document. |
+| `reply-watch.ts` | Changing how an agent's answer on a document nobody has open reaches the menu bar. |
+| `kept-parts.ts` | Changing when the menu bar looks at a review again, or how long it takes to know everything after a start. |
+| `sections.ts` | Changing a section of the menu bar's menu: what is in it, its order or its limit. |
+| `summary.ts` | Changing what the menu bar's summary answer counts, or when its count is wrong. |
+| `library-changes.ts` | Changing how the Library's list is put in order, or how a page brings the list it holds up to date from an answer that has only the changes. |
+| `list-answers.ts` | Changing what the Library's page is sent when only some sessions changed, or when its list stays out of date. |
+| `held-list.ts` | Changing how the Library page brings the list it holds up to date, or when it asks for the whole list again. |
+
+### Where the why goes
+
+Drafts. Adjust them to the code as built.
+
+**`docs/ongoing/code/server-library.md`**
+
+> ## Reading: "none" and "cannot tell"
+>
+> A Mac gives a program started at login few file handles. When they run out, a file that is there cannot be opened for a moment. The list used to take that for a missing or damaged file, and to remember it until the file changed. So one bad moment said "File is gone" about a document that was open in the next window, and closed the session of an agent that was working. What cannot be read is now neither kept nor acted on.
+>
+> ## `placed-reviews.ts`: what is looked at again
+>
+> The page asks every 15 seconds. Looking at every file of every review cost eight calls a review, 55,000 at 7,300. While the server runs it is the only one that writes a review's files, and it tells the reader when it does. A `meta.json` a command wrote is found by `review-files.ts`. What tells nobody is the document itself. So the rows a person sees first are looked at each time, and the others in turn.
+>
+> A click looks at the disk. A row can be old by minutes; an action never is.
+>
+> One new site used to build every row again, because the index of sites is a new object after each. An entry is changed in place, so it is the fields that decide a plan that are compared.
+>
+> ## `fold-rows.ts`
+>
+> Before 17 September 2026 every page of a folder was a review of its own. Those fold by folder. Two reviews of one document in one session are one row too. The lead is the newest, and it is what a click opens. A star or a name goes on all of them, because any of them can be the lead tomorrow.
+>
+> ## `last-worked.ts`
+>
+> Never a file's time. A compaction rewrites a log, and every compacted review read "worked on today".
+>
+> ## `document-checks.ts`
+>
+> A review's paths are page text. Three uses of one have a check of their own. The main copy of a removed worktree's document is handed to an agent as a command, so it may hold no quote. A review from before sessions is its document's only if the document says so, in its script line. And the page a folder opens on comes from the comments' own addresses.
+>
+> ## `open.ts`
+>
+> **Nothing is named before the last refusal.** A question to the reviewer that they answer with "Cancel" must leave nothing behind.
+>
+> **"No holder" was also the answer when the look failed.** Open then stamped the row's review, and the page showed it in place of the one with the comments.
+>
+> ## `hand-over.ts`
+>
+> A window that opened cannot be taken back. So from then on the answer is "launched", whatever the disk says, and the line that records it is owed.
+>
+> ## `idle-sessions.ts`
+>
+> Bare `lahe library` makes a session, and nobody closes it. This does, and only this kind: `created_by` is written once, so a session that is not the Library's is looked at once.
+>
+> ## `list-answers.ts` (SV6d)
+>
+> One agent's heartbeat changed one line of a 5 MB answer, and all of it was sent. The page now says which list it holds. A stamp names the start of the server too, so a number from another start is never taken for one of ours. A session that left and came back is in both lists, because the page may still hold its old rows.
+
+**`docs/ongoing/code/server-menu-bar.md`**
+
+> ## The summary
+>
+> **The cutoff is written once.** Without it, the day the icon is installed it would show every old question. It was also written again whenever the file could not be read, and each time every waiting reply was forgotten.
+>
+> **Too low is a false statement too.** After a restart the server knows nothing for a while. `still_reading` says so. An installed app is older than the server that answers it, so a field is added and none is changed.
+>
+> **The newest logs first.** A reply that waits is almost always in one of them.
+>
+> **An idle poll still asks each review with an unanswered item for its reply files.** A tool can append a line to one, and that moves nothing else.
+
+Also there, from `summary.js`: a task of 30 seconds after a restart (17 to 42, 92 to 101); why files and not folders are looked at (195 to 215); why a read-only worktree copy never waits (292 to 303); ties of file times on a coarse disk (577 to 594).
+
+**`docs/ongoing/code/browser-library-page.md`** (SV6d): the held list, and why a session's cards are kept by object. **`domain.md`**: `library-changes.ts`. **`contract.md`** 340 to 344 and the row of `summary.read`: the presence rule, `still_reading`.
+
+**Other docs**
+
+| Where | Edit | Part |
+| --- | --- | --- |
+| `docs/CONTRACTS.md` 1749 | `presence` | 0 |
+| `docs/ongoing/LIBRARY.md` 104 to 112 | the same, 10 minutes | 0 |
+| `docs/ongoing/code/server-sessions.md`, "The Library's queue and its sweep…" | The card uses the shared rule now | 0 |
+| `docs/CONTRACTS.md` 1400 to 1475; `docs/ongoing/LIBRARY.md` 23, 41 | `not_written`, the order of the checks, the new paths | a, b |
+| `docs/CONTRACTS.md` 1230 to 1277; `docs/ongoing/MENU_BAR.md` 7, 35 to 39 | `still_reading`, when a review is looked at, the new paths | c |
+| `docs/CONTRACTS.md`, `catalog.list` | `?since=`, the change answer | d |
+| `docs/diagrams/session_ownership.md`, "When the helper stops" | "mark it closed. The helper stays up" becomes: and, when it was the last open one, ask to stop once quiet | b |
+| `docs/ongoing/PERFORMANCE.md` | Section 6's rows; the open item on the Library page goes | a, b, c, d |
+| `docs/ongoing/ARCHITECTURE.md` 93, 151 | The new paths | a, b, c |
+| `CLAUDE.md` | nothing | |
+| `parts/target_layout.md` | The modules for the three rows | each |
+
+`docs/diagrams/merge_on_load.md`, `item_lifecycle.md` and `review_round_trip.md` name nothing that changes. Run `npm run docs:tests` at the end of each part.
+
+Left out as history: task owners, dates, names, plan numbers, phases, and the notes about page servers.
+
+### What was carried in
+
+| Carried in | Settled |
+| --- | --- |
+| The list is 4 to 6 MB, and one agent resends it | L5 to L9 (D21). 408 bytes for a heartbeat |
+| Presence, one rule | N1, N2 (D5, D6). There was no `src/domain/liveness.ts`; the rule is in `sessions/liveness.ts` |
+| "None" and "cannot tell" | G1 to G3, and `FoundHolder` (D11). The same mistake was in five more places, two of them worse (D2, D3) |
+| `requestFor` | Dropped, both |
+| A star or a rename writes once for each | S2 (D10) |
+| The summary after a restart | M3, M4 (D20) |
+| `readOnly(dir)` inside the reader | Stays: two commands need it. The actions' use goes |
+| `origin/fix/helper-hot-paths` | Read. It is wholly in this branch's history; nothing is left in it |
+
+### The board
+
+| Row | This slice |
+| --- | --- |
+| `LAHE-library-sweep-cost` | Settles it (D15) |
+| `LAHE-library-quiet-close-no-self-stop` | Settles it (D16) |
+| `LAHE-helper-slow-review-floor` | Settles the list's and the summary's half (D8, M5). The other half, a folded answer that draws a page, is SV4c's |
+| `LAHE-work-per-review-on-disk` | Settles two of its four: the open Library, and the summary that folds every row. Left: `lahe status`, and `service.json` |
+| `LAHE-limits-under-load-rest`, part 1 | Settles the Library's part (D5). The guard against a second monitor is the CLI slice's |
+| `LAHE-library-dismiss-and-hide` | Leaves it: a feature. Easier later: `hidden` is one more map in `catalog.json`, written like a star. Closing items from the Library needs a route that writes to a review with the Library's token, which none may do today: the owner's word |
+| `LAHE-plain-status-takes-minutes` | Leaves it, and makes it easy: the reader holds each review's `waiting` and `ready`. One answer with those, behind the CLI secret, and `lahe status` asks only about the few that have some. CLI slice |
+| `LAHE-title-recorded-late` | Its symptom in the Library is gone already for a document on disk: F5 reads the title from the file. Left for a dev server's page |
+| `LAHE-menubar-cant-tell-flicker` | Leaves it: Swift. The server's longest turns get shorter |
+| `LAHE-menubar-connection-reuse`, `LAHE-idle-battery-cost`, `LAHE-agent-name-default` | Leaves them |
+| `LAHE-page-sets-target-path` | Leaves it: SV5b3's D20. K7, P5 and P6 do not rest on it |
+
+**Rows to add:** `holderOfFile` goes through every review in memory for each Open; closing a session writes nothing when the wake feed fails, and only the monitor's own look finds it; the app reads `still_reading` (Mac); the two 45-second rules left in the CLI.
+
+### What the next slices must do
+
+- **SV7:** the timer's callback, when `index.js` becomes TypeScript: each step caught by itself. Stamp "Library seen" when the answer has gone too (from B13).
+- **CLI:** `stop-ask.ts` for `session.js`'s copy; `lahe status` as above; a reader that is kept through one command.
+
+## 13. Open questions
+
+The spec is written as if each recommendation were accepted.
+
+1. **SV6-0 on main now?** One moment without file handles makes a waiting question vanish for good, empties the server's reviews, or closes a working agent's session. The change is in section 11 and was tried. **Recommend yes, as one small pull request, before anything else of this slice.**
+2. **D6: ten minutes, not two.** The two were chosen on purpose, so that an agent that left does not cause a question. The queue has ten since SV5a, so today the header can say "Hand-overs go to: A" while A's card says "not listening". The price is a question too many, up to ten minutes after an agent left; the price of two is a working agent cut off with none. **Recommend yes.** It is a commit of its own.
+3. **What does the menu bar show while `still_reading`?** The words and the icon of section 9. **Recommend them,** as a small change to the Swift app after SV6c, on a Mac. Until then the installed app shows the number as today, and the right one sooner.
+4. **D16: the server may stop itself** after the Library closed the last session. **Recommend yes:** it is what `lahe session close` does, and an installed server is never asked.
+5. **D7: a deleted old document can read as openable for up to ten minutes.** **Recommend yes.** The click is right. The other way is 55,000 looks every 15 seconds.
+6. **D12's sentence.** Recommend it.
+7. **Should `catalog.json` keep a star for a review that is gone?** Today it does, for ever. Recommend leaving it: a review folder can come back from a backup, and the file is small.
+
+## 14. What was run for this spec
+
+One Linux machine, 4 cores, Node 24.24, tests as root. The scripts are outside the repository. Every state folder was made up, and under the temp folder.
+
+| Run | Result |
+| --- | --- |
+| 16 stagings of one failed read or write, on today's code | the "shown" and "ran" marks above |
+| The same stagings of a failed read, on a copy with SV6-0's change | the count, the reviews and the sessions stay; a row is right at the next list |
+| 618 unit cases on that copy | 617 passed. The other one passed after `EISDIR` was counted as damaged; `menubar_summary` and `summary_routes`, 55 cases, on the final change |
+| D5, and D5 with D6, on a copy: 239 cases of 10 files | 14 and 15 fail: the edits of section 7 |
+| 17 unit files, unchanged | 293 passed, 0 failed |
+| Counts of file calls at 100, 1,000 and 7,300 reviews | section 6 |
+| A real server at 7,300 reviews, over HTTP, and a profile of six Opens | the list, Open and star in section 6 |
+| 60 changes to the checks, against 16 unit files | 30 caught, 30 not |
+| `idle-sessions.ts`, written whole, in place of the old sweep | 13 of 14 old cases pass; the other is an edit of section 7. 640 looks a tick became 1 |
+| `list-answers.ts`, `library-changes.ts`, `held-list.ts`, written whole | 9,000 random steps with each of five seeds, equal; one fault found and mended (L7), one planted and caught |
+| All signatures of section 4, with the calls of section 3 | compile under the strict settings, and pass ESLint |
+
+No body was written for the other modules. The new numbers for the list (4,000 looks) are worked out from the limits, not counted. No browser spec, no full suite, nothing in Firefox, in WebKit or on a Mac was run.
