@@ -315,7 +315,7 @@ The second pair had to be minted. HTML has no element that means "not bold", so 
 off a phrase a page stylesheet made bold gets `<span style="font-weight: normal">` out of every engine,
 and a style attribute reaches neither a record nor a reviewed element. Without a tag for it that gesture
 compared equal to nothing happening and was thrown away in silence (Ken, 2026-08-23). `cleanMarkup`
-folds the engines' span into the marker on the way into every record, `editing.FORMAT_SHAPE` is what
+folds the engines' span into the marker on the way into every record, `format-words.ts` is what
 writes it onto the page, and two rules in the library's one page-level stylesheet are what make it
 render (D8). The names are hyphenated because that is what makes a custom element name, which the HTML
 spec guarantees will never be given a meaning of its own.
@@ -368,7 +368,9 @@ no Ctrl-Alt), `chordLabelFor`, `markdownShortcutFor` (`## `, `### `, `#### ` for
 too, `- `, `* `, `1. ` at a block's start), `enterIntentFor` (sibling at the end, split mid-block, new item or end of list,
 Shift-Enter a line, today's rule where a run cannot go), `edgeDeleteFor` (Backspace and Delete across
 a block edge, refused at the session's own edge), and `historyIntentFor` (Cmd-Z and Shift-Cmd-Z walk
-the session's own history). `BLOCK_TYPES` holds each type's menu label, chords and shortcut.
+the session's own history). `decideInput` in `src/browser/review-layer/editing/key-rules.ts` asks them
+and says, for each `beforeinput` event, whether the change is the browser's, Lahe's or nobody's.
+`BLOCK_TYPES` holds each type's menu label, chords and shortcut.
 
 **Choice buttons** (docs/features/20261013.01_choice_buttons) add the one click in browse the
 library takes: `PRESS_CHOICE`, a click on a `button` inside a `.choice` group `choices.ts` armed, on a
@@ -1278,6 +1280,7 @@ compares nested key paths and value types with the fixture in both directions.
 | --- | --- | --- |
 | `summary_version` | integer | `1` |
 | `generated_at` | ISO time | when this answer was built |
+| `still_reading` | boolean | the server has not looked at everything yet: a review has not had its first look since the start, one known to have changed is not read yet, or a listing could not be read. The counts are then too low, or old. Added without a new `summary_version`: an app that does not know the field passes over it |
 | `helper` | `{version, started_at, always_on}` | the helper's version string, its start time, and whether it runs from a login item |
 | `waiting_on_you` | `{count, documents}` | `count` is `documents.length`, never capped. Each document: `review`, `title`, `path_hint`, `open` (a window holder is current), `questions` (unread replies whose status is `question`), `unread` (every unread reply, questions included), `newest_at` (the newest unread reply's time). Open documents first, then newest first |
 | `waiting_on_agents` | `{count, more, documents}` | `count` is the sum of `waiting` over every document not retired, the Library's own total less retired reviews (a retired review is in no section); `documents` is at most 8, newest first, with `more` the rest. Each: `review`, `title`, `path_hint`, `waiting` |
@@ -1451,7 +1454,7 @@ with no file bytes. An allowlisted file not on disk yet is a 404 too.
 | `PROTO_CATALOG_UNREADABLE` | 500 | `catalog.json` is corrupt: a Star or a rename |
 | `PROTO_SERVER_ERROR` | 500 | Something failed inside the server. The reason is in `helper.log` |
 
-**What the API routes answer** (`src/service/catalog_actions.js`). Nothing in a body names a file, a
+**What the API routes answer** (`src/server/library/actions.ts`). A whole body is read before the review is looked up, so a body that is wrong is `PROTO_BAD_REQUEST` even for an unknown review. Nothing in a body names a file, a
 root or a URL, and fields a route does not list are never read.
 
 | Route | Body | Answer |
@@ -1480,7 +1483,12 @@ root or a URL, and fields a route does not list are never read.
   review answers without stamping, and answers `held_by: {review, name}`; the row says so. Open never
   makes a review or a second address for a file that has one. A retired row's review is never
   stamped: the answer carries `retired: true` and the row shows a "review retired" badge. `held_by` is
-  null when no other review holds the file.
+  null when no other review holds the file. When it cannot be told which review holds it, nothing is
+  stamped, `held_by` is null, and `helper.log` says so.
+- **Open checks in this order,** and names, stamps and queues nothing before the last: the body; a known
+  review; not `missing`; for a `via-agent` row a hand-over asked for and a listening agent; the files
+  and the site's root this user's (not for a read-only worktree copy); and, with a hand-over, the
+  confirm question. The hand-over itself comes last.
 - **`PROTO_NOT_OPENABLE` carries its reason in `error.detail`:** `missing`, `via-agent` (nothing the
   helper served vouches for the document, and no hand-over was asked), `unknown review`,
   `not owned by the current user, or not on disk`, or `the document could not be given an address`.
@@ -1503,8 +1511,8 @@ root or a URL, and fields a route does not list are never read.
   `{request_id: null}` with nothing queued.
 - **A `via-agent` row's Open is its pick-up.** With `handoff` and a live attached agent it queues one and
   answers `url: null`; with no live agent it is `PROTO_NO_AGENT`.
-- **`not_asked`** says why an Open that opened asked no agent: `no_agent`, `queue_full`, or
-  `request_pending`. It is null when a request was queued, when none was asked for, and when the
+- **`not_asked`** says why an Open that opened asked no agent: `no_agent`, `queue_full`,
+  `request_pending`, or `not_written` (the request could not be written down). It is null when a request was queued, when none was asked for, and when the
   attached agent is already the one watching.
 - **The confirm step comes first.** A hand-over (Open with `handoff`, or a request) on a session another
   agent is watching, without `confirmed`, is `PROTO_CONFIRM_NEEDED`, and nothing is named, stamped or queued.

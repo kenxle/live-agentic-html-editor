@@ -38,16 +38,16 @@ test("a state dir with no catalog.json reads as no stars and no names", () => {
 
 test("a star is written, read back, and removed by unstarring", () => {
   const w = opened();
-  assert.equal(w.store.setStar("r_alpha1", true, AT).ok, true);
+  assert.equal(w.store.setStars(["r_alpha1"], true, AT).ok, true);
   assert.deepEqual(dataOf(w.dir).stars, { r_alpha1: AT });
-  assert.equal(w.store.setStar("r_alpha1", false, AT).ok, true);
+  assert.equal(w.store.setStars(["r_alpha1"], false, AT).ok, true);
   assert.deepEqual(dataOf(w.dir).stars, {});
 });
 
 test("the file is owner-only and keeps its shape", () => {
   const w = opened();
-  w.store.setStar("r_alpha1", true, AT);
-  w.store.setName("r_alpha1", "Brief");
+  w.store.setStars(["r_alpha1"], true, AT);
+  w.store.setNames(["r_alpha1"], "Brief");
   const file = catalogPath(w.dir);
   assert.equal(path.basename(file), "catalog.json");
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
@@ -65,8 +65,8 @@ test("an unsafe review or session id is refused before anything is read", () => 
       return "";
     }
   });
-  assert.throws(() => store.setStar("../etc", true, AT), /unsafe review id/);
-  assert.throws(() => store.setName("a/b", "x"), /unsafe review id/);
+  assert.throws(() => store.setStars(["../etc"], true, AT), /unsafe review id/);
+  assert.throws(() => store.setNames(["a/b"], "x"), /unsafe review id/);
   assert.throws(() => store.setSessionName("..", "x"), /unsafe session id/);
   assert.equal(reads, 0);
   assert.equal(fs.existsSync(catalogPath(dir)), false);
@@ -87,8 +87,8 @@ for (const [label, bytes] of [
     const store = createCatalogStore({ dir });
     for (const attempt of [
       () => store.read(),
-      () => store.setStar("r_alpha1", true, AT),
-      () => store.setName("r_alpha1", "x"),
+      () => store.setStars(["r_alpha1"], true, AT),
+      () => store.setNames(["r_alpha1"], "x"),
       () => store.setSessionName("s_one", "x")
     ]) {
       const result = attempt();
@@ -108,7 +108,7 @@ test("a symlinked catalog.json is refused, not followed", () => {
   fs.symlinkSync(elsewhere, path.join(dir, "catalog.json"));
   const store = createCatalogStore({ dir });
   assert.equal(store.read().ok, false);
-  const refused = store.setStar("r_alpha1", true, AT);
+  const refused = store.setStars(["r_alpha1"], true, AT);
   assert.ok(!refused.ok);
   assert.equal(refused.code, "PROTO_CATALOG_UNREADABLE");
   assert.equal(fs.readFileSync(elsewhere, "utf8"), bytes);
@@ -116,11 +116,11 @@ test("a symlinked catalog.json is refused, not followed", () => {
 
 test("a name is written, read back, and cleared by an empty name", () => {
   const w = opened();
-  const named = w.store.setName("r_alpha1", "Coach brief, v2");
+  const named = w.store.setNames(["r_alpha1"], "Coach brief, v2");
   assert.ok(named.ok);
   assert.equal(named.name, "Coach brief, v2");
   assert.deepEqual(dataOf(w.dir).names, { r_alpha1: "Coach brief, v2" });
-  const cleared = w.store.setName("r_alpha1", "");
+  const cleared = w.store.setNames(["r_alpha1"], "");
   assert.ok(cleared.ok);
   assert.equal(cleared.name, null);
   assert.deepEqual(dataOf(w.dir).names, {});
@@ -128,7 +128,7 @@ test("a name is written, read back, and cleared by an empty name", () => {
 
 test("a name is cut to the session name's limit and loses control characters", () => {
   const w = opened();
-  w.store.setName("r_alpha1", "a\u0000b\u202ec\n" + "x".repeat(200));
+  w.store.setNames(["r_alpha1"], "a\u0000b\u202ec\n" + "x".repeat(200));
   const name = dataOf(w.dir).names["r_alpha1"];
   assert.ok(typeof name === "string");
   assert.equal(name.length, NAME_MAX);
@@ -158,11 +158,44 @@ test("a write keeps the other entries in order, carries a value that is not text
   const read = w.store.read();
   assert.ok(read.ok);
   assert.equal("reopened" in read.data, false);
-  w.store.setStar("r_b", true, AT);
-  w.store.setStar("r_c", true, AT);
+  w.store.setStars(["r_b"], true, AT);
+  w.store.setStars(["r_c"], true, AT);
   assert.deepEqual(Object.keys(dataOf(w.dir).stars), ["r_b", "r_a", "r_c"]);
   written(w.dir, { schema: 1, stars: { r_b: 5 }, reopened: {} });
-  w.store.setName("r_alpha1", "Brief");
+  w.store.setNames(["r_alpha1"], "Brief");
   const onDisk: unknown = JSON.parse(fs.readFileSync(catalogPath(w.dir), "utf8"));
   assert.deepEqual(onDisk, { schema: 1, stars: { r_b: 5 }, names: { r_alpha1: "Brief" }, session_names: {} });
+});
+
+test("a star or a name for many reviews is one write, and a refused write leaves every byte", (t) => {
+  const w = opened();
+  const ids = [...Array(31).keys()].map((index) => "r_" + String(index));
+  w.store.setStars(["r_first"], true, AT);
+  const writes: string[] = [];
+  const real = fs.writeFileSync;
+  t.mock.method(fs, "writeFileSync", (file: string, data: string, options: fs.WriteFileOptions) => {
+    writes.push(file);
+    real(file, data, options);
+  });
+  assert.equal(w.store.setStars(ids, true, AT).ok, true);
+  assert.equal(writes.length, 1);
+  assert.equal(Object.keys(dataOf(w.dir).stars).length, 32);
+  const named = w.store.setNames(ids, "Brief");
+  assert.ok(named.ok);
+  assert.equal(named.name, "Brief");
+  assert.equal(writes.length, 2);
+  assert.equal(Object.keys(dataOf(w.dir).names).length, 31);
+  t.mock.restoreAll();
+  const before = fs.readFileSync(catalogPath(w.dir), "utf8");
+  t.mock.method(fs, "writeFileSync", () => {
+    throw new Error("ENOSPC: full");
+  });
+  assert.throws(() => w.store.setStars(ids, false, AT), /ENOSPC/);
+  assert.equal(fs.readFileSync(catalogPath(w.dir), "utf8"), before);
+});
+
+test("an unsafe id anywhere in the list refuses the whole write", () => {
+  const w = opened();
+  assert.throws(() => w.store.setStars(["r_fine", "../etc"], true, AT), /unsafe review id/);
+  assert.deepEqual(dataOf(w.dir).stars, {});
 });

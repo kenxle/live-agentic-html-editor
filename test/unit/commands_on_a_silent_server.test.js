@@ -9,7 +9,9 @@
 // connection, and nothing answers.
 //
 // Whatever the command does, the helper is the same process afterwards, nobody
-// started a second one, and nothing was written beside it.
+// started a second one, and nothing was written beside it. The exceptions are
+// install and uninstall when a login item runs the helper: they are how a person
+// gets rid of a helper that is stuck.
 
 "use strict";
 
@@ -316,33 +318,82 @@ describe("a command that needs the helper stops, changes nothing, and says to ru
     await w.assertLeftAlone();
   });
 
-  ["install", "uninstall"].forEach((name) => {
-    test("lahe " + name + " runs no service command", async (t) => {
-      const w = await world(t);
-      const kept = Object.assign({}, askHelper.LIMITS);
-      Object.assign(askHelper.LIMITS, QUICK);
-      t.after(() => Object.assign(askHelper.LIMITS, kept));
-      const home = path.join(w.root, "home");
-      const item = loginItem.describe({
-        system: "macos", home, uid: 501, node: process.execPath, entry: BIN, port: w.port, stateDir: w.dir
-      });
+  test("lahe install, with no login item that could stop the helper", async (t) => {
+    const w = await world(t);
+    const i = installOn(t, w);
+    w.hold();
+    assert.equal(await i.run(installCommand), 1, i.said());
+    assert.match(i.said(), new RegExp("^lahe install: " + RUN_AGAIN.source));
+    assert.deepEqual(i.commands, [], "no service command was run");
+    assert.equal(loginItem.readInstall(w.dir), null, "and nothing was written");
+    await w.assertLeftAlone();
+  });
+});
+
+/** install and uninstall with a stand-in for the service commands. `onUnload` plays the service manager. */
+function installOn(t, w, onUnload) {
+  const kept = Object.assign({}, askHelper.LIMITS);
+  Object.assign(askHelper.LIMITS, QUICK);
+  t.after(() => Object.assign(askHelper.LIMITS, kept));
+  const home = path.join(w.root, "home");
+  const item = loginItem.describe({ system: "macos", home, uid: 501, node: process.execPath, entry: BIN, port: w.port, stateDir: w.dir });
+  const commands = [];
+  const lines = [];
+  return {
+    item,
+    commands,
+    said: () => lines.join(""),
+    installed: () => {
       loginItem.writeItem(item);
       loginItem.writeInstall(w.dir, { system: "macos", label: item.label, login_item: item.path, port: w.port, state_dir: w.dir });
-      const commands = [];
-      const err = [];
-      const command = name === "install" ? installCommand : installCommand.uninstall;
-      w.hold();
-      const code = await command.run(["--port", String(w.port), "--state-dir", w.dir], {
-        stdout: () => {}, stderr: (text) => err.push(text), isTTY: true, uid: 501, platform: "darwin", home, canAsk: false,
-        users: () => ["jo"], runner: (program, args) => { commands.push([program].concat(args)); return { status: 0, output: "" }; },
-        rootPaths: { resolver: path.join(home, "r"), rule: path.join(home, "p"), daemon: path.join(home, "d") }
-      });
-      assert.equal(code, 1, err.join(""));
-      assert.match(err.join(""), new RegExp("^lahe " + name + ": " + RUN_AGAIN.source));
-      assert.deepEqual(commands, [], "the login item was not touched, which would have stopped the helper");
-      assert.ok(fs.existsSync(item.path) && loginItem.readInstall(w.dir));
-      await w.assertLeftAlone();
-    });
+    },
+    run: (command) => command.run(["--port", String(w.port), "--state-dir", w.dir], {
+      stdout: () => {}, stderr: (text) => lines.push(text), isTTY: true, uid: 501, platform: "darwin", home, canAsk: false, waitMs: 1,
+      users: () => ["jo"],
+      runner: (program, args) => {
+        commands.push(args[0]);
+        if (args[0] === "bootout" && onUnload) onUnload();
+        return args[0] === "print" ? { status: 113, output: "Could not find service" } : { status: 0, output: "" };
+      },
+      rootPaths: { resolver: path.join(home, "r"), rule: path.join(home, "p"), daemon: path.join(home, "d") }
+    })
+  };
+}
+
+describe("a stuck helper that a login item runs", () => {
+  // launchd ends such a helper by force, some time after the unload.
+  function endedLater(w) {
+    const pid = JSON.parse(fs.readFileSync(stateDirModule.readyPath(w.dir), "utf8")).pid;
+    let asked = false;
+    return () => {
+      if (asked) return;
+      asked = true;
+      pollUntil(() => (w.log().match(/failed after \d+ ms: TIMEOUT/g) || []).length >= 6, { timeoutMs: HANG_MS, message: "the wait after the unload to go on past one round" })
+        .finally(() => process.kill(pid, "SIGKILL"));
+    };
+  }
+
+  test("lahe uninstall takes the item out and waits for the helper to end", async (t) => {
+    const w = await world(t);
+    const i = installOn(t, w, endedLater(w));
+    i.installed();
+    w.hold();
+    assert.equal(await i.run(installCommand.uninstall), EXIT.OK, i.said());
+    assert.equal(i.said(), "");
+    assert.ok(i.commands.includes("bootout"));
+    assert.equal(fs.existsSync(i.item.path), false);
+    assert.equal(loginItem.readInstall(w.dir), null);
+  });
+
+  test("lahe install goes on to load the new item, and an undone install puts a helper back", async (t) => {
+    const w = await world(t);
+    const i = installOn(t, w, endedLater(w));
+    i.installed();
+    w.hold();
+    assert.equal(await i.run(installCommand), 1, "no launchd here starts the new one");
+    assert.ok(i.commands.includes("bootstrap"), "the new item was loaded: " + i.said());
+    assert.doesNotMatch(i.said(), SILENT);
+    assert.match(i.said(), /the helper is running on demand again/, "the silent helper counted as running");
   });
 });
 

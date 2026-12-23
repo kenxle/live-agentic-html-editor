@@ -66,7 +66,8 @@ No command waits for ever. A request that may be done twice is asked again when 
 
 - `lahe status`, a drain and a monitor's look read the disk then, as they do with no helper, and say on standard error that the helper did not answer. Their exit codes do not change. A reply the helper has not taken in yet can still be listed as waiting.
 - A monitor never ends because the helper is silent or slow. It says so once, and looks again.
-- `lahe session takeover` and `reopen`, `library`, `serve`, `serve --restart`, `review retire`, `install` and `uninstall` stop with nothing changed, and say to run the same command again. The exit code is the one each has for a helper it cannot reach: `2` for `library` and `review retire`, `1` for the others.
+- `lahe session takeover` and `reopen`, `library`, `serve`, `serve --restart`, `review retire`, and `install` with no login item yet, stop with nothing changed, and say to run the same command again. The exit code is the one each has for a helper it cannot reach: `2` for `library` and `review retire`, `1` for the others.
+- `lahe install` and `uninstall` go on when a login item runs the helper: the service manager ends it, by force if it must. So a helper that is stuck, and not only busy, is replaced by running `lahe install` again.
 - `lahe session close` closes the session and leaves the helper running, with the ask to stop once it is quiet.
 - `lahe review` needs the helper to give the page an address. If it does, the command succeeds, even when an earlier request went unanswered. If it does not, the command exits `1`.
 - `lahe add` exits `1` when the helper never confirms the review, and puts no script line into the page.

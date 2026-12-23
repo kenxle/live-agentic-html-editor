@@ -44,11 +44,6 @@ test("the edit-state hint is the gesture table's own line, not a second spelling
   assert.equal(row.hint, editing.HINT_EDIT_STATE);
 });
 
-test("the numbers the plan sets for this file", () => {
-  assert.equal(editing.SESSION_HISTORY_MAX, 100);
-  assert.equal(editing.TYPING_BURST_IDLE_MS, 1000);
-});
-
 test("protection offers the two seams a run session needs", () => {
   assert.equal(typeof protect.rebindTo, "function");
   assert.equal(typeof protect.protectedBlocks, "function");

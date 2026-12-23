@@ -84,10 +84,10 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `catalog_sites.js` | `server/library/sites.ts`, `site-plan.ts` | SV5b1 |
 | `routes.js` | `server/http/`: `routes.ts`, `route-match.ts`, `route-types.ts`, `request-bodies.ts`, `review-routes.ts`, `read-routes.ts`, `write-route.ts`, `cli-routes.ts`, `library-routes.ts`, `wake-lines.ts`, `agent-answer.ts` | SV5 |
 | `reviews.js` | `server/store/window-table.ts`, `window-holders.ts`, `ready-file.ts`, `server/system/stall-clock.ts` (SV5b1), `server/store/review-record.ts`, `review-reading.ts`, `review-shelf.ts`, `review-changes.ts`, `reviews.ts`, `server/sites/page-times.ts` (SV5b2) | SV5 |
-| `catalog_actions.js` | `server/library/actions.ts` | SV6 |
+| `catalog_actions.js` | `server/library/actions.ts`, `action-bodies.ts`, `action-parts.ts`, `open.ts`, `hand-over.ts`, `idle-sessions.ts`, `server/system/stop-ask.ts`, and `server/library/listed-parts.ts` (types) | SV6 |
 | (new, under the old files) | `server/store/found-file.ts` | SV6-0 |
 | `catalog_reader.js` | `server/library/catalog.ts` | SV6 |
-| `summary.js` | `server/menu-bar/summary.ts` | SV6 |
+| `summary.js` | `server/menu-bar/`: `summary.ts`, `kept-parts.ts`, `kept-sessions.ts`, `reply-watch.ts`, `unread.ts`, `cutoff.ts`, `sections.ts`, `menu-text.ts`; `contract/menu-summary.ts`; `server/library/listed-parts.ts` | SV6 |
 | `index.js` | `server/main.ts` | SV7 |
 
 ## `src/layer/` to `src/browser/` (browser chain)
@@ -118,6 +118,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `comments.js`, the words and places | `browser/review-layer/review/`: `comment-records.ts`, `comment-session.ts`, `comment-target.ts`, `selection-region.ts`, `slide-context.ts`, `quote-text.ts`, `repaint-range.ts` | B10a |
 | `comments.js`, the rest | `browser/review-layer/review/`: `comments.ts`, `comment-box.ts`, `box-nodes.ts`, `box-size.ts`, `box-fit.ts`, `box-place.ts`, `box-drag.ts`, `box-styles.ts`, `pill-styles.ts`, `note-text.ts`, `card-notes.ts`, `element-pick.ts`, `selection-pill.ts`, `pill-offer.ts`, `page-gestures.ts` | B10b |
 | `editing.js`, the words and the records | `browser/review-layer/editing/`: `run-fields.ts`, `edit-record.ts`, `edit-records.ts`, `edit-session.ts`, `draft-clock.ts`, `moved-words.ts`, `size-limit.ts`, `edit-origin.ts`, `record-finder.ts`, `take-back.ts`; `storage/undone-edits.ts`; `review/taken-blocks.ts` | B11a |
+| `editing.js`, writing on the page | `browser/review-layer/editing/`: `key-rules.ts`, `step-history.ts`, `open-blocks.ts`, `edit-caret.ts`, `block-reading.ts`, `block-writes.ts`, `block-types.ts`, `format-words.ts` | B11b |
 | `editing.js` | `browser/review-layer/editing/editing.ts` | B11 |
 | `inject.js` | `browser/review-layer/boot/inject.ts`, `route-hooks.ts`; `browser/review-layer/review/reload/owed-scan.ts` | B11 |
 | `index.js` | `browser/review-layer/main.ts` | B12 |

@@ -69,6 +69,10 @@ The helper is deliberately shared and long-lived: one process serves every proje
 
 Its module sits three folders below the clone root (`src/server/system/`), not two as the old file did.
 
+## A helper that does not answer when install runs
+
+This part lives in `src/cli/commands/install.js` too. Every other command leaves a silent helper alone, because a busy one looks the same as a stuck one. A person who runs install or uninstall wants the old one gone, and with a login item there is something that can end it: launchd asks it to stop, and ends it by force after 20 seconds. So install unloads the item and waits up to a minute for the port to be free. Refusing here would leave no way out of a stuck helper. With no login item nothing here may stop it, and install refuses before it changes anything.
+
 ## Undoing an install
 
 This part lives in `src/cli/commands/install.js`. Install waits two minutes for the helper the item starts, and says after fifteen seconds that it is still waiting, because undoing throws away admin steps a person typed a password for. A rollback leaves the server as the install found it: if a helper of this state folder was running, or was there and never answered, one is started on demand again.

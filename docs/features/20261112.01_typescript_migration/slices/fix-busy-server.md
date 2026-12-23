@@ -12,6 +12,10 @@ read-when: Reviewing or merging the repair that keeps commands from waiting for 
 - **The merge with the other builder.** In `src/service/index.js` the 15-second timer is now a list, `beatSteps`, with one entry for each step. `src/service/catalog_actions.js` was not touched.
 - The test index page (`npm run docs:tests`) was not made again.
 
+## Changed by the orchestrator
+
+`install` and `uninstall` go on when a login item runs the silent helper, as they did before, and wait up to a minute for the service manager to end it. The table below says that they stop. That is now so only for `install` with no login item. The two steps SV6b had wrapped by itself use the list of the beat.
+
 ## Outcome
 
 Three commits, in the order asked: D1, D3, D20. Each passes its own tests. A fourth mends the teardown of a new D1 test.

@@ -685,6 +685,7 @@ async function start(opts, took) {
     pages: catalogSiteTools,
     pidAlive: opts.pidAlive,
     uid: opts.uid,
+    alwaysOn: alwaysOn,
     log: function (line, atMs) { log.helperLog(line, atMs); }
   });
 
