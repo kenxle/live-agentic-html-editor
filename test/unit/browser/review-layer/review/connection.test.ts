@@ -242,6 +242,7 @@ test("health that says retired is believed at a start and after a request the br
   r.page.health = { ...UP, reviewRetired: true };
   await r.connection.answered(CUT, T, "poll");
   assert.deepEqual(r.told, ["+" + RETIRED]);
+  assert.equal(r.connection.isRetired(), true);
 });
 
 test("a hidden page is judged by nothing, and an open question gets ten seconds when it is shown", async (t) => {

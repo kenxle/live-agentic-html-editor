@@ -1018,6 +1018,14 @@ test("losing the review to another window says nothing about storage", async (t)
   await r.advance(20000);
   assert.equal(r.sync.isReadOnly(), true);
   assert.deepEqual(r.seen, ["SECOND_WINDOW_REFUSED"]);
+  const queued = r.sync.status().queued;
+  const mine = record.newItem({ kind: record.KIND.COMMENT, state: record.STATE.READY, note: "x", page_origin: PAGE, page_path: "/plan" });
+  r.store.markAcknowledged(REVIEW, [mine]);
+  r.write("typed in a window that may not write");
+  for (const change of [r.sync.deleteItem, r.sync.closeItem, r.sync.markReplySeen]) {
+    assert.equal(change(Object.assign({}, r.store.read(REVIEW)[0], { reply: { status: "handled", at: "2026-01-01T00:00:00.000Z" } })), null);
+  }
+  assert.equal(r.sync.status().queued, queued);
   assert.equal(r.sync.status().status, overlay.STATUS.STORED);
 });
 

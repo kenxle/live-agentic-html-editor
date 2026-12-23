@@ -518,3 +518,12 @@ test("a page that goes while the lock is asked again claims nothing", async (t) 
   assert.equal(await asked, null);
   assert.equal(r.claims.length, 0);
 });
+
+test("a window that lost its review does not give it back for the window that has it", async (t) => {
+  const r = rig(t);
+  await r.begin();
+  r.world.say = "depose";
+  await r.hold.beat();
+  assert.equal(r.hold.goodbye(), null);
+  assert.ok(r.claims.every((claim) => claim.route === "window.claim"));
+});

@@ -38,8 +38,7 @@ const ROWS: readonly (readonly [string, Partial<JudgeFacts>, ReturnType<typeof j
   ["the same with a server too old to speak of addresses: never the address", { gap: REFUSED, health: TOO_OLD_TO_SAY }, TOKEN],
   ["a first no about the address", { health: UNKNOWN }, null],
   ["the same no five seconds on", { gap: { ...GAP, unknownSince: T + 5000 }, health: UNKNOWN }, ADDRESS],
-  ["the same no a moment short of five seconds", { gap: { ...GAP, unknownSince: T + 5001 }, health: UNKNOWN }, null],
-  ["a review that was retired, at once", { now: T, health: { ...UNKNOWN, reviewRetired: true } }, "PROTO_REVIEW_RETIRED"]
+  ["the same no a moment short of five seconds", { gap: { ...GAP, unknownSince: T + 5001 }, health: UNKNOWN }, null]
 ];
 
 for (const [name, facts, raise] of ROWS) {

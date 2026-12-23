@@ -41,7 +41,6 @@ export function judge(facts: JudgeFacts): Judgement {
   const { now, gap: before, health } = facts;
   const unknownSince = health.addressKnown === false ? (before.unknownSince ?? now) : null;
   const gap: Gap = { ...before, since: silentSince(facts), healthWasUp: health.answered, unknownSince };
-  if (health.reviewRetired) return { gap, raise: "PROTO_REVIEW_RETIRED" };
   if (unknownSince !== null) {
     return { gap, raise: now - unknownSince >= ADDRESS_CONFIRM_MS ? "SYNC_ORIGIN_NOT_ALLOWED" : null };
   }
