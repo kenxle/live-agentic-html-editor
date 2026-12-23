@@ -7,7 +7,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const service = require("../../src/service/index.js");
-const { freePort, ownHelper, portInUse } = require("../helpers/free_port.js");
+const { freePort, freeUdpPort, ownHelper, portInUse } = require("../helpers/free_port.js");
 
 // The systems hand out ports by themselves from 32768 (Linux) or 49152 (macOS,
 // Windows) upward, for every connection a program opens.
@@ -29,6 +29,18 @@ test("a port in use is not given", async (t) => {
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const offered = [taken, taken + 1];
   const port = await freePort(() => offered.shift());
+  assert.equal(port, taken + 1);
+});
+
+test("a free UDP port is one the system never hands out by itself, and one in use is not given", async (t) => {
+  const dgram = require("node:dgram");
+  const taken = await freeUdpPort();
+  assert.ok(taken >= 20000 && taken < FIRST_HANDED_OUT, "port " + taken);
+  const socket = dgram.createSocket("udp4");
+  await new Promise((resolve) => socket.bind(taken, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => socket.close(resolve)));
+  const offered = [taken, taken + 1];
+  const port = await freeUdpPort(() => offered.shift());
   assert.equal(port, taken + 1);
 });
 
