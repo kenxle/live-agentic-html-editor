@@ -295,6 +295,25 @@ var LAYER_FILES = [
     why: "Active tab contents"
   },
   {
+    path: "src/browser/review-layer/rail/tabs/reply-fold.ts",
+    owner: "TypeScript B8a",
+    registers: ["doneWords"],
+    modules: [
+      "src/browser/review-layer/rail/tabs/reply-fold.ts",
+      "src/browser/review-layer/rail/tabs/reply-events.ts",
+      "src/browser/review-layer/rail/tabs/record-keeper.ts",
+      "src/browser/review-layer/rail/tabs/read-marks.ts",
+      "src/browser/review-layer/rail/tabs/visits.ts",
+      "src/browser/review-layer/rail/tabs/reply-words.ts",
+      "src/browser/review-layer/rail/tabs/reply-toasts.ts",
+      "src/browser/review-layer/rail/tabs/thread-view.ts",
+      "src/browser/review-layer/rail/tabs/proofread.ts",
+      "src/browser/review-layer/rail/tabs/continuing.ts",
+      "src/browser/review-layer/rail/tabs/record-memory.ts"
+    ],
+    why: "what an agent's answer does, says and marks, in eleven modules registered as one name for tab_done.js; B8b moves them under tabDone. Needs record, failures and the rail's words"
+  },
+  {
     path: "src/layer/tab_done.js",
     owner: "3A",
     why: "Done tab contents, the agent-reply attachments, and the question treatment"
@@ -317,6 +336,22 @@ var LAYER_FILES = [
     why: "copy and export, calling the one human-readable formatter"
   },
   {
+    path: "src/browser/review-layer/review/reload/tab-memory.ts",
+    owner: "TypeScript B9a",
+    registers: ["reloadParts"],
+    modules: [
+      "src/browser/review-layer/review/reload/tab-memory.ts",
+      "src/browser/review-layer/review/reload/block-scan.ts",
+      "src/browser/review-layer/review/reload/changed-blocks.ts",
+      "src/browser/review-layer/review/reload/reading-place.ts",
+      "src/browser/review-layer/review/reload/steady-page.ts",
+      "src/browser/review-layer/review/reload/rail-marker.ts",
+      "src/browser/review-layer/review/reload/page-version.ts",
+      "src/browser/review-layer/review/reload/page-reloader.ts"
+    ],
+    why: "reloading a rebuilt page, in eight modules registered as one name for sync.js; B9c moves them under sync. Needs markers, normalize and selection"
+  },
+  {
     path: "src/layer/sync.js",
     owner: "1B",
     why: "post per record, re-post unacknowledged, and the reply poll loop"
@@ -328,24 +363,16 @@ var LAYER_FILES = [
     why: "arm choice groups on a document page, mint a press, raise the refusal chip. Needs gestures, record, store, overlay, sync"
   },
   {
-    path: "src/browser/review-layer/review/comment-records.ts",
-    owner: "TypeScript B10a",
-    registers: ["commentWords"],
+    path: "src/browser/review-layer/review/comments.ts",
+    owner: "TypeScript B10b",
+    registers: ["comments"],
     modules: [
-      "src/browser/review-layer/review/comment-records.ts",
-      "src/browser/review-layer/review/comment-session.ts",
+      "src/browser/review-layer/review/comments.ts",
       "src/browser/review-layer/review/comment-target.ts",
-      "src/browser/review-layer/review/selection-region.ts",
-      "src/browser/review-layer/review/slide-context.ts",
-      "src/browser/review-layer/review/quote-text.ts",
-      "src/browser/review-layer/review/repaint-range.ts"
+      "src/browser/review-layer/review/selection-pill.ts",
+      "src/browser/review-layer/review/pill-offer.ts"
     ],
-    why: "the comments' words and places: how one is saved and sent, what it is tied to and what a repaint may cover, in seven modules registered as one name. Needs record, anchor and store"
-  },
-  {
-    path: "src/layer/comments.js",
-    owner: "1D",
-    why: "comment boxes, element-pick mode, the untethered note. 0A-kernel seeds a minimal real box"
+    why: "comment boxes, the pill, element-pick mode, card notes and the untethered note. Needs record, anchor, store and highlight"
   },
   {
     path: "src/layer/editing.js",
@@ -353,14 +380,29 @@ var LAYER_FILES = [
     why: "per-block edit state into records. Needs selection, anchor, store, overlay"
   },
   {
-    path: "src/layer/zoom.js",
-    owner: "zoom viewer",
+    path: "src/browser/review-layer/rail/zoom.ts",
+    owner: "TypeScript B7a",
+    registers: ["zoom"],
+    modules: ["src/browser/review-layer/rail/zoom.ts", "src/browser/review-layer/rail/zoom-rules.ts"],
     why: "the magnifier button on graphs and large images, and the full-screen zoom and pan view it opens. Needs listeners, markers and highlight's surface; index.js hands it the editing, pick mode and presenting gates"
   },
   {
-    path: "src/layer/replay.js",
-    owner: "2C",
-    why: "the four-branch history-aware compare. Needs everything above it"
+    path: "src/browser/review-layer/review/replay.ts",
+    owner: "TypeScript B5",
+    registers: ["replay"],
+    modules: [
+      "src/browser/review-layer/review/replay.ts",
+      "src/browser/review-layer/review/replay-context.ts",
+      "src/browser/review-layer/review/settling.ts",
+      "src/browser/review-layer/review/mutation-gate.ts",
+      "src/browser/review-layer/review/record-compare.ts",
+      "src/browser/review-layer/review/split-region.ts",
+      "src/browser/review-layer/review/conflicts.ts",
+      "src/browser/review-layer/review/conflict-answer.ts",
+      "src/browser/review-layer/review/apply-record.ts",
+      "src/browser/review-layer/review/page-check.ts"
+    ],
+    why: "putting the reviewer's words back after a redraw: when a pass runs, the four-way compare, conflicts and the page check, in ten modules registered as one name. Subscribes to protect's releases"
   },
   {
     path: "src/layer/inject.js",
@@ -382,16 +424,10 @@ var NON_BUNDLE_FILES = [
 
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
-  { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
-  { path: "src/service/page_routes.js", owner: "stable-addresses", why: "serve a site's pages from the helper: path safety, the page rule, injection, Markdown, mounts, unknown and gone pages" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
-  { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
-  { path: "src/service/replies.js", owner: "3A", why: "reply file discovery, byte-offset reading, folding, the conflict rule" },
-  { path: "src/service/rebuild.js", owner: "3A", why: "re-renders a Markdown review's page when the source moves, so no agent has to remember to" },
-  { path: "src/service/handled_check.js", owner: "3A", why: "is a handled claim true on the built page; the one thing that stops an item retiring on a claim" },
 
   // --- the Library (docs/features/20260922.02_lahe_library).
   {
@@ -462,6 +498,11 @@ var CATALOG_PAGE = [
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
   {
+    path: "src/layer/comments.js",
+    owner: "TypeScript B10b",
+    why: "forwards to the comment modules of src/browser/review-layer/review/ for editing.js in Node"
+  },
+  {
     path: "src/service/addresses.js",
     owner: "TypeScript SV2",
     why: "forwards to src/server/sites/addresses.ts for the helper"
@@ -522,14 +563,29 @@ var FORWARDERS = [
     why: "forwards to the four registered modules of protection/, for the layer's Node branches and tests; loads replay too, which listens for a released edit"
   },
   {
+    path: "src/layer/replay.js",
+    owner: "TypeScript B5",
+    why: "forwards to the ten registered modules of review/ that make up replay, for the layer's Node branches and tests"
+  },
+  {
     path: "src/layer/highlight.js",
     owner: "TypeScript B4",
     why: "forwards to the eight registered modules of protection/ and rail/, for the layer's Node branches and tests"
   },
   {
+    path: "src/layer/reload_parts.js",
+    owner: "TypeScript B9a",
+    why: "forwards to the eight registered modules of review/reload/, for sync.js in Node; goes in B9c"
+  },
+  {
     path: "src/layer/rail_parts.js",
     owner: "TypeScript B6a",
     why: "forwards to the sixteen registered modules of rail/, for overlay.js and zoom.js in Node; goes in B6c"
+  },
+  {
+    path: "src/layer/zoom.js",
+    owner: "TypeScript B7a",
+    why: "forwards to the two registered modules of rail/, for index.js and the tests in Node"
   },
   {
     path: "src/layer/conflict_toast.js",
@@ -725,6 +781,36 @@ var FORWARDERS = [
     path: "src/service/review_files.js",
     owner: "TypeScript SV4",
     why: "forwards to src/server/store/review-files.ts, for the service and tests"
+  },
+  {
+    path: "src/service/page_routes.js",
+    owner: "TypeScript SV4",
+    why: "forwards to the site modules of src/server/sites/, for the service, the CLI and tests"
+  },
+  {
+    path: "src/service/rebuild.js",
+    owner: "TypeScript SV4",
+    why: "forwards to src/server/sites/rebuild.ts, for the service and tests"
+  },
+  {
+    path: "src/service/review_owners.js",
+    owner: "TypeScript SV4",
+    why: "forwards to src/server/store/review-owners.ts"
+  },
+  {
+    path: "src/service/projection.js",
+    owner: "TypeScript SV4",
+    why: "forwards to the projection modules of src/server/store/"
+  },
+  {
+    path: "src/service/replies.js",
+    owner: "TypeScript SV4",
+    why: "forwards to the reply modules of src/server/store/"
+  },
+  {
+    path: "src/service/handled_check.js",
+    owner: "TypeScript SV4",
+    why: "forwards to the handled check modules of src/server/store/"
   },
   {
     path: "src/service/catalog_requests.js",

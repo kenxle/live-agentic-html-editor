@@ -125,13 +125,6 @@ function itemOf(log, id, dropped) {
 // The one rule (V3, V4)
 // ---------------------------------------------------------------------------
 
-test("V3: the rail and the helper call one unread rule, and it lives in record.js", () => {
-  assert.equal(tabDone.unseenReplyIds, record.unseenReplyIds, "the Done tab's unread ids are record.js's");
-  assert.equal(tabDone.needsToSeeReply, record.needsToSeeReply, "and so is the rule for which replies need reading");
-  assert.equal(protocol.EVENT.REPLY_SEEN, "reply.seen");
-  assert.ok(protocol.EVENT_TYPES.indexOf("reply.seen") !== -1, "reply.seen is in the closed vocabulary");
-});
-
 test("V3: a routine handled reply, a tool round and a card the reviewer closed never count", () => {
   const at = "2026-10-20T15:40:00.000Z";
   const routine = Object.assign(comment({ id: "itm_routine", state: record.STATE.HANDLED }), { reply: Object.assign({ at: at }, ROUTINE) });
@@ -270,26 +263,27 @@ function storeWithQuestion() {
   return { store, stamp: record.replyStamp(store.readItem(REVIEW, "itm_q")) };
 }
 
-test("a page that loads with its rail open reads the question before it can post, and tells the helper once it can", () => {
+test("a page that loads with its rail open reads the question once it can post, and tells the helper once", () => {
   const { store, stamp } = storeWithQuestion();
   let booting = true;
   const { done, posted } = pageSetup({ store: store, noSyncYet: () => booting });
-  assert.equal(store.readSeenReplies(REVIEW).itm_q, stamp, "the open tab is read as the page loads");
-  assert.deepEqual(posted, []);
+  assert.deepEqual(store.readSeenReplies(REVIEW), {}, "nothing is marked that nobody can be told about");
+  assert.deepEqual(done.unseenIds(), ["itm_q"]);
 
   booting = false;
-  done.tellReadMarks();
-  done.tellReadMarks();
+  done.readOpenTab();
+  done.readOpenTab();
+  assert.equal(store.readSeenReplies(REVIEW).itm_q, stamp);
   assert.deepEqual(posted, [{ item: "itm_q", stamp: stamp }], "told once, not lost");
 });
 
-test("a page that loads with its rail open and is then refused takes its read mark back", () => {
+test("a page that loads with its rail open and is then refused marks nothing read", () => {
   const { store } = storeWithQuestion();
   let booting = true;
   const { done, posted } = pageSetup({ store: store, noSyncYet: () => booting, isReadOnly: () => !booting });
   booting = false;
-  done.tellReadMarks();
-  assert.deepEqual(store.readSeenReplies(REVIEW), {}, "the helper was not told, so nothing here says it was read");
+  done.readOpenTab();
+  assert.deepEqual(store.readSeenReplies(REVIEW), {});
   assert.deepEqual(done.unseenIds(), ["itm_q"]);
   assert.deepEqual(posted, []);
 });

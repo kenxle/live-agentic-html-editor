@@ -389,10 +389,10 @@ test("scriptTag writes data-lahe-document only when asked, and add's tag finder 
   assert.equal(scriptLine.removeScriptLine(placed).html, page);
 });
 
-test("add.js and heal.ts never pass the document opt-in; page_routes passes it", () => {
+test("add.js and heal.ts never pass the document opt-in; served-tag.ts passes it", () => {
   const add = fs.readFileSync(path.join(REPO, "src", "cli", "commands", "add.js"), "utf8");
   const heal = fs.readFileSync(path.join(REPO, "src", "server", "sites", "heal.ts"), "utf8");
-  const routes = fs.readFileSync(path.join(REPO, "src", "service", "page_routes.js"), "utf8");
+  const routes = fs.readFileSync(path.join(REPO, "src", "server", "sites", "served-tag.ts"), "utf8");
   [add, heal].forEach((src) => {
     assert.equal(/document:\s*true/.test(src), false);
     assert.equal(src.indexOf("SCRIPT_ATTR.DOCUMENT"), -1);

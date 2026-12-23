@@ -1,6 +1,6 @@
 /*
  * read-when: Reading the records of retired page servers, or changing how left-over page server processes are stopped.
- * not-for: Serving pages; see src/service/page_routes.js.
+ * not-for: Serving pages; see src/server/sites/page-routes.ts.
  */
 
 import fs from "node:fs";

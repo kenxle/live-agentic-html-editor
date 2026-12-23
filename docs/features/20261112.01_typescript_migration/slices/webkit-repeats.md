@@ -6,6 +6,8 @@ read-when: You are merging claude/webkit-repeats, or a spec fails some of the ti
 
 **`src/layer/tab_done.js` and `src/layer/index.js` changed.** The V5 failure was a real fault in the product, in the page and not in `summary.js`. The change in `tab_done.js` is three one-line checks and one new function; `index.js` gained one call. `comments.js`, `overlay.js` and `sync.js` are untouched. `dist/` is not committed: rebuild it before a browser run, or the new cases fail.
 
+**Changed when joining with main.** Slice B8a had rebuilt the Done tab, and it already marks nothing read in a read-only window. So `tab_done.js` is main's, and `tellReadMarks` is not in it. The load is fixed another way: the open tab is read once the claim is answered (`readOpenTab`), so no mark has to be taken back. The two unit cases about loading say so.
+
 ## Short version
 
 | Case | Before, WebKit | Cause | After, WebKit | After, Chromium |

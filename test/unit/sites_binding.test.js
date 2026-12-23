@@ -45,8 +45,8 @@ function ruleWorld() {
 function pick(w, file, extra) {
   const full = path.join(w.folder, file);
   return pageRoutes.pickReview(w.state, Object.assign({}, w.site, extra || {}), {
-    filePaths: [full],
-    realFile: full,
+    paths: [full],
+    real: full,
     mounted: false
   });
 }

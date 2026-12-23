@@ -1,4 +1,4 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, highlight, conflict toast, rail, choices, export, store or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, choices, comments, export, store or style switch modules, or when one of these tests fails.
 
 "use strict";
 
@@ -27,6 +27,16 @@ const EXPORTS = {
     "release", "repairOpenEdit", "resetCounters", "snapshot", "snapshotAfterTyping", "touches", "uninstall", "useLayers",
     "veto"
   ],
+  replay: [
+    "BRANCH", "CONFLICT_TITLE", "CHECK_REOPEN_COOLDOWN_MS", "EARLIER_REVISION_MESSAGE", "KEEP_MINE_PARTIAL_MESSAGE", "PAGE_CHECK_REASON",
+    "QUIET_MAX_WAIT_MS", "QUIET_MS", "REASON", "SETTLE_AFTER_CHANGE_MS", "SETTLE_MAX_MS", "SETTLE_MS", "STAMP_LOST_NOTE",
+    "applyItem", "applyRecord", "bindElement", "boundIds", "cancelQuietPass", "clearConflict", "compare", "configure",
+    "conflictFor", "conflictIds", "context", "counters", "createMutationGate", "createSettling", "dropConflict",
+    "endDisplaced", "flagConflict", "followingTexts", "formattingLost", "isInertBatch", "isSettling", "lastPass",
+    "letGoOfConflicts", "locate", "markupSaysAfter", "missingEmphasis", "noteMutations", "noteSettling", "onSettled",
+    "pageCheckIds", "pageCheckOptions", "pageCheckReasonFor", "pageTextOf", "paintChoices", "quietPassPending", "replaying",
+    "resetCounters", "resolveConflict", "resultOf", "runPass", "schedule", "splitRegion", "splitWritePlan", "whenChosen"
+  ],
   highlight: [
     "CHANGED_MS", "NAME", "RAIL_ALLOWANCE_PROP", "SCHEME_ATTR", "SEND_TIP_CSS", "SURFACE_ID", "createHighlights",
     "createPassingMarks", "fenceTypingKeys", "isLocked", "isTypingKey", "paintSendButton", "paintSendButtons",
@@ -42,6 +52,10 @@ const EXPORTS = {
     "runElementsFor", "startPointIn", "swapTag", "writeBlock"
   ],
   conflictToast: ["SEEN_PREFIX", "bodyFor", "createConflictToasts", "titleFor"],
+  comments: [
+    "POPOVER_DELAY_MS", "POPOVER_KEYS", "createComments", "createPillOffer", "createSelectionPill", "elementForPick",
+    "headingTextFor", "offeredSelection", "spotFor", "targetOfElement", "targetOfSelection"
+  ],
   railParts: [
     "CARD_ASKING_ATTR", "CARD_COLLAPSED_ATTR", "CARD_LATE_ATTR", "CARD_UNREAD_ATTR", "CARD_UNSEEN_ATTR",
     "CHEVRON_ICON", "COLLAPSED_LINE_MAX", "DOT_WORDS", "END_REVIEW", "EXIT_ICON", "EXIT_ICON_PATH", "FILTER",
@@ -57,8 +71,20 @@ const EXPORTS = {
     "sampleSwipeVelocity", "setTurnTime", "shouldDismissSwipe", "standsBefore", "statusView", "timestampLabel",
     "toastSwipeThreshold", "unfinishedSentence", "waitsOnAgent"
   ],
+  doneWords: [
+    "NEGLECT_MS", "PROOFREAD", "aboutLine", "agentName", "agentText", "agentTurn", "answeredProofread", "clip",
+    "createContinuing", "createReadMarks", "createRecordKeeper", "createRecordMemory", "createReplyToasts",
+    "createVisits", "earlierWords", "foldReply", "foldedRoundCount", "followUpNotice", "forgetPageLife",
+    "keepMineRecord", "lifeOf", "marksAfter", "noticeOf", "proofreadOffer", "readPolledEvent", "reviewerWords",
+    "roundStartsExpanded", "sameRecord", "staleNotice", "threadView", "toastLabel", "toastText", "unreadByTab",
+    "waitingSentence"
+  ],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
   store: ["createStore", "shared"],
+  zoom: [
+    "BUTTON_SIZE", "KEY_ZOOM", "MARGIN", "MAX_SCALE", "MIN_SCALE", "PAN_STEP", "buttonSpot", "createZoom", "fitView",
+    "imgQualifies", "percentLabel", "svgQualifies", "wheelFactor", "zoomAbout"
+  ],
   styleSwitch: ["HOUSE_ID", "HOUSE_NAME", "WORDS", "createStyleSwitch", "isHexColour", "isWaiting", "noteWords", "panelView"],
   exporter: [
     "SCOPE", "SLICE_LABEL", "configure", "createExport", "exportRecords", "filenameFor", "recordsFromBody",
@@ -70,6 +96,7 @@ const FORWARDED = {
   anchor: "anchor",
   pointing: "pointing",
   protect: "protect",
+  replay: "replay",
   highlight: "highlight",
   listeners: "listeners",
   selection: "selection",
@@ -78,7 +105,9 @@ const FORWARDED = {
   railParts: "rail_parts",
   store: "store",
   styleSwitch: "style_switch",
-  exporter: "export"
+  zoom: "zoom",
+  exporter: "export",
+  comments: "comments"
 };
 
 test.after(() => build.stop());
@@ -93,6 +122,10 @@ test("each old path is a plain writable object with exactly the new modules' nam
     assert.equal(old[first], "replaced", name);
     old[first] = kept;
   }
+});
+
+test("the Done tab carries only its maker: the unread rule is the domain's, for the rail and the helper alike", () => {
+  assert.deepEqual(Object.keys(require("../../src/layer/tab_done.js")), ["createDoneTab"]);
 });
 
 test("in a page each name holds the same exports, and export and exporter are one object", async () => {

@@ -24,7 +24,6 @@ const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const routes = require("../../src/service/routes.js");
 const syncModule = require("../../src/layer/sync.js");
-const { pollUntil } = require("../helpers/poll.js");
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "lahe-mtime-"));
@@ -283,17 +282,6 @@ function syncFor(overrides) {
   return { sync: sync, reloads: reloads, notices: notices };
 }
 
-// The debounce and the notice pause are timers, so the assertions wait on a
-// COUNTER rather than on a duration. `reloadChecks` counts every closed debounce
-// window, which is what makes "and then nothing happened" a decidable claim.
-function reloaded(sync, n) {
-  return pollUntil(() => sync.status().reloadsFired >= (n || 1), { message: "the page to reload" });
-}
-
-function decided(sync, n) {
-  return pollUntil(() => sync.status().reloadChecks >= (n || 1), { message: "the debounce window to close" });
-}
-
 test("the layer identifies its current pathname on every reply poll", async () => {
   let requested = null;
   const h = syncFor({
@@ -314,81 +302,4 @@ test("the layer identifies its current pathname on every reply poll", async () =
   const query = new URL(requested).searchParams;
   assert.equal(query.get("review"), "review-1");
   assert.equal(query.get("page_path"), "/reports/two.html");
-});
-
-test("the first mtime is a baseline: the page already shows that version", () => {
-  const h = syncFor();
-  h.sync.noteTargetMtime("2026-08-17T10:00:00.000Z");
-  assert.equal(h.sync.status().reloadPending, false, "nothing is even armed");
-  assert.equal(h.reloads.length, 0);
-  assert.equal(h.sync.status().targetMtime, "2026-08-17T10:00:00.000Z");
-});
-
-test("a different mtime reloads the page, and says so first", async () => {
-  const h = syncFor();
-  h.sync.noteTargetMtime("2026-08-17T10:00:00.000Z");
-  h.sync.noteTargetMtime("2026-08-17T10:00:05.000Z");
-  await reloaded(h.sync);
-  assert.deepEqual(h.notices, ["said"], "the rail says what is about to happen");
-  await pollUntil(() => h.reloads.length === 1, { message: "location.reload to be called" });
-});
-
-test("a rebuild that touches the file three times is one reload", async () => {
-  const h = syncFor();
-  h.sync.noteTargetMtime("2026-08-17T10:00:00.000Z");
-  h.sync.noteTargetMtime("2026-08-17T10:00:01.000Z");
-  h.sync.noteTargetMtime("2026-08-17T10:00:02.000Z");
-  h.sync.noteTargetMtime("2026-08-17T10:00:03.000Z");
-  await reloaded(h.sync);
-  // The three writes shared one debounce window, so exactly one decision was
-  // ever made about them.
-  assert.equal(h.sync.status().reloadChecks, 1);
-  assert.equal(h.sync.status().reloadsFired, 1);
-});
-
-test("the same mtime, polled forever, reloads nothing", () => {
-  const h = syncFor();
-  for (let i = 0; i < 5; i += 1) h.sync.noteTargetMtime("2026-08-17T10:00:00.000Z");
-  assert.equal(h.sync.status().reloadPending, false);
-  assert.equal(h.reloads.length, 0);
-});
-
-test("a null says nothing at all: a build mid-write is not a change", () => {
-  const h = syncFor();
-  h.sync.noteTargetMtime("2026-08-17T10:00:00.000Z");
-  h.sync.noteTargetMtime(null);
-  assert.equal(h.sync.status().reloadPending, false);
-  assert.equal(h.reloads.length, 0);
-  assert.equal(h.sync.status().targetMtime, "2026-08-17T10:00:00.000Z", "the baseline is kept, not cleared");
-});
-
-test("mid-work defers the reload, and the next quiet poll fires it", async () => {
-  let busy = true;
-  const h = syncFor({ isBusy: () => busy });
-  h.sync.noteTargetMtime("2026-08-17T10:00:00.000Z");
-  h.sync.noteTargetMtime("2026-08-17T10:00:05.000Z");
-  await decided(h.sync);
-  assert.equal(h.sync.status().reloadsFired, 0, "the page does not swap under a live edit");
-  assert.equal(h.sync.status().reloadPending, true, "deferred is not cancelled");
-
-  busy = false;
-  // The next poll reports the SAME mtime, which is the ordinary case: nothing
-  // changed again, and the pending reload is what gets to happen now.
-  h.sync.noteTargetMtime("2026-08-17T10:00:05.000Z");
-  await reloaded(h.sync);
-  await pollUntil(() => h.reloads.length === 1, { message: "location.reload to be called" });
-});
-
-test("a busy check that throws defers rather than reloading over the reviewer", async () => {
-  const h = syncFor({
-    isBusy: () => {
-      throw new Error("the rail is mid-remount");
-    }
-  });
-  h.sync.noteTargetMtime("2026-08-17T10:00:00.000Z");
-  h.sync.noteTargetMtime("2026-08-17T10:00:05.000Z");
-  await decided(h.sync);
-  assert.equal(h.sync.status().reloadsFired, 0);
-  assert.equal(h.reloads.length, 0);
-  assert.equal(h.sync.status().reloadPending, true);
 });

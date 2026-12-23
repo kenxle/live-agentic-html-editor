@@ -1685,11 +1685,10 @@
       }
     });
 
-    // Finding 30: replay is configured with no fold/merge/retire/rail hooks on
-    // purpose. Those four steps run on their own schedules (replies on the sync
-    // poll, merge on remount, rail on onChange), so a replay pass may raise a
-    // provisional collision that a later fold clears. That is the intended
-    // trade, documented at replay.js configure(); see its "Honest note for 3A".
+    // Finding 30: folding replies, merging the store, retiring handled items and
+    // refreshing the rail run on their own schedules (replies on the sync poll,
+    // merge on remount, rail on onChange), so a replay pass may raise a
+    // provisional collision that a later fold clears. That is the intended trade.
     ns.replay.configure({
       root: doc.body || doc,
       items: function () {
@@ -2087,11 +2086,8 @@
 
     if (opts.startSync !== false) {
       var started = sync.start();
-      // The Done tab marked an open tab read before sync existed. Now the claim
-      // is answered: the marks are posted, or taken back in a refused window.
-      if (started && typeof started.then === "function" && typeof done.tellReadMarks === "function") {
-        started.then(function () { done.tellReadMarks(); });
-      }
+      // The claim is answered: this window knows whether it may read and post.
+      started.then(function () { done.readOpenTab(); });
       // A committed edit a crashed page left withdrawn (the reviewer was
       // rewording it) is committed now, once this window holds the review, so
       // a read-only window writes nothing. Then replay puts it back on the page
@@ -2103,6 +2099,8 @@
           if (recovered.length) ns.replay.schedule(ns.replay.REASON.BOOT);
         });
       }
+    } else {
+      done.readOpenTab();
     }
 
     // The first pass. Replay is what puts committed edits back on a page that
@@ -2163,7 +2161,7 @@
     // diagram over a section, a chart library swapping a figure in) throws away
     // the nodes the highlights were painted on, and the paint above already
     // ran, so those passages come back bare. Replay defers a lost verdict
-    // across that window (replay.SETTLE_MS); this paints again once it closes,
+    // until its settling window closes; this paints again right after that,
     // which is the moment the anchors resolve against the finished page.
     //
     // What the first paint can no longer do is wash the whole document. On a
@@ -2173,20 +2171,18 @@
     // comments.repaint now paints the reviewer's own words rather than the
     // resolved element, and declines a whole-element paint that is far larger
     // than the region. See "What a repaint is allowed to cover" in comments.js.
-    if (typeof win.setTimeout === "function") {
-      win.setTimeout(function () {
-        // A torn-down library paints nothing: teardown drops `current`.
-        if (!handle || current !== handle) return;
-        repaintHighlights(refreshItems());
-        settledOnce = true;
-        runRevertCheck();
-        // And what the agent changed, now that the page has finished drawing
-        // itself and replay has put the reviewer's own records back. Both sides
-        // of the comparison therefore include those records, which is what
-        // keeps a re-applied edit from being reported as news.
-        paintWhatChanged(ns.sync.takeBlockSnapshot(win, reviewId));
-      }, ns.replay.SETTLE_MS + 100);
-    }
+    ns.replay.onSettled(function () {
+      // A torn-down library paints nothing: teardown drops `current`.
+      if (!handle || current !== handle) return;
+      repaintHighlights(refreshItems());
+      settledOnce = true;
+      runRevertCheck();
+      // And what the agent changed, now that the page has finished drawing
+      // itself and replay has put the reviewer's own records back. Both sides
+      // of the comparison therefore include those records, which is what
+      // keeps a re-applied edit from being reported as news.
+      paintWhatChanged(ns.sync.takeBlockSnapshot(win, reviewId));
+    });
 
     /**
      * The page check, run ONCE per page load: the stamp round, and nothing

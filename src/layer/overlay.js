@@ -3193,7 +3193,8 @@
       }
       delete cards[id];
       delete pendingPlacement[id];
-      railChanged(false);
+      // A held message may have gone with it, so Hold's count moves too.
+      railChanged(true);
       return true;
     }
 

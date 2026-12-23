@@ -131,6 +131,15 @@ function write(filePath, html) {
   fs.utimesSync(filePath, later, later);
 }
 
+/**
+ * The build the page is opened on. Its time is the write's own, never ahead: a
+ * time later than the page's request would say the page is already behind, and
+ * reload it once before the case began.
+ */
+function writeFirst(filePath, html) {
+  fs.writeFileSync(filePath, html);
+}
+
 async function booted(page) {
   await pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, {
     message: "the layer to boot from its script tag"
@@ -239,7 +248,7 @@ test.describe("the reviewer can see what the agent changed", () => {
   });
 
   test("the rewritten and the added paragraph are marked; the untouched one is not", async ({ page }) => {
-    write(filePath, firstEdition(service.url, token));
+    writeFirst(filePath, firstEdition(service.url, token));
     await page.goto(pages.origin + "/" + PAGE_FILE);
     await booted(page);
     await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {
@@ -276,7 +285,7 @@ test.describe("the reviewer can see what the agent changed", () => {
   });
 
   test("the mark fades out and is gone", async ({ page }) => {
-    write(filePath, firstEdition(service.url, token));
+    writeFirst(filePath, firstEdition(service.url, token));
     await page.goto(pages.origin + "/" + PAGE_FILE);
     await booted(page);
     await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {
@@ -314,7 +323,7 @@ test.describe("the reviewer can see what the agent changed", () => {
   });
 
   test("nothing the page changes by itself is ever marked", async ({ page }) => {
-    write(filePath, firstEdition(service.url, token));
+    writeFirst(filePath, firstEdition(service.url, token));
     await page.goto(pages.origin + "/" + PAGE_FILE);
     await booted(page);
     await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {
@@ -342,7 +351,7 @@ test.describe("the reviewer can see what the agent changed", () => {
   });
 
   test("a change with no reload behind it paints nothing at all", async ({ page }) => {
-    write(filePath, firstEdition(service.url, token));
+    writeFirst(filePath, firstEdition(service.url, token));
     await page.goto(pages.origin + "/" + PAGE_FILE);
     await booted(page);
     await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {

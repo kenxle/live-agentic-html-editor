@@ -298,7 +298,7 @@ function repairBlock(edit: OpenEdit, content: OpenBlock, touched: Touched, onRes
     edit.isUnsure = !isSame;
     return false;
   }
-  if (isSame) edit.pageSaid = versionOf(element);
+  if (isSame && !blockIsWhole(kept, element)) edit.pageSaid = versionOf(element);
   const placed = restoreDuring("protect_restore", () => {
     const back = putBlockBack(kept, element);
     if (!isSame) {

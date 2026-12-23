@@ -45,7 +45,6 @@ const projection = require("../../src/service/projection.js");
 const summaryModule = require("../../src/service/summary.js");
 const catalogReader = require("../../src/service/catalog_reader.js");
 const sitesModule = require("../../src/service/sites.js");
-const tabDone = require("../../src/layer/tab_done.js");
 const fixture = require("../fixtures/menubar/state.js");
 
 const FIXTURES = path.join(__dirname, "..", "fixtures", "menubar");
@@ -281,7 +280,7 @@ test("V2: the summary's count for a review equals the rail's badge total for the
   });
   state.seen("r_a", items[1].id);
   const records = projection.itemsFrom(state.log.read("r_a"));
-  const railCount = tabDone.unseenReplyIds(records, {}).length;
+  const railCount = record.unseenReplyIds(records, {}).length;
   assert.equal(railCount, 2, "the question and the flagged answer with words");
   assert.equal(reader.reviewPart("r_a", { since: T - MINUTE }).unread.count, railCount);
   assert.equal(reader.reviewPart("r_a", { since: T - MINUTE }).unread.newest_at, iso(T - 30 * SECOND + 2));
