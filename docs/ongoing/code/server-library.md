@@ -5,13 +5,13 @@ not-for: What the Library does for a person; see ../LIBRARY.md.
 
 # `src/server/library/`: the Library's server side
 
-This folder holds the Library's request queue, its attach record, the file of stars and names, the launcher and the page. The list itself and the actions behind each button are still in `src/service/`.
+This folder holds the Library's request queue, its attach record, the file of stars and names, the launcher, the page, and the actions behind each button with the sweep of the Library's own idle sessions. The list itself is still in `src/service/`.
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
 ## Reading: "none" and "cannot tell"
 
-The list, the sweep and the menu bar's summary (still in `src/service/`) read many small files. A Mac gives a program started at login few file handles, and when they run out a file that is there cannot be opened for a moment. Taken for missing or damaged, and remembered until the file changed, one such moment said "File is gone" about an open document, or closed the session of a working agent. So what cannot be read is neither kept nor acted on: what was read before stands, and it is read again at the next ask. A folder that cannot be listed and never was is an error, never an empty answer. A review the menu bar could not read stays as it was in the answer.
+The list and the menu bar's summary (still in `src/service/`) and the sweep here read many small files. A Mac gives a program started at login few file handles, and when they run out a file that is there cannot be opened for a moment. Taken for missing or damaged, and remembered until the file changed, one such moment said "File is gone" about an open document, or closed the session of a working agent. So what cannot be read is neither kept nor acted on: what was read before stands, and it is read again at the next ask. A folder that cannot be listed and never was is an error, never an empty answer. A review the menu bar could not read stays as it was in the answer.
 
 ## `requests.ts` and `request-file.ts`: the queue
 
@@ -78,3 +78,25 @@ Other layout reasons:
 **The site is chosen as `lahe review` chooses it:** a notes page by itself, a Markdown file by its source folder, a folder review by the folder, a single page by its own folder. A file reviewed on its own lives at its path under the deepest folder site that holds it, so `urlPathOf` always takes the site that was found, or `null`. Leaving it out made `lahe status` print an address the Library does not open.
 
 A document whose worktree is gone is planned at its main copy, only inside the matching folder of the main checkout and only for a page file. Asking names no site and writes nothing; only `bindPlan` does.
+
+## `open.ts`
+
+**Nothing is named before the last refusal.** A question to the reviewer that they answer with "Cancel" must leave nothing behind. The server gets a turn between describing the review, asking who holds the file, and binding, because the three together took up to 167 ms in one turn. Everything from the last refusal on runs in one turn, so the agent the confirm question was about is the agent that is asked.
+
+**"No holder" was also the answer when the look failed.** Open then stamped the row's review, and the page showed it in place of the one with the comments. `holderOf` now says "cannot tell" when a `meta.json` cannot be read or the reviews folder cannot be listed. A review's log that cannot be read while looking for a folder or linking holder still reads as no record there (`sites/file-review.ts`).
+
+A holder that the reader cannot describe still holds the file: nothing is stamped.
+
+## `hand-over.ts`
+
+A window that opened cannot be taken back. So from then on the answer is "launched", whatever the disk says, and the line that records it is owed. It is written with the time the window opened, so a disk that stays full past the request's 30 minutes does not turn a launch into a silence. A server that stops first leaves the request waiting until it expires.
+
+A pick-up that cannot be written down fails a request, and an Open of a `via-agent` row, as any fault in the server does: nothing happened. It does not fail an Open that opened.
+
+## `idle-sessions.ts`
+
+Bare `lahe library` makes a session, and nobody closes it. This does, and only this kind: `created_by` is written once, so a session that is not the Library's is looked at once.
+
+It closes nothing it cannot tell about: a heartbeat or command file that cannot be read, or any review whose `meta.json` has never read, since that review's owner could be this session. The second case stops all closing, so the server writes one line naming the review, and not again until it has ended. The record, the heartbeat and the command are read again just before closing, so a takeover in between is seen.
+
+Closing the last open session asks the server to stop once quiet, as `lahe session close` does, or a server started for one `lahe library` would stay up for good.
