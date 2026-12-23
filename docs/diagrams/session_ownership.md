@@ -116,7 +116,7 @@ flowchart TD
     Both --> Answer["lahe library answer request<br/>done or refused"]
     NewAgent --> Answer
     Answer --> Row["the Library row shows the answer"]
-    Queue -.->|"agent stops listening, another agent attaches,<br/>or 30 minutes pass"| Expired["request expires;<br/>the row says nobody answered"]
+    Queue -.->|"agent gone 10 minutes after the ask, another<br/>agent attaches, or 30 minutes pass"| Expired["request expires;<br/>the row says nobody answered"]
 ```
 
 - A request holds ids only. The page cannot put words into it. The drain adds

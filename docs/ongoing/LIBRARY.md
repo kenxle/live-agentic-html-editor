@@ -89,7 +89,8 @@ The flows are "Key Flows" in the architecture doc; the hand-over picture is the 
 
 - A request expires for the first of these that is true:
   - another agent attaches, or the attach record is gone;
-  - the attached agent's session is closed, or it is not listening: no heartbeat with a live process, however old, and no lahe command in 10 minutes;
+  - the attached agent's session is closed;
+  - it is not listening (no heartbeat with a live process, however old, and no lahe command in 10 minutes) and the request was asked 10 minutes ago or more;
   - 30 minutes pass.
 - A launch the helper runs itself expires only by the 30 minutes.
 - The session a request was for may still answer after it expired. The row then shows the answer in place of "Not picked up.". The expired request confirms no takeover and adopts nothing.

@@ -1975,8 +1975,9 @@ lahe library answer <request-id> --session <id> --status done|refused --text "..
   session, for}`, ids only, written by the helper), the answer (written by this command), and the
   expiry (`{id, expired_at, reason}`, written by the helper). A pending request expires with reason
   `attach_changed` when the attach record is missing or names another session than `for`,
-  `monitor_dead` when the `for` session is closed or not listening (no heartbeat with a live process,
-  however old, and no `lahe` command in ten minutes), or `timeout` after `CATALOG.REQUEST_EXPIRY_MS`.
+  `monitor_dead` when the `for` session is closed, or is not listening (no heartbeat with a live
+  process, however old, and no `lahe` command in ten minutes) and the request was asked ten minutes
+  ago or more, or `timeout` after `CATALOG.REQUEST_EXPIRY_MS`.
   A request `for` `helper`, a launch the server runs itself, expires only by the last. The CLI works expiry out on each read
   and writes no expiry line. An expired request can still be answered, once, by the session it was
   for, and the answer outranks the expiry line in whichever order the two were written. An expired

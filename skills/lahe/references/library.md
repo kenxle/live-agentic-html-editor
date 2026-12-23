@@ -32,9 +32,9 @@ open <the URL it printed>
   another session, so do not run it bare twice. A session a bare run started
   closes itself once it owns no reviews and you have run no monitor and no
   lahe command for 30 minutes.
-- Then arm your monitor on your session as usual. A request expires if your
-  monitor is not running, if another agent attaches, or after 30 minutes with
-  no answer.
+- Then arm your monitor on your session as usual. A request expires ten minutes
+  after it was asked if you have run no monitor and no lahe command since, if
+  another agent attaches, or after 30 minutes with no answer.
 
 **Requests arrive in the drain**, in the `catalog_requests` list on the summary
 line. A new one wakes your monitor once. It stays listed until you answer it or

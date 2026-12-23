@@ -173,12 +173,22 @@ test("a live monitor process holds the request, however old its heartbeat", () =
   assert.equal(w.queue.requestFor("r_one", T0 + 20 * 60000)?.state, "waiting");
 });
 
-test("monitor dead: a heartbeat whose process is gone and no command ends the request", () => {
+test("monitor dead: a process that is gone holds the request until ten minutes after the ask, and no longer", () => {
   const w = world();
   ask(w.queue, "r_one", T0);
   w.beat(T0, GONE_PID);
-  assert.deepEqual(pendingIds(w, T0 + 1), []);
-  assert.equal(w.queue.requestFor("r_one", T0 + 1)?.reason, "monitor_dead");
+  const limit = T0 + AGENT_LIVENESS.RECENT_COMMAND_MS;
+  assert.equal(w.queue.requestFor("r_one", T0 + 1)?.state, "waiting");
+  assert.equal(w.queue.requestFor("r_one", limit - 1)?.state, "waiting");
+  assert.equal(w.queue.requestFor("r_one", limit)?.reason, "monitor_dead");
+  assert.equal(w.queue.readAttached(T0 + 1)?.watching, false);
+});
+
+test("a monitor that stopped for other work just before the ask keeps the request waiting", () => {
+  const w = world({ heartbeat: false });
+  w.ran(T0 - 2 * AGENT_LIVENESS.RECENT_COMMAND_MS);
+  const id = ask(w.queue, "r_one", T0);
+  assert.deepEqual(pendingIds(w, T0 + 2000), [id]);
 });
 
 test("a lahe command in the last ten minutes holds the request while the monitor is down", () => {
@@ -193,7 +203,7 @@ test("a lahe command in the last ten minutes holds the request while the monitor
 test("a heartbeat from before the computer started is nobody's, whatever its number", () => {
   const w = world({ bootedAtMs: T0 + 1 });
   ask(w.queue, "r_one", T0);
-  assert.equal(w.queue.requestFor("r_one", T0 + 2)?.reason, "monitor_dead");
+  assert.equal(w.queue.requestFor("r_one", T0 + AGENT_LIVENESS.RECENT_COMMAND_MS)?.reason, "monitor_dead");
   assert.equal(w.queue.readAttached(T0 + 2)?.watching, false);
 });
 
@@ -207,7 +217,7 @@ test("without being told, the computer's start is worked out from the time given
     [id]
   );
   w.beat(T0 - os.uptime() * 1000 - 60000);
-  assert.deepEqual(own.pending(T0 + 1), []);
+  assert.deepEqual(own.pending(T0 + AGENT_LIVENESS.RECENT_COMMAND_MS), []);
 });
 
 test("a closed session ends the request at once", () => {

@@ -4,6 +4,7 @@
 
 import crypto from "node:crypto";
 import os from "node:os";
+import { AGENT_LIVENESS } from "../../contract/agent-liveness.ts";
 import { CATALOG } from "../../contract/library.ts";
 import type {
   AttachedAgent,
@@ -90,10 +91,14 @@ function within(iso: string, nowMs: number, windowMs: number): boolean {
   return !Number.isNaN(then) && nowMs - then < windowMs;
 }
 
-function expiryOf(request: RequestLine, nowMs: number, attach: Attach | null, listening: () => boolean): ExpiryReason | null {
+type Gone = "closed" | "quiet" | null;
+
+function expiryOf(request: RequestLine, nowMs: number, attach: Attach | null, gone: () => Gone): ExpiryReason | null {
   if (request.for !== LAUNCHER_FOR) {
     if (attach?.session !== request.for) return "attach_changed";
-    if (!listening()) return "monitor_dead";
+    const why = gone();
+    const justAsked = within(request.at, nowMs, AGENT_LIVENESS.RECENT_COMMAND_MS);
+    if (why === "closed" || (why === "quiet" && !justAsked)) return "monitor_dead";
   }
   return within(request.at, nowMs, CATALOG.REQUEST_EXPIRY_MS) ? null : "timeout";
 }
@@ -133,6 +138,11 @@ export function createQueue(options: QueueOptions): RequestQueue {
     return isListening(store, sessionId, nowMs, bootedAtMs, alive);
   }
 
+  function goneAt(sessionId: string, nowMs: number): Gone {
+    if (readSession(sessionId)?.closed_at) return "closed";
+    return listening(sessionId, nowMs) ? null : "quiet";
+  }
+
   function record(line: ExpiryLine): void {
     try {
       file.append(line);
@@ -146,15 +156,18 @@ export function createQueue(options: QueueOptions): RequestQueue {
   function resolve(nowMs: number): Resolved[] {
     const stored = file.read();
     const attach = readAttach(dir);
-    const heard = new Map<string, boolean>();
-    const listeningOnce = (sessionId: string): boolean => {
-      const known = heard.get(sessionId) ?? listening(sessionId, nowMs);
-      heard.set(sessionId, known);
+    const asked = new Map<string, Gone>();
+    const goneOnce = (sessionId: string): Gone => {
+      let known = asked.get(sessionId);
+      if (known === undefined) {
+        known = goneAt(sessionId, nowMs);
+        asked.set(sessionId, known);
+      }
       return known;
     };
     return stored.map((entry) => {
       if (entry.answer !== null || entry.expired !== null) return { ...entry, state: stateOf(entry) };
-      const reason = expiryOf(entry.request, nowMs, attach, () => listeningOnce(entry.request.for));
+      const reason = expiryOf(entry.request, nowMs, attach, () => goneOnce(entry.request.for));
       if (reason === null) return { ...entry, state: "waiting" };
       const expired: ExpiryLine = { id: entry.request.id, expired_at: new Date(nowMs).toISOString(), reason };
       if (writeExpired) record(expired);

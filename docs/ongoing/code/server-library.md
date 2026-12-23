@@ -23,6 +23,8 @@ Source files carry no comments except their `read-when` header. The why, the tra
 
 **Slow is not gone.** The queue used to believe a heartbeat for 45 seconds. A monitor writes one each loop, and a loop on a busy machine takes longer. The request was then marked dead for good while the agent sat waiting for it. A live process counts now, however old its heartbeat, by the one rule in `sessions/liveness.ts`.
 
+**Ten minutes from the ask.** A monitor exits to hand over work and takes its heartbeat with it. Until the agent runs its next command, nothing says it is there. The agent was listening when the request was made, or it could not have been made, so the ask counts like a command. A closed session gets no such time.
+
 **The computer's start** is worked out from the time a rule is given (`now - os.uptime()`), not from the clock, so a test with its own clock gets a start that fits it.
 
 **A launch the server runs itself is `for` `helper`.** No agent's drain sees it and no attach ends it. The server answers when the window opens, and the new agent's takeover comes after, so that request confirms for its 30 minutes.
