@@ -156,7 +156,8 @@ export function createKeptParts(options: KeptPartsOptions): KeptParts {
       }
       const read = reader.reviewPart(reviewId, { since: Infinity });
       if (read.notRead === true) throw new Error("one of its files could not be read just now");
-      const counted = log !== undefined && log.mtimeMs >= since ? yield* unread.counting(reviewId, since) : NONE;
+      const older = log !== undefined && log.mtimeMs < since;
+      const counted = older ? NONE : yield* unread.counting(reviewId, since);
       const part: SummaryPart = { ...read, unread: counted };
       keep(reviewId, { stateKey: read.partial === true ? null : stateKey, docKey: keyOf(statOrNone(docOf(part))), part });
       notRead.delete(reviewId);

@@ -283,3 +283,21 @@ test("a retired review is in no section", (t) => {
   const answer = w.summary().read();
   assert.deepEqual([answer.recent.items, answer.sessions.open], [[], 1]);
 });
+
+test("a log that cannot be looked at for a moment keeps its waiting reply", (t) => {
+  const w = world(t);
+  w.add("r_a");
+  w.ask("r_a", w.now.ms - 1000);
+  const summary = w.summary();
+  assert.equal(summary.read().waiting_on_you.count, 1);
+  const log = path.join(w.dir, "reviews", "r_a", "events.jsonl");
+  const real = fs.statSync;
+  t.mock.method(fs, "statSync", (file: string, options?: { throwIfNoEntry?: boolean }) => {
+    if (file === log) throw Object.assign(new Error("EIO: refused"), { code: "EIO" });
+    return real(file, options);
+  });
+  summary.touched("r_a");
+  w.now.ms += 1000;
+  const answer = summary.read();
+  assert.deepEqual([answer.waiting_on_you.count, answer.still_reading], [1, true]);
+});
