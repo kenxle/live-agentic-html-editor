@@ -56,3 +56,19 @@ export function readAgentAnswer(value: unknown): AgentAnswer | null {
     stateDirFlagNeeded: value[field.STATE_DIR_FLAG] === true
   };
 }
+
+const HEARD_LATELY_MS = 180000;
+
+export function heardLately(answer: AgentAnswer | null, now: number): number | null {
+  if (answer === null || answer.lastHeardAt === null) return null;
+  const { state, listening } = answer;
+  if (state === AGENT_LIVENESS.STATE.WORKING || state === AGENT_LIVENESS.STATE.WAITING) return null;
+  if (state !== AGENT_LIVENESS.STATE.NO_AGENT && listening !== false) return null;
+  const silentMs = Math.max(0, now - answer.lastHeardAt);
+  return silentMs < HEARD_LATELY_MS ? silentMs : null;
+}
+
+export function waitState(answer: AgentAnswer | null, now: number): LivenessState | null {
+  if (answer?.state !== AGENT_LIVENESS.STATE.NO_AGENT) return answer?.state ?? null;
+  return heardLately(answer, now) === null ? answer.state : AGENT_LIVENESS.STATE.WAITING;
+}

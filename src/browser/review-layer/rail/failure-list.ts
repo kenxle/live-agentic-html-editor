@@ -2,8 +2,8 @@
  * read-when: A problem chip comes back, does not go, or counts wrongly.
  */
 
-import { failure, isCopyable, isFailureName, isFolded, isStanding, tolerateStorageQuota } from "../../../contract/failures.ts";
-import type { Failure } from "../../../contract/failures.ts";
+import { canonical, failure, isFailureName, isStanding, tolerateStorageQuota } from "../../../contract/failures.ts";
+import type { Failure, FailureCode } from "../../../contract/failures.ts";
 import type { JsonObject } from "../../../contract/json-object.ts";
 import type { ChipStore } from "../storage/chips.ts";
 import type { Chip, FailureList } from "./rail-types.ts";
@@ -13,6 +13,15 @@ export interface FailureBook extends FailureList {
   standing(): Standing | null;
   reload(): void;
 }
+
+const ABOUT_THE_CONNECTION: ReadonlySet<FailureCode> = new Set<FailureCode>([
+  "HELPER_UNREACHABLE",
+  "CSP_REFUSED",
+  "SYNC_UNAUTHORIZED",
+  "SYNC_ORIGIN_NOT_ALLOWED",
+  "SECOND_WINDOW_REFUSED",
+  "HELPER_CONTRACT_OLDER"
+]);
 
 function restored(stored: JsonObject): Chip | null {
   const code = stored["code"];
@@ -37,7 +46,7 @@ export function createFailureList(
 ): FailureBook {
   let chips: Chip[] = [];
   let dismissed = new Set<string>();
-  let refused: Failure | null = null;
+  const standing = new Map<string, Failure>();
 
   function reload(): void {
     if (!storage) return;
@@ -47,10 +56,18 @@ export function createFailureList(
     dismissed = new Set(stored.dismissed);
   }
 
-  function setRefused(next: Failure | null): void {
-    if (next === refused) return;
-    refused = next;
+  function stand(raised: Failure): void {
+    if (!ABOUT_THE_CONNECTION.has(canonical(raised.code))) return;
+    const before = standing.get(raised.code);
+    if (before && before.detail === raised.detail) return;
+    standing.set(raised.code, raised);
     changed.standing();
+  }
+
+  function end(code: string | null): void {
+    const ended = [...standing.keys()].filter((each) => code === null || each === code);
+    for (const each of ended) standing.delete(each);
+    if (ended.length > 0) changed.standing();
   }
 
   function keep(): void {
@@ -67,7 +84,7 @@ export function createFailureList(
   return {
     reload,
     add: (raised) => {
-      if (isFolded(raised.code) && isCopyable(raised.code)) setRefused(raised);
+      stand(raised);
       if (dismissed.has(raised.code)) return null;
       const at = chips.findIndex((chip) => chip.code === raised.code);
       const existing = chips[at];
@@ -93,7 +110,7 @@ export function createFailureList(
     },
     clear: (code) => {
       const every = code === undefined || code === null;
-      if (refused && (every || refused.code === code)) setRefused(null);
+      end(code ?? null);
       const before = chips.length;
       chips = chips.filter((chip) => !every && chip.code !== code);
       if (chips.length === before) return false;
@@ -104,9 +121,10 @@ export function createFailureList(
     list: () => chips.slice(),
     count: () => chips.length,
     standing: () => {
-      if (!refused) return null;
-      const copy = typeof refused.detail === "string" && refused.detail ? refused.detail : null;
-      return { code: refused.code, message: refused.message, copy };
+      const newest = [...standing.values()].at(-1);
+      if (!newest) return null;
+      const copy = typeof newest.detail === "string" && newest.detail ? newest.detail : null;
+      return { code: newest.code, message: newest.message, copy };
     }
   };
 }
