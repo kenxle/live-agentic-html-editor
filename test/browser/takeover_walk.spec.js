@@ -215,7 +215,7 @@ test.describe("the takeover walk, on the real boot", () => {
       await pollPage(winB, () => window.__panels.length > 0, undefined, { message: "the panel to answer the press" });
       const [panel] = await winB.evaluate(() => window.__panels);
       expect(panel.tried).toBe(true);
-      expect(panel.reason).toBe("Lahe did not answer, so this window is still read-only. Try again in a moment.");
+      expect(panel.reason).toBe("the helper could not be reached");
       const refused = await railState(winB);
       expect(refused.refusalShown, "still read-only, and still said").toBe(true);
       expect(refused.button.disabled, "and the button can be pressed again").toBe(false);
