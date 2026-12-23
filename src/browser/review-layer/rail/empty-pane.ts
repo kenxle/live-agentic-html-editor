@@ -2,8 +2,8 @@
  * read-when: Changing what an empty rail says.
  */
 
-import { FILE_TITLE_ATTR, FILE_TITLE_VALUE, isInsideOverlay } from "../../../contract/markers.ts";
-import { leafWalk } from "../anchoring/blocks.ts";
+import { FILE_TITLE_ATTR, FILE_TITLE_VALUE } from "../../../contract/markers.ts";
+import { leavesAfter } from "../anchoring/blocks.ts";
 import { emptyPageLines } from "./card-words.ts";
 import { maker } from "./elements.ts";
 
@@ -21,7 +21,7 @@ export function createEmptyPane(doc: Document): EmptyPane {
   let hadContent = false;
 
   function pageIsEmpty(): boolean {
-    if (!hadContent) hadContent = leafWalk<Node, Element>(doc.body).some((block) => !isInsideOverlay(block));
+    if (!hadContent) hadContent = leavesAfter<Node, Element>(doc.body, { parent: null, before: null }, 1).length > 0;
     return !hadContent;
   }
 
