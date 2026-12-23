@@ -105,7 +105,7 @@ function countedPages(pages: readonly unknown[]): CountedPage[] {
     const at = typeof page["path"] === "string" ? page["path"] : null;
     if (found.some((one) => one.path === at)) continue;
     const items = page["items"];
-    found.push({ path: at, title: textOrNull(page["title"]), count: Array.isArray(items) ? items.length : 0 });
+    found.push({ title: textOrNull(page["title"]), path: at, count: Array.isArray(items) ? items.length : 0 });
   }
   return found;
 }

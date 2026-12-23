@@ -191,9 +191,9 @@ test("a session never read is not known, and a folder that cannot be listed keep
     name: null,
     started_at: null,
     watching: null,
+    unknown: true,
     key: "",
-    settled: false,
-    unknown: true
+    settled: false
   });
   unread.mock.restore();
 });

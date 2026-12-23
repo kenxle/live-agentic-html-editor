@@ -32,13 +32,17 @@ export interface SessionFacts {
   readonly nameFromPage: boolean;
 }
 
+export interface SeenNow extends SessionNow {
+  readonly unknown: boolean;
+}
+
 export interface SessionsSeen {
   ids(): readonly string[] | null;
   failed(): boolean;
   look(ids: Iterable<string>): void;
   factsOf(id: string): SessionFacts;
   agentOn(id: string, nowMs: number): AgentOnSession;
-  sessionAt(id: string, nowMs: number): SessionNow;
+  sessionAt(id: string, nowMs: number): SeenNow;
   keyOf(id: string): string;
 }
 
@@ -247,7 +251,7 @@ export function createSessionsSeen(options: SessionsSeenOptions): SessionsSeen {
     return on(who, own.presence, later(own.lastActive, other.lastActive));
   }
 
-  function sessionAt(id: string, nowMs: number): SessionNow {
+  function sessionAt(id: string, nowMs: number): SeenNow {
     const snap = onDisk(id) ? read(id) : null;
     const primary = primaryOf(snap?.monitor);
     if (primary !== null && primary !== id && onDisk(primary)) read(primary);
@@ -256,30 +260,37 @@ export function createSessionsSeen(options: SessionsSeenOptions): SessionsSeen {
     const agent = open ? agentOn(id, nowMs) : null;
     const watching = agent?.state === "watching" ? agent.agent : null;
     const stands = snap?.monitor?.primary;
-    const now = {
+    return {
       id,
       closed: !open,
       name: record.facts.name,
       started_at: record.startedAt,
       watching,
+      unknown: record.unknown,
       key: snap?.key ?? "-",
-      settled: (snap?.settled ?? true) && watching === null && !(stands !== undefined && stands !== id)
+      settled: (snap?.settled ?? false) && watching === null && !(stands !== undefined && stands !== id)
     };
-    return record.unknown ? { ...now, ...{ unknown: true } } : now;
   }
 
   function look(ids: Iterable<string>): void {
     const closed: string[] = [];
+    const looked = new Set<string>();
+    const one = (id: string): void => {
+      if (looked.has(id)) return;
+      looked.add(id);
+      const primary = primaryOf(read(id).monitor);
+      if (primary !== null && onDisk(primary)) one(primary);
+    };
     for (const id of new Set(ids)) {
       if (!onDisk(id)) continue;
       const held = snaps.get(id);
-      if (held === undefined || !held.session.facts.closed) read(id);
+      if (held === undefined || !held.session.facts.closed) one(id);
       else closed.push(id);
     }
     for (let i = 0; i < Math.min(CLOSED_A_LOOK, closed.length); i += 1) {
       const id = closed[closedAt % closed.length];
       closedAt = (closedAt + 1) % closed.length;
-      if (id !== undefined) read(id);
+      if (id !== undefined) one(id);
     }
   }
 
