@@ -1477,19 +1477,17 @@ async function start(opts, took) {
  * already up), and idempotent means the second call reports the running one
  * rather than dying on EADDRINUSE.
  */
-// The probe timeout a wait-for-start loop passes. Without one, a port that
-// accepts and never answers holds the loop past its own deadline, which once
-// held a unit run for a day (LAHE-unit-run-timeout). Only a caller that reads
-// "no answer yet" as "keep waiting" passes it: elsewhere null means "no helper",
-// and a helper that is merely busy must not be read that way (add.js writes
-// the log itself when no helper holds the review).
+// One probe's limit. Without one, a port that accepts and never answers holds a
+// wait-for-start loop past its own deadline, which once held a unit run for a
+// day (LAHE-unit-run-timeout). Only a loop that reads null as "no answer yet,
+// keep waiting" may use this: a command that has to know whether there is a
+// helper asks findHelper (src/cli/ask_helper.js), which tells "none" from "busy".
 var HEALTH_PROBE_TIMEOUT_MS = 5000;
 // Between two asks of a helper that says it is starting.
 var STARTING_PAUSE_MS = 100;
 
 async function probeHealth(host, port, options) {
-  var timeoutMs = options && options.timeoutMs;
-  var signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
+  var signal = AbortSignal.timeout((options && options.timeoutMs) || HEALTH_PROBE_TIMEOUT_MS);
   for (;;) {
     try {
       var res = await fetch("http://" + host + ":" + port + protocol.BASE + "/health", {

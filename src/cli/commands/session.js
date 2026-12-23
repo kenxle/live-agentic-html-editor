@@ -134,12 +134,15 @@ function readReady(dir) {
  * @param {string} dir the state folder
  * @param {string} why the reason, for the helper log
  * @param {string} [session] the agent session that asked, when there is one
- * @returns {Promise<boolean>} false when there is no helper here to stop
+ * @returns {Promise<boolean>} false when there is no helper here to stop. A
+ *   helper that is there and does not answer is never signalled: that throws
  */
 async function stopVerifiedHelper(dir, why, session) {
   var ready = readReady(dir);
   if (!ready || typeof ready.pid !== "number" || typeof ready.port !== "number") return false;
-  var live = (await askHelper.findHelper(dir, ready.port)).live;
+  var found = await askHelper.findHelper(dir, ready.port);
+  if (found.silent) throw askHelper.silentError(ready.port, found.silent);
+  var live = found.live;
   if (!live) return false;
   if (live.started_at !== ready.started_at) {
     throw new Error("refusing to stop an unverified pid from service.json");
@@ -292,9 +295,10 @@ async function staleDecision(dir, live, installed, options) {
  *
  * @param {string} dir the resolved state directory
  * @param {number} port
- * @param {{force?: boolean, now?: number, session?: string}} [options] `force`
+ * @param {{force?: boolean, now?: number, session?: string, live?: object|null}} [options] `force`
  *   replaces the helper even with a reviewer on it, which is what `lahe serve
- *   --restart` asks for. `session` is who asked, for the helper log
+ *   --restart` asks for. `session` is who asked, for the helper log. `live` is
+ *   what askHelper.findAnswering just said, from a caller that had to know first
  * @returns {Promise<{started: boolean, stale: boolean, keptForReviewer: string|null}>}
  *   `started` is true when this call put a new process there, whether or not it
  *   replaced one.
@@ -306,7 +310,7 @@ async function startHelper(dir, port, options) {
   // one; it asks the login item, judges staleness by the clone the login item
   // runs, and lets an open window wait only for a quiet moment.
   var installed = loginItem.installedFor(dir, port);
-  var live = await service.probeHealth(protocol.DEFAULT_HOST, port);
+  var live = opts.live !== undefined ? opts.live : await askHelper.findAnswering(dir, port);
   var why = null;
   if (live) {
     if (selfStop.stateFolderMismatch(dir, live)) {
@@ -643,7 +647,14 @@ async function run(argv, options) {
           // An always-on helper is never asked to stop once quiet either.
           if (!wanted.always) askStopWhenQuiet(dir, typeof opts.now === "number" ? opts.now : Date.now(), wanted.why);
         } else {
-          stopped = await stopVerifiedHelper(dir, "the last open agent session closed", args.id);
+          try {
+            stopped = await stopVerifiedHelper(dir, "the last open agent session closed", args.id);
+          } catch (error) {
+            // It answered a moment ago and does not now: the close stands.
+            if (!error.silent) throw error;
+            kept = "it did not answer (" + error.silent + "), so it was not stopped";
+            askStopWhenQuiet(dir, typeof opts.now === "number" ? opts.now : Date.now(), kept);
+          }
         }
       }
       out(
@@ -661,7 +672,16 @@ async function run(argv, options) {
       // new agent" both finish with this command, carrying the pending
       // request's id. A pending request for THIS session is the human's
       // confirmation, and only the Library page (its own token) makes one.
-      if (handedOff && sessions.isListening(store, args.id, Date.now()) && !confirmedByLibrary(dir, args.id, args.request)) {
+      var someoneListens = function () {
+        return handedOff && sessions.isListening(store, args.id, Date.now()) && !confirmedByLibrary(dir, args.id, args.request);
+      };
+      var refused = someoneListens();
+      var prior = readReady(dir);
+      var port = args.port || (prior && prior.port) || protocol.DEFAULT_PORT;
+      // Asked before the session changes, so a helper that does not answer ends
+      // the command with nothing done. The wait can be long: look again after it.
+      var live = refused ? null : await askHelper.findAnswering(dir, port);
+      if (refused || someoneListens()) {
         process.stderr.write(
           "lahe session: agent session " + args.id + " has an agent listening to it right now, so it is not " +
             "taken over from here. A handoff of a session someone is watching is confirmed by your human from the " +
@@ -672,9 +692,7 @@ async function run(argv, options) {
       var session = handedOff
         ? store.takeover(args.id, args.name !== undefined ? { name: args.name } : undefined)
         : store.reopen(args.id);
-      var prior = readReady(dir);
-      var port = args.port || (prior && prior.port) || protocol.DEFAULT_PORT;
-      var helperRun = await startHelper(dir, port, { session: args.id });
+      var helperRun = await startHelper(dir, port, { session: args.id, live: live });
       var helperNote = "; shared helper already running";
       if (helperRun.started) helperNote = helperRun.stale ? "; shared helper restarted" : "; shared helper started";
       // The helper line below says why: an open review page, or a busy helper.

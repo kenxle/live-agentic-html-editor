@@ -960,7 +960,7 @@ never the Library token.
 other request waits and is answered in full once the helper is ready. So "unknown review" and "not
 registered" are never said by a helper that has not looked yet. While it says `starting`, `service.json`
 still names the last helper: a caller that reads `service.json` next asks `health` again until the
-field is gone (`probeHealth` and `findHelper` do). A ready helper leaves the field out.
+field is gone (`findHelper` does, for 12 seconds, and `findAnswering` for up to two minutes). A ready helper leaves the field out.
 
 A start that fails ends: `lahe serve` closes the ports it took, prints the reason and exits `1`, so
 `starting` always comes to an end. The layer's built file is read before any port is bound.

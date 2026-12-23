@@ -276,7 +276,7 @@ var INSTALL_NOTICE_MS = 15000;
 
 /** Stop the helper on the port if it is this folder's; false when it is not ours. */
 async function stopOurHelper(env, why) {
-  var live = await service.probeHealth(protocol.DEFAULT_HOST, env.port);
+  var live = await askHelper.findAnswering(env.dir, env.port);
   if (!live) return true;
   if (selfStop.stateFolderMismatch(env.dir, live)) return false;
   return sessionCommand.stopVerifiedHelper(env.dir, why);
@@ -310,11 +310,14 @@ async function waitForInstalledHelper(env) {
   }
 }
 
-/** Is a helper of this state folder on the port? One that never answered counts. */
-async function helperWasRunning(env) {
-  var found = await askHelper.findHelper(env.dir, env.port);
-  if (found.live) return !selfStop.stateFolderMismatch(env.dir, found.live);
-  return !!found.silent;
+/**
+ * Is a helper of this state folder on the port? Asked before anything is
+ * unloaded, because unloading the login item stops the helper it runs, and one
+ * that does not answer is never stopped: this throws then (silentError).
+ */
+async function helperIsRunning(env) {
+  var live = await askHelper.findAnswering(env.dir, env.port);
+  return !!live && !selfStop.stateFolderMismatch(env.dir, live);
 }
 
 /** The end of a rolled-back install: the server is left as it was found. */
@@ -634,7 +637,13 @@ async function run(argv, deps) {
   }
 
   // Asked before anything is unloaded, so a rollback knows what to put back.
-  var wasRunning = await helperWasRunning(env);
+  var wasRunning;
+  try {
+    wasRunning = await helperIsRunning(env);
+  } catch (error) {
+    env.err("lahe install: " + error.message + "\n");
+    return 1;
+  }
 
   // Again on purpose: replace the item rather than add a second one.
   if (env.record || fs.existsSync(item.path)) await removeItem(env, item, INSTALLING);
@@ -730,6 +739,14 @@ async function runUninstall(argv, deps) {
   var record = env.record;
   var item = env.item;
 
+  if (record || fs.existsSync(item.path)) {
+    try {
+      await helperIsRunning(env);
+    } catch (error) {
+      env.err("lahe uninstall: " + error.message + "\n");
+      return 1;
+    }
+  }
   if (env.system === "macos") await removeAdminSteps(env);
   if (record && record.by_hand) {
     var undo = [record.port_80 ? "the port 80 forward" : null, record.lahe_names ? "the .lahe setup" : null].filter(Boolean);
