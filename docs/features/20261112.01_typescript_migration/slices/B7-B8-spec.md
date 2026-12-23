@@ -1714,12 +1714,11 @@ The spec is written as if every recommendation were accepted.
 
 ## Hand-back
 
-**Size.** 100 statements, 35 new modules besides B6b's `elements.ts`. 206 old unit cases: 118 move, 87 stay, 1 dropped. One browser case dropped, five specs boot the tab in a real rail. `rail-types.ts`, `index.js`, `editing.js` and `comments.js` do not change.
+**Size.** 100 statements, 35 new modules besides B6b's `elements.ts`. 206 old unit cases: 118 move, 87 stay, 1 dropped. One browser case dropped; five specs get a new boot. `Rail` serves as it is.
 
-**Worst find.** An answer that lands while a sent comment is being reworded in its card makes the old code recurse until the stack is full: revision 471, marked done, with words no agent saw. A question or a refusal saves half a sentence at a new revision. A slow machine makes it likely. **A two-change fix on main is tried and described in section 11. Recommended at once.**
+**Worst find.** An answer that lands while a sent comment is being reworded in its card makes the old code recurse until the stack is full: revision 471, marked done, with words no agent saw. A question or a refusal saves half a sentence at a new revision. Slowness makes it likely. **Section 11 has a tried two-change fix for main. Recommended at once.**
 
 **What someone would notice.**
-- Rewording is never interrupted by an answer.
 - An answer under "Add another message" takes words and caret into the follow-up box. Today the next keys reach the page.
 - A full storage no longer wipes a reply or drops answers.
 - "Answered an older version" no longer comes back at each load.
@@ -1734,9 +1733,9 @@ The spec is written as if every recommendation were accepted.
 - one answer: 301 ms to 8;
 - a commit (360 records): 247 to 72;
 - a refresh of Done: 420 to 1;
-- one comment opened, sent or closed: 162 cards or more drawn, to one.
+- a comment opened or sent: every open card drawn, to one.
 
-**Not under 50 ms from these slices:** the load, a commit, a follow-up, opening a box. The rest is replay's, `mint`'s, the rail's and `index.js`'s.
+**Still over 50 ms:** the load, a commit, a follow-up, opening a box. Mostly other files.
 
 **Limits changed.** No value. An answer that cannot be applied or stored now waits, and a reminder that comes due while read-only is told later.
 
@@ -1748,7 +1747,7 @@ The spec is written as if every recommendation were accepted.
 5. Move the caret with the answer: yes.
 6. Show the words of an answer that came too late: not here.
 
-**The cut.** B7a zoom, Sonnet. B7b Active tab and edit rows, Sonnet. B8a Done's rules, Opus. B8b Done's cards, Opus. The first three side by side; B8b after B7b and B8a. With one builder, B8a first. They share the manifest, the bridge test, `record-memory.ts` and two specs. Linux with Chromium is enough.
+**The cut.** B7a zoom, Sonnet. B7b Active tab and edit rows, Sonnet. B8a Done's rules, Opus. B8b Done's cards, Opus. The first three side by side; B8b after B7b and B8a. With one builder, B8a first. Shared: the manifest, the bridge test, `record-memory.ts`, two specs. Linux with Chromium is enough.
 
 **For B9:** the poll moves on before its answers are handled, so any error there loses them until a reload.
 
