@@ -35,8 +35,13 @@
 // passes `requestsAt(now)`, the same answers from one read of the queue, so a
 // list reads catalog-requests.jsonl once rather than once per row.
 //
-// ONE CORRUPT FILE DEGRADES ONE ROW. Every read is caught and turned into
+// ONE CORRUPT FILE DEGRADES ONE ROW. A damaged file is turned into
 // `unreadable: true` on the row it belongs to; the rest of the list returns.
+//
+// WHAT COULD NOT BE READ JUST NOW (no file handles left, say) is neither
+// damaged nor missing. It is not kept: what was read before stands, and the
+// file is read again at the next ask. A folder that cannot be listed and was
+// never listed is an error, never an empty answer.
 //
 // NEVER IN THE LIST: comment text (the reader takes only titles, paths and
 // counts from a projection), review tokens, and absolute paths (a folder is
@@ -60,6 +65,7 @@ var projection = require("./projection.js");
 var catalogStore = require("./catalog_store.js");
 var reviewFiles = require("./review_files.js");
 var scriptLine = require("../shared/script_line.js");
+var foundFile = require("../server/store/found-file.ts");
 
 var CATALOG = protocol.CATALOG;
 var PRESENCE = protocol.AGENT_LIVENESS.PRESENCE;
@@ -160,6 +166,14 @@ function createReader(options) {
   // ---------------------------------------------------------------------------
 
   var fileCache = Object.create(null);
+  // How many reads failed in a way that may not fail next time. Whatever was
+  // being built when this moved is not kept.
+  var misses = 0;
+
+  function missed(held) {
+    misses += 1;
+    return held;
+  }
 
   /**
    * Every file read here is in the state folder, where a symlink is never
@@ -167,13 +181,17 @@ function createReader(options) {
    * lstat, and a symlink found there, even one swapped in after the path was
    * checked, reads as unreadable rather than being followed.
    *
-   * @returns {{state: "missing"} | {state: "bad"} | {state: "ok", value: *, stat: fs.Stats}}
+   * @returns {{state: "missing"} | {state: "bad"} | {state: "unreadable"} |
+   *           {state: "ok", value: *, stat: fs.Stats}} `unreadable` only when
+   *   the file was never read: after a good read, a failed one answers that.
    */
   function cached(file, parse) {
     var stat;
+    var hit = fileCache[file];
     try {
       stat = fs.lstatSync(file);
     } catch (err) {
+      if (!foundFile.isMissing(err)) return missed(hit ? hit.result : { state: "unreadable" });
       stat = null;
     }
     if (!stat) {
@@ -187,13 +205,22 @@ function createReader(options) {
     // The inode too: an atomic rewrite of the same size in the same
     // millisecond changes nothing else.
     var key = stat.mtimeMs + ":" + stat.size + ":" + stat.ino;
-    var hit = fileCache[file];
     if (hit && hit.key === key) return hit.result;
-    var result;
+    var text;
+    var result = null;
     try {
-      result = { state: "ok", value: parse(readFile(file, "utf8")), stat: stat };
+      text = readFile(file, "utf8");
     } catch (err) {
+      // A folder in the file's place is damage, and stays one.
+      if (err.code !== "EISDIR") return missed(hit ? hit.result : { state: "unreadable" });
       result = { state: "bad", stat: stat };
+    }
+    if (!result) {
+      try {
+        result = { state: "ok", value: parse(text), stat: stat };
+      } catch (err) {
+        result = { state: "bad", stat: stat };
+      }
     }
     fileCache[file] = { key: key, result: result };
     return result;
@@ -259,7 +286,7 @@ function createReader(options) {
         }
       }
     } catch (err) {
-      value = null;
+      return missed(hit ? hit.value : null);
     } finally {
       if (fd !== null) {
         try {
@@ -332,6 +359,7 @@ function createReader(options) {
     var held = sessionSnaps[sessionId];
     if (held && held.key === key && held.settled) return held;
     var lookedMs = Date.now();
+    var missesBefore = misses;
     held = {
       key: key,
       // A coarse folder clock can stamp a second write with the time of the
@@ -342,6 +370,7 @@ function createReader(options) {
       monitor: readSessionJson("monitor", sessionId),
       activity: readSessionJson("activity", sessionId)
     };
+    if (misses !== missesBefore) held.settled = false;
     sessionSnaps[sessionId] = held;
     return held;
   }
@@ -351,7 +380,8 @@ function createReader(options) {
       var got = cachedJson(sessionFile(kind, sessionId));
       return got.state === "ok" ? got.value : null;
     } catch (err) {
-      return null;
+      // The path itself could not be checked. A refused link is not a miss.
+      return err.code ? missed(null) : null;
     }
   }
 
@@ -366,7 +396,7 @@ function createReader(options) {
     try {
       got = cachedJson(sessionFile("session", sessionId));
     } catch (err) {
-      return { state: "bad" };
+      return err.code ? missed({ state: "unreadable" }) : { state: "bad" };
     }
     if (got.state === "ok" && (got.value.schema !== agentSessions.SCHEMA || got.value.id !== sessionId)) {
       return { state: "bad" };
@@ -388,9 +418,10 @@ function createReader(options) {
   /**
    * What is known about the agent on this session, read only through
    * livenessFrom with the inputs the request queue uses (fix round CL2), and
-   * its `presence` answer (phase 8): `listening` for a fresh heartbeat on this
-   * handoff rev whose pid is alive, `working` for a lahe command inside
-   * CATALOG.WORKING_MS, else `away`. `lastActive` is the later of the
+   * its `presence` answer (phase 8): `listening` for a heartbeat on this
+   * handoff rev, however old, written since the computer started by a process
+   * still alive; `working` for a lahe command inside
+   * AGENT_LIVENESS.RECENT_COMMAND_MS, else `away`. `lastActive` is the later of the
    * heartbeat and the command; `known` is false when neither was ever written.
    * `beat` is the heartbeat record, stale or not, for its `primary`.
    */
@@ -408,7 +439,8 @@ function createReader(options) {
       activity: activity,
       listening: null,
       nowMs: nowMs,
-      pidAlive: pidAlive
+      pidAlive: pidAlive,
+      bootedAtMs: nowMs - os.uptime() * 1000
     });
     var times = [liveness[protocol.AGENT_LIVENESS.FIELD.MONITOR_AT], liveness[protocol.AGENT_LIVENESS.FIELD.ACTIVITY_AT]]
       .filter(function (t) { return typeof t === "string" && !Number.isNaN(Date.parse(t)); })
@@ -478,6 +510,7 @@ function createReader(options) {
   function serversOf(sessionId) {
     var found = readServersOf(sessionId);
     var before = serversHeld[sessionId];
+    if (!found) return before || { records: [], bad: false };
     // The same object while no record moved, so a kept review can tell.
     if (before && before.bad === found.bad && before.records.length === found.records.length &&
         before.records.every(function (meta, i) { return meta === found.records[i]; })) return before;
@@ -501,13 +534,14 @@ function createReader(options) {
     try {
       names = fs.readdirSync(root);
     } catch (err) {
-      return out;
+      return foundFile.isMissing(err) ? out : missed(null);
     }
     names
       .filter(function (name) { return /^ss_[A-Za-z0-9_-]+\.json$/.test(name); })
       .sort()
       .forEach(function (name) {
         var got = cachedJson(path.join(root, name));
+        if (got.state === "unreadable") return;
         var meta = got.state === "ok" ? got.value : null;
         if (
           !meta || meta.schema !== staticServers.SCHEMA || meta.session_id !== sessionId ||
@@ -962,6 +996,7 @@ function createReader(options) {
 
   function readReview(reviewId) {
     var info = { id: reviewId, unreadable: false };
+    var missesBefore = misses;
 
     // Resolving one path checks the folders above it for a symlink. The other
     // two are in the same folder, and cached() refuses a symlink there.
@@ -971,6 +1006,8 @@ function createReader(options) {
     var meta = null;
     var gotMeta = cachedJson(metaFile);
     if (gotMeta.state === "ok") meta = gotMeta.value;
+    // The helper's held copy stands in; it reads no file.
+    else if (gotMeta.state === "unreadable") meta = reviewFiles.isHeld(dir) ? reviewFiles.worldOf(dir).held(reviewId) : null;
     else info.unreadable = true;
 
     var eventsStat = statOrNull(eventsFile);
@@ -1012,6 +1049,8 @@ function createReader(options) {
     info.metaServedPath = meta && typeof meta.target_path === "string" && meta.target_path ? meta.target_path : null;
     info.summary = withOwnPageFirst(info.summary, info.metaServedPath, meta && typeof meta.source_path === "string" ? meta.source_path : null);
     info.countsAsOfMs = summary ? countsAsOf : null;
+    // One of the review's own files could not be read just now.
+    info.notRead = misses !== missesBefore;
 
     var sessionId = meta
       ? typeof meta.agent_session_id === "string" && meta.agent_session_id ? meta.agent_session_id : LEGACY
@@ -1074,18 +1113,36 @@ function createReader(options) {
   // Every row
   // ---------------------------------------------------------------------------
 
-  function reviewIds() {
-    var root = stateDir.reviewsRoot(dir);
+  /** A state folder's subfolders: none when it is not there, an error when it cannot be listed. */
+  function foldersIn(root) {
     var entries;
     try {
       entries = fs.readdirSync(root, { withFileTypes: true });
     } catch (err) {
+      if (!foundFile.isMissing(err)) throw err;
       return [];
     }
     return entries
       .filter(function (entry) { return entry.isDirectory() && protocol.isSafeId(entry.name); })
       .map(function (entry) { return entry.name; })
       .sort();
+  }
+
+  var idsListed = null;
+
+  function reviewIds() {
+    idsListed = foldersIn(stateDir.reviewsRoot(dir));
+    return idsListed;
+  }
+
+  /** The reviews as they are, else as they were last listed. */
+  function listedIds() {
+    try {
+      return reviewIds();
+    } catch (err) {
+      if (idsListed === null) throw err;
+      return idsListed;
+    }
   }
 
   /**
@@ -1383,7 +1440,15 @@ function createReader(options) {
       }
     }
     delete kept[reviewId];
+    var missesBefore = misses;
     var placed = placeReview(reviewId, contextOf);
+    if (misses !== missesBefore) {
+      // `partial`: something it was placed from could not be read. `notRead`:
+      // one of its own files, so its counts may be wrong too.
+      placed.partial = true;
+      placed.notRead = placed.info.notRead;
+      return { placed: placed, built: true };
+    }
     var docKey = from && (placed.openable === "yes" || placed.kind !== "static") ? documentKeyNow(placed.info) : null;
     if (docKey !== null) {
       var own = contextOf(placed.info.sessionId);
@@ -1466,7 +1531,7 @@ function createReader(options) {
     var parts = [];
     var listed = Object.create(null);
     var units = 0;
-    var ids = reviewIds();
+    var ids = listedIds();
     for (var i = 0; i < ids.length; i += 1) {
       var one = placedReview(ids[i], context);
       parts.push(one.placed);
@@ -1514,7 +1579,7 @@ function createReader(options) {
    * meta.json says nothing is read, as the list would. Null for no such review.
    */
   function sessionOf(reviewId) {
-    var ids = reviewIds();
+    var ids = listedIds();
     if (ids.indexOf(reviewId) === -1) return null;
     var context = sessionContexts();
     var own = placedReview(reviewId, context).placed;
@@ -1549,16 +1614,7 @@ function createReader(options) {
 
   /** Every agent session id on disk, sorted. */
   function sessionIds() {
-    var entries;
-    try {
-      entries = fs.readdirSync(stateDir.agentSessionsRoot(dir), { withFileTypes: true });
-    } catch (err) {
-      return [];
-    }
-    return entries
-      .filter(function (entry) { return entry.isDirectory() && protocol.isSafeId(entry.name) && entry.name !== LEGACY; })
-      .map(function (entry) { return entry.name; })
-      .sort();
+    return foldersIn(stateDir.agentSessionsRoot(dir)).filter(function (id) { return id !== LEGACY; });
   }
 
   /**
@@ -1592,6 +1648,8 @@ function createReader(options) {
         name: got.state === "ok" ? agentSessions.cleanName(got.value.name) : null,
         started_at: got.state === "ok" && typeof got.value.created_at === "string" ? got.value.created_at : null,
         watching: watching,
+        // Never read: not known to be closed or open.
+        unknown: got.state === "unreadable",
         key: snap.key,
         settled: snap.settled && !watching && !(typeof primary === "string" && primary !== sessionId)
       };

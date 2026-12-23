@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import os from "node:os";
 import { test } from "node:test";
 import { AGENT_LIVENESS, MONITOR } from "../../../../src/contract/agent-liveness.ts";
-import { CATALOG } from "../../../../src/contract/library.ts";
 import type { SessionRead } from "../../../../src/server/sessions/agent-sessions.ts";
 import { handoffRev, isListening, livenessFrom, monitorAlive, pidAlive } from "../../../../src/server/sessions/liveness.ts";
 import type { ListeningStore, LivenessInput } from "../../../../src/server/sessions/liveness.ts";
@@ -149,20 +148,30 @@ test("presence: a live monitor heartbeat is listening, whatever the activity sta
   assert.equal(presenceAt({ listening: true }), AGENT_LIVENESS.PRESENCE.LISTENING);
 });
 
-test("presence: no live monitor but a lahe command inside CATALOG.WORKING_MS is working, and exactly at the edge still is", () => {
+test("presence: no live monitor but a lahe command inside RECENT_COMMAND_MS is working, and exactly at the edge still is", () => {
   const old = { pid: 1, handoff_rev: 0, at: agoMs(MONITOR.HEARTBEAT_FRESH_MS + 1) };
-  assert.equal(presenceAt({ monitor: old, activity: { at: agoMs(1000) } }), AGENT_LIVENESS.PRESENCE.WORKING);
-  assert.equal(presenceAt({ activity: { at: agoMs(CATALOG.WORKING_MS) } }), AGENT_LIVENESS.PRESENCE.WORKING);
+  assert.equal(presenceAt({ monitor: old, pidAlive: dead, activity: { at: agoMs(1000) } }), AGENT_LIVENESS.PRESENCE.WORKING);
+  assert.equal(presenceAt({ activity: { at: agoMs(AGENT_LIVENESS.RECENT_COMMAND_MS) } }), AGENT_LIVENESS.PRESENCE.WORKING);
 });
 
-test("presence keeps the 45 seconds, even for a monitor that is still alive", () => {
-  assert.equal(presenceAt({ monitor: { pid: 1, handoff_rev: 0, at: agoMs(45001) } }), AGENT_LIVENESS.PRESENCE.AWAY);
+test("presence: a live monitor process is listening, however old its heartbeat", () => {
+  const monitor = { pid: 1, handoff_rev: 0, at: agoMs(2 * 3600000) };
+  assert.equal(presenceAt({ monitor, bootedAtMs: Date.parse(agoMs(3 * 3600000)) }), AGENT_LIVENESS.PRESENCE.LISTENING);
 });
 
-test("presence: a lahe command older than CATALOG.WORKING_MS is away, even though the queue still counts it as listening", () => {
-  const got = at({ pidAlive: living, listening: null, activity: { at: agoMs(CATALOG.WORKING_MS + 1) } });
-  assert.equal(got.presence, AGENT_LIVENESS.PRESENCE.AWAY);
-  assert.equal(got.listening, true, "the queue's ten-minute rule is unchanged");
+test("presence: a heartbeat from before the computer started is not listening", () => {
+  const monitor = { pid: 1, handoff_rev: 0, at: agoMs(2 * 3600000) };
+  assert.equal(presenceAt({ monitor, bootedAtMs: Date.parse(agoMs(3600000)) }), AGENT_LIVENESS.PRESENCE.AWAY);
+});
+
+test("presence: the card and the queue agree on how long a command counts", () => {
+  for (const [age, presence, listening] of [
+    [AGENT_LIVENESS.RECENT_COMMAND_MS, AGENT_LIVENESS.PRESENCE.WORKING, true],
+    [AGENT_LIVENESS.RECENT_COMMAND_MS + 1, AGENT_LIVENESS.PRESENCE.AWAY, null]
+  ] as const) {
+    const got = at({ pidAlive: living, listening: null, activity: { at: agoMs(age) } });
+    assert.deepEqual([got.presence, got.listening], [presence, listening]);
+  }
 });
 
 test("presence: a killed monitor's fresh heartbeat is not listening", () => {

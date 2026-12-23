@@ -9,6 +9,10 @@ This folder holds the Library's request queue, its attach record, the file of st
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
+## Reading: "none" and "cannot tell"
+
+The list, the sweep and the menu bar's summary (still in `src/service/`) read many small files. A Mac gives a program started at login few file handles, and when they run out a file that is there cannot be opened for a moment. Taken for missing or damaged, and remembered until the file changed, one such moment said "File is gone" about an open document, or closed the session of a working agent. So what cannot be read is neither kept nor acted on: what was read before stands, and it is read again at the next ask. A folder that cannot be listed and never was is an error, never an empty answer. A review the menu bar could not read stays as it was in the answer.
+
 ## `requests.ts` and `request-file.ts`: the queue
 
 **Why the server keeps its own queue.** Pick this up and Launch are not review items. `review.json` writes only known item fields, and any page that holds a review's token could forge one. So they have a file of their own, and only the server and `lahe library answer` write it.

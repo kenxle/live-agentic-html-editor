@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+855c86c483d7
+ * version 0.4.0+ada497033f29
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -16,7 +16,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+855c86c483d7";
+  g.LAHE.version = "0.4.0+ada497033f29";
 })();
 (() => {
   var __create = Object.create;
@@ -3517,7 +3517,7 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+855c86c483d7";
+        var VERSION = "0.4.0+ada497033f29";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -10373,7 +10373,6 @@ if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarti
   var CATALOG = {
     REQUEST_EXPIRY_MS: 18e5,
     LIBRARY_SEEN_MS: 12e4,
-    WORKING_MS: 12e4,
     LIBRARY_SESSION_IDLE_MS: 18e5,
     CREATED_BY_LIBRARY: "library",
     QUEUE_CAP: 5,
