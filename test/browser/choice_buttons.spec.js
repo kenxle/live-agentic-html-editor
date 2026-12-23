@@ -40,7 +40,7 @@ const net = require("node:net");
 const path = require("node:path");
 const { execFileSync, spawn } = require("node:child_process");
 
-const { test, expect, pollPage, pollUntil, placeCaret } = require("../helpers");
+const { test, expect, pollPage, pollUntil, placeCaret, claimDecided, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { withLayer } = require("./support/with_layer");
 
@@ -163,15 +163,7 @@ async function booted(page) {
 }
 
 async function claim(page) {
-  await pollPage(page, () => window.__lahe.handle.sync.lockState().checked === true, undefined, {
-    message: "the window claim to be decided"
-  });
-  if (await page.evaluate(() => window.__lahe.handle.sync.status().readOnly)) {
-    await page.evaluate(() => window.__lahe.handle.sync.takeover());
-    await pollPage(page, () => window.__lahe.handle.sync.lockState().acquired === true, undefined, {
-      message: "this window to take over the retained review"
-    });
-  }
+  await claimReview(page);
 }
 
 async function ready(page, world) {
@@ -688,9 +680,7 @@ test.describe("a press only in browse, in a window that may write", () => {
     const other = await context.newPage();
     await other.goto(world.open);
     await booted(other);
-    await pollPage(other, () => window.__lahe.handle.sync.lockState().checked === true, undefined, {
-      message: "the second window's claim to be decided"
-    });
+    await claimDecided(other);
     const readOnly = await other.evaluate(() => window.__lahe.handle.sync.status().readOnly === true);
     expect(readOnly, "the second window is read-only").toBe(true);
     const countBefore = (await choices(other)).length;

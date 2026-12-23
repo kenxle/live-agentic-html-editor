@@ -695,6 +695,34 @@ test("one unreadable review is skipped, logged once, and the rest of the summary
   assert.match(lines[0], /r_bad/);
 });
 
+test("a log that cannot be read for one moment is not kept as nothing unread: the question is back within one beat", () => {
+  const { state, summary, clock, T } = setup();
+  state.review("r_a", { session: "s_one", title: "Doc A" });
+  const it = state.item("r_a", { page_title: "Doc A" });
+  state.reply("r_a", it, { status: "question", ts: iso(T - 10 * SECOND) });
+
+  const log = stateDir.eventsPath(state.dir, "r_a");
+  const realOpen = fs.openSync;
+  const realRead = fs.readFileSync;
+  const refuse = (real) => function (file) {
+    if (file === log) throw Object.assign(new Error("EMFILE: too many open files"), { code: "EMFILE" });
+    return real.apply(fs, arguments);
+  };
+  fs.openSync = refuse(realOpen);
+  fs.readFileSync = refuse(realRead);
+  try {
+    summary.read();
+  } finally {
+    fs.openSync = realOpen;
+    fs.readFileSync = realRead;
+  }
+
+  clock.ms = T + BEAT;
+  const after = summary.read();
+  assert.deepEqual(waitingIds(after), ["r_a"], "the log did not change, and its question still waits");
+  assert.equal(doc(after, "r_a").questions, 1);
+});
+
 test("a session file swapped for a symlink after the first read reads as bad, and its target never shows", () => {
   const { state, reader } = setup();
   state.sessions.create({ id: "s_swap", name: "inside name" });

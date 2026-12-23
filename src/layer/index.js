@@ -2086,6 +2086,8 @@
 
     if (opts.startSync !== false) {
       var started = sync.start();
+      // The claim is answered: this window knows whether it may read and post.
+      started.then(function () { done.readOpenTab(); });
       // A committed edit a crashed page left withdrawn (the reviewer was
       // rewording it) is committed now, once this window holds the review, so
       // a read-only window writes nothing. Then replay puts it back on the page
@@ -2097,6 +2099,8 @@
           if (recovered.length) ns.replay.schedule(ns.replay.REASON.BOOT);
         });
       }
+    } else {
+      done.readOpenTab();
     }
 
     // The first pass. Replay is what puts committed edits back on a page that
