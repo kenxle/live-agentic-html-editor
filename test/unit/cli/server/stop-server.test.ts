@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { STOP_WAIT_MS, stopServer } from "../../../../src/cli/server/stop-server.ts";
-import { anotherProcess, folder, freePort, helperLog, limits, listening, record, says } from "./rig.ts";
+import { anotherProcess, folder, sharedPort, helperLog, limits, listening, record, says } from "./rig.ts";
 
 interface World {
   readonly dir: string;
@@ -88,7 +88,7 @@ test("there is nothing to stop with no file, with nobody on its port, or with a 
   const dir = folder(t);
   assert.deepEqual(await stopServer(dir, "x"), { state: "none" });
   const its = anotherProcess(t);
-  record(dir, await freePort(), its.pid);
+  record(dir, await sharedPort(), its.pid);
   assert.deepEqual(await stopServer(dir, "x"), { state: "none" });
   const stranger = await listening(t, (response) => {
     response.end("hello");

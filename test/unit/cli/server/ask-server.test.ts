@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ask, askOnce, caller, createPatience } from "../../../../src/cli/server/ask-server.ts";
 import type { Question } from "../../../../src/cli/server/ask-server.ts";
-import { folder, freePort, helperLog, limits, listening, speaking, until } from "./rig.ts";
+import { folder, sharedPort, helperLog, limits, listening, speaking, until } from "./rig.ts";
 
 function health(dir: string, port: number, more: Partial<Question> = {}): Question {
   return { dir, port, route: "health", about: "health", ...more };
@@ -89,7 +89,7 @@ test("a server's own failure is asked again, unless any answer will do", async (
 
 test("nobody on the port is known at once, and leaves no line in the log", async (t) => {
   const dir = folder(t);
-  assert.deepEqual(await ask(health(dir, await freePort())), { state: "nobody" });
+  assert.deepEqual(await ask(health(dir, await sharedPort())), { state: "nobody" });
   assert.equal(helperLog(dir), "");
 });
 

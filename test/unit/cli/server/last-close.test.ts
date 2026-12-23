@@ -9,7 +9,7 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { closeLastSession } from "../../../../src/cli/server/last-close.ts";
 import type { LastClose } from "../../../../src/cli/server/last-close.ts";
-import { anotherProcess, folder, freePort, limits, listening, record, says } from "./rig.ts";
+import { anotherProcess, folder, sharedPort, limits, listening, record, says } from "./rig.ts";
 import type { Answer } from "./rig.ts";
 
 const NOW = Date.parse("2026-12-23T12:00:00.000Z");
@@ -99,7 +99,7 @@ test("none is running: nothing is said of one, and a file that cannot be read le
   const dir = folder(t);
   const close = (): Promise<LastClose> => closeLastSession(dir, "s_1", NOW, "x");
   assert.deepEqual(await close(), { server: "was-not-running" });
-  record(dir, await freePort(), process.pid);
+  record(dir, await sharedPort(), process.pid);
   assert.deepEqual(await close(), { server: "was-not-running" });
   assert.equal(wishOf(dir), null);
   fs.writeFileSync(path.join(dir, "service.json"), '{"port": 78');

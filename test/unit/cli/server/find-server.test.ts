@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { findAnswering, findServer, isOnRecord, lookOnce, serverPort, whyUnusable } from "../../../../src/cli/server/find-server.ts";
 import { DEFAULT_PORT } from "../../../../src/contract/helper-address.ts";
-import { folder, freePort, helperLog, limits, listening, record, says, speaking, STARTED } from "./rig.ts";
+import { folder, sharedPort, helperLog, limits, listening, record, says, speaking, STARTED } from "./rig.ts";
 import type { Answer } from "./rig.ts";
 
 function html(status: number): Answer {
@@ -47,7 +47,7 @@ describe("what is on the port", () => {
   });
 
   test("nobody", async (t) => {
-    assert.deepEqual(await findServer(folder(t), await freePort()), { state: "none" });
+    assert.deepEqual(await findServer(folder(t), await sharedPort()), { state: "none" });
   });
 
   test("something that takes the connection and says nothing: never nobody, and never a stranger", async (t) => {

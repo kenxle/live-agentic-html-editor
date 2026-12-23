@@ -28,7 +28,7 @@ export interface Port {
 
 const load = createRequire(import.meta.url);
 
-export async function freePort(): Promise<number> {
+export async function sharedPort(): Promise<number> {
   const helpers: unknown = load("../../../helpers/free_port.js");
   assert.ok(typeof helpers === "object" && helpers !== null);
   const pick: unknown = Reflect.get(helpers, "freePort");
@@ -38,17 +38,13 @@ export async function freePort(): Promise<number> {
   return port;
 }
 
-export function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
 export async function until(what: () => boolean | Promise<boolean>, message: string): Promise<void> {
   const ends = Date.now() + 60000;
   while (!(await what())) {
     assert.ok(Date.now() < ends, "waited for a minute for " + message);
-    await pause(20);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
   }
 }
 

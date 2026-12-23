@@ -12,7 +12,7 @@ import type { Ensured } from "../../../../src/cli/server/ensure-server.ts";
 import { lookOnce } from "../../../../src/cli/server/find-server.ts";
 import { SERVICE_CONTRACT } from "../../../../src/contract/service-contract.ts";
 import type { Health } from "../../../../src/server/system/health-probe.ts";
-import { anotherProcess, folder, freePort, helperLog, limits, listening, pause, record, says, serversOn, STARTED, until } from "./rig.ts";
+import { anotherProcess, folder, sharedPort, helperLog, limits, listening, record, says, serversOn, STARTED, until } from "./rig.ts";
 
 const NOBODY = { found: { state: "none" } } as const;
 const AGAIN = "It may still be starting: run the same command again";
@@ -48,7 +48,7 @@ describe("a start", () => {
 
   test("a server that comes up answers, and is left alone by the next command", async (t) => {
     const dir = folder(t);
-    const port = await freePort();
+    const port = await sharedPort();
     const first = await ensureServer(dir, port);
     assert.equal(first.state === "running" ? first.change : first.why, "started");
     const second = await ensureServer(dir, port);
@@ -59,15 +59,14 @@ describe("a start", () => {
   test("a slow one is left running when the time is up, and the same command finds it", async (t) => {
     slowNode(t, 1500);
     const dir = folder(t);
-    const port = await freePort();
+    const port = await sharedPort();
     const first = await ensureServer(dir, port, { waitMs: 200 });
     assert.deepEqual(first, { state: "failed", why: "the helper has not answered within 0 seconds. " + AGAIN, because: "unanswered" });
     const [pid] = serversOn(dir);
     assert.ok(pid !== undefined, "it was not ended");
     const second = await ensureServer(dir, port);
     assert.equal(second.state, "running");
-    await pause(2000);
-    assert.equal(serversOn(dir).length, 1, "and there is one");
+    await until(() => serversOn(dir).length === 1, "a second one, started before the first had the port, to end");
   });
 
   test("one that says it is starting is waited for longer than one that says nothing", async (t) => {
@@ -78,7 +77,7 @@ describe("a start", () => {
       says(dir, ready ? {} : { starting: true })(response, nth, request);
     });
     const ensuring = ensureServer(dir, server.port, { ...NOBODY, waitMs: 100 });
-    await pause(1000);
+    await until(() => server.asked() > 10, "looks at ten times the limit");
     record(dir, server.port, process.pid);
     ready = true;
     assert.equal((await ensuring).state, "running");
@@ -104,14 +103,14 @@ describe("a start", () => {
   test("a process that ends is known at once, with how it ended", async (t) => {
     const dir = folder(t);
     fs.mkdirSync(path.join(dir, "cli-secret"));
-    const port = await freePort();
+    const port = await sharedPort();
     const said = why(await ensureServer(dir, port));
     assert.match(said, /^the helper exited \(1\) before it answered on 127\.0\.0\.1:\d+\. Run `lahe serve --port \d+` yourself to see why$/);
   });
 
   test("two commands that start one at once have one, and both go on", async (t) => {
     const dir = folder(t);
-    const port = await freePort();
+    const port = await sharedPort();
     const both = await Promise.all([ensureServer(dir, port), ensureServer(dir, port)]);
     assert.deepEqual(both.map((one) => one.state), ["running", "running"]);
     await until(() => serversOn(dir).length === 1, "the second one to end");
@@ -150,7 +149,7 @@ describe("a start", () => {
   test("the menu's Stop holds: nothing is started, and an old server is not stopped first", async (t) => {
     const dir = folder(t);
     hold(dir);
-    assert.match(why(await ensureServer(dir, await freePort())), /^Lahe is stopped: /);
+    assert.match(why(await ensureServer(dir, await sharedPort())), /^Lahe is stopped: /);
     const its = anotherProcess(t);
     const old = await listening(t, says(dir, { service_contract: SERVICE_CONTRACT - 1 }));
     record(dir, old.port, its.pid);
@@ -166,7 +165,7 @@ describe("the folder's server is on another port", () => {
     const dir = folder(t);
     const first = await listening(t, says(dir));
     record(dir, first.port, anotherProcess(t).pid);
-    const ensured = await ensureServer(dir, await freePort());
+    const ensured = await ensureServer(dir, await sharedPort());
     const at = String(first.port);
     assert.equal(
       why(ensured),
@@ -186,7 +185,7 @@ describe("the folder's server is on another port", () => {
     for (const answer of [(): void => undefined, says(dir, { starting: true })]) {
       const first = await listening(t, answer);
       record(dir, first.port, its.pid);
-      const ensured = await ensureServer(dir, await freePort());
+      const ensured = await ensureServer(dir, await sharedPort());
       assert.ok(why(ensured).startsWith("the helper on 127.0.0.1:" + String(first.port) + " is "));
       assert.equal(ensured.state === "failed" ? ensured.because : null, "unanswered");
     }
@@ -196,11 +195,11 @@ describe("the folder's server is on another port", () => {
   test("a file that proves nothing keeps nobody from starting", async (t) => {
     limits(t, { tryMs: 100, totalMs: 300 });
     const dir = folder(t);
-    const asked = await freePort();
+    const asked = await sharedPort();
     const silent = await listening(t, () => undefined);
     record(dir, silent.port, 2 ** 22 + 1);
     assert.equal(await ourServerElsewhere(dir, asked), null, "the process is gone and something else is silent on its port");
-    record(dir, await freePort(), anotherProcess(t).pid);
+    record(dir, await sharedPort(), anotherProcess(t).pid);
     assert.equal(await ourServerElsewhere(dir, asked), null, "the number is another program's and nobody is on the port");
     const first = await listening(t, says(dir));
     record(dir, first.port, process.pid, { state_dir: "/the/folder/this/is/a/copy/of" });
@@ -216,7 +215,7 @@ describe("the folder's server is on another port", () => {
       says(dir)(response, nth, request);
     });
     record(dir, ending.port, anotherProcess(t).pid);
-    assert.equal(await ourServerElsewhere(dir, await freePort()), null);
+    assert.equal(await ourServerElsewhere(dir, await sharedPort()), null);
   });
 });
 
@@ -281,7 +280,7 @@ describe("a server that answers", () => {
 
   test("when it has ended by itself meanwhile, a new one is started", async (t) => {
     const dir = folder(t);
-    const replaced = await replaceServer(dir, await freePort(), old, "x");
+    const replaced = await replaceServer(dir, await sharedPort(), old, "x");
     assert.equal(replaced.state === "running" ? replaced.change : replaced.why, "started");
   });
 });
@@ -289,9 +288,10 @@ describe("a server that answers", () => {
 describe("a login item runs the server", () => {
   test("it is asked, and what it starts is waited for beyond the limit while it says it is starting", async (t) => {
     const dir = folder(t);
-    const port = await freePort();
+    const port = await sharedPort();
     install(dir, port);
     let ready = false;
+    let asked = 0;
     const ran: string[] = [];
     const ensuring = ensureServer(dir, port, {
       waitMs: 300,
@@ -300,6 +300,7 @@ describe("a login item runs the server", () => {
         void listening(
           t,
           (response, nth, request) => {
+            asked = nth;
             says(dir, ready ? {} : { starting: true })(response, nth, request);
           },
           port
@@ -307,7 +308,7 @@ describe("a login item runs the server", () => {
         return { status: 0, output: "" };
       }
     });
-    await pause(2500);
+    await until(() => asked > 20, "looks that go on after the limit of the item");
     record(dir, port, process.pid);
     ready = true;
     const ensured = await ensuring;
@@ -318,7 +319,7 @@ describe("a login item runs the server", () => {
 
   test("one that does not come is not taken for one that failed, and nothing is started beside it", async (t) => {
     const dir = folder(t);
-    const port = await freePort();
+    const port = await sharedPort();
     install(dir, port);
     const ensured = await ensureServer(dir, port, { waitMs: 100, runner: () => ({ status: 0, output: "" }) });
     assert.match(why(ensured), new RegExp(AGAIN));
@@ -329,7 +330,7 @@ describe("a login item runs the server", () => {
 
   test("another folder's server on its port is not taken for it", async (t) => {
     const dir = folder(t);
-    const port = await freePort();
+    const port = await sharedPort();
     install(dir, port);
     const other = folder(t);
     const runner = (): { status: number; output: string } => {
