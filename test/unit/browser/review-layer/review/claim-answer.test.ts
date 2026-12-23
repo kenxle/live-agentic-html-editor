@@ -25,6 +25,17 @@ test("a grant of the wrong types is a grant with nothing in it", () => {
   }
 });
 
+test("a beat that is too short or too long to be meant is no beat", () => {
+  for (const seconds of [0, -1, 1e-9, 0.5, 86401, 1e300, NaN]) {
+    const answer = parseClaimAnswer(ok({ heartbeat_seconds: seconds, quiet_heartbeat_seconds: seconds }));
+    assert.deepEqual(answer, { kind: "granted", secret: null, tookOver: false, beatMs: null, quietBeatMs: null }, String(seconds));
+  }
+});
+
+test("an answer that says it was not granted is a refusal, whatever its status", () => {
+  assert.equal(parseClaimAnswer(ok({ granted: false, reason: "held" })).kind, "refused");
+});
+
 test("a refusal says so in its body, and its reason is text only", () => {
   assert.deepEqual(parseClaimAnswer(no({ granted: false, deposed: true, reason: "<b>open</b>", quiet_heartbeat_seconds: 300 })), {
     kind: "refused",

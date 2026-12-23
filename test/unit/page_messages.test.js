@@ -78,6 +78,8 @@ function rig(t, options) {
     delayMs: o.delayMs || 0,
     stalledRoute: null,
     appendStatus: 200,
+    appendCode: "X",
+    blank: false,
     pollStatus: 200,
     recordsStatus: 200,
     records: [],
@@ -110,7 +112,8 @@ function rig(t, options) {
       return answer(200, body);
     }
     if (kind === "/events") {
-      if (helper.appendStatus !== 200) return answer(helper.appendStatus, { error: { code: "X", message: "no" } });
+      if (helper.appendStatus !== 200) return answer(helper.appendStatus, { error: { code: helper.appendCode, message: "no" } });
+      if (helper.blank) return answer(200, {});
       const events = JSON.parse(config.body).events;
       events.forEach((e) => {
         helper.received.push(e.event_id);
@@ -859,6 +862,7 @@ test("a retired review says so at once, keeps the words, and posts no more", asy
   await r.start();
   await r.advance(3000);
   r.helper.appendStatus = 410;
+  r.helper.appendCode = RETIRED;
   r.write("too late");
   await r.advance(500);
   assert.deepEqual(r.seen, [RETIRED]);
@@ -869,6 +873,39 @@ test("a retired review says so at once, keeps the words, and posts no more", asy
   assert.deepEqual(r.chips(), [RETIRED], "answered polls and claims do not clear it");
   assert.equal(r.sync.status().queued, 2);
   assert.equal(r.sync.status().status, overlay.STATUS.KEPT_LOCALLY);
+});
+
+test("a 410 that is not the server's word on this review is an error like any other", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.pollStatus = 410;
+  await r.advance(5000);
+  r.helper.appendStatus = 410;
+  r.write("taken later");
+  await r.advance(3000);
+  assert.deepEqual(r.seen, [], "nobody said that the review was retired");
+  r.helper.pollStatus = 200;
+  r.helper.appendStatus = 200;
+  await r.advance(30000);
+  assert.equal(r.sync.status().queued, 0, "the words were posted");
+});
+
+test("a post whose answer names none of its events was not stored, and is tried again with a pause", async (t) => {
+  const r = rig(t);
+  await r.start();
+  await r.advance(3000);
+  r.helper.blank = true;
+  r.write("never named");
+  const before = r.helper.asked["/events"] || 0;
+  await r.advance(12000);
+  assert.ok(r.helper.asked["/events"] - before < 20, "posts in 12 seconds: " + (r.helper.asked["/events"] - before));
+  assert.deepEqual(r.seen, [NOT_STORED]);
+  assert.equal(r.sync.status().status, overlay.STATUS.KEPT_LOCALLY);
+  r.helper.blank = false;
+  await r.advance(60000);
+  assert.deepEqual(r.chips(), []);
+  assert.equal(r.sync.status().queued, 0);
 });
 
 test("a policy that only reports is not a block", async (t) => {

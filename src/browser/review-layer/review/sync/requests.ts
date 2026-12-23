@@ -77,6 +77,12 @@ function errorSaid(body: unknown): string | null {
   return null;
 }
 
+export function codeOf(answer: Answer): string | null {
+  const error = answer.kind === "refused" && isJsonObject(answer.body) ? answer.body["error"] : null;
+  const code = isJsonObject(error) ? error["code"] : null;
+  return typeof code === "string" ? code : null;
+}
+
 export function saidBy(answer: Answer): string | null {
   switch (answer.kind) {
     case "timed_out":
@@ -115,6 +121,11 @@ export function createRequests(options: {
     return token === "" ? text : text.split(token).join("(token)");
   }
 
+  function bodyWithoutToken(body: unknown): unknown {
+    const text = JSON.stringify(body);
+    return token !== "" && text.includes(token) ? JSON.parse(withoutToken(text)) : body;
+  }
+
   async function exchange(kind: string, url: string, init: RequestInit, ask: Ask): Promise<Answer> {
     if (fetchPort === null) return { kind: "failed", reason: "no fetch in this environment" };
     const limit = ask.personWaits === true ? REQUEST_TIMEOUT_MS : (limits.get(kind) ?? REQUEST_TIMEOUT_MS);
@@ -148,7 +159,9 @@ export function createRequests(options: {
         if (out.timedOut) throw error;
       }
       limits.delete(kind);
-      return { kind: response.ok ? "ok" : "refused", status: response.status, body };
+      return response.ok
+        ? { kind: "ok", status: response.status, body }
+        : { kind: "refused", status: response.status, body: bodyWithoutToken(body) };
     } catch (error: unknown) {
       if (out.timedOut) return { kind: "timed_out", waitedMs: limit };
       if (isLeaving() || (error instanceof Error && error.name === "AbortError")) return { kind: "left" };

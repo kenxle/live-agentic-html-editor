@@ -16,8 +16,12 @@ export type ClaimAnswer =
   | ({ readonly kind: "refused"; readonly deposed: boolean; readonly reason: string } & Beats)
   | { readonly kind: "no_answer" };
 
+const SHORTEST_BEAT_SECONDS = 1;
+const LONGEST_BEAT_SECONDS = 86400;
+
 function msOf(seconds: unknown): number | null {
-  return typeof seconds === "number" && seconds > 0 && Number.isFinite(seconds) ? seconds * 1000 : null;
+  if (typeof seconds !== "number") return null;
+  return seconds >= SHORTEST_BEAT_SECONDS && seconds <= LONGEST_BEAT_SECONDS ? seconds * 1000 : null;
 }
 
 function beatsIn(body: JsonObject): Beats {
@@ -31,7 +35,7 @@ function textOf(value: unknown): string | null {
 export function parseClaimAnswer(answer: Answer): ClaimAnswer {
   if (answer.kind !== "ok" && answer.kind !== "refused") return { kind: "no_answer" };
   const body = isJsonObject(answer.body) ? answer.body : {};
-  if (answer.kind === "ok") {
+  if (answer.kind === "ok" && body["granted"] !== false) {
     return { kind: "granted", secret: textOf(body["session_secret"]), tookOver: body["took_over"] === true, ...beatsIn(body) };
   }
   const error = isJsonObject(body["error"]) ? body["error"] : {};

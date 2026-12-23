@@ -829,8 +829,15 @@
         events.forEach(function (event) {
           delete sending[event.event_id];
         });
-        if (result.kind === "ok") {
-          var answered = syncParts.parsePostAnswer(result.body);
+        var answered = result.kind === "ok" ? syncParts.parsePostAnswer(result.body) : null;
+        // An answer that names none of the events stored nothing. Taken as a
+        // success it was posted again at once, hundreds of times a second,
+        // while the page said the work was stored.
+        if (answered && !syncParts.namesAny(events, answered)) {
+          answered = null;
+          result = { kind: "refused", status: result.status, body: { error: { message: "the answer names none of the events sent" } } };
+        }
+        if (answered) {
           var accepted = answered.accepted;
           var refusedIds = refusals.settle(events, answered);
           // BOTH OF THESE ARE WRITES INTO BROWSER STORAGE, inside a promise
@@ -1490,7 +1497,7 @@
     }
 
     function noteErrorStatus(result, from) {
-      if (result.status === 410) return retireReview();
+      if (from === "post" && syncParts.codeOf(result) === "PROTO_REVIEW_RETIRED") return retireReview();
       if (result.status === 401 || result.status === 403) {
         var code = decideFailureCode({ status: result.status });
         return raiseConnection(code, connectionDetail(code));

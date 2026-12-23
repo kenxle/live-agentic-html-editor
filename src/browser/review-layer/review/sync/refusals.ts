@@ -46,6 +46,11 @@ export function parsePostAnswer(body: unknown): PostAnswer {
   return { accepted: listIn(body, "accepted").filter((id) => typeof id === "string"), rejected };
 }
 
+export function namesAny(sent: readonly QueuedEvent[], answer: PostAnswer): boolean {
+  const named = new Set([...answer.accepted, ...answer.rejected.map((entry) => entry.event_id)]);
+  return sent.some((event) => named.has(event.event_id));
+}
+
 export function createRefusals(options: {
   readonly review: string;
   readonly store: Pick<Store, "markRefused" | "clearRefused" | "refusedFor">;

@@ -19,6 +19,8 @@ The page's address and Lahe's differ, so the browser asks before each request an
 
 The reason a request failed is shown behind a chip's Details, and some browsers put a bad header's value in the message, so the token is taken out of it.
 
+A server may repeat a request in its error, so the token is taken out of every error body before anyone reads it: the words of an error end up behind Details, and a chip is kept in browser storage.
+
 ## `item-events.ts`
 
 After a reload the page has seen nothing, so "first seen" would call an old item new, and a lost stamp once posted as ready woke an agent for a field nobody typed. That is what `existing` is for. A read mark has no `rev`, because an accepted event with one marks the item confirmed.
@@ -29,9 +31,13 @@ A delete or a close follows only an item the helper has heard of or will. Memory
 
 The ids make every repeat harmless. An event that the server names as refused will be refused again, so it leaves the queue and the card says so. The words are in the record. A refusal found in storage is read once; one that is not there is asked for again, because another window may write it.
 
+An answer that names none of the events sent stored none of them (`namesAny`), whatever its status. It is treated as an error, with the pause before the next try. Taken as a success it was posted again hundreds of times a second while the page said that the work was stored. For the same reason only the code `PROTO_REVIEW_RETIRED` on a post retires the page: nothing takes that back until a reload, so another program's 410 must not do it.
+
 ## `claim-answer.ts`, `connection-words.ts`
 
 Only a body that says refused is a refusal. A server that is down, or turns the token away, is not another window, and locking a window out on a check that never ran loses work. The words behind a chip are a message the reviewer hands to an agent as it stands, so they name the page, the review and the fix, and never the token.
+
+A beat under a second or over a day is not one a server means, and a timer given one runs without pause.
 
 ## `attention.ts`
 

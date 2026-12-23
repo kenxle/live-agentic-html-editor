@@ -151,6 +151,15 @@ test("the answers are five kinds, and a body that is not JSON is an empty one", 
   assert.deepEqual(await ask((c) => { c.fail(new TypeError("Failed to fetch")); }), { kind: "left" });
 });
 
+test("an error that repeats the token is told without it", async (t) => {
+  const { requests, call } = rig(t);
+  const asked = requests.send("events.append");
+  call(0).reply(500, { error: { message: "bad header x-lahe-token: " + TOKEN }, reason: TOKEN });
+  const answer = await asked;
+  assert.ok(!JSON.stringify(answer).includes(TOKEN));
+  assert.equal(saidBy(answer), "bad header x-lahe-token: (token)");
+});
+
 test("with no fetch there is no network, and nothing waits", async () => {
   const requests = createRequests({ review: "r", token: "t", helperOrigin: ORIGIN, fetch: null, isLeaving: () => false });
   const answer = await requests.send("replies.poll");
