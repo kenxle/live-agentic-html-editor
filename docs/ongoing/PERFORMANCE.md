@@ -344,6 +344,22 @@ page vouched for, the new reader's are 1,382, 5,042 and 5,312.
 | 7,300 | 42,262 | 2,120 |
 | 7,300, after one new site | 115,262 | 2,139 |
 
+**The Library page is sent only what changed** (`src/server/library/list-answers.ts`,
+`src/browser/library-page/held-list.ts`). It names the list it holds with a
+stamp. Measured on a generated list of 7,300 reviews in 640 sessions, one Linux
+machine, December 2026:
+
+| The answer | Bytes |
+| --- | --- |
+| The whole list (a first ask, or a stamp the server cannot answer) | 4.5 MB, longest turn about 2 ms |
+| Nothing changed | 224 |
+| One agent's time moved | 476 |
+| One row changed | 977 |
+
+The page reads again only the sessions whose object is new and keeps the cards
+of the others (`size.test.ts`), unless a live agent came or went. The server
+still builds the list at each ask, as above; only the sending changed.
+
 ## The monitor's poll
 
 Each agent leaves one `lahe monitor` running, so its quiet poll costs work for
@@ -371,8 +387,6 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   page, took about 0.4 s with pandoc inside it. pandoc now runs beside the
   helper; the rest of that fold has not been measured again.
 
-- **An open Library page** is still sent the whole answer, 6 MB at 7,300
-  reviews, every 15 s. Sending only what changed is slice SV6d.
 - **A plain `lahe status`** asks the helper about every review, one after
   another. It took 5 to 8 minutes on 7,300, nearly all of it waiting: about 13 s
   of CPU in the command and 7 s in the helper. Asking about several at once, or

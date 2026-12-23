@@ -14,7 +14,7 @@ export type ListAnswer = { readonly ok: true; readonly text: string } | Failed;
 export type Fetch = (path: string, init: RequestInit) => Promise<Pick<Response, "ok" | "status" | "text">>;
 
 export interface HelperClient {
-  readonly list: () => Promise<ListAnswer>;
+  readonly list: (since: string | null) => Promise<ListAnswer>;
   readonly post: (name: LibraryPost, body: object) => Promise<Answer>;
 }
 
@@ -65,9 +65,10 @@ export function createHelperClient(token: string, fetch: Fetch): HelperClient {
   }
 
   return {
-    list: async () => {
+    list: async (since) => {
       const { path, method } = route("catalog.list");
-      const received = await send(path, method, null);
+      const asked = since === null ? path : path + "?since=" + encodeURIComponent(since);
+      const received = await send(asked, method, null);
       if (received === null) return NO_ANSWER;
       return received.ok ? { ok: true, text: received.text } : refused(received);
     },

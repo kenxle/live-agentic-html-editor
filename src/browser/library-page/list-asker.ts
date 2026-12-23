@@ -4,9 +4,12 @@
 
 import type { ListAnswer } from "./helper-client.ts";
 
+export type Verdict = "go-on" | "stop" | "again";
+
 export interface ListAskerParts {
-  readonly ask: () => Promise<ListAnswer>;
-  readonly take: (answer: ListAnswer, listNumber: number) => Promise<"go-on" | "stop">;
+  readonly stamp: () => string | null;
+  readonly ask: (since: string | null) => Promise<ListAnswer>;
+  readonly take: (answer: ListAnswer, listNumber: number) => Promise<Verdict>;
   readonly later: (run: () => void) => () => void;
 }
 
@@ -24,21 +27,26 @@ export function createListAsker(parts: ListAskerParts): ListAsker {
   let queued: Done[] = [];
   let cancel: (() => void) | null = null;
 
-  function ask(): Promise<ListAnswer> {
+  function ask(since: string | null): Promise<ListAnswer> {
     asked += 1;
-    return parts.ask();
+    return parts.ask(since);
+  }
+
+  async function round(since: string | null): Promise<Verdict> {
+    let answer = await ask(since);
+    if (!answer.ok && answer.reason === "no-answer") answer = await ask(since);
+    try {
+      return await parts.take(answer, asked);
+    } catch (error) {
+      console.error(error);
+      return "go-on";
+    }
   }
 
   async function run(waiting: readonly Done[]): Promise<void> {
     out = true;
-    let answer = await ask();
-    if (!answer.ok && answer.reason === "no-answer") answer = await ask();
-    let verdict: "go-on" | "stop" = "go-on";
-    try {
-      verdict = await parts.take(answer, asked);
-    } catch (error) {
-      console.error(error);
-    }
+    let verdict = await round(parts.stamp());
+    if (verdict === "again") verdict = await round(null);
     out = false;
     for (const done of waiting) done();
     const next = queued;
