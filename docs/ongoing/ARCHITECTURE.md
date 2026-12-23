@@ -85,7 +85,7 @@ The groups below follow the manifest, which describes the code as it is until th
 | Shared kernel | `markers`, `normalize`, `record`, `lifecycle`, `merge`, `regions`, `uniqueness`, `gestures`, `epoch`, `elapsed`, `failures`, `protocol`, `review_format`, `style_rules` | The record shape, its four states, the merge rule, the routes and tokens, and the human-readable format |
 | Layer: finding text | `selection`, `blocks`, `anchor`, `pointing`, `store` | Where the caret is, what a block is, minting and finding an anchor, browser storage |
 | Layer: protecting and drawing | `protect`, `highlight`, `overlay`, `rail/tabs/active`, `rail/tabs/done`, `rail/tabs/edits`, `conflict_toast`, `rail/style-switch`, `zoom` | Guarding the block being edited, highlights, the rail and its tabs, the style button, the zoom view |
-| Layer: the loop | `sync`, `comments`, `editing`, `export`, `replay`, `inject`, `index` | Posting records and polling replies, comment boxes, edits, copy and export, replay after a repaint, boot |
+| Layer: the loop | `sync`, `comments`, `editing`, `export`, `replay`, `inject`, `bootRules`, `index` | Posting records and polling replies, comment boxes, edits, copy and export, replay after a repaint, boot |
 | Service: requests | `index`, `routes`, `auth`, `log` | Serve, the router, the per-request checks, the log appender |
 | Service: the store | `state_dir`, `reviews`, `projection`, `review_writer`, `replies`, `handled_check` | The state folder, review creation and tokens, `review.json`, reading reply files, checking a handled claim on the built page |
 | Service: sessions | `agent_sessions`, `wake_feed`, `watchers`, `self_stop` | Session ownership and liveness, the wake feed a host tails, when the server stops itself |
