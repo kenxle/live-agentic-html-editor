@@ -141,5 +141,5 @@ test("route throws for a name no list holds, naming the file that lists the rout
 test("the Library page path, its token meta name and the health fields are these", () => {
   assert.equal(CATALOG_PAGE_PATH, "/catalog");
   assert.equal(CATALOG_TOKEN_META, "lahe-catalog-token");
-  assert.deepEqual(HEALTH_FIELD, { CATALOG_SEEN_AT: "catalog_seen_at", ADDRESS_KNOWN: "address_known" });
+  assert.deepEqual(HEALTH_FIELD, { CATALOG_SEEN_AT: "catalog_seen_at", ADDRESS_KNOWN: "address_known", REVIEW_RETIRED: "review_retired" });
 });

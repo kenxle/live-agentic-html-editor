@@ -4,7 +4,7 @@
 
 import { CLIENT_LAYER, HEADER, JSON_CONTENT_TYPE } from "../../../../contract/headers.ts";
 import { isJsonObject } from "../../../../contract/json-object.ts";
-import { route } from "../../../../contract/routes.ts";
+import { HEALTH_FIELD, route } from "../../../../contract/routes.ts";
 import type { ReviewRouteName } from "../../../../contract/routes.ts";
 import { CONTRACT_VERDICT, helperContractVerdict } from "../../../../contract/service-contract.ts";
 import { utf8ByteLength } from "../../../../contract/utf8.ts";
@@ -37,6 +37,7 @@ export interface HealthAnswer {
   readonly answered: boolean;
   readonly addressKnown: boolean | null;
   readonly olderThanPage: number | null;
+  readonly reviewRetired: boolean;
 }
 
 export type FetchPort = (url: string, init: RequestInit) => Promise<Pick<Response, "ok" | "status" | "json">>;
@@ -56,16 +57,21 @@ interface Waiting {
   mark: ReturnType<typeof setTimeout> | null;
 }
 
-const NO_HEALTH: HealthAnswer = { answered: false, addressKnown: null, olderThanPage: null };
+const NO_HEALTH: HealthAnswer = { answered: false, addressKnown: null, olderThanPage: null, reviewRetired: false };
 
 function healthFrom(answer: Answer): HealthAnswer {
   if (answer.kind !== "ok" || !answer.body) return NO_HEALTH;
   const body = isJsonObject(answer.body) ? answer.body : {};
-  const known = body["address_known"];
+  const known = body[HEALTH_FIELD.ADDRESS_KNOWN];
   const contract = body["service_contract"];
   const older =
     typeof contract === "number" && Number.isInteger(contract) && helperContractVerdict(body) === CONTRACT_VERDICT.OLDER;
-  return { answered: true, addressKnown: typeof known === "boolean" ? known : null, olderThanPage: older ? contract : null };
+  return {
+    answered: true,
+    addressKnown: typeof known === "boolean" ? known : null,
+    olderThanPage: older ? contract : null,
+    reviewRetired: body[HEALTH_FIELD.REVIEW_RETIRED] === true
+  };
 }
 
 function errorSaid(body: unknown): string | null {

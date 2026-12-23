@@ -105,7 +105,7 @@ test("health carries no token and no header of ours, is not redirected, and is a
   assert.equal(r.call(0).init.redirect, "error");
   r.call(0).reply(200, { address_known: false, service_contract: SERVICE_CONTRACT - 1 });
   const answer = await first;
-  assert.deepEqual(answer, { answered: true, addressKnown: false, olderThanPage: SERVICE_CONTRACT - 1 });
+  assert.deepEqual(answer, { answered: true, addressKnown: false, olderThanPage: SERVICE_CONTRACT - 1, reviewRetired: false });
   assert.deepEqual(await second, answer);
 });
 
@@ -121,7 +121,7 @@ test("health answers of the wrong types say nothing, and a status or a failure i
   for (const [status, body, answered] of cases) {
     const asked = r.requests.askHealth();
     r.call(-1).reply(status, body);
-    assert.deepEqual(await asked, { answered, addressKnown: null, olderThanPage: null }, JSON.stringify(body));
+    assert.deepEqual(await asked, { answered, addressKnown: null, olderThanPage: null, reviewRetired: false }, JSON.stringify(body));
   }
 });
 
@@ -251,4 +251,13 @@ test("what a failed answer said, for the message behind a chip", () => {
     [{ kind: "ok", status: 200, body: null }, null]
   ];
   for (const [answer, said] of cases) assert.equal(saidBy(answer), said, JSON.stringify(answer));
+});
+
+test("health says that a review is retired only with the word itself, and an older server says nothing", async (t) => {
+  const r = rig(t);
+  for (const [said, retired] of [[true, true], [false, false], ["true", false], [1, false], [undefined, false]] as const) {
+    const asked = r.requests.askHealth();
+    r.call(-1).reply(200, { ok: true, review_retired: said });
+    assert.equal((await asked).reviewRetired, retired, String(said));
+  }
 });
