@@ -315,7 +315,7 @@ The second pair had to be minted. HTML has no element that means "not bold", so 
 off a phrase a page stylesheet made bold gets `<span style="font-weight: normal">` out of every engine,
 and a style attribute reaches neither a record nor a reviewed element. Without a tag for it that gesture
 compared equal to nothing happening and was thrown away in silence (Ken, 2026-08-23). `cleanMarkup`
-folds the engines' span into the marker on the way into every record, `editing.FORMAT_SHAPE` is what
+folds the engines' span into the marker on the way into every record, `format-words.ts` is what
 writes it onto the page, and two rules in the library's one page-level stylesheet are what make it
 render (D8). The names are hyphenated because that is what makes a custom element name, which the HTML
 spec guarantees will never be given a meaning of its own.
@@ -368,7 +368,9 @@ no Ctrl-Alt), `chordLabelFor`, `markdownShortcutFor` (`## `, `### `, `#### ` for
 too, `- `, `* `, `1. ` at a block's start), `enterIntentFor` (sibling at the end, split mid-block, new item or end of list,
 Shift-Enter a line, today's rule where a run cannot go), `edgeDeleteFor` (Backspace and Delete across
 a block edge, refused at the session's own edge), and `historyIntentFor` (Cmd-Z and Shift-Cmd-Z walk
-the session's own history). `BLOCK_TYPES` holds each type's menu label, chords and shortcut.
+the session's own history). `decideInput` in `src/browser/review-layer/editing/key-rules.ts` asks them
+and says, for each `beforeinput` event, whether the change is the browser's, Lahe's or nobody's.
+`BLOCK_TYPES` holds each type's menu label, chords and shortcut.
 
 **Choice buttons** (docs/features/20261013.01_choice_buttons) add the one click in browse the
 library takes: `PRESS_CHOICE`, a click on a `button` inside a `.choice` group `choices.ts` armed, on a

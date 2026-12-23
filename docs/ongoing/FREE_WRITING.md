@@ -19,15 +19,15 @@ Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/layer/editing.
 
 - Cmd-Shift-E in a block opens an edit on it, as before. Enter at the end of a block starts a new paragraph after it. Enter in the middle splits it. The second half has the same tag when a new block may have it, and is a paragraph otherwise (a title, a quote, a `pre`). A block with words is always in the record: one that the record's list of tags refuses is stored as a paragraph of its words, one line for each block inside it.
 - With the caret in no block, Cmd-Shift-E opens edit state with no block open. The "+ Write here" lines show between blocks and below the last one. A click on one opens a session with an empty first block.
-- The bar has a block menu before B and I (Paragraph, Heading, Subheading, Small heading, Bulleted list, Numbered list). The menu, the hotkeys, and the Markdown shortcuts all go through one function per type in `editing.js`.
-- The hotkey table and the shortcut list are pinned in the plan (`03_plan_free_writing.md`, "Block-type hotkeys"); the matcher lives in `src/shared/gestures.js`. The `#` shortcuts follow Markdown: `## ` makes h2, `### ` h3, `#### ` h4, and `# ` also makes h2, because the page title is the h1.
-- Paste is plain text. Rich paste is board row `LAHE-rich-paste`.
+- The bar has a block menu before B and I (Paragraph, Heading, Subheading, Small heading, Bulleted list, Numbered list). The menu, the hotkeys, and the Markdown shortcuts all go through `setBlockType` in `editing.js`, which writes through `block-types.ts`.
+- The hotkey table and the shortcut list are pinned in the plan (`03_plan_free_writing.md`, "Block-type hotkeys"); the matcher lives in `src/domain/gestures.ts`. The `#` shortcuts follow Markdown: `## ` makes h2, `### ` h3, `#### ` h4, and `# ` also makes h2, because the page title is the h1.
+- Paste is plain text, in a new block and in a table cell. Rich paste is board row `LAHE-rich-paste`.
 
 ## The editing host
 
 - The session makes one element `contenteditable`: the host. It is the nearest parent that holds both the anchor and its run. For a container anchor it is the container itself. `blocks.ts` owns this rule.
-- A `beforeinput` guard refuses every edit outside the anchor and the run: select-all then type, drop, cut, the browser's own undo, and formatting commands.
-- The layer writes block changes itself (Enter, type changes, Backspace across a block edge, typing over a selection that spans blocks). The browser's undo no longer matches, so the session keeps its own undo history in `editing.js`.
+- A `beforeinput` guard refuses every edit outside the anchor and the run: select-all then type, drop, cut, the browser's own undo, and formatting commands. `key-rules.ts` decides it, for each kind of input.
+- The layer writes block changes itself (Enter, type changes, a delete by letter, word or line across a block edge, typing over a selection that spans blocks), in `block-writes.ts` and `block-types.ts`. The browser's undo no longer matches, so the session keeps its own undo history (`step-history.ts`), in a table cell too.
 - A new block goes after the anchor's parent when that parent holds only the anchor plus inline chrome. On the Markdown render, that puts a block written under a heading after `sheet-head`, not inside it. `blocks.insertPointAfter` is the one copy of that rule; Enter, replay, and a missing block all use it.
 - The host's focus ring is hidden by one scoped rule in `src/browser/review-layer/protection/page-stylesheet.ts`. It matches only the attribute the layer sets, which goes away at commit.
 - Protection (`src/browser/review-layer/protection/protect.ts`) holds the anchor and every run block. After a repaint it re-finds the anchor, rebuilds the run, puts the caret back by block index and character offset, and makes the new parent the host again. See `docs/diagrams/protected_region.md`.
@@ -96,7 +96,7 @@ There are two checks, and they do different jobs.
 | Whole committed record | 4 MiB | `RUN_RECORD_MAX_BYTES`, `record.js` |
 | Revisions that keep `new_blocks` in `after_history` | 3 | `RUN_HISTORY_KEEP`, `record.js` |
 | Draft floor for a run record | 30 seconds (10 for other records) | `FLUSH.RUN_DRAFT_FLOOR_MS`, `src/shared/protocol.js` |
-| Session undo steps | 100 | `SESSION_HISTORY_MAX`, `editing.js` |
+| Session undo steps | 100 | `SESSION_HISTORY_MAX`, `step-history.ts` |
 
 - The helper refuses an event over a ceiling with `RUN_OVER_CEILING`. The bar warns at 90 percent and refuses input that would grow the run at the ceiling. A refused event is not re-posted; the card says the agent has not seen it and the words stay in the browser.
 - For a run record, `new_blocks`, `after_full`, and `after_html` skip the 2000-character data bound in review.json. The ceilings bound them instead.
@@ -113,7 +113,8 @@ There are two checks, and they do different jobs.
 
 | Job | File |
 | --- | --- |
-| Session, block types, Enter, paste, the edit's own undo, the bar menu | `src/layer/editing.js` |
+| The open edit, its listeners, the bar and its menu | `src/layer/editing.js` |
+| What each key means, the edit's own undo, its blocks and caret, Enter, joins, paste, block types, bold and italic | `key-rules.ts`, `step-history.ts`, `open-blocks.ts`, `edit-caret.ts`, `block-writes.ts`, `block-types.ts`, `format-words.ts` in `src/browser/review-layer/editing/` ([its doc](code/browser-review-layer-editing.md)) |
 | What a sitting stores, when, the size estimate, finding and undoing a record | `src/browser/review-layer/editing/` ([its doc](code/browser-review-layer-editing.md)) |
 | DOM block rules: leaf walk, insert point, host, tag swap, a record's run | `src/browser/review-layer/anchoring/blocks.ts`, `block-build.ts` |
 | Protection of the anchor and run | `protect.ts`, `page-guard.ts`, `run-snapshot.ts` in `src/browser/review-layer/protection/` |

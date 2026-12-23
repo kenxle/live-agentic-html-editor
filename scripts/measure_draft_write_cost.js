@@ -33,7 +33,7 @@
 // With --run it measures a free-writing session instead: a 5,000-word run
 // typed after one paragraph, 250 paragraphs of 20 words, in real Chromium
 // with the tree's built bundle (run `npm run build:layer` first). It counts
-// browser-storage writes per keystroke and run blocks rebuilt per keystroke;
+// browser-storage writes per keystroke and reads of a block's markup per keystroke;
 // the second is 1 when capture is limited to the caret's block. Storage writes
 // are split into the record's own write (lahe.item.*) and everything else a
 // write brings with it today (the generation stamps and the outbox). Each word goes
@@ -367,7 +367,15 @@ async function runSession() {
     var page = await browser.newPage();
     await page.addInitScript(function () {
       var real = Storage.prototype.setItem;
-      window.__drafts = { writes: 0, records: 0, keys: {} };
+      window.__drafts = { writes: 0, records: 0, markups: 0, keys: {} };
+      var markup = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+      Object.defineProperty(Element.prototype, "innerHTML", {
+        ...markup,
+        get() {
+          window.__drafts.markups += 1;
+          return markup.get.call(this);
+        }
+      });
       Storage.prototype.setItem = function (k, v) {
         window.__drafts.writes += 1;
         if (String(k).indexOf("lahe.item.") === 0) window.__drafts.records += 1;
@@ -395,29 +403,29 @@ async function runSession() {
     });
     var PARAGRAPHS = Number(process.env.FW_PARAGRAPHS || 250);
     var WORDS = 20;
-    var counts = { keystrokes: 0, words: 0, record_writes: 0, max_record_writes_per_keystroke: 0, storage_writes: 0, blocks_rebuilt: 0, max_writes_per_keystroke: 0, max_blocks_per_keystroke: 0 };
+    var counts = { keystrokes: 0, words: 0, record_writes: 0, max_record_writes_per_keystroke: 0, storage_writes: 0, markup_reads: 0, max_writes_per_keystroke: 0, max_markup_reads_per_keystroke: 0 };
     var started = Date.now();
     for (var p = 0; p < PARAGRAPHS; p += 1) {
       await page.keyboard.press("Enter");
       for (var w = 0; w < WORDS; w += 1) {
         var before = await page.evaluate(function () {
-          return { writes: window.__drafts.writes, records: window.__drafts.records, blocks: window.__lahe.handle.editing.counters.blocksCaptured };
+          return { writes: window.__drafts.writes, records: window.__drafts.records, markups: window.__drafts.markups };
         });
         await page.keyboard.insertText((w ? " " : "") + "word" + p + "x" + w);
         var after = await page.evaluate(function () {
-          return { writes: window.__drafts.writes, records: window.__drafts.records, blocks: window.__lahe.handle.editing.counters.blocksCaptured };
+          return { writes: window.__drafts.writes, records: window.__drafts.records, markups: window.__drafts.markups };
         });
         var dr = after.records - before.records;
         counts.record_writes += dr;
         counts.max_record_writes_per_keystroke = Math.max(counts.max_record_writes_per_keystroke, dr);
         var dw = after.writes - before.writes;
-        var db = after.blocks - before.blocks;
+        var db = after.markups - before.markups;
         counts.keystrokes += 1;
         counts.words += 1;
         counts.storage_writes += dw;
-        counts.blocks_rebuilt += db;
+        counts.markup_reads += db;
         counts.max_writes_per_keystroke = Math.max(counts.max_writes_per_keystroke, dw);
-        counts.max_blocks_per_keystroke = Math.max(counts.max_blocks_per_keystroke, db);
+        counts.max_markup_reads_per_keystroke = Math.max(counts.max_markup_reads_per_keystroke, db);
       }
     }
     counts.session_ms = Date.now() - started;

@@ -25,7 +25,7 @@ const agentSessions = require("../../src/service/agent_sessions.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const stateDirModule = require("../../src/service/state_dir.js");
 const { tempRoot, writeFile, raw } = require("../helpers/sites_world.js");
-const { onFreePort } = require("../helpers/free_port.js");
+const { onFreePort, ownHelper } = require("../helpers/free_port.js");
 const { pollUntil } = require("../helpers/poll.js");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { breakingProxy } = require("../helpers/breaking_proxy.js");
@@ -45,7 +45,7 @@ async function world(t, serveArgs) {
   t.after(() => stopTempHelpers(dir));
   const started = await onFreePort(async (port) => {
     spawn(process.execPath, [BIN, "serve", "--port", String(port), "--state-dir", dir].concat(serveArgs || []), { detached: true, stdio: "ignore", env: ENV }).unref();
-    await pollUntil(() => service.probeHealth("127.0.0.1", port), { timeoutMs: 20000, message: "the helper to answer" });
+    await pollUntil(() => ownHelper(dir, port), { timeoutMs: 20000, message: "the helper to answer" });
   });
   const ready = () => JSON.parse(fs.readFileSync(stateDirModule.readyPath(dir), "utf8"));
   const first = ready();

@@ -11,11 +11,8 @@ import { elementOf } from "../review/replay.ts";
 import { letsGoOfBlock } from "./edit-record.ts";
 import type { EditRecords } from "./edit-records.ts";
 import { foldWords } from "./moved-words.ts";
+import type { NewBlock } from "./open-blocks.ts";
 
-export interface NewBlock {
-  readonly element: Element;
-  readonly moved: string | null;
-}
 export interface FoundEdit {
   readonly item: Item;
   readonly anchor: Element;

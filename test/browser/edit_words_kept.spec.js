@@ -8,6 +8,7 @@
 "use strict";
 
 const { test, expect, startStaticServer, pollPage, placeCaret } = require("../helpers");
+const fw = require("./support/free_writing_page");
 
 const REWORDED = "Start slower than you think you should.";
 const PAGE = [
@@ -20,6 +21,7 @@ const PAGE = [
   '<h5 id="small">Notes on the easy week</h5>',
   '<pre id="plan">Monday easy, Tuesday hard</pre>',
   '<div id="bare">Sleep more than you think you need.</div>',
+  '<table id="table"><tbody><tr><td id="cell">Cell words</td><td id="beside">Beside</td></tr></tbody></table>',
   '<p id="last">Warm up for ten minutes.</p>',
   "</main>",
   '<script src="/dist/lahe-layer.js"></script>',
@@ -440,6 +442,333 @@ for (const [how, change] of [
     });
   });
 }
+
+const UNDO = "ControlOrMeta+KeyZ";
+const REDO = "ControlOrMeta+Shift+KeyZ";
+
+function markup(page, selector) {
+  return page.evaluate((sel) => document.querySelector(sel).innerHTML, selector);
+}
+
+// A clipboard as a copy from another page fills it. Only Chromium lets a test
+// write one; fw.pasteText says what stands in for it elsewhere.
+async function pasteRich(page, browserName, text, html) {
+  if (browserName !== "chromium") return fw.pasteText(page, text, html);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(
+    ([plain, rich]) =>
+      navigator.clipboard.write([
+        new ClipboardItem({
+          "text/html": new Blob([rich], { type: "text/html" }),
+          "text/plain": new Blob([plain], { type: "text/plain" })
+        })
+      ]),
+    [text, html]
+  );
+  await page.keyboard.press("ControlOrMeta+KeyV");
+}
+
+test("a rich paste in a table cell is plain text, and asks for no picture", async ({ page, browserName }) => {
+  const asked = [];
+  await page.route(/picture\.png/, (route) => {
+    asked.push(route.request().url());
+    return route.abort();
+  });
+  await open(page, "#cell", 10);
+  const rich = '<h3>Big <b>head</b></h3><p>next <a href="https://x.test/">link</a><img src="https://x.test/picture.png"></p>';
+  await pasteRich(page, browserName, ": <b>big</b>\nline\n\nnext", rich);
+  expect(await markup(page, "#cell")).toBe("Cell words: &lt;b&gt;big&lt;/b&gt;<br>line<p>next</p>");
+  await leave(page);
+  expect((await stored(page)).map((item) => item.after_html)).toEqual(["Cell words: &lt;b&gt;big&lt;/b&gt;<br>line<p>next</p>"]);
+  expect(asked).toEqual([]);
+});
+
+test("a drop in a table cell is plain text", async ({ page }) => {
+  await open(page, "#cell", 10);
+  await page.evaluate(() => {
+    const cell = document.querySelector("#cell");
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    const box = range.getBoundingClientRect();
+    const dataTransfer = new DataTransfer();
+    dataTransfer.setData("text/html", "<h3>Dropped</h3>");
+    dataTransfer.setData("text/plain", "Dropped ");
+    const at = { clientX: box.left + 1, clientY: box.top + box.height / 2 };
+    cell.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer, ...at }));
+  });
+  // Firefox hands a made drop an empty DataTransfer: nothing is dropped then.
+  expect(["Dropped Cell words", "Cell words"]).toContain(await markup(page, "#cell"));
+});
+
+test("undo and redo in a table cell take back and give back Enter, a paste and typing, one at a time", async ({ page }) => {
+  await open(page, "#cell", 5);
+  const steps = [await markup(page, "#cell")];
+  const now = async () => steps.push(await markup(page, "#cell"));
+  await page.keyboard.press("Enter");
+  await now();
+  await page.keyboard.type("new");
+  await now();
+  await fw.pasteText(page, "a\nb");
+  await now();
+  expect(steps).toEqual(["Cell words", "Cell <p>words</p>", "Cell <p>newwords</p>", "Cell <p>newa<br>bwords</p>"]);
+  for (const step of [2, 1, 0]) {
+    await page.keyboard.press(UNDO);
+    expect(await markup(page, "#cell")).toBe(steps[step]);
+  }
+  expect(await words(page, "#beside")).toBe("Beside");
+  for (const step of [1, 2, 3]) {
+    await page.keyboard.press(REDO);
+    expect(await markup(page, "#cell")).toBe(steps[step]);
+  }
+  await leave(page);
+  expect((await edits(page))[0].after).toBe("Cell\n\nnewa\nbwords");
+});
+
+test("bold is one step of its own", async ({ page }) => {
+  await open(page, "#last", 0);
+  await page.keyboard.type("Always ");
+  await fw.formatPhrase(page, "#last", "ten", "bold");
+  expect(await markup(page, "#last")).toMatch(/for <(b|strong)>ten<\/(b|strong)> minutes/);
+  await page.keyboard.press(UNDO);
+  expect(await markup(page, "#last")).toBe("Always Warm up for ten minutes.");
+  await page.keyboard.press(UNDO);
+  expect(await markup(page, "#last")).toBe("Warm up for ten minutes.");
+});
+
+test("Enter over a selection of several blocks is one step", async ({ page }) => {
+  await open(page, "#last", 7);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+KeyA");
+  await page.keyboard.press("Enter");
+  expect(await sessionNow(page)).toEqual({ blocks: ["p:<br>", "p:<br>"], caret: [1, 0] });
+  await page.keyboard.press(UNDO);
+  expect((await sessionNow(page)).blocks).toEqual(["p:Warm up", "p:for ten minutes."]);
+});
+
+test("an input method's word is a step of its own", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium's protocol can compose a word");
+  await open(page, "#last", 0);
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.imeSetComposition", { text: "nihon", selectionStart: 5, selectionEnd: 5 });
+  await session.send("Input.insertText", { text: "日本" });
+  expect(await words(page, "#last")).toBe("日本Warm up for ten minutes.");
+  await page.keyboard.press(UNDO);
+  expect(await words(page, "#last")).toBe("Warm up for ten minutes.");
+});
+
+// The open edit as tags and markup, and the caret as unit and offset.
+function sessionNow(page) {
+  return page.evaluate(() => {
+    const blocks = window.__lahe.handle.editing.sessionElements();
+    const units = blocks.flatMap((block) => (/^[UO]L$/.test(block.tagName) && block.children.length ? [...block.children] : [block]));
+    const { focusNode, focusOffset } = window.getSelection();
+    const unit = units.findIndex((each) => each.contains(focusNode));
+    let caret = null;
+    if (unit !== -1) {
+      const before = document.createRange();
+      before.setStart(units[unit], 0);
+      before.setEnd(focusNode, focusOffset);
+      caret = [unit, before.toString().length];
+    }
+    const read = (block) => block.tagName.toLowerCase() + ":" + block.innerHTML.replace(' id="u"', "");
+    return { blocks: blocks.map(read), caret };
+  });
+}
+
+// What Enter, Shift-Enter, Backspace and Delete do at the start (0), in the
+// middle (3) and at the end (7) of "one two", in each kind of unit.
+const KEYS = ["Enter", "Shift+Enter", "Backspace", "Delete"];
+const LINE_AND_DELETES = (tag) => ({
+  "Shift+Enter": [
+    [[tag + ":<br>one two"], [0, 0]],
+    [[tag + ":one<br> two"], [0, 3]],
+    [[tag + ":one two<br><br>"], [0, 7]]
+  ],
+  Backspace: [[[tag + ":one two"], [0, 0]], [[tag + ":on two"], [0, 2]], [[tag + ":one tw"], [0, 6]]],
+  Delete: [[[tag + ":ne two"], [0, 0]], [[tag + ":onetwo"], [0, 3]], [[tag + ":one two"], [0, 7]]]
+});
+const NEW_PARAGRAPH = (tag) => [[tag + ":one two", "p:<br>"], [1, 0]];
+const PAIR = (tag) => ({
+  ...LINE_AND_DELETES(tag),
+  Enter: [[[tag + ":<br>", tag + ":one two"], [1, 0]], [[tag + ":one", tag + ":two"], [1, 0]], NEW_PARAGRAPH(tag)]
+});
+const TITLE = (tag) => ({
+  ...LINE_AND_DELETES(tag),
+  Enter: [[[tag + ":one two"], [0, 0]], [[tag + ":one", "p:two"], [1, 0]], NEW_PARAGRAPH(tag)]
+});
+const FIRST_ITEM = {
+  Enter: [
+    [["ul:<li><br></li><li>one two</li><li>last</li>"], [1, 0]],
+    [["ul:<li>one</li><li>two</li><li>last</li>"], [1, 0]],
+    [["ul:<li>one two</li><li><br></li><li>last</li>"], [1, 0]]
+  ],
+  "Shift+Enter": [
+    [["ul:<li><br>one two</li><li>last</li>"], [0, 0]],
+    [["ul:<li>one<br> two</li><li>last</li>"], [0, 3]],
+    [["ul:<li>one two<br><br></li><li>last</li>"], [0, 7]]
+  ],
+  Backspace: [
+    [["ul:<li>one two</li><li>last</li>"], [0, 0]],
+    [["ul:<li>on two</li><li>last</li>"], [0, 2]],
+    [["ul:<li>one tw</li><li>last</li>"], [0, 6]]
+  ],
+  Delete: [
+    [["ul:<li>ne two</li><li>last</li>"], [0, 0]],
+    [["ul:<li>onetwo</li><li>last</li>"], [0, 3]],
+    [["ul:<li>one twolast</li>"], [0, 7]]
+  ]
+};
+const LAST_ITEM = {
+  Enter: [
+    [["ul:<li>first</li><li><br></li><li>one two</li>"], [2, 0]],
+    [["ul:<li>first</li><li>one</li><li>two</li>"], [2, 0]],
+    [["ul:<li>first</li><li>one two</li><li><br></li>"], [2, 0]]
+  ],
+  "Shift+Enter": [
+    [["ul:<li>first</li><li><br>one two</li>"], [1, 0]],
+    [["ul:<li>first</li><li>one<br> two</li>"], [1, 3]],
+    [["ul:<li>first</li><li>one two<br><br></li>"], [1, 7]]
+  ],
+  Backspace: [
+    [["ul:<li>firstone two</li>"], [0, 5]],
+    [["ul:<li>first</li><li>on two</li>"], [1, 2]],
+    [["ul:<li>first</li><li>one tw</li>"], [1, 6]]
+  ],
+  Delete: [
+    [["ul:<li>first</li><li>ne two</li>"], [1, 0]],
+    [["ul:<li>first</li><li>onetwo</li>"], [1, 3]],
+    [["ul:<li>first</li><li>one two</li>"], [1, 7]]
+  ]
+};
+const UNITS = [
+  ["a paragraph", "<p id='u'>one two</p>", PAIR("p")],
+  ["a heading", "<h2 id='u'>one two</h2>", PAIR("h2")],
+  ["the title", "<h1 id='u'>one two</h1>", TITLE("h1")],
+  ["a quote", "<blockquote id='u'>one two</blockquote>", TITLE("blockquote")],
+  ["a pre", "<pre id='u'>one two</pre>", TITLE("pre")],
+  ["a bare div", "<div id='u'>one two</div>", TITLE("div")],
+  ["the first item", "<ul><li id='u'>one two</li><li>last</li></ul>", FIRST_ITEM],
+  ["the last item", "<ul><li>first</li><li id='u'>one two</li></ul>", LAST_ITEM]
+];
+
+async function openOn(page, html, offset) {
+  await page.evaluate((body) => {
+    document.querySelector("main").innerHTML = "<p id='above'>Above.</p>" + body + "<p id='below'>Below.</p>";
+  }, html);
+  await open(page, "#u", offset);
+}
+
+function neighbors(page) {
+  return page.evaluate(() => ["#above", "#below"].map((id) => document.querySelector(id).textContent));
+}
+
+for (const [name, html, table] of UNITS) {
+  test("Enter, Shift-Enter, Backspace and Delete at the start, middle and end of " + name, async ({ page }) => {
+    for (const key of KEYS) {
+      for (const [place, offset] of [0, 3, 7].entries()) {
+        await openOn(page, html, offset);
+        const opened = await sessionNow(page);
+        await page.keyboard.press(key);
+        const [blocks, caret] = table[key][place];
+        expect(await sessionNow(page), key + " at " + offset).toEqual({ blocks, caret });
+        await page.keyboard.press(UNDO);
+        expect(await sessionNow(page), "undo of " + key + " at " + offset).toEqual(opened);
+        expect(await neighbors(page)).toEqual(["Above.", "Below."]);
+        await leave(page);
+        expect(await edits(page), "nothing changed, so no record").toEqual([]);
+      }
+    }
+  });
+}
+
+test("Enter in an empty last item ends the list", async ({ page }) => {
+  await openOn(page, "<ul><li>first</li><li id='u'>one two</li></ul>", 7);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  expect(await sessionNow(page)).toEqual({ blocks: ["ul:<li>first</li><li>one two</li>", "p:<br>"], caret: [2, 0] });
+});
+
+test("bold round a split goes on in both halves", async ({ page }) => {
+  await openOn(page, "<p id='u'><strong>one two</strong></p>", 3);
+  await page.keyboard.press("Enter");
+  expect((await sessionNow(page)).blocks).toEqual(["p:<strong>one</strong>", "p:<strong>two</strong>"]);
+});
+
+// The keys that delete a word and a line, as each engine names them to the page.
+for (const [type, key, at, offset] of [
+  ["deleteContentBackward", "Backspace", 1, 0],
+  ["deleteWordBackward", null, 1, 0],
+  ["deleteSoftLineBackward", null, 1, 0],
+  ["deleteContentForward", "Delete", 0, 3],
+  ["deleteWordForward", null, 0, 3],
+  ["deleteSoftLineForward", null, 0, 3]
+]) {
+  test(type + " at a block's edge joins the two blocks and leaves no empty one", async ({ page }) => {
+    await openOn(page, "<p id='u'>one two</p>", 3);
+    await page.keyboard.press("Enter");
+    await page.evaluate(
+      ([unit, spot]) => {
+        const block = window.__lahe.handle.editing.sessionElements()[unit];
+        window.getSelection().collapse(block.firstChild, spot);
+      },
+      [at, offset]
+    );
+    if (key) await page.keyboard.press(key);
+    else {
+      const isTaken = await page.evaluate((inputType) => {
+        const { focusNode } = window.getSelection();
+        return !focusNode.parentElement.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, cancelable: true, inputType }));
+      }, type);
+      expect(isTaken, "Lahe writes the join, not the browser").toBe(true);
+    }
+    expect(await sessionNow(page)).toEqual({ blocks: ["p:onetwo"], caret: [0, 3] });
+  });
+}
+
+test("the real key that deletes a word joins at a block's start", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit on Linux has no such key");
+  await openOn(page, "<p id='u'>one two</p>", 3);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press(process.platform === "darwin" ? "Alt+Backspace" : "Control+Backspace");
+  expect(await sessionNow(page)).toEqual({ blocks: ["p:onetwo"], caret: [0, 3] });
+});
+
+test("a selection over several blocks keeps the head of the first and the tail of the last", async ({ page }) => {
+  for (const [key, joined, caret] of [["Backspace", "Wa minutes.", 2], ["x", "Wax minutes.", 3]]) {
+    await openOn(page, "<p id='u'>Warm up for ten minutes.</p>", 7);
+    await page.keyboard.press("Enter");
+    await page.evaluate(() => {
+      const [first, second] = window.__lahe.handle.editing.sessionElements();
+      window.getSelection().setBaseAndExtent(first.firstChild, 2, second.firstChild, 7);
+    });
+    await page.keyboard.press(key);
+    expect(await sessionNow(page)).toEqual({ blocks: ["p:" + joined], caret: [0, caret] });
+    await page.keyboard.press(UNDO);
+    await page.keyboard.press(UNDO);
+    await leave(page);
+  }
+});
+
+test("Cmd-A takes the whole edit and nothing outside it, and Cmd-Enter ends it", async ({ page }) => {
+  await openOn(page, "<p id='u'>one two</p>", 3);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+KeyA");
+  await page.keyboard.press("Delete");
+  expect(await sessionNow(page)).toEqual({ blocks: ["p:<br>"], caret: [0, 0] });
+  expect(await neighbors(page)).toEqual(["Above.", "Below."]);
+  await page.keyboard.press("ControlOrMeta+Enter");
+  expect(await isEditing(page)).toBe(false);
+});
+
+test("an arrow crosses the blocks of the edit, and ends it when it leaves", async ({ page }) => {
+  await openOn(page, "<p id='u'>one two</p>", 3);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowLeft");
+  expect((await sessionNow(page)).caret).toEqual([0, 3]);
+  expect(await isEditing(page)).toBe(true);
+  await page.keyboard.press("ArrowUp");
+  await pollPage(page, () => !window.__lahe.handle.editing.isEditing(), undefined, { message: "the arrow to end the edit" });
+});
 
 // A record can come from the helper or from another address, so its markup is
 // not to be trusted with the page (B11-spec.md section 8).
