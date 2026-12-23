@@ -5,27 +5,31 @@ read-when: A test that starts a helper on its own port, or a start fails because
 // A free loopback port for a helper a test starts on its own port, and one
 // retry when something else took it first.
 //
-// freePort() binds port 0, reads the port the OS gave, and closes it. Between
-// that close and the helper's own bind, another test running in parallel can
-// take the same port. That is a race in the harness, not a product bug, so a
-// start that fails while the port is held by someone else is tried once more on
-// a new port. A start that fails with the port still free is a real failure
-// and is thrown as it is.
+// freePort() used to ask the OS for a port and let it go again. The OS gives the
+// same ports to every connection any program opens, so another test could hold
+// it before the helper did. Now it picks one at random below the ports the OS
+// hands out (32768 and up on Linux, 49152 and up on macOS and Windows), and
+// checks that nothing listens there. Two tests can still pick one port in the
+// same moment. That is a race in the harness, not a product bug, so a start that
+// fails while the port is held by someone else is tried once more on a new
+// port. A start that fails with the port still free is a real failure and is
+// thrown as it is.
 
 "use strict";
 
 const net = require("node:net");
 const protocol = require("../../src/shared/protocol.js");
 
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const port = server.address().port;
-      server.close(() => resolve(port));
-    });
-  });
+const FIRST_PORT = 20000;
+const LAST_PORT = 31999;
+
+const anyPort = () => FIRST_PORT + Math.floor(Math.random() * (LAST_PORT - FIRST_PORT + 1));
+
+async function freePort(pick = anyPort) {
+  for (;;) {
+    const port = pick();
+    if (!(await portInUse(port))) return port;
+  }
 }
 
 /** Is something listening on this loopback port now? True on EADDRINUSE. */
