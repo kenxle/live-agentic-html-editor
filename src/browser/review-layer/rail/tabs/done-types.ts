@@ -18,7 +18,7 @@ export type DoneStore = Pick<
 export type DoneRail = Pick<
   Rail,
   | "ensureStyleSheet" | "batchCards" | "upsertCard" | "getCard" | "cardNode" | "attachCardNode" | "prependCardNode"
-  | "attachCardContinuation" | "detachCardNode" | "setAgentMessage" | "setCardNotice" | "clearCardBadge" | "setTabNewCount"
+  | "attachCardContinuation" | "detachCardNode" | "releaseCard" | "setAgentMessage" | "setCardNotice" | "clearCardBadge" | "setTabNewCount"
   | "onTabSelect" | "onCollapse" | "onCardCollapse" | "currentTab" | "isCollapsed" | "isCardCollapsed" | "setCardCollapsed"
   | "collapse" | "selectTab" | "revealCard" | "isHeld" | "nudgeRefusal" | "failures" | "showToast" | "dismissToast" | "toastInfo"
 >;

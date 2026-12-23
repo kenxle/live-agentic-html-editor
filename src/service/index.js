@@ -1233,10 +1233,15 @@ async function start(opts, took) {
       return;
     }
 
+    var query = {};
+    url.searchParams.forEach(function (value, key) {
+      query[key] = value;
+    });
+
     var outcome;
     try {
       outcome = await routes.handlerFor(route.name)(
-        { routeName: route.name, review: null, origin: null, query: {}, assetName: match.assetName, body: body, requestId: requestId },
+        { routeName: route.name, review: null, origin: null, query: query, assetName: match.assetName, body: body, requestId: requestId },
         deps
       );
     } catch (err) {

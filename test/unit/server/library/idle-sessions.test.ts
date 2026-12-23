@@ -41,7 +41,7 @@ function world(t: TestContext) {
   const reviews = createReviews({ dir, log: createEventLog({ dir }) });
   const actions = createCatalogActions({
     dir,
-    reader: { list: () => Promise.resolve({}), describeReview: () => null },
+    reader: { list: () => Promise.resolve({ attached: null, notice: null, sessions: [] }), describeReview: () => null },
     queue: createQueue({ dir }),
     store: createCatalogStore({ dir }),
     sessions: store,

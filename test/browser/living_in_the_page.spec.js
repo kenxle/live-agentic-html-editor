@@ -169,6 +169,9 @@ test.describe("ranked test 4: the page's own controls keep working", () => {
       // for the fixture's own counter to move, which is what makes this a
       // hundred morphs on a loaded machine as well as an idle one.
       const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const rootIsBack = async () => {
+        while (!document.getElementById(window.__lahe.rootId)) await frame();
+      };
       for (let i = 0; i < 100; i += 1) {
         const target = window.__app.counters.morphPasses + 1;
         while (window.__app.counters.morphPasses < target) {
@@ -177,14 +180,15 @@ test.describe("ranked test 4: the page's own controls keep working", () => {
         }
         // Every tenth morph takes the overlay root with it. The root is not in
         // the server's HTML, so this is what a wholesale replacement does.
+        // After five in a row Lahe steps back for a quarter of a second each time
+        // (boot/surface-keeper.ts), so the root is waited for before it is taken.
         if (i % 10 === 9) {
-          const host = document.getElementById(window.__lahe.rootId);
-          if (host) {
-            host.remove();
-            rootsDeleted += 1;
-          }
+          await rootIsBack();
+          document.getElementById(window.__lahe.rootId).remove();
+          rootsDeleted += 1;
         }
       }
+      await rootIsBack();
       return { rootsDeleted: rootsDeleted, morphPasses: window.__app.counters.morphPasses };
     });
     expect(walked.rootsDeleted).toBe(10);

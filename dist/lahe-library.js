@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor Library page
- * version 0.4.0+1142154dfab3
+ * version 0.4.0+e30fdc4ff8e8
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -1484,9 +1484,10 @@
       }
     }
     return {
-      list: async () => {
+      list: async (since) => {
         const { path, method } = route("catalog.list");
-        const received = await send(path, method, null);
+        const asked = since === null ? path : path + "?since=" + encodeURIComponent(since);
+        const received = await send(asked, method, null);
         if (received === null) return NO_ANSWER;
         return received.ok ? { ok: true, text: received.text } : refused2(received);
       },
@@ -1506,20 +1507,24 @@
     let stopped = false;
     let queued = [];
     let cancel = null;
-    function ask() {
+    function ask(since) {
       asked += 1;
-      return parts.ask();
+      return parts.ask(since);
+    }
+    async function round(since) {
+      let answer = await ask(since);
+      if (!answer.ok && answer.reason === "no-answer") answer = await ask(since);
+      try {
+        return await parts.take(answer, asked);
+      } catch (error) {
+        console.error(error);
+        return "go-on";
+      }
     }
     async function run(waiting) {
       out = true;
-      let answer = await ask();
-      if (!answer.ok && answer.reason === "no-answer") answer = await ask();
-      let verdict = "go-on";
-      try {
-        verdict = await parts.take(answer, asked);
-      } catch (error) {
-        console.error(error);
-      }
+      let verdict = await round(parts.stamp());
+      if (verdict === "again") verdict = await round(null);
       out = false;
       for (const done of waiting) done();
       const next = queued;
@@ -1551,6 +1556,74 @@
       },
       nextNumber: () => asked + 1
     };
+  }
+
+  // src/domain/library-changes.ts
+  function newestFirst(a, b) {
+    const left = a ?? "";
+    const right = b ?? "";
+    return left === right ? 0 : left < right ? 1 : -1;
+  }
+  function reviewOrder(a, b) {
+    return newestFirst(a.last, b.last) || (a.id < b.id ? 1 : -1);
+  }
+  function sessionOrder(a, b) {
+    return newestFirst(a.last, b.last) || (a.id < b.id ? -1 : 1);
+  }
+  function changedReviews(held, change) {
+    if (change.reviews.length === 0 && change.gone_reviews.length === 0) return held;
+    const left = /* @__PURE__ */ new Set([...change.gone_reviews, ...change.reviews.map((review) => review.id)]);
+    return [...held.filter((review) => !left.has(review.id)), ...change.reviews].sort(reviewOrder);
+  }
+  function changedSession(held, change) {
+    return {
+      id: change.id,
+      name: change.name,
+      name_from_page: change.name_from_page,
+      custom_name: change.custom_name,
+      projects: change.projects,
+      watching: change.watching,
+      away: change.away,
+      last: change.last,
+      reviews: changedReviews(held?.reviews ?? [], change)
+    };
+  }
+  function applyChanges(held, changes) {
+    const byId = new Map(held.map((session) => [session.id, session]));
+    for (const id of changes.gone) byId.delete(id);
+    for (const change of changes.sessions) byId.set(change.id, changedSession(byId.get(change.id), change));
+    return [...byId.values()].sort(sessionOrder);
+  }
+
+  // src/browser/library-page/held-list.ts
+  function hasRows(value) {
+    return isJsonObject(value) && typeof value["id"] === "string" && Array.isArray(value["reviews"]) && value["reviews"].every((row) => isJsonObject(row) && typeof row["id"] === "string");
+  }
+  function isWhole(value) {
+    return Array.isArray(value["sessions"]) && value["sessions"].every(hasRows);
+  }
+  function isChanges(value) {
+    const sessions = value["sessions"];
+    return typeof value["stamp"] === "string" && Array.isArray(value["gone"]) && Array.isArray(sessions) && sessions.every((one) => hasRows(one) && isJsonObject(one) && Array.isArray(one["gone_reviews"]));
+  }
+  function topOf(value) {
+    return JSON.stringify([value["attached"], value["notice"], value["state_dir"], value["launch"]]);
+  }
+  function joinList(held, value) {
+    if (!isJsonObject(value)) return { kind: "unreadable" };
+    const top = topOf(value);
+    if (value["since"] === void 0) {
+      if (!Array.isArray(value["sessions"])) return { kind: "unreadable" };
+      const stamp2 = value["stamp"];
+      if (typeof stamp2 === "string" && isWhole(value)) return { kind: "new", held: { stamp: stamp2, top, value } };
+      return { kind: "new", held: { stamp: null, top, value } };
+    }
+    if (!isChanges(value)) return { kind: "ask-whole" };
+    if (held === null || held.stamp === null || held.stamp !== value.since) return { kind: "ask-whole" };
+    const { attached, notice, state_dir: stateDir, launch, stamp } = value;
+    if (value.sessions.length === 0 && value.gone.length === 0 && top === held.top) return { kind: "same", held: { ...held, stamp } };
+    const sessions = applyChanges(held.value.sessions, value);
+    return { kind: "new", held: { stamp, top, value: { attached, notice, state_dir: stateDir, launch, sessions } } };
   }
 
   // src/browser/library-page/library.ts
@@ -1735,12 +1808,19 @@
     const display = newest?.review.display_name ?? "";
     return fill(TEXT.UNNAMED_SESSION, { name: display === "" ? session.id : display });
   }
-  function* readInSlices(value, reviewsPerSlice) {
+  function createReadMemo() {
+    return { hasAgent: false, sessions: /* @__PURE__ */ new WeakMap() };
+  }
+  function* readInSlices(value, reviewsPerSlice, memo = createReadMemo()) {
     if (!isJsonObject(value)) return null;
     const sessions = value["sessions"];
     if (!Array.isArray(sessions)) return null;
     const attached = attachedOf(value["attached"]);
     const hasAgent = liveAgent(attached) !== null;
+    if (memo.hasAgent !== hasAgent) {
+      memo.hasAgent = hasAgent;
+      memo.sessions = /* @__PURE__ */ new WeakMap();
+    }
     const launch = value["launch"];
     const sessionIds = /* @__PURE__ */ new Set();
     const byReview = /* @__PURE__ */ new Map();
@@ -1752,6 +1832,13 @@
       const id = text(raw["id"]);
       if (id === null || id === "" || sessionIds.has(id)) continue;
       sessionIds.add(id);
+      const kept = memo.sessions.get(raw);
+      if (kept !== void 0) {
+        for (const project of kept.projects) projects.add(project);
+        for (const entry of kept.entries) byReview.set(entry.review.id, entry);
+        for (const card of kept.cards) cards.push(card);
+        continue;
+      }
       const named = texts(raw["projects"]);
       for (const project of named) projects.add(project);
       const reviewIds = [];
@@ -1794,12 +1881,10 @@
         }
       }
       session.title = sessionTitle(session, entries.at(-1));
-      if (id === LEGACY) {
-        cards.push(...legacyCards(session, entries));
-      } else {
-        for (const entry of entries) entry.cardTitle = session.title;
-        cards.push(cardOf(id, session.title, session, named, session.last, entries));
-      }
+      if (id !== LEGACY) for (const entry of entries) entry.cardTitle = session.title;
+      const made = id === LEGACY ? legacyCards(session, entries) : [cardOf(id, session.title, session, named, session.last, entries)];
+      for (const card of made) cards.push(card);
+      memo.sessions.set(raw, { projects: named, entries, cards: made });
     }
     return {
       attached,
@@ -1814,8 +1899,20 @@
 
   // src/browser/library-page/list-reader.ts
   function createListReader(nextTask2) {
+    const memo = createReadMemo();
+    let held = null;
     let last = null;
+    async function readLibraryOf(value) {
+      const slices = readInSlices(value, READ_SLICE, memo);
+      let step = slices.next();
+      while (step.done !== true) {
+        await nextTask2();
+        step = slices.next();
+      }
+      return step.value;
+    }
     return {
+      stamp: () => held?.stamp ?? null,
       read: async (text2) => {
         if (text2 === last) return { kind: "same" };
         let value;
@@ -1824,16 +1921,23 @@
         } catch {
           return { kind: "unreadable" };
         }
-        const slices = readInSlices(value, READ_SLICE);
-        let step = slices.next();
-        while (step.done !== true) {
-          await nextTask2();
-          step = slices.next();
+        const joined2 = joinList(held, value);
+        switch (joined2.kind) {
+          case "unreadable":
+          case "ask-whole":
+            return { kind: joined2.kind };
+          case "same":
+            held = joined2.held;
+            last = text2;
+            return { kind: "same" };
+          case "new": {
+            const library = await readLibraryOf(joined2.held.value);
+            if (library === null) return { kind: "unreadable" };
+            held = joined2.held;
+            last = text2;
+            return { kind: "new", library };
+          }
         }
-        const library = step.value;
-        if (library === null) return { kind: "unreadable" };
-        last = text2;
-        return { kind: "new", library };
       }
     };
   }
@@ -2411,6 +2515,7 @@
     let drawnInQuarter = 0;
     let pointerDown = false;
     const asker = createListAsker({
+      stamp: reader.stamp,
       ask: client.list,
       take,
       later: (run) => {
@@ -2462,6 +2567,7 @@
         state = withFetch(state, answer);
       } else {
         const read = await reader.read(answer.text);
+        if (read.kind === "ask-whole") return "again";
         if (read.kind === "unreadable") {
           state = withFetch(state, { ok: false, reason: "refused", status: 200, code: null, message: LIST_UNREADABLE, remedy: null });
         } else {

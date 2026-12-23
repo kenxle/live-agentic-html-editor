@@ -64,14 +64,6 @@ export function createSurface(doc: Document | null, win: (Window & typeof global
   };
 
   const build = (page: Document): Built => {
-    if (page.getElementById(SURFACE_ID)) {
-      throw new Error(
-        "highlight.surface: the page already holds " +
-          SURFACE_ID +
-          ", so this would be the second one. Everything the library draws goes in the ONE surface: " +
-          "pass the same highlights instance around (highlight.shared), or call teardown() first."
-      );
-    }
     const host = page.createElement("div");
     host.id = SURFACE_ID;
     markChrome(host);
@@ -89,7 +81,7 @@ export function createSurface(doc: Document | null, win: (Window & typeof global
 
   const current = (): Built | null => {
     if (!doc) return null;
-    if (!built?.host.isConnected) built = build(doc);
+    built ??= build(doc);
     return built;
   };
 

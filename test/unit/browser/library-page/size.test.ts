@@ -75,6 +75,23 @@ for (const [name, shape] of SHAPES) {
   });
 }
 
+test("one agent's time moving reads one session's reviews, whatever the size of the list", async (t) => {
+  const list = bigList();
+  const reader = createListReader(() => Promise.resolve());
+  await reader.read(JSON.stringify({ ...list, stamp: "a.1" }));
+  const one = list.sessions[0];
+  assert.ok(one);
+  const watching = { session: one.id, name: "worker", state: "working", last_active: new Date(BIG_NOW).toISOString() };
+  const changed = { ...one, watching, reviews: [], gone_reviews: [] };
+  const lowered = t.mock.method(String.prototype, "toLowerCase");
+  const read = await reader.read(JSON.stringify({ ...list, stamp: "a.2", since: "a.1", sessions: [changed], gone: [] }));
+  const calls = lowered.mock.callCount();
+  lowered.mock.restore();
+  assert.ok(read.kind === "new");
+  assert.equal(read.library.byReview.size, 7200);
+  assert.ok(calls <= one.reviews.length + 1, String(calls) + " for " + String(one.reviews.length) + " reviews");
+});
+
 test("the generated list is the size it says, with 1,800 reviews from before sessions", () => {
   const made = bigList();
   assert.equal(made.sessions.length, 171);

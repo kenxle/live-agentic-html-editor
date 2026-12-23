@@ -49,7 +49,7 @@ export interface Failed {
 export type Outcome = Answered | Raw | LibraryRaw | Failed;
 
 export interface LibraryActions {
-  list(nowMs: number): Promise<Outcome>;
+  list(nowMs: number, since: string | null): Promise<Outcome>;
   open(body: unknown, nowMs: number): Promise<Outcome>;
   star(body: unknown, nowMs: number): Outcome;
   rename(body: unknown, nowMs: number): Outcome;

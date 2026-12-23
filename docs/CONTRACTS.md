@@ -1459,11 +1459,20 @@ root or a URL, and fields a route does not list are never read.
 
 | Route | Body | Answer |
 |---|---|---|
-| `catalog.list` | none | the list response (architecture, "The list response"), plus `notice` and `state_dir` (the state directory when it is not the default, else null, for the hand-off message's takeover command). Marks `catalog_seen_at` |
+| `catalog.list` | none; the query may carry `since`, the `stamp` of the list the page holds | the list response (architecture, "The list response"), plus `notice`, `state_dir` (the state directory when it is not the default, else null, for the hand-off message's takeover command), `launch` and a `stamp`; or, for a `since` this server can answer, only what changed (below). Marks `catalog_seen_at` |
 | `catalog.open` | `{review, handoff, confirmed}` | `{url, request_id, not_asked, held_by, retired}` |
 | `catalog.star` | `{review, starred}`, `starred` a boolean | `{review, starred}`. On a folded row every review in the fold is starred or unstarred |
 | `catalog.rename` | `{review, name}` or `{session, name}` (one, never both), `name` a string; empty clears | `{review, name}` or `{session, name}` (the name kept, or null). A session name is stored in `catalog.json` `session_names`, by the same rule, and listed as the session's `custom_name`; a pre-session card cannot be renamed. Stored in `catalog.json` `names`, cut to 80 characters with control and invisible characters removed (the session-name rule). Every review in a fold takes it. The list carries it as `custom_name` beside the unchanged `display_name`. It is the reviewer's display text only: it never enters `describeReview`, a drain entry, a request, or a hand-off message |
 | `catalog.request` | `{review, action, confirmed}`, `action` `pickup` or `launch` | `{request_id}` |
+
+**`catalog.list?since=<stamp>`: only what changed** (`src/server/library/list-answers.ts`; the page's side is `src/browser/library-page/held-list.ts`). A stamp is 8 hex digits that name this start of the server, a dot, and a number that grows each time the list changes. It is compared and never put into anything.
+
+| `since` | Answer |
+|---|---|
+| none, not a stamp, of another start of the server, newer than the present one, or older than what is remembered | the whole list, with a `stamp` |
+| a stamp of this server | `{stamp, since, attached, notice, state_dir, launch, sessions, gone}` |
+
+In a change answer `since` is what was asked with. `sessions` holds the sessions that changed: all of a session's own fields, only its changed reviews, and `gone_reviews`, the ids of those that left it. `gone` holds the ids of sessions that left. A session that left and came back is in `gone` and in `sessions`, so the page takes it out first. The page puts sessions newest `last` first, then the lower id, and reviews newest `last` first, then the higher id (`src/domain/library-changes.ts`). Up to 1,000 sessions that left are remembered; past that, an older stamp gets the whole list.
 
 - **Open binds a site and answers with its stable address.** It restarts nothing and reopens no session.
   It names the document's site in the registry if it has none (`server/library/sites.ts`, `bindPlan`), stamps the

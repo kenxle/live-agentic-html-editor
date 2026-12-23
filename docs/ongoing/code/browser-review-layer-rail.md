@@ -46,6 +46,16 @@ Pressing opens the rail on the first conflict card still standing, the way a rep
 
 `page-styles.ts` keeps two live collections of the page's `link` and `style` elements. The panel asks what is showing on many repaints, and a selector over a long document each time is work that grows with the page.
 
+## `rail-chords.ts`: the keys that hide and open the rail
+
+They are heard on the document in the capture phase. That beats a deck that binds every key, and it hears a press inside the rail before the closed root's own fence stops it.
+
+Opening by key puts the focus in the rail, and closing gives it back to whatever had it, only if the rail had it at that moment: someone who closes the rail while writing on the page keeps the caret. Hiding a control does not take the focus off it; Firefox leaves it there while its window is in the background, so the rail lets go by name first. Lahe's own host never counts as the place the focus came from.
+
+## `style-desk.ts`: the styles the panel names
+
+A style picked by key is kept like one picked by mouse: the key made the choice. A list that Lahe did not answer changes nothing, because a server that is restarting has not removed a style; a list that came without the previewed style ends the preview. One wait for the agent at a time for each style. A name it does not know yet is null, and it learns the previewed one from what the reload kept.
+
 ## `send-button.ts`, `locked-controls.ts`: Send buttons and locked fields
 
 A rail refresh repaints every Send button, so one that is right must not be written: with seventy cards, those writes made typing lag. A locked Send button is never disabled, because a disabled button cannot say why.
