@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+608ee52d65e7
+ * version 0.4.0+9b29f48a828d
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+608ee52d65e7";
+  g.LAHE.version = "0.4.0+9b29f48a828d";
 })();
 (() => {
   var __create = Object.create;
@@ -8093,9 +8093,7 @@
             root.LAHE.failures,
             root.LAHE.record,
             root.LAHE.overlay,
-            root.LAHE.normalize,
-            root.LAHE.markers,
-            root.LAHE.selection
+            root.LAHE.reloadParts
           );
         } else {
           module.exports = factory(
@@ -8103,12 +8101,10 @@
             __require("../shared/failures.js"),
             __require("../shared/record.js"),
             __require("./overlay.js"),
-            __require("../shared/normalize.js"),
-            __require("../shared/markers.js"),
-            __require("./selection.js")
+            __require("./reload_parts.js")
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(protocol, failures, record, overlay, normalize, markers, selection) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(protocol, failures, record, overlay, reloadParts) {
         "use strict";
         var STATE2 = {
           IDLE: "idle",
@@ -8151,659 +8147,6 @@
         function nowMs() {
           return Date.now();
         }
-        var RELOAD_DEBOUNCE_MS = 1500;
-        var RELOAD_NOTICE_MS = 250;
-        var VIEWPORT_MARKER_VERSION = 1;
-        var VIEWPORT_MARKER_KEY = "lahe.viewport.v1";
-        var RAIL_MARKER_VERSION = 1;
-        var RAIL_MARKER_KEY = "lahe.rail.v1";
-        function removeViewportMarker(storage) {
-          try {
-            if (storage && typeof storage.removeItem === "function") storage.removeItem(VIEWPORT_MARKER_KEY);
-          } catch (error) {
-          }
-        }
-        function setScrollRestoration(win, mode) {
-          try {
-            if (!win || !win.history || !("scrollRestoration" in win.history)) return false;
-            win.history.scrollRestoration = mode;
-            return win.history.scrollRestoration === mode;
-          } catch (error) {
-            return false;
-          }
-        }
-        function restoreNativeScrollingAfterPageShow(win) {
-          if (!win || typeof win.addEventListener !== "function") {
-            setScrollRestoration(win, "auto");
-            return;
-          }
-          try {
-            if (win.document && win.document.readyState !== "complete") {
-              win.addEventListener(
-                "pageshow",
-                function() {
-                  setScrollRestoration(win, "auto");
-                },
-                { once: true }
-              );
-              return;
-            }
-          } catch (error) {
-          }
-          setScrollRestoration(win, "auto");
-        }
-        function navigationType(win) {
-          try {
-            if (!win || !win.performance || typeof win.performance.getEntriesByType !== "function") return null;
-            var entries = win.performance.getEntriesByType("navigation");
-            return entries && entries[0] && typeof entries[0].type === "string" ? entries[0].type : null;
-          } catch (error) {
-            return null;
-          }
-        }
-        var BLOCK_SELECTOR = selection.BLOCK_TAGS.join(",");
-        var MAX_BLOCKS_SCANNED = 4e3;
-        function blockCandidates(doc) {
-          if (!doc || typeof doc.querySelectorAll !== "function") return [];
-          var found;
-          try {
-            found = doc.querySelectorAll(BLOCK_SELECTOR);
-          } catch (error) {
-            return [];
-          }
-          var withText = [];
-          for (var i = 0; i < found.length && withText.length <= MAX_BLOCKS_SCANNED; i += 1) {
-            var el = found[i];
-            if (markers.isInsideOverlay(el)) continue;
-            if (isInsideMirror(el)) continue;
-            var text = "";
-            try {
-              text = normalize.normalizeText(el.textContent || "");
-            } catch (error) {
-              text = "";
-            }
-            if (!text) continue;
-            withText.push({ el, text });
-          }
-          var out = [];
-          for (var j = 0; j < withText.length; j += 1) {
-            var next = withText[j + 1];
-            var el2 = withText[j].el;
-            if (next && typeof el2.contains === "function" && el2.contains(next.el)) continue;
-            out.push(withText[j]);
-          }
-          return out;
-        }
-        var LIVE_ROLES = ["status", "alert", "log"];
-        function isInsideMirror(el) {
-          var node = el;
-          var guard = 0;
-          while (node && node.nodeType === 1 && guard < 60) {
-            if (typeof node.hasAttribute === "function") {
-              if (node.hasAttribute("aria-live")) return true;
-              var role = node.getAttribute("role");
-              if (role && LIVE_ROLES.indexOf(String(role).toLowerCase()) !== -1) return true;
-            }
-            node = node.parentNode;
-            guard += 1;
-          }
-          return false;
-        }
-        function isVisuallyHidden(el) {
-          if (!el || typeof el.getBoundingClientRect !== "function") return false;
-          try {
-            if (typeof el.getClientRects === "function" && el.getClientRects().length === 0) return false;
-            var rect = el.getBoundingClientRect();
-            return rect.width <= 1 && rect.height <= 1;
-          } catch (error) {
-            return false;
-          }
-        }
-        function blockPath(el) {
-          if (!el || el.nodeType !== 1) return "";
-          var parts = [];
-          var node = el;
-          var guard = 0;
-          while (node && node.nodeType === 1 && node.tagName !== "BODY" && guard < 40) {
-            var index2 = 0;
-            var sibling = node.previousElementSibling;
-            while (sibling) {
-              if (sibling.tagName === node.tagName) index2 += 1;
-              sibling = sibling.previousElementSibling;
-            }
-            parts.push(node.tagName + "[" + index2 + "]");
-            node = node.parentElement;
-            guard += 1;
-          }
-          return parts.reverse().join("/");
-        }
-        function blockTextsIn(doc) {
-          return blockCandidates(doc).map(function(entry) {
-            return entry.text;
-          });
-        }
-        function topBlockAnchor(win) {
-          var doc = win && win.document;
-          if (!doc || typeof win.innerHeight !== "number") return null;
-          var blocks = blockCandidates(doc);
-          for (var i = 0; i < blocks.length; i += 1) {
-            var el = blocks[i].el;
-            if (typeof el.getBoundingClientRect !== "function") continue;
-            var rect = el.getBoundingClientRect();
-            if (!rect) continue;
-            if (rect.width === 0 && rect.height === 0) continue;
-            if (rect.bottom <= 0) continue;
-            if (rect.top >= win.innerHeight) continue;
-            return { text: blocks[i].text, offset: rect.top };
-          }
-          return null;
-        }
-        function findUniqueBlock(doc, text) {
-          if (!doc || typeof text !== "string" || !text) return null;
-          var blocks = blockCandidates(doc);
-          var hit = null;
-          for (var i = 0; i < blocks.length; i += 1) {
-            if (blocks[i].text !== text) continue;
-            if (hit) return null;
-            hit = blocks[i].el;
-          }
-          return hit;
-        }
-        function scrollToMarker(win, marker) {
-          var el = typeof marker.blockText === "string" ? findUniqueBlock(win.document, marker.blockText) : null;
-          if (el && typeof el.getBoundingClientRect === "function" && typeof win.scrollY === "number") {
-            var rect = el.getBoundingClientRect();
-            var top = win.scrollY + rect.top - marker.blockOffset;
-            if (Number.isFinite(top)) {
-              win.scrollTo({ left: marker.x, top: Math.max(0, Math.round(top)), behavior: "instant" });
-              return { byBlock: true, text: marker.blockText, offset: marker.blockOffset };
-            }
-          }
-          win.scrollTo({ left: marker.x, top: marker.y, behavior: "instant" });
-          return { byBlock: false, text: null, offset: null };
-        }
-        var lastRestore = null;
-        function lastReloadRestore() {
-          return lastRestore;
-        }
-        var BLOCK_SNAPSHOT_VERSION = 1;
-        var BLOCK_SNAPSHOT_KEY = "lahe.blocks.v1";
-        var RELOAD_REASON = { REBUILT: "target_mtime" };
-        var SNAPSHOT_MAX_BLOCKS = MAX_BLOCKS_SCANNED;
-        var SNAPSHOT_MAX_BYTES = 1048576;
-        var stableBlockTexts = null;
-        function noteStableBlocks(texts) {
-          stableBlockTexts = Array.isArray(texts) ? texts.slice() : null;
-          return stableBlockTexts;
-        }
-        function stableBlocks() {
-          return stableBlockTexts;
-        }
-        function selfChangingBlocks(baseline, current2) {
-          var indexes = [];
-          var texts = [];
-          if (!Array.isArray(baseline) || !Array.isArray(current2)) return { indexes, texts };
-          var span = Math.max(baseline.length, current2.length);
-          for (var i = 0; i < span; i += 1) {
-            var was = baseline[i];
-            var now = current2[i];
-            if (was === now) continue;
-            indexes.push(i);
-            if (typeof was === "string" && texts.indexOf(was) === -1) texts.push(was);
-            if (typeof now === "string" && texts.indexOf(now) === -1) texts.push(now);
-          }
-          return { indexes, texts };
-        }
-        var COUNTER_TEXT_MAX = 12;
-        function looksLikeACounter(text) {
-          if (typeof text !== "string") return false;
-          if (!text || text.length >= COUNTER_TEXT_MAX) return false;
-          if (!/\d/.test(text)) return false;
-          return text.replace(/of/gi, "").replace(/[\d\s:/%.,-]/g, "") === "";
-        }
-        function snapshotPayload(review, href, texts, excluded, reason) {
-          if (!Array.isArray(texts) || texts.length === 0) return null;
-          if (texts.length > SNAPSHOT_MAX_BLOCKS) return null;
-          var json;
-          try {
-            json = JSON.stringify({
-              version: BLOCK_SNAPSHOT_VERSION,
-              exactHref: href,
-              review,
-              reason: reason || RELOAD_REASON.REBUILT,
-              texts,
-              excludedPaths: excluded && excluded.paths || [],
-              excludedTexts: excluded && excluded.texts || []
-            });
-          } catch (error) {
-            return null;
-          }
-          if (json.length > SNAPSHOT_MAX_BYTES) return null;
-          return json;
-        }
-        function saveBlockSnapshot(win, review, reason) {
-          if (!win || !win.location || !review) return false;
-          var storage = null;
-          try {
-            storage = win.sessionStorage;
-          } catch (error) {
-            return false;
-          }
-          if (!storage || typeof storage.setItem !== "function") return false;
-          var href = typeof win.location.href === "string" ? win.location.href : "";
-          var json = null;
-          try {
-            var entries = blockCandidates(win.document);
-            var texts = entries.map(function(entry) {
-              return entry.text;
-            });
-            var moving = selfChangingBlocks(stableBlockTexts, texts);
-            var excluded = { paths: [], texts: moving.texts };
-            moving.indexes.forEach(function(index2) {
-              var entry = entries[index2];
-              var path = entry ? blockPath(entry.el) : "";
-              if (path && excluded.paths.indexOf(path) === -1) excluded.paths.push(path);
-            });
-            json = snapshotPayload(review, href, texts, excluded, reason);
-          } catch (error) {
-            json = null;
-          }
-          try {
-            if (!json) {
-              if (typeof storage.removeItem === "function") storage.removeItem(BLOCK_SNAPSHOT_KEY);
-              return false;
-            }
-            storage.setItem(BLOCK_SNAPSHOT_KEY, json);
-          } catch (error) {
-            return false;
-          }
-          return true;
-        }
-        function takeBlockSnapshot2(win, review) {
-          if (!win || !win.location || !review) return null;
-          var raw = null;
-          try {
-            var storage = win.sessionStorage;
-            if (!storage || typeof storage.getItem !== "function") return null;
-            raw = storage.getItem(BLOCK_SNAPSHOT_KEY);
-            if (raw !== null && typeof storage.removeItem === "function") storage.removeItem(BLOCK_SNAPSHOT_KEY);
-          } catch (error) {
-            return null;
-          }
-          if (!raw) return null;
-          var stored = null;
-          try {
-            stored = JSON.parse(raw);
-          } catch (error) {
-            return null;
-          }
-          var href = typeof win.location.href === "string" ? win.location.href : "";
-          if (!stored || stored.version !== BLOCK_SNAPSHOT_VERSION) return null;
-          if (stored.review !== review || stored.exactHref !== href) return null;
-          if (stored.reason !== RELOAD_REASON.REBUILT) return null;
-          if (!Array.isArray(stored.texts)) return null;
-          return {
-            texts: stored.texts,
-            excludedPaths: Array.isArray(stored.excludedPaths) ? stored.excludedPaths : [],
-            excludedTexts: Array.isArray(stored.excludedTexts) ? stored.excludedTexts : []
-          };
-        }
-        function diffBlockTexts(before, after) {
-          var changed = [];
-          if (!Array.isArray(after) || after.length === 0) return changed;
-          var snapshot2 = Array.isArray(before) ? { texts: before } : before || {};
-          var texts = Array.isArray(snapshot2.texts) ? snapshot2.texts : null;
-          if (!texts || texts.length === 0) return changed;
-          var counts = /* @__PURE__ */ Object.create(null);
-          for (var i = 0; i < texts.length; i += 1) {
-            var key = "t:" + texts[i];
-            counts[key] = (counts[key] || 0) + 1;
-          }
-          for (var j = 0; j < after.length; j += 1) {
-            var k = "t:" + after[j];
-            if (counts[k] > 0) counts[k] -= 1;
-            else changed.push(j);
-          }
-          return changed;
-        }
-        function isExcludedBlock(snapshot2, text, path) {
-          if (looksLikeACounter(text)) return true;
-          if (!snapshot2) return false;
-          var texts = Array.isArray(snapshot2.excludedTexts) ? snapshot2.excludedTexts : [];
-          if (texts.indexOf(text) !== -1) return true;
-          var paths = Array.isArray(snapshot2.excludedPaths) ? snapshot2.excludedPaths : [];
-          return !!path && paths.indexOf(path) !== -1;
-        }
-        var STEADY_HIDE_MS = 300;
-        var STEADY_FADE_MS = 120;
-        var STEADY_DRIFT_PX = 2;
-        var STEADY_SETTLE_MS = 2e3;
-        function prefersReducedMotion(win) {
-          try {
-            if (!win || typeof win.matchMedia !== "function") return false;
-            return !!win.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          } catch (error) {
-            return false;
-          }
-        }
-        function steadyAfterReload(win, options) {
-          var opts = options || {};
-          var handle = null;
-          var doc = win && win.document;
-          var root = doc && doc.documentElement;
-          var settleMs = typeof opts.settleMs === "number" && opts.settleMs > 0 ? opts.settleMs : STEADY_SETTLE_MS;
-          var reduced = prefersReducedMotion(win);
-          var timers = [];
-          var unbinders = [];
-          var revealed = false;
-          var stopped = false;
-          var corrections = 0;
-          var expectedY = typeof win.scrollY === "number" ? win.scrollY : null;
-          var previousStyle = null;
-          var hidden = false;
-          function writeToRoot(reason, fn) {
-            return fn();
-          }
-          function later(fn, ms) {
-            if (!win || typeof win.setTimeout !== "function") return null;
-            var id = win.setTimeout(fn, ms);
-            timers.push(id);
-            return id;
-          }
-          function hide() {
-            if (!root || typeof root.setAttribute !== "function") return false;
-            if (reduced) return false;
-            try {
-              previousStyle = root.getAttribute("style");
-              writeToRoot("sync.steady-reload-hide", function() {
-                root.setAttribute("style", (previousStyle ? previousStyle + ";" : "") + "opacity:0");
-              });
-              hidden = true;
-            } finally {
-              later(reveal, STEADY_HIDE_MS);
-            }
-            return hidden;
-          }
-          function restoreStyle() {
-            writeToRoot("sync.steady-reload-show", function() {
-              if (previousStyle === null) root.removeAttribute("style");
-              else root.setAttribute("style", previousStyle);
-            });
-          }
-          function reveal() {
-            if (revealed) return false;
-            revealed = true;
-            if (!hidden || !root) return true;
-            if (reduced) {
-              restoreStyle();
-              return true;
-            }
-            writeToRoot("sync.steady-reload-fade", function() {
-              root.setAttribute(
-                "style",
-                (previousStyle ? previousStyle + ";" : "") + "opacity:1;transition:opacity " + STEADY_FADE_MS + "ms linear"
-              );
-            });
-            later(restoreStyle, STEADY_FADE_MS + 20);
-            return true;
-          }
-          function correct() {
-            if (stopped || !doc) return false;
-            var moved = false;
-            try {
-              var el = findUniqueBlock(doc, opts.text);
-              if (el && typeof el.getBoundingClientRect === "function" && typeof win.scrollY === "number") {
-                var delta = el.getBoundingClientRect().top - opts.offset;
-                if (Math.abs(delta) > STEADY_DRIFT_PX && typeof win.scrollTo === "function") {
-                  var top = Math.max(0, Math.round(win.scrollY + delta));
-                  expectedY = top;
-                  win.scrollTo({ left: win.scrollX, top, behavior: "instant" });
-                  corrections += 1;
-                  moved = true;
-                }
-              }
-            } catch (error) {
-            } finally {
-              reveal();
-            }
-            return moved;
-          }
-          function stop() {
-            if (stopped) return false;
-            stopped = true;
-            unbinders.splice(0).forEach(function(off) {
-              try {
-                off();
-              } catch (error) {
-              }
-            });
-            restoreNativeScrollingAfterPageShow(win);
-            reveal();
-            return true;
-          }
-          function bind2(name, handler, opts2) {
-            if (!win || typeof win.addEventListener !== "function") return;
-            win.addEventListener(name, handler, opts2 || false);
-            unbinders.push(function() {
-              if (typeof win.removeEventListener === "function") win.removeEventListener(name, handler);
-            });
-          }
-          function onScroll() {
-            if (expectedY !== null && typeof win.scrollY === "number" && Math.abs(win.scrollY - expectedY) <= 1) return;
-            stop();
-          }
-          function onReviewer() {
-            stop();
-          }
-          if (typeof opts.text === "string" && opts.text && typeof opts.offset === "number") {
-            hide();
-            bind2("scroll", onScroll, { passive: true });
-            bind2("keydown", onReviewer, true);
-            bind2("pointerdown", onReviewer, true);
-            bind2("wheel", onReviewer, { passive: true });
-            bind2("touchstart", onReviewer, { passive: true });
-            if (typeof win.requestAnimationFrame === "function") win.requestAnimationFrame(correct);
-            else later(correct, 0);
-            if (doc.readyState !== "complete") bind2("load", correct, { once: true });
-            try {
-              if (doc.fonts && doc.fonts.ready && typeof doc.fonts.ready.then === "function") {
-                doc.fonts.ready.then(function() {
-                  correct();
-                }, function() {
-                });
-              }
-            } catch (error) {
-            }
-            later(function() {
-              correct();
-              stop();
-            }, settleMs + 50);
-          } else {
-            revealed = true;
-          }
-          handle = {
-            correct,
-            reveal,
-            stop,
-            state: function() {
-              return { corrections, revealed, stopped, hidden, reduced };
-            }
-          };
-          lastSteadyHandle = handle;
-          return handle;
-        }
-        var lastSteadyHandle = null;
-        function lastSteady() {
-          return lastSteadyHandle;
-        }
-        var RELOADED_FROM_KEY = "lahe:reloaded-from";
-        function reloadedFrom(win) {
-          try {
-            var saved = JSON.parse(win.sessionStorage.getItem(RELOADED_FROM_KEY));
-            return saved && saved.path === win.location.pathname ? saved.version : null;
-          } catch (error) {
-            return null;
-          }
-        }
-        function noteReloadedFrom(win, version) {
-          if (!version) return;
-          try {
-            win.sessionStorage.setItem(RELOADED_FROM_KEY, JSON.stringify({ path: win.location.pathname, version }));
-          } catch (error) {
-          }
-        }
-        function saveViewportForReload(win, review) {
-          if (!win || !win.location || !review) return false;
-          var storage = null;
-          try {
-            storage = win.sessionStorage;
-          } catch (error) {
-            return false;
-          }
-          if (!storage || typeof storage.setItem !== "function") return false;
-          if (typeof win.location.hash === "string" && win.location.hash) {
-            removeViewportMarker(storage);
-            setScrollRestoration(win, "auto");
-            return false;
-          }
-          var href = typeof win.location.href === "string" ? win.location.href : "";
-          var x = typeof win.scrollX === "number" ? win.scrollX : 0;
-          var y = typeof win.scrollY === "number" ? win.scrollY : 0;
-          if (!href || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-          var marker = { version: VIEWPORT_MARKER_VERSION, exactHref: href, review, x, y };
-          var top = null;
-          try {
-            top = topBlockAnchor(win);
-          } catch (error) {
-            top = null;
-          }
-          if (top && typeof top.offset === "number" && Number.isFinite(top.offset)) {
-            marker.blockText = top.text;
-            marker.blockOffset = Math.round(top.offset);
-          }
-          try {
-            storage.setItem(VIEWPORT_MARKER_KEY, JSON.stringify(marker));
-          } catch (error) {
-            return false;
-          }
-          if (!setScrollRestoration(win, "manual")) {
-            removeViewportMarker(storage);
-            setScrollRestoration(win, "auto");
-            return false;
-          }
-          return true;
-        }
-        function saveRailForReload(win, review, state) {
-          if (!win || !win.location || !review || !state) return false;
-          var storage = null;
-          try {
-            storage = win.sessionStorage;
-          } catch (error) {
-            return false;
-          }
-          if (!storage || typeof storage.setItem !== "function") return false;
-          var href = typeof win.location.href === "string" ? win.location.href : "";
-          if (!href) return false;
-          try {
-            storage.setItem(
-              RAIL_MARKER_KEY,
-              JSON.stringify({
-                version: RAIL_MARKER_VERSION,
-                exactHref: href,
-                review,
-                collapsed: state.collapsed === true,
-                tab: state.tab || null,
-                scroll: typeof state.scroll === "number" && Number.isFinite(state.scroll) ? state.scroll : 0,
-                focused: state.focused || null
-              })
-            );
-          } catch (error) {
-            return false;
-          }
-          return true;
-        }
-        function restoreRailAfterReload(win, review) {
-          if (!win || !win.location || !review) return null;
-          var raw = null;
-          try {
-            var storage = win.sessionStorage;
-            if (!storage || typeof storage.getItem !== "function") return null;
-            raw = storage.getItem(RAIL_MARKER_KEY);
-            if (raw !== null && typeof storage.removeItem === "function") storage.removeItem(RAIL_MARKER_KEY);
-          } catch (error) {
-            return null;
-          }
-          if (!raw) return null;
-          var marker = null;
-          try {
-            marker = JSON.parse(raw);
-          } catch (error) {
-            return null;
-          }
-          var href = typeof win.location.href === "string" ? win.location.href : "";
-          if (!marker || marker.version !== RAIL_MARKER_VERSION) return null;
-          if (marker.exactHref !== href || marker.review !== review) return null;
-          if (navigationType(win) === "back_forward") return null;
-          return {
-            collapsed: marker.collapsed === true,
-            tab: marker.tab || null,
-            scroll: typeof marker.scroll === "number" ? marker.scroll : 0,
-            focused: marker.focused || null
-          };
-        }
-        function restoreViewportAfterReload(win, review) {
-          if (!win || !win.location || !review) return false;
-          var storage = null;
-          var raw = null;
-          try {
-            storage = win.sessionStorage;
-            if (!storage || typeof storage.getItem !== "function") return false;
-            raw = storage.getItem(VIEWPORT_MARKER_KEY);
-            if (raw !== null) removeViewportMarker(storage);
-          } catch (error) {
-            return false;
-          }
-          if (!raw) return false;
-          var marker = null;
-          try {
-            marker = JSON.parse(raw);
-          } catch (error) {
-            setScrollRestoration(win, "auto");
-            return false;
-          }
-          var hash = typeof win.location.hash === "string" ? win.location.hash : "";
-          var href = typeof win.location.href === "string" ? win.location.href : "";
-          var valid = marker && marker.version === VIEWPORT_MARKER_VERSION && marker.exactHref === href && marker.review === review && typeof marker.x === "number" && Number.isFinite(marker.x) && typeof marker.y === "number" && Number.isFinite(marker.y);
-          var backForward = navigationType(win) === "back_forward";
-          if (hash || backForward || !valid) {
-            setScrollRestoration(win, "auto");
-            return false;
-          }
-          if (!setScrollRestoration(win, "manual")) {
-            setScrollRestoration(win, "auto");
-            return false;
-          }
-          var holdManual = false;
-          try {
-            if (typeof win.scrollTo !== "function") return false;
-            var landed = scrollToMarker(win, marker);
-            lastRestore = { ok: true, byBlock: landed.byBlock, text: landed.text, offset: landed.offset };
-            holdManual = landed.byBlock;
-            return true;
-          } catch (error) {
-            return false;
-          } finally {
-            if (holdManual) {
-              if (typeof win.setTimeout === "function") {
-                win.setTimeout(function() {
-                  restoreNativeScrollingAfterPageShow(win);
-                }, STEADY_SETTLE_MS + 500);
-              }
-            } else {
-              restoreNativeScrollingAfterPageShow(win);
-            }
-          }
-        }
         function decideFailureCode(facts) {
           var f = facts || {};
           if (f.cspRefused) return "CSP_REFUSED";
@@ -8841,8 +8184,6 @@
           var onPageChanged = opts.onPageChanged || function() {
           };
           var railState = typeof opts.railState === "function" ? opts.railState : null;
-          var reloadDebounceMs = typeof opts.reloadDebounceMs === "number" ? opts.reloadDebounceMs : RELOAD_DEBOUNCE_MS;
-          var reloadNoticeMs = typeof opts.reloadNoticeMs === "number" ? opts.reloadNoticeMs : RELOAD_NOTICE_MS;
           var onRefused = opts.onRefused || function() {
           };
           var onHeld = opts.onHeld || function() {
@@ -8892,16 +8233,18 @@
           var unloading = false;
           var gone = false;
           var cursor = 0;
-          var drawnFrom = win && win.document && typeof win.document.querySelector === "function" ? win.document.querySelector("meta[name='" + markers.DRAWN_FROM_NAME + "']") : null;
-          drawnFrom = drawnFrom ? drawnFrom.getAttribute("content") : null;
-          var targetMtime = drawnFrom && drawnFrom !== reloadedFrom(win) ? drawnFrom : null;
+          var reloader = reloadParts.createPageReloader({
+            review: review || "",
+            window: win,
+            isBusy,
+            onPageChanged,
+            railState,
+            debounceMs: opts.reloadDebounceMs,
+            noticeMs: opts.reloadNoticeMs
+          });
           var agentLiveness = null;
           var agentLivenessKey = null;
           var stampCarriable = null;
-          var reloadPending = false;
-          var reloadTimer = null;
-          var reloadsFired = 0;
-          var reloadChecks = 0;
           var repliesSeen = [];
           var REPLIES_KEPT = 50;
           var seenItems = /* @__PURE__ */ Object.create(null);
@@ -9392,8 +8735,8 @@
               debounceTimer = null;
             }
             var settled = flushing && flushInFlight ? flushInFlight : Promise.resolve(null);
-            return settled.then(function(last) {
-              if (last && last.timedOut) return last;
+            return settled.then(function(last2) {
+              if (last2 && last2.timedOut) return last2;
               return flush({ force: true });
             }).then(function(result) {
               var r = result || {};
@@ -9501,7 +8844,7 @@
                 askOwedRecords();
                 var events = result.body && result.body.events || [];
                 if (typeof (result.body && result.body.seq) === "number") cursor = result.body.seq;
-                noteTargetMtime(result.body && result.body.target_mtime);
+                reloader.noteTargetMtime(result.body && result.body.target_mtime);
                 noteStampCarriable(result.body && result.body.stamp_carriable);
                 noteAgentLiveness(result.body && result.body.agent_liveness);
                 if (events.length) {
@@ -9544,57 +8887,6 @@
             var first = stampCarriable === null;
             stampCarriable = value;
             if (first) onStampCarriable(value);
-            return true;
-          }
-          function noteTargetMtime(value) {
-            if (typeof value !== "string" || !value) return false;
-            if (targetMtime === null) {
-              targetMtime = value;
-              return false;
-            }
-            if (value === targetMtime) {
-              if (reloadPending && !reloadTimer) armReload(0);
-              return false;
-            }
-            targetMtime = value;
-            reloadPending = true;
-            armReload(reloadDebounceMs);
-            return true;
-          }
-          function armReload(delayMs) {
-            if (reloadTimer) clearTimeout(reloadTimer);
-            reloadTimer = setTimeout(function() {
-              reloadTimer = null;
-              fireReload();
-            }, delayMs);
-          }
-          function fireReload() {
-            if (!reloadPending) return false;
-            reloadChecks += 1;
-            var busy = false;
-            try {
-              busy = !!isBusy();
-            } catch (error) {
-              busy = true;
-            }
-            if (busy) return false;
-            reloadPending = false;
-            reloadsFired += 1;
-            onPageChanged();
-            setTimeout(function() {
-              if (win && win.location && typeof win.location.reload === "function") {
-                saveViewportForReload(win, review);
-                saveBlockSnapshot(win, review, RELOAD_REASON.REBUILT);
-                if (typeof railState === "function") {
-                  try {
-                    saveRailForReload(win, review, railState());
-                  } catch (error) {
-                  }
-                }
-                noteReloadedFrom(win, drawnFrom);
-                win.location.reload();
-              }
-            }, reloadNoticeMs);
             return true;
           }
           function schedulePoll() {
@@ -10198,8 +9490,7 @@
             if (pollTimer) clearTimeout(pollTimer);
             if (firstPollTimer) clearTimeout(firstPollTimer);
             firstPollTimer = null;
-            if (reloadTimer) clearTimeout(reloadTimer);
-            reloadTimer = null;
+            reloader.stop();
             endGap();
             waiting.forEach(function(ask) {
               if (ask.mark) clearTimeout(ask.mark);
@@ -10229,17 +9520,13 @@
             return true;
           }
           function statusOf2() {
-            return {
+            return Object.assign(reloader.report(), {
               state,
               status,
               queued: pendingCount(),
               cursor,
-              targetMtime,
               stampCarriable,
               agentLiveness,
-              reloadPending,
-              reloadsFired,
-              reloadChecks,
               readOnly,
               attention,
               polling: !!pollTimer || pollInFlight,
@@ -10248,7 +9535,7 @@
               cspRefused,
               lastFailure: lastFailure ? lastFailure.code : null,
               counters: Object.assign({}, counters3)
-            };
+            });
           }
           return {
             STATE: STATE2,
@@ -10292,7 +9579,7 @@
             },
             poll,
             readRecords,
-            noteTargetMtime,
+            noteTargetMtime: reloader.noteTargetMtime,
             noteAgentLiveness,
             agentLiveness: function() {
               return agentLiveness;
@@ -10306,7 +9593,7 @@
             status: statusOf2
           };
         }
-        return {
+        return Object.assign({}, reloadParts, {
           STATE: STATE2,
           BACKOFF_MS,
           REQUEST_TIMEOUT_MS,
@@ -10318,49 +9605,9 @@
           attentionOf,
           isAway,
           pollIntervalFor,
-          RELOAD_DEBOUNCE_MS,
-          RELOAD_NOTICE_MS,
-          VIEWPORT_MARKER_VERSION,
-          VIEWPORT_MARKER_KEY,
-          STEADY_HIDE_MS,
-          STEADY_FADE_MS,
-          STEADY_DRIFT_PX,
-          STEADY_SETTLE_MS,
-          MAX_BLOCKS_SCANNED,
-          blockCandidates,
-          blockTextsIn,
-          BLOCK_SNAPSHOT_KEY,
-          BLOCK_SNAPSHOT_VERSION,
-          SNAPSHOT_MAX_BLOCKS,
-          SNAPSHOT_MAX_BYTES,
-          RELOAD_REASON,
-          COUNTER_TEXT_MAX,
-          looksLikeACounter,
-          selfChangingBlocks,
-          isExcludedBlock,
-          isInsideMirror,
-          isVisuallyHidden,
-          blockPath,
-          noteStableBlocks,
-          stableBlocks,
-          snapshotPayload,
-          saveBlockSnapshot,
-          takeBlockSnapshot: takeBlockSnapshot2,
-          diffBlockTexts,
-          topBlockAnchor,
-          findUniqueBlock,
-          saveViewportForReload,
-          RAIL_MARKER_KEY,
-          RAIL_MARKER_VERSION,
-          saveRailForReload,
-          restoreRailAfterReload,
-          restoreViewportAfterReload,
-          lastReloadRestore,
-          steadyAfterReload,
-          lastSteady,
           decideFailureCode,
           createSync
-        };
+        });
       });
     }
   });
@@ -12125,9 +11372,9 @@
         var RUN_DRAFT_MAX_WAIT_MS = 1500;
         function appendHistoryTo(item, committed) {
           var history = (item[record.FIELD.AFTER_HISTORY] || []).slice();
-          var last = history.length ? history[history.length - 1] : null;
+          var last2 = history.length ? history[history.length - 1] : null;
           var value = committed[record.FIELD.AFTER];
-          if (typeof value === "string" && (!last || last.after !== value)) {
+          if (typeof value === "string" && (!last2 || last2.after !== value)) {
             history.push(record.historyEntry(committed, committed[record.FIELD.UPDATED_AT]));
           }
           return history;
@@ -13021,8 +12268,8 @@
               sel.removeAllRanges();
               sel.addRange(saved);
             } else if (!container) {
-              var last = textNodes(anchorEl).pop();
-              if (last) setCaret(last, last.nodeValue.length);
+              var last2 = textNodes(anchorEl).pop();
+              if (last2) setCaret(last2, last2.nodeValue.length);
               else setCaret(anchorEl, 0);
             }
             if (protect && typeof protect.snapshot === "function") protect.snapshot();
@@ -13183,9 +12430,9 @@
             var range = liveRange();
             if (!range || range.collapsed) return false;
             var first = unitOf(range.startContainer);
-            var last = unitOf(range.endContainer);
-            if (!first || !last) return false;
-            if (first === last) {
+            var last2 = unitOf(range.endContainer);
+            if (!first || !last2) return false;
+            if (first === last2) {
               epoch2.write("editing.run:delete", function() {
                 range.deleteContents();
                 ensureLine(first);
@@ -13195,14 +12442,14 @@
             }
             var units = sessionUnits();
             var from = units.indexOf(first);
-            var to = units.indexOf(last);
+            var to = units.indexOf(last2);
             epoch2.write("editing.run:delete_span", function() {
               var head = doc.createRange();
               head.setStart(range.startContainer, range.startOffset);
               head.setEnd(first, first.childNodes.length);
               head.deleteContents();
               var tail = doc.createRange();
-              tail.setStart(last, 0);
+              tail.setStart(last2, 0);
               tail.setEnd(range.endContainer, range.endOffset);
               tail.deleteContents();
               for (var i = from + 1; i < to; i += 1) {
@@ -13214,7 +12461,7 @@
                   if (!ub.firstElementChild && ub !== session.anchor) removeRunBlock(ub);
                 }
               }
-              mergeUnits(first, last);
+              mergeUnits(first, last2);
             });
             afterStructural();
             return true;
@@ -13732,8 +12979,8 @@
             if (!units.length) return false;
             var r = doc.createRange();
             r.setStart(units[0], 0);
-            var last = units[units.length - 1];
-            r.setEnd(last, last.childNodes.length);
+            var last2 = units[units.length - 1];
+            r.setEnd(last2, last2.childNodes.length);
             var sel = win.getSelection();
             sel.removeAllRanges();
             sel.addRange(r);
@@ -14477,8 +13724,8 @@
                 structural("delete_block", function() {
                   removeRunBlock(target);
                 });
-                var last = prev ? textNodes(prev).pop() : null;
-                if (last) setCaret(last, last.nodeValue.length);
+                var last2 = prev ? textNodes(prev).pop() : null;
+                if (last2) setCaret(last2, last2.nodeValue.length);
                 else if (prev) setCaret(prev, 0);
                 return null;
               }
@@ -14614,9 +13861,9 @@
             var contents = doc.createRange();
             contents.selectNodeContents(el);
             var first = edgeNode(el, "firstChild");
-            var last = edgeNode(el, "lastChild");
+            var last2 = edgeNode(el, "lastChild");
             if (first) contents.setStart(first, 0);
-            if (last) contents.setEnd(last, endOffsetOf(last));
+            if (last2) contents.setEnd(last2, endOffsetOf(last2));
             try {
               return range.compareBoundaryPoints(range.START_TO_START, contents) <= 0 && range.compareBoundaryPoints(range.END_TO_END, contents) >= 0;
             } catch (err) {
@@ -14644,8 +13891,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted30 = convertResets(command, authors);
-            if (converted30) return true;
+            var converted31 = convertResets(command, authors);
+            if (converted31) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -14655,26 +13902,26 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted30 = 0;
-            var last = null;
+            var converted31 = 0;
+            var last2 = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
               if (skip && skip.indexOf(el) !== -1) continue;
               el.style.removeProperty(property);
               if (!String(el.getAttribute("style") || "").trim()) el.removeAttribute("style");
-              var marker = doc.createElement(tag);
-              el.parentNode.insertBefore(marker, el);
+              var marker3 = doc.createElement(tag);
+              el.parentNode.insertBefore(marker3, el);
               if (el.tagName.toLowerCase() === "span" && el.attributes.length === 0) {
-                while (el.firstChild) marker.appendChild(el.firstChild);
+                while (el.firstChild) marker3.appendChild(el.firstChild);
                 el.parentNode.removeChild(el);
               } else {
-                marker.appendChild(el);
+                marker3.appendChild(el);
               }
-              converted30 += 1;
-              last = marker;
+              converted31 += 1;
+              last2 = marker3;
             }
-            if (last) selectContents(last);
-            return converted30;
+            if (last2) selectContents(last2);
+            return converted31;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -14698,10 +13945,10 @@
             var range = selectionRange(block);
             if (!range || range.collapsed) return false;
             if (closestTag(range.commonAncestorContainer, tag, block)) return false;
-            var marker = doc.createElement(tag);
-            marker.appendChild(range.extractContents());
-            range.insertNode(marker);
-            selectContents(marker);
+            var marker3 = doc.createElement(tag);
+            marker3.appendChild(range.extractContents());
+            range.insertNode(marker3);
+            selectContents(marker3);
             return true;
           }
           function closestTag(node, tag, block) {
@@ -14831,11 +14078,11 @@
             var found = blocks.runElementsFor(item, doc, anchorEl);
             var leaves = blocks.leafWalk(doc.body, found.start);
             var next = 0;
-            var last = null;
+            var last2 = null;
             for (var b = 0; b < found.blocks.length; b += 1) {
               var els = found.blocks[b].elements;
               if (!els.length) break;
-              if (els.length === 1 && els[0] === last) continue;
+              if (els.length === 1 && els[0] === last2) continue;
               var inOrder = true;
               for (var k = 0; k < els.length; k += 1) {
                 if (leaves[next + k] !== els[k]) inOrder = false;
@@ -14843,7 +14090,7 @@
               if (!inOrder) break;
               els.forEach(add);
               next += els.length;
-              last = els[els.length - 1];
+              last2 = els[els.length - 1];
             }
             return out;
           }
@@ -15783,15 +15030,15 @@
           }
           function contentTopBelow(list, bottom) {
             if (!doc || !doc.body || !list.length) return null;
-            var last = list[0];
+            var last2 = list[0];
             for (var i = 1; i < list.length; i += 1) {
-              if (list[i] && last.compareDocumentPosition(list[i]) & 4) last = list[i];
+              if (list[i] && last2.compareDocumentPosition(list[i]) & 4) last2 = list[i];
             }
             var walker = doc.createTreeWalker(doc.body, 4, null);
-            walker.currentNode = last;
+            walker.currentNode = last2;
             var looked = 0;
             for (var n = walker.nextNode(); n && looked < 200; n = walker.nextNode()) {
-              if (last.contains(n)) continue;
+              if (last2.contains(n)) continue;
               looked += 1;
               if (!/\S/.test(n.nodeValue || "")) continue;
               var parent = n.parentElement;
@@ -17358,7 +16605,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+608ee52d65e7";
+        var VERSION = "0.4.0+9b29f48a828d";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -20073,22 +19320,22 @@
   }
   function trimEnd(nodes2) {
     while (nodes2.length > 0) {
-      const last = nodes2[nodes2.length - 1];
-      if (last === void 0) return;
-      if (last.kind === "break") {
+      const last2 = nodes2[nodes2.length - 1];
+      if (last2 === void 0) return;
+      if (last2.kind === "break") {
         nodes2.pop();
         continue;
       }
-      if (last.kind === "text") {
-        last.text = last.text.replace(/ +$/, "");
-        if (last.text === "") {
+      if (last2.kind === "text") {
+        last2.text = last2.text.replace(/ +$/, "");
+        if (last2.text === "") {
           nodes2.pop();
           continue;
         }
         return;
       }
-      trimEnd(last.children);
-      if (last.children.length === 0) {
+      trimEnd(last2.children);
+      if (last2.children.length === 0) {
         nodes2.pop();
         continue;
       }
@@ -21400,10 +20647,10 @@
   ];
   function extensionOf(path) {
     if (typeof path !== "string" || path === "") return "";
-    const last = (path.split("#")[0] ?? "").split("?")[0]?.split("/").pop() ?? "";
-    const dot = last.lastIndexOf(".");
-    if (dot <= 0 || dot === last.length - 1) return "";
-    return last.slice(dot + 1).toLowerCase();
+    const last2 = (path.split("#")[0] ?? "").split("?")[0]?.split("/").pop() ?? "";
+    const dot = last2.lastIndexOf(".");
+    if (dot <= 0 || dot === last2.length - 1) return "";
+    return last2.slice(dot + 1).toLowerCase();
   }
   function sourceCanCarryStamp(path) {
     const extension = extensionOf(path);
@@ -21535,10 +20782,10 @@
     delete next.closed_by;
     delete next.closed_at;
     const history = [...listOf(item.after_history)];
-    const last = history[history.length - 1];
-    const afterMoved = typeof next.after === "string" && (last === void 0 || last.after !== next.after);
-    const htmlMoved = typeof next.after_html === "string" && (last === void 0 || last.after_html !== next.after_html);
-    const tagMoved = last !== void 0 && hasRunFields(next) && (last.anchor_tag_after || null) !== (next.anchor_tag_after || null);
+    const last2 = history[history.length - 1];
+    const afterMoved = typeof next.after === "string" && (last2 === void 0 || last2.after !== next.after);
+    const htmlMoved = typeof next.after_html === "string" && (last2 === void 0 || last2.after_html !== next.after_html);
+    const tagMoved = last2 !== void 0 && hasRunFields(next) && (last2.anchor_tag_after || null) !== (next.anchor_tag_after || null);
     if (afterMoved || htmlMoved || tagMoved) history.push(historyEntry(next, next.updated_at));
     next.after_history = isRunRecord(next) ? trimRunHistory(history) : history;
     return next;
@@ -25684,9 +24931,9 @@
   }
   function stringsIn(value) {
     if (!isJsonObject(value)) return {};
-    const strings = [];
-    for (const [id, mark2] of Object.entries(value)) if (typeof mark2 === "string") strings.push([id, mark2]);
-    return Object.fromEntries(strings);
+    const strings2 = [];
+    for (const [id, mark2] of Object.entries(value)) if (typeof mark2 === "string") strings2.push([id, mark2]);
+    return Object.fromEntries(strings2);
   }
   function createPreferences(storage) {
     let chosenSendKey = SEND_KEY2.ENTER;
@@ -26938,8 +26185,8 @@
   var NEAR_MAX = 160;
   function fileName(value) {
     if (isEmbeddedValue(value)) return null;
-    const last = value.split("#")[0]?.split("?")[0]?.split("/").at(-1) ?? "";
-    return last === "" ? null : normalizeText(last);
+    const last2 = value.split("#")[0]?.split("?")[0]?.split("/").at(-1) ?? "";
+    return last2 === "" ? null : normalizeText(last2);
   }
   function contentName(element) {
     const tag = tagOf2(element);
@@ -27313,14 +26560,14 @@
   }
   function nodeSpotAt(texts, offset) {
     let left = offset;
-    let last = null;
+    let last2 = null;
     for (const node of texts) {
       const length = lengthOf(node);
       if (left <= length) return { node, offset: left };
       left -= length;
-      last = { node, offset: length };
+      last2 = { node, offset: length };
     }
-    return last;
+    return last2;
   }
   function placeCaret(element, spot) {
     const texts = textNodesIn(element);
@@ -28622,8 +27869,8 @@
       return linked ?? inlined;
     }
     function documentStyle() {
-      const last = documentLinks().at(-1);
-      return (last ? styleIdFromHref(last.getAttribute("href")) : null) ?? RESERVED_ID;
+      const last2 = documentLinks().at(-1);
+      return (last2 ? styleIdFromHref(last2.getAttribute("href")) : null) ?? RESERVED_ID;
     }
     function setDocumentLinksDisabled(disabled) {
       for (const link of documentLinks()) link.disabled = disabled;
@@ -30017,9 +29264,9 @@
     const [first, ...rest] = shapeParts(blocks);
     if (first === void 0) return "";
     const head = first.charAt(0).toUpperCase() + first.slice(1);
-    const last = rest.pop();
-    if (last === void 0) return head + ".";
-    return head + ", then " + (rest.length === 0 ? last : rest.join(", ") + " and " + last) + ".";
+    const last2 = rest.pop();
+    if (last2 === void 0) return head + ".";
+    return head + ", then " + (rest.length === 0 ? last2 : rest.join(", ") + " and " + last2) + ".";
   }
   function whereItWent(item, added) {
     if (item.placement === PLACEMENT.START_OF_CONTAINER) return "New text at the start of the page";
@@ -30347,7 +29594,7 @@
   function createConflictToasts(options) {
     const { rail, storage } = options;
     const storageKey = SEEN_PREFIX2 + options.reviewId;
-    let memory = { raised: [], dealt: [] };
+    let memory2 = { raised: [], dealt: [] };
     let standing = null;
     let lastOpen = [];
     let raises = 0;
@@ -30360,12 +29607,12 @@
     }
     function readState() {
       const stored = parseNotices(readStored());
-      return { raised: union(memory.raised, stored.raised), dealt: union(memory.dealt, stored.dealt) };
+      return { raised: union(memory2.raised, stored.raised), dealt: union(memory2.dealt, stored.dealt) };
     }
     function writeState(state) {
-      memory = { raised: state.raised.slice(-SEEN_MAX), dealt: state.dealt.slice(-SEEN_MAX) };
+      memory2 = { raised: state.raised.slice(-SEEN_MAX), dealt: state.dealt.slice(-SEEN_MAX) };
       try {
-        storage?.setItem(storageKey, JSON.stringify(memory));
+        storage?.setItem(storageKey, JSON.stringify(memory2));
       } catch {
         return;
       }
@@ -30756,6 +30003,798 @@
   globalThis.LAHE.exporter = converted26;
   globalThis.LAHE.export = converted26;
 
+  // src/browser/review-layer/review/reload/tab-memory.ts
+  var tab_memory_exports = {};
+  __export(tab_memory_exports, {
+    createTabMemory: () => createTabMemory,
+    isBackForward: () => isBackForward,
+    storedObject: () => storedObject,
+    tabStorageOf: () => tabStorageOf
+  });
+  function isStorage2(value) {
+    return typeof value === "object" && value !== null && "getItem" in value && typeof value.getItem === "function" && "setItem" in value && typeof value.setItem === "function" && "removeItem" in value && typeof value.removeItem === "function";
+  }
+  function tabStorageOf(win) {
+    try {
+      const storage = win.sessionStorage;
+      return isStorage2(storage) ? storage : null;
+    } catch {
+      return null;
+    }
+  }
+  function storedObject(raw) {
+    try {
+      const value = JSON.parse(raw);
+      return isRecord(value) ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  function isRecord(value) {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+  function isBackForward(win) {
+    try {
+      const entry = win.performance?.getEntriesByType("navigation")[0];
+      return typeof entry === "object" && entry !== null && "type" in entry && entry.type === "back_forward";
+    } catch {
+      return false;
+    }
+  }
+  function createTabMemory(spec) {
+    const { key, version, maxLength, parse } = spec;
+    function read2(win) {
+      try {
+        return tabStorageOf(win)?.getItem(key) ?? null;
+      } catch {
+        return null;
+      }
+    }
+    function forget(win) {
+      try {
+        tabStorageOf(win)?.removeItem(key);
+      } catch {
+        return;
+      }
+    }
+    return {
+      key,
+      forget,
+      has: (win) => (read2(win) ?? "") !== "",
+      save(win, review, value) {
+        const storage = tabStorageOf(win);
+        const exactHref = win.location?.href;
+        if (storage === null || review === "" || !exactHref) return false;
+        try {
+          const json = JSON.stringify({ version, exactHref, review, ...value });
+          if (maxLength !== void 0 && json.length > maxLength) {
+            forget(win);
+            return false;
+          }
+          storage.setItem(key, json);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      take(win, review) {
+        const raw = read2(win);
+        if (raw === null) return null;
+        forget(win);
+        const stored = storedObject(raw);
+        if (stored === null || stored["version"] !== version || stored["review"] !== review) return null;
+        if (stored["exactHref"] !== win.location?.href || isBackForward(win)) return null;
+        return parse(stored);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/reload/block-scan.ts
+  var block_scan_exports = {};
+  __export(block_scan_exports, {
+    MAX_BLOCKS_SCANNED: () => MAX_BLOCKS_SCANNED,
+    MAX_TAGS_SCANNED: () => MAX_TAGS_SCANNED,
+    blockCandidates: () => blockCandidates,
+    blockPath: () => blockPath,
+    blockTextsIn: () => blockTextsIn,
+    createPathReader: () => createPathReader,
+    isInsideMirror: () => isInsideMirror,
+    isTooLongToScan: () => isTooLongToScan,
+    isVisuallyHidden: () => isVisuallyHidden
+  });
+  var MAX_BLOCKS_SCANNED = 4e3;
+  var MAX_TAGS_SCANNED = 12e3;
+  var BLOCK_SELECTOR = BLOCK_TAGS2.join(",");
+  var REGION_SELECTOR = "[aria-live],[role]";
+  var LIVE_ROLES = /* @__PURE__ */ new Set(["status", "alert", "log"]);
+  var ELEMENT_NODE10 = 1;
+  var MAX_CLIMB = 60;
+  var MAX_PATH_STEPS = 40;
+  function matching(doc, selector) {
+    try {
+      return Array.from(doc.querySelectorAll(selector));
+    } catch {
+      return [];
+    }
+  }
+  function isLiveRegion(node) {
+    if (typeof node.getAttribute !== "function") return false;
+    if (node.getAttribute("aria-live") !== null) return true;
+    return LIVE_ROLES.has((node.getAttribute("role") ?? "").toLowerCase());
+  }
+  function isAtOrUnder(node, matches) {
+    let current2 = node;
+    for (let step = 0; step < MAX_CLIMB && current2?.nodeType === ELEMENT_NODE10; step += 1) {
+      if (matches(current2)) return true;
+      current2 = current2.parentNode;
+    }
+    return false;
+  }
+  function isInsideMirror(el) {
+    return isAtOrUnder(el, isLiveRegion);
+  }
+  function isVisuallyHidden(el) {
+    try {
+      if (el.getClientRects().length === 0) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width <= 1 && rect.height <= 1;
+    } catch {
+      return false;
+    }
+  }
+  function wordsOf3(el) {
+    try {
+      return normalizeText(el.textContent ?? "");
+    } catch {
+      return "";
+    }
+  }
+  function isTooLongToScan(doc) {
+    return matching(doc, BLOCK_SELECTOR).length > MAX_TAGS_SCANNED;
+  }
+  function blockCandidates(doc) {
+    if (!doc) return [];
+    const tags = matching(doc, BLOCK_SELECTOR);
+    const regions = new Set(matching(doc, REGION_SELECTOR).filter(isLiveRegion));
+    const inRegion = (el) => regions.size > 0 && isAtOrUnder(el, (node) => regions.has(node));
+    const firstUnscanned = tags[MAX_TAGS_SCANNED] ?? null;
+    const leaves = [];
+    let following2 = firstUnscanned;
+    for (let i = Math.min(tags.length, MAX_TAGS_SCANNED) - 1; i >= 0; i -= 1) {
+      const el = tags[i];
+      if (el === void 0 || isInsideOverlay(el) || inRegion(el)) continue;
+      if (following2 !== null && el.contains(following2)) continue;
+      const text = wordsOf3(el);
+      if (text === "") continue;
+      leaves.push({ el, text });
+      following2 = el;
+    }
+    return leaves.reverse().slice(0, MAX_BLOCKS_SCANNED + 1);
+  }
+  function blockTextsIn(doc) {
+    return blockCandidates(doc).map((block) => block.text);
+  }
+  function placeAmongSiblings(node) {
+    let place = 0;
+    for (let sibling = node.previousElementSibling; sibling !== null; sibling = sibling.previousElementSibling) {
+      if (sibling.tagName === node.tagName) place += 1;
+    }
+    return place;
+  }
+  function pathOf2(el, placeOf2) {
+    const steps = [];
+    let node = el;
+    while (node !== null && node.nodeType === ELEMENT_NODE10 && node.tagName !== "BODY" && steps.length < MAX_PATH_STEPS) {
+      steps.push(node.tagName + "[" + String(placeOf2(node)) + "]");
+      node = node.parentElement;
+    }
+    return steps.reverse().join("/");
+  }
+  function createPathReader() {
+    const places = /* @__PURE__ */ new Map();
+    function placeSiblingsOf(node) {
+      let first = node;
+      while (first.previousElementSibling !== null) first = first.previousElementSibling;
+      const counted = /* @__PURE__ */ new Map();
+      for (let at = first; at !== null; at = at.nextElementSibling) {
+        const place = counted.get(at.tagName) ?? 0;
+        places.set(at, place);
+        counted.set(at.tagName, place + 1);
+      }
+    }
+    function placeOf2(node) {
+      if (!places.has(node)) placeSiblingsOf(node);
+      return places.get(node) ?? 0;
+    }
+    return (el) => pathOf2(el, placeOf2);
+  }
+  function blockPath(el) {
+    return pathOf2(el, placeAmongSiblings);
+  }
+
+  // src/browser/review-layer/review/reload/changed-blocks.ts
+  var changed_blocks_exports = {};
+  __export(changed_blocks_exports, {
+    BLOCK_SNAPSHOT_KEY: () => BLOCK_SNAPSHOT_KEY,
+    COUNTER_TEXT_MAX: () => COUNTER_TEXT_MAX,
+    SNAPSHOT_MAX_BLOCKS: () => SNAPSHOT_MAX_BLOCKS,
+    SNAPSHOT_MAX_BYTES: () => SNAPSHOT_MAX_BYTES,
+    diffBlockTexts: () => diffBlockTexts,
+    isExcludedBlock: () => isExcludedBlock,
+    looksLikeACounter: () => looksLikeACounter,
+    noteStableBlocks: () => noteStableBlocks,
+    saveBlockSnapshot: () => saveBlockSnapshot,
+    selfChangingBlocks: () => selfChangingBlocks,
+    stableBlocks: () => stableBlocks,
+    takeBlockSnapshot: () => takeBlockSnapshot2
+  });
+  var BLOCK_SNAPSHOT_KEY = "lahe.blocks.v1";
+  var SNAPSHOT_MAX_BLOCKS = 4e3;
+  var SNAPSHOT_MAX_BYTES = 1048576;
+  var COUNTER_TEXT_MAX = 12;
+  var SNAPSHOT_VERSION = 1;
+  var REBUILT = "target_mtime";
+  function strings(value) {
+    return Array.isArray(value) ? value.map((entry) => typeof entry === "string" ? entry : "") : [];
+  }
+  var memory = createTabMemory({
+    key: BLOCK_SNAPSHOT_KEY,
+    version: SNAPSHOT_VERSION,
+    maxLength: SNAPSHOT_MAX_BYTES,
+    parse: (stored) => stored["reason"] === REBUILT && Array.isArray(stored["texts"]) ? {
+      reason: REBUILT,
+      texts: strings(stored["texts"]),
+      excludedPaths: strings(stored["excludedPaths"]),
+      excludedTexts: strings(stored["excludedTexts"])
+    } : null
+  });
+  var stable = null;
+  function noteStableBlocks(texts) {
+    stable = texts === null ? null : [...texts];
+    return stable;
+  }
+  function stableBlocks() {
+    return stable;
+  }
+  function selfChangingBlocks(before, now) {
+    const indexes = [];
+    const texts = /* @__PURE__ */ new Set();
+    if (before === null) return { indexes, texts: [] };
+    for (let i = 0; i < Math.max(before.length, now.length); i += 1) {
+      const was = before[i];
+      const is = now[i];
+      if (was === is) continue;
+      indexes.push(i);
+      if (was !== void 0) texts.add(was);
+      if (is !== void 0) texts.add(is);
+    }
+    return { indexes, texts: [...texts] };
+  }
+  function saveBlockSnapshot(win, review, blocks) {
+    const whole = !win.document || !isTooLongToScan(win.document);
+    if (!whole || blocks.length === 0 || blocks.length > SNAPSHOT_MAX_BLOCKS) {
+      memory.forget(win);
+      return false;
+    }
+    const texts = blocks.map((block) => block.text);
+    const moving = selfChangingBlocks(stable, texts);
+    const pathOf3 = createPathReader();
+    const paths = /* @__PURE__ */ new Set();
+    for (const index2 of moving.indexes) {
+      const block = blocks[index2];
+      const path = block === void 0 ? "" : pathOf3(block.el);
+      if (path !== "") paths.add(path);
+    }
+    return memory.save(win, review, { reason: REBUILT, texts, excludedPaths: [...paths], excludedTexts: moving.texts });
+  }
+  function takeBlockSnapshot2(win, review) {
+    const stored = memory.take(win, review);
+    if (stored === null) return null;
+    return {
+      texts: stored.texts,
+      excludedPaths: new Set(stored.excludedPaths),
+      excludedTexts: new Set(stored.excludedTexts)
+    };
+  }
+  function diffBlockTexts(before, after) {
+    if (before === null || before.texts.length === 0) return [];
+    const unmatched = /* @__PURE__ */ new Map();
+    for (const text of before.texts) unmatched.set(text, (unmatched.get(text) ?? 0) + 1);
+    const changed = [];
+    after.forEach((text, index2) => {
+      const left = unmatched.get(text) ?? 0;
+      if (left > 0) unmatched.set(text, left - 1);
+      else changed.push(index2);
+    });
+    return changed;
+  }
+  function looksLikeACounter(text) {
+    if (text === "" || text.length >= COUNTER_TEXT_MAX || !/\d/.test(text)) return false;
+    return text.replace(/of/gi, "").replace(/[\d\s:/%.,-]/g, "") === "";
+  }
+  function isExcludedBlock(before, text, path) {
+    if (looksLikeACounter(text)) return true;
+    if (before === null) return false;
+    return before.excludedTexts.has(text) || path !== "" && before.excludedPaths.has(path);
+  }
+
+  // src/browser/review-layer/review/reload/reading-place.ts
+  var reading_place_exports = {};
+  __export(reading_place_exports, {
+    VIEWPORT_MARKER_KEY: () => VIEWPORT_MARKER_KEY,
+    VIEWPORT_MARKER_VERSION: () => VIEWPORT_MARKER_VERSION,
+    findUniqueBlock: () => findUniqueBlock,
+    giveScrollingBack: () => giveScrollingBack,
+    lastReloadRestore: () => lastReloadRestore,
+    restoreViewportAfterReload: () => restoreViewportAfterReload,
+    saveViewportForReload: () => saveViewportForReload,
+    topBlockAnchor: () => topBlockAnchor
+  });
+  var VIEWPORT_MARKER_KEY = "lahe.viewport.v1";
+  var VIEWPORT_MARKER_VERSION = 1;
+  var MANUAL_SCROLLING_LIMIT_MS = 2500;
+  function finite(value) {
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  }
+  var marker = createTabMemory({
+    key: VIEWPORT_MARKER_KEY,
+    version: VIEWPORT_MARKER_VERSION,
+    parse: (stored) => {
+      const x = finite(stored["x"]);
+      const y = finite(stored["y"]);
+      if (x === null || y === null) return null;
+      const blockText2 = stored["blockText"];
+      const blockOffset = finite(stored["blockOffset"]);
+      return typeof blockText2 === "string" && blockOffset !== null ? { x, y, blockText: blockText2, blockOffset } : { x, y };
+    }
+  });
+  var lastLanding = null;
+  function lastReloadRestore() {
+    return lastLanding;
+  }
+  function setScrollRestoration(win, mode) {
+    try {
+      if (!win.history || !("scrollRestoration" in win.history)) return false;
+      win.history.scrollRestoration = mode;
+      return win.history.scrollRestoration === mode;
+    } catch {
+      return false;
+    }
+  }
+  function giveScrollingBack(win) {
+    try {
+      if (win.addEventListener && win.document && win.document.readyState !== "complete") {
+        win.addEventListener("pageshow", () => setScrollRestoration(win, "auto"), { once: true });
+        return;
+      }
+    } catch {
+      setScrollRestoration(win, "auto");
+      return;
+    }
+    setScrollRestoration(win, "auto");
+  }
+  function topBlockAnchor(win, blocks) {
+    const height = win.innerHeight;
+    if (height === void 0) return null;
+    for (const block of blocks) {
+      const rect = block.el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0 || rect.bottom <= 0 || rect.top >= height) continue;
+      return { text: block.text, offset: rect.top };
+    }
+    return null;
+  }
+  function findUniqueBlock(blocks, text) {
+    if (text === "") return null;
+    const found = blocks.filter((block) => block.text === text);
+    return found.length === 1 ? found[0]?.el ?? null : null;
+  }
+  function visibleBlock(win, blocks) {
+    try {
+      return topBlockAnchor(win, blocks ?? blockCandidates(win.document));
+    } catch {
+      return null;
+    }
+  }
+  function saveViewportForReload(win, review, blocks) {
+    if (!win.location || review === "") return false;
+    if (win.location.hash !== "") {
+      marker.forget(win);
+      setScrollRestoration(win, "auto");
+      return false;
+    }
+    const x = finite(win.scrollX);
+    const y = finite(win.scrollY);
+    if (x === null || y === null) return false;
+    const top = visibleBlock(win, blocks);
+    const block = top !== null && Number.isFinite(top.offset) ? { blockText: top.text, blockOffset: Math.round(top.offset) } : {};
+    if (!marker.save(win, review, { x, y, ...block })) return false;
+    if (setScrollRestoration(win, "manual")) return true;
+    marker.forget(win);
+    setScrollRestoration(win, "auto");
+    return false;
+  }
+  function land(win, place) {
+    const { blockText: text, blockOffset: offset } = place;
+    if (text !== void 0 && offset !== void 0) {
+      const el = findUniqueBlock(blockCandidates(win.document), text);
+      const top = el === null ? NaN : win.scrollY + el.getBoundingClientRect().top - offset;
+      if (Number.isFinite(top)) {
+        win.scrollTo?.({ left: place.x, top: Math.max(0, Math.round(top)), behavior: "instant" });
+        return { byBlock: true, text, offset };
+      }
+    }
+    win.scrollTo?.({ left: place.x, top: place.y, behavior: "instant" });
+    return { byBlock: false, text: null, offset: null };
+  }
+  function restoreViewportAfterReload(win, review) {
+    if (!win.location || review === "") return false;
+    const marked = marker.has(win);
+    const place = marker.take(win, review);
+    if (!marked) return false;
+    if (place === null || win.location.hash !== "" || !setScrollRestoration(win, "manual")) {
+      setScrollRestoration(win, "auto");
+      return false;
+    }
+    let held = false;
+    try {
+      if (!win.scrollTo) return false;
+      lastLanding = land(win, place);
+      held = lastLanding.byBlock;
+      return true;
+    } catch {
+      return false;
+    } finally {
+      if (held) win.setTimeout?.(() => {
+        giveScrollingBack(win);
+      }, MANUAL_SCROLLING_LIMIT_MS);
+      else giveScrollingBack(win);
+    }
+  }
+
+  // src/browser/review-layer/review/reload/steady-page.ts
+  var steady_page_exports = {};
+  __export(steady_page_exports, {
+    STEADY_DRIFT_PX: () => STEADY_DRIFT_PX,
+    STEADY_FADE_MS: () => STEADY_FADE_MS,
+    STEADY_HIDE_MS: () => STEADY_HIDE_MS,
+    STEADY_SETTLE_MS: () => STEADY_SETTLE_MS,
+    lastSteady: () => lastSteady,
+    steadyAfterReload: () => steadyAfterReload
+  });
+  var STEADY_HIDE_MS = 300;
+  var STEADY_FADE_MS = 120;
+  var STEADY_DRIFT_PX = 2;
+  var STEADY_SETTLE_MS = 2e3;
+  var last = null;
+  function lastSteady() {
+    return last;
+  }
+  function prefersReducedMotion(win) {
+    try {
+      return win.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    } catch {
+      return false;
+    }
+  }
+  function steadyAfterReload(win, place) {
+    const doc = win.document;
+    const root = doc?.documentElement;
+    const settleMs = place.settleMs !== void 0 && place.settleMs > 0 ? place.settleMs : STEADY_SETTLE_MS;
+    const reduced = prefersReducedMotion(win);
+    const unbinders = [];
+    let expectedY = win.scrollY;
+    let previousStyle = null;
+    let hidden = false;
+    let revealed = false;
+    let stopped = false;
+    let corrections = 0;
+    function later(run, ms) {
+      win.setTimeout?.(run, ms);
+    }
+    function styled(added) {
+      return (previousStyle ? previousStyle + ";" : "") + added;
+    }
+    function hide() {
+      if (!root || reduced) return;
+      try {
+        previousStyle = root.getAttribute("style");
+        root.setAttribute("style", styled("opacity:0"));
+        hidden = true;
+      } finally {
+        later(reveal, STEADY_HIDE_MS);
+      }
+    }
+    function restoreStyle() {
+      if (previousStyle === null) root?.removeAttribute("style");
+      else root?.setAttribute("style", previousStyle);
+    }
+    function reveal() {
+      if (revealed) return false;
+      revealed = true;
+      if (!hidden || !root) return true;
+      root.setAttribute("style", styled("opacity:1;transition:opacity " + String(STEADY_FADE_MS) + "ms linear"));
+      later(restoreStyle, STEADY_FADE_MS + 20);
+      return true;
+    }
+    function correct() {
+      if (stopped || !doc) return false;
+      let moved = false;
+      try {
+        const el = findUniqueBlock(blockCandidates(doc), place.text);
+        const delta = el === null ? 0 : el.getBoundingClientRect().top - place.offset;
+        if (Math.abs(delta) > STEADY_DRIFT_PX && win.scrollTo) {
+          expectedY = Math.max(0, Math.round(win.scrollY + delta));
+          win.scrollTo({ left: win.scrollX, top: expectedY, behavior: "instant" });
+          corrections += 1;
+          moved = true;
+        }
+      } catch {
+        return false;
+      } finally {
+        reveal();
+      }
+      return moved;
+    }
+    function stop() {
+      if (stopped) return false;
+      stopped = true;
+      for (const unbind of unbinders.splice(0)) {
+        try {
+          unbind();
+        } catch {
+          continue;
+        }
+      }
+      giveScrollingBack(win);
+      reveal();
+      return true;
+    }
+    function bind2(type, run, options) {
+      if (!win.addEventListener) return;
+      win.addEventListener(type, run, options);
+      unbinders.push(() => win.removeEventListener?.(type, run, options));
+    }
+    function onScroll() {
+      if (Math.abs(win.scrollY - expectedY) > 1) stop();
+    }
+    function onReader() {
+      stop();
+    }
+    const onFrame = () => {
+      correct();
+    };
+    function whenFontsReady() {
+      try {
+        doc?.fonts?.ready?.then(onFrame, () => void 0);
+      } catch {
+        return;
+      }
+    }
+    if (place.text === "") {
+      revealed = true;
+    } else {
+      hide();
+      bind2("scroll", onScroll, { passive: true });
+      bind2("keydown", onReader, true);
+      bind2("pointerdown", onReader, true);
+      bind2("wheel", onReader, { passive: true });
+      bind2("touchstart", onReader, { passive: true });
+      if (win.requestAnimationFrame) win.requestAnimationFrame(onFrame);
+      else later(onFrame, 0);
+      if (doc && doc.readyState !== "complete") bind2("load", onFrame, { once: true });
+      whenFontsReady();
+      later(() => {
+        correct();
+        stop();
+      }, settleMs + 50);
+    }
+    last = {
+      correct,
+      reveal,
+      stop,
+      state: () => ({ corrections, revealed, stopped, hidden, reduced })
+    };
+    return last;
+  }
+
+  // src/browser/review-layer/review/reload/rail-marker.ts
+  var rail_marker_exports = {};
+  __export(rail_marker_exports, {
+    RAIL_MARKER_KEY: () => RAIL_MARKER_KEY,
+    RAIL_MARKER_VERSION: () => RAIL_MARKER_VERSION,
+    restoreRailAfterReload: () => restoreRailAfterReload,
+    saveRailForReload: () => saveRailForReload
+  });
+  var RAIL_MARKER_KEY = "lahe.rail.v1";
+  var RAIL_MARKER_VERSION = 1;
+  var marker2 = createTabMemory({
+    key: RAIL_MARKER_KEY,
+    version: RAIL_MARKER_VERSION,
+    parse: (stored) => ({
+      collapsed: stored["collapsed"] === true,
+      tab: isTabName(stored["tab"]) ? stored["tab"] : null,
+      scroll: typeof stored["scroll"] === "number" ? stored["scroll"] : 0,
+      focused: typeof stored["focused"] === "string" && stored["focused"] !== "" ? stored["focused"] : null
+    })
+  });
+  function saveRailForReload(win, review, state) {
+    return marker2.save(win, review, {
+      collapsed: state.collapsed,
+      tab: state.tab,
+      scroll: Number.isFinite(state.scroll) ? state.scroll : 0,
+      focused: state.focused
+    });
+  }
+  function restoreRailAfterReload(win, review) {
+    return marker2.take(win, review);
+  }
+
+  // src/browser/review-layer/review/reload/page-version.ts
+  var page_version_exports = {};
+  __export(page_version_exports, {
+    createPageVersion: () => createPageVersion
+  });
+  var RELOADED_FROM_KEY = "lahe:reloaded-from";
+  var MAX_CATCH_UPS = 3;
+  function drawnFrom(win) {
+    try {
+      return win?.document?.querySelector("meta[name='" + DRAWN_FROM_NAME + "']")?.getAttribute("content") ?? null;
+    } catch {
+      return null;
+    }
+  }
+  function leftVersion(win) {
+    const none = { version: null, catchUps: 0 };
+    if (!win) return none;
+    try {
+      const saved = storedObject(tabStorageOf(win)?.getItem(RELOADED_FROM_KEY) ?? "");
+      if (saved === null || saved["path"] !== win.location?.pathname) return none;
+      const version = typeof saved["version"] === "string" ? saved["version"] : null;
+      return { version, catchUps: typeof saved["catchUps"] === "number" ? saved["catchUps"] : 0 };
+    } catch {
+      return none;
+    }
+  }
+  function askedForAt(win) {
+    const sinceAsked = win?.performance?.now?.();
+    return sinceAsked === void 0 ? null : Date.now() - sinceAsked;
+  }
+  function createPageVersion(win) {
+    const drawn = drawnFrom(win);
+    const left = leftVersion(win);
+    const askedAt = askedForAt(win);
+    let current2 = drawn && drawn !== left.version ? drawn : null;
+    let catchUps = 0;
+    function remember2(version) {
+      const storage = win ? tabStorageOf(win) : null;
+      if (storage === null) return false;
+      try {
+        storage.setItem(RELOADED_FROM_KEY, JSON.stringify({ path: win?.location?.pathname, version, catchUps }));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    function builtSinceAsked(fileTime) {
+      return !drawn && askedAt !== null && Date.parse(fileTime) > askedAt;
+    }
+    function catchUp(fileTime) {
+      if (!builtSinceAsked(fileTime)) {
+        if (left.catchUps > 0) remember2(fileTime);
+        return false;
+      }
+      if (fileTime === left.version || left.catchUps >= MAX_CATCH_UPS) return false;
+      catchUps = left.catchUps + 1;
+      return remember2(fileTime);
+    }
+    return {
+      current: () => current2,
+      see(fileTime) {
+        if (typeof fileTime !== "string" || fileTime === "" || fileTime === current2) return "same";
+        const first = current2 === null;
+        current2 = fileTime;
+        return first && !catchUp(fileTime) ? "first" : "newer";
+      },
+      leaving() {
+        const version = drawn || current2;
+        if (version) remember2(version);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/reload/page-reloader.ts
+  var page_reloader_exports = {};
+  __export(page_reloader_exports, {
+    RELOAD_DEBOUNCE_MS: () => RELOAD_DEBOUNCE_MS,
+    RELOAD_NOTICE_MS: () => RELOAD_NOTICE_MS,
+    createPageReloader: () => createPageReloader
+  });
+  var RELOAD_DEBOUNCE_MS = 1500;
+  var RELOAD_NOTICE_MS = 250;
+  function attempt(run) {
+    try {
+      run();
+    } catch {
+      return;
+    }
+  }
+  function createPageReloader(options) {
+    const { review, window: win, isBusy, onPageChanged, railState } = options;
+    const debounceMs = options.debounceMs ?? RELOAD_DEBOUNCE_MS;
+    const noticeMs = options.noticeMs ?? RELOAD_NOTICE_MS;
+    const version = createPageVersion(win);
+    let pending = false;
+    let waiting = null;
+    let notice = null;
+    let fired = 0;
+    let checks = 0;
+    function clearWait() {
+      if (waiting !== null) clearTimeout(waiting);
+      waiting = null;
+    }
+    function arm(delayMs) {
+      clearWait();
+      waiting = setTimeout(decide, delayMs);
+    }
+    function busy() {
+      try {
+        return isBusy();
+      } catch {
+        return true;
+      }
+    }
+    function decide() {
+      waiting = null;
+      checks += 1;
+      if (busy()) return;
+      pending = false;
+      fired += 1;
+      attempt(onPageChanged);
+      notice = setTimeout(leave, noticeMs);
+    }
+    function leave() {
+      notice = null;
+      if (!win?.location?.reload) return;
+      let blocks = [];
+      attempt(() => {
+        blocks = blockCandidates(win.document);
+      });
+      attempt(() => saveViewportForReload(win, review, blocks));
+      attempt(() => saveBlockSnapshot(win, review, blocks));
+      if (railState) attempt(() => saveRailForReload(win, review, railState()));
+      version.leaving();
+      win.location.reload();
+    }
+    return {
+      noteTargetMtime(value) {
+        const seen = version.see(value);
+        if (seen === "newer") {
+          pending = true;
+          arm(debounceMs);
+          return true;
+        }
+        if (seen === "same" && typeof value === "string" && value !== "" && pending && waiting === null) arm(0);
+        return false;
+      },
+      report: () => ({
+        targetMtime: version.current(),
+        reloadPending: pending,
+        reloadsFired: fired,
+        reloadChecks: checks
+      }),
+      stop() {
+        clearWait();
+        if (notice !== null) clearTimeout(notice);
+        notice = null;
+      }
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/review/reload/tab-memory.ts
+  var converted27 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.reloadParts = converted27;
+
   // lahe-entry.js
   var import_sync = __toESM(require_sync());
 
@@ -30779,7 +30818,7 @@
   };
   var PRESS_SNAPSHOT_MS = 2e3;
   var INERT_CODE = "CHOICE_GROUP_INERT";
-  var ELEMENT_NODE10 = 1;
+  var ELEMENT_NODE11 = 1;
   var GROUP_SELECTOR = "." + CHOICE_MARKUP.GROUP_CLASS;
   function textOf4(node) {
     return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -30832,7 +30871,7 @@
     return [...new Set(lines)].join("\n");
   }
   function isPressElement(value) {
-    return typeof value === "object" && value !== null && "nodeType" in value && value.nodeType === ELEMENT_NODE10 && "closest" in value && typeof value.closest === "function";
+    return typeof value === "object" && value !== null && "nodeType" in value && value.nodeType === ELEMENT_NODE11 && "closest" in value && typeof value.closest === "function";
   }
   function elementAt(target) {
     if (isPressElement(target)) return target;
@@ -30995,9 +31034,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/choices.ts
-  var converted27 = Object.assign({}, choices_exports);
+  var converted28 = Object.assign({}, choices_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.choices = converted27;
+  globalThis.LAHE.choices = converted28;
 
   // src/browser/review-layer/review/comment-records.ts
   var comment_records_exports = {};
@@ -31159,17 +31198,17 @@
   });
   function createCommentSession(options) {
     const { records } = options;
-    let last = options.item;
-    let committed = last.note ?? "";
-    let sent = !isDraft(last) ? "sent" : records.revisionUnsent(last.id) ? "new" : "unknown";
-    let wasReady = isReady(last);
+    let last2 = options.item;
+    let committed = last2.note ?? "";
+    let sent = !isDraft(last2) ? "sent" : records.revisionUnsent(last2.id) ? "new" : "unknown";
+    let wasReady = isReady(last2);
     let kept = "saved";
     let slide;
     const base = () => {
-      const stored = records.current(last.id);
-      if (!stored) return last;
-      const context2 = last.context.slide ? { ...stored.context, slide: last.context.slide } : stored.context;
-      return { ...stored, note: last.note, context: context2 };
+      const stored = records.current(last2.id);
+      if (!stored) return last2;
+      const context2 = last2.context.slide ? { ...stored.context, slide: last2.context.slide } : stored.context;
+      return { ...stored, note: last2.note, context: context2 };
     };
     const save = (item, event, note) => {
       kept = records.save(item, event, note);
@@ -31186,7 +31225,7 @@
         updated_at: nowIso()
       };
       const withdrawn = isReady(current2) && next.state === STATE.DRAFT;
-      last = next;
+      last2 = next;
       save(next, "typed", withdrawn ? { withdrawnFromReady: true } : void 0);
       return next;
     };
@@ -31198,11 +31237,11 @@
       const next = bumpRev(current2, {});
       if (!save(next, "reworded")) return null;
       committed = words;
-      last = next;
+      last2 = next;
       return next;
     };
     const send = () => {
-      if (!(last.note ?? "").trim()) return null;
+      if (!(last2.note ?? "").trim()) return null;
       const settled = settle();
       if (!settled) return null;
       const current2 = sent === "unknown" ? bumpRev(settled, {}) : settled;
@@ -31212,16 +31251,16 @@
       committed = next.note ?? "";
       sent = "sent";
       wasReady = true;
-      last = next;
+      last2 = next;
       return next;
     };
     return {
-      item: () => records.current(last.id) ?? last,
+      item: () => records.current(last2.id) ?? last2,
       type,
       send,
       settle,
       leave: () => {
-        const words = last.note ?? "";
+        const words = last2.note ?? "";
         return wasReady && words !== committed && words.trim() ? send() : settle();
       }
     };
@@ -31611,12 +31650,12 @@
   }
   function rangeOver(scan, start, length, page) {
     const first = placeAt(scan, rawIndexOfCollapsed(scan.raw, start));
-    const last = placeAt(scan, rawIndexOfCollapsed(scan.raw, start + length - 1));
-    if (!first || !last) return null;
+    const last2 = placeAt(scan, rawIndexOfCollapsed(scan.raw, start + length - 1));
+    if (!first || !last2) return null;
     const range = page.createRange();
     try {
       range.setStart(first.node, first.offset);
-      range.setEnd(last.node, last.offset + 1);
+      range.setEnd(last2.node, last2.offset + 1);
     } catch {
       return null;
     }
@@ -31668,9 +31707,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/comment-records.ts
-  var converted28 = Object.assign({}, comment_records_exports, comment_session_exports, comment_target_exports, selection_region_exports, slide_context_exports, quote_text_exports, repaint_range_exports);
+  var converted29 = Object.assign({}, comment_records_exports, comment_session_exports, comment_target_exports, selection_region_exports, slide_context_exports, quote_text_exports, repaint_range_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.commentWords = converted28;
+  globalThis.LAHE.commentWords = converted29;
 
   // lahe-entry.js
   var import_comments = __toESM(require_comments());
@@ -31849,10 +31888,10 @@
   });
 
   // src/browser/review-layer/review/leaf-index.ts
-  function createLeafIndex(leaves, wordsOf4) {
+  function createLeafIndex(leaves, wordsOf5) {
     let byWords2 = null;
     const add = (index3, leaf) => {
-      const words = wordsOf4(leaf);
+      const words = wordsOf5(leaf);
       const same = index3.get(words);
       if (same) same.add(leaf);
       else index3.set(words, /* @__PURE__ */ new Set([leaf]));
@@ -31864,14 +31903,14 @@
       return byWords2;
     };
     return {
-      holds: (words, except) => [...index2().get(words) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf4(leaf) === words),
+      holds: (words, except) => [...index2().get(words) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf5(leaf) === words),
       wrote: (come) => {
         if (byWords2) for (const leaf of come()) add(byWords2, leaf);
       }
     };
   }
-  function nextLeafAfter(last) {
-    return leavesAfter(last.ownerDocument.body, insertPointAfter(last), 1)[0] ?? null;
+  function nextLeafAfter(last2) {
+    return leavesAfter(last2.ownerDocument.body, insertPointAfter(last2), 1)[0] ?? null;
   }
 
   // src/browser/review-layer/review/record-compare.ts
@@ -31979,14 +32018,14 @@
     if (item.kind !== KIND.EDIT || !item.after_html || !markupSaysAfter(item)) return false;
     return missingEmphasis(item.after_html, html);
   }
-  function wordsOf3(value) {
+  function wordsOf4(value) {
     return normalizeText(textOf(value));
   }
   function reflowed(item, pageText) {
     if (item.kind !== KIND.EDIT) return null;
-    const after = item.after === null ? null : wordsOf3(item.after);
-    const before = item.before === null ? null : wordsOf3(item.before);
-    const here = wordsOf3(pageText);
+    const after = item.after === null ? null : wordsOf4(item.after);
+    const before = item.before === null ? null : wordsOf4(item.before);
+    const here = wordsOf4(pageText);
     if (here === "" || after === before) return null;
     if (here === after) return APPLIED;
     if (item.before === null || here !== before) return null;
@@ -32660,7 +32699,7 @@
     const seen = new Set(found.blocks.flatMap(({ elements }) => elements));
     const isAnyMissing = found.blocks.some(({ status }) => status === "missing");
     const earlier = isAnyMissing ? leavesOfEarlierRevisions(item, anchor) : /* @__PURE__ */ new Map();
-    let last = null;
+    let last2 = null;
     const fix = (element, block, isStale) => {
       const fixed = fixBlock(item.id, element, block, isStale, notes);
       if (fixed.wrote) tally.rewritten += 1;
@@ -32671,14 +32710,14 @@
       const words = blockWords(block.html);
       const prior = earlier.get(index2);
       if (prior?.isConnected && !seen.has(prior)) return fix(prior, block, true);
-      const next = last && nextLeafAfter(last);
+      const next = last2 && nextLeafAfter(last2);
       if (next && !seen.has(next) && leafWords(next) === words) return fix(next, block, false);
       if (words.split(" ").length >= SHORT_BLOCK_WORDS && on2.leaves.holds(words, seen)) {
         tally.elsewhere += 1;
         notes.elsewhere = "'" + firstWordsOf(block.html) + "' is already further down the page, so Lahe did not add it again.";
         return null;
       }
-      const inserted = insertBlock(last ? insertPointAfter(last) : found.start, block, doc);
+      const inserted = insertBlock(last2 ? insertPointAfter(last2) : found.start, block, doc);
       if (!inserted) return null;
       tally.inserted += 1;
       seen.add(inserted);
@@ -32692,7 +32731,7 @@
       if (status !== "whole" || !shown) return shown;
       return fix(shown, block, showsEarlierRevision(item, index2, shown.innerHTML));
     };
-    for (const match of found.blocks) last = placeOne(match) ?? last;
+    for (const match of found.blocks) last2 = placeOne(match) ?? last2;
     return tally;
   }
 
@@ -32961,10 +33000,10 @@
     splitRegion: () => splitRegion,
     splitWritePlan: () => splitWritePlan
   });
-  var ELEMENT_NODE11 = 1;
+  var ELEMENT_NODE12 = 1;
   var TEXT_NODES = /* @__PURE__ */ new Set([3, 4]);
   function isElement7(node) {
-    return node.nodeType === ELEMENT_NODE11;
+    return node.nodeType === ELEMENT_NODE12;
   }
   function nextBlock(element) {
     for (let node = element.nextSibling; node; node = node.nextSibling) {
@@ -33567,7 +33606,7 @@
       throw error;
     });
   }
-  function attempt(run) {
+  function attempt2(run) {
     try {
       return run();
     } catch (error) {
@@ -33578,7 +33617,7 @@
   }
   function pointAtLost(item, outcome, on2, page) {
     if (outcome.kind !== "lost") return outcome;
-    return attempt(() => {
+    return attempt2(() => {
       pointAt(item, on2, page.changes());
       return outcome;
     });
@@ -33628,7 +33667,7 @@
       const on2 = replaying(overrides);
       const page = watchOf(on2);
       const results = reading(on2, () => {
-        const applied = on2.items.map((item) => ({ item, outcome: attempt(() => applyItem(item, on2, page)) }));
+        const applied = on2.items.map((item) => ({ item, outcome: attempt2(() => applyItem(item, on2, page)) }));
         const pointed = applied.map(({ item, outcome }) => resultOf(item, pointAtLost(item, outcome, on2, page)));
         paintChoicesOn(on2);
         return pointed;
@@ -33788,9 +33827,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/replay.ts
-  var converted29 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
+  var converted30 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.replay = converted29;
+  globalThis.LAHE.replay = converted30;
 
   // lahe-entry.js
   var import_inject = __toESM(require_inject());
