@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+65b016a219d3
+ * version 0.4.0+d5e1d5f22eb4
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+65b016a219d3";
+  g.LAHE.version = "0.4.0+d5e1d5f22eb4";
 })();
 (() => {
   var __create = Object.create;
@@ -5727,12 +5727,12 @@
             return "Done";
           }
           function dropRow(id) {
-            comments.detachNoteEditor(id);
             var row2 = rows[id];
+            delete rows[id];
+            comments.detachNoteEditor(id);
             if (row2 && !rail.detachCardNode(id, row2) && row2.parentNode) {
               row2.parentNode.removeChild(row2);
             }
-            delete rows[id];
             rail.releaseCard(id, overlayModule.TAB.ACTIVE);
           }
           function focusNote() {
@@ -6242,6 +6242,7 @@
           var roundState = /* @__PURE__ */ Object.create(null);
           var composers = /* @__PURE__ */ Object.create(null);
           var counters2 = { folded: 0, refused: 0, rejected: 0, reopened: 0, questions: 0 };
+          var waitingAnswers = [];
           var unseenNow = /* @__PURE__ */ Object.create(null);
           var freshNow = /* @__PURE__ */ Object.create(null);
           var freshTab = null;
@@ -6446,6 +6447,7 @@
             return typeof rail.isCollapsed === "function" ? rail.isCollapsed() !== true : true;
           }
           function refresh() {
+            applyWaitingAnswers();
             return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
           }
           function refreshNow() {
@@ -6875,6 +6877,21 @@
             if (client && typeof client.flush === "function") client.flush();
             return event;
           }
+          function mustWait(event) {
+            var item = itemById(event[protocol.EVENT_FIELD.ITEM]);
+            return !!item && record.isDraft(item) && event.accepted === true;
+          }
+          function applyWaitingAnswers() {
+            if (!waitingAnswers.length) return;
+            var due = waitingAnswers.filter(function(event) {
+              return !mustWait(event);
+            });
+            if (!due.length) return;
+            waitingAnswers = waitingAnswers.filter(mustWait);
+            due.map(foldedReply).forEach(function(result) {
+              if (result && result.toast === true) toastReply(result.item);
+            });
+          }
           function applyReplies(events) {
             var applied = [];
             (events || []).forEach(function(event) {
@@ -6888,6 +6905,10 @@
                 return;
               }
               if (type !== protocol.EVENT.REPLY_FOLDED) return;
+              if (mustWait(event)) {
+                waitingAnswers.push(event);
+                return;
+              }
               applied.push(foldedReply(event));
             });
             refresh();
@@ -8869,6 +8890,7 @@
           var rerun = null;
           var deliveredOnce = false;
           var unloading = false;
+          var gone = false;
           var cursor = 0;
           var drawnFrom = win && win.document && typeof win.document.querySelector === "function" ? win.document.querySelector("meta[name='" + markers.DRAWN_FROM_NAME + "']") : null;
           drawnFrom = drawnFrom ? drawnFrom.getAttribute("content") : null;
@@ -9079,8 +9101,7 @@
             recomputeStatus();
             return event;
           }
-          var RUN_REFUSAL_CODES = ["RUN_BLOCK_REFUSED", "RUN_OVER_CEILING", "RUN_PLACEMENT_REFUSED", "RUN_TAKEBACK_CARRIES_RUN"];
-          function refuseRunEvents(sent, rejected, accepted) {
+          function refuseEvents(sent, rejected, accepted) {
             var byId = /* @__PURE__ */ Object.create(null);
             sent.forEach(function(ev) {
               byId[ev.event_id] = ev;
@@ -9097,14 +9118,14 @@
             });
             var ids = [];
             rejected.forEach(function(entry) {
-              if (!entry || RUN_REFUSAL_CODES.indexOf(entry.code) === -1) return;
-              var ev = byId[entry.event_id];
+              var ev = entry ? byId[entry.event_id] : null;
               if (!ev) return;
               ids.push(entry.event_id);
               var itemId = ev[protocol.EVENT_FIELD.ITEM];
+              if (!itemId || ev[protocol.EVENT_FIELD.EVENT] === protocol.EVENT.REPLY_SEEN) return;
               var raised = failures.failure("RUN_EVENT_REFUSED", {
                 item: itemId,
-                helper_code: entry.code,
+                helper_code: typeof entry.code === "string" ? entry.code : null,
                 reason: typeof entry.reason === "string" ? entry.reason : null
               });
               refusedRuns[itemId] = raised;
@@ -9292,7 +9313,7 @@
               });
               if (result.ok) {
                 var accepted = result.body && result.body.accepted || [];
-                var refusedIds = refuseRunEvents(events, result.body && result.body.rejected || [], accepted);
+                var refusedIds = refuseEvents(events, result.body && result.body.rejected || [], accepted);
                 failures.tolerateStorageQuota(function() {
                   store.acknowledge(requireReview2(), accepted.concat(refusedIds));
                 }, onFailure);
@@ -9318,9 +9339,6 @@
                 markReachable();
                 backoffIndex = 0;
                 state = STATE2.IDLE;
-                if (typeof (result.body && result.body.seq) === "number" && cursor === 0) {
-                  cursor = result.body.seq;
-                }
                 recomputeStatus();
                 if (accepted.length) {
                   try {
@@ -9644,7 +9662,8 @@
             if (livenessTimer) clearTimeout(livenessTimer);
             livenessTimer = null;
           }
-          function onReturnEvent() {
+          function onReturnEvent(event) {
+            if (unloading && !gone && !(event && event.isTrusted === false)) staysOpen();
             if (attention !== ATTENTION.FOCUSED) onAttention(null);
           }
           function pageHref() {
@@ -9807,8 +9826,8 @@
             }
             if (win && typeof win.addEventListener === "function") {
               win.addEventListener("pagehide", commitOnUnload);
-              win.addEventListener("beforeunload", commitOnUnload);
-              win.addEventListener("pageshow", onPageShow);
+              win.addEventListener("beforeunload", mayLeave);
+              win.addEventListener("pageshow", staysOpen);
               win.addEventListener("focus", onAttention);
               win.addEventListener("blur", onAttention);
             }
@@ -10153,9 +10172,13 @@
             sessionSecret = null;
             return request("window.release", { method: "POST", body, keepalive: true });
           }
-          function commitOnUnload() {
+          function mayLeave() {
             unloading = true;
-            var flushed = flush({ unload: true });
+            return flush({ unload: true });
+          }
+          function commitOnUnload() {
+            gone = true;
+            var flushed = mayLeave();
             var released = releaseOnUnload();
             var settled = released && typeof released.catch === "function" ? released.catch(function() {
               return null;
@@ -10164,8 +10187,9 @@
               return both[0];
             });
           }
-          function onPageShow() {
+          function staysOpen() {
             unloading = false;
+            gone = false;
             if (pendingCount() > 0) scheduleFlush(0);
           }
           function stop() {
@@ -10195,8 +10219,8 @@
             }
             if (win && typeof win.removeEventListener === "function") {
               win.removeEventListener("pagehide", commitOnUnload);
-              win.removeEventListener("beforeunload", commitOnUnload);
-              win.removeEventListener("pageshow", onPageShow);
+              win.removeEventListener("beforeunload", mayLeave);
+              win.removeEventListener("pageshow", staysOpen);
               win.removeEventListener("focus", onAttention);
               win.removeEventListener("blur", onAttention);
             }
@@ -10253,6 +10277,7 @@
             flushNow,
             drainOutbox,
             commitOnUnload,
+            mayLeave,
             takeover,
             endReview,
             // Exposed so a test can drive one beat instead of waiting ten seconds for
@@ -16104,9 +16129,10 @@
             if (got.gesture !== gestures.GESTURE.COMMIT_EDIT) return;
             commit({ reason: "click outside" });
           }
-          function onUnload() {
+          function onUnload(event) {
             var committed = commit({ reason: "navigation" });
-            if (sync && typeof sync.commitOnUnload === "function") sync.commitOnUnload();
+            if (sync && event && event.type === "beforeunload" && typeof sync.mayLeave === "function") sync.mayLeave();
+            else if (sync && typeof sync.commitOnUnload === "function") sync.commitOnUnload();
             return committed;
           }
           function teardown() {
@@ -19850,7 +19876,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+65b016a219d3";
+        var VERSION = "0.4.0+d5e1d5f22eb4";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;

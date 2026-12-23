@@ -241,6 +241,11 @@ decides:
 6. `handled` with `page_shows_change: false` is accepted, the state does not change, `not_on_page`.
 7. Otherwise the agent's move from the table, or a refusal.
 
+An answer can be accepted before the helper hears that the reviewer started rewording. In the page it
+then waits, and touches neither the record nor the card, until the item is no longer a draft
+(`waitingAnswers` in `tab_done.js`). With the old words typed back it is applied. At a new revision it
+is an answer to the older words, and the card says so.
+
 ---
 
 ## The merge rule
@@ -2012,7 +2017,9 @@ and `SUGGESTION_NOT_FOUND`. The page check writes no run sentence: since spec 20
 round is the stamp (`record.PAGE_CHECK_STAMP_NOTE`). `HELPER_CONTRACT_OLDER` is the layer's own version check: sync reads
 health at start, and a helper reporting an older `service_contract` puts the page read-only with
 this chip, before anything is posted. `RUN_EVENT_REFUSED` is kept in browser storage per item
-(`store.markRefused`), so a reload still says "Not sent" until the helper accepts a later event.
+(`store.markRefused`), so a reload still says "Not sent" until the helper accepts a later event. It
+stands for every refusal of an item's event, whatever its code, and the refused event is not posted
+again.
 
 **`CSP_REFUSED` and `HELPER_UNREACHABLE` are two codes on purpose.** They look identical to a `fetch`
 and they need opposite fixes: one is "start the helper", the other is "this page's own policy refuses

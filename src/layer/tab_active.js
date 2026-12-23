@@ -1104,17 +1104,20 @@
     // no longer outstanding). Removing the card there deleted the reply Done
     // was displaying. rail.releaseCard is the one place that rule is spelled.
     function dropRow(id) {
+      // The row is forgotten BEFORE its note's session ends. Ending a session can
+      // save, saving refreshes this tab, and a row still listed here is dropped
+      // again, until the stack is full.
+      var row = rows[id];
+      delete rows[id];
       // The note goes with the row it was drawn in: a session left registered
       // against a node nobody can see is a rewording nobody can end.
       comments.detachNoteEditor(id);
-      var row = rows[id];
       // detachCardNode, not removeChild: the card remembers the nodes attached
       // to it and puts them back when it is rebuilt, so a row torn out of the
       // DOM alone comes back on the next remount.
       if (row && !rail.detachCardNode(id, row) && row.parentNode) {
         row.parentNode.removeChild(row);
       }
-      delete rows[id];
       rail.releaseCard(id, overlayModule.TAB.ACTIVE);
     }
 
