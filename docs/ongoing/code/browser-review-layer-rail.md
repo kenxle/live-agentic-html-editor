@@ -88,7 +88,7 @@ The button and not the click, because on an app page a picture is often a link. 
 
 **Where it stands.** On the part of the picture in sight, left of the open rail. The picture's own corner is off screen on a tall graph scrolled past its top, and under the rail on a wide one. Whether the rail is open comes from the entry file: the room the rail publishes on the page stays published while it is collapsed.
 
-**A picture is judged once** while the pointer stays on it, because judging measures it and reads its computed style, and a diagram has hundreds of parts to move over. A scroll or a resize changes what is under a still pointer, so the answer is forgotten then.
+**A picture is judged once** while the pointer stays on it, because judging measures it and reads its computed style, and a diagram has hundreds of parts to move over. A scroll or a resize changes what is under a still pointer, so the answer is forgotten then. Only a yes is kept: a picture that is still loading or fading in is judged again at the next move.
 
 **The keyboard.** WebKit tells the focus before it scrolls the focused element into view; Chromium and Firefox scroll first. So a picture below the fold has no part in sight yet, and the button is tried again at the scroll that follows.
 

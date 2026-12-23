@@ -51,13 +51,6 @@ type Back =
   | { readonly kind: "button"; readonly picture: Picture; readonly origin: Element | null }
   | { readonly kind: "page"; readonly node: Element | null };
 
-interface Judged {
-  readonly picture: Picture | null;
-  readonly earns: boolean;
-}
-
-const NOTHING_JUDGED: Judged = { picture: null, earns: false };
-
 const isElement = (node: EventTarget | null): node is Element =>
   node !== null && "nodeType" in node && node.nodeType === 1;
 
@@ -72,7 +65,7 @@ export function createZoom(options: ZoomOptions): Zoom {
   let built: Built | null = null;
   let handles: readonly ListenerHandle[] = [];
   let back: Back | null = null;
-  let judged = NOTHING_JUDGED;
+  let earned: Picture | null = null;
   let waiting: { readonly node: Element; readonly picture: Picture } | null = null;
   let frame: number | null = null;
   let movesSeen = 0;
@@ -173,8 +166,8 @@ export function createZoom(options: ZoomOptions): Zoom {
 
   const judge = (node: EventTarget | null): Picture | null => {
     const picture = pictureOf(node);
-    if (picture !== judged.picture) judged = { picture, earns: picture !== null && earnsButton(picture, win) };
-    return judged.earns ? picture : null;
+    if (picture !== earned) earned = picture !== null && earnsButton(picture, win) ? picture : null;
+    return earned;
   };
 
   const onPointerMove = (event: PointerEvent): void => {
@@ -237,7 +230,7 @@ export function createZoom(options: ZoomOptions): Zoom {
   };
 
   const onScrollOrResize = (): void => {
-    judged = NOTHING_JUDGED;
+    earned = null;
     if ((!isUp() && waiting === null) || isViewing() || frame !== null) return;
     frame = win.requestAnimationFrame(onFrame);
   };

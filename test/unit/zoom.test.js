@@ -56,16 +56,24 @@ test("a pointer over a drawing of 400 parts judges it once", () => {
   assert.equal(button().movesSeen, 401);
 });
 
-test("it judges again after a scroll, and after the pointer was off the picture", () => {
-  const { page, svg, over, button } = setup();
+test("a picture that has not earned the button yet is judged at the next move", () => {
+  const { svg, over, button } = setup();
   svg.rect = { left: 100, top: 100, width: 30, height: 30 };
   over(svg);
+  assert.equal(button().shown, false);
   svg.rect = { left: 100, top: 100, width: 600, height: 300 };
   over(svg);
-  assert.equal(button().shown, false, "the same picture under a resting pointer keeps its answer");
-  page.win.fire("scroll");
+  assert.equal(button().shown, true, "a drawing that grew or finished loading under the pointer");
+});
+
+test("it judges again after a scroll, and after the pointer was off the picture", () => {
+  const { page, svg, over, button } = setup();
   over(svg);
   assert.equal(button().shown, true);
+  const { styles } = page.counts;
+  page.win.fire("scroll");
+  over(svg);
+  assert.ok(page.counts.styles > styles, "judged again after the scroll");
   over(page.doc.body);
   page.runTimers();
   assert.equal(button().shown, false);
