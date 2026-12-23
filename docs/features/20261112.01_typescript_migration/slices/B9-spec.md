@@ -1552,3 +1552,14 @@ One Linux machine, 4 cores, Node 24.24, Chromium. The scripts are outside the re
 **Only read:** most statements, the server's side, rows 7, 8 and 12 of the false statements, D1's rule, D13 in a real browser, and everything about Firefox and WebKit. No module body was written.
 
 **Not settled here:** a page at `<name>.lahe` after a server start (SV7), a retired review's address chip (SV5b), and an undo kept over a reload (B11).
+
+## 15. Settled by the orchestrator
+
+This section wins over earlier ones.
+
+1. **D7, D12 and D14 are on main already** (PR #144), as small fixes in `sync.js`, with cases in `page_messages.test.js` and `window_goodbye.spec.js`. The names differ from section 7: `mayLeave()` is the one for `beforeunload`, and `editing.js` calls it. B9b and B9c carry the behavior and may take their own names. The cases stay and must pass.
+2. **D9 is accepted.** It only refuses more.
+3. **D16 is the owner's,** and is on the progress page: a window that the browser's lock refused may use the tab's kept secret once it holds that lock. B9c builds it as a commit of its own.
+4. **The words of section 5 are the owner's too,** and on the progress page. B9b puts them in its last code commit, alone.
+5. **Questions 4 to 8: as recommended.** Question 6 goes to SV5b.
+6. **The cut stands:** B9a, B9b, B9c, one after the other.
