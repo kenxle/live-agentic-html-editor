@@ -524,6 +524,49 @@ test.describe("a large review stays responsive", () => {
     expect(closed.filter((id) => id !== opened[0]), "other cards drawn on closing").toEqual([]);
   });
 
+  test("a key copies no list of all records, and a sent comment at most four", async ({ page }) => {
+    await seedLargeReview(page, "large-lists", pages);
+    // Every copy of the whole list is a call of the review's own store.
+    await page.evaluate(() => {
+      const store = window.__lahe.handle.allStore;
+      const read = store.read;
+      window.__lists = 0;
+      store.read = function () {
+        window.__lists += 1;
+        return read.apply(this, arguments);
+      };
+    });
+    const listsOf = (run) =>
+      page.evaluate((body) => {
+        window.__lists = 0;
+        new Function(body)();
+        return window.__lists;
+      }, run);
+    await listsOf(
+      'window.__laheEdits.openCommentBox("s9p1", "about the plan");' +
+        "window.__box = window.__lahe.handle.comments.openBoxes().slice(-1)[0];" +
+        'window.__box.type("one");'
+    );
+    expect(await listsOf('window.__box.type("one more");'), "lists for a key in a comment").toBe(0);
+    expect(await listsOf("window.__box.markReady();"), "lists for a comment that is sent").toBeLessThanOrEqual(4);
+
+    await page.evaluate(() => window.__box.close());
+    await openEdit(page, "s7p2");
+    await page.keyboard.type(" ", { delay: 10 });
+    await page.evaluate(() => {
+      window.__lists = 0;
+      const editing = window.__lahe.handle.editing;
+      window.__typed = [];
+      editing.onChange((item, event) => {
+        if (event === "typed") window.__typed.push(window.__lists);
+        window.__lists = 0;
+      });
+    });
+    await page.keyboard.type("a", { delay: 10 });
+    await pollPage(page, () => window.__typed.length > 0, undefined, { message: "the key to be saved" });
+    expect(await page.evaluate(() => Math.max(...window.__typed)), "lists for a key in an edit").toBe(0);
+  });
+
   test("a refresh of the Active tab and the edit rows with nothing changed calls the rail for no card", async ({ page }) => {
     await seedLargeReview(page, "large-still", pages);
     const counted = await page.evaluate(() => {

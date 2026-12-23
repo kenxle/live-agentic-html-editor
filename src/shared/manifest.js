@@ -429,7 +429,8 @@ var LAYER_FILES = [
       "src/browser/review-layer/boot/frame-rule.ts",
       "src/browser/review-layer/boot/this-page.ts",
       "src/browser/review-layer/storage/page-store.ts",
-      "src/browser/review-layer/review/record-book.ts"
+      "src/browser/review-layer/review/record-book.ts",
+      "src/browser/review-layer/review/after-save.ts"
     ],
     why: "the rules index.js follows as it starts and joins the parts, registered as one name. Read by index.js only"
   },

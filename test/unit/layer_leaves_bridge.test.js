@@ -84,8 +84,8 @@ const EXPORTS = {
   ],
   tabDone: ["createDoneTab"],
   bootRules: [
-    "FRAMED_REASON", "SKIPPED_FRAMED", "createPageStore", "createRecordBook", "createThisPage", "frameDecision", "isFramed",
-    "readScriptConfig", "resolveConfig"
+    "FRAMED_REASON", "SKIPPED_FRAMED", "createAfterSave", "createPageStore", "createRecordBook", "createThisPage", "drawQueued",
+    "frameDecision", "isFramed", "postOptions", "queue", "readScriptConfig", "resolveConfig"
   ],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
   store: ["createStore", "shared"],

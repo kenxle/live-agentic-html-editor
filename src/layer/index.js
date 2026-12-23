@@ -86,7 +86,8 @@
           require("../browser/review-layer/boot/frame-rule.ts"),
           require("../browser/review-layer/boot/this-page.ts"),
           require("../browser/review-layer/storage/page-store.ts"),
-          require("../browser/review-layer/review/record-book.ts")
+          require("../browser/review-layer/review/record-book.ts"),
+          require("../browser/review-layer/review/after-save.ts")
         )
       }),
       null
@@ -1177,58 +1178,34 @@
 
     merge();
 
-    // Ken's copy, on the card the reviewer just took back.
-    var TOOK_BACK_NOTICE = "You took this back. The agent is asked to remove it from the source.";
-
-    editing.onChange(function (item, event) {
-      // The reviewer just changed a block, so the reading this page compares
-      // against has to include it. Without this their own edit looks like a
-      // block the page changed by itself, it lands in the exclusion set, and
-      // whatever occupies that position after the rebuild is silently not
-      // painted: the agent's new paragraph, most often, which is the one thing
-      // they most need to see.
-      //
-      // Not per keystroke: this reads the text of every block on the page, and
-      // on a large page that was a long task per key (docs/ongoing/PERFORMANCE.md).
-      // While they type, their block is protected and the change painter skips
-      // it (blockIsBusy), and the commit that ends the edit owes the reading.
-      if (event !== "typed") owedScan.owe();
-      // No sync call here: editing posts through the sync it was handed, on the
-      // same act that wrote the record, and posts the delete on the act that
-      // removes one (edit-records.ts, reached from undo and retire). And NO replay pass here either. The pass
-      // that follows a commit comes out of protect.release(), once, through the
-      // ordinary scheduler; a second one scheduled from this callback would run
-      // against the same page for no reason and would hide a regression in the
-      // one that matters.
-      // The record may be GONE: undo reverts the region and removes the record,
-      // and it emits the item it removed. Upserting it put the card back that
-      // the store had just dropped, so an undone hand edit left a ghost card
-      // with no row in any tab. Ask the store what is true rather than trusting
-      // the event's payload.
-      var id = item[record.FIELD.ID];
-      var still = book.took(id);
-      if (still) rail.upsertCard(still);
-      else rail.removeCard(id);
-      // A TAKE-BACK arrives as a new record, and the card it takes back says so.
-      // Undoing a handled hand edit keeps that record (R38) and mints the work
-      // of removing the change from the source, so the Done card would otherwise
-      // sit there reading "I made this change" with no sign the reviewer had
-      // just undone it and a new row appearing elsewhere for no visible reason.
-      if (record.isRevert(item)) {
-        rail.setCardNotice(item[record.FIELD.REVERTS], TOOK_BACK_NOTICE);
-      }
-      // And the Done tab has to hear about it. A HANDLED hand edit's Reopen
-      // button lives in the Edits row's footer, so when undo drops that row the
-      // button goes with it and the Done row is left on a card with no controls
-      // at all. Done's own refresh drops the row for a record that is no longer
-      // there, which is the whole repair.
-      //
-      // Not on a keystroke: typing changes the words of an open record, never
-      // which records are done, and Done's refresh repaints every card it
-      // holds. Run per key on a review with dozens of done cards, it made
-      // typing lag seconds behind (test/browser/typing_cost.spec.js).
-      if (event !== "typed") done.refresh();
+    // What follows a saved change: queue it, then draw it, in the order
+    // review/after-save.ts gives for each kind. It listens after the tabs do: the
+    // Done tab folds an answer that waited before anything here draws the record.
+    var after = rules.createAfterSave({
+      book: book,
+      rail: rail,
+      sync: sync,
+      write: function (item) {
+        var refused = failures.tolerateStorageQuota(function () {
+          store.write(reviewId, item);
+        }, rail.failures.add);
+        return refused ? "refused" : "saved";
+      },
+      bindElement: ns.replay.bindElement,
+      paintChoices: function () {
+        ns.replay.paintChoices();
+      },
+      refreshOpen: function () {
+        tab.refresh();
+        editsTab.refresh();
+      },
+      refreshDone: function () {
+        done.refresh();
+      },
+      oweScan: owedScan.owe
     });
+
+    editing.onChange(after.edit);
 
     // MARK AS DONE (docs/features/20261012.01_rail_cleanup). The reviewer
     // closes an outstanding card from its state chip, without waiting for an
@@ -1241,69 +1218,10 @@
       if (readOnlyActive) return;
       var item = scopedStore.readItem(reviewId, id);
       if (!item || !ns.lifecycle.canClose(item)) return;
-      var closed = ns.lifecycle.closeItem(item, new Date().toISOString());
-      scopedStore.write(reviewId, closed);
-      sync.closeItem(closed);
-      book.took(id);
-      rail.upsertCard(closed);
-      rail.setCardState(id, record.STATE.HANDLED);
-      if (tab && typeof tab.refresh === "function") tab.refresh();
-      if (editsTab && typeof editsTab.refresh === "function") editsTab.refresh();
-      // Done draws the closed card, says the reviewer closed it, and takes the
-      // highlight off the page.
-      done.refresh();
-      // A closed choice shows done on its group.
-      if (choices) ns.replay.paintChoices();
+      after.closed(ns.lifecycle.closeItem(item, new Date().toISOString()));
     });
 
-    comments.onChange(function (item, event, createdOnElement, meta) {
-      // The reviewer deleted their own item. The card goes, and so does the
-      // helper's copy: an item left in review.json after the browser dropped it
-      // is work the agent would do that nobody is asking for. sync posts
-      // nothing for an item it never sent (a draft deleted before its first
-      // flush), so the log stays honest either way.
-      if (event === "removed") {
-        rail.removeCard(item[record.FIELD.ID]);
-        sync.deleteItem(item);
-        book.took(item[record.FIELD.ID]);
-        // A deleted press takes its mark off its group.
-        if (record.isChoice(item)) ns.replay.paintChoices();
-        return;
-      }
-      // "closed" is not a change to the record: the state it would post was
-      // already posted by the keystroke or by ready.
-      if (event === "closed") return;
-      // The cache first, and before the binding below. A record the cache has
-      // not picked up yet is a record the next pass cannot see, and a pass that
-      // cannot see a record used to drop what it holds for it. Replay asks the
-      // store rather than the cache now (its `hasItem`), so this is no longer
-      // load-bearing; it stays because a rail, a replay pass and an exporter
-      // reading a list that is one item behind the store is its own small class
-      // of bug.
-      book.took(item[record.FIELD.ID]);
-      // Creation is a binding: hand replay the node the item was made on, so
-      // the still-bound rule covers element picks the text matcher can never
-      // re-find (comments loads before replay, so the bridge is here).
-      if (createdOnElement) ns.replay.bindElement(item[ns.record.FIELD.ID], createdOnElement);
-      // sync.recordItem BEFORE rail.upsertCard, on purpose (docs/features/
-      // 20260917.01_hold_toggle): the card's own paint reads whether this
-      // item's event is sitting in the outbox (store.pendingEvents) to decide
-      // "held" vs "ready", and recordItem is what puts it there. Painting
-      // first read a "ready" card for one tick and only ever self-corrected
-      // when something else happened to trigger a repaint (sync.js holds its
-      // status line steady on purpose and does not repaint on every queued
-      // event, see recomputeStatus), which is what the reviewer's own comment
-      // count is: it stops moving after this many.
-      sync.recordItem(
-        item,
-        event === "ready"
-          ? { immediate: "ready" }
-          : meta && meta.withdrawnFromReady
-            ? { withdrawnFromReady: true }
-            : undefined
-      );
-      rail.upsertCard(item);
-    });
+    comments.onChange(after.comment);
 
     // -------------------------------------------------------------------------
     // The Document style panel (docs/features/20260930.01_style_switcher)
@@ -1530,38 +1448,8 @@
       // review, not for this page's list: a record made on another page of the
       // same review is not gone. See replay's releaseRetired.
       hasItem: book.isInReview,
-      // How a record replay changed gets written down. `items` above is a
-      // CACHE, and merge() replaces it from the store on every remount, so a
-      // change replay only made in memory dies at the next morph. That is what
-      // made "Keep mine" a one-shot: the accepted page state it recorded was
-      // gone before the pass that needed it (2026-08-14).
-      persist: function (item) {
-        // Storage is full: the card still says what replay found, the chip says
-        // why it will not last, and nothing goes out that this browser does not
-        // hold. The next pass tries again.
-        var refused = ns.failures.tolerateStorageQuota(function () {
-          store.write(reviewId, item);
-        }, rail.failures.add);
-        if (refused) {
-          rail.upsertCard(item);
-          return;
-        }
-        book.took(item[record.FIELD.ID]);
-        rail.upsertCard(item);
-        // AND THE HELPER HEARS IT TOO. The lost stamp is the reviewer's answer
-        // on the card and the AGENT'S answer in review.json, and until this
-        // call the second half never left the browser: a record replay knew it
-        // could not place read as healthy in the file the agent works from
-        // (RF19, and the quiet failure Ken named on 2026-09-11). Replay only
-        // persists on a transition, never per pass, so this is one post when
-        // something actually changed.
-        // `existing` because this record is never new here: replay only ever
-        // re-stamps a record it found in the store. Without it the post reads
-        // as item.created after every reload (sync's seenItems is in-memory),
-        // or as item.ready, which wakes the agent for a field the reviewer
-        // never typed. Both were live on 2026-09-14.
-        if (sync && typeof sync.recordItem === "function") sync.recordItem(item, { existing: true });
-      }
+      // How a record replay changed gets written down, queued and drawn.
+      persist: after.placed
     });
 
     // -------------------------------------------------------------------------
@@ -1595,13 +1483,7 @@
         return ns.comments.headingTextFor(element, doc);
       },
       listeners: { registry: ns.listeners.shared, group: ns.listeners.GROUP.CHOICES },
-      onPress: function (item) {
-        book.took(item[record.FIELD.ID]);
-        rail.upsertCard(item);
-        if (tab && typeof tab.refresh === "function") tab.refresh();
-        done.refresh();
-        ns.replay.paintChoices();
-      }
+      onPress: after.pressed
     });
     choices.arm();
     choices.bind();
