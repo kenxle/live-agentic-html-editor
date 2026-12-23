@@ -5,10 +5,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { createCommentRecords } from "../../../../../src/browser/review-layer/review/comment-records.ts";
+import { createStore } from "../../../../../src/browser/review-layer/storage/store.ts";
+import { fakeStorage } from "../support/fake-storage.ts";
 import { KIND, STATE, emptyContext, emptyRegion } from "../../../../../src/contract/record.ts";
 import { validateItem } from "../../../../../src/contract/item-check.ts";
 import type { Item } from "../../../../../src/contract/record.ts";
-import { PAGE, REVIEW, rig } from "./words-fixtures.ts";
+import { PAGE, REVIEW, quotaError, rig } from "./words-fixtures.ts";
 
 function isElement(value: unknown): value is Element {
   return typeof value === "object" && value !== null && "nodeType" in value;
@@ -246,4 +249,13 @@ test("a ready note is saved with no box, and blank words throw", () => {
   fill();
   assert.equal(records.mintReadyNote("again", PAGE), null);
   assert.deepEqual(records.unsaved(), []);
+});
+
+test("a surface with nowhere to report a full storage still does not throw", () => {
+  const backing = fakeStorage();
+  backing.setItem = () => {
+    throw quotaError();
+  };
+  const records = createCommentRecords({ store: createStore({ backing }), reviewId: REVIEW, onFailure: null });
+  assert.equal(records.save(records.mint(target("q"), PAGE), "opened"), "refused");
 });
