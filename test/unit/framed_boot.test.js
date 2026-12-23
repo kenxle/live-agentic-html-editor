@@ -33,3 +33,8 @@ test("boot in a frame returns the reason and mounts nothing", () => {
   assert.equal(layer.booted(), null, "nothing was wired, so there is no handle");
   assert.equal(layer.skipped, layer.SKIPPED_FRAMED, "and the module says why");
 });
+
+test("a frame with no review id is silent too, and never throws in a window nobody looks at", () => {
+  const result = layer.boot({ window: { top: {} }, document: { querySelector: () => null, body: {} } });
+  assert.equal(result.skipped, layer.SKIPPED_FRAMED);
+});

@@ -31,13 +31,14 @@ One script tag is the whole contract. The copy pages use is the bundle in the ho
 
 An address that is not loopback is not refused. A document opened from disk has a `file://` address and is a supported case, and the refusal broke it. What guards a review is on the other side: Lahe answers loopback only, checks the review's token on every request, and lists the origins a review takes.
 
-Orders that matter here, each with the test that fails when it is swapped:
+Orders that matter here, with the test that fails when two are swapped:
 
 - The frame rule before the review id: a frame without an id must be silent, not loud (`framed_boot.test.js`).
 - The kept style before the reader's place, or the reader lands by the wrong layout. `putReaderBack` does both (`style_switcher_keep.spec.js`).
 - Which page this is, then bind, then merge. A comment made between carries the page that was left (`multi_page_review.spec.js`).
 - The rail's chords before the comment and edit keys, so that a chord finds the host back on the page before a box opens in it.
-- `sync.stop()` first in the teardown: a late answer must not reach parts that are gone.
+- The claim before an answer is marked as read: a window that is refused marks nothing (`start_and_stop.spec.js`).
+- `sync.stop()` first in the teardown. A late answer must not reach parts that are gone, and it gives back the lock on the review.
 
 **Late styles (`reader-place.ts`).** A preview that a reload kept is waited for, whatever time it takes, and the reader is put back when it has landed or failed. A limit of two seconds once put them back by the old layout. A reader who scrolled, pressed or typed in the meantime stays where they went, and the kept place is dropped.
 
@@ -71,7 +72,7 @@ The host is the same element for the life of the page, never a new one: every pa
 
 The host that everything is drawn into is not in the server's page, so a rebuilt body, a morph or a client-side navigation can take it away. `inject.ts` comes back after a framework's morph event, a Turbo load, `popstate`, a restore from the browser's page cache, a client-side move, and a page change that left no host. A restore from that cache runs no script, so `pageshow` with `persisted` is its only sign; a fresh load fires `pageshow` too and is ignored.
 
-A remount runs in one task, in this order: clear the `document`, `navigation`, `comments` and `editing` listeners, put the host back if it is gone, bind again, merge the store, ask for a replay pass. The merge reads the records once and names a card only if its record changed: naming every card cost 1,821 storage reads at 400 records. After a move to another page it takes off every card and mark of the page that was left, Done and edits too. An open box stays, and saves its words for the page it was made on. Clearing first is the point. Binding before clearing is the leak: one tool re-bound its handlers on every morph, and after a hundred morphs one gesture made a hundred items. It is synchronous because anything put off to a frame runs after the reviewer's next gesture. The observer and replay are given the document, never the body of the start: a page that swaps its whole body once left both watching a dead element, and edits did not come back. The observer asks only whether the host is there: a page that redraws on a timer would otherwise remount several times a second.
+A remount runs in one task, in this order: clear the `document`, `navigation`, `comments` and `editing` listeners, put the host back if it is gone, bind again, merge the store, ask for a replay pass. The merge reads the records once and names a card only if its record changed: naming every card cost 1,821 storage reads at 400 records. After a move to another page it takes off every card and mark of the page that was left, Done and edits too. An open box stays, and saves its words for the page it was made on. Coming back draws the open rows first, as a start does, or an agent's question stands above the words it asks about. Clearing first is the point. Binding before clearing is the leak: one tool re-bound its handlers on every morph, and after a hundred morphs one gesture made a hundred items. It is synchronous because anything put off to a frame runs after the reviewer's next gesture. The observer and replay are given the document, never the body of the start: a page that swaps its whole body once left both watching a dead element, and edits did not come back. The observer asks only whether the host is there: a page that redraws on a timer would otherwise remount several times a second.
 
 The history functions are hooked once, at `start`, because a hook added again at each remount would be the same leak. A history call that names the same page (`pageKeyFor`, so a query or fragment is not another page) does nothing: many pages call `replaceState` while scrolling, and each call was a remount and a pass of about 70 ms. Changes to the page itself are the observer's and replay's. `teardown` puts a history function back only while it is still Lahe's; a hook the page added later stays, and Lahe's underneath then only passes the call on.
 

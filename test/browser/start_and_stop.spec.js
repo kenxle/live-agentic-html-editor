@@ -147,6 +147,18 @@ function answerInPage(page, said) {
   );
 }
 
+/** Puts one record into the browser's storage before Lahe starts on the page. */
+async function keepRecord(page, doc, item) {
+  await page.goto(site.origin + "/nothing");
+  await page.evaluate(
+    ({ review, record }) => {
+      localStorage.setItem("lahe.item.v2:" + review + ":" + record.id, JSON.stringify(record));
+      localStorage.setItem("lahe.index.v2:" + review, JSON.stringify({ ids: [record.id], removed: [] }));
+    },
+    { review: doc.config.review, record: item }
+  );
+}
+
 /** The reviewer's own gestures. */
 async function comment(page, selector, words) {
   await page.evaluate((sel) => {
@@ -533,6 +545,30 @@ test.describe("what a load says", () => {
     return { doc, before, land };
   }
 
+  test("holds: a window that is refused marks no answer as read", async ({ page }) => {
+    await answerInPage(page, { refuse: true });
+    const doc = putDoc();
+    const item = createFixtures({ seed: "start-stop", page: { origin: site.origin, path: doc.where } }).comment({ quote: PARAGRAPHS[0] });
+    item.state = "not_handled";
+    item.reply = { status: "not_handled", agent: "claude", reason: "No source.", text: null, files: [], at: "2026-09-10T16:30:00.000Z" };
+    await keepRecord(page, doc, item);
+    await page.goto(doc.url);
+    const refused = async () => {
+      await booted(page);
+      await pollPage(page, () => window.__lahe.handle.sync.isReadOnly(), undefined, { message: "the refusal", timeoutMs: 20000 });
+    };
+    await refused();
+    await page.evaluate(() => window.__lahe.rail.collapse(false));
+    await page.reload();
+    await refused();
+    await settled(page);
+    const seen = await page.evaluate(() => ({
+      open: !window.__lahe.rail.isCollapsed(),
+      read: window.__lahe.handle.allStore.readSeenReplies(window.__lahe.review)
+    }));
+    expect(seen).toEqual({ open: true, read: {} });
+  });
+
   test("a window that was refused runs the page check when it gets the review", async ({ page }) => {
     const errors = errorsOn(page);
     await answerInPage(page, { refuse: true });
@@ -542,14 +578,7 @@ test.describe("what a load says", () => {
     item.region = Object.assign({}, item.region, { ref: { stamp: "e-1a2b3c" }, lost: null });
     item.state = "handled";
     item.reply = { status: "handled", agent: "claude", reason: null, text: null, files: [], at: "2026-09-10T16:30:00.000Z" };
-    await page.goto(site.origin + "/nothing");
-    await page.evaluate(
-      ({ review, record }) => {
-        localStorage.setItem("lahe.item.v2:" + review + ":" + record.id, JSON.stringify(record));
-        localStorage.setItem("lahe.index.v2:" + review, JSON.stringify({ ids: [record.id], removed: [] }));
-      },
-      { review: doc.config.review, record: item }
-    );
+    await keepRecord(page, doc, item);
     await page.goto(doc.url);
     await booted(page);
     await pollPage(page, () => window.__lahe.handle.sync.isReadOnly(), undefined, { message: "the refusal", timeoutMs: 20000 });
@@ -718,6 +747,8 @@ test.describe("going away and starting again", () => {
       return { left: window.__groups(), taken: event.defaultPrevented, lahe: typeof window.__lahe };
     }, key);
     expect(gone).toEqual({ left: {}, taken: false, lahe: "undefined" });
+
+    await expect.poll(() => page.evaluate(() => navigator.locks.query().then(({ held }) => held.length)), "the lock on the review").toBe(0);
 
     await page.evaluate((again) => {
       window.LAHE.layer.boot({ review: again.review, token: again.token, helper: again.helper });
