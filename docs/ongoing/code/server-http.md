@@ -59,7 +59,7 @@ An agent is woken by a transition and never by typing: `item.ready`, and `item.r
 
 **What the post may answer.** A post that was refused must never look taken, and one that was taken must never look refused: the page keeps the words until it is told. A write that fails is a 500, the page keeps the words and sends them again, and whatever did land comes back as a duplicate.
 
-**`review.write` is for commands.** It is one change: one write of `meta.json`, one append, one of `service.json`.
+**`review.write` is for commands.** Its token is one that any script on the page can read, and such a script could record any path as that review's page. A browser marks every request to this computer with `Sec-Fetch-Site`, and no script can take that off. So the mark is the refusal, checked after every other check. Safari before 16.4 does not send it. It is one change: one write of `meta.json`, one append, one of `service.json`.
 
 **A fault is not a refusal.** A page that hears "malformed" gives its words up; one that hears "could not do this just now" sends them again. A 500 says nothing of what failed, because the reason can name the state folder.
 

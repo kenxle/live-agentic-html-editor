@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import { statusFor } from "../../contract/error-body.ts";
 import { HEADER } from "../../contract/headers.ts";
-import { CHECK, checkRequest, headerValue, originRegistered, textOf } from "../../contract/request-checks.ts";
+import { CHECK, checkRequest, headerValue, originRegistered, refusal, textOf } from "../../contract/request-checks.ts";
 import type { CheckName, CheckRefusal, CheckResult, RequestHeaders, ReviewAuthConfig } from "../../contract/request-checks.ts";
 import { AUTH, route } from "../../contract/routes.ts";
 import type { ReviewRouteName, RouteName } from "../../contract/routes.ts";
@@ -113,7 +113,7 @@ export function createAuth(options: AuthOptions): Auth {
     return result.ok ? result : refused(request, result);
   }
 
-  function checkReview(routeName: ReviewRouteName, request: AuthRequest): AuthAnswer {
+  function checkPage(routeName: ReviewRouteName, request: AuthRequest): CheckResult {
     reviews.ensureKnown(request.review);
     const result = checkRequest({ routeName, headers: request.headers, review: request.review }, reviews.configOf(request.review));
     if (!result.ok && result.check === CHECK.ORIGIN) {
@@ -122,6 +122,15 @@ export function createAuth(options: AuthOptions): Auth {
       if (typeof origin === "string" && isSafeId(review) && options.siteOriginAllowed?.(review, origin) === true) {
         return { ok: true, review, origin };
       }
+    }
+    return result;
+  }
+
+  function checkReview(routeName: ReviewRouteName, request: AuthRequest): AuthAnswer {
+    const result = checkPage(routeName, request);
+    const site = headerValue(request.headers, HEADER.SEC_FETCH_SITE);
+    if (result.ok && "refuse_browser" in route(routeName) && site !== undefined) {
+      return refused(request, refusal(routeName, CHECK.SEC_FETCH_SITE, textOf(site) ?? "none"));
     }
     return answer(request, result);
   }

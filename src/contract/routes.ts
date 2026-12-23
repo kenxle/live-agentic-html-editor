@@ -24,6 +24,7 @@ interface RouteFields {
 }
 export interface ReviewRoute extends RouteFields {
   readonly auth: "none" | "review_token";
+  readonly refuse_browser?: true;
 }
 export interface CatalogChecks {
   readonly sec_fetch_site: readonly ("none" | "same-origin")[];
@@ -49,7 +50,7 @@ export const ROUTES = [
   { name: "health", method: "GET", path: "/lahe/v1/health", auth: "none", mutating: false },
   { name: "events.append", method: "POST", path: "/lahe/v1/events", auth: "review_token", mutating: true },
   { name: "library.get", method: "GET", path: "/lahe-layer.js", auth: "none", mutating: false },
-  { name: "review.write", method: "POST", path: "/lahe/v1/review", auth: "review_token", mutating: true },
+  { name: "review.write", method: "POST", path: "/lahe/v1/review", auth: "review_token", mutating: true, refuse_browser: true },
   { name: "review.read", method: "GET", path: "/lahe/v1/review", auth: "review_token", mutating: false },
   { name: "records.read", method: "GET", path: "/lahe/v1/records", auth: "review_token", mutating: false },
   { name: "replies.poll", method: "GET", path: "/lahe/v1/replies", auth: "review_token", mutating: false },

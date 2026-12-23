@@ -326,3 +326,35 @@ test("no line and no answer holds a token, the secret, a proof or a nonce", () =
     assert.equal(written.includes(secret), false, secret);
   }
 });
+
+function write(headers: RequestHeaders): AuthRequest {
+  return { routeName: "review.write", headers, review: "r_one", method: "POST", path: "/lahe/v1/review", requestId: "q1" };
+}
+
+test("review.write is for commands: whatever a browser says of itself, it is refused", () => {
+  const { auth, lines } = world();
+  assert.equal(auth.check(write(GOOD_REVIEW)).ok, true);
+  for (const site of ["same-origin", "same-site", "cross-site", "none", ""]) {
+    const answer = auth.check(write({ ...GOOD_REVIEW, "sec-fetch-site": site }));
+    assert.equal(answer.ok, false, site);
+    assert.deepEqual([answer.status, answer.code, answer.check], [403, "PROTO_CROSS_SITE", "sec_fetch_site"]);
+  }
+  assert.ok(lines.some((line) => line.includes("refused review.write: check sec_fetch_site failed")));
+});
+
+test("review.write: every other check comes first, and the site's own address does not pass a browser either", () => {
+  const { auth } = world({ siteOriginAllowed: () => true });
+  const browser = { ...GOOD_REVIEW, "sec-fetch-site": "cross-site" };
+  const wrongToken = auth.check(write({ ...browser, "x-lahe-token": "wrong" }));
+  assert.equal(wrongToken.ok ? "passed" : wrongToken.code, "PROTO_UNAUTHORIZED");
+  const onASite = { ...browser, origin: "http://a.lahe.localhost:7001" };
+  const refused = auth.check(write(onASite));
+  assert.equal(refused.ok ? "passed" : refused.code, "PROTO_CROSS_SITE");
+});
+
+test("only review.write refuses a browser: a page still posts and polls", () => {
+  const { auth } = world();
+  const browser = { ...GOOD_REVIEW, "sec-fetch-site": "cross-site" };
+  assert.equal(auth.check(append(browser)).ok, true);
+  assert.equal(auth.check({ routeName: "review.read", headers: browser, review: "r_one", method: "GET" }).ok, true);
+});
