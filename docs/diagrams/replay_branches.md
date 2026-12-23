@@ -4,7 +4,7 @@ read-when: Changing what happens to waiting records after a page repaints.
 
 # The four-way compare after a repaint
 
-Live pages repaint themselves: dev servers hot-reload, frameworks rewrite parts of the page, and the agent's own landed changes arrive as a refresh. After any repaint, a single pass walks every committed record and compares its stored history against what the page says now. This one compare (`src/layer/replay.js`, function `compare`) is the whole mechanism that lets a reviewer keep editing live while an agent edits the source underneath them, without either one clobbering the other.
+Live pages repaint themselves: dev servers hot-reload, frameworks rewrite parts of the page, and the agent's own landed changes arrive as a refresh. After any repaint, a single pass walks every committed record and compares its stored history against what the page says now. This one compare (`src/browser/review-layer/review/record-compare.ts`, function `compare`) is the whole mechanism that lets a reviewer keep editing live while an agent edits the source underneath them, without either one clobbering the other.
 
 The compare runs per record, not per page: each record answers for its own region, in one of four ways. Only a record still waiting for the agent's answer (`ready`, `record.isReplayable`) is compared. A record the agent refused is skipped, and drops any conflict or lost stamp it carried; after the agent answers, the page is the file (`docs/features/20261011.01_stuck_replayed_blocks`).
 
@@ -37,6 +37,10 @@ flowchart LR
   Del["delete record"] --> DelCmp["idempotent by absence:<br/>block gone = applied,<br/>block back = re-apply"]
 ```
 
+The questions are asked in a fixed order, and the first that fits decides: the after (and whether its bold and italic are there), the after split over this block and the next ones, the before, an earlier after, a page text the reviewer already answered with Keep mine, and last the same words with other line breaks. A split is asked before the before, because a reviewer who added paragraphs under an unchanged first one has a first block that is both.
+
+One record that fails (a full browser store, a page that throws) does not stop the pass. The others are still put back, the pass counts it, and the error is thrown afterwards so the console shows it.
+
 ## What to notice
 
 - **A new conflict is told on the page, not only on the card.** Branch four writes nothing, so the reviewer's words vanish from where they were typing. `src/browser/review-layer/rail/conflict-toast.ts` raises one sticky toast ("Your edit clashed with a change to the page") once per record and rev, held while presenting, and clicking it opens the rail on the card. Resolving takes it away.
@@ -47,7 +51,7 @@ flowchart LR
 - **"Keep mine" is remembered, not just written once.** The choice is stored as an accepted page state on the record. Without that, the very next repaint would render the page's own source again, re-raise the same conflict, and the reviewer's answer would only ever last one pass.
 - **A handled item is never stamped lost.** If an agent already said it made the fix, a failed re-anchor on that item means the fix rewrote the very passage the item pointed at, which is the fix working, not the feedback going missing.
 - **The same pass runs for both directions of editing.** When the agent lands a change and the page reloads itself, that reload is just another repaint: the agent's change is the new page, the reviewer's outstanding records are re-applied on top of it, and a genuine collision between the two is exactly the "matches none of these" branch, surfaced rather than fought over silently.
-- **A change inside an svg, a canvas, a script or a style waits.** The text walk never reads inside those tags, so a live chart redrawing on every hover cannot move a text anchor. It can change an element comment on that svg (its signature reads the svg's title, desc, text and drawing, so the comment can go lost and come back) and an edited block's text compare (when the block holds an inline svg with words). Both wait: such a batch arms one quiet pass, run once the tag stops changing (`replay.noteMutations`), instead of a pass per frame. Any batch with a change outside runs a pass as before. See `docs/features/20261107.02_observer_perf/01_spec_observer_perf.md`.
+- **A change inside an svg, a canvas, a script or a style waits.** The text walk never reads inside those tags, so a live chart redrawing on every hover cannot move a text anchor. It can change an element comment on that svg (its signature reads the svg's title, desc, text and drawing, so the comment can go lost and come back) and an edited block's text compare (when the block holds an inline svg with words). Both wait: such a batch arms one quiet pass, run once the tag stops changing (`mutation-gate.ts`), instead of a pass per frame. Any batch with a change outside runs a pass as before. See `docs/features/20261107.02_observer_perf/01_spec_observer_perf.md`.
 - **On commit, this pass runs immediately**, not on the next scheduled tick, so a change the page tried to make while a block was protected surfaces right away instead of vanishing. See `docs/diagrams/protected_region.md` for that half.
 
 ## A run record (free writing)
@@ -100,5 +104,5 @@ The presence table, as `placeRun` applies it:
 - **An anchor the reviewer left alone is never compared.** When the sitting only added blocks, the anchor says where the run goes and nothing more, so an agent's later fix to that paragraph is not a conflict.
 - **A tag change lands on a block.** The anchor is resolved with its new tag as the tie-breaker's hint, and the tag is written onto the block holding the anchor's words, never onto an inline element. A take-back names the old tag in `anchor_tag_after`, and the tag leg turns the anchor back.
 - **The run notes clear.** Each `placeRun` clears the wrong-tag and placed-elsewhere notes and sets them again from what it finds. A wrong tag replay swapped itself stays noted while replay's own element is on the page.
-- **One page walk per `placeRun`**, kept in step with what it writes.
+- **One page walk per pass**, made the first time a missing block's words are looked for elsewhere, and told of every write (`leaf-index.ts`).
 - **The page check does not reopen a handled run.** A block the page later drops, retags or strips of bold or italic stays as the page shows it, and nothing is written back. Its one round is the stamp round, when every block's words are on the page and the `data-lahe-id` did not reach an HTML source; replay never writes that round.

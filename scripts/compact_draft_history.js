@@ -74,6 +74,7 @@ var zlib = require("node:zlib");
 
 var protocol = require("../src/shared/protocol.js");
 var projection = require("../src/service/projection.js");
+var reviewFormat = require("../src/shared/review_format.js");
 var stateDir = require("../src/service/state_dir.js");
 
 var EVENT = protocol.EVENT;
@@ -184,21 +185,27 @@ function deepEqual(a, b) {
  */
 function sliceOf(state, id) {
   var slice = projection.createFold();
-  if (state.byId[id]) {
-    slice.byId[id] = state.byId[id];
-    slice.order.push(id);
-  }
-  if (Object.prototype.hasOwnProperty.call(state.replyRev, id)) slice.replyRev[id] = state.replyRev[id];
+  var held = state.entries.get(id);
+  if (held) slice.entries.set(id, { item: held.item, replyRev: held.replyRev, withdrawnFrom: null, closedRev: undefined });
   return slice;
 }
 
 function sameSlice(a, b, id) {
-  var aHas = Object.prototype.hasOwnProperty.call(a.replyRev, id);
-  var bHas = Object.prototype.hasOwnProperty.call(b.replyRev, id);
-  if (aHas !== bHas) return false;
-  if (aHas && a.replyRev[id] !== b.replyRev[id]) return false;
-  if ((a.order.indexOf(id) !== -1) !== (b.order.indexOf(id) !== -1)) return false;
-  return deepEqual(a.byId[id], b.byId[id]);
+  var one = a.entries.get(id);
+  var other = b.entries.get(id);
+  if (!one || !other) return !one && !other;
+  return one.replyRev === other.replyRev && deepEqual(one.item, other.item);
+}
+
+/** A fold's items by id, their order, and the revisions their replies answered. */
+function partsOf(state) {
+  var byId = {};
+  var replyRev = {};
+  state.entries.forEach(function (held, id) {
+    byId[id] = held.item;
+    if (held.replyRev !== undefined) replyRev[id] = held.replyRev;
+  });
+  return { byId: byId, order: Array.from(state.entries.keys()), replyRev: replyRev };
 }
 
 /**
@@ -279,7 +286,7 @@ function decide(lines, k, touches, nextTouch, kept) {
   var without = projection.foldEvents(sliceOf(kept, id), [next]);
   if (!sameSlice(withDraft, without, id)) return "fold_differs";
 
-  if (!kept.byId[id]) {
+  if (!kept.entries.has(id)) {
     for (var j = k + 1; j < n; j += 1) {
       var between = lines[j].event;
       if (between && isRecordEvent(between) && touches[j] !== null && touches[j] !== id) {
@@ -343,7 +350,7 @@ function projectedBytes(reviewId, state) {
   IGNORED_FIELDS.forEach(function (field) {
     if (Object.prototype.hasOwnProperty.call(projected, field)) projected[field] = PINNED_GENERATED_AT;
   });
-  return projection.stringify(projected);
+  return reviewFormat.stringifyReview(projected);
 }
 
 /**
@@ -354,10 +361,12 @@ function projectedBytes(reviewId, state) {
 function proveSame(originalBuffer, compactedBuffer, reviewId) {
   var a = foldAll(eventsOf(splitLines(originalBuffer)));
   var b = foldAll(eventsOf(splitLines(compactedBuffer)));
+  var left = partsOf(a.state);
+  var right = partsOf(b.state);
   var checks = [
-    ["the items, drafts included", a.state.byId, b.state.byId],
-    ["the item order", a.state.order, b.state.order],
-    ["the reply revisions", a.state.replyRev, b.state.replyRev],
+    ["the items, drafts included", left.byId, right.byId],
+    ["the item order", left.order, right.order],
+    ["the reply revisions", left.replyRev, right.replyRev],
     ["the review's times", a.state.times, b.state.times],
     ["the source hint", a.state.sourcePath, b.state.sourcePath],
     ["the high seq", a.state.seq, b.state.seq],

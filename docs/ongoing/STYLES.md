@@ -4,7 +4,7 @@ read-when: Changing installed styles, the style route or the style line on a pag
 
 # Installed styles
 
-Read this before touching `src/server/rendering/style*.ts`, `src/cli/commands/style.js`, the `.lahe-styles` route in `src/service/page_routes.js`, or the style line in `src/server/rendering/frontmatter.ts`. The feature folder (`docs/features/20260930.01_style_switcher/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
+Read this before touching `src/server/rendering/style*.ts`, `src/cli/commands/style.js`, the `.lahe-styles` route in `src/server/sites/page-answers.ts`, or the style line in `src/server/rendering/frontmatter.ts`. The feature folder (`docs/features/20260930.01_style_switcher/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
 
 This page covers the installed half of the style switcher: installing a style, serving it, and carrying it on a page. The rail's side is summed up in "The style button in the rail" below. Read `src/browser/review-layer/rail/` (`style-switch.ts` puts it together; `style-panel.ts` holds the words, `style-preview.ts` the switching) and `style-dropdown.ts` there (the drawing) before changing it.
 

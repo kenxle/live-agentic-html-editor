@@ -56,14 +56,14 @@ How the helper keeps to it:
   reviewer's last words as its tab closes. A post's body is read as soon as it
   arrives and waits in memory for its turn, so a stall costs up to 8 MB for each
   waiting post (4 KB for a menu bar post).
-- **Every `meta.json` is read once and kept** (`src/service/review_files.js`).
+- **Every `meta.json` is read once and kept** (`src/server/store/review-files.ts`).
   A write by the helper marks the review. A write by a command that no helper
   shares a process with adds the review's id to `meta-writes.log`, and each ask
   stats that one file. A new review moves the reviews folder's own time. What
   announces nothing, a file changed by hand or a recorded folder that became a
   symlink, is found by looking at 32 reviews on each ask and 200 on the
   15-second timer: about ten minutes to go round 7,300.
-- **Where a recorded path leads is remembered** (`src/service/real_paths.js`),
+- **Where a recorded path leads is remembered** (`src/server/store/real-paths.ts`),
   and only narrows the list. The disk is asked about each path that is left.
 - **A file's site is found through an index** (`src/server/sites/site-index.ts`): one
   lookup for each folder above the file, not a walk over the sites. The rules
@@ -72,9 +72,16 @@ How the helper keeps to it:
   (`src/service/catalog_reader.js`). A review's placed row is kept until
   something it was made from changes. Several asks during one build share the
   next one.
+- **A page is read into words once for all the answers on it**
+  (`src/server/store/handled-check.ts`), and an answer already in the log is not
+  judged again after a restart. On 10,000 paragraphs and 300 records, 40
+  `handled` answers at once went from 40 readings and 2.3 s of CPU to no new
+  reading and 0.16 s, and the first look after a restart with 120 old answers
+  from 6 s to 20 ms (one Linux machine, December 2026).
+  `test/unit/server/store/handled-check.test.ts` counts the readings.
 - **A review leaves the reply timer** an hour after the last ask about it, with
   its kept fold, unless its page has spoken within the hour or an agent listens
-  to its session (`src/service/projection.js`). A command that reads every
+  to its session (`src/server/store/projection.ts`). A command that reads every
   review asks with `once=1` and does not put them on the timer.
 
 Tests hold these with counts at two sizes: `site_index`, `review_files`,
@@ -100,7 +107,10 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
    `rail.batchCards`; a refresh that touches every card runs inside it.
 4. **Do not write the DOM when nothing changed.** A write the browser has to
    restyle costs the same whether or not the value moved. Compare first
-   (`setTextIfChanged`, `paintSendButton`).
+   (`setTextIfChanged`, `paintSendButton`). A tab that refreshes draws only the
+   cards whose record changed: the Done tab remembers the record each card shows
+   (`rail/tabs/record-memory.ts`). That memory compares top-level fields, so
+   never change a nested object of a record in place.
 5. **Resolves against one page share one reading of it.** Finding a record's
    place reads the text of every element. Several resolves in a row (a replay
    pass, a highlight repaint) run inside `anchor.withPageReading`. The engine
@@ -110,16 +120,25 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 6. **The reviewer's own typing is not a page change replay must answer at
    once.** Their block is protected while they type, so a change inside it
    waits for the quiet pass, the same as a chart redrawing
-   (`replay.isInertMutation`).
+   (`mutation-gate.ts`).
 7. **A key reads the block it was typed in.** An open edit can hold hundreds of
    blocks. Protection reads only the ones the browser's own list of changes
    names (`page-guard.ts`).
 8. **A run reads its own blocks and two more.** Finding a reviewer's new blocks
    starts at their anchor and stops there, never at the end of the page
    (`leavesAfter`).
-9. **Build expensive helpers once.** An `Intl.DateTimeFormat`, a compiled
-   regular expression, a parsed record: make it once and reuse it, not per
-   card.
+9. **A pass reads the page once, whatever it writes.** Finding, comparing,
+   guessing and painting decisions share one reading, and guesses come after
+   the last write.
+10. **A pass that changes nothing tells the rail nothing.** Replay asks the card
+    what it shows before it sets a badge, and a guess for a lost comment stands
+    until the page changes (`page-changes.ts`).
+11. **Replay rests after a page-change pass,** four times the pass's length and at
+    most two seconds, so a page that never stops changing leaves the reviewer at
+    least four fifths of the time.
+12. **Build expensive helpers once.** An `Intl.DateTimeFormat`, a compiled
+    regular expression, a parsed record: make it once and reuse it, not per
+    card.
 
 ## How it is held
 
@@ -135,8 +154,18 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   attributes read for each element, and paints 300 comments with one add to the
   highlight registry each. It repaints 300 comments whose words changed, at
   most ten child nodes read for each, and makes one comment over three sections,
-  at most two attribute reads an element. A key in an edit of forty blocks reads
-  the markup of one. A new hot path gets a case here.
+  at most two attribute reads an element. A drag of twenty selection changes
+  builds the selected text not once. A key in an edit of forty blocks reads
+  the markup of one. A commit reads each leaf block's words once and no
+  container's. Fifty edits put back onto a rebuilt page read each text at
+  most twice, twenty runs in place read at most ten blocks each, and twenty lost
+  comments on an unchanged page ask for no guess and repaint no card. A new hot
+  path gets a case here.
+- **A scan of the page reads leaf blocks only.** `block-scan.ts` walks the
+  block tags from the last to the first, so a container is known before its
+  words are read. On the large page a reload reads 2,800 texts and 16,240
+  attributes; it read 6,720 and 97,440. One scan per commit is the part that
+  still grows with the page.
 - **Painting one mark touches one range.** Rebuilding a whole highlight name for
   each paint made the work grow with the square of the marks.
 - **The Library page** has its own two size tests,
@@ -145,6 +174,10 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
 - **Count work, not just milliseconds.** A count does not flake on a busy
   machine, and it names what grew. Timing checks stay as a backstop for work
   nobody thought to count.
+- **`test/unit/done_tab_rules.test.js`** counts the Done tab's work at two sizes:
+  a refresh with nothing changed calls the rail for no card and writes nothing,
+  one answer draws one card, a batch reads and writes the read marks once, and
+  answers the page already holds write nothing.
 - **`test/unit/page_messages.test.js`** counts what a page asks of a slow
   helper: never two requests of a kind at once, and fewer requests a minute than
   of a quick one. The page waits for a slow answer; giving up and asking again
@@ -165,6 +198,19 @@ Chromium on Ken's Mac, `test/browser/large_review.spec.js`.
 | Committing one edit | 2.1 s | about 0.2 s |
 | Loading the review | four tasks of 1.4 to 2.5 s | one of about 0.7 s |
 
+The Done tab, on 560 records (160 open, 400 done, a third of those with a
+thread) of the large-review page. One Linux machine, Chromium, single runs, so
+the milliseconds only show the size. The numbers take in what the old Active tab
+still draws after an answer or a commit.
+
+| Path | Before | After |
+| --- | --- | --- |
+| A refresh with nothing changed | 2,404 rail calls, 46,026 page writes, 377 ms | no call for a card, no write, 4 ms |
+| A load's 400 known answers | 1,200 storage writes, 5.7 million characters, one task of 2.2 s | no storage write, 43 ms |
+| One answer arrives | 53,680 page writes, 431 ms | 7,517 page writes, 49 ms |
+| A follow-up sent | 55,856 page writes, 489 ms | 9,735 page writes, 178 ms |
+| Committing an edit | 50,644 page writes, 587 ms | 4,575 page writes, 312 ms |
+
 In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 
 | Path | Before | After |
@@ -172,6 +218,7 @@ In the helper, on a copy of Ken's state folder (5,047 reviews, 624 sessions):
 | The menu bar's first summary after a restart | one task of 11 to 18 s, about 30 s in the live helper with its reply folds | `warm()` in slices over about 10 s; the longest stall about 100 ms; a read during it about 35 ms |
 | `review.read`, on every page's poll: the alias map over every site | about 46 ms a call, most of the helper's time live (8.4 s of a 10 s profile) | about 0.5 ms; no file system call once built |
 | The Library's session sweep, every 15 s | about 85 ms reading 624 session files, about 0.6 s more for every review's meta.json while a Library session is open | reads only files that moved |
+| The queue's part of the Library's poll, at 3,000 requests ever and 300 sessions | (Generated data.) About 24,000 file calls and 1.6 MB, growing with every request ever made | about 110 calls and 4 KB with nothing changed; `requests.test.ts` pins that 300 old requests cost what 10 do |
 
 On a generated state folder of 7,300 reviews, 4,500 sites and 640 sessions, on
 a Mac at a load average of 50 to 75. CPU is the main thread's. "Calls" are
@@ -195,7 +242,7 @@ list each ran as one task before.
 
 Each agent leaves one `lahe monitor` running, so its quiet poll costs work for
 its own session's reviews. It remembers each review's owner between polls
-(`src/service/review_owners.js`) and never works out a page address, which reads
+(`src/server/store/review-owners.ts`) and never works out a page address, which reads
 the whole sites registry. `test/unit/monitor_cost.test.js` counts the files.
 
 One quiet poll of a session with 2 reviews, on a state folder of about 7,200:
@@ -226,8 +273,12 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
   of CPU in the command and 7 s in the helper. Asking about several at once, or
   one request for all of them, would shorten it.
 - **Writes that grow with the machine.** `service.json` is written whole for
-  each new review or address, and `sites.json` for each new site, which also
+  each new review, and at most once a second for new or removed addresses
+  (it was once for each), and `sites.json` for each new site, which also
   rebuilds the site index.
+- **Window heartbeats** are no longer in this list: every beat of every page
+  wrote every holder (250 pages: 250 writes, 21 million characters, every 10
+  seconds). Beats now wait up to 5 seconds for each other: one write of 84,000.
 - **Turns that still grow.** `sites.load` reads the registry in one turn at a
   start. A page load and `records.read` still loop over every review in memory.
   Describing a review of the legacy session looks at every legacy review.
@@ -235,11 +286,12 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
 - **A recorded folder that becomes a symlink** can take ten minutes to be
   noticed; until then its page may load without its review.
 
-- **A commit repaints every Done card** (about 0.2 s with 320 done). The Done
-  tab's refresh repaints each card it holds; it could skip a card whose record
-  has not changed since it was drawn.
+- **A commit** is still over 50 ms, though it no longer draws a Done card. What
+  is left is replay, the reading of the page's blocks in `index.js`, and the
+  Active tab.
+- **A follow-up** is over 50 ms: finding the passage again, and the Active tab.
 - **The load** (about 0.7 s): the boot draws every card and finds every open
-  record once.
+  record once. The answers that come after it no longer cost a task of their own.
 - **The quiet replay pass after typing** (about 60 ms with 42 open records):
   each resolve still walks the page's elements once, with a memo lookup per
   element.

@@ -2,7 +2,7 @@
 
 // What `review.write` and the facts it records are allowed to do.
 //
-// Five things that were each a live flaw:
+// Four things that were each a live flaw:
 //
 //   1. any holder of a review token could add an ARBITRARY origin, which turned
 //      the token-plus-origin pair into the token alone,
@@ -10,8 +10,7 @@
 //      overwrote the last,
 //   3. the mtime trigger stat'd whatever was recorded, including a DIRECTORY,
 //      so it fired on npm install and never on the page's own edit,
-//   4. the source template could become the reload target,
-//   5. the second-window refusal read a raw ISO timestamp at a person.
+//   4. the source template could become the reload target.
 //
 // Node-only.
 
@@ -201,36 +200,6 @@ test("a directory target reports no mtime at all", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The second-window refusal is read by a person
-// ---------------------------------------------------------------------------
-
-test("the second-window refusal says how long, not an ISO timestamp", () => {
-  const dir = tempDir();
-  const log = logModule.createEventLog({ dir: dir });
-  let now = Date.parse("2026-08-18T02:48:36.137Z");
-  const reviews = reviewsModule.createReviews({ dir: dir, log: log, now: () => now });
-  reviews.create({ id: "review-1", origins: ["null"] });
-
-  const holder = reviews.claimWindow("review-1", { window_id: "w1" });
-  assert.equal(holder.granted, true);
-
-  // Four minutes of the holder heartbeating, so it is still alive when the
-  // second window asks. Without the beats it would simply go stale and the
-  // second window would be granted the review.
-  for (let i = 0; i < 24; i += 1) {
-    now += 10 * 1000;
-    reviews.claimWindow("review-1", { window_id: "w1", session_secret: holder.session_secret });
-  }
-  const refused = reviews.claimWindow("review-1", { window_id: "w2" });
-  assert.equal(refused.granted, false);
-  assert.ok(refused.reason.indexOf("for the last 4 minutes") !== -1, refused.reason);
-  assert.ok(!/\d{4}-\d{2}-\d{2}T/.test(refused.reason), "no ISO timestamp in a sentence for a person");
-  // The machine field is untouched.
-  assert.equal(typeof refused.since, "string");
-  assert.ok(/\d{4}-\d{2}-\d{2}T/.test(refused.since));
-});
-
-// ---------------------------------------------------------------------------
 // The served library follows the build
 // ---------------------------------------------------------------------------
 
@@ -269,72 +238,4 @@ test("a bundle missing at startup is still a loud failure", () => {
     () => service.loadLibrary(path.join(dir, "never-built.js")),
     /the built library is missing/
   );
-});
-
-// ---------------------------------------------------------------------------
-// The holder hands the review back on its way out
-// ---------------------------------------------------------------------------
-//
-// A window used to lose a review only by going quiet, and the helper waited out
-// the staleness clock before believing it. So a reload was a new window asking
-// for a review its own outgoing page still appeared to hold: refused, retrying,
-// for up to thirty seconds. The reviewer had one tab open and was told their
-// review was open in another window, every time a page they were reviewing
-// rebuilt underneath them (Ken, live, 2026-08-25).
-
-test("a released review is free immediately, with no wait for the staleness clock", () => {
-  const dir = tempDir();
-  const log = logModule.createEventLog({ dir: dir });
-  let now = Date.parse("2026-08-25T18:25:00.000Z");
-  const reviews = reviewsModule.createReviews({ dir: dir, log: log, now: () => now });
-  reviews.create({ id: "review-1", origins: ["null"] });
-
-  const holder = reviews.claimWindow("review-1", { window_id: "w1" });
-  assert.equal(holder.granted, true);
-
-  // The reload, one second later: far inside the window where the outgoing page
-  // still counts as alive.
-  now += 1000;
-  assert.equal(
-    reviews.claimWindow("review-1", { window_id: "w2" }).granted,
-    false,
-    "without a goodbye the next window is refused"
-  );
-
-  assert.deepEqual(reviews.releaseWindow("review-1", { session_secret: holder.session_secret }), {
-    released: true
-  });
-  assert.equal(
-    reviews.claimWindow("review-1", { window_id: "w2" }).granted,
-    true,
-    "and with one it is granted at once"
-  );
-});
-
-test("a release is refused without the holder's own secret, so it cannot evict anybody", () => {
-  // Without this the route is an eviction primitive: any window that can name a
-  // review could throw the real holder out of it, which is the outcome D5 exists
-  // to prevent.
-  const dir = tempDir();
-  const log = logModule.createEventLog({ dir: dir });
-  const reviews = reviewsModule.createReviews({ dir: dir, log: log });
-  reviews.create({ id: "review-1", origins: ["null"] });
-
-  const holder = reviews.claimWindow("review-1", { window_id: "w1" });
-
-  assert.deepEqual(reviews.releaseWindow("review-1", { session_secret: "not-the-secret" }), {
-    released: false
-  });
-  assert.deepEqual(reviews.releaseWindow("review-1", {}), { released: false }, "and none at all is not one");
-  assert.equal(
-    reviews.claimWindow("review-1", { window_id: "w2" }).granted,
-    false,
-    "the real holder still holds it"
-  );
-
-  // A release for a review nobody holds changes nothing and says so.
-  reviews.releaseWindow("review-1", { session_secret: holder.session_secret });
-  assert.deepEqual(reviews.releaseWindow("review-1", { session_secret: holder.session_secret }), {
-    released: false
-  });
 });

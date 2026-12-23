@@ -43,6 +43,7 @@
 "use strict";
 
 var fs = require("node:fs");
+var os = require("node:os");
 var path = require("node:path");
 
 var protocol = require("../shared/protocol.js");
@@ -589,18 +590,13 @@ function createCatalogActions(options) {
     } catch (err) {
       return Object.create(null);
     }
-    return reviewOwners.owners(dir, names.filter(protocol.isSafeId));
+    var owned = Object.create(null);
+    reviewOwners.owners(dir, names.filter(protocol.isSafeId)).forEach(function (id) { owned[id] = true; });
+    return owned;
   }
 
   function monitorLive(sessionId, session, nowMs) {
-    var liveness = agentSessions.livenessFrom({
-      session: session,
-      monitor: sessions.readMonitor(sessionId),
-      activity: null,
-      nowMs: nowMs,
-      pidAlive: pidAlive
-    });
-    return liveness[protocol.AGENT_LIVENESS.FIELD.LISTENING] === true;
+    return agentSessions.monitorAlive(sessions.readMonitor(sessionId), agentSessions.handoffRev(session), pidAlive, nowMs - os.uptime() * 1000);
   }
 
   /**

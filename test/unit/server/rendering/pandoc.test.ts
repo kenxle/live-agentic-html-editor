@@ -242,10 +242,18 @@ test("a document pandoc never finishes is drawn plain after three tries, and tri
   t.mock.timers.tick(REST_MS);
   const plain = await ask();
   assert.equal(plain.html, null, "null means draw it with marked");
-  assert.match(plain.note ?? "", /it did not finish in time, 3 times/);
+  assert.equal(plain.reason, "slow");
+  const askAgainAt = Date.now() + RETRY_MS;
+  assert.equal("askAgainAt" in plain ? plain.askAgainAt : 0, askAgainAt);
+  assert.equal(
+    plain.note,
+    "pandoc did not finish a page in time, 3 times, so it is drawn plain for now. It is tried again after " +
+      new Date(askAgainAt).toISOString() +
+      "."
+  );
   t.mock.timers.tick(RETRY_MS - 1000);
   assert.equal((await ask()).html, null);
-  assert.equal(render("HOLD on").reason, "failed");
+  assert.equal(render("HOLD on").reason, "slow");
   assert.equal(fake.starts(), 4, "no more tries while its page stays open");
   t.mock.timers.tick(1000);
   assert.match((await ask()).note ?? "", /4 times/);

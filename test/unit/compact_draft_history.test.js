@@ -164,7 +164,7 @@ function quiet() {
 
 function projectText(text) {
   const events = parse(text);
-  return projection.stringify(projection.project(REVIEW, events, { generated_at: GENERATED_AT }));
+  return reviewFormat.stringifyReview(projection.project(REVIEW, events, { generated_at: GENERATED_AT }));
 }
 
 // ---------------------------------------------------------------------------
@@ -519,6 +519,7 @@ test("on the five scrubbed real logs, compaction drops drafts and the fold is un
 // ---------------------------------------------------------------------------
 
 const logModule = require("../../src/service/log.js");
+const reviewFormat = require("../../src/shared/review_format.js");
 
 // The reviewer's case. The browser keeps unacknowledged events in its outbox
 // and re-posts them on load; a page closed mid-post never read the answer. If

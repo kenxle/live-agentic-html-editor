@@ -68,11 +68,11 @@ sequenceDiagram
 - The Markdown branch has no agent step for the rebuild, on purpose. The
   helper renders the page from the `.md` and is the thing that notices the
   `.md` has moved, so an agent that forgets is not a failure mode. See
-  `src/service/rebuild.js`.
+  `src/server/sites/rebuild.ts`.
 - The check after the reply line is not bookkeeping. A handled claim for a
   hand edit is compared against the built page, and an item whose words are
   not there stays outstanding rather than retiring on the agent's word. See
-  `src/service/handled_check.js`. A free-writing run is checked block by
+  `src/server/store/handled-check.ts`. A free-writing run is checked block by
   block, by words only; see `docs/ongoing/FREE_WRITING.md`.
 - The `file://` branch is marked because it is the one path where the loop
   can quietly break. There is no server putting the script line into a

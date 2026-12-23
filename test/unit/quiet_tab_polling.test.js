@@ -778,7 +778,7 @@ test("a read-only window beside the terminal does not re-ask until it has focus"
 });
 
 // ---------------------------------------------------------------------------
-// The helper's side: how long a quiet holder keeps the review
+// The helper's side of a quiet holder, beyond test/unit/server/store/window-holders.test.ts
 // ---------------------------------------------------------------------------
 
 function registry(prefix) {
@@ -790,91 +790,6 @@ function registry(prefix) {
   reviews.create({ id: "rquiet1", origins: ["null"] });
   return { reviews, at, make };
 }
-
-test("the helper's quiet window is 390 seconds, the slow beat it offers is 300", () => {
-  assert.equal(reviewsModule.STALE_AFTER_MS, 30000, "a holder that is not quiet is unchanged");
-  assert.equal(reviewsModule.QUIET_STALE_AFTER_MS, 390000);
-  assert.equal(reviewsModule.QUIET_HEARTBEAT_SECONDS, 300);
-});
-
-test("grants and refusals both offer the slow beat", () => {
-  const { reviews } = registry("lahe-quiet-offer-");
-  const grant = reviews.claimWindow("rquiet1", { window_id: "a" });
-  assert.equal(grant.quiet_heartbeat_seconds, 300);
-  const refusal = reviews.claimWindow("rquiet1", { window_id: "b" });
-  assert.equal(refusal.granted, false);
-  assert.equal(refusal.quiet_heartbeat_seconds, 300);
-});
-
-test("a quiet holder keeps the review through 389 seconds of silence and loses it at 391", () => {
-  const { reviews, at } = registry("lahe-quiet-hold-");
-  const secret = reviews.claimWindow("rquiet1", { window_id: "a" }).session_secret;
-  assert.equal(reviews.claimWindow("rquiet1", { window_id: "a", session_secret: secret, quiet: true }).granted, true);
-
-  at.ms += 389000;
-  const early = reviews.claimWindow("rquiet1", { window_id: "b" });
-  assert.equal(early.granted, false, "still held at 389 seconds");
-  assert.match(early.reason, /7 minutes/, "and the refusal names the quiet holder's own wait: " + early.reason);
-
-  at.ms += 2000;
-  const late = reviews.claimWindow("rquiet1", { window_id: "b" });
-  assert.equal(late.granted, true, "taken at 391 seconds");
-  assert.equal(late.took_over, true);
-});
-
-test("Review here instead takes a quiet holder's review at once", () => {
-  const { reviews, at } = registry("lahe-quiet-takeover-");
-  const secret = reviews.claimWindow("rquiet1", { window_id: "a", quiet: true }).session_secret;
-  at.ms += 5000;
-  const taken = reviews.claimWindow("rquiet1", { window_id: "b", takeover: true });
-  assert.equal(taken.granted, true, "no wait for the quiet window");
-  assert.equal(taken.took_over, true);
-  const old = reviews.claimWindow("rquiet1", { window_id: "a", session_secret: secret, quiet: true });
-  assert.equal(old.granted, false);
-  assert.equal(old.deposed, true, "and the quiet tab is told plainly it was deposed");
-});
-
-test("a holder that is not quiet is still taken after 30 seconds", () => {
-  const { reviews, at } = registry("lahe-quiet-loud-");
-  const secret = reviews.claimWindow("rquiet1", { window_id: "a" }).session_secret;
-  reviews.claimWindow("rquiet1", { window_id: "a", session_secret: secret, quiet: false });
-  at.ms += 31000;
-  assert.equal(reviews.claimWindow("rquiet1", { window_id: "b" }).granted, true);
-});
-
-test("a quiet holder that beats again without quiet goes back to the 30 second window", () => {
-  const { reviews, at } = registry("lahe-quiet-back-");
-  const secret = reviews.claimWindow("rquiet1", { window_id: "a", quiet: true }).session_secret;
-  at.ms += 60000;
-  reviews.claimWindow("rquiet1", { window_id: "a", session_secret: secret });
-  at.ms += 31000;
-  assert.equal(reviews.claimWindow("rquiet1", { window_id: "b" }).granted, true);
-});
-
-test("a first claim that says quiet is held for the quiet window too", () => {
-  const { reviews, at } = registry("lahe-quiet-first-");
-  reviews.claimWindow("rquiet1", { window_id: "a", quiet: true });
-  at.ms += 300000;
-  assert.equal(reviews.claimWindow("rquiet1", { window_id: "b" }).granted, false);
-});
-
-test("a quiet holder is restored by a helper that restarts inside its window, and dropped after it", () => {
-  const first = registry("lahe-quiet-restart-");
-  first.reviews.claimWindow("rquiet1", { window_id: "a", quiet: true });
-
-  first.at.ms += 300000;
-  const second = first.make();
-  second.create({ id: "rquiet1", origins: ["null"] });
-  second.loadSessions();
-  assert.ok(second.holderOf("rquiet1"), "restored at 300 seconds");
-  assert.equal(second.holderOf("rquiet1").stale, false);
-
-  first.at.ms += 91000;
-  const third = first.make();
-  third.create({ id: "rquiet1", origins: ["null"] });
-  third.loadSessions();
-  assert.equal(third.holderOf("rquiet1"), null, "dropped at 391 seconds");
-});
 
 test("the window.claim route passes quiet through as a boolean and nothing else", () => {
   const seen = [];

@@ -112,3 +112,15 @@ A drawn page holds the whole stylesheet, so a saved copy stands alone. A page an
 The page is self-contained but for its fonts, and the diagram script when it has a diagram. They sit beside it, so it can be opened from disk or moved.
 
 Every draw used to write them all again. Now a file is left alone when it is known to be the same: this process put it there or compared it, and the system's record of the file (its change time included, which nobody but the system sets) has not moved. After a restart the bytes are compared once. A name and a size are not enough: a write cut short, or a file changed by hand, would stay for good. A link planted where a file goes, the fonts folder included, is refused, so nothing outside the state folder is written over.
+
+## `../sites/page-render.ts`: a page while it is being drawn
+
+pandoc runs beside the server and can take many seconds on a busy computer. The page served, the reload check and the check of an answer read one drawing, so an agent is judged against the words the reviewer saw.
+
+**Finished work is shown.** A drawing holds the text it was made from. Dropping it because the file was saved again meant that a page under steady work stood still, and pandoc ran for nothing. While one drawing is in the making, more saves cost one more drawing, not one each.
+
+**Plain because slow is for now.** The text is tried again after half an hour, with the plain page up meanwhile. The page's time moves one millisecond when the better drawing replaces the plain one, so an open page reloads onto it though the file did not change. A plain drawing that replaces a plain one keeps the time: there is nothing new to reload onto. A server started again has forgotten the plain page, so a tab left open reloads once more.
+
+A page plain because pandoc is missing or failed is never offered in place of a drawing that is being made.
+
+The addresses a page names are read out of it once. Which of them are files is asked on every page load, because one may appear later.

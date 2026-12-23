@@ -202,7 +202,10 @@ export function createToastColumn(doc: Document, stack: ToastStack): ToastColumn
           drawn.set(toast.id, entry);
         }
         const arriving = entry.node.parentNode !== host;
-        if (arriving) host.insertBefore(entry.node, before);
+        if (arriving) {
+          entry.hovered = false;
+          host.insertBefore(entry.node, before);
+        }
         before = entry.node;
         live.add(entry.node);
         if (arriving) seen(toast.id, entry);

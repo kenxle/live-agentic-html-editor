@@ -560,6 +560,33 @@ test.describe("the toast: an answer that finds a reviewer with the rail closed",
     }
   });
 
+  test("a toast pushed out from under the pointer still goes by itself once it is back in view", async ({ page }) => {
+    const { app, helper, token } = await startBoth();
+    try {
+      await bootedPage(page, app, helper, token);
+      const show = (label) => page.evaluate((words) => window.__lahe.rail.showToast({ label: words, text: words }), label);
+      const boxes = () => page.evaluate(() => window.__lahe.rail.toastInfo().toasts);
+      const oldest = await show("the oldest");
+      await show("two");
+      await show("three");
+      const box = (await boxes()).find((toast) => toast.id === oldest).rect;
+      await page.mouse.move(box.x + 20, box.y + box.height / 2);
+      await pollPage(page, (id) => window.__lahe.rail.toastInfo().toasts.find((toast) => toast.id === id).paused, oldest, {
+        message: "the pointer to hold the oldest toast"
+      });
+
+      const newest = await show("four");
+      await page.mouse.move(5, 5);
+      await page.evaluate((id) => window.__lahe.rail.dismissToast(id), newest);
+      await pollPage(page, (id) => window.__lahe.rail.toastInfo().toasts.find((toast) => toast.id === id).armed, oldest, {
+        message: "its clock to run again"
+      });
+    } finally {
+      await helper.kill9();
+      await app.close();
+    }
+  });
+
   test("pressing the X marks that answer read, and the reload says nothing about it", async ({ page }) => {
     const { app, helper, token } = await startBoth();
     try {

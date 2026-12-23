@@ -116,7 +116,7 @@ flowchart TD
     Both --> Answer["lahe library answer request<br/>done or refused"]
     NewAgent --> Answer
     Answer --> Row["the Library row shows the answer"]
-    Queue -.->|"monitor stops, another agent attaches,<br/>or 30 minutes pass"| Expired["request expires;<br/>the row says nobody answered"]
+    Queue -.->|"agent stops listening, another agent attaches,<br/>or 30 minutes pass"| Expired["request expires;<br/>the row says nobody answered"]
 ```
 
 - A request holds ids only. The page cannot put words into it. The drain adds
@@ -127,7 +127,7 @@ flowchart TD
 - A takeover moves `handoff_rev`, so the request is delivered again to the
   agent that owns the session now.
 - On a Mac, Launch a new agent never waits for an agent: the helper opens the
-  Terminal window itself (`src/service/catalog_launch.js`), answers the
+  Terminal window itself (`src/server/library/launch.ts`), answers the
   request at once, and the new agent's takeover names that request. See
   `docs/ongoing/LIBRARY.md`.
 

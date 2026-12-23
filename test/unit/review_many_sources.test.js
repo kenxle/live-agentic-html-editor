@@ -51,8 +51,8 @@ test("adding a second Markdown source keeps the first, and both pages keep the r
   fs.writeFileSync(far, "# Far\n\nThe far changed.\n");
   fs.utimesSync(hub, later, later);
   fs.utimesSync(far, later, later);
-  const rebuilder = rebuildModule.createRebuilder({ dir: w.state, ttlMs: 0 });
-  const meta = rebuildModule.readMeta(w.state, review.id);
+  const rebuilder = rebuildModule.createRebuilder({ dir: w.state });
+  const meta = require("../../src/service/review_files.js").metaOnDisk(w.state, review.id);
   rebuilder.refresh(Object.assign({ id: review.id }, meta));
   assert.match(fs.readFileSync(hubArtifact, "utf8"), /The hub changed/);
   assert.match(fs.readFileSync(farArtifact, "utf8"), /The far changed/);

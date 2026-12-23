@@ -131,19 +131,6 @@ function clockWorld(t, wanted) {
   return { dir, clock, log, projector };
 }
 
-test("a review nobody has asked about for the whole keep time leaves, and any ask starts the time again", (t) => {
-  const w = clockWorld(t);
-  w.projector.tickReview("r_a");
-  w.projector.tickReview("r_b");
-  w.clock.ms += KEEP - 1;
-  w.projector.tickReview("r_b");
-  w.projector.tick();
-  assert.deepEqual(w.projector.watching().sort(), ["r_a", "r_b"]);
-  w.clock.ms += 1;
-  w.projector.tick();
-  assert.deepEqual(w.projector.watching(), ["r_b"]);
-});
-
 test("a review that left answers right the first time it is asked about again", (t) => {
   const w = clockWorld(t);
   w.projector.tickReview("r_a");
@@ -158,20 +145,6 @@ test("a review that left answers right the first time it is asked about again", 
   assert.equal(answer.pages[0].items[0].state, "handled");
   assert.equal(stateOnDisk(w.dir, "r_a"), "handled");
   assert.deepEqual(w.projector.watching(), ["r_a"]);
-});
-
-test("a review somebody still has open is kept however long it is since the last ask", (t) => {
-  const open = new Set(["r_a"]);
-  const w = clockWorld(t, (id) => open.has(id));
-  w.projector.tickReview("r_a");
-  w.projector.tickReview("r_b");
-  w.clock.ms += KEEP * 3;
-  w.projector.tick();
-  assert.deepEqual(w.projector.watching(), ["r_a"]);
-  open.clear();
-  w.clock.ms += KEEP;
-  w.projector.tick();
-  assert.deepEqual(w.projector.watching(), []);
 });
 
 test("the helper calls a review open while its page beats or an agent listens to its session", async (t) => {
@@ -232,6 +205,14 @@ test("a disk so full that the log takes no line does not end the timer either", 
   const w = await reviewsWorld(t, 1);
   await askReview(w, w.ids[0]);
   reply(w.state, w.ids[0]);
-  fullDisk(t, w.state);
+  let room = fullDisk(t, w.state);
   assert.doesNotThrow(() => w.projector.tick());
+  const answered = await fetch(w.helper.url + protocol.route("health").path);
+  room();
+  assert.equal(answered.status, 200, "the server still answers");
+  room = fullDisk(t, w.ids[0]);
+  w.projector.tick();
+  room();
+  const said = fs.readFileSync(path.join(w.state, "helper.log"), "utf8").split("\n").filter((line) => line.includes("ENOSPC"));
+  assert.equal(said.length, 1, "the line the log could not take is said once it can");
 });

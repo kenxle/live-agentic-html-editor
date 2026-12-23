@@ -92,7 +92,7 @@ of each latin block and copy the files over these. Update the versions above.
    at `.lahe-fonts/<file>.woff2`.
 
 `src/server/rendering/doc-style.ts` builds the bundle and names the served basenames;
-`src/service/page_routes.js` holds the fallback.
+`src/server/sites/page-answers.ts` holds the fallback.
 
 ## Paid styles attach after this base
 
