@@ -22,7 +22,7 @@ const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const { expect, pollPage, pollUntil } = require("../../helpers");
+const { expect, pollPage, pollUntil, claimReview } = require("../../helpers");
 const { stopTempHelpers } = require("../../helpers/temp_helpers.js");
 
 const REPO_ROOT = process.env.LAHE_REPO || path.join(__dirname, "..", "..", "..");
@@ -171,12 +171,7 @@ async function booted(page) {
 }
 
 async function claim(page) {
-  if (await page.evaluate(() => window.__lahe.handle.sync.status().readOnly)) {
-    await page.evaluate(() => window.__lahe.handle.sync.takeover());
-    await pollPage(page, () => window.__lahe.handle.sync.lockState().acquired === true, undefined, {
-      message: "this window to take the review"
-    });
-  }
+  await claimReview(page);
 }
 
 /** The page after a load: booted, the check ran, one replay pass. */

@@ -28,7 +28,7 @@ const net = require("node:net");
 const path = require("node:path");
 const childProcess = require("node:child_process");
 
-const { test, expect, pollPage } = require("../helpers");
+const { test, expect, pollPage, claimDecided } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const loginItem = require("../../src/service/login_item.js");
 const sessionCommand = require("../../src/cli/commands/session.js");
@@ -103,9 +103,7 @@ test("V51: replaced through the login item at a quiet moment, and the helper-ser
 
   await page.goto(open);
   await pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, { message: "the layer to boot" });
-  await pollPage(page, () => window.__lahe.handle.sync.lockState().checked === true, undefined, {
-    message: "the page to hold its window"
-  });
+  await claimDecided(page);
   // The page's heartbeat is what puts the window on disk; send one now
   // rather than waiting for the timer.
   await page.evaluate(() => window.__lahe.handle.sync.heartbeat());

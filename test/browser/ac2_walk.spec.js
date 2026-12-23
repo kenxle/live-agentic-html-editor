@@ -179,7 +179,19 @@ async function walk(page, app, reviewing) {
   await recordClick(page, clicks, "save a note", async () => {
     await page.fill("#note-body", NOTE_BODY);
     await page.selectOption("#note-client", "devon-abara");
-    await Promise.all([page.waitForURL(/\/clients/), page.click(".note-form button[type=submit]")]);
+    await page.click(".note-form button[type=submit]");
+    // The answer has the address the form was on, so the address says nothing.
+    // The saved note is in the answer alone, and its load has run the
+    // application's own scripts.
+    await pollPage(
+      page,
+      (body) => {
+        const saved = document.querySelector("#saved-notes");
+        return document.readyState === "complete" && !!saved && saved.textContent.indexOf(body) !== -1;
+      },
+      NOTE_BODY,
+      { message: "the page that answers the form, with the note on it" }
+    );
   });
 
   await recordClick(page, clicks, "nav to Dashboard", async () => {

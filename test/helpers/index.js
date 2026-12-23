@@ -26,6 +26,7 @@ const servers = require("./servers");
 const service = require("./service");
 const contexts = require("./contexts");
 const stub = require("./stub");
+const claim = require("./claim");
 
 module.exports = Object.assign(
   { test: test, expect: expect, handBackTheReview: handBackTheReview },
@@ -41,5 +42,6 @@ module.exports = Object.assign(
   servers,
   service,
   contexts,
-  stub
+  stub,
+  claim
 );

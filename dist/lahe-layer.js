@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+db2d5f5e8400
+ * version 0.4.0+2f39cf7a2ab8
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+db2d5f5e8400";
+  g.LAHE.version = "0.4.0+2f39cf7a2ab8";
 })();
 (() => {
   var __create = Object.create;
@@ -94,22 +94,11 @@
         var LEGACY_EDITS_TAB = "edits";
         var FILTER2 = parts.FILTER;
         var FILTERS = [FILTER2.ALL, FILTER2.COMMENTS, FILTER2.EDITS];
-        var FILTER_LABEL = { all: "All", comments: "Comments", edits: "Edits" };
-        var FILTER_EMPTY = {
-          comments: "No comments here. Pick All to see your hand edits too.",
-          edits: "No hand edits here. Pick All to see your comments too."
-        };
-        var SEARCH_PLACEHOLDER = "Search";
-        var SEARCH_LABEL = "Search the threads in this tab";
-        var SEARCH_MISS_ATTR = "data-lahe-search-miss";
-        function searchEmptyText(query) {
-          return "Nothing here matches \u201C" + query + "\u201D.";
-        }
-        function searchMatches(text2, query) {
-          var q = String(query || "").replace(/\s+/g, " ").trim().toLowerCase();
-          if (!q) return true;
-          return String(text2 || "").replace(/\s+/g, " ").toLowerCase().indexOf(q) !== -1;
-        }
+        var FILTER_LABEL2 = parts.FILTER_LABEL;
+        var FILTER_EMPTY2 = parts.FILTER_EMPTY;
+        var SEARCH_PLACEHOLDER2 = parts.SEARCH_PLACEHOLDER;
+        var searchEmptyText2 = parts.searchEmptyText;
+        var searchMatches2 = parts.searchMatches;
         var HAND_EDIT_ATTR2 = parts.HAND_EDIT_ATTR;
         var isHandEditKind = record.isHandEdit;
         var paneForItem2 = parts.paneForItem;
@@ -169,8 +158,8 @@
         var SHEET_ATTR = "data-lahe-sheet";
         var RAIL_MIN_WIDTH2 = parts.RAIL_MIN_WIDTH;
         var RAIL_EDGE_GAP2 = parts.RAIL_EDGE_GAP;
-        var RAIL_KEY_STEP = 16;
-        var RAIL_GRIP_LABEL = "Resize the review panel";
+        var RAIL_KEY_STEP2 = parts.RAIL_KEY_STEP;
+        var RAIL_GRIP_LABEL2 = parts.RAIL_GRIP_LABEL;
         var clampRailWidth2 = parts.clampRailWidth;
         var CHEVRON_ICON2 = parts.CHEVRON_ICON;
         var CARD_COLLAPSED_ATTR2 = parts.CARD_COLLAPSED_ATTR;
@@ -180,44 +169,22 @@
         var CARD_LATE_ATTR2 = parts.CARD_LATE_ATTR;
         var COLLAPSED_LINE_MAX2 = parts.COLLAPSED_LINE_MAX;
         var CSS = parts.RAIL_CSS;
-        var TOAST_MS = 1e4;
+        var TOAST_MS2 = parts.TOAST_MS;
         var TOAST_MAX2 = parts.TOAST_MAX;
-        var TOAST_RAIL_GAP = 8;
-        var TOAST_MIN_WIDTH = 220;
-        var GRIP_DOUBLE_MS = 400;
-        var TOAST_OUT_MS = 120;
+        var TOAST_OUT_MS2 = parts.TOAST_OUT_MS;
         var TOAST_GONE2 = parts.TOAST_GONE;
         var TOAST_SWIPE_SLOP2 = parts.TOAST_SWIPE_SLOP;
-        var TOAST_SPRING_MS = 160;
         var sampleSwipeVelocity2 = parts.sampleSwipeVelocity;
         var toastSwipeThreshold2 = parts.toastSwipeThreshold;
         var shouldDismissSwipe2 = parts.shouldDismissSwipe;
         var PRESENT2 = parts.PRESENT;
         var PILL_TITLE2 = parts.PILL_TITLE;
-        var FOLD_ALL = { COLLAPSE: "collapse-cards", EXPAND: "expand-cards" };
+        var FOLD_ALL2 = parts.FOLD_ALL;
         var DOT_WORDS2 = parts.DOT_WORDS;
         var HELPER_RESTART_MESSAGE2 = parts.HELPER_RESTART_MESSAGE;
-        var EXPORT_GROUP = "export-review";
-        var MENU_LEAVE_GRACE_MS = 300;
-        var VIEW_GROUP = "view";
-        var SHORTCUTS = { ACTION: "shortcuts", LABEL: "Keyboard shortcuts", CLOSE: "Close" };
-        var SEND_KEY_WORDS2 = { LABEL: "Send a comment with" };
         var STYLE_WORDS = styleSwitchModule.WORDS;
         var DOCUMENT_STYLE = { LABEL: STYLE_WORDS.TITLE };
-        var MENU_ITEMS = [
-          // Copy and Export sit under one "Export review" item that opens in place.
-          { action: EXPORT_GROUP, label: "Export review", group: true },
-          { action: "copy", label: "Copy review to clipboard", parent: EXPORT_GROUP },
-          { action: "export", label: "Export review to file", parent: EXPORT_GROUP },
-          { action: VIEW_GROUP, label: "View", group: true },
-          { action: FOLD_ALL.COLLAPSE, label: "Collapse all threads", parent: VIEW_GROUP },
-          { action: FOLD_ALL.EXPAND, label: "Expand all threads", parent: VIEW_GROUP },
-          { action: PRESENT2.ACTION, label: PRESENT2.MENU_LABEL, parent: VIEW_GROUP },
-          { action: SHORTCUTS.ACTION, label: SHORTCUTS.LABEL }
-        ];
-        var STYLE_ICON2 = parts.STYLE_ICON;
         var PDF2 = parts.PDF;
-        var PDF_ICON2 = parts.PDF_ICON;
         var END_REVIEW2 = parts.END_REVIEW;
         var END_ICON = parts.EXIT_ICON;
         var endReviewCounts2 = parts.endReviewCounts;
@@ -261,15 +228,9 @@
           var cards = /* @__PURE__ */ Object.create(null);
           var cardSequence = 0;
           var refusalSource = null;
-          var chips = [];
-          var dismissed = /* @__PURE__ */ Object.create(null);
-          var detailsOpen = /* @__PURE__ */ Object.create(null);
-          var pageRefused = null;
-          function setPageRefused(next) {
-            if (next === pageRefused) return;
-            pageRefused = next;
-            renderStatus();
-          }
+          var failures = parts.createFailureList(chipStorage(), { chips: renderChips, standing: renderStatus });
+          var chipRows = null;
+          var toasts = parts.createToastStack(toastClock());
           var status = null;
           var activeTab = TAB2.ACTIVE;
           var tabNewCounts = /* @__PURE__ */ Object.create(null);
@@ -279,8 +240,7 @@
           var cardCollapseHandlers = [];
           var cardCloseHandlers = [];
           var stateMenuId = null;
-          var stateMenuOutside = null;
-          var stateMenuShadow = null;
+          var stateMenu = null;
           var collapsedCards = readCardCollapsePreference();
           var pressPoint = null;
           var preferredCollapsed = readCollapsedPreference();
@@ -291,39 +251,24 @@
           var railWidth = readWidthPreference();
           var activeFilter = readFilterPreference();
           var searchQueries = /* @__PURE__ */ Object.create(null);
-          var searchObserver = null;
+          var searchTyped = /* @__PURE__ */ Object.create(null);
+          var searchSays = /* @__PURE__ */ Object.create(null);
+          var searches = /* @__PURE__ */ Object.create(null);
           var widthHandlers = [];
-          var gripDrag = null;
-          var gripPressedAt = 0;
           var mounted = false;
           var limitText = null;
           var agentLiveness = null;
           var agentAnswer = null;
           var agentAgeTimer = null;
           var refusalInfo = null;
-          var endPrompt = null;
-          var endResolve = null;
-          var endRun = null;
-          var endRunning = false;
           var actionHandlers = /* @__PURE__ */ Object.create(null);
-          var menuOpen = false;
-          var menuOutsideListener = null;
-          var menuShadowListener = null;
           var styleAvailable = false;
           var styleView = null;
           var pdfEnabled = true;
-          var pdfTrayOpen = false;
-          var pdfOutsideListener = null;
-          var pdfShadowListener = null;
-          var stylePanelOpen = false;
-          var shortcutsOpen = false;
-          var shortcutsOutsideListener = null;
-          var shortcutsShadowListener = null;
           var styleHandlers = {};
-          var styleOutsideListener = null;
-          var styleShadowListener = null;
+          var pillFacts = { held: 0, late: null, title: PILL_TITLE2, open: 0, total: 0, fresh: 0 };
+          var popovers = parts.createPopovers();
           var dom = null;
-          var viewportClamp = null;
           var pendingPlacement = /* @__PURE__ */ Object.create(null);
           var press = null;
           var pressWatch = null;
@@ -336,14 +281,11 @@
           function mount(mountOptions) {
             var mo = mountOptions || {};
             if (mounted) {
-              closeMenu(false);
-              closeStylePanel(false);
-              closeShortcuts(false);
-              closePdfTray(false);
+              popovers.closeAll();
               return { rootId: markers.OVERLAY_ROOT_ID, remounted: false };
             }
             mounted = true;
-            loadChips();
+            failures.reload();
             if (!doc || !doc.body) return { rootId: markers.OVERLAY_ROOT_ID, headless: true };
             var surface = highlights.surface();
             var surfaceRoot = surface.root || surface.host;
@@ -358,15 +300,8 @@
             shadow.appendChild(style);
             var rail = el("aside", "rail");
             rail.setAttribute("aria-label", "Review");
-            var grip = el("div", "grip");
-            markers.markChrome(grip);
-            grip.setAttribute("role", "separator");
-            grip.setAttribute("aria-orientation", "vertical");
-            grip.setAttribute("aria-label", RAIL_GRIP_LABEL);
-            grip.setAttribute("aria-valuemin", String(RAIL_MIN_WIDTH2));
-            grip.tabIndex = 0;
-            grip.title = RAIL_GRIP_LABEL;
-            rail.appendChild(grip);
+            var grip = parts.createRailGrip(doc, shadow, rail, widthPort);
+            rail.appendChild(grip.node);
             var head = el("div", "head");
             var statusDotWrap = el("span", "markwrap");
             statusDotWrap.addEventListener("click", function() {
@@ -383,219 +318,21 @@
             head.appendChild(statusDotWrap);
             head.appendChild(el("span", "title", "Lahe"));
             head.appendChild(el("span", "spacer"));
-            var styleWrap = el("div", "stylewrap");
-            styleWrap.hidden = !styleAvailable;
-            var styleBtn = el("button", "iconbtn stylebtn");
-            styleBtn.setAttribute("type", "button");
-            styleBtn.setAttribute("aria-label", STYLE_WORDS.TITLE);
-            styleBtn.setAttribute("aria-expanded", "false");
-            styleBtn.title = STYLE_WORDS.TITLE;
-            styleBtn.innerHTML = STYLE_ICON2;
-            var styleDot = el("span", "stylebtn__dot");
-            styleDot.setAttribute("aria-hidden", "true");
-            styleBtn.appendChild(styleDot);
-            styleBtn.addEventListener("click", function() {
-              toggleStylePanel();
+            var styles = parts.createStyleDropdown(doc, shadow, popovers, function() {
+              return styleHandlers;
             });
-            var stylePanel = el("div", "stylepanel");
-            stylePanel.setAttribute("role", "group");
-            stylePanel.setAttribute("aria-label", STYLE_WORDS.TITLE);
-            stylePanel.setAttribute("data-shown", "closed");
-            var stylePanelId = "lahe-style-panel";
-            stylePanel.id = stylePanelId;
-            styleBtn.setAttribute("aria-controls", stylePanelId);
-            var styleHead = el("div", "stylepanel__head");
-            styleHead.appendChild(el("div", "stylepanel__title", STYLE_WORDS.TITLE));
-            var styleClose = el("button", "endpanel__no", STYLE_WORDS.CLOSE);
-            styleClose.setAttribute("type", "button");
-            styleClose.addEventListener("click", function() {
-              closeStylePanel(true);
-            });
-            styleHead.appendChild(styleClose);
-            var styleLine = el("div", "stylepanel__line");
-            var styleStatus = el("div", "stylepanel__status", "");
-            styleStatus.setAttribute("aria-live", "polite");
-            styleStatus.setAttribute("role", "status");
-            var styleActs = el("div", "stylepanel__acts");
-            var styleAsk = el("button", "refusal__btn", "");
-            styleAsk.setAttribute("type", "button");
-            styleAsk.addEventListener("click", function() {
-              var view = styleView || {};
-              if (view.askId && typeof styleHandlers.ask === "function") styleHandlers.ask(view.askId);
-            });
-            var styleBack = el("button", "endpanel__no", STYLE_WORDS.BACK);
-            styleBack.setAttribute("type", "button");
-            styleBack.addEventListener("click", function() {
-              if (typeof styleHandlers.back === "function") styleHandlers.back();
-            });
-            styleActs.appendChild(styleAsk);
-            styleActs.appendChild(styleBack);
-            styleLine.appendChild(styleStatus);
-            styleLine.appendChild(styleActs);
-            var styleList = el("div", "stylepanel__list");
-            styleList.setAttribute("role", "radiogroup");
-            styleList.setAttribute("aria-label", STYLE_WORDS.TITLE);
-            var styleNotes = el("div", "stylepanel__notes");
-            stylePanel.appendChild(styleHead);
-            stylePanel.appendChild(styleLine);
-            stylePanel.appendChild(styleList);
-            stylePanel.appendChild(styleNotes);
-            styleWrap.appendChild(styleBtn);
-            styleWrap.appendChild(stylePanel);
-            head.appendChild(styleWrap);
-            var pdfWrap = el("div", "pdfwrap");
-            var pdfBtn = el("button", "iconbtn pdfbtn");
-            pdfBtn.setAttribute("type", "button");
-            pdfBtn.setAttribute("aria-label", PDF2.TITLE);
-            pdfBtn.setAttribute("aria-haspopup", "menu");
-            pdfBtn.setAttribute("aria-expanded", "false");
-            pdfBtn.title = PDF2.TITLE;
-            pdfBtn.innerHTML = PDF_ICON2;
-            pdfBtn.disabled = !pdfEnabled;
-            var pdfTray = el("div", "menu");
-            pdfTray.setAttribute("role", "menu");
-            pdfTray.setAttribute("aria-label", PDF2.TITLE);
-            pdfTray.hidden = true;
-            var pdfItem = el("button", "menuitem", PDF2.ITEM);
-            pdfItem.setAttribute("type", "button");
-            pdfItem.setAttribute("role", "menuitem");
-            pdfItem.setAttribute("data-action", PDF2.ACTION);
-            pdfItem.addEventListener("click", function() {
-              closePdfTray(true);
-              if (!pdfEnabled) return;
+            head.appendChild(styles.node);
+            var pdf = parts.createPdfTray(doc, shadow, popovers, function() {
               runAction(PDF2.ACTION);
             });
-            pdfTray.appendChild(pdfItem);
-            pdfBtn.addEventListener("click", function() {
-              if (pdfTrayOpen) closePdfTray(true);
-              else openPdfTray();
+            head.appendChild(pdf.node);
+            var menu = parts.createHeadMenu(doc, shadow, popovers, chooseFromMenu);
+            head.appendChild(menu.node);
+            var shortcuts = parts.createShortcutsPanel(doc, shadow, popovers, menu.node.firstChild, {
+              read: readSendKey,
+              choose: setSendKey
             });
-            pdfWrap.appendChild(pdfBtn);
-            pdfWrap.appendChild(pdfTray);
-            head.appendChild(pdfWrap);
-            var menuWrap = el("div", "menuwrap");
-            var menuBtn = el("button", "iconbtn", "\u22EF");
-            menuBtn.setAttribute("type", "button");
-            menuBtn.setAttribute("aria-label", "More actions");
-            menuBtn.setAttribute("aria-haspopup", "menu");
-            menuBtn.setAttribute("aria-expanded", "false");
-            menuBtn.title = "More actions";
-            var menuList = el("div", "menu");
-            menuList.setAttribute("role", "menu");
-            menuList.setAttribute("aria-label", "More actions");
-            menuList.hidden = true;
-            var menuGroups = {};
-            var menuItems = MENU_ITEMS.map(function(entry) {
-              var item = el("button", "menuitem", entry.label);
-              item.setAttribute("type", "button");
-              item.setAttribute("role", "menuitem");
-              item.setAttribute("data-action", entry.action);
-              item.tabIndex = -1;
-              if (entry.group) {
-                item.className = "menuitem menuitem--group";
-                item.setAttribute("aria-expanded", "false");
-                item.setAttribute("aria-haspopup", "menu");
-                var groupWrap = el("div", "menugroup");
-                var sub = el("div", "menu submenu");
-                sub.setAttribute("role", "menu");
-                sub.setAttribute("aria-label", entry.label);
-                groupWrap.appendChild(item);
-                groupWrap.appendChild(sub);
-                menuGroups[entry.action] = sub;
-                item.addEventListener("click", function() {
-                  setMenuGroupOpen(entry.action, true);
-                });
-                var leaveTimer = null;
-                groupWrap.addEventListener("mouseenter", function() {
-                  if (leaveTimer) clearTimeout(leaveTimer);
-                  leaveTimer = null;
-                  Object.keys(menuGroups).forEach(function(other) {
-                    if (other !== entry.action) setMenuGroupOpen(other, false);
-                  });
-                  setMenuGroupOpen(entry.action, true);
-                });
-                groupWrap.addEventListener("mouseleave", function() {
-                  if (leaveTimer) clearTimeout(leaveTimer);
-                  leaveTimer = setTimeout(function() {
-                    leaveTimer = null;
-                    setMenuGroupOpen(entry.action, false);
-                  }, MENU_LEAVE_GRACE_MS);
-                });
-                menuList.appendChild(groupWrap);
-                return item;
-              }
-              if (entry.parent) {
-                item.setAttribute("data-parent", entry.parent);
-                item.hidden = true;
-              }
-              item.addEventListener("click", function() {
-                closeMenu(true);
-                if (entry.action === PRESENT2.ACTION) {
-                  setPresenting(true);
-                  return;
-                }
-                if (entry.action === SHORTCUTS.ACTION) {
-                  openShortcuts();
-                  return;
-                }
-                if (entry.action === FOLD_ALL.COLLAPSE || entry.action === FOLD_ALL.EXPAND) {
-                  setCardsCollapsed(currentTab(), entry.action === FOLD_ALL.COLLAPSE);
-                  return;
-                }
-                runAction(entry.action);
-              });
-              (entry.parent ? menuGroups[entry.parent] : menuList).appendChild(item);
-              return item;
-            });
-            var keysPanel = el("div", "stylepanel keyspanel");
-            keysPanel.setAttribute("role", "group");
-            keysPanel.setAttribute("aria-label", SHORTCUTS.LABEL);
-            keysPanel.setAttribute("data-shown", "closed");
-            var keysHead = el("div", "stylepanel__head");
-            keysHead.appendChild(el("div", "stylepanel__title", SHORTCUTS.LABEL));
-            var keysClose = el("button", "endpanel__no", SHORTCUTS.CLOSE);
-            keysClose.setAttribute("type", "button");
-            keysClose.addEventListener("click", function() {
-              closeShortcuts(true);
-            });
-            keysHead.appendChild(keysClose);
-            keysPanel.appendChild(keysHead);
-            var sendRow = el("div", "keyspanel__send");
-            sendRow.appendChild(el("span", "keyspanel__sendlabel", SEND_KEY_WORDS2.LABEL));
-            var sendSwitch = el("div", "sendkey");
-            sendSwitch.setAttribute("role", "group");
-            sendSwitch.setAttribute("aria-label", SEND_KEY_WORDS2.LABEL);
-            var sendKeyButtons = {};
-            [gestures.SEND_KEY.ENTER, gestures.SEND_KEY.MOD_ENTER].forEach(function(key) {
-              var opt = el("button", "sendkey__opt", gestures.sendKeyLabel(key));
-              opt.setAttribute("type", "button");
-              opt.setAttribute("data-lahe-send-key", key);
-              opt.addEventListener("click", function() {
-                setSendKey(key);
-              });
-              sendKeyButtons[key] = opt;
-              sendSwitch.appendChild(opt);
-            });
-            sendRow.appendChild(sendSwitch);
-            keysPanel.appendChild(sendRow);
-            var keysList = el("ul", "keyspanel__list");
-            keysPanel.appendChild(keysList);
-            menuBtn.addEventListener("click", function() {
-              toggleMenu();
-            });
-            menuBtn.addEventListener("keydown", function(event) {
-              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                event.preventDefault();
-                openMenu(event.key === "ArrowUp" ? -1 : 0);
-              }
-            });
-            menuList.addEventListener("keydown", function(event) {
-              onMenuKey(event);
-            });
-            menuWrap.appendChild(menuBtn);
-            menuWrap.appendChild(menuList);
-            head.appendChild(menuWrap);
-            head.appendChild(keysPanel);
+            head.appendChild(shortcuts.node);
             var collapseBtn = el("button", "iconbtn", "\u2192");
             collapseBtn.setAttribute("aria-label", "Collapse the chat bar");
             collapseBtn.title = "Collapse the chat bar";
@@ -663,103 +400,36 @@
               paneNodes[name] = pane;
             });
             rail.appendChild(panes);
-            var filterButtons = /* @__PURE__ */ Object.create(null);
-            var filterToggles = /* @__PURE__ */ Object.create(null);
-            var filterPops = /* @__PURE__ */ Object.create(null);
-            var filterEmpties = /* @__PURE__ */ Object.create(null);
-            var searchInputs = /* @__PURE__ */ Object.create(null);
-            var searchEmpties = /* @__PURE__ */ Object.create(null);
+            var heads = /* @__PURE__ */ Object.create(null);
             TABS2.forEach(function(name) {
-              var head2 = el("div", "panehead");
-              head2.setAttribute("data-lahe-pane-head", name);
-              var input = el("input", "search");
-              input.setAttribute("type", "search");
-              input.setAttribute("placeholder", SEARCH_PLACEHOLDER);
-              input.setAttribute("aria-label", SEARCH_LABEL);
-              input.setAttribute("data-lahe-search", name);
-              input.setAttribute("autocomplete", "off");
-              input.setAttribute("spellcheck", "false");
-              input.value = searchQueries[name] || "";
-              input.addEventListener("input", function() {
-                setSearch(name, input.value);
+              var paneHead = parts.createPaneHead(doc, shadow, popovers, name, {
+                search: function(typed) {
+                  setSearch(name, typed);
+                },
+                filter: setActiveFilter
               });
-              head2.appendChild(input);
-              var wrap = el("div", "filterwrap");
-              var toggle = el("button", "filterbtn");
-              toggle.setAttribute("type", "button");
-              toggle.setAttribute("aria-haspopup", "true");
-              toggle.setAttribute("aria-expanded", "false");
-              toggle.setAttribute("aria-label", "Filter: show all, comments, or edits");
-              toggle.title = "Show all, only comments, or only hand edits";
-              toggle.setAttribute("data-lahe-filter-toggle", name);
-              toggle.innerHTML = parts.FILTER_ICON;
-              var toggleLabel = el("span", "filterbtn__label", "");
-              toggle.appendChild(toggleLabel);
-              toggle.addEventListener("click", function() {
-                toggleFilterPopover(name);
+              paneNodes[name].insertBefore(paneHead.node, paneNodes[name].firstChild);
+              paneHead.notes.forEach(function(note) {
+                paneNodes[name].appendChild(note);
               });
-              wrap.appendChild(toggle);
-              var filter = el("div", "filter");
-              filter.setAttribute("role", "group");
-              filter.setAttribute("aria-label", "Show");
-              filter.setAttribute("data-lahe-filter-bar", name);
-              filter.hidden = true;
-              filterButtons[name] = /* @__PURE__ */ Object.create(null);
-              FILTERS.forEach(function(pick) {
-                var option = el("button", "filter__opt", FILTER_LABEL[pick]);
-                option.setAttribute("type", "button");
-                option.setAttribute("data-lahe-filter-option", pick);
-                option.addEventListener("click", function() {
-                  setActiveFilter(pick);
-                  closeFilterPopover(name, true);
-                });
-                filter.appendChild(option);
-                filterButtons[name][pick] = option;
-              });
-              wrap.appendChild(filter);
-              head2.appendChild(wrap);
-              filterToggles[name] = toggle;
-              filterPops[name] = filter;
-              var filterEmpty = el("div", "filterempty", "");
-              filterEmpty.setAttribute("data-lahe-filter-empty", name);
-              paneNodes[name].appendChild(filterEmpty);
-              filterEmpties[name] = filterEmpty;
-              paneNodes[name].insertBefore(head2, paneNodes[name].firstChild);
-              searchInputs[name] = input;
-              var said2 = el("div", "searchempty", "");
-              said2.setAttribute("data-lahe-search-empty", name);
-              said2.hidden = true;
-              paneNodes[name].appendChild(said2);
-              searchEmpties[name] = said2;
+              heads[name] = paneHead;
             });
             var foot = el("div", "foot");
             var footMain = el("div", "footmain");
-            var chipList = el("div", "chips");
-            footMain.appendChild(chipList);
-            var refusal2 = el("div", "refusal");
-            refusal2.setAttribute("role", "note");
-            var refusalTitle = el("div", "refusal__title");
-            var refusalWords = el("span");
-            refusalTitle.appendChild(refusalWords);
-            var refusalReason = el("div", "refusal__reason", "");
-            var refusalMore = detailsBlock();
-            var refusalBtn = el("button", "refusal__btn", "Review here instead");
-            refusalBtn.setAttribute("type", "button");
-            refusalBtn.addEventListener("click", function() {
-              runAction("takeover");
+            chipRows = chipRows || parts.createChipRows(doc, lateClipboard, {
+              act: runAction,
+              dismiss: function(code) {
+                failures.dismiss(code);
+              }
             });
-            var refusalDismiss = el("button", "refusal__x", "\xD7");
-            refusalDismiss.setAttribute("type", "button");
-            refusalDismiss.setAttribute("aria-label", "Dismiss");
-            refusalDismiss.addEventListener("click", function() {
-              dismissRefusal();
+            footMain.appendChild(chipRows.node);
+            var refusal2 = parts.createRefusalPanel(doc, {
+              takeover: function() {
+                runAction("takeover");
+              },
+              dismiss: dismissRefusal
             });
-            refusalTitle.appendChild(refusalDismiss);
-            refusal2.appendChild(refusalTitle);
-            refusal2.appendChild(refusalReason);
-            refusal2.appendChild(refusalBtn);
-            refusal2.appendChild(refusalMore);
-            footMain.appendChild(refusal2);
+            footMain.appendChild(refusal2.node);
             var statusLineWrap = el("div", "statusline");
             var statusRow = el("div", "status");
             statusRow.setAttribute("role", "status");
@@ -785,36 +455,10 @@
             footMain.appendChild(holdRow);
             var limit = el("div", "limit");
             footMain.appendChild(limit);
-            var endPanel = el("div", "endpanel");
-            endPanel.setAttribute("role", "group");
-            endPanel.setAttribute("aria-label", END_REVIEW2.TITLE);
-            endPanel.setAttribute("data-shown", "false");
-            var endTitle = el("div", "endpanel__title", END_REVIEW2.TITLE);
-            var endWhat = el("div", "endpanel__what", "");
-            var endKept = el("div", "endpanel__kept", END_REVIEW2.KEPT);
-            var endActs = el("div", "endpanel__acts");
-            var endGo = el("button", "endpanel__go", END_REVIEW2.CONFIRM);
-            endGo.setAttribute("type", "button");
-            var endNo = el("button", "endpanel__no", END_REVIEW2.CANCEL);
-            endNo.setAttribute("type", "button");
-            endGo.addEventListener("click", function() {
-              confirmEndReview(endRun);
+            var endPanel = parts.createEndPanel(doc, function(open3) {
+              setCollapsed(open3 ? false : preferredCollapsed, false);
             });
-            endNo.addEventListener("click", function() {
-              if (endRunning) return;
-              hideEndPanel();
-              settleEndPrompt({ confirmed: false, result: null });
-            });
-            endPanel.addEventListener("keydown", function(event) {
-              if (event.key === "Escape" && !endRunning) cancelEndReview();
-            });
-            endActs.appendChild(endGo);
-            endActs.appendChild(endNo);
-            endPanel.appendChild(endTitle);
-            endPanel.appendChild(endWhat);
-            endPanel.appendChild(endKept);
-            endPanel.appendChild(endActs);
-            footMain.appendChild(endPanel);
+            footMain.appendChild(endPanel.node);
             var endBtn = el("button", "endbtn");
             endBtn.setAttribute("type", "button");
             endBtn.setAttribute("aria-label", END_REVIEW2.LABEL);
@@ -826,117 +470,21 @@
             foot.appendChild(footMain);
             foot.appendChild(endBtn);
             rail.appendChild(foot);
-            var pill = el("button", "pill");
-            pill.hidden = true;
-            pill.setAttribute("type", "button");
-            pill.setAttribute("aria-label", PILL_TITLE2);
-            pill.title = PILL_TITLE2;
-            var pillDot = el("span", "mark pill__dot");
-            pillDot.setAttribute("aria-hidden", "true");
-            pill.appendChild(pillDot);
-            pill.appendChild(el("span", null, "Lahe"));
-            var pillCount = el("span", "pill__count", "0");
-            pill.appendChild(pillCount);
-            var pillWaitNode = el("span", "pill__wait", "");
-            pill.appendChild(pillWaitNode);
-            var pillJewel = el("span", "pill__jewel");
-            pillJewel.hidden = true;
-            pill.appendChild(pillJewel);
-            pill.addEventListener("click", function(event) {
-              if (pillDrag && pillDrag.moved) {
-                event.preventDefault();
-                event.stopPropagation();
-                pillDrag = null;
-                return;
-              }
-              pillDrag = null;
-              collapse(false);
-            });
-            pill.addEventListener("pointerdown", function(event) {
-              if (event.button !== void 0 && event.button !== 0) return;
-              var view = viewportOf(pill);
-              if (!view) return;
-              var rect = pill.getBoundingClientRect();
-              pillDrag = {
-                id: event.pointerId,
-                moved: false,
-                startX: event.clientX,
-                startY: event.clientY,
-                // Where inside the pill the finger landed, so it does not jump under
-                // the touch on the first move.
-                grabX: event.clientX - rect.left,
-                grabY: event.clientY - rect.top
-              };
-              if (typeof pill.setPointerCapture === "function") {
-                try {
-                  pill.setPointerCapture(event.pointerId);
-                } catch (err) {
-                }
-              }
-            });
-            pill.addEventListener("pointermove", function(event) {
-              if (!pillDrag || event.pointerId !== pillDrag.id) return;
-              if (!pillDrag.moved) {
-                var far = Math.abs(event.clientX - pillDrag.startX) > PILL_DRAG_SLOP || Math.abs(event.clientY - pillDrag.startY) > PILL_DRAG_SLOP;
-                if (!far) return;
-                pillDrag.moved = true;
-                pill.setAttribute("data-lahe-dragging", "true");
-              }
-              var view = viewportOf(pill);
-              if (!view) return;
-              var left = event.clientX - pillDrag.grabX;
-              var top = event.clientY - pillDrag.grabY;
-              var w = pill.offsetWidth || 0;
-              var h = pill.offsetHeight || 0;
-              left = Math.min(Math.max(left, PILL_EDGE_GAP), Math.max(PILL_EDGE_GAP, view.w - w - PILL_EDGE_GAP));
-              top = Math.min(Math.max(top, PILL_EDGE_GAP), Math.max(PILL_EDGE_GAP, view.h - h - PILL_EDGE_GAP));
-              pill.style.left = left + "px";
-              pill.style.top = top + "px";
-              pill.style.right = "auto";
-              pill.style.bottom = "auto";
-              event.preventDefault();
-            });
-            function endPillDrag(event) {
-              if (!pillDrag || event && event.pointerId !== pillDrag.id) return;
-              pill.removeAttribute("data-lahe-dragging");
-              if (!pillDrag.moved) {
-                pillDrag = null;
-                return;
-              }
-              var view = viewportOf(pill);
-              if (view) {
-                pillSpot = spotFromRect(pill.getBoundingClientRect(), view);
-                applyPillSpot();
+            var pill = parts.createPill(doc, {
+              open: function() {
+                collapse(false);
+              },
+              moved: function(spot) {
+                pillSpot = spot;
+                pill.place(spot);
                 persistCollapsedPreference();
               }
-            }
-            pill.addEventListener("pointerup", endPillDrag);
-            pill.addEventListener("pointercancel", function(event) {
-              endPillDrag(event);
-              pillDrag = null;
             });
-            var toastHost = el("div", "toasts");
-            markers.markChrome(toastHost);
-            toastHost.hidden = true;
-            var toastMore = el("div", "toast__more", "");
-            markers.markChrome(toastMore);
-            toastMore.hidden = true;
-            toastHost.appendChild(toastMore);
+            var toastColumn = parts.createToastColumn(doc, toasts);
             shadow.appendChild(rail);
-            shadow.appendChild(pill);
-            shadow.appendChild(toastHost);
+            shadow.appendChild(pill.node);
+            shadow.appendChild(toastColumn.node);
             surfaceRoot.appendChild(host);
-            var pillView = doc && doc.defaultView;
-            if (pillView && typeof pillView.addEventListener === "function") {
-              viewportClamp = {
-                view: pillView,
-                handler: function() {
-                  if (pillSpot) applyPillSpot();
-                }
-              };
-              pillView.addEventListener("resize", viewportClamp.handler);
-              pillView.addEventListener("orientationchange", viewportClamp.handler);
-            }
             shadow.addEventListener("focusout", function() {
               flushPendingPlacements();
             });
@@ -953,13 +501,9 @@
               counts,
               newmarks,
               panes: paneNodes,
-              filterButtons,
-              filterToggles,
-              filterPops,
-              filterEmpties,
-              searchInputs,
-              searchEmpties,
-              chipList,
+              heads,
+              chipList: chipRows.node,
+              chipRows,
               foot,
               statusRow,
               statusText: statusText2,
@@ -972,54 +516,21 @@
               lateMessage,
               statusDot,
               statusDotWrap,
-              pillDot,
               holdBtn,
               holdLabel,
               holdCount,
               limit,
               footMain,
               endBtn,
-              endPanel,
-              endTitle,
-              endWhat,
-              endKept,
-              endGo,
-              endNo,
+              end: endPanel,
               refusal: refusal2,
-              refusalWords,
-              refusalReason,
-              refusalMore,
-              refusalBtn,
-              menuBtn,
-              menuList,
-              keysPanel,
-              keysList,
-              sendKeyButtons,
-              menuItems,
-              menuWrap,
-              styleWrap,
-              styleBtn,
-              pdfWrap,
-              pdfBtn,
-              pdfTray,
-              pdfItem,
-              styleDot,
-              stylePanel,
-              styleClose,
-              styleStatus,
-              styleActs,
-              styleAsk,
-              styleBack,
-              styleList,
-              styleNotes,
-              styleRows: /* @__PURE__ */ Object.create(null),
+              menu,
+              shortcuts,
+              styles,
+              pdf,
               collapseBtn,
               pill,
-              pillCount,
-              pillWait: pillWaitNode,
-              pillJewel,
-              toastHost,
-              toastMore
+              toasts: toastColumn
             };
             Object.keys(cards).forEach(function(id) {
               buildCardNode(cards[id]);
@@ -1031,17 +542,18 @@
             renderAgent();
             renderTabs();
             renderCollapsed();
-            stylePanelOpen = false;
-            renderStylePanel();
-            renderShortcuts();
+            styles.draw(styleAvailable, styleView);
+            pdf.setEnabled(pdfEnabled);
+            shortcuts.draw();
             renderPresent();
-            remountToasts();
-            syncSearchObserver();
-            applySearchAll();
+            toasts.mount(toastColumn);
+            TABS2.forEach(function(tab) {
+              searchTyped[tab] = searchQueries[tab] || "";
+            });
+            watchSearches();
             pillSpot = readPillPreference();
-            applyPillSpot();
+            pill.place(pillSpot);
             railWidth = readWidthPreference();
-            bindGrip(grip, shadow);
             applyRailWidth();
             if (mo.hidden) setCollapsed(true, false);
             if (refusalInfo) showRefusal(refusalInfo);
@@ -1094,77 +606,15 @@
             if (node.textContent !== text2) node.textContent = text2;
           }
           function paintFilter() {
-            if (!dom || !dom.filterButtons) return;
+            if (!dom) return;
             TABS2.forEach(function(tab) {
               dom.panes[tab].setAttribute("data-lahe-filter", activeFilter);
-              FILTERS.forEach(function(name) {
-                dom.filterButtons[tab][name].setAttribute("aria-pressed", name === activeFilter ? "true" : "false");
-              });
-              var toggle = dom.filterToggles[tab];
-              var filtering = activeFilter !== FILTER2.ALL;
-              toggle.setAttribute("data-lahe-filtering", filtering ? "true" : "false");
-              setTextIfChanged(toggle.querySelector(".filterbtn__label"), filtering ? FILTER_LABEL[activeFilter] : "");
-              setTextIfChanged(dom.filterEmpties[tab], FILTER_EMPTY[activeFilter] || "");
-              applySearch(tab);
+              dom.heads[tab].drawFilter(activeFilter);
+              if (searches[tab]) searches[tab].filterChanged(activeFilter);
             });
           }
-          var filterPopoverOpen = null;
-          var filterOutsideListener = null;
-          var filterShadowListener = null;
           function filterPopoverIsOpen(tab) {
-            return filterPopoverOpen === tab;
-          }
-          function openFilterPopover(tab) {
-            if (!dom || !dom.filterPops) return false;
-            closeFilterPopover(filterPopoverOpen, false);
-            var pop = dom.filterPops[tab];
-            var toggle = dom.filterToggles[tab];
-            pop.hidden = false;
-            toggle.setAttribute("aria-expanded", "true");
-            filterPopoverOpen = tab;
-            filterOutsideListener = function(event) {
-              if (event.type === "keydown") {
-                if (event.key !== "Escape") return;
-                event.preventDefault();
-                event.stopPropagation();
-                closeFilterPopover(tab, true);
-                return;
-              }
-              if (fromOurTree(event)) return;
-              closeFilterPopover(tab, false);
-            };
-            filterShadowListener = function(event) {
-              if (pop.contains(event.target) || toggle.contains(event.target)) return;
-              closeFilterPopover(tab, false);
-            };
-            doc.addEventListener("pointerdown", filterOutsideListener, true);
-            doc.addEventListener("keydown", filterOutsideListener, true);
-            dom.shadow.addEventListener("pointerdown", filterShadowListener, true);
-            var pressed = dom.filterButtons[tab][activeFilter];
-            if (pressed && typeof pressed.focus === "function") pressed.focus();
-            return true;
-          }
-          function closeFilterPopover(tab, returnFocus) {
-            if (!tab || filterPopoverOpen !== tab) return false;
-            if (filterOutsideListener) {
-              doc.removeEventListener("pointerdown", filterOutsideListener, true);
-              doc.removeEventListener("keydown", filterOutsideListener, true);
-              filterOutsideListener = null;
-            }
-            if (filterShadowListener) {
-              if (dom) dom.shadow.removeEventListener("pointerdown", filterShadowListener, true);
-              filterShadowListener = null;
-            }
-            filterPopoverOpen = null;
-            if (dom && dom.filterPops) {
-              dom.filterPops[tab].hidden = true;
-              dom.filterToggles[tab].setAttribute("aria-expanded", "false");
-              if (returnFocus) dom.filterToggles[tab].focus();
-            }
-            return true;
-          }
-          function toggleFilterPopover(tab) {
-            return filterPopoverIsOpen(tab) ? closeFilterPopover(tab, true) : openFilterPopover(tab);
+            return !!dom && !!dom.heads[tab] && dom.heads[tab].isFilterOpen();
           }
           function setActiveFilter(name) {
             if (FILTERS.indexOf(name) === -1) throw new Error("setActiveFilter: unknown filter " + String(name));
@@ -1181,7 +631,7 @@
           function revealCard(id) {
             var card = cards[id];
             if (!card) return activeFilter;
-            if (card.node && card.node.hasAttribute(SEARCH_MISS_ATTR) && TABS2.indexOf(card.pane) !== -1) {
+            if (card.node && card.node.hasAttribute(parts.SEARCH_MISS_ATTR) && TABS2.indexOf(card.pane) !== -1) {
               setSearch(card.pane, "");
             }
             if (TABS2.indexOf(card.pane) === -1 || activeFilter === FILTER2.ALL) return activeFilter;
@@ -1191,71 +641,20 @@
             }
             return activeFilter;
           }
-          var SEARCH_SKIP = "button,textarea,input,select,style,time,.card__state,.statemenu";
-          function searchTextOf(node) {
-            if (!doc || typeof doc.createTreeWalker !== "function") return node.textContent || "";
-            var parts2 = [];
-            var walker = doc.createTreeWalker(node, 4, null);
-            for (var t = walker.nextNode(); t; t = walker.nextNode()) {
-              var parent = t.parentNode;
-              if (parent && typeof parent.closest === "function" && parent.closest(SEARCH_SKIP)) continue;
-              parts2.push(t.nodeValue);
-            }
-            return parts2.join(" ");
+          function drawSearch(tab) {
+            if (dom) dom.heads[tab].drawSearch(searchTyped[tab] || "", searchSays[tab] || "");
           }
-          function passesKindFilter(tab, node) {
-            if (TABS2.indexOf(tab) === -1 || activeFilter === FILTER2.ALL) return true;
-            if (!node.classList.contains("card")) return activeFilter !== FILTER2.EDITS;
-            var hand = node.hasAttribute(HAND_EDIT_ATTR2);
-            return activeFilter === FILTER2.EDITS ? hand : !hand;
-          }
-          function applySearch(tab) {
-            if (!dom || !dom.panes || !dom.searchEmpties) return;
-            var pane = dom.panes[tab];
-            var query = searchQueries[tab] || "";
-            if (!query && !pane.hasAttribute("data-lahe-searching")) return;
-            var anyCard = false;
-            var shown = 0;
-            Array.prototype.forEach.call(pane.querySelectorAll(".card, .lahe-rail-othercard"), function(node) {
-              var miss = !!query && !searchMatches(searchTextOf(node), query);
-              if (miss) {
-                if (!node.hasAttribute(SEARCH_MISS_ATTR)) node.setAttribute(SEARCH_MISS_ATTR, "true");
-              } else if (node.hasAttribute(SEARCH_MISS_ATTR)) {
-                node.removeAttribute(SEARCH_MISS_ATTR);
-              }
-              var isCard = node.classList.contains("card");
-              if (isCard && node.hasAttribute("data-lahe-blank")) return;
-              if (isCard) anyCard = true;
-              if (!miss && passesKindFilter(tab, node)) shown += 1;
-            });
-            if (query) pane.setAttribute("data-lahe-searching", "true");
-            else pane.removeAttribute("data-lahe-searching");
-            var said2 = dom.searchEmpties[tab];
-            var want = query && anyCard && shown === 0 ? searchEmptyText(query.trim()) : "";
-            if (said2.textContent !== want) said2.textContent = want;
-            if (said2.hidden !== !want) said2.hidden = !want;
-          }
-          function applySearchAll() {
-            TABS2.forEach(applySearch);
-          }
-          function syncSearchObserver() {
-            var wanted = !!dom && TABS2.some(function(name) {
-              return !!searchQueries[name];
-            });
-            if (!wanted) {
-              if (searchObserver) searchObserver.disconnect();
-              searchObserver = null;
-              return;
-            }
-            if (searchObserver) return;
+          function watchSearches() {
             var view = doc && doc.defaultView;
-            var Observer = view && view.MutationObserver;
-            if (typeof Observer !== "function") return;
-            searchObserver = new Observer(function() {
-              applySearchAll();
-            });
-            TABS2.forEach(function(name) {
-              searchObserver.observe(dom.panes[name], { childList: true, subtree: true, characterData: true });
+            if (!view) return;
+            TABS2.forEach(function(tab) {
+              searches[tab] = parts.createPaneSearch(view, function(words) {
+                searchSays[tab] = words;
+                drawSearch(tab);
+              });
+              searches[tab].watch(dom.panes[tab]);
+              searches[tab].set(searchQueries[tab] || "", activeFilter);
+              drawSearch(tab);
             });
           }
           function setSearch(tab, text2) {
@@ -1263,9 +662,9 @@
             if (TABS2.indexOf(tab) === -1) throw new Error("setSearch: unknown tab " + String(tab));
             var typed = text2 === null || text2 === void 0 ? "" : String(text2);
             searchQueries[tab] = typed.trim() ? typed : "";
-            if (dom && dom.searchInputs && dom.searchInputs[tab].value !== typed) dom.searchInputs[tab].value = typed;
-            syncSearchObserver();
-            applySearch(tab);
+            searchTyped[tab] = typed;
+            drawSearch(tab);
+            if (searches[tab]) searches[tab].set(typed, activeFilter);
             return searchQueries[tab];
           }
           function searchFor(tab) {
@@ -1281,24 +680,14 @@
             }
           }
           function unmount() {
-            closeMenu(false);
-            closeStateMenu(false);
-            closeStylePanel(false);
-            closeShortcuts(false);
-            closePdfTray(false);
-            if (searchObserver) searchObserver.disconnect();
-            searchObserver = null;
-            if (endPrompt) {
-              endRunning = false;
-              endRun = null;
-              settleEndPrompt({ confirmed: false, result: null });
-            }
-            toasts.forEach(function(toast) {
-              clearToastTimer(toast);
-              toast.node = null;
+            popovers.closeAll();
+            TABS2.forEach(function(tab) {
+              if (searches[tab]) searches[tab].stop();
             });
-            toastLeaving = [];
-            releaseViewportClamp();
+            searches = /* @__PURE__ */ Object.create(null);
+            if (dom) dom.end.drop();
+            toasts.unmount();
+            if (dom) dom.pill.release();
             releasePressWatch();
             if (dom && dom.host && dom.host.parentNode) dom.host.parentNode.removeChild(dom.host);
             Object.keys(cards).forEach(function(id) {
@@ -1309,16 +698,6 @@
             dom = null;
             mounted = false;
             armAgentAgeTick();
-          }
-          function releaseViewportClamp() {
-            if (!viewportClamp) return false;
-            var view = viewportClamp.view;
-            if (view && typeof view.removeEventListener === "function") {
-              view.removeEventListener("resize", viewportClamp.handler);
-              view.removeEventListener("orientationchange", viewportClamp.handler);
-            }
-            viewportClamp = null;
-            return true;
           }
           function isMounted() {
             return mounted;
@@ -1337,36 +716,10 @@
           }
           function refreshScheme() {
             if (!dom) return null;
-            closeMenu(false);
-            closePdfTray(false);
+            if (!dom.styles.isOpen()) popovers.closeAll();
             var next = highlights.refreshScheme();
             dom.host.setAttribute(highlightModule.SCHEME_ATTR, next);
             return next;
-          }
-          function setReview(id) {
-            if (id !== reviewId) chips = [];
-            reviewId = id;
-            preferredCollapsed = readCollapsedPreference();
-            pillSpot = readPillPreference();
-            railWidth = readWidthPreference();
-            collapsed = preferredCollapsed;
-            presenting = readPresentPreference();
-            collapsedCards = readCardCollapsePreference();
-            activeFilter = readFilterPreference();
-            loadChips();
-            if (dom) {
-              renderChips();
-              renderCollapsed();
-              renderPresent();
-              paintFilter();
-              Object.keys(cards).forEach(function(id2) {
-                applyCardCollapsed(cards[id2]);
-              });
-              applyPillSpot();
-              applyRailWidth();
-              if (refusalInfo) setCollapsed(false, false);
-            }
-            return reviewId;
           }
           function isHeldNow() {
             if (!store || !reviewId || typeof store.isHeld !== "function") return false;
@@ -1444,23 +797,20 @@
             if (dom && dom.shadow) highlightModule.paintSendButtons(dom.shadow, heldNow);
             var surfaceNow = highlights && highlights.surface ? highlights.surface() : null;
             if (surfaceNow) highlightModule.paintSendButtons(surfaceNow.root || surfaceNow.host, heldNow);
-            if (!dom || !dom.pill) return;
             var heldQueued = isHeldNow() ? heldQueuedCount() : 0;
+            pillFacts.held = heldQueued;
             if (heldQueued > 0) {
-              var heldTitle = heldQueued + " held. Nothing sends to the agent until you release Hold.";
-              dom.pill.setAttribute("data-lahe-held", "true");
-              dom.pill.removeAttribute("data-lahe-late");
-              dom.pillWait.textContent = heldQueued + " held";
-              dom.pill.title = heldTitle;
-              dom.pill.setAttribute("aria-label", heldTitle);
+              pillFacts.late = null;
+              pillFacts.title = heldQueued + " held. Nothing sends to the agent until you release Hold.";
             } else {
-              dom.pill.removeAttribute("data-lahe-held");
               var pill = pillWait();
-              dom.pill.setAttribute("data-lahe-late", pill.late ? "true" : "");
-              dom.pillWait.textContent = pill.text;
-              dom.pill.title = pill.title;
-              dom.pill.setAttribute("aria-label", pill.title);
+              pillFacts.late = pill.late ? pill.text : null;
+              pillFacts.title = pill.title;
             }
+            drawPill();
+          }
+          function drawPill() {
+            if (dom) dom.pill.draw(pillFacts);
           }
           function setHeldState(next) {
             var want = !!next;
@@ -1733,55 +1083,36 @@
             if (stateMenuId === card.id) closeStateMenu(false);
           }
           function openStateMenu(id, focusItem) {
-            closeStateMenu(false);
             var card = cards[id];
             if (!dom || !card || !card.parts || !canCloseCard(card)) return false;
-            stateMenuId = id;
-            card.parts.stateMenu.hidden = false;
-            card.parts.state.setAttribute("aria-expanded", "true");
-            card.parts.stateWrap.setAttribute("data-lahe-open", "true");
-            if (focusItem) card.parts.stateDone.focus();
-            stateMenuOutside = function(event) {
-              if (event.type === "keydown") {
-                if (event.key !== "Escape") return;
-                event.preventDefault();
-                event.stopPropagation();
-                closeStateMenu(true);
-                return;
+            var p = card.parts;
+            var popover = popovers.add({
+              doc,
+              shadow: dom.shadow,
+              owner: p.stateWrap,
+              button: p.state,
+              show: function() {
+                stateMenuId = id;
+                p.stateMenu.hidden = false;
+                p.state.setAttribute("aria-expanded", "true");
+                p.stateWrap.setAttribute("data-lahe-open", "true");
+              },
+              hide: function(by) {
+                stateMenuId = null;
+                stateMenu = null;
+                p.stateMenu.hidden = true;
+                p.stateWrap.removeAttribute("data-lahe-open");
+                if (p.state.getAttribute("role") === "button") p.state.setAttribute("aria-expanded", "false");
+                if (by === "button" || by === "escape") p.state.focus();
               }
-              if (fromOurTree(event)) return;
-              closeStateMenu(false);
-            };
-            stateMenuShadow = function(event) {
-              var open3 = stateMenuId && cards[stateMenuId];
-              if (open3 && open3.parts && open3.parts.stateWrap.contains(event.target)) return;
-              closeStateMenu(false);
-            };
-            doc.addEventListener("pointerdown", stateMenuOutside, true);
-            doc.addEventListener("keydown", stateMenuOutside, true);
-            dom.shadow.addEventListener("pointerdown", stateMenuShadow, true);
+            });
+            popover.open();
+            stateMenu = popover;
+            if (focusItem) p.stateDone.focus();
             return true;
           }
           function closeStateMenu(returnFocus) {
-            if (stateMenuOutside) {
-              doc.removeEventListener("pointerdown", stateMenuOutside, true);
-              doc.removeEventListener("keydown", stateMenuOutside, true);
-              stateMenuOutside = null;
-            }
-            if (stateMenuShadow) {
-              if (dom) dom.shadow.removeEventListener("pointerdown", stateMenuShadow, true);
-              stateMenuShadow = null;
-            }
-            if (!stateMenuId) return false;
-            var card = cards[stateMenuId];
-            stateMenuId = null;
-            if (card && card.parts && card.parts.stateMenu) {
-              card.parts.stateMenu.hidden = true;
-              card.parts.stateWrap.removeAttribute("data-lahe-open");
-              if (card.parts.state.getAttribute("role") === "button") card.parts.state.setAttribute("aria-expanded", "false");
-              if (returnFocus) card.parts.state.focus();
-            }
-            return true;
+            return stateMenu ? stateMenu.close(returnFocus ? "button" : "other") : false;
           }
           function chooseCardClose(id, action) {
             var card = cards[id];
@@ -1876,9 +1207,9 @@
             var stateWrap = el("span", "statewrap");
             var state = el("span", "card__state");
             stateWrap.appendChild(state);
-            var stateMenu = el("div", "menu statemenu");
-            stateMenu.setAttribute("role", "menu");
-            stateMenu.hidden = true;
+            var stateMenu2 = el("div", "menu statemenu");
+            stateMenu2.setAttribute("role", "menu");
+            stateMenu2.hidden = true;
             var stateDone = el("button", "menuitem", MARK_DONE2.LABEL);
             stateDone.setAttribute("type", "button");
             stateDone.setAttribute("role", "menuitem");
@@ -1886,8 +1217,8 @@
             stateDone.addEventListener("click", function() {
               chooseCardClose(card.id, MARK_DONE2.ACTION);
             });
-            stateMenu.appendChild(stateDone);
-            stateWrap.appendChild(stateMenu);
+            stateMenu2.appendChild(stateDone);
+            stateWrap.appendChild(stateMenu2);
             state.addEventListener("click", function() {
               if (!canCloseCard(card)) return;
               if (stateMenuId === card.id) closeStateMenu(false);
@@ -1947,7 +1278,7 @@
               time,
               state,
               stateWrap,
-              stateMenu,
+              stateMenu: stateMenu2,
               stateDone,
               quote,
               badges,
@@ -2307,108 +1638,27 @@
               return cards[id].state !== record.STATE.HANDLED;
             }).length;
           }
-          function loadChips() {
-            if (!store || !reviewId || typeof store.readChips !== "function") return;
-            var got = store.readChips(reviewId);
-            chips = chips.filter(function(chip) {
-              return failuresModule.isStanding(chip.code);
-            }).concat((got.chips || []).filter(function(chip) {
-              return !failuresModule.isStanding(chip.code);
-            }));
-            dismissed = /* @__PURE__ */ Object.create(null);
-            (got.dismissed || []).forEach(function(code) {
-              dismissed[code] = true;
-            });
-          }
-          function saveChips() {
-            if (!store || !reviewId || typeof store.writeChips !== "function") return;
-            failuresModule.tolerateStorageQuota(function() {
-              store.writeChips(reviewId, { chips, dismissed: Object.keys(dismissed) });
-            });
-          }
-          function detailsBlock() {
-            var block = el("details", "details");
-            block.appendChild(el("summary", "details__label", "Details"));
-            return block;
-          }
-          function fillDetails(block, lines) {
-            while (block.children.length > 1) block.removeChild(block.lastChild);
-            var said2 = lines.filter(Boolean);
-            said2.forEach(function(line) {
-              block.appendChild(el("div", "details__line", line));
-            });
-            block.hidden = said2.length === 0;
-            return block;
+          function chipStorage() {
+            if (!store || !reviewId) return null;
+            return {
+              reviewId,
+              store: {
+                readChips: function(id) {
+                  return typeof store.readChips === "function" ? store.readChips(id) : { chips: [], dismissed: [] };
+                },
+                writeChips: function(id, value) {
+                  if (typeof store.writeChips === "function") store.writeChips(id, value);
+                }
+              }
+            };
           }
           function renderChips() {
-            if (!dom) return;
-            dom.chipList.textContent = "";
-            chips.forEach(function(chip) {
-              var row2 = el("div", "chip");
-              var text2 = el("div", "chip__text");
-              text2.appendChild(el("span", null, chip.message || chip.code));
-              var more = null;
-              if (failuresModule.isFolded(chip.code)) {
-                more = fillDetails(detailsBlock(), [chip.remedy, chip.detail]);
-                more.open = detailsOpen[chip.code] === true;
-                more.addEventListener("toggle", function() {
-                  detailsOpen[chip.code] = more.open;
-                });
-              } else {
-                if (chip.remedy) text2.appendChild(el("span", "chip__remedy", chip.remedy));
-                if (chip.detail) text2.appendChild(el("span", "chip__remedy", chip.detail));
-              }
-              var action = failuresModule.chipAction(chip.code);
-              if (action) {
-                var actionBtn = el("button", "chip__action", action.label);
-                actionBtn.setAttribute("type", "button");
-                actionBtn.addEventListener("click", function() {
-                  if (actionBtn.disabled) return;
-                  actionBtn.disabled = true;
-                  var label = actionBtn.textContent;
-                  actionBtn.textContent = "Working\u2026";
-                  var done = function() {
-                    actionBtn.disabled = false;
-                    actionBtn.textContent = label;
-                  };
-                  var ran = runAction(action.action);
-                  if (ran && typeof ran.then === "function") ran.then(done, done);
-                  else done();
-                });
-                text2.appendChild(actionBtn);
-              }
-              if (chip.detail && failuresModule.isCopyable(chip.code)) {
-                var copy = el("button", "chip__copy", "Copy for your agent");
-                copy.addEventListener("click", function() {
-                  var nav = typeof navigator !== "undefined" ? navigator : null;
-                  var wrote = nav && nav.clipboard && nav.clipboard.writeText ? nav.clipboard.writeText(chip.detail) : Promise.reject(new Error("no clipboard"));
-                  wrote.then(
-                    function() {
-                      copy.textContent = "Copied";
-                    },
-                    function() {
-                      if (more) more.open = true;
-                      copy.textContent = more ? "Select the text below" : "Select the line above";
-                    }
-                  );
-                });
-                text2.appendChild(copy);
-              }
-              if (more) text2.appendChild(more);
-              row2.appendChild(text2);
-              if (chip.count > 1) row2.appendChild(el("span", "chip__count", "\xD7" + chip.count));
-              var x = el("button", "chip__x", "\xD7");
-              x.setAttribute("aria-label", "Dismiss");
-              x.addEventListener("click", function() {
-                failuresApi.dismiss(chip.code);
-              });
-              row2.appendChild(x);
-              dom.chipList.appendChild(row2);
-            });
+            if (dom) dom.chipRows.draw(failures.list());
           }
           function chipControls() {
             if (!dom) return [];
             var out = [];
+            var chips = failures.list();
             var rows = dom.chipList.children;
             for (var i = 0; i < rows.length; i += 1) {
               var buttons = [];
@@ -2440,80 +1690,6 @@
               rect: { x: label.x, y: label.y, width: label.width, height: label.height }
             };
           }
-          var failuresApi = {
-            add: function(failure2) {
-              if (!failure2 || !failure2.code) throw new TypeError("failures.add expects a failure object");
-              if (failuresModule.isFolded(failure2.code) && failuresModule.isCopyable(failure2.code)) setPageRefused(failure2);
-              if (dismissed[failure2.code]) return null;
-              var existing = chips.filter(function(f) {
-                return f.code === failure2.code;
-              })[0];
-              if (existing) {
-                if (failure2.standing && existing.detail === failure2.detail) return existing;
-                if (!failure2.standing && !existing.standing) {
-                  existing.count = (existing.count || 1) + 1;
-                }
-                existing.at = failure2.at;
-                existing.detail = failure2.detail;
-                saveChips();
-                renderChips();
-                return existing;
-              }
-              var entry = Object.assign({}, failure2, { count: 1, dismissed: false });
-              chips.push(entry);
-              saveChips();
-              renderChips();
-              return entry;
-            },
-            dismiss: function(code) {
-              var n = chips.length;
-              chips = chips.filter(function(f) {
-                return f.code !== code;
-              });
-              dismissed[code] = true;
-              saveChips();
-              renderChips();
-              return chips.length !== n;
-            },
-            // Remove a chip because its condition ENDED, without the dismissed mark
-            // that would suppress the code forever. A window that just took the
-            // review over must not keep wearing "another window is reviewing this
-            // page", and a page whose helper just answered must not keep wearing "the
-            // local helper is not reachable"; the next real failure still gets a chip.
-            //
-            // With no code, every chip goes. It used to be TWO clear functions in this
-            // one object literal, so the no-argument one silently won and clearing one
-            // standing chip wiped the whole list.
-            //
-            // CLEARING NOTHING CHANGES NOTHING. A save is a browser-storage write and
-            // a render tears the whole chip list down and rebuilds it, so a caller
-            // that clears a code with no chip on it (the sync client does, on every
-            // successful poll) was destroying and recreating the OTHER chips' buttons
-            // once a second: the "Copy for your agent" button lost its "Copied"
-            // confirmation, and a click straddling a rebuild landed on a detached
-            // node (review, 2026-08-17).
-            clear: function(code) {
-              var every = code === void 0 || code === null;
-              if (pageRefused && (every || pageRefused.code === code)) setPageRefused(null);
-              var n = chips.length;
-              chips = chips.filter(function(f) {
-                return every ? false : f.code !== code;
-              });
-              if (chips.length === n) return false;
-              saveChips();
-              renderChips();
-              return true;
-            },
-            isDismissed: function(code) {
-              return dismissed[code] === true;
-            },
-            list: function() {
-              return chips.slice();
-            },
-            count: function() {
-              return chips.length;
-            }
-          };
           function setStatusLine(state) {
             if (state === null || state === void 0) {
               status = null;
@@ -2555,7 +1731,7 @@
           var dotCopyNote = null;
           function copyFromDot() {
             if (!dom || dom.statusDotWrap.getAttribute("data-lahe-copy") !== "true") return null;
-            var copying = status === STATUS3.KEPT_LOCALLY ? copyText(pageRefused && pageRefused.detail || HELPER_RESTART_MESSAGE2) : copyHandoff();
+            var copying = status === STATUS3.KEPT_LOCALLY ? copyText2(failures.standing() && failures.standing().copy || HELPER_RESTART_MESSAGE2) : copyHandoff();
             return copying.then(function(result) {
               dotCopyNote = result.ok ? copiedNote(result.text) : AGENT_PROMINENT.COPY_FAILED;
               if (dom) dom.statusDotWrap.setAttribute("data-lahe-tip", dotCopyNote);
@@ -2662,20 +1838,22 @@
             }
           }
           function pillWaitInfo() {
-            if (!dom || !dom.pill) return { present: false };
-            var view = dom.pill.ownerDocument ? dom.pill.ownerDocument.defaultView : null;
-            var computed = view ? view.getComputedStyle(dom.pill) : null;
-            var waitComputed = view ? view.getComputedStyle(dom.pillWait) : null;
-            var box2 = dom.pill.getBoundingClientRect();
+            if (!dom) return { present: false };
+            var node = dom.pill.node;
+            var waitNode = node.querySelector(".pill__wait");
+            var view = node.ownerDocument ? node.ownerDocument.defaultView : null;
+            var computed = view ? view.getComputedStyle(node) : null;
+            var waitComputed = view ? view.getComputedStyle(waitNode) : null;
+            var box2 = node.getBoundingClientRect();
             return {
               present: true,
               visible: !!computed && computed.display !== "none",
-              late: dom.pill.getAttribute("data-lahe-late") === "true",
-              held: dom.pill.getAttribute("data-lahe-held") === "true",
-              waitText: dom.pillWait.textContent || "",
+              late: node.getAttribute("data-lahe-late") === "true",
+              held: node.getAttribute("data-lahe-held") === "true",
+              waitText: waitNode.textContent || "",
               waitVisible: !!waitComputed && waitComputed.display !== "none",
               border: computed ? computed.borderTopColor : null,
-              title: dom.pill.title || "",
+              title: node.title || "",
               box: { x: box2.left, y: box2.top, width: box2.width, height: box2.height }
             };
           }
@@ -2705,19 +1883,15 @@
             dom.lateMessage.textContent = banner.message;
             dom.lateMessage.setAttribute("data-shown", handoffFailed ? "true" : "");
           }
-          function copyText(text2) {
-            var target = clipboardTarget();
-            var write2 = target && typeof target.writeText === "function" ? Promise.resolve().then(function() {
+          var lateClipboard = {
+            writeText: function(text2) {
+              var target = clipboardTarget();
+              if (!target) throw new Error("this browser gave the page no clipboard to write to");
               return target.writeText(text2);
-            }) : Promise.reject(new Error("this browser gave the page no clipboard to write to"));
-            return write2.then(
-              function() {
-                return { ok: true, text: text2 };
-              },
-              function(error) {
-                return { ok: false, text: text2, error: String(error && error.message || error) };
-              }
-            );
+            }
+          };
+          function copyText2(text2) {
+            return parts.copyText(clipboardTarget(), text2);
           }
           function clipboardTarget() {
             if (clipboardOverride) return clipboardOverride;
@@ -2726,25 +1900,12 @@
             return null;
           }
           function copyHandoff() {
-            var text2 = waitBanner().message;
-            var target = clipboardTarget();
-            var write2 = target && typeof target.writeText === "function" ? Promise.resolve().then(function() {
-              return target.writeText(text2);
-            }) : Promise.reject(new Error("this browser gave the page no clipboard to write to"));
-            return write2.then(
-              function() {
-                handoffNote = AGENT_PROMINENT.COPIED;
-                handoffFailed = false;
-                renderStatus();
-                return { ok: true, text: text2 };
-              },
-              function(error) {
-                handoffNote = AGENT_PROMINENT.COPY_FAILED;
-                handoffFailed = true;
-                renderStatus();
-                return { ok: false, text: text2, error: String(error && error.message || error) };
-              }
-            );
+            return copyText2(waitBanner().message).then(function(result) {
+              handoffNote = result.ok ? AGENT_PROMINENT.COPIED : AGENT_PROMINENT.COPY_FAILED;
+              handoffFailed = !result.ok;
+              renderStatus();
+              return result;
+            });
           }
           function waitBannerInfo() {
             if (!dom || !dom.late) return { present: false };
@@ -2791,12 +1952,8 @@
               waitVisible: !!waitComputed && waitComputed.display !== "none"
             };
           }
-          function standingNow() {
-            if (!pageRefused) return null;
-            return { code: pageRefused.code, message: pageRefused.message, copy: pageRefused.detail || null };
-          }
           function statusLine() {
-            return parts.statusView({ status, answer: agentAnswer, standing: standingNow(), now: now() });
+            return parts.statusView({ status, answer: agentAnswer, standing: failures.standing(), now: now() });
           }
           function renderAgent() {
             armAgentAgeTick();
@@ -2859,16 +2016,7 @@
             var i = info || {};
             refusalInfo = { reason: i.reason || null, refusedBy: i.refusedBy || null };
             if (!dom) return false;
-            var older = refusalInfo.refusedBy === "contract";
-            dom.refusalWords.textContent = older ? "This page is read-only" : failuresModule.describe("SECOND_WINDOW_REFUSED").message;
-            dom.refusalReason.textContent = older ? i.reason || "" : "";
-            dom.refusalReason.hidden = !older;
-            fillDetails(dom.refusalMore, older ? [] : [i.reason]);
-            if (i.tried) dom.refusalMore.open = true;
-            dom.refusalBtn.disabled = false;
-            dom.refusalBtn.textContent = "Review here instead";
-            dom.refusalBtn.hidden = older;
-            dom.refusal.setAttribute("data-shown", "true");
+            dom.refusal.show(i);
             setCollapsed(false, false);
             return true;
           }
@@ -2884,51 +2032,24 @@
             if (!info) return false;
             if (!refusalInfo) showRefusal(info);
             else setCollapsed(false, false);
-            if (!dom) return true;
-            if (typeof dom.refusal.scrollIntoView === "function") {
-              try {
-                dom.refusal.scrollIntoView({ block: "nearest" });
-              } catch (err) {
-              }
-            }
-            dom.refusal.removeAttribute("data-nudge");
-            var raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame : function(fn) {
-              fn();
-            };
-            raf(function() {
-              if (!dom) return;
-              dom.refusal.setAttribute("data-nudge", "true");
-            });
-            clearTimeout(nudgeTimer);
-            nudgeTimer = setTimeout(function() {
-              if (dom) dom.refusal.removeAttribute("data-nudge");
-            }, NUDGE_MS);
+            if (dom) dom.refusal.nudge();
             return true;
           }
-          var nudgeTimer = null;
-          var NUDGE_MS = 950;
           function hideRefusal() {
             refusalInfo = null;
             dismissedRefusal = null;
             if (!dom) return false;
-            var active = dom.shadow.activeElement;
-            if (active && dom.refusal.contains(active)) active.blur();
-            dom.refusal.removeAttribute("data-shown");
-            dom.refusalMore.open = false;
-            dom.refusalBtn.disabled = false;
-            dom.refusalBtn.hidden = false;
-            dom.refusalBtn.textContent = "Review here instead";
+            dom.refusal.hide();
             setCollapsed(preferredCollapsed, false);
             return true;
           }
           function markRefusalPending() {
             if (!dom) return false;
-            dom.refusalBtn.disabled = true;
-            dom.refusalBtn.textContent = "Moving the review here\u2026";
+            dom.refusal.pending();
             return true;
           }
           function refusalShown() {
-            return !!(dom && dom.refusal.getAttribute("data-shown") === "true");
+            return !!dom && dom.refusal.node.getAttribute("data-shown") === "true";
           }
           function renderNoteInfo() {
             if (!dom || !dom.renderNote) return { present: false };
@@ -2940,107 +2061,51 @@
             };
           }
           function refusalWordsInfo() {
-            if (!dom || !refusalShown()) return null;
+            if (!refusalShown()) return null;
+            var panel = dom.refusal.node;
+            var reason = panel.querySelector(".refusal__reason");
             return {
-              title: dom.refusalWords.textContent,
-              reason: dom.refusalReason.hidden ? "" : dom.refusalReason.textContent,
-              details: detailsReading(dom.refusalMore)
+              title: panel.querySelector(".refusal__title > span").textContent,
+              reason: reason.hidden ? "" : reason.textContent,
+              details: detailsReading(panel.querySelector("details"))
             };
           }
           function refusalButtonInfo() {
-            if (!dom || !dom.refusalBtn) return { present: false };
-            var rect = dom.refusalBtn.getBoundingClientRect();
+            if (!dom) return { present: false };
+            var button = dom.refusal.node.querySelector(".refusal__btn");
+            var rect = button.getBoundingClientRect();
             return {
               present: true,
-              label: dom.refusalBtn.textContent,
-              disabled: !!dom.refusalBtn.disabled,
+              label: button.textContent,
+              disabled: !!button.disabled,
               visible: refusalShown() && rect.width > 0 && rect.height > 0,
               rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
             };
           }
           function askEndReview() {
-            if (endRunning) return null;
+            if (dom && dom.end.isRunning()) return null;
             return runAction("end");
           }
           function promptEndReview(options2) {
-            var o = options2 || {};
-            if (!dom || !dom.endPanel) return Promise.resolve({ confirmed: false, result: null });
-            if (endPrompt) return endPrompt;
-            dom.endTitle.textContent = END_REVIEW2.TITLE;
-            dom.endWhat.textContent = unfinishedSentence2({ unanswered: o.unanswered || 0, drafts: o.drafts || 0 });
-            dom.endKept.textContent = END_REVIEW2.KEPT;
-            dom.endGo.textContent = END_REVIEW2.CONFIRM;
-            dom.endGo.hidden = false;
-            dom.endGo.disabled = false;
-            dom.endNo.textContent = END_REVIEW2.CANCEL;
-            dom.endNo.disabled = false;
-            dom.endPanel.setAttribute("data-shown", "true");
-            setCollapsed(false, false);
-            dom.endNo.focus();
-            endRun = typeof o.run === "function" ? o.run : null;
-            endPrompt = new Promise(function(resolve2) {
-              endResolve = resolve2;
-            });
-            return endPrompt;
-          }
-          function settleEndPrompt(answer2) {
-            var resolve2 = endResolve;
-            endPrompt = null;
-            endResolve = null;
-            if (resolve2) resolve2(answer2);
-          }
-          function cancelEndReview() {
-            if (endRunning) return false;
-            hideEndPanel();
-            settleEndPrompt({ confirmed: false, result: null });
-            return true;
-          }
-          function hideEndPanel() {
-            if (!dom || !dom.endPanel) return false;
-            dom.endPanel.setAttribute("data-shown", "false");
-            setCollapsed(preferredCollapsed, false);
-            return true;
-          }
-          function confirmEndReview(run) {
-            if (!dom || endRunning) return null;
-            endRunning = true;
-            dom.endGo.disabled = true;
-            dom.endNo.disabled = true;
-            dom.endGo.textContent = END_REVIEW2.WORKING;
-            var ran = typeof run === "function" ? run() : null;
-            var settled = ran && typeof ran.then === "function" ? ran : Promise.resolve(ran || { ok: true, message: END_REVIEW2.ENDED });
-            return settled.then(paintEndResult, function(error) {
-              return paintEndResult({ ok: false, message: END_REVIEW2.FAILED + String(error && error.message || error) });
-            });
-          }
-          function paintEndResult(result) {
-            var r = result || {};
-            endRunning = false;
-            if (dom) {
-              dom.endTitle.textContent = r.ok === false ? END_REVIEW2.TITLE : END_REVIEW2.ENDED_TITLE;
-              dom.endWhat.textContent = r.message || (r.ok === false ? END_REVIEW2.FAILED : END_REVIEW2.ENDED);
-              dom.endKept.textContent = "";
-              dom.endGo.hidden = r.ok !== false;
-              dom.endGo.disabled = false;
-              dom.endGo.textContent = END_REVIEW2.CONFIRM;
-              dom.endNo.disabled = false;
-              dom.endNo.textContent = END_REVIEW2.CLOSE;
-            }
-            settleEndPrompt({ confirmed: true, result: r });
-            return r;
+            if (!dom) return Promise.resolve({ confirmed: false, result: null });
+            return dom.end.ask(options2 || {});
           }
           function endInfo() {
-            if (!dom || !dom.endBtn) return { present: false };
+            if (!dom) return { present: false };
+            var panel = dom.end.node;
+            var said2 = function(selector) {
+              return panel.querySelector(selector).textContent || "";
+            };
             var rect = dom.endBtn.getBoundingClientRect();
             var columnRect = dom.footMain.getBoundingClientRect();
-            var panelRect = dom.endPanel.getBoundingClientRect();
+            var panelRect = panel.getBoundingClientRect();
             return {
               present: true,
               label: dom.endBtn.getAttribute("aria-label"),
               title: dom.endBtn.title,
               text: (dom.endBtn.textContent || "").trim(),
               icon: !!dom.endBtn.querySelector("svg"),
-              inMenu: dom.menuItems.some(function(node) {
+              inMenu: menuItems().some(function(node) {
                 return node.getAttribute("data-action") === "end";
               }),
               rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom },
@@ -3052,15 +2117,16 @@
                 right: columnRect.right,
                 bottom: columnRect.bottom
               },
-              running: endRunning,
+              running: dom.end.isRunning(),
               panel: {
-                open: dom.endPanel.getAttribute("data-shown") === "true",
-                title: dom.endTitle.textContent || "",
-                what: dom.endWhat.textContent || "",
-                kept: dom.endKept.textContent || "",
+                open: panel.getAttribute("data-shown") === "true",
+                title: said2(".endpanel__title"),
+                what: said2(".endpanel__what"),
+                kept: said2(".endpanel__kept"),
+                details: detailsReading(panel.querySelector("details")),
                 rect: { x: panelRect.x, y: panelRect.y, width: panelRect.width, height: panelRect.height },
-                confirm: buttonReading(dom.endGo),
-                cancel: buttonReading(dom.endNo)
+                confirm: buttonReading(panel.querySelector(".endpanel__go")),
+                cancel: buttonReading(panel.querySelector(".endpanel__no"))
               }
             };
           }
@@ -3083,11 +2149,10 @@
             dom.statusRow.setAttribute("data-loud", line.loud ? "true" : "");
             dom.statusText.textContent = line.text;
             dom.statusRow.title = line.title;
-            [dom.statusDot, dom.pillDot].forEach(function(dot) {
-              dot.setAttribute("data-status", status || "");
-              dot.setAttribute("data-agent", line.agentState || "");
-              dot.setAttribute("data-loud", line.loud ? "true" : "");
-            });
+            dom.statusDot.setAttribute("data-status", status || "");
+            dom.statusDot.setAttribute("data-agent", line.agentState || "");
+            dom.statusDot.setAttribute("data-loud", line.loud ? "true" : "");
+            dom.pill.drawDot(line);
             if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", line.tip);
             dom.statusDotWrap.setAttribute("data-lahe-copy", line.copies ? "true" : "false");
             renderWaitBanner(banner);
@@ -3107,17 +2172,16 @@
               dom.tabButtons[name].setAttribute("aria-selected", name === activeTab ? "true" : "false");
               dom.panes[name].setAttribute("data-current", name === activeTab ? "true" : "false");
               setTextIfChanged(dom.counts[name], String(countFor(name)));
-              var fresh2 = tabNewCounts[name] || 0;
-              setTextIfChanged(dom.newmarks[name], fresh2 ? String(fresh2) : "");
-              dom.newmarks[name].hidden = fresh2 === 0;
+              var fresh = tabNewCounts[name] || 0;
+              setTextIfChanged(dom.newmarks[name], fresh ? String(fresh) : "");
+              dom.newmarks[name].hidden = fresh === 0;
             });
             var open3 = countIncomplete();
             var total = Object.keys(cards).length;
-            setTextIfChanged(dom.pillCount, total ? String(open3) + " (" + String(total) + ")" : "");
-            dom.pillCount.hidden = total === 0;
-            var fresh = pillNewCount();
-            setTextIfChanged(dom.pillJewel, fresh ? String(fresh) : "");
-            dom.pillJewel.hidden = fresh === 0;
+            pillFacts.open = open3;
+            pillFacts.total = total;
+            pillFacts.fresh = pillNewCount();
+            drawPill();
           }
           function pillNewCount() {
             var total = 0;
@@ -3174,24 +2238,9 @@
           function readSendKey() {
             return store && typeof store.readSendKey === "function" ? store.readSendKey() : gestures.SEND_KEY.ENTER;
           }
-          function renderShortcuts() {
-            if (!dom || !dom.keysList) return;
-            var current2 = readSendKey();
-            Object.keys(dom.sendKeyButtons).forEach(function(key) {
-              dom.sendKeyButtons[key].setAttribute("aria-pressed", key === current2 ? "true" : "false");
-            });
-            while (dom.keysList.firstChild) dom.keysList.removeChild(dom.keysList.firstChild);
-            gestures.panelLines(current2).forEach(function(line) {
-              var row2 = el("li", "keyspanel__row");
-              row2.appendChild(el("kbd", null, line.keys));
-              row2.appendChild(el("span", null, line.hint));
-              dom.keysList.appendChild(row2);
-            });
-            highlightModule.setSendTip(gestures.sendKeyLabel(current2));
-          }
           function setSendKey(key) {
             var next = store && typeof store.writeSendKey === "function" ? store.writeSendKey(key) : gestures.normalizeSendKey(key);
-            renderShortcuts();
+            if (dom) dom.shortcuts.draw();
             repaintHoldChrome();
             sendKeyHandlers.slice().forEach(function(fn) {
               try {
@@ -3201,202 +2250,51 @@
             });
             return next;
           }
-          function openShortcuts() {
-            if (!dom) return false;
-            if (shortcutsOpen) return true;
-            closeMenu(false);
-            closeStylePanel(false);
-            closePdfTray(false);
-            renderShortcuts();
-            shortcutsOpen = true;
-            dom.keysPanel.setAttribute("data-shown", "open");
-            shortcutsOutsideListener = function(event) {
-              if (event.type === "keydown") {
-                if (event.key !== "Escape") return;
-                event.preventDefault();
-                event.stopPropagation();
-                closeShortcuts(true);
-                return;
-              }
-              if (fromOurTree(event)) return;
-              closeShortcuts(false);
-            };
-            shortcutsShadowListener = function(event) {
-              if (dom.keysPanel.contains(event.target)) return;
-              closeShortcuts(false);
-            };
-            doc.addEventListener("pointerdown", shortcutsOutsideListener, true);
-            doc.addEventListener("keydown", shortcutsOutsideListener, true);
-            dom.shadow.addEventListener("pointerdown", shortcutsShadowListener, true);
-            return true;
-          }
-          function closeShortcuts(returnFocus) {
-            if (shortcutsOutsideListener) {
-              doc.removeEventListener("pointerdown", shortcutsOutsideListener, true);
-              doc.removeEventListener("keydown", shortcutsOutsideListener, true);
-              shortcutsOutsideListener = null;
-            }
-            if (shortcutsShadowListener) {
-              if (dom) dom.shadow.removeEventListener("pointerdown", shortcutsShadowListener, true);
-              shortcutsShadowListener = null;
-            }
-            if (!shortcutsOpen) return false;
-            shortcutsOpen = false;
-            if (dom) dom.keysPanel.setAttribute("data-shown", "closed");
-            if (returnFocus && dom) dom.menuBtn.focus();
-            return true;
+          function chooseFromMenu(choice) {
+            if (choice === PRESENT2.ACTION) setPresenting(true);
+            else if (choice === "shortcuts") dom.shortcuts.open();
+            else if (choice === FOLD_ALL2.COLLAPSE || choice === FOLD_ALL2.EXPAND) {
+              setCardsCollapsed(currentTab(), choice === FOLD_ALL2.COLLAPSE);
+            } else runAction(choice);
           }
           function openMenu(index2) {
-            if (!dom || menuOpen) return menuOpen;
-            closeStylePanel(false);
-            closeShortcuts(false);
-            closePdfTray(false);
-            menuOpen = true;
-            dom.menuList.hidden = false;
-            dom.menuBtn.setAttribute("aria-expanded", "true");
-            focusMenuItem(index2 || 0);
-            menuOutsideListener = function(event) {
-              if (event.type === "keydown") {
-                if (event.key !== "Escape") return;
-                event.preventDefault();
-                event.stopPropagation();
-                closeMenu(true);
-                return;
-              }
-              if (fromOurTree(event)) return;
-              closeMenu(false);
-            };
-            menuShadowListener = function(event) {
-              if (dom.menuWrap.contains(event.target)) return;
-              closeMenu(false);
-            };
-            doc.addEventListener("pointerdown", menuOutsideListener, true);
-            doc.addEventListener("keydown", menuOutsideListener, true);
-            dom.shadow.addEventListener("pointerdown", menuShadowListener, true);
-            return menuOpen;
-          }
-          function fromOurTree(event) {
             if (!dom) return false;
-            var path = typeof event.composedPath === "function" ? event.composedPath() : [];
-            if (path.indexOf(dom.menuWrap) !== -1) return true;
-            var node = dom.host;
-            while (node) {
-              if (node === event.target || path.indexOf(node) !== -1) return true;
-              var root = typeof node.getRootNode === "function" ? node.getRootNode() : null;
-              node = root && root.host ? root.host : null;
-            }
-            return false;
+            dom.menu.open(index2 < 0 ? "last" : "first");
+            return dom.menu.isOpen();
           }
-          function closeMenu(returnFocus) {
-            if (menuOutsideListener) {
-              doc.removeEventListener("pointerdown", menuOutsideListener, true);
-              doc.removeEventListener("keydown", menuOutsideListener, true);
-              menuOutsideListener = null;
-            }
-            if (menuShadowListener) {
-              if (dom) dom.shadow.removeEventListener("pointerdown", menuShadowListener, true);
-              menuShadowListener = null;
-            }
-            if (!menuOpen) return false;
-            menuOpen = false;
-            if (!dom) return true;
-            dom.menuList.hidden = true;
-            dom.menuBtn.setAttribute("aria-expanded", "false");
-            setMenuGroupOpen(EXPORT_GROUP, false);
-            setMenuGroupOpen(VIEW_GROUP, false);
-            if (returnFocus) dom.menuBtn.focus();
+          function closeMenu() {
+            if (!dom || !dom.menu.isOpen()) return false;
+            dom.menu.close();
             return true;
           }
-          function setMenuGroupOpen(group2, open3) {
-            if (!dom) return false;
-            var groupNode = null;
-            dom.menuItems.forEach(function(node) {
-              if (node.getAttribute("data-action") === group2) {
-                groupNode = node;
-                node.setAttribute("aria-expanded", open3 ? "true" : "false");
-              }
-              if (node.getAttribute("data-parent") === group2) node.hidden = !open3;
-            });
-            var sub = groupNode && groupNode.parentNode ? groupNode.parentNode.querySelector(".submenu") : null;
-            var subView = doc && doc.defaultView;
-            if (open3 && sub && subView) {
-              var r = groupNode.getBoundingClientRect();
-              sub.style.top = Math.max(8, r.top - 6) + "px";
-              sub.style.right = Math.max(8, subView.innerWidth - r.left + 2) + "px";
-            }
-            return open3;
-          }
-          function toggleMenu() {
-            return menuOpen ? closeMenu(true) : openMenu(0);
-          }
-          function visibleMenuItems() {
-            if (!dom) return [];
-            return dom.menuItems.filter(function(node) {
-              return !node.hidden;
-            });
-          }
-          function focusMenuItem(index2) {
-            var items = visibleMenuItems();
-            if (!items.length) return -1;
-            var count3 = items.length;
-            var next = (index2 % count3 + count3) % count3;
-            items[next].focus();
-            return next;
-          }
-          function focusedMenuIndex() {
-            if (!dom) return -1;
-            var active = dom.shadow.activeElement;
-            return visibleMenuItems().indexOf(active);
-          }
-          function onMenuKey(event) {
-            if (!dom) return;
-            var index2 = focusedMenuIndex();
-            if (event.key === "ArrowDown") {
-              event.preventDefault();
-              focusMenuItem(index2 + 1);
-            } else if (event.key === "ArrowUp") {
-              event.preventDefault();
-              focusMenuItem(index2 - 1);
-            } else if (event.key === "Home") {
-              event.preventDefault();
-              focusMenuItem(0);
-            } else if (event.key === "End") {
-              event.preventDefault();
-              focusMenuItem(-1);
-            } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-              var focused = visibleMenuItems()[index2];
-              if (!focused) return;
-              var group2 = focused.getAttribute("aria-expanded") !== null ? focused.getAttribute("data-action") : focused.getAttribute("data-parent");
-              if (!group2) return;
-              event.preventDefault();
-              setMenuGroupOpen(group2, event.key === "ArrowRight");
-              var items = visibleMenuItems();
-              var groupNode = items.filter(function(node) {
-                return node.getAttribute("data-action") === group2;
-              })[0];
-              focusMenuItem(items.indexOf(groupNode) + (event.key === "ArrowRight" ? 1 : 0));
-            } else if (event.key === "Tab") {
-              closeMenu(false);
-            }
-          }
           function menuIsOpen() {
-            return menuOpen;
+            return !!dom && dom.menu.isOpen();
+          }
+          function menuButton() {
+            return dom.menu.node.firstChild;
+          }
+          function menuItems() {
+            return dom ? Array.prototype.slice.call(dom.menu.node.querySelectorAll(".menuitem")) : [];
           }
           function menuInfo() {
-            if (!dom || !dom.menuBtn) return { present: false, open: false, items: [] };
-            var rect = dom.menuBtn.getBoundingClientRect();
+            if (!dom) return { present: false, open: false, items: [] };
+            var button = menuButton();
+            var rect = button.getBoundingClientRect();
             var collapse2 = dom.collapseBtn.getBoundingClientRect();
+            var shown = menuItems().filter(function(node) {
+              return !node.hidden;
+            });
             return {
               present: true,
-              label: dom.menuBtn.getAttribute("aria-label"),
-              title: dom.menuBtn.title,
-              expanded: dom.menuBtn.getAttribute("aria-expanded"),
-              open: menuOpen,
-              buttonFocused: dom.shadow.activeElement === dom.menuBtn,
-              focusedIndex: focusedMenuIndex(),
+              label: button.getAttribute("aria-label"),
+              title: button.title,
+              expanded: button.getAttribute("aria-expanded"),
+              open: menuIsOpen(),
+              buttonFocused: dom.shadow.activeElement === button,
+              focusedIndex: shown.indexOf(dom.shadow.activeElement),
               rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right },
               collapseRect: { x: collapse2.x, y: collapse2.y, width: collapse2.width, height: collapse2.height },
-              items: visibleMenuItems().map(function(node) {
+              items: shown.map(function(node) {
                 var r = node.getBoundingClientRect();
                 return {
                   action: node.getAttribute("data-action"),
@@ -3408,91 +2306,40 @@
           }
           function setPdfEnabled(enabled) {
             pdfEnabled = enabled !== false;
-            if (!pdfEnabled) closePdfTray(false);
-            if (dom && dom.pdfBtn) dom.pdfBtn.disabled = !pdfEnabled;
+            if (dom) dom.pdf.setEnabled(pdfEnabled);
             return pdfEnabled;
           }
-          function openPdfTray() {
-            if (!dom || !pdfEnabled || pdfTrayOpen) return pdfTrayOpen;
-            closeMenu(false);
-            closeStylePanel(false);
-            closeShortcuts(false);
-            pdfTrayOpen = true;
-            dom.pdfTray.hidden = false;
-            dom.pdfBtn.setAttribute("aria-expanded", "true");
-            dom.pdfItem.focus();
-            pdfOutsideListener = function(event) {
-              if (event.type === "keydown") {
-                if (event.key === "Tab") {
-                  closePdfTray(false);
-                  return;
-                }
-                if (event.key !== "Escape") return;
-                event.preventDefault();
-                event.stopPropagation();
-                closePdfTray(true);
-                return;
-              }
-              if (fromOurTree(event)) return;
-              closePdfTray(false);
-            };
-            pdfShadowListener = function(event) {
-              if (dom.pdfWrap.contains(event.target)) return;
-              closePdfTray(false);
-            };
-            doc.addEventListener("pointerdown", pdfOutsideListener, true);
-            doc.addEventListener("keydown", pdfOutsideListener, true);
-            dom.shadow.addEventListener("pointerdown", pdfShadowListener, true);
-            return true;
-          }
-          function closePdfTray(returnFocus) {
-            if (pdfOutsideListener) {
-              doc.removeEventListener("pointerdown", pdfOutsideListener, true);
-              doc.removeEventListener("keydown", pdfOutsideListener, true);
-              pdfOutsideListener = null;
-            }
-            if (pdfShadowListener) {
-              if (dom) dom.shadow.removeEventListener("pointerdown", pdfShadowListener, true);
-              pdfShadowListener = null;
-            }
-            if (!pdfTrayOpen) return false;
-            pdfTrayOpen = false;
-            if (!dom) return true;
-            dom.pdfTray.hidden = true;
-            dom.pdfBtn.setAttribute("aria-expanded", "false");
-            if (returnFocus) dom.pdfBtn.focus();
-            return true;
-          }
           function pdfInfo() {
-            if (!dom || !dom.pdfBtn) return { present: false };
-            var rect = dom.pdfBtn.getBoundingClientRect();
+            if (!dom) return { present: false };
+            var button = dom.pdf.node.firstChild;
+            var tray = dom.pdf.node.querySelector(".menu");
+            var rect = button.getBoundingClientRect();
             return {
               present: true,
-              label: dom.pdfBtn.getAttribute("aria-label"),
-              title: dom.pdfBtn.title,
-              disabled: !!dom.pdfBtn.disabled,
-              expanded: dom.pdfBtn.getAttribute("aria-expanded"),
-              open: pdfTrayOpen,
+              label: button.getAttribute("aria-label"),
+              title: button.title,
+              disabled: !!button.disabled,
+              expanded: button.getAttribute("aria-expanded"),
+              open: !tray.hidden,
               rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-              items: pdfTrayOpen ? [dom.pdfItem].map(function(node) {
+              items: tray.hidden ? [] : Array.prototype.map.call(tray.children, function(node) {
                 var r = node.getBoundingClientRect();
                 return {
                   action: node.getAttribute("data-action"),
                   label: (node.textContent || "").trim(),
                   rect: { x: r.x, y: r.y, width: r.width, height: r.height }
                 };
-              }) : []
+              })
             };
           }
           function setStyleAvailable(available) {
             styleAvailable = available === true;
-            if (!styleAvailable) closeStylePanel(false);
-            renderStylePanel();
+            if (dom) dom.styles.draw(styleAvailable, styleView);
             return styleAvailable;
           }
           function setStyleView(view) {
             styleView = view || null;
-            renderStylePanel();
+            if (dom) dom.styles.draw(styleAvailable, styleView);
             return styleView;
           }
           function onStylePanel(handlers) {
@@ -3502,171 +2349,14 @@
             };
           }
           function openStylePanel() {
-            if (!dom || !styleAvailable) return false;
-            if (stylePanelOpen) return true;
-            closeMenu(false);
-            closePdfTray(false);
-            stylePanelOpen = true;
-            renderStylePanel();
-            styleOutsideListener = function(event) {
-              if (event.type === "keydown") {
-                if (event.key !== "Escape") return;
-                event.preventDefault();
-                event.stopPropagation();
-                closeStylePanel(true, true);
-                return;
-              }
-              if (fromOurTree(event)) return;
-              closeStylePanel(false);
-            };
-            styleShadowListener = function(event) {
-              if (dom.styleWrap.contains(event.target)) return;
-              closeStylePanel(false);
-            };
-            doc.addEventListener("pointerdown", styleOutsideListener, true);
-            doc.addEventListener("keydown", styleOutsideListener, true);
-            dom.shadow.addEventListener("pointerdown", styleShadowListener, true);
-            if (typeof styleHandlers.open === "function") styleHandlers.open();
-            focusCheckedStyle();
-            return true;
+            return !!dom && dom.styles.open();
           }
-          function closeStylePanel(returnFocus, byKeyboard) {
-            if (styleOutsideListener) {
-              doc.removeEventListener("pointerdown", styleOutsideListener, true);
-              doc.removeEventListener("keydown", styleOutsideListener, true);
-              styleOutsideListener = null;
-            }
-            if (styleShadowListener) {
-              if (dom) dom.shadow.removeEventListener("pointerdown", styleShadowListener, true);
-              styleShadowListener = null;
-            }
-            if (!stylePanelOpen) return false;
-            stylePanelOpen = false;
-            var shownRemoved = styleView && styleView.indicator && styleView.indicator.state === "removed";
-            renderStylePanel();
-            if (shownRemoved && typeof styleHandlers.dismiss === "function") styleHandlers.dismiss();
-            if (typeof styleHandlers.close === "function") styleHandlers.close();
-            if (returnFocus && dom) dom.styleBtn.focus(byKeyboard ? { focusVisible: true } : void 0);
-            return true;
-          }
-          function toggleStylePanel() {
-            return stylePanelOpen ? closeStylePanel(true) : openStylePanel();
-          }
-          function focusCheckedStyle() {
-            if (!dom || !stylePanelOpen) return false;
-            var radios = Array.prototype.slice.call(dom.styleList.querySelectorAll("input"));
-            var target = radios.filter(function(input) {
-              return input.checked;
-            })[0] || radios[0];
-            if (!target) return false;
-            target.focus();
-            return true;
-          }
-          function stylePanelMode() {
-            if (!dom || !styleAvailable) return "closed";
-            return stylePanelOpen ? "open" : "closed";
+          function stylePanelOpen() {
+            return !!dom && styleAvailable && dom.styles.isOpen();
           }
           function styleIndicator() {
             if (!styleAvailable || !styleView || !styleView.indicator) return null;
             return styleView.indicator;
-          }
-          function renderStylePanel() {
-            if (!dom || !dom.stylePanel) return;
-            var mode = stylePanelMode();
-            var view = styleView || { status: "", indicator: null, ask: null, back: false, rows: [], notes: [] };
-            dom.styleWrap.hidden = !styleAvailable;
-            dom.stylePanel.setAttribute("data-shown", mode);
-            dom.styleBtn.setAttribute("aria-expanded", mode === "open" ? "true" : "false");
-            var indicator = styleIndicator();
-            if (indicator) dom.styleBtn.setAttribute("data-indicator", indicator.state);
-            else dom.styleBtn.removeAttribute("data-indicator");
-            var title = indicator && indicator.text ? STYLE_WORDS.TITLE + ": " + indicator.text : STYLE_WORDS.TITLE;
-            if (dom.styleBtn.title !== title) dom.styleBtn.title = title;
-            var text2 = view.status || "";
-            if (dom.styleStatus.textContent !== text2) dom.styleStatus.textContent = text2;
-            dom.styleAsk.hidden = !view.ask;
-            if (view.ask && dom.styleAsk.textContent !== view.ask) dom.styleAsk.textContent = view.ask;
-            var backShown = view.back === true;
-            dom.styleBack.hidden = !backShown;
-            dom.styleActs.hidden = !view.ask && !backShown;
-            renderStyleRows(view.rows || []);
-            renderStyleNotes(view.notes || []);
-          }
-          function swatchesKey(palette) {
-            return (palette || []).join(",");
-          }
-          function buildStyleRow(id) {
-            var row2 = el("label", "stylepanel__row");
-            row2.setAttribute("data-style-id", id);
-            var input = el("input", "stylepanel__radio");
-            input.type = "radio";
-            input.name = "lahe-document-style";
-            input.value = id;
-            input.addEventListener("change", function() {
-              if (input.checked && typeof styleHandlers.pick === "function") styleHandlers.pick(id);
-            });
-            var label = el("span", "stylepanel__label");
-            var name = el("span", "stylepanel__name", "");
-            var inDoc = el("span", "stylepanel__doc", STYLE_WORDS.IN_DOCUMENT);
-            label.appendChild(name);
-            label.appendChild(inDoc);
-            var strip2 = el("span", "stylepanel__strip");
-            strip2.setAttribute("aria-hidden", "true");
-            row2.appendChild(input);
-            row2.appendChild(label);
-            row2.appendChild(strip2);
-            return { node: row2, input, name, inDoc, strip: strip2, swatches: null };
-          }
-          function renderStyleRows(rows) {
-            var known = dom.styleRows;
-            var wanted = /* @__PURE__ */ Object.create(null);
-            rows.forEach(function(entry, index2) {
-              wanted[entry.id] = true;
-              var row2 = known[entry.id] || (known[entry.id] = buildStyleRow(entry.id));
-              if (row2.name.textContent !== entry.name) row2.name.textContent = entry.name;
-              row2.node.title = entry.description || "";
-              row2.inDoc.hidden = entry.inDocument !== true;
-              if (row2.input.checked !== (entry.checked === true)) row2.input.checked = entry.checked === true;
-              var key = swatchesKey(entry.palette);
-              if (row2.swatches !== key) {
-                while (row2.strip.firstChild) row2.strip.removeChild(row2.strip.firstChild);
-                (entry.palette || []).forEach(function(colour) {
-                  if (!styleSwitchModule.isHexColour(colour)) return;
-                  var swatch = el("span", "stylepanel__swatch");
-                  swatch.style.backgroundColor = colour;
-                  row2.strip.appendChild(swatch);
-                });
-                row2.swatches = key;
-              }
-              var at = dom.styleList.children[index2] || null;
-              if (at !== row2.node) dom.styleList.insertBefore(row2.node, at);
-            });
-            Object.keys(known).forEach(function(id) {
-              if (wanted[id]) return;
-              if (known[id].node.parentNode) known[id].node.parentNode.removeChild(known[id].node);
-              delete known[id];
-            });
-          }
-          function renderStyleNotes(notes) {
-            var key = JSON.stringify(notes);
-            if (dom.styleNotes.getAttribute("data-key") === key) return;
-            dom.styleNotes.setAttribute("data-key", key);
-            while (dom.styleNotes.firstChild) dom.styleNotes.removeChild(dom.styleNotes.firstChild);
-            notes.forEach(function(parts2) {
-              var line = el("div", "stylepanel__note");
-              (parts2 || []).forEach(function(part) {
-                if (part.link) {
-                  var out = el("a", "stylepanel__link", String(part.text || part.link));
-                  out.setAttribute("href", part.link);
-                  out.setAttribute("target", "_blank");
-                  out.setAttribute("rel", "noopener noreferrer");
-                  line.appendChild(out);
-                } else if (part.kbd) line.appendChild(el("kbd", null, part.kbd));
-                else if (part.code) line.appendChild(el("code", null, part.code));
-                else line.appendChild(doc.createTextNode(String(part.text || "")));
-              });
-              dom.styleNotes.appendChild(line);
-            });
           }
           function rectOf(node) {
             if (!node || node.hidden) return null;
@@ -3675,76 +2365,87 @@
             return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
           }
           function stylePanelInfo() {
-            if (!dom || !dom.stylePanel) return { present: false, available: styleAvailable, mode: "closed" };
+            if (!dom) return { present: false, available: styleAvailable, mode: "closed" };
             var active = dom.shadow.activeElement;
-            var rows = Array.prototype.slice.call(dom.styleList.children).map(function(node) {
+            var found = function(selector) {
+              return dom.styles.node.querySelector(selector);
+            };
+            var styleBtn = found(".stylebtn");
+            var styleDot = found(".stylebtn__dot");
+            var styleClose = found(".stylepanel__head .endpanel__no");
+            var styleStatus = found(".stylepanel__status");
+            var styleAsk = found(".stylepanel__acts .refusal__btn");
+            var styleBack = found(".stylepanel__acts .endpanel__no");
+            var styleList = found(".stylepanel__list");
+            var rows = Array.prototype.slice.call(styleList.children).map(function(node) {
               var id = node.getAttribute("data-style-id");
-              var row2 = dom.styleRows[id];
+              var input = node.querySelector("input");
+              var name = node.querySelector(".stylepanel__name");
               return {
                 id,
-                name: row2.name.textContent,
-                inDocument: !row2.inDoc.hidden,
-                checked: row2.input.checked,
-                focused: active === row2.input,
-                palette: Array.prototype.slice.call(row2.strip.children).map(function(swatch) {
+                name: name.textContent,
+                inDocument: !node.querySelector(".stylepanel__doc").hidden,
+                checked: input.checked,
+                focused: active === input,
+                palette: Array.prototype.slice.call(node.querySelector(".stylepanel__strip").children).map(function(swatch) {
                   return swatch.style.backgroundColor;
                 }),
                 rect: rectOf(node),
-                nameRect: rectOf(row2.name)
+                nameRect: rectOf(name)
               };
             });
             var lateRect = rectOf(dom.late);
             var view = doc.defaultView;
-            var btnStyle = view ? view.getComputedStyle(dom.styleBtn) : null;
-            var dotStyle = view ? view.getComputedStyle(dom.styleDot) : null;
+            var btnStyle = view ? view.getComputedStyle(styleBtn) : null;
+            var dotStyle = view ? view.getComputedStyle(styleDot) : null;
             var indicator = styleIndicator();
             return {
               present: true,
               // The button in the head, measured from the rail itself so a spec
               // clicks where it really is.
               button: {
-                shown: !dom.styleWrap.hidden && !!rectOf(dom.styleBtn),
-                rect: rectOf(dom.styleBtn),
-                label: dom.styleBtn.getAttribute("aria-label"),
-                title: dom.styleBtn.title,
-                expanded: dom.styleBtn.getAttribute("aria-expanded"),
-                controls: dom.styleBtn.getAttribute("aria-controls"),
-                focused: active === dom.styleBtn,
+                shown: !dom.styles.node.hidden && !!rectOf(styleBtn),
+                rect: rectOf(styleBtn),
+                label: styleBtn.getAttribute("aria-label"),
+                title: styleBtn.title,
+                expanded: styleBtn.getAttribute("aria-expanded"),
+                controls: styleBtn.getAttribute("aria-controls"),
+                focused: active === styleBtn,
                 outline: btnStyle ? { style: btnStyle.outlineStyle, width: btnStyle.outlineWidth, color: btnStyle.outlineColor } : null,
                 indicator: indicator ? indicator.state : null,
                 dot: {
                   shown: !!dotStyle && dotStyle.display !== "none",
                   colour: dotStyle ? dotStyle.backgroundColor : null,
-                  rect: rectOf(dom.styleDot)
+                  rect: rectOf(styleDot)
                 }
               },
-              menuItemActions: dom.menuItems.map(function(node) {
+              menuItemActions: menuItems().map(function(node) {
                 return node.getAttribute("data-action");
               }),
               available: styleAvailable,
-              mode: stylePanelMode(),
-              open: stylePanelOpen,
-              status: dom.styleStatus.textContent,
-              statusLive: dom.styleStatus.getAttribute("aria-live"),
-              ask: { shown: !dom.styleAsk.hidden && !!rectOf(dom.styleAsk), label: dom.styleAsk.textContent, rect: rectOf(dom.styleAsk) },
-              back: { shown: !dom.styleBack.hidden && !!rectOf(dom.styleBack), label: dom.styleBack.textContent, rect: rectOf(dom.styleBack) },
-              close: { rect: rectOf(dom.styleClose), focused: active === dom.styleClose },
+              mode: stylePanelOpen() ? "open" : "closed",
+              open: stylePanelOpen(),
+              status: styleStatus.textContent,
+              statusLive: styleStatus.getAttribute("aria-live"),
+              ask: { shown: !styleAsk.hidden && !!rectOf(styleAsk), label: styleAsk.textContent, rect: rectOf(styleAsk) },
+              back: { shown: !styleBack.hidden && !!rectOf(styleBack), label: styleBack.textContent, rect: rectOf(styleBack) },
+              close: { rect: rectOf(styleClose), focused: active === styleClose },
               rows,
-              notes: Array.prototype.slice.call(dom.styleNotes.children).map(function(line) {
+              notes: Array.prototype.slice.call(found(".stylepanel__notes").children).map(function(line) {
                 return line.textContent;
               }),
               focusedId: (function() {
-                var hit = rows.filter(function(r) {
+                var hit2 = rows.filter(function(r) {
                   return r.focused;
                 })[0];
-                return hit ? hit.id : null;
+                return hit2 ? hit2.id : null;
               })(),
-              buttonFocused: active === dom.styleBtn,
-              menuOpen,
-              rect: rectOf(dom.stylePanel),
-              statusRect: rectOf(dom.styleStatus),
-              listRect: rectOf(dom.styleList),
-              listScrolls: dom.styleList.scrollHeight > dom.styleList.clientHeight + 1,
+              buttonFocused: active === styleBtn,
+              menuOpen: menuIsOpen(),
+              rect: rectOf(found(".stylepanel")),
+              statusRect: rectOf(styleStatus),
+              listRect: rectOf(styleList),
+              listScrolls: styleList.scrollHeight > styleList.clientHeight + 1,
               lateRect,
               scheme: dom.host.getAttribute(highlightModule.SCHEME_ATTR)
             };
@@ -3801,10 +2502,7 @@
               return false;
             }
           }
-          var PILL_DRAG_SLOP = 5;
-          var PILL_EDGE_GAP = 8;
           var pillSpot = null;
-          var pillDrag = null;
           function readPillPreference() {
             if (!reviewId || !store || typeof store.readUiPreferences !== "function") return null;
             try {
@@ -3813,65 +2511,16 @@
               return null;
             }
           }
-          function viewportOf(node) {
-            var view = node && node.ownerDocument ? node.ownerDocument.defaultView : null;
-            if (!view) return null;
-            return { w: view.innerWidth, h: view.innerHeight };
-          }
-          function applyPillSpot() {
-            var node = dom && dom.pill;
-            if (!node) return false;
-            if (!pillSpot) {
-              node.style.left = "";
-              node.style.top = "";
-              node.style.right = "";
-              node.style.bottom = "";
-              return false;
-            }
-            var view = viewportOf(node);
-            var size = { w: node.offsetWidth || 0, h: node.offsetHeight || 0 };
-            var maxX = view ? Math.max(0, view.w - size.w - PILL_EDGE_GAP) : pillSpot.x;
-            var maxY = view ? Math.max(0, view.h - size.h - PILL_EDGE_GAP) : pillSpot.y;
-            var x = Math.min(Math.max(pillSpot.x, PILL_EDGE_GAP), maxX);
-            var y = Math.min(Math.max(pillSpot.y, PILL_EDGE_GAP), maxY);
-            node.style.left = pillSpot.h === "left" ? x + "px" : "auto";
-            node.style.right = pillSpot.h === "right" ? x + "px" : "auto";
-            node.style.top = pillSpot.v === "top" ? y + "px" : "auto";
-            node.style.bottom = pillSpot.v === "bottom" ? y + "px" : "auto";
-            return true;
-          }
-          function spotFromRect(rect, view) {
-            var fromLeft = rect.left;
-            var fromRight = Math.max(0, view.w - rect.right);
-            var fromTop = rect.top;
-            var fromBottom = Math.max(0, view.h - rect.bottom);
-            return {
-              h: fromLeft <= fromRight ? "left" : "right",
-              x: Math.round(Math.max(0, Math.min(fromLeft, fromRight))),
-              v: fromTop <= fromBottom ? "top" : "bottom",
-              y: Math.round(Math.max(0, Math.min(fromTop, fromBottom)))
-            };
-          }
           function setCollapsed(next, persist) {
             var wasCollapsed = collapsed;
             collapsed = next === void 0 ? !collapsed : !!next;
-            var railBefore = dom && !dom.rail.hidden ? dom.rail.getBoundingClientRect() : null;
-            var pillBefore = dom && !dom.pill.hidden ? dom.pill.getBoundingClientRect() : null;
-            var ghost = collapsed && !wasCollapsed && railBefore ? dom.rail.cloneNode(true) : null;
-            var opening = !collapsed && wasCollapsed;
             if (persist !== false) {
               preferredCollapsed = collapsed;
               persistCollapsedPreference();
             }
-            if (collapsed) {
-              closeMenu(false);
-              closeStylePanel(false);
-              closeShortcuts(false);
-              closePdfTray(false);
-            }
-            renderCollapsed();
-            if (opening && dom && !dom.rail.hidden) ghost = dom.rail.cloneNode(true);
-            if (collapsed !== wasCollapsed) morphRail(!collapsed, ghost, railBefore, pillBefore);
+            if (collapsed) popovers.closeAll();
+            if (dom && collapsed !== wasCollapsed) parts.morph(dom.rail, dom.pill.node, renderCollapsed);
+            else renderCollapsed();
             collapseHandlers.forEach(function(fn) {
               try {
                 fn(collapsed);
@@ -3880,76 +2529,12 @@
             });
             return collapsed;
           }
-          var MORPH_MS = 300;
-          function morphRail(opening, ghost, railBefore, pillBefore) {
-            if (!dom || typeof dom.rail.animate !== "function") return false;
-            var view = doc && doc.defaultView;
-            if (view && view.matchMedia && view.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-            function toward(from, to) {
-              return "translate(" + (to.left - from.left) + "px," + (to.top - from.top) + "px) scale(" + to.width / Math.max(1, from.width) + "," + to.height / Math.max(1, from.height) + ")";
-            }
-            function placeGhost() {
-              ghost.hidden = false;
-              ghost.removeAttribute("id");
-              Array.prototype.forEach.call(ghost.querySelectorAll("[id],[role]"), function(node) {
-                node.removeAttribute("id");
-                node.removeAttribute("role");
-              });
-              ghost.setAttribute("aria-hidden", "true");
-              ghost.setAttribute("data-lahe-ghost", "");
-              ghost.inert = true;
-              ghost.style.pointerEvents = "none";
-              dom.rail.parentNode.insertBefore(ghost, dom.rail.nextSibling);
-            }
-            function dropWhenDone(anim) {
-              var drop = function() {
-                if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
-              };
-              anim.onfinish = drop;
-              anim.oncancel = drop;
-            }
-            if (opening && pillBefore && ghost) {
-              var railNow = dom.rail.getBoundingClientRect();
-              if (!railNow.width) return false;
-              placeGhost();
-              dropWhenDone(
-                ghost.animate(
-                  [
-                    { transformOrigin: "0 0", transform: toward(railNow, pillBefore), opacity: 0.3 },
-                    { transformOrigin: "0 0", transform: "none", opacity: 1 }
-                  ],
-                  { duration: MORPH_MS, easing: "cubic-bezier(.2,.8,.2,1)" }
-                )
-              );
-              dom.rail.animate([{ opacity: 0 }, { opacity: 0, offset: 0.9 }, { opacity: 1 }], { duration: MORPH_MS });
-              return true;
-            }
-            if (!opening && ghost && railBefore) {
-              var pillNow = dom.pill.getBoundingClientRect();
-              if (!pillNow.width) return false;
-              placeGhost();
-              var shrink = ghost.animate(
-                [
-                  { transformOrigin: "0 0", transform: "none", opacity: 1 },
-                  { transformOrigin: "0 0", transform: toward(railBefore, pillNow), opacity: 0 }
-                ],
-                { duration: MORPH_MS, easing: "cubic-bezier(.4,0,.2,1)" }
-              );
-              dropWhenDone(shrink);
-              dom.pill.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: MORPH_MS });
-              return true;
-            }
-            return false;
-          }
           function setPresenting(next, persist) {
             var want = next === void 0 ? !presenting : !!next;
             if (want === presenting) return presenting;
             presenting = want;
             if (presenting) {
-              closeMenu(false);
-              closeStylePanel(false);
-              closeShortcuts(false);
-              closePdfTray(false);
+              popovers.closeAll();
               releaseFocus();
             }
             if (persist !== false) persistCollapsedPreference();
@@ -3998,7 +2583,7 @@
           function renderCollapsed() {
             if (!dom) return;
             dom.rail.hidden = collapsed;
-            dom.pill.hidden = !collapsed;
+            dom.pill.node.hidden = !collapsed;
             publishRailAllowance();
           }
           function isCollapsed() {
@@ -4070,8 +2655,8 @@
             }
           }
           function railViewWidth() {
-            var view = dom ? viewportOf(dom.rail) : null;
-            return view ? view.w : null;
+            var view = dom && doc.defaultView;
+            return view ? view.innerWidth : null;
           }
           function currentRailWidth() {
             if (dom && !dom.rail.hidden) {
@@ -4098,27 +2683,14 @@
             return allowance;
           }
           function placeToasts(allowance) {
-            if (!dom || !dom.toastHost) return;
-            if (collapsed) {
-              dom.toastHost.style.right = "";
-              dom.toastHost.style.maxWidth = "";
-              return;
-            }
-            var view = railViewWidth();
-            var right = allowance + TOAST_RAIL_GAP;
-            dom.toastHost.style.right = right + "px";
-            if (view !== null) {
-              dom.toastHost.style.maxWidth = Math.max(TOAST_MIN_WIDTH, view - right - RAIL_EDGE_GAP2) + "px";
-            }
+            if (dom) dom.toasts.place(collapsed ? null : allowance);
           }
           function paintGrip() {
             if (!dom || !dom.grip) return;
             var view = railViewWidth();
             var width2 = Math.round(currentRailWidth());
             var max = clampRailWidth2(view === null ? RAIL_MIN_WIDTH2 : view, view);
-            dom.grip.setAttribute("aria-valuenow", String(width2));
-            dom.grip.setAttribute("aria-valuemax", String(max === null ? width2 : max));
-            dom.grip.setAttribute("aria-valuetext", width2 + " pixels wide");
+            dom.grip.draw(width2, max === null ? width2 : max);
           }
           function applyRailWidth() {
             if (!dom) return null;
@@ -4149,451 +2721,79 @@
               if (at !== -1) widthHandlers.splice(at, 1);
             };
           }
-          function endGripDrag(event) {
-            if (!gripDrag) return;
-            if (event && event.pointerId !== void 0 && event.pointerId !== gripDrag.id) return;
-            if (dom && dom.grip) {
-              dom.grip.removeAttribute("data-lahe-dragging");
-              try {
-                if (typeof dom.grip.releasePointerCapture === "function") {
-                  dom.grip.releasePointerCapture(gripDrag.id);
-                }
-              } catch (err) {
-              }
-            }
-            if (dom) dom.rail.removeAttribute("data-lahe-resizing");
-            gripDrag = null;
-            persistCollapsedPreference();
-          }
-          function cancelGripDrag() {
-            if (!gripDrag) return false;
-            railWidth = gripDrag.was;
-            applyRailWidth();
-            endGripDrag();
-            return true;
-          }
-          function stepRailWidth(by) {
-            setRailWidth(currentRailWidth() + by);
-          }
-          function onGripKey(event) {
-            var key = event.key;
-            if (key === "ArrowLeft") {
-              stepRailWidth(RAIL_KEY_STEP);
-            } else if (key === "ArrowRight") {
-              stepRailWidth(-RAIL_KEY_STEP);
-            } else if (key === "Home") {
-              setRailWidth(RAIL_MIN_WIDTH2);
-            } else if (key === "End") {
-              var view = railViewWidth();
-              setRailWidth(view === null ? RAIL_MIN_WIDTH2 : view);
-            } else if (key === "Escape") {
-              if (!cancelGripDrag()) return;
-            } else {
-              return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-          }
-          function bindGrip(grip, shadow) {
-            grip.addEventListener("pointerdown", function(event) {
-              if (event.button !== void 0 && event.button !== 0) return;
-              if (!dom) return;
-              var at = now();
-              var doubled = at - gripPressedAt < GRIP_DOUBLE_MS;
-              gripPressedAt = at;
-              if (doubled) {
-                endGripDrag();
-                setRailWidth(null);
-                event.preventDefault();
-                return;
-              }
-              gripDrag = { id: event.pointerId, from: event.clientX, was: railWidth, width: currentRailWidth() };
-              try {
-                if (typeof grip.setPointerCapture === "function") grip.setPointerCapture(event.pointerId);
-              } catch (err) {
-              }
-              grip.setAttribute("data-lahe-dragging", "");
-              dom.rail.setAttribute("data-lahe-resizing", "");
-              event.preventDefault();
-              try {
-                grip.focus();
-              } catch (err) {
-              }
-            });
-            grip.addEventListener("pointermove", function(event) {
-              if (!gripDrag || event.pointerId !== gripDrag.id) return;
-              setRailWidth(gripDrag.width + (gripDrag.from - event.clientX), { persist: false });
-              event.preventDefault();
-            });
-            grip.addEventListener("pointerup", endGripDrag);
-            grip.addEventListener("pointercancel", endGripDrag);
-            grip.addEventListener("keydown", onGripKey);
-            grip.addEventListener("dblclick", function(event) {
-              setRailWidth(null);
-              event.preventDefault();
-            });
-            shadow.addEventListener("keydown", function(event) {
-              if (event.key !== "Escape") return;
-              if (cancelGripDrag()) {
-                event.preventDefault();
-                event.stopPropagation();
-              }
-            });
-          }
+          var widthPort = {
+            current: currentRailWidth,
+            chosen: function() {
+              return railWidth;
+            },
+            set: function(next, keep) {
+              railWidth = next;
+              applyRailWidth();
+              if (keep) persistCollapsedPreference();
+            },
+            viewport: railViewWidth
+          };
           function gripInfo() {
-            if (!dom || !dom.grip) return { present: false, dragging: false, rect: null };
-            var rect = dom.grip.getBoundingClientRect();
+            if (!dom) return { present: false, dragging: false, rect: null };
+            var node = dom.grip.node;
+            var rect = node.getBoundingClientRect();
             return {
               present: true,
-              dragging: !!gripDrag,
-              label: dom.grip.getAttribute("aria-label"),
-              role: dom.grip.getAttribute("role"),
-              orientation: dom.grip.getAttribute("aria-orientation"),
-              valueNow: Number(dom.grip.getAttribute("aria-valuenow")),
-              valueMin: Number(dom.grip.getAttribute("aria-valuemin")),
-              valueMax: Number(dom.grip.getAttribute("aria-valuemax")),
-              focused: dom.shadow.activeElement === dom.grip,
+              dragging: node.hasAttribute("data-lahe-dragging"),
+              label: node.getAttribute("aria-label"),
+              role: node.getAttribute("role"),
+              orientation: node.getAttribute("aria-orientation"),
+              valueNow: Number(node.getAttribute("aria-valuenow")),
+              valueMin: Number(node.getAttribute("aria-valuemin")),
+              valueMax: Number(node.getAttribute("aria-valuemax")),
+              focused: dom.shadow.activeElement === node,
               rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
             };
           }
           function focusGrip() {
-            if (!dom || !dom.grip) return false;
-            dom.grip.focus();
-            return dom.shadow.activeElement === dom.grip;
+            if (!dom) return false;
+            dom.grip.node.focus();
+            return dom.shadow.activeElement === dom.grip.node;
           }
-          var toasts = [];
-          var toastSeq = 0;
-          var toastKeys = /* @__PURE__ */ Object.create(null);
-          var toastLeaving = [];
-          var toastMs = TOAST_MS;
+          function toastClock() {
+            var view = doc && doc.defaultView;
+            if (!view || typeof view.setTimeout !== "function") return null;
+            return {
+              setTimeout: function(run, ms) {
+                return view.setTimeout(run, ms);
+              },
+              clearTimeout: function(timer) {
+                view.clearTimeout(timer);
+              }
+            };
+          }
           function showToast(spec) {
             var s = spec || {};
-            toastSeq += 1;
-            var key = s.key ? String(s.key) : "toast-" + String(toastSeq);
-            if (toastKeys[key]) return null;
-            toastKeys[key] = true;
-            var toast = {
-              id: "toast-" + String(toastSeq),
-              key,
+            return toasts.show({
+              key: s.key ? String(s.key) : "",
               label: String(s.label || ""),
               text: String(s.text || ""),
               about: String(s.about || ""),
               sticky: s.sticky === true,
-              onOpen: typeof s.onOpen === "function" ? s.onOpen : null,
-              // Told WHY it left, because the caller cares about the difference: a
-              // reviewer who presses the X has dealt with it, and a toast that ran
-              // out of time has not been dealt with by anyone.
-              onGone: typeof s.onGone === "function" ? s.onGone : null,
-              node: null,
-              timer: null,
-              paused: false,
-              // The swipe: the gesture in progress, and whether the last press turned
-              // into one (which is how the click handler knows not to open the card).
-              drag: null,
-              dragged: false
-            };
-            toasts.unshift(toast);
-            renderToasts();
-            return toast.id;
-          }
-          function toastById(id) {
-            for (var i = 0; i < toasts.length; i += 1) {
-              if (toasts[i].id === id) return toasts[i];
-            }
-            return null;
-          }
-          function clearToastTimer(toast) {
-            var view = doc && doc.defaultView;
-            if (toast.timer && view && typeof view.clearTimeout === "function") view.clearTimeout(toast.timer);
-            toast.timer = null;
-          }
-          function armToast(toast) {
-            clearToastTimer(toast);
-            if (toast.sticky || toast.paused) return null;
-            var view = doc && doc.defaultView;
-            if (!view || typeof view.setTimeout !== "function") return null;
-            toast.timer = view.setTimeout(function() {
-              toast.timer = null;
-              dismissToast(toast.id, TOAST_GONE2.TIMEOUT);
-            }, toastMs);
-            return toast.timer;
-          }
-          function paintToastDrag(node, dx) {
-            node.style.transform = "translateX(" + Math.round(dx) + "px)";
-            var span = Math.max(1, toastSwipeThreshold2(node.offsetWidth || 0));
-            var fade = dx > 0 ? Math.min(0.75, dx / (span * 1.4)) : 0;
-            node.style.opacity = String(1 - fade);
-          }
-          function releaseToastPointer(node, pointerId) {
-            if (typeof node.releasePointerCapture !== "function") return false;
-            try {
-              node.releasePointerCapture(pointerId);
-              return true;
-            } catch (err) {
-              return false;
-            }
-          }
-          function springToastBack(node) {
-            node.style.transition = reducedMotion() ? "none" : "transform " + String(TOAST_SPRING_MS) + "ms cubic-bezier(.2,.7,.3,1), opacity " + String(TOAST_SPRING_MS) + "ms ease-out";
-            node.style.transform = "";
-            node.style.opacity = "";
-            return true;
-          }
-          function flingToast(toast) {
-            var node = toast.node;
-            if (node && !reducedMotion()) {
-              node.style.transition = "transform " + String(TOAST_OUT_MS) + "ms ease-out, opacity " + String(TOAST_OUT_MS) + "ms ease-out";
-              node.style.transform = "translateX(" + String(Math.round((node.offsetWidth || 0) + 48)) + "px)";
-              node.style.opacity = "0";
-            }
-            return dismissToast(toast.id, TOAST_GONE2.USER);
-          }
-          function reducedMotion() {
-            var view = doc && doc.defaultView;
-            if (!view || typeof view.matchMedia !== "function") return false;
-            try {
-              return view.matchMedia("(prefers-reduced-motion: reduce)").matches === true;
-            } catch (err) {
-              return false;
-            }
-          }
-          function pauseToast(toast) {
-            toast.paused = true;
-            clearToastTimer(toast);
-          }
-          function resumeToast(toast) {
-            if (!toast.paused) return;
-            toast.paused = false;
-            armToast(toast);
+              onOpen: typeof s.onOpen === "function" ? s.onOpen : void 0,
+              onGone: typeof s.onGone === "function" ? s.onGone : void 0
+            });
           }
           function dismissToast(id, reason) {
-            var toast = toastById(id);
-            if (!toast) return false;
-            var why = reason || TOAST_GONE2.USER;
-            clearToastTimer(toast);
-            var at = toasts.indexOf(toast);
-            if (at !== -1) toasts.splice(at, 1);
-            var node = toast.node;
-            toast.node = null;
-            if (toast.onGone) {
-              try {
-                toast.onGone(why);
-              } catch (err) {
-              }
-            }
-            fadeOutNode(node);
-            renderToasts();
-            return true;
-          }
-          function fadeOutNode(node) {
-            if (!node) return false;
-            if (!node.parentNode) return false;
-            var view = doc && doc.defaultView;
-            if (!view || typeof view.setTimeout !== "function") {
-              node.parentNode.removeChild(node);
-              return true;
-            }
-            node.setAttribute("data-lahe-leaving", "true");
-            toastLeaving.push(node);
-            view.setTimeout(function() {
-              dropLeavingNode(node);
-            }, TOAST_OUT_MS);
-            return true;
-          }
-          function dropLeavingNode(node) {
-            var at = toastLeaving.indexOf(node);
-            if (at !== -1) toastLeaving.splice(at, 1);
-            if (node.parentNode) node.parentNode.removeChild(node);
-            renderToasts();
-            return true;
+            return toasts.dismiss(id, reason || TOAST_GONE2.USER);
           }
           function openToast(id) {
-            var toast = toastById(id);
-            if (!toast) return false;
-            var run = toast.onOpen;
-            dismissToast(id);
-            if (run) {
-              try {
-                run();
-              } catch (err) {
-              }
-            }
-            return true;
-          }
-          function clearToasts() {
-            toasts.slice().forEach(function(toast) {
-              clearToastTimer(toast);
-              if (toast.node && toast.node.parentNode) toast.node.parentNode.removeChild(toast.node);
-              toast.node = null;
-            });
-            toasts = [];
-            toastLeaving.slice().forEach(dropLeavingNode);
-            renderToasts();
-            return true;
-          }
-          function remountToasts() {
-            toastLeaving = [];
-            toasts.forEach(function(toast) {
-              toast.node = null;
-              toast.paused = false;
-            });
-            renderToasts();
-            return toasts.length;
-          }
-          function toastNodeFor(toast) {
-            if (toast.node) return toast.node;
-            var node = el("div", "toast");
-            markers.markChrome(node);
-            node.setAttribute("role", "status");
-            node.setAttribute("data-lahe-toast", toast.id);
-            node.setAttribute("data-lahe-sticky", toast.sticky ? "true" : "false");
-            node.tabIndex = 0;
-            var body = el("span", "toast__body");
-            body.appendChild(el("span", "toast__label", toast.label));
-            body.appendChild(el("span", "toast__text", toast.text));
-            body.appendChild(el("span", "toast__about", toast.about));
-            node.appendChild(body);
-            var close = el("button", "toast__x", "\xD7");
-            close.setAttribute("type", "button");
-            close.setAttribute("aria-label", "Dismiss");
-            close.addEventListener("click", function(event) {
-              event.stopPropagation();
-              dismissToast(toast.id);
-            });
-            node.appendChild(close);
-            node.addEventListener("click", function() {
-              if (toast.dragged) return;
-              openToast(toast.id);
-            });
-            node.addEventListener("pointerdown", function(event) {
-              if (event.button !== void 0 && event.button !== 0) return;
-              if (event.target && typeof event.target.closest === "function" && event.target.closest(".toast__x")) return;
-              toast.dragged = false;
-              toast.drag = {
-                id: event.pointerId,
-                startX: event.clientX,
-                startY: event.clientY,
-                dx: 0,
-                lastX: event.clientX,
-                lastAt: now(),
-                velocity: 0,
-                moved: false
-              };
-              if (typeof node.setPointerCapture === "function") {
-                try {
-                  node.setPointerCapture(event.pointerId);
-                } catch (err) {
-                }
-              }
-            });
-            node.addEventListener("pointermove", function(event) {
-              var drag = toast.drag;
-              if (!drag || event.pointerId !== drag.id) return;
-              var dx = event.clientX - drag.startX;
-              var dy = event.clientY - drag.startY;
-              if (!drag.moved) {
-                if (Math.abs(dx) <= TOAST_SWIPE_SLOP2) return;
-                if (Math.abs(dy) > Math.abs(dx)) {
-                  toast.drag = null;
-                  return;
-                }
-                drag.moved = true;
-                toast.dragged = true;
-                node.style.animation = "none";
-                node.style.transition = "none";
-                node.setAttribute("data-lahe-dragging", "true");
-                pauseToast(toast);
-              }
-              sampleSwipeVelocity2(drag, event.clientX, now());
-              drag.dx = dx > 0 ? dx : Math.max(-14, dx * 0.2);
-              paintToastDrag(node, drag.dx);
-              if (typeof event.preventDefault === "function") event.preventDefault();
-            });
-            node.addEventListener("pointerup", function(event) {
-              var drag = toast.drag;
-              if (!drag || event.pointerId !== drag.id) return;
-              toast.drag = null;
-              releaseToastPointer(node, event.pointerId);
-              node.removeAttribute("data-lahe-dragging");
-              if (!drag.moved) return;
-              if (shouldDismissSwipe2({ dx: drag.dx, velocity: drag.velocity, width: node.offsetWidth || 0 })) {
-                flingToast(toast);
-                return;
-              }
-              springToastBack(node);
-              resumeToast(toast);
-            });
-            node.addEventListener("pointercancel", function(event) {
-              var drag = toast.drag;
-              if (!drag || event.pointerId !== drag.id) return;
-              toast.drag = null;
-              releaseToastPointer(node, event.pointerId);
-              node.removeAttribute("data-lahe-dragging");
-              springToastBack(node);
-              resumeToast(toast);
-            });
-            node.addEventListener("keydown", function(event) {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                openToast(toast.id);
-                return;
-              }
-              if (event.key === "Escape") {
-                event.preventDefault();
-                event.stopPropagation();
-                dismissToast(toasts.length ? toasts[0].id : toast.id);
-              }
-            });
-            node.addEventListener("mouseenter", function() {
-              pauseToast(toast);
-            });
-            node.addEventListener("mouseleave", function() {
-              resumeToast(toast);
-            });
-            toast.node = node;
-            return node;
-          }
-          function renderToasts() {
-            if (!dom || !dom.toastHost) return false;
-            var host = dom.toastHost;
-            var shown = toasts.slice(0, TOAST_MAX2);
-            toasts.forEach(function(toast, index2) {
-              if (index2 < TOAST_MAX2) {
-                if (!toast.timer && !toast.sticky && !toast.paused) armToast(toast);
-              } else {
-                clearToastTimer(toast);
-              }
-            });
-            var live = [];
-            var anchor = dom.toastMore;
-            for (var i = shown.length - 1; i >= 0; i -= 1) {
-              var node = toastNodeFor(shown[i]);
-              if (node.parentNode !== host) host.insertBefore(node, anchor);
-              anchor = node;
-              live.push(node);
-            }
-            Array.prototype.slice.call(host.childNodes).forEach(function(child) {
-              if (child === dom.toastMore) return;
-              if (live.indexOf(child) !== -1) return;
-              if (toastLeaving.indexOf(child) !== -1) return;
-              host.removeChild(child);
-            });
-            var hidden = toasts.length - shown.length;
-            dom.toastMore.textContent = hidden > 0 ? "+" + String(hidden) + " more" : "";
-            dom.toastMore.hidden = hidden < 1;
-            host.hidden = toasts.length === 0 && toastLeaving.length === 0;
-            return true;
+            return toasts.open(id);
           }
           function toastInfo() {
+            var report = toasts.report();
             return {
-              count: toasts.length,
-              more: Math.max(0, toasts.length - TOAST_MAX2),
-              toasts: toasts.map(function(toast, index2) {
-                var rect = toast.node && typeof toast.node.getBoundingClientRect === "function" ? toast.node.getBoundingClientRect() : null;
-                var closeNode = toast.node ? toast.node.querySelector(".toast__x") : null;
-                var closeRect = closeNode ? closeNode.getBoundingClientRect() : null;
+              count: report.count,
+              more: report.more,
+              toasts: toasts.list().map(function(toast, index2) {
+                var boxes = dom ? dom.toasts.boxes(toast.id) : null;
                 return {
-                  closeRect: closeRect ? { x: closeRect.x, y: closeRect.y, width: closeRect.width, height: closeRect.height } : null,
+                  closeRect: boxes ? boxes.closeRect : null,
                   id: toast.id,
                   key: toast.key,
                   label: toast.label,
@@ -4601,16 +2801,15 @@
                   about: toast.about,
                   sticky: toast.sticky,
                   paused: toast.paused,
-                  armed: !!toast.timer,
+                  armed: toast.armed,
                   visible: index2 < TOAST_MAX2,
-                  rect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null
+                  rect: boxes ? boxes.rect : null
                 };
               })
             };
           }
           function toastDuration(ms) {
-            if (typeof ms === "number" && ms > 0) toastMs = ms;
-            return toastMs;
+            return toasts.duration(typeof ms === "number" ? ms : void 0);
           }
           function railState() {
             var pane = dom && dom.panes ? dom.panes[activeTab] : null;
@@ -4662,7 +2861,10 @@
               };
             }
             var railRect = dom.rail.hidden ? null : dom.rail.getBoundingClientRect();
-            var pillRect = dom.pill.hidden ? null : dom.pill.getBoundingClientRect();
+            var pill = dom.pill.node;
+            var count3 = pill.querySelector(".pill__count");
+            var jewel = pill.querySelector(".pill__jewel");
+            var pillRect = pill.hidden ? null : pill.getBoundingClientRect();
             var overlap = false;
             if (railRect && pillRect) {
               overlap = railRect.left < pillRect.right && pillRect.left < railRect.right && railRect.top < pillRect.bottom && pillRect.top < railRect.bottom;
@@ -4672,14 +2874,14 @@
               pillVisible: !!pillRect,
               // What the pill says on hover, which is where the chord is taught to a
               // reviewer looking at a page with the panel away.
-              pillTitle: dom.pill.title || "",
+              pillTitle: pill.title || "",
               // The burn-down the pill shows, as the reviewer reads it: "3 (7)", or
               // "" on a page nothing has been written on yet.
-              pillCount: dom.pillCount.hidden ? "" : dom.pillCount.textContent,
+              pillCount: count3.hidden ? "" : count3.textContent,
               // The jewel, as the reviewer reads it: "2", or "" when there is nothing
               // waiting. Empty is the honest answer for a hidden jewel and for a pill
               // that is not on screen at all.
-              pillJewel: dom.pill.hidden || dom.pillJewel.hidden ? "" : dom.pillJewel.textContent,
+              pillJewel: pill.hidden || jewel.hidden ? "" : jewel.textContent,
               overlap,
               rail: railRect ? { top: railRect.top, right: railRect.right, bottom: railRect.bottom, left: railRect.left } : null,
               pill: pillRect ? { top: pillRect.top, right: pillRect.right, bottom: pillRect.bottom, left: pillRect.left } : null
@@ -4692,8 +2894,6 @@
             FILTERS,
             setActiveFilter,
             currentFilter,
-            openFilterPopover,
-            closeFilterPopover,
             filterPopoverIsOpen,
             revealCard,
             setSearch,
@@ -4738,7 +2938,6 @@
             isMounted,
             ensureStyleSheet,
             refreshScheme,
-            setReview,
             collapse,
             isCollapsed,
             onCollapse,
@@ -4806,7 +3005,7 @@
             cardIds,
             countFor,
             chipControls,
-            failures: failuresApi,
+            failures,
             onAction,
             menuInfo,
             menuIsOpen,
@@ -4819,39 +3018,29 @@
             setStyleView,
             onStylePanel,
             openStylePanel,
-            closeStylePanel,
-            toggleStylePanel,
             stylePanelInfo,
             // The primary button, pressed even while it is hidden, for a caller
             // proving a second press sends nothing (V13).
             clickStyleAsk: function() {
-              if (!dom || !dom.styleAsk) return null;
-              dom.styleAsk.click();
+              if (!dom) return null;
+              dom.styles.node.querySelector(".stylepanel__acts .refusal__btn").click();
               return true;
             },
             // End review (D10). promptEndReview is what boot calls once it knows what
             // is unfinished; the door on the rail runs the registered "end" action,
             // which is what calls it.
             promptEndReview,
-            cancelEndReview,
             endInfo,
-            // The door, pressed, for a caller with no on-screen geometry to click.
-            clickEnd: function() {
-              if (!dom || !dom.endBtn) return null;
-              dom.endBtn.click();
-              return true;
-            },
             // The toast surface. What is worth toasting is not decided here; see the
             // Toasts section above.
             showToast,
             dismissToast,
             openToast,
-            clearToasts,
             toastInfo,
             toastDuration,
-            TOAST_MS,
+            TOAST_MS: TOAST_MS2,
             TOAST_MAX: TOAST_MAX2,
-            TOAST_OUT_MS,
+            TOAST_OUT_MS: TOAST_OUT_MS2,
             TOAST_GONE: TOAST_GONE2,
             openMenu,
             closeMenu,
@@ -4865,7 +3054,7 @@
             nudgeRefusal,
             // Self-report for the closed root: is the panel mid-nudge right now?
             refusalNudged: function() {
-              return !!(dom && dom.refusal.getAttribute("data-nudge") === "true");
+              return !!dom && dom.refusal.node.getAttribute("data-nudge") === "true";
             },
             renderNoteInfo,
             setStatusLine,
@@ -4881,7 +3070,7 @@
           MARK_DONE: MARK_DONE2,
           // Folding a card to one line: the attributes the rule is written in, the
           // icon both disclosures wear, and the pure line builder.
-          FOLD_ALL,
+          FOLD_ALL: FOLD_ALL2,
           CARD_COLLAPSED_ATTR: CARD_COLLAPSED_ATTR2,
           CARD_UNSEEN_ATTR: CARD_UNSEEN_ATTR2,
           CARD_UNREAD_ATTR: CARD_UNREAD_ATTR2,
@@ -4906,23 +3095,23 @@
           TABS: TABS2,
           FILTER: FILTER2,
           FILTERS,
-          FILTER_LABEL,
-          FILTER_EMPTY,
+          FILTER_LABEL: FILTER_LABEL2,
+          FILTER_EMPTY: FILTER_EMPTY2,
           HAND_EDIT_ATTR: HAND_EDIT_ATTR2,
           isHandEditKind,
           choiceAnswerText: choiceAnswerText2,
-          SEARCH_PLACEHOLDER,
-          searchMatches,
-          searchEmptyText,
+          SEARCH_PLACEHOLDER: SEARCH_PLACEHOLDER2,
+          searchMatches: searchMatches2,
+          searchEmptyText: searchEmptyText2,
           STATUS: STATUS3,
           STATUS_TEXT: STATUS_TEXT2,
           STATUS_SHORT: STATUS_SHORT2,
           AGENT_STATE,
           AGENT_TEXT,
           LIMIT_SEPARATE_STORAGE_NO_HELPER: LIMIT_SEPARATE_STORAGE_NO_HELPER2,
-          TOAST_MS,
+          TOAST_MS: TOAST_MS2,
           TOAST_MAX: TOAST_MAX2,
-          TOAST_OUT_MS,
+          TOAST_OUT_MS: TOAST_OUT_MS2,
           TOAST_GONE: TOAST_GONE2,
           // Swipe to dismiss: the numbers, and the one decision, pure so the feel can
           // be argued about in a unit test rather than by dragging things.
@@ -4943,8 +3132,8 @@
           RAIL_MAX_FRACTION: parts.RAIL_MAX_FRACTION,
           RAIL_MAX_MARGIN: parts.RAIL_MAX_MARGIN,
           RAIL_EDGE_GAP: RAIL_EDGE_GAP2,
-          RAIL_KEY_STEP,
-          RAIL_GRIP_LABEL,
+          RAIL_KEY_STEP: RAIL_KEY_STEP2,
+          RAIL_GRIP_LABEL: RAIL_GRIP_LABEL2,
           clampRailWidth: clampRailWidth2,
           timestampLabel: timestampLabel2,
           captionTimeLabel: captionTimeLabel2,
@@ -6188,10 +4377,13 @@
               );
             }
             refresh();
-            if (!isQuiet() && !rail.isCollapsed()) visit(rail.currentTab());
+            if (typeof sync !== "function" || sync()) readOpenTab();
             toasts.waiting();
             toasts.start();
             return api;
+          }
+          function readOpenTab() {
+            if (mounted && !isQuiet() && !rail.isCollapsed()) visit(rail.currentTab());
           }
           function refreshAfterThisTask() {
             Promise.resolve().then(function() {
@@ -6599,11 +4791,11 @@
             var came = new Map(Array.from(read2.keys()).map(function(id, at) {
               return [id, at];
             }));
-            var place = function(item) {
+            var place2 = function(item) {
               return came.has(item.id) ? came.get(item.id) : came.size;
             };
             var items = records.items().sort(function(a, b) {
-              return place(a) - place(b);
+              return place2(a) - place2(b);
             });
             marks.read(items, function(item) {
               return read2.get(item.id) === true;
@@ -6775,6 +4967,7 @@
           }
           var api = {
             mount,
+            readOpenTab,
             unmount,
             refresh,
             applyReplies,
@@ -7413,7 +5606,8 @@
             root.LAHE.failures,
             root.LAHE.record,
             root.LAHE.overlay,
-            root.LAHE.reloadParts
+            root.LAHE.reloadParts,
+            root.LAHE.syncParts
           );
         } else {
           module.exports = factory(
@@ -7421,10 +5615,11 @@
             __require("../shared/failures.js"),
             __require("../shared/record.js"),
             __require("./overlay.js"),
-            __require("./reload_parts.js")
+            __require("./reload_parts.js"),
+            __require("./sync_parts.js")
           );
         }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(protocol, failures, record, overlay, reloadParts) {
+      })(typeof globalThis !== "undefined" ? globalThis : exports, function(protocol, failures, record, overlay, reloadParts, syncParts) {
         "use strict";
         var STATE2 = {
           IDLE: "idle",
@@ -7434,36 +5629,24 @@
           // a policy refusal. Stops posting; the queue is kept
         };
         var BACKOFF_MS = [250, 500, 1e3, 2e3, 5e3, 1e4, 3e4];
-        var REQUEST_TIMEOUT_MS = 3e4;
+        var REQUEST_TIMEOUT_MS2 = syncParts.REQUEST_TIMEOUT_MS;
         var DRAIN_ATTEMPTS = 3;
         var CLAIM_MISSES_BEFORE_READ_ONLY = 3;
         var CLAIM_RETRY_MS = 1200;
-        var OUTAGE_GRACE_MS = 1e4;
+        var OUTAGE_GRACE_MS2 = syncParts.OUTAGE_GRACE_MS;
         var SLOW_ANSWER_MS = 5e3;
         var ADDRESS_CONFIRM_MS = 5e3;
-        var POLL_INTERVAL_MS = 1e3;
-        var VISIBLE_POLL_INTERVAL_MS = 3e4;
-        var ATTENTION = { FOCUSED: "focused", VISIBLE: "visible", HIDDEN: "hidden" };
-        function attentionOf(doc) {
-          if (!doc) return ATTENTION.FOCUSED;
-          if (doc.hidden === true) return ATTENTION.HIDDEN;
-          if (typeof doc.hasFocus !== "function") return ATTENTION.FOCUSED;
-          try {
-            return doc.hasFocus() === false ? ATTENTION.VISIBLE : ATTENTION.FOCUSED;
-          } catch (error) {
-            return ATTENTION.FOCUSED;
-          }
-        }
+        var ATTENTION2 = syncParts.ATTENTION;
+        var POLL_INTERVAL_MS2 = syncParts.POLL_INTERVAL_MS;
+        var VISIBLE_POLL_INTERVAL_MS2 = syncParts.VISIBLE_POLL_INTERVAL_MS;
+        var RETURN_EVENTS2 = syncParts.RETURN_EVENTS;
+        var attentionOf2 = syncParts.attentionOf;
         function isAway(doc) {
-          return attentionOf(doc) !== ATTENTION.FOCUSED;
+          return attentionOf2(doc) !== ATTENTION2.FOCUSED;
         }
-        function pollIntervalFor(doc) {
-          var attention = attentionOf(doc);
-          if (attention === ATTENTION.HIDDEN) return null;
-          return attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+        function pollIntervalFor2(doc) {
+          return syncParts.pollIntervalFor(attentionOf2(doc));
         }
-        var RETURN_EVENTS = ["keydown", "pointerdown", "pointermove"];
-        var RETURN_LISTENER_OPTIONS = { capture: true, passive: true };
         function nowMs() {
           return Date.now();
         }
@@ -7472,7 +5655,7 @@
           if (f.cspRefused) return "CSP_REFUSED";
           if (f.status === 401) return "SYNC_UNAUTHORIZED";
           if (f.status === 403 || f.addressKnown === false) return "SYNC_ORIGIN_NOT_ALLOWED";
-          if (f.turnedAway) return f.addressKnown === true ? "SYNC_UNAUTHORIZED" : "SYNC_ORIGIN_NOT_ALLOWED";
+          if (f.turnedAway) return "SYNC_UNAUTHORIZED";
           return "HELPER_UNREACHABLE";
         }
         function createSync(options) {
@@ -7512,6 +5695,10 @@
           var status = null;
           var started = false;
           var cspRefused = false;
+          var retired = false;
+          var lastPostRefused = false;
+          var postSilentSince = null;
+          var notStoredTimer = null;
           var lastFailure = null;
           var helperReachable = null;
           var backoffIndex = 0;
@@ -7525,14 +5712,13 @@
           var gap = null;
           var standing = null;
           var postFailingSince = null;
-          var waiting = [];
           var lastAcceptedAt = 0;
           var heartbeatTimer = null;
           var livenessTimer = null;
           var heartbeatMs = 1e4;
           var quietHeartbeatMs = null;
           var toldQuiet = false;
-          var attention = ATTENTION.FOCUSED;
+          var attention = ATTENTION2.FOCUSED;
           var pollInFlight = false;
           var lastPollAt = 0;
           var firstPollTimer = null;
@@ -7541,9 +5727,24 @@
           var flushInFlight = null;
           var draftSentAt = /* @__PURE__ */ Object.create(null);
           var runDraftItems = /* @__PURE__ */ Object.create(null);
-          var refusedRuns = /* @__PURE__ */ Object.create(null);
           var onItemRefused = typeof opts.onItemRefused === "function" ? opts.onItemRefused : function() {
           };
+          var requests = syncParts.createRequests({
+            review: review || "",
+            token,
+            helperOrigin,
+            fetch: fetchImpl,
+            isLeaving: function() {
+              return unloading;
+            }
+          });
+          var itemEvents = syncParts.createItemEvents(review || "", store);
+          var refusals = syncParts.createRefusals({
+            review: review || "",
+            store,
+            onFailure,
+            onItemRefused
+          });
           var onAcknowledged = typeof opts.onAcknowledged === "function" ? opts.onAcknowledged : function() {
           };
           var debounceDue = null;
@@ -7567,9 +5768,8 @@
           var stampCarriable = null;
           var repliesSeen = [];
           var REPLIES_KEPT = 50;
-          var seenItems = /* @__PURE__ */ Object.create(null);
           var lock = { checked: false, acquired: null, holder: null, reason: null, unchecked: false };
-          var counters3 = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, timeouts: 0, recordsRead: 0 };
+          var counters3 = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, recordsRead: 0 };
           function requireReview2() {
             if (!review) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
             return review;
@@ -7623,7 +5823,7 @@
                 scheduleFlush(0);
               }
             }
-            if (!postsStuck()) {
+            if (!postsStuck() && !retired) {
               lastFailure = null;
               if (standing && standing !== "CSP_REFUSED") {
                 var ended = standing;
@@ -7634,105 +5834,28 @@
             recomputeStatus();
             return helperReachable;
           }
-          function eventTypeFor(item, existing) {
-            if (existing) return protocol.EVENT.ITEM_CONTENT;
-            if (item[record.FIELD.STATE] === record.STATE.READY) return protocol.EVENT.ITEM_READY;
-            if (!seenItems[item[record.FIELD.ID]]) return protocol.EVENT.ITEM_CREATED;
-            return protocol.EVENT.ITEM_CONTENT;
-          }
           function eventFor(item, options2) {
-            var type = eventTypeFor(item, !!(options2 && options2.existing));
-            seenItems[item[record.FIELD.ID]] = true;
-            return protocol.newEvent({
-              event: type,
-              event_id: record.randomId("evt"),
-              review: requireReview2(),
-              item: item[record.FIELD.ID],
-              rev: item[record.FIELD.REV],
-              page_path: item[record.FIELD.PAGE_PATH],
-              page_title: item[record.FIELD.PAGE_TITLE],
-              page_seq: item[record.FIELD.PAGE_SEQ],
-              source_hint: item[record.FIELD.SOURCE_HINT],
-              payload: {
-                // Drafts flow to the helper marked draft, and never appear as
-                // actionable in what the agent reads (D5, R7).
-                draft: record.isDraft(item),
-                record: item
-              }
-            });
-          }
-          function helperHeardOf(id) {
-            if (seenItems[id]) return true;
-            if (typeof store.acknowledgedRev === "function" && store.acknowledgedRev(requireReview2(), id) !== null) return true;
-            return store.pendingEvents(requireReview2()).some(function(event) {
-              return event[protocol.EVENT_FIELD.ITEM] === id;
-            });
+            requireReview2();
+            return itemEvents.written(item, !!(options2 && options2.existing));
           }
           function deleteItem(item) {
+            return queueNow(item ? itemEvents.deleted : null, item);
+          }
+          function queueNow(make, item) {
             if (readOnly || !item) return null;
-            var id = item[record.FIELD.ID];
-            if (!id || !helperHeardOf(id)) return null;
-            delete seenItems[id];
-            var event = protocol.newEvent({
-              event: protocol.EVENT.ITEM_DELETED,
-              event_id: record.randomId("evt"),
-              review: requireReview2(),
-              item: id,
-              rev: item[record.FIELD.REV],
-              page_path: item[record.FIELD.PAGE_PATH],
-              page_title: item[record.FIELD.PAGE_TITLE],
-              page_seq: item[record.FIELD.PAGE_SEQ],
-              source_hint: item[record.FIELD.SOURCE_HINT],
-              payload: { record: item }
-            });
+            requireReview2();
+            var event = make(item);
+            if (!event) return null;
             store.queueEvent(requireReview2(), event);
             scheduleFlush(0);
             recomputeStatus();
             return event;
           }
           function closeItem2(item) {
-            if (readOnly || !item) return null;
-            var id = item[record.FIELD.ID];
-            if (!id || !helperHeardOf(id)) return null;
-            var event = protocol.newEvent({
-              event: protocol.EVENT.ITEM_CLOSED,
-              event_id: record.randomId("evt"),
-              review: requireReview2(),
-              item: id,
-              rev: item[record.FIELD.REV],
-              ts: item[record.FIELD.CLOSED_AT] || void 0,
-              page_path: item[record.FIELD.PAGE_PATH],
-              page_title: item[record.FIELD.PAGE_TITLE],
-              page_seq: item[record.FIELD.PAGE_SEQ],
-              source_hint: item[record.FIELD.SOURCE_HINT]
-            });
-            store.queueEvent(requireReview2(), event);
-            scheduleFlush(0);
-            recomputeStatus();
-            return event;
+            return queueNow(item ? itemEvents.closed : null, item);
           }
           function markReplySeen(item) {
-            if (readOnly || !item) return null;
-            var id = item[record.FIELD.ID];
-            var stamp2 = record.replyStamp(item);
-            if (!id || !stamp2) return null;
-            var event = protocol.newEvent({
-              event: protocol.EVENT.REPLY_SEEN,
-              event_id: record.randomId("evt"),
-              review: requireReview2(),
-              item: id,
-              // THE ITEM AND THE STAMP, NOTHING ELSE. No revision: the stamp already
-              // names the reply, and an accepted event carrying a rev marks the item
-              // acknowledged at it (flush), which would let the store's copy win
-              // over a follow-up the reviewer is typing at that same revision. No
-              // page fields either: every window's reply poll receives this event,
-              // and the helper refuses one that carries more (log.js).
-              payload: { stamp: stamp2 }
-            });
-            store.queueEvent(requireReview2(), event);
-            scheduleFlush(0);
-            recomputeStatus();
-            return event;
+            return queueNow(item ? itemEvents.replySeen : null, item);
           }
           function recordItem(item, options2) {
             if (readOnly) return null;
@@ -7763,43 +5886,6 @@
             }
             recomputeStatus();
             return event;
-          }
-          function refuseEvents(sent, rejected2, accepted) {
-            var byId = /* @__PURE__ */ Object.create(null);
-            sent.forEach(function(ev) {
-              byId[ev.event_id] = ev;
-            });
-            accepted.forEach(function(id) {
-              var ev = byId[id];
-              var itemId = ev && ev[protocol.EVENT_FIELD.ITEM];
-              if (itemId && refusedRuns[itemId]) delete refusedRuns[itemId];
-              if (itemId && typeof store.clearRefused === "function") {
-                failures.tolerateStorageQuota(function() {
-                  store.clearRefused(requireReview2(), itemId);
-                }, onFailure);
-              }
-            });
-            var ids = [];
-            rejected2.forEach(function(entry) {
-              var ev = entry ? byId[entry.event_id] : null;
-              if (!ev) return;
-              ids.push(entry.event_id);
-              var itemId = ev[protocol.EVENT_FIELD.ITEM];
-              if (!itemId || ev[protocol.EVENT_FIELD.EVENT] === protocol.EVENT.REPLY_SEEN) return;
-              var raised = failures.failure("RUN_EVENT_REFUSED", {
-                item: itemId,
-                helper_code: typeof entry.code === "string" ? entry.code : null,
-                reason: typeof entry.reason === "string" ? entry.reason : null
-              });
-              refusedRuns[itemId] = raised;
-              if (typeof store.markRefused === "function") {
-                failures.tolerateStorageQuota(function() {
-                  store.markRefused(requireReview2(), itemId, raised);
-                }, onFailure);
-              }
-              onItemRefused(itemId, raised);
-            });
-            return ids;
           }
           var pressHold = { firstAt: null, lastAt: null };
           var choiceItems = /* @__PURE__ */ Object.create(null);
@@ -7832,12 +5918,12 @@
               draftsOnly[id] = (draftsOnly[id] === void 0 ? true : draftsOnly[id]) && isDraftEvent;
             });
             var waitUntil = null;
-            var waiting2 = /* @__PURE__ */ Object.create(null);
+            var waiting = /* @__PURE__ */ Object.create(null);
             Object.keys(draftsOnly).forEach(function(id) {
               if (!draftsOnly[id]) return;
               var due = draftDueAt(id);
               if (due > now) {
-                waiting2[id] = true;
+                waiting[id] = true;
                 if (waitUntil === null || due < waitUntil) waitUntil = due;
               }
             });
@@ -7845,73 +5931,18 @@
             if (pressDue > now) {
               events.forEach(function(event) {
                 var id = event[protocol.EVENT_FIELD.ITEM];
-                if (!id || waiting2[id] || !isChoiceEvent(event)) return;
-                waiting2[id] = true;
+                if (!id || waiting[id] || !isChoiceEvent(event)) return;
+                waiting[id] = true;
                 if (waitUntil === null || pressDue < waitUntil) waitUntil = pressDue;
               });
             }
             return {
               send: events.filter(function(event) {
-                return !waiting2[event[protocol.EVENT_FIELD.ITEM]];
+                return !waiting[event[protocol.EVENT_FIELD.ITEM]];
               }),
               waitUntil,
               draftsOnly
             };
-          }
-          function url(routeName, query) {
-            var base = helperOrigin + protocol.route(routeName).path;
-            if (!query) return base;
-            var parts = Object.keys(query).map(function(key) {
-              return encodeURIComponent(key) + "=" + encodeURIComponent(query[key]);
-            });
-            return base + "?" + parts.join("&");
-          }
-          function headersFor(routeName) {
-            var out = {};
-            out[protocol.HEADER.CLIENT] = protocol.CLIENT_LAYER;
-            out[protocol.HEADER.TOKEN] = token;
-            if (protocol.route(routeName).mutating) out[protocol.HEADER.CONTENT_TYPE] = protocol.JSON_CONTENT_TYPE;
-            return out;
-          }
-          function send(target, config, onStillWaiting) {
-            if (!fetchImpl) return Promise.resolve({ ok: false, error: new Error("no fetch in this environment") });
-            var controller = typeof AbortController === "function" ? new AbortController() : null;
-            var timedOut = false;
-            var ask = { at: nowMs(), mark: null };
-            waiting.push(ask);
-            if (onStillWaiting) {
-              ask.mark = setTimeout(function() {
-                ask.mark = null;
-                onStillWaiting(ask.at);
-              }, OUTAGE_GRACE_MS);
-            }
-            var limit = !controller ? null : setTimeout(function() {
-              timedOut = true;
-              counters3.timeouts += 1;
-              controller.abort();
-            }, REQUEST_TIMEOUT_MS);
-            if (controller) config.signal = controller.signal;
-            return new Promise(function(resolve2) {
-              resolve2(fetchImpl(target, config));
-            }).then(function(response) {
-              return response.json().catch(function(error) {
-                if (timedOut) throw error;
-                return null;
-              }).then(function(body) {
-                return { ok: response.ok, status: response.status, body };
-              });
-            }).catch(function(error) {
-              return { ok: false, error, timedOut };
-            }).then(function(result) {
-              if (ask.mark) clearTimeout(ask.mark);
-              if (limit) clearTimeout(limit);
-              waiting.splice(waiting.indexOf(ask), 1);
-              return result;
-            });
-          }
-          function request(routeName, init, onStillWaiting) {
-            var config = Object.assign({}, init, { headers: headersFor(routeName) });
-            return send(url(routeName, init && init.query), config, onStillWaiting);
           }
           function flush(flushOptions) {
             var fo = flushOptions || {};
@@ -7922,7 +5953,7 @@
               };
               return Promise.resolve({ sent: 0, remaining: pendingCount(), busy: true });
             }
-            if (cspRefused) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
+            if (cspRefused || retired) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
             var held = !fo.force && typeof store.isHeld === "function" && store.isHeld(requireReview2());
             var leaving = !!fo.unload || unloading;
             var queued = store.pendingEvents(requireReview2()).filter(function(event) {
@@ -7965,40 +5996,44 @@
               floorBefore[id] = draftSentAt[id];
               draftSentAt[id] = now;
             });
-            var init = { method: "POST", body };
-            if (leaving) init.keepalive = true;
+            var ask = { body, keepalive: leaving, onStillWaiting: noteStillWaiting, personWaits: false };
             var firstUntaken = postFailingSince === null;
             if (firstUntaken) postFailingSince = now;
-            var posted = request("events.append", init, noteStillWaiting).then(function(result) {
+            if (postSilentSince === null) postSilentSince = now;
+            var posted = requests.send("events.append", ask).then(function(result) {
               flushing = false;
               events.forEach(function(event) {
                 delete sending[event.event_id];
               });
-              if (result.ok) {
-                var accepted = result.body && result.body.accepted || [];
-                var refusedIds = refuseEvents(events, result.body && result.body.rejected || [], accepted);
+              var answered2 = result.kind === "ok" ? syncParts.parsePostAnswer(result.body) : null;
+              if (answered2 && !syncParts.namesAny(events, answered2)) {
+                answered2 = null;
+                result = { kind: "refused", status: result.status, body: { error: { message: "the answer names none of the events sent" } } };
+              }
+              if (answered2) {
+                var accepted = answered2.accepted;
+                var refusedIds = refusals.settle(events, answered2);
                 failures.tolerateStorageQuota(function() {
                   store.acknowledge(requireReview2(), accepted.concat(refusedIds));
                 }, onFailure);
-                if (typeof store.markAcknowledged === "function" && accepted.length) {
-                  var acceptedIds = /* @__PURE__ */ Object.create(null);
-                  accepted.forEach(function(id) {
-                    acceptedIds[id] = true;
+                if (accepted.length) {
+                  var acceptedIds = new Set(accepted);
+                  var marks = [];
+                  events.forEach(function(ev) {
+                    if (!acceptedIds.has(ev.event_id)) return;
+                    var itemId = ev[protocol.EVENT_FIELD.ITEM];
+                    var rev = ev[protocol.EVENT_FIELD.REV];
+                    if (itemId && typeof rev === "number") marks.push({ id: itemId, rev });
                   });
                   failures.tolerateStorageQuota(function() {
-                    events.forEach(function(ev) {
-                      if (!acceptedIds[ev.event_id]) return;
-                      var itemId = ev[protocol.EVENT_FIELD.ITEM];
-                      var rev = ev[protocol.EVENT_FIELD.REV];
-                      if (itemId && typeof rev === "number") {
-                        store.markAcknowledged(requireReview2(), itemId, rev);
-                      }
-                    });
+                    store.markAcknowledged(requireReview2(), marks);
                   }, onFailure);
                 }
                 deliveredOnce = true;
                 counters3.acknowledged += accepted.length;
                 postFailingSince = null;
+                lastPostRefused = false;
+                postSilentSince = null;
                 markReachable();
                 backoffIndex = 0;
                 state = STATE2.IDLE;
@@ -8019,16 +6054,25 @@
               rerun = null;
               if (abortedByTeardown(result)) {
                 if (firstUntaken) postFailingSince = null;
+                postSilentSince = null;
                 state = STATE2.IDLE;
                 recomputeStatus();
                 return { sent: 0, remaining: pendingCount(), aborted: true };
               }
               counters3.postsFailed += 1;
               state = STATE2.RETRYING;
-              noteFailedRequest(result, now);
+              lastPostRefused = result.kind === "refused";
+              if (lastPostRefused) postSilentSince = null;
+              noteFailedRequest(result, now, "post");
               recomputeStatus();
-              if (!leaving) scheduleRetry();
-              return { sent: 0, remaining: pendingCount(), failed: true, timedOut: result.timedOut === true };
+              if (!leaving && !retired) scheduleRetry();
+              return {
+                sent: 0,
+                remaining: pendingCount(),
+                failed: true,
+                timedOut: result.kind === "timed_out",
+                waitedMs: result.kind === "timed_out" ? result.waitedMs : null
+              };
             });
             flushInFlight = posted;
             return posted;
@@ -8066,16 +6110,8 @@
             });
           }
           function abortedByTeardown(result) {
-            if (result.timedOut) return false;
-            if (unloading) return true;
-            var error = result.error;
-            return !!error && error.name === "AbortError";
-          }
-          function describe3(result) {
-            if (result.timedOut) return "the helper accepted the connection and did not answer within " + (result.waitedMs || REQUEST_TIMEOUT_MS) + "ms";
-            if (result.error) return result.error.message || String(result.error);
-            if (result.body && result.body.error) return result.body.error.message || result.body.error.code;
-            return result.status ? "HTTP " + result.status : null;
+            if (result.kind === "left") return true;
+            return unloading && result.kind !== "ok" && result.kind !== "timed_out";
           }
           function pendingCount() {
             if (!store) return 0;
@@ -8127,10 +6163,10 @@
             var owed = owedRecords;
             if (!owed || owed.asking || nowMs() < owed.dueAt) return;
             owed.asking = true;
-            request("records.read", { method: "GET", query: { review: requireReview2(), page_path: owed.pagePath } }).then(
+            requests.send("records.read", { query: { review: requireReview2(), page_path: owed.pagePath } }).then(
               function(result) {
                 owed.asking = false;
-                var body = result.ok ? result.body : null;
+                var body = result.kind === "ok" ? result.body : null;
                 if (!body || !Array.isArray(body.records)) {
                   owed.dueAt = nowMs() + BACKOFF_MS[Math.min(owed.tries, BACKOFF_MS.length - 1)];
                   owed.tries += 1;
@@ -8151,11 +6187,11 @@
             var query = { review: requireReview2(), since: cursor };
             var pagePath2 = pagePathNow();
             if (pagePath2) query.page_path = pagePath2;
-            return request("replies.poll", { method: "GET", query }, noteStillWaiting).then(
+            return requests.send("replies.poll", { query, onStillWaiting: noteStillWaiting }).then(
               function(result) {
-                if (!result.ok) {
+                if (result.kind !== "ok") {
                   if (abortedByTeardown(result)) return { events: [] };
-                  return noteFailedRequest(result, askedAt).then(function() {
+                  return noteFailedRequest(result, askedAt, "poll").then(function() {
                     recomputeStatus();
                     return { events: [] };
                   });
@@ -8212,8 +6248,8 @@
           function schedulePoll() {
             if (pollTimer) clearTimeout(pollTimer);
             pollTimer = null;
-            if (!started || attention === ATTENTION.HIDDEN) return null;
-            var wait = attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+            if (!started || attention === ATTENTION2.HIDDEN) return null;
+            var wait = attention === ATTENTION2.VISIBLE ? VISIBLE_POLL_INTERVAL_MS2 : POLL_INTERVAL_MS2;
             pollTimer = setTimeout(runPoll, wait);
             return pollTimer;
           }
@@ -8234,36 +6270,30 @@
             return schedulePoll();
           }
           function pollNow() {
-            if (!started || pollInFlight || attention === ATTENTION.HIDDEN) return null;
-            if (lastPollAt && nowMs() - lastPollAt < POLL_INTERVAL_MS) return null;
+            if (!started || pollInFlight || attention === ATTENTION2.HIDDEN) return null;
+            if (lastPollAt && nowMs() - lastPollAt < POLL_INTERVAL_MS2) return null;
             if (pollTimer) clearTimeout(pollTimer);
             pollTimer = null;
             return runPoll();
           }
-          function onAttention(event) {
-            if (!started) return;
-            var type = event && event.type;
-            if (type === "visibilitychange" && doc && doc.hidden === true) flushNow("hide");
-            var next = attentionOf(doc);
-            if (next === attention) return;
-            var was = attention;
+          function onAttention(next, was) {
             attention = next;
-            if (next === ATTENTION.HIDDEN) {
+            if (next === ATTENTION2.HIDDEN) {
               goHidden();
               return;
             }
-            var wake = next === ATTENTION.FOCUSED || was === ATTENTION.HIDDEN;
-            if (was === ATTENTION.HIDDEN && waiting.length) openGap(nowMs());
+            var wake = next === ATTENTION2.FOCUSED || was === ATTENTION2.HIDDEN;
+            if (was === ATTENTION2.HIDDEN && requests.oldestWaiting() !== null) openGap(nowMs());
             if (wake) pollNow();
             if (!pollInFlight) schedulePoll();
-            if (next === ATTENTION.FOCUSED && heartbeatTimer && toldQuiet) {
+            if (next === ATTENTION2.FOCUSED && heartbeatTimer && toldQuiet) {
               clearTimeout(heartbeatTimer);
               heartbeatTimer = null;
               postHeartbeat();
               scheduleHeartbeat();
             }
             if (readOnly) {
-              if (next === ATTENTION.FOCUSED) pollLiveness();
+              if (next === ATTENTION2.FOCUSED) pollLiveness();
               scheduleLiveness();
             }
           }
@@ -8274,10 +6304,18 @@
             if (livenessTimer) clearTimeout(livenessTimer);
             livenessTimer = null;
           }
-          function onReturnEvent(event) {
-            if (unloading && !gone && !(event && event.isTrusted === false)) staysOpen();
-            if (attention !== ATTENTION.FOCUSED) onAttention(null);
-          }
+          var watch = syncParts.createAttentionWatch({
+            document: doc && typeof doc.addEventListener === "function" ? doc : null,
+            window: win && typeof win.addEventListener === "function" ? win : null,
+            onHide: function() {
+              flushNow("hide");
+            },
+            // A person at a page that said it may leave shows that it stayed.
+            onPersonActed: function() {
+              if (unloading && !gone) staysOpen();
+            },
+            onChange: onAttention
+          });
           function pageHref() {
             var where = win && win.location || doc && doc.location || null;
             return where && where.href ? String(where.href) : "this page";
@@ -8286,46 +6324,29 @@
             var where = win && win.location || doc && doc.location || null;
             return where && where.origin ? String(where.origin) : "this page's origin";
           }
-          function connectionDetail(code, said2) {
-            var id = review || "(unknown)";
-            if (code === "SYNC_ORIGIN_NOT_ALLOWED") {
-              return "My Lahe review page " + pageHref() + " says its address is not registered. Register the origin " + pageOrigin() + " for review " + id + ", then tell me to reload.";
-            }
-            if (code === "SYNC_UNAUTHORIZED") {
-              return "My Lahe review page " + pageHref() + " is refused by Lahe at " + helperOrigin + ": the token on this copy of the page is not the one for review " + id + ". Run lahe review on the document again, then tell me to reload.";
-            }
-            if (code === "CSP_REFUSED") {
-              return "My Lahe review page " + pageHref() + " cannot reach Lahe, because the page's content security policy blocks it. Add " + helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + id + ".";
-            }
-            return "No answer from " + helperOrigin + " for review " + id + (said2 ? ": " + said2 : "") + ".";
+          function connectionDetail2(code, said2) {
+            return syncParts.connectionDetail(
+              code,
+              { review: review || "(unknown)", href: pageHref(), origin: pageOrigin(), helperOrigin },
+              said2 || null
+            );
           }
           function postsStuck() {
-            if (postFailingSince === null || nowMs() - postFailingSince < OUTAGE_GRACE_MS) return false;
+            if (postFailingSince === null || nowMs() - postFailingSince < OUTAGE_GRACE_MS2) return false;
             if (readOnly || pendingCount() === 0) return false;
             return !(store && typeof store.isHeld === "function" && store.isHeld(requireReview2()));
           }
-          var healthAsk = null;
-          var NO_ANSWER = { answered: false, addressKnown: void 0 };
-          function askHealth() {
-            if (healthAsk) return healthAsk;
-            healthAsk = send(url("health", { review: requireReview2() }), { method: "GET" }).then(function(result) {
-              healthAsk = null;
-              if (!result.ok || !result.body) return NO_ANSWER;
-              var said2 = result.body[protocol.HEALTH_FIELD.ADDRESS_KNOWN];
-              return { answered: true, addressKnown: typeof said2 === "boolean" ? said2 : void 0 };
-            });
-            return healthAsk;
-          }
+          var NO_ANSWER = { answered: false, addressKnown: null };
           function armGapTimer(at) {
             if (gap.timer) clearTimeout(gap.timer);
             gap.timer = setTimeout(checkGap, Math.max(0, at - nowMs()));
           }
           function checkGap() {
-            if (!gap || cspRefused || standing === "HELPER_UNREACHABLE") return;
+            if (!gap || cspRefused || retired || standing === "HELPER_UNREACHABLE") return;
             gap.timer = null;
             var now = nowMs();
-            var oldest = waiting.length ? waiting[0].at : null;
-            var due = Math.max(gap.since + OUTAGE_GRACE_MS, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
+            var oldest = requests.oldestWaiting();
+            var due = Math.max(gap.since + OUTAGE_GRACE_MS2, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
             if (now < due) {
               armGapTimer(due);
               return;
@@ -8334,7 +6355,7 @@
               noAnswerSince(oldest);
               return;
             }
-            askHealth().then(function(health) {
+            requests.askHealth().then(function(health) {
               if (!gap || cspRefused) return;
               if (gap.timer) clearTimeout(gap.timer);
               gap.timer = null;
@@ -8344,42 +6365,79 @@
             armGapTimer(now + SLOW_ANSWER_MS);
           }
           function noAnswerSince(askedAt) {
-            gap.last = { timedOut: true, waitedMs: Math.round((nowMs() - askedAt) / 1e3) * 1e3 };
+            gap.last = { kind: "timed_out", waitedMs: Math.round((nowMs() - askedAt) / 1e3) * 1e3 };
             judgeGap(NO_ANSWER);
           }
           function openGap(askedAt) {
             if (gap) return;
-            gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { timedOut: true }, wasUp: false, silent: false, unknownSince: null };
-            armGapTimer(gap.since + OUTAGE_GRACE_MS);
+            gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { kind: "timed_out", waitedMs: REQUEST_TIMEOUT_MS2 }, wasUp: false, silent: false, unknownSince: null };
+            armGapTimer(gap.since + OUTAGE_GRACE_MS2);
           }
           function noteStillWaiting(askedAt) {
-            if (cspRefused || unloading || attention === ATTENTION.HIDDEN) return;
+            if (cspRefused || retired || unloading || attention === ATTENTION2.HIDDEN) return;
             openGap(askedAt);
             if (postsStuck()) noAnswerSince(askedAt);
             else checkGap();
           }
-          function noteFailedRequest(result, askedAt) {
-            if (cspRefused || unloading) return Promise.resolve(null);
-            if (result.status === 401 || result.status === 403) {
-              var code = decideFailureCode({ status: result.status });
-              return Promise.resolve(raiseConnection(code, connectionDetail(code)));
-            }
+          function noteFailedRequest(result, askedAt, from) {
+            if (cspRefused || retired || unloading) return Promise.resolve(null);
+            if (result.kind === "refused") return Promise.resolve(noteErrorStatus(result, from));
             openGap(askedAt);
             gap.last = result;
-            return askHealth().then(function(health) {
-              return gap && !cspRefused ? judgeGap(health) : null;
+            return requests.askHealth().then(function(health) {
+              return gap && !cspRefused && !retired ? judgeGap(health) : null;
             });
+          }
+          function noteErrorStatus(result, from) {
+            if (from === "post" && syncParts.codeOf(result) === "PROTO_REVIEW_RETIRED") return retireReview();
+            if (result.status === 401 || result.status === 403) {
+              var code = decideFailureCode({ status: result.status });
+              return raiseConnection(code, connectionDetail2(code));
+            }
+            endGap();
+            if (standing === "HELPER_UNREACHABLE") {
+              standing = null;
+              lastFailure = null;
+              onRecovered("HELPER_UNREACHABLE");
+            }
+            if (from === "post") judgeNotStored(syncParts.saidBy(result));
+            return null;
+          }
+          function judgeNotStored(said2) {
+            if (notStoredTimer) clearTimeout(notStoredTimer);
+            notStoredTimer = null;
+            if (cspRefused || retired || !lastPostRefused || postFailingSince === null) return;
+            var due = postFailingSince + OUTAGE_GRACE_MS2;
+            if (nowMs() < due) {
+              notStoredTimer = setTimeout(function() {
+                notStoredTimer = null;
+                judgeNotStored(said2);
+              }, due - nowMs());
+              return;
+            }
+            if (postsStuck()) raiseConnection("SYNC_NOT_STORED", connectionDetail2("SYNC_NOT_STORED", said2));
+          }
+          function retireReview() {
+            retired = true;
+            state = STATE2.REFUSED;
+            endGap();
+            if (debounceTimer) clearTimeout(debounceTimer);
+            debounceTimer = null;
+            if (retryTimer) clearTimeout(retryTimer);
+            retryTimer = null;
+            return raiseConnection("PROTO_REVIEW_RETIRED", connectionDetail2("PROTO_REVIEW_RETIRED"));
           }
           function judgeGap(health) {
             var now = nowMs();
             if (!health.answered) {
               gap.silent = true;
               if (gap.wasUp && standing && standing !== "HELPER_UNREACHABLE") {
-                gap.since = waiting.length ? Math.max(waiting[0].at, lastAcceptedAt) : now;
-                armGapTimer(gap.since + OUTAGE_GRACE_MS);
+                var oldest = requests.oldestWaiting();
+                gap.since = oldest === null ? now : Math.max(oldest, lastAcceptedAt);
+                armGapTimer(gap.since + OUTAGE_GRACE_MS2);
               }
             }
-            var failedAtOnce = !gap.last.timedOut && gap.last.status === void 0;
+            var failedAtOnce = gap.last.kind === "failed";
             var turnedAway = health.answered && gap.wasUp && failedAtOnce;
             var justBack = health.answered && !gap.wasUp && failedAtOnce;
             gap.wasUp = health.answered;
@@ -8388,12 +6446,14 @@
               if (now - gap.unknownSince < ADDRESS_CONFIRM_MS) return null;
             } else {
               gap.unknownSince = null;
-              if (justBack || now - gap.since < OUTAGE_GRACE_MS && !postsStuck()) return null;
+              var stuckSilently = postSilentSince !== null && now - postSilentSince >= OUTAGE_GRACE_MS2 && postsStuck();
+              if (justBack || now - gap.since < OUTAGE_GRACE_MS2 && !stuckSilently) return null;
             }
             var code = decideFailureCode({ addressKnown: health.addressKnown, turnedAway });
-            return raiseConnection(code, connectionDetail(code, describe3(gap.last)));
+            return raiseConnection(code, connectionDetail2(code, syncParts.saidBy(gap.last)));
           }
           function onPolicyViolation(event) {
+            if (event.disposition === "report") return;
             var directive = String(event.effectiveDirective || event.violatedDirective || "");
             if (directive.indexOf("connect-src") !== 0) return;
             var blocked = String(event.blockedURI || "");
@@ -8402,7 +6462,7 @@
             state = STATE2.REFUSED;
             endGap();
             if (helperReachable === false) helperReachable = null;
-            raiseConnection("CSP_REFUSED", connectionDetail("CSP_REFUSED"));
+            raiseConnection("CSP_REFUSED", connectionDetail2("CSP_REFUSED"));
           }
           function loadPersistedSecret() {
             if (store && typeof store.sessionSecretFor === "function") {
@@ -8431,26 +6491,21 @@
             loadPersistedSecret();
             if (doc && typeof doc.addEventListener === "function") {
               doc.addEventListener("securitypolicyviolation", onPolicyViolation);
-              doc.addEventListener("visibilitychange", onAttention);
-              RETURN_EVENTS.forEach(function(name) {
-                doc.addEventListener(name, onReturnEvent, RETURN_LISTENER_OPTIONS);
-              });
             }
             if (win && typeof win.addEventListener === "function") {
               win.addEventListener("pagehide", commitOnUnload);
               win.addEventListener("beforeunload", mayLeave);
               win.addEventListener("pageshow", staysOpen);
-              win.addEventListener("focus", onAttention);
-              win.addEventListener("blur", onAttention);
             }
-            attention = attentionOf(doc);
+            watch.start();
+            attention = watch.now();
             firstPollTimer = setTimeout(function() {
               firstPollTimer = null;
               if (lastPollAt || pollInFlight) return;
               if (pollTimer) clearTimeout(pollTimer);
               pollTimer = null;
               runPoll();
-            }, POLL_INTERVAL_MS);
+            }, POLL_INTERVAL_MS2);
             return checkHelperContract().then(function(older) {
               if (older) return lock;
               flush();
@@ -8482,60 +6537,39 @@
           function claimRequest(body) {
             claimSeq += 1;
             var seq = claimSeq;
-            var quiet = attention !== ATTENTION.FOCUSED && quietHeartbeatMs !== null;
+            var quiet = attention !== ATTENTION2.FOCUSED && quietHeartbeatMs !== null;
             body.quiet = quiet;
             body.claim_nonce = claimNonce;
-            return request("window.claim", { method: "POST", body: JSON.stringify(body) }).then(parseClaim).then(function(parsed2) {
+            return requests.send("window.claim", { body: JSON.stringify(body), personWaits: body.takeover === true }).then(readClaim).then(function(parsed2) {
               parsed2.seq = seq;
-              if (parsed2.granted || parsed2.refused) {
-                quietHeartbeatMs = parsed2.quietHeartbeatSeconds ? parsed2.quietHeartbeatSeconds * 1e3 : null;
-              }
-              if (parsed2.granted && seq === claimSeq) toldQuiet = quiet;
+              if (parsed2.kind !== "no_answer") quietHeartbeatMs = parsed2.quietBeatMs;
+              if (parsed2.kind === "granted" && seq === claimSeq) toldQuiet = quiet;
               return parsed2;
             });
           }
-          function parseClaim(result) {
-            if (result.ok) {
+          function readClaim(answer2) {
+            var claim = syncParts.parseClaimAnswer(answer2);
+            claim = Object.assign(
+              { granted: claim.kind === "granted", refused: claim.kind === "refused", body: answer2.body || {} },
+              claim
+            );
+            if (claim.kind === "granted") {
               markReachable();
               onRecovered("SECOND_WINDOW_REFUSED");
-              var b = result.body || {};
-              return {
-                granted: true,
-                refused: false,
-                tookOver: b.took_over === true,
-                sessionSecret: b.session_secret || null,
-                heartbeatSeconds: typeof b.heartbeat_seconds === "number" ? b.heartbeat_seconds : null,
-                quietHeartbeatSeconds: typeof b.quiet_heartbeat_seconds === "number" ? b.quiet_heartbeat_seconds : null,
-                body: b
-              };
+              return claim;
             }
-            var body = result.body || {};
-            var code = body.error && body.error.code;
-            var refused2 = body.granted === false || code === "PROTO_SECOND_WINDOW";
+            var refused2 = claim.kind === "refused";
             if (refused2) {
               endGap();
               lastAcceptedAt = nowMs();
               helperReachable = true;
-              if (standing && standing !== "CSP_REFUSED") {
+              if (standing && standing !== "CSP_REFUSED" && !retired) {
                 var ended = standing;
                 standing = null;
                 onRecovered(ended);
               }
             }
-            return {
-              granted: false,
-              refused: refused2,
-              // The one refusal the page acts on immediately: a person in another
-              // window pressed Review here instead. Everything else is waited out.
-              deposed: body.deposed === true,
-              quietHeartbeatSeconds: typeof body.quiet_heartbeat_seconds === "number" ? body.quiet_heartbeat_seconds : null,
-              body,
-              error: result.error
-            };
-          }
-          function reasonFromBody(body) {
-            body = body || {};
-            return "The helper says " + (body.reason || body.error && body.error.detail || "this review is already open in another window.");
+            return claim;
           }
           function claimWithHelper() {
             return claimRequest({
@@ -8544,16 +6578,16 @@
               session_secret: sessionSecret || void 0,
               takeover: false
             }).then(function(parsed2) {
-              if (parsed2.granted) {
+              if (parsed2.kind === "granted") {
                 lock.helperGranted = true;
-                rememberSecret(parsed2.sessionSecret, parsed2.seq);
-                if (parsed2.heartbeatSeconds) heartbeatMs = parsed2.heartbeatSeconds * 1e3;
+                rememberSecret(parsed2.secret, parsed2.seq);
+                if (parsed2.beatMs) heartbeatMs = parsed2.beatMs;
                 return lock;
               }
-              if (parsed2.refused) {
+              if (parsed2.kind === "refused") {
                 lock.acquired = false;
                 lock.refusedBy = "helper";
-                lock.reason = reasonFromBody(parsed2.body);
+                lock.reason = parsed2.reason;
                 raise(failures.failure("SECOND_WINDOW_REFUSED", lock.reason));
                 return lock;
               }
@@ -8563,11 +6597,9 @@
           }
           var contractRefused = null;
           function checkHelperContract() {
-            return send(helperOrigin + protocol.route("health").path, { method: "GET" }).then(function(result) {
-              var health = result.ok ? result.body : null;
-              if (!health || !Number.isInteger(health.service_contract)) return false;
-              if (protocol.helperContractVerdict(health) !== protocol.CONTRACT_VERDICT.OLDER) return false;
-              refuseOlderHelper(health.service_contract);
+            return requests.askHealth().then(function(health) {
+              if (health.olderThanPage === null) return false;
+              refuseOlderHelper(health.olderThanPage);
               return true;
             });
           }
@@ -8601,8 +6633,8 @@
             if (contractRefused) return;
             readOnly = false;
             claimMisses = 0;
-            rememberSecret(parsed2.sessionSecret, parsed2.seq);
-            if (parsed2.heartbeatSeconds) heartbeatMs = parsed2.heartbeatSeconds * 1e3;
+            rememberSecret(parsed2.secret, parsed2.seq);
+            if (parsed2.beatMs) heartbeatMs = parsed2.beatMs;
             lock.acquired = true;
             lock.helperGranted = true;
             lock.refusedBy = null;
@@ -8617,22 +6649,24 @@
           function takeover() {
             if (contractRefused) return Promise.resolve({ ok: false, reason: contractRefused.message });
             return claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: true }).then(function(parsed2) {
-              if (parsed2.granted) {
+              if (parsed2.kind === "granted") {
                 becomeHolder(parsed2);
                 return { ok: true };
               }
-              return { ok: false, reason: parsed2.refused ? reasonFromBody(parsed2.body) : "the helper could not be reached" };
+              return { ok: false, reason: parsed2.kind === "refused" ? parsed2.reason : "the helper could not be reached" };
             });
           }
           function endReview() {
             return drainOutbox().then(function(drained) {
               var unsent = drained && drained.remaining || 0;
               if (drained && drained.timedOut) {
-                return { ok: false, endedAt: null, outstandingKept: null, unsent, reason: describe3(drained) };
+                var waited = syncParts.saidBy({ kind: "timed_out", waitedMs: drained.waitedMs });
+                return { ok: false, endedAt: null, outstandingKept: null, unsent, reason: waited };
               }
-              return request("review.end", { method: "POST", body: JSON.stringify({ review: requireReview2() }) }).then(
+              var ask = { body: JSON.stringify({ review: requireReview2() }), personWaits: true };
+              return requests.send("review.end", ask).then(
                 function(result) {
-                  if (result.ok) {
+                  if (result.kind === "ok") {
                     markReachable();
                     var body = result.body || {};
                     return {
@@ -8651,7 +6685,7 @@
                     endedAt: null,
                     outstandingKept: null,
                     unsent,
-                    reason: describe3(result) || "the helper could not be reached"
+                    reason: syncParts.saidBy(result) || "the helper could not be reached"
                   };
                 }
               );
@@ -8662,7 +6696,7 @@
             return scheduleHeartbeat();
           }
           function heartbeatDelay() {
-            if (attention !== ATTENTION.FOCUSED && toldQuiet && quietHeartbeatMs !== null) return quietHeartbeatMs;
+            if (attention !== ATTENTION2.FOCUSED && toldQuiet && quietHeartbeatMs !== null) return quietHeartbeatMs;
             return heartbeatMs;
           }
           var heartbeatGen = 0;
@@ -8719,23 +6753,23 @@
               session_secret: sessionSecret,
               takeover: false
             }).then(function(parsed2) {
-              if (parsed2.granted) {
+              if (parsed2.kind === "granted") {
                 lock.helperGranted = true;
                 claimMisses = 0;
-                if (parsed2.sessionSecret) rememberSecret(parsed2.sessionSecret, parsed2.seq);
+                if (parsed2.secret) rememberSecret(parsed2.secret, parsed2.seq);
                 onLimit(null);
                 return parsed2;
               }
-              if (parsed2.refused && parsed2.deposed) {
+              if (parsed2.kind === "refused" && parsed2.deposed) {
                 claimMisses = 0;
-                loseTheReview(reasonFromBody(parsed2.body));
+                loseTheReview(parsed2.reason);
                 return parsed2;
               }
               claimMisses += 1;
-              if (parsed2.refused) {
+              if (parsed2.kind === "refused") {
                 if (claimMisses >= CLAIM_MISSES_BEFORE_READ_ONLY) {
                   claimMisses = 0;
-                  loseTheReview(reasonFromBody(parsed2.body));
+                  loseTheReview(parsed2.reason);
                   return parsed2;
                 }
                 retryHeartbeatSoon();
@@ -8743,7 +6777,7 @@
               }
               lock.helperGranted = false;
               onLimit(overlay.LIMIT_SEPARATE_STORAGE_NO_HELPER);
-              if (attention === ATTENTION.FOCUSED) retryHeartbeatSoon();
+              if (attention === ATTENTION2.FOCUSED) retryHeartbeatSoon();
               return parsed2;
             });
           }
@@ -8754,7 +6788,7 @@
           function scheduleLiveness() {
             if (livenessTimer) clearTimeout(livenessTimer);
             livenessTimer = null;
-            if (attention !== ATTENTION.FOCUSED) return null;
+            if (attention !== ATTENTION2.FOCUSED) return null;
             livenessTimer = setTimeout(function() {
               livenessTimer = null;
               pollLiveness();
@@ -8772,7 +6806,7 @@
             livenessInFlight = true;
             claimRequest({ review: requireReview2(), window_id: store.windowId, takeover: false }).then(function(parsed2) {
               livenessInFlight = false;
-              if (parsed2.granted) becomeHolder(parsed2);
+              if (parsed2.kind === "granted") becomeHolder(parsed2);
             });
           }
           function releaseOnUnload() {
@@ -8782,7 +6816,7 @@
             stopLiveness();
             var body = JSON.stringify({ review: requireReview2(), session_secret: sessionSecret });
             sessionSecret = null;
-            return request("window.release", { method: "POST", body, keepalive: true });
+            return requests.send("window.release", { body, keepalive: true });
           }
           function mayLeave() {
             unloading = true;
@@ -8791,10 +6825,7 @@
           function commitOnUnload() {
             gone = true;
             var flushed = mayLeave();
-            var released = releaseOnUnload();
-            var settled = released && typeof released.catch === "function" ? released.catch(function() {
-              return null;
-            }) : released;
+            var settled = releaseOnUnload();
             return Promise.all([flushed, settled]).then(function(both) {
               return both[0];
             });
@@ -8812,10 +6843,10 @@
             firstPollTimer = null;
             reloader.stop();
             endGap();
-            waiting.forEach(function(ask) {
-              if (ask.mark) clearTimeout(ask.mark);
-              ask.mark = null;
-            });
+            requests.stop();
+            watch.stop();
+            if (notStoredTimer) clearTimeout(notStoredTimer);
+            notStoredTimer = null;
             stopHeartbeat();
             stopLiveness();
             debounceTimer = null;
@@ -8823,17 +6854,11 @@
             pollTimer = null;
             if (doc && typeof doc.removeEventListener === "function") {
               doc.removeEventListener("securitypolicyviolation", onPolicyViolation);
-              doc.removeEventListener("visibilitychange", onAttention);
-              RETURN_EVENTS.forEach(function(name) {
-                doc.removeEventListener(name, onReturnEvent, RETURN_LISTENER_OPTIONS);
-              });
             }
             if (win && typeof win.removeEventListener === "function") {
               win.removeEventListener("pagehide", commitOnUnload);
               win.removeEventListener("beforeunload", mayLeave);
               win.removeEventListener("pageshow", staysOpen);
-              win.removeEventListener("focus", onAttention);
-              win.removeEventListener("blur", onAttention);
             }
             if (store) store.releaseWindow(review);
             started = false;
@@ -8854,14 +6879,14 @@
               toldQuiet,
               cspRefused,
               lastFailure: lastFailure ? lastFailure.code : null,
-              counters: Object.assign({}, counters3)
+              counters: Object.assign({ timeouts: requests.timeouts() }, counters3)
             });
           }
           return {
             STATE: STATE2,
             BACKOFF_MS,
-            REQUEST_TIMEOUT_MS,
-            POLL_INTERVAL_MS,
+            REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS2,
+            POLL_INTERVAL_MS: POLL_INTERVAL_MS2,
             start,
             stop,
             recordItem,
@@ -8874,10 +6899,8 @@
             markReplySeen,
             /** The RUN_EVENT_REFUSED failure an item carries, or null. */
             refusalFor: function(itemId) {
-              if (refusedRuns[itemId]) return refusedRuns[itemId];
-              var stored = store && typeof store.refusedFor === "function" ? store.refusedFor(requireReview2(), itemId) : null;
-              if (stored) refusedRuns[itemId] = stored;
-              return stored || null;
+              requireReview2();
+              return refusals.refusalFor(itemId);
             },
             eventFor,
             flush,
@@ -8916,15 +6939,15 @@
         return Object.assign({}, reloadParts, {
           STATE: STATE2,
           BACKOFF_MS,
-          REQUEST_TIMEOUT_MS,
-          OUTAGE_GRACE_MS,
-          POLL_INTERVAL_MS,
-          RETURN_EVENTS,
-          VISIBLE_POLL_INTERVAL_MS,
-          ATTENTION,
-          attentionOf,
+          REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS2,
+          OUTAGE_GRACE_MS: OUTAGE_GRACE_MS2,
+          POLL_INTERVAL_MS: POLL_INTERVAL_MS2,
+          RETURN_EVENTS: RETURN_EVENTS2,
+          VISIBLE_POLL_INTERVAL_MS: VISIBLE_POLL_INTERVAL_MS2,
+          ATTENTION: ATTENTION2,
+          attentionOf: attentionOf2,
           isAway,
-          pollIntervalFor,
+          pollIntervalFor: pollIntervalFor2,
           decideFailureCode,
           createSync
         });
@@ -9461,15 +7484,14 @@
             entry.moved = parent.moved;
           }
           function entryBlocks(r) {
-            var tag = tagOf4(r.el);
-            var whole = runBlockHtml(r.el);
-            if (whole === null) return [];
-            if (!r.fromAnchor || !r.moved) return [{ tag, html: whole }];
+            var block = runBlockOf(r.el);
+            if (block === null) return [];
+            if (!r.fromAnchor || !r.moved) return [block];
             var raw = String(r.el.textContent || "");
             var f = foldText(raw);
             var moved = r.moved;
-            if (f.text === moved) return [{ tag, html: whole, from_anchor: true }];
-            return [{ tag, html: whole }];
+            if (f.text === moved) return [Object.assign(block, { from_anchor: true })];
+            return [block];
           }
           function liveRange() {
             if (!win || typeof win.getSelection !== "function") return null;
@@ -9631,9 +7653,15 @@
             }
             return out;
           }
-          function runBlockHtml(el) {
-            var cleaned = normalize.cleanBlock(tagOf4(el), inlineMarkup(el));
-            return typeof cleaned.html === "string" ? cleaned.html : null;
+          function runBlockOf(el) {
+            var tag = tagOf4(el);
+            var cleaned = normalize.cleanBlock(tag, inlineMarkup(el));
+            if (typeof cleaned.html === "string") return { tag, html: cleaned.html };
+            if (isEmptyUnit(el)) return null;
+            var words = textNodes(el).map(function(node) {
+              return node.nodeValue.trim();
+            }).filter(Boolean);
+            return { tag: "p", html: normalize.cleanBlock("p", words.map(escapeText2).join("<br>")).html };
           }
           function anchorMarkup() {
             if (session.container) return "";
@@ -9980,6 +8008,9 @@
           function newParagraph() {
             return ensureLine(doc.createElement("p"));
           }
+          function tailTagFor(unit) {
+            return normalize.isWritableBlockTag(tagOf4(unit)) ? tagOf4(unit) : "p";
+          }
           function extractTail(range, unit, tag) {
             var tail = doc.createElement(tag);
             var rest = doc.createRange();
@@ -10018,6 +8049,7 @@
               lastItem: inItem && !unit.nextElementSibling,
               runAllowed: true
             });
+            if (intent === gestures.ENTER.SPLIT && !normalize.isWritableBlockTag(tagOf4(unit)) && atUnitStart(range, unit)) return true;
             var grows = intent === gestures.ENTER.SIBLING || intent === gestures.ENTER.SPLIT || intent === gestures.ENTER.END_LIST;
             if (grows && overCeiling(1, 0)) {
               refuseAtCeiling();
@@ -10060,7 +8092,7 @@
                 insertAfterBlock(block, sib, false);
                 setCaret(sib, 0);
               } else {
-                var tail = extractTail(range, unit, tagOf4(unit));
+                var tail = extractTail(range, unit, tailTagFor(unit));
                 insertAfterBlock(block, tail, isFromAnchor(block));
                 markSplit(block, tail);
                 setCaret(tail, 0);
@@ -10228,7 +8260,7 @@
                 setCaret(p, 0);
                 return;
               }
-              var tail = extractTail(range, unit, tagOf4(unit));
+              var tail = extractTail(range, unit, tailTagFor(unit));
               insertAfterBlock(block, tail, isFromAnchor(block));
               markSplit(block, tail);
               setCaret(tail, 0);
@@ -11234,10 +9266,10 @@
             }
             if (!verdict.changed && open3.wasCommitted) {
               if (open3.withdrawFrom && record.isDraft(item)) {
-                var restored = Object.assign({}, item);
-                restored[record.FIELD.STATE] = open3.withdrawFrom;
-                restored[record.FIELD.UPDATED_AT] = record.nowIso();
-                persist(restored, "typed", null, { existing: true });
+                var restored2 = Object.assign({}, item);
+                restored2[record.FIELD.STATE] = open3.withdrawFrom;
+                restored2[record.FIELD.UPDATED_AT] = record.nowIso();
+                persist(restored2, "typed", null, { existing: true });
               }
               protect.release(block);
               return null;
@@ -11320,10 +9352,10 @@
             }
             if (!verdict.changed && open3.wasCommitted) {
               if (open3.withdrawFrom && record.isDraft(item)) {
-                var restored = Object.assign({}, item);
-                restored[record.FIELD.STATE] = open3.withdrawFrom;
-                restored[record.FIELD.UPDATED_AT] = record.nowIso();
-                persist(restored, "typed", null, { existing: true });
+                var restored2 = Object.assign({}, item);
+                restored2[record.FIELD.STATE] = open3.withdrawFrom;
+                restored2[record.FIELD.UPDATED_AT] = record.nowIso();
+                persist(restored2, "typed", null, { existing: true });
               }
               protect.release(open3.anchor);
               return null;
@@ -11559,8 +9591,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted33 = convertResets(command, authors);
-            if (converted33) return true;
+            var converted34 = convertResets(command, authors);
+            if (converted34) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -11570,7 +9602,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted33 = 0;
+            var converted34 = 0;
             var last2 = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -11585,11 +9617,11 @@
               } else {
                 marker3.appendChild(el);
               }
-              converted33 += 1;
+              converted34 += 1;
               last2 = marker3;
             }
             if (last2) selectContents(last2);
-            return converted33;
+            return converted34;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -11658,38 +9690,38 @@
               dropSession();
             }
             var kind = item[record.FIELD.KIND];
-            var restored;
+            var restored2;
             if (kind === record.KIND.DELETE) {
-              restored = restoreDeleted(item);
+              restored2 = restoreDeleted(item);
             } else {
-              restored = restoreRegion(item);
+              restored2 = restoreRegion(item);
             }
-            if (!restored.element) {
-              return { reverted: false, kind, reason: restored.reason };
+            if (!restored2.element) {
+              return { reverted: false, kind, reason: restored2.reason };
             }
             if (!drops) {
-              var region = regionFor2(restored.element);
-              var revert = record.revertOf(item, { region, context: contextFor2(restored.element, region) });
+              var region = regionFor2(restored2.element);
+              var revert = record.revertOf(item, { region, context: contextFor2(restored2.element, region) });
               forget(itemId);
               delete deleted[itemId];
-              remember2(restored.element, revert[record.FIELD.ID]);
+              remember2(restored2.element, revert[record.FIELD.ID]);
               persist(revert, "reverted", "ready");
               if (item[record.FIELD.STATE] !== record.STATE.HANDLED) {
                 store.remove(requireReview2(), itemId);
                 unpersist(item);
                 emit(item, "undone");
               }
-              selection.placeCaretAtStart(restored.element);
+              selection.placeCaretAtStart(restored2.element);
               scheduleReplay("undo");
               return { reverted: true, kind, reason: null, revert: revert[record.FIELD.ID] };
             }
-            var place = regionFor2(restored.element);
-            undoneUnanswered[itemId] = { item, region: place, context: contextFor2(restored.element, place) };
+            var place2 = regionFor2(restored2.element);
+            undoneUnanswered[itemId] = { item, region: place2, context: contextFor2(restored2.element, place2) };
             store.remove(requireReview2(), itemId);
             unpersist(item);
             forget(itemId);
             delete deleted[itemId];
-            selection.placeCaretAtStart(restored.element);
+            selection.placeCaretAtStart(restored2.element);
             emit(item, "undone");
             scheduleReplay("undo");
             return { reverted: true, kind, reason: null, revert: null };
@@ -11882,11 +9914,10 @@
           function elementFor(item) {
             var region = item[record.FIELD.REGION];
             if (!region || !region.ref || !doc) return null;
-            var verdict = anchor.resolve(region.ref, doc, {
+            return replayRef().elementOf(item, doc, {
               placement: item[record.FIELD.PLACEMENT] || null,
               tagAfter: item[record.FIELD.ANCHOR_TAG_AFTER] || null
             });
-            return verdict && verdict.bound ? verdict.element : null;
           }
           function regionFor2(element) {
             var region = record.emptyRegion();
@@ -13477,7 +11508,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+db2d5f5e8400";
+        var VERSION = "0.4.0+2f39cf7a2ab8";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -14099,7 +12130,7 @@
                 return sync.endReview().then(function(result) {
                   var words = ns.overlay.END_REVIEW;
                   if (!result.ok) {
-                    return { ok: false, message: words.FAILED + (result.reason || "the helper could not be reached") };
+                    return { ok: false, message: words.FAILED, detail: result.reason };
                   }
                   return surfaceHandEdits().then(function(surfaced) {
                     var message = surfaced.count === 0 ? words.ENDED_NO_EDITS : surfaced.saved ? words.ENDED_WITH_LIST : words.ENDED;
@@ -14547,6 +12578,9 @@
           injector.watchForCspRefusal({ helperOrigin: config.helper });
           if (opts.startSync !== false) {
             var started = sync.start();
+            started.then(function() {
+              done.readOpenTab();
+            });
             if (started && typeof started.then === "function" && typeof editing.recoverWithdrawn === "function") {
               started.then(function(lock) {
                 if (!lock || !lock.acquired || readOnlyActive) return;
@@ -14554,6 +12588,8 @@
                 if (recovered.length) ns.replay.schedule(ns.replay.REASON.BOOT);
               });
             }
+          } else {
+            done.readOpenTab();
           }
           ns.replay.schedule(ns.replay.REASON.BOOT);
           var adopting = null;
@@ -15640,11 +13676,11 @@
       parts.push(preDepth > 0 ? protectPreformatted(data) : collapseSpaces(data));
       return;
     }
-    const isElement14 = type === NODE_TYPE.ELEMENT;
-    if (!isElement14 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
+    const isElement16 = type === NODE_TYPE.ELEMENT;
+    if (!isElement16 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
     let childDepth = preDepth;
     let isBlock = false;
-    if (isElement14) {
+    if (isElement16) {
       if (skip(node)) return;
       const tag = node.tagName?.toLowerCase() ?? "";
       if (isDroppedSubtreeTag(tag)) return;
@@ -16537,29 +14573,29 @@
     let leafIndex = 0;
     let matched = 0;
     while (leafIndex < limit && blockIndex < blockList2.length) {
-      let hit = null;
+      let hit2 = null;
       let hitAt = -1;
       for (let b = blockIndex; b < blockList2.length; b += 1) {
         const found = tryAt(b, leafIndex);
         if (found !== null) {
-          hit = found;
+          hit2 = found;
           hitAt = b;
           break;
         }
       }
-      if (hit === null) {
+      if (hit2 === null) {
         if (matched > 0) break;
         leafIndex += 1;
         continue;
       }
       const covered = [leafIndex];
-      for (let x = 1; x < hit.leaves; x += 1) covered.push(leafIndex + x);
-      for (let y = 0; y < hit.blocks; y += 1) {
-        result[hitAt + y] = { index: hitAt + y, status: hit.status, leaves: [...covered] };
+      for (let x = 1; x < hit2.leaves; x += 1) covered.push(leafIndex + x);
+      for (let y = 0; y < hit2.blocks; y += 1) {
+        result[hitAt + y] = { index: hitAt + y, status: hit2.status, leaves: [...covered] };
       }
       matched += 1;
-      blockIndex = hitAt + hit.blocks;
-      leafIndex += hit.leaves;
+      blockIndex = hitAt + hit2.blocks;
+      leafIndex += hit2.leaves;
     }
     return result;
   }
@@ -16630,6 +14666,7 @@
     "CSP_REFUSED",
     "SYNC_UNAUTHORIZED",
     "SYNC_ORIGIN_NOT_ALLOWED",
+    "SYNC_NOT_STORED",
     "STORAGE_QUOTA",
     "SECOND_WINDOW_REFUSED",
     "ANCHOR_NO_TEXT_MATCH",
@@ -16731,6 +14768,14 @@
       "Lahe doesn't know this page's address, so nothing can be sent from here yet. Your work is kept in this browser.",
       "Your agent can fix this by registering the address.",
       { standing: true, folded: true, offer: COPY_OFFER }
+    ),
+    SYNC_NOT_STORED: row(
+      SEVERITY.WARNING,
+      true,
+      SURFACE.FAILURES_LIST,
+      "Lahe isn't answering. Your work is kept in this browser and will send when it's back.",
+      "If this stays up, ask your agent to run lahe serve.",
+      { standing: true, folded: true }
     ),
     STORAGE_QUOTA: row(
       SEVERITY.BLOCKING,
@@ -16948,10 +14993,11 @@
     ),
     PROTO_REVIEW_RETIRED: row(
       SEVERITY.BLOCKING,
-      false,
-      SURFACE.CLI,
+      true,
+      SURFACE.FAILURES_LIST,
       "This review was retired, so it takes no more comments.",
-      "Reload the page: it now answers with the file's current review, if it has one."
+      "Reload the page: it now answers with the file's current review, if it has one.",
+      { standing: true, folded: true }
     ),
     PROTO_NOT_OWNER: row(
       SEVERITY.BLOCKING,
@@ -21813,7 +19859,7 @@
       requireReviewId(reviewId);
       return prefix + reviewId;
     }
-    function quietly(run, otherwise) {
+    function quietly2(run, otherwise) {
       try {
         return run();
       } catch {
@@ -21821,7 +19867,7 @@
       }
     }
     function readQuietly(prefix, reviewId) {
-      return quietly(
+      return quietly2(
         () => {
           const raw = storage.getItem(keyFor2(prefix, reviewId));
           const parsed2 = raw ? JSON.parse(raw) : null;
@@ -21831,10 +19877,10 @@
       );
     }
     function writeQuietly(run) {
-      quietly(run, () => void 0);
+      quietly2(run, () => void 0);
     }
     return {
-      isHeld: (reviewId) => quietly(
+      isHeld: (reviewId) => quietly2(
         () => storage.getItem(keyFor2(HELD_PREFIX, reviewId)) === "1",
         () => false
       ),
@@ -21850,7 +19896,7 @@
           storage.setItem(keyFor2(UI_PREFIX, reviewId), JSON.stringify(railPreferences(value)));
         });
       },
-      readSendKey: () => quietly(
+      readSendKey: () => quietly2(
         () => sendKeyOf(storage.getItem(SEND_KEY_KEY) ?? chosenSendKey),
         () => chosenSendKey
       ),
@@ -22113,9 +20159,8 @@
       pendingCount: outbox.count,
       queueEvent: outbox.queue,
       acknowledge: outbox.acknowledge,
-      markAcknowledged: (reviewId, id, rev) => {
-        const item = items.readItem(reviewId, id);
-        if (item && item.rev === rev) marks.confirm(reviewId, [item]);
+      markAcknowledged: (reviewId, marked) => {
+        marks.confirm(reviewId, marked.filter((mark2) => items.readItem(reviewId, mark2.id)?.rev === mark2.rev));
       },
       acknowledgedRev: marks.confirmedRev,
       markRefused: marks.refuse,
@@ -22307,7 +20352,7 @@
   var HEADING_TAGS = /* @__PURE__ */ new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
   function createHeadings(facts) {
     const own = /* @__PURE__ */ new Map();
-    const within = /* @__PURE__ */ new Map();
+    const within2 = /* @__PURE__ */ new Map();
     const behind = /* @__PURE__ */ new Map();
     const ahead = /* @__PURE__ */ new Map();
     const headingWords = (element) => {
@@ -22318,7 +20363,7 @@
       return read2;
     };
     const lastWithin = (element) => {
-      const known = within.get(element);
+      const known = within2.get(element);
       if (known !== void 0) return known;
       let found = null;
       const inner = facts.inner(element);
@@ -22326,7 +20371,7 @@
         const child = inner[i];
         if (child) found = lastWithin(child) ?? (headingWords(child) === null ? null : child);
       }
-      within.set(element, found);
+      within2.set(element, found);
       return found;
     };
     const nearestBehind = (list) => {
@@ -22618,8 +20663,8 @@
       const parent = element.parentElement;
       if (!parent) return NO_SIBLINGS;
       const { list, places } = family(parent);
-      const place = places.get(element);
-      return place ? { list, at: place.at, after: place.after } : NO_SIBLINGS;
+      const place2 = places.get(element);
+      return place2 ? { list, at: place2.at, after: place2.after } : NO_SIBLINGS;
     };
     const hasNeighbours = (element) => {
       const { list, at, after } = siblings(element);
@@ -23602,9 +21647,9 @@
     return plain;
   }
   function putAnchorBack(entry, anchor) {
-    const restored = anchor.tagName === entry.tag ? anchor : swapTag(anchor, entry.tag) ?? anchor;
-    if (restored.innerHTML !== entry.html) restored.innerHTML = cleanMarkup(entry.html, { keepWhitespace: true });
-    return restored;
+    const restored2 = anchor.tagName === entry.tag ? anchor : swapTag(anchor, entry.tag) ?? anchor;
+    if (restored2.innerHTML !== entry.html) restored2.innerHTML = cleanMarkup(entry.html, { keepWhitespace: true });
+    return restored2;
   }
   function rebuildRun(snapshot2, blocks, anchor) {
     const doc = anchor.ownerDocument;
@@ -23612,10 +21657,10 @@
     const added = snapshot2.container ? snapshot2.entries : rest;
     const run = added.map((entry) => rebuildBlock(entry, doc));
     for (const block of snapshot2.container ? blocks : blocks.slice(1)) if (block !== anchor) block.remove();
-    const restored = first && !snapshot2.container ? putAnchorBack(first, anchor) : anchor;
-    const { parent, before } = snapshot2.container ? startPointIn(restored) : insertPointAfter(restored);
+    const restored2 = first && !snapshot2.container ? putAnchorBack(first, anchor) : anchor;
+    const { parent, before } = snapshot2.container ? startPointIn(restored2) : insertPointAfter(restored2);
     for (const block of run) parent?.insertBefore(block, before);
-    return { anchor: restored, run };
+    return { anchor: restored2, run };
   }
   function placeRunCaret(blocks, caret) {
     if (!caret) return true;
@@ -24827,8 +22872,8 @@
     function probeTop() {
       for (const y of PROBE_YS) {
         for (const x of PROBE_XS) {
-          for (const hit of doc.elementsFromPoint(Math.round(win.innerWidth * x), y)) {
-            const anchor = anchorAt(hit.closest(FINE_BLOCKS));
+          for (const hit2 of doc.elementsFromPoint(Math.round(win.innerWidth * x), y)) {
+            const anchor = anchorAt(hit2.closest(FINE_BLOCKS));
             if (anchor) return anchor;
           }
         }
@@ -25818,7 +23863,7 @@
     ENDED_WITH_LIST: "Your hand edits are listed under Active, and saved to a file.",
     ENDED_NO_EDITS: "You made no hand edits this session.",
     UNSENT: "Some of your typing had not reached the helper yet. It is kept in this browser and goes out on the next load.",
-    FAILED: "The review was not ended: "
+    FAILED: "The review was not ended. Your work is kept in this browser. Try again in a moment."
   };
   function endReviewCounts(items) {
     let unanswered = 0;
@@ -26377,6 +24422,7 @@
     TOAST_SWIPE_FRACTION: () => TOAST_SWIPE_FRACTION,
     TOAST_SWIPE_MAX_PX: () => TOAST_SWIPE_MAX_PX,
     TOAST_SWIPE_SLOP: () => TOAST_SWIPE_SLOP,
+    createSwipe: () => createSwipe,
     sampleSwipeVelocity: () => sampleSwipeVelocity,
     shouldDismissSwipe: () => shouldDismissSwipe,
     toastSwipeThreshold: () => toastSwipeThreshold
@@ -26406,9 +24452,2025 @@
     if (dx < TOAST_FLING_MIN_PX) return false;
     return velocity >= TOAST_FLING_SPEED;
   }
+  var LEFT_GIVE = 14;
+  var LEFT_DRAG_SHARE = 0.2;
+  function createSwipe(down) {
+    const sampler = { lastX: down.clientX, lastAt: down.timeStamp, velocity: 0 };
+    let moved = false;
+    let dx = 0;
+    return {
+      id: down.pointerId,
+      moved: () => moved,
+      move: (at) => {
+        const across = at.clientX - down.clientX;
+        if (!moved) {
+          if (Math.abs(across) <= TOAST_SWIPE_SLOP) return "still";
+          if (Math.abs(at.clientY - down.clientY) > Math.abs(across)) return "scroll";
+          moved = true;
+        }
+        sampleSwipeVelocity(sampler, at.clientX, at.timeStamp);
+        dx = across > 0 ? across : Math.max(-LEFT_GIVE, across * LEFT_DRAG_SHARE);
+        return "drag";
+      },
+      gesture: (width) => ({ dx, velocity: sampler.velocity, width })
+    };
+  }
+
+  // src/browser/review-layer/rail/elements.ts
+  var elements_exports = {};
+  __export(elements_exports, {
+    boxOf: () => boxOf,
+    createDetails: () => createDetails,
+    maker: () => maker,
+    setAttribute: () => setAttribute,
+    setHidden: () => setHidden,
+    setText: () => setText
+  });
+  function maker(doc) {
+    return (tag, className, text2) => {
+      const node = doc.createElement(tag);
+      if (className) node.className = className;
+      if (text2 !== void 0) node.textContent = text2;
+      return node;
+    };
+  }
+  function setText(node, text2) {
+    if (node.textContent === text2) return false;
+    node.textContent = text2;
+    return true;
+  }
+  function setAttribute(node, name, value) {
+    if (node.getAttribute(name) === value) return false;
+    if (value === null) node.removeAttribute(name);
+    else node.setAttribute(name, value);
+    return true;
+  }
+  function setHidden(node, hidden) {
+    if (node.hidden === hidden) return false;
+    node.hidden = hidden;
+    return true;
+  }
+  function boxOf(node) {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return { x, y, width, height };
+  }
+  function createDetails(doc) {
+    const node = doc.createElement("details");
+    node.className = "details";
+    node.appendChild(maker(doc)("summary", "details__label", "Details"));
+    return {
+      node,
+      fill: (lines) => {
+        while (node.children.length > 1) node.lastElementChild?.remove();
+        const said2 = lines.filter((line) => line !== null && line !== void 0 && line !== "");
+        for (const line of said2) node.appendChild(maker(doc)("div", "details__line", line ?? ""));
+        node.hidden = said2.length === 0;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/popover.ts
+  var popover_exports = {};
+  __export(popover_exports, {
+    createPopovers: () => createPopovers
+  });
+  function isRooted(node) {
+    return "getRootNode" in node && typeof node.getRootNode === "function";
+  }
+  function hostAround(node) {
+    if (!isRooted(node)) return null;
+    const root = node.getRootNode();
+    if (typeof root !== "object" || root === null || !("host" in root)) return null;
+    return typeof root.host === "object" ? root.host : null;
+  }
+  function cameFromOurTree(event, options) {
+    const path = event.composedPath();
+    if (path.includes(options.owner)) return true;
+    for (let host = options.shadow.host; host; host = hostAround(host)) {
+      if (host === event.target || path.includes(host)) return true;
+    }
+    return false;
+  }
+  function isNode2(target) {
+    return target !== null;
+  }
+  function createPopovers() {
+    let current2 = null;
+    return {
+      add: (options) => {
+        let open3 = false;
+        const onDocument = (event) => {
+          if (event.type === "keydown") {
+            const key = "key" in event ? event.key : null;
+            if (key === "Tab" && options.closesOnTab) popover.close("other");
+            if (key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            popover.close("escape");
+            return;
+          }
+          if (!cameFromOurTree(event, options)) popover.close("outside");
+        };
+        const onShadow = (event) => {
+          const target = isNode2(event.target) ? event.target : null;
+          if (!options.owner.contains(target)) popover.close("outside");
+        };
+        const popover = {
+          open: () => {
+            if (open3) return false;
+            current2?.close("other");
+            open3 = true;
+            current2 = popover;
+            options.show();
+            options.doc.addEventListener("pointerdown", onDocument, true);
+            options.doc.addEventListener("keydown", onDocument, true);
+            options.shadow.addEventListener("pointerdown", onShadow, true);
+            return true;
+          },
+          close: (by) => {
+            if (!open3) return false;
+            open3 = false;
+            if (current2 === popover) current2 = null;
+            options.doc.removeEventListener("pointerdown", onDocument, true);
+            options.doc.removeEventListener("keydown", onDocument, true);
+            options.shadow.removeEventListener("pointerdown", onShadow, true);
+            options.hide(by);
+            return true;
+          },
+          isOpen: () => open3
+        };
+        return popover;
+      },
+      closeAll: () => {
+        current2?.close("other");
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/clipboard.ts
+  var clipboard_exports = {};
+  __export(clipboard_exports, {
+    copyText: () => copyText
+  });
+  function copyText(clipboard, text2) {
+    const write2 = clipboard ? Promise.resolve().then(() => clipboard.writeText(text2)) : Promise.reject(new Error("this browser gave the page no clipboard to write to"));
+    return write2.then(
+      () => ({ ok: true, text: text2 }),
+      (error) => ({ ok: false, text: text2, error: error instanceof Error ? error.message : String(error) })
+    );
+  }
+
+  // src/browser/review-layer/rail/failure-list.ts
+  var failure_list_exports = {};
+  __export(failure_list_exports, {
+    createFailureList: () => createFailureList
+  });
+  function restored(stored) {
+    const code = stored["code"];
+    if (typeof code !== "string" || !isFailureName(code) || isStanding(code)) return null;
+    const { message, remedy, detail, at, count: count3 } = stored;
+    const base = failure(code);
+    const chip = {
+      ...base,
+      message: typeof message === "string" ? message : base.message,
+      remedy: typeof remedy === "string" ? remedy : base.remedy,
+      detail: typeof detail === "string" || typeof detail === "number" || typeof detail === "boolean" ? detail : null,
+      at: typeof at === "string" ? at : base.at,
+      count: typeof count3 === "number" && count3 > 0 ? count3 : 1,
+      dismissed: false
+    };
+    return chip;
+  }
+  function createFailureList(storage, changed) {
+    let chips = [];
+    let dismissed = /* @__PURE__ */ new Set();
+    let refused2 = null;
+    function reload() {
+      if (!storage) return;
+      const stored = storage.store.readChips(storage.reviewId);
+      const kept = stored.chips.map(restored).filter((chip) => chip !== null);
+      chips = chips.filter((chip) => isStanding(chip.code)).concat(kept);
+      dismissed = new Set(stored.dismissed);
+    }
+    function setRefused(next) {
+      if (next === refused2) return;
+      refused2 = next;
+      changed.standing();
+    }
+    function keep() {
+      if (storage) {
+        tolerateStorageQuota(() => {
+          storage.store.writeChips(storage.reviewId, { chips: chips.map((chip) => ({ ...chip })), dismissed: [...dismissed] });
+        });
+      }
+      changed.chips();
+    }
+    reload();
+    return {
+      reload,
+      add: (raised) => {
+        if (isFolded(raised.code) && isCopyable(raised.code)) setRefused(raised);
+        if (dismissed.has(raised.code)) return null;
+        const at = chips.findIndex((chip) => chip.code === raised.code);
+        const existing = chips[at];
+        if (!existing) {
+          const entry = { ...raised, count: 1, dismissed: false };
+          chips.push(entry);
+          keep();
+          return entry;
+        }
+        if (raised.standing && existing.detail === raised.detail) return existing;
+        const counted = !raised.standing && !existing.standing;
+        const next = { ...existing, at: raised.at, detail: raised.detail, count: existing.count + (counted ? 1 : 0) };
+        chips[at] = next;
+        keep();
+        return next;
+      },
+      dismiss: (code) => {
+        const before = chips.length;
+        chips = chips.filter((chip) => chip.code !== code);
+        dismissed.add(code);
+        keep();
+        return chips.length !== before;
+      },
+      clear: (code) => {
+        const every = code === void 0 || code === null;
+        if (refused2 && (every || refused2.code === code)) setRefused(null);
+        const before = chips.length;
+        chips = chips.filter((chip) => !every && chip.code !== code);
+        if (chips.length === before) return false;
+        keep();
+        return true;
+      },
+      isDismissed: (code) => dismissed.has(code),
+      list: () => chips.slice(),
+      count: () => chips.length,
+      standing: () => {
+        if (!refused2) return null;
+        const copy = typeof refused2.detail === "string" && refused2.detail ? refused2.detail : null;
+        return { code: refused2.code, message: refused2.message, copy };
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/chip-rows.ts
+  var chip_rows_exports = {};
+  __export(chip_rows_exports, {
+    chipLines: () => chipLines,
+    createChipRows: () => createChipRows
+  });
+  var DETAIL_IN_SIGHT = "CHOICE_GROUP_INERT";
+  function detailWords(detail) {
+    if (typeof detail === "string") return detail;
+    return detail ? JSON.stringify(detail) : "";
+  }
+  function chipLines(chip) {
+    const detail = detailWords(chip.detail);
+    const message = chip.message || chip.code;
+    const remedy = chip.remedy ?? "";
+    const said2 = (lines) => lines.filter((line) => line !== "");
+    if (isFolded(chip.code)) return { shown: [message], folded: said2([remedy, detail]) };
+    if (chip.code === DETAIL_IN_SIGHT) return { shown: said2([message, remedy, detail]), folded: [] };
+    return { shown: said2([message, remedy]), folded: said2([detail]) };
+  }
+  function isThenable(value) {
+    return typeof value === "object" && value !== null && "then" in value && typeof value.then === "function";
+  }
+  function createChipRows(doc, clipboard, on2) {
+    const make = maker(doc);
+    const node = make("div", "chips");
+    const rows = /* @__PURE__ */ new Map();
+    const opened = /* @__PURE__ */ new Set();
+    function actionButton2(action) {
+      const button = doc.createElement("button");
+      button.className = "chip__action";
+      button.textContent = action.label;
+      button.setAttribute("type", "button");
+      button.addEventListener("click", () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        button.textContent = "Working\u2026";
+        const done = () => {
+          button.disabled = false;
+          button.textContent = action.label;
+        };
+        const ran = on2.act(action.action);
+        if (isThenable(ran)) void ran.then(done, done);
+        else done();
+      });
+      return button;
+    }
+    function copyButton(text2, more) {
+      const button = make("button", "chip__copy", "Copy for your agent");
+      button.addEventListener("click", () => {
+        void copyText(clipboard, text2).then((result) => {
+          if (result.ok) {
+            button.textContent = "Copied";
+            return;
+          }
+          if (more) more.node.open = true;
+          button.textContent = more ? "Select the text below" : "Select the line above";
+        });
+      });
+      return button;
+    }
+    function detailsFor(code, lines) {
+      if (lines.length === 0) return null;
+      const more = createDetails(doc);
+      more.fill(lines);
+      more.node.open = opened.has(code);
+      more.node.addEventListener("toggle", () => {
+        if (more.node.open) opened.add(code);
+        else opened.delete(code);
+      });
+      return more;
+    }
+    function rowFor2(chip, lines) {
+      const row2 = make("div", "chip");
+      const text2 = make("div", "chip__text");
+      lines.shown.forEach((line, at) => text2.appendChild(make("span", at === 0 ? void 0 : "chip__remedy", line)));
+      const more = detailsFor(chip.code, lines.folded);
+      const action = chipAction(chip.code);
+      if (action) text2.appendChild(actionButton2(action));
+      const detail = detailWords(chip.detail);
+      if (detail && isCopyable(chip.code)) text2.appendChild(copyButton(detail, more));
+      if (more) text2.appendChild(more.node);
+      row2.appendChild(text2);
+      if (chip.count > 1) row2.appendChild(make("span", "chip__count", "\xD7" + String(chip.count)));
+      const dismiss = make("button", "chip__x", "\xD7");
+      dismiss.setAttribute("aria-label", "Dismiss");
+      dismiss.addEventListener("click", () => {
+        on2.dismiss(chip.code);
+      });
+      row2.appendChild(dismiss);
+      return row2;
+    }
+    return {
+      node,
+      draw: (chips) => {
+        const standing = new Set(chips.map((chip) => chip.code));
+        for (const [code, row2] of rows) {
+          if (standing.has(code)) continue;
+          row2.node.remove();
+          rows.delete(code);
+        }
+        chips.forEach((chip, at) => {
+          const lines = chipLines(chip);
+          const drawn = JSON.stringify([lines, chip.count]);
+          let row2 = rows.get(chip.code);
+          if (row2?.drawn !== drawn) {
+            const next = { node: rowFor2(chip, lines), drawn };
+            row2?.node.replaceWith(next.node);
+            rows.set(chip.code, next);
+            row2 = next;
+          }
+          if (node.children[at] !== row2.node) node.insertBefore(row2.node, node.children[at] ?? null);
+        });
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/toast-stack.ts
+  var toast_stack_exports = {};
+  __export(toast_stack_exports, {
+    TOAST_MS: () => TOAST_MS,
+    createToastStack: () => createToastStack
+  });
+  var TOAST_MS = 1e4;
+  function quietly(run) {
+    try {
+      run();
+    } catch {
+      return;
+    }
+  }
+  function createToastStack(clock) {
+    let standing = [];
+    const shownKeys = /* @__PURE__ */ new Set();
+    let sequence = 0;
+    let screen = null;
+    let lasts = TOAST_MS;
+    function stop(entry) {
+      if (entry.timer !== null) clock?.clearTimeout(entry.timer);
+      entry.timer = null;
+    }
+    function draw() {
+      for (const entry of standing.slice(TOAST_MAX)) stop(entry);
+      screen?.draw(
+        standing.slice(0, TOAST_MAX).map((entry) => entry.toast),
+        Math.max(0, standing.length - TOAST_MAX)
+      );
+    }
+    function dismiss(id, reason = TOAST_GONE.USER) {
+      const entry = standing.find((each) => each.toast.id === id);
+      if (!entry) return false;
+      stop(entry);
+      standing = standing.filter((each) => each !== entry);
+      quietly(() => entry.toast.onGone?.(reason));
+      screen?.leave(id);
+      draw();
+      return true;
+    }
+    function arm(entry) {
+      stop(entry);
+      const inSight = standing.indexOf(entry) < TOAST_MAX;
+      if (entry.toast.sticky || entry.paused || !inSight || !clock) return;
+      entry.timer = clock.setTimeout(() => {
+        entry.timer = null;
+        dismiss(entry.toast.id, TOAST_GONE.TIMEOUT);
+      }, lasts);
+    }
+    return {
+      show: (spec) => {
+        sequence += 1;
+        const id = "toast-" + String(sequence);
+        const key = spec.key || id;
+        if (shownKeys.has(key)) return null;
+        shownKeys.add(key);
+        const entry = {
+          paused: false,
+          timer: null,
+          toast: {
+            ...spec,
+            id,
+            key,
+            get paused() {
+              return entry.paused;
+            },
+            get armed() {
+              return entry.timer !== null;
+            }
+          }
+        };
+        standing.unshift(entry);
+        draw();
+        return id;
+      },
+      dismiss,
+      open: (id) => {
+        const entry = standing.find((each) => each.toast.id === id);
+        if (!entry) return false;
+        dismiss(id);
+        quietly(() => entry.toast.onOpen?.());
+        return true;
+      },
+      hold: (id, held) => {
+        const entry = standing.find((each) => each.toast.id === id);
+        if (!entry) return;
+        entry.paused = held;
+        if (held) stop(entry);
+        else arm(entry);
+      },
+      mount: (next) => {
+        screen = next;
+        for (const entry of standing) entry.paused = false;
+        draw();
+      },
+      unmount: () => {
+        for (const entry of standing) stop(entry);
+        screen = null;
+      },
+      list: () => standing.map((entry) => entry.toast),
+      report: () => ({
+        count: standing.length,
+        more: Math.max(0, standing.length - TOAST_MAX),
+        toasts: standing.map((entry) => ({ id: entry.toast.id, key: entry.toast.key }))
+      }),
+      duration: (ms) => {
+        if (ms !== void 0 && ms > 0) lasts = ms;
+        return lasts;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/toast-screen.ts
+  var toast_screen_exports = {};
+  __export(toast_screen_exports, {
+    TOAST_OUT_MS: () => TOAST_OUT_MS,
+    createToastColumn: () => createToastColumn
+  });
+  var TOAST_OUT_MS = 120;
+  var TOAST_SPRING_MS = 160;
+  var TOAST_RAIL_GAP = 8;
+  var TOAST_MIN_WIDTH = 220;
+  function createToastColumn(doc, stack) {
+    const make = maker(doc);
+    const host = markChrome(make("div", "toasts"));
+    host.hidden = true;
+    const more = markChrome(make("div", "toast__more", ""));
+    more.hidden = true;
+    host.appendChild(more);
+    const drawn = /* @__PURE__ */ new Map();
+    const leaving = /* @__PURE__ */ new Set();
+    let standing = 0;
+    function reducedMotion() {
+      return doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches === true;
+    }
+    function showHost() {
+      setHidden(host, standing === 0 && leaving.size === 0);
+    }
+    function spring(node) {
+      node.style.transition = reducedMotion() ? "none" : "transform " + String(TOAST_SPRING_MS) + "ms cubic-bezier(.2,.7,.3,1), opacity " + String(TOAST_SPRING_MS) + "ms ease-out";
+      node.style.transform = "";
+      node.style.opacity = "";
+    }
+    function follow(node, dx) {
+      node.style.transform = "translateX(" + String(Math.round(dx)) + "px)";
+      const span = Math.max(1, toastSwipeThreshold(node.offsetWidth));
+      node.style.opacity = String(1 - (dx > 0 ? Math.min(0.75, dx / (span * 1.4)) : 0));
+    }
+    function fling(node, id) {
+      if (!reducedMotion()) {
+        const out = String(TOAST_OUT_MS) + "ms ease-out";
+        node.style.transition = "transform " + out + ", opacity " + out;
+        node.style.transform = "translateX(" + String(Math.round(node.offsetWidth + 48)) + "px)";
+        node.style.opacity = "0";
+      }
+      stack.dismiss(id);
+    }
+    function release2(entry, pointerId) {
+      entry.swipe = null;
+      if (entry.node.hasPointerCapture(pointerId)) entry.node.releasePointerCapture(pointerId);
+      entry.node.removeAttribute("data-lahe-dragging");
+    }
+    function bindSwipe(entry, id, close) {
+      const { node } = entry;
+      node.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        if (event.target === close) return;
+        entry.dragged = false;
+        entry.swipe = createSwipe(event);
+        try {
+          node.setPointerCapture(event.pointerId);
+        } catch {
+          return;
+        }
+      });
+      node.addEventListener("pointermove", (event) => {
+        const swipe = entry.swipe;
+        if (!swipe || event.pointerId !== swipe.id) return;
+        const begun = swipe.moved();
+        const step = swipe.move(event);
+        if (step === "scroll") entry.swipe = null;
+        if (step !== "drag") return;
+        if (!begun) {
+          entry.dragged = true;
+          node.style.animation = "none";
+          node.style.transition = "none";
+          node.setAttribute("data-lahe-dragging", "true");
+          stack.hold(id, true);
+        }
+        follow(node, swipe.gesture(node.offsetWidth).dx);
+        event.preventDefault();
+      });
+      node.addEventListener("pointerup", (event) => {
+        const swipe = entry.swipe;
+        if (!swipe || event.pointerId !== swipe.id) return;
+        release2(entry, event.pointerId);
+        if (!swipe.moved()) return;
+        if (shouldDismissSwipe(swipe.gesture(node.offsetWidth))) {
+          fling(node, id);
+          return;
+        }
+        spring(node);
+        stack.hold(id, false);
+      });
+      node.addEventListener("pointercancel", (event) => {
+        if (event.pointerId !== entry.swipe?.id) return;
+        release2(entry, event.pointerId);
+        spring(node);
+        stack.hold(id, false);
+      });
+    }
+    function build2(toast) {
+      const node = markChrome(make("div", "toast"));
+      node.setAttribute("role", "status");
+      node.setAttribute("data-lahe-toast", toast.id);
+      node.setAttribute("data-lahe-sticky", toast.sticky ? "true" : "false");
+      node.tabIndex = 0;
+      const body = make("span", "toast__body");
+      body.appendChild(make("span", "toast__label", toast.label));
+      body.appendChild(make("span", "toast__text", toast.text));
+      body.appendChild(make("span", "toast__about", toast.about ?? ""));
+      node.appendChild(body);
+      const close = make("button", "toast__x", "\xD7");
+      close.setAttribute("type", "button");
+      close.setAttribute("aria-label", "Dismiss");
+      close.addEventListener("click", (event) => {
+        event.stopPropagation();
+        stack.dismiss(toast.id);
+      });
+      node.appendChild(close);
+      const entry = { node, swipe: null, dragged: false, hovered: false };
+      node.addEventListener("click", () => {
+        if (!entry.dragged) stack.open(toast.id);
+      });
+      node.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          stack.open(toast.id);
+          return;
+        }
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          stack.dismiss(stack.list()[0]?.id ?? toast.id);
+        }
+      });
+      node.addEventListener("mouseenter", () => {
+        entry.hovered = true;
+        stack.hold(toast.id, true);
+      });
+      node.addEventListener("mouseleave", () => {
+        entry.hovered = false;
+        stack.hold(toast.id, false);
+      });
+      bindSwipe(entry, toast.id, close);
+      return entry;
+    }
+    function seen(id, entry) {
+      const start = () => {
+        if (entry.node.parentNode === host && !entry.hovered) stack.hold(id, false);
+      };
+      const view = doc.defaultView;
+      if (view) view.requestAnimationFrame(start);
+      else start();
+    }
+    return {
+      node: host,
+      draw: (shown, hidden) => {
+        const live = /* @__PURE__ */ new Set([more]);
+        let before = more;
+        for (const toast of [...shown].reverse()) {
+          let entry = drawn.get(toast.id);
+          if (!entry) {
+            entry = build2(toast);
+            drawn.set(toast.id, entry);
+          }
+          const arriving = entry.node.parentNode !== host;
+          if (arriving) {
+            entry.hovered = false;
+            host.insertBefore(entry.node, before);
+          }
+          before = entry.node;
+          live.add(entry.node);
+          if (arriving) seen(toast.id, entry);
+        }
+        for (const child of [...host.childNodes]) {
+          if (!live.has(child) && !leaving.has(child)) child.remove();
+        }
+        setText(more, hidden > 0 ? "+" + String(hidden) + " more" : "");
+        setHidden(more, hidden < 1);
+        standing = shown.length;
+        showHost();
+      },
+      leave: (id) => {
+        const node = drawn.get(id)?.node;
+        drawn.delete(id);
+        if (!node?.parentNode) return;
+        const view = doc.defaultView;
+        if (!view) {
+          node.remove();
+          return;
+        }
+        node.setAttribute("data-lahe-leaving", "true");
+        leaving.add(node);
+        view.setTimeout(() => {
+          leaving.delete(node);
+          node.remove();
+          showHost();
+        }, TOAST_OUT_MS);
+      },
+      place: (allowance) => {
+        if (allowance === null) {
+          host.style.right = "";
+          host.style.maxWidth = "";
+          return;
+        }
+        const right = allowance + TOAST_RAIL_GAP;
+        host.style.right = String(right) + "px";
+        const view = doc.defaultView;
+        if (view) host.style.maxWidth = String(Math.max(TOAST_MIN_WIDTH, view.innerWidth - right - RAIL_EDGE_GAP)) + "px";
+      },
+      boxes: (id) => {
+        const node = drawn.get(id)?.node;
+        if (!node) return null;
+        const close = node.querySelector(".toast__x");
+        return { rect: boxOf(node), closeRect: close ? boxOf(close) : null };
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/head-menu.ts
+  var head_menu_exports = {};
+  __export(head_menu_exports, {
+    FOLD_ALL: () => FOLD_ALL,
+    createHeadMenu: () => createHeadMenu
+  });
+  var FOLD_ALL = {
+    COLLAPSE: "collapse-cards",
+    EXPAND: "expand-cards"
+  };
+  var ENTRIES = [
+    {
+      label: "Export review",
+      group: "export-review",
+      entries: [
+        { label: "Copy review to clipboard", choice: "copy" },
+        { label: "Export review to file", choice: "export" }
+      ]
+    },
+    {
+      label: "View",
+      group: "view",
+      entries: [
+        { label: "Collapse all threads", choice: FOLD_ALL.COLLAPSE },
+        { label: "Expand all threads", choice: FOLD_ALL.EXPAND },
+        { label: PRESENT.MENU_LABEL, choice: PRESENT.ACTION }
+      ]
+    },
+    { label: "Keyboard shortcuts", choice: "shortcuts" }
+  ];
+  var LABEL2 = "More actions";
+  var LEAVE_GRACE_MS = 300;
+  function createHeadMenu(doc, shadow, popovers, choose) {
+    const make = maker(doc);
+    const node = make("div", "menuwrap");
+    const button = make("button", "iconbtn", "\u22EF");
+    button.setAttribute("type", "button");
+    button.setAttribute("aria-label", LABEL2);
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    button.title = LABEL2;
+    const list = make("div", "menu");
+    list.setAttribute("role", "menu");
+    list.setAttribute("aria-label", LABEL2);
+    list.hidden = true;
+    const groups = [];
+    const all = [];
+    function item(label, action) {
+      const entry = doc.createElement("button");
+      entry.className = "menuitem";
+      entry.textContent = label;
+      entry.setAttribute("type", "button");
+      entry.setAttribute("role", "menuitem");
+      entry.setAttribute("data-action", action);
+      entry.tabIndex = -1;
+      all.push(entry);
+      return entry;
+    }
+    function setGroup(group2, open4) {
+      group2.item.setAttribute("aria-expanded", open4 ? "true" : "false");
+      for (const child of group2.items) child.hidden = !open4;
+      const view = doc.defaultView;
+      if (!open4 || !view) return;
+      const rect = group2.item.getBoundingClientRect();
+      group2.sub.style.top = String(Math.max(8, rect.top - 6)) + "px";
+      group2.sub.style.right = String(Math.max(8, view.innerWidth - rect.left + 2)) + "px";
+    }
+    function visible() {
+      return all.filter((entry) => !entry.hidden);
+    }
+    function focusAt(index2) {
+      const items = visible();
+      items[(index2 % items.length + items.length) % items.length]?.focus();
+    }
+    const popover = popovers.add({
+      doc,
+      shadow,
+      owner: node,
+      button,
+      closesOnTab: true,
+      show: () => {
+        list.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+      },
+      hide: (by) => {
+        list.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+        for (const group2 of groups) setGroup(group2, false);
+        if (by === "button" || by === "escape") button.focus();
+      }
+    });
+    function choice(label, action) {
+      const entry = item(label, action);
+      entry.addEventListener("click", () => {
+        popover.close("button");
+        choose(action);
+      });
+      return entry;
+    }
+    function buildGroup(label, name, entries) {
+      const wrap = make("div", "menugroup");
+      const opener = item(label, name);
+      opener.className = "menuitem menuitem--group";
+      opener.setAttribute("aria-expanded", "false");
+      opener.setAttribute("aria-haspopup", "menu");
+      const sub = make("div", "menu submenu");
+      sub.setAttribute("role", "menu");
+      sub.setAttribute("aria-label", label);
+      const group2 = { name, item: opener, sub, items: [] };
+      groups.push(group2);
+      wrap.appendChild(opener);
+      wrap.appendChild(sub);
+      for (const entry of entries) {
+        const child = choice(entry.label, entry.choice);
+        child.setAttribute("data-parent", name);
+        child.hidden = true;
+        group2.items.push(child);
+        sub.appendChild(child);
+      }
+      let leaving;
+      const stay = () => {
+        doc.defaultView?.clearTimeout(leaving);
+      };
+      opener.addEventListener("click", () => {
+        setGroup(group2, true);
+      });
+      wrap.addEventListener("mouseenter", () => {
+        stay();
+        for (const other of groups) if (other !== group2) setGroup(other, false);
+        setGroup(group2, true);
+      });
+      wrap.addEventListener("mouseleave", () => {
+        stay();
+        leaving = doc.defaultView?.setTimeout(() => {
+          if (!wrap.matches(":hover")) setGroup(group2, false);
+        }, LEAVE_GRACE_MS);
+      });
+      list.appendChild(wrap);
+    }
+    for (const entry of ENTRIES) {
+      if ("group" in entry) buildGroup(entry.label, entry.group, entry.entries);
+      else list.appendChild(choice(entry.label, entry.choice));
+    }
+    function open3(from = "first") {
+      if (popover.open()) focusAt(from === "last" ? -1 : 0);
+    }
+    function intoGroup(event, focused) {
+      const name = focused.getAttribute("aria-expanded") === null ? focused.getAttribute("data-parent") : focused.getAttribute("data-action");
+      const group2 = groups.find((each) => each.name === name);
+      if (!group2) return;
+      event.preventDefault();
+      const into = event.key === "ArrowRight";
+      setGroup(group2, into);
+      focusAt(visible().indexOf(group2.item) + (into ? 1 : 0));
+    }
+    button.addEventListener("click", () => {
+      if (popover.isOpen()) popover.close("button");
+      else open3();
+    });
+    button.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      open3(event.key === "ArrowUp" ? "last" : "first");
+    });
+    list.addEventListener("keydown", (event) => {
+      const items = visible();
+      const index2 = items.findIndex((entry) => entry === shadow.activeElement);
+      const to = { ArrowDown: index2 + 1, ArrowUp: index2 - 1, Home: 0, End: -1 };
+      const next = to[event.key];
+      if (next !== void 0) {
+        event.preventDefault();
+        focusAt(next);
+        return;
+      }
+      const focused = items[index2];
+      if (focused && (event.key === "ArrowRight" || event.key === "ArrowLeft")) intoGroup(event, focused);
+    });
+    node.appendChild(button);
+    node.appendChild(list);
+    return {
+      node,
+      open: open3,
+      close: () => {
+        popover.close("other");
+      },
+      isOpen: () => popover.isOpen()
+    };
+  }
+
+  // src/browser/review-layer/rail/shortcuts-panel.ts
+  var shortcuts_panel_exports = {};
+  __export(shortcuts_panel_exports, {
+    createShortcutsPanel: () => createShortcutsPanel
+  });
+  var LABEL3 = "Keyboard shortcuts";
+  var SEND_WITH = "Send a comment with";
+  function createShortcutsPanel(doc, shadow, popovers, menuButton, key) {
+    const make = maker(doc);
+    const node = make("div", "stylepanel keyspanel");
+    node.setAttribute("role", "group");
+    node.setAttribute("aria-label", LABEL3);
+    node.setAttribute("data-shown", "closed");
+    const head = make("div", "stylepanel__head");
+    head.appendChild(make("div", "stylepanel__title", LABEL3));
+    const close = make("button", "endpanel__no", "Close");
+    close.setAttribute("type", "button");
+    head.appendChild(close);
+    node.appendChild(head);
+    const row2 = make("div", "keyspanel__send");
+    row2.appendChild(make("span", "keyspanel__sendlabel", SEND_WITH));
+    const choice = make("div", "sendkey");
+    choice.setAttribute("role", "group");
+    choice.setAttribute("aria-label", SEND_WITH);
+    const options = [SEND_KEY.ENTER, SEND_KEY.MOD_ENTER].map((each) => {
+      const option = make("button", "sendkey__opt", sendKeyLabel(each));
+      option.setAttribute("type", "button");
+      option.setAttribute("data-lahe-send-key", each);
+      option.addEventListener("click", () => {
+        key.choose(each);
+      });
+      choice.appendChild(option);
+      return { key: each, option };
+    });
+    row2.appendChild(choice);
+    node.appendChild(row2);
+    const list = make("ul", "keyspanel__list");
+    node.appendChild(list);
+    let listed = null;
+    function draw() {
+      const current2 = key.read();
+      for (const each of options) setAttribute(each.option, "aria-pressed", each.key === current2 ? "true" : "false");
+      setSendTip(sendKeyLabel(current2));
+      if (listed === current2) return;
+      listed = current2;
+      list.textContent = "";
+      for (const line of panelLines(current2)) {
+        const entry = make("li", "keyspanel__row");
+        entry.appendChild(make("kbd", void 0, line.keys));
+        entry.appendChild(make("span", void 0, line.hint));
+        list.appendChild(entry);
+      }
+    }
+    const popover = popovers.add({
+      doc,
+      shadow,
+      owner: node,
+      button: menuButton,
+      show: () => {
+        draw();
+        node.setAttribute("data-shown", "open");
+      },
+      hide: (by) => {
+        node.setAttribute("data-shown", "closed");
+        if (by === "button" || by === "escape") menuButton.focus();
+      }
+    });
+    close.addEventListener("click", () => {
+      popover.close("button");
+    });
+    return {
+      node,
+      open: () => {
+        popover.open();
+      },
+      draw
+    };
+  }
+
+  // src/browser/review-layer/rail/pdf-tray.ts
+  var pdf_tray_exports = {};
+  __export(pdf_tray_exports, {
+    createPdfTray: () => createPdfTray
+  });
+  function createPdfTray(doc, shadow, popovers, ask) {
+    const make = maker(doc);
+    const node = make("div", "pdfwrap");
+    const button = doc.createElement("button");
+    button.className = "iconbtn pdfbtn";
+    button.setAttribute("type", "button");
+    button.setAttribute("aria-label", PDF.TITLE);
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    button.title = PDF.TITLE;
+    button.innerHTML = PDF_ICON;
+    const tray = make("div", "menu");
+    tray.setAttribute("role", "menu");
+    tray.setAttribute("aria-label", PDF.TITLE);
+    tray.hidden = true;
+    const item = make("button", "menuitem", PDF.ITEM);
+    item.setAttribute("type", "button");
+    item.setAttribute("role", "menuitem");
+    item.setAttribute("data-action", PDF.ACTION);
+    tray.appendChild(item);
+    node.appendChild(button);
+    node.appendChild(tray);
+    const popover = popovers.add({
+      doc,
+      shadow,
+      owner: node,
+      button,
+      closesOnTab: true,
+      show: () => {
+        tray.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+      },
+      hide: (by) => {
+        tray.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+        if (by === "button" || by === "escape") button.focus();
+      }
+    });
+    button.addEventListener("click", () => {
+      if (popover.isOpen()) popover.close("button");
+      else if (popover.open()) item.focus();
+    });
+    item.addEventListener("click", () => {
+      popover.close("button");
+      if (!button.disabled) ask();
+    });
+    return {
+      node,
+      setEnabled: (enabled) => {
+        if (!enabled) popover.close("other");
+        button.disabled = !enabled;
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/style-dropdown.ts
+  var style_dropdown_exports = {};
+  __export(style_dropdown_exports, {
+    createStyleDropdown: () => createStyleDropdown
+  });
+  var NOTHING2 = { status: "", indicator: null, ask: null, askId: null, back: false, rows: [], notes: [] };
+  var PANEL_ID = "lahe-style-panel";
+  var WITH_RING = { focusVisible: true };
+  function createStyleDropdown(doc, shadow, popovers, handlers) {
+    const make = maker(doc);
+    let available = false;
+    let view = NOTHING2;
+    function button(className, text2, press) {
+      const made = make("button", className, text2);
+      made.setAttribute("type", "button");
+      made.addEventListener("click", press);
+      return made;
+    }
+    const node = make("div", "stylewrap");
+    node.hidden = true;
+    const opener = make("button", "iconbtn stylebtn");
+    opener.setAttribute("type", "button");
+    opener.setAttribute("aria-label", WORDS.TITLE);
+    opener.setAttribute("aria-expanded", "false");
+    opener.title = WORDS.TITLE;
+    opener.innerHTML = STYLE_ICON;
+    const dot = make("span", "stylebtn__dot");
+    dot.setAttribute("aria-hidden", "true");
+    opener.appendChild(dot);
+    const panel = make("div", "stylepanel");
+    panel.setAttribute("role", "group");
+    panel.setAttribute("aria-label", WORDS.TITLE);
+    panel.setAttribute("data-shown", "closed");
+    panel.id = PANEL_ID;
+    opener.setAttribute("aria-controls", PANEL_ID);
+    const head = make("div", "stylepanel__head");
+    head.appendChild(make("div", "stylepanel__title", WORDS.TITLE));
+    head.appendChild(
+      button("endpanel__no", WORDS.CLOSE, () => {
+        popover.close("button");
+      })
+    );
+    const line = make("div", "stylepanel__line");
+    const status = make("div", "stylepanel__status", "");
+    status.setAttribute("aria-live", "polite");
+    status.setAttribute("role", "status");
+    const actions = make("div", "stylepanel__acts");
+    const ask = button("refusal__btn", "", () => {
+      if (view.askId) handlers().ask?.(view.askId);
+    });
+    const back = button("endpanel__no", WORDS.BACK, () => {
+      handlers().back?.();
+    });
+    actions.appendChild(ask);
+    actions.appendChild(back);
+    line.appendChild(status);
+    line.appendChild(actions);
+    const list = make("div", "stylepanel__list");
+    list.setAttribute("role", "radiogroup");
+    list.setAttribute("aria-label", WORDS.TITLE);
+    const notes = make("div", "stylepanel__notes");
+    panel.appendChild(head);
+    panel.appendChild(line);
+    panel.appendChild(list);
+    panel.appendChild(notes);
+    node.appendChild(opener);
+    node.appendChild(panel);
+    const rows = /* @__PURE__ */ new Map();
+    function build2(id) {
+      const row2 = make("label", "stylepanel__row");
+      row2.setAttribute("data-style-id", id);
+      const input = doc.createElement("input");
+      input.className = "stylepanel__radio";
+      input.type = "radio";
+      input.name = "lahe-document-style";
+      input.value = id;
+      input.addEventListener("change", () => {
+        if (input.checked) handlers().pick?.(id);
+      });
+      const label = make("span", "stylepanel__label");
+      const name = make("span", "stylepanel__name", "");
+      const inDocument = make("span", "stylepanel__doc", WORDS.IN_DOCUMENT);
+      label.appendChild(name);
+      label.appendChild(inDocument);
+      const strip2 = make("span", "stylepanel__strip");
+      strip2.setAttribute("aria-hidden", "true");
+      row2.appendChild(input);
+      row2.appendChild(label);
+      row2.appendChild(strip2);
+      return { node: row2, input, name, inDocument, strip: strip2, swatches: null };
+    }
+    function fill2(row2, entry) {
+      setText(row2.name, entry.name);
+      setAttribute(row2.node, "title", entry.description);
+      setHidden(row2.inDocument, !entry.inDocument);
+      if (row2.input.checked !== entry.checked) row2.input.checked = entry.checked;
+      const swatches = entry.palette.join(",");
+      if (row2.swatches === swatches) return;
+      row2.swatches = swatches;
+      row2.strip.textContent = "";
+      for (const colour of entry.palette.filter(isHexColour)) {
+        const swatch = make("span", "stylepanel__swatch");
+        swatch.style.backgroundColor = colour;
+        row2.strip.appendChild(swatch);
+      }
+    }
+    function drawRows(wanted) {
+      wanted.forEach((entry, at) => {
+        const row2 = rows.get(entry.id) ?? build2(entry.id);
+        rows.set(entry.id, row2);
+        fill2(row2, entry);
+        if (list.children[at] !== row2.node) list.insertBefore(row2.node, list.children[at] ?? null);
+      });
+      const kept = new Set(wanted.map((entry) => entry.id));
+      for (const [id, row2] of rows) {
+        if (kept.has(id)) continue;
+        row2.node.remove();
+        rows.delete(id);
+      }
+    }
+    function noteNode(part) {
+      if ("link" in part) {
+        const out = make("a", "stylepanel__link", part.text || part.link);
+        out.setAttribute("href", part.link);
+        out.setAttribute("target", "_blank");
+        out.setAttribute("rel", "noopener noreferrer");
+        return out;
+      }
+      if ("kbd" in part) return make("kbd", void 0, part.kbd);
+      if ("code" in part) return make("code", void 0, part.code);
+      return doc.createTextNode(part.text);
+    }
+    function drawNotes(wanted) {
+      if (!setAttribute(notes, "data-key", JSON.stringify(wanted))) return;
+      notes.textContent = "";
+      for (const parts of wanted) {
+        const said2 = make("div", "stylepanel__note");
+        for (const part of parts) said2.appendChild(noteNode(part));
+        notes.appendChild(said2);
+      }
+    }
+    function paint2() {
+      const open4 = available && popover.isOpen();
+      setHidden(node, !available);
+      setAttribute(panel, "data-shown", open4 ? "open" : "closed");
+      setAttribute(opener, "aria-expanded", open4 ? "true" : "false");
+      const mark2 = available ? view.indicator : null;
+      setAttribute(opener, "data-indicator", mark2 ? mark2.state : null);
+      setAttribute(opener, "title", mark2?.text ? WORDS.TITLE + ": " + mark2.text : WORDS.TITLE);
+      setText(status, view.status);
+      setHidden(ask, !view.ask);
+      if (view.ask) setText(ask, view.ask);
+      setHidden(back, !view.back);
+      setHidden(actions, !view.ask && !view.back);
+      drawRows(view.rows);
+      drawNotes(view.notes);
+    }
+    const popover = popovers.add({
+      doc,
+      shadow,
+      owner: node,
+      button: opener,
+      show: () => void 0,
+      hide: (by) => {
+        const removedWasShown = view.indicator?.state === "removed";
+        paint2();
+        if (removedWasShown) handlers().dismiss?.();
+        if (by === "escape") opener.focus(WITH_RING);
+        if (by === "button") opener.focus();
+      }
+    });
+    function open3() {
+      if (!available) return false;
+      if (!popover.open()) return true;
+      paint2();
+      handlers().open?.();
+      const radios = [...list.querySelectorAll("input")];
+      (radios.find((input) => input.checked) ?? radios[0])?.focus();
+      return true;
+    }
+    opener.addEventListener("click", () => {
+      if (popover.isOpen()) popover.close("button");
+      else open3();
+    });
+    return {
+      node,
+      draw: (nextAvailable, next) => {
+        available = nextAvailable;
+        view = next ?? NOTHING2;
+        if (!available) popover.close("other");
+        paint2();
+      },
+      open: open3,
+      isOpen: () => popover.isOpen()
+    };
+  }
+
+  // src/browser/review-layer/rail/end-panel.ts
+  var end_panel_exports = {};
+  __export(end_panel_exports, {
+    createEndPanel: () => createEndPanel
+  });
+  var UNASKED = { confirmed: false, result: null };
+  function createEndPanel(doc, shown) {
+    const make = maker(doc);
+    const node = make("div", "endpanel");
+    node.setAttribute("role", "group");
+    node.setAttribute("aria-label", END_REVIEW.TITLE);
+    node.setAttribute("data-shown", "false");
+    const title = make("div", "endpanel__title", END_REVIEW.TITLE);
+    const what = make("div", "endpanel__what", "");
+    const kept = make("div", "endpanel__kept", END_REVIEW.KEPT);
+    const details = createDetails(doc);
+    details.fill([]);
+    const actions = make("div", "endpanel__acts");
+    function control(className, text2) {
+      const button = doc.createElement("button");
+      button.className = className;
+      button.textContent = text2;
+      button.setAttribute("type", "button");
+      actions.appendChild(button);
+      return button;
+    }
+    const go = control("endpanel__go", END_REVIEW.CONFIRM);
+    const no = control("endpanel__no", END_REVIEW.CANCEL);
+    for (const part of [title, what, kept, details.node, actions]) node.appendChild(part);
+    let asking = null;
+    let running = false;
+    function settle(answer2) {
+      const open3 = asking;
+      asking = null;
+      open3?.settle(answer2);
+    }
+    function cancel() {
+      if (running) return;
+      node.setAttribute("data-shown", "false");
+      shown(false);
+      settle(UNASKED);
+    }
+    function paint2(result) {
+      running = false;
+      title.textContent = result.ok ? END_REVIEW.ENDED_TITLE : END_REVIEW.TITLE;
+      what.textContent = result.message || (result.ok ? END_REVIEW.ENDED : END_REVIEW.FAILED);
+      kept.textContent = "";
+      details.fill([result.detail]);
+      go.hidden = result.ok;
+      go.disabled = false;
+      go.textContent = END_REVIEW.CONFIRM;
+      no.disabled = false;
+      no.textContent = END_REVIEW.CLOSE;
+      settle({ confirmed: true, result });
+    }
+    function failed(error) {
+      paint2({ ok: false, message: END_REVIEW.FAILED, detail: error instanceof Error ? error.message : String(error) });
+    }
+    go.addEventListener("click", () => {
+      if (running) return;
+      running = true;
+      go.disabled = true;
+      no.disabled = true;
+      go.textContent = END_REVIEW.WORKING;
+      const run = asking?.run;
+      try {
+        void Promise.resolve(run ? run() : { ok: true, message: END_REVIEW.ENDED }).then(paint2, failed);
+      } catch (error) {
+        failed(error);
+      }
+    });
+    no.addEventListener("click", cancel);
+    node.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") cancel();
+    });
+    return {
+      node,
+      ask: (prompt) => {
+        if (asking) return asking.answer;
+        title.textContent = END_REVIEW.TITLE;
+        what.textContent = unfinishedSentence(prompt);
+        kept.textContent = END_REVIEW.KEPT;
+        details.fill([]);
+        go.textContent = END_REVIEW.CONFIRM;
+        go.hidden = false;
+        go.disabled = false;
+        no.textContent = END_REVIEW.CANCEL;
+        no.disabled = false;
+        node.setAttribute("data-shown", "true");
+        shown(true);
+        no.focus();
+        let settleAnswer = () => void 0;
+        const answer2 = new Promise((resolve2) => {
+          settleAnswer = resolve2;
+        });
+        asking = { answer: answer2, settle: settleAnswer, run: prompt.run };
+        return answer2;
+      },
+      isRunning: () => running,
+      drop: () => {
+        running = false;
+        settle(UNASKED);
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/refusal-panel.ts
+  var refusal_panel_exports = {};
+  __export(refusal_panel_exports, {
+    createRefusalPanel: () => createRefusalPanel
+  });
+  var TAKE_OVER = "Review here instead";
+  var NUDGE_MS = 950;
+  function createRefusalPanel(doc, on2) {
+    const make = maker(doc);
+    const node = make("div", "refusal");
+    node.setAttribute("role", "note");
+    const title = make("div", "refusal__title");
+    const words = make("span");
+    const dismiss = make("button", "refusal__x", "\xD7");
+    dismiss.setAttribute("type", "button");
+    dismiss.setAttribute("aria-label", "Dismiss");
+    dismiss.addEventListener("click", () => {
+      on2.dismiss();
+    });
+    title.appendChild(words);
+    title.appendChild(dismiss);
+    const reason = make("div", "refusal__reason", "");
+    const button = doc.createElement("button");
+    button.className = "refusal__btn";
+    button.textContent = TAKE_OVER;
+    button.setAttribute("type", "button");
+    button.addEventListener("click", () => {
+      on2.takeover();
+    });
+    const details = createDetails(doc);
+    for (const part of [title, reason, button, details.node]) node.appendChild(part);
+    let nudged;
+    function ready(hidden) {
+      button.disabled = false;
+      button.textContent = TAKE_OVER;
+      button.hidden = hidden;
+    }
+    return {
+      node,
+      show: (info) => {
+        const older = info.refusedBy === "contract";
+        words.textContent = older ? "This page is read-only" : describe("SECOND_WINDOW_REFUSED").message;
+        reason.textContent = older ? info.reason ?? "" : "";
+        reason.hidden = !older;
+        details.fill(older ? [] : [info.reason]);
+        if (info.tried) details.node.open = true;
+        ready(older);
+        node.setAttribute("data-shown", "true");
+      },
+      hide: () => {
+        node.querySelector(":focus")?.blur();
+        node.removeAttribute("data-shown");
+        details.node.open = false;
+        ready(false);
+      },
+      pending: () => {
+        button.disabled = true;
+        button.textContent = "Moving the review here\u2026";
+      },
+      nudge: () => {
+        node.scrollIntoView({ block: "nearest" });
+        node.removeAttribute("data-nudge");
+        const view = doc.defaultView;
+        const flag = () => {
+          node.setAttribute("data-nudge", "true");
+        };
+        if (view) view.requestAnimationFrame(flag);
+        else flag();
+        view?.clearTimeout(nudged);
+        nudged = view?.setTimeout(() => {
+          node.removeAttribute("data-nudge");
+        }, NUDGE_MS);
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-grip.ts
+  var rail_grip_exports = {};
+  __export(rail_grip_exports, {
+    RAIL_GRIP_LABEL: () => RAIL_GRIP_LABEL,
+    RAIL_KEY_STEP: () => RAIL_KEY_STEP,
+    createDoublePress: () => createDoublePress,
+    createRailGrip: () => createRailGrip
+  });
+  var RAIL_GRIP_LABEL = "Resize the review panel";
+  var RAIL_KEY_STEP = 16;
+  var DOUBLE_MS = 400;
+  function createDoublePress() {
+    let before = -Infinity;
+    return (press) => {
+      const doubled = press.timeStamp - before < DOUBLE_MS;
+      before = press.timeStamp;
+      return doubled;
+    };
+  }
+  function createRailGrip(doc, shadow, rail, width) {
+    const node = markChrome(maker(doc)("div", "grip"));
+    node.setAttribute("role", "separator");
+    node.setAttribute("aria-orientation", "vertical");
+    node.setAttribute("aria-label", RAIL_GRIP_LABEL);
+    node.setAttribute("aria-valuemin", String(RAIL_MIN_WIDTH));
+    node.tabIndex = 0;
+    node.title = RAIL_GRIP_LABEL;
+    const doubled = createDoublePress();
+    let drag = null;
+    function choose(next, keep) {
+      width.set(clampRailWidth(next, width.viewport()), keep);
+    }
+    function release2() {
+      if (!drag) return;
+      node.removeAttribute("data-lahe-dragging");
+      if (node.hasPointerCapture(drag.id)) node.releasePointerCapture(drag.id);
+      rail.removeAttribute("data-lahe-resizing");
+      const moved = drag.moved;
+      drag = null;
+      if (moved) width.set(width.chosen(), true);
+    }
+    function cancel() {
+      if (!drag) return false;
+      width.set(drag.was, false);
+      release2();
+      return true;
+    }
+    node.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      if (doubled(event)) {
+        release2();
+        width.set(null, true);
+        event.preventDefault();
+        return;
+      }
+      drag = { id: event.pointerId, from: event.clientX, was: width.chosen(), width: width.current(), moved: false };
+      node.setAttribute("data-lahe-dragging", "");
+      rail.setAttribute("data-lahe-resizing", "");
+      event.preventDefault();
+      node.focus();
+      node.setPointerCapture(event.pointerId);
+    });
+    node.addEventListener("pointermove", (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      drag.moved = true;
+      choose(drag.width + (drag.from - event.clientX), false);
+      event.preventDefault();
+    });
+    const end = (event) => {
+      if (event.pointerId === drag?.id) release2();
+    };
+    node.addEventListener("pointerup", end);
+    node.addEventListener("pointercancel", end);
+    node.addEventListener("dblclick", (event) => {
+      width.set(null, true);
+      event.preventDefault();
+    });
+    const keys = {
+      ArrowLeft: () => {
+        choose(width.current() + RAIL_KEY_STEP, true);
+      },
+      ArrowRight: () => {
+        choose(width.current() - RAIL_KEY_STEP, true);
+      },
+      Home: () => {
+        choose(RAIL_MIN_WIDTH, true);
+      },
+      End: () => {
+        choose(width.viewport() ?? RAIL_MIN_WIDTH, true);
+      }
+    };
+    node.addEventListener("keydown", (event) => {
+      const press = keys[event.key];
+      if (!press) return;
+      press();
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    shadow.addEventListener("keydown", (event) => {
+      if (!("key" in event) || event.key !== "Escape" || !cancel()) return;
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    return {
+      node,
+      draw: (current2, max) => {
+        setAttribute(node, "aria-valuenow", String(current2));
+        setAttribute(node, "aria-valuemax", String(max));
+        setAttribute(node, "aria-valuetext", String(current2) + " pixels wide");
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/pill.ts
+  var pill_exports = {};
+  __export(pill_exports, {
+    createPill: () => createPill,
+    spotFromRect: () => spotFromRect
+  });
+  var DRAG_SLOP = 5;
+  var EDGE_GAP = 8;
+  function spotFromRect(rect, view) {
+    const fromRight = Math.max(0, view.width - rect.right);
+    const fromBottom = Math.max(0, view.height - rect.bottom);
+    return {
+      h: rect.left <= fromRight ? "left" : "right",
+      x: Math.round(Math.max(0, Math.min(rect.left, fromRight))),
+      v: rect.top <= fromBottom ? "top" : "bottom",
+      y: Math.round(Math.max(0, Math.min(rect.top, fromBottom)))
+    };
+  }
+  function within(value, max) {
+    return Math.min(Math.max(value, EDGE_GAP), max);
+  }
+  function createPill(doc, on2) {
+    const make = maker(doc);
+    const node = make("button", "pill");
+    node.hidden = true;
+    node.setAttribute("type", "button");
+    node.setAttribute("aria-label", PILL_TITLE);
+    node.title = PILL_TITLE;
+    const dot = make("span", "mark pill__dot");
+    dot.setAttribute("aria-hidden", "true");
+    node.appendChild(dot);
+    node.appendChild(make("span", void 0, "Lahe"));
+    const count3 = make("span", "pill__count", "0");
+    node.appendChild(count3);
+    const wait = make("span", "pill__wait", "");
+    node.appendChild(wait);
+    const jewel = make("span", "pill__jewel");
+    jewel.hidden = true;
+    node.appendChild(jewel);
+    let drag = null;
+    let spot = null;
+    function viewport() {
+      const view = doc.defaultView;
+      return view ? { width: view.innerWidth, height: view.innerHeight } : null;
+    }
+    function place2(next) {
+      spot = next;
+      const { style } = node;
+      if (!next) {
+        style.left = "";
+        style.top = "";
+        style.right = "";
+        style.bottom = "";
+        return;
+      }
+      const view = viewport();
+      const x = within(next.x, view ? Math.max(0, view.width - node.offsetWidth - EDGE_GAP) : next.x);
+      const y = within(next.y, view ? Math.max(0, view.height - node.offsetHeight - EDGE_GAP) : next.y);
+      style.left = next.h === "left" ? String(x) + "px" : "auto";
+      style.right = next.h === "right" ? String(x) + "px" : "auto";
+      style.top = next.v === "top" ? String(y) + "px" : "auto";
+      style.bottom = next.v === "bottom" ? String(y) + "px" : "auto";
+    }
+    function follow(event, held) {
+      const view = viewport();
+      if (!view) return;
+      const across = (span, size) => Math.max(EDGE_GAP, span - size - EDGE_GAP);
+      node.style.left = String(within(event.clientX - held.grabX, across(view.width, node.offsetWidth))) + "px";
+      node.style.top = String(within(event.clientY - held.grabY, across(view.height, node.offsetHeight))) + "px";
+      node.style.right = "auto";
+      node.style.bottom = "auto";
+      event.preventDefault();
+    }
+    function land2(event) {
+      if (event.pointerId !== drag?.id) return;
+      node.removeAttribute("data-lahe-dragging");
+      if (!drag.moved) {
+        drag = null;
+        return;
+      }
+      const view = viewport();
+      if (view) on2.moved(spotFromRect(node.getBoundingClientRect(), view));
+    }
+    node.addEventListener("click", (event) => {
+      const dragged = drag?.moved === true;
+      drag = null;
+      if (!dragged) {
+        on2.open();
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    node.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      const rect = node.getBoundingClientRect();
+      drag = {
+        id: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        grabX: event.clientX - rect.left,
+        grabY: event.clientY - rect.top,
+        moved: false
+      };
+      node.setPointerCapture(event.pointerId);
+    });
+    node.addEventListener("pointermove", (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      if (!drag.moved) {
+        if (Math.abs(event.clientX - drag.startX) <= DRAG_SLOP && Math.abs(event.clientY - drag.startY) <= DRAG_SLOP) return;
+        drag.moved = true;
+        node.setAttribute("data-lahe-dragging", "true");
+      }
+      follow(event, drag);
+    });
+    node.addEventListener("pointerup", land2);
+    node.addEventListener("pointercancel", (event) => {
+      land2(event);
+      drag = null;
+    });
+    const replace = () => {
+      if (spot) place2(spot);
+    };
+    doc.defaultView?.addEventListener("resize", replace);
+    doc.defaultView?.addEventListener("orientationchange", replace);
+    return {
+      node,
+      dot,
+      draw: (view) => {
+        const held = view.held > 0;
+        setAttribute(node, "data-lahe-held", held ? "true" : null);
+        setAttribute(node, "data-lahe-late", held ? null : view.late === null ? "" : "true");
+        setText(wait, held ? String(view.held) + " held" : view.late ?? "");
+        setAttribute(node, "title", view.title);
+        setAttribute(node, "aria-label", view.title);
+        setText(count3, view.total ? String(view.open) + " (" + String(view.total) + ")" : "");
+        setHidden(count3, view.total === 0);
+        setText(jewel, view.fresh ? String(view.fresh) : "");
+        setHidden(jewel, view.fresh === 0);
+      },
+      drawDot: (view) => {
+        setAttribute(dot, "data-status", view.status ?? "");
+        setAttribute(dot, "data-agent", view.agentState ?? "");
+        setAttribute(dot, "data-loud", view.loud ? "true" : "");
+      },
+      place: place2,
+      release: () => {
+        doc.defaultView?.removeEventListener("resize", replace);
+        doc.defaultView?.removeEventListener("orientationchange", replace);
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/rail-morph.ts
+  var rail_morph_exports = {};
+  __export(rail_morph_exports, {
+    morph: () => morph,
+    shellOf: () => shellOf
+  });
+  var MORPH_MS = 300;
+  var GHOST = "data-lahe-ghost";
+  var LISTED = "[data-card-id], .lahe-rail-othercard";
+  function shallow(node) {
+    const copy = node.cloneNode(false);
+    if (!isElement6(copy)) throw new TypeError("a copy of an element is an element");
+    return copy;
+  }
+  function isElement6(node) {
+    return node.nodeType === 1;
+  }
+  function paneShell(pane) {
+    const copy = shallow(pane);
+    let room = pane.clientHeight;
+    for (const child of pane.children) {
+      if (!child.matches(LISTED)) {
+        copy.appendChild(child.cloneNode(true));
+        continue;
+      }
+      if (room <= 0 || !isElement6(child)) continue;
+      const height = child.offsetHeight;
+      if (height === 0) continue;
+      room -= height;
+      copy.appendChild(child.cloneNode(true));
+    }
+    return copy;
+  }
+  function shellOf(rail) {
+    const copy = shallow(rail);
+    for (const part of rail.children) {
+      if (!part.classList.contains("panes") || !isElement6(part)) {
+        copy.appendChild(part.cloneNode(true));
+        continue;
+      }
+      const panes = shallow(part);
+      for (const pane of part.children) {
+        if (isElement6(pane)) panes.appendChild(paneShell(pane));
+      }
+      copy.appendChild(panes);
+    }
+    return copy;
+  }
+  function toward(from, to) {
+    return "translate(" + String(to.left - from.left) + "px," + String(to.top - from.top) + "px) scale(" + String(to.width / Math.max(1, from.width)) + "," + String(to.height / Math.max(1, from.height)) + ")";
+  }
+  function place(rail, ghost) {
+    ghost.hidden = false;
+    ghost.removeAttribute("id");
+    for (const node of ghost.querySelectorAll("[id],[role]")) {
+      node.removeAttribute("id");
+      node.removeAttribute("role");
+    }
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.setAttribute(GHOST, "");
+    ghost.inert = true;
+    ghost.style.pointerEvents = "none";
+    rail.after(ghost);
+  }
+  function dropWhenDone(ghost, moving) {
+    const drop = () => {
+      ghost.remove();
+    };
+    moving.onfinish = drop;
+    moving.oncancel = drop;
+  }
+  function morph(rail, pill, change) {
+    const view = rail.ownerDocument.defaultView;
+    const still = !view || !("animate" in rail) || view.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const closing = !rail.hidden;
+    const before = still ? null : (closing ? rail : pill).getBoundingClientRect();
+    const old = !still && closing ? shellOf(rail) : null;
+    while (rail.nextElementSibling?.hasAttribute(GHOST)) rail.nextElementSibling.remove();
+    change();
+    if (!before || rail.hidden !== closing) return false;
+    if (closing) {
+      const landed = pill.getBoundingClientRect();
+      if (!old || !landed.width) return false;
+      place(rail, old);
+      dropWhenDone(
+        old,
+        old.animate(
+          [
+            { transformOrigin: "0 0", transform: "none", opacity: 1 },
+            { transformOrigin: "0 0", transform: toward(before, landed), opacity: 0 }
+          ],
+          { duration: MORPH_MS, easing: "cubic-bezier(.4,0,.2,1)" }
+        )
+      );
+      pill.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: MORPH_MS });
+      return true;
+    }
+    const grown = rail.getBoundingClientRect();
+    if (!grown.width) return false;
+    const ghost = shellOf(rail);
+    place(rail, ghost);
+    dropWhenDone(
+      ghost,
+      ghost.animate(
+        [
+          { transformOrigin: "0 0", transform: toward(grown, before), opacity: 0.3 },
+          { transformOrigin: "0 0", transform: "none", opacity: 1 }
+        ],
+        { duration: MORPH_MS, easing: "cubic-bezier(.2,.8,.2,1)" }
+      )
+    );
+    rail.animate([{ opacity: 0 }, { opacity: 0, offset: 0.9 }, { opacity: 1 }], { duration: MORPH_MS });
+    return true;
+  }
+
+  // src/browser/review-layer/rail/pane-search.ts
+  var pane_search_exports = {};
+  __export(pane_search_exports, {
+    SEARCH_MISS_ATTR: () => SEARCH_MISS_ATTR,
+    createPaneSearch: () => createPaneSearch,
+    searchEmptyText: () => searchEmptyText,
+    searchMatches: () => searchMatches
+  });
+  var SEARCH_MISS_ATTR = "data-lahe-search-miss";
+  var SEARCHING_ATTR = "data-lahe-searching";
+  var LISTED2 = ".card, .lahe-rail-othercard";
+  var UNREAD = "button,textarea,input,select,style,time,.card__state,.statemenu";
+  function searchMatches(text2, query) {
+    const wanted = (query ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (!wanted) return true;
+    return (text2 ?? "").replace(/\s+/g, " ").toLowerCase().includes(wanted);
+  }
+  function searchEmptyText(query) {
+    return "Nothing here matches \u201C" + query + "\u201D.";
+  }
+  var SHOWN = {
+    [FILTER.ALL]: ".card:not([data-lahe-blank]), .lahe-rail-othercard",
+    [FILTER.COMMENTS]: ".card:not([data-lahe-blank]):not([" + HAND_EDIT_ATTR + "]), .lahe-rail-othercard:not(.card)",
+    [FILTER.EDITS]: ".card:not([data-lahe-blank])[" + HAND_EDIT_ATTR + "]"
+  };
+  function hit(selectors) {
+    return selectors.split(", ").map((selector) => selector + ":not([" + SEARCH_MISS_ATTR + "])").join(", ");
+  }
+  function isElement7(node) {
+    return node.nodeType === 1;
+  }
+  function createPaneSearch(win, says) {
+    let pane = null;
+    let query = "";
+    let filter = FILTER.ALL;
+    let observer = null;
+    function wordsOf5(node) {
+      const walker = win.document.createTreeWalker(node, win.NodeFilter.SHOW_TEXT);
+      const words = [];
+      for (let text2 = walker.nextNode(); text2; text2 = walker.nextNode()) {
+        if (!text2.parentElement?.closest(UNREAD)) words.push(text2.nodeValue ?? "");
+      }
+      return words.join(" ");
+    }
+    function match(node) {
+      setAttribute(node, SEARCH_MISS_ATTR, searchMatches(wordsOf5(node), query) ? null : "true");
+    }
+    function touched(records) {
+      const changed2 = /* @__PURE__ */ new Set();
+      for (const record of records) {
+        const at = isElement7(record.target) ? record.target : record.target.parentElement;
+        const card = at?.closest(LISTED2);
+        if (card && pane?.contains(card)) {
+          changed2.add(card);
+          continue;
+        }
+        for (const added of record.addedNodes) {
+          if (!isElement7(added) || !pane?.contains(added)) continue;
+          if (added.matches(LISTED2)) changed2.add(added);
+          for (const inside of added.querySelectorAll(LISTED2)) changed2.add(inside);
+        }
+      }
+      return changed2;
+    }
+    function judge2() {
+      if (!pane) return;
+      const none = query !== "" && pane.querySelector(SHOWN[FILTER.ALL]) !== null && pane.querySelector(hit(SHOWN[filter])) === null;
+      says(none ? searchEmptyText(query.trim()) : "");
+    }
+    function changed(records) {
+      for (const card of touched(records)) match(card);
+      judge2();
+    }
+    function stop() {
+      observer?.disconnect();
+      observer = null;
+    }
+    function apply() {
+      if (!pane) return;
+      if (!query) {
+        stop();
+        if (!pane.hasAttribute(SEARCHING_ATTR)) return;
+        pane.removeAttribute(SEARCHING_ATTR);
+        for (const card of pane.querySelectorAll("[" + SEARCH_MISS_ATTR + "]")) card.removeAttribute(SEARCH_MISS_ATTR);
+        says("");
+        return;
+      }
+      if (!observer) {
+        observer = new win.MutationObserver(changed);
+        observer.observe(pane, { childList: true, subtree: true, characterData: true });
+      }
+      setAttribute(pane, SEARCHING_ATTR, "true");
+      for (const card of pane.querySelectorAll(LISTED2)) match(card);
+      judge2();
+    }
+    return {
+      set: (typed, picked) => {
+        query = typed.trim() ? typed : "";
+        filter = picked;
+        apply();
+        return query;
+      },
+      filterChanged: (picked) => {
+        filter = picked;
+        if (!query) return;
+        changed(observer?.takeRecords() ?? []);
+      },
+      watch: (next) => {
+        stop();
+        pane = next;
+        apply();
+      },
+      stop
+    };
+  }
+
+  // src/browser/review-layer/rail/pane-head.ts
+  var pane_head_exports = {};
+  __export(pane_head_exports, {
+    FILTER_EMPTY: () => FILTER_EMPTY,
+    FILTER_LABEL: () => FILTER_LABEL,
+    SEARCH_PLACEHOLDER: () => SEARCH_PLACEHOLDER,
+    createPaneHead: () => createPaneHead
+  });
+  var SEARCH_PLACEHOLDER = "Search";
+  var FILTER_LABEL = { all: "All", comments: "Comments", edits: "Edits" };
+  var FILTER_EMPTY = {
+    comments: "No comments here. Pick All to see your hand edits too.",
+    edits: "No hand edits here. Pick All to see your comments too."
+  };
+  var SEARCH_LABEL = "Search the threads in this tab";
+  function createPaneHead(doc, shadow, popovers, tab, on2) {
+    const make = maker(doc);
+    const node = make("div", "panehead");
+    node.setAttribute("data-lahe-pane-head", tab);
+    const input = doc.createElement("input");
+    input.className = "search";
+    input.setAttribute("type", "search");
+    input.setAttribute("placeholder", SEARCH_PLACEHOLDER);
+    input.setAttribute("aria-label", SEARCH_LABEL);
+    input.setAttribute("data-lahe-search", tab);
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("spellcheck", "false");
+    input.addEventListener("input", () => {
+      on2.search(input.value);
+    });
+    node.appendChild(input);
+    const wrap = make("div", "filterwrap");
+    const toggle = make("button", "filterbtn");
+    toggle.setAttribute("type", "button");
+    toggle.setAttribute("aria-haspopup", "true");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-label", "Filter: show all, comments, or edits");
+    toggle.title = "Show all, only comments, or only hand edits";
+    toggle.setAttribute("data-lahe-filter-toggle", tab);
+    toggle.innerHTML = FILTER_ICON;
+    const label = make("span", "filterbtn__label", "");
+    toggle.appendChild(label);
+    wrap.appendChild(toggle);
+    const choices = make("div", "filter");
+    choices.setAttribute("role", "group");
+    choices.setAttribute("aria-label", "Show");
+    choices.setAttribute("data-lahe-filter-bar", tab);
+    choices.hidden = true;
+    const popover = popovers.add({
+      doc,
+      shadow,
+      owner: wrap,
+      button: toggle,
+      show: () => {
+        choices.hidden = false;
+        toggle.setAttribute("aria-expanded", "true");
+      },
+      hide: (by) => {
+        choices.hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+        if (by === "button" || by === "escape") toggle.focus();
+      }
+    });
+    const options = [FILTER.ALL, FILTER.COMMENTS, FILTER.EDITS].map((pick) => {
+      const option = make("button", "filter__opt", FILTER_LABEL[pick]);
+      option.setAttribute("type", "button");
+      option.setAttribute("data-lahe-filter-option", pick);
+      option.addEventListener("click", () => {
+        on2.filter(pick);
+        popover.close("button");
+      });
+      choices.appendChild(option);
+      return { pick, option };
+    });
+    wrap.appendChild(choices);
+    node.appendChild(wrap);
+    toggle.addEventListener("click", () => {
+      if (popover.isOpen()) popover.close("button");
+      else if (popover.open()) options.find((each) => each.option.getAttribute("aria-pressed") === "true")?.option.focus();
+    });
+    const filterEmpty = make("div", "filterempty", "");
+    filterEmpty.setAttribute("data-lahe-filter-empty", tab);
+    const searchEmpty = make("div", "searchempty", "");
+    searchEmpty.setAttribute("data-lahe-search-empty", tab);
+    searchEmpty.hidden = true;
+    return {
+      node,
+      notes: [filterEmpty, searchEmpty],
+      drawFilter: (filter) => {
+        for (const each of options) setAttribute(each.option, "aria-pressed", each.pick === filter ? "true" : "false");
+        const filtering = filter !== FILTER.ALL;
+        setAttribute(toggle, "data-lahe-filtering", filtering ? "true" : "false");
+        setText(label, filtering ? FILTER_LABEL[filter] : "");
+        setText(filterEmpty, filter === FILTER.ALL ? "" : FILTER_EMPTY[filter]);
+      },
+      drawSearch: (typed, says) => {
+        if (input.value !== typed) input.value = typed;
+        setText(searchEmpty, says);
+        setHidden(searchEmpty, !says);
+      },
+      isFilterOpen: () => popover.isOpen()
+    };
+  }
 
   // lahe-register:src/browser/review-layer/rail/rail-names.ts
-  var converted24 = Object.assign({}, rail_names_exports, rail_theme_exports, icons_exports, head_words_exports, end_review_words_exports, agent_answer_exports, status_words_exports, card_wait_exports, card_words_exports, run_summary_exports, choice_answer_exports, time_words_exports, card_place_exports, turn_exports, rail_width_exports, toast_swipe_exports);
+  var converted24 = Object.assign({}, rail_names_exports, rail_theme_exports, icons_exports, head_words_exports, end_review_words_exports, agent_answer_exports, status_words_exports, card_wait_exports, card_words_exports, run_summary_exports, choice_answer_exports, time_words_exports, card_place_exports, turn_exports, rail_width_exports, toast_swipe_exports, elements_exports, popover_exports, clipboard_exports, failure_list_exports, chip_rows_exports, toast_stack_exports, toast_screen_exports, head_menu_exports, shortcuts_panel_exports, pdf_tray_exports, style_dropdown_exports, end_panel_exports, refusal_panel_exports, rail_grip_exports, pill_exports, rail_morph_exports, pane_search_exports, pane_head_exports);
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.railParts = converted24;
 
@@ -26421,7 +26483,7 @@
   __export(reply_fold_exports, {
     foldReply: () => foldReply
   });
-  var NOTHING2 = { kind: "nothing" };
+  var NOTHING3 = { kind: "nothing" };
   function isKnown(item, event) {
     return threadOf(item).some(
       (round) => round.rev === event.rev && [round.agent, ...round.agent.previous ?? []].some((reply) => reply.at === event.reply.at)
@@ -26431,15 +26493,15 @@
     return earlier.at !== null && earlier.at === reply.at && earlier.status === reply.status && earlier.text === reply.text && earlier.reason === reply.reason;
   }
   function foldReply(item, event) {
-    if (isClosedByReviewer(item)) return NOTHING2;
+    if (isClosedByReviewer(item)) return NOTHING3;
     if (!event.accepted || !replyApplies(item, event.rev)) {
       const waiting = item.state !== STATE.HANDLED && !item.reply;
-      return waiting && !isKnown(item, event) ? { kind: "stale" } : NOTHING2;
+      return waiting && !isKnown(item, event) ? { kind: "stale" } : NOTHING3;
     }
     if (isDraft(item)) return { kind: "wait" };
     const held = item.reply;
-    if (held?.at && event.reply.at && event.reply.at < held.at) return NOTHING2;
-    if (held?.previous?.some((earlier) => isSameAnswer(earlier, event.reply))) return NOTHING2;
+    if (held?.at && event.reply.at && event.reply.at < held.at) return NOTHING3;
+    if (held?.previous?.some((earlier) => isSameAnswer(earlier, event.reply))) return NOTHING3;
     const next = {
       ...item,
       state: event.state ?? item.state,
@@ -26450,7 +26512,7 @@
     delete next.closed_at;
     if (next.state === STATE.HANDLED && next.region.lost) next.region = { ...next.region, lost: null };
     const same = next.reply === held && next.state === item.state && next.region === item.region && next.handled_not_on_page === item.handled_not_on_page && item.closed_by === void 0 && item.closed_at === void 0;
-    return same ? NOTHING2 : { kind: "folded", next };
+    return same ? NOTHING3 : { kind: "folded", next };
   }
 
   // src/browser/review-layer/rail/tabs/reply-events.ts
@@ -27196,7 +27258,7 @@
   });
   var SEEN_PREFIX2 = "lahe:conflict-notices:";
   var SEEN_MAX = 50;
-  var LABEL2 = "Conflict";
+  var LABEL4 = "Conflict";
   var TITLE_ONE = "Your edit clashed with a change to the page";
   var BODY_ONE = "Nothing is lost. Both versions are on the thread. Click to choose which to keep.";
   var BODY_MANY = "Nothing is lost. Both versions are on each thread. Click to choose which to keep.";
@@ -27300,7 +27362,7 @@
       const mine = { toastId: "", conflicts };
       const toastId = rail.showToast({
         key: "conflict:" + String(raises) + ":" + ids.join(","),
-        label: LABEL2,
+        label: LABEL4,
         text: titleFor(ids.length),
         about: bodyFor(ids.length),
         sticky: true,
@@ -27815,11 +27877,11 @@
     return blockCandidates(doc).map((block) => block.text);
   }
   function placeAmongSiblings(node) {
-    let place = 0;
+    let place2 = 0;
     for (let sibling = node.previousElementSibling; sibling !== null; sibling = sibling.previousElementSibling) {
-      if (sibling.tagName === node.tagName) place += 1;
+      if (sibling.tagName === node.tagName) place2 += 1;
     }
-    return place;
+    return place2;
   }
   function pathOf2(el, placeOf2) {
     const steps = [];
@@ -27837,9 +27899,9 @@
       while (first.previousElementSibling !== null) first = first.previousElementSibling;
       const counted = /* @__PURE__ */ new Map();
       for (let at = first; at !== null; at = at.nextElementSibling) {
-        const place = counted.get(at.tagName) ?? 0;
-        places.set(at, place);
-        counted.set(at.tagName, place + 1);
+        const place2 = counted.get(at.tagName) ?? 0;
+        places.set(at, place2);
+        counted.set(at.tagName, place2 + 1);
       }
     }
     function placeOf2(node) {
@@ -28053,32 +28115,32 @@
     setScrollRestoration(win, "auto");
     return false;
   }
-  function land(win, place) {
-    const { blockText: text2, blockOffset: offset } = place;
+  function land(win, place2) {
+    const { blockText: text2, blockOffset: offset } = place2;
     if (text2 !== void 0 && offset !== void 0) {
       const el = findUniqueBlock(blockCandidates(win.document), text2);
       const top = el === null ? NaN : win.scrollY + el.getBoundingClientRect().top - offset;
       if (Number.isFinite(top)) {
-        win.scrollTo?.({ left: place.x, top: Math.max(0, Math.round(top)), behavior: "instant" });
+        win.scrollTo?.({ left: place2.x, top: Math.max(0, Math.round(top)), behavior: "instant" });
         return { byBlock: true, text: text2, offset };
       }
     }
-    win.scrollTo?.({ left: place.x, top: place.y, behavior: "instant" });
+    win.scrollTo?.({ left: place2.x, top: place2.y, behavior: "instant" });
     return { byBlock: false, text: null, offset: null };
   }
   function restoreViewportAfterReload(win, review) {
     if (!win.location || review === "") return false;
     const marked = marker.has(win);
-    const place = marker.take(win, review);
+    const place2 = marker.take(win, review);
     if (!marked) return false;
-    if (place === null || win.location.hash !== "" || !setScrollRestoration(win, "manual")) {
+    if (place2 === null || win.location.hash !== "" || !setScrollRestoration(win, "manual")) {
       setScrollRestoration(win, "auto");
       return false;
     }
     let held = false;
     try {
       if (!win.scrollTo) return false;
-      lastLanding = land(win, place);
+      lastLanding = land(win, place2);
       held = lastLanding.byBlock;
       return true;
     } catch {
@@ -28116,10 +28178,10 @@
       return false;
     }
   }
-  function steadyAfterReload(win, place) {
+  function steadyAfterReload(win, place2) {
     const doc = win.document;
     const root = doc?.documentElement;
-    const settleMs = place.settleMs !== void 0 && place.settleMs > 0 ? place.settleMs : STEADY_SETTLE_MS;
+    const settleMs = place2.settleMs !== void 0 && place2.settleMs > 0 ? place2.settleMs : STEADY_SETTLE_MS;
     const reduced = prefersReducedMotion(win);
     const unbinders = [];
     let expectedY = win.scrollY;
@@ -28160,8 +28222,8 @@
       if (stopped || !doc) return false;
       let moved = false;
       try {
-        const el = findUniqueBlock(blockCandidates(doc), place.text);
-        const delta = el === null ? 0 : el.getBoundingClientRect().top - place.offset;
+        const el = findUniqueBlock(blockCandidates(doc), place2.text);
+        const delta = el === null ? 0 : el.getBoundingClientRect().top - place2.offset;
         if (Math.abs(delta) > STEADY_DRIFT_PX && win.scrollTo) {
           expectedY = Math.max(0, Math.round(win.scrollY + delta));
           win.scrollTo({ left: win.scrollX, top: expectedY, behavior: "instant" });
@@ -28210,7 +28272,7 @@
         return;
       }
     }
-    if (place.text === "") {
+    if (place2.text === "") {
       revealed = true;
     } else {
       hide();
@@ -28435,6 +28497,405 @@
   globalThis.LAHE = globalThis.LAHE || {};
   globalThis.LAHE.reloadParts = converted28;
 
+  // src/browser/review-layer/review/sync/attention.ts
+  var attention_exports = {};
+  __export(attention_exports, {
+    ATTENTION: () => ATTENTION,
+    POLL_INTERVAL_MS: () => POLL_INTERVAL_MS,
+    RETURN_EVENTS: () => RETURN_EVENTS,
+    VISIBLE_POLL_INTERVAL_MS: () => VISIBLE_POLL_INTERVAL_MS,
+    attentionOf: () => attentionOf,
+    createAttentionWatch: () => createAttentionWatch,
+    pollIntervalFor: () => pollIntervalFor
+  });
+  var ATTENTION = { FOCUSED: "focused", VISIBLE: "visible", HIDDEN: "hidden" };
+  var POLL_INTERVAL_MS = 1e3;
+  var VISIBLE_POLL_INTERVAL_MS = 3e4;
+  var RETURN_EVENTS = ["keydown", "pointerdown", "pointermove"];
+  var RETURN_OPTIONS = { capture: true, passive: true };
+  function attentionOf(doc) {
+    if (doc === null) return ATTENTION.FOCUSED;
+    if (doc.hidden === true) return ATTENTION.HIDDEN;
+    if (typeof doc.hasFocus !== "function") return ATTENTION.FOCUSED;
+    try {
+      return doc.hasFocus() ? ATTENTION.FOCUSED : ATTENTION.VISIBLE;
+    } catch {
+      return ATTENTION.FOCUSED;
+    }
+  }
+  function pollIntervalFor(attention) {
+    if (attention === ATTENTION.HIDDEN) return null;
+    return attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+  }
+  function createAttentionWatch(options) {
+    const { document: doc, window: win } = options;
+    let current2 = ATTENTION.FOCUSED;
+    function look() {
+      const next = attentionOf(doc);
+      if (next === current2) return;
+      const was = current2;
+      current2 = next;
+      options.onChange(next, was);
+    }
+    function changed(event) {
+      if (event.type === "visibilitychange" && doc?.hidden === true) options.onHide();
+      look();
+    }
+    function acted(event) {
+      if (event.isTrusted) options.onPersonActed();
+      if (current2 !== ATTENTION.FOCUSED) look();
+    }
+    return {
+      now: () => current2,
+      start: () => {
+        doc?.addEventListener("visibilitychange", changed);
+        for (const type of RETURN_EVENTS) doc?.addEventListener(type, acted, RETURN_OPTIONS);
+        win?.addEventListener("focus", changed);
+        win?.addEventListener("blur", changed);
+        current2 = attentionOf(doc);
+      },
+      stop: () => {
+        doc?.removeEventListener("visibilitychange", changed);
+        for (const type of RETURN_EVENTS) doc?.removeEventListener(type, acted, RETURN_OPTIONS);
+        win?.removeEventListener("focus", changed);
+        win?.removeEventListener("blur", changed);
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/requests.ts
+  var requests_exports = {};
+  __export(requests_exports, {
+    OUTAGE_GRACE_MS: () => OUTAGE_GRACE_MS,
+    REQUEST_TIMEOUT_MAX_MS: () => REQUEST_TIMEOUT_MAX_MS,
+    REQUEST_TIMEOUT_MS: () => REQUEST_TIMEOUT_MS,
+    codeOf: () => codeOf,
+    createRequests: () => createRequests,
+    saidBy: () => saidBy
+  });
+  var REQUEST_TIMEOUT_MS = 3e4;
+  var REQUEST_TIMEOUT_MAX_MS = 12e4;
+  var OUTAGE_GRACE_MS = 1e4;
+  var NO_HEALTH = { answered: false, addressKnown: null, olderThanPage: null };
+  function healthFrom(answer2) {
+    if (answer2.kind !== "ok" || !answer2.body) return NO_HEALTH;
+    const body = isJsonObject(answer2.body) ? answer2.body : {};
+    const known = body["address_known"];
+    const contract = body["service_contract"];
+    const older = typeof contract === "number" && Number.isInteger(contract) && helperContractVerdict(body) === CONTRACT_VERDICT.OLDER;
+    return { answered: true, addressKnown: typeof known === "boolean" ? known : null, olderThanPage: older ? contract : null };
+  }
+  function errorSaid(body) {
+    const error = isJsonObject(body) ? body["error"] : null;
+    if (!isJsonObject(error)) return null;
+    for (const said2 of [error["message"], error["code"]]) {
+      if (typeof said2 === "string" && said2 !== "") return said2;
+    }
+    return null;
+  }
+  function codeOf(answer2) {
+    const error = answer2.kind === "refused" && isJsonObject(answer2.body) ? answer2.body["error"] : null;
+    const code = isJsonObject(error) ? error["code"] : null;
+    return typeof code === "string" ? code : null;
+  }
+  function saidBy(answer2) {
+    switch (answer2.kind) {
+      case "timed_out":
+        return "the helper accepted the connection and did not answer within " + String(answer2.waitedMs) + "ms";
+      case "failed":
+        return answer2.reason;
+      case "refused":
+        return errorSaid(answer2.body) ?? "HTTP " + String(answer2.status);
+      case "ok":
+      case "left":
+        return null;
+    }
+  }
+  function createRequests(options) {
+    const { review, token, helperOrigin, fetch: fetchPort, isLeaving } = options;
+    const waiting = /* @__PURE__ */ new Set();
+    const limits = /* @__PURE__ */ new Map();
+    let timedOutCount = 0;
+    let healthAsked = null;
+    function address(path, query) {
+      const parts = Object.entries(query ?? {}).map(
+        ([key, value]) => encodeURIComponent(key) + "=" + encodeURIComponent(value)
+      );
+      return helperOrigin + path + (parts.length ? "?" + parts.join("&") : "");
+    }
+    function withoutToken(text2) {
+      return token === "" ? text2 : text2.split(token).join("(token)");
+    }
+    function bodyWithoutToken(body) {
+      return JSON.parse(JSON.stringify(body, (...[, value]) => typeof value === "string" ? withoutToken(value) : value));
+    }
+    async function exchange(kind, url, init, ask) {
+      if (fetchPort === null) return { kind: "failed", reason: "no fetch in this environment" };
+      const limit = ask.personWaits === true ? REQUEST_TIMEOUT_MS : limits.get(kind) ?? REQUEST_TIMEOUT_MS;
+      const controller = new AbortController();
+      const out = { timedOut: false };
+      const entry = {
+        at: Date.now(),
+        keepaliveBytes: init.keepalive === true && typeof init.body === "string" ? utf8ByteLength(init.body) : 0,
+        mark: null
+      };
+      waiting.add(entry);
+      const report = ask.onStillWaiting;
+      if (report) {
+        entry.mark = setTimeout(() => {
+          entry.mark = null;
+          report(entry.at);
+        }, OUTAGE_GRACE_MS);
+      }
+      const giveUp = setTimeout(() => {
+        out.timedOut = true;
+        timedOutCount += 1;
+        limits.set(kind, Math.max(limits.get(kind) ?? REQUEST_TIMEOUT_MS, Math.min(limit * 2, REQUEST_TIMEOUT_MAX_MS)));
+        controller.abort();
+      }, limit);
+      try {
+        const response = await fetchPort(url, { ...init, redirect: "error", signal: controller.signal });
+        let body = null;
+        try {
+          body = await response.json();
+        } catch (error) {
+          if (out.timedOut) throw error;
+        }
+        limits.delete(kind);
+        return response.ok ? { kind: "ok", status: response.status, body } : { kind: "refused", status: response.status, body: bodyWithoutToken(body) };
+      } catch (error) {
+        if (out.timedOut) return { kind: "timed_out", waitedMs: limit };
+        if (isLeaving() || error instanceof Error && error.name === "AbortError") return { kind: "left" };
+        return { kind: "failed", reason: withoutToken(error instanceof Error ? error.message : String(error)) };
+      } finally {
+        if (entry.mark !== null) clearTimeout(entry.mark);
+        clearTimeout(giveUp);
+        waiting.delete(entry);
+      }
+    }
+    return {
+      send: (name, ask = {}) => {
+        const { method, path, mutating } = route(name);
+        const headers = { [HEADER.CLIENT]: CLIENT_LAYER, [HEADER.TOKEN]: token };
+        if (mutating) headers[HEADER.CONTENT_TYPE] = JSON_CONTENT_TYPE;
+        const init = { method, headers };
+        if (ask.body !== void 0) init.body = ask.body;
+        if (ask.keepalive === true) init.keepalive = true;
+        return exchange(name, address(path, ask.query), init, ask);
+      },
+      askHealth: () => {
+        healthAsked ??= exchange("health", address(route("health").path, { review }), { method: "GET" }, {}).then(
+          (answer2) => {
+            healthAsked = null;
+            return healthFrom(answer2);
+          }
+        );
+        return healthAsked;
+      },
+      oldestWaiting: () => waiting.values().next().value?.at ?? null,
+      keepaliveInFlight: () => [...waiting].reduce((sum, entry) => sum + entry.keepaliveBytes, 0),
+      timeouts: () => timedOutCount,
+      stop: () => {
+        for (const entry of waiting) {
+          if (entry.mark !== null) clearTimeout(entry.mark);
+          entry.mark = null;
+        }
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/item-events.ts
+  var item_events_exports = {};
+  __export(item_events_exports, {
+    createItemEvents: () => createItemEvents
+  });
+  function pageFields(item) {
+    return {
+      item: item.id,
+      rev: item.rev,
+      page_path: item.page_path,
+      page_title: item.page_title,
+      page_seq: item.page_seq,
+      source_hint: typeof item.source_hint === "string" ? item.source_hint : null
+    };
+  }
+  function createItemEvents(review, store) {
+    const seen = /* @__PURE__ */ new Set();
+    function event(type, fields) {
+      if (!isSafeId(review)) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
+      return newEvent({ ...fields, event: type, event_id: randomId("evt"), review });
+    }
+    function heardOf(id) {
+      if (seen.has(id)) return true;
+      if (store.acknowledgedRev(review, id) !== null) return true;
+      return store.pendingEvents(review).some((queued) => queued["item"] === id);
+    }
+    function typeFor(item, existing) {
+      if (existing) return EVENT.ITEM_CONTENT;
+      if (item.state === STATE.READY) return EVENT.ITEM_READY;
+      return seen.has(item.id) ? EVENT.ITEM_CONTENT : EVENT.ITEM_CREATED;
+    }
+    return {
+      written: (item, existing) => {
+        const type = typeFor(item, existing);
+        seen.add(item.id);
+        return event(type, { ...pageFields(item), payload: { draft: isDraft(item), record: item } });
+      },
+      deleted: (item) => {
+        if (!item.id || !heardOf(item.id)) return null;
+        seen.delete(item.id);
+        return event(EVENT.ITEM_DELETED, { ...pageFields(item), payload: { record: item } });
+      },
+      closed: (item) => {
+        if (!item.id || !heardOf(item.id)) return null;
+        const at = item.closed_at;
+        return event(EVENT.ITEM_CLOSED, { ...pageFields(item), ...at ? { ts: at } : {} });
+      },
+      replySeen: (item) => {
+        const stamp2 = replyStamp(item);
+        if (!item.id || !stamp2) return null;
+        return event(EVENT.REPLY_SEEN, { item: item.id, payload: { stamp: stamp2 } });
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/refusals.ts
+  var refusals_exports = {};
+  __export(refusals_exports, {
+    createRefusals: () => createRefusals,
+    namesAny: () => namesAny,
+    parsePostAnswer: () => parsePostAnswer
+  });
+  function textOrNull4(value) {
+    return typeof value === "string" ? value : null;
+  }
+  function listIn(body, key) {
+    const list = isJsonObject(body) ? body[key] : null;
+    return Array.isArray(list) ? list : [];
+  }
+  function parsePostAnswer(body) {
+    const rejected2 = [];
+    for (const entry of listIn(body, "rejected")) {
+      if (!isJsonObject(entry)) continue;
+      const id = entry["event_id"];
+      if (typeof id !== "string") continue;
+      rejected2.push({ event_id: id, code: textOrNull4(entry["code"]), reason: textOrNull4(entry["reason"]) });
+    }
+    return { accepted: listIn(body, "accepted").filter((id) => typeof id === "string"), rejected: rejected2 };
+  }
+  function namesAny(sent, answer2) {
+    const named = /* @__PURE__ */ new Set([...answer2.accepted, ...answer2.rejected.map((entry) => entry.event_id)]);
+    return sent.some((event) => named.has(event.event_id));
+  }
+  function createRefusals(options) {
+    const { review, store, onFailure, onItemRefused } = options;
+    const known = /* @__PURE__ */ new Map();
+    function itemOf(event) {
+      return textOrNull4(event["item"]) || null;
+    }
+    function refuse5(event, code, reason) {
+      const itemId = itemOf(event);
+      if (itemId === null || event["event"] === EVENT.REPLY_SEEN) return;
+      const raised = failure("RUN_EVENT_REFUSED", { item: itemId, helper_code: code, reason });
+      known.set(itemId, raised);
+      tolerateStorageQuota(() => {
+        store.markRefused(review, itemId, raised);
+      }, onFailure);
+      try {
+        onItemRefused(itemId, raised);
+      } catch {
+        return;
+      }
+    }
+    return {
+      settle: (sent, answer2) => {
+        const byId = new Map(sent.map((event) => [event.event_id, event]));
+        for (const id of answer2.accepted) {
+          const event = byId.get(id);
+          const itemId = event ? itemOf(event) : null;
+          if (itemId === null) continue;
+          known.delete(itemId);
+          tolerateStorageQuota(() => {
+            store.clearRefused(review, itemId);
+          }, onFailure);
+        }
+        const refused2 = [];
+        for (const entry of answer2.rejected) {
+          const event = byId.get(entry.event_id);
+          if (!event) continue;
+          refused2.push(entry.event_id);
+          refuse5(event, entry.code, entry.reason);
+        }
+        return refused2;
+      },
+      tooBig: (event) => {
+        refuse5(event, null, null);
+      },
+      refusalFor: (itemId) => {
+        const held = known.get(itemId) ?? store.refusedFor(review, itemId);
+        if (held) known.set(itemId, held);
+        return held;
+      }
+    };
+  }
+
+  // src/browser/review-layer/review/sync/claim-answer.ts
+  var claim_answer_exports = {};
+  __export(claim_answer_exports, {
+    parseClaimAnswer: () => parseClaimAnswer
+  });
+  var SHORTEST_BEAT_SECONDS = 1;
+  var LONGEST_BEAT_SECONDS = 86400;
+  function msOf(seconds) {
+    if (typeof seconds !== "number") return null;
+    return seconds >= SHORTEST_BEAT_SECONDS && seconds <= LONGEST_BEAT_SECONDS ? seconds * 1e3 : null;
+  }
+  function beatsIn(body) {
+    return { beatMs: msOf(body["heartbeat_seconds"]), quietBeatMs: msOf(body["quiet_heartbeat_seconds"]) };
+  }
+  function textOf4(value) {
+    return typeof value === "string" && value !== "" ? value : null;
+  }
+  function parseClaimAnswer(answer2) {
+    if (answer2.kind !== "ok" && answer2.kind !== "refused") return { kind: "no_answer" };
+    const body = isJsonObject(answer2.body) ? answer2.body : {};
+    if (answer2.kind === "ok" && body["granted"] !== false) {
+      return { kind: "granted", secret: textOf4(body["session_secret"]), tookOver: body["took_over"] === true, ...beatsIn(body) };
+    }
+    const error = isJsonObject(body["error"]) ? body["error"] : {};
+    if (body["granted"] !== false && error["code"] !== "PROTO_SECOND_WINDOW") return { kind: "no_answer" };
+    const said2 = textOf4(body["reason"]) ?? textOf4(error["detail"]) ?? "this review is already open in another window.";
+    return { kind: "refused", deposed: body["deposed"] === true, reason: "The helper says " + said2, ...beatsIn(body) };
+  }
+
+  // src/browser/review-layer/review/sync/connection-words.ts
+  var connection_words_exports = {};
+  __export(connection_words_exports, {
+    connectionDetail: () => connectionDetail
+  });
+  function connectionDetail(code, page, said2) {
+    const { review, href, origin, helperOrigin } = page;
+    switch (code) {
+      case "SYNC_ORIGIN_NOT_ALLOWED":
+        return "My Lahe review page " + href + " says its address is not registered. Register the origin " + origin + " for review " + review + ", then tell me to reload.";
+      case "SYNC_UNAUTHORIZED":
+        return "My Lahe review page " + href + " is refused by Lahe at " + helperOrigin + ": the token on this copy of the page is not the one for review " + review + ". Run lahe review on the document again, then tell me to reload.";
+      case "CSP_REFUSED":
+        return "My Lahe review page " + href + " cannot reach Lahe, because the page's content security policy blocks it. Add " + helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + review + ".";
+      case "SYNC_NOT_STORED":
+        return "Lahe at " + helperOrigin + " answered my review page " + href + " but did not store its work for review " + review + (said2 ? ": " + said2 : "") + ". Look at Lahe's log.";
+      case "PROTO_REVIEW_RETIRED":
+        return "My Lahe review page " + href + " says that Lahe at " + helperOrigin + " has retired review " + review + ". If the file has a current review, reloading the page opens it.";
+      case "HELPER_UNREACHABLE":
+        return "No answer from " + helperOrigin + " for review " + review + (said2 ? ": " + said2 : "") + ".";
+    }
+  }
+
+  // lahe-register:src/browser/review-layer/review/sync/attention.ts
+  var converted29 = Object.assign({}, attention_exports, requests_exports, item_events_exports, refusals_exports, claim_answer_exports, connection_words_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.syncParts = converted29;
+
   // lahe-entry.js
   var import_sync = __toESM(require_sync());
 
@@ -28460,14 +28921,14 @@
   var INERT_CODE = "CHOICE_GROUP_INERT";
   var ELEMENT_NODE11 = 1;
   var GROUP_SELECTOR = "." + CHOICE_MARKUP.GROUP_CLASS;
-  function textOf4(node) {
+  function textOf5(node) {
     return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
   }
   function clip2(text2, max) {
     return text2.length <= max ? text2 : text2.slice(0, max - 1) + "\u2026";
   }
   function questionOf(group2) {
-    return textOf4(group2.querySelector("." + CHOICE_MARKUP.QUESTION_CLASS)) || null;
+    return textOf5(group2.querySelector("." + CHOICE_MARKUP.QUESTION_CLASS)) || null;
   }
   function judge(group2, counts) {
     const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
@@ -28492,7 +28953,7 @@
       const value = button.getAttribute("value");
       if (!isChoiceToken(value)) {
         const has = value === null || value === "" ? "no value" : 'the value "' + clip2(value, 40) + '", which is not ' + CHOICE_TOKEN_RULE;
-        return refuse5(REFUSAL.BAD_VALUE, 'the button "' + clip2(textOf4(button), 40) + '" has ' + has);
+        return refuse5(REFUSAL.BAD_VALUE, 'the button "' + clip2(textOf5(button), 40) + '" has ' + has);
       }
       if (seen.has(value)) return refuse5(REFUSAL.SAME_VALUE, "two buttons have the value " + value);
       seen.add(value);
@@ -28599,20 +29060,20 @@
         if (choiceButtonAt(event.target) !== null) counters3.refusedPresses += 1;
         return;
       }
-      const hit = armedTarget(event.target);
+      const hit2 = armedTarget(event.target);
       const decided = gestureFor({
-        ...gateForClick(hit?.button ?? null),
+        ...gateForClick(hit2?.button ?? null),
         type: "click",
         inOverlay: false,
-        inArmedChoice: hit !== null,
+        inArmedChoice: hit2 !== null,
         documentPage: isDocument
       });
-      if (hit === null || decided.gesture !== GESTURE.PRESS_CHOICE) {
-        if (hit !== null) counters3.refusedPresses += 1;
+      if (hit2 === null || decided.gesture !== GESTURE.PRESS_CHOICE) {
+        if (hit2 !== null) counters3.refusedPresses += 1;
         return;
       }
       if (decided.preventDefault) event.preventDefault();
-      press(hit.group, hit.button.getAttribute("value"));
+      press(hit2.group, hit2.button.getAttribute("value"));
     }
     function freshPress(group2, name, answer2) {
       return newItem({
@@ -28674,9 +29135,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/choices.ts
-  var converted29 = Object.assign({}, choices_exports);
+  var converted30 = Object.assign({}, choices_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.choices = converted29;
+  globalThis.LAHE.choices = converted30;
 
   // src/browser/review-layer/review/comments.ts
   var comments_exports = {};
@@ -28902,7 +29363,7 @@
   // src/browser/review-layer/review/note-text.ts
   var ELEMENT = 1;
   var TEXT = 3;
-  function isElement6(node) {
+  function isElement8(node) {
     return node.nodeType === ELEMENT;
   }
   function plainTextOf(node) {
@@ -28911,7 +29372,7 @@
     for (const child of node.childNodes) {
       if (child.nodeType === TEXT) {
         words += child.nodeValue ?? "";
-      } else if (isElement6(child)) {
+      } else if (isElement8(child)) {
         if (child.tagName.toUpperCase() === "BR") {
           words += "\n";
         } else {
@@ -29205,12 +29666,12 @@
     const room = parseFloat(view.getComputedStyle(host).getPropertyValue(RAIL_ALLOWANCE_PROP));
     return Number.isFinite(room) && room >= 0 ? room : RAIL_ROOM_DEFAULT;
   }
-  function isElement7(node) {
+  function isElement9(node) {
     return node.nodeType === 1;
   }
   function elementAround(range) {
     const node = range.commonAncestorContainer;
-    return isElement7(node) ? node : node.parentElement;
+    return isElement9(node) ? node : node.parentElement;
   }
   function barIn(surface) {
     const bar = surface.querySelector(".lahe-edit-bar");
@@ -29938,19 +30399,19 @@
   }
 
   // src/browser/review-layer/review/comment-target.ts
-  function isNode2(value) {
+  function isNode3(value) {
     return typeof value === "object" && value !== null && "nodeType" in value && "parentNode" in value;
   }
-  function isElement8(node) {
+  function isElement10(node) {
     return node.nodeType === 1;
   }
   function headingTextFor(element, page) {
     return element ? headingOf(element, scopeFor(element, page)) : null;
   }
   function elementForPick(node) {
-    let current2 = isNode2(node) ? node : null;
-    while (current2 && !isElement8(current2)) current2 = current2.parentNode;
-    if (!current2 || !isElement8(current2)) return null;
+    let current2 = isNode3(node) ? node : null;
+    while (current2 && !isElement10(current2)) current2 = current2.parentNode;
+    if (!current2 || !isElement10(current2)) return null;
     const picked = current2;
     let outermostDrawing = null;
     for (let element = picked; element; element = element.parentElement) {
@@ -30031,9 +30492,9 @@
         return;
       }
       const rect = over.getBoundingClientRect();
-      const place = [rect.top, rect.left, rect.width, rect.height].join(" ");
-      if (place === drawn) return;
-      drawn = place;
+      const place2 = [rect.top, rect.left, rect.width, rect.height].join(" ");
+      if (place2 === drawn) return;
+      drawn = place2;
       node.style.display = "block";
       node.style.top = String(rect.top) + "px";
       node.style.left = String(rect.left) + "px";
@@ -30184,7 +30645,7 @@
     offeredSelection: () => offeredSelection
   });
   var POPOVER_DELAY_MS = 150;
-  function isElement9(node) {
+  function isElement11(node) {
     return node.nodeType === 1;
   }
   function draggedUpward(page, selection) {
@@ -30205,7 +30666,7 @@
     if (!selection.toString().trim()) return null;
     const range = selection.getRangeAt(0);
     const node = range.commonAncestorContainer;
-    const element = isElement9(node) ? node : node.parentElement;
+    const element = isElement11(node) ? node : node.parentElement;
     if (!element || isInsideOverlay(element) || element.closest("[contenteditable='true']")) return null;
     return { range, upward: draggedUpward(page, selection) };
   }
@@ -30471,9 +30932,9 @@
     let dragging = false;
     let placement = "above";
     let tipFor = null;
-    const pressEditChord = (within) => {
+    const pressEditChord = (within2) => {
       if (!view) return;
-      within.dispatchEvent(
+      within2.dispatchEvent(
         new view.KeyboardEvent("keydown", {
           key: "e",
           code: "KeyE",
@@ -30490,13 +30951,13 @@
       tipFor = null;
       built?.tip.setAttribute("data-lahe-shown", "false");
     };
-    const showTip = (within, action) => {
+    const showTip = (within2, action) => {
       if (!built || !shown) return;
       tipFor = action;
       const { node, tip, buttons } = built;
       tip.textContent = "";
       for (const key of POPOVER_KEYS[action]) {
-        const cap = within.createElement("kbd");
+        const cap = within2.createElement("kbd");
         cap.className = "lahe-sel-cap";
         cap.textContent = key;
         tip.append(cap);
@@ -30509,8 +30970,8 @@
       }
       tip.setAttribute("data-lahe-shown", "true");
     };
-    const buttonFor = (within, offer) => {
-      const button = within.createElement("button");
+    const buttonFor = (within2, offer) => {
+      const button = within2.createElement("button");
       button.type = "button";
       button.className = PILL_BTN_CLASS;
       button.setAttribute("data-lahe-action", offer.action);
@@ -30524,11 +30985,11 @@
       button.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (offer.action === "edit") pressEditChord(within);
+        if (offer.action === "edit") pressEditChord(within2);
         options.run(offer.action);
       });
       const tipHere = () => {
-        showTip(within, offer.action);
+        showTip(within2, offer.action);
       };
       button.addEventListener("mouseenter", tipHere);
       button.addEventListener("mouseleave", hideTip);
@@ -30566,15 +31027,15 @@
       built = { node, tip, buttons };
       return built;
     };
-    const place = (node, range, upward, within) => {
+    const place2 = (node, range, upward, within2) => {
       const rects = range.getClientRects();
       const end = (upward ? rects[0] : rects[rects.length - 1]) ?? range.getBoundingClientRect();
       const spot = spotFor({
         end,
         upward,
         size: node.getBoundingClientRect(),
-        railRoom: railRoomOf(page, within),
-        viewport: { width: within.innerWidth, height: within.innerHeight }
+        railRoom: railRoomOf(page, within2),
+        viewport: { width: within2.innerWidth, height: within2.innerHeight }
       });
       placement = spot.placement;
       node.setAttribute("data-lahe-placement", placement);
@@ -30589,7 +31050,7 @@
         pill.node.setAttribute("data-lahe-shown", "true");
         shown = true;
         hideTip();
-        place(pill.node, range, upward, view);
+        place2(pill.node, range, upward, view);
       },
       hide: () => {
         shown = false;
@@ -30690,13 +31151,13 @@
 
   // src/browser/review-layer/review/comments.ts
   var NOTE_LABEL = "Your comment. ";
-  function isElement10(node) {
+  function isElement12(node) {
     return node.nodeType === 1;
   }
   function elementAround3(range) {
     const node = range?.commonAncestorContainer;
     if (!node) return null;
-    return isElement10(node) ? node : node.parentElement;
+    return isElement12(node) ? node : node.parentElement;
   }
   function createComments(options) {
     const store = options.store ?? shared2;
@@ -30962,9 +31423,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/comments.ts
-  var converted30 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
+  var converted31 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.comments = converted30;
+  globalThis.LAHE.comments = converted31;
 
   // lahe-entry.js
   var import_editing = __toESM(require_editing());
@@ -31139,7 +31600,7 @@
         if (!pointerOn && !hasFocus()) hide();
       }, HIDE_DELAY_MS);
     };
-    const place = (picture) => {
+    const place2 = (picture) => {
       const spot = options.spot(picture);
       if (spot === null) return false;
       node.style.transform = "translate(" + String(Math.round(spot.left)) + "px," + String(Math.round(spot.top)) + "px)";
@@ -31172,7 +31633,7 @@
         keep();
         on2 = picture;
         from = origin;
-        if (!place(picture)) {
+        if (!place2(picture)) {
           hide();
           return false;
         }
@@ -31183,7 +31644,7 @@
       leave,
       hide,
       follow: () => {
-        if (on2 !== null && !place(on2)) hide();
+        if (on2 !== null && !place2(on2)) hide();
       },
       picture: () => on2,
       origin: () => from,
@@ -31195,7 +31656,7 @@
   var PX = /^(\d+(?:\.\d+)?|\.\d+)(px)?$/i;
   var RGB2 = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
   var tagOf3 = (element) => element.tagName.toLowerCase();
-  var isElement11 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isElement13 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
   var isSvg = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
   var isImage = (element) => tagOf3(element) === "img";
   function pxOf(svg, name) {
@@ -31218,7 +31679,7 @@
     return box2 === null ? null : { ...box2, viewBox: true };
   }
   function pictureOf(node) {
-    if (!isElement11(node) || isInsideOverlay(node)) return null;
+    if (!isElement13(node) || isInsideOverlay(node)) return null;
     if (isImage(node)) return node;
     let found = null;
     for (let current2 = node; current2 !== null; current2 = current2.parentElement) {
@@ -31301,16 +31762,16 @@
   }
 
   // src/browser/review-layer/rail/zoom-report.ts
-  function boxOf(node) {
+  function boxOf2(node) {
     const rect = node.getBoundingClientRect();
     return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
   }
 
   // src/browser/review-layer/rail/zoom-view.ts
-  var DRAG_SLOP = 4;
+  var DRAG_SLOP2 = 4;
   var VIEW_KEYS = /* @__PURE__ */ new Set([" ", "PageUp", "PageDown", "Home", "End"]);
   var TAB_ORDER = ["out", "in", "fit", "actual", "close"];
-  var isNode3 = (target) => target !== null && "nodeType" in target;
+  var isNode4 = (target) => target !== null && "nodeType" in target;
   var gestureOf = (event) => "scale" in event && "clientX" in event && "clientY" in event ? { scale: Number(event.scale), x: Number(event.clientX), y: Number(event.clientY) } : { scale: 1, x: 0, y: 0 };
   function createZoomView(options) {
     const page = options.document;
@@ -31448,7 +31909,7 @@
       const rect = part.getBoundingClientRect();
       return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom;
     });
-    const inBar = (target) => isNode3(target) && bar.contains(target);
+    const inBar = (target) => isNode4(target) && bar.contains(target);
     const capture = (pointerId) => {
       try {
         node.setPointerCapture(pointerId);
@@ -31517,7 +31978,7 @@
       if (press === null || event.pointerId !== press.id) return;
       const dx = event.clientX - press.x;
       const dy = event.clientY - press.y;
-      if (!press.moved && Math.abs(dx) + Math.abs(dy) > DRAG_SLOP) {
+      if (!press.moved && Math.abs(dx) + Math.abs(dy) > DRAG_SLOP2) {
         press.moved = true;
         node.setAttribute("data-dragging", "true");
       }
@@ -31556,7 +32017,7 @@
   }
 
   // src/browser/review-layer/rail/zoom.ts
-  var isElement12 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isElement14 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
   var canFocus3 = (node) => "focus" in node;
   function createZoom(options) {
     const page = options.document;
@@ -31594,8 +32055,8 @@
       built = null;
       back = null;
       const surface = highlights.surface();
-      const within = surface.root ?? surface.host;
-      if (within === null) return null;
+      const within2 = surface.root ?? surface.host;
+      if (within2 === null) return null;
       const host = page.createElement("div");
       markChrome(host);
       host.setAttribute(SCHEME_ATTR, highlights.pageScheme());
@@ -31608,7 +32069,7 @@
         giveBack();
       } });
       shadow.append(style, button.node, view.node);
-      within.append(host);
+      within2.append(host);
       built = { host, shadow, button, view };
       return built;
     };
@@ -31674,7 +32135,7 @@
     };
     const onFocusIn = (event) => {
       const node = event.target;
-      if (isViewing() || isBlocked() || !isElement12(node) || isInsideOverlay(node)) return;
+      if (isViewing() || isBlocked() || !isElement14(node) || isInsideOverlay(node)) return;
       const own = pictureOf(node);
       const picture = own !== null && earnsButton(own, win) ? own : onlyPictureIn(node, win);
       waiting = null;
@@ -31749,7 +32210,7 @@
         hidePending: made?.button.isWaitingToHide() ?? false,
         opacity: made === null ? 0 : Number(win.getComputedStyle(made.button.node).opacity),
         movesSeen,
-        rect: made !== null && picture !== null ? boxOf(made.button.node) : null,
+        rect: made !== null && picture !== null ? boxOf2(made.button.node) : null,
         targetId: picture?.id || null,
         targetTag: picture?.tagName.toLowerCase() ?? null
       };
@@ -31768,15 +32229,15 @@
           height: copy.height,
           label,
           scheme: made.host.getAttribute(SCHEME_ATTR),
-          contentRect: boxOf(made.view.content),
+          contentRect: boxOf2(made.view.content),
           markup: copy.kind === "svg" ? copy.node.outerHTML : null,
           src: "src" in copy.node ? copy.node.src : null,
           controls: {
-            out: boxOf(controls.out),
-            in: boxOf(controls.in),
-            fit: boxOf(controls.fit),
-            actual: boxOf(controls.actual),
-            close: boxOf(controls.close)
+            out: boxOf2(controls.out),
+            in: boxOf2(controls.in),
+            fit: boxOf2(controls.fit),
+            actual: boxOf2(controls.actual),
+            close: boxOf2(controls.close)
           }
         }
       };
@@ -31798,15 +32259,15 @@
       },
       probeRect: (selector) => {
         const node = inCopy(selector);
-        return node === null ? null : boxOf(node);
+        return node === null ? null : boxOf2(node);
       }
     };
   }
 
   // lahe-register:src/browser/review-layer/rail/zoom.ts
-  var converted31 = Object.assign({}, zoom_exports, zoom_rules_exports);
+  var converted32 = Object.assign({}, zoom_exports, zoom_rules_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.zoom = converted31;
+  globalThis.LAHE.zoom = converted32;
 
   // src/browser/review-layer/review/replay.ts
   var replay_exports = {};
@@ -31816,6 +32277,7 @@
     bindElement: () => bindElement,
     boundIds: () => boundIds,
     cancelQuietPass: () => cancelQuietPass,
+    elementOf: () => elementOf,
     isSettling: () => isSettling,
     lastPass: () => lastPass,
     locate: () => locate,
@@ -32160,7 +32622,7 @@
   ]);
   var WAITING = "Your {n} new blocks after this {type} are waiting on this choice. Either answer keeps them.";
   var WAITING_ONE = "Your 1 new block after this {type} is waiting on this choice. Either answer keeps it.";
-  var SHOWN = "Your {n} new blocks are on the page after this {type}. Either answer keeps them.";
+  var SHOWN2 = "Your {n} new blocks are on the page after this {type}. Either answer keeps them.";
   var SHOWN_ONE = "Your 1 new block is on the page after this {type}. Either answer keeps it.";
   function isTakeBack(item) {
     return listOf(item.remove_blocks).length > 0;
@@ -32255,7 +32717,7 @@
   }
   function runConflictLine(item, shown) {
     const count3 = listOf(item.new_blocks).length;
-    const many = shown ? SHOWN : WAITING;
+    const many = shown ? SHOWN2 : WAITING;
     const one = shown ? SHOWN_ONE : WAITING_ONE;
     return (count3 === 1 ? one : many.replace("{n}", String(count3))).replace("{type}", anchorTypeName(item));
   }
@@ -32544,14 +33006,14 @@
   function remember(item, changes, found) {
     return { version: changes?.version() ?? null, ref: JSON.stringify(item.region.ref), found };
   }
-  function isShown2(id, place, on2) {
-    if (place.wholeSection) return true;
+  function isShown2(id, place2, on2) {
+    if (place2.wholeSection) return true;
     const highlights = highlightsOn(on2);
     return highlights === null || !("rangeFor" in highlights) || highlights.rangeFor(id) !== null;
   }
-  function show(item, place, on2) {
-    if (place.wholeSection) highlightsOn(on2)?.clear(item.id);
-    else paint(item, place.element, NAME.PROBABLE, on2);
+  function show(item, place2, on2) {
+    if (place2.wholeSection) highlightsOn(on2)?.clear(item.id);
+    else paint(item, place2.element, NAME.PROBABLE, on2);
   }
   function pointAt(item, on2, changes) {
     if (!isGuessable(item) || !item.region.ref) return null;
@@ -32568,12 +33030,12 @@
     }
     const { element } = guess;
     const wholeSection = refusesWholeElement(element, paintQuoteOf(item));
-    const place = { kind: "probable", element, reason: probableReason(guess, wholeSection), wholeSection };
+    const place2 = { kind: "probable", element, reason: probableReason(guess, wholeSection), wholeSection };
     if (known?.found?.element !== element) counters2.regionsProbable += 1;
-    guesses.set(item.id, remember(item, changes, place));
-    show(item, place, on2);
-    if (known?.found?.reason !== place.reason) on2.cards?.setCardNotice?.(item.id, PROBABLE_NOTICE + ": " + place.reason);
-    return place;
+    guesses.set(item.id, remember(item, changes, place2));
+    show(item, place2, on2);
+    if (known?.found?.reason !== place2.reason) on2.cards?.setCardNotice?.(item.id, PROBABLE_NOTICE + ": " + place2.reason);
+    return place2;
   }
   function forgetGuess(item, found, on2) {
     const standing = guesses.get(item.id)?.found;
@@ -32664,17 +33126,17 @@
   function build(block, doc) {
     return writeBlock(block.tag, block.html, doc);
   }
-  function writeRegion(place, item, plan, reason = "replay") {
-    refuseGuess(place, item);
-    const { element } = place;
+  function writeRegion(place2, item, plan, reason = "replay") {
+    refuseGuess(place2, item);
+    const { element } = place2;
     write(reason, () => {
       fill(element, item, plan);
     });
     told(() => leavesIn(element));
   }
-  function writeRunAnchor(place, view, tagAfter, reason = "replay") {
-    refuseGuess(place, view);
-    const { element } = place;
+  function writeRunAnchor(place2, view, tagAfter, reason = "replay") {
+    refuseGuess(place2, view);
+    const { element } = place2;
     const html = view.after_html;
     const written = write(reason, () => {
       const built = html === null ? null : build({ tag: tagAfter ?? element.tagName, html }, element.ownerDocument);
@@ -32915,8 +33377,8 @@
     if (main) return another ? null : certain(main);
     return body && tag !== "main" ? certain(body) : null;
   }
-  function movedTo(place, element) {
-    return { ...place, element };
+  function movedTo(place2, element) {
+    return { ...place2, element };
   }
 
   // src/browser/review-layer/review/run-conflict.ts
@@ -33001,10 +33463,10 @@
       if (container) return { kind: "found", place: container };
     } else {
       const undone = isRevert(item) && item.reverts !== null ? on2.itemWithId(item.reverts) : null;
-      const place = placeOf(view, on2, { tagAfter: runTagHint(item, undone), placement: item.placement ?? null });
-      if (place.kind === "no reference") return place;
-      if (place.kind === "certain") return { kind: "found", place };
-      refusal2 = place.refusal;
+      const place2 = placeOf(view, on2, { tagAfter: runTagHint(item, undone), placement: item.placement ?? null });
+      if (place2.kind === "no reference") return place2;
+      if (place2.kind === "certain") return { kind: "found", place: place2 };
+      refusal2 = place2.refusal;
     }
     const bound = boundPlace(item);
     if (bound) return isGuessedRunAnchor(item.id, bound.element) ? { kind: "guessed", element: bound.element } : { kind: "found", place: bound };
@@ -33049,19 +33511,19 @@
     if (anchor.kind === "guessed") return markLost(item, NO_CONTAINER, on2, page);
     return writeRun(item, view, movedTo(anchor.place, element), verdict, holder ? item.anchor_tag_after ?? null : null, on2);
   }
-  function writeRun(item, view, place, verdict, tagAfter, on2) {
+  function writeRun(item, view, place2, verdict, tagAfter, on2) {
     const { id } = item;
     const later = on2.laterRun(item);
-    const clash = runClashFor(later.item, place.element.ownerDocument, place.element);
+    const clash = runClashFor(later.item, place2.element.ownerDocument, place2.element);
     let wrote = false;
     if (clash && !later.handed[clash.index]) {
-      if (!clashAccepted(item, clash)) return holdBlockClash(item, place.element, clash, on2);
+      if (!clashAccepted(item, clash)) return holdBlockClash(item, place2.element, clash, on2);
       wrote = replaceLeaf(clash.element, clashingBlocks(item, clash));
     }
-    let { element } = place;
+    let { element } = place2;
     const isTagWrong = tagAfter !== null && element.tagName.toLowerCase() !== tagAfter;
     if (verdict && (verdict.branch !== BRANCH.ALREADY_APPLIED || isTagWrong)) {
-      element = writeRunAnchor(place, view, tagAfter);
+      element = writeRunAnchor(place2, view, tagAfter);
       wrote = true;
       if (verdict.branch === BRANCH.EARLIER_REVISION) {
         counters2.regionsEarlierRevision += 1;
@@ -33094,12 +33556,12 @@
   });
   var ELEMENT_NODE12 = 1;
   var TEXT_NODES = /* @__PURE__ */ new Set([3, 4]);
-  function isElement13(node) {
+  function isElement15(node) {
     return node.nodeType === ELEMENT_NODE12;
   }
   function nextBlock(element) {
     for (let node = element.nextSibling; node; node = node.nextSibling) {
-      if (isElement13(node)) {
+      if (isElement15(node)) {
         if (!isToolNode(node)) return node;
       } else if (TEXT_NODES.has(node.nodeType) && node.nodeValue?.trim()) {
         return null;
@@ -33124,7 +33586,7 @@
     const wanted = fold ? foldedWords(piece) : piece;
     const runs = [];
     for (let child = parent.firstChild; child; child = child.nextSibling) {
-      if (!isElement13(child) || isToolNode(child)) continue;
+      if (!isElement15(child) || isToolNode(child)) continue;
       const text2 = blockTextFromNode(child);
       const words = normalizeText(textOf(text2));
       if (!(fold ? foldedWords(words) : words).includes(wanted)) continue;
@@ -33218,8 +33680,8 @@
   function applyAt(item, found, on2) {
     const { id } = item;
     const split = splitAt(item, found.element);
-    const place = split ? movedTo(found, split.element) : found;
-    const { element } = place;
+    const place2 = split ? movedTo(found, split.element) : found;
+    const { element } = place2;
     bindings.bind(id, element);
     forgetGuess(item, element, on2);
     if (on2.protect.isProtected(element)) return protectedOutcome(element);
@@ -33249,7 +33711,7 @@
       return flagConflict(item, element, { theirs, displaced: false }, on2);
     }
     if (plan.kind === "first") counters2.regionsWroteMissingPiece += 1;
-    writeRegion(place, item, plan);
+    writeRegion(place2, item, plan);
     counters2.regionsWritten += 1;
     clearConflict(id, on2);
     const earlierRevision = branch === BRANCH.EARLIER_REVISION;
@@ -33339,15 +33801,15 @@
   }
   function keepMine(item, theirs, on2) {
     accept(item, theirs, on2);
-    const place = placeNow(item, item, on2);
-    if (!place) return refused("keep_mine", NOT_ON_PAGE2);
-    const plan = splitWritePlan(item, place.element);
+    const place2 = placeNow(item, item, on2);
+    if (!place2) return refused("keep_mine", NOT_ON_PAGE2);
+    const plan = splitWritePlan(item, place2.element);
     if (plan.kind === "first") counters2.regionsWroteMissingPiece += 1;
     if (plan.kind !== "nothing") {
-      writeRegion(place, item, plan, "replay.keep_mine");
+      writeRegion(place2, item, plan, "replay.keep_mine");
       counters2.regionsWritten += 1;
     }
-    bindings.bind(item.id, place.element);
+    bindings.bind(item.id, place2.element);
     if (plan.kind !== "whole" && !plan.restIsThere) {
       on2.cards?.setCardNotice?.(item.id, KEEP_MINE_PARTIAL_MESSAGE);
       return refused("keep_mine", KEEP_MINE_PARTIAL_MESSAGE);
@@ -33358,15 +33820,15 @@
   }
   function answerRun(item, choice, { theirs, blockClash }, on2) {
     const view = runAnchorView(item);
-    const place = placeNow(item, view, on2);
-    if (!place) return refused(choice, NOT_ON_PAGE2);
+    const place2 = placeNow(item, view, on2);
+    if (!place2) return refused(choice, NOT_ON_PAGE2);
     let target = item;
-    let { element } = place;
+    let { element } = place2;
     const clash = blockClash ? runClashFor(item, element.ownerDocument, element) : null;
     if (choice === "keep_mine") {
       if (clash || !blockClash) accept(item, theirs, on2);
       if (clash) replaceLeaf(clash.element, clashingBlocks(item, clash));
-      else if (!blockClash) element = writeRunAnchor(place, view, item.anchor_tag_after ?? null, "replay.keep_mine");
+      else if (!blockClash) element = writeRunAnchor(place2, view, item.anchor_tag_after ?? null, "replay.keep_mine");
     } else if (clash || !blockClash) {
       target = clash ? takePageBlock(item, clash) : takePageAnchor(item, element);
       on2.persist?.(target);
@@ -33825,8 +34287,12 @@
     if (item.region.lost) return probableElement(id);
     const bound = bindings.live(id);
     if (bound) return bound;
-    const place = placeOf(item, on2);
-    return place.kind === "certain" ? place.element : null;
+    const place2 = placeOf(item, on2);
+    return place2.kind === "certain" ? place2.element : null;
+  }
+  function elementOf(item, root, options) {
+    const place2 = placeOf(hasRunFields(item) ? runAnchorView(item) : item, { root }, options);
+    return place2.kind === "certain" ? place2.element : null;
   }
   function bindElement(id, element) {
     if (element) bindings.bind(id, element);
@@ -33919,9 +34385,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/replay.ts
-  var converted32 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
+  var converted33 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.replay = converted32;
+  globalThis.LAHE.replay = converted33;
 
   // lahe-entry.js
   var import_inject = __toESM(require_inject());

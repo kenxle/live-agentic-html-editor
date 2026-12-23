@@ -280,7 +280,25 @@ var LAYER_FILES = [
       "src/browser/review-layer/rail/card-place.ts",
       "src/browser/review-layer/rail/turn.ts",
       "src/browser/review-layer/rail/rail-width.ts",
-      "src/browser/review-layer/rail/toast-swipe.ts"
+      "src/browser/review-layer/rail/toast-swipe.ts",
+      "src/browser/review-layer/rail/elements.ts",
+      "src/browser/review-layer/rail/popover.ts",
+      "src/browser/review-layer/rail/clipboard.ts",
+      "src/browser/review-layer/rail/failure-list.ts",
+      "src/browser/review-layer/rail/chip-rows.ts",
+      "src/browser/review-layer/rail/toast-stack.ts",
+      "src/browser/review-layer/rail/toast-screen.ts",
+      "src/browser/review-layer/rail/head-menu.ts",
+      "src/browser/review-layer/rail/shortcuts-panel.ts",
+      "src/browser/review-layer/rail/pdf-tray.ts",
+      "src/browser/review-layer/rail/style-dropdown.ts",
+      "src/browser/review-layer/rail/end-panel.ts",
+      "src/browser/review-layer/rail/refusal-panel.ts",
+      "src/browser/review-layer/rail/rail-grip.ts",
+      "src/browser/review-layer/rail/pill.ts",
+      "src/browser/review-layer/rail/rail-morph.ts",
+      "src/browser/review-layer/rail/pane-search.ts",
+      "src/browser/review-layer/rail/pane-head.ts"
     ],
     why: "the rail's words, rules and styles, in sixteen modules registered as one name for overlay.js and zoom.js; B6c moves them under overlay. Needs record, normalize, protocol and gestures"
   },
@@ -350,6 +368,20 @@ var LAYER_FILES = [
       "src/browser/review-layer/review/reload/page-reloader.ts"
     ],
     why: "reloading a rebuilt page, in eight modules registered as one name for sync.js; B9c moves them under sync. Needs markers, normalize and selection"
+  },
+  {
+    path: "src/browser/review-layer/review/sync/attention.ts",
+    owner: "TypeScript B9b",
+    registers: ["syncParts"],
+    modules: [
+      "src/browser/review-layer/review/sync/attention.ts",
+      "src/browser/review-layer/review/sync/requests.ts",
+      "src/browser/review-layer/review/sync/item-events.ts",
+      "src/browser/review-layer/review/sync/refusals.ts",
+      "src/browser/review-layer/review/sync/claim-answer.ts",
+      "src/browser/review-layer/review/sync/connection-words.ts"
+    ],
+    why: "requests, events and words for sync.js, in six modules registered as one name; B9c moves them under sync"
   },
   {
     path: "src/layer/sync.js",
@@ -570,6 +602,11 @@ var FORWARDERS = [
     path: "src/layer/reload_parts.js",
     owner: "TypeScript B9a",
     why: "forwards to the eight registered modules of review/reload/, for sync.js in Node; goes in B9c"
+  },
+  {
+    path: "src/layer/sync_parts.js",
+    owner: "TypeScript B9b",
+    why: "forwards to the six registered modules of review/sync/, for sync.js in Node; goes in B9c"
   },
   {
     path: "src/layer/rail_parts.js",
