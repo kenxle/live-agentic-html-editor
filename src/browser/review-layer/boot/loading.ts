@@ -99,10 +99,11 @@ export function createLoading(breath: Breath, work: LoadWork): Loading {
   const isIn = (id: string): boolean => isOver() || drawn.has(id);
   const admitted = (items: readonly Item[]): readonly Item[] => (isOver() ? items : items.filter((item) => drawn.has(item.id)));
   const forPass = (items: readonly Item[]): readonly Item[] => (stage === "edits" ? items.filter(isPutBack) : items);
-  const coming = (): readonly Item[] => (isOver() ? [] : comingOrder(work.records().filter((item) => !drawn.has(item.id))));
+  const notIn = (): readonly Item[] => (isOver() ? [] : work.records().filter((item) => !drawn.has(item.id)));
+  const coming = (): readonly Item[] => comingOrder(notIn());
 
   function letFewIn(): void {
-    const left = coming();
+    const left = notIn();
     if (left.length <= DRAWN_AT_ONCE) for (const { id } of left) drawn.add(id);
   }
 

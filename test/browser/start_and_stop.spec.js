@@ -803,6 +803,11 @@ test.describe("a load in pieces", () => {
   const body = "<main>" + Array.from({ length: BLOCKS }, (unused, at) => '<p id="b' + at + '">' + block(at) + "</p>").join("") + "</main>";
   let seeded = null;
 
+  // The site of the last worker is gone, and its address is in every record.
+  test.beforeAll(() => {
+    seeded = null;
+  });
+
   function holdThePieces() {
     const held = [];
     window.MessageChannel = class {

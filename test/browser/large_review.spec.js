@@ -41,9 +41,8 @@ const PASS_EDITS = 50;
 // so a loaded machine does not fail it, while a regression like the one that
 // cost about 300 ms a keystroke still does.
 const LONG_TASK_LIMIT_MS = 100;
-// Backstops for the two paths still over budget (PERFORMANCE.md, open items).
+// A backstop for the path still over budget (PERFORMANCE.md, open items).
 const COMMIT_LIMIT_MS = 500;
-const LOAD_LIMIT_MS = 1200;
 
 function url(pages, review) {
   return pages.urlFor(FIXTURE) + "?review=" + review;
@@ -426,12 +425,52 @@ test.describe("a large review stays responsive", () => {
   test("loading a large review has no task near the old freeze", async ({ page }) => {
     await seedLargeReview(page, "large-load", pages);
     const tasks = await longTasksSinceLoad(page);
-    // Over the 50 ms budget still: the boot draws every card and finds every
-    // open record once. Before the shared text memo and the batched rail it
-    // froze 1.4 to 2.5 s four times; it is about 0.7 s once now. This is a
-    // backstop against sliding back, and the gap is an open item in
-    // docs/ongoing/PERFORMANCE.md.
-    expect(Math.max(0, ...tasks), "the longest task while the large review loads, ms").toBeLessThan(LOAD_LIMIT_MS);
+    // The load runs in pieces, each a task of its own. The longest is the first
+    // pass, which reads the whole page once (docs/ongoing/PERFORMANCE.md).
+    expect(Math.max(0, ...tasks), "the longest task while the large review loads, ms").toBeLessThan(LONG_TASK_LIMIT_MS);
+  });
+
+  test("a load draws each card once, in tasks of at most eighty, and its first task draws none", async ({ page }) => {
+    await seedLargeReview(page, "large-pieces", pages);
+    // The rail is made and the review started in one task, so the counting begins with
+    // the rail's own sheet for cards: each card node holds one header.
+    await page.addInitScript(() => {
+      const pieces = [];
+      window.__pieces = pieces;
+      const Real = window.MessageChannel;
+      window.MessageChannel = class {
+        constructor() {
+          const real = new Real();
+          const mine = { onmessage: null, close: () => real.port1.close() };
+          real.port1.onmessage = (event) => {
+            const { cardIds } = window.__lahe;
+            const before = cardIds().length;
+            if (pieces.length === 0) pieces.push({ first: before });
+            mine.onmessage(event);
+            pieces.push({ drew: cardIds().length - before });
+          };
+          this.port1 = mine;
+          this.port2 = { postMessage: (said) => real.port2.postMessage(said) };
+        }
+      };
+      let made = 0;
+      window.__made = () => made;
+      const attach = Element.prototype.setAttribute;
+      Element.prototype.setAttribute = function (name) {
+        if (name === "data-card-id") made += 1;
+        return attach.apply(this, arguments);
+      };
+    });
+    await page.reload();
+    await booted(page);
+    await pollPage(page, () => window.__lahe.settled() === true, undefined, { message: "the load and the settling to end", timeout: 60000 });
+    const counted = await page.evaluate(() => ({ pieces: window.__pieces, made: window.__made(), cards: window.__lahe.cardIds().length }));
+    expect(counted.cards).toBe(DONE_COMMENTS + DONE_EDITS + OPEN_COMMENTS + 2);
+    expect(counted.made, "card nodes made for the whole load").toBe(counted.cards);
+    expect(counted.pieces[0], "cards from the first task").toEqual({ first: 0 });
+    const drew = counted.pieces.slice(1).map((piece) => piece.drew);
+    expect(Math.max(...drew), "cards in one task").toBeLessThanOrEqual(80);
+    expect(drew.reduce((sum, count) => sum + count, 0)).toBe(counted.cards);
   });
 
   test("typing in an edit repaints one card, never the Done tab, with no long task", async ({ page }) => {

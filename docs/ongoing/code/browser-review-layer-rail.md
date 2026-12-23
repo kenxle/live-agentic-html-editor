@@ -122,6 +122,8 @@ Each draws one thing that is not a card: the head's five controls, the search an
 
 **`card-list.ts`, `card-facts.ts`, `card-view.ts`, `card-node.ts`.** What is known about a card is kept apart from its node, so a remount draws again and forgets nothing. A card is drawn from a `CardView`, a flat list of plain values: the new one is compared with the one on screen, and what differs is written. Both tabs name every card again on each refresh, and a card that did not change costs that comparison and nothing else. The store hands out copies, so two equal records are never the same object. The caption's date depends on the day, which is why the day is part of the comparison. **Trap:** a value a card shows but the view does not hold is never drawn again.
 
+**Cards that are coming (`expectCards`, `coming-order.ts`).** During the load of a large review the rail is told which records have no card yet. It counts them, so a tab says 200 from the first task on and never counts up. It keeps their place: records of one time are ordered by when they came in, and pieces would come in another order than all cards at once. Folding a whole tab folds them too, or the cards that came after the click would stand open. While cards of a pane are coming, the pane keeps its search field and says nothing about being empty: it said "No unanswered or active threads" under a tab that said 43. `countFor` still counts drawn cards. The order they come in is the pane's own, top first, so that each comes in below the ones the reader looks at. A card that is let in by name can stand below cards that come later, and there the browser's scroll anchoring holds the reader's place.
+
 **`pane-order.ts`.** The order is a sorted list, because looking for a card's place from the top read 130,000 attributes to refresh 400 cards. Equal times keep the order the cards came in. A card that waits for the reviewer's focus or press keeps its old entry until it is placed: the list says where the nodes stand, not where they should, and the cards placed meanwhile are compared with that.
 
 **Cards that follow the agent.** An answer about the agent, a status and the passing of time change only cards that are waiting, so only those are looked at (`followsTheAgent`). A new thing that such an answer can change on a card must be named there, or the card shows it only at its next own change. A new failure or a refusal changes the dot and no card.
@@ -157,6 +159,8 @@ Each draws one thing that is not a card: the head's five controls, the search an
 A card remembers the record it shows (`record-memory.ts`, told below with the Done tab).
 
 **What the rail works out for itself.** A card's "held" chip is not in its record: it comes from the outbox. The comment and edit listeners of the tabs run before the event is queued, and the status line repaints only when it changes. So while Hold is on, a tab draws again any card whose chip still says ready (`held-chip.ts`).
+
+**`draw-each.ts`.** One record that cannot be drawn is left out and said once. It once ended the refresh, so every card after it was missing.
 
 **`message-box.ts`.** What is in the field is the truth, and the stored draft is a copy of it. The old boxes were filled from storage at each refresh, so a full storage emptied them. A card has one box: before an answer it adds to the comment, after one it continues the thread. When the answer lands under the reviewer's hands, the caret goes along. A box that disappears sends the next keys to the page, and the page may have shortcuts.
 
@@ -201,6 +205,8 @@ What an agent's answer does, says and marks, with no page behind it ([B7 and B8 
 ## `tabs/`: the Done tab and its cards
 
 **`done.ts`** puts the pieces together: what a visit marks, what a refresh draws, what happens after a follow-up is sent. A batch goes events, marks, one refresh, toasts. After a follow-up the tab refreshes a second time, because `onContinued` lets the Active tab name states from storage alone. `readOpenTab` waits for the claim: a mark written before the page could post was never told to the helper.
+
+While a load is under way the tab reads every record and draws those that are in (`coming`). The read marks are written from the list the tab is given, so a shorter list would drop the marks of all the others. `news` in `arrivals.ts` says which answers of a poll would change a card, and only those bring one in.
 
 **`arrivals.ts`** applies what the poll delivers, and holds what must outlive the tab (`pageFor`, above).
 
