@@ -863,7 +863,8 @@ test.describe("a large review stays responsive", () => {
           Object.defineProperty(Node.prototype, "textContent", property);
         }
         window.__scans.push({
-          inCommitTask: window.__inCommitTask === 1,
+          // Set while the Escape that commits is still being handled.
+          inCommitTask: !!window.event && window.event.type === "keydown",
           blocks: texts.length,
           reads: read.length,
           different: new Set(read).size,
@@ -871,18 +872,6 @@ test.describe("a large review stays responsive", () => {
         });
         return texts;
       };
-    });
-    // The commit ends in the Escape key's own task, which closes before any timer runs.
-    await page.evaluate(() => {
-      window.__inCommitTask = 0;
-      window.addEventListener(
-        "keydown",
-        () => {
-          window.__inCommitTask = 1;
-          setTimeout(() => (window.__inCommitTask = 0), 0);
-        },
-        true
-      );
     });
     await commitEdit(page);
 
