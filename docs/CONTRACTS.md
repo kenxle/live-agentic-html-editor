@@ -1744,8 +1744,9 @@ server-side from the review to its owning agent session. Fields: `state`, `unans
 `oldest_unanswered_at`, `oldest_unanswered_item`, `last_reply_at`, `listening`, `monitor_at`,
 `activity_at`, `session_id`, `session_name`, `session_name_from_page`, `state_dir_flag_needed`.
 
-`livenessFrom` also computes `presence`, the Library's answer: `listening` (a live monitor heartbeat on
-this handoff rev, or a process holding the wake feed open), `working` (neither, but a lahe command
+`livenessFrom` also computes `presence`, the Library's answer: `listening` (a heartbeat on this handoff
+rev, however old, written since the computer started by a process still alive; or a process holding the
+wake feed open), `working` (neither, but a lahe command
 within `CATALOG.WORKING_MS`, two minutes), or `away`. `replies.poll` strips it, so the rail's payload
 carries only the fields above.
 

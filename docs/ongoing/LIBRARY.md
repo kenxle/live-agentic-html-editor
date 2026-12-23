@@ -105,7 +105,7 @@ The flows are "Key Flows" in the architecture doc; the hand-over picture is the 
 ## Who is on a session
 
 - The shared liveness function, `livenessFrom` in `src/server/sessions/liveness.ts`, answers `presence`:
-  - `listening`: a live monitor heartbeat;
+  - `listening`: a monitor heartbeat of this handoff, however old, written since the computer started by a process still alive (`monitorAlive`);
   - `working`: no live monitor, but a lahe command within `CATALOG.WORKING_MS` (2 minutes);
   - `away`: neither.
 - The list carries `watching` (listening or working, with `last_active`) and `away`. The card says "is listening", "is working, last active <time>", or "last active <time>, not listening".

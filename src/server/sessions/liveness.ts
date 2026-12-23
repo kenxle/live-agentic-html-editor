@@ -123,7 +123,7 @@ export function livenessFrom(input: LivenessInput): Liveness {
     listening,
     monitor_at: monitorAt,
     activity_at: activityAt,
-    presence: presenceOf(watched === true || monitorFresh, activityAt, nowMs),
+    presence: presenceOf(watched === true || monitorAlive(input.monitor, rev, alive, input.bootedAtMs), activityAt, nowMs),
     oldest_unanswered_item: textOrNull(input.oldestUnansweredItem),
     session_id: textOrNull(input.sessionId),
     state_dir_flag_needed: input.stateDirFlagNeeded === true,

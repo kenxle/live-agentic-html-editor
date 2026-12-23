@@ -418,8 +418,9 @@ function createReader(options) {
   /**
    * What is known about the agent on this session, read only through
    * livenessFrom with the inputs the request queue uses (fix round CL2), and
-   * its `presence` answer (phase 8): `listening` for a fresh heartbeat on this
-   * handoff rev whose pid is alive, `working` for a lahe command inside
+   * its `presence` answer (phase 8): `listening` for a heartbeat on this
+   * handoff rev, however old, written since the computer started by a process
+   * still alive; `working` for a lahe command inside
    * CATALOG.WORKING_MS, else `away`. `lastActive` is the later of the
    * heartbeat and the command; `known` is false when neither was ever written.
    * `beat` is the heartbeat record, stale or not, for its `primary`.
@@ -438,7 +439,8 @@ function createReader(options) {
       activity: activity,
       listening: null,
       nowMs: nowMs,
-      pidAlive: pidAlive
+      pidAlive: pidAlive,
+      bootedAtMs: nowMs - os.uptime() * 1000
     });
     var times = [liveness[protocol.AGENT_LIVENESS.FIELD.MONITOR_AT], liveness[protocol.AGENT_LIVENESS.FIELD.ACTIVITY_AT]]
       .filter(function (t) { return typeof t === "string" && !Number.isNaN(Date.parse(t)); })
