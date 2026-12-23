@@ -142,6 +142,34 @@ test.describe("the rail widens when the reviewer drags its edge", () => {
     expect((await railRect(page)).width, "back to the width it started at").toBeCloseTo(before.width, 0);
   });
 
+  // A busy page delivers two slow presses together. Their own times say they
+  // were slow, so they must not reset a width the reviewer chose.
+  test("two presses count as a double press by their own times, not by when they are handled", async ({
+    page,
+    browserName
+  }) => {
+    test.skip(browserName !== "chromium", "only Chromium lets a test state a mouse event's own time");
+    await page.goto(server.urlFor("test/fixtures/rail.html?review=resize-times"));
+    await dragGrip(page, -240);
+    const wide = (await railRect(page)).width;
+    const grip = await gripInfo(page);
+    const at = { x: grip.rect.x + grip.rect.width / 2, y: grip.rect.y + grip.rect.height / 2 };
+    const session = await page.context().newCDPSession(page);
+    const press = async (timestamp) => {
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await session.send("Input.dispatchMouseEvent", { type, button: "left", clickCount: 1, timestamp, ...at });
+      }
+    };
+    // Well clear of the drag's own press.
+    const later = Date.now() / 1000 + 5;
+    await press(later);
+    await press(later + 3);
+
+    expect((await railRect(page)).width, "three seconds apart is two presses").toBeCloseTo(wide, 0);
+    await press(later + 3.1);
+    expect((await railRect(page)).width, "a tenth of a second apart is a double press").toBeLessThan(wide - 200);
+  });
+
   test("the grip is reachable and usable without a pointer", async ({ page }) => {
     await page.goto(server.urlFor("test/fixtures/rail.html?review=resize-keys"));
 
