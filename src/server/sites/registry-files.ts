@@ -19,10 +19,18 @@ export type SiteTable = Map<string, SiteEntry>;
 export type Reading =
   | { readonly state: "fresh" }
   | { readonly state: "unreadable" }
-  | { readonly state: "read"; readonly table: SiteTable; readonly from: "json" | "log"; readonly caughtUp: number };
+  | {
+      readonly state: "read";
+      readonly table: SiteTable;
+      readonly from: "json" | "log";
+      readonly caughtUp: number;
+      readonly logReads: boolean;
+      readonly unlogged: readonly string[];
+      readonly lost: ReadonlySet<string>;
+    };
 
 export type LogLine =
-  | { readonly event: "grant" | "update"; readonly name: string; readonly site: SiteEntry }
+  | { readonly event: "grant" | "update" | "restore"; readonly name: string; readonly site: SiteEntry }
   | { readonly event: "mount-files"; readonly name: string; readonly add: readonly string[] }
   | { readonly event: "linked"; readonly name: string; readonly review: string; readonly add: readonly string[] };
 
@@ -97,7 +105,12 @@ function addLink(lists: Lists, file: string, review: string): void {
   lists.linked.set(file, ids.add(review));
 }
 
-function fromLog(text: string): SiteTable {
+interface Logged {
+  readonly entries: SiteTable;
+  readonly named: ReadonlySet<string>;
+}
+
+function fromLog(text: string): Logged {
   const entries: SiteTable = new Map();
   const lists = new Map<string, Lists>();
   for (const line of text.split("\n")) {
@@ -127,7 +140,7 @@ function fromLog(text: string): SiteTable {
     entry.mount_files = [...held.files];
     entry.linked_files = Object.fromEntries([...held.linked].map(([file, ids]) => [file, [...ids]]));
   }
-  return entries;
+  return { entries, named: new Set(lists.keys()) };
 }
 
 function withoutLists(site: SiteEntry): object {
@@ -157,10 +170,21 @@ function catchUp(table: SiteTable, logged: SiteTable): number {
 export function readRegistry(dir: string): Reading {
   const json = readText(jsonPath(dir));
   const log = readText(logPath(dir));
-  const logged = log.kind === "text" ? fromLog(log.text) : new Map<string, SiteEntry>();
+  const { entries, named } = fromLog(log.kind === "text" ? log.text : "");
   const table = json.kind === "text" ? fromJson(json.text) : null;
-  if (table !== null) return { state: "read", table, from: "json", caughtUp: catchUp(table, logged) };
-  if (logged.size > 0) return { state: "read", table: logged, from: "log", caughtUp: 0 };
+  if (table !== null || entries.size > 0) {
+    const known = table ?? entries;
+    const caughtUp = table === null ? 0 : catchUp(table, entries);
+    return {
+      state: "read",
+      table: known,
+      from: table === null ? "log" : "json",
+      caughtUp,
+      logReads: log.kind !== "unreadable",
+      unlogged: [...known.keys()].filter((name) => !entries.has(name)),
+      lost: new Set([...named].filter((name) => !known.has(name)))
+    };
+  }
   const logBlank = log.kind === "missing" || (log.kind === "text" && log.text.trim() === "");
   return { state: json.kind === "missing" && logBlank ? "fresh" : "unreadable" };
 }
@@ -171,6 +195,8 @@ function written(line: LogLine): object {
     case "grant":
     case "update":
       return { event, name, site: withoutLists(line.site) };
+    case "restore":
+      return { event, name, site: line.site };
     case "mount-files":
       return { event, name, add: line.add };
     case "linked":
@@ -178,10 +204,15 @@ function written(line: LogLine): object {
   }
 }
 
-export function appendLogLine(dir: string, line: LogLine, atMs: number): void {
+export function appendLogLines(dir: string, lines: readonly LogLine[], atMs: number): void {
   ensureDir(dir);
   finishLastLine(logPath(dir));
-  appendLine(logPath(dir), JSON.stringify({ at: new Date(atMs).toISOString(), ...written(line) }) + "\n");
+  const at = new Date(atMs).toISOString();
+  appendLine(logPath(dir), lines.map((line) => JSON.stringify({ at, ...written(line) }) + "\n").join(""));
+}
+
+export function appendLogLine(dir: string, line: LogLine, atMs: number): void {
+  appendLogLines(dir, [line], atMs);
 }
 
 export function writeRegistry(dir: string, table: SiteTable): void {

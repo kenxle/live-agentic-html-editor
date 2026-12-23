@@ -701,6 +701,9 @@
     // What a deleted block was, and where, so undoing a delete puts it back
     // where it came from rather than at the end of its parent.
     var deleted = Object.create(null);
+    // Changes undone on this page before any reply to them was heard here. See
+    // replyAfterUndo.
+    var undoneUnanswered = Object.create(null);
 
     function requireReview() {
       if (!reviewId) throw new Error("editing: a reviewId is required before an edit can be stored");
@@ -4088,6 +4091,8 @@
         return { reverted: true, kind: kind, reason: null, revert: revert[record.FIELD.ID] };
       }
 
+      var place = regionFor(restored.element);
+      undoneUnanswered[itemId] = { item: item, region: place, context: contextFor(restored.element, place) };
       store.remove(requireReview(), itemId);
       unpersist(item);
       forget(itemId);
@@ -4096,6 +4101,33 @@
       emit(item, "undone");
       scheduleReplay("undo");
       return { reverted: true, kind: kind, reason: null, revert: null };
+    }
+
+    /**
+     * The agent had answered a change before the reviewer undid it, and this
+     * page hears so only now.
+     *
+     * undo() dropped the record because nothing here said the words were in the
+     * source. They are, and with no record left nobody would ever be asked to
+     * take them out: they came back on the next load with no card. So the undo
+     * asks for the take-back it would have asked for a moment later. Only the
+     * revision that was undone counts. A page that reloaded in between has
+     * nothing remembered here.
+     *
+     * @returns {string|null} the id of the take-back, or null when none is owed
+     */
+    function replyAfterUndo(itemId, rev, status) {
+      var undone = undoneUnanswered[itemId];
+      if (!undone || !lifecycle.replyApplies(undone.item, rev)) return null;
+      delete undoneUnanswered[itemId];
+      // Not handled means the agent says it changed nothing.
+      if (status === record.REPLY_STATUS.NOT_HANDLED) return null;
+      var revert = record.revertOf(undone.item, { region: undone.region, context: undone.context });
+      var element = elementFor(revert);
+      if (element) remember(element, revert[record.FIELD.ID]);
+      persist(revert, "reverted", "ready");
+      scheduleReplay("undo");
+      return revert[record.FIELD.ID];
     }
 
     /**
@@ -5971,6 +6003,7 @@
       deleteBlock: deleteBlock,
       format: format,
       undo: undo,
+      replyAfterUndo: replyAfterUndo,
       retire: retire,
       recoverWithdrawn: recoverWithdrawn,
       capture: capture,

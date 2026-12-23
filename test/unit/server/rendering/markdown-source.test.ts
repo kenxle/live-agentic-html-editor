@@ -3,6 +3,7 @@
  */
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -79,6 +80,16 @@ test("a notes page with a second name, or that is a folder, is refused", () => {
   const folder = path.join(dir, "folder.md");
   fs.mkdirSync(folder);
   assert.throws(() => readParts(folder, true), { message: folder + " is not a regular file" });
+});
+
+test("a notes page that is a pipe is refused at once, and does not wait for a writer", { skip: process.platform === "win32" }, () => {
+  const pipe = path.join(tempDir(), "note.md");
+  execFileSync("mkfifo", [pipe]);
+  const module = new URL("../../../../src/server/rendering/markdown-source.ts", import.meta.url).href;
+  const script =
+    "import(process.argv[1]).then(({ readParts }) => { try { readParts(process.argv[2], true); } catch (e) { console.log(e.message); } })";
+  const answer = execFileSync(process.execPath, ["-e", script, module, pipe], { encoding: "utf8", timeout: 60000 });
+  assert.equal(answer.trim(), pipe + " is not a regular file");
 });
 
 test("a file swapped for a link just before the open is refused, because the check is on the open itself", (t) => {

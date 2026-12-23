@@ -30,6 +30,7 @@ const { pollPage } = require("../helpers/poll");
 const { startAppServer } = require("../fixtures/app/server");
 
 const protocol = require("../../src/shared/protocol.js");
+const { gotoLibrary } = require("./support/library_page");
 
 const LIST = require("../fixtures/catalog_list.json");
 const NOW = "2026-09-28T16:00:00.000Z";
@@ -111,7 +112,7 @@ function shotsWanted(browserName) {
 
 async function openLibrary(page, helper) {
   await page.clock.setFixedTime(new Date(NOW));
-  await page.goto(helper.url + protocol.CATALOG_PAGE_PATH);
+  await gotoLibrary(page, helper.url + protocol.CATALOG_PAGE_PATH);
   await pollPage(page, () => !!document.querySelector("#lahe-catalog-main .lib-section"), undefined, {
     message: "the Library to render its first list"
   });

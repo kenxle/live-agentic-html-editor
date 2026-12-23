@@ -133,8 +133,10 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   reads no delivery marks and writes only its one record and the outbox. It
   also guesses a place for 100 lost records inside one reading, at most sixteen
   attributes read for each element, and paints 300 comments with one add to the
-  highlight registry each. A key in an edit of forty blocks reads the markup
-  of one. A new hot path gets a case here.
+  highlight registry each. It repaints 300 comments whose words changed, at
+  most ten child nodes read for each, and makes one comment over three sections,
+  at most two attribute reads an element. A key in an edit of forty blocks reads
+  the markup of one. A new hot path gets a case here.
 - **Painting one mark touches one range.** Rebuilding a whole highlight name for
   each paint made the work grow with the square of the marks.
 - **The Library page** has its own two size tests,
@@ -241,6 +243,12 @@ Still over budget at this size, each a row on the [board](../BULLETIN.md):
 - **The quiet replay pass after typing** (about 60 ms with 42 open records):
   each resolve still walks the page's elements once, with a memo lookup per
   element.
+
+- **Opening a comment** costs one `mint`, about 75 ms on 10,000 elements,
+  because it looks at every element to see that the words are there once.
+- **The rail on a comment event.** Every event but `typed` repaints every card
+  of the Active tab, twice for a Send. Opening a box and Send were about 270
+  and 230 ms with 301 open comments, about half of it the rail.
 
 ## History
 
