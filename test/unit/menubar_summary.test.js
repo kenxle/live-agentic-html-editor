@@ -45,7 +45,6 @@ const projection = require("../../src/service/projection.js");
 const summaryModule = require("../../src/service/summary.js");
 const catalogReader = require("../../src/service/catalog_reader.js");
 const sitesModule = require("../../src/service/sites.js");
-const tabDone = require("../../src/layer/tab_done.js");
 const fixture = require("../fixtures/menubar/state.js");
 
 const FIXTURES = path.join(__dirname, "..", "fixtures", "menubar");
@@ -281,7 +280,7 @@ test("V2: the summary's count for a review equals the rail's badge total for the
   });
   state.seen("r_a", items[1].id);
   const records = projection.itemsFrom(state.log.read("r_a"));
-  const railCount = tabDone.unseenReplyIds(records, {}).length;
+  const railCount = record.unseenReplyIds(records, {}).length;
   assert.equal(railCount, 2, "the question and the flagged answer with words");
   assert.equal(reader.reviewPart("r_a", { since: T - MINUTE }).unread.count, railCount);
   assert.equal(reader.reviewPart("r_a", { since: T - MINUTE }).unread.newest_at, iso(T - 30 * SECOND + 2));
@@ -694,6 +693,34 @@ test("one unreadable review is skipped, logged once, and the rest of the summary
   assert.equal(JSON.stringify(first).includes("r_bad"), false);
   assert.equal(lines.length, 1, "one line, not one per poll: " + JSON.stringify(lines));
   assert.match(lines[0], /r_bad/);
+});
+
+test("a log that cannot be read for one moment is not kept as nothing unread: the question is back within one beat", () => {
+  const { state, summary, clock, T } = setup();
+  state.review("r_a", { session: "s_one", title: "Doc A" });
+  const it = state.item("r_a", { page_title: "Doc A" });
+  state.reply("r_a", it, { status: "question", ts: iso(T - 10 * SECOND) });
+
+  const log = stateDir.eventsPath(state.dir, "r_a");
+  const realOpen = fs.openSync;
+  const realRead = fs.readFileSync;
+  const refuse = (real) => function (file) {
+    if (file === log) throw Object.assign(new Error("EMFILE: too many open files"), { code: "EMFILE" });
+    return real.apply(fs, arguments);
+  };
+  fs.openSync = refuse(realOpen);
+  fs.readFileSync = refuse(realRead);
+  try {
+    summary.read();
+  } finally {
+    fs.openSync = realOpen;
+    fs.readFileSync = realRead;
+  }
+
+  clock.ms = T + BEAT;
+  const after = summary.read();
+  assert.deepEqual(waitingIds(after), ["r_a"], "the log did not change, and its question still waits");
+  assert.equal(doc(after, "r_a").questions, 1);
 });
 
 test("a session file swapped for a symlink after the first read reads as bad, and its target never shows", () => {

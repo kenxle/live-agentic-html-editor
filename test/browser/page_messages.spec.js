@@ -338,3 +338,76 @@ test.describe("what the page says when it cannot reach Lahe", () => {
     expect((await shown(page)).chips).toEqual(["SYNC_UNAUTHORIZED"]);
   });
 });
+
+test.describe("a server that answers with a redirect", () => {
+  let dir;
+  let site;
+  let first;
+  let second;
+
+  /** A server that lets the page ask it anything, then does `answer`. */
+  async function open(answer) {
+    const server = http.createServer((req, res) => {
+      const cors = {
+        "access-control-allow-origin": req.headers.origin || "*",
+        "access-control-allow-headers": req.headers["access-control-request-headers"] || "*",
+        "access-control-allow-methods": "GET, POST"
+      };
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, cors);
+        res.end();
+        return;
+      }
+      answer(req, res, cors);
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    server.url = "http://127.0.0.1:" + server.address().port;
+    return server;
+  }
+
+  const close = (server) =>
+    new Promise((resolve) => {
+      server.close(resolve);
+      server.closeAllConnections();
+    });
+
+  test.beforeEach(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "lahe-redirect-"));
+    fs.writeFileSync(path.join(dir, "lahe-layer.js"), await layerBundle());
+    site = await startStaticServer({ root: dir, label: "redirect" });
+    first = null;
+    second = null;
+  });
+
+  test.afterEach(async () => {
+    if (first) await close(first);
+    if (second) await close(second);
+    if (site) await site.close();
+  });
+
+  test("it is not followed, so the token is never sent on", async ({ page }) => {
+    const sent = [];
+    const heard = [];
+    second = await open((req, res, cors) => {
+      heard.push(req.url);
+      res.writeHead(200, cors);
+      res.end("{}");
+    });
+    first = await open((req, res, cors) => {
+      sent.push(req.headers["x-lahe-token"] || null);
+      res.writeHead(307, Object.assign({ location: second.url + req.url }, cors));
+      res.end();
+    });
+    fs.writeFileSync(
+      path.join(dir, "page.html"),
+      '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>Plan</title></head><body>\n' +
+        "<p>Rest on Wednesday.</p>\n" +
+        protocol.scriptTag({ src: "lahe-layer.js", review: REVIEW, token: "a-token-to-keep", helper: first.url }) +
+        "\n</body></html>\n"
+    );
+    await page.goto(site.urlFor("page.html"));
+    await pollUntil(() => sent.includes("a-token-to-keep"), { timeoutMs: LONG, message: "a request with the token" });
+    await takes(1500);
+    expect(heard).toEqual([]);
+  });
+});

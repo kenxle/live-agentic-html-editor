@@ -31,7 +31,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { test, expect, pollPage, pollUntil, startStaticServer, startService } = require("../helpers");
+const { test, expect, pollPage, pollUntil, startStaticServer, startService, claimReview } = require("../helpers");
 const protocol = require("../../src/shared/protocol.js");
 const syncModule = require("../../src/layer/sync.js");
 
@@ -115,12 +115,7 @@ async function booted(page) {
 
 /** The reviewer's gesture: select the passage, Cmd-Shift-C, type, Cmd-Enter. */
 async function commentOnBody(page, text) {
-  if (await page.evaluate(() => window.__lahe.handle.sync.status().readOnly)) {
-    await page.evaluate(() => window.__lahe.handle.sync.takeover());
-    await pollPage(page, () => window.__lahe.handle.sync.lockState().acquired === true, undefined, {
-      message: "this test window to take over the retained review"
-    });
-  }
+  await claimReview(page);
   await page.evaluate(() => {
     const el = document.querySelector("#body");
     const range = document.createRange();
@@ -253,6 +248,10 @@ test.describe("the page updates itself as the agent lands changes (R36)", () => 
     });
 
     rebuild(otherPath, service.url, token, "Other page baseline");
+    // Built before the page is asked for: a time later than the request would
+    // say this page is already behind, and reload it once.
+    const built = new Date(Date.now() - 1000);
+    fs.utimesSync(otherPath, built, built);
     await page.goto(pages.origin + "/" + OTHER_PAGE_FILE);
     await booted(page);
     await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {
@@ -352,12 +351,7 @@ test.describe("the page updates itself as the agent lands changes (R36)", () => 
     // A new Playwright page is a genuinely different browser window, so take the
     // review over explicitly instead of relying on the old holder's 30-second
     // expiry or on suite timing.
-    if (await page.evaluate(() => window.__lahe.handle.sync.status().readOnly)) {
-      await page.evaluate(() => window.__lahe.handle.sync.takeover());
-      await pollPage(page, () => window.__lahe.handle.sync.lockState().acquired === true, undefined, {
-        message: "this test window to take over the retained review"
-      });
-    }
+    await claimReview(page);
 
     // The reviewer opens an edit on the paragraph and starts typing.
     await page.click("#body");

@@ -21,6 +21,7 @@ const { countFsCalls } = require("../helpers/fs_calls.js");
 const protocol = require("../../src/shared/protocol.js");
 const reviewFiles = require("../../src/service/review_files.js");
 const agentSessions = require("../../src/service/agent_sessions.js");
+const projection = require("../../src/service/projection.js");
 const siteIndex = require("../../src/service/site_index.js");
 
 const PAGE = "<!doctype html><html><head><title>p</title></head><body><p>x</p></body></html>";
@@ -31,6 +32,8 @@ async function manyWorld(t, count) {
   // Without the helper's 15-second timer: on a slow machine its look in turn
   // lands inside a counted request, and its calls are counted as the request's.
   const w = await sitesWorld(t, { helper: { schedule: () => null } });
+  // Nor the 5-second look at reply files, for the same reason.
+  projection.attach({ log: w.helper.log }).stop();
   const session = agentSessions.createStore({ dir: w.state }).create({ name: "t" }).id;
   // The disk is written the way another process leaves it, before the first ask.
   for (let i = 0; i < count; i += 1) {

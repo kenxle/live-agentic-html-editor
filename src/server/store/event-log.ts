@@ -44,6 +44,7 @@ export interface EventLogOptions {
 export interface EventLog {
   readonly dir: string;
   readonly append: (reviewId: string, events: unknown) => AppendResult;
+  readonly has: (reviewId: string, eventId: string) => boolean;
   readonly read: (reviewId: string) => LoggedEvent[];
   readonly since: (reviewId: string, cursor?: number | null) => LoggedEvent[];
   readonly epoch: (reviewId: string) => number;
@@ -200,14 +201,14 @@ function refusalOf(eventId: string, event: JsonObject): Rejection | null {
 export function createEventLog(options: EventLogOptions): EventLog {
   const { dir } = options;
   const now = options.now ?? Date.now;
-  const helperLog = createHelperLog({ dir, onLine: options.onHelperLog });
+  const writeLine = createHelperLog({ dir, onLine: options.onHelperLog });
   const reviews = new Map<string, ReviewState>();
 
-  function say(line: string): void {
+  function helperLog(line: unknown, at?: number): string {
     try {
-      helperLog(line);
+      return writeLine(line, at);
     } catch {
-      return;
+      return "";
     }
   }
 
@@ -216,7 +217,7 @@ export function createEventLog(options: EventLogOptions): EventLog {
     try {
       text = fs.readFileSync(compactedIdsPath(dir, state.id), "utf8");
     } catch (error) {
-      if (!isMissing(error)) say("review " + state.id + ": could not read its compacted-ids file: " + messageOf(error));
+      if (!isMissing(error)) helperLog("review " + state.id + ": could not read its compacted-ids file: " + messageOf(error));
       return;
     }
     for (const line of text.split("\n")) {
@@ -288,7 +289,7 @@ export function createEventLog(options: EventLogOptions): EventLog {
     state.reportedUnreadable = true;
     if (state.unreadable === 0) return;
     const more = state.unreadable > 1 ? " (and " + String(state.unreadable - 1) + " more)" : "";
-    say("review " + state.id + " has an unreadable log line: " + state.firstUnreadable + more);
+    helperLog("review " + state.id + " has an unreadable log line: " + state.firstUnreadable + more);
   }
 
   function wholeFile(file: string): LoggedEvent[] {
@@ -316,7 +317,7 @@ export function createEventLog(options: EventLogOptions): EventLog {
     const unfinished = catchUp(state);
     reportUnreadable(state);
     if (unfinished && finishLastLine(state.path)) {
-      say("review " + reviewId + ": the last line of its log had no newline; ended it there and kept its bytes");
+      helperLog("review " + reviewId + ": the last line of its log had no newline; ended it there and kept its bytes");
       catchUp(state);
     }
 
@@ -392,6 +393,7 @@ export function createEventLog(options: EventLogOptions): EventLog {
   return {
     dir,
     append,
+    has: (reviewId, eventId) => open(reviewId).ids.has(eventId),
     read,
     since,
     epoch: (reviewId) => open(reviewId).epoch,

@@ -340,7 +340,7 @@ test("R6: the Origin check accepts the main copy's site for the moved review, an
   const main = w.bindMain();
   const other = writeFile(path.join(w.home, "ws", "other"), "page.md", "# Other\n");
   const otherSite = w.helper.sites.bind({ root: path.dirname(other), mode: "folder", entry: "page.md" });
-  const moves = () => pageRoutes.movesFor(w.state);
+  const moves = () => pageRoutes.registryFor(w.state);
   const meta = w.helper.reviews.get(w.review.id);
   assert.equal(pageRoutes.reviewAnswersOnSite(w.helper.sites.get(main.name), meta, moves), true);
   assert.equal(pageRoutes.reviewAnswersOnSite(w.helper.sites.get(otherSite.name), meta, moves), false);
@@ -503,7 +503,7 @@ test("R14: one root check per worktree site per page, and no recorded path outsi
   fs.existsSync = function (p) { seen.push(String(p)); return original.apply(fs, arguments); };
   try {
     pageRoutes.pickReview(w.state, w.helper.sites.get(main.name), {
-      filePaths: [fs.realpathSync.native(w.mainFile)], realFile: fs.realpathSync.native(w.mainFile), mounted: false
+      paths: [fs.realpathSync.native(w.mainFile)], real: fs.realpathSync.native(w.mainFile), mounted: false
     });
   } finally {
     fs.existsSync = original;

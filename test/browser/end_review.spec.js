@@ -37,7 +37,7 @@ const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const { test, expect, pollPage, pollUntil, placeCaret } = require("../helpers");
+const { test, expect, pollPage, pollUntil, placeCaret, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
@@ -167,12 +167,7 @@ test.describe("the reviewer ends the review from the rail", () => {
       message: "the layer to boot from its own script tag",
       timeoutMs: 20000
     });
-    if (await page.evaluate(() => window.__lahe.handle.sync.status().readOnly)) {
-      await page.evaluate(() => window.__lahe.handle.sync.takeover());
-      await pollPage(page, () => window.__lahe.handle.sync.lockState().acquired === true, undefined, {
-        message: "this window to take over the retained review"
-      });
-    }
+    await claimReview(page);
   }
 
   function endInfo(page) {
@@ -321,6 +316,27 @@ test.describe("the reviewer ends the review from the rail", () => {
     );
     expect(after.panel.open).toBe(false);
     expect(events().filter((event) => event.event === "review.archived"), "nothing was ended").toHaveLength(0);
+  });
+
+  test("a review that could not be ended says so in a sentence, with the reason behind Details", async ({ page }) => {
+    await booted(page);
+    await stopTempHelpers(world.stateDir);
+    const info = await pressTheDoor(page);
+    await page.mouse.click(centerOf(info.panel.confirm.rect).x, centerOf(info.panel.confirm.rect).y);
+
+    const failed = await pollUntil(
+      async () => {
+        const got = await endInfo(page);
+        return got.running === false && got.panel.cancel.label === "Close" ? got : null;
+      },
+      { message: "the ending to fail", timeoutMs: 40000 }
+    );
+    expect(failed.panel.what).toBe(
+      "The review was not ended. Your work is kept in this browser. Try again in a moment."
+    );
+    expect(failed.panel.details.open, "the raw reason is there, closed until asked for").toBe(false);
+    expect(failed.panel.details.text.length).toBeGreaterThan(0);
+    expect(failed.panel.confirm.hidden, "and ending can be tried again").toBe(false);
   });
 
   test("the last keystroke reaches the helper before the archive, and the hand edits are surfaced", async ({ page }) => {

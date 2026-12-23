@@ -1,4 +1,4 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, highlight, conflict toast, rail, Active tab, edit rows, choices, export, store or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, Active tab, edit rows, choices, comments, export, store or style switch modules, or when one of these tests fails.
 
 "use strict";
 
@@ -29,6 +29,16 @@ const EXPORTS = {
     "release", "repairOpenEdit", "resetCounters", "snapshot", "snapshotAfterTyping", "touches", "uninstall", "useLayers",
     "veto"
   ],
+  replay: [
+    "BRANCH", "CONFLICT_TITLE", "CHECK_REOPEN_COOLDOWN_MS", "EARLIER_REVISION_MESSAGE", "KEEP_MINE_PARTIAL_MESSAGE", "PAGE_CHECK_REASON",
+    "QUIET_MAX_WAIT_MS", "QUIET_MS", "REASON", "SETTLE_AFTER_CHANGE_MS", "SETTLE_MAX_MS", "SETTLE_MS", "STAMP_LOST_NOTE",
+    "applyItem", "applyRecord", "bindElement", "boundIds", "cancelQuietPass", "clearConflict", "compare", "configure",
+    "conflictFor", "conflictIds", "context", "counters", "createMutationGate", "createSettling", "dropConflict",
+    "endDisplaced", "flagConflict", "followingTexts", "formattingLost", "isInertBatch", "isSettling", "lastPass",
+    "letGoOfConflicts", "locate", "markupSaysAfter", "missingEmphasis", "noteMutations", "noteSettling", "onSettled",
+    "pageCheckIds", "pageCheckOptions", "pageCheckReasonFor", "pageTextOf", "paintChoices", "quietPassPending", "replaying",
+    "resetCounters", "resolveConflict", "resultOf", "runPass", "schedule", "splitRegion", "splitWritePlan", "whenChosen"
+  ],
   highlight: [
     "CHANGED_MS", "NAME", "RAIL_ALLOWANCE_PROP", "SCHEME_ATTR", "SEND_TIP_CSS", "SURFACE_ID", "createHighlights",
     "createPassingMarks", "fenceTypingKeys", "isLocked", "isTypingKey", "paintSendButton", "paintSendButtons",
@@ -44,23 +54,45 @@ const EXPORTS = {
     "runElementsFor", "startPointIn", "swapTag", "writeBlock"
   ],
   conflictToast: ["SEEN_PREFIX", "bodyFor", "createConflictToasts", "titleFor"],
+  comments: [
+    "POPOVER_DELAY_MS", "POPOVER_KEYS", "createComments", "createPillOffer", "createSelectionPill", "elementForPick",
+    "headingTextFor", "offeredSelection", "spotFor", "targetOfElement", "targetOfSelection"
+  ],
   railParts: [
     "CARD_ASKING_ATTR", "CARD_COLLAPSED_ATTR", "CARD_LATE_ATTR", "CARD_UNREAD_ATTR", "CARD_UNSEEN_ATTR",
     "CHEVRON_ICON", "COLLAPSED_LINE_MAX", "DOT_WORDS", "END_REVIEW", "EXIT_ICON", "EXIT_ICON_PATH", "FILTER",
-    "FILTER_ICON", "HAND_EDIT_ATTR", "HELPER_RESTART_MESSAGE", "LIMIT_SEPARATE_STORAGE_NO_HELPER", "MARK_DONE",
-    "PDF", "PDF_ICON", "PDF_ICON_PATH", "PILL_TITLE", "PRESENT", "RAIL_CSS", "RAIL_DEFAULT_CSS_WIDTH",
-    "RAIL_EDGE_GAP", "RAIL_MAX_FRACTION", "RAIL_MAX_MARGIN", "RAIL_MIN_WIDTH", "RAIL_TOKENS", "RAIL_TOKENS_DARK",
-    "STATUS", "STATUS_SHORT", "STATUS_TEXT", "STYLE_ICON", "STYLE_ICON_PATH", "SWIPE_VELOCITY_WINDOW_MS", "TAB",
-    "TABS", "TOAST_FLING_MIN_PX", "TOAST_FLING_SPEED", "TOAST_GONE", "TOAST_MAX", "TOAST_SWIPE_FRACTION",
-    "TOAST_SWIPE_MAX_PX", "TOAST_SWIPE_SLOP", "activityAt", "ageLabel", "agentLine", "bannerView",
-    "captionTimeLabel", "cardWait", "choiceAnswerText", "clampRailWidth", "clipAtWord", "collapsedLineText",
+    "FILTER_EMPTY", "FILTER_ICON", "FILTER_LABEL", "FOLD_ALL", "HAND_EDIT_ATTR", "HELPER_RESTART_MESSAGE",
+    "LIMIT_SEPARATE_STORAGE_NO_HELPER", "MARK_DONE", "PDF", "PDF_ICON", "PDF_ICON_PATH", "PILL_TITLE", "PRESENT",
+    "RAIL_CSS", "RAIL_DEFAULT_CSS_WIDTH", "RAIL_EDGE_GAP", "RAIL_GRIP_LABEL", "RAIL_KEY_STEP", "RAIL_MAX_FRACTION",
+    "RAIL_MAX_MARGIN", "RAIL_MIN_WIDTH", "RAIL_TOKENS", "RAIL_TOKENS_DARK", "SEARCH_MISS_ATTR",
+    "SEARCH_PLACEHOLDER", "STATUS", "STATUS_SHORT", "STATUS_TEXT", "STYLE_ICON", "STYLE_ICON_PATH",
+    "SWIPE_VELOCITY_WINDOW_MS", "TAB", "TABS", "TOAST_FLING_MIN_PX", "TOAST_FLING_SPEED", "TOAST_GONE", "TOAST_MAX",
+    "TOAST_MS", "TOAST_OUT_MS", "TOAST_SWIPE_FRACTION", "TOAST_SWIPE_MAX_PX", "TOAST_SWIPE_SLOP", "activityAt",
+    "ageLabel", "agentLine", "bannerView", "boxOf", "captionTimeLabel", "cardWait", "chipLines", "choiceAnswerText",
+    "clampRailWidth", "clipAtWord", "collapsedLineText", "copyText", "createChipRows", "createDetails",
+    "createDoublePress", "createEndPanel", "createFailureList", "createHeadMenu", "createPaneHead",
+    "createPaneSearch", "createPdfTray", "createPill", "createPopovers", "createRailGrip", "createRefusalPanel",
+    "createShortcutsPanel", "createStyleDropdown", "createSwipe", "createToastColumn", "createToastStack",
     "defaultRailWidth", "emptyPageLines", "endReviewCounts", "fillTurn", "fullTime", "isBlankStartDraft",
-    "isQuietDraft", "isTabName", "isUnchangedDraft", "paneForItem", "placeIn", "readAgentAnswer", "runSummary",
-    "sampleSwipeVelocity", "setTurnTime", "shouldDismissSwipe", "standsBefore", "statusView", "timestampLabel",
+    "isQuietDraft", "isTabName", "isUnchangedDraft", "maker", "morph", "paneForItem", "placeIn", "readAgentAnswer",
+    "runSummary", "sampleSwipeVelocity", "searchEmptyText", "searchMatches", "setAttribute", "setHidden", "setText",
+    "setTurnTime", "shellOf", "shouldDismissSwipe", "spotFromRect", "standsBefore", "statusView", "timestampLabel",
     "toastSwipeThreshold", "unfinishedSentence", "waitsOnAgent"
+  ],
+  doneWords: [
+    "NEGLECT_MS", "PROOFREAD", "aboutLine", "agentName", "agentText", "agentTurn", "answeredProofread", "clip",
+    "createContinuing", "createReadMarks", "createRecordKeeper", "createRecordMemory", "createReplyToasts",
+    "createVisits", "earlierWords", "foldReply", "foldedRoundCount", "followUpNotice", "forgetPageLife",
+    "keepMineRecord", "lifeOf", "marksAfter", "noticeOf", "proofreadOffer", "readPolledEvent", "reviewerWords",
+    "roundStartsExpanded", "sameRecord", "staleNotice", "threadView", "toastLabel", "toastText", "unreadByTab",
+    "waitingSentence"
   ],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
   store: ["createStore", "shared"],
+  zoom: [
+    "BUTTON_SIZE", "KEY_ZOOM", "MARGIN", "MAX_SCALE", "MIN_SCALE", "PAN_STEP", "buttonSpot", "createZoom", "fitView",
+    "imgQualifies", "percentLabel", "svgQualifies", "wheelFactor", "zoomAbout"
+  ],
   styleSwitch: ["HOUSE_ID", "HOUSE_NAME", "WORDS", "createStyleSwitch", "isHexColour", "isWaiting", "noteWords", "panelView"],
   exporter: [
     "SCOPE", "SLICE_LABEL", "configure", "createExport", "exportRecords", "filenameFor", "recordsFromBody",
@@ -74,6 +106,7 @@ const FORWARDED = {
   anchor: "anchor",
   pointing: "pointing",
   protect: "protect",
+  replay: "replay",
   highlight: "highlight",
   listeners: "listeners",
   selection: "selection",
@@ -82,7 +115,9 @@ const FORWARDED = {
   railParts: "rail_parts",
   store: "store",
   styleSwitch: "style_switch",
-  exporter: "export"
+  zoom: "zoom",
+  exporter: "export",
+  comments: "comments"
 };
 
 test.after(() => build.stop());
@@ -97,6 +132,10 @@ test("each old path is a plain writable object with exactly the new modules' nam
     assert.equal(old[first], "replaced", name);
     old[first] = kept;
   }
+});
+
+test("the Done tab carries only its maker: the unread rule is the domain's, for the rail and the helper alike", () => {
+  assert.deepEqual(Object.keys(require("../../src/layer/tab_done.js")), ["createDoneTab"]);
 });
 
 test("in a page each name holds the same exports, and export and exporter are one object", async () => {

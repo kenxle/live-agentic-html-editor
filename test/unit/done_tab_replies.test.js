@@ -24,6 +24,7 @@ const protocol = require("../../src/shared/protocol.js");
 const failures = require("../../src/shared/failures.js");
 
 const REVIEW = "done-tab-review";
+const LATER_ANSWER = "2999-01-01T00:00:00.000Z";
 
 function setup(options) {
   const opts = options || {};
@@ -377,7 +378,8 @@ test("follow-up archives an answer, bumps once, and empty submission is a no-op"
   assert.equal(next.thread[0].agent.reason, "Need a source");
   assert.equal(store.pendingEvents(REVIEW).at(-1).event, protocol.EVENT.ITEM_READY);
 
-  const stale = done.applyReplies([foldEvent(item)]);
+  // Another answer to the older words, not the one the follow-up replied to.
+  const stale = done.applyReplies([foldEvent(item, { ts: LATER_ANSWER })]);
   assert.equal(stale[0].kind, "refused");
   assert.equal(store.readItem(REVIEW, item.id).state, record.STATE.READY);
 });
@@ -461,9 +463,9 @@ test("NEW-1: reopening bumps the rev, so a stale same-rev fold cannot re-bury th
   assert.equal(reopened.state, record.STATE.READY);
   assert.ok(reopened.rev > item.rev, "reopen bumps the rev");
 
-  // A duplicate or delayed fold, still naming the OLD rev, arrives. It must be
-  // refused rather than sending the just-reopened item back to Done.
-  const applied = done.applyReplies([foldEvent(item)]);
+  // A delayed fold, still naming the OLD rev, arrives. It must be refused rather
+  // than sending the just-reopened item back to Done.
+  const applied = done.applyReplies([foldEvent(item, { ts: LATER_ANSWER })]);
   assert.equal(applied[0].kind, "refused", "the stale fold is refused, not applied");
   assert.equal(
     store.readItem(REVIEW, item.id).state,
@@ -475,142 +477,8 @@ test("NEW-1: reopening bumps the rev, so a stale same-rev fold cannot re-bury th
 // --- unseen replies -----------------------------------------------------------
 //
 // An agent's reply used to move the item to Done and say nothing at all. The
-// rule under the badge is here; what the reviewer sees is a browser test.
-
-test("unseenReplyIds counts an item whose flagged reply the reviewer has no mark for", () => {
-  const item = readyItem({ id: "itm_a" });
-  item.reply = flaggedReply();
-
-  assert.deepEqual(tabDone.unseenReplyIds([item], {}), ["itm_a"]);
-  assert.deepEqual(
-    tabDone.unseenReplyIds([item], tabDone.seenMarksFor([item])),
-    [],
-    "and stops counting it once the reviewer has looked"
-  );
-});
-
-test("unseenReplyIds ignores an item with no reply at all", () => {
-  assert.deepEqual(tabDone.unseenReplyIds([readyItem({ id: "itm_b" })], {}), []);
-});
-
-test("a handled reply the agent did not flag is not something the reviewer has to read", () => {
-  const item = readyItem({ id: "itm_routine" });
-  item.reply = plainReply();
-  assert.equal(tabDone.needsToSeeReply(item.reply), false);
-  assert.deepEqual(
-    tabDone.unseenReplyIds([item], {}),
-    [],
-    "carried this change into the source is not news"
-  );
-});
-
-test("a question and a refusal count without the flag; the flag only decides a handled reply", () => {
-  const asking = readyItem({ id: "itm_q" });
-  asking.reply = { status: "question", agent: "claude", text: "which heading?", at: "2026-08-19T10:00:00.000Z" };
-  const refused = readyItem({ id: "itm_n" });
-  refused.reply = { status: "not_handled", agent: "claude", reason: "no such file", at: "2026-08-19T10:00:00.000Z" };
-
-  assert.equal(tabDone.needsToSeeReply(asking.reply), true, "a question needs an answer");
-  assert.equal(tabDone.needsToSeeReply(refused.reply), true, "a refusal needs its reason read");
-  assert.deepEqual(tabDone.unseenReplyIds([asking, refused], {}), ["itm_q", "itm_n"]);
-
-  // And the flag is the only thing that separates two handled replies.
-  assert.equal(tabDone.needsToSeeReply(plainReply()), false);
-  assert.equal(tabDone.needsToSeeReply(flaggedReply()), true);
-});
-
-test("a flag with nothing to read is not something to read", () => {
-  // What Ken hit on 2026-09-04: a run of handled replies, every one flagged,
-  // not one of them carrying a word. The badge sent him to a card that said
-  // "claude handled this."
-  const wordless = Object.assign(plainReply(), { user_needs_to_see_reply: true });
-  assert.equal(tabDone.needsToSeeReply(wordless), false);
-  assert.equal(
-    tabDone.needsToSeeReply(Object.assign({}, wordless, { text: "   " })),
-    false,
-    "and whitespace is not words"
-  );
-  assert.equal(
-    tabDone.needsToSeeReply(Object.assign({}, wordless, { reason: "moved it to the Solution slide" })),
-    true,
-    "reason carries the words just as well as text"
-  );
-
-  const item = readyItem({ id: "itm_wordless" });
-  item.reply = wordless;
-  assert.deepEqual(tabDone.unseenReplyIds([item], {}), [], "so it arrives already read");
-});
-
-test("a wordless question or refusal still counts: the status is the signal there", () => {
-  const asking = { status: "question", agent: "claude", at: "2026-08-19T10:00:00.000Z" };
-  const refused = { status: "not_handled", agent: "claude", at: "2026-08-19T10:00:00.000Z" };
-  assert.equal(tabDone.needsToSeeReply(asking), true);
-  assert.equal(
-    tabDone.needsToSeeReply(refused),
-    true,
-    "swallowing a wordless refusal would leave the reviewer thinking the item was done"
-  );
-});
-
-test("only the literal boolean true is a flag", () => {
-  ["true", 1, {}, null, undefined].forEach((value) => {
-    assert.equal(
-      tabDone.needsToSeeReply(Object.assign(plainReply(), { user_needs_to_see_reply: value })),
-      false,
-      "a " + JSON.stringify(value) + " flag is not a flag"
-    );
-  });
-});
-
-test("a SECOND reply on the same item reads as unseen again", () => {
-  const item = readyItem({ id: "itm_c" });
-  item.reply = flaggedReply();
-  const marks = tabDone.seenMarksFor([item]);
-  assert.deepEqual(tabDone.unseenReplyIds([item], marks), []);
-
-  // The reviewer reopened and the agent answered again: a later reply, on a
-  // later revision. A boolean mark would have swallowed this one.
-  const answered = Object.assign({}, item, {
-    rev: item.rev + 1,
-    reply: Object.assign(flaggedReply(), { at: "2026-08-19T11:30:00.000Z" })
-  });
-  assert.deepEqual(tabDone.unseenReplyIds([answered], marks), ["itm_c"]);
-});
-
-test("unseenByTab groups the unseen ids under the tab each card sits in", () => {
-  const asking = readyItem({ id: "itm_ask" });
-  asking.reply = { status: "question", agent: "claude", text: "which?", at: "2026-08-19T10:00:00.000Z" };
-  const finished = readyItem({ id: "itm_fin", state: record.STATE.HANDLED });
-  finished.reply = flaggedReply();
-
-  assert.deepEqual(tabDone.unseenByTab([asking, finished], {}, overlay.paneForItem), {
-    active: ["itm_ask"],
-    done: ["itm_fin"]
-  });
-});
-
-test("seenMarksFor keeps the marks it was not asked about, so reading one tab cannot un-read another", () => {
-  const asking = readyItem({ id: "itm_ask" });
-  asking.reply = { status: "question", agent: "claude", text: "which?", at: "2026-08-19T10:00:00.000Z" };
-  const finished = readyItem({ id: "itm_fin", state: record.STATE.HANDLED });
-  finished.reply = flaggedReply();
-
-  const items = [asking, finished];
-  const all = tabDone.seenMarksFor(items);
-  const readActiveOnly = tabDone.seenMarksFor(items, {}, (item) => overlay.paneForItem(item) === overlay.TAB.ACTIVE);
-  assert.deepEqual(Object.keys(readActiveOnly), ["itm_ask"]);
-
-  // Now read Done, holding what Active already knew.
-  const both = tabDone.seenMarksFor(items, readActiveOnly, (item) => overlay.paneForItem(item) === overlay.TAB.DONE);
-  assert.deepEqual(both, all, "reading both tabs, one at a time, ends where reading everything ends");
-});
-
-test("seenMarksFor drops an item that no longer carries a reply, so the bucket cannot grow forever", () => {
-  const answered = readyItem({ id: "itm_d" });
-  answered.reply = plainReply();
-  const marks = tabDone.seenMarksFor([answered, readyItem({ id: "itm_e" })]);
-  assert.deepEqual(Object.keys(marks), ["itm_d"]);
-});
+// rules under the badge are in test/unit/domain/reply-unread.test.ts and in
+// read-marks.test.ts; what the reviewer sees is a browser test.
 
 test("a flagged fold while the reviewer is on another tab leaves an unseen reply, and the Done tab carries the count", () => {
   const { store, rail, done } = setup();
@@ -626,7 +494,7 @@ test("a flagged fold while the reviewer is on another tab leaves an unseen reply
   rail.selectTab(overlay.TAB.DONE);
   assert.deepEqual(done.unseenIds(), []);
   assert.equal(rail.tabNewCount(overlay.TAB.DONE), 0);
-  assert.equal(store.readSeenReplies(REVIEW)[item.id], tabDone.replyStamp(store.readItem(REVIEW, item.id)));
+  assert.equal(store.readSeenReplies(REVIEW)[item.id], record.replyStamp(store.readItem(REVIEW, item.id)));
 });
 
 test("a fold that lands while the reviewer is already on Done is read on arrival", () => {
@@ -655,7 +523,7 @@ test("an unflagged handled reply never badges, and is marked seen the moment it 
   assert.equal(rail.tabNewCount(overlay.TAB.DONE), 0);
   assert.equal(
     store.readSeenReplies(REVIEW)[item.id],
-    tabDone.replyStamp(stored),
+    record.replyStamp(stored),
     "it is recorded as read on arrival, so it can never surface as unread later"
   );
 });
@@ -1124,7 +992,7 @@ test("the agent's answer to a tool round is never news, whatever it says", () =>
   assert.equal(applied[0].toast, false, "no toast");
 
   const answered = store.readItem(REVIEW, reopened.id);
-  assert.deepEqual(tabDone.unseenReplyIds([answered], {}), [], "no unseen mark, so no badge and no 1 new");
+  assert.deepEqual(record.unseenReplyIds([answered], {}), [], "no unseen mark, so no badge and no 1 new");
   const card = rail.getCard(reopened.id);
   assert.equal(card.state, record.STATE.HANDLED);
   assert.equal(card.pane, overlay.TAB.DONE);
@@ -1152,7 +1020,7 @@ test("a refusal is the one thing a tool round says out loud, and it says it quie
   assert.match(card.notice, /generated by a plugin/, "with the agent's own reason, because a person may need it");
   assert.equal(card.agentMessage, null, "still no agent block, and still no round");
   const answered = store.readItem(REVIEW, reopened.id);
-  assert.deepEqual(tabDone.unseenReplyIds([answered], {}), [], "and still no badge: it is a notice, not an alarm");
+  assert.deepEqual(record.unseenReplyIds([answered], {}), [], "and still no badge: it is a notice, not an alarm");
 });
 
 test("the archived tool round travels marked, so history draws nothing for it either", () => {

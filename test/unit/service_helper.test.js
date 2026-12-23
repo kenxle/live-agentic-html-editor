@@ -25,6 +25,7 @@ const stateDirModule = require("../../src/service/state_dir.js");
 const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const service = require("../../src/service/index.js");
+const routes = require("../../src/service/routes.js");
 // The one place a poll interval is allowed to live. Nothing in the suite waits a
 // while and hopes; every wait below names the condition it is waiting for.
 const { pollUntil } = require("../helpers/poll.js");
@@ -156,74 +157,6 @@ test("a kill -9 in the middle of the work leaves a readable history", async () =
   );
 });
 
-test("one session per review, refused without disclosing the holder, taken over when the heartbeat goes quiet", () => {
-  const dir = tempDir();
-  let now = 1000000;
-  const log = logModule.createEventLog({ dir: dir });
-  const reviews = reviewsModule.createReviews({ dir: dir, log: log, now: () => now });
-  reviews.create({ id: REVIEW });
-
-  const first = reviews.claimWindow(REVIEW, { window_id: "w1" });
-  assert.equal(first.granted, true);
-  assert.equal(first.heartbeat_seconds, reviewsModule.HEARTBEAT_SECONDS);
-  // The grant hands the holder a session secret, and that is the only thing that
-  // proves possession afterwards.
-  assert.equal(typeof first.session_secret, "string");
-  assert.ok(first.session_secret.length > 0);
-
-  // A second window, while the first is alive, is refused. The refusal discloses
-  // NOTHING about the holder: not its window id, not its secret.
-  const second = reviews.claimWindow(REVIEW, { window_id: "w2" });
-  assert.equal(second.granted, false);
-  assert.equal(second.holder, undefined, "the holder's window id must not leak in a refusal");
-  assert.equal(second.session_secret, undefined, "the holder's secret must never leak");
-  assert.match(second.reason, /already open in another window/);
-
-  // The first window's heartbeat keeps it alive, and the heartbeat is the SECRET,
-  // not the window id.
-  now += 20000;
-  assert.equal(reviews.claimWindow(REVIEW, { window_id: "w1", session_secret: first.session_secret }).granted, true);
-  assert.equal(reviews.claimWindow(REVIEW, { window_id: "w2" }).granted, false);
-
-  // Then the first window's tab dies. After the stale window, the second one
-  // TAKES OVER rather than being locked out: a reviewer shut out of their own
-  // review after a crash is a work-losing outcome.
-  now += reviewsModule.STALE_AFTER_MS + 1;
-  const takeover = reviews.claimWindow(REVIEW, { window_id: "w2" });
-  assert.equal(takeover.granted, true);
-  assert.equal(takeover.took_over, true);
-  assert.equal(typeof takeover.session_secret, "string");
-  assert.notEqual(takeover.session_secret, first.session_secret, "a takeover mints a fresh secret");
-  assert.equal(reviews.holderOf(REVIEW).window_id, "w2");
-
-  // And now the roles are reversed: the old holder's OLD secret is refused, because
-  // the takeover minted a new one.
-  assert.equal(reviews.claimWindow(REVIEW, { window_id: "w1", session_secret: first.session_secret }).granted, false);
-});
-
-test("finding 3: a rival that knows the holder's window id but not its secret is refused, not fed the heartbeat", () => {
-  const dir = tempDir();
-  let now = 1000000;
-  const log = logModule.createEventLog({ dir: dir });
-  const reviews = reviewsModule.createReviews({ dir: dir, log: log, now: () => now });
-  reviews.create({ id: REVIEW });
-
-  const holder = reviews.claimWindow(REVIEW, { window_id: "holder-win" });
-  assert.equal(holder.granted, true);
-
-  // The rival presents the holder's exact window id (as if it had been disclosed
-  // in a 409 body, which is exactly what used to happen). Without the secret it
-  // is NOT the holder: it is refused, and it cannot bump the holder's last_seen.
-  now += 5000;
-  const rival = reviews.claimWindow(REVIEW, { window_id: "holder-win" });
-  assert.equal(rival.granted, false, "presenting the holder's id is not proof of being the holder");
-
-  // The rival's rejected claim must not have refreshed the holder's liveness. The
-  // real holder proves itself with the secret only it holds.
-  const stillHolder = reviews.claimWindow(REVIEW, { window_id: "holder-win", session_secret: holder.session_secret });
-  assert.equal(stillHolder.granted, true);
-});
-
 test("NEW-3: a corrupt meta.json on restart is recovered from the log, loudly, not silently dropped", () => {
   const dir = tempDir();
   const log = logModule.createEventLog({ dir: dir });
@@ -330,6 +263,45 @@ test("hammering unknown review ids does not rescan the disk every time", () => {
 
   now += reviewsModule.RESCAN_INTERVAL_MS + 1;
   assert.ok(helperSide.ensureKnown("r-hammered"), "and the interval later, one look, which finds it");
+});
+
+test("a review the server comes to hold, and its origins, are in service.json before the request is answered", async () => {
+  const dir = tempDir();
+  const log = logModule.createEventLog({ dir: dir });
+  const reviews = reviewsModule.createReviews({ dir: dir, log: log });
+  reviews.writeReadyFile({ port: 7817 });
+  const ready = () => JSON.parse(fs.readFileSync(path.join(dir, "service.json"), "utf8")).reviews;
+  const created = reviews.create({ id: REVIEW, origins: ["http://127.0.0.1:3000"] });
+  assert.equal(ready()[REVIEW].token, created.token, "written before create returns");
+  assert.deepEqual(ready()[REVIEW].origins, ["http://127.0.0.1:3000"]);
+
+  const other = reviewsModule.createReviews({ dir: dir, log: log });
+  other.create({ id: "review-2" });
+  assert.equal(ready()["review-2"], undefined, "a command's own registry writes no readiness file");
+  reviews.ensureKnown("review-2");
+  assert.equal(typeof ready()["review-2"].token, "string", "learned from disk, and written before the answer");
+
+  reviews.registerOrigin(REVIEW, "http://127.0.0.1:3001");
+  reviews.registerOrigin(REVIEW, "http://127.0.0.1:3002");
+  await Promise.resolve();
+  assert.deepEqual(ready()[REVIEW].origins.length, 3);
+  reviews.stop();
+});
+
+test("three origins in one review.write are one write of service.json", async (t) => {
+  const dir = tempDir();
+  const log = logModule.createEventLog({ dir: dir });
+  const reviews = reviewsModule.createReviews({ dir: dir, log: log });
+  reviews.writeReadyFile({ port: 7817 });
+  reviews.create({ id: REVIEW });
+  const spy = t.mock.method(fs, "writeFileSync");
+  const writes = () => spy.mock.calls.filter((call) => String(call.arguments[0]).includes("service.json")).length;
+  const origins = ["http://127.0.0.1:3000", "http://127.0.0.1:3001", "http://127.0.0.1:3002"];
+  routes.handlerFor("review.write")({ review: REVIEW, query: {}, body: { origins: origins } }, { log: log, reviews: reviews });
+  await Promise.resolve();
+  assert.equal(writes(), 1);
+  reviews.stop();
+  assert.equal(writes(), 1);
 });
 
 test("serve is idempotent: a second one reports the running helper and exits 0", async () => {

@@ -243,8 +243,9 @@ decides:
 
 An answer can be accepted before the helper hears that the reviewer started rewording. In the page it
 then waits, and touches neither the record nor the card, until the item is no longer a draft
-(`waitingAnswers` in `tab_done.js`). With the old words typed back it is applied. At a new revision it
-is an answer to the older words, and the card says so.
+(`foldReply` in `src/browser/review-layer/rail/tabs/reply-fold.ts`). With the old words typed back it
+is applied. At a new revision it is an answer to the older words, and the card says so, once: not about
+an answer the thread already holds.
 
 ---
 
@@ -391,12 +392,12 @@ Each is real in signature and in state; the DOM work belongs to the owner.
 
 | Module | Owner | What is real now |
 | --- | --- | --- |
-| `layer/replay.js` | 2C | The reason enum, `PASS_ORDER`, the **counters**, and the four-branch `compare(item, domText)`. `applyRecord` writes nothing |
+| `browser/review-layer/review/replay.ts` | 2C, TypeScript B5 | **Real**: the reason enum, the **counters** and the four-branch compare (`record-compare.ts`) |
 | `browser/review-layer/anchoring/anchor.ts` and `mint-reference.ts` | 1C | `mint` and `resolve` signatures; `resolve` defers to `browser/review-layer/anchoring/uniqueness.ts`, which is where the decision already lives |
 | `layer/overlay.js` | 1B | The rail chrome: tabs, the status line states, the dismissible chips, and the card API (`upsertCard`, `setCardState`, `setCardBadge`, `setAgentMessage`, `setCardNotice`) |
-| `layer/protect.js` | 2B | `mark`, `veto`, `snapshot`, `restore`, `release`, and the **counters** including `restores`, which layer three's assertion reads |
+| `browser/review-layer/protection/protect.ts` | 2B, TypeScript B5 | **Real**: `mark`, `veto`, `snapshot`, `release`, and the **counters** including `restores`, which layer three's assertion reads |
 | `browser/review-layer/storage/store.ts` | 1B, TypeScript B2 | **Real**: synchronous writes keyed by review id, the outbox, delivery marks, preferences, and the one-window claim (`claimWindow`). `layer/store.js` forwards to it |
-| `layer/comments.js` | 1D | **Real**: a minimal focused comment box that writes a draft on every keystroke and marks ready on Cmd-Enter |
+| `browser/review-layer/review/comments.ts` | 1D | **Real**: comment boxes that write a draft on every keystroke and mark it ready on the send key; the pill, pick mode and card notes. `layer/comments.js` forwards to it |
 | `test/support/data/record-fixtures.ts` | 0A-kernel | Realistic records for 2B and 2C, including the **twice-reworded** edit branch three needs |
 
 **The counters are real from Phase 0** on purpose. Ranked test 1 asserts the replay pass counter
@@ -519,7 +520,7 @@ hand-appended line the same way, so the reviewer gets a malformed-line chip nami
 line rather than a refusal with nothing in it on their card.
 
 `user_needs_to_see_reply` is what the rail's unread badge counts, and what pops a toast over the
-page the reviewer is reading (see `showToast` in overlay.js and the toast section of tab_done.js).
+page the reviewer is reading (see `showToast` in overlay.js and `src/browser/review-layer/rail/tabs/reply-toasts.ts`).
 A flag on a routine confirmation therefore interrupts the reviewer for nothing. The agent sets it on a reply the
 reviewer should read: an answer to them, a caveat, a judgment call, a change made differently than
 asked. It is lenient like the other optional fields, so only the literal boolean `true` sets it and
@@ -528,12 +529,12 @@ anything else drops to `false` rather than costing the agent the whole line. A `
 refusal needs its reason read. An unflagged `handled` reply still renders whole on its card in Done,
 with its text and timestamp; it just arrives already read.
 
-**The flag needs words behind it** (`needsToSeeReply` in `src/layer/tab_done.js`). Every use the
+**The flag needs words behind it** (`needsToSeeReply` in `src/domain/reply-unread.ts`). Every use the
 contract names, an answer, a caveat, a judgment call, a change made differently than asked, is
 something an agent says, so a flagged `handled` reply carrying neither `text` nor `reason` does not
 count. The card is unchanged; it arrives already read. This is enforced rather than asked for
-because a flagged reply with nothing in it draws `agentMessageFor`'s wordless fallback, "claude
-handled this", and agents do it in runs: Ken opened a review on 2026-09-04 whose every reply line
+because a flagged reply with nothing in it draws the wordless fallback of `agentTurn` (`reply-words.ts`), "claude
+did this.", and agents do it in runs: Ken opened a review on 2026-09-04 whose every reply line
 was `handled` plus the flag plus nothing else. A badge that means "nothing here" a dozen times is
 one the reviewer stops opening, including the time it was a real caveat. `question` and
 `not_handled` are deliberately exempt, because there the status is the signal and swallowing a
@@ -550,10 +551,16 @@ polls, status reads, and browser event appends trigger the same fold immediately
 review latency stays at the page's poll (one second focused, 30 seconds visible) or better without scanning every accumulated
 review folder four times per second. A file shorter than its recorded offset was truncated
 or rewritten rather than appended to, so the offset **resets to zero and the file is re-folded**,
-which is safe because folding is idempotent (`protocol.nextReadOffset`). A final line with no
+which is safe because a line whose event is in the log is passed over (`protocol.nextReadOffset`). A final line with no
 trailing newline is **held until it completes**, so a torn write is never half-parsed
 (`protocol.splitCompleteLines`). A handled line whose page is still being drawn is held too, with the
 lines after it in that file, and folds as soon as the render is ready.
+
+**The same line again.** A copy of a line earlier in the same file is folded only when it is accepted and
+changes something: it releases an item the page check held, or shows another answer. So an agent whose
+`handled` was held fixes the page and sends the same line again. A line already in the log is not judged
+again, after a restart either; on that second reading a copy counts only when it releases the item it
+repeats the answer of (`src/server/store/replies.ts`).
 
 **The agent segment of `replies-<agent>.jsonl` is a path component** and is constrained to the same
 safe character set as review ids (`protocol.SAFE_ID`). Files whose agent segment fails the filter are
@@ -625,7 +632,7 @@ prints `after_full` and `after_html` as null and each `after_history` entry with
 included, through the run take-back. When the record retagged its anchor, the take-back's
 `anchor_tag_after` is the anchor's old tag and its change text says to change it back
 (`record.RUN_TAKEBACK_TAG_LINE`). The helper's handled check holds a take-back with `remove_blocks`
-while any listed block is still after the anchor (`handled_check.takeBackVerdictFor`).
+while any listed block is still after the anchor (`takeBackVerdict` in `src/server/store/run-verdict.ts`).
 
 **What the helper checks on a run record** (`record.validateRun`, on append and again when the
 projection folds a line already in the log). The byte ceilings come first, then `cleanBlock` on each
@@ -770,7 +777,7 @@ reads it into its config as `notes: true` and hands it to editing as the `notes`
 empty page opens for typing only on a notes review. Any other value, or no attribute, is false.
 
 **A page the helper serves itself carries `data-lahe-document="true"`** (`protocol.SCRIPT_ATTR.DOCUMENT`,
-`protocol.DOCUMENT_ON`; choice buttons). `page_routes.js` passes the opt-in on every response it
+`protocol.DOCUMENT_ON`; choice buttons). `served-tag.ts` passes the opt-in on every response it
 builds: rendered Markdown, an HTML page under a site, a `lahe write` page, and a file that already
 carries this review's own tag (`markServedAsDocument` adds the attribute to the served copy; the file
 on disk is never written). `lahe add` and `heal.js` never pass it, so a dev-server page never has it.
@@ -800,7 +807,7 @@ of the written one.**
   tracks `dist/`. For a dev server the fallback path is a printed convention
   (`/lahe-layer.js`) the application has to serve.
 - The line the helper injects into the RESPONSE for a page at a stable address
-  (`src/service/page_routes.js`, `injectForMatch`) names the reserved library route
+  (`src/server/sites/served-tag.ts`, `withReviewTag`) names the reserved library route
   `/.lahe-library/lahe-layer.js` on the page's own address as the primary, and the
   helper's loopback origin as the fallback. Nothing relative to the page is named,
   because nothing is written beside the page. A root-absolute path resolves back to
@@ -1012,9 +1019,11 @@ into the reviewer's working tree for nothing), and the post-write mtime becomes 
 helper never re-examines its own write. That single mtime bump is what the page reloads on, so the rail
 comes back with no command run by anyone.
 
-`target_mtime` is null while a changed Markdown page's new render is not ready, so the page reloads
-once, onto the finished render. The poll waits up to half a second for it first. A page loaded in that
-time is the last good render. Every rendered page carries `<meta name="lahe-drawn-from">` with the time
+While a changed Markdown page's new render is not ready, `target_mtime` is the time of the version the
+page shows, so the page reloads once, onto the finished render. The poll waits up to half a second for
+it first. A page loaded in that time is the last good render. A page drawn plain because pandoc was slow,
+and then drawn properly from the same source, is dated one millisecond later, so an open page reloads
+onto it. Every rendered page carries `<meta name="lahe-drawn-from">` with the time
 of the version it shows, and the layer starts its reload check from that value instead of from its first
 poll. A tab that gets the same version back after reloading away from it starts from the poll, so it
 never reloads in a loop.
@@ -1071,14 +1080,23 @@ Focus is re-checked on a key, click or pointer move while the page lacks focus, 
 no focus event on the top page (clicking straight into a frame). None of this runs per keystroke while
 focused.
 
-The session table is written to `windows.json` in the state directory (owner-only, atomic) on every
-grant, heartbeat, release and takeover, and read back at startup. The helper is replaced whenever the
+The session table is written to `windows.json` in the state directory (owner-only, atomic): at once when
+a holder comes, goes, is proven, changes `quiet` or comes back from being gone; a plain heartbeat within 5
+seconds, all heartbeats of those 5 seconds in one write; and when the server stops. It is read back at
+startup, just before requests are let in. A holder silent for a day leaves it. The helper is replaced whenever the
 code on disk is newer than the running process, which on a working day is several times an hour, and a
 memory-only table handed each new helper an empty holder slot: the open page's heartbeat carried a
 secret nobody held, so it was refused as a second window, dropped to read-only under the reviewer's open
-comment boxes, and thirty seconds later took the review over from itself. A holder whose `last_seen` is
-older than its staleness window (`STALE_AFTER_MS`, or `QUIET_STALE_AFTER_MS` for a quiet holder) at load time is dropped rather than restored, which is the same answer the
-ordinary rule would have given. A refusal also carries `deposed: true` when the refused window is the
+comment boxes, and thirty seconds later took the review over from itself. A holder that was not gone when the table was last written
+is kept with its secret, and has 30 seconds from the start; with more than 390 seconds between that write and
+the start, nobody is kept.
+
+**The server's own time does not count as silence.** When the server stood still (a timer more than 2 seconds
+late), or restarted, that time is taken off every holder's silence, and no holder is taken for gone for as long
+again as the standstill lasted, at most 30 seconds (30 seconds after a start). A holder silent for more than
+390 seconds of working time is gone whatever happened. A secret given back by a goodbye is known for 60
+seconds: a claim that carries it while nobody holds the review is seated with that same secret. A table entry
+may carry `stalled_ms`, the time already forgiven that holder. A refusal also carries `deposed: true` when the refused window is the
 one an explicit "Review here instead" threw out; the page acts on that one immediately and waits every
 other refusal out, because a helper being replaced looks the same from the page.
 
@@ -1136,15 +1154,22 @@ one of these holds, the chips, the status line and the dot stay as they were:
 
 | What the page has seen | Chip |
 | --- | --- |
-| `address_known: false`, still false 5 seconds later (the helper looks on disk for a review at most every 3 seconds) | `SYNC_ORIGIN_NOT_ALLOWED` |
+| `address_known: false`, still false 5 seconds later (the helper looks on disk for a review at most every 3 seconds), or a 403 the page can read | `SYNC_ORIGIN_NOT_ALLOWED` |
 | Nothing accepted for 10 seconds (`OUTAGE_GRACE_MS`), and the helper is silent or requests go unanswered | `HELPER_UNREACHABLE` |
-| Nothing accepted for 10 seconds, the helper is up, knows the address, and turns requests away at once | `SYNC_UNAUTHORIZED` |
-| The same, from a helper too old to send `address_known` | `SYNC_ORIGIN_NOT_ALLOWED` |
-| The browser reports a content policy violation | `CSP_REFUSED`, at once |
+| Nothing accepted for 10 seconds, the helper is up, does not say the address is unknown, and turns requests away at once; or a 401 the page can read | `SYNC_UNAUTHORIZED` |
+| Posts answered with an error status the page can read for 10 seconds | `SYNC_NOT_STORED` |
+| A 410: the review was retired. The page posts nothing more and keeps its queue | `PROTO_REVIEW_RETIRED`, at once |
+| The browser reports an enforced content policy violation (a policy that only reports is ignored) | `CSP_REFUSED`, at once |
+
+A status the page can read is an answer, so it never reads as `HELPER_UNREACHABLE`; when only polls are
+answered that way, nothing is said. The address is never worked out from failures: a helper too old to
+send `address_known` gets no address chip.
 
 **A slow answer is not a missing one.** The page lets every request finish and uses the answer, up to
 `REQUEST_TIMEOUT_MS` (30 seconds), which exists only so that a request nobody will answer does not hang
-for ever. A poll or a post still waiting 10 seconds after it was sent counts as no answer yet; it goes on
+for ever. After a request of one kind runs out, the next of that kind gets 60 seconds, then 120, and an
+answer sets it back to 30; a takeover and ending a review stay at 30. No request follows a redirect:
+a browser would send the token header on to the new address. A poll or a post still waiting 10 seconds after it was sent counts as no answer yet; it goes on
 waiting, and its late answer clears the chip. When the 10 seconds run out just after the page asked
 something, that question gets 5 seconds (`SLOW_ANSWER_MS`) before it counts as silence.
 
@@ -1391,7 +1416,7 @@ root or a URL, and fields a route does not list are never read.
 | `catalog.request` | `{review, action, confirmed}`, `action` `pickup` or `launch` | `{request_id}` |
 
 - **Open binds a site and answers with its stable address.** It restarts nothing and reopens no session.
-  It names the document's site in the registry if it has none (`catalog_sites.bindPlan`), stamps the
+  It names the document's site in the registry if it has none (`server/library/sites.ts`, `bindPlan`), stamps the
   review as re-served so it is the one that answers on its page, drops the review's old
   `127.0.0.1:<port>` origins, and answers with the address, `url`, at the port addresses print with
   (80 once the forward is proved). An existing site keeps its entry page. A review in a closed session
@@ -2024,7 +2049,7 @@ and they need opposite fixes: one is "start the helper", the other is "this page
 the connection".
 
 **The connection codes are folded.** `HELPER_UNREACHABLE`, `SYNC_ORIGIN_NOT_ALLOWED`,
-`SYNC_UNAUTHORIZED`, `CSP_REFUSED` and `SECOND_WINDOW_REFUSED` show one or two plain sentences, and
+`SYNC_UNAUTHORIZED`, `SYNC_NOT_STORED`, `PROTO_REVIEW_RETIRED`, `CSP_REFUSED` and `SECOND_WINDOW_REFUSED` show one or two plain sentences, and
 their remedy and detail wait behind "Details" (`failures.isFolded`). They are standing codes, so the
 rail does not bring them back from browser storage on the next page load (`failures.isStanding`).
 

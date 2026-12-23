@@ -134,32 +134,11 @@
   // pill and every card's place are the same whichever one is picked.
   var FILTER = parts.FILTER;
   var FILTERS = [FILTER.ALL, FILTER.COMMENTS, FILTER.EDITS];
-  var FILTER_LABEL = { all: "All", comments: "Comments", edits: "Edits" };
-  // What the pane says when the pick hides every card it holds. Without it the
-  // reviewer sees a blank pane under a count that says there is work.
-  var FILTER_EMPTY = {
-    comments: "No comments here. Pick All to see your hand edits too.",
-    edits: "No hand edits here. Pick All to see your comments too."
-  };
-  // The search box at the top of each pane. Case-insensitive "contains", over
-  // the words a card shows (never its button labels), and a view only, like
-  // the filter.
-  var SEARCH_PLACEHOLDER = "Search";
-  var SEARCH_LABEL = "Search the threads in this tab";
-  var SEARCH_MISS_ATTR = "data-lahe-search-miss";
-  function searchEmptyText(query) {
-    return "Nothing here matches “" + query + "”.";
-  }
-
-  /**
-   * Does this text contain the query, ignoring case and runs of whitespace?
-   * Pure, so the matching rule is argued about in a unit test.
-   */
-  function searchMatches(text, query) {
-    var q = String(query || "").replace(/\s+/g, " ").trim().toLowerCase();
-    if (!q) return true;
-    return String(text || "").replace(/\s+/g, " ").toLowerCase().indexOf(q) !== -1;
-  }
+  var FILTER_LABEL = parts.FILTER_LABEL;
+  var FILTER_EMPTY = parts.FILTER_EMPTY;
+  var SEARCH_PLACEHOLDER = parts.SEARCH_PLACEHOLDER;
+  var searchEmptyText = parts.searchEmptyText;
+  var searchMatches = parts.searchMatches;
 
   // The card attribute the filter reads. paintCard sets it from the record's
   // kind, so no tab file has to say what a card is.
@@ -267,11 +246,8 @@
 
   var RAIL_MIN_WIDTH = parts.RAIL_MIN_WIDTH;
   var RAIL_EDGE_GAP = parts.RAIL_EDGE_GAP;
-  // One press of an arrow key. Small enough to tune with, large enough that the
-  // rail visibly moves.
-  var RAIL_KEY_STEP = 16;
-  // What the grip says it is, to a screen reader and to a test.
-  var RAIL_GRIP_LABEL = "Resize the review panel";
+  var RAIL_KEY_STEP = parts.RAIL_KEY_STEP;
+  var RAIL_GRIP_LABEL = parts.RAIL_GRIP_LABEL;
 
   var clampRailWidth = parts.clampRailWidth;
 
@@ -324,25 +300,12 @@
   var COLLAPSED_LINE_MAX = parts.COLLAPSED_LINE_MAX;
   var CSS = parts.RAIL_CSS;
 
-  // How long a toast that is not a question stays on screen. ONE number, named
-  // once: everything that auto-dismisses reads it, and a test shortens it
-  // through the rail's toastDuration rather than by waiting ten seconds.
-  var TOAST_MS = 10000;
+  var TOAST_MS = parts.TOAST_MS;
   // How many stand at once before the rest collapse into a count. Four toasts
   // stacked up the side of a page is a second rail, which is the thing the
   // reviewer already closed.
   var TOAST_MAX = parts.TOAST_MAX;
-  // The gap the toast column keeps from the open rail's left edge, and the
-  // narrowest the column may be squeezed to on the way to making that gap.
-  var TOAST_RAIL_GAP = 8;
-  var TOAST_MIN_WIDTH = 220;
-  // Two presses of the grip closer together than this are one double press,
-  // which puts the rail back to its default width.
-  var GRIP_DOUBLE_MS = 400;
-  // How long the going-away fade runs. The CSS owns the animation; JS knows this
-  // number for one reason only, which is when to take the node out of the DOM.
-  // It matches the transition in the .toast[data-lahe-leaving] rule above.
-  var TOAST_OUT_MS = 120;
+  var TOAST_OUT_MS = parts.TOAST_OUT_MS;
   // Why a toast left, told to whoever put it up. The reviewer pressing the X is
   // a decision about that message; the clock running out is not.
   var TOAST_GONE = parts.TOAST_GONE;
@@ -357,10 +320,6 @@
   // dealt with the message and the tool thinks they have not.
 
   var TOAST_SWIPE_SLOP = parts.TOAST_SWIPE_SLOP;
-
-  // The slide off the edge, matched to TOAST_OUT_MS so the node is taken out of
-  // the DOM exactly as it finishes leaving.
-  var TOAST_SPRING_MS = 160;
 
   var sampleSwipeVelocity = parts.sampleSwipeVelocity;
   var toastSwipeThreshold = parts.toastSwipeThreshold;
@@ -377,24 +336,11 @@
   var PRESENT = parts.PRESENT;
   var PILL_TITLE = parts.PILL_TITLE;
 
-  // Folding every card at once, like Present below, is the rail acting on
-  // ITSELF: there is no work for boot to do and no action for a caller to
-  // register, so these two are handled where they are drawn. They act on the
-  // tab that is open, because that is the list the reviewer is looking at.
-  var FOLD_ALL = { COLLAPSE: "collapse-cards", EXPAND: "expand-cards" };
+  var FOLD_ALL = parts.FOLD_ALL;
 
   var DOT_WORDS = parts.DOT_WORDS;
   // What the dot copies when the helper is down: a request an agent can act on.
   var HELPER_RESTART_MESSAGE = parts.HELPER_RESTART_MESSAGE;
-  var EXPORT_GROUP = "export-review";
-  var MENU_LEAVE_GRACE_MS = 300;
-  var VIEW_GROUP = "view";
-
-  // The keyboard shortcuts, behind the menu rather than standing in the pane.
-  // The menu item opens a panel that lists every gesture in gestures.js.
-  var SHORTCUTS = { ACTION: "shortcuts", LABEL: "Keyboard shortcuts", CLOSE: "Close" };
-  var SEND_KEY_WORDS = { LABEL: "Send a comment with" };
-
   // The Document style button (docs/features/20260930.01_style_switcher). It
   // has its own place in the head, beside the menu, and exists only on a page
   // that uses the house style, so it is built hidden and shown by
@@ -402,19 +348,6 @@
   var STYLE_WORDS = styleSwitchModule.WORDS;
   var DOCUMENT_STYLE = { LABEL: STYLE_WORDS.TITLE };
 
-  var MENU_ITEMS = [
-    // Copy and Export sit under one "Export review" item that opens in place.
-    { action: EXPORT_GROUP, label: "Export review", group: true },
-    { action: "copy", label: "Copy review to clipboard", parent: EXPORT_GROUP },
-    { action: "export", label: "Export review to file", parent: EXPORT_GROUP },
-    { action: VIEW_GROUP, label: "View", group: true },
-    { action: FOLD_ALL.COLLAPSE, label: "Collapse all threads", parent: VIEW_GROUP },
-    { action: FOLD_ALL.EXPAND, label: "Expand all threads", parent: VIEW_GROUP },
-    { action: PRESENT.ACTION, label: PRESENT.MENU_LABEL, parent: VIEW_GROUP },
-    { action: SHORTCUTS.ACTION, label: SHORTCUTS.LABEL }
-  ];
-
-  var STYLE_ICON = parts.STYLE_ICON;
 
   // The PDF button (docs/features/20261008.01_pdf_button). It does not make a
   // PDF: it opens a small tray whose one item sends the agent the request a
@@ -423,7 +356,6 @@
   // and Export); the rail draws the button and its tray, and turns the button
   // off while the window is read-only.
   var PDF = parts.PDF;
-  var PDF_ICON = parts.PDF_ICON;
 
   // ---------------------------------------------------------------------------
   // The way out (D10: a review ends when the reviewer chooses End review)
@@ -496,20 +428,11 @@
     // refusalFor, wired at boot). The refusal lives in sync, not on the record,
     // so the card asks every paint rather than being told once.
     var refusalSource = null;
-    var chips = [];
-    var dismissed = Object.create(null);
-    // Code -> true for each chip whose Details the reviewer opened. The list is
-    // rebuilt whenever any chip comes or goes, and that must not close them.
-    var detailsOpen = Object.create(null);
-    // The refusal that is standing (address, token or content policy), or null.
-    // The status dot reads it, so it and the chip give one answer. Kept apart
-    // from the chips because a dismissed chip leaves the refusal standing.
-    var pageRefused = null;
-    function setPageRefused(next) {
-      if (next === pageRefused) return;
-      pageRefused = next;
-      renderStatus();
-    }
+    // The problem chips, and their rows once a rail has been drawn. The rows
+    // outlive a remount, so an opened Details stays open.
+    var failures = parts.createFailureList(chipStorage(), { chips: renderChips, standing: renderStatus });
+    var chipRows = null;
+    var toasts = parts.createToastStack(toastClock());
     var status = null;
     var activeTab = TAB.ACTIVE;
     // tab -> how many things in it the reviewer has not looked at yet. Held as
@@ -541,8 +464,7 @@
     var cardCloseHandlers = [];
     // The one open state-chip menu: the card id, or null. One at a time.
     var stateMenuId = null;
-    var stateMenuOutside = null;
-    var stateMenuShadow = null;
+    var stateMenu = null;
     // id -> true for the cards the reviewer folded to one line. Only the folded
     // ones are held; an absent id is an open card, which is also the right
     // answer for a card that does not exist yet. Read from the review's own
@@ -585,25 +507,18 @@
     // edits. Per review, in the same preference bucket as the width, so a
     // reload finds the list the reviewer was reading.
     var activeFilter = readFilterPreference();
-    // tab -> what is typed in that pane's search box. In memory only: a search
-    // left over from yesterday that quietly hides cards after a reload is worse
-    // than retyping a word. Kept across a remount, which rebuilds the boxes.
+    // tab -> the search in force in that pane, and what its box shows. In
+    // memory only: a search left over from yesterday that quietly hides cards
+    // after a reload is worse than retyping a word.
     var searchQueries = Object.create(null);
-    // Watches the panes while any search is typed, so a card that arrives or
-    // changes its words is matched again. Off when every box is empty.
-    var searchObserver = null;
+    var searchTyped = Object.create(null);
+    var searchSays = Object.create(null);
+    // One per pane, while there is a pane to watch.
+    var searches = Object.create(null);
     // Who wants to know the rail's width changed. The surfaces that keep clear
     // of the rail read the published allowance instead (see publishRailAllowance);
     // this is for a caller that wants to hear about it rather than measure.
     var widthHandlers = [];
-    // The drag in progress, or null. Holds the width the drag started from, so
-    // Escape can put it back.
-    var gripDrag = null;
-    // When the grip was last pressed, for the double-press that resets the
-    // width. Read from pointerdown rather than from a dblclick event: the drag
-    // calls preventDefault on pointerdown, and what a browser does with the
-    // compatibility mouse events after that is not something to bet a control on.
-    var gripPressedAt = 0;
     var mounted = false;
     var limitText = null;
     // The whole agent_liveness object the helper last sent, or null before one
@@ -621,53 +536,21 @@
     // telling them to press a button that no longer existed (first-real-use
     // finding, 2026-08-14). Mount re-applies it like every other piece of state.
     var refusalInfo = null;
-    // The end-review confirm. Deliberately NOT re-applied by mount, unlike the
-    // refusal above: a rebuild of the page mid-question is the reviewer being
-    // taken somewhere else, and a dialog that survives it is a dialog answering
-    // a question they can no longer see. The button that raises it is chrome and
-    // comes back with every mount.
-    var endPrompt = null;
-    var endResolve = null;
-    var endRun = null;
-    var endRunning = false;
     var actionHandlers = Object.create(null);
-    // The head menu is OPEN or not, and open is a moment rather than a piece of
-    // rail state: the button is chrome and comes back with every mount, the
-    // open menu does not, which is what a transient overlay should do.
-    var menuOpen = false;
-    // Removed the moment the menu closes, so the page carries no listener of
-    // ours while nothing is open.
-    var menuOutsideListener = null;
-    var menuShadowListener = null;
-    // The Document style button and its dropdown. Whether the page uses the
-    // house style, and what the dropdown shows, are STATE: a remount draws them
-    // again, the way the refusal is drawn again. Open is a moment, like the
-    // menu: a remount or a reload closes it, and what stays is the dot on the
-    // button, which is state. The two listeners are the menu's pattern: on
-    // while the dropdown is open, off the moment it closes.
+    // The Document style button's facts. What is drawn from them is
+    // rail/style-dropdown.ts; a remount draws them again.
     var styleAvailable = false;
     var styleView = null;
     var pdfEnabled = true;
-    var pdfTrayOpen = false;
-    var pdfOutsideListener = null;
-    var pdfShadowListener = null;
-    var stylePanelOpen = false;
-    var shortcutsOpen = false;
-    var shortcutsOutsideListener = null;
-    var shortcutsShadowListener = null;
     var styleHandlers = {};
-    var styleOutsideListener = null;
-    var styleShadowListener = null;
+    // What the collapsed pill shows. The held and late half is worked out with
+    // the Hold chrome, the counts with the tabs.
+    var pillFacts = { held: 0, late: null, title: PILL_TITLE, open: 0, total: 0, fresh: 0 };
+    // Everything that hangs over the rail, so that one rule closes it.
+    var popovers = parts.createPopovers();
 
     // The DOM, all of it, or all nulls when there is no document (Node).
     var dom = null;
-    // The viewport clamp's two window listeners, held so unmount can take them
-    // off again. They are the rail's, they are bound on mount, and a rail is
-    // rebuilt every time the page throws the overlay root away (index.js's
-    // ensureRoot): two more per rebuild, for the life of the page, was a real
-    // accumulation on a page that rebuilds all session (the 2026-09-16 memory
-    // audit). See mount, where it is bound, and unmount, where it goes.
-    var viewportClamp = null;
     // Cards whose pane changed while they held focus. Re-parenting a focused
     // element blurs it, so the move waits for focus to leave.
     var pendingPlacement = Object.create(null);
@@ -690,17 +573,12 @@
     function mount(mountOptions) {
       var mo = mountOptions || {};
       if (mounted) {
-        // A remount over a rail that is already up still puts the menu away: a
-        // menu is a moment, and the page under it has just been rebuilt. So is
-        // the style dropdown.
-        closeMenu(false);
-        closeStylePanel(false);
-        closeShortcuts(false);
-        closePdfTray(false);
+        // The page under the rail was rebuilt, so nothing keeps hanging.
+        popovers.closeAll();
         return { rootId: markers.OVERLAY_ROOT_ID, remounted: false };
       }
       mounted = true;
-      loadChips();
+      failures.reload();
       if (!doc || !doc.body) return { rootId: markers.OVERLAY_ROOT_ID, headless: true };
 
       // The page-level host is highlight.js's, created once, id
@@ -735,20 +613,8 @@
       var rail = el("aside", "rail");
       rail.setAttribute("aria-label", "Review");
 
-      // The handle that widens the rail. A separator rather than a button: it
-      // does not do a thing when it is pressed, it divides the page from the
-      // panel, and a screen reader reading "Resize the review panel, separator,
-      // 392" is reading what it actually is. Focusable so the same move is
-      // available without a pointer.
-      var grip = el("div", "grip");
-      markers.markChrome(grip);
-      grip.setAttribute("role", "separator");
-      grip.setAttribute("aria-orientation", "vertical");
-      grip.setAttribute("aria-label", RAIL_GRIP_LABEL);
-      grip.setAttribute("aria-valuemin", String(RAIL_MIN_WIDTH));
-      grip.tabIndex = 0;
-      grip.title = RAIL_GRIP_LABEL;
-      rail.appendChild(grip);
+      var grip = parts.createRailGrip(doc, shadow, rail, widthPort);
+      rail.appendChild(grip.node);
 
       var head = el("div", "head");
       // The dot sits in a wrap that carries its hover tip: the triangle's
@@ -771,249 +637,25 @@
       // No review id in the head: it only ever showed a hash, never a name.
       head.appendChild(el("span", "spacer"));
 
-      // THE DOCUMENT STYLE BUTTON, and the dropdown that hangs from it. Built
-      // once and drawn from state by renderStylePanel; the list rows are kept
-      // by id and updated in place, so an arrow key that previews a style never
-      // loses the focus it is moving. The dropdown is a group, not a menu: it
-      // holds radios and buttons, and a screen reader walks it as such.
-      var styleWrap = el("div", "stylewrap");
-      styleWrap.hidden = !styleAvailable;
-      var styleBtn = el("button", "iconbtn stylebtn");
-      styleBtn.setAttribute("type", "button");
-      styleBtn.setAttribute("aria-label", STYLE_WORDS.TITLE);
-      styleBtn.setAttribute("aria-expanded", "false");
-      styleBtn.title = STYLE_WORDS.TITLE;
-      styleBtn.innerHTML = STYLE_ICON;
-      var styleDot = el("span", "stylebtn__dot");
-      styleDot.setAttribute("aria-hidden", "true");
-      styleBtn.appendChild(styleDot);
-      styleBtn.addEventListener("click", function () {
-        toggleStylePanel();
+      var styles = parts.createStyleDropdown(doc, shadow, popovers, function () {
+        return styleHandlers;
       });
-      var stylePanel = el("div", "stylepanel");
-      stylePanel.setAttribute("role", "group");
-      stylePanel.setAttribute("aria-label", STYLE_WORDS.TITLE);
-      stylePanel.setAttribute("data-shown", "closed");
-      var stylePanelId = "lahe-style-panel";
-      stylePanel.id = stylePanelId;
-      styleBtn.setAttribute("aria-controls", stylePanelId);
-      var styleHead = el("div", "stylepanel__head");
-      styleHead.appendChild(el("div", "stylepanel__title", STYLE_WORDS.TITLE));
-      var styleClose = el("button", "endpanel__no", STYLE_WORDS.CLOSE);
-      styleClose.setAttribute("type", "button");
-      styleClose.addEventListener("click", function () {
-        closeStylePanel(true);
-      });
-      styleHead.appendChild(styleClose);
-      var styleLine = el("div", "stylepanel__line");
-      var styleStatus = el("div", "stylepanel__status", "");
-      // Each preview and the waiting state are announced.
-      styleStatus.setAttribute("aria-live", "polite");
-      styleStatus.setAttribute("role", "status");
-      var styleActs = el("div", "stylepanel__acts");
-      var styleAsk = el("button", "refusal__btn", "");
-      styleAsk.setAttribute("type", "button");
-      styleAsk.addEventListener("click", function () {
-        var view = styleView || {};
-        if (view.askId && typeof styleHandlers.ask === "function") styleHandlers.ask(view.askId);
-      });
-      var styleBack = el("button", "endpanel__no", STYLE_WORDS.BACK);
-      styleBack.setAttribute("type", "button");
-      styleBack.addEventListener("click", function () {
-        if (typeof styleHandlers.back === "function") styleHandlers.back();
-      });
-      styleActs.appendChild(styleAsk);
-      styleActs.appendChild(styleBack);
-      styleLine.appendChild(styleStatus);
-      styleLine.appendChild(styleActs);
-      var styleList = el("div", "stylepanel__list");
-      styleList.setAttribute("role", "radiogroup");
-      styleList.setAttribute("aria-label", STYLE_WORDS.TITLE);
-      var styleNotes = el("div", "stylepanel__notes");
-      stylePanel.appendChild(styleHead);
-      stylePanel.appendChild(styleLine);
-      stylePanel.appendChild(styleList);
-      stylePanel.appendChild(styleNotes);
-      styleWrap.appendChild(styleBtn);
-      styleWrap.appendChild(stylePanel);
-      head.appendChild(styleWrap);
+      head.appendChild(styles.node);
 
-      // The PDF button and its tray, between the style button and the menu.
-      // Shown on every page: asking for a PDF does not depend on the page's
-      // style. The tray is the menu's twin, with one item.
-      var pdfWrap = el("div", "pdfwrap");
-      var pdfBtn = el("button", "iconbtn pdfbtn");
-      pdfBtn.setAttribute("type", "button");
-      pdfBtn.setAttribute("aria-label", PDF.TITLE);
-      pdfBtn.setAttribute("aria-haspopup", "menu");
-      pdfBtn.setAttribute("aria-expanded", "false");
-      pdfBtn.title = PDF.TITLE;
-      pdfBtn.innerHTML = PDF_ICON;
-      pdfBtn.disabled = !pdfEnabled;
-      var pdfTray = el("div", "menu");
-      pdfTray.setAttribute("role", "menu");
-      pdfTray.setAttribute("aria-label", PDF.TITLE);
-      pdfTray.hidden = true;
-      var pdfItem = el("button", "menuitem", PDF.ITEM);
-      pdfItem.setAttribute("type", "button");
-      pdfItem.setAttribute("role", "menuitem");
-      pdfItem.setAttribute("data-action", PDF.ACTION);
-      pdfItem.addEventListener("click", function () {
-        closePdfTray(true);
-        if (!pdfEnabled) return;
+      var pdf = parts.createPdfTray(doc, shadow, popovers, function () {
         runAction(PDF.ACTION);
       });
-      pdfTray.appendChild(pdfItem);
-      pdfBtn.addEventListener("click", function () {
-        if (pdfTrayOpen) closePdfTray(true);
-        else openPdfTray();
-      });
-      pdfWrap.appendChild(pdfBtn);
-      pdfWrap.appendChild(pdfTray);
-      head.appendChild(pdfWrap);
+      head.appendChild(pdf.node);
 
-      // The review's own actions, behind one quiet control beside the collapse
-      // arrow. Nothing here decides what Copy or Export DO: each item runs the
-      // same runAction seam the footer's buttons ran, so boot's wiring is
-      // untouched by the move.
-      var menuWrap = el("div", "menuwrap");
-      var menuBtn = el("button", "iconbtn", "⋯");
-      menuBtn.setAttribute("type", "button");
-      menuBtn.setAttribute("aria-label", "More actions");
-      menuBtn.setAttribute("aria-haspopup", "menu");
-      menuBtn.setAttribute("aria-expanded", "false");
-      menuBtn.title = "More actions";
-      var menuList = el("div", "menu");
-      menuList.setAttribute("role", "menu");
-      menuList.setAttribute("aria-label", "More actions");
-      menuList.hidden = true;
-      var menuGroups = {};
-      var menuItems = MENU_ITEMS.map(function (entry) {
-        var item = el("button", "menuitem", entry.label);
-        item.setAttribute("type", "button");
-        item.setAttribute("role", "menuitem");
-        item.setAttribute("data-action", entry.action);
-        item.tabIndex = -1;
-        if (entry.group) {
-          item.className = "menuitem menuitem--group";
-          item.setAttribute("aria-expanded", "false");
-          item.setAttribute("aria-haspopup", "menu");
-          var groupWrap = el("div", "menugroup");
-          var sub = el("div", "menu submenu");
-          sub.setAttribute("role", "menu");
-          sub.setAttribute("aria-label", entry.label);
-          groupWrap.appendChild(item);
-          groupWrap.appendChild(sub);
-          menuGroups[entry.action] = sub;
-          // A click opens it rather than toggling: the pointer that clicked
-          // has already opened it by hovering.
-          item.addEventListener("click", function () {
-            setMenuGroupOpen(entry.action, true);
-          });
-          // Hover opens it and leaving the group shuts it. The fly-out is inside
-          // the wrap, so moving onto it does not count as leaving.
-          // Leaving shuts it after a short grace, the way desktop menus do,
-          // so a pointer on its way to the fly-out does not lose it.
-          var leaveTimer = null;
-          groupWrap.addEventListener("mouseenter", function () {
-            if (leaveTimer) clearTimeout(leaveTimer);
-            leaveTimer = null;
-            Object.keys(menuGroups).forEach(function (other) {
-              if (other !== entry.action) setMenuGroupOpen(other, false);
-            });
-            setMenuGroupOpen(entry.action, true);
-          });
-          groupWrap.addEventListener("mouseleave", function () {
-            if (leaveTimer) clearTimeout(leaveTimer);
-            leaveTimer = setTimeout(function () {
-              leaveTimer = null;
-              setMenuGroupOpen(entry.action, false);
-            }, MENU_LEAVE_GRACE_MS);
-          });
-          menuList.appendChild(groupWrap);
-          return item;
-        }
-        if (entry.parent) {
-          item.setAttribute("data-parent", entry.parent);
-          item.hidden = true;
-        }
-        item.addEventListener("click", function () {
-          // Closed first, so the reviewer's click leaves nothing hanging over
-          // the rail while the work runs, and the focus goes back where they
-          // left it.
-          closeMenu(true);
-          // Present is the rail putting ITSELF away, so there is no action for
-          // a caller to register and none to forget: the two review-level items
-          // beside it are work only boot knows how to do, and this one is not.
-          if (entry.action === PRESENT.ACTION) {
-            setPresenting(true);
-            return;
-          }
-          if (entry.action === SHORTCUTS.ACTION) {
-            openShortcuts();
-            return;
-          }
-          if (entry.action === FOLD_ALL.COLLAPSE || entry.action === FOLD_ALL.EXPAND) {
-            setCardsCollapsed(currentTab(), entry.action === FOLD_ALL.COLLAPSE);
-            return;
-          }
-          runAction(entry.action);
-        });
-        (entry.parent ? menuGroups[entry.parent] : menuList).appendChild(item);
-        return item;
+      // The review's own actions. Copy and Export run boot's handlers; the
+      // rest is the rail acting on itself.
+      var menu = parts.createHeadMenu(doc, shadow, popovers, chooseFromMenu);
+      head.appendChild(menu.node);
+      var shortcuts = parts.createShortcutsPanel(doc, shadow, popovers, menu.node.firstChild, {
+        read: readSendKey,
+        choose: setSendKey
       });
-      var keysPanel = el("div", "stylepanel keyspanel");
-      keysPanel.setAttribute("role", "group");
-      keysPanel.setAttribute("aria-label", SHORTCUTS.LABEL);
-      keysPanel.setAttribute("data-shown", "closed");
-      var keysHead = el("div", "stylepanel__head");
-      keysHead.appendChild(el("div", "stylepanel__title", SHORTCUTS.LABEL));
-      var keysClose = el("button", "endpanel__no", SHORTCUTS.CLOSE);
-      keysClose.setAttribute("type", "button");
-      keysClose.addEventListener("click", function () {
-        closeShortcuts(true);
-      });
-      keysHead.appendChild(keysClose);
-      keysPanel.appendChild(keysHead);
-      // Which key sends a comment. The reviewer's own setting, kept by the
-      // store; picking one rewrites the list below and every send button's tip.
-      var sendRow = el("div", "keyspanel__send");
-      sendRow.appendChild(el("span", "keyspanel__sendlabel", SEND_KEY_WORDS.LABEL));
-      var sendSwitch = el("div", "sendkey");
-      sendSwitch.setAttribute("role", "group");
-      sendSwitch.setAttribute("aria-label", SEND_KEY_WORDS.LABEL);
-      var sendKeyButtons = {};
-      [gestures.SEND_KEY.ENTER, gestures.SEND_KEY.MOD_ENTER].forEach(function (key) {
-        var opt = el("button", "sendkey__opt", gestures.sendKeyLabel(key));
-        opt.setAttribute("type", "button");
-        opt.setAttribute("data-lahe-send-key", key);
-        opt.addEventListener("click", function () {
-          setSendKey(key);
-        });
-        sendKeyButtons[key] = opt;
-        sendSwitch.appendChild(opt);
-      });
-      sendRow.appendChild(sendSwitch);
-      keysPanel.appendChild(sendRow);
-      var keysList = el("ul", "keyspanel__list");
-      keysPanel.appendChild(keysList);
-
-      menuBtn.addEventListener("click", function () {
-        toggleMenu();
-      });
-      menuBtn.addEventListener("keydown", function (event) {
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-          event.preventDefault();
-          openMenu(event.key === "ArrowUp" ? -1 : 0);
-        }
-      });
-      menuList.addEventListener("keydown", function (event) {
-        onMenuKey(event);
-      });
-      menuWrap.appendChild(menuBtn);
-      menuWrap.appendChild(menuList);
-      head.appendChild(menuWrap);
-      head.appendChild(keysPanel);
+      head.appendChild(shortcuts.node);
 
       var collapseBtn = el("button", "iconbtn", "→");
       collapseBtn.setAttribute("aria-label", "Collapse the chat bar");
@@ -1091,118 +733,39 @@
       });
       rail.appendChild(panes);
 
-      // The kind filter: one popover per pane, behind a button beside the
-      // search box. The pick is one value for both panes: Done holds handled
-      // hand edits too, and a reviewer reading only edits wants that on both.
-      var filterButtons = Object.create(null);
-      var filterToggles = Object.create(null);
-      var filterPops = Object.create(null);
-      var filterEmpties = Object.create(null);
-      var searchInputs = Object.create(null);
-      var searchEmpties = Object.create(null);
+      // A search box and the kind filter at the top of each pane. The filter's
+      // pick is one value for both.
+      var heads = Object.create(null);
       TABS.forEach(function (name) {
-        var head = el("div", "panehead");
-        head.setAttribute("data-lahe-pane-head", name);
-        var input = el("input", "search");
-        input.setAttribute("type", "search");
-        input.setAttribute("placeholder", SEARCH_PLACEHOLDER);
-        input.setAttribute("aria-label", SEARCH_LABEL);
-        input.setAttribute("data-lahe-search", name);
-        input.setAttribute("autocomplete", "off");
-        input.setAttribute("spellcheck", "false");
-        input.value = searchQueries[name] || "";
-        input.addEventListener("input", function () {
-          setSearch(name, input.value);
+        var paneHead = parts.createPaneHead(doc, shadow, popovers, name, {
+          search: function (typed) { setSearch(name, typed); },
+          filter: setActiveFilter
         });
-        head.appendChild(input);
-
-        var wrap = el("div", "filterwrap");
-        var toggle = el("button", "filterbtn");
-        toggle.setAttribute("type", "button");
-        toggle.setAttribute("aria-haspopup", "true");
-        toggle.setAttribute("aria-expanded", "false");
-        toggle.setAttribute("aria-label", "Filter: show all, comments, or edits");
-        toggle.title = "Show all, only comments, or only hand edits";
-        toggle.setAttribute("data-lahe-filter-toggle", name);
-        toggle.innerHTML = parts.FILTER_ICON;
-        var toggleLabel = el("span", "filterbtn__label", "");
-        toggle.appendChild(toggleLabel);
-        toggle.addEventListener("click", function () {
-          toggleFilterPopover(name);
+        paneNodes[name].insertBefore(paneHead.node, paneNodes[name].firstChild);
+        paneHead.notes.forEach(function (note) {
+          paneNodes[name].appendChild(note);
         });
-        wrap.appendChild(toggle);
-
-        var filter = el("div", "filter");
-        filter.setAttribute("role", "group");
-        filter.setAttribute("aria-label", "Show");
-        filter.setAttribute("data-lahe-filter-bar", name);
-        filter.hidden = true;
-        filterButtons[name] = Object.create(null);
-        FILTERS.forEach(function (pick) {
-          var option = el("button", "filter__opt", FILTER_LABEL[pick]);
-          option.setAttribute("type", "button");
-          option.setAttribute("data-lahe-filter-option", pick);
-          option.addEventListener("click", function () {
-            setActiveFilter(pick);
-            closeFilterPopover(name, true);
-          });
-          filter.appendChild(option);
-          filterButtons[name][pick] = option;
-        });
-        wrap.appendChild(filter);
-        head.appendChild(wrap);
-        filterToggles[name] = toggle;
-        filterPops[name] = filter;
-
-        var filterEmpty = el("div", "filterempty", "");
-        filterEmpty.setAttribute("data-lahe-filter-empty", name);
-        paneNodes[name].appendChild(filterEmpty);
-        filterEmpties[name] = filterEmpty;
-
-        paneNodes[name].insertBefore(head, paneNodes[name].firstChild);
-        searchInputs[name] = input;
-        var said = el("div", "searchempty", "");
-        said.setAttribute("data-lahe-search-empty", name);
-        said.hidden = true;
-        paneNodes[name].appendChild(said);
-        searchEmpties[name] = said;
+        heads[name] = paneHead;
       });
 
       var foot = el("div", "foot");
       var footMain = el("div", "footmain");
-      var chipList = el("div", "chips");
-      footMain.appendChild(chipList);
+      chipRows =
+        chipRows ||
+        parts.createChipRows(doc, lateClipboard, {
+          act: runAction,
+          dismiss: function (code) {
+            failures.dismiss(code);
+          }
+        });
+      footMain.appendChild(chipRows.node);
 
-      // The refusal panel (D5, finding 12). Hidden until this window is refused;
-      // its button re-claims the review with a takeover.
-      var refusal = el("div", "refusal");
-      refusal.setAttribute("role", "note");
-      var refusalTitle = el("div", "refusal__title");
-      var refusalWords = el("span");
-      refusalTitle.appendChild(refusalWords);
-      var refusalReason = el("div", "refusal__reason", "");
-      var refusalMore = detailsBlock();
-      var refusalBtn = el("button", "refusal__btn", "Review here instead");
-      refusalBtn.setAttribute("type", "button");
-      refusalBtn.addEventListener("click", function () {
-        runAction("takeover");
+      // Hidden until this window is refused.
+      var refusal = parts.createRefusalPanel(doc, {
+        takeover: function () { runAction("takeover"); },
+        dismiss: dismissRefusal
       });
-      // A WAY OUT. hideRefusal used to be reachable only from the way out of
-      // read-only, so a panel painted on a window that was NOT read-only stood
-      // there forever over a page the reviewer could still edit. The reviewer
-      // gets to close it; a real refusal paints it again on the next claim.
-      var refusalDismiss = el("button", "refusal__x", "×");
-      refusalDismiss.setAttribute("type", "button");
-      refusalDismiss.setAttribute("aria-label", "Dismiss");
-      refusalDismiss.addEventListener("click", function () {
-        dismissRefusal();
-      });
-      refusalTitle.appendChild(refusalDismiss);
-      refusal.appendChild(refusalTitle);
-      refusal.appendChild(refusalReason);
-      refusal.appendChild(refusalBtn);
-      refusal.appendChild(refusalMore);
-      footMain.appendChild(refusal);
+      footMain.appendChild(refusal.node);
 
       // ONE ROW. There used to be a second one under it with its own claim about
       // agents, and the two contradicted each other in front of the reviewer
@@ -1241,42 +804,12 @@
       var limit = el("div", "limit");
       footMain.appendChild(limit);
 
-      // The confirm before the door, built once and hidden. It is not in the
-      // menu and it is not a window.confirm: it is the rail saying what is
-      // still unfinished, which is the only reason to ask at all.
-      var endPanel = el("div", "endpanel");
-      endPanel.setAttribute("role", "group");
-      endPanel.setAttribute("aria-label", END_REVIEW.TITLE);
-      endPanel.setAttribute("data-shown", "false");
-      var endTitle = el("div", "endpanel__title", END_REVIEW.TITLE);
-      var endWhat = el("div", "endpanel__what", "");
-      var endKept = el("div", "endpanel__kept", END_REVIEW.KEPT);
-      var endActs = el("div", "endpanel__acts");
-      var endGo = el("button", "endpanel__go", END_REVIEW.CONFIRM);
-      endGo.setAttribute("type", "button");
-      var endNo = el("button", "endpanel__no", END_REVIEW.CANCEL);
-      endNo.setAttribute("type", "button");
-      endGo.addEventListener("click", function () {
-        confirmEndReview(endRun);
+      // The question before the door. Not put back by a remount: a question the
+      // reviewer can no longer see is not one to answer.
+      var endPanel = parts.createEndPanel(doc, function (open) {
+        setCollapsed(open ? false : preferredCollapsed, false);
       });
-      endNo.addEventListener("click", function () {
-        // The same button is Close once the review has ended: nothing is left
-        // to cancel, so both readings do the same thing, which is put the panel
-        // away and answer whoever asked.
-        if (endRunning) return;
-        hideEndPanel();
-        settleEndPrompt({ confirmed: false, result: null });
-      });
-      endPanel.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && !endRunning) cancelEndReview();
-      });
-      endActs.appendChild(endGo);
-      endActs.appendChild(endNo);
-      endPanel.appendChild(endTitle);
-      endPanel.appendChild(endWhat);
-      endPanel.appendChild(endKept);
-      endPanel.appendChild(endActs);
-      footMain.appendChild(endPanel);
+      footMain.appendChild(endPanel.node);
 
       // No action buttons here. Copy and Export moved into the head's menu
       // (D10, revised): they read as submit buttons under the reviewer's own
@@ -1301,149 +834,21 @@
       foot.appendChild(endBtn);
       rail.appendChild(foot);
 
-      var pill = el("button", "pill");
-      pill.hidden = true;
-      pill.setAttribute("type", "button");
-      pill.setAttribute("aria-label", PILL_TITLE);
-      pill.title = PILL_TITLE;
-      var pillDot = el("span", "mark pill__dot");
-      pillDot.setAttribute("aria-hidden", "true");
-      pill.appendChild(pillDot);
-      pill.appendChild(el("span", null, "Lahe"));
-      var pillCount = el("span", "pill__count", "0");
-      pill.appendChild(pillCount);
-      // How long the oldest comment has waited, shown only while that is late.
-      var pillWaitNode = el("span", "pill__wait", "");
-      pill.appendChild(pillWaitNode);
-      var pillJewel = el("span", "pill__jewel");
-      pillJewel.hidden = true;
-      pill.appendChild(pillJewel);
-      pill.addEventListener("click", function (event) {
-        // A drag ends with a click, because the pointer went down and up on the
-        // same button. Without this the reviewer moves the pill out of the way
-        // of the page's own bar and the rail opens on top of it for their
-        // trouble.
-        if (pillDrag && pillDrag.moved) {
-          event.preventDefault();
-          event.stopPropagation();
-          pillDrag = null;
-          return;
-        }
-        pillDrag = null;
-        collapse(false);
-      });
-
-      // POINTER EVENTS, not mouse events. The reviewer who needs this is on a
-      // phone, reaching past their own thumb bar. One set of handlers covers the
-      // mouse and the finger, and setPointerCapture is what keeps the drag alive
-      // when the finger outruns the pill.
-      pill.addEventListener("pointerdown", function (event) {
-        if (event.button !== undefined && event.button !== 0) return;
-        var view = viewportOf(pill);
-        if (!view) return;
-        var rect = pill.getBoundingClientRect();
-        pillDrag = {
-          id: event.pointerId,
-          moved: false,
-          startX: event.clientX,
-          startY: event.clientY,
-          // Where inside the pill the finger landed, so it does not jump under
-          // the touch on the first move.
-          grabX: event.clientX - rect.left,
-          grabY: event.clientY - rect.top
-        };
-        if (typeof pill.setPointerCapture === "function") {
-          try { pill.setPointerCapture(event.pointerId); } catch (err) { /* not fatal */ }
-        }
-      });
-
-      pill.addEventListener("pointermove", function (event) {
-        if (!pillDrag || event.pointerId !== pillDrag.id) return;
-        if (!pillDrag.moved) {
-          var far =
-            Math.abs(event.clientX - pillDrag.startX) > PILL_DRAG_SLOP ||
-            Math.abs(event.clientY - pillDrag.startY) > PILL_DRAG_SLOP;
-          if (!far) return;
-          pillDrag.moved = true;
-          pill.setAttribute("data-lahe-dragging", "true");
-        }
-        var view = viewportOf(pill);
-        if (!view) return;
-        // Held under the finger while it moves, in plain left/top, and turned
-        // back into a corner and two offsets when it lands.
-        var left = event.clientX - pillDrag.grabX;
-        var top = event.clientY - pillDrag.grabY;
-        var w = pill.offsetWidth || 0;
-        var h = pill.offsetHeight || 0;
-        left = Math.min(Math.max(left, PILL_EDGE_GAP), Math.max(PILL_EDGE_GAP, view.w - w - PILL_EDGE_GAP));
-        top = Math.min(Math.max(top, PILL_EDGE_GAP), Math.max(PILL_EDGE_GAP, view.h - h - PILL_EDGE_GAP));
-        pill.style.left = left + "px";
-        pill.style.top = top + "px";
-        pill.style.right = "auto";
-        pill.style.bottom = "auto";
-        event.preventDefault();
-      });
-
-      function endPillDrag(event) {
-        if (!pillDrag || (event && event.pointerId !== pillDrag.id)) return;
-        pill.removeAttribute("data-lahe-dragging");
-        if (!pillDrag.moved) {
-          pillDrag = null;
-          return;
-        }
-        var view = viewportOf(pill);
-        if (view) {
-          pillSpot = spotFromRect(pill.getBoundingClientRect(), view);
-          applyPillSpot();
+      var pill = parts.createPill(doc, {
+        open: function () { collapse(false); },
+        moved: function (spot) {
+          pillSpot = spot;
+          pill.place(spot);
           persistCollapsedPreference();
         }
-        // Left set for the click handler that follows, and cleared there.
-      }
-
-      pill.addEventListener("pointerup", endPillDrag);
-      pill.addEventListener("pointercancel", function (event) {
-        endPillDrag(event);
-        pillDrag = null;
       });
 
-      // The toast stack. Bottom-left, so it is never under the rail and never
-      // under the collapsed pill, which is the one control a reviewer working
-      // with the rail closed has to be able to reach.
-      var toastHost = el("div", "toasts");
-      markers.markChrome(toastHost);
-      toastHost.hidden = true;
-      // Created once and kept last in the stack, so a toast arriving never has
-      // to move it and moving a node never restarts somebody's animation.
-      var toastMore = el("div", "toast__more", "");
-      markers.markChrome(toastMore);
-      toastMore.hidden = true;
-      toastHost.appendChild(toastMore);
+      var toastColumn = parts.createToastColumn(doc, toasts);
 
       shadow.appendChild(rail);
-      shadow.appendChild(pill);
-      shadow.appendChild(toastHost);
+      shadow.appendChild(pill.node);
+      shadow.appendChild(toastColumn.node);
       surfaceRoot.appendChild(host);
-
-      // A remembered offset outlives the viewport that produced it. Rotating a
-      // phone, or an address bar sliding away, changes what "24px from the
-      // bottom" reaches, so the spot is clamped again whenever the viewport
-      // moves. Nothing is persisted here: the clamp is a presentation of the
-      // reviewer's choice, not a new one made on their behalf.
-      var pillView = doc && doc.defaultView;
-      if (pillView && typeof pillView.addEventListener === "function") {
-        // One handler for both events, held on the closure so unmount removes
-        // exactly what this mount bound. Binding happens once per mount:
-        // mount() returns early when the rail is already up, and unmount is the
-        // only other way out, so there is no path that binds twice.
-        viewportClamp = {
-          view: pillView,
-          handler: function () {
-            if (pillSpot) applyPillSpot();
-          }
-        };
-        pillView.addEventListener("resize", viewportClamp.handler);
-        pillView.addEventListener("orientationchange", viewportClamp.handler);
-      }
 
       // A held pane move lands the moment focus leaves the card, unless a press
       // is what moved the focus: then it lands when the press is over.
@@ -1464,13 +869,9 @@
         counts: counts,
         newmarks: newmarks,
         panes: paneNodes,
-        filterButtons: filterButtons,
-        filterToggles: filterToggles,
-        filterPops: filterPops,
-        filterEmpties: filterEmpties,
-        searchInputs: searchInputs,
-        searchEmpties: searchEmpties,
-        chipList: chipList,
+        heads: heads,
+        chipList: chipRows.node,
+        chipRows: chipRows,
         foot: foot,
         statusRow: statusRow,
         statusText: statusText,
@@ -1483,54 +884,21 @@
         lateMessage: lateMessage,
         statusDot: statusDot,
         statusDotWrap: statusDotWrap,
-        pillDot: pillDot,
         holdBtn: holdBtn,
         holdLabel: holdLabel,
         holdCount: holdCount,
         limit: limit,
         footMain: footMain,
         endBtn: endBtn,
-        endPanel: endPanel,
-        endTitle: endTitle,
-        endWhat: endWhat,
-        endKept: endKept,
-        endGo: endGo,
-        endNo: endNo,
+        end: endPanel,
         refusal: refusal,
-        refusalWords: refusalWords,
-        refusalReason: refusalReason,
-        refusalMore: refusalMore,
-        refusalBtn: refusalBtn,
-        menuBtn: menuBtn,
-        menuList: menuList,
-        keysPanel: keysPanel,
-        keysList: keysList,
-        sendKeyButtons: sendKeyButtons,
-        menuItems: menuItems,
-        menuWrap: menuWrap,
-        styleWrap: styleWrap,
-        styleBtn: styleBtn,
-        pdfWrap: pdfWrap,
-        pdfBtn: pdfBtn,
-        pdfTray: pdfTray,
-        pdfItem: pdfItem,
-        styleDot: styleDot,
-        stylePanel: stylePanel,
-        styleClose: styleClose,
-        styleStatus: styleStatus,
-        styleActs: styleActs,
-        styleAsk: styleAsk,
-        styleBack: styleBack,
-        styleList: styleList,
-        styleNotes: styleNotes,
-        styleRows: Object.create(null),
+        menu: menu,
+        shortcuts: shortcuts,
+        styles: styles,
+        pdf: pdf,
         collapseBtn: collapseBtn,
         pill: pill,
-        pillCount: pillCount,
-        pillWait: pillWaitNode,
-        pillJewel: pillJewel,
-        toastHost: toastHost,
-        toastMore: toastMore
+        toasts: toastColumn
       };
 
       // Everything already in state is painted once, here. This is the only
@@ -1545,35 +913,29 @@
       renderAgent();
       renderTabs();
       renderCollapsed();
-      // A remount closes the dropdown (open is a moment) and keeps the dot on
-      // the button, which says the page is not in the document's own style.
-      stylePanelOpen = false;
-      renderStylePanel();
-      renderShortcuts();
+      // Open is a moment, so each comes up closed; the style button keeps its
+      // dot, which says the page is not in the document's own style.
+      styles.draw(styleAvailable, styleView);
+      pdf.setEnabled(pdfEnabled);
+      shortcuts.draw();
       // The surface exists now, so a rail mounted while the reviewer is
       // presenting comes up hidden rather than flashing onto the projector for
       // a frame. Remounts reach this too, which is the case that matters: a
       // deck that re-renders mid-talk must not put the rail back on screen.
       renderPresent();
-      // A toast is state, not a paint: the nodes went with the old root on a
-      // remount and the thing they were telling the reviewer about is still
-      // true, so they are drawn again and their clocks start over.
-      remountToasts();
+      // A toast is state: the ones still standing are drawn again, and their
+      // clocks start over.
+      toasts.mount(toastColumn);
       // A search typed before a remount still narrows the rebuilt panes.
-      syncSearchObserver();
-      applySearchAll();
-      // The pill exists now, so the reviewer's own arrangement can go back on it.
-      // Read here as well as in setReview because a rail built WITH a review id
-      // never goes through setReview at all, which is how the fixture and the
-      // library both make one.
+      TABS.forEach(function (tab) {
+        searchTyped[tab] = searchQueries[tab] || "";
+      });
+      watchSearches();
       pillSpot = readPillPreference();
-      applyPillSpot();
+      pill.place(pillSpot);
       // The width the reviewer dragged the rail to, back on the rail, and the
-      // allowance published for everything that keeps clear of it. Read here as
-      // well as in setReview for the same reason the pill is: a rail built WITH
-      // a review id never goes through setReview at all.
+      // allowance published for everything that keeps clear of it.
       railWidth = readWidthPreference();
-      bindGrip(grip, shadow);
       applyRailWidth();
       if (mo.hidden) setCollapsed(true, false);
       if (refusalInfo) showRefusal(refusalInfo);
@@ -1656,88 +1018,18 @@
     }
 
     function paintFilter() {
-      if (!dom || !dom.filterButtons) return;
+      if (!dom) return;
       TABS.forEach(function (tab) {
         dom.panes[tab].setAttribute("data-lahe-filter", activeFilter);
-        FILTERS.forEach(function (name) {
-          dom.filterButtons[tab][name].setAttribute("aria-pressed", name === activeFilter ? "true" : "false");
-        });
-        var toggle = dom.filterToggles[tab];
-        var filtering = activeFilter !== FILTER.ALL;
-        toggle.setAttribute("data-lahe-filtering", filtering ? "true" : "false");
-        setTextIfChanged(toggle.querySelector(".filterbtn__label"), filtering ? FILTER_LABEL[activeFilter] : "");
-        setTextIfChanged(dom.filterEmpties[tab], FILTER_EMPTY[activeFilter] || "");
+        dom.heads[tab].drawFilter(activeFilter);
         // The kind filter decides what counts as shown, so a search's "nothing
-        // matches" line is checked again with it.
-        applySearch(tab);
+        // matches" line is judged again with it.
+        if (searches[tab]) searches[tab].filterChanged(activeFilter);
       });
     }
 
-    var filterPopoverOpen = null;
-    var filterOutsideListener = null;
-    var filterShadowListener = null;
-
     function filterPopoverIsOpen(tab) {
-      return filterPopoverOpen === tab;
-    }
-
-    /**
-     * Open one pane's filter popover. Closed the way the shortcuts panel is:
-     * a press anywhere outside it, or Escape, puts it away.
-     */
-    function openFilterPopover(tab) {
-      if (!dom || !dom.filterPops) return false;
-      closeFilterPopover(filterPopoverOpen, false);
-      var pop = dom.filterPops[tab];
-      var toggle = dom.filterToggles[tab];
-      pop.hidden = false;
-      toggle.setAttribute("aria-expanded", "true");
-      filterPopoverOpen = tab;
-      filterOutsideListener = function (event) {
-        if (event.type === "keydown") {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          closeFilterPopover(tab, true);
-          return;
-        }
-        if (fromOurTree(event)) return;
-        closeFilterPopover(tab, false);
-      };
-      filterShadowListener = function (event) {
-        if (pop.contains(event.target) || toggle.contains(event.target)) return;
-        closeFilterPopover(tab, false);
-      };
-      doc.addEventListener("pointerdown", filterOutsideListener, true);
-      doc.addEventListener("keydown", filterOutsideListener, true);
-      dom.shadow.addEventListener("pointerdown", filterShadowListener, true);
-      var pressed = dom.filterButtons[tab][activeFilter];
-      if (pressed && typeof pressed.focus === "function") pressed.focus();
-      return true;
-    }
-
-    function closeFilterPopover(tab, returnFocus) {
-      if (!tab || filterPopoverOpen !== tab) return false;
-      if (filterOutsideListener) {
-        doc.removeEventListener("pointerdown", filterOutsideListener, true);
-        doc.removeEventListener("keydown", filterOutsideListener, true);
-        filterOutsideListener = null;
-      }
-      if (filterShadowListener) {
-        if (dom) dom.shadow.removeEventListener("pointerdown", filterShadowListener, true);
-        filterShadowListener = null;
-      }
-      filterPopoverOpen = null;
-      if (dom && dom.filterPops) {
-        dom.filterPops[tab].hidden = true;
-        dom.filterToggles[tab].setAttribute("aria-expanded", "false");
-        if (returnFocus) dom.filterToggles[tab].focus();
-      }
-      return true;
-    }
-
-    function toggleFilterPopover(tab) {
-      return filterPopoverIsOpen(tab) ? closeFilterPopover(tab, true) : openFilterPopover(tab);
+      return !!dom && !!dom.heads[tab] && dom.heads[tab].isFilterOpen();
     }
 
     /**
@@ -1778,7 +1070,7 @@
       var card = cards[id];
       if (!card) return activeFilter;
       // A search that hides the card is cleared too, in the card's own pane.
-      if (card.node && card.node.hasAttribute(SEARCH_MISS_ATTR) && TABS.indexOf(card.pane) !== -1) {
+      if (card.node && card.node.hasAttribute(parts.SEARCH_MISS_ATTR) && TABS.indexOf(card.pane) !== -1) {
         setSearch(card.pane, "");
       }
       if (TABS.indexOf(card.pane) === -1 || activeFilter === FILTER.ALL) return activeFilter;
@@ -1790,92 +1082,24 @@
     }
 
     // -------------------------------------------------------------------------
-    // The search box
+    // The search box (rail/pane-search.ts, rail/pane-head.ts)
     // -------------------------------------------------------------------------
-    //
-    // Text is not something CSS can match, so this is the one part of the view
-    // painted by a pass: each card in the pane is marked when its words do not
-    // contain the search, and the stylesheet hides marked cards. The kind
-    // filter still hides by kind on top of that, so the two combine.
 
-    // Words that are on every card and say nothing about this one: control
-    // labels, the time stamp, the state chip. Matching them would make "send"
-    // or "oct" find every card.
-    var SEARCH_SKIP = "button,textarea,input,select,style,time,.card__state,.statemenu";
-
-    function searchTextOf(node) {
-      if (!doc || typeof doc.createTreeWalker !== "function") return node.textContent || "";
-      var parts = [];
-      var walker = doc.createTreeWalker(node, 4 /* NodeFilter.SHOW_TEXT */, null);
-      for (var t = walker.nextNode(); t; t = walker.nextNode()) {
-        var parent = t.parentNode;
-        if (parent && typeof parent.closest === "function" && parent.closest(SEARCH_SKIP)) continue;
-        parts.push(t.nodeValue);
-      }
-      return parts.join(" ");
+    function drawSearch(tab) {
+      if (dom) dom.heads[tab].drawSearch(searchTyped[tab] || "", searchSays[tab] || "");
     }
 
-    function passesKindFilter(tab, node) {
-      if (TABS.indexOf(tab) === -1 || activeFilter === FILTER.ALL) return true;
-      if (!node.classList.contains("card")) return activeFilter !== FILTER.EDITS;
-      var hand = node.hasAttribute(HAND_EDIT_ATTR);
-      return activeFilter === FILTER.EDITS ? hand : !hand;
-    }
-
-    function applySearch(tab) {
-      if (!dom || !dom.panes || !dom.searchEmpties) return;
-      var pane = dom.panes[tab];
-      var query = searchQueries[tab] || "";
-      // Nothing typed and nothing marked from before: nothing to do. This is
-      // the path every repaint takes while nobody is searching.
-      if (!query && !pane.hasAttribute("data-lahe-searching")) return;
-      var anyCard = false;
-      var shown = 0;
-      Array.prototype.forEach.call(pane.querySelectorAll(".card, .lahe-rail-othercard"), function (node) {
-        var miss = !!query && !searchMatches(searchTextOf(node), query);
-        if (miss) {
-          if (!node.hasAttribute(SEARCH_MISS_ATTR)) node.setAttribute(SEARCH_MISS_ATTR, "true");
-        } else if (node.hasAttribute(SEARCH_MISS_ATTR)) {
-          node.removeAttribute(SEARCH_MISS_ATTR);
-        }
-        var isCard = node.classList.contains("card");
-        if (isCard && node.hasAttribute("data-lahe-blank")) return;
-        if (isCard) anyCard = true;
-        if (!miss && passesKindFilter(tab, node)) shown += 1;
-      });
-      if (query) pane.setAttribute("data-lahe-searching", "true");
-      else pane.removeAttribute("data-lahe-searching");
-      // Written only when it changes: the watcher below sees this node too, and
-      // an unchanged write is what keeps it from calling itself forever.
-      var said = dom.searchEmpties[tab];
-      var want = query && anyCard && shown === 0 ? searchEmptyText(query.trim()) : "";
-      if (said.textContent !== want) said.textContent = want;
-      if (said.hidden !== !want) said.hidden = !want;
-    }
-
-    function applySearchAll() {
-      TABS.forEach(applySearch);
-    }
-
-    function syncSearchObserver() {
-      var wanted = !!dom && TABS.some(function (name) {
-        return !!searchQueries[name];
-      });
-      if (!wanted) {
-        if (searchObserver) searchObserver.disconnect();
-        searchObserver = null;
-        return;
-      }
-      if (searchObserver) return;
+    function watchSearches() {
       var view = doc && doc.defaultView;
-      var Observer = view && view.MutationObserver;
-      if (typeof Observer !== "function") return;
-      searchObserver = new Observer(function () {
-        applySearchAll();
-      });
-      TABS.forEach(function (name) {
-        // Attributes are left out on purpose: the pass writes them.
-        searchObserver.observe(dom.panes[name], { childList: true, subtree: true, characterData: true });
+      if (!view) return;
+      TABS.forEach(function (tab) {
+        searches[tab] = parts.createPaneSearch(view, function (words) {
+          searchSays[tab] = words;
+          drawSearch(tab);
+        });
+        searches[tab].watch(dom.panes[tab]);
+        searches[tab].set(searchQueries[tab] || "", activeFilter);
+        drawSearch(tab);
       });
     }
 
@@ -1893,9 +1117,9 @@
       if (TABS.indexOf(tab) === -1) throw new Error("setSearch: unknown tab " + String(tab));
       var typed = text === null || text === undefined ? "" : String(text);
       searchQueries[tab] = typed.trim() ? typed : "";
-      if (dom && dom.searchInputs && dom.searchInputs[tab].value !== typed) dom.searchInputs[tab].value = typed;
-      syncSearchObserver();
-      applySearch(tab);
+      searchTyped[tab] = typed;
+      drawSearch(tab);
+      if (searches[tab]) searches[tab].set(typed, activeFilter);
       return searchQueries[tab];
     }
 
@@ -1917,38 +1141,17 @@
     // a remount (2D's, on navigation) cheap and lossless. Chips that were
     // dismissed stay dismissed because dismissal is state, not markup.
     function unmount() {
-      // Before the dom goes: the document-level listener the open menu installed
-      // belongs to a menu that is about to stop existing. The style dropdown's
-      // listeners go the same way.
-      closeMenu(false);
-      closeStateMenu(false);
-      closeStylePanel(false);
-      closeShortcuts(false);
-      closePdfTray(false);
-      // The search watcher watches panes that are about to go. The typed words
-      // stay in searchQueries, and mount watches the new panes.
-      if (searchObserver) searchObserver.disconnect();
-      searchObserver = null;
-      // An unanswered end-review question goes with the rail that asked it, and
-      // whoever awaited it is told, rather than left holding a promise that can
-      // never settle now the panel is gone.
-      if (endPrompt) {
-        endRunning = false;
-        endRun = null;
-        settleEndPrompt({ confirmed: false, result: null });
-      }
-      // The toast nodes go with the root. The toasts themselves are state, so
-      // mount draws them again; what must not survive is their clocks, which
-      // would otherwise dismiss a toast that no longer has a node.
-      toasts.forEach(function (toast) {
-        clearToastTimer(toast);
-        toast.node = null;
+      // Before the dom goes: an open piece listens on the document.
+      popovers.closeAll();
+      // The search watchers watch panes that are about to go. The typed words
+      // stay, and mount watches the new panes.
+      TABS.forEach(function (tab) {
+        if (searches[tab]) searches[tab].stop();
       });
-      // A node mid-fade belongs to a root that is going away with it.
-      toastLeaving = [];
-      // The viewport clamp is about a pill that is about to stop existing, and
-      // mount binds it again for the pill that replaces it.
-      releaseViewportClamp();
+      searches = Object.create(null);
+      if (dom) dom.end.drop();
+      toasts.unmount();
+      if (dom) dom.pill.release();
       releasePressWatch();
       if (dom && dom.host && dom.host.parentNode) dom.host.parentNode.removeChild(dom.host);
       Object.keys(cards).forEach(function (id) {
@@ -1962,18 +1165,6 @@
       // again from renderAgent, so nothing is lost by dropping it here, and a
       // page that navigates away leaves no interval of ours running.
       armAgentAgeTick();
-    }
-
-    /** Take the viewport clamp off the window it was bound to. */
-    function releaseViewportClamp() {
-      if (!viewportClamp) return false;
-      var view = viewportClamp.view;
-      if (view && typeof view.removeEventListener === "function") {
-        view.removeEventListener("resize", viewportClamp.handler);
-        view.removeEventListener("orientationchange", viewportClamp.handler);
-      }
-      viewportClamp = null;
-      return true;
     }
 
     function isMounted() {
@@ -2020,47 +1211,12 @@
      */
     function refreshScheme() {
       if (!dom) return null;
-      // Called on every remount, which is the moment the page under the rail was
-      // rebuilt. A menu the reviewer opened before a navigation is not something
-      // they still want open after it, so it goes away with the page it belonged
-      // to. The BUTTON is chrome and stays; the open menu is a moment. The PDF
-      // tray is the same kind of moment.
-      closeMenu(false);
-      closePdfTray(false);
+      // What hangs open belonged to the page as it was drawn. The style list is
+      // the exception: its own preview is what changed the scheme.
+      if (!dom.styles.isOpen()) popovers.closeAll();
       var next = highlights.refreshScheme();
       dom.host.setAttribute(highlightModule.SCHEME_ATTR, next);
       return next;
-    }
-
-    function setReview(id) {
-      if (id !== reviewId) chips = [];
-      reviewId = id;
-      preferredCollapsed = readCollapsedPreference();
-      pillSpot = readPillPreference();
-      railWidth = readWidthPreference();
-      collapsed = preferredCollapsed;
-      // A rail told which review it is showing reads that review's own choice
-      // about being hidden, the way it reads the other three.
-      presenting = readPresentPreference();
-      // Folds are per review as well, so a rail told it is showing a different
-      // review does not carry the last one's folded list onto these cards.
-      collapsedCards = readCardCollapsePreference();
-      // And the Active filter, so one review's pick does not hide another's cards.
-      activeFilter = readFilterPreference();
-      loadChips();
-      if (dom) {
-        renderChips();
-        renderCollapsed();
-        renderPresent();
-        paintFilter();
-        Object.keys(cards).forEach(function (id) {
-          applyCardCollapsed(cards[id]);
-        });
-        applyPillSpot();
-        applyRailWidth();
-        if (refusalInfo) setCollapsed(false, false);
-      }
-      return reviewId;
     }
 
     // -------------------------------------------------------------------------
@@ -2217,28 +1373,23 @@
       if (dom && dom.shadow) highlightModule.paintSendButtons(dom.shadow, heldNow);
       var surfaceNow = highlights && highlights.surface ? highlights.surface() : null;
       if (surfaceNow) highlightModule.paintSendButtons(surfaceNow.root || surfaceNow.host, heldNow);
-      if (!dom || !dom.pill) return;
       var heldQueued = isHeldNow() ? heldQueuedCount() : 0;
-      // HELD, ON THE COLLAPSED PILL (R10), takes over the late pill's spot
-      // rather than sitting beside it: while Hold is on with anything queued,
-      // that is the more actionable fact ("you did this on purpose, release
-      // it when you're ready"), and a held item is by construction never the
-      // one making the late reading loud (cardWaitFor excludes it, R4).
+      pillFacts.held = heldQueued;
+      // HELD, ON THE COLLAPSED PILL (R10), takes the late reading's place: the
+      // reviewer did this on purpose, and a held item is never a late one.
       if (heldQueued > 0) {
-        var heldTitle = heldQueued + " held. Nothing sends to the agent until you release Hold.";
-        dom.pill.setAttribute("data-lahe-held", "true");
-        dom.pill.removeAttribute("data-lahe-late");
-        dom.pillWait.textContent = heldQueued + " held";
-        dom.pill.title = heldTitle;
-        dom.pill.setAttribute("aria-label", heldTitle);
+        pillFacts.late = null;
+        pillFacts.title = heldQueued + " held. Nothing sends to the agent until you release Hold.";
       } else {
-        dom.pill.removeAttribute("data-lahe-held");
         var pill = pillWait();
-        dom.pill.setAttribute("data-lahe-late", pill.late ? "true" : "");
-        dom.pillWait.textContent = pill.text;
-        dom.pill.title = pill.title;
-        dom.pill.setAttribute("aria-label", pill.title);
+        pillFacts.late = pill.late ? pill.text : null;
+        pillFacts.title = pill.title;
       }
+      drawPill();
+    }
+
+    function drawPill() {
+      if (dom) dom.pill.draw(pillFacts);
     }
 
     /**
@@ -2645,58 +1796,37 @@
     }
 
     function openStateMenu(id, focusItem) {
-      closeStateMenu(false);
       var card = cards[id];
       if (!dom || !card || !card.parts || !canCloseCard(card)) return false;
-      stateMenuId = id;
-      card.parts.stateMenu.hidden = false;
-      card.parts.state.setAttribute("aria-expanded", "true");
-      card.parts.stateWrap.setAttribute("data-lahe-open", "true");
-      if (focusItem) card.parts.stateDone.focus();
-      // The head menu's two listeners, for the head menu's reason: the root is
-      // closed, so a click inside it reaches the document retargeted.
-      stateMenuOutside = function (event) {
-        if (event.type === "keydown") {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          closeStateMenu(true);
-          return;
+      var p = card.parts;
+      var popover = popovers.add({
+        doc: doc,
+        shadow: dom.shadow,
+        owner: p.stateWrap,
+        button: p.state,
+        show: function () {
+          stateMenuId = id;
+          p.stateMenu.hidden = false;
+          p.state.setAttribute("aria-expanded", "true");
+          p.stateWrap.setAttribute("data-lahe-open", "true");
+        },
+        hide: function (by) {
+          stateMenuId = null;
+          stateMenu = null;
+          p.stateMenu.hidden = true;
+          p.stateWrap.removeAttribute("data-lahe-open");
+          if (p.state.getAttribute("role") === "button") p.state.setAttribute("aria-expanded", "false");
+          if (by === "button" || by === "escape") p.state.focus();
         }
-        if (fromOurTree(event)) return;
-        closeStateMenu(false);
-      };
-      stateMenuShadow = function (event) {
-        var open = stateMenuId && cards[stateMenuId];
-        if (open && open.parts && open.parts.stateWrap.contains(event.target)) return;
-        closeStateMenu(false);
-      };
-      doc.addEventListener("pointerdown", stateMenuOutside, true);
-      doc.addEventListener("keydown", stateMenuOutside, true);
-      dom.shadow.addEventListener("pointerdown", stateMenuShadow, true);
+      });
+      popover.open();
+      stateMenu = popover;
+      if (focusItem) p.stateDone.focus();
       return true;
     }
 
     function closeStateMenu(returnFocus) {
-      if (stateMenuOutside) {
-        doc.removeEventListener("pointerdown", stateMenuOutside, true);
-        doc.removeEventListener("keydown", stateMenuOutside, true);
-        stateMenuOutside = null;
-      }
-      if (stateMenuShadow) {
-        if (dom) dom.shadow.removeEventListener("pointerdown", stateMenuShadow, true);
-        stateMenuShadow = null;
-      }
-      if (!stateMenuId) return false;
-      var card = cards[stateMenuId];
-      stateMenuId = null;
-      if (card && card.parts && card.parts.stateMenu) {
-        card.parts.stateMenu.hidden = true;
-        card.parts.stateWrap.removeAttribute("data-lahe-open");
-        if (card.parts.state.getAttribute("role") === "button") card.parts.state.setAttribute("aria-expanded", "false");
-        if (returnFocus) card.parts.state.focus();
-      }
-      return true;
+      return stateMenu ? stateMenu.close(returnFocus ? "button" : "other") : false;
     }
 
     function chooseCardClose(id, action) {
@@ -3193,7 +2323,8 @@
       }
       delete cards[id];
       delete pendingPlacement[id];
-      railChanged(false);
+      // A held message may have gone with it, so Hold's count moves too.
+      railChanged(true);
       return true;
     }
 
@@ -3412,161 +2543,25 @@
       }).length;
     }
 
-    // -------------------------------------------------------------------------
-    // The dismissible failure chips (R11)
-    // -------------------------------------------------------------------------
-    //
-    // Chips and their dismissals live in browser storage, not in the DOM, so
-    // they survive a remount and a navigation (ranked test 33). DISMISSED STAYS
-    // DISMISSED: a code the reviewer waved away does not come back the next
-    // time the same thing fails, because a chip that reappears every poll is
-    // the reviewer's own dismissal not working. The underlying state is still
-    // on the status line, so dismissing hides the chip and never the truth.
-    //
-    // A STANDING CHIP IS NOT READ BACK. It says how things are now ("Lahe isn't
-    // answering"), and what storage holds is how they were on some other page
-    // load. Whoever raised it raises it again if it is still true. One left
-    // from last week used to greet the reviewer on a page that was working.
-    // One this rail already holds stays: that is a remount inside one page.
-
-    function loadChips() {
-      if (!store || !reviewId || typeof store.readChips !== "function") return;
-      var got = store.readChips(reviewId);
-      chips = chips
-        .filter(function (chip) { return failuresModule.isStanding(chip.code); })
-        .concat((got.chips || []).filter(function (chip) { return !failuresModule.isStanding(chip.code); }));
-      dismissed = Object.create(null);
-      (got.dismissed || []).forEach(function (code) {
-        dismissed[code] = true;
-      });
-    }
-
-    function saveChips() {
-      if (!store || !reviewId || typeof store.writeChips !== "function") return;
-      // A chip that survives a remount is the nice half. The chip ON SCREEN is
-      // the half that matters, and one of the codes this list carries is
-      // STORAGE_QUOTA: the write below is into the very storage that is full, so
-      // without this the rail throws while trying to say so and the reviewer
-      // sees nothing at all.
-      failuresModule.tolerateStorageQuota(function () {
-        store.writeChips(reviewId, { chips: chips, dismissed: Object.keys(dismissed) });
-      });
-    }
-
-    // -------------------------------------------------------------------------
-    // What a chip is allowed to offer
-    // -------------------------------------------------------------------------
-    //
-    // Two closed lists, both opt in by failure code, because the generic version
-    // (any chip with a detail gets a Copy button) put the wrong control on the
-    // wrong failure. They live in src/shared/failures.js, next to the code
-    // definitions, so a new code cannot be added without being asked what its
-    // chip may offer: failuresModule.chipAction and failuresModule.isCopyable.
-
-    /** A closed "Details" the reviewer can open. Its lines are set by fillDetails. */
-    function detailsBlock() {
-      var block = el("details", "details");
-      block.appendChild(el("summary", "details__label", "Details"));
-      return block;
-    }
-
-    function fillDetails(block, lines) {
-      while (block.children.length > 1) block.removeChild(block.lastChild);
-      var said = lines.filter(Boolean);
-      said.forEach(function (line) {
-        block.appendChild(el("div", "details__line", line));
-      });
-      block.hidden = said.length === 0;
-      return block;
+    // The chips keep themselves (rail/failure-list.ts); this is where the rail
+    // remembers them, and draws them.
+    function chipStorage() {
+      if (!store || !reviewId) return null;
+      return {
+        reviewId: reviewId,
+        store: {
+          readChips: function (id) {
+            return typeof store.readChips === "function" ? store.readChips(id) : { chips: [], dismissed: [] };
+          },
+          writeChips: function (id, value) {
+            if (typeof store.writeChips === "function") store.writeChips(id, value);
+          }
+        }
+      };
     }
 
     function renderChips() {
-      if (!dom) return;
-      dom.chipList.textContent = "";
-      chips.forEach(function (chip) {
-        var row = el("div", "chip");
-        var text = el("div", "chip__text");
-        text.appendChild(el("span", null, chip.message || chip.code));
-        // A FOLDED code's sentence says all a reviewer needs, so its remedy and
-        // its detail (addresses, ids, the error) wait behind Details. Every
-        // other chip shows both on their own lines.
-        var more = null;
-        if (failuresModule.isFolded(chip.code)) {
-          more = fillDetails(detailsBlock(), [chip.remedy, chip.detail]);
-          more.open = detailsOpen[chip.code] === true;
-          more.addEventListener("toggle", function () {
-            detailsOpen[chip.code] = more.open;
-          });
-        } else {
-          if (chip.remedy) text.appendChild(el("span", "chip__remedy", chip.remedy));
-          if (chip.detail) text.appendChild(el("span", "chip__remedy", chip.detail));
-        }
-        // The chip's OWN action, for the failures the reviewer fixes here rather
-        // than by asking an agent. A second window is the one that matters: the
-        // fix is one button, so the chip carries it.
-        var action = failuresModule.chipAction(chip.code);
-        if (action) {
-          var actionBtn = el("button", "chip__action", action.label);
-          actionBtn.setAttribute("type", "button");
-          actionBtn.addEventListener("click", function () {
-            // ONE CLAIM AT A TIME. A double-click posted two takeovers, and the
-            // out-of-order answer stored the older session secret, which the
-            // next heartbeat presented and the helper refused: the reviewer's
-            // own window locked out by pressing its own fix twice. The button
-            // says it is working and cannot be pressed again until the claim
-            // it started has answered.
-            if (actionBtn.disabled) return;
-            actionBtn.disabled = true;
-            var label = actionBtn.textContent;
-            actionBtn.textContent = "Working…";
-            var done = function () {
-              actionBtn.disabled = false;
-              actionBtn.textContent = label;
-            };
-            var ran = runAction(action.action);
-            if (ran && typeof ran.then === "function") ran.then(done, done);
-            else done();
-          });
-          text.appendChild(actionBtn);
-        }
-        // Copy-for-your-agent is OPT IN, per failure code, and never on a chip
-        // that has its own action. It went on every chip with a detail, which
-        // put it on the second-window chip and displaced the one button that
-        // actually fixes that failure (Ken, live, 2026-08-18). A copy button
-        // earns its place only where handing the line to an agent IS the
-        // remedy, which is what COPYABLE_CODES lists.
-        if (chip.detail && failuresModule.isCopyable(chip.code)) {
-          var copy = el("button", "chip__copy", "Copy for your agent");
-          copy.addEventListener("click", function () {
-            var nav = typeof navigator !== "undefined" ? navigator : null;
-            var wrote =
-              nav && nav.clipboard && nav.clipboard.writeText
-                ? nav.clipboard.writeText(chip.detail)
-                : Promise.reject(new Error("no clipboard"));
-            wrote.then(
-              function () {
-                copy.textContent = "Copied";
-              },
-              function () {
-                // No clipboard access: put the text on screen to select.
-                if (more) more.open = true;
-                copy.textContent = more ? "Select the text below" : "Select the line above";
-              }
-            );
-          });
-          text.appendChild(copy);
-        }
-        if (more) text.appendChild(more);
-        row.appendChild(text);
-        if (chip.count > 1) row.appendChild(el("span", "chip__count", "×" + chip.count));
-        var x = el("button", "chip__x", "×");
-        x.setAttribute("aria-label", "Dismiss");
-        x.addEventListener("click", function () {
-          failuresApi.dismiss(chip.code);
-        });
-        row.appendChild(x);
-        dom.chipList.appendChild(row);
-      });
+      if (dom) dom.chipRows.draw(failures.list());
     }
 
     /**
@@ -3584,6 +2579,7 @@
     function chipControls() {
       if (!dom) return [];
       var out = [];
+      var chips = failures.list();
       var rows = dom.chipList.children;
       for (var i = 0; i < rows.length; i += 1) {
         var buttons = [];
@@ -3614,85 +2610,6 @@
         rect: { x: label.x, y: label.y, width: label.width, height: label.height }
       };
     }
-
-    var failuresApi = {
-      add: function (failure) {
-        if (!failure || !failure.code) throw new TypeError("failures.add expects a failure object");
-        if (failuresModule.isFolded(failure.code) && failuresModule.isCopyable(failure.code)) setPageRefused(failure);
-        if (dismissed[failure.code]) return null;
-        var existing = chips.filter(function (f) {
-          return f.code === failure.code;
-        })[0];
-        if (existing) {
-          // A standing failure re-raised means "still true", never "again":
-          // its chip updates in place and never counts (failures.js STANDING).
-          // With nothing new to say it is left alone: a save and a rebuild of
-          // the list once a poll would be work for no change on screen.
-          if (failure.standing && existing.detail === failure.detail) return existing;
-          if (!failure.standing && !existing.standing) {
-            existing.count = (existing.count || 1) + 1;
-          }
-          existing.at = failure.at;
-          existing.detail = failure.detail;
-          saveChips();
-          renderChips();
-          return existing;
-        }
-        var entry = Object.assign({}, failure, { count: 1, dismissed: false });
-        chips.push(entry);
-        saveChips();
-        renderChips();
-        return entry;
-      },
-      dismiss: function (code) {
-        var n = chips.length;
-        chips = chips.filter(function (f) {
-          return f.code !== code;
-        });
-        dismissed[code] = true;
-        saveChips();
-        renderChips();
-        return chips.length !== n;
-      },
-      // Remove a chip because its condition ENDED, without the dismissed mark
-      // that would suppress the code forever. A window that just took the
-      // review over must not keep wearing "another window is reviewing this
-      // page", and a page whose helper just answered must not keep wearing "the
-      // local helper is not reachable"; the next real failure still gets a chip.
-      //
-      // With no code, every chip goes. It used to be TWO clear functions in this
-      // one object literal, so the no-argument one silently won and clearing one
-      // standing chip wiped the whole list.
-      //
-      // CLEARING NOTHING CHANGES NOTHING. A save is a browser-storage write and
-      // a render tears the whole chip list down and rebuilds it, so a caller
-      // that clears a code with no chip on it (the sync client does, on every
-      // successful poll) was destroying and recreating the OTHER chips' buttons
-      // once a second: the "Copy for your agent" button lost its "Copied"
-      // confirmation, and a click straddling a rebuild landed on a detached
-      // node (review, 2026-08-17).
-      clear: function (code) {
-        var every = code === undefined || code === null;
-        if (pageRefused && (every || pageRefused.code === code)) setPageRefused(null);
-        var n = chips.length;
-        chips = chips.filter(function (f) {
-          return every ? false : f.code !== code;
-        });
-        if (chips.length === n) return false;
-        saveChips();
-        renderChips();
-        return true;
-      },
-      isDismissed: function (code) {
-        return dismissed[code] === true;
-      },
-      list: function () {
-        return chips.slice();
-      },
-      count: function () {
-        return chips.length;
-      }
-    };
 
     // -------------------------------------------------------------------------
     // The rest of the chrome
@@ -3769,7 +2686,7 @@
       if (!dom || dom.statusDotWrap.getAttribute("data-lahe-copy") !== "true") return null;
       var copying =
         status === STATUS.KEPT_LOCALLY
-          ? copyText((pageRefused && pageRefused.detail) || HELPER_RESTART_MESSAGE)
+          ? copyText((failures.standing() && failures.standing().copy) || HELPER_RESTART_MESSAGE)
           : copyHandoff();
       return copying.then(function (result) {
         dotCopyNote = result.ok ? copiedNote(result.text) : AGENT_PROMINENT.COPY_FAILED;
@@ -3934,20 +2851,22 @@
 
     /** Self-report for the closed root: what the pill renders. */
     function pillWaitInfo() {
-      if (!dom || !dom.pill) return { present: false };
-      var view = dom.pill.ownerDocument ? dom.pill.ownerDocument.defaultView : null;
-      var computed = view ? view.getComputedStyle(dom.pill) : null;
-      var waitComputed = view ? view.getComputedStyle(dom.pillWait) : null;
-      var box = dom.pill.getBoundingClientRect();
+      if (!dom) return { present: false };
+      var node = dom.pill.node;
+      var waitNode = node.querySelector(".pill__wait");
+      var view = node.ownerDocument ? node.ownerDocument.defaultView : null;
+      var computed = view ? view.getComputedStyle(node) : null;
+      var waitComputed = view ? view.getComputedStyle(waitNode) : null;
+      var box = node.getBoundingClientRect();
       return {
         present: true,
         visible: !!computed && computed.display !== "none",
-        late: dom.pill.getAttribute("data-lahe-late") === "true",
-        held: dom.pill.getAttribute("data-lahe-held") === "true",
-        waitText: dom.pillWait.textContent || "",
+        late: node.getAttribute("data-lahe-late") === "true",
+        held: node.getAttribute("data-lahe-held") === "true",
+        waitText: waitNode.textContent || "",
         waitVisible: !!waitComputed && waitComputed.display !== "none",
         border: computed ? computed.borderTopColor : null,
-        title: dom.pill.title || "",
+        title: node.title || "",
         box: { x: box.left, y: box.top, width: box.width, height: box.height }
       };
     }
@@ -3982,23 +2901,19 @@
       dom.lateMessage.setAttribute("data-shown", handoffFailed ? "true" : "");
     }
 
-    /** Put text on the clipboard; the same no-false-success rule as copyHandoff. */
+    // The clipboard as it is at the moment of the press, for a piece that is
+    // made once and kept.
+    var lateClipboard = {
+      writeText: function (text) {
+        var target = clipboardTarget();
+        if (!target) throw new Error("this browser gave the page no clipboard to write to");
+        return target.writeText(text);
+      }
+    };
+
+    /** Put text on the clipboard. No false success. */
     function copyText(text) {
-      var target = clipboardTarget();
-      var write =
-        target && typeof target.writeText === "function"
-          ? Promise.resolve().then(function () {
-              return target.writeText(text);
-            })
-          : Promise.reject(new Error("this browser gave the page no clipboard to write to"));
-      return write.then(
-        function () {
-          return { ok: true, text: text };
-        },
-        function (error) {
-          return { ok: false, text: text, error: String((error && error.message) || error) };
-        }
-      );
+      return parts.copyText(clipboardTarget(), text);
     }
 
     function clipboardTarget() {
@@ -4015,28 +2930,12 @@
      * @returns {Promise<{ok: boolean, text: string, error?: string}>}
      */
     function copyHandoff() {
-      var text = waitBanner().message;
-      var target = clipboardTarget();
-      var write =
-        target && typeof target.writeText === "function"
-          ? Promise.resolve().then(function () {
-              return target.writeText(text);
-            })
-          : Promise.reject(new Error("this browser gave the page no clipboard to write to"));
-      return write.then(
-        function () {
-          handoffNote = AGENT_PROMINENT.COPIED;
-          handoffFailed = false;
-          renderStatus();
-          return { ok: true, text: text };
-        },
-        function (error) {
-          handoffNote = AGENT_PROMINENT.COPY_FAILED;
-          handoffFailed = true;
-          renderStatus();
-          return { ok: false, text: text, error: String((error && error.message) || error) };
-        }
-      );
+      return copyText(waitBanner().message).then(function (result) {
+        handoffNote = result.ok ? AGENT_PROMINENT.COPIED : AGENT_PROMINENT.COPY_FAILED;
+        handoffFailed = !result.ok;
+        renderStatus();
+        return result;
+      });
     }
 
     /** Self-report for the closed root: what the banner renders, and where. */
@@ -4088,15 +2987,9 @@
       };
     }
 
-    /** The standing refusal as the status words read it, or null. */
-    function standingNow() {
-      if (!pageRefused) return null;
-      return { code: pageRefused.code, message: pageRefused.message, copy: pageRefused.detail || null };
-    }
-
     /** One reading of the storage status, the agent's answer and the clock. */
     function statusLine() {
-      return parts.statusView({ status: status, answer: agentAnswer, standing: standingNow(), now: now() });
+      return parts.statusView({ status: status, answer: agentAnswer, standing: failures.standing(), now: now() });
     }
 
     function renderAgent() {
@@ -4204,38 +3097,17 @@
       return limitText;
     }
 
-    // D5's refusal panel and its "Review here instead" button (finding 12). The
-    // click is wired through onAction("takeover"), the same seam Copy and Export
-    // use, so boot owns what the button actually does.
+    // The refusal is a fact, drawn by rail/refusal-panel.ts and drawn again by
+    // mount.
     function showRefusal(info) {
       var i = info || {};
       // Remembered before the dom check on purpose: a refusal that arrives
       // before mount (or between remounts) is re-applied by mount, not lost.
       refusalInfo = { reason: i.reason || null, refusedBy: i.refusedBy || null };
       if (!dom) return false;
-      // Two refusals, two sentences. An older helper is not another window, and
-      // its reason is the whole message, so that one stays on show.
-      var older = refusalInfo.refusedBy === "contract";
-      dom.refusalWords.textContent = older
-        ? "This page is read-only"
-        : failuresModule.describe("SECOND_WINDOW_REFUSED").message;
-      dom.refusalReason.textContent = older ? i.reason || "" : "";
-      dom.refusalReason.hidden = !older;
-      fillDetails(dom.refusalMore, older ? [] : [i.reason]);
-      // Opened for the reviewer only when they pressed the button and it did
-      // not work: then the reason is the answer to what they just did.
-      if (i.tried) dom.refusalMore.open = true;
-      dom.refusalBtn.disabled = false;
-      dom.refusalBtn.textContent = "Review here instead";
-      // Taking the review over cannot fix an older helper: the refusal is about
-      // the helper's version, not another window holding the review. The button
-      // would only promise something it cannot do.
-      dom.refusalBtn.hidden = older;
-      dom.refusal.setAttribute("data-shown", "true");
-      // A refusal behind the collapsed pill is invisible, and a reviewer who
-      // cannot type and is told nothing reads it as "broken" (Ken hit exactly
-      // this on first real use). Expanding is safe here: a refused window is
-      // read-only, so there is no focused card for the expand to disturb.
+      dom.refusal.show(i);
+      // A refusal behind the collapsed pill is invisible. Expanding is safe
+      // here: a refused window is read-only, so no focused card is disturbed.
       setCollapsed(false, false);
       return true;
     }
@@ -4266,69 +3138,29 @@
       if (!info) return false;
       if (!refusalInfo) showRefusal(info);
       else setCollapsed(false, false);
-      if (!dom) return true;
-      if (typeof dom.refusal.scrollIntoView === "function") {
-        try {
-          dom.refusal.scrollIntoView({ block: "nearest" });
-        } catch (err) {
-          // An old engine without the options form; the panel is already open.
-        }
-      }
-      // Restart the animation on a repeated nudge: taking the attribute off
-      // and putting it back in the same frame does not restart it, so the
-      // attribute goes back on in the next frame.
-      dom.refusal.removeAttribute("data-nudge");
-      var raf = typeof requestAnimationFrame === "function"
-        ? requestAnimationFrame
-        : function (fn) { fn(); };
-      raf(function () {
-        if (!dom) return;
-        dom.refusal.setAttribute("data-nudge", "true");
-      });
-      clearTimeout(nudgeTimer);
-      nudgeTimer = setTimeout(function () {
-        if (dom) dom.refusal.removeAttribute("data-nudge");
-      }, NUDGE_MS);
+      if (dom) dom.refusal.nudge();
       return true;
     }
-    var nudgeTimer = null;
-    var NUDGE_MS = 950;
 
     function hideRefusal() {
       refusalInfo = null;
       dismissedRefusal = null;
       if (!dom) return false;
-      // The button that was just pressed still has focus, and a browser takes
-      // focus off a hidden control only at its next drawing. Until then every
-      // key counts as the rail's own, so Cmd-Shift-C on words the reviewer had
-      // selected was dropped.
-      var active = dom.shadow.activeElement;
-      if (active && dom.refusal.contains(active)) active.blur();
-      dom.refusal.removeAttribute("data-shown");
-      dom.refusalMore.open = false;
-      // Reset the button out of its "Moving the review here…" pending state,
-      // so the next refusal (or a probe) never meets a stuck disabled button.
-      dom.refusalBtn.disabled = false;
-      dom.refusalBtn.hidden = false;
-      dom.refusalBtn.textContent = "Review here instead";
-      // Put the rail back where the reviewer chose to keep it. If they changed
-      // that choice while the refusal was visible, preferredCollapsed already
-      // carries the newer answer.
+      dom.refusal.hide();
+      // Put the rail back where the reviewer chose to keep it.
       setCollapsed(preferredCollapsed, false);
       return true;
     }
 
-    // While the takeover request is in flight, the button says so and cannot be
-    // pressed twice.
+    // While the takeover request is in flight, the button says so.
     function markRefusalPending() {
       if (!dom) return false;
-      dom.refusalBtn.disabled = true;
-      dom.refusalBtn.textContent = "Moving the review here…";
+      dom.refusal.pending();
       return true;
     }
 
     function refusalShown() {
-      return !!(dom && dom.refusal.getAttribute("data-shown") === "true");
+      return !!dom && dom.refusal.node.getAttribute("data-shown") === "true";
     }
 
     // Self-report for the closed root: the missing-pandoc line, its words and
@@ -4350,21 +3182,24 @@
     // not just the flag.
     /** Self-report for the closed root: the refusal panel's words, and its Details. */
     function refusalWordsInfo() {
-      if (!dom || !refusalShown()) return null;
+      if (!refusalShown()) return null;
+      var panel = dom.refusal.node;
+      var reason = panel.querySelector(".refusal__reason");
       return {
-        title: dom.refusalWords.textContent,
-        reason: dom.refusalReason.hidden ? "" : dom.refusalReason.textContent,
-        details: detailsReading(dom.refusalMore)
+        title: panel.querySelector(".refusal__title > span").textContent,
+        reason: reason.hidden ? "" : reason.textContent,
+        details: detailsReading(panel.querySelector("details"))
       };
     }
 
     function refusalButtonInfo() {
-      if (!dom || !dom.refusalBtn) return { present: false };
-      var rect = dom.refusalBtn.getBoundingClientRect();
+      if (!dom) return { present: false };
+      var button = dom.refusal.node.querySelector(".refusal__btn");
+      var rect = button.getBoundingClientRect();
       return {
         present: true,
-        label: dom.refusalBtn.textContent,
-        disabled: !!dom.refusalBtn.disabled,
+        label: button.textContent,
+        disabled: !!button.disabled,
         visible: refusalShown() && rect.width > 0 && rect.height > 0,
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
       };
@@ -4375,13 +3210,10 @@
     // -------------------------------------------------------------------------
     //
     // The rail owns the asking and the words; what ending DOES is boot's, wired
-    // through the same runAction seam Copy, Export and the takeover use. The
-    // panel's confirm button follows the failure chip's rule: an action that
-    // returns a promise disables its own control and says it is working, so a
-    // double press cannot post twice.
+    // through onAction. The panel is rail/end-panel.ts.
 
     function askEndReview() {
-      if (endRunning) return null;
+      if (dom && dom.end.isRunning()) return null;
       return runAction("end");
     }
 
@@ -4389,92 +3221,11 @@
      * Ask before ending, and stay up while the ending runs.
      *
      * @param {{unanswered?: number, drafts?: number, run?: function(): Promise}} options
-     *   `run` is the work: it resolves to {ok, message}. The panel disables its
-     *   own buttons while it runs and then paints the message, so the reviewer
-     *   never watches a control they pressed do nothing.
      * @returns {Promise<{confirmed: boolean, result: ?object}>}
      */
     function promptEndReview(options) {
-      var o = options || {};
-      if (!dom || !dom.endPanel) return Promise.resolve({ confirmed: false, result: null });
-      if (endPrompt) return endPrompt;
-
-      dom.endTitle.textContent = END_REVIEW.TITLE;
-      dom.endWhat.textContent = unfinishedSentence({ unanswered: o.unanswered || 0, drafts: o.drafts || 0 });
-      dom.endKept.textContent = END_REVIEW.KEPT;
-      dom.endGo.textContent = END_REVIEW.CONFIRM;
-      dom.endGo.hidden = false;
-      dom.endGo.disabled = false;
-      dom.endNo.textContent = END_REVIEW.CANCEL;
-      dom.endNo.disabled = false;
-      dom.endPanel.setAttribute("data-shown", "true");
-      // A question behind the collapsed pill is a question nobody answers.
-      setCollapsed(false, false);
-      // The keyboard lands on the way BACK, not on the door: this panel is a
-      // pause, and a confirm button under a stray Enter is not a pause.
-      dom.endNo.focus();
-
-      endRun = typeof o.run === "function" ? o.run : null;
-      endPrompt = new Promise(function (resolve) {
-        endResolve = resolve;
-      });
-      return endPrompt;
-    }
-
-    function settleEndPrompt(answer) {
-      var resolve = endResolve;
-      endPrompt = null;
-      endResolve = null;
-      if (resolve) resolve(answer);
-    }
-
-    function cancelEndReview() {
-      if (endRunning) return false;
-      hideEndPanel();
-      settleEndPrompt({ confirmed: false, result: null });
-      return true;
-    }
-
-    function hideEndPanel() {
-      if (!dom || !dom.endPanel) return false;
-      dom.endPanel.setAttribute("data-shown", "false");
-      setCollapsed(preferredCollapsed, false);
-      return true;
-    }
-
-    function confirmEndReview(run) {
-      if (!dom || endRunning) return null;
-      endRunning = true;
-      dom.endGo.disabled = true;
-      dom.endNo.disabled = true;
-      dom.endGo.textContent = END_REVIEW.WORKING;
-      var ran = typeof run === "function" ? run() : null;
-      var settled = ran && typeof ran.then === "function" ? ran : Promise.resolve(ran || { ok: true, message: END_REVIEW.ENDED });
-      return settled.then(paintEndResult, function (error) {
-        return paintEndResult({ ok: false, message: END_REVIEW.FAILED + String((error && error.message) || error) });
-      });
-    }
-
-    function paintEndResult(result) {
-      var r = result || {};
-      endRunning = false;
-      if (dom) {
-        dom.endTitle.textContent = r.ok === false ? END_REVIEW.TITLE : END_REVIEW.ENDED_TITLE;
-        dom.endWhat.textContent = r.message || (r.ok === false ? END_REVIEW.FAILED : END_REVIEW.ENDED);
-        // The second line was about what ending would cost; it has happened, so
-        // it has nothing left to say.
-        dom.endKept.textContent = "";
-        // A failure leaves the door pressable: the helper may be back in a
-        // second, and the reviewer should not have to hunt for the control
-        // again.
-        dom.endGo.hidden = r.ok !== false;
-        dom.endGo.disabled = false;
-        dom.endGo.textContent = END_REVIEW.CONFIRM;
-        dom.endNo.disabled = false;
-        dom.endNo.textContent = END_REVIEW.CLOSE;
-      }
-      settleEndPrompt({ confirmed: true, result: r });
-      return r;
+      if (!dom) return Promise.resolve({ confirmed: false, result: null });
+      return dom.end.ask(options || {});
     }
 
     /**
@@ -4483,17 +3234,21 @@
      * is nowhere on screen.
      */
     function endInfo() {
-      if (!dom || !dom.endBtn) return { present: false };
+      if (!dom) return { present: false };
+      var panel = dom.end.node;
+      var said = function (selector) {
+        return panel.querySelector(selector).textContent || "";
+      };
       var rect = dom.endBtn.getBoundingClientRect();
       var columnRect = dom.footMain.getBoundingClientRect();
-      var panelRect = dom.endPanel.getBoundingClientRect();
+      var panelRect = panel.getBoundingClientRect();
       return {
         present: true,
         label: dom.endBtn.getAttribute("aria-label"),
         title: dom.endBtn.title,
         text: (dom.endBtn.textContent || "").trim(),
         icon: !!dom.endBtn.querySelector("svg"),
-        inMenu: dom.menuItems.some(function (node) {
+        inMenu: menuItems().some(function (node) {
           return node.getAttribute("data-action") === "end";
         }),
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom },
@@ -4505,15 +3260,16 @@
           right: columnRect.right,
           bottom: columnRect.bottom
         },
-        running: endRunning,
+        running: dom.end.isRunning(),
         panel: {
-          open: dom.endPanel.getAttribute("data-shown") === "true",
-          title: dom.endTitle.textContent || "",
-          what: dom.endWhat.textContent || "",
-          kept: dom.endKept.textContent || "",
+          open: panel.getAttribute("data-shown") === "true",
+          title: said(".endpanel__title"),
+          what: said(".endpanel__what"),
+          kept: said(".endpanel__kept"),
+          details: detailsReading(panel.querySelector("details")),
           rect: { x: panelRect.x, y: panelRect.y, width: panelRect.width, height: panelRect.height },
-          confirm: buttonReading(dom.endGo),
-          cancel: buttonReading(dom.endNo)
+          confirm: buttonReading(panel.querySelector(".endpanel__go")),
+          cancel: buttonReading(panel.querySelector(".endpanel__no"))
         }
       };
     }
@@ -4543,11 +3299,10 @@
       dom.statusRow.setAttribute("data-loud", line.loud ? "true" : "");
       dom.statusText.textContent = line.text;
       dom.statusRow.title = line.title;
-      [dom.statusDot, dom.pillDot].forEach(function (dot) {
-        dot.setAttribute("data-status", status || "");
-        dot.setAttribute("data-agent", line.agentState || "");
-        dot.setAttribute("data-loud", line.loud ? "true" : "");
-      });
+      dom.statusDot.setAttribute("data-status", status || "");
+      dom.statusDot.setAttribute("data-agent", line.agentState || "");
+      dom.statusDot.setAttribute("data-loud", line.loud ? "true" : "");
+      dom.pill.drawDot(line);
       if (!dotCopyNote) dom.statusDotWrap.setAttribute("data-lahe-tip", line.tip);
       dom.statusDotWrap.setAttribute("data-lahe-copy", line.copies ? "true" : "false");
       // The banner and the late cards run off the same clock and the same
@@ -4600,15 +3355,11 @@
       // the agent reports it handled, whichever filter is picked.
       var open = countIncomplete();
       var total = Object.keys(cards).length;
-      setTextIfChanged(dom.pillCount, total ? String(open) + " (" + String(total) + ")" : "");
-      dom.pillCount.hidden = total === 0;
-      // The jewel is a VIEW of the tab badges, never a second tally. It reads
-      // whatever setTabNewCount was last told, so opening Done and clearing the
-      // badge clears the jewel in the same call: there is one number and two
-      // places it shows.
-      var fresh = pillNewCount();
-      setTextIfChanged(dom.pillJewel, fresh ? String(fresh) : "");
-      dom.pillJewel.hidden = fresh === 0;
+      pillFacts.open = open;
+      pillFacts.total = total;
+      // The jewel is a VIEW of the tab badges, never a second tally.
+      pillFacts.fresh = pillNewCount();
+      drawPill();
     }
 
     /**
@@ -4709,23 +3460,6 @@
       return store && typeof store.readSendKey === "function" ? store.readSendKey() : gestures.SEND_KEY.ENTER;
     }
 
-    // The list and the switch, as the reviewer's send key spells them.
-    function renderShortcuts() {
-      if (!dom || !dom.keysList) return;
-      var current = readSendKey();
-      Object.keys(dom.sendKeyButtons).forEach(function (key) {
-        dom.sendKeyButtons[key].setAttribute("aria-pressed", key === current ? "true" : "false");
-      });
-      while (dom.keysList.firstChild) dom.keysList.removeChild(dom.keysList.firstChild);
-      gestures.panelLines(current).forEach(function (line) {
-        var row = el("li", "keyspanel__row");
-        row.appendChild(el("kbd", null, line.keys));
-        row.appendChild(el("span", null, line.hint));
-        dom.keysList.appendChild(row);
-      });
-      highlightModule.setSendTip(gestures.sendKeyLabel(current));
-    }
-
     /**
      * Change which key sends a comment. Every box reads the setting on each
      * key press, so nothing else needs telling; what is drawn (this panel and
@@ -4733,7 +3467,7 @@
      */
     function setSendKey(key) {
       var next = store && typeof store.writeSendKey === "function" ? store.writeSendKey(key) : gestures.normalizeSendKey(key);
-      renderShortcuts();
+      if (dom) dom.shortcuts.draw();
       repaintHoldChrome();
       sendKeyHandlers.slice().forEach(function (fn) {
         try {
@@ -4745,220 +3479,40 @@
       return next;
     }
 
-    // The keyboard shortcuts panel. It hangs from the head like the style
-    // dropdown and closes the same ways: Close, Esc, or a click anywhere else.
-    function openShortcuts() {
-      if (!dom) return false;
-      if (shortcutsOpen) return true;
-      closeMenu(false);
-      closeStylePanel(false);
-      closePdfTray(false);
-      // Drawn fresh: another window of this document may have changed the key.
-      renderShortcuts();
-      shortcutsOpen = true;
-      dom.keysPanel.setAttribute("data-shown", "open");
-      shortcutsOutsideListener = function (event) {
-        if (event.type === "keydown") {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          closeShortcuts(true);
-          return;
-        }
-        if (fromOurTree(event)) return;
-        closeShortcuts(false);
-      };
-      shortcutsShadowListener = function (event) {
-        if (dom.keysPanel.contains(event.target)) return;
-        closeShortcuts(false);
-      };
-      doc.addEventListener("pointerdown", shortcutsOutsideListener, true);
-      doc.addEventListener("keydown", shortcutsOutsideListener, true);
-      dom.shadow.addEventListener("pointerdown", shortcutsShadowListener, true);
-      return true;
-    }
+    // -------------------------------------------------------------------------
+    // The head's menu, the PDF button and the style list
+    // -------------------------------------------------------------------------
 
-    function closeShortcuts(returnFocus) {
-      if (shortcutsOutsideListener) {
-        doc.removeEventListener("pointerdown", shortcutsOutsideListener, true);
-        doc.removeEventListener("keydown", shortcutsOutsideListener, true);
-        shortcutsOutsideListener = null;
-      }
-      if (shortcutsShadowListener) {
-        if (dom) dom.shadow.removeEventListener("pointerdown", shortcutsShadowListener, true);
-        shortcutsShadowListener = null;
-      }
-      if (!shortcutsOpen) return false;
-      shortcutsOpen = false;
-      if (dom) dom.keysPanel.setAttribute("data-shown", "closed");
-      if (returnFocus && dom) dom.menuBtn.focus();
-      return true;
+    function chooseFromMenu(choice) {
+      if (choice === PRESENT.ACTION) setPresenting(true);
+      else if (choice === "shortcuts") dom.shortcuts.open();
+      else if (choice === FOLD_ALL.COLLAPSE || choice === FOLD_ALL.EXPAND) {
+        setCardsCollapsed(currentTab(), choice === FOLD_ALL.COLLAPSE);
+      } else runAction(choice);
     }
 
     function openMenu(index) {
-      if (!dom || menuOpen) return menuOpen;
-      // One thing hangs from the head at a time.
-      closeStylePanel(false);
-      closeShortcuts(false);
-      closePdfTray(false);
-      menuOpen = true;
-      dom.menuList.hidden = false;
-      dom.menuBtn.setAttribute("aria-expanded", "true");
-      focusMenuItem(index || 0);
-      // TWO listeners, because the root is CLOSED. A closed root hides its own
-      // nodes from composedPath(), so a click on a menu item arrives at the
-      // document retargeted to the host and looks exactly like a click on the
-      // page: the document listener alone closed the menu before the item's own
-      // click handler ever ran, and Export silently did nothing.
-      //
-      // So the document listener only handles what really came from outside our
-      // tree, and the listener inside the shadow root, which can see real
-      // targets, decides for everything within it.
-      menuOutsideListener = function (event) {
-        if (event.type === "keydown") {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          closeMenu(true);
-          return;
-        }
-        if (fromOurTree(event)) return;
-        closeMenu(false);
-      };
-      menuShadowListener = function (event) {
-        if (dom.menuWrap.contains(event.target)) return;
-        closeMenu(false);
-      };
-      doc.addEventListener("pointerdown", menuOutsideListener, true);
-      doc.addEventListener("keydown", menuOutsideListener, true);
-      dom.shadow.addEventListener("pointerdown", menuShadowListener, true);
-      return menuOpen;
-    }
-
-    /**
-     * Did this event start inside the library's own (closed) tree?
-     *
-     * A closed root retargets everything to its host, and the rail lives inside
-     * a second closed root (the highlight surface's), so the honest test is the
-     * chain of hosts from the rail's own host outwards.
-     */
-    function fromOurTree(event) {
       if (!dom) return false;
-      var path = typeof event.composedPath === "function" ? event.composedPath() : [];
-      if (path.indexOf(dom.menuWrap) !== -1) return true;
-      var node = dom.host;
-      while (node) {
-        if (node === event.target || path.indexOf(node) !== -1) return true;
-        var root = typeof node.getRootNode === "function" ? node.getRootNode() : null;
-        node = root && root.host ? root.host : null;
-      }
-      return false;
+      dom.menu.open(index < 0 ? "last" : "first");
+      return dom.menu.isOpen();
     }
 
-    function closeMenu(returnFocus) {
-      if (menuOutsideListener) {
-        doc.removeEventListener("pointerdown", menuOutsideListener, true);
-        doc.removeEventListener("keydown", menuOutsideListener, true);
-        menuOutsideListener = null;
-      }
-      if (menuShadowListener) {
-        if (dom) dom.shadow.removeEventListener("pointerdown", menuShadowListener, true);
-        menuShadowListener = null;
-      }
-      if (!menuOpen) return false;
-      menuOpen = false;
-      if (!dom) return true;
-      dom.menuList.hidden = true;
-      dom.menuBtn.setAttribute("aria-expanded", "false");
-      setMenuGroupOpen(EXPORT_GROUP, false);
-      setMenuGroupOpen(VIEW_GROUP, false);
-      if (returnFocus) dom.menuBtn.focus();
+    function closeMenu() {
+      if (!dom || !dom.menu.isOpen()) return false;
+      dom.menu.close();
       return true;
     }
 
-    // Open or shut a group inside the menu: its own items show under it.
-    function setMenuGroupOpen(group, open) {
-      if (!dom) return false;
-      var groupNode = null;
-      dom.menuItems.forEach(function (node) {
-        if (node.getAttribute("data-action") === group) {
-          groupNode = node;
-          node.setAttribute("aria-expanded", open ? "true" : "false");
-        }
-        if (node.getAttribute("data-parent") === group) node.hidden = !open;
-      });
-      var sub = groupNode && groupNode.parentNode ? groupNode.parentNode.querySelector(".submenu") : null;
-      var subView = doc && doc.defaultView;
-      if (open && sub && subView) {
-        var r = groupNode.getBoundingClientRect();
-        sub.style.top = Math.max(8, r.top - 6) + "px";
-        sub.style.right = Math.max(8, subView.innerWidth - r.left + 2) + "px";
-      }
-      return open;
-    }
-
-    function toggleMenu() {
-      return menuOpen ? closeMenu(true) : openMenu(0);
-    }
-
-    // The items on screen. The keys walk past any item that is hidden.
-    function visibleMenuItems() {
-      if (!dom) return [];
-      return dom.menuItems.filter(function (node) {
-        return !node.hidden;
-      });
-    }
-
-    function focusMenuItem(index) {
-      var items = visibleMenuItems();
-      if (!items.length) return -1;
-      var count = items.length;
-      var next = ((index % count) + count) % count;
-      items[next].focus();
-      return next;
-    }
-
-    function focusedMenuIndex() {
-      if (!dom) return -1;
-      var active = dom.shadow.activeElement;
-      return visibleMenuItems().indexOf(active);
-    }
-
-    function onMenuKey(event) {
-      if (!dom) return;
-      var index = focusedMenuIndex();
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        focusMenuItem(index + 1);
-      } else if (event.key === "ArrowUp") {
-        event.preventDefault();
-        focusMenuItem(index - 1);
-      } else if (event.key === "Home") {
-        event.preventDefault();
-        focusMenuItem(0);
-      } else if (event.key === "End") {
-        event.preventDefault();
-        focusMenuItem(-1);
-      } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-        // Into and out of a group, the way a submenu works.
-        var focused = visibleMenuItems()[index];
-        if (!focused) return;
-        var group = focused.getAttribute("aria-expanded") !== null ? focused.getAttribute("data-action") : focused.getAttribute("data-parent");
-        if (!group) return;
-        event.preventDefault();
-        setMenuGroupOpen(group, event.key === "ArrowRight");
-        var items = visibleMenuItems();
-        var groupNode = items.filter(function (node) {
-          return node.getAttribute("data-action") === group;
-        })[0];
-        focusMenuItem(items.indexOf(groupNode) + (event.key === "ArrowRight" ? 1 : 0));
-      } else if (event.key === "Tab") {
-        closeMenu(false);
-      }
-    }
-
     function menuIsOpen() {
-      return menuOpen;
+      return !!dom && dom.menu.isOpen();
+    }
+
+    function menuButton() {
+      return dom.menu.node.firstChild;
+    }
+
+    function menuItems() {
+      return dom ? Array.prototype.slice.call(dom.menu.node.querySelectorAll(".menuitem")) : [];
     }
 
     /**
@@ -4969,20 +3523,24 @@
      * way the refusal button's does.
      */
     function menuInfo() {
-      if (!dom || !dom.menuBtn) return { present: false, open: false, items: [] };
-      var rect = dom.menuBtn.getBoundingClientRect();
+      if (!dom) return { present: false, open: false, items: [] };
+      var button = menuButton();
+      var rect = button.getBoundingClientRect();
       var collapse = dom.collapseBtn.getBoundingClientRect();
+      var shown = menuItems().filter(function (node) {
+        return !node.hidden;
+      });
       return {
         present: true,
-        label: dom.menuBtn.getAttribute("aria-label"),
-        title: dom.menuBtn.title,
-        expanded: dom.menuBtn.getAttribute("aria-expanded"),
-        open: menuOpen,
-        buttonFocused: dom.shadow.activeElement === dom.menuBtn,
-        focusedIndex: focusedMenuIndex(),
+        label: button.getAttribute("aria-label"),
+        title: button.title,
+        expanded: button.getAttribute("aria-expanded"),
+        open: menuIsOpen(),
+        buttonFocused: dom.shadow.activeElement === button,
+        focusedIndex: shown.indexOf(dom.shadow.activeElement),
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right },
         collapseRect: { x: collapse.x, y: collapse.y, width: collapse.width, height: collapse.height },
-        items: visibleMenuItems().map(function (node) {
+        items: shown.map(function (node) {
           var r = node.getBoundingClientRect();
           return {
             action: node.getAttribute("data-action"),
@@ -4993,90 +3551,31 @@
       };
     }
 
-    // -------------------------------------------------------------------------
-    // The PDF button and its tray
-    // -------------------------------------------------------------------------
-
     // Off while the window cannot write to the review: a note sent from there
     // would be refused, so the tray does not open and an open one closes.
     function setPdfEnabled(enabled) {
       pdfEnabled = enabled !== false;
-      if (!pdfEnabled) closePdfTray(false);
-      if (dom && dom.pdfBtn) dom.pdfBtn.disabled = !pdfEnabled;
+      if (dom) dom.pdf.setEnabled(pdfEnabled);
       return pdfEnabled;
-    }
-
-    // The menu's open and close, for the one-item tray, with the menu's two
-    // listeners for the same reason (see openMenu): the root is closed.
-    function openPdfTray() {
-      if (!dom || !pdfEnabled || pdfTrayOpen) return pdfTrayOpen;
-      // One thing hangs from the head at a time.
-      closeMenu(false);
-      closeStylePanel(false);
-      closeShortcuts(false);
-      pdfTrayOpen = true;
-      dom.pdfTray.hidden = false;
-      dom.pdfBtn.setAttribute("aria-expanded", "true");
-      dom.pdfItem.focus();
-      pdfOutsideListener = function (event) {
-        if (event.type === "keydown") {
-          // Tab moves focus off the one item, so the tray goes, as the menu does.
-          if (event.key === "Tab") {
-            closePdfTray(false);
-            return;
-          }
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          closePdfTray(true);
-          return;
-        }
-        if (fromOurTree(event)) return;
-        closePdfTray(false);
-      };
-      pdfShadowListener = function (event) {
-        if (dom.pdfWrap.contains(event.target)) return;
-        closePdfTray(false);
-      };
-      doc.addEventListener("pointerdown", pdfOutsideListener, true);
-      doc.addEventListener("keydown", pdfOutsideListener, true);
-      dom.shadow.addEventListener("pointerdown", pdfShadowListener, true);
-      return true;
-    }
-
-    function closePdfTray(returnFocus) {
-      if (pdfOutsideListener) {
-        doc.removeEventListener("pointerdown", pdfOutsideListener, true);
-        doc.removeEventListener("keydown", pdfOutsideListener, true);
-        pdfOutsideListener = null;
-      }
-      if (pdfShadowListener) {
-        if (dom) dom.shadow.removeEventListener("pointerdown", pdfShadowListener, true);
-        pdfShadowListener = null;
-      }
-      if (!pdfTrayOpen) return false;
-      pdfTrayOpen = false;
-      if (!dom) return true;
-      dom.pdfTray.hidden = true;
-      dom.pdfBtn.setAttribute("aria-expanded", "false");
-      if (returnFocus) dom.pdfBtn.focus();
-      return true;
     }
 
     // The PDF button, as the specs read it from outside the closed root.
     function pdfInfo() {
-      if (!dom || !dom.pdfBtn) return { present: false };
-      var rect = dom.pdfBtn.getBoundingClientRect();
+      if (!dom) return { present: false };
+      var button = dom.pdf.node.firstChild;
+      var tray = dom.pdf.node.querySelector(".menu");
+      var rect = button.getBoundingClientRect();
       return {
         present: true,
-        label: dom.pdfBtn.getAttribute("aria-label"),
-        title: dom.pdfBtn.title,
-        disabled: !!dom.pdfBtn.disabled,
-        expanded: dom.pdfBtn.getAttribute("aria-expanded"),
-        open: pdfTrayOpen,
+        label: button.getAttribute("aria-label"),
+        title: button.title,
+        disabled: !!button.disabled,
+        expanded: button.getAttribute("aria-expanded"),
+        open: !tray.hidden,
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-        items: pdfTrayOpen
-          ? [dom.pdfItem].map(function (node) {
+        items: tray.hidden
+          ? []
+          : Array.prototype.map.call(tray.children, function (node) {
               var r = node.getBoundingClientRect();
               return {
                 action: node.getAttribute("data-action"),
@@ -5084,35 +3583,21 @@
                 rect: { x: r.x, y: r.y, width: r.width, height: r.height }
               };
             })
-          : []
       };
     }
 
-    // -------------------------------------------------------------------------
-    // The Document style button and its dropdown
-    // -------------------------------------------------------------------------
-    //
-    // The rail draws; it decides nothing. What the dropdown says, and what the
-    // button's dot means, come whole from style_switch.panelView, handed in by
-    // boot through setStyleView, and every press goes back out through
-    // onStylePanel's handlers: open (fetch the list), pick (preview), back, ask
-    // (the keep request), dismiss, close.
-    //
-    // The dropdown closes the way the menu does: the button again, Esc, Close,
-    // a click anywhere else (on the page or elsewhere in the rail), the menu
-    // opening, collapsing, presenting, and unmounting. It does NOT close when a
-    // pick lands, so arrows and clicks can walk the list.
-
+    // The rail draws the style list and decides nothing: what it says comes
+    // whole from style_switch.panelView, and every press goes back out through
+    // onStylePanel's handlers.
     function setStyleAvailable(available) {
       styleAvailable = available === true;
-      if (!styleAvailable) closeStylePanel(false);
-      renderStylePanel();
+      if (dom) dom.styles.draw(styleAvailable, styleView);
       return styleAvailable;
     }
 
     function setStyleView(view) {
       styleView = view || null;
-      renderStylePanel();
+      if (dom) dom.styles.draw(styleAvailable, styleView);
       return styleView;
     }
 
@@ -5124,200 +3609,17 @@
     }
 
     function openStylePanel() {
-      if (!dom || !styleAvailable) return false;
-      if (stylePanelOpen) return true;
-      closeMenu(false);
-      closePdfTray(false);
-      stylePanelOpen = true;
-      renderStylePanel();
-      // The menu's two listeners, for the same reason: the root is closed, so
-      // the document sees a click in the rail as a click on the host, and only
-      // the listener inside the root can tell the dropdown from the rest.
-      styleOutsideListener = function (event) {
-        if (event.type === "keydown") {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          closeStylePanel(true, true);
-          return;
-        }
-        if (fromOurTree(event)) return;
-        closeStylePanel(false);
-      };
-      styleShadowListener = function (event) {
-        if (dom.styleWrap.contains(event.target)) return;
-        closeStylePanel(false);
-      };
-      doc.addEventListener("pointerdown", styleOutsideListener, true);
-      doc.addEventListener("keydown", styleOutsideListener, true);
-      dom.shadow.addEventListener("pointerdown", styleShadowListener, true);
-      if (typeof styleHandlers.open === "function") styleHandlers.open();
-      focusCheckedStyle();
-      return true;
+      return !!dom && dom.styles.open();
     }
 
-    function closeStylePanel(returnFocus, byKeyboard) {
-      if (styleOutsideListener) {
-        doc.removeEventListener("pointerdown", styleOutsideListener, true);
-        doc.removeEventListener("keydown", styleOutsideListener, true);
-        styleOutsideListener = null;
-      }
-      if (styleShadowListener) {
-        if (dom) dom.shadow.removeEventListener("pointerdown", styleShadowListener, true);
-        styleShadowListener = null;
-      }
-      if (!stylePanelOpen) return false;
-      stylePanelOpen = false;
-      // The removed line has been read in the open dropdown, so closing it is
-      // the acknowledgement, and the warn dot goes with it.
-      var shownRemoved = styleView && styleView.indicator && styleView.indicator.state === "removed";
-      renderStylePanel();
-      if (shownRemoved && typeof styleHandlers.dismiss === "function") styleHandlers.dismiss();
-      if (typeof styleHandlers.close === "function") styleHandlers.close();
-      // After Esc the ring has to show. Firefox does not count a focus move made
-      // by script as keyboard focus (:focus-visible stays false), so ask for it.
-      // A click on the button must not draw one, so only Esc asks.
-      if (returnFocus && dom) dom.styleBtn.focus(byKeyboard ? { focusVisible: true } : undefined);
-      return true;
-    }
-
-    function toggleStylePanel() {
-      return stylePanelOpen ? closeStylePanel(true) : openStylePanel();
-    }
-
-    /** Opening the panel puts focus on the checked radio. */
-    function focusCheckedStyle() {
-      if (!dom || !stylePanelOpen) return false;
-      var radios = Array.prototype.slice.call(dom.styleList.querySelectorAll("input"));
-      var target =
-        radios.filter(function (input) {
-          return input.checked;
-        })[0] || radios[0];
-      if (!target) return false;
-      target.focus();
-      return true;
-    }
-
-    function stylePanelMode() {
-      if (!dom || !styleAvailable) return "closed";
-      return stylePanelOpen ? "open" : "closed";
+    function stylePanelOpen() {
+      return !!dom && styleAvailable && dom.styles.isOpen();
     }
 
     /** The button's mark: null, or "preview", "waiting" or "removed". */
     function styleIndicator() {
       if (!styleAvailable || !styleView || !styleView.indicator) return null;
       return styleView.indicator;
-    }
-
-    function renderStylePanel() {
-      if (!dom || !dom.stylePanel) return;
-      var mode = stylePanelMode();
-      var view = styleView || { status: "", indicator: null, ask: null, back: false, rows: [], notes: [] };
-      dom.styleWrap.hidden = !styleAvailable;
-      dom.stylePanel.setAttribute("data-shown", mode);
-      dom.styleBtn.setAttribute("aria-expanded", mode === "open" ? "true" : "false");
-      // The dot, and the hover line that says what it means. The accessible
-      // name stays "Document style"; the hover line is its description.
-      var indicator = styleIndicator();
-      if (indicator) dom.styleBtn.setAttribute("data-indicator", indicator.state);
-      else dom.styleBtn.removeAttribute("data-indicator");
-      var title = indicator && indicator.text ? STYLE_WORDS.TITLE + ": " + indicator.text : STYLE_WORDS.TITLE;
-      if (dom.styleBtn.title !== title) dom.styleBtn.title = title;
-      var text = view.status || "";
-      // Written only when it changes, so the live region announces a change
-      // and not every repaint.
-      if (dom.styleStatus.textContent !== text) dom.styleStatus.textContent = text;
-      dom.styleAsk.hidden = !view.ask;
-      if (view.ask && dom.styleAsk.textContent !== view.ask) dom.styleAsk.textContent = view.ask;
-      var backShown = view.back === true;
-      dom.styleBack.hidden = !backShown;
-      dom.styleActs.hidden = !view.ask && !backShown;
-      renderStyleRows(view.rows || []);
-      renderStyleNotes(view.notes || []);
-    }
-
-    function swatchesKey(palette) {
-      return (palette || []).join(",");
-    }
-
-    function buildStyleRow(id) {
-      var row = el("label", "stylepanel__row");
-      row.setAttribute("data-style-id", id);
-      var input = el("input", "stylepanel__radio");
-      input.type = "radio";
-      input.name = "lahe-document-style";
-      input.value = id;
-      input.addEventListener("change", function () {
-        if (input.checked && typeof styleHandlers.pick === "function") styleHandlers.pick(id);
-      });
-      var label = el("span", "stylepanel__label");
-      var name = el("span", "stylepanel__name", "");
-      var inDoc = el("span", "stylepanel__doc", STYLE_WORDS.IN_DOCUMENT);
-      label.appendChild(name);
-      label.appendChild(inDoc);
-      var strip = el("span", "stylepanel__strip");
-      strip.setAttribute("aria-hidden", "true");
-      row.appendChild(input);
-      row.appendChild(label);
-      row.appendChild(strip);
-      return { node: row, input: input, name: name, inDoc: inDoc, strip: strip, swatches: null };
-    }
-
-    function renderStyleRows(rows) {
-      var known = dom.styleRows;
-      var wanted = Object.create(null);
-      rows.forEach(function (entry, index) {
-        wanted[entry.id] = true;
-        var row = known[entry.id] || (known[entry.id] = buildStyleRow(entry.id));
-        // Names and descriptions reach the rail as text, never as markup.
-        if (row.name.textContent !== entry.name) row.name.textContent = entry.name;
-        row.node.title = entry.description || "";
-        row.inDoc.hidden = entry.inDocument !== true;
-        if (row.input.checked !== (entry.checked === true)) row.input.checked = entry.checked === true;
-        var key = swatchesKey(entry.palette);
-        if (row.swatches !== key) {
-          while (row.strip.firstChild) row.strip.removeChild(row.strip.firstChild);
-          (entry.palette || []).forEach(function (colour) {
-            // Checked again here, so nothing but a colour ever reaches a style.
-            if (!styleSwitchModule.isHexColour(colour)) return;
-            var swatch = el("span", "stylepanel__swatch");
-            swatch.style.backgroundColor = colour;
-            row.strip.appendChild(swatch);
-          });
-          row.swatches = key;
-        }
-        var at = dom.styleList.children[index] || null;
-        if (at !== row.node) dom.styleList.insertBefore(row.node, at);
-      });
-      Object.keys(known).forEach(function (id) {
-        if (wanted[id]) return;
-        if (known[id].node.parentNode) known[id].node.parentNode.removeChild(known[id].node);
-        delete known[id];
-      });
-    }
-
-    function renderStyleNotes(notes) {
-      var key = JSON.stringify(notes);
-      if (dom.styleNotes.getAttribute("data-key") === key) return;
-      dom.styleNotes.setAttribute("data-key", key);
-      while (dom.styleNotes.firstChild) dom.styleNotes.removeChild(dom.styleNotes.firstChild);
-      notes.forEach(function (parts) {
-        var line = el("div", "stylepanel__note");
-        (parts || []).forEach(function (part) {
-          if (part.link) {
-            // A link out of the rail: the styles page. Opened in a new tab so
-            // the review page stays where it is.
-            var out = el("a", "stylepanel__link", String(part.text || part.link));
-            out.setAttribute("href", part.link);
-            out.setAttribute("target", "_blank");
-            out.setAttribute("rel", "noopener noreferrer");
-            line.appendChild(out);
-          } else if (part.kbd) line.appendChild(el("kbd", null, part.kbd));
-          else if (part.code) line.appendChild(el("code", null, part.code));
-          else line.appendChild(doc.createTextNode(String(part.text || "")));
-        });
-        dom.styleNotes.appendChild(line);
-      });
     }
 
     function rectOf(node) {
@@ -5333,62 +3635,73 @@
      * keys; it cannot reach in.
      */
     function stylePanelInfo() {
-      if (!dom || !dom.stylePanel) return { present: false, available: styleAvailable, mode: "closed" };
+      if (!dom) return { present: false, available: styleAvailable, mode: "closed" };
       var active = dom.shadow.activeElement;
-      var rows = Array.prototype.slice.call(dom.styleList.children).map(function (node) {
+      var found = function (selector) {
+        return dom.styles.node.querySelector(selector);
+      };
+      var styleBtn = found(".stylebtn");
+      var styleDot = found(".stylebtn__dot");
+      var styleClose = found(".stylepanel__head .endpanel__no");
+      var styleStatus = found(".stylepanel__status");
+      var styleAsk = found(".stylepanel__acts .refusal__btn");
+      var styleBack = found(".stylepanel__acts .endpanel__no");
+      var styleList = found(".stylepanel__list");
+      var rows = Array.prototype.slice.call(styleList.children).map(function (node) {
         var id = node.getAttribute("data-style-id");
-        var row = dom.styleRows[id];
+        var input = node.querySelector("input");
+        var name = node.querySelector(".stylepanel__name");
         return {
           id: id,
-          name: row.name.textContent,
-          inDocument: !row.inDoc.hidden,
-          checked: row.input.checked,
-          focused: active === row.input,
-          palette: Array.prototype.slice.call(row.strip.children).map(function (swatch) {
+          name: name.textContent,
+          inDocument: !node.querySelector(".stylepanel__doc").hidden,
+          checked: input.checked,
+          focused: active === input,
+          palette: Array.prototype.slice.call(node.querySelector(".stylepanel__strip").children).map(function (swatch) {
             return swatch.style.backgroundColor;
           }),
           rect: rectOf(node),
-          nameRect: rectOf(row.name)
+          nameRect: rectOf(name)
         };
       });
       var lateRect = rectOf(dom.late);
       var view = doc.defaultView;
-      var btnStyle = view ? view.getComputedStyle(dom.styleBtn) : null;
-      var dotStyle = view ? view.getComputedStyle(dom.styleDot) : null;
+      var btnStyle = view ? view.getComputedStyle(styleBtn) : null;
+      var dotStyle = view ? view.getComputedStyle(styleDot) : null;
       var indicator = styleIndicator();
       return {
         present: true,
         // The button in the head, measured from the rail itself so a spec
         // clicks where it really is.
         button: {
-          shown: !dom.styleWrap.hidden && !!rectOf(dom.styleBtn),
-          rect: rectOf(dom.styleBtn),
-          label: dom.styleBtn.getAttribute("aria-label"),
-          title: dom.styleBtn.title,
-          expanded: dom.styleBtn.getAttribute("aria-expanded"),
-          controls: dom.styleBtn.getAttribute("aria-controls"),
-          focused: active === dom.styleBtn,
+          shown: !dom.styles.node.hidden && !!rectOf(styleBtn),
+          rect: rectOf(styleBtn),
+          label: styleBtn.getAttribute("aria-label"),
+          title: styleBtn.title,
+          expanded: styleBtn.getAttribute("aria-expanded"),
+          controls: styleBtn.getAttribute("aria-controls"),
+          focused: active === styleBtn,
           outline: btnStyle ? { style: btnStyle.outlineStyle, width: btnStyle.outlineWidth, color: btnStyle.outlineColor } : null,
           indicator: indicator ? indicator.state : null,
           dot: {
             shown: !!dotStyle && dotStyle.display !== "none",
             colour: dotStyle ? dotStyle.backgroundColor : null,
-            rect: rectOf(dom.styleDot)
+            rect: rectOf(styleDot)
           }
         },
-        menuItemActions: dom.menuItems.map(function (node) {
+        menuItemActions: menuItems().map(function (node) {
           return node.getAttribute("data-action");
         }),
         available: styleAvailable,
-        mode: stylePanelMode(),
-        open: stylePanelOpen,
-        status: dom.styleStatus.textContent,
-        statusLive: dom.styleStatus.getAttribute("aria-live"),
-        ask: { shown: !dom.styleAsk.hidden && !!rectOf(dom.styleAsk), label: dom.styleAsk.textContent, rect: rectOf(dom.styleAsk) },
-        back: { shown: !dom.styleBack.hidden && !!rectOf(dom.styleBack), label: dom.styleBack.textContent, rect: rectOf(dom.styleBack) },
-        close: { rect: rectOf(dom.styleClose), focused: active === dom.styleClose },
+        mode: stylePanelOpen() ? "open" : "closed",
+        open: stylePanelOpen(),
+        status: styleStatus.textContent,
+        statusLive: styleStatus.getAttribute("aria-live"),
+        ask: { shown: !styleAsk.hidden && !!rectOf(styleAsk), label: styleAsk.textContent, rect: rectOf(styleAsk) },
+        back: { shown: !styleBack.hidden && !!rectOf(styleBack), label: styleBack.textContent, rect: rectOf(styleBack) },
+        close: { rect: rectOf(styleClose), focused: active === styleClose },
         rows: rows,
-        notes: Array.prototype.slice.call(dom.styleNotes.children).map(function (line) {
+        notes: Array.prototype.slice.call(found(".stylepanel__notes").children).map(function (line) {
           return line.textContent;
         }),
         focusedId: (function () {
@@ -5397,12 +3710,12 @@
           })[0];
           return hit ? hit.id : null;
         })(),
-        buttonFocused: active === dom.styleBtn,
-        menuOpen: menuOpen,
-        rect: rectOf(dom.stylePanel),
-        statusRect: rectOf(dom.styleStatus),
-        listRect: rectOf(dom.styleList),
-        listScrolls: dom.styleList.scrollHeight > dom.styleList.clientHeight + 1,
+        buttonFocused: active === styleBtn,
+        menuOpen: menuIsOpen(),
+        rect: rectOf(found(".stylepanel")),
+        statusRect: rectOf(styleStatus),
+        listRect: rectOf(styleList),
+        listScrolls: styleList.scrollHeight > styleList.clientHeight + 1,
         lateRect: lateRect,
         scheme: dom.host.getAttribute(highlightModule.SCHEME_ATTR)
       };
@@ -5493,14 +3806,7 @@
     // rotates, an address bar slides away, a window gets dragged narrower, and a
     // remembered x/y is off screen after any of them.
 
-    // How far a pointer travels before this is a drag rather than a press. Small
-    // enough that a deliberate move is recognized at once, large enough that a
-    // thumb tap, which never lands perfectly still, still opens the rail.
-    var PILL_DRAG_SLOP = 5;
-    var PILL_EDGE_GAP = 8;
-
     var pillSpot = null;
-    var pillDrag = null;
 
     function readPillPreference() {
       if (!reviewId || !store || typeof store.readUiPreferences !== "function") return null;
@@ -5511,86 +3817,19 @@
       }
     }
 
-    /** The viewport, asked of the document the rail is actually in. */
-    function viewportOf(node) {
-      var view = node && node.ownerDocument ? node.ownerDocument.defaultView : null;
-      if (!view) return null;
-      return { w: view.innerWidth, h: view.innerHeight };
-    }
-
-    /**
-     * Put the pill where the reviewer left it, clamped so it is always reachable.
-     *
-     * Clamped on every apply rather than only on drag: the offsets outlive the
-     * viewport that produced them, and a pill three quarters off a rotated phone
-     * is a pill the reviewer cannot drag back.
-     */
-    function applyPillSpot() {
-      var node = dom && dom.pill;
-      if (!node) return false;
-      if (!pillSpot) {
-        node.style.left = "";
-        node.style.top = "";
-        node.style.right = "";
-        node.style.bottom = "";
-        return false;
-      }
-      var view = viewportOf(node);
-      var size = { w: node.offsetWidth || 0, h: node.offsetHeight || 0 };
-      var maxX = view ? Math.max(0, view.w - size.w - PILL_EDGE_GAP) : pillSpot.x;
-      var maxY = view ? Math.max(0, view.h - size.h - PILL_EDGE_GAP) : pillSpot.y;
-      var x = Math.min(Math.max(pillSpot.x, PILL_EDGE_GAP), maxX);
-      var y = Math.min(Math.max(pillSpot.y, PILL_EDGE_GAP), maxY);
-      // "auto", not "". Clearing the inline value hands the side back to the
-      // stylesheet, and the stylesheet still says right:16px and bottom:16px.
-      // A pill with an inline left AND a stylesheet right has no free side to
-      // move on: it stretches between the two instead of going anywhere.
-      node.style.left = pillSpot.h === "left" ? x + "px" : "auto";
-      node.style.right = pillSpot.h === "right" ? x + "px" : "auto";
-      node.style.top = pillSpot.v === "top" ? y + "px" : "auto";
-      node.style.bottom = pillSpot.v === "bottom" ? y + "px" : "auto";
-      return true;
-    }
-
-    /** The nearest corner, and the distance to it, from a viewport rectangle. */
-    function spotFromRect(rect, view) {
-      var fromLeft = rect.left;
-      var fromRight = Math.max(0, view.w - rect.right);
-      var fromTop = rect.top;
-      var fromBottom = Math.max(0, view.h - rect.bottom);
-      return {
-        h: fromLeft <= fromRight ? "left" : "right",
-        x: Math.round(Math.max(0, Math.min(fromLeft, fromRight))),
-        v: fromTop <= fromBottom ? "top" : "bottom",
-        y: Math.round(Math.max(0, Math.min(fromTop, fromBottom)))
-      };
-    }
-
     function setCollapsed(next, persist) {
       var wasCollapsed = collapsed;
       collapsed = next === undefined ? !collapsed : !!next;
-      // Measured before the switch, for the morph between rail and pill.
-      var railBefore = dom && !dom.rail.hidden ? dom.rail.getBoundingClientRect() : null;
-      var pillBefore = dom && !dom.pill.hidden ? dom.pill.getBoundingClientRect() : null;
-      var ghost = collapsed && !wasCollapsed && railBefore ? dom.rail.cloneNode(true) : null;
-      var opening = !collapsed && wasCollapsed;
       if (persist !== false) {
         preferredCollapsed = collapsed;
         persistCollapsedPreference();
       }
       // A menu hanging where the rail used to be is the reviewer's page wearing
       // a fragment of a tool they just put away.
-      if (collapsed) {
-        closeMenu(false);
-        closeStylePanel(false);
-        closeShortcuts(false);
-        closePdfTray(false);
-      }
-      renderCollapsed();
-      // Opening copies the rail once it is laid out, so the copy is what grows
-      // and the real rail is never measured mid-animation at the wrong size.
-      if (opening && dom && !dom.rail.hidden) ghost = dom.rail.cloneNode(true);
-      if (collapsed !== wasCollapsed) morphRail(!collapsed, ghost, railBefore, pillBefore);
+      if (collapsed) popovers.closeAll();
+      // The state changes at once, and a copy moves (rail/rail-morph.ts).
+      if (dom && collapsed !== wasCollapsed) parts.morph(dom.rail, dom.pill.node, renderCollapsed);
+      else renderCollapsed();
       collapseHandlers.forEach(function (fn) {
         try {
           fn(collapsed);
@@ -5599,79 +3838,6 @@
         }
       });
       return collapsed;
-    }
-
-    // THE MORPH between the rail and the pill, 0.3 seconds end to end (Ken).
-    // State changes at once: the rail is hidden or shown the moment the call
-    // returns, so nothing waits on the animation. Opening scales the real rail
-    // up out of the pill; closing shrinks a copy of it into the pill while the
-    // pill fades in. Off for anyone who asked their system for less motion.
-    var MORPH_MS = 300;
-    function morphRail(opening, ghost, railBefore, pillBefore) {
-      if (!dom || typeof dom.rail.animate !== "function") return false;
-      var view = doc && doc.defaultView;
-      if (view && view.matchMedia && view.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-      function toward(from, to) {
-        return (
-          "translate(" + (to.left - from.left) + "px," + (to.top - from.top) + "px) " +
-          "scale(" + to.width / Math.max(1, from.width) + "," + to.height / Math.max(1, from.height) + ")"
-        );
-      }
-      function placeGhost() {
-        ghost.hidden = false;
-        ghost.removeAttribute("id");
-        Array.prototype.forEach.call(ghost.querySelectorAll("[id],[role]"), function (node) {
-          node.removeAttribute("id");
-          node.removeAttribute("role");
-        });
-        ghost.setAttribute("aria-hidden", "true");
-        ghost.setAttribute("data-lahe-ghost", "");
-        ghost.inert = true;
-        ghost.style.pointerEvents = "none";
-        // After the rail, so anything that looks the rail up finds the real one.
-        dom.rail.parentNode.insertBefore(ghost, dom.rail.nextSibling);
-      }
-      function dropWhenDone(anim) {
-        var drop = function () {
-          if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
-        };
-        anim.onfinish = drop;
-        anim.oncancel = drop;
-      }
-      if (opening && pillBefore && ghost) {
-        var railNow = dom.rail.getBoundingClientRect();
-        if (!railNow.width) return false;
-        placeGhost();
-        dropWhenDone(
-          ghost.animate(
-            [
-              { transformOrigin: "0 0", transform: toward(railNow, pillBefore), opacity: 0.3 },
-              { transformOrigin: "0 0", transform: "none", opacity: 1 }
-            ],
-            { duration: MORPH_MS, easing: "cubic-bezier(.2,.8,.2,1)" }
-          )
-        );
-        // The real rail is in place and measurable at once; it shows when the
-        // copy arrives.
-        dom.rail.animate([{ opacity: 0 }, { opacity: 0, offset: 0.9 }, { opacity: 1 }], { duration: MORPH_MS });
-        return true;
-      }
-      if (!opening && ghost && railBefore) {
-        var pillNow = dom.pill.getBoundingClientRect();
-        if (!pillNow.width) return false;
-        placeGhost();
-        var shrink = ghost.animate(
-          [
-            { transformOrigin: "0 0", transform: "none", opacity: 1 },
-            { transformOrigin: "0 0", transform: toward(railBefore, pillNow), opacity: 0 }
-          ],
-          { duration: MORPH_MS, easing: "cubic-bezier(.4,0,.2,1)" }
-        );
-        dropWhenDone(shrink);
-        dom.pill.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: MORPH_MS });
-        return true;
-      }
-      return false;
     }
 
     /**
@@ -5693,10 +3859,7 @@
       // A menu hanging over the page while the rail goes invisible is a
       // fragment of a tool the reviewer just put away.
       if (presenting) {
-        closeMenu(false);
-        closeStylePanel(false);
-        closeShortcuts(false);
-        closePdfTray(false);
+        popovers.closeAll();
         // Let go of the keyboard. A reviewer who chose Present mode from the
         // menu has the focus on a control in the rail, and hiding the rail does
         // not move it: the browser takes the focus off a hidden control at its
@@ -5769,7 +3932,7 @@
     function renderCollapsed() {
       if (!dom) return;
       dom.rail.hidden = collapsed;
-      dom.pill.hidden = !collapsed;
+      dom.pill.node.hidden = !collapsed;
       // The toast column stands beside an open rail and in the corner with the
       // rail closed, so putting the rail away moves it back.
       publishRailAllowance();
@@ -5922,8 +4085,8 @@
 
     /** The viewport width the rail is in, or null with nothing on screen. */
     function railViewWidth() {
-      var view = dom ? viewportOf(dom.rail) : null;
-      return view ? view.w : null;
+      var view = dom && doc.defaultView;
+      return view ? view.innerWidth : null;
     }
 
     /**
@@ -5970,31 +4133,9 @@
       return allowance;
     }
 
-    /**
-     * The toast column, clear of the rail it used to sit on top of.
-     *
-     * It was top-right and overlapped the open rail deliberately: a toast is on
-     * screen for seconds and the rail was a known width. A rail the reviewer
-     * can drag to most of the window makes that a toast landing on the card it
-     * is telling them about, so with the rail OPEN the column now stands beside
-     * it. With the rail collapsed nothing is in the way and the column goes
-     * back to the corner, which is the case the toast exists for.
-     */
+    // Beside an open rail, so a toast does not land on the card it is about.
     function placeToasts(allowance) {
-      if (!dom || !dom.toastHost) return;
-      if (collapsed) {
-        dom.toastHost.style.right = "";
-        dom.toastHost.style.maxWidth = "";
-        return;
-      }
-      var view = railViewWidth();
-      var right = allowance + TOAST_RAIL_GAP;
-      dom.toastHost.style.right = right + "px";
-      // The stylesheet's own min(480px, 100vw - 32px) does not know about the
-      // offset, so a wide rail would push the column off the left edge.
-      if (view !== null) {
-        dom.toastHost.style.maxWidth = Math.max(TOAST_MIN_WIDTH, view - right - RAIL_EDGE_GAP) + "px";
-      }
+      if (dom) dom.toasts.place(collapsed ? null : allowance);
     }
 
     /** What the grip says about itself, once the width is known. */
@@ -6003,9 +4144,7 @@
       var view = railViewWidth();
       var width = Math.round(currentRailWidth());
       var max = clampRailWidth(view === null ? RAIL_MIN_WIDTH : view, view);
-      dom.grip.setAttribute("aria-valuenow", String(width));
-      dom.grip.setAttribute("aria-valuemax", String(max === null ? width : max));
-      dom.grip.setAttribute("aria-valuetext", width + " pixels wide");
+      dom.grip.draw(width, max === null ? width : max);
     }
 
     /**
@@ -6060,704 +4199,94 @@
       };
     }
 
-    function endGripDrag(event) {
-      if (!gripDrag) return;
-      if (event && event.pointerId !== undefined && event.pointerId !== gripDrag.id) return;
-      if (dom && dom.grip) {
-        dom.grip.removeAttribute("data-lahe-dragging");
-        try {
-          if (typeof dom.grip.releasePointerCapture === "function") {
-            dom.grip.releasePointerCapture(gripDrag.id);
-          }
-        } catch (err) {
-          // The capture is already gone, which is the state we wanted.
-        }
-      }
-      if (dom) dom.rail.removeAttribute("data-lahe-resizing");
-      gripDrag = null;
-      persistCollapsedPreference();
-    }
-
-    /** Escape: the width goes back to what it was when the drag started. */
-    function cancelGripDrag() {
-      if (!gripDrag) return false;
-      railWidth = gripDrag.was;
-      applyRailWidth();
-      endGripDrag();
-      return true;
-    }
-
-    function stepRailWidth(by) {
-      setRailWidth(currentRailWidth() + by);
-    }
-
-    function onGripKey(event) {
-      var key = event.key;
-      if (key === "ArrowLeft") {
-        // LEFT GROWS. The rail's left edge is the one that moves, so left is
-        // the direction the reviewer drags to make it wider.
-        stepRailWidth(RAIL_KEY_STEP);
-      } else if (key === "ArrowRight") {
-        stepRailWidth(-RAIL_KEY_STEP);
-      } else if (key === "Home") {
-        setRailWidth(RAIL_MIN_WIDTH);
-      } else if (key === "End") {
-        var view = railViewWidth();
-        setRailWidth(view === null ? RAIL_MIN_WIDTH : view);
-      } else if (key === "Escape") {
-        if (!cancelGripDrag()) return;
-      } else {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-    }
-
-    function bindGrip(grip, shadow) {
-      // POINTER EVENTS AND CAPTURE, and nothing bound on the page's document.
-      // The library is a guest here (D8): the drag has to survive the pointer
-      // outrunning an 8px strip without the page carrying a listener of ours.
-      grip.addEventListener("pointerdown", function (event) {
-        if (event.button !== undefined && event.button !== 0) return;
-        if (!dom) return;
-        var at = now();
-        var doubled = at - gripPressedAt < GRIP_DOUBLE_MS;
-        gripPressedAt = at;
-        if (doubled) {
-          // The second press of a double press: back to the default width, and
-          // no drag, so the reviewer does not resize by a pixel on the way.
-          endGripDrag();
-          setRailWidth(null);
-          event.preventDefault();
-          return;
-        }
-        gripDrag = { id: event.pointerId, from: event.clientX, was: railWidth, width: currentRailWidth() };
-        try {
-          if (typeof grip.setPointerCapture === "function") grip.setPointerCapture(event.pointerId);
-        } catch (err) {
-          // No capture is a worse drag, not a broken one: the moves that land
-          // on the grip still resize.
-        }
-        grip.setAttribute("data-lahe-dragging", "");
-        dom.rail.setAttribute("data-lahe-resizing", "");
-        // Stops the press becoming a text selection that runs across the page
-        // the moment the pointer leaves the rail.
-        event.preventDefault();
-        // ...which also stops the press focusing the grip, so the focus is
-        // moved by hand. Escape has to reach a keydown handler of ours to
-        // abandon the drag, and a keyboard left on the page reaches none.
-        try {
-          grip.focus();
-        } catch (err) {
-          // A grip that cannot take focus still drags.
-        }
-      });
-
-      grip.addEventListener("pointermove", function (event) {
-        if (!gripDrag || event.pointerId !== gripDrag.id) return;
-        // Leftwards is wider: the distance the pointer has travelled from where
-        // the press landed, added to the width the rail had then.
-        setRailWidth(gripDrag.width + (gripDrag.from - event.clientX), { persist: false });
-        event.preventDefault();
-      });
-
-      grip.addEventListener("pointerup", endGripDrag);
-      grip.addEventListener("pointercancel", endGripDrag);
-      grip.addEventListener("keydown", onGripKey);
-      // A browser that does deliver a dblclick here gets the same answer. Both
-      // paths end at one width, so arriving twice costs nothing.
-      grip.addEventListener("dblclick", function (event) {
-        setRailWidth(null);
-        event.preventDefault();
-      });
-
-      // Escape anywhere in the rail's own root ends a drag, because the pointer
-      // is down on the grip and the keyboard is wherever the reviewer left it.
-      shadow.addEventListener("keydown", function (event) {
-        if (event.key !== "Escape") return;
-        if (cancelGripDrag()) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      });
-    }
+    // What the grip (rail/rail-grip.ts) may ask and change.
+    var widthPort = {
+      current: currentRailWidth,
+      chosen: function () { return railWidth; },
+      set: function (next, keep) {
+        railWidth = next;
+        applyRailWidth();
+        if (keep) persistCollapsedPreference();
+      },
+      viewport: railViewWidth
+    };
 
     /**
      * What the grip is, for a caller outside the closed root: the specs' way in,
      * and the coordinates a real press uses.
      */
     function gripInfo() {
-      if (!dom || !dom.grip) return { present: false, dragging: false, rect: null };
-      var rect = dom.grip.getBoundingClientRect();
+      if (!dom) return { present: false, dragging: false, rect: null };
+      var node = dom.grip.node;
+      var rect = node.getBoundingClientRect();
       return {
         present: true,
-        dragging: !!gripDrag,
-        label: dom.grip.getAttribute("aria-label"),
-        role: dom.grip.getAttribute("role"),
-        orientation: dom.grip.getAttribute("aria-orientation"),
-        valueNow: Number(dom.grip.getAttribute("aria-valuenow")),
-        valueMin: Number(dom.grip.getAttribute("aria-valuemin")),
-        valueMax: Number(dom.grip.getAttribute("aria-valuemax")),
-        focused: dom.shadow.activeElement === dom.grip,
+        dragging: node.hasAttribute("data-lahe-dragging"),
+        label: node.getAttribute("aria-label"),
+        role: node.getAttribute("role"),
+        orientation: node.getAttribute("aria-orientation"),
+        valueNow: Number(node.getAttribute("aria-valuenow")),
+        valueMin: Number(node.getAttribute("aria-valuemin")),
+        valueMax: Number(node.getAttribute("aria-valuemax")),
+        focused: dom.shadow.activeElement === node,
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
       };
     }
 
     /** Put the keyboard on the grip, for a caller that cannot reach into it. */
     function focusGrip() {
-      if (!dom || !dom.grip) return false;
-      dom.grip.focus();
-      return dom.shadow.activeElement === dom.grip;
+      if (!dom) return false;
+      dom.grip.node.focus();
+      return dom.shadow.activeElement === dom.grip.node;
     }
 
     // -------------------------------------------------------------------------
     // Toasts
     // -------------------------------------------------------------------------
     //
-    // WHY THERE IS A TOAST AT ALL. Ken works with the rail collapsed, because
-    // the rail is in the way of the page he is reviewing. That is the tool
-    // working as designed, and it has one cost: an answer arriving on a card
-    // behind a closed rail is an answer nobody reads. He told us what that cost
-    // is in practice: "I forget to go look for answers and end up asking the
-    // same questions again."
-    //
-    // So this file draws a small thing on the page when something arrives that
-    // is worth stopping for. It knows nothing about replies: WHAT is worth
-    // stopping for is decided in tab_done.js, by the same rule the tab badge
-    // already uses, so there is one notion of important and not two.
-    //
-    // Three rules it will not bend:
-    //
-    //   ONE PER KEY     a toast is shown once. The caller passes the key (an
-    //                   item plus which reply it is), so a reload replaying the
-    //                   same folded reply cannot toast it a second time.
-    //   THREE AT MOST   the rest collapse into "+N more". A column of toasts is
-    //                   a second rail, which is the thing the reviewer closed.
-    //   A QUESTION WAITS  sticky toasts have no timer at all. Everything else
-    //                   leaves on its own after toastMs.
-    //
-    // -------------------------------------------------------------------------
-    // WHAT THIS PROMISES THE PAGE UNDERNEATH
-    // -------------------------------------------------------------------------
-    //
-    // Ken: "we need to be careful of it interacting with and preventing other
-    // JavaScript on the page in a website." The tool is a guest, and a guest
-    // that eats clicks or steals focus on somebody's real application is worse
-    // than no notification at all. Six promises, each with the thing that keeps
-    // it true, because a promise with no mechanism is a comment:
-    //
-    //  1. THE PAGE STAYS CLICKABLE. `.toasts` is pointer-events:none and only
-    //     `.toast` turns it back on, so every pixel of the container that is not
-    //     a toast box passes clicks straight through. `.toast__more` is a count
-    //     with nothing to press, so it stays none too, and a toast mid-fade is
-    //     set pointer-events:none the moment it starts leaving.
-    //  2. FOCUS IS NEVER TAKEN. Nothing here calls focus(). A toast appearing
-    //     leaves document.activeElement exactly where it was, so a half-typed
-    //     form field on the page keeps the caret. Focus reaches a toast only if
-    //     the reviewer tabs or clicks into one.
-    //  3. NO DOCUMENT OR WINDOW LISTENERS. Every handler (click, keydown,
-    //     mouseenter, mouseleave) is bound on the toast node itself. Escape is
-    //     the one worth naming: the handler is on the toast, so it can only run
-    //     with focus inside a toast, and the page's own Escape and an open
-    //     comment box's Escape never reach it. preventDefault and
-    //     stopPropagation are called only on events that started inside a toast.
-    //  4. NO LAYOUT, NO SCROLL, NO OBSERVER. The container is position:fixed
-    //     inside the closed shadow root, and the animation moves opacity and
-    //     transform only. Nothing here scrolls anything, resizes anything, or
-    //     touches the page host's size or attributes, so the page's own resize
-    //     handlers and MutationObservers never see a toast arrive.
-    //  5. NOTHING IS TOUCHED OUTSIDE THE SHADOW ROOT. Every node created and
-    //     removed here is a child of dom.toastHost, which is inside the rail's
-    //     own closed root.
-    //  6. A DISMISSED TOAST IS GONE. It is removed from the DOM at the end of
-    //     its fade (TOAST_OUT_MS), never left sitting at opacity 0 over page
-    //     content.
-    //  7. A SWIPE NEVER REACHES THE PAGE. All four pointer handlers are on the
-    //     toast node, and the gesture is held with setPointerCapture on that
-    //     same node, so a drag that outruns the toast still belongs to the
-    //     toast and never becomes a drag, a selection, or a click on whatever
-    //     is underneath. Nothing is bound to the document for it. The "+N more"
-    //     line has no handlers at all and is pointer-events:none, so a swipe
-    //     across it does nothing to anything.
+    // What is worth a toast is decided in tab_done.js. Which ones stand and for
+    // how long is rail/toast-stack.ts, and drawing them is rail/toast-screen.ts.
 
-    var toasts = [];
-    var toastSeq = 0;
-    var toastKeys = Object.create(null);
-    // Nodes part way through their going-away fade. They are out of `toasts`
-    // already, so they count for nothing; they are held only so the render pass
-    // leaves them where they are instead of yanking them out mid-fade.
-    var toastLeaving = [];
-    // The live duration, so a test can shorten it. TOAST_MS is the only place
-    // the real number is written.
-    var toastMs = TOAST_MS;
+    function toastClock() {
+      var view = doc && doc.defaultView;
+      if (!view || typeof view.setTimeout !== "function") return null;
+      return {
+        setTimeout: function (run, ms) { return view.setTimeout(run, ms); },
+        clearTimeout: function (timer) { view.clearTimeout(timer); }
+      };
+    }
 
-    /**
-     * Put a toast on the page.
-     *
-     * @param {object} spec
-     * @param {string} spec.key     shown once per key, for the life of the rail
-     * @param {string} spec.label   the short status word ("Question")
-     * @param {string} spec.text    what the agent said, already bounded
-     * @param {string} [spec.about] the words the item is about, one line
-     * @param {boolean} [spec.sticky] true stays until clicked or dismissed
-     * @param {function} [spec.onOpen] run when the reviewer clicks the toast
-     * @returns {string|null} the toast id, or null when the key was already used
-     */
     function showToast(spec) {
       var s = spec || {};
-      toastSeq += 1;
-      var key = s.key ? String(s.key) : "toast-" + String(toastSeq);
-      if (toastKeys[key]) return null;
-      toastKeys[key] = true;
-      var toast = {
-        id: "toast-" + String(toastSeq),
-        key: key,
+      return toasts.show({
+        key: s.key ? String(s.key) : "",
         label: String(s.label || ""),
         text: String(s.text || ""),
         about: String(s.about || ""),
         sticky: s.sticky === true,
-        onOpen: typeof s.onOpen === "function" ? s.onOpen : null,
-        // Told WHY it left, because the caller cares about the difference: a
-        // reviewer who presses the X has dealt with it, and a toast that ran
-        // out of time has not been dealt with by anyone.
-        onGone: typeof s.onGone === "function" ? s.onGone : null,
-        node: null,
-        timer: null,
-        paused: false,
-        // The swipe: the gesture in progress, and whether the last press turned
-        // into one (which is how the click handler knows not to open the card).
-        drag: null,
-        dragged: false
-      };
-      // Newest first, which is newest on top.
-      toasts.unshift(toast);
-      // The clock starts when it is VISIBLE, not when it is created (see
-      // renderToasts), so a toast waiting its turn behind three others cannot
-      // expire before anyone has laid eyes on it.
-      renderToasts();
-      return toast.id;
-    }
-
-    function toastById(id) {
-      for (var i = 0; i < toasts.length; i += 1) {
-        if (toasts[i].id === id) return toasts[i];
-      }
-      return null;
-    }
-
-    function clearToastTimer(toast) {
-      var view = doc && doc.defaultView;
-      if (toast.timer && view && typeof view.clearTimeout === "function") view.clearTimeout(toast.timer);
-      toast.timer = null;
-    }
-
-    function armToast(toast) {
-      clearToastTimer(toast);
-      if (toast.sticky || toast.paused) return null;
-      var view = doc && doc.defaultView;
-      if (!view || typeof view.setTimeout !== "function") return null;
-      // harness-allow-timer: a toast's own life, pinned at TOAST_MS. It is the
-      // duration itself rather than a wait for something to happen, so there is
-      // no condition to poll instead.
-      toast.timer = view.setTimeout(function () {
-        toast.timer = null;
-        dismissToast(toast.id, TOAST_GONE.TIMEOUT);
-      }, toastMs);
-      return toast.timer;
-    }
-
-    /** The toast follows the pointer, and fades as it goes. */
-    function paintToastDrag(node, dx) {
-      node.style.transform = "translateX(" + Math.round(dx) + "px)";
-      // Gone by about the point it would be released as a dismissal, so the
-      // gesture tells the reviewer what it is going to do before they let go.
-      var span = Math.max(1, toastSwipeThreshold(node.offsetWidth || 0));
-      var fade = dx > 0 ? Math.min(0.75, dx / (span * 1.4)) : 0;
-      node.style.opacity = String(1 - fade);
-    }
-
-    function releaseToastPointer(node, pointerId) {
-      if (typeof node.releasePointerCapture !== "function") return false;
-      try {
-        node.releasePointerCapture(pointerId);
-        return true;
-      } catch (err) {
-        return false;
-      }
-    }
-
-    /** Not far enough, and not fast enough: it goes back where it was. */
-    function springToastBack(node) {
-      node.style.transition = reducedMotion()
-        ? "none"
-        : "transform " + String(TOAST_SPRING_MS) + "ms cubic-bezier(.2,.7,.3,1), opacity " +
-          String(TOAST_SPRING_MS) + "ms ease-out";
-      node.style.transform = "";
-      node.style.opacity = "";
-      return true;
-    }
-
-    /**
-     * Thrown away: off the right edge it came in from, and gone.
-     *
-     * The SAME meaning as the X, deliberately. A reviewer who pushes a message
-     * off the screen has dealt with it; if the tool treated that as "ignored"
-     * the reply would come back later as neglect, which is the tool arguing
-     * with a decision it just watched them make.
-     */
-    function flingToast(toast) {
-      var node = toast.node;
-      if (node && !reducedMotion()) {
-        node.style.transition =
-          "transform " + String(TOAST_OUT_MS) + "ms ease-out, opacity " + String(TOAST_OUT_MS) + "ms ease-out";
-        node.style.transform = "translateX(" + String(Math.round((node.offsetWidth || 0) + 48)) + "px)";
-        node.style.opacity = "0";
-      }
-      return dismissToast(toast.id, TOAST_GONE.USER);
-    }
-
-    /** Has this machine asked for less movement? */
-    function reducedMotion() {
-      var view = doc && doc.defaultView;
-      if (!view || typeof view.matchMedia !== "function") return false;
-      try {
-        return view.matchMedia("(prefers-reduced-motion: reduce)").matches === true;
-      } catch (err) {
-        return false;
-      }
-    }
-
-    /** Hovering holds it. The reviewer reading it is not the reviewer ignoring it. */
-    function pauseToast(toast) {
-      toast.paused = true;
-      clearToastTimer(toast);
-    }
-
-    function resumeToast(toast) {
-      if (!toast.paused) return;
-      toast.paused = false;
-      armToast(toast);
+        onOpen: typeof s.onOpen === "function" ? s.onOpen : undefined,
+        onGone: typeof s.onGone === "function" ? s.onGone : undefined
+      });
     }
 
     function dismissToast(id, reason) {
-      var toast = toastById(id);
-      if (!toast) return false;
-      var why = reason || TOAST_GONE.USER;
-      clearToastTimer(toast);
-      var at = toasts.indexOf(toast);
-      if (at !== -1) toasts.splice(at, 1);
-      var node = toast.node;
-      toast.node = null;
-      if (toast.onGone) {
-        try {
-          toast.onGone(why);
-        } catch (err) {
-          // A bad listener must never leave a toast stuck on the page.
-        }
-      }
-      // Out of the count at once, off the screen a fade later. The node stops
-      // taking clicks the instant it starts leaving (the CSS sets
-      // pointer-events:none), so the page under it is clickable through the
-      // whole fade, and it is REMOVED at the end rather than left transparent.
-      fadeOutNode(node);
-      renderToasts();
-      return true;
+      return toasts.dismiss(id, reason || TOAST_GONE.USER);
     }
 
-    function fadeOutNode(node) {
-      if (!node) return false;
-      if (!node.parentNode) return false;
-      var view = doc && doc.defaultView;
-      if (!view || typeof view.setTimeout !== "function") {
-        node.parentNode.removeChild(node);
-        return true;
-      }
-      node.setAttribute("data-lahe-leaving", "true");
-      toastLeaving.push(node);
-      // harness-allow-timer: the going-away fade, pinned at TOAST_OUT_MS to
-      // match the CSS transition. It is when to take the node out of the DOM,
-      // not a wait for anything to happen.
-      view.setTimeout(function () {
-        dropLeavingNode(node);
-      }, TOAST_OUT_MS);
-      return true;
-    }
-
-    function dropLeavingNode(node) {
-      var at = toastLeaving.indexOf(node);
-      if (at !== -1) toastLeaving.splice(at, 1);
-      if (node.parentNode) node.parentNode.removeChild(node);
-      // The container hides itself again once the last node has actually gone,
-      // so an emptied stack leaves nothing at all over the page.
-      renderToasts();
-      return true;
-    }
-
-    /** The reviewer pressed it: run what it was for, then take it away. */
     function openToast(id) {
-      var toast = toastById(id);
-      if (!toast) return false;
-      var run = toast.onOpen;
-      dismissToast(id);
-      if (run) {
-        try {
-          run();
-        } catch (err) {
-          // A toast that cannot navigate must still go away when pressed.
-        }
-      }
-      return true;
+      return toasts.open(id);
     }
 
-    function clearToasts() {
-      toasts.slice().forEach(function (toast) {
-        clearToastTimer(toast);
-        if (toast.node && toast.node.parentNode) toast.node.parentNode.removeChild(toast.node);
-        toast.node = null;
-      });
-      toasts = [];
-      toastLeaving.slice().forEach(dropLeavingNode);
-      renderToasts();
-      return true;
-    }
-
-    /** The dom went with the old root; the toasts did not. Draw them again. */
-    function remountToasts() {
-      toastLeaving = [];
-      toasts.forEach(function (toast) {
-        toast.node = null;
-        toast.paused = false;
-      });
-      // renderToasts arms what is visible and leaves the queue cold, so there
-      // is nothing to arm by hand here.
-      renderToasts();
-      return toasts.length;
-    }
-
-    function toastNodeFor(toast) {
-      if (toast.node) return toast.node;
-      var node = el("div", "toast");
-      markers.markChrome(node);
-      node.setAttribute("role", "status");
-      node.setAttribute("data-lahe-toast", toast.id);
-      node.setAttribute("data-lahe-sticky", toast.sticky ? "true" : "false");
-      node.tabIndex = 0;
-
-      var body = el("span", "toast__body");
-      body.appendChild(el("span", "toast__label", toast.label));
-      body.appendChild(el("span", "toast__text", toast.text));
-      body.appendChild(el("span", "toast__about", toast.about));
-      node.appendChild(body);
-
-      var close = el("button", "toast__x", "×");
-      close.setAttribute("type", "button");
-      close.setAttribute("aria-label", "Dismiss");
-      close.addEventListener("click", function (event) {
-        event.stopPropagation();
-        dismissToast(toast.id);
-      });
-      node.appendChild(close);
-
-      node.addEventListener("click", function () {
-        // A swipe ends in a click, because the pointer went down and up on the
-        // same element. Without this the reviewer pushes the toast away and the
-        // rail opens on the card for their trouble. The flag is cleared on the
-        // NEXT pointerdown rather than here, so nothing else can clear it early.
-        if (toast.dragged) return;
-        openToast(toast.id);
-      });
-
-      // --- the swipe ----------------------------------------------------------
-      //
-      // Pointer events, so the mouse and the finger are one set of handlers,
-      // and all four of them are on THIS node. Capture keeps the gesture alive
-      // when the pointer outruns the toast; nothing is ever bound to the
-      // document, so a swipe cannot reach the page underneath.
-      node.addEventListener("pointerdown", function (event) {
-        if (event.button !== undefined && event.button !== 0) return;
-        // The X is a button and stays one. A press on it is not a gesture.
-        if (event.target && typeof event.target.closest === "function" && event.target.closest(".toast__x")) return;
-        toast.dragged = false;
-        toast.drag = {
-          id: event.pointerId,
-          startX: event.clientX,
-          startY: event.clientY,
-          dx: 0,
-          lastX: event.clientX,
-          lastAt: now(),
-          velocity: 0,
-          moved: false
-        };
-        if (typeof node.setPointerCapture === "function") {
-          try {
-            node.setPointerCapture(event.pointerId);
-          } catch (err) {
-            // Not fatal: without capture a fast drag off the node simply ends.
-          }
-        }
-      });
-
-      node.addEventListener("pointermove", function (event) {
-        var drag = toast.drag;
-        if (!drag || event.pointerId !== drag.id) return;
-        var dx = event.clientX - drag.startX;
-        var dy = event.clientY - drag.startY;
-        if (!drag.moved) {
-          if (Math.abs(dx) <= TOAST_SWIPE_SLOP) return;
-          // A mostly vertical drag is the reviewer scrolling the page with the
-          // pointer over a toast. The page keeps it.
-          if (Math.abs(dy) > Math.abs(dx)) {
-            toast.drag = null;
-            return;
-          }
-          drag.moved = true;
-          toast.dragged = true;
-          // The arrival animation fills forwards, and a filled animation beats
-          // an inline transform, so it has to be out of the way before the
-          // toast can follow the pointer at all.
-          node.style.animation = "none";
-          node.style.transition = "none";
-          node.setAttribute("data-lahe-dragging", "true");
-          // A toast being handled is not a toast being ignored.
-          pauseToast(toast);
-        }
-        sampleSwipeVelocity(drag, event.clientX, now());
-        // Rightward is the gesture. Leftward gives a little and no more, so the
-        // toast feels attached to the pointer rather than nailed down, without
-        // ever suggesting there is something to find over there.
-        drag.dx = dx > 0 ? dx : Math.max(-14, dx * 0.2);
-        paintToastDrag(node, drag.dx);
-        if (typeof event.preventDefault === "function") event.preventDefault();
-      });
-
-      node.addEventListener("pointerup", function (event) {
-        var drag = toast.drag;
-        if (!drag || event.pointerId !== drag.id) return;
-        toast.drag = null;
-        releaseToastPointer(node, event.pointerId);
-        node.removeAttribute("data-lahe-dragging");
-        // Never past the dead zone: that was a click, and the click handler is
-        // about to run and open the card, which is what it has always done.
-        if (!drag.moved) return;
-        if (shouldDismissSwipe({ dx: drag.dx, velocity: drag.velocity, width: node.offsetWidth || 0 })) {
-          flingToast(toast);
-          return;
-        }
-        springToastBack(node);
-        resumeToast(toast);
-      });
-
-      node.addEventListener("pointercancel", function (event) {
-        var drag = toast.drag;
-        if (!drag || event.pointerId !== drag.id) return;
-        toast.drag = null;
-        releaseToastPointer(node, event.pointerId);
-        node.removeAttribute("data-lahe-dragging");
-        springToastBack(node);
-        resumeToast(toast);
-      });
-
-      node.addEventListener("keydown", function (event) {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          openToast(toast.id);
-          return;
-        }
-        // ESCAPE IS THE PAGE'S FIRST. This handler is on the toast, so it only
-        // ever runs with focus inside one: a comment box's Escape and the
-        // page's own Escape never reach here.
-        if (event.key === "Escape") {
-          event.preventDefault();
-          event.stopPropagation();
-          dismissToast(toasts.length ? toasts[0].id : toast.id);
-        }
-      });
-      node.addEventListener("mouseenter", function () {
-        pauseToast(toast);
-      });
-      node.addEventListener("mouseleave", function () {
-        resumeToast(toast);
-      });
-
-      toast.node = node;
-      return node;
-    }
-
-    /**
-     * Put the stack in order, moving as little as possible.
-     *
-     * A NODE ALREADY IN PLACE IS NEVER MOVED. Re-parenting an element restarts
-     * its CSS animation, so a rebuild-everything render made every standing
-     * toast slide in again each time a new one arrived, and it would rip a
-     * toast out from under its own fade. Newest first, inserted ahead of the
-     * one it is newer than; everything else stays put.
-     *
-     * Everything this touches is a child of dom.toastHost, inside the closed
-     * root. Nothing outside the shadow root is read or written.
-     */
-    function renderToasts() {
-      if (!dom || !dom.toastHost) return false;
-      var host = dom.toastHost;
-      var shown = toasts.slice(0, TOAST_MAX);
-      // THE STACK CYCLES. A toast queued behind the cap has no clock, and gets
-      // one the moment it comes into view, so every message is eventually seen
-      // rather than three being shown and the rest quietly expiring off screen.
-      toasts.forEach(function (toast, index) {
-        if (index < TOAST_MAX) {
-          if (!toast.timer && !toast.sticky && !toast.paused) armToast(toast);
-        } else {
-          clearToastTimer(toast);
-        }
-      });
-      var live = [];
-      // The count line is created once and lives at the end, so it is the thing
-      // the oldest visible toast is inserted before.
-      var anchor = dom.toastMore;
-      for (var i = shown.length - 1; i >= 0; i -= 1) {
-        var node = toastNodeFor(shown[i]);
-        if (node.parentNode !== host) host.insertBefore(node, anchor);
-        anchor = node;
-        live.push(node);
-      }
-      // Anything left that is neither live, nor fading, nor the count line is a
-      // toast that has been pushed past the cap.
-      Array.prototype.slice.call(host.childNodes).forEach(function (child) {
-        if (child === dom.toastMore) return;
-        if (live.indexOf(child) !== -1) return;
-        if (toastLeaving.indexOf(child) !== -1) return;
-        host.removeChild(child);
-      });
-      var hidden = toasts.length - shown.length;
-      dom.toastMore.textContent = hidden > 0 ? "+" + String(hidden) + " more" : "";
-      dom.toastMore.hidden = hidden < 1;
-      host.hidden = toasts.length === 0 && toastLeaving.length === 0;
-      return true;
-    }
-
-    /**
-     * What is on screen, for a spec that cannot reach into a closed root.
-     *
-     * Geometry as well as text, so a test clicks the real thing at real
-     * coordinates rather than calling openToast and proving nothing about
-     * whether the toast was clickable.
-     */
+    /** What is on screen, for a spec that cannot reach into a closed root. */
     function toastInfo() {
+      var report = toasts.report();
       return {
-        count: toasts.length,
-        more: Math.max(0, toasts.length - TOAST_MAX),
-        toasts: toasts.map(function (toast, index) {
-          var rect = toast.node && typeof toast.node.getBoundingClientRect === "function"
-            ? toast.node.getBoundingClientRect()
-            : null;
-          // The close control's own geometry. A spec presses the X the way a
-          // reviewer does, at real coordinates, rather than calling the
-          // dismissal and proving nothing about whether the button was there.
-          var closeNode = toast.node ? toast.node.querySelector(".toast__x") : null;
-          var closeRect = closeNode ? closeNode.getBoundingClientRect() : null;
+        count: report.count,
+        more: report.more,
+        toasts: toasts.list().map(function (toast, index) {
+          var boxes = dom ? dom.toasts.boxes(toast.id) : null;
           return {
-            closeRect: closeRect
-              ? { x: closeRect.x, y: closeRect.y, width: closeRect.width, height: closeRect.height }
-              : null,
+            closeRect: boxes ? boxes.closeRect : null,
             id: toast.id,
             key: toast.key,
             label: toast.label,
@@ -6765,18 +4294,16 @@
             about: toast.about,
             sticky: toast.sticky,
             paused: toast.paused,
-            armed: !!toast.timer,
+            armed: toast.armed,
             visible: index < TOAST_MAX,
-            rect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null
+            rect: boxes ? boxes.rect : null
           };
         })
       };
     }
 
-    /** Read the auto-dismiss duration, or set it. A test shortens it; nothing else does. */
     function toastDuration(ms) {
-      if (typeof ms === "number" && ms > 0) toastMs = ms;
-      return toastMs;
+      return toasts.duration(typeof ms === "number" ? ms : undefined);
     }
 
     // -------------------------------------------------------------------------
@@ -6862,7 +4389,10 @@
         };
       }
       var railRect = dom.rail.hidden ? null : dom.rail.getBoundingClientRect();
-      var pillRect = dom.pill.hidden ? null : dom.pill.getBoundingClientRect();
+      var pill = dom.pill.node;
+      var count = pill.querySelector(".pill__count");
+      var jewel = pill.querySelector(".pill__jewel");
+      var pillRect = pill.hidden ? null : pill.getBoundingClientRect();
       var overlap = false;
       if (railRect && pillRect) {
         overlap =
@@ -6876,14 +4406,14 @@
         pillVisible: !!pillRect,
         // What the pill says on hover, which is where the chord is taught to a
         // reviewer looking at a page with the panel away.
-        pillTitle: dom.pill.title || "",
+        pillTitle: pill.title || "",
         // The burn-down the pill shows, as the reviewer reads it: "3 (7)", or
         // "" on a page nothing has been written on yet.
-        pillCount: dom.pillCount.hidden ? "" : dom.pillCount.textContent,
+        pillCount: count.hidden ? "" : count.textContent,
         // The jewel, as the reviewer reads it: "2", or "" when there is nothing
         // waiting. Empty is the honest answer for a hidden jewel and for a pill
         // that is not on screen at all.
-        pillJewel: dom.pill.hidden || dom.pillJewel.hidden ? "" : dom.pillJewel.textContent,
+        pillJewel: pill.hidden || jewel.hidden ? "" : jewel.textContent,
         overlap: overlap,
         rail: railRect ? { top: railRect.top, right: railRect.right, bottom: railRect.bottom, left: railRect.left } : null,
         pill: pillRect ? { top: pillRect.top, right: pillRect.right, bottom: pillRect.bottom, left: pillRect.left } : null
@@ -6897,8 +4427,6 @@
       FILTERS: FILTERS,
       setActiveFilter: setActiveFilter,
       currentFilter: currentFilter,
-      openFilterPopover: openFilterPopover,
-      closeFilterPopover: closeFilterPopover,
       filterPopoverIsOpen: filterPopoverIsOpen,
       revealCard: revealCard,
       setSearch: setSearch,
@@ -6943,7 +4471,6 @@
       isMounted: isMounted,
       ensureStyleSheet: ensureStyleSheet,
       refreshScheme: refreshScheme,
-      setReview: setReview,
       collapse: collapse,
       isCollapsed: isCollapsed,
       onCollapse: onCollapse,
@@ -7011,7 +4538,7 @@
       cardIds: cardIds,
       countFor: countFor,
       chipControls: chipControls,
-      failures: failuresApi,
+      failures: failures,
       onAction: onAction,
       menuInfo: menuInfo,
       menuIsOpen: menuIsOpen,
@@ -7024,34 +4551,24 @@
       setStyleView: setStyleView,
       onStylePanel: onStylePanel,
       openStylePanel: openStylePanel,
-      closeStylePanel: closeStylePanel,
-      toggleStylePanel: toggleStylePanel,
       stylePanelInfo: stylePanelInfo,
       // The primary button, pressed even while it is hidden, for a caller
       // proving a second press sends nothing (V13).
       clickStyleAsk: function () {
-        if (!dom || !dom.styleAsk) return null;
-        dom.styleAsk.click();
+        if (!dom) return null;
+        dom.styles.node.querySelector(".stylepanel__acts .refusal__btn").click();
         return true;
       },
       // End review (D10). promptEndReview is what boot calls once it knows what
       // is unfinished; the door on the rail runs the registered "end" action,
       // which is what calls it.
       promptEndReview: promptEndReview,
-      cancelEndReview: cancelEndReview,
       endInfo: endInfo,
-      // The door, pressed, for a caller with no on-screen geometry to click.
-      clickEnd: function () {
-        if (!dom || !dom.endBtn) return null;
-        dom.endBtn.click();
-        return true;
-      },
       // The toast surface. What is worth toasting is not decided here; see the
       // Toasts section above.
       showToast: showToast,
       dismissToast: dismissToast,
       openToast: openToast,
-      clearToasts: clearToasts,
       toastInfo: toastInfo,
       toastDuration: toastDuration,
       TOAST_MS: TOAST_MS,
@@ -7070,7 +4587,7 @@
       nudgeRefusal: nudgeRefusal,
       // Self-report for the closed root: is the panel mid-nudge right now?
       refusalNudged: function () {
-        return !!(dom && dom.refusal.getAttribute("data-nudge") === "true");
+        return !!dom && dom.refusal.node.getAttribute("data-nudge") === "true";
       },
       renderNoteInfo: renderNoteInfo,
       setStatusLine: setStatusLine,

@@ -45,6 +45,7 @@ const routes = require("../../src/service/routes.js");
 const projectionModule = require("../../src/service/projection.js");
 const protocol = require("../../src/shared/protocol.js");
 const record = require("../../src/shared/record.js");
+const reviewWriter = require("../../src/service/review_writer.js");
 
 let counter = 0;
 function eventId() {
@@ -162,7 +163,7 @@ function onDisk(f) {
 /**
  * The review.json a from-the-top rebuild writes for the same log bytes.
  *
- * In its own directory, through projection.regenerate, so this is the real
+ * In its own directory, through projection.project and the writer, so this is the real
  * reference path rather than a re-implementation of it.
  */
 function regenerated(f) {
@@ -170,7 +171,7 @@ function regenerated(f) {
   stateDir.ensureReviewDir(dir, f.review);
   fs.copyFileSync(stateDir.eventsPath(f.dir, f.review), stateDir.eventsPath(dir, f.review));
   const log = logModule.createEventLog({ dir: dir });
-  projectionModule.regenerate({ dir: dir, log: log, review: f.review });
+  reviewWriter.writeReviewJson(projectionModule.project(f.review, log.read(f.review)), { dir: dir, review: f.review });
   return stripGeneratedAt(fs.readFileSync(stateDir.reviewJsonPath(dir, f.review), "utf8"));
 }
 

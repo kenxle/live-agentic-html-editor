@@ -477,7 +477,7 @@ rebuild because it lives upstream of the build, and it scores decisively.
 | Generated class names | a hashed CSS-module class gets the full 40 points; five other tools built a "does this look generated?" check and we have none |
 | A curly quote replacing a straight one | the normalizer folds whitespace and invisibles, deliberately not typography, because folding it would let a write discard your punctuation fix. Two places outside the ladder do fold it, each named and each read-only about it: replay's split search, and the helper's handled check (`normalize.foldTypography`) |
 | Looped generated output | **deferred on purpose.** 73 cards, one card in the source: there is nothing there to fingerprint or stamp |
-| Any of the pointing ladder, in the product | wired 2026-09-11: a lost comment or note is painted at its probable place with "probable" on the card (Task 3) |
+| Any of the pointing ladder, in the product | wired 2026-09-11: a lost comment or note is painted at its probable place with "probable" on the card (Task 3). A guess that is a whole section far larger than the comment's words is not painted; the card says "somewhere in this section" |
 | The agent is told WHERE the element sits | done 2026-09-11: review.json carries `region.where`, `region.ordinal`, `region.stamp`, `region.text_unique` (Task 1) |
 
 ### The L8 case: the record knew, the agent was never told (2026-09-09)

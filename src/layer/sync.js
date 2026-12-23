@@ -51,9 +51,8 @@
       root.LAHE.failures,
       root.LAHE.record,
       root.LAHE.overlay,
-      root.LAHE.normalize,
-      root.LAHE.markers,
-      root.LAHE.selection
+      root.LAHE.reloadParts,
+      root.LAHE.syncParts
     );
   } else {
     module.exports = factory(
@@ -61,9 +60,8 @@
       require("../shared/failures.js"),
       require("../shared/record.js"),
       require("./overlay.js"),
-      require("../shared/normalize.js"),
-      require("../shared/markers.js"),
-      require("./selection.js")
+      require("./reload_parts.js"),
+      require("./sync_parts.js")
     );
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, function (
@@ -71,9 +69,8 @@
   failures,
   record,
   overlay,
-  normalize,
-  markers,
-  selection
+  reloadParts,
+  syncParts
 ) {
   "use strict";
 
@@ -89,13 +86,7 @@
   // returns.
   var BACKOFF_MS = [250, 500, 1000, 2000, 5000, 10000, 30000];
 
-  // A SLOW ANSWER IS STILL THE ANSWER. The page lets a request finish and uses
-  // what comes back; this limit is only so that one nobody will ever answer
-  // does not hold its place for good. It used to be 2 seconds, which a busy
-  // machine passes with a healthy helper: the helper did the work, the page
-  // threw it away and asked again. It is not how an outage is noticed: that is
-  // OUTAGE_GRACE_MS, and it does not wait for a request to be given up on.
-  var REQUEST_TIMEOUT_MS = 30000;
+  var REQUEST_TIMEOUT_MS = syncParts.REQUEST_TIMEOUT_MS;
 
   // How many times drainOutbox re-posts before it answers anyway. Each pass
   // sends everything the store holds at that moment, so a second pass only
@@ -123,11 +114,7 @@
   var CLAIM_MISSES_BEFORE_READ_ONLY = 3;
   var CLAIM_RETRY_MS = 1200;
 
-  // How long the helper has to be out of reach before the page says so. Restarts
-  // take a couple of seconds and a busy helper can stall for a few; the outbox
-  // rides both out, so the reviewer is told nothing until a gap outlasts this.
-  // The same on a page that has just opened as on one that was working.
-  var OUTAGE_GRACE_MS = 10000;
+  var OUTAGE_GRACE_MS = syncParts.OUTAGE_GRACE_MS;
 
   // When the grace runs out just after the page asked something, the question
   // gets this long before no answer counts as silence. A helper that has only
@@ -140,54 +127,12 @@
   // hear "no" for that long.
   var ADDRESS_CONFIRM_MS = 5000;
 
-  // The library's own poll of the helper (spec 20260928.01, quiet tab polling).
-  // The cursor is a seq, never a timestamp.
-  //
-  // EVERY OPEN TAB USED TO ASK ONCE A SECOND (hidden ones every ten), FOREVER.
-  // Each request woke the helper and read from disk, which is battery on a
-  // machine nobody is using (GitHub issue 16). Now the pace follows attention:
-  //
-  //  - FOCUSED: once a second, steadily. Only one tab can have focus, so only
-  //    one tab ever runs at this pace, and it has to feel responsive.
-  //  - VISIBLE BUT NOT FOCUSED (a review page beside the terminal): every 30
-  //    seconds, and nothing else on a clock. The reviewer can see it, so a
-  //    reply still shows up while they watch, without the page running at full
-  //    speed. The rail's agent line needs no request of its own: every poll's
-  //    answer carries agent_liveness. The holder's claim goes quiet, exactly
-  //    as a hidden tab's does (the slow "still open" beat further down), so
-  //    the 10 second heartbeat does not run here either. A read-only window
-  //    does not re-ask for the review until it has focus again.
-  //
-  //    At 15 seconds with the ordinary beat this state cost 600 requests an
-  //    hour, 360 of them heartbeats. The owner: "is too much".
-  //  - HIDDEN (a background tab, a minimized window, a window on another
-  //    desktop): NO POLL AT ALL. Nothing comes from a page nobody can see. The
-  //    only request is the slow "still open" heartbeat further down.
-  //
-  // Gaining focus, or becoming visible, polls at once, so the reviewer never
-  // sees the wait for what arrived meanwhile.
-  var POLL_INTERVAL_MS = 1000;
-  var VISIBLE_POLL_INTERVAL_MS = 30000;
-
-  var ATTENTION = { FOCUSED: "focused", VISIBLE: "visible", HIDDEN: "hidden" };
-
-  /**
-   * How much attention this page has. Hidden wins. Otherwise focused unless
-   * document.hasFocus says no; focus inside a frame on the page still counts as
-   * focused, because that is what hasFocus answers. A document with no hasFocus
-   * to ask (a test double, an old engine) is treated as focused, which only
-   * ever errs toward polling as often as before.
-   */
-  function attentionOf(doc) {
-    if (!doc) return ATTENTION.FOCUSED;
-    if (doc.hidden === true) return ATTENTION.HIDDEN;
-    if (typeof doc.hasFocus !== "function") return ATTENTION.FOCUSED;
-    try {
-      return doc.hasFocus() === false ? ATTENTION.VISIBLE : ATTENTION.FOCUSED;
-    } catch (error) {
-      return ATTENTION.FOCUSED;
-    }
-  }
+  // How often the page asks, by the attention it has. review/sync/attention.ts.
+  var ATTENTION = syncParts.ATTENTION;
+  var POLL_INTERVAL_MS = syncParts.POLL_INTERVAL_MS;
+  var VISIBLE_POLL_INTERVAL_MS = syncParts.VISIBLE_POLL_INTERVAL_MS;
+  var RETURN_EVENTS = syncParts.RETURN_EVENTS;
+  var attentionOf = syncParts.attentionOf;
 
   /** True when the page does not have focus (visible beside something, or hidden). */
   function isAway(doc) {
@@ -196,1203 +141,13 @@
 
   /** How long until the next reply poll, or null for no poll at all (hidden). */
   function pollIntervalFor(doc) {
-    var attention = attentionOf(doc);
-    if (attention === ATTENTION.HIDDEN) return null;
-    return attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+    return syncParts.pollIntervalFor(attentionOf(doc));
   }
-
-  // A key or a click while the page believes it lacks focus means a focus
-  // event was missed, and the page asks attentionOf again. While focused these
-  // listeners return at once and do nothing, so a keystroke costs no request,
-  // no storage write and no timer.
-  // pointermove is here for a reviewer who comes back by clicking straight into
-  // a frame on the page: the top document gets no focus event and no click,
-  // but the pointer crossed it on the way in.
-  var RETURN_EVENTS = ["keydown", "pointerdown", "pointermove"];
-  var RETURN_LISTENER_OPTIONS = { capture: true, passive: true };
 
   // One reading of the wall clock, in one place, so a test that wants to move it
   // has one thing to move.
   function nowMs() {
     return Date.now();
-  }
-
-  // -------------------------------------------------------------------------
-  // R36: the page updates itself as the agent lands changes
-  // -------------------------------------------------------------------------
-  //
-  // D7 grounded R36 but assumed the serving environment supplies the refresh: a
-  // dev server hot-reloads and the agent's landed change arrives as a repaint.
-  // A built static page behind a plain http server refreshes nothing, ever, so
-  // for the commonest case R36 was unmet and the reviewer had to be told to
-  // press reload. The reply poll already runs every second and now carries the
-  // reviewed file's mtime, so the trigger is free: a DIFFERENT non-null value
-  // from the one this page last saw means the file was rebuilt under it.
-  //
-  // This does not fight a framework that hot-reloads on its own. The comparison
-  // is against the mtime this page last SAW, so a page its own dev server
-  // already repainted still holds the old value here and gets exactly one
-  // reload, and after any reload the fresh page starts from the current mtime
-  // and is quiet again. Reloading a page that repainted itself costs the
-  // reviewer nothing anyway: the replay pass is what makes a reload safe.
-  //
-  // Two waits, both here rather than at the call sites:
-  //
-  //  1. DEBOUNCE. A rebuild writes the file more than once, so a change starts a
-  //     timer rather than a reload, and further changes inside the window just
-  //     update the target. One rebuild is one reload.
-  //  2. NEVER MID-WORK. An open edit session or a comment being typed defers the
-  //     reload (isBusy), and it fires on the first poll after they are done. A
-  //     page that swaps under a half-typed sentence is the one failure this
-  //     feature could introduce.
-  var RELOAD_DEBOUNCE_MS = 1500;
-
-  // The pause between saying "Page updated. Reloading..." and doing it, so the
-  // sentence is on screen before the page goes away.
-  var RELOAD_NOTICE_MS = 250;
-
-  // LAHE's own reload is the one navigation where the browser cannot know the
-  // reviewer's intended viewport after a rebuilt document lands. Keep one
-  // exact, versioned marker in this tab only. It is consumed by the next real
-  // boot, never by inject.js's SPA, Turbo, popstate, or bfcache remounts.
-  var VIEWPORT_MARKER_VERSION = 1;
-  var VIEWPORT_MARKER_KEY = "lahe.viewport.v1";
-
-  // The rail's own marker, beside the viewport one and never inside it: the
-  // viewport marker is about where the PAGE was, this is about what the TOOL
-  // was showing, they are written by different owners, and a malformed or
-  // missing one of these must not cost the reviewer the other.
-  //
-  // Why it exists: Ken clicked a toast, the rail opened on the card, and two
-  // seconds later a rebuild for a different review reloaded the page. The rail
-  // came back in its default state and the card he was reading "disappeared out
-  // from in front of me". A reload the tool starts on its own must give the
-  // reviewer back exactly what it took.
-  var RAIL_MARKER_VERSION = 1;
-  var RAIL_MARKER_KEY = "lahe.rail.v1";
-
-  function removeViewportMarker(storage) {
-    try {
-      if (storage && typeof storage.removeItem === "function") storage.removeItem(VIEWPORT_MARKER_KEY);
-    } catch (error) {
-      // Best effort. A denied sessionStorage must never prevent the reload.
-    }
-  }
-
-  function setScrollRestoration(win, mode) {
-    try {
-      if (!win || !win.history || !("scrollRestoration" in win.history)) return false;
-      win.history.scrollRestoration = mode;
-      return win.history.scrollRestoration === mode;
-    } catch (error) {
-      return false;
-    }
-  }
-
-  function restoreNativeScrollingAfterPageShow(win) {
-    if (!win || typeof win.addEventListener !== "function") {
-      setScrollRestoration(win, "auto");
-      return;
-    }
-    try {
-      // Native reload restoration is complete by pageshow. Keeping manual mode
-      // through that point prevents a later browser scroll from competing with
-      // the exact restore below. A direct/test call after load has no event left
-      // to hear, so it returns to auto immediately.
-      if (win.document && win.document.readyState !== "complete") {
-        win.addEventListener(
-          "pageshow",
-          function () {
-            setScrollRestoration(win, "auto");
-          },
-          { once: true }
-        );
-        return;
-      }
-    } catch (error) {
-      // Fall through to the immediate, safe reset.
-    }
-    setScrollRestoration(win, "auto");
-  }
-
-  function navigationType(win) {
-    try {
-      if (!win || !win.performance || typeof win.performance.getEntriesByType !== "function") return null;
-      var entries = win.performance.getEntriesByType("navigation");
-      return entries && entries[0] && typeof entries[0].type === "string" ? entries[0].type : null;
-    } catch (error) {
-      return null;
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // A reload that lands where the reviewer was looking
-  // ---------------------------------------------------------------------------
-  //
-  // The pixel offset alone is not where the reviewer was. A rebuilt page whose
-  // content grew or shrank ABOVE the viewport puts the same number of pixels on
-  // a different sentence, and late-drawn content (mermaid, an image with no
-  // dimensions, a webfont swapping in) moves the layout again after the restore
-  // has already run. Both read as the page jumping under them.
-  //
-  // So the marker carries what the reviewer was looking AT, not only how far
-  // down it was: the normalized text of the topmost visible block and that
-  // block's offset from the top of the viewport. On the way back in, the block
-  // is found by its text and put back at the same offset, and the pixel pair is
-  // still there as the fallback for every case the text cannot answer.
-  //
-  // The honesty rule is the anchor ladder's, deliberately: a text that matches
-  // once is the block, and a text that matches zero or several times is not an
-  // answer, so it falls back to pixels rather than guessing.
-
-  // Blocks, as selection.js means them. One notion of "this paragraph" across
-  // the library: the gesture that makes a block editable and the block this
-  // scrolls to are the same element.
-  var BLOCK_SELECTOR = selection.BLOCK_TAGS.join(",");
-
-  // A bound on the scan, so a pathological document cannot turn a reload into a
-  // long synchronous walk. Also the snapshot cap below.
-  //
-  // The scan collects ONE MORE than the cap on purpose. A list truncated at the
-  // cap looks like a complete list of a smaller page, and every block past the
-  // cut would then read as removed on one side and new on the other. The extra
-  // entry is the overflow signal: a caller that sees more than the cap knows the
-  // page is too big and sits the comparison out rather than painting nonsense.
-  var MAX_BLOCKS_SCANNED = 4000;
-
-  /**
-   * The blocks a reviewer would point at, in document order.
-   *
-   * LEAF BLOCKS ONLY. Every wrapper div is a block by tag, and counting them
-   * would make the topmost "visible block" the one holding the whole page. A
-   * block whose next block in document order is inside it is a container, since
-   * descendants always follow their ancestor in document order, so this is the
-   * leaf test and it is linear rather than pairwise.
-   *
-   * The cost: a container holding text of its own AND a nested block loses its
-   * own words here. That is the right trade for this job, where the question is
-   * which single element the reviewer's eye was on.
-   *
-   * @returns {Array<{el: Element, text: string}>}
-   */
-  function blockCandidates(doc) {
-    if (!doc || typeof doc.querySelectorAll !== "function") return [];
-    var found;
-    try {
-      found = doc.querySelectorAll(BLOCK_SELECTOR);
-    } catch (error) {
-      return [];
-    }
-    var withText = [];
-    for (var i = 0; i < found.length && withText.length <= MAX_BLOCKS_SCANNED; i += 1) {
-      var el = found[i];
-      if (markers.isInsideOverlay(el)) continue;
-      // A live region, a hidden region, or anything announcing that it is a
-      // copy rather than the page. See isInsideMirror.
-      if (isInsideMirror(el)) continue;
-      var text = "";
-      try {
-        text = normalize.normalizeText(el.textContent || "");
-      } catch (error) {
-        text = "";
-      }
-      if (!text) continue;
-      withText.push({ el: el, text: text });
-    }
-    var out = [];
-    for (var j = 0; j < withText.length; j += 1) {
-      var next = withText[j + 1];
-      var el2 = withText[j].el;
-      if (next && typeof el2.contains === "function" && el2.contains(next.el)) continue;
-      out.push(withText[j]);
-    }
-    return out;
-  }
-
-  // ---------------------------------------------------------------------------
-  // A MIRROR OF THE PAGE'S TEXT IS NOT A CHANGE
-  // ---------------------------------------------------------------------------
-  //
-  // reveal.js keeps an off-screen announcer, `div.aria-status` with
-  // aria-live="polite", and copies the current slide's words into it for screen
-  // readers. So an agent rewording the slide the presenter is standing on
-  // changes the page in two places, and the change mark painted both: the
-  // paragraph, and a copy of the paragraph nobody can see. The reveal spec used
-  // to sidestep it by editing a slide the deck was not sitting on, which is a
-  // test walking around a bug rather than reporting it.
-  //
-  // Anything a page keeps as a copy of its own text announces itself the same
-  // way, because the copy exists for assistive technology and has to say so:
-  //
-  //   aria-live (any value)      a region that announces its own changes
-  //   role=status|alert|log      the three roles that are live by definition
-  //
-  // "HIDDEN" IS NOT ON THAT LIST, and reveal is the reason for both spellings of
-  // it. A deck marks every slide that is not the current one with BOTH the
-  // hidden attribute and aria-hidden="true", which is correct of it: a slide off
-  // screen is not part of the accessible page right now. But it is still the
-  // reviewer's document, and most of what an agent changes is not on screen at
-  // the moment it lands, so reading either one as "this is a copy, ignore it"
-  // blinds the mark to nearly every real edit in a deck. Measured: with the
-  // hidden attribute on the list, a six slide deck offered six blocks to the
-  // comparison, all of them on the slide in front of the reviewer.
-  //
-  // A copy that is hidden and NOT a live region is caught at paint time instead,
-  // by its box: see isVisuallyHidden.
-  //
-  // The check walks ancestors, because the attribute is on the region and the
-  // text is in a block inside it. It runs at scan time, so a mirror is out of
-  // BOTH readings of the old page and out of the new one: it can neither be
-  // painted nor make anything else look like it moved.
-  var LIVE_ROLES = ["status", "alert", "log"];
-
-  function isInsideMirror(el) {
-    var node = el;
-    var guard = 0;
-    while (node && node.nodeType === 1 && guard < 60) {
-      if (typeof node.hasAttribute === "function") {
-        if (node.hasAttribute("aria-live")) return true;
-        var role = node.getAttribute("role");
-        if (role && LIVE_ROLES.indexOf(String(role).toLowerCase()) !== -1) return true;
-      }
-      node = node.parentNode;
-      guard += 1;
-    }
-    return false;
-  }
-
-  /**
-   * The other half of the same rule: the `.sr-only` convention.
-   *
-   * A screen-reader-only copy is a real, laid-out element one pixel square with
-   * its overflow clipped, so it has a box and the box is tiny. That is the test,
-   * and it is deliberately NOT "is this element invisible": a slide reveal has
-   * taken out of layout with display:none has no box at all, and the agent's
-   * edit to it is real news the reviewer should see when they navigate to it.
-   * getClientRects tells the two apart: none at all means out of layout, one
-   * tiny one means hidden on purpose.
-   *
-   * Cost is why this is not in the scan: it is a layout read, so it runs only
-   * for a block that is about to be painted, never for every block on the page.
-   */
-  function isVisuallyHidden(el) {
-    if (!el || typeof el.getBoundingClientRect !== "function") return false;
-
-    try {
-      if (typeof el.getClientRects === "function" && el.getClientRects().length === 0) return false;
-      var rect = el.getBoundingClientRect();
-      return rect.width <= 1 && rect.height <= 1;
-    } catch (error) {
-      return false;
-    }
-  }
-
-  /**
-   * Where a block SITS, written so it survives a rebuild.
-   *
-   * Tag names and sibling positions from the body down: "MAIN[0]/P[3]". A bare
-   * index into the block list does not survive, and that is not a theory. The
-   * reviewer edits a paragraph, so that paragraph is one of the blocks that
-   * differ between the old page's two readings; the agent then adds a paragraph
-   * above it; and the added paragraph lands on the index the edited one used to
-   * hold, so the one thing the reviewer most needs to see is the one thing that
-   * gets suppressed. A structural path moves only when the structure above the
-   * element moves, which is the right sensitivity for "this is the same slide
-   * number in the same corner of the page".
-   *
-   * @returns {string} the path, or "" when it cannot be computed
-   */
-  function blockPath(el) {
-    if (!el || el.nodeType !== 1) return "";
-    var parts = [];
-    var node = el;
-    var guard = 0;
-    while (node && node.nodeType === 1 && node.tagName !== "BODY" && guard < 40) {
-      var index = 0;
-      var sibling = node.previousElementSibling;
-      while (sibling) {
-        if (sibling.tagName === node.tagName) index += 1;
-        sibling = sibling.previousElementSibling;
-      }
-      parts.push(node.tagName + "[" + index + "]");
-      node = node.parentElement;
-      guard += 1;
-    }
-    return parts.reverse().join("/");
-  }
-
-  /** Every leaf block's normalized text, in document order. */
-  function blockTextsIn(doc) {
-    return blockCandidates(doc).map(function (entry) {
-      return entry.text;
-    });
-  }
-
-  /**
-   * The topmost block the reviewer can see, and how far below the viewport's
-   * top edge it sits. Partly visible counts: a paragraph running off the top of
-   * the screen is still the one being read.
-   */
-  function topBlockAnchor(win) {
-    var doc = win && win.document;
-    if (!doc || typeof win.innerHeight !== "number") return null;
-    var blocks = blockCandidates(doc);
-    for (var i = 0; i < blocks.length; i += 1) {
-      var el = blocks[i].el;
-      if (typeof el.getBoundingClientRect !== "function") continue;
-      var rect = el.getBoundingClientRect();
-      if (!rect) continue;
-      if (rect.width === 0 && rect.height === 0) continue;
-      if (rect.bottom <= 0) continue;
-      if (rect.top >= win.innerHeight) continue;
-      return { text: blocks[i].text, offset: rect.top };
-    }
-    return null;
-  }
-
-  /**
-   * The one block whose text is this text, or null.
-   *
-   * Null for zero matches and null for several: an ambiguous match is not an
-   * answer, and the caller falls back to the pixel offset rather than scrolling
-   * to whichever copy came first.
-   */
-  function findUniqueBlock(doc, text) {
-    if (!doc || typeof text !== "string" || !text) return null;
-    var blocks = blockCandidates(doc);
-    var hit = null;
-    for (var i = 0; i < blocks.length; i += 1) {
-      if (blocks[i].text !== text) continue;
-      if (hit) return null;
-      hit = blocks[i].el;
-    }
-    return hit;
-  }
-
-  /**
-   * Put the marker's block back where it was, or fall back to the pixels.
-   *
-   * @returns {{byBlock: boolean, text: string|null, offset: number|null}}
-   */
-  function scrollToMarker(win, marker) {
-    var el = typeof marker.blockText === "string" ? findUniqueBlock(win.document, marker.blockText) : null;
-    if (el && typeof el.getBoundingClientRect === "function" && typeof win.scrollY === "number") {
-      var rect = el.getBoundingClientRect();
-      var top = win.scrollY + rect.top - marker.blockOffset;
-      if (Number.isFinite(top)) {
-        win.scrollTo({ left: marker.x, top: Math.max(0, Math.round(top)), behavior: "instant" });
-        return { byBlock: true, text: marker.blockText, offset: marker.blockOffset };
-      }
-    }
-    win.scrollTo({ left: marker.x, top: marker.y, behavior: "instant" });
-    return { byBlock: false, text: null, offset: null };
-  }
-
-  // What the last restore on this page did. index.js reads it to decide whether
-  // there is a block worth re-asserting as the page finishes drawing itself.
-  var lastRestore = null;
-
-  function lastReloadRestore() {
-    return lastRestore;
-  }
-
-  // ---------------------------------------------------------------------------
-  // What changed: the page's block texts, across a reload
-  // ---------------------------------------------------------------------------
-  //
-  // After a reload the reviewer is looking at a page that is different in some
-  // way they asked for and cannot see. So the outgoing page writes down what its
-  // blocks said, and the incoming page compares. index.js paints the difference.
-  //
-  // Stored beside the viewport marker and read once, because a snapshot that
-  // outlives its reload would paint a second page's changes onto a first page's
-  // text.
-  var BLOCK_SNAPSHOT_VERSION = 1;
-  var BLOCK_SNAPSHOT_KEY = "lahe.blocks.v1";
-
-  // WHY THE REASON IS STORED, and why it gates the whole comparison.
-  //
-  // The mark means "the agent changed this". A reload that happened for any
-  // other reason (the helper healing the script line back in, a second window
-  // taking over, the reviewer pressing reload themselves) has no agent edit
-  // behind it, so there is nothing to report and the comparison does not run.
-  // Only the reload LAHE fires because the reviewed file's mtime moved carries
-  // this reason, and takeBlockSnapshot refuses anything else.
-  var RELOAD_REASON = { REBUILT: "target_mtime" };
-
-  // The cap, in two numbers, and what happens at it: nothing is stored and the
-  // feature sits out that one reload. A page big enough to hit this is a page
-  // where the diff would cost more than the paint is worth, and a highlight that
-  // did not appear is a smaller failure than a reload that stalls.
-  var SNAPSHOT_MAX_BLOCKS = MAX_BLOCKS_SCANNED;
-  var SNAPSHOT_MAX_BYTES = 1048576;
-
-  // A PAGE THAT CHANGES ITSELF IS NOT THE AGENT, and this is the whole of that
-  // rule.
-  //
-  // Ken, on a reveal.js deck: "that countdown timer is automatically dynamic.
-  // The agent is not changing it, but the highlight is applying to it because
-  // it's changing. I'm seeing that on page number changes as well. That's not
-  // how the highlight should work. It should only be things that the agent
-  // changed, not anything that changes."
-  //
-  // So the old page is read TWICE before it goes away: once when it has settled
-  // after boot, and once at reload time. Anything whose words moved between
-  // those two readings moved on its own, because no rebuild happened in between.
-  // A clock, a countdown, a slide number, a hit counter: all of them announce
-  // themselves that way, and all of them are excluded from the comparison the
-  // next page runs.
-  //
-  // The exclusion is by POSITION and by TEXT, because either one alone leaks:
-  // the block may sit at a different index after the rebuild, and the text it
-  // shows may be a third value by then.
-
-  // The reading taken when this page settled. Set by index.js at boot and again
-  // at the end of replay's settling window, so a reload that beats the settle
-  // still has a baseline to compare against.
-  var stableBlockTexts = null;
-
-  function noteStableBlocks(texts) {
-    stableBlockTexts = Array.isArray(texts) ? texts.slice() : null;
-    return stableBlockTexts;
-  }
-
-  function stableBlocks() {
-    return stableBlockTexts;
-  }
-
-  /**
-   * Which blocks moved on their own between two readings of the SAME page.
-   *
-   * Positional, deliberately. Nothing rebuilt between the two readings, so a
-   * block that is at a different index is a block the page added or removed by
-   * itself, and a page doing that is a page whose comparison cannot be trusted
-   * anyway. The result there is conservative: many positions differ, many
-   * exclusions, and the next page paints little or nothing. Painting nothing is
-   * the right failure for a mark that means "the agent did this".
-   *
-   * @returns {{indexes: Array<number>, texts: Array<string>}}
-   */
-  function selfChangingBlocks(baseline, current) {
-    var indexes = [];
-    var texts = [];
-    if (!Array.isArray(baseline) || !Array.isArray(current)) return { indexes: indexes, texts: texts };
-    var span = Math.max(baseline.length, current.length);
-    for (var i = 0; i < span; i += 1) {
-      var was = baseline[i];
-      var now = current[i];
-      if (was === now) continue;
-      indexes.push(i);
-      if (typeof was === "string" && texts.indexOf(was) === -1) texts.push(was);
-      if (typeof now === "string" && texts.indexOf(now) === -1) texts.push(now);
-    }
-    return { indexes: indexes, texts: texts };
-  }
-
-  // A block this short that is only digits and the punctuation counters are
-  // written with is almost certainly a counter: "12:04", "3 / 40", "87%",
-  // "2 of 9".
-  var COUNTER_TEXT_MAX = 12;
-
-  /**
-   * A GUARD, NOT THE RULE. The rule is the two readings above, and it catches a
-   * counter that actually ticked. This catches the one that happened to hold
-   * still across both readings and then ticked after the reload, which would
-   * otherwise be painted as the agent's work. It is deliberately narrow: short,
-   * and nothing in it but digits, the separators counters use, and the word
-   * "of". Any real sentence fails it.
-   */
-  function looksLikeACounter(text) {
-    if (typeof text !== "string") return false;
-    if (!text || text.length >= COUNTER_TEXT_MAX) return false;
-    if (!/\d/.test(text)) return false;
-    return text.replace(/of/gi, "").replace(/[\d\s:/%.,-]/g, "") === "";
-  }
-
-  /**
-   * The stored form, or null when it is over the cap.
-   *
-   * @returns {string|null} the JSON to store
-   */
-  function snapshotPayload(review, href, texts, excluded, reason) {
-    if (!Array.isArray(texts) || texts.length === 0) return null;
-    if (texts.length > SNAPSHOT_MAX_BLOCKS) return null;
-    var json;
-    try {
-      json = JSON.stringify({
-        version: BLOCK_SNAPSHOT_VERSION,
-        exactHref: href,
-        review: review,
-        reason: reason || RELOAD_REASON.REBUILT,
-        texts: texts,
-        excludedPaths: (excluded && excluded.paths) || [],
-        excludedTexts: (excluded && excluded.texts) || []
-      });
-    } catch (error) {
-      return null;
-    }
-    if (json.length > SNAPSHOT_MAX_BYTES) return null;
-    return json;
-  }
-
-  /** Write down what this page says, for the page that replaces it. */
-  function saveBlockSnapshot(win, review, reason) {
-    if (!win || !win.location || !review) return false;
-    var storage = null;
-    try {
-      storage = win.sessionStorage;
-    } catch (error) {
-      return false;
-    }
-    if (!storage || typeof storage.setItem !== "function") return false;
-    var href = typeof win.location.href === "string" ? win.location.href : "";
-    var json = null;
-    try {
-      var entries = blockCandidates(win.document);
-      var texts = entries.map(function (entry) {
-        return entry.text;
-      });
-      var moving = selfChangingBlocks(stableBlockTexts, texts);
-      var excluded = { paths: [], texts: moving.texts };
-      moving.indexes.forEach(function (index) {
-        var entry = entries[index];
-        var path = entry ? blockPath(entry.el) : "";
-        if (path && excluded.paths.indexOf(path) === -1) excluded.paths.push(path);
-      });
-      json = snapshotPayload(review, href, texts, excluded, reason);
-    } catch (error) {
-      json = null;
-    }
-    try {
-      if (!json) {
-        if (typeof storage.removeItem === "function") storage.removeItem(BLOCK_SNAPSHOT_KEY);
-        return false;
-      }
-      storage.setItem(BLOCK_SNAPSHOT_KEY, json);
-    } catch (error) {
-      return false;
-    }
-    return true;
-  }
-
-  /**
-   * Read the outgoing page's blocks, ONCE. The key is removed on the way past
-   * whatever the answer is, so a snapshot is never used twice.
-   *
-   * @returns {{texts: Array<string>, excludedPaths: Array<string>,
-   *            excludedTexts: Array<string>}|null}
-   */
-  function takeBlockSnapshot(win, review) {
-    if (!win || !win.location || !review) return null;
-    var raw = null;
-    try {
-      var storage = win.sessionStorage;
-      if (!storage || typeof storage.getItem !== "function") return null;
-      raw = storage.getItem(BLOCK_SNAPSHOT_KEY);
-      if (raw !== null && typeof storage.removeItem === "function") storage.removeItem(BLOCK_SNAPSHOT_KEY);
-    } catch (error) {
-      return null;
-    }
-    if (!raw) return null;
-    var stored = null;
-    try {
-      stored = JSON.parse(raw);
-    } catch (error) {
-      return null;
-    }
-    var href = typeof win.location.href === "string" ? win.location.href : "";
-    if (!stored || stored.version !== BLOCK_SNAPSHOT_VERSION) return null;
-    if (stored.review !== review || stored.exactHref !== href) return null;
-    // Only the agent's rebuild has anything to report. See RELOAD_REASON.
-    if (stored.reason !== RELOAD_REASON.REBUILT) return null;
-    if (!Array.isArray(stored.texts)) return null;
-    return {
-      texts: stored.texts,
-      excludedPaths: Array.isArray(stored.excludedPaths) ? stored.excludedPaths : [],
-      excludedTexts: Array.isArray(stored.excludedTexts) ? stored.excludedTexts : []
-    };
-  }
-
-  /**
-   * Which blocks of the new page are new or different, minus the ones that were
-   * never the agent's doing.
-   *
-   * A MULTISET DIFFERENCE, not a longest common subsequence. LCS is the textbook
-   * answer and it is the wrong one here: it is O(n*m), which at the 4000-block
-   * cap is sixteen million cells to fill in on the main thread of a page the
-   * reviewer is trying to read. The multiset is one pass over each side.
-   *
-   * What it buys and what it costs, plainly:
-   *
-   *   a block whose text is not in the old page at all      painted
-   *   a block whose text was edited (so the new text is new)painted
-   *   a block that only MOVED                               not painted, which
-   *                                                         is right: nothing
-   *                                                         about it changed
-   *   a paragraph that now appears twice where it appeared   the second copy is
-   *   once                                                  painted, because the
-   *                                                         count is tracked
-   *   a block the old page was already changing by itself    never painted; see
-   *                                                          selfChangingBlocks
-   *
-   * REMOVALS ARE NOT PAINTED, and that is deliberate rather than missing. Text
-   * that is gone has nothing to paint, and marking the block that now sits where
-   * it used to be would put a change highlight on words that did not change,
-   * which is worse than saying nothing.
-   *
-   * @param {Object|Array<string>|null} before the snapshot the old page stored,
-   *        or just its texts
-   * @param {Array<string>} after  the new page's block texts, in order
-   * @returns {Array<number>} indexes into `after`
-   */
-  function diffBlockTexts(before, after) {
-    var changed = [];
-    if (!Array.isArray(after) || after.length === 0) return changed;
-    var snapshot = Array.isArray(before) ? { texts: before } : before || {};
-    var texts = Array.isArray(snapshot.texts) ? snapshot.texts : null;
-    // No baseline is not "everything changed". A first load has nothing to
-    // compare against, and lighting the whole page up would be noise.
-    if (!texts || texts.length === 0) return changed;
-    var counts = Object.create(null);
-    for (var i = 0; i < texts.length; i += 1) {
-      var key = "t:" + texts[i];
-      counts[key] = (counts[key] || 0) + 1;
-    }
-    for (var j = 0; j < after.length; j += 1) {
-      var k = "t:" + after[j];
-      if (counts[k] > 0) counts[k] -= 1;
-      else changed.push(j);
-    }
-    return changed;
-  }
-
-  /**
-   * Should this block be left alone, however different it looks?
-   *
-   * Three reasons, and the first two are the rule: the page was already
-   * changing this block by itself (its path, or one of the texts it wore), or it
-   * reads as a counter. The caller has the element, which is why the path is
-   * passed in rather than looked up here.
-   *
-   * @param {Object|null} snapshot from takeBlockSnapshot
-   * @param {string} text the block's normalized text now
-   * @param {string} path blockPath(el)
-   * @returns {boolean}
-   */
-  function isExcludedBlock(snapshot, text, path) {
-    if (looksLikeACounter(text)) return true;
-    if (!snapshot) return false;
-    var texts = Array.isArray(snapshot.excludedTexts) ? snapshot.excludedTexts : [];
-    if (texts.indexOf(text) !== -1) return true;
-    var paths = Array.isArray(snapshot.excludedPaths) ? snapshot.excludedPaths : [];
-    return !!path && paths.indexOf(path) !== -1;
-  }
-
-  // ---------------------------------------------------------------------------
-  // Holding the page still while it finishes arriving
-  // ---------------------------------------------------------------------------
-
-  // How long the incoming page may be held invisible before it is shown no
-  // matter what. Short: this is cover for the first correction, not a loading
-  // screen, and a page held longer than this reads as a stall rather than as
-  // steadiness. Never longer than replay's settling window.
-  var STEADY_HIDE_MS = 300;
-
-  // The fade back in. Long enough to read as a fade, short enough that the
-  // reviewer is looking at the page rather than at the fade.
-  var STEADY_FADE_MS = 120;
-
-  // Below this, a correction would move the page for no reason a reviewer could
-  // see. Sub-pixel layout differences land here every time.
-  var STEADY_DRIFT_PX = 2;
-
-  // The default window over which late rendering is still expected. index.js
-  // passes replay.SETTLE_MS; this is the answer when nobody says.
-  var STEADY_SETTLE_MS = 2000;
-
-  function prefersReducedMotion(win) {
-    try {
-      if (!win || typeof win.matchMedia !== "function") return false;
-      return !!win.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    } catch (error) {
-      return false;
-    }
-  }
-
-  /**
-   * Keep the reloaded page on its block while the page finishes arriving, and
-   * hide the moving about until it has.
-   *
-   * THE PAGE IS NEVER LEFT HIDDEN. The style goes on in a try/finally, a hard
-   * timeout removes it whatever else happens, and reveal() is idempotent. The
-   * inline style is the one transient write this makes to the page's own DOM,
-   * it is made inside an epoch so replay does not read its own reflection, and
-   * the element's previous style attribute is put back exactly as it was.
-   *
-   * THE REVIEWER ALWAYS WINS. A scroll, a key, a wheel or a touch ends the
-   * corrections on the spot: the page is theirs the moment they act on it, and
-   * a tool that scrolls them back is worse than one that never scrolled at all.
-   *
-   * @param {Window} win
-   * @param {Object} options {text, offset, settleMs}
-   * @returns {Object} a handle for tests: {correct, reveal, stop, state}
-   */
-  function steadyAfterReload(win, options) {
-    var opts = options || {};
-    var handle = null;
-    var doc = win && win.document;
-    var root = doc && doc.documentElement;
-    var settleMs = typeof opts.settleMs === "number" && opts.settleMs > 0 ? opts.settleMs : STEADY_SETTLE_MS;
-    var reduced = prefersReducedMotion(win);
-    var timers = [];
-    var unbinders = [];
-    var revealed = false;
-    var stopped = false;
-    var corrections = 0;
-    var expectedY = typeof win.scrollY === "number" ? win.scrollY : null;
-    var previousStyle = null;
-    var hidden = false;
-
-    // THE ONE WRITE THIS MAKES TO THE PAGE, and why it is not inside an epoch.
-    //
-    // The epoch rule exists so the library's own DOM writes do not retrigger
-    // the observers watching the page. No observer here can see this write:
-    // index.js watches body for childList and characterData, protect and inject
-    // watch documentElement for the same two, and not one of them asks for
-    // attributes. So an inline style on documentElement reaches nothing.
-    //
-    // Wrapping it anyway costs something real, which is how this was found. The
-    // hide happens at the very top of boot, and an epoch's depth only unwinds in
-    // a microtask, so the epoch stays OPEN for the whole of the rest of boot,
-    // including replay's first scheduled pass. That pass sees a write epoch in
-    // progress and declines, and the reviewer's committed edits are never
-    // re-applied to the page that just reloaded (caught by
-    // test/browser/paragraph_break.spec.js).
-    function writeToRoot(reason, fn) {
-      return fn();
-    }
-
-    function later(fn, ms) {
-      if (!win || typeof win.setTimeout !== "function") return null;
-      var id = win.setTimeout(fn, ms);
-      timers.push(id);
-      return id;
-    }
-
-    function hide() {
-      if (!root || typeof root.setAttribute !== "function") return false;
-      if (reduced) return false;
-      try {
-        previousStyle = root.getAttribute("style");
-        writeToRoot("sync.steady-reload-hide", function () {
-          root.setAttribute("style", (previousStyle ? previousStyle + ";" : "") + "opacity:0");
-        });
-        hidden = true;
-      } finally {
-        // The page is shown again even if the line above threw halfway.
-        later(reveal, STEADY_HIDE_MS);
-      }
-      return hidden;
-    }
-
-    function restoreStyle() {
-      writeToRoot("sync.steady-reload-show", function () {
-        if (previousStyle === null) root.removeAttribute("style");
-        else root.setAttribute("style", previousStyle);
-      });
-    }
-
-    function reveal() {
-      if (revealed) return false;
-      revealed = true;
-      if (!hidden || !root) return true;
-      if (reduced) {
-        restoreStyle();
-        return true;
-      }
-      writeToRoot("sync.steady-reload-fade", function () {
-        root.setAttribute(
-          "style",
-          (previousStyle ? previousStyle + ";" : "") +
-            "opacity:1;transition:opacity " +
-            STEADY_FADE_MS +
-            "ms linear"
-        );
-      });
-      // The transition property is temporary too: it goes with the rest of the
-      // inline style as soon as the fade is over, so the page is left exactly as
-      // the page's own stylesheet drew it.
-      later(restoreStyle, STEADY_FADE_MS + 20);
-      return true;
-    }
-
-    /** Re-find the block and correct the scroll if it drifted. */
-    function correct() {
-      if (stopped || !doc) return false;
-      var moved = false;
-      try {
-        var el = findUniqueBlock(doc, opts.text);
-        if (el && typeof el.getBoundingClientRect === "function" && typeof win.scrollY === "number") {
-          var delta = el.getBoundingClientRect().top - opts.offset;
-          if (Math.abs(delta) > STEADY_DRIFT_PX && typeof win.scrollTo === "function") {
-            var top = Math.max(0, Math.round(win.scrollY + delta));
-            expectedY = top;
-            win.scrollTo({ left: win.scrollX, top: top, behavior: "instant" });
-            corrections += 1;
-            moved = true;
-          }
-        }
-      } catch (error) {
-        // A correction that throws is a correction not made. It must never cost
-        // the reviewer a page stuck at opacity 0.
-      } finally {
-        reveal();
-      }
-      return moved;
-    }
-
-    function stop() {
-      if (stopped) return false;
-      stopped = true;
-      unbinders.splice(0).forEach(function (off) {
-        try {
-          off();
-        } catch (error) {
-          // Nothing to do about a listener that will not come off.
-        }
-      });
-      // The corrections are over, so the browser gets its own scroll
-      // restoration back. restoreViewportAfterReload held it at manual for
-      // exactly this window; see the note there.
-      restoreNativeScrollingAfterPageShow(win);
-      reveal();
-      return true;
-    }
-
-    function bind(name, handler, opts2) {
-      if (!win || typeof win.addEventListener !== "function") return;
-      win.addEventListener(name, handler, opts2 || false);
-      unbinders.push(function () {
-        if (typeof win.removeEventListener === "function") win.removeEventListener(name, handler);
-      });
-    }
-
-    // Our own scrollTo fires a scroll event, so "the reviewer scrolled" cannot
-    // be "a scroll event happened". A scroll that lands where we just put it is
-    // ours; anything else is theirs.
-    function onScroll() {
-      if (expectedY !== null && typeof win.scrollY === "number" && Math.abs(win.scrollY - expectedY) <= 1) return;
-      stop();
-    }
-    function onReviewer() {
-      stop();
-    }
-
-    if (typeof opts.text === "string" && opts.text && typeof opts.offset === "number") {
-      hide();
-      bind("scroll", onScroll, { passive: true });
-      bind("keydown", onReviewer, true);
-      bind("pointerdown", onReviewer, true);
-      bind("wheel", onReviewer, { passive: true });
-      bind("touchstart", onReviewer, { passive: true });
-
-      if (typeof win.requestAnimationFrame === "function") win.requestAnimationFrame(correct);
-      else later(correct, 0);
-
-      if (doc.readyState !== "complete") bind("load", correct, { once: true });
-
-      try {
-        if (doc.fonts && doc.fonts.ready && typeof doc.fonts.ready.then === "function") {
-          doc.fonts.ready.then(function () {
-            correct();
-          }, function () {});
-        }
-      } catch (error) {
-        // A document with no font loading API has nothing to wait for.
-      }
-
-      later(function () {
-        correct();
-        stop();
-      }, settleMs + 50);
-    } else {
-      // No block to hold on to: the pixel restore already happened and there is
-      // nothing to correct, so nothing is hidden and nothing is listened for.
-      revealed = true;
-    }
-
-    handle = {
-      correct: correct,
-      reveal: reveal,
-      stop: stop,
-      state: function () {
-        return { corrections: corrections, revealed: revealed, stopped: stopped, hidden: hidden, reduced: reduced };
-      }
-    };
-    lastSteadyHandle = handle;
-    return handle;
-  }
-
-  // The controller the last reload built, so a browser test can ask what it did
-  // rather than inferring it from pixels. Nothing in the library reads it.
-  var lastSteadyHandle = null;
-
-  function lastSteady() {
-    return lastSteadyHandle;
-  }
-
-  /**
-   * Remember the viewport for the reload LAHE is about to initiate.
-   *
-   * Manual restoration is enabled only after the marker is durable. If either
-   * storage or history refuses us, the marker is removed and the browser keeps
-   * its native behaviour.
-   */
-  var RELOADED_FROM_KEY = "lahe:reloaded-from";
-
-  /** The version of this address this tab last reloaded away from, or null. */
-  function reloadedFrom(win) {
-    try {
-      var saved = JSON.parse(win.sessionStorage.getItem(RELOADED_FROM_KEY));
-      return saved && saved.path === win.location.pathname ? saved.version : null;
-    } catch (error) {
-      return null;
-    }
-  }
-
-  function noteReloadedFrom(win, version) {
-    if (!version) return;
-    try {
-      win.sessionStorage.setItem(RELOADED_FROM_KEY, JSON.stringify({ path: win.location.pathname, version: version }));
-    } catch (error) {
-      // Storage off or full: the reload still happens.
-    }
-  }
-
-  function saveViewportForReload(win, review) {
-    if (!win || !win.location || !review) return false;
-
-    var storage = null;
-    try {
-      storage = win.sessionStorage;
-    } catch (error) {
-      return false;
-    }
-    if (!storage || typeof storage.setItem !== "function") return false;
-
-    // A fragment is an instruction to the browser. Do not replace anchor
-    // navigation with coordinates captured from the old document.
-    if (typeof win.location.hash === "string" && win.location.hash) {
-      removeViewportMarker(storage);
-      setScrollRestoration(win, "auto");
-      return false;
-    }
-
-    var href = typeof win.location.href === "string" ? win.location.href : "";
-    var x = typeof win.scrollX === "number" ? win.scrollX : 0;
-    var y = typeof win.scrollY === "number" ? win.scrollY : 0;
-    if (!href || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-
-    var marker = { version: VIEWPORT_MARKER_VERSION, exactHref: href, review: review, x: x, y: y };
-    // The content anchor, when the page has one to give. Absent rather than
-    // null when there is none, so a marker from a page with no visible block is
-    // the same shape it always was and the pixel path is the whole story.
-    var top = null;
-    try {
-      top = topBlockAnchor(win);
-    } catch (error) {
-      top = null;
-    }
-    if (top && typeof top.offset === "number" && Number.isFinite(top.offset)) {
-      marker.blockText = top.text;
-      marker.blockOffset = Math.round(top.offset);
-    }
-    try {
-      storage.setItem(VIEWPORT_MARKER_KEY, JSON.stringify(marker));
-    } catch (error) {
-      return false;
-    }
-
-    if (!setScrollRestoration(win, "manual")) {
-      removeViewportMarker(storage);
-      setScrollRestoration(win, "auto");
-      return false;
-    }
-    return true;
-  }
-
-  /**
-   * Remember what the rail was showing, for the reload LAHE is about to start.
-   *
-   * A sibling of saveViewportForReload, deliberately not a change to it. Same
-   * moment, same storage, its own key: this one can fail (or be absent, on a
-   * page with no rail state worth keeping) without touching the scroll restore,
-   * and the scroll restore's own rules about fragments and history mode are
-   * none of this one's business.
-   *
-   * @param {Window} win
-   * @param {string} review
-   * @param {object} state from overlay's railState()
-   */
-  function saveRailForReload(win, review, state) {
-    if (!win || !win.location || !review || !state) return false;
-    var storage = null;
-    try {
-      storage = win.sessionStorage;
-    } catch (error) {
-      return false;
-    }
-    if (!storage || typeof storage.setItem !== "function") return false;
-
-    var href = typeof win.location.href === "string" ? win.location.href : "";
-    if (!href) return false;
-    try {
-      storage.setItem(
-        RAIL_MARKER_KEY,
-        JSON.stringify({
-          version: RAIL_MARKER_VERSION,
-          exactHref: href,
-          review: review,
-          collapsed: state.collapsed === true,
-          tab: state.tab || null,
-          scroll: typeof state.scroll === "number" && Number.isFinite(state.scroll) ? state.scroll : 0,
-          focused: state.focused || null
-        })
-      );
-    } catch (error) {
-      return false;
-    }
-    return true;
-  }
-
-  /**
-   * Consume the rail marker, once, on the next boot of the same page.
-   *
-   * Same match rules as the viewport marker for the same reason: a stale marker
-   * from another page or another review must not rearrange the rail on a page
-   * the reviewer navigated to themselves. Removed on read whatever the verdict,
-   * so it can never apply twice.
-   *
-   * @returns {object|null} the state to hand to overlay's applyRailState
-   */
-  function restoreRailAfterReload(win, review) {
-    if (!win || !win.location || !review) return null;
-    var raw = null;
-    try {
-      var storage = win.sessionStorage;
-      if (!storage || typeof storage.getItem !== "function") return null;
-      raw = storage.getItem(RAIL_MARKER_KEY);
-      if (raw !== null && typeof storage.removeItem === "function") storage.removeItem(RAIL_MARKER_KEY);
-    } catch (error) {
-      return null;
-    }
-    if (!raw) return null;
-
-    var marker = null;
-    try {
-      marker = JSON.parse(raw);
-    } catch (error) {
-      return null;
-    }
-    var href = typeof win.location.href === "string" ? win.location.href : "";
-    if (!marker || marker.version !== RAIL_MARKER_VERSION) return null;
-    if (marker.exactHref !== href || marker.review !== review) return null;
-    if (navigationType(win) === "back_forward") return null;
-    return {
-      collapsed: marker.collapsed === true,
-      tab: marker.tab || null,
-      scroll: typeof marker.scroll === "number" ? marker.scroll : 0,
-      focused: marker.focused || null
-    };
-  }
-
-  /**
-   * Consume LAHE's one-shot viewport marker on the next normal document boot.
-   *
-   * Exact URL and review matching prevents a stale same-tab marker from moving
-   * an unrelated page. A back/forward navigation and a URL with a fragment are
-   * explicitly left to the browser. A valid restore keeps native restoration
-   * manual through pageshow, then returns it to auto.
-   */
-  function restoreViewportAfterReload(win, review) {
-    if (!win || !win.location || !review) return false;
-
-    var storage = null;
-    var raw = null;
-    try {
-      storage = win.sessionStorage;
-      if (!storage || typeof storage.getItem !== "function") return false;
-      raw = storage.getItem(VIEWPORT_MARKER_KEY);
-      if (raw !== null) removeViewportMarker(storage);
-    } catch (error) {
-      return false;
-    }
-    if (!raw) return false;
-
-    var marker = null;
-    try {
-      marker = JSON.parse(raw);
-    } catch (error) {
-      setScrollRestoration(win, "auto");
-      return false;
-    }
-
-    var hash = typeof win.location.hash === "string" ? win.location.hash : "";
-    var href = typeof win.location.href === "string" ? win.location.href : "";
-    var valid =
-      marker &&
-      marker.version === VIEWPORT_MARKER_VERSION &&
-      marker.exactHref === href &&
-      marker.review === review &&
-      typeof marker.x === "number" &&
-      Number.isFinite(marker.x) &&
-      typeof marker.y === "number" &&
-      Number.isFinite(marker.y);
-    var backForward = navigationType(win) === "back_forward";
-
-    if (hash || backForward || !valid) {
-      setScrollRestoration(win, "auto");
-      return false;
-    }
-
-    // Re-assert manual on the incoming document before the numeric restore so
-    // native restoration cannot race it. The old document already requested
-    // manual, but browsers differ in how that mode crosses a reload.
-    if (!setScrollRestoration(win, "manual")) {
-      setScrollRestoration(win, "auto");
-      return false;
-    }
-    var holdManual = false;
-    try {
-      if (typeof win.scrollTo !== "function") return false;
-      var landed = scrollToMarker(win, marker);
-      lastRestore = { ok: true, byBlock: landed.byBlock, text: landed.text, offset: landed.offset };
-      // A BLOCK RESTORE HAS TO KEEP MANUAL MODE, and this is the bug that
-      // taught it. Handing native restoration back at pageshow lets the browser
-      // put its own remembered PIXEL offset on the page a moment later, which is
-      // the very number the block anchor exists to overrule. Worse, that scroll
-      // arrives as a scroll event, which the correction loop reads as the
-      // reviewer taking the page back, so it stands down and the page is left on
-      // the browser's answer. Manual stays on for the settling window and
-      // steadyAfterReload's stop() hands it back.
-      holdManual = landed.byBlock;
-      return true;
-    } catch (error) {
-      return false;
-    } finally {
-      if (holdManual) {
-        // The safety net, in case nothing ever builds the controller: native
-        // mode comes back on its own a little after the window would have
-        // closed. Setting it twice is harmless.
-        if (typeof win.setTimeout === "function") {
-          win.setTimeout(function () {
-            restoreNativeScrollingAfterPageShow(win);
-          }, STEADY_SETTLE_MS + 500);
-        }
-      } else {
-        restoreNativeScrollingAfterPageShow(win);
-      }
-    }
   }
 
   /**
@@ -1414,9 +169,9 @@
     if (f.cspRefused) return "CSP_REFUSED";
     if (f.status === 401) return "SYNC_UNAUTHORIZED";
     if (f.status === 403 || f.addressKnown === false) return "SYNC_ORIGIN_NOT_ALLOWED";
-    // With the address known, the token is the one check left that turns every
-    // request away. A helper too old to say is read as it always was.
-    if (f.turnedAway) return f.addressKnown === true ? "SYNC_UNAUTHORIZED" : "SYNC_ORIGIN_NOT_ALLOWED";
+    // The address is named only on the helper's word, never worked out from
+    // failures, so what turns every request away is this copy of the page.
+    if (f.turnedAway) return "SYNC_UNAUTHORIZED";
     return "HELPER_UNREACHABLE";
   }
 
@@ -1453,8 +208,6 @@
     // What the rail is showing, asked for at the last possible moment before
     // the document goes away. A caller with no rail simply does not pass it.
     var railState = typeof opts.railState === "function" ? opts.railState : null;
-    var reloadDebounceMs = typeof opts.reloadDebounceMs === "number" ? opts.reloadDebounceMs : RELOAD_DEBOUNCE_MS;
-    var reloadNoticeMs = typeof opts.reloadNoticeMs === "number" ? opts.reloadNoticeMs : RELOAD_NOTICE_MS;
     // The window-session state machine (D5, findings 1/2/3/12, NEW-2). onRefused
     // fires when this window loses the claim (client lock or helper); the boot
     // layer goes READ-ONLY and shows the refusal panel. onHeld fires only on the
@@ -1467,6 +220,14 @@
     var status = null;
     var started = false;
     var cspRefused = false;
+    // The review was retired (410): nothing is posted again on this page.
+    var retired = false;
+    // Whether the helper answered the last post with an error, and since when
+    // posts have had no answer at all. An answer is not silence, however long
+    // the words go unstored.
+    var lastPostRefused = false;
+    var postSilentSince = null;
+    var notStoredTimer = null;
     var lastFailure = null;
     // Whether the helper has answered THIS page. null until it has been heard
     // from either way, and it is learnable without a POST: a page with nothing
@@ -1497,9 +258,7 @@
     // or is still waiting. Apart from the gap: a helper can go on answering
     // polls while it takes none of the reviewer's words.
     var postFailingSince = null;
-    // Every request now in flight, oldest first, and when the helper last
-    // accepted one: what the outage clock reads.
-    var waiting = [];
+    // When the helper last accepted a request.
     var lastAcceptedAt = 0;
     var heartbeatTimer = null;
     var livenessTimer = null;
@@ -1537,12 +296,23 @@
     // drafts carry the whole run, so they wait protocol.FLUSH.RUN_DRAFT_FLOOR_MS
     // instead (docs/features/20260928.01_free_writing, Task 2.8).
     var runDraftItems = Object.create(null);
-    // Item id -> the RUN_EVENT_REFUSED failure the helper's refusal raised.
-    // The refused event is dropped from the outbox, so it is posted once; the
-    // words stay in browser storage and the card says the agent has not seen
-    // them. A later event for the item that the helper accepts clears it.
-    var refusedRuns = Object.create(null);
     var onItemRefused = typeof opts.onItemRefused === "function" ? opts.onItemRefused : function () {};
+    var requests = syncParts.createRequests({
+      review: review || "",
+      token: token,
+      helperOrigin: helperOrigin,
+      fetch: fetchImpl,
+      isLeaving: function () {
+        return unloading;
+      }
+    });
+    var itemEvents = syncParts.createItemEvents(review || "", store);
+    var refusals = syncParts.createRefusals({
+      review: review || "",
+      store: store,
+      onFailure: onFailure,
+      onItemRefused: onItemRefused
+    });
     // The helper stored some events. Told after the outbox is updated, so a
     // reader asking "is anything still queued for this item" gets the answer
     // the helper just gave (choice buttons: a group goes from kept to open).
@@ -1568,38 +338,30 @@
     // True from pagehide: this document is gone, not only about to go.
     var gone = false;
     var cursor = 0;
-    // R36. The mtime this page last saw, the armed-but-not-yet-fired reload, and
-    // its debounce timer. A rendered page says which version it is, so one that is
-    // already behind is found out by its first poll. A version this tab has
-    // reloaded away from and got again starts from the poll instead: whatever
-    // the two times disagree about, the page must not reload for ever.
-    var drawnFrom = win && win.document && typeof win.document.querySelector === "function"
-      ? win.document.querySelector("meta[name='" + markers.DRAWN_FROM_NAME + "']")
-      : null;
-    drawnFrom = drawnFrom ? drawnFrom.getAttribute("content") : null;
-    var targetMtime = drawnFrom && drawnFrom !== reloadedFrom(win) ? drawnFrom : null;
+    // R36, reloading a rebuilt page. review/reload/ does all of it.
+    var reloader = reloadParts.createPageReloader({
+      review: review || "",
+      window: win,
+      isBusy: isBusy,
+      onPageChanged: onPageChanged,
+      railState: railState,
+      debounceMs: opts.reloadDebounceMs,
+      noticeMs: opts.reloadNoticeMs
+    });
     // The last agent_liveness the helper sent, and a key over the fields the
     // rail draws from it. The key is kept separately so the change test is one
     // string comparison rather than a deep one on every poll.
     var agentLiveness = null;
     var agentLivenessKey = null;
     var stampCarriable = null;
-    var reloadPending = false;
-    var reloadTimer = null;
-    var reloadsFired = 0;
-    // Every time the debounce window closed and the reload was DECIDED, whether
-    // it went ahead or was deferred for a busy reviewer. It is what a test waits
-    // on to assert that a reload did not happen, instead of sleeping and hoping.
-    var reloadChecks = 0;
     // The replies this page has been handed, newest last, for the browser
     // harness to assert on. It drives NO status: a reply having arrived at some
     // point is not evidence about now. Capped so a long review does not grow it
     // without end.
     var repliesSeen = [];
     var REPLIES_KEPT = 50;
-    var seenItems = Object.create(null);
     var lock = { checked: false, acquired: null, holder: null, reason: null, unchecked: false };
-    var counters = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, timeouts: 0, recordsRead: 0 };
+    var counters = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, recordsRead: 0 };
 
     function requireReview() {
       if (!review) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
@@ -1709,7 +471,7 @@
       }
       // A helper that answers polls and takes none of the reviewer's words has
       // not recovered. The chip stays until a post lands.
-      if (!postsStuck()) {
+      if (!postsStuck() && !retired) {
         lastFailure = null;
         if (standing && standing !== "CSP_REFUSED") {
           var ended = standing;
@@ -1725,51 +487,10 @@
     // Minting events
     // -------------------------------------------------------------------------
 
-    /**
-     * Which event this post is.
-     *
-     * `existing` is the caller saying THIS RECORD ALREADY EXISTS and nothing
-     * about the reviewer's commitment changed: replay re-stamping a record it
-     * found in the store is the only caller, and what it changed is a field the
-     * reviewer never typed (the lost stamp). Both of the other answers would be
-     * a lie there, and one of them is a noisy lie:
-     *
-     *   item.created   `seenItems` is IN-MEMORY, so after a page reload the
-     *                  first post for an item the helper has held for hours
-     *                  reads as a creation. Seen live on 2026-09-14 (review
-     *                  r9d5cbe5ebc64): item.created for an item at rev 3 in
-     *                  state not_handled.
-     *   item.ready     wakes the agent (routes.js WAKE_EVENTS). A lost stamp is
-     *                  not the reviewer committing anything, so it must not
-     *                  reach for anybody's attention.
-     */
-    function eventTypeFor(item, existing) {
-      if (existing) return protocol.EVENT.ITEM_CONTENT;
-      if (item[record.FIELD.STATE] === record.STATE.READY) return protocol.EVENT.ITEM_READY;
-      if (!seenItems[item[record.FIELD.ID]]) return protocol.EVENT.ITEM_CREATED;
-      return protocol.EVENT.ITEM_CONTENT;
-    }
-
+    // Which event a write is: review/sync/item-events.ts.
     function eventFor(item, options) {
-      var type = eventTypeFor(item, !!(options && options.existing));
-      seenItems[item[record.FIELD.ID]] = true;
-      return protocol.newEvent({
-        event: type,
-        event_id: record.randomId("evt"),
-        review: requireReview(),
-        item: item[record.FIELD.ID],
-        rev: item[record.FIELD.REV],
-        page_path: item[record.FIELD.PAGE_PATH],
-        page_title: item[record.FIELD.PAGE_TITLE],
-        page_seq: item[record.FIELD.PAGE_SEQ],
-        source_hint: item[record.FIELD.SOURCE_HINT],
-        payload: {
-          // Drafts flow to the helper marked draft, and never appear as
-          // actionable in what the agent reads (D5, R7).
-          draft: record.isDraft(item),
-          record: item
-        }
-      });
+      requireReview();
+      return itemEvents.written(item, !!(options && options.existing));
     }
 
     /**
@@ -1783,39 +504,16 @@
      *
      * @param {Object} item the record as it stood before the delete
      */
-    // Has the helper heard of this item, or will it? `seenItems` alone is
-    // in-memory, so after a page reload it is empty and every item the helper
-    // has held for hours looked never-sent: undo after a reload took the words
-    // off the page and left the item ready on the agent's drain (flow walk,
-    // fail 1). Browser storage keeps the two facts that survive a reload: the
-    // acknowledged stamp (the helper confirmed a revision), and an event still
-    // queued for the item (the next flush will post it, so the delete must
-    // follow it).
-    function helperHeardOf(id) {
-      if (seenItems[id]) return true;
-      if (typeof store.acknowledgedRev === "function" && store.acknowledgedRev(requireReview(), id) !== null) return true;
-      return store.pendingEvents(requireReview()).some(function (event) {
-        return event[protocol.EVENT_FIELD.ITEM] === id;
-      });
+    function deleteItem(item) {
+      return queueNow(item ? itemEvents.deleted : null, item);
     }
 
-    function deleteItem(item) {
+    // A delete, a close and a read mark wait for nothing.
+    function queueNow(make, item) {
       if (readOnly || !item) return null;
-      var id = item[record.FIELD.ID];
-      if (!id || !helperHeardOf(id)) return null;
-      delete seenItems[id];
-      var event = protocol.newEvent({
-        event: protocol.EVENT.ITEM_DELETED,
-        event_id: record.randomId("evt"),
-        review: requireReview(),
-        item: id,
-        rev: item[record.FIELD.REV],
-        page_path: item[record.FIELD.PAGE_PATH],
-        page_title: item[record.FIELD.PAGE_TITLE],
-        page_seq: item[record.FIELD.PAGE_SEQ],
-        source_hint: item[record.FIELD.SOURCE_HINT],
-        payload: { record: item }
-      });
+      requireReview();
+      var event = make(item);
+      if (!event) return null;
       store.queueEvent(requireReview(), event);
       scheduleFlush(0);
       recomputeStatus();
@@ -1837,25 +535,7 @@
      * @param {Object} item the record as the close leaves it (lifecycle.closeItem)
      */
     function closeItem(item) {
-      if (readOnly || !item) return null;
-      var id = item[record.FIELD.ID];
-      if (!id || !helperHeardOf(id)) return null;
-      var event = protocol.newEvent({
-        event: protocol.EVENT.ITEM_CLOSED,
-        event_id: record.randomId("evt"),
-        review: requireReview(),
-        item: id,
-        rev: item[record.FIELD.REV],
-        ts: item[record.FIELD.CLOSED_AT] || undefined,
-        page_path: item[record.FIELD.PAGE_PATH],
-        page_title: item[record.FIELD.PAGE_TITLE],
-        page_seq: item[record.FIELD.PAGE_SEQ],
-        source_hint: item[record.FIELD.SOURCE_HINT]
-      });
-      store.queueEvent(requireReview(), event);
-      scheduleFlush(0);
-      recomputeStatus();
-      return event;
+      return queueNow(item ? itemEvents.closed : null, item);
     }
 
     /**
@@ -1871,27 +551,7 @@
      * @param {Object} item the record whose current reply was read
      */
     function markReplySeen(item) {
-      if (readOnly || !item) return null;
-      var id = item[record.FIELD.ID];
-      var stamp = record.replyStamp(item);
-      if (!id || !stamp) return null;
-      var event = protocol.newEvent({
-        event: protocol.EVENT.REPLY_SEEN,
-        event_id: record.randomId("evt"),
-        review: requireReview(),
-        item: id,
-        // THE ITEM AND THE STAMP, NOTHING ELSE. No revision: the stamp already
-        // names the reply, and an accepted event carrying a rev marks the item
-        // acknowledged at it (flush), which would let the store's copy win
-        // over a follow-up the reviewer is typing at that same revision. No
-        // page fields either: every window's reply poll receives this event,
-        // and the helper refuses one that carries more (log.js).
-        payload: { stamp: stamp }
-      });
-      store.queueEvent(requireReview(), event);
-      scheduleFlush(0);
-      recomputeStatus();
-      return event;
+      return queueNow(item ? itemEvents.replySeen : null, item);
     }
 
     /**
@@ -1901,7 +561,7 @@
      * @param {Object} item the record as stored
      * @param {{immediate?: string, existing?: boolean, withdrawnFromReady?: boolean}} [options]
      *   `immediate` is one of protocol.FLUSH.IMMEDIATE_ON; `existing` says this
-     *   record already exists and only its content changed (see eventTypeFor);
+     *   record already exists and only its content changed (see item-events.ts);
      *   `withdrawnFromReady` says this write is the keystroke that just took the
      *   item off ready and back to draft.
      */
@@ -1955,54 +615,6 @@
       }
       recomputeStatus();
       return event;
-    }
-
-    // The helper refused some events. Each one is taken out of the outbox,
-    // whatever the reason: the same event is refused the same way every time, and
-    // one left in the queue was posted again without a pause for as long as the
-    // page was open. Its item carries RUN_EVENT_REFUSED, so the card says that
-    // the agent has not seen it. A refused read mark is dropped without a word:
-    // the reviewer wrote nothing.
-    // Returns the refused event ids.
-    function refuseEvents(sent, rejected, accepted) {
-      var byId = Object.create(null);
-      sent.forEach(function (ev) {
-        byId[ev.event_id] = ev;
-      });
-      accepted.forEach(function (id) {
-        var ev = byId[id];
-        var itemId = ev && ev[protocol.EVENT_FIELD.ITEM];
-        if (itemId && refusedRuns[itemId]) delete refusedRuns[itemId];
-        if (itemId && typeof store.clearRefused === "function") {
-          failures.tolerateStorageQuota(function () {
-            store.clearRefused(requireReview(), itemId);
-          }, onFailure);
-        }
-      });
-      var ids = [];
-      rejected.forEach(function (entry) {
-        var ev = entry ? byId[entry.event_id] : null;
-        if (!ev) return;
-        ids.push(entry.event_id);
-        var itemId = ev[protocol.EVENT_FIELD.ITEM];
-        if (!itemId || ev[protocol.EVENT_FIELD.EVENT] === protocol.EVENT.REPLY_SEEN) return;
-        var raised = failures.failure("RUN_EVENT_REFUSED", {
-          item: itemId,
-          helper_code: typeof entry.code === "string" ? entry.code : null,
-          reason: typeof entry.reason === "string" ? entry.reason : null
-        });
-        refusedRuns[itemId] = raised;
-        // In browser storage too, so a reload still says "Not sent" (code
-        // lead 5): the event is gone from the outbox and the helper never
-        // stored the item, so nothing else would remember it.
-        if (typeof store.markRefused === "function") {
-          failures.tolerateStorageQuota(function () {
-            store.markRefused(requireReview(), itemId, raised);
-          }, onFailure);
-        }
-        onItemRefused(itemId, raised);
-      });
-      return ids;
     }
 
     // PRESSES TRAVEL TOGETHER (choice buttons, docs/features/
@@ -2095,86 +707,6 @@
     // Posting
     // -------------------------------------------------------------------------
 
-    function url(routeName, query) {
-      var base = helperOrigin + protocol.route(routeName).path;
-      if (!query) return base;
-      var parts = Object.keys(query).map(function (key) {
-        return encodeURIComponent(key) + "=" + encodeURIComponent(query[key]);
-      });
-      return base + "?" + parts.join("&");
-    }
-
-    function headersFor(routeName) {
-      var out = {};
-      out[protocol.HEADER.CLIENT] = protocol.CLIENT_LAYER;
-      out[protocol.HEADER.TOKEN] = token;
-      if (protocol.route(routeName).mutating) out[protocol.HEADER.CONTENT_TYPE] = protocol.JSON_CONTENT_TYPE;
-      return out;
-    }
-
-    /**
-     * One request, let finish. Resolves to {ok, status, body} or {ok:false,
-     * error}. It never throws: a transport problem is a state the rail reports,
-     * not an exception the typing path has to catch.
-     *
-     * @param {function(number)} [onStillWaiting] called once, with when the
-     *   request was sent, if it is still unanswered at OUTAGE_GRACE_MS. The
-     *   request goes on waiting.
-     */
-    function send(target, config, onStillWaiting) {
-      if (!fetchImpl) return Promise.resolve({ ok: false, error: new Error("no fetch in this environment") });
-      var controller = typeof AbortController === "function" ? new AbortController() : null;
-      var timedOut = false;
-      var ask = { at: nowMs(), mark: null };
-      waiting.push(ask);
-      if (onStillWaiting) {
-        // harness-allow-timer: the outage clock for a request nobody answers. A
-        // stalled helper takes the connection and says nothing.
-        ask.mark = setTimeout(function () {
-          ask.mark = null;
-          onStillWaiting(ask.at);
-        }, OUTAGE_GRACE_MS);
-      }
-      // harness-allow-timer: the limit on a request that will never be answered.
-      var limit = !controller ? null : setTimeout(function () {
-        timedOut = true;
-        counters.timeouts += 1;
-        controller.abort();
-      }, REQUEST_TIMEOUT_MS);
-      if (controller) config.signal = controller.signal;
-
-      // The fetch is made in this task, never a later one: an unloading page
-      // has no later one.
-      return new Promise(function (resolve) {
-        resolve(fetchImpl(target, config));
-      })
-        .then(function (response) {
-          return response
-            .json()
-            .catch(function (error) {
-              if (timedOut) throw error;
-              return null;
-            })
-            .then(function (body) {
-              return { ok: response.ok, status: response.status, body: body };
-            });
-        })
-        .catch(function (error) {
-          return { ok: false, error: error, timedOut: timedOut };
-        })
-        .then(function (result) {
-          if (ask.mark) clearTimeout(ask.mark);
-          if (limit) clearTimeout(limit);
-          waiting.splice(waiting.indexOf(ask), 1);
-          return result;
-        });
-    }
-
-    function request(routeName, init, onStillWaiting) {
-      var config = Object.assign({}, init, { headers: headersFor(routeName) });
-      return send(url(routeName, init && init.query), config, onStillWaiting);
-    }
-
     /**
      * Drain the outbox. Never throws, never blocks a caller who does not await
      * it, and idempotent: the helper acknowledges by event_id, so a re-post
@@ -2192,7 +724,7 @@
         };
         return Promise.resolve({ sent: 0, remaining: pendingCount(), busy: true });
       }
-      if (cspRefused) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
+      if (cspRefused || retired) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
       // HOLD (docs/features/20260917.01_hold_toggle): a gate on this call, not
       // a new state and not a new wire event. The event already sits queued in
       // the outbox exactly as it would with the helper unreachable; this is the
@@ -2284,22 +816,30 @@
         draftSentAt[id] = now;
       });
 
-      var init = { method: "POST", body: body };
       // Keepalive on any flush leaving with the document, not only the one the
       // unload path asked for: an ordinary fetch started here dies with the
       // page otherwise.
-      if (leaving) init.keepalive = true;
+      var ask = { body: body, keepalive: leaving, onStillWaiting: noteStillWaiting, personWaits: false };
 
       var firstUntaken = postFailingSince === null;
       if (firstUntaken) postFailingSince = now;
-      var posted = request("events.append", init, noteStillWaiting).then(function (result) {
+      if (postSilentSince === null) postSilentSince = now;
+      var posted = requests.send("events.append", ask).then(function (result) {
         flushing = false;
         events.forEach(function (event) {
           delete sending[event.event_id];
         });
-        if (result.ok) {
-          var accepted = (result.body && result.body.accepted) || [];
-          var refusedIds = refuseEvents(events, (result.body && result.body.rejected) || [], accepted);
+        var answered = result.kind === "ok" ? syncParts.parsePostAnswer(result.body) : null;
+        // An answer that names none of the events stored nothing. Taken as a
+        // success it was posted again at once, hundreds of times a second,
+        // while the page said the work was stored.
+        if (answered && !syncParts.namesAny(events, answered)) {
+          answered = null;
+          result = { kind: "refused", status: result.status, body: { error: { message: "the answer names none of the events sent" } } };
+        }
+        if (answered) {
+          var accepted = answered.accepted;
+          var refusedIds = refusals.settle(events, answered);
           // BOTH OF THESE ARE WRITES INTO BROWSER STORAGE, inside a promise
           // chain with no catch of its own. A full storage throwing here is an
           // unhandled rejection raised after `flushing` has already gone back to
@@ -2310,28 +850,27 @@
             store.acknowledge(requireReview(), accepted.concat(refusedIds));
           }, onFailure);
           // Finding 10: beside dropping the accepted events from the outbox,
-          // stamp the item acknowledged when the helper named the event carrying
-          // its current rev, so merge.js can let the store win at equal rev. The
-          // event carries its item id and rev; markAcknowledged guards the rev.
-          if (typeof store.markAcknowledged === "function" && accepted.length) {
-            var acceptedIds = Object.create(null);
-            accepted.forEach(function (id) {
-              acceptedIds[id] = true;
+          // stamp the items acknowledged when the helper named the event
+          // carrying its current rev, so merge.js can let the store win at
+          // equal rev. One write for the whole answer.
+          if (accepted.length) {
+            var acceptedIds = new Set(accepted);
+            var marks = [];
+            events.forEach(function (ev) {
+              if (!acceptedIds.has(ev.event_id)) return;
+              var itemId = ev[protocol.EVENT_FIELD.ITEM];
+              var rev = ev[protocol.EVENT_FIELD.REV];
+              if (itemId && typeof rev === "number") marks.push({ id: itemId, rev: rev });
             });
             failures.tolerateStorageQuota(function () {
-              events.forEach(function (ev) {
-                if (!acceptedIds[ev.event_id]) return;
-                var itemId = ev[protocol.EVENT_FIELD.ITEM];
-                var rev = ev[protocol.EVENT_FIELD.REV];
-                if (itemId && typeof rev === "number") {
-                  store.markAcknowledged(requireReview(), itemId, rev);
-                }
-              });
+              store.markAcknowledged(requireReview(), marks);
             }, onFailure);
           }
           deliveredOnce = true;
           counters.acknowledged += accepted.length;
           postFailingSince = null;
+          lastPostRefused = false;
+          postSilentSince = null;
           markReachable();
           backoffIndex = 0;
           state = STATE.IDLE;
@@ -2368,6 +907,7 @@
         // next load posts them.
         if (abortedByTeardown(result)) {
           if (firstUntaken) postFailingSince = null;
+          postSilentSince = null;
           state = STATE.IDLE;
           recomputeStatus();
           return { sent: 0, remaining: pendingCount(), aborted: true };
@@ -2375,10 +915,18 @@
 
         counters.postsFailed += 1;
         state = STATE.RETRYING;
-        noteFailedRequest(result, now);
+        lastPostRefused = result.kind === "refused";
+        if (lastPostRefused) postSilentSince = null;
+        noteFailedRequest(result, now, "post");
         recomputeStatus();
-        if (!leaving) scheduleRetry();
-        return { sent: 0, remaining: pendingCount(), failed: true, timedOut: result.timedOut === true };
+        if (!leaving && !retired) scheduleRetry();
+        return {
+          sent: 0,
+          remaining: pendingCount(),
+          failed: true,
+          timedOut: result.kind === "timed_out",
+          waitedMs: result.kind === "timed_out" ? result.waitedMs : null
+        };
       });
       flushInFlight = posted;
       return posted;
@@ -2451,27 +999,13 @@
 
     /**
      * True when this request died because the page is being torn down, rather
-     * than because anything is wrong with the helper. Two shapes:
-     *
-     *   - the document is unloading (pagehide/beforeunload has fired), so every
-     *     in-flight request is cancelled by the browser
-     *   - an AbortError this client did not ask for: our own deadline sets
-     *     timedOut, and a timeout IS a real failure, so it is excluded here
-     *
-     * Either way the queue is untouched and the next load re-posts it.
+     * than because anything is wrong with the helper. An answer that arrives
+     * while the document is unloading says nothing either. A timeout IS a real
+     * failure.
      */
     function abortedByTeardown(result) {
-      if (result.timedOut) return false;
-      if (unloading) return true;
-      var error = result.error;
-      return !!error && error.name === "AbortError";
-    }
-
-    function describe(result) {
-      if (result.timedOut) return "the helper accepted the connection and did not answer within " + (result.waitedMs || REQUEST_TIMEOUT_MS) + "ms";
-      if (result.error) return result.error.message || String(result.error);
-      if (result.body && result.body.error) return result.body.error.message || result.body.error.code;
-      return result.status ? "HTTP " + result.status : null;
+      if (result.kind === "left") return true;
+      return unloading && result.kind !== "ok" && result.kind !== "timed_out";
     }
 
     // How many events are waiting. Asked on every poll tick, from here and from
@@ -2573,10 +1107,10 @@
       var owed = owedRecords;
       if (!owed || owed.asking || nowMs() < owed.dueAt) return;
       owed.asking = true;
-      request("records.read", { method: "GET", query: { review: requireReview(), page_path: owed.pagePath } }).then(
+      requests.send("records.read", { query: { review: requireReview(), page_path: owed.pagePath } }).then(
         function (result) {
           owed.asking = false;
-          var body = result.ok ? result.body : null;
+          var body = result.kind === "ok" ? result.body : null;
           if (!body || !Array.isArray(body.records)) {
             owed.dueAt = nowMs() + BACKOFF_MS[Math.min(owed.tries, BACKOFF_MS.length - 1)];
             owed.tries += 1;
@@ -2603,14 +1137,14 @@
       var query = { review: requireReview(), since: cursor };
       var pagePath = pagePathNow();
       if (pagePath) query.page_path = pagePath;
-      return request("replies.poll", { method: "GET", query: query }, noteStillWaiting).then(
+      return requests.send("replies.poll", { query: query, onStillWaiting: noteStillWaiting }).then(
         function (result) {
-          if (!result.ok) {
+          if (result.kind !== "ok") {
             // A poll the navigation cancelled says nothing about the helper.
             if (abortedByTeardown(result)) return { events: [] };
             // Returned rather than fired and forgotten, so one awaited poll is
             // one settled reading and a test can assert the chips.
-            return noteFailedRequest(result, askedAt).then(function () {
+            return noteFailedRequest(result, askedAt, "poll").then(function () {
               recomputeStatus();
               return { events: [] };
             });
@@ -2624,7 +1158,7 @@
           // the log too, and taking it skipped every answer that came while this
           // page was closed whenever a post was answered before the first poll.
           if (typeof (result.body && result.body.seq) === "number") cursor = result.body.seq;
-          noteTargetMtime(result.body && result.body.target_mtime);
+          reloader.noteTargetMtime(result.body && result.body.target_mtime);
           noteStampCarriable(result.body && result.body.stamp_carriable);
           noteAgentLiveness(result.body && result.body.agent_liveness);
           if (events.length) {
@@ -2637,20 +1171,6 @@
       );
     }
 
-    /**
-     * The reviewed file's mtime, as this poll reported it (R36).
-     *
-     * The FIRST value seen is just the baseline: this page is already showing
-     * that version of the file, so it arms nothing. Any later value that differs
-     * means the agent rebuilt the page underneath the reviewer.
-     *
-     * A null answers nothing at all: the review has no recorded path, or the
-     * file is momentarily absent because a build is writing it. Treating a null
-     * as a change would reload the page every time a build was mid-write.
-     *
-     * @param {string|null} value an ISO string, or null
-     * @returns {boolean} true when this call armed a reload
-     */
     /**
      * The helper's report on whether an agent is listening.
      *
@@ -2719,80 +1239,6 @@
       return true;
     }
 
-    function noteTargetMtime(value) {
-      if (typeof value !== "string" || !value) return false;
-      if (targetMtime === null) {
-        targetMtime = value;
-        return false;
-      }
-      if (value === targetMtime) {
-        // Nothing changed. If a reload is still waiting on the reviewer to stop
-        // typing, this is the tick that gets to ask again.
-        if (reloadPending && !reloadTimer) armReload(0);
-        return false;
-      }
-      targetMtime = value;
-      reloadPending = true;
-      // Restart the window rather than reload now: a rebuild that touches the
-      // file three times in a second is one change to the reviewer.
-      armReload(reloadDebounceMs);
-      return true;
-    }
-
-    function armReload(delayMs) {
-      if (reloadTimer) clearTimeout(reloadTimer);
-      // harness-allow-timer: R36's rebuild debounce, pinned at RELOAD_DEBOUNCE_MS
-      // above. One rebuild is one reload.
-      reloadTimer = setTimeout(function () {
-        reloadTimer = null;
-        fireReload();
-      }, delayMs);
-    }
-
-    /**
-     * Reload, unless the reviewer is mid-work. A deferral is not a cancellation:
-     * reloadPending stays true and the next poll that finds them idle arms it
-     * again, so the page catches up the moment they finish.
-     */
-    function fireReload() {
-      if (!reloadPending) return false;
-      reloadChecks += 1;
-      var busy = false;
-      try {
-        busy = !!isBusy();
-      } catch (error) {
-        // A busy check that throws must not cost the reviewer their page. Treat
-        // it as busy: a late reload is recoverable, one over a live edit is not.
-        busy = true;
-      }
-      if (busy) return false;
-      reloadPending = false;
-      reloadsFired += 1;
-      onPageChanged();
-      // harness-allow-timer: the pause that lets "Page updated. Reloading..."
-      // paint before the document goes away.
-      setTimeout(function () {
-        if (win && win.location && typeof win.location.reload === "function") {
-          saveViewportForReload(win, review);
-          // What the page says right now, so the page that replaces it can show
-          // the reviewer what the agent changed.
-          saveBlockSnapshot(win, review, RELOAD_REASON.REBUILT);
-          // And what the TOOL was showing, so a card the reviewer was reading
-          // is still in front of them afterwards.
-          if (typeof railState === "function") {
-            try {
-              saveRailForReload(win, review, railState());
-            } catch (error) {
-              // A rail that cannot describe itself must not cost the reload.
-            }
-          }
-          noteReloadedFrom(win, drawnFrom);
-          win.location.reload();
-        }
-      }, reloadNoticeMs);
-      return true;
-    }
-
     // -------------------------------------------------------------------------
     // The poll chain (spec 20260928.01, quiet tab polling)
     // -------------------------------------------------------------------------
@@ -2845,12 +1291,9 @@
     }
 
     /**
-     * Focus, blur, and visibility, in one place, so a change that fires two of
-     * them is handled once.
+     * The page's attention changed (review/sync/attention.ts tells each change
+     * once, and sends the drafts first when the tab is hidden).
      *
-     *  - Hiding the tab sends the drafts now, as it always has, because a
-     *    hidden tab is often the last thing a page hears before the browser
-     *    discards it. A blur with nothing queued sends nothing.
      *  - Going hidden stops the reply poll. Losing focus in any way stops
      *    the read-only re-ask. The heartbeat is left alone here: its next
      *    beat, at most 10 seconds out, tells the helper this tab is quiet, and
@@ -2865,13 +1308,7 @@
      *    Visible and hidden are both quiet, so moving between them beats
      *    nothing.
      */
-    function onAttention(event) {
-      if (!started) return;
-      var type = event && event.type;
-      if (type === "visibilitychange" && doc && doc.hidden === true) flushNow("hide");
-      var next = attentionOf(doc);
-      if (next === attention) return;
-      var was = attention;
+    function onAttention(next, was) {
       attention = next;
       if (next === ATTENTION.HIDDEN) {
         goHidden();
@@ -2879,7 +1316,7 @@
       }
       var wake = next === ATTENTION.FOCUSED || was === ATTENTION.HIDDEN;
       // A request still waiting from before gets its ten seconds from now.
-      if (was === ATTENTION.HIDDEN && waiting.length) openGap(nowMs());
+      if (was === ATTENTION.HIDDEN && requests.oldestWaiting() !== null) openGap(nowMs());
       if (wake) pollNow();
       if (!pollInFlight) schedulePoll();
       if (next === ATTENTION.FOCUSED && heartbeatTimer && toldQuiet) {
@@ -2906,18 +1343,18 @@
       livenessTimer = null;
     }
 
-    /**
-     * A key, a click or a pointer move. While focused it returns at once: this
-     * runs on every keystroke, and the owner asked that nothing fire per
-     * keystroke ("we were writing multiple places every keystroke"). Only while
-     * this page believes it lacks focus does it ask again, because a reviewer
-     * typing into the page is here, and a missed focus event must not leave
-     * the page at a slower pace.
-     */
-    function onReturnEvent(event) {
-      if (unloading && !gone && !(event && event.isTrusted === false)) staysOpen();
-      if (attention !== ATTENTION.FOCUSED) onAttention(null);
-    }
+    var watch = syncParts.createAttentionWatch({
+      document: doc && typeof doc.addEventListener === "function" ? doc : null,
+      window: win && typeof win.addEventListener === "function" ? win : null,
+      onHide: function () {
+        flushNow("hide");
+      },
+      // A person at a page that said it may leave shows that it stayed.
+      onPersonActed: function () {
+        if (unloading && !gone) staysOpen();
+      },
+      onChange: onAttention
+    });
 
     // -------------------------------------------------------------------------
     // What a failed request means
@@ -2929,7 +1366,11 @@
     // requires, so the browser preflights, and it hides a refused preflight and
     // a refusal with no CORS header alike.
     //
-    // So a failure opens a GAP and the page asks `health`, which needs no token
+    // A status the page CAN read is an answer (noteErrorStatus): it never opens
+    // a gap. Posts answered so for OUTAGE_GRACE_MS get their own chip, a 410
+    // means the review was retired, and 401 and 403 name what they refuse.
+    //
+    // Any other failure opens a GAP and the page asks `health`, which needs no token
     // and no preflight, and which says whether it knows this page's address for
     // this review (address_known). What goes on screen, and when:
     //
@@ -2959,33 +1400,13 @@
       return where && where.origin ? String(where.origin) : "this page's origin";
     }
 
-    /**
-     * What a chip keeps behind Details. For a failure an agent fixes, it is a
-     * message the reviewer can hand over as it stands, so it carries the page,
-     * the review and the fix: "Copy for your agent" copies exactly this.
-     */
+    // What a chip keeps behind Details: review/sync/connection-words.ts.
     function connectionDetail(code, said) {
-      var id = review || "(unknown)";
-      if (code === "SYNC_ORIGIN_NOT_ALLOWED") {
-        return (
-          "My Lahe review page " + pageHref() + " says its address is not registered. Register the origin " +
-          pageOrigin() + " for review " + id + ", then tell me to reload."
-        );
-      }
-      if (code === "SYNC_UNAUTHORIZED") {
-        return (
-          "My Lahe review page " + pageHref() + " is refused by Lahe at " + helperOrigin +
-          ": the token on this copy of the page is not the one for review " + id +
-          ". Run lahe review on the document again, then tell me to reload."
-        );
-      }
-      if (code === "CSP_REFUSED") {
-        return (
-          "My Lahe review page " + pageHref() + " cannot reach Lahe, because the page's content security policy blocks it. Add " +
-          helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + id + "."
-        );
-      }
-      return "No answer from " + helperOrigin + " for review " + id + (said ? ": " + said : "") + ".";
+      return syncParts.connectionDetail(
+        code,
+        { review: review || "(unknown)", href: pageHref(), origin: pageOrigin(), helperOrigin: helperOrigin },
+        said || null
+      );
     }
 
     /** Has posting failed for long enough that the reviewer should know? */
@@ -2996,26 +1417,8 @@
       return !(store && typeof store.isHeld === "function" && store.isHeld(requireReview()));
     }
 
-    /**
-     * Ask health, once at a time: is the helper up, and does it know this
-     * page's address for this review? `addressKnown` is undefined when the
-     * helper does not say.
-     *
-     * No custom headers, deliberately: a simple request is not preflighted, so
-     * it reaches the helper even from an address no review registered.
-     */
-    var healthAsk = null;
-    var NO_ANSWER = { answered: false, addressKnown: undefined };
-    function askHealth() {
-      if (healthAsk) return healthAsk;
-      healthAsk = send(url("health", { review: requireReview() }), { method: "GET" }).then(function (result) {
-        healthAsk = null;
-        if (!result.ok || !result.body) return NO_ANSWER;
-        var said = result.body[protocol.HEALTH_FIELD.ADDRESS_KNOWN];
-        return { answered: true, addressKnown: typeof said === "boolean" ? said : undefined };
-      });
-      return healthAsk;
-    }
+    // What health is taken to say when a question has gone unanswered.
+    var NO_ANSWER = { answered: false, addressKnown: null };
 
     function armGapTimer(at) {
       if (gap.timer) clearTimeout(gap.timer);
@@ -3029,10 +1432,10 @@
      * every 30 seconds) asks first instead of judging a gap by one missed poll.
      */
     function checkGap() {
-      if (!gap || cspRefused || standing === "HELPER_UNREACHABLE") return;
+      if (!gap || cspRefused || retired || standing === "HELPER_UNREACHABLE") return;
       gap.timer = null;
       var now = nowMs();
-      var oldest = waiting.length ? waiting[0].at : null;
+      var oldest = requests.oldestWaiting();
       var due = Math.max(gap.since + OUTAGE_GRACE_MS, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
       if (now < due) {
         armGapTimer(due);
@@ -3042,7 +1445,7 @@
         noAnswerSince(oldest);
         return;
       }
-      askHealth().then(function (health) {
+      requests.askHealth().then(function (health) {
         if (!gap || cspRefused) return;
         if (gap.timer) clearTimeout(gap.timer);
         gap.timer = null;
@@ -3054,20 +1457,20 @@
     }
 
     function noAnswerSince(askedAt) {
-      gap.last = { timedOut: true, waitedMs: Math.round((nowMs() - askedAt) / 1000) * 1000 };
+      gap.last = { kind: "timed_out", waitedMs: Math.round((nowMs() - askedAt) / 1000) * 1000 };
       judgeGap(NO_ANSWER);
     }
 
     function openGap(askedAt) {
       if (gap) return;
       // From when the request was sent, or from the last thing accepted since.
-      gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { timedOut: true }, wasUp: false, silent: false, unknownSince: null };
+      gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { kind: "timed_out", waitedMs: REQUEST_TIMEOUT_MS }, wasUp: false, silent: false, unknownSince: null };
       armGapTimer(gap.since + OUTAGE_GRACE_MS);
     }
 
     /** A poll or a post has gone OUTAGE_GRACE_MS without an answer. */
     function noteStillWaiting(askedAt) {
-      if (cspRefused || unloading || attention === ATTENTION.HIDDEN) return;
+      if (cspRefused || retired || unloading || attention === ATTENTION.HIDDEN) return;
       openGap(askedAt);
       // Polls may be answered all this time while a post is not.
       if (postsStuck()) noAnswerSince(askedAt);
@@ -3075,24 +1478,67 @@
     }
 
     /**
-     * A request failed. Open the gap if this is the first, and see whether it
-     * has gone on long enough, or is clear enough, to say something.
+     * A request failed. A status the page can read is an answer and is told
+     * apart first. Otherwise open the gap if this is the first, and see whether
+     * it has gone on long enough, or is clear enough, to say something.
      *
-     * @param {object} result what request() resolved to
+     * @param {object} result the answer requests.send gave
      * @param {number} askedAt when the request was sent
+     * @param {string} from "poll" or "post"
      */
-    function noteFailedRequest(result, askedAt) {
-      if (cspRefused || unloading) return Promise.resolve(null);
-      if (result.status === 401 || result.status === 403) {
-        // A refusal the page can read. Nothing to work out.
-        var code = decideFailureCode({ status: result.status });
-        return Promise.resolve(raiseConnection(code, connectionDetail(code)));
-      }
+    function noteFailedRequest(result, askedAt, from) {
+      if (cspRefused || retired || unloading) return Promise.resolve(null);
+      if (result.kind === "refused") return Promise.resolve(noteErrorStatus(result, from));
       openGap(askedAt);
       gap.last = result;
-      return askHealth().then(function (health) {
-        return gap && !cspRefused ? judgeGap(health) : null;
+      return requests.askHealth().then(function (health) {
+        return gap && !cspRefused && !retired ? judgeGap(health) : null;
       });
+    }
+
+    function noteErrorStatus(result, from) {
+      if (from === "post" && syncParts.codeOf(result) === "PROTO_REVIEW_RETIRED") return retireReview();
+      if (result.status === 401 || result.status === 403) {
+        var code = decideFailureCode({ status: result.status });
+        return raiseConnection(code, connectionDetail(code));
+      }
+      // The helper is answering, so it is not silent. A gap is about silence.
+      endGap();
+      if (standing === "HELPER_UNREACHABLE") {
+        standing = null;
+        lastFailure = null;
+        onRecovered("HELPER_UNREACHABLE");
+      }
+      if (from === "post") judgeNotStored(syncParts.saidBy(result));
+      return null;
+    }
+
+    // Posts answered with an error for the grace: the work is not being stored.
+    function judgeNotStored(said) {
+      if (notStoredTimer) clearTimeout(notStoredTimer);
+      notStoredTimer = null;
+      if (cspRefused || retired || !lastPostRefused || postFailingSince === null) return;
+      var due = postFailingSince + OUTAGE_GRACE_MS;
+      if (nowMs() < due) {
+        // harness-allow-timer: the grace for posts the helper answers with an error.
+        notStoredTimer = setTimeout(function () {
+          notStoredTimer = null;
+          judgeNotStored(said);
+        }, due - nowMs());
+        return;
+      }
+      if (postsStuck()) raiseConnection("SYNC_NOT_STORED", connectionDetail("SYNC_NOT_STORED", said));
+    }
+
+    function retireReview() {
+      retired = true;
+      state = STATE.REFUSED;
+      endGap();
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = null;
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = null;
+      return raiseConnection("PROTO_REVIEW_RETIRED", connectionDetail("PROTO_REVIEW_RETIRED"));
     }
 
     function judgeGap(health) {
@@ -3102,14 +1548,15 @@
         // It was up and refusing, and now it is silent: a gap of its own, with
         // its own grace, so a restart does not swap one chip for another.
         if (gap.wasUp && standing && standing !== "HELPER_UNREACHABLE") {
-          gap.since = waiting.length ? Math.max(waiting[0].at, lastAcceptedAt) : now;
+          var oldest = requests.oldestWaiting();
+          gap.since = oldest === null ? now : Math.max(oldest, lastAcceptedAt);
           armGapTimer(gap.since + OUTAGE_GRACE_MS);
         }
       }
       // Up when last asked and up now, with a request in between that failed
       // at once: the helper turned it away. Not up when last asked: it has come
       // back, and the next real request says what it makes of this page.
-      var failedAtOnce = !gap.last.timedOut && gap.last.status === undefined;
+      var failedAtOnce = gap.last.kind === "failed";
       var turnedAway = health.answered && gap.wasUp && failedAtOnce;
       var justBack = health.answered && !gap.wasUp && failedAtOnce;
       gap.wasUp = health.answered;
@@ -3119,13 +1566,17 @@
         if (now - gap.unknownSince < ADDRESS_CONFIRM_MS) return null;
       } else {
         gap.unknownSince = null;
-        if (justBack || (now - gap.since < OUTAGE_GRACE_MS && !postsStuck())) return null;
+        // Posts refused with a status prove nothing about silence.
+        var stuckSilently = postSilentSince !== null && now - postSilentSince >= OUTAGE_GRACE_MS && postsStuck();
+        if (justBack || (now - gap.since < OUTAGE_GRACE_MS && !stuckSilently)) return null;
       }
       var code = decideFailureCode({ addressKnown: health.addressKnown, turnedAway: turnedAway });
-      return raiseConnection(code, connectionDetail(code, describe(gap.last)));
+      return raiseConnection(code, connectionDetail(code, syncParts.saidBy(gap.last)));
     }
 
     function onPolicyViolation(event) {
+      // A policy that only reports blocks nothing.
+      if (event.disposition === "report") return;
       var directive = String(event.effectiveDirective || event.violatedDirective || "");
       if (directive.indexOf("connect-src") !== 0) return;
       var blocked = String(event.blockedURI || "");
@@ -3193,12 +1644,6 @@
 
       if (doc && typeof doc.addEventListener === "function") {
         doc.addEventListener("securitypolicyviolation", onPolicyViolation);
-        doc.addEventListener("visibilitychange", onAttention);
-        // The missed-focus guard. Passive and capturing, so a key or click
-        // inside the rail's shadow root counts too (see onReturnEvent).
-        RETURN_EVENTS.forEach(function (name) {
-          doc.addEventListener(name, onReturnEvent, RETURN_LISTENER_OPTIONS);
-        });
       }
       if (win && typeof win.addEventListener === "function") {
         // Navigation and unload both commit immediately, with keepalive. R1
@@ -3206,11 +1651,10 @@
         win.addEventListener("pagehide", commitOnUnload);
         win.addEventListener("beforeunload", mayLeave);
         win.addEventListener("pageshow", staysOpen);
-        win.addEventListener("focus", onAttention);
-        win.addEventListener("blur", onAttention);
       }
 
-      attention = attentionOf(doc);
+      watch.start();
+      attention = watch.now();
       // ONE POLL AT LOAD, WHATEVER THE ATTENTION. The first answer records which
       // version of the file this page is showing (noteTargetMtime's baseline).
       // A page that loaded unfocused and waited to ask would record whatever
@@ -3303,30 +1747,37 @@
       var quiet = attention !== ATTENTION.FOCUSED && quietHeartbeatMs !== null;
       body.quiet = quiet;
       body.claim_nonce = claimNonce;
-      return request("window.claim", { method: "POST", body: JSON.stringify(body) })
-        .then(parseClaim)
+      return requests
+        .send("window.claim", { body: JSON.stringify(body), personWaits: body.takeover === true })
+        .then(readClaim)
         .then(function (parsed) {
           // Which claim this answer belongs to, so a late answer cannot overwrite
           // a newer one's secret (see rememberSecret).
           parsed.seq = seq;
           // The slow beat is the helper's to offer, on every answer. An answer
           // without it is an older helper, and the page stays at the fast beat.
-          if (parsed.granted || parsed.refused) {
-            quietHeartbeatMs = parsed.quietHeartbeatSeconds ? parsed.quietHeartbeatSeconds * 1000 : null;
-          }
+          if (parsed.kind !== "no_answer") quietHeartbeatMs = parsed.quietBeatMs;
           // THE HELPER HAS BEEN TOLD only when it GRANTED the latest claim.
           // Counting it at send time went wrong when the helper was replaced
           // during that one beat: the page slowed to five minutes while the
           // new helper held it for thirty seconds, and a second window could
           // take the review (review, spec 20260928.01). A failed or refused
           // beat leaves the last confirmed answer standing.
-          if (parsed.granted && seq === claimSeq) toldQuiet = quiet;
+          if (parsed.kind === "granted" && seq === claimSeq) toldQuiet = quiet;
           return parsed;
         });
     }
 
-    function parseClaim(result) {
-      if (result.ok) {
+    // What the answer says (review/sync/claim-answer.ts), and what it proves
+    // about the connection. heartbeat() hands this to its callers, which read
+    // `granted`, `refused` and the raw `body`.
+    function readClaim(answer) {
+      var claim = syncParts.parseClaimAnswer(answer);
+      claim = Object.assign(
+        { granted: claim.kind === "granted", refused: claim.kind === "refused", body: answer.body || {} },
+        claim
+      );
+      if (claim.kind === "granted") {
         // A granted claim or heartbeat is an acknowledged exchange, so it is
         // proof of reachability just like a reply poll is.
         markReachable();
@@ -3339,23 +1790,9 @@
         // clear is a no-op when no such chip stands, so the heartbeat every ten
         // seconds costs nothing.
         onRecovered("SECOND_WINDOW_REFUSED");
-        var b = result.body || {};
-        return {
-          granted: true,
-          refused: false,
-          tookOver: b.took_over === true,
-          sessionSecret: b.session_secret || null,
-          heartbeatSeconds: typeof b.heartbeat_seconds === "number" ? b.heartbeat_seconds : null,
-          quietHeartbeatSeconds: typeof b.quiet_heartbeat_seconds === "number" ? b.quiet_heartbeat_seconds : null,
-          body: b
-        };
+        return claim;
       }
-      var body = result.body || {};
-      var code = body.error && body.error.code;
-      // A refusal has a body that SAYS refused. A helper that is simply down is a
-      // rejected fetch with no body, and that is NOT a refusal: locking a window
-      // out on a check that never ran is the work-losing outcome D5 forbids.
-      var refused = body.granted === false || code === "PROTO_SECOND_WINDOW";
+      var refused = claim.kind === "refused";
       // A REFUSED CLAIM IS STILL AN ANSWER, and it disproves two other chips.
       //
       // The helper replied with a body, so it is up; and this reply came back
@@ -3380,32 +1817,13 @@
         endGap();
         lastAcceptedAt = nowMs();
         helperReachable = true;
-        if (standing && standing !== "CSP_REFUSED") {
+        if (standing && standing !== "CSP_REFUSED" && !retired) {
           var ended = standing;
           standing = null;
           onRecovered(ended);
         }
       }
-      return {
-        granted: false,
-        refused: refused,
-        // The one refusal the page acts on immediately: a person in another
-        // window pressed Review here instead. Everything else is waited out.
-        deposed: body.deposed === true,
-        quietHeartbeatSeconds: typeof body.quiet_heartbeat_seconds === "number" ? body.quiet_heartbeat_seconds : null,
-        body: body,
-        error: result.error
-      };
-    }
-
-    // The refusal, with no holder id to read anymore (finding 3): the server
-    // stopped disclosing it, so the reason is the server's own sentence.
-    function reasonFromBody(body) {
-      body = body || {};
-      return (
-        "The helper says " +
-        (body.reason || (body.error && body.error.detail) || "this review is already open in another window.")
-      );
+      return claim;
     }
 
     function claimWithHelper() {
@@ -3418,16 +1836,16 @@
         session_secret: sessionSecret || undefined,
         takeover: false
       }).then(function (parsed) {
-        if (parsed.granted) {
+        if (parsed.kind === "granted") {
           lock.helperGranted = true;
-          rememberSecret(parsed.sessionSecret, parsed.seq);
-          if (parsed.heartbeatSeconds) heartbeatMs = parsed.heartbeatSeconds * 1000;
+          rememberSecret(parsed.secret, parsed.seq);
+          if (parsed.beatMs) heartbeatMs = parsed.beatMs;
           return lock;
         }
-        if (parsed.refused) {
+        if (parsed.kind === "refused") {
           lock.acquired = false;
           lock.refusedBy = "helper";
-          lock.reason = reasonFromBody(parsed.body);
+          lock.reason = parsed.reason;
           raise(failures.failure("SECOND_WINDOW_REFUSED", lock.reason));
           return lock;
         }
@@ -3456,11 +1874,9 @@
     var contractRefused = null;
 
     function checkHelperContract() {
-      return send(helperOrigin + protocol.route("health").path, { method: "GET" }).then(function (result) {
-        var health = result.ok ? result.body : null;
-        if (!health || !Number.isInteger(health.service_contract)) return false;
-        if (protocol.helperContractVerdict(health) !== protocol.CONTRACT_VERDICT.OLDER) return false;
-        refuseOlderHelper(health.service_contract);
+      return requests.askHealth().then(function (health) {
+        if (health.olderThanPage === null) return false;
+        refuseOlderHelper(health.olderThanPage);
         return true;
       });
     }
@@ -3504,8 +1920,8 @@
       if (contractRefused) return;
       readOnly = false;
       claimMisses = 0;
-      rememberSecret(parsed.sessionSecret, parsed.seq);
-      if (parsed.heartbeatSeconds) heartbeatMs = parsed.heartbeatSeconds * 1000;
+      rememberSecret(parsed.secret, parsed.seq);
+      if (parsed.beatMs) heartbeatMs = parsed.beatMs;
       lock.acquired = true;
       lock.helperGranted = true;
       lock.refusedBy = null;
@@ -3533,11 +1949,11 @@
       // itself is the problem, and only restarting it fixes that.
       if (contractRefused) return Promise.resolve({ ok: false, reason: contractRefused.message });
       return claimRequest({ review: requireReview(), window_id: store.windowId, takeover: true }).then(function (parsed) {
-        if (parsed.granted) {
+        if (parsed.kind === "granted") {
           becomeHolder(parsed);
           return { ok: true };
         }
-        return { ok: false, reason: parsed.refused ? reasonFromBody(parsed.body) : "the helper could not be reached" };
+        return { ok: false, reason: parsed.kind === "refused" ? parsed.reason : "the helper could not be reached" };
       });
     }
 
@@ -3557,11 +1973,13 @@
       return drainOutbox().then(function (drained) {
         var unsent = (drained && drained.remaining) || 0;
         if (drained && drained.timedOut) {
-          return { ok: false, endedAt: null, outstandingKept: null, unsent: unsent, reason: describe(drained) };
+          var waited = syncParts.saidBy({ kind: "timed_out", waitedMs: drained.waitedMs });
+          return { ok: false, endedAt: null, outstandingKept: null, unsent: unsent, reason: waited };
         }
-        return request("review.end", { method: "POST", body: JSON.stringify({ review: requireReview() }) }).then(
+        var ask = { body: JSON.stringify({ review: requireReview() }), personWaits: true };
+        return requests.send("review.end", ask).then(
           function (result) {
-            if (result.ok) {
+            if (result.kind === "ok") {
               markReachable();
               var body = result.body || {};
               return {
@@ -3580,7 +1998,7 @@
               endedAt: null,
               outstandingKept: null,
               unsent: unsent,
-              reason: describe(result) || "the helper could not be reached"
+              reason: syncParts.saidBy(result) || "the helper could not be reached"
             };
           }
         );
@@ -3696,27 +2114,27 @@
         session_secret: sessionSecret,
         takeover: false
       }).then(function (parsed) {
-        if (parsed.granted) {
+        if (parsed.kind === "granted") {
           lock.helperGranted = true;
           claimMisses = 0;
-          if (parsed.sessionSecret) rememberSecret(parsed.sessionSecret, parsed.seq);
+          if (parsed.secret) rememberSecret(parsed.secret, parsed.seq);
           // The helper is covering separate-storage windows again, so the
           // named limit stops being actual and its note comes down.
           onLimit(null);
           return parsed;
         }
-        if (parsed.refused && parsed.deposed) {
+        if (parsed.kind === "refused" && parsed.deposed) {
           // A person in another window pressed Review here instead. Nothing
           // ambiguous about it, and nothing to wait for.
           claimMisses = 0;
-          loseTheReview(reasonFromBody(parsed.body));
+          loseTheReview(parsed.reason);
           return parsed;
         }
         claimMisses += 1;
-        if (parsed.refused) {
+        if (parsed.kind === "refused") {
           if (claimMisses >= CLAIM_MISSES_BEFORE_READ_ONLY) {
             claimMisses = 0;
-            loseTheReview(reasonFromBody(parsed.body));
+            loseTheReview(parsed.reason);
             return parsed;
           }
           // A refusal that may just be a helper that has not read the session
@@ -3771,7 +2189,7 @@
       livenessInFlight = true;
       claimRequest({ review: requireReview(), window_id: store.windowId, takeover: false }).then(function (parsed) {
         livenessInFlight = false;
-        if (parsed.granted) becomeHolder(parsed);
+        if (parsed.kind === "granted") becomeHolder(parsed);
       });
     }
 
@@ -3815,7 +2233,7 @@
       // bfcache restore re-claims from scratch rather than heartbeating with a
       // secret the helper has already forgotten.
       sessionSecret = null;
-      return request("window.release", { method: "POST", body: body, keepalive: true });
+      return requests.send("window.release", { body: body, keepalive: true });
     }
 
     // BEFOREUNLOAD SAYS THE PAGE MAY LEAVE, NOT THAT IT DOES. A mail link, a
@@ -3838,7 +2256,7 @@
       // are the thing that must not be lost; the goodbye is a courtesy to the
       // next window, and a release that beat the flush out the door would hand
       // the review on while this page still had words to send.
-      var released = releaseOnUnload();
+      var settled = releaseOnUnload();
       // BOTH HALVES IN THE RETURNED PROMISE, and the flush's own answer is
       // still what it resolves to. The pagehide listener ignores the return, so
       // a real unload is unchanged: nothing is awaited and nothing is delayed.
@@ -3846,13 +2264,7 @@
       // page's goodbye for it at teardown because a browser context torn down
       // by the driver never fires pagehide, and the review then stays held for
       // the full staleness clock while the next spec is refused as a second
-      // window. A rejected goodbye is swallowed: the words are the promise's
-      // subject, and a helper that is already gone is not a lost edit.
-      var settled = released && typeof released.catch === "function"
-        ? released.catch(function () {
-            return null;
-          })
-        : released;
+      // window.
       return Promise.all([flushed, settled]).then(function (both) {
         return both[0];
       });
@@ -3876,13 +2288,12 @@
       if (pollTimer) clearTimeout(pollTimer);
       if (firstPollTimer) clearTimeout(firstPollTimer);
       firstPollTimer = null;
-      if (reloadTimer) clearTimeout(reloadTimer);
-      reloadTimer = null;
+      reloader.stop();
       endGap();
-      waiting.forEach(function (ask) {
-        if (ask.mark) clearTimeout(ask.mark);
-        ask.mark = null;
-      });
+      requests.stop();
+      watch.stop();
+      if (notStoredTimer) clearTimeout(notStoredTimer);
+      notStoredTimer = null;
       stopHeartbeat();
       stopLiveness();
       debounceTimer = null;
@@ -3890,17 +2301,11 @@
       pollTimer = null;
       if (doc && typeof doc.removeEventListener === "function") {
         doc.removeEventListener("securitypolicyviolation", onPolicyViolation);
-        doc.removeEventListener("visibilitychange", onAttention);
-        RETURN_EVENTS.forEach(function (name) {
-          doc.removeEventListener(name, onReturnEvent, RETURN_LISTENER_OPTIONS);
-        });
       }
       if (win && typeof win.removeEventListener === "function") {
         win.removeEventListener("pagehide", commitOnUnload);
         win.removeEventListener("beforeunload", mayLeave);
         win.removeEventListener("pageshow", staysOpen);
-        win.removeEventListener("focus", onAttention);
-        win.removeEventListener("blur", onAttention);
       }
       if (store) store.releaseWindow(review);
       started = false;
@@ -3908,17 +2313,13 @@
     }
 
     function statusOf() {
-      return {
+      return Object.assign(reloader.report(), {
         state: state,
         status: status,
         queued: pendingCount(),
         cursor: cursor,
-        targetMtime: targetMtime,
         stampCarriable: stampCarriable,
         agentLiveness: agentLiveness,
-        reloadPending: reloadPending,
-        reloadsFired: reloadsFired,
-        reloadChecks: reloadChecks,
         readOnly: readOnly,
         attention: attention,
         polling: !!pollTimer || pollInFlight,
@@ -3926,8 +2327,8 @@
         toldQuiet: toldQuiet,
         cspRefused: cspRefused,
         lastFailure: lastFailure ? lastFailure.code : null,
-        counters: Object.assign({}, counters)
-      };
+        counters: Object.assign({ timeouts: requests.timeouts() }, counters)
+      });
     }
 
     return {
@@ -3947,10 +2348,8 @@
       markReplySeen: markReplySeen,
       /** The RUN_EVENT_REFUSED failure an item carries, or null. */
       refusalFor: function (itemId) {
-        if (refusedRuns[itemId]) return refusedRuns[itemId];
-        var stored = store && typeof store.refusedFor === "function" ? store.refusedFor(requireReview(), itemId) : null;
-        if (stored) refusedRuns[itemId] = stored;
-        return stored || null;
+        requireReview();
+        return refusals.refusalFor(itemId);
       },
       eventFor: eventFor,
       flush: flush,
@@ -3972,7 +2371,7 @@
       },
       poll: poll,
       readRecords: readRecords,
-      noteTargetMtime: noteTargetMtime,
+      noteTargetMtime: reloader.noteTargetMtime,
       noteAgentLiveness: noteAgentLiveness,
       agentLiveness: function () { return agentLiveness; },
       repliesSeen: function () {
@@ -3985,7 +2384,7 @@
     };
   }
 
-  return {
+  return Object.assign({}, reloadParts, {
     STATE: STATE,
     BACKOFF_MS: BACKOFF_MS,
     REQUEST_TIMEOUT_MS: REQUEST_TIMEOUT_MS,
@@ -3997,47 +2396,7 @@
     attentionOf: attentionOf,
     isAway: isAway,
     pollIntervalFor: pollIntervalFor,
-    RELOAD_DEBOUNCE_MS: RELOAD_DEBOUNCE_MS,
-    RELOAD_NOTICE_MS: RELOAD_NOTICE_MS,
-    VIEWPORT_MARKER_VERSION: VIEWPORT_MARKER_VERSION,
-    VIEWPORT_MARKER_KEY: VIEWPORT_MARKER_KEY,
-    STEADY_HIDE_MS: STEADY_HIDE_MS,
-    STEADY_FADE_MS: STEADY_FADE_MS,
-    STEADY_DRIFT_PX: STEADY_DRIFT_PX,
-    STEADY_SETTLE_MS: STEADY_SETTLE_MS,
-    MAX_BLOCKS_SCANNED: MAX_BLOCKS_SCANNED,
-    blockCandidates: blockCandidates,
-    blockTextsIn: blockTextsIn,
-    BLOCK_SNAPSHOT_KEY: BLOCK_SNAPSHOT_KEY,
-    BLOCK_SNAPSHOT_VERSION: BLOCK_SNAPSHOT_VERSION,
-    SNAPSHOT_MAX_BLOCKS: SNAPSHOT_MAX_BLOCKS,
-    SNAPSHOT_MAX_BYTES: SNAPSHOT_MAX_BYTES,
-    RELOAD_REASON: RELOAD_REASON,
-    COUNTER_TEXT_MAX: COUNTER_TEXT_MAX,
-    looksLikeACounter: looksLikeACounter,
-    selfChangingBlocks: selfChangingBlocks,
-    isExcludedBlock: isExcludedBlock,
-    isInsideMirror: isInsideMirror,
-    isVisuallyHidden: isVisuallyHidden,
-    blockPath: blockPath,
-    noteStableBlocks: noteStableBlocks,
-    stableBlocks: stableBlocks,
-    snapshotPayload: snapshotPayload,
-    saveBlockSnapshot: saveBlockSnapshot,
-    takeBlockSnapshot: takeBlockSnapshot,
-    diffBlockTexts: diffBlockTexts,
-    topBlockAnchor: topBlockAnchor,
-    findUniqueBlock: findUniqueBlock,
-    saveViewportForReload: saveViewportForReload,
-    RAIL_MARKER_KEY: RAIL_MARKER_KEY,
-    RAIL_MARKER_VERSION: RAIL_MARKER_VERSION,
-    saveRailForReload: saveRailForReload,
-    restoreRailAfterReload: restoreRailAfterReload,
-    restoreViewportAfterReload: restoreViewportAfterReload,
-    lastReloadRestore: lastReloadRestore,
-    steadyAfterReload: steadyAfterReload,
-    lastSteady: lastSteady,
     decideFailureCode: decideFailureCode,
     createSync: createSync
-  };
+  });
 });

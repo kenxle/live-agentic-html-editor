@@ -33,7 +33,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { test, expect, pollPage, pollUntil, startStaticServer, startService, placeCaret } = require("../helpers");
+const { test, expect, pollPage, pollUntil, startStaticServer, startService, placeCaret, claimReview } = require("../helpers");
 const protocol = require("../../src/shared/protocol.js");
 
 const REVIEW = "probable-place";
@@ -147,12 +147,7 @@ test.describe("a comment whose words are gone points at its probable place", () 
   }
 
   async function claim(page) {
-    if (await page.evaluate(() => window.__lahe.handle.sync.status().readOnly)) {
-      await page.evaluate(() => window.__lahe.handle.sync.takeover());
-      await pollPage(page, () => window.__lahe.handle.sync.lockState().acquired === true, undefined, {
-        message: "this window to take over the retained review"
-      });
-    }
+    await claimReview(page);
   }
 
   /** The reviewer's gesture: select the passage, Cmd-Shift-C, type, Cmd-Enter. */
@@ -438,6 +433,85 @@ test.describe("a comment whose words are gone points at its probable place", () 
     await page.screenshot({
       path: path.join(__dirname, "..", "..", "docs/features/20261112.01_typescript_migration/slices/B4/probable-after-reword.png")
     });
+    await context.close();
+  });
+
+  test("a guess on a whole section washes nothing, and the card says it is somewhere in this section", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 });
+    const page = await context.newPage();
+    const note = "Say this in fewer words.";
+    const section = (lines) => '<section id="recovery" class="card">' + lines.map((line) => "<p>" + line + "</p>").join("") + "</section>";
+    const edition = (name, lines) => {
+      rebuild(name, TARGET, TAIL, null);
+      fs.writeFileSync(filePath, fs.readFileSync(filePath, "utf8").replace('<p id="tail">', section(lines) + '<p id="tail">'));
+      const later = new Date(Date.now() + 10000);
+      fs.utimesSync(filePath, later, later);
+    };
+    edition("Section edition", [
+      "Sleep comes first in every plan, before the long run and before the track.",
+      "Rest days are training days, and the plan counts them as such.",
+      "Nobody gets faster on a tired week, however good the numbers look."
+    ]);
+    await page.goto(pages.origin + "/" + PAGE_FILE);
+    await booted(page);
+    await pollPage(page, () => !!window.__lahe.handle.sync.status().targetMtime, undefined, {
+      message: "the poll to establish the baseline mtime"
+    });
+    await commentOn(page, "#recovery p", note);
+    // What an older version stored for a one-line comment: the section that holds
+    // the line, with only the line as its quote.
+    const id = await page.evaluate((said) => {
+      const { store } = window.__lahe.handle;
+      const item = window.__lahe.items().find((one) => one.note === said);
+      const ref = window.LAHE.anchor.mint({ element: document.querySelector("#recovery"), root: document.body });
+      store.write(window.__lahe.handle.review, { ...item, region: { ...item.region, ref } });
+      return item.id;
+    }, note);
+
+    edition("Section edition two", [
+      "Put sleep ahead of the long run.",
+      "Count a rest day as a day of work, because it is one.",
+      "A tired week makes nobody faster, and one more hard session will not change that.",
+      "Write the easy days into the plan first, and fit the hard ones around them."
+    ]);
+    await pollPage(page, () => document.querySelector("#edition").textContent === "Section edition two", undefined, {
+      message: "the page to reload itself onto the rebuilt file",
+      timeoutMs: 20000
+    });
+    await booted(page);
+    await afterTheWindowCloses(page);
+    await pollPage(page, (itemId) => !!window.__lahe.rail.cardNode(itemId).querySelector(".card__notice").textContent.trim(), id, {
+      message: "the card to say where the comment probably is",
+      timeoutMs: 20000
+    });
+
+    const said = await stateOf(page, id);
+    expect(said.notice).toContain("probable: somewhere in this section, words changed");
+    expect(said.lost, "still lost for the agent").toBe(true);
+    expect(await page.evaluate((itemId) => window.LAHE.highlight.shared.rangeFor(itemId), id), "nothing on the page is washed for it").toBeNull();
+
+    await page.evaluate((itemId) => {
+      window.__lahe.rail.collapse(false);
+      window.__lahe.rail.cardNode(itemId).scrollIntoView({ block: "center" });
+      document.querySelector("#recovery").scrollIntoView({ block: "center" });
+    }, id);
+    await pollPage(page, () => window.__lahe.settled() && window.LAHE.highlight.shared.changedKeys().length === 0, undefined, {
+      message: "the marks on what the agent changed to fade, which are not the comment's",
+      timeoutMs: 20000
+    });
+    const shot = (name) =>
+      page.screenshot({
+        path: path.join(__dirname, "..", "..", "docs/features/20261112.01_typescript_migration/slices/B5b", name + ".png")
+      });
+    await shot("whole-section-guess-light");
+    // The page decides the scheme: a dark page gets a dark rail.
+    await page.evaluate(() => {
+      document.body.style.background = "#14161a";
+      document.body.style.color = "#e8e8e8";
+      window.__lahe.rail.refreshScheme();
+    });
+    await pollPage(page, () => window.LAHE.highlight.shared.pageScheme() === "dark", undefined, { message: "the rail to go dark" });
+    await shot("whole-section-guess-dark");
     await context.close();
   });
 

@@ -12,6 +12,12 @@ export interface RecordMemory {
   clear(): void;
 }
 
+interface Drawn {
+  readonly item: Item;
+  readonly card: HTMLElement | null;
+  readonly also: string;
+}
+
 export function sameRecord(first: Item, second: Item): boolean {
   const a = Object.entries(first);
   const b = new Map<string, unknown>(Object.entries(second));
@@ -19,14 +25,14 @@ export function sameRecord(first: Item, second: Item): boolean {
 }
 
 export function createRecordMemory(): RecordMemory {
-  const drawn = new Map<string, { item: Item; card: HTMLElement | null; also: string }>();
+  const drawn = new Map<string, Drawn>();
   return {
     isDrawn: (item, card, also) => {
-      const held = drawn.get(item.id);
-      return held !== undefined && held.card === card && held.also === also && sameRecord(held.item, item);
+      const last = drawn.get(item.id);
+      return last !== undefined && last.card === card && last.also === also && sameRecord(last.item, item);
     },
     drew: (item, card, also) => {
-      drawn.set(item.id, { item, card, also });
+      drawn.set(item.id, { item: { ...item }, card, also });
     },
     forget: (id) => {
       drawn.delete(id);

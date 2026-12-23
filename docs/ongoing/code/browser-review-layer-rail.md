@@ -58,7 +58,7 @@ Both files register as `LAHE.highlight` with the modules in `protection/`, the n
 
 ## The rail's words and rules
 
-The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../../features/20261112.01_typescript_migration/slices/B6-spec.md)). The first moved what it says, what it decides and how it looks into modules with no page behind them. `overlay.js` and `zoom.js` read them as one object, `LAHE.railParts`, or `src/layer/rail_parts.js` in Node, until the third part.
+The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../../features/20261112.01_typescript_migration/slices/B6-spec.md)). The first moved what it says, what it decides and how it looks into modules with no page behind them. `overlay.js` reads them as one object, `LAHE.railParts`, or `src/layer/rail_parts.js` in Node, until the third part. The zoom viewer imports `rail-theme.ts` itself.
 
 **`rail-types.ts`.** The tabs, replay and the entry file are written against this interface. Everything a caller may do is here; what only specs ask of the rail stays out of it, because the rail's root is closed and nothing outside can look in.
 
@@ -80,9 +80,35 @@ The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../..
 
 **`toast-swipe.ts`.** A flick is a shortcut past the full throw, not a way to lose a message with a twitch. Speed is read over 12 ms, because WebKit and Firefox deliver several moves in one millisecond.
 
-## The tabs
+## The pieces that stand alone
 
-**The tabs draw what changed.** Every event of a review ends in a refresh of a tab, and every load delivers every answer again. Drawing all cards each time cost 0.4 s for the Done tab with 400 handled records, and 2 s for a load's answers. So a card remembers the record it shows (`record-memory.ts`). The store hands out one-level copies, so comparing the top-level fields is enough: a record nobody wrote keeps its nested objects. Whoever changes a nested object in place breaks this.
+The second part moved everything on the rail that is not a card into modules that each draw one thing: the head's five controls, the search and filter, the problem chips, the two questions in the footer, the toasts, the grip, the pill and the move between it and the rail. `overlay.js` makes each one when it mounts, hands it what to draw, and keeps the facts that outlive a remount. The third part moves the cards and the frame.
+
+**`elements.ts`.** A write that changes nothing is not made. Losing the focus happens between a press and its release; writing the same words into a button at that moment swaps its text node, and WebKit then drops the click.
+
+**`popover.ts`.** One thing hangs over the rail at a time, and nothing is listened for on the page while nothing is open. There are two listeners, because the root is closed: the document sees a press inside the rail as one on the host, so with that listener alone the menu closed before its item was clicked and Export did nothing. The filter, the menu, the shortcuts, the PDF tray, the style list and a card's menu all share the one rule. A new scheme closes whatever is open except the style list, whose own preview is what changed the scheme.
+
+**`head-menu.ts`.** A group opens on hover and shuts a moment after the pointer leaves, unless the pointer is back on it by then: a busy page can run the timer before it has handled the return.
+
+**`pane-search.ts`, `pane-head.ts`.** CSS cannot match text, so a search marks the cards that do not hold the words. While something is typed, only a card that changed is read again, and only by the pane it is in now: a card that changed and then moved tab was once judged by the search of the tab it had left.
+
+**`failure-list.ts`, `chip-rows.ts`.** A standing problem says how things are now, so it is not read back after a reload, and raising it again never counts. Clearing a code with no chip must write nothing: sync does it on each good poll. A chip that did not change is not drawn again, so a "Copied" answer, an opened Details and a press in progress survive another chip coming or going. The raw error of a failure waits behind Details, except the list of broken choices, whose remedy introduces it.
+
+**`toast-stack.ts`, `toast-screen.ts`.** The reviewer works with the rail closed, so an answer behind it is one nobody reads. The clock starts at the first frame that drew the toast: a hidden tab has no frames, so the clock waits for the reviewer. A toast takes no focus, binds nothing on the page, and is removed at the end of its fade, because a clear box over someone's page eats clicks. A swipe's speed is read from the events' own times; moves delivered together on a busy machine read as a throw.
+
+**`end-panel.ts`.** The focus lands on the way back and not on the door. A rebuild of the page drops the question, since a reviewer who cannot see it cannot answer it.
+
+**`refusal-panel.ts`.** A refusal is a fact, not one drawing: an app that navigates builds the rail again, and the chip told the reviewer to press a button that was gone. So the rail keeps the fact and draws it again. Hiding the panel takes the focus off it, because WebKit keeps the focus on a hidden button until it next draws, and every key until then counts as the rail's own.
+
+**`pill.ts`.** A corner and two offsets, not a point: a phone turns and an address bar slides away. `touch-action: none`, or the browser takes a finger's drag as a scroll.
+
+**`rail-grip.ts`.** Nothing moves with a transition: a rail that eases toward the pointer feels broken. The chosen width is kept as chosen and cut to the window when drawn. A double press is read from the presses' own times, so two slow presses delivered together do not reset a width.
+
+**`rail-morph.ts`.** The state changes at once and a copy moves. The copy holds the frame and the cards a pane can show, from its top: a copy of every card was about 15,000 nodes on a large review, twice per toggle.
+
+## `tabs/`: the Active tab and the edit rows
+
+A card remembers the record it shows (`record-memory.ts`, told below with the Done tab).
 
 **What the rail works out for itself.** A card's "held" chip is not in its record: it comes from the outbox. The comment and edit listeners of the tabs run before the event is queued, and the status line repaints only when it changes. So while Hold is on, a tab draws again any card whose chip still says ready (`held-chip.ts`).
 
@@ -96,3 +122,46 @@ The rail is moving out of `src/layer/overlay.js` in three parts ([B6 spec](../..
 
 **`edits.ts`.** Undo gives up the focus first, because the rail does not remove a card that holds it, and an empty card stayed behind. Every edit can be undone, a handled one too: the undo then asks the agent to take the change out. A row the undo made is drawn again once the undo has returned, because it was first drawn before its event was queued.
 
+## `tabs/`: the Done tab's rules
+
+What an agent's answer does, says and marks, with no page behind it ([B7 and B8 spec](../../features/20261112.01_typescript_migration/slices/B7-B8-spec.md), part B8a). `src/layer/tab_done.js` calls these modules as `LAHE.doneWords`, or by path in Node, and still makes and writes every node. Part B8b moves the cards here.
+
+**The tabs draw what changed (`record-memory.ts`).** Every event of a review ends in a refresh of a tab, and every load delivers every answer again. Drawing all cards each time cost 0.4 s for the Done tab with 400 handled records, and 2 s for a load's answers. So a card remembers the record it shows. The store hands out one-level copies, so comparing the top-level fields is enough: a record nobody wrote keeps its nested objects. Whoever changes a nested object in place breaks this. What a card shows that is not on its record (the day, a choice button's words, the lock of a proofreading question) is compared beside it. Two kinds of card are drawn again when the rail shows another state than the record's: a tool round, and a record storage refused. Another tab names their state from storage alone.
+
+**`reply-events.ts`** reads one event of the poll from `unknown`, once. An event it cannot read is dropped and cannot stop the ones after it.
+
+**`reply-fold.ts`.** An answer belongs to the revision it names. An answer to a comment that is being reworded waits: the server took it before it heard of the first key. An older answer to the same revision, delivered again, is not news; an agent once answered twice, 15 seconds apart, and each load told the first answer again. Two answers can also carry one time, and then neither is older: each replaced the other at every load, and the record grew. So an answer already kept under the current one is not news either. A handled fix is expected to change its passage, so its "could not be matched" goes with it. The "older version" notice is for an answer that the reviewer has not seen; about one that is already in the thread it was false.
+
+**`record-keeper.ts`.** The poll has moved on by the time an answer is applied, so an answer that cannot be stored must be kept, or it is gone until a reload. A kept answer never covers what was written since. If the reviewer started rewording, the stored words are shown and the answer waits; at a newer revision it is dropped, and the next load delivers it again. While storage stays full a refresh tries one record and moves it to the back, so many kept records do not make a refresh slow.
+
+**What outlives a remount.** The poll delivers an answer to a page once. So the answers that wait and the records that are kept are held by the store object in `tab_done.js` (`pageFor`), not by the tab. A client-side move or a taken root builds a new tab and must not lose them. An answer that waits for a record of another page of the review is kept until that page is back.
+
+**When a waiting answer is applied.** The comments tell this tab that a rewording ended before `index.js` has posted the record and drawn its card. An answer applied inside that telling would be drawn over by the older record. So the tab refreshes in the microtask after it.
+
+**`read-marks.ts`.** Marks are read once and written once for a batch, and each newly read answer is posted after the write, in the order the answers came. One write for each answer made a load's work grow with the square of the review.
+
+**`visits.ts`.** The badge clears on arrival, and the cards keep their mark for the visit: the badge said four, and the reviewer has to see which four. Opening the rail on the tab it was on is a visit too. A folded card is not read, its words are off the screen. A refused window opens the rail by itself, so that is not a visit, and such a window writes no mark: the marks are shared with the window that holds the review.
+
+**`reply-words.ts`** holds every sentence. `noticeOf` answers `undefined` for a record that asks for no line, so a line another file set stays, and `null` for one whose line must go.
+
+**`reply-toasts.ts`.** The message, not a count: a count costs the same interruption and says nothing. Running out of time is not reading. What was told is kept outside the tab (`lifeOf`), because a client-side move builds the tab again and once told everything again. When one of the answers a count names is read, the count is false, so it goes and the rest wait for the next sweep. A sweep that comes due in a read-only or hidden window is remembered and run later, never dropped.
+
+**`thread-view.ts`.** Only the start of a thread folds, so what is below the line reads in order. A round that needs an answer is never folded.
+
+**`proofread.ts`.** The proofreading question has exactly two answers, so it gets two buttons. The fixes shown are the ones the button applies.
+
+**`continuing.ts`.** The event is queued before the record is written, because the event holds the whole record: whatever fails after it, the agent gets the words. There is no Reopen button. Sending words is what reopens an item, and now always says why.
+
+## `zoom.ts` and its parts
+
+The button and not the click, because on an app page a picture is often a link. The page's DOM is only read. The copy lives in a closed root, where the ids that Mermaid styles by cannot meet the original's. It is laid out at its zoomed size and not scaled, so the browser draws the lines again. Keys are caught on the window, before the layer's own chords: the edit chord over an open view once started an edit behind it.
+
+**What earns a button.** A wide flowchart shrunk to the page width is often under 120 px tall, so a shrunk drawing, or one Mermaid drew, earns one below that. A shrunk drawing also needs 300 px on its longer side: a 64 px logo drawn from a 512 px viewBox is shrunk, and is an icon. A drawing's width and height in px come before its `viewBox`, which is in user units and not pixels.
+
+**Where it stands.** On the part of the picture in sight, left of the open rail. The picture's own corner is off screen on a tall graph scrolled past its top, and under the rail on a wide one. Whether the rail is open comes from the entry file: the room the rail publishes on the page stays published while it is collapsed.
+
+**A picture is judged once** while the pointer stays on it, because judging measures it and reads its computed style, and a diagram has hundreds of parts to move over. A scroll or a resize changes what is under a still pointer, so the answer is forgotten then. Only a yes is kept: a picture that is still loading or fading in is judged again at the next move.
+
+**The keyboard.** WebKit tells the focus before it scrolls the focused element into view; Chromium and Firefox scroll first. So a picture below the fold has no part in sight yet, and the button is tried again at the scroll that follows.
+
+**Nothing in the copy acts.** A Mermaid `click` node is a link or a handler, and in the view it would take the reviewed page away or run its script. So the links and handlers are removed, and a click in the view is also refused.

@@ -1,26 +1,16 @@
 /*
- * read-when: A test of whether a card already shows a record fails.
+ * read-when: Changing src/browser/review-layer/rail/tabs/record-memory.ts, or when one of these tests fails.
  */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRecordMemory, sameRecord } from "../../../../../../src/browser/review-layer/rail/tabs/record-memory.ts";
-import { createFixtures } from "../../../../../support/data/record-fixtures.ts";
 import { fakeElement } from "../support/fake-element.ts";
+import { comment } from "./tab-fixtures.ts";
 
-const fixtures = createFixtures({ seed: "b7b-memory" });
-
-test("two copies of a record nobody wrote are the same record", () => {
-  const item = fixtures.comment();
-  assert.equal(sameRecord(item, { ...item }), true);
-});
-
-test("a changed field, a field that is new, and a nested object replaced by an equal one all differ", () => {
-  const item = fixtures.comment();
-  assert.equal(sameRecord(item, { ...item, note: (item.note ?? "") + " more" }), false);
-  assert.equal(sameRecord(item, { ...item, handled_not_on_page: true }), false);
-  assert.equal(sameRecord(item, { ...item, region: { ...item.region } }), false);
-});
+function isElement(node: object): node is HTMLElement {
+  return "textContent" in node;
+}
 
 function element(): HTMLElement {
   const node = fakeElement();
@@ -28,32 +18,48 @@ function element(): HTMLElement {
   return node;
 }
 
-function isElement(node: object): node is HTMLElement {
-  return "textContent" in node;
-}
-
-test("a card is drawn only after it was drawn, and again for another node, fact or record", () => {
-  const memory = createRecordMemory();
-  const item = fixtures.comment();
-  const card = element();
-  assert.equal(memory.isDrawn(item, card, "day"), false);
-  memory.drew(item, card, "day");
-  assert.equal(memory.isDrawn({ ...item }, card, "day"), true);
-  assert.equal(memory.isDrawn(item, element(), "day"), false);
-  assert.equal(memory.isDrawn(item, card, "next day"), false);
-  assert.equal(memory.isDrawn({ ...item, rev: item.rev + 1 }, card, "day"), false);
+test("a one-level copy of a record nobody wrote is the same record", () => {
+  const item = comment();
+  assert.equal(sameRecord(item, { ...item }), true);
 });
 
-test("a forgotten record is drawn again, and ids lists what is remembered", () => {
+test("a changed field, a field more and a field less are each another record", () => {
+  const item = comment();
+  assert.equal(sameRecord(item, { ...item, note: "other words" }), false);
+  assert.equal(sameRecord(item, { ...item, closed_by: "reviewer" }), false);
+  assert.equal(sameRecord({ ...item, closed_by: "reviewer" }, item), false);
+  assert.equal(sameRecord(item, { ...item, region: { ...item.region } }), false, "another window wrote it, so it is drawn once to compare");
+});
+
+test("a record counts as drawn only after it was drawn, with the same facts beside it", () => {
   const memory = createRecordMemory();
-  const first = fixtures.comment();
-  const second = fixtures.note();
+  const item = comment();
+  assert.equal(memory.isDrawn(item, null, "Tuesday"), false);
+  memory.drew(item, null, "Tuesday");
+  assert.equal(memory.isDrawn({ ...item }, null, "Tuesday"), true);
+  assert.equal(memory.isDrawn(item, null, "Wednesday"), false);
+  assert.equal(memory.isDrawn({ ...item, rev: 2 }, null, "Tuesday"), false);
+});
+
+test("a forgotten record is drawn again, and the ids say which are remembered", () => {
+  const memory = createRecordMemory();
+  const first = comment();
+  const second = comment();
   memory.drew(first, null, "");
   memory.drew(second, null, "");
-  assert.deepEqual([...memory.ids()].sort(), [first.id, second.id].sort());
+  assert.deepEqual(memory.ids(), [first.id, second.id]);
   memory.forget(first.id);
-  assert.equal(memory.isDrawn(first, null, ""), false);
   assert.deepEqual(memory.ids(), [second.id]);
+  assert.equal(memory.isDrawn(first, null, ""), false);
   memory.clear();
   assert.deepEqual(memory.ids(), []);
+});
+
+test("a record drawn on one card is not drawn on another", () => {
+  const memory = createRecordMemory();
+  const item = comment();
+  const card = element();
+  memory.drew(item, card, "");
+  assert.equal(memory.isDrawn(item, card, ""), true);
+  assert.equal(memory.isDrawn(item, element(), ""), false);
 });

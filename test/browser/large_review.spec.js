@@ -388,6 +388,36 @@ test.describe("a large review stays responsive", () => {
     expect(counted.calls, "attributes read").toBeLessThanOrEqual(counted.elements * 2);
   });
 
+  test("a drag of twenty selection changes never builds the selected text", async ({ page }) => {
+    await page.goto(url(pages, "large-drag"));
+    await booted(page);
+    const counted = await page.evaluate(async () => {
+      const toString = Selection.prototype.toString;
+      let calls = 0;
+      Selection.prototype.toString = function () {
+        calls += 1;
+        return toString.call(this);
+      };
+      const paragraph = document.querySelector("#s100p1");
+      paragraph.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, buttons: 1 }));
+      const changed = () => new Promise((resolve) => document.addEventListener("selectionchange", resolve, { once: true }));
+      for (let i = 1; i <= 20; i += 1) {
+        const range = document.createRange();
+        range.setStart(document.querySelector("#s100p1").firstChild, 0);
+        range.setEnd(document.querySelector("#s" + (100 + i) + "p1").firstChild, 3);
+        const heard = changed();
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        await heard;
+      }
+      const during = calls;
+      Selection.prototype.toString = toString;
+      paragraph.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+      return during;
+    });
+    expect(counted, "Selection.toString calls during the drag").toBe(0);
+  });
+
   test("loading a large review has no task near the old freeze", async ({ page }) => {
     await seedLargeReview(page, "large-load", pages);
     const tasks = await longTasksSinceLoad(page);
@@ -632,6 +662,147 @@ test.describe("a large review stays responsive", () => {
     expect(seen, "the blocks whose markup " + TYPED.length + " keys read").toEqual({ typed: true, blocks: 1, own: true });
   });
 
+  // Records for a pass, made in the page from its own paragraphs. The pass runs
+  // on them alone, with no rail, so what is counted is the reading of the page.
+  async function preparePass(page, review) {
+    await page.goto(url(pages, review));
+    await booted(page);
+    await page.evaluate(() => {
+      const { anchor, record, replay } = window.LAHE;
+      // The boot's settling ends here, with its own look at the page, so it is
+      // not counted as the pass's.
+      replay.noteSettling(0);
+      window.__passItem = (blockId, fields) => {
+        const element = document.getElementById(blockId);
+        const ref = anchor.mint({ element, root: document.body });
+        return record.newItem({
+          kind: "edit",
+          state: "ready",
+          page_origin: location.origin,
+          page_path: location.pathname,
+          before: element.textContent,
+          before_html: element.innerHTML,
+          region: { ...record.emptyRegion(), ref },
+          ...fields
+        });
+      };
+      window.__passOver = (items) =>
+        replay.runPass("manual", { root: document.body, items, cards: null, persist: null, hasItem: null, onPass: null });
+    });
+  }
+
+  test("fifty edits put back onto a rebuilt page read its words once, not once for each edit", async ({ page }) => {
+    await preparePass(page, "large-put-back");
+    const counted = await page.evaluate(() => {
+      const main = document.getElementById("doc");
+      const pristine = main.innerHTML;
+      const items = Array.from({ length: 50 }, (unused, i) =>
+        window.__passItem("s" + i * 10 + "p1", { after: "Reworded paragraph number " + i + ".", after_html: "Reworded paragraph number " + i + "." })
+      );
+      main.innerHTML = pristine;
+      let texts = 0;
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) texts += 1;
+      const data = Object.getOwnPropertyDescriptor(CharacterData.prototype, "data");
+      let reads = 0;
+      Object.defineProperty(CharacterData.prototype, "data", {
+        ...data,
+        get() {
+          reads += 1;
+          return data.get.call(this);
+        }
+      });
+      const summary = window.__passOver(items);
+      Object.defineProperty(CharacterData.prototype, "data", data);
+      return { reads, texts, wrote: summary.wrote };
+    });
+    expect(counted.wrote, "edits put back").toBe(50);
+    expect(counted.reads, "texts read by the pass, on a page of " + counted.texts).toBeLessThanOrEqual(counted.texts * 2);
+  });
+
+  test("twenty runs already in place read a few blocks each, never the rest of the page", async ({ page }) => {
+    await preparePass(page, "large-runs");
+    const counted = await page.evaluate(() => {
+      const { record } = window.LAHE;
+      const items = Array.from({ length: 20 }, (unused, i) => {
+        const id = "s" + (5 + i * 10) + "p1";
+        const element = document.getElementById(id);
+        const blocks = [{ tag: "p", html: "The new paragraph " + i + " says something of its own." }];
+        const built = record.buildRunAfter(element.innerHTML, blocks);
+        const item = window.__passItem(id, {
+          after: built.after,
+          after_html: built.after_html,
+          new_blocks: blocks,
+          anchor_after_html: element.innerHTML,
+          anchor_tag_after: null,
+          placement: "after_anchor"
+        });
+        element.insertAdjacentHTML("afterend", "<p>" + blocks[0].html + "</p>");
+        return item;
+      });
+      const markup = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+      const read = new Set();
+      Object.defineProperty(Element.prototype, "innerHTML", {
+        ...markup,
+        get() {
+          read.add(this);
+          return markup.get.call(this);
+        }
+      });
+      const summary = window.__passOver(items);
+      Object.defineProperty(Element.prototype, "innerHTML", markup);
+      return { blocks: read.size, wrote: summary.wrote, applied: summary.results.filter((r) => r.branch === "already_applied").length };
+    });
+    expect(counted.applied, "runs found in place").toBe(20);
+    expect(counted.wrote).toBe(0);
+    expect(counted.blocks, "blocks whose markup the pass read").toBeLessThanOrEqual(20 * 10);
+  });
+
+  test("twenty lost comments on an unchanged page ask for no guess and repaint no card", async ({ page }) => {
+    await page.goto(url(pages, "large-lost"));
+    await booted(page);
+    const counted = await page.evaluate(() => {
+      const blocks = Array.from({ length: 20 }, (unused, i) => "s" + (3 + i * 10) + "p2");
+      blocks.forEach((id, i) => window.__laheEdits.commentOn(id, "about the plan", "Lost comment " + i + "."));
+      blocks.forEach((id, i) => {
+        const old = document.getElementById(id);
+        const next = old.cloneNode(false);
+        next.removeAttribute("data-lahe-id");
+        next.textContent = "Rewritten by the agent, number " + i + ".";
+        old.replaceWith(next);
+      });
+      const { replay, pointing } = window.LAHE;
+      const rail = window.__laheEdits.rail;
+      const seen = { guesses: 0, rail: 0 };
+      replay.configure({
+        pointing: {
+          bestGuess(ref, root) {
+            seen.guesses += 1;
+            return pointing.bestGuess(ref, root);
+          }
+        }
+      });
+      for (const name of ["setCardBadge", "clearCardBadge", "setCardNotice", "attachCardNode", "upsertCard"]) {
+        const real = rail[name];
+        rail[name] = function () {
+          seen.rail += 1;
+          return real.apply(this, arguments);
+        };
+      }
+      replay.noteSettling(0);
+      const lost = replay.runPass("manual").lost;
+      const first = { ...seen };
+      replay.runPass("manual");
+      const second = { guesses: seen.guesses - first.guesses, rail: seen.rail - first.rail };
+      replay.configure({ pointing: null });
+      return { lost, first, second };
+    });
+    expect(counted.lost, "comments whose words are gone").toBe(20);
+    expect(counted.first.guesses, "guesses at the first pass").toBe(20);
+    expect(counted.first.rail, "the first pass tells the rail").toBeGreaterThan(0);
+    expect(counted.second, "what the second pass asked and said").toEqual({ guesses: 0, rail: 0 });
+  });
+
   test("a commit refreshes the rail once per tab, not once per card", async ({ page }) => {
     await seedLargeReview(page, "large-commit", pages);
     await startCounting(page);
@@ -651,5 +822,117 @@ test.describe("a large review stays responsive", () => {
     // on a commit. It took 2.1 s before; about 0.2 s now. A backstop, and an
     // open item in docs/ongoing/PERFORMANCE.md.
     expect(Math.max(0, ...counts.longTasks), "the longest task in the commit, ms").toBeLessThan(COMMIT_LIMIT_MS);
+  });
+
+  test("collapsing and opening the rail copies only the cards that fit", async ({ page }) => {
+    await seedLargeReview(page, "large-morph", pages);
+    const copied = await page.evaluate(() => {
+      const rail = window.__lahe.rail;
+      rail.selectTab("done");
+      const root = rail.tabBody("done").getRootNode();
+      const read = () => {
+        const ghosts = root.querySelectorAll("[data-lahe-ghost]");
+        return { ghosts: ghosts.length, cards: ghosts.length ? ghosts[0].querySelectorAll(".card").length : 0 };
+      };
+      const cards = rail.tabBody("done").querySelectorAll(".card").length;
+      rail.collapse(true);
+      const closing = read();
+      rail.collapse(false);
+      const opening = read();
+      return { cards, closing, opening };
+    });
+    expect(copied.cards, "the Done tab is full").toBeGreaterThanOrEqual(DONE_COMMENTS);
+    for (const move of [copied.closing, copied.opening]) {
+      expect(move.ghosts, "one moving copy at a time").toBe(1);
+      expect(move.cards, "the copy shows cards").toBeGreaterThan(0);
+      expect(move.cards, "and only those a pane can show").toBeLessThan(40);
+    }
+  });
+
+  test("while a search is typed, a card that changes is the only one read again", async ({ page }) => {
+    await seedLargeReview(page, "large-search", pages);
+    const read = await page.evaluate(async () => {
+      const rail = window.__lahe.rail;
+      rail.selectTab("done");
+      rail.setSearch("done", "e");
+      let cards = 0;
+      const walk = Document.prototype.createTreeWalker;
+      Document.prototype.createTreeWalker = function (root) {
+        if (root.classList && root.classList.contains("card")) cards += 1;
+        return walk.apply(this, arguments);
+      };
+      const one = rail.tabBody("done").querySelector(".card").getAttribute("data-card-id");
+      rail.setCardNotice(one, "one card changed");
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      Document.prototype.createTreeWalker = walk;
+      const held = rail.tabBody("done").querySelectorAll(".card").length;
+      return { cards, held };
+    });
+    expect(read.held, "the Done tab is full").toBeGreaterThanOrEqual(DONE_COMMENTS);
+    expect(read.cards, "cards whose words were read").toBe(1);
+  });
+
+  test("a card that changes and moves tab is judged by the search of the tab it is now in", async ({ page }) => {
+    await seedLargeReview(page, "large-search-move", pages);
+    const hidden = await page.evaluate(async () => {
+      const rail = window.__lahe.rail;
+      const id = rail.tabBody("done").querySelector(".card").getAttribute("data-card-id");
+      rail.setSearch("done", "no card says this");
+      rail.setSearch("active", "here now");
+      rail.batchCards(() => {
+        rail.setCardNotice(id, "here now");
+        rail.setCardState(id, "ready");
+      });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      return rail.tabBody("active").querySelector('[data-card-id="' + id + '"]').getAttribute("data-lahe-search-miss");
+    });
+    expect(hidden, "it matches the Active search, so it shows").toBe(null);
+  });
+
+  test("a commit reads each leaf block's words once and no container's", async ({ page }) => {
+    await page.goto(url(pages, "large-commit-scan"));
+    await booted(page);
+    await openEdit(page, "s11p3");
+    await page.keyboard.type(" Committed words.", { delay: 5 });
+    await page.evaluate(() => {
+      // Count the textContent reads made inside the page scan, and nothing else.
+      const sync = window.LAHE.sync;
+      const scan = sync.blockTextsIn;
+      const property = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+      window.__scans = [];
+      sync.blockTextsIn = function (doc) {
+        const read = [];
+        Object.defineProperty(Node.prototype, "textContent", {
+          configurable: true,
+          enumerable: true,
+          set: property.set,
+          get: function () {
+            read.push(this);
+            return property.get.call(this);
+          }
+        });
+        let texts;
+        try {
+          texts = scan(doc);
+        } finally {
+          Object.defineProperty(Node.prototype, "textContent", property);
+        }
+        window.__scans.push({
+          blocks: texts.length,
+          reads: read.length,
+          different: new Set(read).size,
+          containers: read.filter((el) => el.querySelector("p, li, div, section, h1, h2, h3")).length
+        });
+        return texts;
+      };
+    });
+    await commitEdit(page);
+
+    const scans = await page.evaluate(() => window.__scans);
+    expect(scans.length, "a commit reads the page").toBeGreaterThan(0);
+    for (const scan of scans) {
+      expect(scan.blocks, "the leaf blocks of the large page").toBeGreaterThan(2500);
+      expect(scan).toEqual({ blocks: scan.blocks, reads: scan.blocks, different: scan.blocks, containers: 0 });
+    }
   });
 });

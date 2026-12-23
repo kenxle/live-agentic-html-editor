@@ -248,7 +248,7 @@ test("the unknown-name and file-gone pages read plainly, in light and dark", asy
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, "unknown_name_" + scheme + ".png") });
     const gone = await page.goto(site.origin + "/old-brief.html");
     expect(gone.status()).toBe(410);
-    await expect(page.locator("h1")).toHaveText("This file is gone");
+    await expect(page.locator("h1")).toHaveText("This file is not there right now");
     await expect(page.locator("code").first()).toHaveText(path.join(folder, "old-brief.html"));
     await page.evaluate(() => document.fonts.ready);
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, "file_gone_" + scheme + ".png") });
