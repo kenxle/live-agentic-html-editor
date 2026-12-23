@@ -377,6 +377,25 @@ test.describe("the rail says whether anything has come back", () => {
       expect(nobody.text).not.toBe(loud.text);
       expect(nobody.loud).toBe(true);
 
+      // The same answer 50 seconds after the agent's last sign: a busy machine
+      // is late, so nobody is asked to hand the work to a second agent yet.
+      const heard = await page.evaluate(
+        (at) =>
+          window.__laheRail.setAgentLiveness({
+            state: "no_agent",
+            unanswered: 3,
+            oldest_unanswered_at: at.old,
+            last_reply_at: null,
+            listening: false,
+            monitor_at: at.beat
+          }) && window.__laheRail.statusLine(),
+        { old: agoIso(7 * 60 * 1000), beat: agoIso(50 * 1000) }
+      );
+      expect(heard.text).toMatch(/^Stored · agent last heard from 5\ds ago$/);
+      expect(heard.loud).toBe(false);
+      expect(heard.dotCopies).toBe(false);
+      expect(heard.dotTip.split("\n")[0]).toMatch(/^Agent last heard from 5\ds ago\. It may be busy\.$/);
+
       // Answered and quiet again: the storage half alone.
       const settled = await page.evaluate(
         () =>

@@ -182,17 +182,6 @@ test("the flush policy is imported, not restated", () => {
   assert.notEqual(syncModule.POLL_INTERVAL_MS, protocol.REPLY_POLL.INTERVAL_MS);
 });
 
-test("a card can carry a loud attachment, which is what an agent question needs", () => {
-  const rail = overlay.createRail();
-  const item = draft("a comment");
-  rail.upsertCard(item);
-  rail.setAgentMessage(item.id, { status: "question", agent: "claude", text: "Which heading?" });
-  assert.equal(rail.getCard(item.id).agentMessage.loud, true);
-  rail.setAgentMessage(item.id, { status: "handled", agent: "claude" });
-  assert.equal(rail.getCard(item.id).agentMessage.loud, false);
-});
-
-
 function readyEdit(note) {
   return record.newItem({
     kind: record.KIND.COMMENT,

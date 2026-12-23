@@ -10,7 +10,7 @@ import { createSwipe, shouldDismissSwipe, toastSwipeThreshold } from "./toast-sw
 import type { Swipe } from "./toast-swipe.ts";
 import type { Toast, ToastScreen, ToastStack } from "./toast-stack.ts";
 
-export const TOAST_OUT_MS = 120;
+const TOAST_OUT_MS = 120;
 const TOAST_SPRING_MS = 160;
 const TOAST_RAIL_GAP = 8;
 const TOAST_MIN_WIDTH = 220;

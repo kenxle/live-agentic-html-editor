@@ -79,9 +79,7 @@ export function targetOfSelection(selection: Selection | null, page: Document): 
   });
 }
 
-export function targetOfElement(element: Element, page: Document): CommentTarget {
-  const range = page.createRange();
-  range.selectNodeContents(element);
+export function placeOfElement(element: Element, page: Document): Pick<CommentTarget, "region" | "context"> {
   return withPageReading(page, () => {
     const region = regionFor(element, page);
     const context: Context = {
@@ -89,6 +87,12 @@ export function targetOfElement(element: Element, page: Document): CommentTarget
       element: element.tagName,
       subject: subjectFor(element, page)
     };
-    return { range, element, region, context };
+    return { region, context };
   });
+}
+
+export function targetOfElement(element: Element, page: Document): CommentTarget {
+  const range = page.createRange();
+  range.selectNodeContents(element);
+  return { range, element, ...placeOfElement(element, page) };
 }

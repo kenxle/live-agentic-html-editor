@@ -11,7 +11,8 @@ read-when: Changing the quoted passage on a card that opens out, or when a long 
 
 "use strict";
 
-const { test, expect, pollPage, startService, SERVICE_ENTRY } = require("../helpers");
+const path = require("node:path");
+const { test, expect, pollPage, startService, startStaticServer, SERVICE_ENTRY } = require("../helpers");
 const { startAppServer } = require("../fixtures/app/server");
 
 const REVIEW = "quote-expand-review";
@@ -129,5 +130,29 @@ test("a long passage opens out on a click and clamps again on the next", async (
   } finally {
     await helper.kill9();
     await app.close();
+  }
+});
+
+test("a long passage drawn while its tab was hidden is a button as soon as the tab shows", async ({ page }) => {
+  const pages = await startStaticServer({ root: path.join(__dirname, "..", ".."), label: "quote-hidden-tab" });
+  try {
+    await page.goto(pages.urlFor("test/fixtures/edits-tab-doc.html") + "?review=quote-hidden-tab");
+    await pollPage(page, () => !!window.__laheEdits && !!window.__laheEdits.rail, undefined, { message: "the real boot" });
+    const role = await page.evaluate(async () => {
+      const rail = window.__laheEdits.rail;
+      const item = LAHE.record.newItem({ kind: "comment", state: "ready", note: "x", page_origin: location.origin, page_path: location.pathname });
+      item.state = "handled";
+      item.context.quote = "A passage that goes on. ".repeat(20);
+      rail.selectTab("active");
+      rail.upsertCard(item);
+      const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      await frames();
+      rail.selectTab("done");
+      await frames();
+      return rail.cardNode(item.id).querySelector(".card__quote").getAttribute("role");
+    });
+    expect(role, "the keyboard can reach it").toBe("button");
+  } finally {
+    await pages.close();
   }
 });

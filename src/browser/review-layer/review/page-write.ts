@@ -13,6 +13,7 @@ import { probableElement } from "./probable-place.ts";
 import { markupSaysAfter } from "./record-compare.ts";
 import type { CertainPlace } from "./record-place.ts";
 import type { SplitWritePlan } from "./split-region.ts";
+import { keepTaken } from "./taken-blocks.ts";
 
 export type WriteReason = "replay" | "replay.keep_mine";
 type RegionPlan = Exclude<SplitWritePlan, { readonly kind: "nothing" }>;
@@ -59,12 +60,13 @@ function writeText(element: Element, text: string): void {
 
 function fill(element: Element, item: Item, plan: RegionPlan): void {
   if (plan.kind === "first") {
-    if (plan.html) element.innerHTML = plan.html;
+    if (plan.html) element.innerHTML = cleanMarkup(plan.html, { keepWhitespace: true });
     else writeText(element, plan.text);
   } else if (item.kind === KIND.DELETE) {
+    if (element.parentNode) keepTaken(item.id, { block: element, parent: element.parentNode, next: element.nextSibling });
     element.remove();
   } else if (item.after_html !== null && (item.kind === KIND.FORMAT_ONLY || markupSaysAfter(item))) {
-    element.innerHTML = item.after_html;
+    element.innerHTML = cleanMarkup(item.after_html, { keepWhitespace: true });
   } else {
     writeText(element, item.after ?? "");
   }
@@ -96,7 +98,7 @@ export function writeRunAnchor(place: CertainPlace, view: Item, tagAfter: string
     const built = html === null ? null : build({ tag: tagAfter ?? element.tagName, html }, element.ownerDocument);
     const target = (tagAfter ? swapTag<Element, ChildNode>(element, tagAfter) : null) ?? element;
     if (built) moveChildren(built, target);
-    else fill(target, { ...view, after_html: html === null ? null : cleanMarkup(html) }, { kind: "whole" });
+    else fill(target, view, { kind: "whole" });
     return target;
   });
   told(() => [written]);

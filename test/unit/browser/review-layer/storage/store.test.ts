@@ -14,7 +14,7 @@ const MEMBERS = [
   "acknowledge", "markAcknowledged", "acknowledgedRev", "markRefused", "clearRefused", "refusedFor", "isHeld",
   "setHeld", "readChips", "writeChips", "readUiPreferences", "writeUiPreferences", "readSendKey", "writeSendKey",
   "readSeenReplies", "writeSeenReplies", "readFollowupDraft", "writeFollowupDraft", "clearFollowupDraft",
-  "claimWindow", "releaseWindow", "sessionSecretFor", "rememberSessionSecret"
+  "claimWindow", "releaseWindow", "sessionSecretFor", "rememberSessionSecret", "undoneEdit", "keepUndone", "dropUndone"
 ];
 
 test("a store has exactly these members, all its own and writable", () => {

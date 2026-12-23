@@ -117,6 +117,10 @@ Clocks, counters and slide numbers change by themselves, so the old page is read
 
 Only the reload that the file's time caused carries marks. A page over 4,000 blocks, over 1 MB of words or over 12,000 block tags stores nothing.
 
+## `owed-scan.ts`
+
+The first reading is the page as the reviewer left it, so it must hold their own change, or their edit counts as the page changing by itself and whatever stands there after the rebuild is not marked. Reading every block is 11 ms on a large page, in a task that already redraws, so a commit, an undo or a deletion only owes the reading, and it runs once, 250 ms after the last of them. A slow machine runs it late, never not. A reload saves its own reading, so `index.js` takes a waiting one first (`onPageChanged`): then the page's own movers may be marked, which is too much rather than too little. Taking the edited block alone is not enough: replay may put another element in its place, and a new block moves every later position.
+
 ## `block-scan.ts`
 
 A block is one with words and no block with words inside it. Walking the block tags from the last to the first shows a container before its words are read, so only leaf blocks' words are read.

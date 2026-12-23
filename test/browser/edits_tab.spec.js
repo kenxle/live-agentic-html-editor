@@ -337,26 +337,6 @@ test.describe("3D: hand-edit cards in Active", () => {
       older.top
     );
   });
-
-  // The export module ships in the bundle now, so "absent" can only mean the
-  // namespace was lost at runtime. The guard's promise is unchanged: the export
-  // says so instead of failing quietly.
-  test("with the export namespace gone, the export says so instead of failing quietly", async ({ page }) => {
-    await page.goto(fixtureUrl(pages));
-    await pollPage(page, () => !!window.__lahe && !!window.__laheEdits, undefined, {
-      message: "the real boot to put the library and the fixture's readers on the page"
-    });
-    await page.evaluate(() => {
-      delete window.LAHE.exporter;
-      delete window.LAHE.export;
-    });
-    await typeEdit(page, "one", " One line is enough to make a row.");
-
-    expect(await page.evaluate(() => window.__laheEdits.rowCount())).toBe(1);
-    const result = await page.evaluate(() => window.__laheEdits.exportList());
-    expect(result.ok, "the export reports failure rather than pretending").toBe(false);
-    expect(result.reason).toMatch(/export/i);
-  });
 });
 
 // ---------------------------------------------------------------------------

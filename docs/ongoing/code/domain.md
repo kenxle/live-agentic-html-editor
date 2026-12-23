@@ -20,7 +20,7 @@ Both sides hand callers an ordinary, writable copy of the module's exports, not 
 
 ## `elapsed.ts`: how long something has been going on, in words
 
-One phrase, two callers. The server says it in the refusal it sends a second window that tries to take a review another window holds (`heldForPhrase` in `src/service/reviews.js`). The rail says it again on the chip it draws from that refusal (`src/browser/review-layer/storage/window-claim.ts`). Both used to spell it themselves, so a reviewer could read "for the last 4 minutes" from one and "since 2026-08-18T04:35:45.006Z" from the other about the same window. A raw ISO timestamp is machine output in a sentence written for a person. The wording now lives only here.
+One phrase, two callers. The server says it in the refusal it sends a second window that tries to take a review another window holds (`src/server/store/window-holders.ts`). The rail says it again on the chip it draws from that refusal (`src/browser/review-layer/storage/window-claim.ts`). Both used to spell it themselves, so a reviewer could read "for the last 4 minutes" from one and "since 2026-08-18T04:35:45.006Z" from the other about the same window. A raw ISO timestamp is machine output in a sentence written for a person. The wording now lives only here.
 
 The rule is the whole module:
 
@@ -46,7 +46,7 @@ So the table is almost all keystrokes. The click rules that remain: a click insi
 
 Gone, on purpose: Alt-click (nobody found it), a plain click placing the caret (it fought the page for every click), Cmd-click following a link (browse is native, so a plain click already does), and an editing toggle (editing is per block now, entered with Cmd-Shift-E).
 
-Every function here is pure over a plain description of the event, not a DOM event, so the whole table is unit-tested with no browser and the browser tests check only the wiring. The description keeps the old field names, because four layer files build it. A decision is one of three dispositions (taken: the library handles it and the page does not see its default; the page's: it passes through untouched; neither: only a click inside the overlay), and the type makes "passed to the page and prevented" unrepresentable. The module stays one file: the browser registers it under the one name `LAHE.gestures`, and splitting the block-type table or the editing intents out would need a re-export to keep that object whole. Once `editing.js` and `overlay.js` are converted, a split can be done without one.
+Every function here is pure over a plain description of the event, not a DOM event, so the whole table is unit-tested with no browser and the browser tests check only the wiring. The description keeps the old field names, because four layer files build it. A decision is one of three dispositions (taken: the library handles it and the page does not see its default; the page's: it passes through untouched; neither: only a click inside the overlay), and the type makes "passed to the page and prevented" unrepresentable. The module stays one file: the browser registers it under the one name `LAHE.gestures`, and splitting the block-type table or the editing intents out would need a re-export to keep that object whole. Once `editing.js` is converted, a split can be done without one.
 
 **Chords.**
 

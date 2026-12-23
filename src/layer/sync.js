@@ -29,5 +29,6 @@ module.exports = Object.assign(
   require("../browser/review-layer/review/reload/steady-page.ts"),
   require("../browser/review-layer/review/reload/rail-marker.ts"),
   require("../browser/review-layer/review/reload/page-version.ts"),
-  require("../browser/review-layer/review/reload/page-reloader.ts")
+  require("../browser/review-layer/review/reload/page-reloader.ts"),
+  require("../browser/review-layer/review/reload/owed-scan.ts")
 );

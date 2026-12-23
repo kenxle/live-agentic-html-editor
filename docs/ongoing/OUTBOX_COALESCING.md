@@ -85,8 +85,8 @@ carried a revision would make the next revision arrive against a revision two
 back, and that composition would not run.
 
 This costs the saving nothing. Keystrokes never move the revision: it is a
-committed wording, stated in `review/comment-session.ts` and `editing.js`
-`captureTyping` and enforced by `record.bumpRev` being the only thing that moves
+committed wording, stated in `review/comment-session.ts` and
+`editing/edit-session.ts` and enforced by `record.bumpRev` being the only thing that moves
 it. All 1,515 events on the worst item sat at one revision.
 
 ## Why the replacement goes to the back of the queue
@@ -162,7 +162,7 @@ retry would repeat a whole parse exactly when the machine is busiest.
 
 **Records are copied one level on the way in and on the way out.** `replay.js`
 writes a region stamp straight onto an item it got from the store and only then
-persists it (`rail/tabs/reply-fold.ts` builds a new record instead), and `overlay.js` writes a card's state onto its
+persists it (`rail/tabs/reply-fold.ts` builds a new record instead), and the rail (`rail/card-list.ts`) keeps a card's state on its
 copy and never persists it at all. Without the copy both would reach the
 held list with no write behind them. Queued events are copied two levels for the
 same reason: `review/sync/item-events.ts` builds the event around the record the surface is holding,
@@ -224,7 +224,7 @@ Coalescing makes that far harder to reach, and does not make it impossible, so
 the typing paths now tolerate it. `failures.js` has the one question
 (`isStorageQuota`) and the one wrapper (`tolerateStorageQuota`): a quota failure
 is reported and swallowed, and every other error is rethrown, because a silently
-dropped bug in the write path is worse than the quota was. `editing.js` `persist`
+dropped bug in the write path is worse than the quota was. `editing/edit-records.ts`
 and `review/comment-records.ts` use it, and `index.js` hands both surfaces an
 `onFailure` that adds a chip to the rail's failure list.
 
@@ -243,13 +243,13 @@ and then the helper takes a record the browser did not save, acknowledges it, an
 `merge.js`'s SAME_REV_ACKED rule lets the store win at equal revision, so the
 STALE record still on disk beats the newer one the reviewer typed.
 
-So a keystroke whose record write was refused posts nothing. `durably` returns the
-failure, and both surfaces read it: `editing.js` skips `sync.recordItem`, and
+So a keystroke whose record write was refused posts nothing. Both surfaces read
+the failure: `editing/edit-records.ts` queues nothing and tells nobody, and
 `review/comment-records.ts` tells its listeners nothing, so `index.js` has
-nothing to post. Nothing is lost by waiting: the comment records hold the
-refused words and try them again with the next key, Send, close or any other
-save that lands, and `busyBoxes()` names them so the page does not reload over
-them.
+nothing to post. Nothing is lost by waiting: both hold the refused words and try
+them again with the next key, Send, close or any other save that lands. An edit
+whose end is refused stays open, and `busyBoxes()` names the comments that wait; the page does not
+reload over either.
 
 Two more writes were on the same footing and are now guarded. `flush` drops the
 accepted events and stamps the item acknowledged inside a promise chain with no

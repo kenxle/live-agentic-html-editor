@@ -18,7 +18,7 @@ export interface FoldedItem {
   readonly item: Item;
   readonly replyRev: number | null | undefined;
   readonly withdrawnFrom: ItemState | null;
-  readonly closedRev: number | null | undefined;
+  readonly closedRev: number | undefined;
 }
 
 export interface ReviewTimes {
@@ -141,7 +141,7 @@ function foldRecord(fold: ReviewFold, event: LoggedEvent, dropped: Dropped): voi
   const held = fold.entries.get(next.id);
   const prev = held?.item;
   const closedRev = held?.closedRev;
-  const closedHere = prev !== undefined && closedRev === next.rev;
+  const closedHere = prev !== undefined && typeof closedRev === "number" && closedRev === next.rev;
   delete next.closed_by;
   delete next.closed_at;
   stampReceived(next, prev, event);
@@ -179,7 +179,7 @@ function foldClose(fold: ReviewFold, event: LoggedEvent, dropped: Dropped): void
   const closed = closeItem(target);
   const ts = event[EVENT_FIELD.TS];
   if (ts) Object.assign(closed, { closed_at: ts });
-  fold.entries.set(id, { item: closed, replyRev: held.replyRev, withdrawnFrom: null, closedRev: target.rev });
+  fold.entries.set(id, { item: closed, replyRev: held.replyRev, withdrawnFrom: null, closedRev: typeof target.rev === "number" ? target.rev : undefined });
 }
 
 function foldSeen(fold: ReviewFold, event: LoggedEvent, dropped: Dropped): void {
@@ -218,7 +218,8 @@ function foldReply(fold: ReviewFold, event: LoggedEvent): void {
   const held = fold.entries.get(id);
   if (held === undefined || event["accepted"] !== true) return;
   const item = held.item;
-  if (item.rev !== event[EVENT_FIELD.REV] || held.closedRev === item.rev) return;
+  const closedHere = typeof held.closedRev === "number" && held.closedRev === item.rev;
+  if (item.rev !== event[EVENT_FIELD.REV] || closedHere) return;
   const carried = event["reply"];
   const reply: Record<string, unknown> = { ...(isJsonObject(carried) ? carried : {}), at: event[EVENT_FIELD.TS] || null };
   if (!isFoldedReply(reply)) return;
