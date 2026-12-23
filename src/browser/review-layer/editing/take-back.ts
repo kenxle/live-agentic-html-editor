@@ -2,7 +2,6 @@
  * read-when: Undoing an edit or a deletion does the wrong thing, here or for the agent.
  */
 
-import { failure } from "../../../contract/failures.ts";
 import { KIND, PLACEMENT, STATE, emptyRegion, hasRunFields } from "../../../contract/record.ts";
 import type { Context, Item, Kind, Region } from "../../../contract/record.ts";
 import { REPLY_STATUS } from "../../../contract/replies.ts";
@@ -48,7 +47,8 @@ type Spot =
 type FoundSpot = Exclude<Spot, { readonly kind: "missing" }>;
 
 export const UNDO_ALREADY_TAKEN_BACK = "You already took this change back. The agent has been asked to remove it from the source.";
-const STORAGE_FULL = failure("STORAGE_QUOTA").message;
+const STORAGE_FULL = "this browser's storage is full";
+const NOT_ON_PAGE = "its passage is not on this page";
 
 function beforeOf(item: Item): BlockVersion {
   return { text: item.before, html: item.before_html };
@@ -110,8 +110,7 @@ export function createTakeBack(options: {
     }
     const element = finder.placeOf(item);
     if (element) return { kind: "shown", element, added: finder.ownBlocks(item, element) };
-    const what = hasRunFields(item) ? "anchor" : "region";
-    return { kind: "missing", reason: "the " + what + " this record points at is not on the page" };
+    return { kind: "missing", reason: NOT_ON_PAGE };
   };
 
   const placeFor = (item: Item, spot: FoundSpot): { readonly region: Region; readonly context: Context } => {
