@@ -320,13 +320,13 @@ function postEarly(w, req, partial) {
 
 test("summary.open checks its headers before reading the body, and caps the body", async (t) => {
   const w = await world(t);
-  const before = w.helper.summaryCounters.bodiesRead;
+  const before = w.helper.bodiesBegun();
   // A page's 1 MB post: only the first 16 KB is sent, and the answer comes
   // back without the rest, because the headers alone refuse it.
   const req = signed(w, "POST", OPEN.path, "", { headers: { "sec-fetch-site": "cross-site", "content-length": String(1024 * 1024) } });
   const fromPage = await postEarly(w, req, "x".repeat(16 * 1024));
   assertRefused(w, fromPage, "a page's 1 MB post");
-  assert.equal(w.helper.summaryCounters.bodiesRead, before, "the body was never read");
+  assert.equal(w.helper.bodiesBegun(), before, "the body was never read");
 
   const padded = JSON.stringify({ review: "r1", summary_version: 1, pad: "x".repeat(64 * 1024) });
   const tooBigReq = signed(w, "POST", OPEN.path, padded);
