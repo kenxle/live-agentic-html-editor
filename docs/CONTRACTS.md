@@ -1192,6 +1192,8 @@ stands only while one of the chips above does, never because another window has 
 
 **Losing the review takes three refusals.** A claim refused at a start or on a beat is asked again after
 1.2 seconds, and the third in a row makes the window read-only. A refusal with `deposed` counts at once.
+A window refused by the browser's lock asks the lock again every 10 seconds with focus, and claims with the
+secret its tab kept only once it holds the lock.
 A claim nobody answered counts for nothing: the window goes on holding, and the next beat goes in its
 turn, or when any request is accepted again. A window that is read-only because the helper is older asks
 `health` again every 10 seconds with focus, and takes the review back once the helper was replaced.

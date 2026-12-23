@@ -481,3 +481,40 @@ test("a beat still out when Review here is granted does not end the beats", asyn
   await r.tick(10000);
   assert.equal(r.claims.length, 4, "and the next one goes in its turn");
 });
+
+test("the browser's lock comes free: the window takes it, and only then asks with the tab's kept secret", async (t) => {
+  const r = rig(t, { say: "refuse", kept: "this tab's own" });
+  r.world.lock = LOCKED;
+  await r.begin();
+  await r.tick(10000);
+  assert.equal(r.claim(-1).body["session_secret"], undefined);
+  r.world.lock = TAKEN;
+  await r.tick(10000);
+  assert.equal(r.claim(-1).body["session_secret"], "this tab's own");
+  assert.equal(r.hold.isReadOnly(), true, "the server has the last word");
+  r.world.say = "grant";
+  await r.tick(10000);
+  assert.equal(r.hold.isReadOnly(), false);
+  assert.equal(r.told.at(-1), "held");
+});
+
+test("a window the server refused goes on asking without a secret", async (t) => {
+  const r = rig(t, { say: "refuse", kept: "old" });
+  await r.begin();
+  await r.tick(2400);
+  await r.tick(20000);
+  assert.ok(r.claims.slice(3).length >= 1);
+  assert.ok(r.claims.slice(3).every((claim) => claim.body["session_secret"] === undefined));
+});
+
+test("a page that goes while the lock is asked again claims nothing", async (t) => {
+  const r = rig(t, { say: "refuse", kept: "kept" });
+  r.world.lock = LOCKED;
+  await r.begin();
+  await r.tick(9900);
+  r.world.lock = TAKEN;
+  const asked = r.hold.beat();
+  assert.equal(r.hold.goodbye(), null);
+  assert.equal(await asked, null);
+  assert.equal(r.claims.length, 0);
+});
