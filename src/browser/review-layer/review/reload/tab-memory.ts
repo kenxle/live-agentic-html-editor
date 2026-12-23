@@ -93,7 +93,7 @@ export function createTabMemory<T extends object>(spec: {
   return {
     key,
     forget,
-    has: (win) => read(win) !== null,
+    has: (win) => (read(win) ?? "") !== "",
     save(win, review, value) {
       const storage = tabStorageOf(win);
       const exactHref = win.location?.href;

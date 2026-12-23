@@ -114,3 +114,19 @@ test("a storage that refuses leaves the browser's own reload", () => {
   assert.equal(restoreViewportAfterReload(h.window, "review-1"), false);
   assert.deepEqual(h.timeline, []);
 });
+
+test("a scroll position that is no number is not kept", () => {
+  const h = scrollPage();
+  h.window.scrollX = Number.NaN;
+  assert.equal(saveViewportForReload(h.window, "review-1"), false);
+  assert.equal(h.window.sessionStorage.getItem(VIEWPORT_MARKER_KEY), null);
+  assert.deepEqual(h.timeline, []);
+});
+
+test("an empty stored value is dropped and leaves the browser's scrolling alone", () => {
+  const h = scrollPage();
+  h.window.sessionStorage.setItem(VIEWPORT_MARKER_KEY, "");
+  assert.equal(restoreViewportAfterReload(h.window, "review-1"), false);
+  assert.equal(h.window.sessionStorage.getItem(VIEWPORT_MARKER_KEY), null);
+  assert.deepEqual(h.timeline, []);
+});

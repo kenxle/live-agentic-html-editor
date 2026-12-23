@@ -137,8 +137,9 @@ export function saveViewportForReload<E extends PlacedElement = Element>(
     setScrollRestoration(win, "auto");
     return false;
   }
-  const x = finite(win.scrollX) ?? 0;
-  const y = finite(win.scrollY) ?? 0;
+  const x = finite(win.scrollX);
+  const y = finite(win.scrollY);
+  if (x === null || y === null) return false;
   const top = visibleBlock(win, blocks);
   const block =
     top !== null && Number.isFinite(top.offset) ? { blockText: top.text, blockOffset: Math.round(top.offset) } : {};
@@ -167,8 +168,10 @@ export function restoreViewportAfterReload<E extends PlacedElement = Element>(
   win: ScrollingWindow<E>,
   review: string
 ): boolean {
-  if (!win.location || review === "" || !marker.has(win)) return false;
+  if (!win.location || review === "") return false;
+  const marked = marker.has(win);
   const place = marker.take(win, review);
+  if (!marked) return false;
   if (place === null || win.location.hash !== "" || !setScrollRestoration(win, "manual")) {
     setScrollRestoration(win, "auto");
     return false;
