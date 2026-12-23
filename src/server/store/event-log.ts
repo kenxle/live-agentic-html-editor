@@ -44,6 +44,7 @@ export interface EventLogOptions {
 export interface EventLog {
   readonly dir: string;
   readonly append: (reviewId: string, events: unknown) => AppendResult;
+  readonly has: (reviewId: string, eventId: string) => boolean;
   readonly read: (reviewId: string) => LoggedEvent[];
   readonly since: (reviewId: string, cursor?: number | null) => LoggedEvent[];
   readonly epoch: (reviewId: string) => number;
@@ -392,6 +393,7 @@ export function createEventLog(options: EventLogOptions): EventLog {
   return {
     dir,
     append,
+    has: (reviewId, eventId) => open(reviewId).ids.has(eventId),
     read,
     since,
     epoch: (reviewId) => open(reviewId).epoch,
