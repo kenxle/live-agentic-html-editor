@@ -55,14 +55,3 @@ test("a silent server is named with what was said, if anything", () => {
   );
   assert.equal(connectionDetail("HELPER_UNREACHABLE", PAGE, null), "No answer from http://127.0.0.1:7817 for review review-1.");
 });
-
-test("a post that was not stored and a retired review name the page, the server and what to do", () => {
-  assert.equal(
-    connectionDetail("SYNC_NOT_STORED", PAGE, "disk full"),
-    "Lahe at http://127.0.0.1:7817 answered my review page http://app.test/plan?tab=2 but did not store its work for review review-1: disk full. Look at Lahe's log."
-  );
-  assert.equal(
-    connectionDetail("PROTO_REVIEW_RETIRED", PAGE, null),
-    "My Lahe review page http://app.test/plan?tab=2 says that Lahe at http://127.0.0.1:7817 has retired review review-1. If the file has a current review, reloading the page opens it."
-  );
-});

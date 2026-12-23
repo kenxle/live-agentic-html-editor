@@ -40,17 +40,9 @@ export function connectionDetail(code: ConnectionCode, page: PageFacts, said: st
         "My Lahe review page " + href + " cannot reach Lahe, because the page's content security policy blocks it. Add " +
         helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + review + "."
       );
-    case "SYNC_NOT_STORED":
-      return (
-        "Lahe at " + helperOrigin + " answered my review page " + href + " but did not store its work for review " +
-        review + (said ? ": " + said : "") + ". Look at Lahe's log."
-      );
-    case "PROTO_REVIEW_RETIRED":
-      return (
-        "My Lahe review page " + href + " says that Lahe at " + helperOrigin + " has retired review " + review +
-        ". If the file has a current review, reloading the page opens it."
-      );
     case "HELPER_UNREACHABLE":
+    case "SYNC_NOT_STORED":
+    case "PROTO_REVIEW_RETIRED":
       return "No answer from " + helperOrigin + " for review " + review + (said ? ": " + said : "") + ".";
   }
 }
