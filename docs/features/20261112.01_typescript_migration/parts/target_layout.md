@@ -119,7 +119,7 @@ The compiler enforces the "may import" column: each folder is its own TypeScript
 | `comments.js`, the rest | `browser/review-layer/review/`: `comments.ts`, `comment-box.ts`, `box-nodes.ts`, `box-size.ts`, `box-fit.ts`, `box-place.ts`, `box-drag.ts`, `box-styles.ts`, `pill-styles.ts`, `note-text.ts`, `card-notes.ts`, `element-pick.ts`, `selection-pill.ts`, `pill-offer.ts`, `page-gestures.ts` | B10b |
 | `editing.js`, the words and the records | `browser/review-layer/editing/`: `run-fields.ts`, `edit-record.ts`, `edit-records.ts`, `edit-session.ts`, `draft-clock.ts`, `moved-words.ts`, `size-limit.ts`, `edit-origin.ts`, `record-finder.ts`, `take-back.ts`; `storage/undone-edits.ts`; `review/taken-blocks.ts` | B11a |
 | `editing.js`, writing on the page | `browser/review-layer/editing/`: `key-rules.ts`, `step-history.ts`, `open-blocks.ts`, `edit-caret.ts`, `block-reading.ts`, `block-writes.ts`, `block-types.ts`, `format-words.ts` | B11b |
-| `editing.js` | `browser/review-layer/editing/editing.ts` | B11 |
+| `editing.js`, the open edit | `browser/review-layer/editing/`: `editing.ts`, `editing-types.ts`, `open-edit.ts`, `open-editing.ts`, `run-edit.ts`, `cell-edit.ts`, `input-target.ts`, `page-events.ts`, `edit-gestures.ts`, `gap-press.ts`, `page-caret.ts`, `empty-page.ts`, `edit-drawing.ts`, `attempt.ts` | B11d |
 | `inject.js` | `browser/review-layer/boot/inject.ts`, `route-hooks.ts`; `browser/review-layer/review/reload/owed-scan.ts` | B11 |
 | `index.js` | `browser/review-layer/main.ts` | B12 |
 | `catalog/view_model.js` | `browser/library-page/view-model.ts` | B13 |

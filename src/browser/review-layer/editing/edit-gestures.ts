@@ -22,7 +22,8 @@ export function createEditGestures(options: {
   readonly document: Document;
   readonly window: Window;
   readonly drawing: EditDrawing;
-  readonly caret: PageCaret;
+  readonly lastCaret: PageCaret["last"];
+  readonly noteCaret: PageCaret["note"];
   readonly open: () => OpenEditing | null;
   readonly isEditState: () => boolean;
   readonly railTextFocus: () => boolean;
@@ -33,7 +34,7 @@ export function createEditGestures(options: {
   readonly writeAfter: (block: Element) => void;
   readonly finish: () => void;
 }): Pick<PageEventActions, "keydown" | "pressed" | "clicked"> {
-  const { document: page, window: view, drawing, caret, open, isEditState, follow } = options;
+  const { document: page, window: view, drawing, lastCaret, noteCaret, open, isEditState, follow } = options;
   const { editBlock, editAtCaret, enterEditState, finish } = options;
   const isWanted = (): boolean => open() !== null || isEditState();
   const gapPress = createGapPress({ document: page, window: view, isWanted, write: options.writeAfter });
@@ -58,7 +59,7 @@ export function createEditGestures(options: {
       edit.focus();
       return;
     }
-    const last = caret.last();
+    const last = lastCaret();
     if (last?.startContainer.isConnected) select(view, last.cloneRange());
     if (isCaretInBlock()) editAtCaret();
     else enterEditState();
@@ -72,7 +73,7 @@ export function createEditGestures(options: {
         return;
       }
       const edit = open();
-      if (edit) caret.note();
+      if (edit) noteCaret();
       follow(edit !== null && !event.metaKey && !event.ctrlKey && !event.altKey);
       if (edit?.keydown(event)) return;
       const { gesture } = gestureFor(describeKey(event, facts()));

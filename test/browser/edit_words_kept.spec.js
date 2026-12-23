@@ -262,6 +262,19 @@ test("an edit goes on after a client-side move, for the page it was made on", as
   expect(items[0]).toMatchObject({ state: "ready", page_path: "/edit-words.html", after: "Always wWarm up for ten minutes." });
 });
 
+test("a new block of an edit ended after a client-side move still belongs to that edit", async ({ page }) => {
+  await open(page, "#last", 24);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("More.");
+  await page.evaluate(() => history.pushState({}, "", "/somewhere-else.html?review=edit-words"));
+  await leave(page);
+  await page.evaluate(() => history.pushState({}, "", "/edit-words.html?review=edit-words"));
+  await open(page, "#last + p", 0);
+  await page.keyboard.type("And ");
+  await leave(page);
+  expect(await edits(page)).toMatchObject([{ state: "ready", rev: 2, blocks: ["p:And More."] }]);
+});
+
 test("Present mode in the middle of a first edit commits it", async ({ page }) => {
   await open(page, "#last", 0);
   await page.keyboard.type("Always w");
@@ -1037,4 +1050,38 @@ test("a bold that fails does not stop the next key from being saved", async ({ p
   await page.keyboard.type("Al");
   await lastWordsSaved(page, "AlWarm up for ten minutes.");
   await endsClean(page, "#last");
+});
+
+test("a page that takes the block away in the middle of an input method's word leaves an edit that works", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium's protocol can compose a word");
+  await open(page, "#last", 0);
+  const protocol = await page.context().newCDPSession(page);
+  await protocol.send("Input.imeSetComposition", { text: "ka", selectionStart: 2, selectionEnd: 2 });
+  await page.evaluate(() => {
+    const again = document.createElement("p");
+    again.id = "last";
+    again.textContent = "The page's own.";
+    document.querySelector("#last").replaceWith(again);
+  });
+  await pollPage(page, () => document.querySelector("#last").textContent.startsWith("ka"), undefined, { message: "the words to be put back" });
+  await page.keyboard.type("x ");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("y");
+  expect(await sessionNow(page)).toMatchObject({ blocks: ["p:kax", "p:yWarm up for ten minutes."] });
+  await endsClean(page, "#last");
+  expect((await stored(page))[0].new_blocks.map((block) => block.html)).toEqual(["yWarm up for ten minutes."]);
+});
+
+test("Enter still works after the page put a block beside the open one", async ({ page }) => {
+  await openOn(page, "<div><h2 id='u'>one two</h2><span>1</span></div>", 3);
+  await page.evaluate(() => {
+    const own = document.createElement("p");
+    own.textContent = "From the page.";
+    document.querySelector("#u").before(own);
+  });
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("X");
+  expect(await sessionNow(page)).toEqual({ blocks: ["h2:one", "h2:Xtwo"], caret: [1, 1] });
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => document.querySelectorAll("[contenteditable]").length)).toBe(0);
 });

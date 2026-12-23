@@ -31,6 +31,7 @@ export interface OpenEditing {
   holds: (node: Node | null) => boolean;
   changed: () => readonly Element[];
   caret: () => Range | null;
+  caretNoted: (range: Range | null) => void;
   focus: () => void;
   keydown: (event: KeyboardEvent) => boolean;
   keyup: (event: KeyboardEvent) => void;
@@ -51,7 +52,6 @@ export interface EditingHost {
   readonly view: CaretView;
   readonly clock: EditClock;
   readonly platform: Platform;
-  readonly lastCaret: () => Range | null;
   readonly noteCaret: () => void;
   readonly toBar: () => void;
   readonly changed: () => void;

@@ -13,7 +13,7 @@ import { attemptEach } from "./attempt.ts";
 import type { SittingReader } from "./block-reading.ts";
 import { deleteSpan, mergeUnits, writeStep, writeText } from "./block-writes.ts";
 import type { WriteAt } from "./block-writes.ts";
-import { caretIn, caretTo, liveRange, select } from "./edit-caret.ts";
+import { caretIn, caretTo, caretToEnd, liveRange, select } from "./edit-caret.ts";
 import type { EditCaret } from "./edit-caret.ts";
 import type { EditSession } from "./edit-session.ts";
 import { makeEditable, writeFormat } from "./format-words.ts";
@@ -39,9 +39,10 @@ export interface EditKind {
   readonly keydown: (event: KeyboardEvent) => boolean;
 }
 export interface OpenEdit
-  extends Pick<OpenEditing, "block" | "blocks" | "holds" | "caret" | "focus" | "keydown" | "format" | "moveTo" | "rebind"> {
+  extends Pick<OpenEditing, "block" | "blocks" | "holds" | "caret" | "caretNoted" | "focus" | "keydown" | "format" | "moveTo" | "rebind"> {
   readonly at: WriteAt;
   readonly history: StepHistory;
+  host: () => Element;
   caretUnit: () => Element | null;
   size: () => EditSize;
   afterWrite: () => void;
@@ -80,6 +81,8 @@ export function createOpenEdit(options: {
   let handles: readonly ListenerHandle[] = [];
   let unprotected = new Set<Element>();
   let stray: { readonly block: Element; readonly html: string } | null = null;
+  let kept: Range | null = null;
+  let keptUnit: Element | null = null;
   let isComposing = false;
   let isFormatting = false;
   let isShiftEnter = false;
@@ -99,18 +102,26 @@ export function createOpenEdit(options: {
     return range && holds(range.startContainer) ? range : null;
   };
   const caretUnit = (): Element | null =>
-    unitAt(caret()?.startContainer ?? null) ?? unitAt(host.lastCaret()?.startContainer ?? null);
+    unitAt(caret()?.startContainer ?? null) ?? (keptUnit?.isConnected ? keptUnit : null);
 
   const focus = (): void => {
-    const kept = (caret() ?? host.lastCaret())?.cloneRange();
+    const back = (caret() ?? kept)?.cloneRange();
     if (isFocusable(editable.element)) editable.element.focus({ preventScroll: true });
-    if (kept && holds(kept.startContainer)) select(view, kept);
+    if (back && holds(back.startContainer)) select(view, back);
   };
 
   const hasLostFocus = (): boolean => {
+    if (!editable.element.isConnected) return false;
     const { activeElement, body, documentElement } = view.document;
     if (activeElement === editable.element) return false;
     return activeElement === null || activeElement === body || activeElement === documentElement;
+  };
+
+  const takeFocusBack = (): void => {
+    focus();
+    const back = caret();
+    if (back) caretTo(view, back.endContainer, back.endOffset);
+    else caretToEnd(view, blocks.all().at(-1) ?? blocks.anchor());
   };
 
   const touchSelected = (): void => {
@@ -331,21 +342,26 @@ export function createOpenEdit(options: {
   return {
     at,
     history,
+    host: () => editable.element,
     block: blocks.anchor,
     blocks: blocks.all,
     holds,
     caret,
     caretUnit,
+    caretNoted: (range) => {
+      const unit = unitAt(range?.startContainer ?? null);
+      if (!unit) return;
+      kept = range;
+      keptUnit = unit;
+    },
     focus,
     size,
     afterWrite,
     movingAnchor,
     keydown: (event) => {
       isShiftEnter = event.key === "Enter" && event.shiftKey;
-      if (hasLostFocus() && !event.metaKey && !event.ctrlKey) {
-        focus();
-        view.getSelection()?.collapseToEnd();
-      }
+      if (isComposing) compositionEnd();
+      if (hasLostFocus() && !event.metaKey && !event.ctrlKey) takeFocusBack();
       const { code, key, metaKey, ctrlKey, altKey, shiftKey } = event;
       const step = historyIntentFor({ code, key, metaKey, ctrlKey, altKey, shiftKey, editing: true, platform: host.platform });
       const isTab = key === "Tab" && !shiftKey && !metaKey && !ctrlKey;

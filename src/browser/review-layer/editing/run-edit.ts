@@ -189,7 +189,7 @@ export function openRunEdit(options: {
       reason: "edit",
       item: item.id,
       blocks: blocks.all,
-      host: blocks.host,
+      host: edit.host,
       refind: () => refind(session.item()),
       container: isContainer,
       placement

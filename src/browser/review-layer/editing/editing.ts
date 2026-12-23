@@ -104,6 +104,10 @@ export function createEditing(options: EditingOptions): Editing {
   const follow = (reveal: boolean): void => {
     if (isEditOpen()) drawing?.frame.changed({ reveal });
   };
+  const noteCaret = (): void => {
+    caret.note();
+    open?.caretNoted(caret.last());
+  };
   const remember = (edit: OpenEditing): void => {
     const added = edit.blocks().filter((block) => block !== edit.block() && block.parentNode !== null);
     finder.remember(edit.session.id, edit.block(), added);
@@ -131,8 +135,8 @@ export function createEditing(options: EditingOptions): Editing {
       },
       hide,
       () => {
-        if (records.current(edit.session.id)) remember(edit);
-        else finder.forget(edit.session.id);
+        if (outcome?.kind === "unchanged" && edit.session.isNew) finder.forget(edit.session.id);
+        else remember(edit);
       },
       records.retry,
       () => release(edit.block())
@@ -161,8 +165,7 @@ export function createEditing(options: EditingOptions): Editing {
     view: caretView,
     clock,
     platform: platformOf(view),
-    lastCaret: caret.last,
-    noteCaret: caret.note,
+    noteCaret,
     toBar: () => drawing?.bar.focusFirst(),
     changed: () => {
       attempt(show, undefined);
@@ -259,7 +262,7 @@ export function createEditing(options: EditingOptions): Editing {
           deleteBlock();
         },
         backToText: () => open?.focus(),
-        keepCaret: caret.note
+        keepCaret: noteCaret
       },
       subject: () => open && { elements: open.changed(), caret: open.caret() },
       isWanted: isEditOpen,
@@ -271,7 +274,8 @@ export function createEditing(options: EditingOptions): Editing {
       document: page,
       window: view,
       drawing,
-      caret,
+      lastCaret: caret.last,
+      noteCaret,
       open: () => open,
       isEditState: () => isEditState,
       railTextFocus: railTextFocus ?? (() => false),
@@ -287,7 +291,7 @@ export function createEditing(options: EditingOptions): Editing {
     });
 
   const caretMoved = (): void => {
-    caret.note();
+    noteCaret();
     follow(false);
     if (!open || !view) return;
     barFrame ??= view.requestAnimationFrame(() => {

@@ -15,6 +15,7 @@ export type CommitOutcome =
   | { readonly kind: "refused" };
 export interface EditSession {
   readonly id: string;
+  readonly isNew: boolean;
   item: () => Item;
   key: (sitting: Sitting) => Kept;
   keyWhileComposing: (sitting: Sitting) => Kept;
@@ -74,6 +75,7 @@ export function createEditSession(options: {
 
   return {
     id,
+    isNew,
     item: () => held,
     key,
     keyWhileComposing: (sitting) => {
