@@ -82,7 +82,7 @@ A person opens a page with hundreds of comments many times a day, often on a com
 
 **Naming a record lets it in.** An answer, a clash, a notice, a change that was just saved: each draws that record's card before it does anything else (`letIn`), or a line that is said once would be lost on a card that is not there. Answers the page already holds name nobody, because the first poll brings all of them. Several names are one drawing, and what a pass says about cards that are not in is said at its end (`cards-by-name.ts`): a hundred clashes once drew the rail a hundred times in one task.
 
-**Only the drawing is narrowed.** The Active tab and the edit rows get lists without the records that are not in yet. The Done tab gets the whole list and asks `isIn` as it draws: it writes its read marks from the list it is given, and a shorter one would make every old answer new again. `readItem`, the comments, the editor, Copy and Export see every record all the time.
+**Only the drawing is narrowed.** The Active tab and the edit rows get lists without the records that are not in yet. A record the load does not know of stays in them: a comment that a full storage never took is in no list but the comments' own, and its card is the only place with its words. The Done tab gets the whole list and asks `isIn` as it draws: it writes its read marks from the list it is given, and a shorter one would make every old answer new again. `readItem`, the comments, the editor, Copy and Export see every record all the time.
 
 **The numbers are the rail's.** The tabs and the pill count records from the first task on, not the cards that happen to be there (`expectCards`, in [browser-review-layer-rail.md](browser-review-layer-rail.md)).
 

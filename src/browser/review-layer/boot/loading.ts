@@ -103,10 +103,14 @@ export function createLoading(breath: Breath, work: LoadWork): Loading {
   const isOver = (): boolean => stage === "in";
   const isBeforeEdits = (): boolean => stage === "page" || stage === "edits";
   const isIn = (id: string): boolean => isOver() || drawn.has(id);
-  const admitted = (items: readonly Item[]): readonly Item[] => (isOver() ? items : items.filter((item) => drawn.has(item.id)));
   const forPass = (items: readonly Item[]): readonly Item[] => (isBeforeEdits() ? items.filter(isPutBack) : items);
   const notIn = (): readonly Item[] => (isOver() ? [] : work.records().filter((item) => !drawn.has(item.id)));
   const coming = (): readonly Item[] => comingOrder(notIn());
+
+  function admitted(items: readonly Item[]): readonly Item[] {
+    const waiting = new Set(notIn().map(({ id }) => id));
+    return waiting.size === 0 ? items : items.filter(({ id }) => !waiting.has(id));
+  }
 
   function letFewIn(): void {
     const left = notIn();

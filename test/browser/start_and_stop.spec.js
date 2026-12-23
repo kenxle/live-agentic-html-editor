@@ -1309,10 +1309,11 @@ test.describe("a load in pieces", () => {
           if (id === first && !window.__mended) throw new Error("this mark broke");
           return repaint.apply(this, arguments);
         };
-        const done = window.__lahe.handle.doneTab();
-        const refresh = done.refresh;
-        done.refresh = () => {
-          done.refresh = refresh;
+        // The first cards of a piece, drawn by the tab that comes first: nothing of that piece is drawn.
+        const tab = window.__lahe.handle.tab();
+        const drawNew = tab.drawNew;
+        tab.drawNew = () => {
+          tab.drawNew = drawNew;
           throw new Error("this drawing broke");
         };
       });
@@ -1325,6 +1326,41 @@ test.describe("a load in pieces", () => {
       expect(end.painted).toHaveLength(COMMENTS);
       expect([...new Set(errors)].sort()).toEqual(["this drawing broke", "this mark broke"]);
       expect(errors).toHaveLength(2);
+    });
+
+    test("the pass over every record, the reading of the blocks and the last refresh each fail once: nothing is left out", async ({ page, browser }) => {
+      const errors = errorsOn(page);
+      const doc = await prepare(page, browser);
+      await openAt(page, doc, 1000);
+      const want = await atTheEnd(page);
+      for (const stage of ["places", "blocks", "refresh"]) {
+        await openAt(page, doc, 0);
+        await page.evaluate((which) => {
+          const { handle } = window.__lahe;
+          const [on, name] = { blocks: [window.LAHE.sync, "noteStableBlocks"], refresh: [handle.tab(), "refresh"] }[which] || [];
+          if (which === "places") {
+            while (handle.loading.stage() !== "places") window.__piece();
+            const { counters } = window.LAHE.replay;
+            const { passes } = counters;
+            Object.defineProperty(counters, "passes", {
+              configurable: true,
+              get: () => passes,
+              set: () => {
+                Object.defineProperty(counters, "passes", { configurable: true, writable: true, enumerable: true, value: passes });
+                throw new Error("places broke");
+              }
+            });
+            return;
+          }
+          const real = on[name];
+          on[name] = () => {
+            on[name] = real;
+            throw new Error(which + " broke");
+          };
+        }, stage);
+        expect(await atTheEnd(page), stage).toEqual(want);
+      }
+      expect(errors).toEqual(["places broke", "blocks broke", "refresh broke"]);
     });
 
     test("a page without a body at any one piece gets all of it once the body is back", async ({ page, browser }) => {
@@ -1503,6 +1539,41 @@ test.describe("a load in pieces", () => {
       }
     );
     expect(end.done).toHaveLength(DONE + 1);
+  });
+
+  test("a comment that no storage took while cards are to come has its card at the end of the load", async ({ page, browser }) => {
+    test.setTimeout(180000);
+    const doc = await prepare(page, browser, () => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (window.__full && String(key).startsWith("lahe.item")) throw new DOMException("full", "QuotaExceededError");
+        return write.call(this, key, value);
+      };
+    });
+    const words = "Only on this card.";
+    let pieces = 0;
+    for (; await openAt(page, doc, pieces); pieces += 1) {
+      // With no card to come it is a comment made after the load: the next refresh draws it.
+      if (await page.evaluate(() => window.__lahe.handle.loading.coming().length === 0)) break;
+      const shown = await page.evaluate((said) => {
+        const { comments, tab } = window.__lahe.handle;
+        window.__full = true;
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById("b50"));
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        const box = comments.commentOnSelection();
+        box.type(said);
+        box.markReady();
+        box.close();
+        window.__toEnd();
+        window.__full = false;
+        const notes = [...window.__lahe.rail.tabBody("active").querySelectorAll("[data-card-id]")].map((card) => card.textContent);
+        return { cards: notes.filter((text) => text.includes(said)).length, rows: tab().rowCount() };
+      }, words);
+      expect(shown, "after piece " + pieces).toEqual({ cards: 1, rows: COMMENTS + 1 });
+    }
+    expect(pieces).toBeGreaterThan(8);
   });
 
   test("a comment typed with a piece between every two keys is one record, with every word", async ({ page, browser }) => {

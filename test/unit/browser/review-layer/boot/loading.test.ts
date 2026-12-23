@@ -300,6 +300,19 @@ describe("letting a record in by name", () => {
   });
 });
 
+describe("a record the load has never heard of", () => {
+  test("is shown at every piece: a full storage kept it out of the list, and its card is the only place with its words", () => {
+    const it = world([...many(40, done), ...many(40, open)]);
+    const unstored = open(90);
+    it.loading.start();
+    do {
+      const shown = ids(it.loading.admitted([...it.page.records, unstored]));
+      assert.ok(shown.includes(unstored.id), "at " + it.loading.stage());
+      assert.equal(shown.length, 81 - it.loading.coming().length, "and nothing that is still to come");
+    } while (it.turn());
+  });
+});
+
 describe("a page that moves while the load runs", () => {
   test("the load goes on with the page that is there, at every piece", () => {
     const [left, next] = [[...many(50, open), edit(60)], [...many(45, open), ...many(45, done), edit(70)]];
