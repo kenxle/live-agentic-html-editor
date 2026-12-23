@@ -5,23 +5,26 @@
 import { hasRunFields, isChoice } from "../../../contract/record.ts";
 import type { Item } from "../../../contract/record.ts";
 import type { ResolveOptions } from "../anchoring/anchor.ts";
+import { keepPageReading, pageStampOf } from "../anchoring/kept-reading.ts";
 import { withPageReading } from "../anchoring/reading-session.ts";
 import { readReference } from "../anchoring/reference.ts";
 import { epoch, isWriting, noteExternalMutation, onIdle, takePendingExternal } from "../editing/write-epoch.ts";
 import { onRelease, openEditTest } from "../protection/protect.ts";
 import { applyItem } from "./apply-record.ts";
-import { paintChoicesOn } from "./choice-paint.ts";
+import { endRunsPass } from "./apply-run.ts";
+import { paintChoicesOn, stopWatchingChoiceMarks, watchChoiceMarks } from "./choice-paint.ts";
+import { endComparisonsPass } from "./comparison-memory.ts";
 import { resolveConflict } from "./conflict-answer.ts";
 import { letGoOfConflicts, whenChosen } from "./conflicts.ts";
 import { createMutationGate } from "./mutation-gate.ts";
 import type { GateChange } from "./mutation-gate.ts";
-import { watchPageChanges } from "./page-changes.ts";
+import { observePage, watchPageChanges } from "./page-changes.ts";
 import type { PageChanges } from "./page-changes.ts";
 import { onPageWrite } from "./page-write.ts";
 import { pageClock, quietClock } from "./page-clock.ts";
 import { createPassSchedule } from "./pass-schedule.ts";
 import { guessedIds, letGoOfGuess, pointAt, probableElement } from "./probable-place.ts";
-import { bindings, groupOf, placeOf } from "./record-place.ts";
+import { bindings, endPlacesPass, findPlace, groupOf, placeOf } from "./record-place.ts";
 import { counters, replaying, resultOf } from "./replay-context.ts";
 import type { Outcome, PageWatch, PassSummary, RecordResult, ReplayOverrides, Replaying } from "./replay-context.ts";
 import { runAnchorView } from "./run-view.ts";
@@ -53,7 +56,7 @@ const REASONS: readonly PassReason[] = Object.values(REASON);
 const passes = createPassSchedule(pageClock, () => {
   const reason = waitingFor ?? REASON.MUTATION;
   waitingFor = null;
-  runPass(reason);
+  runLayerPass(reason);
 });
 const settling = createSettling(quietClock, () => {
   schedule(REASON.SETTLE, { immediate: true });
@@ -68,15 +71,21 @@ const gate = createMutationGate<Node>({
 });
 const errorsSaid = new Set<string>();
 
+let isTornDown = false;
 let waitingFor: PassReason | null = null;
-let watched: { readonly root: Document | Element; readonly changes: PageChanges | null } | null = null;
+let watched: { readonly root: Document | Element; readonly isKept: boolean; readonly changes: PageChanges | null } | null = null;
+let detachedAskedAt: object | null = null;
 let lastSummary: PassSummary | null = null;
 
 function changesOf(root: Document | Element | null): PageChanges | null {
   if (!root) return null;
-  if (watched?.root !== root) {
-    watched?.changes?.stop();
-    watched = { root, changes: watchPageChanges(root, openEditTest) };
+  const hasLeft = "isConnected" in root && !root.isConnected;
+  if (watched?.root !== root || (watched.isKept && hasLeft)) {
+    stopWatching();
+    const kept = hasLeft ? null : keepPageReading<Document | Element>(root);
+    if (kept) watchChoiceMarks(root, kept);
+    const source = kept ?? observePage(root);
+    watched = { root, isKept: kept !== null, changes: source && watchPageChanges(source, openEditTest) };
   }
   return watched.changes;
 }
@@ -88,6 +97,8 @@ function watchOf(on: Replaying): PageWatch {
 function stopWatching(): void {
   watched?.changes?.stop();
   watched = null;
+  stopWatchingChoiceMarks();
+  detachedAskedAt = null;
 }
 
 function reading<T>(on: Replaying, run: () => T): T {
@@ -147,12 +158,18 @@ function isFoundByWords(item: Item | null): boolean {
 
 function letGo(on: Replaying): void {
   const isGone = (id: string): boolean => on.hasItem !== null && !on.hasItem(id);
+  const page = pageStampOf(on.root)?.page ?? null;
+  const mayHaveLeft = page === null || page !== detachedAskedAt;
+  detachedAskedAt = page;
   for (const id of bindings.ids()) {
-    const isDetached = bindings.live(id) === null;
+    const isDetached = mayHaveLeft && bindings.live(id) === null;
     if (isGone(id) || (isDetached && isFoundByWords(on.itemWithId(id)))) bindings.forget(id);
   }
   for (const id of guessedIds()) if (isGone(id)) letGoOfGuess(id);
   letGoOfConflicts(on);
+  endPlacesPass();
+  endComparisonsPass();
+  endRunsPass();
 }
 
 function tellPass(on: Replaying, summary: PassSummary): void {
@@ -175,6 +192,7 @@ export function runPass(reason: PassReason, overrides: ReplayOverrides = {}): Pa
   try {
     const on = replaying(overrides);
     const page = watchOf(on);
+    changesOf(on.root);
     const results = reading(on, () => {
       const applied = on.items.map((item) => ({ item, outcome: attempt(() => applyItem(item, on, page)) }));
       const pointed = applied.map(({ item, outcome }) => resultOf(item, pointAtLost(item, outcome, on, page)));
@@ -203,18 +221,26 @@ export function runPass(reason: PassReason, overrides: ReplayOverrides = {}): Pa
   }
 }
 
+function runLayerPass(reason: PassReason, overrides?: ReplayOverrides): void {
+  runPass(reason, overrides);
+  if (isTornDown) stopWatching();
+}
+
 export function schedule(reason: PassReason, options: { readonly immediate?: boolean } = {}): boolean {
   if (!REASONS.includes(reason)) {
     throw new Error("replay.schedule: reason must be one of " + REASONS.join(", ") + ", got " + reason);
   }
-  if (reason === REASON.BOOT || reason === REASON.REMOUNT) settling.open();
+  if (reason === REASON.BOOT || reason === REASON.REMOUNT) {
+    isTornDown = false;
+    settling.open();
+  }
   if (isWriting()) {
     noteExternalMutation();
     return false;
   }
   if (options.immediate) {
     dropWaitingPass();
-    runPass(reason);
+    runLayerPass(reason);
     return true;
   }
   waitingFor ??= reason;
@@ -252,7 +278,7 @@ export function locate(id: string, overrides: ReplayOverrides = {}): Element | n
 }
 
 export function elementOf(item: Item, root: Document | Element, options?: ResolveOptions): Element | null {
-  const place = placeOf(hasRunFields(item) ? runAnchorView(item) : item, { root }, options);
+  const place = findPlace(hasRunFields(item) ? runAnchorView(item) : item, { root }, options);
   return place.kind === "certain" ? place.element : null;
 }
 
@@ -277,6 +303,7 @@ export function cancelQuietPass(): void {
   dropWaitingPass();
   settling.cancel();
   stopWatching();
+  isTornDown = true;
 }
 
 export function noteSettling(ms?: number): number {
@@ -296,5 +323,5 @@ onIdle(runOwedPass);
 onRelease((released) => {
   watched?.changes?.bump();
   dropWaitingPass();
-  runPass(REASON.COMMIT, { commit: released });
+  runLayerPass(REASON.COMMIT, { commit: released });
 });

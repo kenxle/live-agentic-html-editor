@@ -1,6 +1,6 @@
 /*
  * live-agentic-html-editor review layer
- * version 0.4.0+2f39cf7a2ab8
+ * version 0.4.0+b7ed752274df
  *
  * GENERATED FILE. Do not edit. Edit the sources under src/ and run
  *   npm run build:layer
@@ -11,7 +11,7 @@
   "use strict";
   var g = typeof globalThis !== "undefined" ? globalThis : window;
   g.LAHE = g.LAHE || {};
-  g.LAHE.version = "0.4.0+2f39cf7a2ab8";
+  g.LAHE.version = "0.4.0+b7ed752274df";
 })();
 (() => {
   var __create = Object.create;
@@ -2022,9 +2022,9 @@
           }
           var dismissedRefusal = null;
           function dismissRefusal() {
-            var kept = refusalInfo;
+            var kept2 = refusalInfo;
             var out = hideRefusal();
-            dismissedRefusal = kept;
+            dismissedRefusal = kept2;
             return out;
           }
           function nudgeRefusal() {
@@ -2257,9 +2257,9 @@
               setCardsCollapsed(currentTab(), choice === FOLD_ALL2.COLLAPSE);
             } else runAction(choice);
           }
-          function openMenu(index2) {
+          function openMenu(index) {
             if (!dom) return false;
-            dom.menu.open(index2 < 0 ? "last" : "first");
+            dom.menu.open(index < 0 ? "last" : "first");
             return dom.menu.isOpen();
           }
           function closeMenu() {
@@ -2790,7 +2790,7 @@
             return {
               count: report.count,
               more: report.more,
-              toasts: toasts.list().map(function(toast, index2) {
+              toasts: toasts.list().map(function(toast, index) {
                 var boxes = dom ? dom.toasts.boxes(toast.id) : null;
                 return {
                   closeRect: boxes ? boxes.closeRect : null,
@@ -2802,7 +2802,7 @@
                   sticky: toast.sticky,
                   paused: toast.paused,
                   armed: toast.armed,
-                  visible: index2 < TOAST_MAX2,
+                  visible: index < TOAST_MAX2,
                   rect: boxes ? boxes.rect : null
                 };
               })
@@ -3149,954 +3149,6 @@
     }
   });
 
-  // src/layer/tab_active.js
-  var require_tab_active = __commonJS({
-    "src/layer/tab_active.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.tabActive = factory(
-            root.LAHE.markers,
-            root.LAHE.record,
-            root.LAHE.gestures,
-            root.LAHE.highlight,
-            root.LAHE.overlay
-          );
-        } else {
-          module.exports = factory(
-            __require("../shared/markers.js"),
-            __require("../shared/record.js"),
-            __require("../shared/gestures.js"),
-            __require("./highlight.js"),
-            __require("./overlay.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(markers, record, gestures, highlightModule, overlayModule) {
-        "use strict";
-        var PANEL_CLASS = "lahe-rail";
-        var PANEL_ATTR = "data-lahe-rail";
-        var ROW_CLASS = "lahe-rail-row";
-        var PANEL_WIDTH = 320;
-        var PANEL_SHADOW_REACH = 48;
-        var PILL_SHADOW_REACH = 28;
-        var PANEL_STYLE = [
-          "." + PANEL_CLASS + " {",
-          "  position: fixed;",
-          "  top: 0;",
-          "  right: 0;",
-          "  bottom: 0;",
-          "  width: " + PANEL_WIDTH + "px;",
-          "  max-width: 92vw;",
-          "  pointer-events: auto;",
-          "  display: flex;",
-          "  flex-direction: column;",
-          "  background: #ffffff;",
-          "  border-left: 1px solid rgba(17, 17, 17, 0.12);",
-          "  box-shadow: -12px 0 32px rgba(17, 17, 17, 0.08);",
-          // Above the pick-mode outline, which is drawn over the page and must not
-          // paint across the rail.
-          "  z-index: 2;",
-          "  font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;",
-          "  color: #111111;",
-          "}",
-          "." + PANEL_CLASS + "[hidden] { display: none; }",
-          ".lahe-rail-head {",
-          "  display: flex;",
-          "  align-items: baseline;",
-          "  justify-content: space-between;",
-          "  gap: 8px;",
-          "  padding: 14px 16px 10px;",
-          "  border-bottom: 1px solid rgba(17, 17, 17, 0.08);",
-          "}",
-          ".lahe-rail-title { font-weight: 600; letter-spacing: 0.01em; }",
-          ".lahe-rail-count { color: rgba(17, 17, 17, 0.5); font-size: 12px; }",
-          ".lahe-rail-list { flex: 1 1 auto; overflow-y: auto; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }",
-          ".lahe-rail-empty { color: rgba(17, 17, 17, 0.45); font-size: 12px; padding: 8px 4px; }",
-          "." + ROW_CLASS + " {",
-          "  border: 1px solid rgba(17, 17, 17, 0.1);",
-          "  border-radius: 10px;",
-          "  padding: 10px;",
-          "  background: #ffffff;",
-          "  display: flex;",
-          "  flex-direction: column;",
-          "  gap: 6px;",
-          "}",
-          "." + ROW_CLASS + "[data-kind='note'] { border-style: dashed; }",
-          ".lahe-rail-quote {",
-          "  margin: 0;",
-          "  padding-left: 8px;",
-          "  border-left: 2px solid rgba(255, 178, 26, 0.9);",
-          "  color: rgba(17, 17, 17, 0.6);",
-          "  font-size: 12px;",
-          "  max-height: 3.2em;",
-          "  overflow: hidden;",
-          "}",
-          ".lahe-rail-note { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }",
-          ".lahe-rail-note[data-empty='true'] { color: rgba(17, 17, 17, 0.4); }",
-          // The note is the input (there is no Reword button), so it says so: a
-          // pointer that means text, a quiet hover, and a real focus ring when the
-          // reviewer is in it.
-          ".lahe-rail-note[data-lahe-note-editor] { cursor: text; border-radius: 6px;",
-          "  margin: 0 -4px; padding: 2px 4px; }",
-          ".lahe-rail-note[data-lahe-note-editor]:hover { background: rgba(17, 17, 17, 0.04); }",
-          ".lahe-rail-note[data-lahe-note-editor]:focus { outline: 2px solid rgba(60, 86, 165, 0.9);",
-          "  outline-offset: 1px; background: #ffffff; }",
-          ".lahe-rail-note[contenteditable='false'] { cursor: default; }",
-          ".lahe-rail-note[data-empty='true']::before { content: 'Empty draft'; }",
-          ".lahe-rail-rowfoot { display: flex; align-items: center; gap: 8px; font-size: 11px; color: rgba(17, 17, 17, 0.5); }",
-          ".lahe-rail-state { text-transform: none; }",
-          ".lahe-rail-btn {",
-          "  margin-left: auto;",
-          "  border: 0;",
-          "  background: none;",
-          "  padding: 2px 4px;",
-          "  font: inherit;",
-          "  color: rgba(17, 17, 17, 0.55);",
-          "  cursor: pointer;",
-          "  border-radius: 4px;",
-          "}",
-          ".lahe-rail-btn:hover { color: #111111; background: rgba(17, 17, 17, 0.06); }",
-          ".lahe-rail-foot { border-top: 1px solid rgba(17, 17, 17, 0.08); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }",
-          ".lahe-rail-footlabel { font-size: 11px; color: rgba(17, 17, 17, 0.5); }",
-          ".lahe-rail-hints { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: rgba(17, 17, 17, 0.55); }",
-          ".lahe-rail-hints li { display: flex; gap: 8px; }",
-          ".lahe-rail-keys { flex: 0 0 auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(17, 17, 17, 0.75); }",
-          ".lahe-rail-pill {",
-          "  position: fixed;",
-          "  right: 16px;",
-          "  bottom: 16px;",
-          "  pointer-events: auto;",
-          "  min-width: 44px;",
-          "  height: 32px;",
-          "  padding: 0 12px;",
-          "  border-radius: 999px;",
-          "  border: 1px solid rgba(17, 17, 17, 0.12);",
-          "  background: #ffffff;",
-          "  box-shadow: 0 6px 20px rgba(17, 17, 17, 0.16);",
-          "  font: 12px/32px ui-sans-serif, system-ui, -apple-system, sans-serif;",
-          "  color: #111111;",
-          "  cursor: pointer;",
-          "  z-index: 2;",
-          "}",
-          ".lahe-rail-pill[hidden] { display: none; }",
-          // The page picks the scheme, not the OS (highlight.js stamps the host).
-          ":host([data-lahe-scheme='dark']) ." + PANEL_CLASS + ",",
-          ":host([data-lahe-scheme='dark']) ." + ROW_CLASS + ",",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-pill { background: #1b1b1d; color: #f2f2f2; border-color: rgba(255,255,255,0.16); }",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-count,",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-quote,",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-rowfoot,",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-hints,",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-footlabel { color: rgba(242,242,242,0.6); }",
-          ":host([data-lahe-scheme='dark']) .lahe-rail-keys { color: rgba(242,242,242,0.85); }"
-        ].join("\n");
-        var HOSTED_SHEET_KEY = "tab_active";
-        var HOSTED_STYLE = [
-          ".lahe-rail-foot{display:flex;flex-direction:column;gap:9px;padding:2px 0 0}",
-          ".lahe-rail-footlabel{font-size:10px;font-weight:600;letter-spacing:.08em;",
-          "text-transform:uppercase;color:var(--ink-faint)}",
-          // The hosted row is a column with real air in it. Without this the note and
-          // the action under it touched, which is worse now the note is a surface the
-          // reviewer clicks into: the click target ended where Delete began.
-          "[data-lahe-active-row]{display:flex;flex-direction:column;gap:8px}",
-          ".lahe-rail-note{white-space:pre-wrap;overflow-wrap:anywhere}",
-          // Delete is a small x at the right of the comment, not a word under it.
-          "[data-lahe-active-row]{position:relative}",
-          // The x sits at the right end of the reviewer's caption row, so the
-          // caption makes room for it.
-          "[data-lahe-active-row]:has(> .cardx:not([hidden])) .turn__cap{padding-right:24px}",
-          ".cardx{position:absolute;top:-3px;right:0;width:20px;height:20px;border-radius:5px;display:flex;",
-          "align-items:center;justify-content:center;font-size:15px;line-height:1;color:var(--ink-faint);",
-          "background:none;border:0;cursor:pointer}",
-          // Hovering the x shows what it would delete: the x and the whole comment
-          // turn the rail's stop red.
-          ".cardx:hover{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}",
-          ".card:has([data-lahe-active-row] > .cardx:hover){outline:1.5px solid var(--bad);outline-offset:-1px;",
-          "background:color-mix(in srgb,var(--bad) 6%,var(--paper))}",
-          ".cardx[hidden]{display:none}",
-          ".lahe-rail-note[data-empty='true']{color:var(--ink-faint)}",
-          // A CHOICE's answer is the reviewer's turn, fixed: they changed it by
-          // pressing another button on the page, never by typing here. So it carries
-          // none of the note's editing affordances. Words they add in the box below
-          // follow it in the same bubble, in the ordinary weight.
-          ".lahe-rail-answer{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;cursor:default}",
-          ".lahe-rail-answer__value{font-weight:600}",
-          ".lahe-rail-answer__note{display:block;margin-top:4px;font-weight:400}",
-          ".lahe-rail-answer__note[hidden]{display:none}",
-          // THE NOTE IS THE INPUT. Ken: "do we really need a button for 'reword'?
-          // before we could just edit a comment and the color would go from green to
-          // yellow and that was how we knew." So the words carry the affordance the
-          // button used to: a text cursor, a hover that lifts them off the card, and a
-          // focus ring while the reviewer is typing in them.
-          // The note is the reviewer's bubble, so the hover outlines the bubble
-          // rather than changing its color, and typing gets the accent ring.
-          ".lahe-rail-note[data-lahe-note-editor]{cursor:text;transition:border-color 90ms ease}",
-          ".lahe-rail-note[data-lahe-note-editor]:hover{border-color:var(--line)}",
-          ".lahe-rail-note[data-lahe-note-editor]:focus{outline:2px solid var(--accent);outline-offset:1px}",
-          // A window that may not write to the review reads as prose again.
-          ".lahe-rail-note[contenteditable='false']{cursor:default}",
-          ".lahe-rail-note[contenteditable='false']:hover{border-color:transparent}",
-          // The empty-draft label is drawn, not typed: text inside the node would be
-          // text the reviewer has to delete before writing their own sentence.
-          ".lahe-rail-note[data-empty='true']::before{content:'Empty draft'}",
-          // The one hint surface is the rail footer's keycaps. Every OTHER gesture is
-          // still reachable, and still rendered from the one gesture table (R43), but
-          // it is behind a disclosure instead of being an eight-line wall of prose
-          // that is the loudest thing in an empty rail.
-          ".lahe-rail-more{font-size:11.5px;color:var(--ink-soft)}",
-          ".lahe-rail-more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;",
-          "gap:5px;color:var(--ink-faint);font-size:11px;font-weight:550;letter-spacing:.01em}",
-          ".lahe-rail-more>summary::-webkit-details-marker{display:none}",
-          ".lahe-rail-more>summary::before{content:'\u203A';display:inline-block;font-size:13px;line-height:1;",
-          "transform:translateY(-1px);transition:transform 120ms ease}",
-          ".lahe-rail-more[open]>summary::before{transform:rotate(90deg) translateX(-1px)}",
-          ".lahe-rail-more>summary:hover{color:var(--ink-soft)}",
-          ".lahe-rail-hints{list-style:none;display:flex;flex-direction:column;gap:6px;",
-          "margin-top:8px;font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
-          ".lahe-rail-hints li{display:flex;gap:8px;align-items:baseline}",
-          // The same keycap the footer's hints use, so there is one hint language.
-          ".lahe-rail-keys{flex:0 0 auto;font-size:10.5px;font-weight:600;color:var(--ink);",
-          "background:var(--sunken);border:1px solid var(--line);border-bottom-width:2px;",
-          "border-radius:5px;padding:1px 5px;white-space:nowrap}",
-          ".lahe-rail-hint{flex:1}",
-          // F10: the note box is not in a .card__body, so it never picked up the
-          // rail's resize:none and wore the browser's diagonal grabber. It is the one
-          // place the rail looked like a form control instead of a surface.
-          ".lahe-rail-foot textarea{resize:none}",
-          // ADD ANOTHER MESSAGE, while the agent has not answered yet. Ken: "we
-          // should still be able to leave more comments in that thread, not being
-          // forced to wait for a response before leaving another comment."
-          //
-          // Quiet by default and only as tall as one line, because the note above it
-          // is the reviewer's actual comment and this must not compete with it. It
-          // grows when they click into it, which is the same bargain the note itself
-          // makes: the affordance is the surface, not a button beside it.
-          ".lahe-rail-add{display:flex;flex-direction:column;gap:6px}",
-          // ONE BOX PER CARD. updateRow hides this box once the agent has answered,
-          // because continuing an answered exchange is the follow-up composer's job.
-          // The display rule above beats the browser's own [hidden] rule, so without
-          // this line the box stayed on screen under the follow-up composer on every
-          // answered card that was not handled (a question, a not-handled reply).
-          ".lahe-rail-add[hidden]{display:none}",
-          ".lahe-rail-add textarea{resize:none;width:100%;box-sizing:border-box;",
-          "font:inherit;font-size:12.5px;line-height:1.45;color:var(--ink);",
-          // The same paper box as the follow-up composer, so the card has one kind
-          // of text box whether or not the agent has answered yet.
-          "background:var(--paper);border:1px solid var(--line);border-radius:7px;",
-          "padding:5px 8px;transition:background 90ms ease}",
-          ".lahe-rail-add textarea::placeholder{color:var(--ink-faint)}",
-          ".lahe-rail-add textarea:focus{outline:2px solid var(--accent);outline-offset:1px;",
-          "background:var(--paper)}",
-          ".lahe-rail-add textarea:disabled{opacity:.55}",
-          ".lahe-rail-addacts{display:flex;justify-content:flex-end}",
-          ".lahe-rail-send{font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:6px;",
-          "border:1px solid var(--line);background:var(--paper);color:var(--ink-soft);cursor:pointer}",
-          ".lahe-rail-send:hover{background:var(--surface);color:var(--ink)}",
-          ".lahe-rail-send[disabled]{opacity:.55;cursor:default}",
-          // A read-only window's box and Send: locked, not disabled, so a click still
-          // gets its answer (highlight.js setLocked).
-          ".lahe-rail-add [data-lahe-locked='true']{opacity:.55;cursor:not-allowed}",
-          // COMMENTS FILED IN ANOTHER REVIEW (each page carries its own comments,
-          // Part 3). Read-only: no input, no buttons, nothing that writes.
-          ".lahe-rail-others{display:flex;flex-direction:column;gap:10px;padding:4px 0 2px}",
-          ".lahe-rail-others[hidden]{display:none}",
-          ".lahe-rail-othergroup{display:flex;flex-direction:column;gap:8px}",
-          ".lahe-rail-otherfrom{font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
-          ".lahe-rail-othercard{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;",
-          "display:flex;flex-direction:column;gap:5px;background:var(--sunken)}",
-          ".lahe-rail-otherkind{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;",
-          "color:var(--ink-faint);display:flex;justify-content:space-between;gap:8px}",
-          ".lahe-rail-otherquote{font-size:12px;color:var(--ink-soft);border-left:2px solid var(--line);",
-          "padding-left:8px;overflow-wrap:anywhere}",
-          ".lahe-rail-othernote{font-size:12.5px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}"
-        ].join("");
-        function createActiveTab(options) {
-          var opts = options || {};
-          var comments = opts.comments || null;
-          if (!comments) throw new TypeError("createActiveTab: a comments surface is required");
-          var doc = Object.prototype.hasOwnProperty.call(opts, "document") ? opts.document : typeof document !== "undefined" ? document : null;
-          var rail = opts.overlay || overlayModule.shared;
-          var highlights = opts.highlights || comments.highlights || null;
-          var store = opts.store || null;
-          var reviewId = opts.reviewId || null;
-          var isReadOnly = typeof opts.isReadOnly === "function" ? opts.isReadOnly : function() {
-            return false;
-          };
-          var providedHost = opts.host || null;
-          var hosted = !!providedHost;
-          var panel = null;
-          var listEl = null;
-          var emptyEl = null;
-          var countEl = null;
-          var footEl = null;
-          var pill = null;
-          var noteHandle = null;
-          var collapsed = false;
-          var mounted = false;
-          var hostedStyleNode = null;
-          var unsubscribe = null;
-          var rows = /* @__PURE__ */ Object.create(null);
-          var othersEl = null;
-          var otherCards = /* @__PURE__ */ Object.create(null);
-          function surfaceRoot() {
-            if (providedHost) return providedHost;
-            if (!doc || !highlights) return null;
-            highlights.addSurfaceStyle("tab_active", PANEL_STYLE);
-            var got = highlights.surface();
-            return got.root || got.host;
-          }
-          function el(tag, className, text2) {
-            var node = doc.createElement(tag);
-            if (className) node.className = className;
-            if (text2 !== void 0 && text2 !== null) node.textContent = text2;
-            markers.markChrome(node);
-            return node;
-          }
-          function mount() {
-            if (mounted) return handle();
-            var host = surfaceRoot();
-            if (!host) {
-              mounted = true;
-              return handle();
-            }
-            if (hosted) return mountInRail(host);
-            panel = el("section", PANEL_CLASS);
-            panel.setAttribute(PANEL_ATTR, "");
-            panel.setAttribute("aria-label", "Review");
-            var head = el("header", "lahe-rail-head");
-            head.appendChild(el("span", "lahe-rail-title", "Active"));
-            countEl = el("span", "lahe-rail-count", "");
-            head.appendChild(countEl);
-            panel.appendChild(head);
-            listEl = el("div", "lahe-rail-list");
-            emptyEl = el("p", "lahe-rail-empty", "No unanswered or active threads. Check the done tab, or select some text and press Cmd-Shift-C.");
-            listEl.appendChild(emptyEl);
-            panel.appendChild(listEl);
-            footEl = el("footer", "lahe-rail-foot");
-            footEl.appendChild(el("span", "lahe-rail-footlabel", "Add a note on the whole page"));
-            panel.appendChild(footEl);
-            var hints = hintList();
-            if (hints) footEl.appendChild(hints);
-            pill = el("button", "lahe-rail-pill", "Lahe");
-            pill.setAttribute("type", "button");
-            pill.hidden = true;
-            pill.addEventListener("click", function() {
-              collapse(false);
-            });
-            host.appendChild(panel);
-            host.appendChild(pill);
-            openNoteBox();
-            unsubscribe = comments.onChange(function(item, event) {
-              onItemChanged(item, event);
-            });
-            mounted = true;
-            refresh();
-            return handle();
-          }
-          function mountInRail(host) {
-            footEl = el("footer", "lahe-rail-foot");
-            footEl.style.order = "9";
-            ensureHostedStyle(footEl);
-            footEl.appendChild(el("span", "lahe-rail-footlabel", "Add a note on the whole page"));
-            host.appendChild(footEl);
-            var hints = hintList();
-            if (hints) footEl.appendChild(hints);
-            openNoteBox();
-            unsubscribe = comments.onChange(function(item, event) {
-              onItemChanged(item, event);
-            });
-            mounted = true;
-            refresh();
-            return handle();
-          }
-          function openNoteBox() {
-            if (!footEl) return null;
-            noteHandle = comments.openNote({ host: footEl, focus: false });
-            var more = footEl.querySelector(".lahe-rail-more") || footEl.querySelector(".lahe-rail-hints");
-            if (more) footEl.appendChild(more);
-            return noteHandle;
-          }
-          function ensureNoteBox() {
-            if (noteHandle && comments.boxFor(noteHandle.id)) return noteHandle;
-            return openNoteBox();
-          }
-          function ensureHostedStyle(node) {
-            if (!hosted || !doc) return;
-            if (hostedStyleNode && hostedStyleNode.isConnected) return;
-            if (rail && typeof rail.ensureStyleSheet === "function") {
-              hostedStyleNode = rail.ensureStyleSheet(HOSTED_SHEET_KEY, HOSTED_STYLE);
-              if (hostedStyleNode) return;
-            }
-            if (!node) return;
-            var style = doc.createElement("style");
-            style.setAttribute("data-lahe-sheet", HOSTED_SHEET_KEY);
-            style.textContent = HOSTED_STYLE;
-            node.appendChild(style);
-            hostedStyleNode = style;
-          }
-          function hintList() {
-            var list = el("ul", "lahe-rail-hints");
-            gestures.hintLines(sendKeySetting()).forEach(function(line) {
-              var li = el("li");
-              li.appendChild(el("span", "lahe-rail-keys", line.keys));
-              li.appendChild(el("span", "lahe-rail-hint", line.hint));
-              list.appendChild(li);
-            });
-            if (!hosted) return list;
-            return null;
-          }
-          function hintText() {
-            var container = panel || footEl;
-            if (!container) {
-              return gestures.hintLines(sendKeySetting()).map(function(line) {
-                return line.keys + " " + line.hint;
-              }).join("\n");
-            }
-            var list = container.querySelector(".lahe-rail-hints");
-            if (list) return list.textContent;
-            return gestures.hintLines(sendKeySetting()).map(function(line) {
-              return line.keys + " " + line.hint;
-            }).join("\n");
-          }
-          function onItemChanged(item, event) {
-            if (!mounted) return;
-            if (event === "removed") {
-              dropRow(item.id);
-              if (noteHandle && item.id === noteHandle.id) openNoteBox();
-              refreshCount();
-              return;
-            }
-            if (event === "typed") {
-              if (noteHandle && item && item[record.FIELD.ID] === noteHandle.id && record.isDraft(item)) return;
-              if (refreshOne(item)) return;
-            }
-            if (noteHandle && item[record.FIELD.ID] === noteHandle.id && event === "ready") {
-              openNoteBox();
-            }
-            refresh();
-          }
-          function refresh() {
-            return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
-          }
-          function refreshNow() {
-            if (!mounted && !listEl) return handle();
-            if (!listEl && !hosted) return handle();
-            ensureHostedStyle(footEl);
-            var items = comments.outstanding().filter(drawnHere);
-            var seen = /* @__PURE__ */ Object.create(null);
-            items.forEach(function(item) {
-              seen[item[record.FIELD.ID]] = true;
-              paintRow(item);
-            });
-            Object.keys(rows).forEach(function(id) {
-              if (!seen[id]) dropRow(id);
-            });
-            if (emptyEl) {
-              emptyEl.hidden = items.length > 0;
-              if (emptyEl.parentNode !== listEl) listEl.appendChild(emptyEl);
-            }
-            refreshCount();
-            return handle();
-          }
-          function drawnHere(item) {
-            var kind = item[record.FIELD.KIND];
-            if (kind !== record.KIND.COMMENT && kind !== record.KIND.NOTE && kind !== record.KIND.CHOICE) return false;
-            return !noteHandle || item[record.FIELD.ID] !== noteHandle.id || !record.isDraft(item);
-          }
-          function paintRow(item) {
-            var id = item[record.FIELD.ID];
-            rail.upsertCard(item);
-            rail.setCardState(id, item[record.FIELD.STATE]);
-            if (!rows[id]) {
-              rows[id] = buildRow(item);
-              if (hosted) rail.attachCardNode(id, rows[id]);
-              else listEl.insertBefore(rows[id], listEl.firstChild);
-            }
-            updateRow(rows[id], item);
-          }
-          function refreshOne(item) {
-            if (!mounted || !item || !rows[item[record.FIELD.ID]]) return false;
-            if (!drawnHere(item) || item[record.FIELD.STATE] === record.STATE.HANDLED) return false;
-            paintRow(item);
-            return true;
-          }
-          function refreshCount() {
-            if (!countEl) return;
-            var n = Object.keys(rows).length;
-            countEl.textContent = n === 1 ? "1 open" : n + " open";
-          }
-          function buildRow(item) {
-            if (record.isChoice(item)) return buildChoiceRow(item);
-            var id = item[record.FIELD.ID];
-            var row2 = el("article", ROW_CLASS);
-            row2.setAttribute("data-lahe-item", id);
-            row2.setAttribute("data-kind", item[record.FIELD.KIND]);
-            if (hosted) row2.setAttribute("data-lahe-active-row", "");
-            if (!hosted) {
-              var quote = el("p", "lahe-rail-quote", "");
-              row2.appendChild(quote);
-            }
-            var note = el("p", "lahe-rail-note", "");
-            if (hosted) {
-              var turn = el("div", "lahe-rail-turn");
-              overlayModule.fillTurn(turn, el, {
-                side: "you",
-                who: "You",
-                at: item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null,
-                bubble: note
-              });
-              row2.appendChild(turn);
-            } else {
-              row2.appendChild(note);
-            }
-            comments.attachNoteEditor(id, note);
-            var actionClass = hosted ? "cardact cardact--quiet" : "lahe-rail-btn";
-            var foot = el("div", hosted ? "cardacts" : "lahe-rail-rowfoot");
-            if (!hosted) foot.appendChild(el("span", "lahe-rail-state", ""));
-            var del = el("button", hosted ? "cardx" : actionClass, hosted ? "\xD7" : "Delete");
-            del.setAttribute("data-lahe-act", "delete");
-            del.setAttribute("type", "button");
-            if (hosted) {
-              del.setAttribute("aria-label", "Delete this comment");
-              del.title = "Delete this comment";
-            }
-            del.addEventListener("click", function() {
-              comments.remove(id);
-            });
-            if (hosted) row2.appendChild(del);
-            else foot.appendChild(del);
-            row2.appendChild(foot);
-            row2.appendChild(buildAddBox(id));
-            return row2;
-          }
-          function sendKeys() {
-            return gestures.sendKeyLabel(sendKeySetting());
-          }
-          function sendKeySetting() {
-            return store && typeof store.readSendKey === "function" ? store.readSendKey() : void 0;
-          }
-          function isHeld() {
-            return !!(store && reviewId && typeof store.isHeld === "function" && store.isHeld(reviewId));
-          }
-          function keepsDrafts() {
-            return !!(store && reviewId && typeof store.readFollowupDraft === "function");
-          }
-          function buildAddBox(id) {
-            var box2 = el("section", "lahe-rail-add");
-            box2.setAttribute("data-lahe-add", id);
-            box2.hidden = true;
-            var input = el("textarea", "");
-            input.id = "lahe-add-" + id;
-            input.setAttribute("rows", "1");
-            input.setAttribute("aria-label", "Add another message to this comment");
-            input.setAttribute("placeholder", "Add another message");
-            input.value = keepsDrafts() ? store.readFollowupDraft(reviewId, id) : "";
-            function submit() {
-              if (isReadOnly()) {
-                nudgeRefusal();
-                return;
-              }
-              var text2 = input.value;
-              if (!text2.trim()) return;
-              var next = comments.appendToNote(id, text2);
-              if (!next) return;
-              if (keepsDrafts()) {
-                try {
-                  store.clearFollowupDraft(reviewId, id);
-                } catch (err) {
-                  if (err && err.failure && rail && rail.failures) rail.failures.add(err.failure);
-                }
-              }
-              input.value = "";
-              paintAddBox(box2);
-            }
-            input.addEventListener("input", function() {
-              if (isReadOnly()) return;
-              if (keepsDrafts()) store.writeFollowupDraft(reviewId, id, input.value);
-              paintAddBox(box2);
-            });
-            input.addEventListener("keydown", function(event) {
-              if (isReadOnly()) {
-                if (highlightModule.isTypingKey(event)) nudgeRefusal();
-                return;
-              }
-              if (gestures.isSendEvent(event, sendKeySetting())) {
-                event.preventDefault();
-                submit();
-              }
-            });
-            box2.addEventListener("pointerdown", function() {
-              if (isReadOnly()) nudgeRefusal();
-            });
-            var acts = el("div", "lahe-rail-addacts");
-            var send = el("button", "lahe-rail-send", "Send");
-            send.setAttribute("type", "button");
-            send.addEventListener("click", submit);
-            send.title = "Send this message (" + sendKeys() + ")";
-            highlightModule.paintSendButton(send, isHeld(), "Send");
-            acts.appendChild(send);
-            box2.appendChild(input);
-            box2.appendChild(acts);
-            paintAddBox(box2);
-            return box2;
-          }
-          function paintAddBox(box2) {
-            if (!box2) return;
-            var field = box2.querySelector("textarea");
-            var send = box2.querySelector(".lahe-rail-send");
-            if (!field || !send) return;
-            var answered2 = box2.getAttribute("data-answered") === "true";
-            var locked = isReadOnly();
-            highlightModule.setLocked(field, locked);
-            highlightModule.setLocked(send, locked);
-            field.disabled = !locked && answered2;
-            highlightModule.paintSendForField(send, field, answered2);
-          }
-          function nudgeRefusal() {
-            if (rail && typeof rail.nudgeRefusal === "function") rail.nudgeRefusal();
-          }
-          function setReadOnly() {
-            var root = listEl || panel || providedHost;
-            if (!root || typeof root.querySelectorAll !== "function") return 0;
-            var boxes = root.querySelectorAll(".lahe-rail-add");
-            for (var i = 0; i < boxes.length; i += 1) paintAddBox(boxes[i]);
-            return boxes.length;
-          }
-          function buildChoiceRow(item) {
-            var id = item[record.FIELD.ID];
-            var row2 = el("article", ROW_CLASS);
-            row2.setAttribute("data-lahe-item", id);
-            row2.setAttribute("data-kind", record.KIND.CHOICE);
-            if (hosted) row2.setAttribute("data-lahe-active-row", "");
-            if (!hosted) row2.appendChild(el("p", "lahe-rail-quote", ""));
-            var answer2 = el("p", "lahe-rail-answer", "");
-            answer2.setAttribute("data-lahe-choice-answer", "");
-            answer2.appendChild(el("span", "lahe-rail-answer__value", ""));
-            var said2 = el("span", "lahe-rail-answer__note", "");
-            said2.hidden = true;
-            answer2.appendChild(said2);
-            if (hosted) {
-              var turn = el("div", "lahe-rail-turn");
-              overlayModule.fillTurn(turn, el, {
-                side: "you",
-                who: "You",
-                at: item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null,
-                bubble: answer2
-              });
-              row2.appendChild(turn);
-            } else {
-              row2.appendChild(answer2);
-            }
-            var foot = el("div", hosted ? "cardacts" : "lahe-rail-rowfoot");
-            if (!hosted) foot.appendChild(el("span", "lahe-rail-state", ""));
-            var del = el("button", hosted ? "cardx" : "lahe-rail-btn", hosted ? "\xD7" : "Delete");
-            del.setAttribute("data-lahe-act", "delete");
-            del.setAttribute("type", "button");
-            if (hosted) {
-              del.setAttribute("aria-label", "Delete this answer");
-              del.title = "Delete this answer";
-            }
-            del.addEventListener("click", function() {
-              comments.remove(id);
-            });
-            if (hosted) row2.appendChild(del);
-            else foot.appendChild(del);
-            row2.appendChild(foot);
-            var box2 = buildAddBox(id);
-            var field = box2.querySelector("textarea");
-            if (field) {
-              field.setAttribute("placeholder", "Add a message");
-              field.setAttribute("aria-label", "Add a message to this answer");
-            }
-            row2.appendChild(box2);
-            return row2;
-          }
-          function updateChoiceRow(row2, item) {
-            var quote = row2.querySelector(".lahe-rail-quote");
-            if (quote) {
-              var quoteText = item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null;
-              quote.textContent = quoteText || "";
-              quote.hidden = !quoteText;
-            }
-            var value = row2.querySelector(".lahe-rail-answer__value");
-            if (value) value.textContent = overlayModule.choiceAnswerText(item, doc);
-            var said2 = row2.querySelector(".lahe-rail-answer__note");
-            if (said2) {
-              var words = record.reviewerNote(item) || "";
-              said2.textContent = words;
-              said2.hidden = !words;
-            }
-            var answered2 = !!item[record.FIELD.REPLY];
-            var add = row2.querySelector(".lahe-rail-add");
-            if (add) {
-              add.hidden = answered2 || item[record.FIELD.STATE] !== record.STATE.READY;
-              add.setAttribute("data-answered", answered2 ? "true" : "false");
-              paintAddBox(add);
-            }
-            var del = row2.querySelector('[data-lahe-act="delete"]');
-            if (del && hosted) del.hidden = answered2;
-            var cap = row2.querySelector(".lahe-rail-turn .turn__cap");
-            if (cap) {
-              var at = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
-              var time = cap.querySelector(".turn__time");
-              if (at && !time) {
-                time = el("time", "turn__time", "");
-                cap.appendChild(time);
-              }
-              overlayModule.setTurnTime(time, at);
-            }
-            var state = row2.querySelector(".lahe-rail-state");
-            if (state) state.textContent = stateLabel(item);
-            row2.setAttribute("data-state", item[record.FIELD.STATE]);
-          }
-          function updateRow(row2, item) {
-            if (record.isChoice(item)) return updateChoiceRow(row2, item);
-            var quote = row2.querySelector(".lahe-rail-quote");
-            if (quote) {
-              var quoteText = item[record.FIELD.CONTEXT] ? item[record.FIELD.CONTEXT].quote : null;
-              quote.textContent = quoteText || "";
-              quote.hidden = !quoteText;
-            }
-            var note = row2.querySelector(".lahe-rail-note");
-            var text2 = item[record.FIELD.NOTE];
-            if (!isBeingEdited(note)) note.textContent = text2 ? text2 : "";
-            note.setAttribute("data-empty", text2 ? "false" : "true");
-            comments.setNoteEditorEnabled(item[record.FIELD.ID], !item[record.FIELD.REPLY]);
-            var add = row2.querySelector(".lahe-rail-add");
-            if (add) {
-              add.hidden = !!item[record.FIELD.REPLY] || item[record.FIELD.STATE] !== record.STATE.READY;
-              add.setAttribute("data-answered", item[record.FIELD.REPLY] ? "true" : "false");
-              paintAddBox(add);
-            }
-            var del = row2.querySelector('[data-lahe-act="delete"]');
-            if (del && hosted) del.hidden = !!item[record.FIELD.REPLY];
-            if (hosted) {
-              var wantSend = item[record.FIELD.STATE] === record.STATE.DRAFT && !!String(text2 || "").trim();
-              var sendBtn = row2.querySelector('[data-lahe-act="send"]');
-              if (wantSend && !sendBtn) {
-                var id = item[record.FIELD.ID];
-                sendBtn = el("button", "cardact", "Send");
-                sendBtn.setAttribute("data-lahe-act", "send");
-                sendBtn.setAttribute("type", "button");
-                highlightModule.paintSendButton(sendBtn, isHeld(), "Send");
-                sendBtn.addEventListener("click", function() {
-                  var handle2 = comments.boxFor(id) || comments.editInPlace(id, note);
-                  if (handle2 && typeof handle2.commit === "function") handle2.commit();
-                });
-                row2.querySelector(".cardacts").appendChild(sendBtn);
-              } else if (!wantSend && sendBtn) {
-                sendBtn.parentNode.removeChild(sendBtn);
-              }
-            }
-            var cap = row2.querySelector(".lahe-rail-turn .turn__cap");
-            if (cap) {
-              var at = item[record.FIELD.UPDATED_AT] || item[record.FIELD.CREATED_AT] || null;
-              var time = cap.querySelector(".turn__time");
-              if (at && !time) {
-                time = el("time", "turn__time", "");
-                cap.appendChild(time);
-              }
-              overlayModule.setTurnTime(time, at);
-            }
-            var state = row2.querySelector(".lahe-rail-state");
-            if (state) state.textContent = stateLabel(item);
-            row2.setAttribute("data-state", item[record.FIELD.STATE]);
-          }
-          function isBeingEdited(note) {
-            if (!note || typeof note.getRootNode !== "function") return false;
-            var rootNode = note.getRootNode();
-            return !!rootNode && rootNode.activeElement === note;
-          }
-          function stateLabel(item) {
-            var state = item[record.FIELD.STATE];
-            if (state === record.STATE.DRAFT) return "Draft, not sent";
-            if (state === record.STATE.READY || state === record.STATE.NOT_HANDLED) return "Open";
-            return "Done";
-          }
-          function dropRow(id) {
-            var row2 = rows[id];
-            delete rows[id];
-            comments.detachNoteEditor(id);
-            if (row2 && !rail.detachCardNode(id, row2) && row2.parentNode) {
-              row2.parentNode.removeChild(row2);
-            }
-            rail.releaseCard(id, overlayModule.TAB.ACTIVE);
-          }
-          function focusNote() {
-            if (!noteHandle) return null;
-            return noteHandle.focus();
-          }
-          function noteBox() {
-            return noteHandle;
-          }
-          function collapse(next) {
-            if (hosted) {
-              collapsed = rail.collapse(next);
-              return collapsed;
-            }
-            collapsed = next === void 0 ? !collapsed : !!next;
-            if (panel) panel.hidden = collapsed;
-            if (pill) pill.hidden = !collapsed;
-            return collapsed;
-          }
-          function isCollapsed() {
-            return hosted ? rail.isCollapsed() : collapsed;
-          }
-          function bounds() {
-            if (hosted) {
-              var geometry = rail.geometry();
-              var rect = geometry.rail || geometry.pill;
-              if (!rect) return { left: 0, top: 0, width: 0, height: 0 };
-              var railReach = geometry.rail ? PANEL_SHADOW_REACH : PILL_SHADOW_REACH;
-              return {
-                left: rect.left - railReach,
-                top: rect.top - railReach,
-                width: rect.right - rect.left + railReach,
-                height: rect.bottom - rect.top + railReach * 2,
-                right: rect.right,
-                bottom: rect.bottom + railReach
-              };
-            }
-            var node = collapsed ? pill : panel;
-            if (!node || !node.getBoundingClientRect) return { left: 0, top: 0, width: 0, height: 0 };
-            var reach = collapsed ? PILL_SHADOW_REACH : PANEL_SHADOW_REACH;
-            var r = node.getBoundingClientRect();
-            return {
-              left: r.left - reach,
-              top: r.top - reach,
-              width: r.width + reach,
-              height: r.height + reach * 2,
-              right: r.right,
-              bottom: r.bottom + reach
-            };
-          }
-          function unmount() {
-            if (unsubscribe) unsubscribe();
-            unsubscribe = null;
-            Object.keys(rows).forEach(function(id) {
-              comments.detachNoteEditor(id);
-            });
-            if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
-            if (pill && pill.parentNode) pill.parentNode.removeChild(pill);
-            if (footEl && footEl.parentNode) footEl.parentNode.removeChild(footEl);
-            if (othersEl && othersEl.parentNode) othersEl.parentNode.removeChild(othersEl);
-            othersEl = null;
-            otherCards = /* @__PURE__ */ Object.create(null);
-            panel = null;
-            pill = null;
-            listEl = null;
-            footEl = null;
-            countEl = null;
-            emptyEl = null;
-            noteHandle = null;
-            rows = /* @__PURE__ */ Object.create(null);
-            mounted = false;
-            hostedStyleNode = null;
-          }
-          function quoteOf2(item) {
-            var region = item && item.region;
-            if (region && typeof region.label === "string" && region.label) return region.label;
-            if (typeof item.before === "string" && item.before) return item.before;
-            return "";
-          }
-          function showOthers(groups) {
-            var host = hosted ? providedHost : listEl;
-            if (!doc || !host) return 0;
-            if (!othersEl) {
-              othersEl = el("section", "lahe-rail-others");
-              othersEl.setAttribute("data-lahe-others", "");
-              othersEl.setAttribute("aria-label", "Comments filed in another review");
-              othersEl.style.order = "8";
-              ensureHostedStyle(othersEl);
-              host.appendChild(othersEl);
-            }
-            while (othersEl.firstChild) othersEl.removeChild(othersEl.firstChild);
-            ensureHostedStyle(othersEl);
-            otherCards = /* @__PURE__ */ Object.create(null);
-            var shown = 0;
-            (Array.isArray(groups) ? groups : []).forEach(function(group2) {
-              var records = Array.isArray(group2 && group2.records) ? group2.records : [];
-              if (!records.length) return;
-              var box2 = el("div", "lahe-rail-othergroup");
-              box2.appendChild(el("span", "lahe-rail-footlabel", "Filed in another review"));
-              box2.appendChild(el(
-                "p",
-                "lahe-rail-otherfrom",
-                "Filed with \u201C" + String(group2.title || "another review") + "\u201D, worked by " + String(group2.agent || "an agent") + ". To work on these, ask your agent to pick that review up from the Library."
-              ));
-              records.forEach(function(item) {
-                if (!item || typeof item.id !== "string") return;
-                var card = el("div", "lahe-rail-othercard");
-                card.setAttribute("data-lahe-other-card", String(group2.key) + ":" + item.id);
-                var kind = el("div", "lahe-rail-otherkind");
-                kind.appendChild(el("span", null, String(item.kind || "comment")));
-                kind.appendChild(el("span", null, item.state ? stateLabel(item) : ""));
-                card.appendChild(kind);
-                var quote = quoteOf2(item);
-                if (quote) card.appendChild(el("div", "lahe-rail-otherquote", quote));
-                if (typeof item.note === "string" && item.note) card.appendChild(el("div", "lahe-rail-othernote", item.note));
-                box2.appendChild(card);
-                otherCards[String(group2.key) + "\0" + item.id] = card;
-                shown += 1;
-              });
-              othersEl.appendChild(box2);
-            });
-            othersEl.hidden = shown === 0;
-            return shown;
-          }
-          function isMounted() {
-            return mounted;
-          }
-          function handle() {
-            return api;
-          }
-          var api = {
-            PANEL_CLASS,
-            PANEL_ATTR,
-            ROW_CLASS,
-            mount,
-            unmount,
-            isMounted,
-            refresh,
-            rowCount: function() {
-              return Object.keys(rows).length;
-            },
-            hintText,
-            focusNote,
-            noteBox,
-            ensureNoteBox,
-            setReadOnly,
-            collapse,
-            isCollapsed,
-            bounds,
-            showOthers,
-            otherCardCount: function() {
-              return Object.keys(otherCards).length;
-            },
-            // What the read-only list says, and how many controls it holds (none).
-            othersText: function() {
-              return othersEl ? othersEl.textContent : "";
-            },
-            otherControlCount: function() {
-              return othersEl ? othersEl.querySelectorAll("button,textarea,input,[contenteditable='true']").length : 0;
-            }
-          };
-          return api;
-        }
-        return {
-          PANEL_CLASS,
-          PANEL_ATTR,
-          ROW_CLASS,
-          PANEL_WIDTH,
-          PANEL_STYLE,
-          createActiveTab
-        };
-      });
-    }
-  });
-
   // src/layer/tab_done.js
   var require_tab_done = __commonJS({
     "src/layer/tab_done.js"(exports, module) {
@@ -4285,10 +3337,10 @@
             item: page.records.item,
             retry: page.records.retry,
             keep: function(item) {
-              var kept = page.records.keep(item);
-              if (kept === "kept") page.refused[item.id] = true;
+              var kept2 = page.records.keep(item);
+              if (kept2 === "kept") page.refused[item.id] = true;
               else delete page.refused[item.id];
-              return kept;
+              return kept2;
             }
           };
           var toasts = doneWords.createReplyToasts({
@@ -4540,16 +3592,16 @@
               roundState[id] = { total: view.rounds.length, earlierOpen: false };
             }
             if (view.folded > 0) node.appendChild(buildEarlier(id, node, view));
-            view.rounds.forEach(function(turns, index2) {
+            view.rounds.forEach(function(turns, index) {
               var pair = el("div", "lahe-thread-round");
-              pair.setAttribute("data-lahe-round", String(index2));
+              pair.setAttribute("data-lahe-round", String(index));
               var host = el("div", "lahe-round-turns");
               turns.forEach(function(turn) {
                 appendTurn(host, turn);
               });
               pair.appendChild(host);
               node.appendChild(pair);
-              openRound(pair, index2 >= view.folded || roundState[id].earlierOpen);
+              openRound(pair, index >= view.folded || roundState[id].earlierOpen);
             });
             if (view.pending) {
               var pending = el("div", "lahe-thread-pending");
@@ -4573,8 +3625,8 @@
             button.addEventListener("click", function() {
               var open3 = !roundState[id].earlierOpen;
               roundState[id].earlierOpen = open3;
-              Array.prototype.forEach.call(thread.querySelectorAll(".lahe-thread-round"), function(pair, index2) {
-                if (index2 < view.folded) openRound(pair, open3);
+              Array.prototype.forEach.call(thread.querySelectorAll(".lahe-thread-round"), function(pair, index) {
+                if (index < view.folded) openRound(pair, open3);
               });
               paint2(open3);
             });
@@ -5024,571 +4076,6 @@
           return api;
         }
         return { createDoneTab };
-      });
-    }
-  });
-
-  // src/layer/tab_edits.js
-  var require_tab_edits = __commonJS({
-    "src/layer/tab_edits.js"(exports, module) {
-      (function(root, factory) {
-        "use strict";
-        var browser = typeof window !== "undefined" && !!window.document;
-        if (browser) {
-          root.LAHE = root.LAHE || {};
-          root.LAHE.tabEdits = factory(
-            root,
-            root.LAHE.markers,
-            root.LAHE.record,
-            root.LAHE.normalize,
-            root.LAHE.overlay
-          );
-        } else {
-          module.exports = factory(
-            typeof globalThis !== "undefined" ? globalThis : this,
-            __require("../shared/markers.js"),
-            __require("../shared/record.js"),
-            __require("../shared/normalize.js"),
-            __require("./overlay.js")
-          );
-        }
-      })(typeof globalThis !== "undefined" ? globalThis : exports, function(root, markers, record, normalize, overlayModule) {
-        "use strict";
-        var ROW_ATTR = "data-lahe-edit-row";
-        var ROW_CLASS = "lahe-edits";
-        var DELETED_TEXT = "Deleted";
-        var UNDO_LABEL = "Undo";
-        var UNDO_TITLE = "Put this region back the way the page had it, and drop this record.";
-        var UNDO_MISSING_TITLE = "Undo needs the editing surface, which is not on this page.";
-        var FOCUS_KEEP_WORDS = 6;
-        var FOCUS_MIN_CUT = 40;
-        function focusPair(before, after) {
-          var a = String(before || "");
-          var b = String(after || "");
-          var start = 0;
-          while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
-          var end = 0;
-          while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end += 1;
-          var lead = "";
-          var cutFront = 0;
-          if (start > FOCUS_MIN_CUT) {
-            var head = a.slice(0, start);
-            var words = head.split(/(\s+)/);
-            var kept = words.slice(-FOCUS_KEEP_WORDS * 2).join("");
-            cutFront = start - kept.length;
-            if (cutFront > 0) lead = "...";
-            else cutFront = 0;
-          }
-          var tail = "";
-          var cutBack = 0;
-          if (end > FOCUS_MIN_CUT) {
-            var shared5 = a.slice(a.length - end);
-            var parts = shared5.split(/(\s+)/);
-            var keep = parts.slice(0, FOCUS_KEEP_WORDS * 2).join("");
-            cutBack = end - keep.length;
-            if (cutBack > 0) tail = "...";
-            else cutBack = 0;
-          }
-          return {
-            before: lead + a.slice(cutFront, a.length - cutBack) + tail,
-            after: lead + b.slice(cutFront, b.length - cutBack) + tail
-          };
-        }
-        var EXPORT_MISSING = "The export module is not on this page, so the hand-edit list could not be saved.";
-        var STYLE2 = [
-          // The card's own 8px step, the same one between turns of a conversation.
-          "." + ROW_CLASS + "{display:flex;flex-direction:column;gap:8px}",
-          // The rule per pair stays, and so does the accent on an edit row. This is
-          // the row's new-versus-old signal: scanning a column of cards, the accent
-          // rule is what separates the reviewer's own edits from everything else.
-          // Drop it and the pane is one undifferentiated stack.
-          "." + ROW_CLASS + "__pair{display:flex;flex-direction:column;gap:4px;",
-          "border-left:2px solid var(--line);padding-left:9px}",
-          "." + ROW_CLASS + "[data-kind='edit'] ." + ROW_CLASS + "__pair{border-left-color:var(--accent)}",
-          // pre-wrap, because an edit's text can carry the breaks the reviewer typed.
-          // Without it the rail draws their new paragraph as one more space and the
-          // row says the change did not happen.
-          "." + ROW_CLASS + "__before,." + ROW_CLASS + "__after{font-size:12.5px;line-height:1.45;",
-          "white-space:pre-wrap;",
-          "display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",
-          "." + ROW_CLASS + "__before{color:var(--ink-faint);text-decoration:line-through;",
-          "text-decoration-thickness:1px}",
-          "." + ROW_CLASS + "__after{color:var(--ink)}",
-          // A deletion has no after text, so the line that would hold it says what
-          // happened instead, in the tab's quiet register rather than in red.
-          "." + ROW_CLASS + "__after[data-empty='true']{color:var(--ink-soft);font-style:italic}",
-          // Formatting-only: the words ONCE, plainly, because they did not change.
-          // Both lines exist in the DOM so the row's shape is the same for every kind;
-          // the second one is not drawn, because printing the same sentence twice is
-          // how a reviewer learns to skip the row.
-          "." + ROW_CLASS + "[data-kind='format_only'] ." + ROW_CLASS + "__before{",
-          "text-decoration:none;color:var(--ink)}",
-          "." + ROW_CLASS + "[data-kind='format_only'] ." + ROW_CLASS + "__after{display:none}",
-          "." + ROW_CLASS + "__structure{font-size:11.5px;color:var(--ink-soft);",
-          "font-family:ui-monospace,SFMono-Regular,Menlo,monospace}",
-          "." + ROW_CLASS + "__structure:empty{display:none}",
-          // The change summary heads the pair in the rail's one caption style.
-          "." + ROW_CLASS + "__said{font-size:11px;line-height:1.35;color:var(--ink-faint);margin-bottom:-5px}",
-          "." + ROW_CLASS + "__said:empty{display:none}",
-          // A run's two pinned lines: where the new text went, then its shape. The
-          // first reads as the row's header, the second as its quieter subtitle.
-          "." + ROW_CLASS + "__run{display:flex;flex-direction:column;gap:2px}",
-          "." + ROW_CLASS + "__run[hidden]{display:none}",
-          "." + ROW_CLASS + "__run-first{margin:0;font-size:13px;line-height:1.4;color:var(--ink);font-weight:550}",
-          "." + ROW_CLASS + "__run-second{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
-          // The blocks by type, under the card's disclosure. Each carries the accent
-          // rule an edit pair wears, because every block here is the reviewer's own
-          // new text; a moved tail wears the neutral rule, because it is not.
-          "." + ROW_CLASS + "__blocks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}",
-          "." + ROW_CLASS + "__blocks[hidden]{display:none}",
-          "." + ROW_CLASS + "__block{display:flex;flex-direction:column;gap:1px;",
-          "border-left:2px solid var(--accent);padding-left:9px}",
-          "." + ROW_CLASS + "__block[data-lahe-run-block='moved']{border-left-color:var(--line)}",
-          "." + ROW_CLASS + "__block-label{font-size:11px;line-height:1.35;font-weight:600;color:var(--ink-faint)}",
-          "." + ROW_CLASS + "__block-words{font-size:12.5px;line-height:1.45;color:var(--ink);white-space:pre-wrap;",
-          "display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",
-          "." + ROW_CLASS + "__pair[hidden]{display:none}",
-          // An undo that could not be carried out says so here, on the row it failed
-          // on, in the rail's warning color. Never a silent no-op.
-          "." + ROW_CLASS + "__failed{font-size:11.5px;color:var(--warn);",
-          "background:var(--warn-wash);border-radius:7px;padding:5px 8px;margin:0}",
-          "." + ROW_CLASS + "__failed:empty{display:none}"
-        ].join("");
-        function isHandEdit2(item) {
-          return record.isHandEdit(item);
-        }
-        function tagCounts(html) {
-          var counts = /* @__PURE__ */ Object.create(null);
-          var reduced = normalize.structureOf(String(html || ""));
-          var re = /<([a-z0-9-]+)>/g;
-          var found = re.exec(reduced);
-          while (found) {
-            counts[found[1]] = (counts[found[1]] || 0) + 1;
-            found = re.exec(reduced);
-          }
-          return counts;
-        }
-        var RESET_PHRASE = {};
-        RESET_PHRASE[normalize.NOT_BOLD_TAG] = { off: "took the bold off", back: "put the bold back" };
-        RESET_PHRASE[normalize.NOT_ITALIC_TAG] = { off: "took the italic off", back: "put the italic back" };
-        function structuralSummary(beforeHtml, afterHtml) {
-          var before = tagCounts(beforeHtml);
-          var after = tagCounts(afterHtml);
-          var names = {};
-          Object.keys(before).forEach(function(n) {
-            names[n] = true;
-          });
-          Object.keys(after).forEach(function(n) {
-            names[n] = true;
-          });
-          var added = [];
-          var removed = [];
-          var resets = [];
-          Object.keys(names).sort().forEach(function(name) {
-            var delta = (after[name] || 0) - (before[name] || 0);
-            if (delta === 0) return;
-            if (RESET_PHRASE[name]) {
-              resets.push(delta > 0 ? RESET_PHRASE[name].off : RESET_PHRASE[name].back);
-              return;
-            }
-            if (delta > 0) added.push("<" + name + ">" + (delta > 1 ? " x" + delta : ""));
-            if (delta < 0) removed.push("<" + name + ">" + (delta < -1 ? " x" + -delta : ""));
-          });
-          var parts = [];
-          if (added.length) parts.push("added " + added.join(" "));
-          if (removed.length) parts.push("removed " + removed.join(" "));
-          for (var r = 0; r < resets.length; r += 1) parts.push(resets[r]);
-          if (!parts.length) return "the markup changed";
-          return parts.join(", ");
-        }
-        function rowText(item) {
-          var kind = item[record.FIELD.KIND];
-          var before = item[record.FIELD.BEFORE];
-          var after = item[record.FIELD.AFTER];
-          if (kind === record.KIND.DELETE) {
-            return { before: typeof before === "string" ? before : "", after: DELETED_TEXT, emptyAfter: true, structure: "" };
-          }
-          if (kind === record.KIND.FORMAT_ONLY) {
-            return {
-              before: typeof after === "string" ? after : typeof before === "string" ? before : "",
-              after: typeof after === "string" ? after : typeof before === "string" ? before : "",
-              emptyAfter: false,
-              structure: structuralSummary(item[record.FIELD.BEFORE_HTML], item[record.FIELD.AFTER_HTML])
-            };
-          }
-          return {
-            before: typeof before === "string" ? before : "",
-            after: typeof after === "string" ? after : "",
-            emptyAfter: typeof after !== "string" || after === "",
-            structure: ""
-          };
-        }
-        function runWashIndexes(item) {
-          var list = item && Array.isArray(item[record.FIELD.NEW_BLOCKS]) ? item[record.FIELD.NEW_BLOCKS] : [];
-          var out = [];
-          list.forEach(function(b, i) {
-            if (b && b.from_anchor !== true) out.push(i);
-          });
-          return out;
-        }
-        function runAnchorPair(item) {
-          var F = record.FIELD;
-          var before = normalize.blockText(typeof item[F.BEFORE_HTML] === "string" ? item[F.BEFORE_HTML] : "");
-          var afterHtml = typeof item[F.ANCHOR_AFTER_HTML] === "string" ? item[F.ANCHOR_AFTER_HTML] : null;
-          if (afterHtml === null) return null;
-          var after = normalize.blockText(afterHtml);
-          var tagAfter = item[F.ANCHOR_TAG_AFTER];
-          if (normalize.normalizeText(before) === normalize.normalizeText(after) && !(typeof tagAfter === "string" && tagAfter)) {
-            return null;
-          }
-          return { before, after };
-        }
-        function createEditsTab(options) {
-          var opts = options || {};
-          var store = opts.store || null;
-          if (!store) throw new TypeError("createEditsTab: a store is required");
-          var reviewId = opts.reviewId || null;
-          if (!reviewId) throw new TypeError("createEditsTab: a reviewId is required");
-          var doc = Object.prototype.hasOwnProperty.call(opts, "document") ? opts.document : typeof document !== "undefined" ? document : null;
-          var rail = opts.overlay || overlayModule.shared;
-          var host = opts.host || null;
-          var editing = opts.editing || null;
-          var washModules = opts.washModules || null;
-          var mounted = false;
-          var unsubscribe = null;
-          var rows = /* @__PURE__ */ Object.create(null);
-          var lastExport = null;
-          var lastExportPromise = null;
-          var lastUndo = null;
-          function el(tag, className, text2) {
-            var node = doc.createElement(tag);
-            if (className) node.className = className;
-            if (text2 !== void 0 && text2 !== null) node.textContent = text2;
-            markers.markChrome(node);
-            return node;
-          }
-          function handEdits() {
-            return store.read(reviewId).filter(isHandEdit2).map(function(item, index2) {
-              return { item, index: index2 };
-            }).sort(function(a, b) {
-              var at = String(a.item[record.FIELD.CREATED_AT] || "");
-              var bt = String(b.item[record.FIELD.CREATED_AT] || "");
-              if (at !== bt) return at < bt ? -1 : 1;
-              return a.index - b.index;
-            }).map(function(row2) {
-              return row2.item;
-            });
-          }
-          function exportModule() {
-            if (opts.exportModule) return opts.exportModule;
-            var ns = root && root.LAHE ? root.LAHE : null;
-            if (ns && ns.export && typeof ns.export.exportRecords === "function") return ns.export;
-            return null;
-          }
-          function mount() {
-            if (mounted) return api;
-            mounted = true;
-            if (!doc || !host) return api;
-            addStyle();
-            if (editing && typeof editing.onChange === "function") {
-              unsubscribe = editing.onChange(function(item, event) {
-                if (event === "typed" && refreshOne(item)) return;
-                refresh();
-                if (event === "committed" && item) washCommitted(item);
-              });
-            }
-            refresh();
-            return api;
-          }
-          function addStyle() {
-            if (host.querySelector("style[data-lahe-edits-style]")) return;
-            var style = doc.createElement("style");
-            style.setAttribute("data-lahe-edits-style", "");
-            markers.markChrome(style);
-            style.textContent = STYLE2;
-            host.insertBefore(style, host.firstChild);
-          }
-          function refresh() {
-            return typeof rail.batchCards === "function" ? rail.batchCards(refreshNow) : refreshNow();
-          }
-          function refreshNow() {
-            if (!mounted || !doc || !host) return api;
-            var items = handEdits();
-            var seen = /* @__PURE__ */ Object.create(null);
-            items.forEach(function(item) {
-              var id = item[record.FIELD.ID];
-              seen[id] = true;
-              rail.upsertCard(item);
-              if (!rows[id]) {
-                rows[id] = buildRow(item);
-                rail.attachCardNode(id, rows[id]);
-              } else if (rows[id].parentNode === null) {
-                rail.attachCardNode(id, rows[id]);
-              }
-              updateRow(rows[id], item);
-            });
-            Object.keys(rows).forEach(function(id) {
-              if (!seen[id]) dropRow(id);
-            });
-            return api;
-          }
-          function refreshOne(item) {
-            if (!mounted || !doc || !host || !item || !isHandEdit2(item)) return false;
-            var id = item[record.FIELD.ID];
-            var row2 = rows[id];
-            if (!row2 || row2.parentNode === null) return false;
-            rail.upsertCard(item);
-            updateRow(row2, item);
-            return true;
-          }
-          function buildRow(item) {
-            var row2 = el("div", ROW_CLASS);
-            row2.setAttribute(ROW_ATTR, item[record.FIELD.ID]);
-            row2.setAttribute("data-kind", item[record.FIELD.KIND]);
-            row2.appendChild(el("p", ROW_CLASS + "__said", ""));
-            var run = el("div", ROW_CLASS + "__run");
-            var runFirst = el("p", ROW_CLASS + "__run-first", "");
-            runFirst.setAttribute("data-lahe-run-first", "");
-            var runSecond = el("p", ROW_CLASS + "__run-second", "");
-            runSecond.setAttribute("data-lahe-run-second", "");
-            run.appendChild(runFirst);
-            run.appendChild(runSecond);
-            run.hidden = true;
-            row2.appendChild(run);
-            var pair = el("div", ROW_CLASS + "__pair");
-            pair.appendChild(el("p", ROW_CLASS + "__before", ""));
-            pair.appendChild(el("p", ROW_CLASS + "__after", ""));
-            row2.appendChild(pair);
-            var blockList2 = el("ol", ROW_CLASS + "__blocks");
-            blockList2.setAttribute("aria-label", "New blocks");
-            blockList2.hidden = true;
-            row2.appendChild(blockList2);
-            row2.appendChild(el("p", ROW_CLASS + "__structure", ""));
-            var failed = el("p", ROW_CLASS + "__failed", "");
-            failed.setAttribute("data-lahe-undo-failed", "");
-            row2.appendChild(failed);
-            var foot = el("div", "cardacts");
-            var undoBtn = el("button", "cardact cardact--quiet", UNDO_LABEL);
-            undoBtn.setAttribute("type", "button");
-            undoBtn.setAttribute("data-lahe-act", "undo");
-            undoBtn.addEventListener("click", function() {
-              undoRow(item[record.FIELD.ID]);
-            });
-            foot.appendChild(undoBtn);
-            row2.appendChild(foot);
-            paintUndoButton(undoBtn);
-            return row2;
-          }
-          function editingSurface() {
-            if (editing && typeof editing.undo === "function") return editing;
-            var ns = root && root.LAHE ? root.LAHE : null;
-            if (ns && ns.editing && typeof ns.editing.undo === "function") return ns.editing;
-            return null;
-          }
-          function paintUndoButton(button) {
-            if (!button) return button;
-            var available = !!editingSurface();
-            button.disabled = !available;
-            button.title = available ? UNDO_TITLE : UNDO_MISSING_TITLE;
-            return button;
-          }
-          function undoRow(id) {
-            var surface = editingSurface();
-            var row2 = rows[id];
-            var pressed = row2 ? row2.querySelector("[data-lahe-act='undo']") : null;
-            if (pressed && typeof pressed.blur === "function") pressed.blur();
-            if (!surface) {
-              sayFailed(row2, UNDO_MISSING_TITLE);
-              lastUndo = { id, reverted: false, kind: null, reason: UNDO_MISSING_TITLE };
-              return lastUndo;
-            }
-            sayFailed(row2, "");
-            var result = surface.undo(id) || { reverted: false, kind: null, reason: "undo answered nothing" };
-            lastUndo = { id, reverted: !!result.reverted, kind: result.kind || null, reason: result.reason || null };
-            if (!result.reverted) sayFailed(row2, "Could not undo this: " + String(result.reason || "no reason given"));
-            refresh();
-            return lastUndo;
-          }
-          function sayFailed(row2, text2) {
-            if (!row2) return null;
-            var said2 = row2.querySelector("[data-lahe-undo-failed]");
-            if (said2) said2.textContent = text2 || "";
-            return said2;
-          }
-          function updateRow(row2, item) {
-            var text2 = rowText(item);
-            var summary = overlayModule.runSummary(item);
-            row2.setAttribute("data-kind", item[record.FIELD.KIND]);
-            var before = row2.querySelector("." + ROW_CLASS + "__before");
-            var after = row2.querySelector("." + ROW_CLASS + "__after");
-            var pair = row2.querySelector("." + ROW_CLASS + "__pair");
-            if (summary) {
-              var anchorPair = runAnchorPair(item);
-              before.textContent = anchorPair ? anchorPair.before : "";
-              after.textContent = anchorPair ? anchorPair.after : "";
-              after.setAttribute("data-empty", "false");
-              pair.hidden = !anchorPair;
-            } else {
-              var focused = focusPair(text2.before, text2.after);
-              before.textContent = focused.before;
-              after.textContent = focused.after;
-              after.setAttribute("data-empty", text2.emptyAfter ? "true" : "false");
-              pair.hidden = false;
-            }
-            row2.querySelector("." + ROW_CLASS + "__structure").textContent = summary ? "" : text2.structure;
-            row2.querySelector("." + ROW_CLASS + "__said").textContent = summary ? "" : item[record.FIELD.CHANGE] || "";
-            paintRun(row2, summary);
-            paintUndoButton(row2.querySelector("[data-lahe-act='undo']"));
-            return row2;
-          }
-          function paintRun(row2, summary) {
-            var run = row2.querySelector("." + ROW_CLASS + "__run");
-            var list = row2.querySelector("." + ROW_CLASS + "__blocks");
-            run.hidden = !summary;
-            list.hidden = !summary;
-            row2.querySelector("[data-lahe-run-first]").textContent = summary ? summary.first : "";
-            row2.querySelector("[data-lahe-run-second]").textContent = summary ? summary.second : "";
-            var key = summary ? JSON.stringify(summary.blocks) : "";
-            if (list.getAttribute("data-lahe-run-key") === key) return;
-            list.setAttribute("data-lahe-run-key", key);
-            while (list.firstChild) list.removeChild(list.firstChild);
-            if (!summary) return;
-            summary.blocks.forEach(function(b) {
-              var li = el("li", ROW_CLASS + "__block");
-              li.setAttribute("data-lahe-run-block", b.moved ? "moved" : "new");
-              var label = el("span", ROW_CLASS + "__block-label", b.moved ? b.label + ", moved" : b.label);
-              label.setAttribute("data-lahe-run-label", "");
-              var words = el("span", ROW_CLASS + "__block-words", b.text);
-              words.setAttribute("data-lahe-run-words", "");
-              li.appendChild(label);
-              li.appendChild(words);
-              list.appendChild(li);
-            });
-          }
-          function washCommitted(item) {
-            var ns = washModules || (root && root.LAHE ? root.LAHE : null);
-            if (!doc || !ns || !ns.anchor || !ns.blocks || !ns.highlight || !ns.highlight.shared) return 0;
-            var indexes = runWashIndexes(item);
-            if (!indexes.length) return 0;
-            var F = record.FIELD;
-            var ref = item[F.REGION] && item[F.REGION].ref;
-            if (!ref) return 0;
-            var marked = 0;
-            try {
-              var found = ns.anchor.resolve(ref, doc, { placement: item[F.PLACEMENT], tagAfter: item[F.ANCHOR_TAG_AFTER] });
-              if (!found || !found.element) return 0;
-              var run = ns.blocks.runElementsFor(item, doc, found.element);
-              run.blocks.forEach(function(b) {
-                if (b.status !== "whole" || indexes.indexOf(b.index) === -1 || !b.elements[0]) return;
-                var range = doc.createRange();
-                range.selectNodeContents(b.elements[0]);
-                if (ns.highlight.shared.markChanged("run:" + item[F.ID] + ":" + b.index, range)) marked += 1;
-              });
-            } catch (err) {
-              return marked;
-            }
-            return marked;
-          }
-          function dropRow(id) {
-            var row2 = rows[id];
-            if (row2 && row2.parentNode) row2.parentNode.removeChild(row2);
-            delete rows[id];
-          }
-          function exportList() {
-            var mod = exportModule();
-            var items = handEdits().reverse();
-            if (!mod) {
-              lastExport = { ok: false, reason: EXPORT_MISSING, text: null, count: items.length };
-              lastExportPromise = Promise.resolve(lastExport);
-              return lastExportPromise;
-            }
-            lastExportPromise = mod.exportRecords(items, { scope: mod.SCOPE.SLICE, label: "hand-edits" }).then(function(result) {
-              lastExport = {
-                ok: result.ok,
-                reason: null,
-                text: result.text,
-                count: items.length,
-                filename: result.filename
-              };
-              return lastExport;
-            }).catch(function(err) {
-              lastExport = { ok: false, reason: err.message, text: null, count: items.length };
-              return lastExport;
-            });
-            return lastExportPromise;
-          }
-          function unmount() {
-            if (unsubscribe) unsubscribe();
-            unsubscribe = null;
-            Object.keys(rows).forEach(function(id) {
-              dropRow(id);
-            });
-            mounted = false;
-          }
-          var api = {
-            ROW_ATTR,
-            ROW_CLASS,
-            mount,
-            unmount,
-            isMounted: function() {
-              return mounted;
-            },
-            refresh,
-            rowCount: function() {
-              return Object.keys(rows).length;
-            },
-            // The list as data, newest first: what the rows are showing, without a
-            // caller reaching into a closed shadow root to read it.
-            rows: function() {
-              return handEdits().reverse().map(function(item) {
-                var text2 = rowText(item);
-                return {
-                  id: item[record.FIELD.ID],
-                  kind: item[record.FIELD.KIND],
-                  before: text2.before,
-                  after: text2.after,
-                  structure: text2.structure,
-                  said: item[record.FIELD.CHANGE] || null,
-                  run: overlayModule.runSummary(item)
-                };
-              });
-            },
-            // R28, from the row. The button is what a reviewer presses; these are for
-            // a caller that cannot reach into the rail's closed root.
-            undoRow,
-            undoButton: function(id) {
-              var row2 = rows[id];
-              return row2 ? row2.querySelector("[data-lahe-act='undo']") : null;
-            },
-            lastUndo: function() {
-              return lastUndo;
-            },
-            exportList,
-            lastExport: function() {
-              return lastExport;
-            },
-            exportDone: function() {
-              return lastExportPromise;
-            }
-          };
-          return api;
-        }
-        return {
-          ROW_ATTR,
-          ROW_CLASS,
-          STYLE: STYLE2,
-          DELETED_TEXT,
-          focusPair,
-          EXPORT_MISSING,
-          UNDO_LABEL,
-          UNDO_TITLE,
-          UNDO_MISSING_TITLE,
-          isHandEdit: isHandEdit2,
-          structuralSummary,
-          rowText,
-          runWashIndexes,
-          createEditsTab
-        };
       });
     }
   });
@@ -7590,17 +6077,17 @@
           }
           function insertAfterBlock(block, el, fromAnchor, moved) {
             var point;
-            var index2;
+            var index;
             if (block === session.anchor) {
               point = session.container ? blocks.startPointIn(session.anchor) : blocks.insertPointAfter(session.anchor);
-              index2 = 0;
+              index = 0;
             } else {
               point = { parent: block.parentNode, before: block.nextSibling };
               var entry = runEntryOf(block);
-              index2 = session.run.indexOf(entry) + 1;
+              index = session.run.indexOf(entry) + 1;
             }
             point.parent.insertBefore(el, point.before);
-            session.run.splice(index2, 0, { el, fromAnchor: !!fromAnchor, moved: moved || null, html: null, dirty: true });
+            session.run.splice(index, 0, { el, fromAnchor: !!fromAnchor, moved: moved || null, html: null, dirty: true });
             return el;
           }
           function removeRunBlock(el) {
@@ -8172,7 +6659,7 @@
             var unit = unitOf(range.startContainer);
             if (!unit) return null;
             var units = sessionUnits();
-            var index2 = units.indexOf(unit);
+            var index = units.indexOf(unit);
             var spans = !range.collapsed && unitOf(range.endContainer) !== unit;
             var intent = gestures.edgeDeleteFor({
               key,
@@ -8180,8 +6667,8 @@
               spansBlocks: spans,
               atBlockStart: range.collapsed && atUnitStart(range, unit),
               atBlockEnd: range.collapsed && atUnitEnd(range, unit),
-              firstBlock: index2 === 0,
-              lastBlock: index2 === units.length - 1
+              firstBlock: index === 0,
+              lastBlock: index === units.length - 1
             });
             if (!intent) return null;
             if (intent === gestures.EDGE.REFUSE) return intent;
@@ -8191,8 +6678,8 @@
               return intent;
             }
             structural("merge", function() {
-              if (intent === gestures.EDGE.MERGE_PREVIOUS) mergeUnits(units[index2 - 1], unit);
-              else mergeUnits(unit, units[index2 + 1]);
+              if (intent === gestures.EDGE.MERGE_PREVIOUS) mergeUnits(units[index - 1], unit);
+              else mergeUnits(unit, units[index + 1]);
             });
             return intent;
           }
@@ -9591,8 +8078,8 @@
           function removeFormat(command, value) {
             var authors = resetStyled(command);
             var ran = doc.execCommand(command, false, value === void 0 ? null : value) === true;
-            var converted34 = convertResets(command, authors);
-            if (converted34) return true;
+            var converted36 = convertResets(command, authors);
+            if (converted36) return true;
             if (!commandActive(command)) return ran;
             return wrapSelection(command) || ran;
           }
@@ -9602,7 +8089,7 @@
             if (!tag) return 0;
             var styled = resetStyled(command);
             var property = command === COMMANDS.bold ? "font-weight" : "font-style";
-            var converted34 = 0;
+            var converted36 = 0;
             var last2 = null;
             for (var i = 0; i < styled.length; i += 1) {
               var el = styled[i];
@@ -9617,11 +8104,11 @@
               } else {
                 marker3.appendChild(el);
               }
-              converted34 += 1;
+              converted36 += 1;
               last2 = marker3;
             }
             if (last2) selectContents(last2);
-            return converted34;
+            return converted36;
           }
           function resetStyled(command) {
             var block = formatScope();
@@ -10459,7 +8946,7 @@
             barParts.hint.setAttribute("data-lahe-notice", notice ? "true" : "false");
             barParts.hint.setAttribute("role", notice ? "status" : "presentation");
           }
-          function openMenu(index2) {
+          function openMenu(index) {
             if (!barParts || menuOpen || barParts.typeBtn.disabled) return false;
             var range = liveRange();
             if (range && inSession(range.startContainer)) menuSavedRange = range.cloneRange();
@@ -10470,13 +8957,13 @@
             var bar = barNode.getBoundingClientRect();
             var menuHeight = barParts.menu.getBoundingClientRect().height;
             if (win && bar.bottom + menuHeight + 8 > (win.innerHeight || 768)) barParts.menu.classList.add("lahe-edit-bar__menu--up");
-            focusRow(index2 || 0);
+            focusRow(index || 0);
             return true;
           }
-          function focusRow(index2) {
+          function focusRow(index) {
             var rows = barParts.rows;
             var n = rows.length;
-            var next = (index2 % n + n) % n;
+            var next = (index % n + n) % n;
             rows[next].focus();
             return next;
           }
@@ -10514,7 +9001,7 @@
           }
           function onMenuKey(event) {
             var root = barParts.menu.getRootNode();
-            var index2 = barParts.rows.indexOf(root.activeElement);
+            var index = barParts.rows.indexOf(root.activeElement);
             var got = gestures.gestureFor({ type: "keydown", key: event.key, blockMenuOpen: true, editing: true });
             if (got.gesture === gestures.GESTURE.CLOSE_MENU) {
               event.preventDefault();
@@ -10524,10 +9011,10 @@
             }
             if (event.key === "ArrowDown") {
               event.preventDefault();
-              focusRow(index2 + 1);
+              focusRow(index + 1);
             } else if (event.key === "ArrowUp") {
               event.preventDefault();
-              focusRow(index2 - 1);
+              focusRow(index - 1);
             } else if (event.key === "Home") {
               event.preventDefault();
               focusRow(0);
@@ -11508,7 +9995,7 @@
         }
       })(typeof globalThis !== "undefined" ? globalThis : exports, function(ns, ownScript) {
         "use strict";
-        var VERSION = "0.4.0+2f39cf7a2ab8";
+        var VERSION = "0.4.0+b7ed752274df";
         var protocol = ns.protocol;
         var record = ns.record;
         var markers = ns.markers;
@@ -12516,15 +11003,15 @@
             });
             var changed = ns.sync.diffBlockTexts(before, texts);
             var marked = 0;
-            changed.forEach(function(index2) {
-              var el = entries[index2].el;
+            changed.forEach(function(index) {
+              var el = entries[index].el;
               if (!el || !el.isConnected) return;
-              if (ns.sync.isExcludedBlock(before, entries[index2].text, ns.sync.blockPath(el))) return;
+              if (ns.sync.isExcludedBlock(before, entries[index].text, ns.sync.blockPath(el))) return;
               if (ns.sync.isVisuallyHidden(el)) return;
               if (blockIsBusy(el)) return;
               var range = doc.createRange();
               range.selectNodeContents(el);
-              if (comments.highlights.markChanged(index2 + ":" + entries[index2].text, range)) marked += 1;
+              if (comments.highlights.markChanged(index + ":" + entries[index].text, range)) marked += 1;
             });
             ns.sync.noteStableBlocks(texts);
             counters3.changesPainted += marked;
@@ -13459,18 +11946,18 @@
     return found;
   }
   function cleanAttributes(attributes) {
-    const kept = [];
+    const kept2 = [];
     for (const { name, value } of attributes) {
       if (isToolAttrName(name) || DROPPED_ATTRIBUTES.has(name) || name.startsWith("on")) continue;
       if (name === "class") {
         const tokens = value.split(/\s+/).filter((token) => token !== "" && !isToolClassToken(token));
-        if (tokens.length > 0) kept.push({ name, value: tokens.join(" ") });
+        if (tokens.length > 0) kept2.push({ name, value: tokens.join(" ") });
         continue;
       }
       if (URL_ATTRIBUTES.has(name) && !isSafeUrl(value)) continue;
-      kept.push({ name, value });
+      kept2.push({ name, value });
     }
-    return kept.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    return kept2.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   }
   function startTag(name, attributes) {
     let out = "<" + name;
@@ -13521,20 +12008,20 @@
       if (dropDepth > 0 || isDroppedSubtreeTag(name) || role === ROLE_CHROME) action = "drop";
       else if (role === ROLE_WRAP) action = "unwrap";
       const emitName = RENAMED_TAGS.get(name) ?? name;
-      const kept = cleanAttributes(attributes);
+      const kept2 = cleanAttributes(attributes);
       if (isVoidTag(name)) {
-        if (action === "keep") out.push(startTag(emitName, kept));
+        if (action === "keep") out.push(startTag(emitName, kept2));
         return;
       }
       const resets = action === "keep" ? resetTagsForStyle(lastValue(attributes, "style") ?? "") : [];
-      const keepsOwnTag = resets.length === 0 || kept.length > 0 || name !== "span";
+      const keepsOwnTag = resets.length === 0 || kept2.length > 0 || name !== "span";
       const emitNames = keepsOwnTag ? [...resets, emitName] : [...resets];
       if (action === "drop") dropDepth += 1;
       const preservesWhitespace = action === "keep" && isWhitespacePreservingTag(name);
       if (preservesWhitespace) preDepth += 1;
       if (action === "keep") {
-        emitNames.forEach((emitted, index2) => {
-          out.push(index2 === emitNames.length - 1 ? startTag(emitted, kept) : "<" + emitted + ">");
+        emitNames.forEach((emitted, index) => {
+          out.push(index === emitNames.length - 1 ? startTag(emitted, kept2) : "<" + emitted + ">");
         });
       }
       stack.push({ name, emitNames, action, preservesWhitespace });
@@ -13676,11 +12163,11 @@
       parts.push(preDepth > 0 ? protectPreformatted(data) : collapseSpaces(data));
       return;
     }
-    const isElement16 = type === NODE_TYPE.ELEMENT;
-    if (!isElement16 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
+    const isElement15 = type === NODE_TYPE.ELEMENT;
+    if (!isElement15 && type !== NODE_TYPE.DOCUMENT && type !== NODE_TYPE.FRAGMENT) return;
     let childDepth = preDepth;
     let isBlock = false;
-    if (isElement16) {
+    if (isElement15) {
       if (skip(node)) return;
       const tag = node.tagName?.toLowerCase() ?? "";
       if (isDroppedSubtreeTag(tag)) return;
@@ -13865,9 +12352,9 @@
       return { ok: false, reason: "suggestions holds " + String(list.length) + " fixes, more than " + String(SUGGESTIONS_MAX) };
     }
     const suggestions = [];
-    for (const [index2, entry] of list.entries()) {
+    for (const [index, entry] of list.entries()) {
       const candidate = entry;
-      const label = "suggestion " + String(index2);
+      const label = "suggestion " + String(index);
       if (!isJsonObject(candidate)) return { ok: false, reason: label + " must be an object" };
       const { block, from, to } = candidate;
       if (typeof block !== "number" || !Number.isInteger(block) || block < 0) {
@@ -14524,8 +13011,8 @@
   function joinWords(parts) {
     return parts.filter((part) => part !== "").join(" ");
   }
-  function wordAt(list, index2) {
-    return list[index2] ?? "";
+  function wordAt(list, index) {
+    return list[index] ?? "";
   }
   function wordTotal(words) {
     return words === "" ? 0 : words.split(" ").length;
@@ -14547,8 +13034,8 @@
     const leafList = leaves.map(wordsFor);
     const limit = Math.min(leafList.length, blockList2.length + RUN_WALK_SLACK);
     const result = [];
-    for (let index2 = 0; index2 < blockList2.length; index2 += 1) {
-      result.push({ index: index2, status: MATCH_STATUS.MISSING, leaves: [] });
+    for (let index = 0; index < blockList2.length; index += 1) {
+      result.push({ index, status: MATCH_STATUS.MISSING, leaves: [] });
     }
     function tryAt(blockIndex2, leafIndex2) {
       const target = wordAt(blockList2, blockIndex2);
@@ -15358,8 +13845,8 @@
     if (thread === void 0) return [];
     if (!Array.isArray(thread)) return ["thread must be an array of completed exchanges"];
     const problems = [];
-    thread.forEach((round, index2) => {
-      const at = "thread[" + String(index2) + "]";
+    thread.forEach((round, index) => {
+      const at = "thread[" + String(index) + "]";
       if (!isJsonObject(round)) {
         problems.push(at + " must be an object");
         return;
@@ -15682,8 +14169,8 @@
   }
   function trimRunHistory(history) {
     const cut2 = history.length - RUN_HISTORY_KEEP;
-    return history.map((entry, index2) => {
-      if (index2 >= cut2) return entry;
+    return history.map((entry, index) => {
+      if (index >= cut2) return entry;
       return {
         rev: entry.rev,
         after: entry.after,
@@ -15810,7 +14297,7 @@
     return Date.parse(round?.reviewer?.at || round?.agent?.at || "");
   }
   function chronologicalThread(item) {
-    return threadOf(item).map((round, index2) => ({ round, index: index2, time: timeOf(round) })).sort((a, b) => {
+    return threadOf(item).map((round, index) => ({ round, index, time: timeOf(round) })).sort((a, b) => {
       const aKnown = Number.isFinite(a.time);
       const bKnown = Number.isFinite(b.time);
       if (aKnown && bKnown && a.time !== b.time) return a.time - b.time;
@@ -16023,9 +14510,9 @@
     const region = isJsonObject(item.region) ? item.region : emptyRegion();
     const list = [...acceptedPageTexts(item)];
     if (!list.includes(text2)) list.push(text2);
-    const kept = list.slice(Math.max(0, list.length - ACCEPTED_PAGE_TEXTS_MAX));
-    item.region = { ...region, accepted_page_texts: kept };
-    return kept;
+    const kept2 = list.slice(Math.max(0, list.length - ACCEPTED_PAGE_TEXTS_MAX));
+    item.region = { ...region, accepted_page_texts: kept2 };
+    return kept2;
   }
 
   // src/domain/subject.ts
@@ -16293,8 +14780,8 @@
         tag: typeof other.anchor_tag_after === "string" && other.anchor_tag_after !== "" ? other.anchor_tag_after : null,
         html: stringOrNull(html)
       };
-      keys.forEach((one, index2) => {
-        if (one !== "" && one === key && !out[index2]) out[index2] = taken2;
+      keys.forEach((one, index) => {
+        if (one !== "" && one === key && !out[index]) out[index] = taken2;
       });
       if (anchorKey !== "" && anchorKey === key && !out.anchor) out.anchor = taken2;
     }
@@ -16434,8 +14921,8 @@
   }
   function parseBlocks(list) {
     const blocks = [];
-    for (const [index2, block] of list.entries()) {
-      const at = "block " + String(index2);
+    for (const [index, block] of list.entries()) {
+      const at = "block " + String(index);
       if (!isJsonObject(block)) return { refusal: at + " is not an object" };
       const fromAnchor = block["from_anchor"];
       if (fromAnchor !== void 0 && typeof fromAnchor !== "boolean") return { refusal: at + " from_anchor is not a boolean" };
@@ -16518,10 +15005,10 @@
     const parts = html.split(/(<\/?[a-z-]+>)/).filter((part) => part !== "");
     const pieces = [];
     let joined = "";
-    parts.forEach((part, index2) => {
+    parts.forEach((part, index) => {
       if (TAG_SEGMENT.test(part)) return;
       const text2 = decodeBasic(part);
-      pieces.push({ index: index2, start: joined.length, text: text2 });
+      pieces.push({ index, start: joined.length, text: text2 });
       joined += text2;
     });
     const found = joined.indexOf(from);
@@ -16564,19 +15051,19 @@
     for (const [i, raw] of list.entries()) {
       const suggestion = isJsonObject(raw) ? raw : {};
       const at = "suggestion " + String(i);
-      const index2 = suggestion["block"];
+      const index = suggestion["block"];
       const from = suggestion["from"];
       const to = suggestion["to"];
-      const block = typeof index2 === "number" ? blocks[index2] : void 0;
-      if (block === void 0 || typeof index2 !== "number" || typeof from !== "string" || from === "" || typeof to !== "string") {
+      const block = typeof index === "number" ? blocks[index] : void 0;
+      if (block === void 0 || typeof index !== "number" || typeof from !== "string" || from === "" || typeof to !== "string") {
         return notFound(at + " does not name a block and a from");
       }
-      if (block.from_anchor === true) return notFound(at + ": block " + String(index2) + " is marked from_anchor, the page's own words");
+      if (block.from_anchor === true) return notFound(at + ": block " + String(index) + " is marked from_anchor, the page's own words");
       const reworded = rewordBlock(block.html, from, to);
-      if (reworded === null) return notFound(at + ": from is not in block " + String(index2) + " exactly once");
+      if (reworded === null) return notFound(at + ": from is not in block " + String(index) + " exactly once");
       const cleaned = cleanBlock(block.tag, reworded);
-      if (!("html" in cleaned)) return notFound(at + " leaves block " + String(index2) + " empty or unsafe");
-      blocks[index2] = { ...block, html: cleaned.html };
+      if (!("html" in cleaned)) return notFound(at + " leaves block " + String(index) + " empty or unsafe");
+      blocks[index] = { ...block, html: cleaned.html };
     }
     const built = buildRunAfter(item.anchor_after_html, blocks);
     return bumpRev(item, {
@@ -16593,11 +15080,11 @@
     choiceStateOf: () => choiceStateOf,
     latestChoiceByGroup: () => latestChoiceByGroup
   });
-  function choiceStateOf(item, kept) {
+  function choiceStateOf(item, kept2) {
     const state = item?.state;
     if (state === STATE.HANDLED) return CHOICE_STATE.DONE;
     if (state === STATE.NOT_HANDLED) return CHOICE_STATE.NOT_HANDLED;
-    if (kept || state === STATE.DRAFT) return CHOICE_STATE.KEPT;
+    if (kept2 || state === STATE.DRAFT) return CHOICE_STATE.KEPT;
     return item?.reply?.status === REPLY_STATUS.QUESTION ? CHOICE_STATE.QUESTION : CHOICE_STATE.OPEN;
   }
   function latestChoiceByGroup(items) {
@@ -17900,8 +16387,8 @@
   function tokensEqual(presented, registered) {
     const longest = Math.max(presented.length, registered.length);
     let difference = presented.length === registered.length ? 0 : 1;
-    for (let index2 = 0; index2 < longest; index2 += 1) {
-      difference |= (presented.charCodeAt(index2) || 0) ^ (registered.charCodeAt(index2) || 0);
+    for (let index = 0; index < longest; index += 1) {
+      difference |= (presented.charCodeAt(index) || 0) ^ (registered.charCodeAt(index) || 0);
     }
     return difference === 0;
   }
@@ -18216,11 +16703,11 @@
   }
   function monitorCommand(sessions, stateDir, handoffRevisions) {
     const ids = typeof sessions === "string" ? [sessions] : sessions;
-    const watched2 = ids.map((id) => {
+    const watched3 = ids.map((id) => {
       const revision = handoffRevisions?.[id];
       return " --session " + id + (revision !== void 0 && Number.isInteger(revision) ? " --handoff-rev " + String(revision) : "");
     });
-    return "lahe monitor" + watched2.join("") + stateDirFlag(stateDir);
+    return "lahe monitor" + watched3.join("") + stateDirFlag(stateDir);
   }
   function takeoverCommand(sessionId, stateDir, requestId) {
     return "lahe session takeover " + sessionId + stateDirFlag(stateDir) + (isSafeId(requestId) ? " --request " + requestId : "");
@@ -18468,7 +16955,7 @@
     const table = aliases && typeof aliases === "object" ? aliases : {};
     const byKey = /* @__PURE__ */ new Map();
     const groups = [];
-    items.forEach((item, index2) => {
+    items.forEach((item, index) => {
       const aliased = Object.hasOwn(table, item.page_origin) && table[item.page_origin] || null;
       const key = aliased === null ? pageIdentityKey(item) : pageIdentityKeyFor({ origin: aliased, path: item.page_path });
       let group2 = byKey.get(key) ?? groups.find((other) => samePage(item, other));
@@ -18481,7 +16968,7 @@
           path: item.page_path,
           title: item.page_title || null,
           first_seq: seq,
-          arrival: index2,
+          arrival: index,
           hint,
           file_origin_seen: item.page_origin === FILE_ORIGIN,
           items: []
@@ -18633,11 +17120,11 @@
   }
   function slideContext(slide) {
     if (typeof slide !== "object" || slide === null || !("total" in slide) || !("index" in slide)) return null;
-    const { total, index: index2 } = slide;
+    const { total, index } = slide;
     if (typeof total !== "number" || !Number.isInteger(total) || total < 0) return null;
     const uncounted = "uncounted" in slide && slide.uncounted === true;
-    const position = typeof index2 === "number" && Number.isInteger(index2) && index2 >= 1 && index2 <= total ? index2 : null;
-    if (uncounted ? index2 !== null : position === null) return null;
+    const position = typeof index === "number" && Number.isInteger(index) && index >= 1 && index <= total ? index : null;
+    if (uncounted ? index !== null : position === null) return null;
     const text2 = (value) => typeof value === "string" ? boundData(value, CONTEXT_MAX) : null;
     return {
       index: position,
@@ -19426,7 +17913,7 @@
       get length() {
         return held.size;
       },
-      key: (index2) => [...held.keys()][index2] ?? null
+      key: (index) => [...held.keys()][index] ?? null
     };
   }
   function isStorage(value) {
@@ -19568,8 +18055,8 @@
       clearFollowupDraft: (reviewId, itemId) => {
         const held = drafts(reviewId);
         if (!Object.hasOwn(held, itemId)) return;
-        const kept = Object.entries(held).filter(([id]) => id !== itemId);
-        writeJson(storage, DRAFTS_PREFIX + reviewId, Object.fromEntries(kept));
+        const kept2 = Object.entries(held).filter(([id]) => id !== itemId);
+        writeJson(storage, DRAFTS_PREFIX + reviewId, Object.fromEntries(kept2));
       }
     };
   }
@@ -19628,8 +18115,8 @@
       return found.sort(byCreation);
     }
     function parse(reviewId, stamp2, legacyStamp) {
-      const index2 = readJson(storage, indexKey(reviewId));
-      const fields = isJsonObject(index2) ? index2 : {};
+      const index = readJson(storage, indexKey(reviewId));
+      const fields = isJsonObject(index) ? index : {};
       const removedList = idsIn(fields["removed"]);
       const removed = new Set(removedList);
       const items = /* @__PURE__ */ new Map();
@@ -19676,8 +18163,8 @@
       requireReviewId(reviewId);
       const stamp2 = stamps.current(indexKey(reviewId));
       const legacyStamp = stamps.current(oldListKey(reviewId));
-      const cached2 = cache.get(reviewId);
-      if (cached2 && cached2.stamp === stamp2 && cached2.legacyStamp === legacyStamp) return cached2;
+      const cached = cache.get(reviewId);
+      if (cached && cached.stamp === stamp2 && cached.legacyStamp === legacyStamp) return cached;
       const held = parse(reviewId, stamp2, legacyStamp);
       scanned.add(reviewId);
       cache.set(reviewId, held);
@@ -19770,8 +18257,8 @@
       requireReviewId(reviewId);
       const key = OUTBOX_PREFIX + reviewId;
       const stamp2 = stamps.current(key);
-      const cached2 = cache.get(reviewId);
-      if (cached2?.stamp === stamp2) return cached2.events;
+      const cached = cache.get(reviewId);
+      if (cached?.stamp === stamp2) return cached.events;
       const stored = readJson(storage, key);
       const events = Array.isArray(stored) ? stored.filter(isQueuedEvent) : [];
       cache.set(reviewId, { stamp: stamp2, events });
@@ -19786,8 +18273,8 @@
     function replaced(queue, event) {
       const at = queue.findIndex((queued) => queued.event_id === event.event_id);
       if (at !== -1) return queue.with(at, event);
-      const kept = isContent(event) ? queue.filter((queued) => !isContent(queued) || queued["item"] !== event["item"] || queued["rev"] !== event["rev"]) : queue;
-      return [...kept, event];
+      const kept2 = isContent(event) ? queue.filter((queued) => !isContent(queued) || queued["item"] !== event["item"] || queued["rev"] !== event["rev"]) : queue;
+      return [...kept2, event];
     }
     return {
       events: (reviewId) => [...load(reviewId)],
@@ -19800,8 +18287,8 @@
       acknowledge: (reviewId, eventIds) => {
         const accepted = new Set(eventIds);
         const queue = load(reviewId);
-        const kept = queue.filter((event) => !accepted.has(event.event_id));
-        if (kept.length !== queue.length) save(reviewId, kept);
+        const kept2 = queue.filter((event) => !accepted.has(event.event_id));
+        if (kept2.length !== queue.length) save(reviewId, kept2);
       }
     };
   }
@@ -20006,11 +18493,11 @@
         answer2(claim);
       }
       function keep() {
-        const kept = new Promise((release2) => {
+        const kept2 = new Promise((release2) => {
           releases.set(reviewId, release2);
         });
         settle(take(reviewId, false));
-        return kept;
+        return kept2;
       }
       function request(options, granted) {
         const unchecked = () => {
@@ -20209,39 +18696,10 @@
     if (probe.kind === "none") return "";
     return probe.kind === "words" ? reading2.words(element) : reading2.signature(element, probe.spelling);
   }
-  function holdsProbe(reading2, element, probe) {
-    const text2 = probeText(probe);
-    return text2 !== "" && contentOf(reading2, element, probe).includes(text2);
-  }
-  function innermostByWords(reading2, element, probe, found) {
-    if (!holdsProbe(reading2, element, probe)) return false;
-    let below = false;
-    for (const child of reading2.inner(element)) {
-      if (innermostByWords(reading2, child, probe, found)) below = true;
-    }
-    if (!below) found.push(element);
-    return true;
-  }
-  function contains(outer, inner) {
-    let current2 = inner.parentElement;
-    while (current2) {
-      if (current2 === outer) return true;
-      current2 = current2.parentElement;
-    }
-    return false;
-  }
   function elementsHolding(reading2, probe) {
     if (probe.kind === "none") return [];
-    if (probe.kind === "words") {
-      const found = [];
-      innermostByWords(reading2, reading2.scope, probe, found);
-      return found;
-    }
-    const holding = [reading2.scope, ...reading2.elements()].filter((element) => holdsProbe(reading2, element, probe));
-    return holding.filter((element, at) => {
-      const next = holding[at + 1];
-      return !next || !contains(element, next);
-    });
+    if (probe.kind === "words") return reading2.innermostWithWords(probe.words);
+    return reading2.innermostWithSignature(probe.signature, probe.spelling);
   }
   function sidesAt(reading2, element, context2) {
     const { prefix, suffix } = context2;
@@ -20348,72 +18806,122 @@
     withPageReading: () => withPageReading
   });
 
-  // src/browser/review-layer/anchoring/page-headings.ts
-  var HEADING_TAGS = /* @__PURE__ */ new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
-  function createHeadings(facts) {
-    const own = /* @__PURE__ */ new Map();
-    const within2 = /* @__PURE__ */ new Map();
-    const behind = /* @__PURE__ */ new Map();
-    const ahead = /* @__PURE__ */ new Map();
-    const headingWords = (element) => {
-      const known = own.get(element);
-      if (known !== void 0) return known;
-      const read2 = HEADING_TAGS.has(tagOf2(element)) ? normalizeText(element.textContent ?? "") || null : null;
-      own.set(element, read2);
-      return read2;
+  // src/browser/review-layer/anchoring/found-places.ts
+  var MOST_CHANGED_PLACES = 1e3;
+  var CHANGES_KEPT_UNASKED = 8;
+  var NEVER_IN_WORDS = "\0";
+  var SMALLEST_MARGIN = 256;
+  function isSamePart(before, now) {
+    if (!before || !now) return false;
+    if (before.kind === "loose" || now.kind === "loose") return before.kind === now.kind;
+    return before.element === now.element;
+  }
+  function marginFor(text2) {
+    let margin = SMALLEST_MARGIN;
+    while (margin < text2.length + 2) margin *= 4;
+    return margin;
+  }
+  function createFoundPlaces(scope, facts, words) {
+    const byText = /* @__PURE__ */ new Map();
+    const changed = /* @__PURE__ */ new Map();
+    let changes = 0;
+    const forget = (place2) => {
+      byText.delete(place2.text);
+      for (const element of place2.elements) facts.known(element)?.found?.delete(place2);
     };
-    const lastWithin = (element) => {
-      const known = within2.get(element);
-      if (known !== void 0) return known;
-      let found = null;
-      const inner = facts.inner(element);
-      for (let i = inner.length - 1; i >= 0 && !found; i -= 1) {
-        const child = inner[i];
-        if (child) found = lastWithin(child) ?? (headingWords(child) === null ? null : child);
+    const forgetAll = () => {
+      for (const place2 of [...byText.values()]) forget(place2);
+      changed.clear();
+    };
+    const note = (element, before) => {
+      if (byText.size === 0) return;
+      changed.set(element, before);
+      if (changed.size > MOST_CHANGED_PLACES) forgetAll();
+    };
+    const startOf2 = (element) => {
+      let start = 0;
+      let at = element;
+      while (at !== scope) {
+        const parent = at.parentElement;
+        const within2 = parent ? words.layoutOf(parent).startOf.get(at) : void 0;
+        if (!parent || within2 === void 0) return null;
+        start += within2;
+        at = parent;
       }
-      within2.set(element, found);
+      return start;
+    };
+    const stretchesIn = (element, before) => {
+      const offset = startOf2(element);
+      if (offset === null) return [];
+      const { text: text2, parts, starts, ends } = words.layoutOf(element);
+      if (!before) return [{ start: offset, end: offset + text2.length }];
+      const most = Math.min(before.length, parts.length);
+      let first = 0;
+      while (first < most && isSamePart(before[first], parts[first])) first += 1;
+      let last2 = 0;
+      while (last2 < most - first && isSamePart(before[before.length - 1 - last2], parts[parts.length - 1 - last2])) last2 += 1;
+      const joint = first > 0 ? ends[first - 1] ?? 0 : 0;
+      const found = [{ start: offset + joint, end: offset + (ends[parts.length - last2 - 1] ?? joint) }];
+      parts.forEach((part, at) => {
+        if (part.kind === "loose") found.push({ start: offset + (starts[at] ?? 0), end: offset + (ends[at] ?? 0) });
+      });
       return found;
     };
-    const nearestBehind = (list) => {
-      const known = behind.get(list);
-      if (known) return known;
-      const nearest = [];
-      let latest2 = null;
-      for (const sibling of list) {
-        latest2 = headingWords(sibling) === null ? lastWithin(sibling) ?? latest2 : sibling;
-        nearest.push(latest2);
-      }
-      behind.set(list, nearest);
-      return nearest;
-    };
-    const nextWorded = (list) => {
-      const known = ahead.get(list);
-      if (known) return known;
-      const stops = [];
-      let next = list.length;
-      for (let i = list.length - 1; i >= 0; i -= 1) {
-        const sibling = list[i];
-        if (sibling && (headingWords(sibling) !== null || facts.words(sibling) !== "")) next = i;
-        stops.push(next);
-      }
-      stops.reverse();
-      ahead.set(list, stops);
-      return stops;
-    };
-    return (element) => {
-      let current2 = element;
-      while (current2 && current2 !== facts.scope) {
-        const { list, at, after } = facts.siblings(current2);
-        if (after < list.length && facts.words(current2) === "") {
-          const stop = list[nextWorded(list)[after] ?? list.length];
-          const forward = stop ? headingWords(stop) : null;
-          if (forward !== null) return forward;
+    const textAround = (stretches, margin) => {
+      const page = words.words(scope);
+      const pieces = [];
+      let from = -1;
+      let to = -1;
+      for (const { start, end } of stretches) {
+        const low = Math.max(0, start - margin);
+        if (low > to) {
+          if (to > from) pieces.push(page.slice(from, to));
+          from = low;
         }
-        const backward = at > 0 ? nearestBehind(list)[at - 1] : null;
-        if (backward) return headingWords(backward);
-        current2 = current2.parentElement;
+        to = Math.max(to, end + margin);
       }
-      return null;
+      if (to > from) pieces.push(page.slice(from, to));
+      return pieces.join(NEVER_IN_WORDS);
+    };
+    const settle = () => {
+      if (changed.size === 0) return;
+      const stretches = [...changed].flatMap(([element, before]) => stretchesIn(element, before)).sort((a, b) => a.start - b.start);
+      changed.clear();
+      changes += 1;
+      if (words.hasOdd()) {
+        forgetAll();
+        return;
+      }
+      const around = /* @__PURE__ */ new Map();
+      for (const place2 of [...byText.values()]) {
+        const margin = marginFor(place2.text);
+        const text2 = around.get(margin) ?? textAround(stretches, margin);
+        around.set(margin, text2);
+        if (text2.includes(place2.text) || changes - place2.askedAt > CHANGES_KEPT_UNASKED) forget(place2);
+      }
+    };
+    return {
+      find: (text2) => {
+        settle();
+        const known = byText.get(text2);
+        if (known) {
+          known.askedAt = changes;
+          return known.elements;
+        }
+        const place2 = { text: text2, elements: words.innermostWith(text2), askedAt: changes };
+        byText.set(text2, place2);
+        for (const element of place2.elements) (facts.of(element).found ??= /* @__PURE__ */ new Set()).add(place2);
+        return place2.elements;
+      },
+      touched: ({ found }) => {
+        if (found) for (const place2 of [...found]) forget(place2);
+      },
+      partsChanged: (element, before) => {
+        if (!changed.has(element)) note(element, before ?? null);
+      },
+      cameAnew: (element) => {
+        note(element, null);
+      }
     };
   }
 
@@ -20490,6 +18998,7 @@
   // src/browser/review-layer/anchoring/signature.ts
   var IMAGE_ATTRIBUTES = ["src", "alt", "srcset"];
   var OTHER_ATTRIBUTES = ["aria-label", "id", "href", "value"];
+  var SIGNATURE_ATTRIBUTES = [...IMAGE_ATTRIBUTES, ...OTHER_ATTRIBUTES];
   var WHOLE_DATA_VALUE = /=\s*data:/i;
   var NAMED_DATA_VALUE = /=embedded:/;
   function signatureOfElement(element, spelling) {
@@ -20521,29 +19030,578 @@
     return WHOLE_DATA_VALUE.test(signature) && !NAMED_DATA_VALUE.test(signature) ? "raw" : "embedded";
   }
 
-  // src/browser/review-layer/anchoring/page-reading.ts
-  function countsAsChange(change) {
-    if (change.type !== "attributes" || change.attributeName === null) return true;
-    const name = change.attributeName;
-    return !isToolAttrName(name) || name === STAMP_ATTR || name === TOOL_ATTR;
-  }
+  // src/browser/review-layer/anchoring/page-change.ts
   var ELEMENT_NODE7 = 1;
-  var NAMING_ATTRIBUTES = [STAMP_ATTR, AUTHOR_REGION_ATTR, CHOICE_MARKUP.NAME_ATTR];
+  var NAMES = /* @__PURE__ */ new Set([STAMP_ATTR, AUTHOR_REGION_ATTR, CHOICE_MARKUP.NAME_ATTR]);
+  var SIGNATURES = new Set(SIGNATURE_ATTRIBUTES);
+  var LOOKS = /* @__PURE__ */ new Set(["class", "id", AUTHOR_REGION_ATTR, TOOL_ATTR]);
+  function isElementNode(node) {
+    return node.nodeType === ELEMENT_NODE7;
+  }
+  function isSvg(node) {
+    return node.tagName === "svg" || node.tagName === "SVG";
+  }
+  function useOfAttribute(name, isInDrawing) {
+    if (name === TOOL_ATTR) return "role";
+    if (NAMES.has(name)) return "name";
+    if (isToolAttrName(name)) return "none";
+    if (isInDrawing()) return "drawing";
+    if (name === "class") return "class";
+    return SIGNATURES.has(name) ? "signature" : "none";
+  }
+  function countsForAGuess({ type, attributeName }) {
+    return type !== "attributes" || attributeName === null || LOOKS.has(attributeName);
+  }
+
+  // src/browser/review-layer/anchoring/page-facts.ts
+  var NodeFacts = class {
+    tag = void 0;
+    skipped = void 0;
+    drawing = void 0;
+    children = void 0;
+    inner = void 0;
+    family = void 0;
+    parts = void 0;
+    layout = void 0;
+    line = void 0;
+    embedded = void 0;
+    raw = void 0;
+    names = void 0;
+    named = void 0;
+    text = void 0;
+    markup = void 0;
+    headingWords = void 0;
+    lastHeading = void 0;
+    headingsBehind = void 0;
+    wordedAhead = void 0;
+    found = void 0;
+  };
+  function createFacts(scope) {
+    const kept2 = /* @__PURE__ */ new WeakMap();
+    const keep = (node) => {
+      const made = new NodeFacts();
+      kept2.set(node, made);
+      return made;
+    };
+    const isUnderScope = (element) => {
+      const above = [];
+      let at = element;
+      while (at && at !== scope && !kept2.has(at)) {
+        above.push(at);
+        at = at.parentElement;
+      }
+      if (!at) return false;
+      if (!kept2.has(at)) keep(at);
+      for (const parent of above.slice(1)) keep(parent);
+      return true;
+    };
+    return {
+      of: (node) => {
+        const known = kept2.get(node);
+        if (known) return known;
+        return isElementNode(node) && isUnderScope(node) ? keep(node) : new NodeFacts();
+      },
+      known: (node) => kept2.get(node),
+      drop: (node) => {
+        kept2.delete(node);
+      }
+    };
+  }
+
+  // src/browser/review-layer/anchoring/page-headings.ts
+  var HEADING_TAGS = /* @__PURE__ */ new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+  function createHeadings(source) {
+    const { facts } = source;
+    const headingWords = (element) => {
+      const known = facts.of(element);
+      known.headingWords ??= HEADING_TAGS.has(tagOf2(element)) ? normalizeText(element.textContent ?? "") : "";
+      return known.headingWords || null;
+    };
+    const readLastWithin = (element) => {
+      for (const child of source.inner(element).toReversed()) {
+        const found = lastWithin(child) ?? (headingWords(child) === null ? null : child);
+        if (found) return found;
+      }
+      return null;
+    };
+    const lastWithin = (element) => {
+      const known = facts.of(element);
+      if (known.lastHeading === void 0) known.lastHeading = readLastWithin(element);
+      return known.lastHeading;
+    };
+    const nearestBehind = (parent, list) => {
+      const known = facts.of(parent);
+      if (known.headingsBehind) return known.headingsBehind;
+      let latest2 = null;
+      known.headingsBehind = list.map((sibling) => {
+        latest2 = headingWords(sibling) === null ? lastWithin(sibling) ?? latest2 : sibling;
+        return latest2;
+      });
+      return known.headingsBehind;
+    };
+    const nextWorded = (parent, list) => {
+      const known = facts.of(parent);
+      if (known.wordedAhead) return known.wordedAhead;
+      const stops = [];
+      let next = list.length;
+      for (let i = list.length - 1; i >= 0; i -= 1) {
+        const sibling = list[i];
+        if (sibling && (headingWords(sibling) !== null || source.words(sibling) !== "")) next = i;
+        stops.push(next);
+      }
+      known.wordedAhead = stops.reverse();
+      return known.wordedAhead;
+    };
+    return (element) => {
+      let current2 = element;
+      while (current2 !== source.scope) {
+        const parent = current2.parentElement;
+        if (!parent) return null;
+        const { list, at, after } = source.siblings(current2);
+        if (after < list.length && source.words(current2) === "") {
+          const stop = list[nextWorded(parent, list)[after] ?? list.length];
+          const forward = stop ? headingWords(stop) : null;
+          if (forward !== null) return forward;
+        }
+        const backward = at > 0 ? nearestBehind(parent, list)[at - 1] : null;
+        if (backward) return headingWords(backward);
+        current2 = parent;
+      }
+      return null;
+    };
+  }
+
+  // src/browser/review-layer/anchoring/page-names.ts
+  var NOBODY = [];
+  function readNames(element) {
+    const name = element.getAttribute(CHOICE_MARKUP.NAME_ATTR);
+    const isGroup = name !== null && classesOf(element).includes(CHOICE_MARKUP.GROUP_CLASS);
+    return {
+      stamp: element.getAttribute(STAMP_ATTR) || null,
+      author: element.getAttribute(AUTHOR_REGION_ATTR),
+      group: isGroup ? name : null,
+      mayBeGroup: name !== null
+    };
+  }
+  function createNames({ scope, facts, children, skipped: skipped2, drawing }) {
+    let kept2 = null;
+    const namesOf = (element) => {
+      const known = facts.of(element);
+      known.names ??= readNames(element);
+      return known.names;
+    };
+    const namedUnder = (element) => {
+      const known = facts.of(element);
+      if (known.named) return known.named;
+      const { stamp: stamp2, author, group: group2 } = namesOf(element);
+      const isNamed = stamp2 !== null || author !== null || group2 !== null;
+      const found = isNamed ? [element] : [];
+      if (element === scope || !skipped2(element)) {
+        for (const child of children(element)) {
+          if (!skipped2(child) || drawing(child)) for (const named of namedUnder(child)) found.push(named);
+        }
+      }
+      known.named = found.length > 0 ? found : NOBODY;
+      return known.named;
+    };
+    const indexBy = (elements, nameIn) => {
+      const made = /* @__PURE__ */ new Map();
+      for (const element of elements) {
+        const name = nameIn(element);
+        if (name === null) continue;
+        const same = made.get(name);
+        if (same) same.push(element);
+        else made.set(name, [element]);
+      }
+      return made;
+    };
+    const indexes = () => {
+      const from = namedUnder(scope);
+      if (kept2?.from === from) return kept2;
+      kept2 = {
+        from,
+        by: {
+          stamp: indexBy(from, (element) => namesOf(element).stamp),
+          author: indexBy(from, (element) => element === scope || skipped2(element) ? null : namesOf(element).author),
+          group: indexBy(from, (element) => namesOf(element).group)
+        }
+      };
+      return kept2;
+    };
+    return {
+      withStamp: (stamp2) => indexes().by.stamp.get(stamp2) ?? NOBODY,
+      withAuthorName: (name) => indexes().by.author.get(name) ?? NOBODY,
+      choiceGroups: (name) => indexes().by.group.get(name) ?? NOBODY
+    };
+  }
+
+  // src/browser/review-layer/anchoring/page-words.ts
+  var JOINS_THE_LETTER_BEFORE = /[\p{M}\u1160-\u11FF]/u;
+  var NO_STARTS = /* @__PURE__ */ new Map();
+  function nameOf(node) {
+    return isElementNode(node) ? node.tagName.toLowerCase() : "";
+  }
+  function isWordless(node) {
+    const name = nameOf(node);
+    return name === "br" || isDroppedSubtreeTag(name);
+  }
+  function partAt(layout, position) {
+    let low = 0;
+    let high = layout.parts.length - 1;
+    while (low < high) {
+      const middle = low + high + 1 >> 1;
+      if ((layout.starts[middle] ?? 0) <= position) low = middle;
+      else high = middle - 1;
+    }
+    return low;
+  }
+  function createWords({ scope, facts, skipped: skipped2, inner }) {
+    let isAnyOdd = false;
+    const holdsOdd = (element) => layoutOf(element).parts.some((part) => part.kind === "loose" ? part.isOdd : holdsOdd(part.element));
+    const looseFrom = (raw, inline) => {
+      const text2 = normalizeText(normalizeText(raw));
+      if (text2 === "") return null;
+      const isOdd = inline.length > 0 && JOINS_THE_LETTER_BEFORE.test(raw) && inline.some((child) => !text2.includes(words(child)) || holdsOdd(child));
+      if (isOdd) isAnyOdd = true;
+      return { kind: "loose", text: text2, inline, isOdd };
+    };
+    const readParts = (node) => {
+      const found = [];
+      let raw = "";
+      let inline = [];
+      const endLoose = () => {
+        const loose = raw === "" ? null : looseFrom(raw, inline);
+        if (loose) found.push(loose);
+        raw = "";
+        inline = [];
+      };
+      for (let child = node.firstChild; child; child = child.nextSibling) {
+        if (!isElementNode(child)) {
+          raw += rawTextOf(child, skipped2);
+        } else if (!skipped2(child)) {
+          if (isBlockTag(nameOf(child))) {
+            endLoose();
+            found.push({ kind: "block", element: child });
+          } else {
+            raw += rawTextOf(child, skipped2);
+            inline.push(child);
+          }
+        }
+      }
+      endLoose();
+      return found;
+    };
+    const partsOf = (node) => {
+      const known = facts.of(node);
+      known.parts ??= isWordless(node) ? [] : readParts(node);
+      return known.parts;
+    };
+    const layOut = (parts) => {
+      const texts = [];
+      const starts = [];
+      const ends = [];
+      let startOf2 = null;
+      let length = 0;
+      for (const part of parts) {
+        const text2 = part.kind === "loose" ? part.text : words(part.element);
+        if (text2 !== "") {
+          if (length > 0) length += 1;
+          texts.push(text2);
+        }
+        starts.push(length);
+        if (part.kind === "block") (startOf2 ??= /* @__PURE__ */ new Map()).set(part.element, length);
+        length += text2.length;
+        ends.push(length);
+      }
+      return { text: texts.length === 1 ? texts[0] ?? "" : texts.join(" "), parts, starts, ends, startOf: startOf2 ?? NO_STARTS };
+    };
+    const layoutOf = (node) => {
+      const known = facts.of(node);
+      known.layout ??= layOut(partsOf(node));
+      return known.layout;
+    };
+    const words = (node) => layoutOf(node).text;
+    const childrenToAsk = (element, layout, text2, first) => {
+      if (layout.parts.some((part) => part.kind === "loose" && part.isOdd)) return inner(element);
+      const ask = [];
+      let hit2 = first;
+      while (hit2 !== -1) {
+        const at = partAt(layout, hit2);
+        const part = layout.parts[at];
+        const end = layout.ends[at] ?? 0;
+        const isWithin = hit2 + text2.length <= end;
+        if (part && isWithin) ask.push(...part.kind === "block" ? [part.element] : part.inline);
+        hit2 = layout.text.indexOf(text2, isWithin ? end - text2.length + 1 : hit2 + 1);
+      }
+      return ask;
+    };
+    const innermostWith = (text2) => {
+      const found = [];
+      const visit = (element) => {
+        const layout = layoutOf(element);
+        const first = layout.text.indexOf(text2);
+        if (first === -1) return false;
+        let isBelow = false;
+        for (const child of childrenToAsk(element, layout, text2, first)) if (visit(child)) isBelow = true;
+        if (!isBelow) found.push(element);
+        return true;
+      };
+      visit(scope);
+      return found;
+    };
+    return { words, layoutOf, innermostWith, hasOdd: () => isAnyOdd };
+  }
+
+  // src/browser/review-layer/anchoring/page-renewal.ts
+  var COMMENT_NODE2 = 8;
+  function holderOf(node) {
+    return isElementNode(node) ? node : node.parentElement;
+  }
+  function forgetChanged(changes, scope, facts, found) {
+    const standings = /* @__PURE__ */ new Map();
+    const wordedSeen = /* @__PURE__ */ new Set();
+    const wordedUnseen = /* @__PURE__ */ new Set();
+    const named = /* @__PURE__ */ new Set();
+    const hidden = /* @__PURE__ */ new Map();
+    let isCounted = false;
+    let isMoved = false;
+    let isStructure = false;
+    let isSignature = false;
+    let isPlace = false;
+    const above = (element) => element === scope ? null : element.parentElement;
+    const standingOf = (element) => {
+      const known = standings.get(element);
+      if (known) return known;
+      const parent = above(element);
+      const around = parent && standingOf(parent);
+      const made = {
+        isInside: element === scope || (around?.isInside ?? false),
+        isInSvg: isSvg(element) || (around?.isInSvg ?? false),
+        isWritten: false
+      };
+      standings.set(element, made);
+      return made;
+    };
+    const isHidden = (element) => {
+      const known = hidden.get(element);
+      if (known !== void 0) return known;
+      const parent = above(element);
+      const made = element !== scope && (facts.known(element)?.skipped ?? isSkipped(element)) || parent !== null && isHidden(parent);
+      hidden.set(element, made);
+      return made;
+    };
+    const forgetWritten = (start) => {
+      for (let at = start; at; at = above(at)) {
+        const standing = standingOf(at);
+        if (standing.isWritten) return;
+        standing.isWritten = true;
+        const known = facts.known(at);
+        if (known) {
+          known.text = void 0;
+          known.markup = void 0;
+        }
+      }
+    };
+    const forgetNamed = (start) => {
+      for (let at = start; at && !named.has(at); at = above(at)) {
+        named.add(at);
+        const known = facts.known(at);
+        if (known) known.named = void 0;
+      }
+    };
+    const forgetSignature = (element) => {
+      const known = facts.known(element);
+      if (known) {
+        known.embedded = void 0;
+        known.raw = void 0;
+      }
+      isSignature = true;
+      isPlace = true;
+    };
+    const forgetDrawing = (start) => {
+      for (let at = start; at; at = above(at)) if (isSvg(at)) forgetSignature(at);
+    };
+    const forgetWords = (start) => {
+      const isUnseen = isHidden(start);
+      if (isUnseen) forgetDrawing(start);
+      else isPlace = true;
+      const worded = isUnseen ? wordedUnseen : wordedSeen;
+      let below = null;
+      for (let at = start; at; at = above(at)) {
+        const known = facts.known(at);
+        if (known) {
+          known.headingWords = void 0;
+          known.lastHeading = void 0;
+          known.headingsBehind = void 0;
+          known.wordedAhead = void 0;
+        }
+        if (!isUnseen || isHidden(at)) {
+          const isPartChanged = !below || !isBlockTag(nameOf(below));
+          if (isUnseen && isDrawing(at)) isPlace = true;
+          if (isPartChanged && !isUnseen) found.partsChanged(at, known?.parts);
+          if (known) {
+            if (isPartChanged) known.parts = void 0;
+            known.layout = void 0;
+            known.line = void 0;
+            if (!isUnseen) found.touched(known);
+          }
+        }
+        if (worded.has(at) || isUnseen && wordedSeen.has(at)) return;
+        worded.add(at);
+        below = at;
+      }
+    };
+    const eachKnown = (top, visit) => {
+      const waiting = [top];
+      for (let at = waiting.pop(); at; at = waiting.pop()) {
+        const known = facts.known(at);
+        if (!known) continue;
+        found.touched(known);
+        waiting.push(...Array.from(at.children));
+        visit(at);
+      }
+    };
+    const childrenChanged = ({ target, addedNodes, removedNodes }) => {
+      if (!isElementNode(target)) return;
+      const removed = Array.from(removedNodes).filter(isElementNode);
+      const isElementMoved = removed.length > 0 || Array.from(addedNodes).some(isElementNode);
+      for (const element of removed) {
+        eachKnown(element, facts.drop);
+        found.cameAnew(element);
+      }
+      if (!standingOf(target).isInside) return;
+      if (!isElementMoved && [...Array.from(addedNodes), ...Array.from(removedNodes)].every(({ nodeType }) => nodeType === COMMENT_NODE2)) return;
+      const known = facts.known(target);
+      if (known && isElementMoved) {
+        known.children = void 0;
+        known.inner = void 0;
+        known.family = void 0;
+      }
+      forgetWords(target);
+      if (!isElementMoved) return;
+      isMoved = true;
+      if (!isHidden(target)) isStructure = true;
+      forgetNamed(target);
+    };
+    const roleChanged = (element) => {
+      eachKnown(element, () => void 0);
+      const known = facts.known(element);
+      if (known) {
+        known.skipped = void 0;
+        known.drawing = void 0;
+      }
+      hidden.clear();
+      wordedSeen.clear();
+      wordedUnseen.clear();
+      found.cameAnew(element);
+      const parent = above(element);
+      if (!parent) return;
+      const around = facts.known(parent);
+      if (around) {
+        around.inner = void 0;
+        around.family = void 0;
+      }
+      forgetWords(parent);
+      forgetDrawing(element);
+      isMoved = true;
+      isStructure = true;
+      forgetNamed(parent);
+    };
+    const namesChanged = (element) => {
+      const known = facts.known(element);
+      if (known) known.names = void 0;
+      forgetNamed(element);
+      isPlace = true;
+    };
+    const attributeChanged = (element, name) => {
+      const use = useOfAttribute(name, () => standingOf(element).isInSvg);
+      if (use === "none") return;
+      isCounted = true;
+      if (use === "role") roleChanged(element);
+      else if (use === "name") {
+        namesChanged(element);
+        forgetDrawing(element);
+      } else if (use === "signature") forgetSignature(element);
+      else if (use === "drawing") {
+        forgetSignature(element);
+        forgetDrawing(element);
+      }
+      if (name === "class" && facts.known(element)?.names?.mayBeGroup) namesChanged(element);
+    };
+    for (const change of changes) {
+      if (change.type === "childList") childrenChanged(change);
+      const holder = holderOf(change.target);
+      if (!holder || !standingOf(holder).isInside) continue;
+      forgetWritten(holder);
+      if (change.type === "attributes") {
+        if (change.attributeName !== null) attributeChanged(holder, change.attributeName);
+        continue;
+      }
+      isCounted = true;
+      if (change.type !== "childList" && change.target.nodeType !== COMMENT_NODE2) forgetWords(holder);
+    }
+    return { isCounted, isMoved, isStructure, isSignature, isPlace };
+  }
+
+  // src/browser/review-layer/anchoring/signature-search.ts
+  var NEVER_IN_A_SIGNATURE = "\0";
+  function contains(outer, inner) {
+    let current2 = inner.parentElement;
+    while (current2) {
+      if (current2 === outer) return true;
+      current2 = current2.parentElement;
+    }
+    return false;
+  }
+  function holderAt({ ends }, position) {
+    let low = 0;
+    let high = ends.length - 1;
+    while (low < high) {
+      const middle = low + high >> 1;
+      if ((ends[middle] ?? 0) > position) high = middle;
+      else low = middle + 1;
+    }
+    return low;
+  }
+  function createSignatures(elements, signatureOf2) {
+    const joined = /* @__PURE__ */ new Map();
+    const join = (spelling) => {
+      const known = joined.get(spelling);
+      if (known) return known;
+      const said2 = elements.map((element) => ({ element, signature: signatureOf2(element, spelling) })).filter(({ signature }) => signature !== "");
+      let length = 0;
+      const made = {
+        text: said2.map(({ signature }) => signature + NEVER_IN_A_SIGNATURE).join(""),
+        elements: said2.map(({ element }) => element),
+        ends: said2.map(({ signature }) => length += signature.length + 1)
+      };
+      joined.set(spelling, made);
+      return made;
+    };
+    return {
+      innermostWith: (signature, spelling) => {
+        const all = join(spelling);
+        const holding = [];
+        let hit2 = all.text.indexOf(signature);
+        while (hit2 !== -1) {
+          const at = holderAt(all, hit2);
+          const element = all.elements[at];
+          if (element) holding.push(element);
+          hit2 = all.text.indexOf(signature, all.ends[at] ?? all.text.length);
+        }
+        return holding.filter((element, at) => {
+          const next = holding[at + 1];
+          return !next || !contains(element, next);
+        });
+      }
+    };
+  }
+
+  // src/browser/review-layer/anchoring/page-reading.ts
   var NO_SIBLINGS = { list: [], at: 0, after: 0 };
   var NO_SIDES = { before: "", after: "" };
-  function cached(map, key, work) {
-    const known = map.get(key);
-    if (known !== void 0) return known;
-    const made = work();
-    map.set(key, made);
-    return made;
-  }
-  function index(elements, keysOf) {
-    const made = /* @__PURE__ */ new Map();
-    for (const element of elements) {
-      for (const key of keysOf(element)) cached(made, key, () => []).push(element);
-    }
-    return made;
+  function emptyTree() {
+    return { rings: /* @__PURE__ */ new Map(), elements: null, tags: null };
   }
   function joinedLine(texts) {
     const pieces = [];
@@ -20571,238 +19629,297 @@
     startFrom.reverse();
     return { text: pieces.join(" "), endBefore, startFrom };
   }
-  function isElement3(node) {
-    return node.nodeType === ELEMENT_NODE7;
-  }
-  function nameOf(node) {
-    return isElement3(node) ? node.tagName?.toLowerCase() ?? "" : "";
-  }
-  function isWordless(node) {
-    const name = nameOf(node);
-    return name === "br" || isDroppedSubtreeTag(name);
-  }
-  function holdsName(node) {
-    if (NAMING_ATTRIBUTES.some((name) => (node.getAttribute?.(name) ?? null) !== null)) return true;
-    for (let child = node.firstChild; child; child = child.nextSibling) if (holdsName(child)) return true;
-    return false;
-  }
-  function forgetChildren(facts, parent) {
-    facts.children.delete(parent);
-    facts.inner.delete(parent);
-    facts.families.delete(parent);
-  }
-  function forgetWords(facts, changed) {
-    let below = null;
-    for (let node = changed; node; node = node.parentElement) {
-      facts.words.delete(node);
-      facts.lines.delete(node);
-      facts.signatures.embedded.delete(node);
-      facts.signatures.raw.delete(node);
-      if (!below || !isBlockTag(nameOf(below))) facts.parts.delete(node);
-      below = node;
-    }
-  }
   function readPage(scope) {
-    const facts = {
-      skipped: /* @__PURE__ */ new Map(),
-      drawings: /* @__PURE__ */ new Map(),
-      children: /* @__PURE__ */ new Map(),
-      inner: /* @__PURE__ */ new Map(),
-      families: /* @__PURE__ */ new Map(),
-      parts: /* @__PURE__ */ new Map(),
-      words: /* @__PURE__ */ new Map(),
-      lines: /* @__PURE__ */ new Map(),
-      signatures: { embedded: /* @__PURE__ */ new Map(), raw: /* @__PURE__ */ new Map() }
+    const facts = createFacts(scope);
+    let tree = emptyTree();
+    let signatures = null;
+    let stamp2 = { page: {}, places: {} };
+    const factsOf = facts.of;
+    const skipped2 = (node) => {
+      const known = factsOf(node);
+      known.skipped ??= isSkipped(node);
+      return known.skipped;
     };
-    return readingOf(scope, facts, { rings: /* @__PURE__ */ new Map() }, {});
-  }
-  function readingOf(scope, facts, tree, names) {
-    const skipped2 = (node) => cached(facts.skipped, node, () => isSkipped(node));
-    const drawing = (element) => cached(facts.drawings, element, () => isDrawing(element));
-    const partsOf = (node) => cached(facts.parts, node, () => {
-      const found = [];
-      let loose = "";
-      const endLoose = () => {
-        found.push(normalizeText(normalizeText(loose)));
-        loose = "";
-      };
-      for (let child = node.firstChild; child; child = child.nextSibling) {
-        if (!isBlockTag(nameOf(child))) {
-          loose += rawTextOf(child, skipped2);
-        } else if (!skipped2(child)) {
-          endLoose();
-          found.push(child);
-        }
-      }
-      endLoose();
-      return found.filter((part) => part !== "");
-    });
-    const words = (node) => cached(facts.words, node, () => {
-      if (isWordless(node)) return "";
-      const read2 = partsOf(node).map((part) => typeof part === "string" ? part : words(part));
-      return read2.filter((text2) => text2 !== "").join(" ");
-    });
-    const children = (element) => cached(facts.children, element, () => Array.from(element.children));
-    const inner = (element) => cached(facts.inner, element, () => children(element).filter((child) => !skipped2(child)));
-    const family = (parent) => cached(facts.families, parent, () => {
+    const drawing = (element) => {
+      const known = factsOf(element);
+      known.drawing ??= isDrawing(element);
+      return known.drawing;
+    };
+    const tag = (element) => {
+      const known = factsOf(element);
+      known.tag ??= tagOf2(element);
+      return known.tag;
+    };
+    const children = (element) => {
+      const known = factsOf(element);
+      known.children ??= Array.from(element.children);
+      return known.children;
+    };
+    const inner = (element) => {
+      const known = factsOf(element);
+      known.inner ??= children(element).filter((child) => !skipped2(child));
+      return known.inner;
+    };
+    const readFamily = (parent) => {
       const list = [];
-      const places = /* @__PURE__ */ new Map();
+      const places2 = /* @__PURE__ */ new Map();
       const seen = /* @__PURE__ */ new Map();
       for (const child of children(parent)) {
-        const tag = tagOf2(child);
-        const tagOrdinal = (seen.get(tag) ?? 0) + 1;
-        seen.set(tag, tagOrdinal);
+        const name = tag(child);
+        const tagOrdinal = (seen.get(name) ?? 0) + 1;
+        seen.set(name, tagOrdinal);
         const hidden = skipped2(child);
         const at = list.length;
-        places.set(child, { at, after: hidden ? at : at + 1, tagOrdinal });
+        places2.set(child, { at, after: hidden ? at : at + 1, tagOrdinal });
         if (!hidden) list.push(child);
       }
-      return { list, places };
-    });
+      return { list, places: places2 };
+    };
+    const family = (parent) => {
+      const known = factsOf(parent);
+      known.family ??= readFamily(parent);
+      return known.family;
+    };
+    const text2 = createWords({ scope, facts, skipped: skipped2, inner });
+    const { words } = text2;
+    const found = createFoundPlaces(scope, facts, text2);
     const siblings = (element) => {
       const parent = element.parentElement;
       if (!parent) return NO_SIBLINGS;
-      const { list, places } = family(parent);
-      const place2 = places.get(element);
+      const { list, places: places2 } = family(parent);
+      const place2 = places2.get(element);
       return place2 ? { list, at: place2.at, after: place2.after } : NO_SIBLINGS;
     };
     const hasNeighbours = (element) => {
       const { list, at, after } = siblings(element);
       return list.length + (at === after ? 1 : 0) > 1;
     };
-    const rings = (element) => cached(tree.rings, element, () => climb(element));
     const climb = (element) => {
-      const found = [];
+      const rings2 = [];
       let current2 = element;
       while (current2 !== scope) {
-        if (hasNeighbours(current2)) found.push(current2);
+        if (hasNeighbours(current2)) rings2.push(current2);
         const parent = current2.parentElement;
         if (!parent || parent === scope) break;
         current2 = parent;
       }
-      return found.length > 0 ? found : [element];
+      return rings2.length > 0 ? rings2 : [element];
+    };
+    const rings = (element) => {
+      const known = tree.rings.get(element);
+      if (known) return known;
+      const made = climb(element);
+      tree.rings.set(element, made);
+      return made;
     };
     const sides = (ring) => {
       const parent = ring.parentElement;
       if (ring === scope || !parent) return NO_SIDES;
       const { list, at, after } = siblings(ring);
-      const line = cached(facts.lines, parent, () => joinedLine(list.map((sibling) => normalizeText(words(sibling)))));
+      const known = factsOf(parent);
+      known.line ??= joinedLine(list.map((sibling) => normalizeText(words(sibling))));
+      const { line } = known;
       return { before: line.text.slice(0, line.endBefore[at]), after: line.text.slice(line.startFrom[after]) };
     };
-    const elements = () => {
-      if (tree.elements) return tree.elements;
-      const found = [];
+    const readElements = () => {
+      const all = [];
       const visit = (parent) => {
         for (const child of children(parent)) {
           const hidden = skipped2(child);
           if (hidden && !drawing(child)) continue;
-          found.push(child);
+          all.push(child);
           if (!hidden) visit(child);
         }
       };
       visit(scope);
-      tree.elements = found;
-      return found;
+      return all;
+    };
+    const elements = () => {
+      tree.elements ??= readElements();
+      return tree.elements;
     };
     const everything = () => [scope, ...elements()];
-    const named = (map, key) => map.get(key) ?? [];
-    const headings = createHeadings({ scope, words, siblings, inner });
-    return {
+    const signature = (element, spelling) => {
+      const known = factsOf(element);
+      known[spelling] ??= signatureOfElement(element, spelling);
+      return known[spelling];
+    };
+    const answers = {
       scope,
       words,
-      signature: (element, spelling) => cached(facts.signatures[spelling], element, () => signatureOfElement(element, spelling)),
+      signature,
+      innermostWithWords: found.find,
+      innermostWithSignature: (saved, spelling) => {
+        signatures ??= createSignatures(everything(), signature);
+        return signatures.innermostWith(saved, spelling);
+      },
       inner,
       siblings,
       rings,
       sides,
       elements,
-      heading: headings,
+      heading: createHeadings({ scope, facts, words, siblings, inner }),
       tagOrdinal: (element) => {
         const parent = element.parentElement;
         return parent ? family(parent).places.get(element)?.tagOrdinal ?? 0 : 0;
       },
-      withTag: (tag) => {
-        tree.tags ??= index(everything(), (element) => [tagOf2(element)]);
-        return named(tree.tags, tag);
+      withTag: (name) => {
+        tree.tags ??= Map.groupBy(everything(), tag);
+        return tree.tags.get(name) ?? [];
       },
-      withStamp: (stamp2) => {
-        names.stamps ??= index(everything(), (element) => {
-          const value = element.getAttribute(STAMP_ATTR);
-          return value ? [value] : [];
-        });
-        return named(names.stamps, stamp2);
+      ...createNames({ scope, facts, children, skipped: skipped2, drawing }),
+      textIn: (element) => {
+        const known = factsOf(element);
+        known.text ??= blockTextFromNode(element);
+        return known.text;
       },
-      withAuthorName: (name) => {
-        names.authors ??= index(elements(), (element) => {
-          const value = skipped2(element) ? null : element.getAttribute(AUTHOR_REGION_ATTR);
-          return value === null ? [] : [value];
-        });
-        return named(names.authors, name);
+      markupIn: (element) => {
+        const known = factsOf(element);
+        known.markup ??= element.innerHTML;
+        return known.markup;
       },
-      choiceGroups: (name) => {
-        names.choices ??= index(everything(), (element) => {
-          const value = element.getAttribute(CHOICE_MARKUP.NAME_ATTR);
-          return value !== null && classesOf(element).includes(CHOICE_MARKUP.GROUP_CLASS) ? [value] : [];
-        });
-        return named(names.choices, name);
-      },
-      renew: (changes) => {
-        if (changes.some((change) => change.type === "attributes")) return null;
-        const moved = [];
-        for (const change of changes) {
-          const inList = change.type === "childList";
-          if (inList) forgetChildren(facts, change.target);
-          forgetWords(facts, inList ? change.target : change.target.parentElement);
-          moved.push(...[...Array.from(change.addedNodes), ...Array.from(change.removedNodes)].filter(isElement3));
-        }
-        return readingOf(
-          scope,
-          facts,
-          moved.length > 0 ? { rings: /* @__PURE__ */ new Map() } : { ...tree },
-          moved.some(holdsName) ? {} : { ...names }
-        );
-      }
+      stamp: () => stamp2
     };
+    const view = () => {
+      const reading2 = {
+        ...answers,
+        renew: (changes) => {
+          if (changes.length === 0) return reading2;
+          const change = forgetChanged(changes, scope, facts, found);
+          if (change.isMoved) tree = change.isStructure ? emptyTree() : { ...tree, rings: /* @__PURE__ */ new Map() };
+          if (change.isStructure || change.isSignature) signatures = null;
+          stamp2 = { page: {}, places: change.isPlace ? {} : stamp2.places };
+          return change.isCounted ? view() : reading2;
+        }
+      };
+      return reading2;
+    };
+    return view();
   }
 
-  // src/browser/review-layer/anchoring/reading-session.ts
+  // src/browser/review-layer/anchoring/kept-reading.ts
+  var EVERYTHING = {
+    childList: true,
+    characterData: true,
+    attributes: true,
+    subtree: true
+  };
   var open = null;
+  var kept = null;
   function reread(session) {
     session.reading = readPage(session.scope);
     return session.reading;
   }
   function current(session) {
-    const changes = session.watcher?.takeRecords().filter(countsAsChange) ?? [];
-    if (changes.length === 0) return session.reading;
-    session.reading = session.reading.renew(changes) ?? readPage(session.scope);
+    if (session.watcher) session.reading = session.reading.renew(session.watcher.takeRecords());
     return session.reading;
   }
-  function withPageReading(root, run) {
-    const scope = scopeOf(root);
-    if (!root || !scope) return run();
-    if (open?.scope === scope) {
-      if (!open.watcher) reread(open);
-      return run();
-    }
-    const view = root.defaultView ?? root.ownerDocument?.defaultView;
-    const watcher = view ? new view.MutationObserver(() => void 0) : null;
-    watcher?.observe(root, { childList: true, characterData: true, attributes: true, subtree: true });
+  function sessionFor(scope) {
+    if (open?.scope === scope) return open;
+    const standing = kept?.session();
+    return standing?.scope === scope ? standing : null;
+  }
+  function viewOf(root) {
+    return root.defaultView ?? root.ownerDocument?.defaultView ?? null;
+  }
+  function during(session, run) {
     const outer = open;
-    open = { scope, watcher, reading: readPage(scope) };
+    open = session;
     try {
       return run();
     } finally {
       open = outer;
+    }
+  }
+  function keepPageReading(root) {
+    const view = root ? viewOf(root) : null;
+    if (!root || !view) return null;
+    if (kept) kept.stop();
+    const listeners2 = [];
+    let session = null;
+    const hear = (changes) => {
+      if (changes.length > 0) for (const listener of listeners2) listener(changes);
+      return changes;
+    };
+    const observer = new view.MutationObserver((changes) => {
+      renew(hear(changes));
+    });
+    const watcher = { takeRecords: () => hear(observer.takeRecords()) };
+    const renew = (changes) => {
+      if (!session) return;
+      if (scopeOf(root) !== session.scope) session = null;
+      else session.reading = session.reading.renew(changes);
+    };
+    observer.observe(root, EVERYTHING);
+    const mine = {
+      session: () => {
+        const scope = scopeOf(root);
+        if (!scope) return null;
+        if (session?.scope !== scope) session = { scope, watcher, reading: readPage(scope) };
+        return session;
+      },
+      stop: () => {
+        observer.disconnect();
+        session = null;
+        if (kept === mine) kept = null;
+      }
+    };
+    kept = mine;
+    return {
+      onChanges: (listener) => {
+        listeners2.push(listener);
+      },
+      takeChanges: () => {
+        renew(watcher.takeRecords());
+      },
+      stop: mine.stop
+    };
+  }
+  function anySession() {
+    return open ?? kept?.session() ?? null;
+  }
+  function watchedReading() {
+    const session = anySession();
+    return session?.watcher ? current(session) : null;
+  }
+  function pageStampOf(root) {
+    const scope = scopeOf(root);
+    const session = scope ? sessionFor(scope) : null;
+    return session?.watcher ? current(session).stamp() : null;
+  }
+  function textAsCompared(element) {
+    return watchedReading()?.textIn(element) ?? blockTextFromNode(element);
+  }
+  function markupAsCompared(element) {
+    return watchedReading()?.markupIn(element) ?? element.innerHTML;
+  }
+
+  // src/browser/review-layer/anchoring/reading-session.ts
+  function withPageReading(root, run) {
+    const scope = scopeOf(root);
+    if (!root || !scope) return run();
+    const standing = sessionFor(scope);
+    if (standing) {
+      if (!standing.watcher) reread(standing);
+      return during(standing, run);
+    }
+    const view = viewOf(root);
+    const watcher = view ? new view.MutationObserver(() => void 0) : null;
+    watcher?.observe(root, EVERYTHING);
+    try {
+      return during({ scope, watcher, reading: readPage(scope) }, run);
+    } finally {
       watcher?.disconnect();
     }
   }
   function pageReadingOf(scope) {
-    if (open?.scope !== scope) return readPage(scope);
-    return open.watcher ? current(open) : reread(open);
+    const session = sessionFor(scope);
+    if (!session) return readPage(scope);
+    return session.watcher ? current(session) : reread(session);
   }
   function elementReadingOf(scope, options) {
-    if (!open || open.scope !== scope && !options?.anyScope) return readPage(scope);
-    return current(open);
+    const session = sessionFor(scope) ?? (options?.anyScope ? anySession() : null);
+    return session ? current(session) : readPage(scope);
   }
 
   // src/browser/review-layer/anchoring/reference.ts
@@ -21861,8 +20978,8 @@
     return { text: element.textContent, html: element.innerHTML };
   }
   function repairBlock(edit, content, touched, onRestore) {
-    const { snapshot: kept } = content;
-    if (!kept) return false;
+    const { snapshot: kept2 } = content;
+    if (!kept2) return false;
     const isSame = edit.element.isConnected;
     const element = isSame ? edit.element : findRegion(edit.key, edit.element.ownerDocument);
     if (!element) {
@@ -21870,13 +20987,13 @@
       return false;
     }
     const isUntouched = isSame && touched !== "all" && !touched.has(element);
-    if ((isUntouched || blockIsWhole(kept, element)) && (adoptBlockCaret(content, element) || !kept.caret)) {
+    if ((isUntouched || blockIsWhole(kept2, element)) && (adoptBlockCaret(content, element) || !kept2.caret)) {
       edit.isUnsure = !isSame;
       return false;
     }
-    if (isSame && !blockIsWhole(kept, element)) edit.pageSaid = versionOf(element);
+    if (isSame && !blockIsWhole(kept2, element)) edit.pageSaid = versionOf(element);
     const placed = restoreDuring("protect_restore", () => {
-      const back = putBlockBack(kept, element);
+      const back = putBlockBack(kept2, element);
       if (!isSame) {
         edit.element = element;
         wearMarks(element);
@@ -21885,7 +21002,7 @@
     });
     count2(placed);
     onRestore(element);
-    edit.isUnsure = !blockIsWhole(kept, element);
+    edit.isUnsure = !blockIsWhole(kept2, element);
     return true;
   }
   function anchorOf(edit, content) {
@@ -21896,10 +21013,10 @@
     return main && !another ? main : doc.body;
   }
   function repairRun(edit, content, touched, onRestore) {
-    const { snapshot: kept } = content;
-    if (!kept) return false;
+    const { snapshot: kept2 } = content;
+    if (!kept2) return false;
     const blocks = content.blocks();
-    if (runIsWhole(kept, blocks, touched)) {
+    if (runIsWhole(kept2, blocks, touched)) {
       edit.isUnsure = false;
       adoptRunCaret(content, blocks);
       return false;
@@ -21909,13 +21026,13 @@
       counters.restoreFailures += 1;
       return false;
     }
-    const own = kept.entries[0];
-    if (own && !kept.container && anchor === edit.element) {
+    const own = kept2.entries[0];
+    if (own && !kept2.container && anchor === edit.element) {
       const said2 = versionOf(anchor);
       if (said2.text !== own.text || said2.html !== own.html) edit.pageSaid = said2;
     }
     const built = restoreDuring("protect_restore_run", () => {
-      const made = rebuildRun(kept, blocks, anchor);
+      const made = rebuildRun(kept2, blocks, anchor);
       edit.element = made.anchor;
       wearMarks(made.anchor);
       return made;
@@ -21928,7 +21045,7 @@
     }
     const host = content.host();
     if (host) focusOn(host, { preventScroll: true });
-    count2(placeRunCaret(kept.container ? built.run : [built.anchor, ...built.run], kept.caret));
+    count2(placeRunCaret(kept2.container ? built.run : [built.anchor, ...built.run], kept2.caret));
     if (open2 === edit) snapshot();
     return true;
   }
@@ -21953,7 +21070,7 @@
   function isNode(target) {
     return target !== null && "nodeType" in target;
   }
-  function isElement4(target) {
+  function isElement3(target) {
     return target !== null && "tagName" in target;
   }
   function touchedBy(changes) {
@@ -21980,7 +21097,7 @@
       }
     };
     const onBeforeMorph = (event) => {
-      if (isElement4(event.target)) veto(event.target, event);
+      if (isElement3(event.target)) veto(event.target, event);
     };
     const onTyping = (event) => {
       if (!isNode(event.target)) return;
@@ -22428,7 +21545,7 @@
   });
   var ELEMENT_NODE9 = 1;
   var MAX_TEXT_RATIO = 2;
-  function isElement5(node) {
+  function isElement4(node) {
     return node.nodeType === ELEMENT_NODE9;
   }
   function refusesWholeElement(element, quote) {
@@ -22438,7 +21555,7 @@
   }
   function refusesWholePaint(range, quote) {
     const start = range.startContainer;
-    if (start !== range.endContainer || !isElement5(start)) return false;
+    if (start !== range.endContainer || !isElement4(start)) return false;
     if (range.startOffset !== 0 || range.endOffset !== start.childNodes.length) return false;
     return refusesWholeElement(start, quote);
   }
@@ -22567,11 +21684,11 @@
   function setLocked(control, locked) {
     if (!control) return;
     const was = isLocked(control);
-    const isField = "readOnly" in control && typeof control.value === "string";
+    const isField2 = "readOnly" in control && typeof control.value === "string";
     if (locked && !was) {
       control.setAttribute(LOCKED_ATTR, "true");
       control.setAttribute("aria-disabled", "true");
-      if (!isField) return;
+      if (!isField2) return;
       control.setAttribute("title", LOCKED_TIP);
       control.setAttribute(PLACEHOLDER_KEPT, control.getAttribute("placeholder") ?? "");
       control.setAttribute("placeholder", LOCKED_PLACEHOLDER);
@@ -22579,7 +21696,7 @@
     } else if (!locked && was) {
       control.removeAttribute(LOCKED_ATTR);
       control.removeAttribute("aria-disabled");
-      if (!isField) return;
+      if (!isField2) return;
       control.removeAttribute("title");
       control.setAttribute("placeholder", control.getAttribute(PLACEHOLDER_KEPT) ?? "");
       control.removeAttribute(PLACEHOLDER_KEPT);
@@ -22904,7 +22021,7 @@
   var NOT_AVAILABLE = { ok: false, reason: "not-available" };
   var nameOrNull = (name) => isStyleName(name) ? name : null;
   function createStylePreview(ports) {
-    const { page, positions, kept } = ports;
+    const { page, positions, kept: kept2 } = ports;
     let latest2 = 0;
     let settled = 0;
     let picked = null;
@@ -22946,7 +22063,7 @@
       page.showDocument();
       onScreen2 = null;
       picked = null;
-      kept.clear();
+      kept2.clear();
       return settle(latest2, position);
     }
     function back() {
@@ -22957,7 +22074,7 @@
       if (mine !== latest2) return SUPERSEDED;
       if (onScreen2) {
         picked = onScreen2;
-        kept.write(onScreen2.id, onScreen2.name);
+        kept2.write(onScreen2.id, onScreen2.name);
         settled = mine;
         tell(changeListeners);
         return { ok: false, failed: id };
@@ -22976,7 +22093,7 @@
       const pick = { id, name: nameOrNull(how.name) };
       removed = null;
       picked = pick;
-      kept.write(id, pick.name);
+      kept2.write(id, pick.name);
       if (id === RESERVED_ID) {
         page.show(null);
         onScreen2 = { id, name: nameOrNull(RESERVED_NAME) };
@@ -23012,9 +22129,9 @@
       back,
       restore: () => {
         if (!page.usesHouseStyle()) return { landed: null };
-        const reading2 = kept.read();
+        const reading2 = kept2.read();
         if (reading2.state !== "kept" || reading2.id === page.documentStyle()) {
-          if (reading2.state !== "none") kept.clear();
+          if (reading2.state !== "none") kept2.clear();
           return { landed: null };
         }
         return { landed: preview(reading2.id, { keepPosition: false, name: reading2.name }) };
@@ -23035,7 +22152,7 @@
         changeListeners.push(listener);
       },
       info: () => {
-        const reading2 = kept.read();
+        const reading2 = kept2.read();
         return {
           usesHouseStyle: page.usesHouseStyle(),
           documentId: page.documentStyle(),
@@ -23901,8 +23018,8 @@
     const at = typeof value === "string" ? Date.parse(value) : NaN;
     return Number.isNaN(at) ? null : at;
   }
-  function latest(...times) {
-    const known = times.filter((time) => time !== null);
+  function latest(...times2) {
+    const known = times2.filter((time) => time !== null);
     return known.length === 0 ? null : Math.max(...known);
   }
   function readAgentAnswer(value) {
@@ -24220,8 +23337,8 @@
     const limit = max > 0 ? max : COLLAPSED_LINE_MAX;
     if (value.length <= limit) return value;
     const space = value.slice(0, limit + 1).lastIndexOf(" ");
-    const kept = value.slice(0, space > 0 ? space : limit);
-    return kept.replace(/[\s,.;:!?-]+$/, "") + "\u2026";
+    const kept2 = value.slice(0, space > 0 ? space : limit);
+    return kept2.replace(/[\s,.;:!?-]+$/, "") + "\u2026";
   }
   function collapsedLineText(item, max, page) {
     if (!item) return "";
@@ -24648,8 +23765,8 @@
     function reload() {
       if (!storage) return;
       const stored = storage.store.readChips(storage.reviewId);
-      const kept = stored.chips.map(restored).filter((chip) => chip !== null);
-      chips = chips.filter((chip) => isStanding(chip.code)).concat(kept);
+      const kept2 = stored.chips.map(restored).filter((chip) => chip !== null);
+      chips = chips.filter((chip) => isStanding(chip.code)).concat(kept2);
       dismissed = new Set(stored.dismissed);
     }
     function setRefused(next) {
@@ -25231,9 +24348,9 @@
     function visible() {
       return all.filter((entry) => !entry.hidden);
     }
-    function focusAt(index2) {
+    function focusAt(index) {
       const items = visible();
-      items[(index2 % items.length + items.length) % items.length]?.focus();
+      items[(index % items.length + items.length) % items.length]?.focus();
     }
     const popover = popovers.add({
       doc,
@@ -25327,15 +24444,15 @@
     });
     list.addEventListener("keydown", (event) => {
       const items = visible();
-      const index2 = items.findIndex((entry) => entry === shadow.activeElement);
-      const to = { ArrowDown: index2 + 1, ArrowUp: index2 - 1, Home: 0, End: -1 };
+      const index = items.findIndex((entry) => entry === shadow.activeElement);
+      const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: -1 };
       const next = to[event.key];
       if (next !== void 0) {
         event.preventDefault();
         focusAt(next);
         return;
       }
-      const focused = items[index2];
+      const focused = items[index];
       if (focused && (event.key === "ArrowRight" || event.key === "ArrowLeft")) intoGroup(event, focused);
     });
     node.appendChild(button);
@@ -25602,9 +24719,9 @@
         fill2(row2, entry);
         if (list.children[at] !== row2.node) list.insertBefore(row2.node, list.children[at] ?? null);
       });
-      const kept = new Set(wanted.map((entry) => entry.id));
+      const kept2 = new Set(wanted.map((entry) => entry.id));
       for (const [id, row2] of rows) {
-        if (kept.has(id)) continue;
+        if (kept2.has(id)) continue;
         row2.node.remove();
         rows.delete(id);
       }
@@ -25700,7 +24817,7 @@
     node.setAttribute("data-shown", "false");
     const title = make("div", "endpanel__title", END_REVIEW.TITLE);
     const what = make("div", "endpanel__what", "");
-    const kept = make("div", "endpanel__kept", END_REVIEW.KEPT);
+    const kept2 = make("div", "endpanel__kept", END_REVIEW.KEPT);
     const details = createDetails(doc);
     details.fill([]);
     const actions = make("div", "endpanel__acts");
@@ -25714,7 +24831,7 @@
     }
     const go = control("endpanel__go", END_REVIEW.CONFIRM);
     const no = control("endpanel__no", END_REVIEW.CANCEL);
-    for (const part of [title, what, kept, details.node, actions]) node.appendChild(part);
+    for (const part of [title, what, kept2, details.node, actions]) node.appendChild(part);
     let asking = null;
     let running = false;
     function settle(answer2) {
@@ -25732,7 +24849,7 @@
       running = false;
       title.textContent = result.ok ? END_REVIEW.ENDED_TITLE : END_REVIEW.TITLE;
       what.textContent = result.message || (result.ok ? END_REVIEW.ENDED : END_REVIEW.FAILED);
-      kept.textContent = "";
+      kept2.textContent = "";
       details.fill([result.detail]);
       go.hidden = result.ok;
       go.disabled = false;
@@ -25767,7 +24884,7 @@
         if (asking) return asking.answer;
         title.textContent = END_REVIEW.TITLE;
         what.textContent = unfinishedSentence(prompt);
-        kept.textContent = END_REVIEW.KEPT;
+        kept2.textContent = END_REVIEW.KEPT;
         details.fill([]);
         go.textContent = END_REVIEW.CONFIRM;
         go.hidden = false;
@@ -26145,10 +25262,10 @@
   var LISTED = "[data-card-id], .lahe-rail-othercard";
   function shallow(node) {
     const copy = node.cloneNode(false);
-    if (!isElement6(copy)) throw new TypeError("a copy of an element is an element");
+    if (!isElement5(copy)) throw new TypeError("a copy of an element is an element");
     return copy;
   }
-  function isElement6(node) {
+  function isElement5(node) {
     return node.nodeType === 1;
   }
   function paneShell(pane) {
@@ -26159,7 +25276,7 @@
         copy.appendChild(child.cloneNode(true));
         continue;
       }
-      if (room <= 0 || !isElement6(child)) continue;
+      if (room <= 0 || !isElement5(child)) continue;
       const height = child.offsetHeight;
       if (height === 0) continue;
       room -= height;
@@ -26170,13 +25287,13 @@
   function shellOf(rail) {
     const copy = shallow(rail);
     for (const part of rail.children) {
-      if (!part.classList.contains("panes") || !isElement6(part)) {
+      if (!part.classList.contains("panes") || !isElement5(part)) {
         copy.appendChild(part.cloneNode(true));
         continue;
       }
       const panes = shallow(part);
       for (const pane of part.children) {
-        if (isElement6(pane)) panes.appendChild(paneShell(pane));
+        if (isElement5(pane)) panes.appendChild(paneShell(pane));
       }
       copy.appendChild(panes);
     }
@@ -26277,7 +25394,7 @@
   function hit(selectors) {
     return selectors.split(", ").map((selector) => selector + ":not([" + SEARCH_MISS_ATTR + "])").join(", ");
   }
-  function isElement7(node) {
+  function isElement6(node) {
     return node.nodeType === 1;
   }
   function createPaneSearch(win, says) {
@@ -26285,7 +25402,7 @@
     let query = "";
     let filter = FILTER.ALL;
     let observer = null;
-    function wordsOf5(node) {
+    function wordsOf6(node) {
       const walker = win.document.createTreeWalker(node, win.NodeFilter.SHOW_TEXT);
       const words = [];
       for (let text2 = walker.nextNode(); text2; text2 = walker.nextNode()) {
@@ -26294,19 +25411,19 @@
       return words.join(" ");
     }
     function match(node) {
-      setAttribute(node, SEARCH_MISS_ATTR, searchMatches(wordsOf5(node), query) ? null : "true");
+      setAttribute(node, SEARCH_MISS_ATTR, searchMatches(wordsOf6(node), query) ? null : "true");
     }
     function touched(records) {
       const changed2 = /* @__PURE__ */ new Set();
       for (const record of records) {
-        const at = isElement7(record.target) ? record.target : record.target.parentElement;
+        const at = isElement6(record.target) ? record.target : record.target.parentElement;
         const card = at?.closest(LISTED2);
         if (card && pane?.contains(card)) {
           changed2.add(card);
           continue;
         }
         for (const added of record.addedNodes) {
-          if (!isElement7(added) || !pane?.contains(added)) continue;
+          if (!isElement6(added) || !pane?.contains(added)) continue;
           if (added.matches(LISTED2)) changed2.add(added);
           for (const inside of added.querySelectorAll(LISTED2)) changed2.add(inside);
         }
@@ -26476,7 +25593,565 @@
 
   // lahe-entry.js
   var import_overlay = __toESM(require_overlay());
-  var import_tab_active = __toESM(require_tab_active());
+
+  // src/browser/review-layer/rail/tabs/active.ts
+  var active_exports = {};
+  __export(active_exports, {
+    createActiveTab: () => createActiveTab
+  });
+
+  // src/browser/review-layer/rail/tabs/active-css.ts
+  var ACTIVE_CSS = [
+    ".lahe-rail-foot{display:flex;flex-direction:column;gap:9px;padding:2px 0 0}",
+    ".lahe-rail-footlabel{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}",
+    "[data-lahe-active-row]{display:flex;flex-direction:column;gap:8px}",
+    ".lahe-rail-note{white-space:pre-wrap;overflow-wrap:anywhere}",
+    "[data-lahe-active-row]{position:relative}",
+    "[data-lahe-active-row]:has(> .cardx:not([hidden])) .turn__cap{padding-right:24px}",
+    ".cardx{position:absolute;top:-3px;right:0;width:20px;height:20px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;color:var(--ink-faint);background:none;border:0;cursor:pointer}",
+    ".cardx:hover{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}",
+    ".card:has([data-lahe-active-row] > .cardx:hover){outline:1.5px solid var(--bad);outline-offset:-1px;background:color-mix(in srgb,var(--bad) 6%,var(--paper))}",
+    ".cardx[hidden]{display:none}",
+    ".lahe-rail-note[data-empty='true']{color:var(--ink-faint)}",
+    ".lahe-rail-answer{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;cursor:default}",
+    ".lahe-rail-answer__value{font-weight:600}",
+    ".lahe-rail-answer__note{display:block;margin-top:4px;font-weight:400}",
+    ".lahe-rail-answer__note[hidden]{display:none}",
+    ".lahe-rail-note[data-lahe-note-editor]{cursor:text;transition:border-color 90ms ease}",
+    ".lahe-rail-note[data-lahe-note-editor]:hover{border-color:var(--line)}",
+    ".lahe-rail-note[data-lahe-note-editor]:focus{outline:2px solid var(--accent);outline-offset:1px}",
+    ".lahe-rail-note[contenteditable='false']{cursor:default}",
+    ".lahe-rail-note[contenteditable='false']:hover{border-color:transparent}",
+    ".lahe-rail-note[data-empty='true']::before{content:'Empty draft'}",
+    ".lahe-rail-foot textarea{resize:none}",
+    ".lahe-rail-add{display:flex;flex-direction:column;gap:6px}",
+    ".lahe-rail-add[hidden]{display:none}",
+    ".lahe-rail-add textarea{resize:none;width:100%;box-sizing:border-box;font:inherit;font-size:12.5px;line-height:1.45;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:5px 8px;transition:background 90ms ease}",
+    ".lahe-rail-add textarea::placeholder{color:var(--ink-faint)}",
+    ".lahe-rail-add textarea:focus{outline:2px solid var(--accent);outline-offset:1px;background:var(--paper)}",
+    ".lahe-rail-add textarea:disabled{opacity:.55}",
+    ".lahe-rail-addacts{display:flex;justify-content:flex-end}",
+    ".lahe-rail-send{font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:6px;border:1px solid var(--line);background:var(--paper);color:var(--ink-soft);cursor:pointer}",
+    ".lahe-rail-send:hover{background:var(--surface);color:var(--ink)}",
+    ".lahe-rail-send[disabled]{opacity:.55;cursor:default}",
+    ".lahe-rail-add [data-lahe-locked='true']{opacity:.55;cursor:not-allowed}",
+    ".lahe-rail-others{display:flex;flex-direction:column;gap:10px;padding:4px 0 2px}",
+    ".lahe-rail-others[hidden]{display:none}",
+    ".lahe-rail-othergroup{display:flex;flex-direction:column;gap:8px}",
+    ".lahe-rail-otherfrom{font-size:11.5px;color:var(--ink-soft);line-height:1.4}",
+    ".lahe-rail-othercard{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;background:var(--sunken)}",
+    ".lahe-rail-otherkind{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);display:flex;justify-content:space-between;gap:8px}",
+    ".lahe-rail-otherquote{font-size:12px;color:var(--ink-soft);border-left:2px solid var(--line);padding-left:8px;overflow-wrap:anywhere}",
+    ".lahe-rail-othernote{font-size:12.5px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}"
+  ].join("");
+
+  // src/browser/review-layer/rail/tabs/message-box.ts
+  var ADD_LOOK = {
+    section: "lahe-rail-add",
+    mark: "data-lahe-add",
+    field: "",
+    fieldId: "lahe-add-",
+    rows: 1,
+    actions: "lahe-rail-addacts",
+    button: "lahe-rail-send",
+    label: "Add another message to this comment",
+    placeholder: "Add another message"
+  };
+  function isField(node) {
+    return node.tagName === "TEXTAREA";
+  }
+  function isFocused(field) {
+    const root = field.getRootNode();
+    return "activeElement" in root && root.activeElement === field;
+  }
+  function createMessageBox(make, id, look, port) {
+    const node = make("section", look.section);
+    setAttribute(node, look.mark, id);
+    node.hidden = true;
+    const made = make("textarea", look.field);
+    if (!isField(made)) throw new Error("createMessageBox: the maker answered no textarea");
+    const field = made;
+    field.id = look.fieldId + id;
+    field.setAttribute("rows", String(look.rows));
+    field.setAttribute("aria-label", look.label);
+    field.setAttribute("placeholder", look.placeholder);
+    field.value = port.readDraft();
+    const send = make("button", look.button, "Send");
+    send.setAttribute("type", "button");
+    function paint2() {
+      const locked = port.isReadOnly();
+      setLocked(field, locked);
+      setLocked(send, locked);
+      const answered2 = node.getAttribute("data-answered") === "true";
+      setAttribute(field, "disabled", !locked && answered2 ? "" : null);
+      setAttribute(send, "disabled", !isLocked(send) && (answered2 || !field.value.trim()) ? "" : null);
+    }
+    function durably(run) {
+      tolerateStorageQuota(run, port.onFailure);
+    }
+    function submit() {
+      if (port.isReadOnly()) {
+        port.nudge();
+        return;
+      }
+      const words = field.value;
+      if (!words.trim() || !port.send(words)) return;
+      durably(port.clearDraft);
+      field.value = "";
+      paint2();
+    }
+    field.addEventListener("input", () => {
+      if (port.isReadOnly()) return;
+      durably(() => {
+        port.writeDraft(field.value);
+      });
+      paint2();
+    });
+    field.addEventListener("keydown", (event) => {
+      if (port.isReadOnly()) {
+        if (isTypingKey(event)) port.nudge();
+        return;
+      }
+      if (!isSendEvent(event, port.sendKey())) return;
+      event.preventDefault();
+      submit();
+    });
+    node.addEventListener("pointerdown", () => {
+      if (port.isReadOnly()) port.nudge();
+    });
+    send.addEventListener("click", submit);
+    paintSendButton(send, port.isHeld(), "Send");
+    const actions = make("div", look.actions);
+    actions.appendChild(send);
+    node.appendChild(field);
+    node.appendChild(actions);
+    paint2();
+    return {
+      node,
+      field,
+      paint: paint2,
+      show: (shown) => {
+        if (shown && node.hidden === true && !isFocused(field)) field.value = port.readDraft();
+        setHidden(node, !shown);
+        paint2();
+      },
+      takeOver: (from) => {
+        const { value, selectionStart, selectionEnd } = from;
+        durably(() => {
+          port.writeDraft(value);
+        });
+        field.value = value;
+        field.focus();
+        field.selectionStart = selectionStart;
+        field.selectionEnd = selectionEnd;
+        paint2();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/row-parts.ts
+  var writtenAt = (item) => item.updated_at || item.created_at;
+  function createRowParts(port, item, words) {
+    const { make, rail, store, reviewId, comments } = port;
+    const id = item.id;
+    const node = make("article", "lahe-rail-row");
+    setAttribute(node, "data-lahe-item", id);
+    setAttribute(node, "data-kind", item.kind);
+    setAttribute(node, "data-lahe-active-row", "");
+    const host = make("div", "lahe-rail-turn");
+    const turn = fillTurn(host, make, { side: "you", who: "You", at: writtenAt(item), bubble: words.bubble });
+    node.appendChild(host);
+    let time = turn.time;
+    const cross = make("button", "cardx", "\xD7");
+    setAttribute(cross, "data-lahe-act", "delete");
+    setAttribute(cross, "type", "button");
+    setAttribute(cross, "aria-label", words.cross);
+    setAttribute(cross, "title", words.cross);
+    cross.addEventListener("click", () => {
+      comments.remove(id);
+    });
+    node.appendChild(cross);
+    const actions = make("div", "cardacts");
+    node.appendChild(actions);
+    const box2 = createMessageBox(make, id, { ...ADD_LOOK, ...words.look }, {
+      readDraft: () => store.readFollowupDraft(reviewId, id),
+      writeDraft: (text2) => {
+        store.writeFollowupDraft(reviewId, id, text2);
+      },
+      clearDraft: () => {
+        store.clearFollowupDraft(reviewId, id);
+      },
+      onFailure: (failure2) => {
+        rail.failures.add(failure2);
+      },
+      sendKey: () => store.readSendKey(),
+      isHeld: () => rail.isHeld(),
+      isReadOnly: port.isReadOnly,
+      nudge: () => {
+        rail.nudgeRefusal();
+      },
+      send: (text2) => comments.appendToNote(id, text2) !== null
+    });
+    node.appendChild(box2.node);
+    return {
+      node,
+      cross,
+      actions,
+      box: box2,
+      drawTurn: (next) => {
+        const at = writtenAt(next);
+        if (!at) return;
+        if (!time) time = turn.cap.appendChild(make("time", "turn__time", ""));
+        setText(time, captionTimeLabel(at));
+        setAttribute(time, "datetime", at);
+        setAttribute(time, "title", fullTime(at));
+      },
+      drawBox: (next) => {
+        setAttribute(box2.node, "data-answered", next.reply ? "true" : "false");
+        box2.show(!next.reply && next.state === "ready");
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/active-row.ts
+  function isBeingTypedIn(note) {
+    const root = note.getRootNode();
+    return "activeElement" in root && root.activeElement === note;
+  }
+  function createActiveRow(port, item) {
+    const { make, comments, rail } = port;
+    const id = item.id;
+    const note = make("p", "lahe-rail-note", "");
+    const parts = createRowParts(port, item, { bubble: note, cross: "Delete this comment" });
+    comments.attachNoteEditor(id, note);
+    let answered2 = false;
+    let send = null;
+    function setEditable() {
+      if (answered2 && isBeingTypedIn(note)) return;
+      comments.setNoteEditorEnabled(id, !answered2);
+    }
+    function drawSend(wanted) {
+      if (wanted && !send) {
+        send = make("button", "cardact", "Send");
+        setAttribute(send, "data-lahe-act", "send");
+        setAttribute(send, "type", "button");
+        paintSendButton(send, rail.isHeld(), "Send");
+        send.addEventListener("click", () => {
+          (comments.boxFor(id) ?? comments.editInPlace(id, note))?.commit();
+        });
+        parts.actions.appendChild(send);
+      } else if (!wanted && send) {
+        send.remove();
+        send = null;
+      }
+    }
+    return {
+      node: parts.node,
+      draw: (next) => {
+        const words = next.note ?? "";
+        if (!isBeingTypedIn(note)) setText(note, words);
+        setAttribute(note, "data-empty", words ? "false" : "true");
+        answered2 = Boolean(next.reply);
+        setEditable();
+        parts.drawBox(next);
+        setHidden(parts.cross, answered2);
+        drawSend(next.state === STATE.DRAFT && words.trim() !== "");
+        parts.drawTurn(next);
+        setAttribute(parts.node, "data-state", next.state);
+      },
+      lock: () => {
+        setEditable();
+        parts.box.paint();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/choice-row.ts
+  function createChoiceRow(port, item) {
+    const { make, page } = port;
+    const answer2 = make("p", "lahe-rail-answer", "");
+    setAttribute(answer2, "data-lahe-choice-answer", "");
+    const value = make("span", "lahe-rail-answer__value", "");
+    const said2 = make("span", "lahe-rail-answer__note", "");
+    said2.hidden = true;
+    answer2.appendChild(value);
+    answer2.appendChild(said2);
+    const parts = createRowParts(port, item, {
+      bubble: answer2,
+      cross: "Delete this answer",
+      look: { placeholder: "Add a message", label: "Add a message to this answer" }
+    });
+    return {
+      node: parts.node,
+      draw: (next) => {
+        setText(value, choiceAnswerText(next, page));
+        const words = reviewerNote(next) ?? "";
+        setText(said2, words);
+        setHidden(said2, !words);
+        parts.drawBox(next);
+        setHidden(parts.cross, Boolean(next.reply));
+        parts.drawTurn(next);
+        setAttribute(parts.node, "data-state", next.state);
+      },
+      lock: () => {
+        parts.box.paint();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/filed-elsewhere.ts
+  function listOf3(value) {
+    return Array.isArray(value) ? value : [];
+  }
+  function wordsOf3(value, otherwise) {
+    return typeof value === "string" && value !== "" ? value : otherwise;
+  }
+  function stateLabel(state) {
+    if (typeof state !== "string" || state === "") return "";
+    if (state === STATE.DRAFT) return "Draft, not sent";
+    return state === STATE.READY || state === STATE.NOT_HANDLED ? "Open" : "Done";
+  }
+  function quoteOf2(record) {
+    const region = record["region"];
+    const label = isJsonObject(region) ? wordsOf3(region["label"], "") : "";
+    return label || wordsOf3(record["before"], "");
+  }
+  function createFiledElsewhere(make) {
+    const node = make("section", "lahe-rail-others");
+    setAttribute(node, "data-lahe-others", "");
+    setAttribute(node, "aria-label", "Comments filed in another review");
+    node.style.order = "8";
+    const shown = /* @__PURE__ */ new Set();
+    function card(key, record, id) {
+      const made = make("div", "lahe-rail-othercard");
+      setAttribute(made, "data-lahe-other-card", key + ":" + id);
+      const kind = make("div", "lahe-rail-otherkind");
+      kind.appendChild(make("span", void 0, wordsOf3(record["kind"], "comment")));
+      kind.appendChild(make("span", void 0, stateLabel(record["state"])));
+      made.appendChild(kind);
+      const quote = quoteOf2(record);
+      if (quote) made.appendChild(make("div", "lahe-rail-otherquote", quote));
+      const note = wordsOf3(record["note"], "");
+      if (note) made.appendChild(make("div", "lahe-rail-othernote", note));
+      return made;
+    }
+    function group2(value) {
+      if (!isJsonObject(value)) return 0;
+      const records = listOf3(value["records"]);
+      if (!records.length) return 0;
+      const key = String(value["key"]);
+      const box2 = make("div", "lahe-rail-othergroup");
+      box2.appendChild(make("span", "lahe-rail-footlabel", "Filed in another review"));
+      const title = wordsOf3(value["title"], "another review");
+      const agent = wordsOf3(value["agent"], "an agent");
+      const from = "Filed with \u201C" + title + "\u201D, worked by " + agent + ". To work on these, ask your agent to pick that review up from the Library.";
+      box2.appendChild(make("p", "lahe-rail-otherfrom", from));
+      let cards = 0;
+      for (const record of records) {
+        if (!isJsonObject(record) || typeof record["id"] !== "string") continue;
+        box2.appendChild(card(key, record, record["id"]));
+        shown.add(key + "\0" + record["id"]);
+        cards += 1;
+      }
+      node.appendChild(box2);
+      return cards;
+    }
+    return {
+      node,
+      draw: (groups) => {
+        node.textContent = "";
+        shown.clear();
+        const cards = listOf3(groups).reduce((sum, value) => sum + group2(value), 0);
+        setHidden(node, cards === 0);
+        return cards;
+      },
+      count: () => shown.size
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/held-chip.ts
+  function mayBeHeld(held, card) {
+    return held && card?.getAttribute("data-state") === "ready";
+  }
+
+  // src/browser/review-layer/rail/tabs/record-memory.ts
+  var record_memory_exports = {};
+  __export(record_memory_exports, {
+    createRecordMemory: () => createRecordMemory,
+    sameRecord: () => sameRecord
+  });
+  function sameRecord(first, second) {
+    const a = Object.entries(first);
+    const b = new Map(Object.entries(second));
+    return a.length === b.size && a.every(([field, value]) => b.has(field) && Object.is(b.get(field), value));
+  }
+  function createRecordMemory() {
+    const drawn = /* @__PURE__ */ new Map();
+    return {
+      isDrawn: (item, card, also) => {
+        const last2 = drawn.get(item.id);
+        return last2 !== void 0 && last2.card === card && last2.also === also && sameRecord(last2.item, item);
+      },
+      drew: (item, card, also) => {
+        drawn.set(item.id, { item: { ...item }, card, also });
+      },
+      forget: (id) => {
+        drawn.delete(id);
+      },
+      ids: () => [...drawn.keys()],
+      clear: () => {
+        drawn.clear();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/active.ts
+  var KINDS2 = /* @__PURE__ */ new Set([KIND.COMMENT, KIND.NOTE, KIND.CHOICE]);
+  function chromeMaker(page) {
+    const make = maker(page);
+    return (tag, className, text2) => markChrome(make(tag, className, text2));
+  }
+  function createActiveTab(options) {
+    const { comments, store, reviewId, overlay: rail, host } = options;
+    const page = options.document === void 0 ? globalThis.document : options.document;
+    const isReadOnly = options.isReadOnly ?? (() => false);
+    const rows = /* @__PURE__ */ new Map();
+    const memory2 = createRecordMemory();
+    let port = null;
+    let foot = null;
+    let others = null;
+    let noteHandle = null;
+    let unsubscribe = null;
+    let mounted = false;
+    const ensureSheet = () => {
+      rail.ensureStyleSheet("tab_active", ACTIVE_CSS);
+    };
+    function openNoteBox() {
+      if (!foot) return null;
+      noteHandle = comments.openNote({ host: foot, focus: false });
+      return noteHandle;
+    }
+    const isNoteBox = (item) => noteHandle !== null && item.id === noteHandle.id;
+    const drawnHere = (item) => KINDS2.has(item.kind) && !(isNoteBox(item) && isDraft(item)) && toolRoundOf(item) === null;
+    const besides = (item) => (/* @__PURE__ */ new Date()).toDateString() + (isChoice(item) ? "\n" + choiceAnswerText(item, page) : "");
+    function draw(item, fact) {
+      if (!port) return;
+      rail.upsertCard(item);
+      let row2 = rows.get(item.id);
+      if (!row2) {
+        row2 = isChoice(item) ? createChoiceRow(port, item) : createActiveRow(port, item);
+        rows.set(item.id, row2);
+        rail.attachCardNode(item.id, row2.node);
+      }
+      row2.draw(item);
+      memory2.drew(item, rail.cardNode(item.id), fact);
+    }
+    function takeOut(id) {
+      const row2 = rows.get(id);
+      if (!row2) return false;
+      rows.delete(id);
+      memory2.forget(id);
+      comments.detachNoteEditor(id);
+      if (!rail.detachCardNode(id, row2.node)) row2.node.remove();
+      return true;
+    }
+    function drop(id) {
+      if (takeOut(id)) rail.releaseCard(id, TAB.ACTIVE);
+    }
+    function refreshNow() {
+      if (!mounted || !port) return;
+      ensureSheet();
+      const held = rail.isHeld();
+      const seen = /* @__PURE__ */ new Set();
+      for (const item of comments.outstanding().filter(drawnHere)) {
+        seen.add(item.id);
+        const fact = besides(item);
+        const row2 = rows.get(item.id);
+        const card = rail.cardNode(item.id);
+        if (row2 && memory2.isDrawn(item, card, fact) && !mayBeHeld(held, card)) row2.lock();
+        else draw(item, fact);
+      }
+      for (const id of [...rows.keys()]) if (!seen.has(id)) drop(id);
+    }
+    function refresh() {
+      rail.batchCards(refreshNow);
+    }
+    function onItemChanged(item, event) {
+      if (!mounted) return;
+      if (event === "removed") {
+        drop(item.id);
+        if (isNoteBox(item)) openNoteBox();
+        return;
+      }
+      if (event === "typed") {
+        if (isNoteBox(item) && isDraft(item)) return;
+        if (rows.has(item.id) && drawnHere(item) && item.state !== STATE.HANDLED) {
+          draw(item, besides(item));
+          return;
+        }
+      }
+      if (event === "ready" && isNoteBox(item)) openNoteBox();
+      refresh();
+    }
+    return {
+      mount: () => {
+        if (mounted) return;
+        if (!page || !host) {
+          mounted = true;
+          return;
+        }
+        const make = chromeMaker(page);
+        port = { make, comments, store, rail, reviewId, isReadOnly, page };
+        foot = make("footer", "lahe-rail-foot");
+        foot.style.order = "9";
+        ensureSheet();
+        foot.appendChild(make("span", "lahe-rail-footlabel", "Add a note on the whole page"));
+        host.appendChild(foot);
+        openNoteBox();
+        unsubscribe = comments.onChange(onItemChanged);
+        mounted = true;
+        refresh();
+      },
+      unmount: () => {
+        mounted = false;
+        unsubscribe?.();
+        unsubscribe = null;
+        for (const id of [...rows.keys()]) takeOut(id);
+        foot?.remove();
+        others?.node.remove();
+        memory2.clear();
+        port = null;
+        foot = null;
+        others = null;
+        noteHandle = null;
+      },
+      refresh,
+      setReadOnly: () => {
+        for (const row2 of rows.values()) row2.lock();
+      },
+      ensureNoteBox: () => noteHandle && comments.boxFor(noteHandle.id) ? noteHandle : openNoteBox(),
+      noteBox: () => noteHandle,
+      focusNote: () => noteHandle?.focus() ?? null,
+      rowCount: () => rows.size,
+      showOthers: (groups) => {
+        if (!page || !host) return 0;
+        if (!others) {
+          others = createFiledElsewhere(chromeMaker(page));
+          host.appendChild(others.node);
+        }
+        ensureSheet();
+        return others.draw(groups);
+      },
+      otherCardCount: () => others?.count() ?? 0,
+      othersText: () => others?.node.textContent ?? "",
+      otherControlCount: () => others?.node.querySelectorAll("button,textarea,input,[contenteditable='true']").length ?? 0
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/tabs/active.ts
+  var converted25 = Object.assign({}, active_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.tabActive = converted25;
 
   // src/browser/review-layer/rail/tabs/reply-fold.ts
   var reply_fold_exports = {};
@@ -26590,10 +26265,10 @@
     if (stored.rev > (base?.rev ?? 0) && stored.rev >= next.rev) return true;
     return stored.rev === next.rev && answerOf(stored) === answerOf(next);
   }
-  function laidOver(stored, kept) {
-    const { base, next } = kept;
+  function laidOver(stored, kept2) {
+    const { base, next } = kept2;
     if (stored === null) return base === null ? next : null;
-    if (base === null || isOver(stored, kept)) return stored;
+    if (base === null || isOver(stored, kept2)) return stored;
     if (stored.rev !== base.rev || stored.state !== base.state) return stored;
     if (next.rev !== base.rev) return next;
     return {
@@ -26611,8 +26286,8 @@
     }, report) === null;
     const item = (id) => {
       const stored = store.readItem(reviewId, id);
-      const kept = waiting.get(id);
-      return kept === void 0 ? stored : laidOver(stored, kept);
+      const kept2 = waiting.get(id);
+      return kept2 === void 0 ? stored : laidOver(stored, kept2);
     };
     return {
       item,
@@ -26620,11 +26295,11 @@
         const stored = store.read(reviewId);
         if (waiting.size === 0) return stored;
         const held = new Set(stored.map((one) => one.id));
-        const unlisted = [...waiting].filter(([id, kept]) => kept.base === null && !held.has(id)).map(([, kept]) => kept.next);
+        const unlisted = [...waiting].filter(([id, kept2]) => kept2.base === null && !held.has(id)).map(([, kept2]) => kept2.next);
         return [
           ...stored.map((one) => {
-            const kept = waiting.get(one.id);
-            return kept === void 0 ? one : laidOver(one, kept) ?? one;
+            const kept2 = waiting.get(one.id);
+            return kept2 === void 0 ? one : laidOver(one, kept2) ?? one;
           }),
           ...unlisted
         ];
@@ -26640,17 +26315,17 @@
       },
       retry: () => {
         const landed = [];
-        for (const [id, kept] of [...waiting]) {
+        for (const [id, kept2] of [...waiting]) {
           const stored = store.readItem(reviewId, id);
-          if (stored !== null && isOver(stored, kept)) {
+          if (stored !== null && isOver(stored, kept2)) {
             waiting.delete(id);
             continue;
           }
-          const next = laidOver(stored, kept);
+          const next = laidOver(stored, kept2);
           if (next === null || next === stored) continue;
           waiting.delete(id);
           if (!write2(next, null)) {
-            waiting.set(id, kept);
+            waiting.set(id, kept2);
             break;
           }
           landed.push(next);
@@ -27120,12 +26795,12 @@
     not_handled: "Did not do this.",
     question: "Asked a question."
   };
-  function roundStartsExpanded(agent, index2, total) {
-    if (index2 === total - 1 || total <= SHORT_THREAD) return true;
+  function roundStartsExpanded(agent, index, total) {
+    if (index === total - 1 || total <= SHORT_THREAD) return true;
     return agent?.status === REPLY_STATUS.QUESTION || agent?.status === REPLY_STATUS.NOT_HANDLED;
   }
   function foldedRoundCount(rounds) {
-    const firstOpen = rounds.findIndex((round, index2) => roundStartsExpanded(round.agent, index2, rounds.length));
+    const firstOpen = rounds.findIndex((round, index) => roundStartsExpanded(round.agent, index, rounds.length));
     return Math.max(0, firstOpen);
   }
   function yourTurn(text2, at) {
@@ -27208,220 +26883,19 @@
     };
   }
 
-  // src/browser/review-layer/rail/tabs/record-memory.ts
-  var record_memory_exports = {};
-  __export(record_memory_exports, {
-    createRecordMemory: () => createRecordMemory,
-    sameRecord: () => sameRecord
-  });
-  function sameRecord(first, second) {
-    const a = Object.entries(first);
-    const b = new Map(Object.entries(second));
-    return a.length === b.size && a.every(([field, value]) => b.has(field) && Object.is(b.get(field), value));
-  }
-  function createRecordMemory() {
-    const drawn = /* @__PURE__ */ new Map();
-    return {
-      isDrawn: (item, card, also) => {
-        const last2 = drawn.get(item.id);
-        return last2 !== void 0 && last2.card === card && last2.also === also && sameRecord(last2.item, item);
-      },
-      drew: (item, card, also) => {
-        drawn.set(item.id, { item: { ...item }, card, also });
-      },
-      forget: (id) => {
-        drawn.delete(id);
-      },
-      ids: () => [...drawn.keys()],
-      clear: () => {
-        drawn.clear();
-      }
-    };
-  }
-
   // lahe-register:src/browser/review-layer/rail/tabs/reply-fold.ts
-  var converted25 = Object.assign({}, reply_fold_exports, reply_events_exports, record_keeper_exports, read_marks_exports, visits_exports, reply_words_exports, reply_toasts_exports, thread_view_exports, proofread_exports2, continuing_exports, record_memory_exports);
+  var converted26 = Object.assign({}, reply_fold_exports, reply_events_exports, record_keeper_exports, read_marks_exports, visits_exports, reply_words_exports, reply_toasts_exports, thread_view_exports, proofread_exports2, continuing_exports, record_memory_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.doneWords = converted25;
+  globalThis.LAHE.doneWords = converted26;
 
   // lahe-entry.js
   var import_tab_done = __toESM(require_tab_done());
-  var import_tab_edits = __toESM(require_tab_edits());
 
-  // src/browser/review-layer/rail/conflict-toast.ts
-  var conflict_toast_exports = {};
-  __export(conflict_toast_exports, {
-    SEEN_PREFIX: () => SEEN_PREFIX2,
-    bodyFor: () => bodyFor,
-    createConflictToasts: () => createConflictToasts,
-    titleFor: () => titleFor
+  // src/browser/review-layer/rail/tabs/edits.ts
+  var edits_exports = {};
+  __export(edits_exports, {
+    createEditsTab: () => createEditsTab
   });
-  var SEEN_PREFIX2 = "lahe:conflict-notices:";
-  var SEEN_MAX = 50;
-  var LABEL4 = "Conflict";
-  var TITLE_ONE = "Your edit clashed with a change to the page";
-  var BODY_ONE = "Nothing is lost. Both versions are on the thread. Click to choose which to keep.";
-  var BODY_MANY = "Nothing is lost. Both versions are on each thread. Click to choose which to keep.";
-  function titleFor(count3) {
-    return count3 <= 1 ? TITLE_ONE : String(count3) + " of your edits clashed with changes to the page";
-  }
-  function bodyFor(count3) {
-    return count3 <= 1 ? BODY_ONE : BODY_MANY;
-  }
-  function keyFor(id, rev) {
-    return id + ":" + String(rev);
-  }
-  function recordIdOf(key) {
-    return key.slice(0, key.lastIndexOf(":"));
-  }
-  function stringsIn2(value) {
-    return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
-  }
-  function parseNotices(text2) {
-    let parsed2 = null;
-    try {
-      parsed2 = JSON.parse(text2 ?? "null");
-    } catch {
-      parsed2 = null;
-    }
-    if (typeof parsed2 !== "object" || parsed2 === null) return { raised: [], dealt: [] };
-    return {
-      raised: "raised" in parsed2 ? stringsIn2(parsed2.raised) : [],
-      dealt: "dealt" in parsed2 ? stringsIn2(parsed2.dealt) : []
-    };
-  }
-  function union(first, second) {
-    return [.../* @__PURE__ */ new Set([...first, ...second])];
-  }
-  function createConflictToasts(options) {
-    const { rail, storage } = options;
-    const storageKey = SEEN_PREFIX2 + options.reviewId;
-    let memory2 = { raised: [], dealt: [] };
-    let standing = null;
-    let lastOpen = [];
-    let raises = 0;
-    function readStored() {
-      try {
-        return storage?.getItem(storageKey) ?? null;
-      } catch {
-        return null;
-      }
-    }
-    function readState() {
-      const stored = parseNotices(readStored());
-      return { raised: union(memory2.raised, stored.raised), dealt: union(memory2.dealt, stored.dealt) };
-    }
-    function writeState(state) {
-      memory2 = { raised: state.raised.slice(-SEEN_MAX), dealt: state.dealt.slice(-SEEN_MAX) };
-      try {
-        storage?.setItem(storageKey, JSON.stringify(memory2));
-      } catch {
-        return;
-      }
-    }
-    function markDealt(keys) {
-      const state = readState();
-      writeState({ raised: state.raised, dealt: union(state.dealt, keys) });
-    }
-    function forget(ids) {
-      const keep = (key) => !ids.has(recordIdOf(key));
-      const state = readState();
-      const next = { raised: state.raised.filter(keep), dealt: state.dealt.filter(keep) };
-      if (next.raised.length !== state.raised.length || next.dealt.length !== state.dealt.length) writeState(next);
-    }
-    function openConflicts() {
-      return options.conflictIds().flatMap((id) => {
-        const item = options.itemById(id);
-        return item === null ? [] : [{ id, key: keyFor(id, item.rev) }];
-      });
-    }
-    function dropStanding() {
-      if (standing === null) return;
-      const { toastId } = standing;
-      standing = null;
-      rail.dismissToast(toastId, "replaced");
-    }
-    function openCard(ids) {
-      const flagged2 = options.conflictIds();
-      const id = ids.find((candidate) => flagged2.includes(candidate)) ?? ids[0];
-      rail.collapse(false);
-      if (id === void 0) return;
-      const item = options.itemById(id);
-      if (item !== null) rail.selectTab(rail.paneForItem(item));
-      rail.revealCard(id);
-      rail.setCardCollapsed(id, false);
-      const node = rail.cardNode(id);
-      if (node === null) return;
-      (node.querySelector("[data-lahe-conflict]") ?? node).scrollIntoView({ block: "nearest" });
-      node.tabIndex = -1;
-      node.focus();
-    }
-    function raise(conflicts) {
-      raises += 1;
-      const ids = conflicts.map((conflict) => conflict.id);
-      const mine = { toastId: "", conflicts };
-      const toastId = rail.showToast({
-        key: "conflict:" + String(raises) + ":" + ids.join(","),
-        label: LABEL4,
-        text: titleFor(ids.length),
-        about: bodyFor(ids.length),
-        sticky: true,
-        onOpen() {
-          openCard(mine.conflicts.map((conflict) => conflict.id));
-        },
-        onGone(reason) {
-          if (standing === mine) standing = null;
-          if (reason === "user") markDealt(mine.conflicts.map((conflict) => conflict.key));
-        }
-      });
-      if (toastId === null) return null;
-      mine.toastId = toastId;
-      standing = mine;
-      return toastId;
-    }
-    function sync() {
-      const open3 = openConflicts();
-      const openIds = new Set(open3.map((conflict) => conflict.id));
-      const closed = lastOpen.filter((id) => !openIds.has(id));
-      lastOpen = [...openIds];
-      if (closed.length > 0) forget(new Set(closed));
-      if (standing !== null) {
-        standing.conflicts = standing.conflicts.filter((conflict) => openIds.has(conflict.id));
-        if (standing.conflicts.length === 0) dropStanding();
-      }
-      if (open3.length === 0 || options.isHidden?.() === true) return null;
-      const state = readState();
-      const named = standing?.conflicts ?? [];
-      const fresh = open3.filter(
-        (conflict) => !state.dealt.includes(conflict.key) && !named.some((one) => one.id === conflict.id)
-      );
-      if (fresh.length === 0) return null;
-      writeState({ raised: union(state.raised, fresh.map((conflict) => conflict.key)), dealt: state.dealt });
-      dropStanding();
-      return raise([...named, ...fresh]);
-    }
-    return {
-      sync,
-      resolved(id) {
-        const item = options.itemById(id);
-        if (item !== null) markDealt([keyFor(id, item.rev)]);
-        sync();
-      },
-      info() {
-        const state = readState();
-        return {
-          standing: standing === null ? null : { toastId: standing.toastId, ids: standing.conflicts.map((conflict) => conflict.id) },
-          raised: state.raised,
-          dealt: state.dealt
-        };
-      }
-    };
-  }
-
-  // lahe-register:src/browser/review-layer/rail/conflict-toast.ts
-  var converted26 = Object.assign({}, conflict_toast_exports);
-  globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.conflictToast = converted26;
 
   // src/browser/review-layer/review/export.ts
   var export_exports = {};
@@ -27502,14 +26976,14 @@
   }
   function unionById(local, remote) {
     const union2 = [...local];
-    const at = new Map(union2.map((item, index2) => [item.id, index2]));
+    const at = new Map(union2.map((item, index) => [item.id, index]));
     for (const theirs of remote) {
-      const index2 = at.get(theirs.id);
-      if (index2 === void 0) {
+      const index = at.get(theirs.id);
+      if (index === void 0) {
         at.set(theirs.id, union2.length);
         union2.push(theirs);
-      } else if (theirs.rev > (union2[index2]?.rev ?? 0)) {
-        union2[index2] = theirs;
+      } else if (theirs.rev > (union2[index]?.rev ?? 0)) {
+        union2[index] = theirs;
       }
     }
     return union2;
@@ -27699,11 +27173,542 @@
     return configured.exporter.exportRecords(records, options);
   }
 
-  // lahe-register:src/browser/review-layer/review/export.ts
-  var converted27 = Object.assign({}, export_exports);
+  // src/browser/review-layer/rail/tabs/edit-css.ts
+  var EDIT_CSS = [
+    ".lahe-edits{display:flex;flex-direction:column;gap:8px}",
+    ".lahe-edits__pair{display:flex;flex-direction:column;gap:4px;border-left:2px solid var(--line);padding-left:9px}",
+    ".lahe-edits[data-kind='edit'] .lahe-edits__pair{border-left-color:var(--accent)}",
+    ".lahe-edits__before,.lahe-edits__after{font-size:12.5px;line-height:1.45;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",
+    ".lahe-edits__before{color:var(--ink-faint);text-decoration:line-through;text-decoration-thickness:1px}",
+    ".lahe-edits__after{color:var(--ink)}",
+    ".lahe-edits__after[data-empty='true']{color:var(--ink-soft);font-style:italic}",
+    ".lahe-edits[data-kind='format_only'] .lahe-edits__before{text-decoration:none;color:var(--ink)}",
+    ".lahe-edits[data-kind='format_only'] .lahe-edits__after{display:none}",
+    ".lahe-edits__structure{font-size:11.5px;color:var(--ink-soft);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}",
+    ".lahe-edits__structure:empty{display:none}",
+    ".lahe-edits__said{font-size:11px;line-height:1.35;color:var(--ink-faint);margin-bottom:-5px}",
+    ".lahe-edits__said:empty{display:none}",
+    ".lahe-edits__run{display:flex;flex-direction:column;gap:2px}",
+    ".lahe-edits__run[hidden]{display:none}",
+    ".lahe-edits__run-first{margin:0;font-size:13px;line-height:1.4;color:var(--ink);font-weight:550}",
+    ".lahe-edits__run-second{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-soft)}",
+    ".lahe-edits__blocks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}",
+    ".lahe-edits__blocks[hidden]{display:none}",
+    ".lahe-edits__block{display:flex;flex-direction:column;gap:1px;border-left:2px solid var(--accent);padding-left:9px}",
+    ".lahe-edits__block[data-lahe-run-block='moved']{border-left-color:var(--line)}",
+    ".lahe-edits__block-label{font-size:11px;line-height:1.35;font-weight:600;color:var(--ink-faint)}",
+    ".lahe-edits__block-words{font-size:12.5px;line-height:1.45;color:var(--ink);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}",
+    ".lahe-edits__pair[hidden]{display:none}",
+    ".lahe-edits__failed{font-size:11.5px;color:var(--warn);background:var(--warn-wash);border-radius:7px;padding:5px 8px;margin:0}",
+    ".lahe-edits__failed:empty{display:none}"
+  ].join("");
+
+  // src/browser/review-layer/rail/tabs/edit-row.ts
+  var UNDO_TITLE = "Put this region back the way the page had it, and drop this record.";
+  var UNDO_MISSING_TITLE = "Undo needs the editing surface, which is not on this page.";
+  function createEditRow(make, id, undo) {
+    const node = make("div", "lahe-edits");
+    setAttribute(node, "data-lahe-edit-row", id);
+    const said2 = make("p", "lahe-edits__said", "");
+    const run = make("div", "lahe-edits__run");
+    const first = make("p", "lahe-edits__run-first", "");
+    setAttribute(first, "data-lahe-run-first", "");
+    const second = make("p", "lahe-edits__run-second", "");
+    setAttribute(second, "data-lahe-run-second", "");
+    run.appendChild(first);
+    run.appendChild(second);
+    run.hidden = true;
+    const pair = make("div", "lahe-edits__pair");
+    const before = make("p", "lahe-edits__before", "");
+    const after = make("p", "lahe-edits__after", "");
+    pair.appendChild(before);
+    pair.appendChild(after);
+    const blocks = make("ol", "lahe-edits__blocks");
+    setAttribute(blocks, "aria-label", "New blocks");
+    blocks.hidden = true;
+    const structure = make("p", "lahe-edits__structure", "");
+    const failed = make("p", "lahe-edits__failed", "");
+    setAttribute(failed, "data-lahe-undo-failed", "");
+    const actions = make("div", "cardacts");
+    const button = make("button", "cardact cardact--quiet", "Undo");
+    setAttribute(button, "type", "button");
+    setAttribute(button, "data-lahe-act", "undo");
+    setAttribute(button, "title", undo ? UNDO_TITLE : UNDO_MISSING_TITLE);
+    if (undo) button.addEventListener("click", undo);
+    else setAttribute(button, "disabled", "");
+    actions.appendChild(button);
+    for (const part of [said2, run, pair, blocks, structure, failed, actions]) node.appendChild(part);
+    function drawBlocks(summary) {
+      if (!setAttribute(blocks, "data-lahe-run-key", summary ? JSON.stringify(summary.blocks) : "")) return;
+      blocks.textContent = "";
+      for (const block of summary?.blocks ?? []) {
+        const item = make("li", "lahe-edits__block");
+        setAttribute(item, "data-lahe-run-block", block.moved ? "moved" : "new");
+        const label = make("span", "lahe-edits__block-label", block.moved ? block.label + ", moved" : block.label);
+        setAttribute(label, "data-lahe-run-label", "");
+        const words = make("span", "lahe-edits__block-words", block.text);
+        setAttribute(words, "data-lahe-run-words", "");
+        item.appendChild(label);
+        item.appendChild(words);
+        blocks.appendChild(item);
+      }
+    }
+    return {
+      node,
+      draw: (view) => {
+        setAttribute(node, "data-kind", view.kind);
+        setText(before, view.pair?.before ?? "");
+        setText(after, view.pair?.after ?? "");
+        setAttribute(after, "data-empty", view.pair?.emptyAfter ? "true" : "false");
+        setHidden(pair, !view.pair);
+        setText(structure, view.structure);
+        setText(said2, view.said);
+        setHidden(run, !view.run);
+        setHidden(blocks, !view.run);
+        setText(first, view.run?.first ?? "");
+        setText(second, view.run?.second ?? "");
+        drawBlocks(view.run);
+      },
+      say: (refusal2) => {
+        setText(failed, refusal2);
+      },
+      release: () => {
+        button.blur();
+      }
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/edit-view.ts
+  var DELETED_TEXT = "Deleted";
+  var FOCUS_KEEP_WORDS = 6;
+  var FOCUS_MIN_CUT = 40;
+  function focusPair(before, after) {
+    let start = 0;
+    while (start < before.length && start < after.length && before[start] === after[start]) start += 1;
+    let end = 0;
+    while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) {
+      end += 1;
+    }
+    let cutFront = 0;
+    if (start > FOCUS_MIN_CUT) {
+      const kept2 = before.slice(0, start).split(/(\s+)/).slice(-FOCUS_KEEP_WORDS * 2).join("");
+      cutFront = Math.max(0, start - kept2.length);
+    }
+    let cutBack = 0;
+    if (end > FOCUS_MIN_CUT) {
+      const kept2 = before.slice(before.length - end).split(/(\s+)/).slice(0, FOCUS_KEEP_WORDS * 2).join("");
+      cutBack = Math.max(0, end - kept2.length);
+    }
+    const lead = cutFront > 0 ? "..." : "";
+    const tail = cutBack > 0 ? "..." : "";
+    return {
+      before: lead + before.slice(cutFront, before.length - cutBack) + tail,
+      after: lead + after.slice(cutFront, after.length - cutBack) + tail
+    };
+  }
+  var RESET_PHRASES = /* @__PURE__ */ new Map([
+    [NOT_BOLD_TAG, { off: "took the bold off", back: "put the bold back" }],
+    [NOT_ITALIC_TAG, { off: "took the italic off", back: "put the italic back" }]
+  ]);
+  function tagCounts(html) {
+    const counts = /* @__PURE__ */ new Map();
+    for (const found of structureOf(html).matchAll(/<([a-z0-9-]+)>/g)) {
+      const name = found[1];
+      if (name !== void 0) counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return counts;
+  }
+  function times(count3) {
+    return count3 > 1 ? " x" + String(count3) : "";
+  }
+  function structuralSummary(beforeHtml, afterHtml) {
+    const before = tagCounts(beforeHtml);
+    const after = tagCounts(afterHtml);
+    const names = [.../* @__PURE__ */ new Set([...before.keys(), ...after.keys()])].sort();
+    const added = [];
+    const removed = [];
+    const resets = [];
+    for (const name of names) {
+      const delta = (after.get(name) ?? 0) - (before.get(name) ?? 0);
+      if (delta === 0) continue;
+      const reset = RESET_PHRASES.get(name);
+      if (reset) resets.push(delta > 0 ? reset.off : reset.back);
+      else if (delta > 0) added.push("<" + name + ">" + times(delta));
+      else removed.push("<" + name + ">" + times(-delta));
+    }
+    const parts = [];
+    if (added.length) parts.push("added " + added.join(" "));
+    if (removed.length) parts.push("removed " + removed.join(" "));
+    parts.push(...resets);
+    return parts.length ? parts.join(", ") : "the markup changed";
+  }
+  function wholePair(item) {
+    const before = item.before ?? "";
+    if (item.kind === KIND.DELETE) return { before, after: DELETED_TEXT };
+    if (item.kind !== KIND.FORMAT_ONLY) return { before, after: item.after ?? "" };
+    const words = item.after ?? before;
+    return { before: words, after: words };
+  }
+  function anchorPair(item) {
+    if (typeof item.anchor_after_html !== "string") return null;
+    const before = blockText(item.before_html ?? "");
+    const after = blockText(item.anchor_after_html);
+    if (normalizeText(before) === normalizeText(after) && !item.anchor_tag_after) return null;
+    return { before, after, emptyAfter: false };
+  }
+  function cutPair(item) {
+    const whole = wholePair(item);
+    const emptyAfter = item.kind === KIND.DELETE || item.kind !== KIND.FORMAT_ONLY && !item.after;
+    return { ...focusPair(whole.before, whole.after), emptyAfter };
+  }
+  function editView(item) {
+    const run = runSummary(item);
+    const structural = !run && item.kind === KIND.FORMAT_ONLY;
+    return {
+      kind: item.kind,
+      said: run ? "" : item.change ?? "",
+      run,
+      pair: run ? anchorPair(item) : cutPair(item),
+      structure: structural ? structuralSummary(item.before_html ?? "", item.after_html ?? "") : ""
+    };
+  }
+
+  // src/browser/review-layer/rail/tabs/edit-wash.ts
+  function washIndexes(newBlocks) {
+    return (newBlocks ?? []).flatMap((block, index) => block.from_anchor === true ? [] : [index]);
+  }
+  function washRun(item, page, modules) {
+    const indexes = washIndexes(item.new_blocks);
+    const ref = item.region.ref;
+    if (!indexes.length || !ref) return 0;
+    let marked = 0;
+    try {
+      const found = modules.anchor.resolve(ref, page, {
+        placement: item.placement ?? null,
+        tagAfter: item.anchor_tag_after ?? null
+      });
+      if (!found.element) return 0;
+      const run = modules.blocks.runElementsFor(item, page, found.element);
+      for (const block of run.blocks) {
+        const element = block.elements[0];
+        if (block.status !== "whole" || !indexes.includes(block.index) || !element) continue;
+        const range = page.createRange();
+        range.selectNodeContents(element);
+        if (modules.highlight.shared.markChanged("run:" + item.id + ":" + String(block.index), range)) marked += 1;
+      }
+    } catch {
+      return marked;
+    }
+    return marked;
+  }
+
+  // src/browser/review-layer/rail/tabs/edits.ts
+  function chromeMaker2(page) {
+    const make = maker(page);
+    return (tag, className, text2) => markChrome(make(tag, className, text2));
+  }
+  function createEditsTab(options) {
+    const { store, reviewId, overlay, host, editing, washModules } = options;
+    const page = options.document === void 0 ? globalThis.document : options.document;
+    const rows = /* @__PURE__ */ new Map();
+    const memory2 = createRecordMemory();
+    let mounted = false;
+    let unsubscribe = null;
+    let lastExport = null;
+    const handEdits = () => store.read(reviewId).filter(isHandEdit).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    const today = () => (/* @__PURE__ */ new Date()).toDateString();
+    function undo(id) {
+      const row2 = rows.get(id);
+      row2?.release();
+      row2?.say("");
+      const before = new Set(rows.keys());
+      const answer2 = editing.undo?.(id) ?? { reverted: false, reason: "undo answered nothing" };
+      if (!answer2.reverted) row2?.say("Could not undo this: " + (answer2.reason || "no reason given"));
+      for (const made of rows.keys()) if (!before.has(made)) memory2.forget(made);
+      refresh();
+    }
+    function draw(document2, item) {
+      overlay.upsertCard(item);
+      let row2 = rows.get(item.id);
+      if (!row2) {
+        const press = editing.undo ? () => {
+          undo(item.id);
+        } : null;
+        row2 = createEditRow(chromeMaker2(document2), item.id, press);
+        rows.set(item.id, row2);
+      }
+      if (!row2.node.parentNode) overlay.attachCardNode(item.id, row2.node);
+      row2.draw(editView(item));
+      memory2.drew(item, overlay.cardNode(item.id), today());
+    }
+    function drop(id) {
+      const row2 = rows.get(id);
+      rows.delete(id);
+      memory2.forget(id);
+      if (row2 && !overlay.detachCardNode(id, row2.node)) row2.node.remove();
+    }
+    function refreshNow() {
+      if (!mounted || !page || !host) return;
+      overlay.ensureStyleSheet("tab_edits", EDIT_CSS);
+      const day = today();
+      const held = overlay.isHeld();
+      const seen = /* @__PURE__ */ new Set();
+      for (const item of handEdits()) {
+        seen.add(item.id);
+        const row2 = rows.get(item.id);
+        const card = overlay.cardNode(item.id);
+        if (row2?.node.parentNode && memory2.isDrawn(item, card, day) && !mayBeHeld(held, card)) continue;
+        draw(page, item);
+      }
+      for (const id of [...rows.keys()]) if (!seen.has(id)) drop(id);
+    }
+    function refresh() {
+      overlay.batchCards(refreshNow);
+    }
+    function drawTyped(item) {
+      if (!mounted || !page || !host || !isHandEdit(item) || !rows.get(item.id)?.node.parentNode) return false;
+      draw(page, item);
+      return true;
+    }
+    function exportList() {
+      const items = [...handEdits()].reverse();
+      const count3 = items.length;
+      return exportRecords(items, { scope: SCOPE.SLICE, label: "hand-edits" }).then(
+        (result) => {
+          lastExport = {
+            ok: result.ok,
+            reason: null,
+            text: result.text,
+            count: count3,
+            ...result.filename === null ? {} : { filename: result.filename }
+          };
+          return lastExport;
+        },
+        (error) => {
+          lastExport = { ok: false, reason: error instanceof Error ? error.message : String(error), text: null, count: count3 };
+          return lastExport;
+        }
+      );
+    }
+    return {
+      mount: () => {
+        if (mounted) return;
+        mounted = true;
+        if (!page || !host) return;
+        unsubscribe = editing.onChange((item, event) => {
+          if (event === "typed" && drawTyped(item)) return;
+          refresh();
+          if (event === "committed") washRun(item, page, washModules);
+        });
+        refresh();
+      },
+      unmount: () => {
+        unsubscribe?.();
+        unsubscribe = null;
+        for (const id of [...rows.keys()]) drop(id);
+        memory2.clear();
+        mounted = false;
+      },
+      refresh,
+      rowCount: () => rows.size,
+      rows: () => [...handEdits()].reverse().map((item) => ({
+        id: item.id,
+        kind: item.kind,
+        ...wholePair(item),
+        structure: editView(item).structure,
+        said: item.change || null,
+        run: runSummary(item)
+      })),
+      exportList,
+      lastExport: () => lastExport
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/tabs/edits.ts
+  var converted27 = Object.assign({}, edits_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.exporter = converted27;
-  globalThis.LAHE.export = converted27;
+  globalThis.LAHE.tabEdits = converted27;
+
+  // src/browser/review-layer/rail/conflict-toast.ts
+  var conflict_toast_exports = {};
+  __export(conflict_toast_exports, {
+    SEEN_PREFIX: () => SEEN_PREFIX2,
+    bodyFor: () => bodyFor,
+    createConflictToasts: () => createConflictToasts,
+    titleFor: () => titleFor
+  });
+  var SEEN_PREFIX2 = "lahe:conflict-notices:";
+  var SEEN_MAX = 50;
+  var LABEL4 = "Conflict";
+  var TITLE_ONE = "Your edit clashed with a change to the page";
+  var BODY_ONE = "Nothing is lost. Both versions are on the thread. Click to choose which to keep.";
+  var BODY_MANY = "Nothing is lost. Both versions are on each thread. Click to choose which to keep.";
+  function titleFor(count3) {
+    return count3 <= 1 ? TITLE_ONE : String(count3) + " of your edits clashed with changes to the page";
+  }
+  function bodyFor(count3) {
+    return count3 <= 1 ? BODY_ONE : BODY_MANY;
+  }
+  function keyFor(id, rev) {
+    return id + ":" + String(rev);
+  }
+  function recordIdOf(key) {
+    return key.slice(0, key.lastIndexOf(":"));
+  }
+  function stringsIn2(value) {
+    return Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
+  }
+  function parseNotices(text2) {
+    let parsed2 = null;
+    try {
+      parsed2 = JSON.parse(text2 ?? "null");
+    } catch {
+      parsed2 = null;
+    }
+    if (typeof parsed2 !== "object" || parsed2 === null) return { raised: [], dealt: [] };
+    return {
+      raised: "raised" in parsed2 ? stringsIn2(parsed2.raised) : [],
+      dealt: "dealt" in parsed2 ? stringsIn2(parsed2.dealt) : []
+    };
+  }
+  function union(first, second) {
+    return [.../* @__PURE__ */ new Set([...first, ...second])];
+  }
+  function createConflictToasts(options) {
+    const { rail, storage } = options;
+    const storageKey = SEEN_PREFIX2 + options.reviewId;
+    let memory2 = { raised: [], dealt: [] };
+    let standing = null;
+    let lastOpen = [];
+    let raises = 0;
+    function readStored() {
+      try {
+        return storage?.getItem(storageKey) ?? null;
+      } catch {
+        return null;
+      }
+    }
+    function readState() {
+      const stored = parseNotices(readStored());
+      return { raised: union(memory2.raised, stored.raised), dealt: union(memory2.dealt, stored.dealt) };
+    }
+    function writeState(state) {
+      memory2 = { raised: state.raised.slice(-SEEN_MAX), dealt: state.dealt.slice(-SEEN_MAX) };
+      try {
+        storage?.setItem(storageKey, JSON.stringify(memory2));
+      } catch {
+        return;
+      }
+    }
+    function markDealt(keys) {
+      const state = readState();
+      writeState({ raised: state.raised, dealt: union(state.dealt, keys) });
+    }
+    function forget(ids) {
+      const keep = (key) => !ids.has(recordIdOf(key));
+      const state = readState();
+      const next = { raised: state.raised.filter(keep), dealt: state.dealt.filter(keep) };
+      if (next.raised.length !== state.raised.length || next.dealt.length !== state.dealt.length) writeState(next);
+    }
+    function openConflicts() {
+      return options.conflictIds().flatMap((id) => {
+        const item = options.itemById(id);
+        return item === null ? [] : [{ id, key: keyFor(id, item.rev) }];
+      });
+    }
+    function dropStanding() {
+      if (standing === null) return;
+      const { toastId } = standing;
+      standing = null;
+      rail.dismissToast(toastId, "replaced");
+    }
+    function openCard(ids) {
+      const flagged2 = options.conflictIds();
+      const id = ids.find((candidate) => flagged2.includes(candidate)) ?? ids[0];
+      rail.collapse(false);
+      if (id === void 0) return;
+      const item = options.itemById(id);
+      if (item !== null) rail.selectTab(rail.paneForItem(item));
+      rail.revealCard(id);
+      rail.setCardCollapsed(id, false);
+      const node = rail.cardNode(id);
+      if (node === null) return;
+      (node.querySelector("[data-lahe-conflict]") ?? node).scrollIntoView({ block: "nearest" });
+      node.tabIndex = -1;
+      node.focus();
+    }
+    function raise(conflicts) {
+      raises += 1;
+      const ids = conflicts.map((conflict) => conflict.id);
+      const mine = { toastId: "", conflicts };
+      const toastId = rail.showToast({
+        key: "conflict:" + String(raises) + ":" + ids.join(","),
+        label: LABEL4,
+        text: titleFor(ids.length),
+        about: bodyFor(ids.length),
+        sticky: true,
+        onOpen() {
+          openCard(mine.conflicts.map((conflict) => conflict.id));
+        },
+        onGone(reason) {
+          if (standing === mine) standing = null;
+          if (reason === "user") markDealt(mine.conflicts.map((conflict) => conflict.key));
+        }
+      });
+      if (toastId === null) return null;
+      mine.toastId = toastId;
+      standing = mine;
+      return toastId;
+    }
+    function sync() {
+      const open3 = openConflicts();
+      const openIds = new Set(open3.map((conflict) => conflict.id));
+      const closed = lastOpen.filter((id) => !openIds.has(id));
+      lastOpen = [...openIds];
+      if (closed.length > 0) forget(new Set(closed));
+      if (standing !== null) {
+        standing.conflicts = standing.conflicts.filter((conflict) => openIds.has(conflict.id));
+        if (standing.conflicts.length === 0) dropStanding();
+      }
+      if (open3.length === 0 || options.isHidden?.() === true) return null;
+      const state = readState();
+      const named = standing?.conflicts ?? [];
+      const fresh = open3.filter(
+        (conflict) => !state.dealt.includes(conflict.key) && !named.some((one) => one.id === conflict.id)
+      );
+      if (fresh.length === 0) return null;
+      writeState({ raised: union(state.raised, fresh.map((conflict) => conflict.key)), dealt: state.dealt });
+      dropStanding();
+      return raise([...named, ...fresh]);
+    }
+    return {
+      sync,
+      resolved(id) {
+        const item = options.itemById(id);
+        if (item !== null) markDealt([keyFor(id, item.rev)]);
+        sync();
+      },
+      info() {
+        const state = readState();
+        return {
+          standing: standing === null ? null : { toastId: standing.toastId, ids: standing.conflicts.map((conflict) => conflict.id) },
+          raised: state.raised,
+          dealt: state.dealt
+        };
+      }
+    };
+  }
+
+  // lahe-register:src/browser/review-layer/rail/conflict-toast.ts
+  var converted28 = Object.assign({}, conflict_toast_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.conflictToast = converted28;
+
+  // lahe-register:src/browser/review-layer/review/export.ts
+  var converted29 = Object.assign({}, export_exports);
+  globalThis.LAHE = globalThis.LAHE || {};
+  globalThis.LAHE.exporter = converted29;
+  globalThis.LAHE.export = converted29;
 
   // src/browser/review-layer/review/reload/tab-memory.ts
   var tab_memory_exports = {};
@@ -27844,7 +27849,7 @@
       return false;
     }
   }
-  function wordsOf3(el) {
+  function wordsOf4(el) {
     try {
       return normalizeText(el.textContent ?? "");
     } catch {
@@ -27866,7 +27871,7 @@
       const el = tags[i];
       if (el === void 0 || isInsideOverlay(el) || inRegion(el)) continue;
       if (following2 !== null && el.contains(following2)) continue;
-      const text2 = wordsOf3(el);
+      const text2 = wordsOf4(el);
       if (text2 === "") continue;
       leaves.push({ el, text: text2 });
       following2 = el;
@@ -27893,20 +27898,20 @@
     return steps.reverse().join("/");
   }
   function createPathReader() {
-    const places = /* @__PURE__ */ new Map();
+    const places2 = /* @__PURE__ */ new Map();
     function placeSiblingsOf(node) {
       let first = node;
       while (first.previousElementSibling !== null) first = first.previousElementSibling;
       const counted = /* @__PURE__ */ new Map();
       for (let at = first; at !== null; at = at.nextElementSibling) {
         const place2 = counted.get(at.tagName) ?? 0;
-        places.set(at, place2);
+        places2.set(at, place2);
         counted.set(at.tagName, place2 + 1);
       }
     }
     function placeOf2(node) {
-      if (!places.has(node)) placeSiblingsOf(node);
-      return places.get(node) ?? 0;
+      if (!places2.has(node)) placeSiblingsOf(node);
+      return places2.get(node) ?? 0;
     }
     return (el) => pathOf2(el, placeOf2);
   }
@@ -27982,8 +27987,8 @@
     const moving = selfChangingBlocks(stable, texts);
     const pathOf3 = createPathReader();
     const paths = /* @__PURE__ */ new Set();
-    for (const index2 of moving.indexes) {
-      const block = blocks[index2];
+    for (const index of moving.indexes) {
+      const block = blocks[index];
       const path = block === void 0 ? "" : pathOf3(block.el);
       if (path !== "") paths.add(path);
     }
@@ -28003,10 +28008,10 @@
     const unmatched = /* @__PURE__ */ new Map();
     for (const text2 of before.texts) unmatched.set(text2, (unmatched.get(text2) ?? 0) + 1);
     const changed = [];
-    after.forEach((text2, index2) => {
+    after.forEach((text2, index) => {
       const left = unmatched.get(text2) ?? 0;
       if (left > 0) unmatched.set(text2, left - 1);
-      else changed.push(index2);
+      else changed.push(index);
     });
     return changed;
   }
@@ -28493,9 +28498,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/reload/tab-memory.ts
-  var converted28 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports);
+  var converted30 = Object.assign({}, tab_memory_exports, block_scan_exports, changed_blocks_exports, reading_place_exports, steady_page_exports, rail_marker_exports, page_version_exports, page_reloader_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.reloadParts = converted28;
+  globalThis.LAHE.reloadParts = converted30;
 
   // src/browser/review-layer/review/sync/attention.ts
   var attention_exports = {};
@@ -28892,9 +28897,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/sync/attention.ts
-  var converted29 = Object.assign({}, attention_exports, requests_exports, item_events_exports, refusals_exports, claim_answer_exports, connection_words_exports);
+  var converted31 = Object.assign({}, attention_exports, requests_exports, item_events_exports, refusals_exports, claim_answer_exports, connection_words_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.syncParts = converted29;
+  globalThis.LAHE.syncParts = converted31;
 
   // lahe-entry.js
   var import_sync = __toESM(require_sync());
@@ -29013,10 +29018,10 @@
         const name = group2.getAttribute(CHOICE_MARKUP.NAME_ATTR);
         if (isChoiceToken(name)) counts.set(name, (counts.get(name) ?? 0) + 1);
       }
-      const verdicts = groups.map((group2) => judge(group2, counts));
-      armed = verdicts.filter((verdict) => verdict.refusal === null);
-      refused2 = verdicts.filter((verdict) => verdict.refusal !== null);
-      const stale = verdicts.filter((verdict) => verdict.group.getAttribute(CHOICE_MARKUP.INERT_ATTR) !== verdict.refusal);
+      const verdicts2 = groups.map((group2) => judge(group2, counts));
+      armed = verdicts2.filter((verdict) => verdict.refusal === null);
+      refused2 = verdicts2.filter((verdict) => verdict.refusal !== null);
+      const stale = verdicts2.filter((verdict) => verdict.group.getAttribute(CHOICE_MARKUP.INERT_ATTR) !== verdict.refusal);
       if (stale.length > 0) {
         write("choices", () => {
           for (const { group: group2, refusal: refusal2 } of stale) {
@@ -29135,9 +29140,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/choices.ts
-  var converted30 = Object.assign({}, choices_exports);
+  var converted32 = Object.assign({}, choices_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.choices = converted30;
+  globalThis.LAHE.choices = converted32;
 
   // src/browser/review-layer/review/comments.ts
   var comments_exports = {};
@@ -29363,7 +29368,7 @@
   // src/browser/review-layer/review/note-text.ts
   var ELEMENT = 1;
   var TEXT = 3;
-  function isElement8(node) {
+  function isElement7(node) {
     return node.nodeType === ELEMENT;
   }
   function plainTextOf(node) {
@@ -29372,7 +29377,7 @@
     for (const child of node.childNodes) {
       if (child.nodeType === TEXT) {
         words += child.nodeValue ?? "";
-      } else if (isElement8(child)) {
+      } else if (isElement7(child)) {
         if (child.tagName.toUpperCase() === "BR") {
           words += "\n";
         } else {
@@ -29666,12 +29671,12 @@
     const room = parseFloat(view.getComputedStyle(host).getPropertyValue(RAIL_ALLOWANCE_PROP));
     return Number.isFinite(room) && room >= 0 ? room : RAIL_ROOM_DEFAULT;
   }
-  function isElement9(node) {
+  function isElement8(node) {
     return node.nodeType === 1;
   }
   function elementAround(range) {
     const node = range.commonAncestorContainer;
-    return isElement9(node) ? node : node.parentElement;
+    return isElement8(node) ? node : node.parentElement;
   }
   function barIn(surface) {
     const bar = surface.querySelector(".lahe-edit-bar");
@@ -30184,7 +30189,7 @@
     let committed = last2.note ?? "";
     let sent = !isDraft(last2) ? "sent" : records.revisionUnsent(last2.id) ? "new" : "unknown";
     let wasReady = isReady(last2);
-    let kept = "saved";
+    let kept2 = "saved";
     let slide;
     const base = () => {
       const stored = records.current(last2.id);
@@ -30193,8 +30198,8 @@
       return { ...stored, note: last2.note, context: context2 };
     };
     const save = (item, event, note) => {
-      kept = records.save(item, event, note);
-      return kept === "saved";
+      kept2 = records.save(item, event, note);
+      return kept2 === "saved";
     };
     const type = (words) => {
       const current2 = base();
@@ -30212,7 +30217,7 @@
       return next;
     };
     const settle = () => {
-      if (kept === "refused" && !save(base(), "typed")) return null;
+      if (kept2 === "refused" && !save(base(), "typed")) return null;
       const current2 = base();
       const words = current2.note ?? "";
       if (sent !== "sent" || words === committed) return current2;
@@ -30262,7 +30267,7 @@
   function isTextNode(node) {
     return node.nodeType === 3;
   }
-  function isElementNode(node) {
+  function isElementNode2(node) {
     return node?.nodeType === 1;
   }
   function followingSubtree(node) {
@@ -30320,8 +30325,8 @@
   }
   function elementAround2(node) {
     let current2 = node;
-    while (current2 && !isElementNode(current2)) current2 = current2.parentNode;
-    return current2 && isElementNode(current2) ? current2 : null;
+    while (current2 && !isElementNode2(current2)) current2 = current2.parentNode;
+    return current2 && isElementNode2(current2) ? current2 : null;
   }
   function innermostBlockOf(node) {
     let element = elementAround2(node);
@@ -30334,7 +30339,7 @@
   function skippedAncestor(node, holder) {
     let outermost = null;
     let current2 = node.parentNode;
-    while (current2 && current2 !== holder && isElementNode(current2)) {
+    while (current2 && current2 !== holder && isElementNode2(current2)) {
       if (isSkipped(current2)) outermost = current2;
       current2 = current2.parentNode;
     }
@@ -30346,7 +30351,7 @@
   function countBetween(from, stop, count3) {
     let node = from;
     while (node && node !== stop) {
-      if (isElementNode(node) && isSkipped(node)) {
+      if (isElementNode2(node) && isSkipped(node)) {
         node = followingSubtree(node);
         continue;
       }
@@ -30402,7 +30407,7 @@
   function isNode3(value) {
     return typeof value === "object" && value !== null && "nodeType" in value && "parentNode" in value;
   }
-  function isElement10(node) {
+  function isElement9(node) {
     return node.nodeType === 1;
   }
   function headingTextFor(element, page) {
@@ -30410,8 +30415,8 @@
   }
   function elementForPick(node) {
     let current2 = isNode3(node) ? node : null;
-    while (current2 && !isElement10(current2)) current2 = current2.parentNode;
-    if (!current2 || !isElement10(current2)) return null;
+    while (current2 && !isElement9(current2)) current2 = current2.parentNode;
+    if (!current2 || !isElement9(current2)) return null;
     const picked = current2;
     let outermostDrawing = null;
     for (let element = picked; element; element = element.parentElement) {
@@ -30645,7 +30650,7 @@
     offeredSelection: () => offeredSelection
   });
   var POPOVER_DELAY_MS = 150;
-  function isElement11(node) {
+  function isElement10(node) {
     return node.nodeType === 1;
   }
   function draggedUpward(page, selection) {
@@ -30666,7 +30671,7 @@
     if (!selection.toString().trim()) return null;
     const range = selection.getRangeAt(0);
     const node = range.commonAncestorContainer;
-    const element = isElement11(node) ? node : node.parentElement;
+    const element = isElement10(node) ? node : node.parentElement;
     if (!element || isInsideOverlay(element) || element.closest("[contenteditable='true']")) return null;
     return { range, upward: draggedUpward(page, selection) };
   }
@@ -30748,8 +30753,8 @@
   function collapseForMatch(raw) {
     return collapseWalk(raw ?? "", -1).text;
   }
-  function rawIndexOfCollapsed(raw, index2) {
-    return index2 < 0 ? -1 : collapseWalk(raw, index2).at;
+  function rawIndexOfCollapsed(raw, index) {
+    return index < 0 ? -1 : collapseWalk(raw, index).at;
   }
   function soleIndexOf(text2, words) {
     if (!text2 || !words) return -1;
@@ -30779,7 +30784,7 @@
   function isTextNode2(node) {
     return node.nodeType === 3;
   }
-  function isElementNode2(node) {
+  function isElementNode3(node) {
     return node.nodeType === 1;
   }
   function read(element) {
@@ -30791,7 +30796,7 @@
           if (!kid.data) continue;
           segments.push({ node: kid, start: raw.length });
           raw += kid.data;
-        } else if (isElementNode2(kid) && !isSkipped(kid)) {
+        } else if (isElementNode3(kid) && !isSkipped(kid)) {
           collect(kid);
         }
       }
@@ -31011,8 +31016,8 @@
       const tip = page.createElement("span");
       tip.className = PILL_TIP_CLASS;
       markChrome(tip);
-      const buttons = OFFERS.map((offer, index2) => {
-        if (index2 > 0) {
+      const buttons = OFFERS.map((offer, index) => {
+        if (index > 0) {
           const separator = page.createElement("span");
           separator.className = "lahe-sel-sep";
           markChrome(separator);
@@ -31151,13 +31156,13 @@
 
   // src/browser/review-layer/review/comments.ts
   var NOTE_LABEL = "Your comment. ";
-  function isElement12(node) {
+  function isElement11(node) {
     return node.nodeType === 1;
   }
   function elementAround3(range) {
     const node = range?.commonAncestorContainer;
     if (!node) return null;
-    return isElement12(node) ? node : node.parentElement;
+    return isElement11(node) ? node : node.parentElement;
   }
   function createComments(options) {
     const store = options.store ?? shared2;
@@ -31234,7 +31239,7 @@
         }
       }
     };
-    const sessionFor = (item, slide) => createCommentSession({ item, records, slide: slide ? () => slideContextOf(page) : null });
+    const sessionFor2 = (item, slide) => createCommentSession({ item, records, slide: slide ? () => slideContextOf(page) : null });
     const known = (id, what) => {
       const item = records.current(id);
       if (!item) throw new Error("comments." + what + ": no item " + id + " in review " + reviewId);
@@ -31242,7 +31247,7 @@
     };
     const show2 = (item, range, inside, slide) => {
       offer.withdraw();
-      const box2 = openCommentBox({ session: sessionFor(item, slide), host, range, inside });
+      const box2 = openCommentBox({ session: sessionFor2(item, slide), host, range, inside });
       open3.set(item.id, box2);
       if (range && highlights) highlights.paint(item.id, range, NAME.ACTIVE, paintQuoteOf(item));
       return box2;
@@ -31280,7 +31285,7 @@
       already?.takeDown();
       const item = known(id, "editInPlace");
       offer.withdraw();
-      const box2 = openNoteSession({ session: sessionFor(item, false), host, note: target });
+      const box2 = openNoteSession({ session: sessionFor2(item, false), host, note: target });
       open3.set(id, box2);
       return box2;
     };
@@ -31363,7 +31368,7 @@
         const already = open3.get(id);
         if (already) return already;
         const box2 = openCommentBox({
-          session: sessionFor(known(id, "reopen"), false),
+          session: sessionFor2(known(id, "reopen"), false),
           host,
           range: highlights?.rangeFor(id) ?? null,
           inside: null
@@ -31423,9 +31428,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/comments.ts
-  var converted31 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
+  var converted33 = Object.assign({}, comments_exports, comment_target_exports, selection_pill_exports, pill_offer_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.comments = converted31;
+  globalThis.LAHE.comments = converted33;
 
   // lahe-entry.js
   var import_editing = __toESM(require_editing());
@@ -31656,8 +31661,8 @@
   var PX = /^(\d+(?:\.\d+)?|\.\d+)(px)?$/i;
   var RGB2 = /^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/i;
   var tagOf3 = (element) => element.tagName.toLowerCase();
-  var isElement13 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
-  var isSvg = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
+  var isElement12 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isSvg2 = (node) => "tagName" in node && String(node.tagName).toLowerCase() === "svg";
   var isImage = (element) => tagOf3(element) === "img";
   function pxOf(svg, name) {
     const found = svg.getAttribute(name)?.trim().match(PX);
@@ -31679,11 +31684,11 @@
     return box2 === null ? null : { ...box2, viewBox: true };
   }
   function pictureOf(node) {
-    if (!isElement13(node) || isInsideOverlay(node)) return null;
+    if (!isElement12(node) || isInsideOverlay(node)) return null;
     if (isImage(node)) return node;
     let found = null;
     for (let current2 = node; current2 !== null; current2 = current2.parentElement) {
-      if (isSvg(current2)) found = current2;
+      if (isSvg2(current2)) found = current2;
     }
     return found;
   }
@@ -31742,7 +31747,7 @@
   }
   function drawingCopy(source, win) {
     const node = source.cloneNode(true);
-    if (!isSvg(node)) return null;
+    if (!isSvg2(node)) return null;
     const own = svgOwnSize(source);
     const { width, height } = own ?? source.getBoundingClientRect();
     strip(node);
@@ -32017,7 +32022,7 @@
   }
 
   // src/browser/review-layer/rail/zoom.ts
-  var isElement14 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
+  var isElement13 = (node) => node !== null && "nodeType" in node && node.nodeType === 1;
   var canFocus3 = (node) => "focus" in node;
   function createZoom(options) {
     const page = options.document;
@@ -32135,7 +32140,7 @@
     };
     const onFocusIn = (event) => {
       const node = event.target;
-      if (isViewing() || isBlocked() || !isElement14(node) || isInsideOverlay(node)) return;
+      if (isViewing() || isBlocked() || !isElement13(node) || isInsideOverlay(node)) return;
       const own = pictureOf(node);
       const picture = own !== null && earnsButton(own, win) ? own : onlyPictureIn(node, win);
       waiting = null;
@@ -32265,9 +32270,9 @@
   }
 
   // lahe-register:src/browser/review-layer/rail/zoom.ts
-  var converted32 = Object.assign({}, zoom_exports, zoom_rules_exports);
+  var converted34 = Object.assign({}, zoom_exports, zoom_rules_exports);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.zoom = converted32;
+  globalThis.LAHE.zoom = converted34;
 
   // src/browser/review-layer/review/replay.ts
   var replay_exports = {};
@@ -32442,22 +32447,22 @@
   });
 
   // src/browser/review-layer/review/leaf-index.ts
-  function createLeafIndex(leaves, wordsOf5) {
+  function createLeafIndex(leaves, wordsOf6) {
     let byWords2 = null;
-    const add = (index3, leaf) => {
-      const words = wordsOf5(leaf);
-      const same = index3.get(words);
+    const add = (index2, leaf) => {
+      const words = wordsOf6(leaf);
+      const same = index2.get(words);
       if (same) same.add(leaf);
-      else index3.set(words, /* @__PURE__ */ new Set([leaf]));
+      else index2.set(words, /* @__PURE__ */ new Set([leaf]));
     };
-    const index2 = () => {
+    const index = () => {
       if (byWords2) return byWords2;
       byWords2 = /* @__PURE__ */ new Map();
       for (const leaf of leaves()) add(byWords2, leaf);
       return byWords2;
     };
     return {
-      holds: (words, except) => [...index2().get(words) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf5(leaf) === words),
+      holds: (words, except) => [...index().get(words) ?? []].some((leaf) => !except.has(leaf) && leaf.isConnected && wordsOf6(leaf) === words),
       wrote: (come) => {
         if (byWords2) for (const leaf of come()) add(byWords2, leaf);
       }
@@ -32530,14 +32535,14 @@
   function isInline(markup) {
     return [...markup.matchAll(TAG_NAME)].every(([, name = ""]) => name !== "br" && !isBlockTag(name));
   }
-  function pieceMarkup(item, pieces, index2) {
+  function pieceMarkup(item, pieces, index) {
     const blocks = item.after_html ? topLevelBlocks(item.after_html) : null;
     if (blocks?.length !== pieces.length) return null;
     const spellsThePieces = blocks.every((block, i) => {
       const [only, second] = piecesOf(decodeBasicEntities(block));
       return second === void 0 && only === pieces[i];
     });
-    const piece = blocks[index2];
+    const piece = blocks[index];
     return spellsThePieces && piece !== void 0 && isInline(piece) ? piece : null;
   }
 
@@ -32572,14 +32577,14 @@
     if (item.kind !== KIND.EDIT || !item.after_html || !markupSaysAfter(item)) return false;
     return missingEmphasis(item.after_html, html);
   }
-  function wordsOf4(value) {
+  function wordsOf5(value) {
     return normalizeText(textOf(value));
   }
   function reflowed(item, pageText) {
     if (item.kind !== KIND.EDIT) return null;
-    const after = item.after === null ? null : wordsOf4(item.after);
-    const before = item.before === null ? null : wordsOf4(item.before);
-    const here = wordsOf4(pageText);
+    const after = item.after === null ? null : wordsOf5(item.after);
+    const before = item.before === null ? null : wordsOf5(item.before);
+    const here = wordsOf5(pageText);
     if (here === "" || after === before) return null;
     if (here === after) return APPLIED;
     if (item.before === null || here !== before) return null;
@@ -32605,6 +32610,46 @@
     if (earlierAfter !== void 0) return { branch: BRANCH.EARLIER_REVISION, earlierAfter };
     if (isAccepted()) return REAPPLY;
     return reflowed(item, page.text) ?? CHANGED;
+  }
+
+  // src/browser/review-layer/review/record-memory.ts
+  function isSameBasis(before, now) {
+    return before.length === now.length && before.every((part, at) => part === now[at]);
+  }
+  function createRecordMemory2() {
+    const entries = /* @__PURE__ */ new Map();
+    const entryFor = (id, basis) => {
+      const entry = entries.get(id);
+      if (!entry || !basis || !isSameBasis(entry.basis, basis)) return null;
+      entry.isUsed = true;
+      return entry;
+    };
+    const keep = (id, basis, value) => {
+      if (basis) entries.set(id, { basis, value, isUsed: true });
+      else entries.delete(id);
+    };
+    return {
+      known: (id, basis) => entryFor(id, basis)?.value ?? null,
+      keep,
+      recall: (id, basis, work) => {
+        const entry = entryFor(id, basis);
+        if (entry) return entry.value;
+        const value = work();
+        keep(id, basis, value);
+        return value;
+      },
+      endPass: () => {
+        for (const [id, entry] of entries) {
+          if (entry.isUsed) entry.isUsed = false;
+          else entries.delete(id);
+        }
+      }
+    };
+  }
+  var recordsBefore = [];
+  function sameRecordsToken(wordings) {
+    if (!isSameBasis(recordsBefore, wordings)) recordsBefore = wordings;
+    return recordsBefore;
   }
 
   // src/browser/review-layer/review/run-view.ts
@@ -32664,9 +32709,9 @@
   function laterRun(item, items) {
     const handed = handedOverBlocks(item, items);
     const blocks = listOf(item.new_blocks);
-    if (![...blocks.keys()].some((index2) => handed[index2])) return { item, handed };
-    const next = blocks.map((block, index2) => {
-      const taken2 = handed[index2];
+    if (![...blocks.keys()].some((index) => handed[index])) return { item, handed };
+    const next = blocks.map((block, index) => {
+      const taken2 = handed[index];
       return typeof taken2?.html === "string" ? { tag: taken2.tag ?? block.tag, html: taken2.html } : block;
     });
     return { item: { ...item, new_blocks: next }, handed };
@@ -32695,14 +32740,14 @@
       return later;
     };
   }
-  function showsEarlierRevision(item, index2, leafHtml) {
-    const current2 = item.new_blocks?.[index2];
+  function showsEarlierRevision(item, index, leafHtml) {
+    const current2 = item.new_blocks?.[index];
     if (!current2) return false;
     const now = exactWords(current2.html);
     const page = exactWords(cleanMarkup(leafHtml));
     if (page === now) return false;
     return listOf(item.after_history).some((entry) => {
-      const prior = entry.rev === item.rev ? void 0 : entry.new_blocks?.[index2];
+      const prior = entry.rev === item.rev ? void 0 : entry.new_blocks?.[index];
       return prior !== void 0 && exactWords(prior.html) === page;
     });
   }
@@ -32775,6 +32820,14 @@
     const items = (typeof given === "function" ? given() : given) ?? [];
     const document2 = rest.document ?? ("document" in globalThis ? globalThis.document : null);
     const byId = onceAsked(() => new Map(items.map((item) => [item.id, item])));
+    const wordings = /* @__PURE__ */ new Map();
+    const wordingOf = (item) => {
+      const known = wordings.get(item);
+      if (known !== void 0) return known;
+      const wording = JSON.stringify(item);
+      wordings.set(item, wording);
+      return wording;
+    };
     const takenBack = onceAsked(() => takenBackIds(items));
     return {
       ...rest,
@@ -32787,7 +32840,9 @@
       leaves: createLeafIndex(() => leafWalk(document2?.body ?? null), leafWords),
       itemWithId: (id) => byId().get(id) ?? null,
       isTakenBack: (id) => takenBack().has(id),
-      laterRun: laterRunsAmong(items)
+      laterRun: laterRunsAmong(items),
+      wordingOf,
+      recordsToken: onceAsked(() => sameRecordsToken(items.map(wordingOf)))
     };
   }
   var SKIPPED = {
@@ -33222,11 +33277,11 @@
       const prior = listOf(entry.new_blocks);
       if (entry.rev === item.rev || prior.length === 0) continue;
       const source = { new_blocks: [...prior], ...item.placement ? { placement: item.placement } : {} };
-      for (const { index: index2, status, elements } of runElementsFor(source, anchor.ownerDocument, anchor).blocks) {
+      for (const { index, status, elements } of runElementsFor(source, anchor.ownerDocument, anchor).blocks) {
         const [leaf] = elements;
-        if (status !== "whole" || !leaf || leaves.has(index2)) continue;
-        const now = current2[index2];
-        if (now && blockWords(prior[index2]?.html) !== blockWords(now.html)) leaves.set(index2, leaf);
+        if (status !== "whole" || !leaf || leaves.has(index)) continue;
+        const now = current2[index];
+        if (now && blockWords(prior[index]?.html) !== blockWords(now.html)) leaves.set(index, leaf);
       }
     }
     return leaves;
@@ -33260,9 +33315,9 @@
       seen.add(fixed.element);
       return fixed.element;
     };
-    const placeMissing = (index2, block) => {
+    const placeMissing = (index, block) => {
       const words = blockWords(block.html);
-      const prior = earlier.get(index2);
+      const prior = earlier.get(index);
       if (prior?.isConnected && !seen.has(prior)) return fix(prior, block, true);
       const next = last2 && nextLeafAfter(last2);
       if (next && !seen.has(next) && leafWords(next) === words) return fix(next, block, false);
@@ -33277,13 +33332,13 @@
       seen.add(inserted);
       return inserted;
     };
-    const placeOne = ({ index: index2, status, elements }) => {
-      const block = blocks[index2];
+    const placeOne = ({ index, status, elements }) => {
+      const block = blocks[index];
       const shown = elements[elements.length - 1] ?? null;
-      if (!block || later.handed[index2]) return shown;
-      if (status === "missing") return placeMissing(index2, block);
+      if (!block || later.handed[index]) return shown;
+      if (status === "missing") return placeMissing(index, block);
       if (status !== "whole" || !shown) return shown;
-      return fix(shown, block, showsEarlierRevision(item, index2, shown.innerHTML));
+      return fix(shown, block, showsEarlierRevision(item, index, shown.innerHTML));
     };
     for (const match of found.blocks) last2 = placeOne(match) ?? last2;
     return tally;
@@ -33331,7 +33386,19 @@
     const texts = known.map((value) => typeof value === "string" ? textOf(value) : "").filter((text2) => text2 !== "");
     return [...new Set(texts)];
   }
+  var places = createRecordMemory2();
+  function remembered(item, on2, options, find) {
+    const stamp2 = pageStampOf(on2.root);
+    const basis = stamp2 && [on2.wordingOf(item), on2.root, stamp2.places, options?.placement ?? null, options?.tagAfter ?? null];
+    return places.recall(item.id, basis, find);
+  }
+  function endPlacesPass() {
+    places.endPass();
+  }
   function placeOf(item, on2, options) {
+    return remembered(item, on2, options, () => findPlace(item, on2, options));
+  }
+  function findPlace(item, on2, options) {
     const { ref } = item.region;
     if (!ref) return { kind: "no reference" };
     let refusal2 = null;
@@ -33345,6 +33412,9 @@
     return found.bound ? certain(found.element) : { kind: "refused", refusal: found };
   }
   function groupOf(item, on2) {
+    return remembered(item, on2, void 0, () => findGroup(item, on2));
+  }
+  function findGroup(item, on2) {
     const { ref } = item.region;
     if (!ref) return { kind: "no reference" };
     const found = resolve(ref, on2.root);
@@ -33474,6 +33544,23 @@
     const guess = mayGuess ? guessedRunAnchor(item, on2, page.changes()) : null;
     return guess ? { kind: "guessed", element: guess } : { kind: "refused", refusal: refusal2 };
   }
+  var standingRuns = createRecordMemory2();
+  function endRunsPass() {
+    standingRuns.endPass();
+  }
+  function basisOfRun(on2) {
+    const stamp2 = on2.commit || on2.element ? null : pageStampOf(on2.root);
+    if (!stamp2 || scopeOf(on2.root) !== on2.document?.body) return null;
+    return [on2.root, stamp2.page, on2.recordsToken()];
+  }
+  function runStands(item, { element, branch }, on2) {
+    bindings.bind(item.id, element);
+    forgetGuess(item, element, on2);
+    clearLost(item, on2);
+    clearConflict(item.id, on2);
+    counters2.regionsSkippedEqual += 1;
+    return { kind: "run placed", element, branch, wrote: false };
+  }
   function compareAnchor(view, element) {
     const theirs = view.kind === "format_only" ? element.innerHTML : blockTextFromNode(element);
     return { verdict: compare(view, { text: theirs, html: element.innerHTML }), theirs };
@@ -33481,8 +33568,11 @@
   function applyRun(item, on2, page) {
     const { id } = item;
     if (on2.isTakenBack(id)) return { kind: "skipped", why: "taken back", element: null };
-    const view = runAnchorView(item);
     if (!on2.element && on2.commit?.item !== id && isReviewerIn(item, on2)) return protectedOutcome(bindings.of(id));
+    const basis = basisOfRun(on2);
+    const standing = standingRuns.known(id, basis);
+    if (standing && !on2.protect.isProtected(standing.element)) return runStands(item, standing, on2);
+    const view = runAnchorView(item);
     const anchor = anchorOf2(item, view, on2, page);
     if (anchor.kind === "no reference") return { kind: "skipped", why: "no reference", element: null };
     if (anchor.kind === "refused") return markLost(item, anchor.refusal, on2, page);
@@ -33509,7 +33599,9 @@
       return holdRun(item, view, { element, theirs, displaced: false }, on2);
     }
     if (anchor.kind === "guessed") return markLost(item, NO_CONTAINER, on2, page);
-    return writeRun(item, view, movedTo(anchor.place, element), verdict, holder ? item.anchor_tag_after ?? null : null, on2);
+    const written = writeRun(item, view, movedTo(anchor.place, element), verdict, holder ? item.anchor_tag_after ?? null : null, on2);
+    if (written.isQuiet) standingRuns.keep(id, basis, written);
+    return written.outcome;
   }
   function writeRun(item, view, place2, verdict, tagAfter, on2) {
     const { id } = item;
@@ -33517,7 +33609,7 @@
     const clash = runClashFor(later.item, place2.element.ownerDocument, place2.element);
     let wrote = false;
     if (clash && !later.handed[clash.index]) {
-      if (!clashAccepted(item, clash)) return holdBlockClash(item, place2.element, clash, on2);
+      if (!clashAccepted(item, clash)) return { isQuiet: false, outcome: holdBlockClash(item, place2.element, clash, on2) };
       wrote = replaceLeaf(clash.element, clashingBlocks(item, clash));
     }
     let { element } = place2;
@@ -33531,12 +33623,15 @@
       }
     }
     clearConflict(id, on2);
-    if (wroteAny(placeRun(item, element, on2))) wrote = true;
+    const placed = placeRun(item, element, on2);
+    if (wroteAny(placed)) wrote = true;
     bindings.bind(id, element);
     if (wrote) counters2.regionsWritten += 1;
     else counters2.regionsSkippedEqual += 1;
     const branch = verdict?.branch ?? (isAtContainerStart(item) ? null : BRANCH.ALREADY_APPLIED);
-    return { kind: "run placed", element, branch, wrote };
+    const outcome = { kind: "run placed", element, branch, wrote };
+    if (wrote || clash || placed.elsewhere > 0) return { isQuiet: false, outcome };
+    return { isQuiet: true, outcome, element, branch };
   }
   function isReviewerIn(item, on2) {
     const open3 = on2.protect.protectedItemId?.();
@@ -33556,12 +33651,12 @@
   });
   var ELEMENT_NODE12 = 1;
   var TEXT_NODES = /* @__PURE__ */ new Set([3, 4]);
-  function isElement15(node) {
+  function isElement14(node) {
     return node.nodeType === ELEMENT_NODE12;
   }
   function nextBlock(element) {
     for (let node = element.nextSibling; node; node = node.nextSibling) {
-      if (isElement15(node)) {
+      if (isElement14(node)) {
         if (!isToolNode(node)) return node;
       } else if (TEXT_NODES.has(node.nodeType) && node.nodeValue?.trim()) {
         return null;
@@ -33586,7 +33681,7 @@
     const wanted = fold ? foldedWords(piece) : piece;
     const runs = [];
     for (let child = parent.firstChild; child; child = child.nextSibling) {
-      if (!isElement15(child) || isToolNode(child)) continue;
+      if (!isElement14(child) || isToolNode(child)) continue;
       const text2 = blockTextFromNode(child);
       const words = normalizeText(textOf(text2));
       if (!(fold ? foldedWords(words) : words).includes(wanted)) continue;
@@ -33619,6 +33714,33 @@
     const [here, more] = piecesOf(blockTextFromNode(element));
     if (here !== void 0 && more === void 0 && samePiece(here, first, fold)) return { kind: "nothing", restIsThere };
     return { kind: "first", text: first, html: pieceMarkup(item, [first, ...rest], 0), restIsThere };
+  }
+
+  // src/browser/review-layer/review/comparison-memory.ts
+  var splits = createRecordMemory2();
+  var verdicts = createRecordMemory2();
+  function endComparisonsPass() {
+    splits.endPass();
+    verdicts.endPass();
+  }
+  function valueOf(item, element) {
+    return item.kind === KIND.FORMAT_ONLY ? markupAsCompared(element) : textAsCompared(element);
+  }
+  function splitAt(item, element, on2) {
+    if (!splitPieces(item)) return null;
+    const stamp2 = pageStampOf(on2.root);
+    return splits.recall(item.id, stamp2 && [on2.wordingOf(item), element, stamp2.page], () => {
+      const holdsNoVersion = compare(item, { text: valueOf(item, element) }).branch === BRANCH.CONTENT_CHANGED;
+      return splitRegion(item, element, holdsNoVersion);
+    });
+  }
+  function verdictAt(item, theirs, element, split, on2) {
+    const html = markupAsCompared(element);
+    return verdicts.recall(
+      item.id,
+      [on2.wordingOf(item), theirs, html, split],
+      () => compare(item, { text: theirs, html, following: split?.following ?? null })
+    );
   }
 
   // src/browser/review-layer/review/apply-record.ts
@@ -33669,17 +33791,9 @@
     paintCertain(item, stamped2.element, on2);
     return applyAt(item, stamped2, on2);
   }
-  function valueOf(item, element) {
-    return item.kind === KIND.FORMAT_ONLY ? element.innerHTML : blockTextFromNode(element);
-  }
-  function splitAt(item, element) {
-    if (!splitPieces(item)) return null;
-    const holdsNoVersion = compare(item, { text: valueOf(item, element) }).branch === BRANCH.CONTENT_CHANGED;
-    return splitRegion(item, element, holdsNoVersion);
-  }
   function applyAt(item, found, on2) {
     const { id } = item;
-    const split = splitAt(item, found.element);
+    const split = splitAt(item, found.element, on2);
     const place2 = split ? movedTo(found, split.element) : found;
     const { element } = place2;
     bindings.bind(id, element);
@@ -33698,7 +33812,7 @@
       }
     }
     const theirs = valueOf(item, element);
-    const { branch } = compare(item, { text: theirs, html: element.innerHTML, following: split?.following ?? null });
+    const { branch } = verdictAt(item, theirs, element, split, on2);
     if (branch === BRANCH.ALREADY_APPLIED) {
       counters2.regionsSkippedEqual += 1;
       clearConflict(id, on2);
@@ -33724,21 +33838,46 @@
 
   // src/browser/review-layer/review/choice-paint.ts
   var { STATE_ATTR, PRESSED_ATTR } = CHOICE_MARKUP;
-  function differencesOn(on2) {
-    const wanted = /* @__PURE__ */ new Map();
-    for (const [name, item] of latestChoiceByGroup(on2.items)) {
+  var MARKED = "[" + STATE_ATTR + "],[" + PRESSED_ATTR + "]";
+  var ELEMENT_NODE13 = 1;
+  var watched = null;
+  function bringsMarks(node) {
+    if (node.nodeType !== ELEMENT_NODE13) return false;
+    if (!("Element" in globalThis) || !(node instanceof Element)) return true;
+    return node.matches(MARKED) || node.querySelector(MARKED) !== null;
+  }
+  function mayMark(change) {
+    if (change.type === "attributes") return change.attributeName === STATE_ATTR || change.attributeName === PRESSED_ATTR;
+    return Array.from(change.addedNodes).some(bringsMarks);
+  }
+  function watchChoiceMarks(root, source) {
+    const mine = { root, mayHoldMarks: true, painted: null };
+    watched = mine;
+    source.onChanges((changes) => {
+      mine.mayHoldMarks ||= changes.some(mayMark);
+    });
+  }
+  function stopWatchingChoiceMarks() {
+    watched = null;
+  }
+  function wantedOn(on2) {
+    return [...latestChoiceByGroup(on2.items)].map(([name, item]) => {
+      const isKept = on2.isKept ? on2.isKept(item) : !("acknowledged" in item && item.acknowledged === true);
+      return { name, state: choiceStateOf(item, isKept), answer: item.choice?.answer ?? null };
+    });
+  }
+  function differencesOn(on2, wanted, wearing) {
+    const marks = /* @__PURE__ */ new Map();
+    for (const { name, state, answer: answer2 } of wanted) {
       const group2 = resolve(choiceRef(name), on2.root).element;
       if (!group2) continue;
-      const isKept = on2.isKept ? on2.isKept(item) : !("acknowledged" in item && item.acknowledged === true);
-      wanted.set(group2, { state: choiceStateOf(item, isKept), pressed: null });
+      marks.set(group2, { state, pressed: null });
       for (const button of group2.querySelectorAll("button")) {
-        if (button.getAttribute("value") === item.choice?.answer) wanted.set(button, { state: null, pressed: "" });
+        if (button.getAttribute("value") === answer2) marks.set(button, { state: null, pressed: "" });
       }
     }
-    const { root } = on2;
-    const wearing = root && "querySelectorAll" in root ? root.querySelectorAll("[" + STATE_ATTR + "],[" + PRESSED_ATTR + "]") : [];
-    return [.../* @__PURE__ */ new Set([...wanted.keys(), ...wearing])].flatMap((element) => {
-      const { state = null, pressed = null } = wanted.get(element) ?? {};
+    return [.../* @__PURE__ */ new Set([...marks.keys(), ...wearing])].flatMap((element) => {
+      const { state = null, pressed = null } = marks.get(element) ?? {};
       return [
         { element, name: STATE_ATTR, value: state },
         { element, name: PRESSED_ATTR, value: pressed }
@@ -33746,7 +33885,19 @@
     });
   }
   function paintChoicesOn(on2) {
-    const differences = differencesOn(on2);
+    const wanted = wantedOn(on2);
+    const page = pageStampOf(on2.root)?.page ?? null;
+    const known = page !== null && watched?.root === on2.root ? watched : null;
+    if (known && wanted.length === 0 && !known.mayHoldMarks) return 0;
+    const wantedNow = JSON.stringify(wanted);
+    if (known?.painted && known.painted.page === page && known.painted.wanted === wantedNow) return 0;
+    const { root } = on2;
+    const wearing = root && "querySelectorAll" in root ? [...root.querySelectorAll(MARKED)] : [];
+    const differences = differencesOn(on2, wanted, wearing);
+    if (known && page) {
+      known.mayHoldMarks = wearing.length > 0 || differences.length > 0;
+      known.painted = differences.length === 0 ? { page, wanted: wantedNow } : null;
+    }
     if (differences.length === 0) return 0;
     write("replay", () => {
       for (const { element, name, value } of differences) {
@@ -33908,26 +34059,42 @@
   }
 
   // src/browser/review-layer/review/page-changes.ts
-  function watchPageChanges(root, insideOpenEdit) {
+  function observePage(root) {
     if (!("MutationObserver" in globalThis)) return null;
-    let version = 0;
-    const read2 = (changes) => {
-      if (changes.length === 0) return;
-      const isInside2 = insideOpenEdit();
-      if (changes.some((change) => countsAsChange(change) && !isInside2(change.target))) version += 1;
+    const listeners2 = [];
+    const tell = (changes) => {
+      if (changes.length > 0) for (const listener of listeners2) listener(changes);
     };
-    const observer = new MutationObserver(read2);
+    const observer = new MutationObserver(tell);
     observer.observe(root, { childList: true, characterData: true, attributes: true, subtree: true });
     return {
+      onChanges: (listener) => {
+        listeners2.push(listener);
+      },
+      takeChanges: () => {
+        tell(observer.takeRecords());
+      },
+      stop: () => {
+        observer.disconnect();
+      }
+    };
+  }
+  function watchPageChanges(source, insideOpenEdit) {
+    let version = 0;
+    source.onChanges((changes) => {
+      const isInside2 = insideOpenEdit();
+      if (changes.some((change) => countsForAGuess(change) && !isInside2(change.target))) version += 1;
+    });
+    return {
       version() {
-        read2(observer.takeRecords());
+        source.takeChanges();
         return version;
       },
       bump() {
         version += 1;
       },
       stop() {
-        observer.disconnect();
+        source.stop();
       }
     };
   }
@@ -34112,7 +34279,7 @@
   var passes = createPassSchedule(pageClock, () => {
     const reason = waitingFor ?? REASON3.MUTATION;
     waitingFor = null;
-    runPass(reason);
+    runLayerPass(reason);
   });
   var settling = createSettling(quietClock, () => {
     schedule(REASON3.SETTLE, { immediate: true });
@@ -34126,23 +34293,31 @@
     insideOpenEdit: openEditTest
   });
   var errorsSaid = /* @__PURE__ */ new Set();
+  var isTornDown = false;
   var waitingFor = null;
-  var watched = null;
+  var watched2 = null;
+  var detachedAskedAt = null;
   var lastSummary = null;
   function changesOf(root) {
     if (!root) return null;
-    if (watched?.root !== root) {
-      watched?.changes?.stop();
-      watched = { root, changes: watchPageChanges(root, openEditTest) };
+    const hasLeft = "isConnected" in root && !root.isConnected;
+    if (watched2?.root !== root || watched2.isKept && hasLeft) {
+      stopWatching();
+      const kept2 = hasLeft ? null : keepPageReading(root);
+      if (kept2) watchChoiceMarks(root, kept2);
+      const source = kept2 ?? observePage(root);
+      watched2 = { root, isKept: kept2 !== null, changes: source && watchPageChanges(source, openEditTest) };
     }
-    return watched.changes;
+    return watched2.changes;
   }
   function watchOf(on2) {
     return { settling, changes: () => changesOf(on2.root) };
   }
   function stopWatching() {
-    watched?.changes?.stop();
-    watched = null;
+    watched2?.changes?.stop();
+    watched2 = null;
+    stopWatchingChoiceMarks();
+    detachedAskedAt = null;
   }
   function reading(on2, run) {
     const stop = onPageWrite(on2.leaves.wrote);
@@ -34195,12 +34370,18 @@
   }
   function letGo(on2) {
     const isGone = (id) => on2.hasItem !== null && !on2.hasItem(id);
+    const page = pageStampOf(on2.root)?.page ?? null;
+    const mayHaveLeft = page === null || page !== detachedAskedAt;
+    detachedAskedAt = page;
     for (const id of bindings.ids()) {
-      const isDetached = bindings.live(id) === null;
+      const isDetached = mayHaveLeft && bindings.live(id) === null;
       if (isGone(id) || isDetached && isFoundByWords(on2.itemWithId(id))) bindings.forget(id);
     }
     for (const id of guessedIds()) if (isGone(id)) letGoOfGuess(id);
     letGoOfConflicts(on2);
+    endPlacesPass();
+    endComparisonsPass();
+    endRunsPass();
   }
   function tellPass(on2, summary) {
     try {
@@ -34220,6 +34401,7 @@
     try {
       const on2 = replaying(overrides);
       const page = watchOf(on2);
+      changesOf(on2.root);
       const results = reading(on2, () => {
         const applied = on2.items.map((item) => ({ item, outcome: attempt2(() => applyItem(item, on2, page)) }));
         const pointed = applied.map(({ item, outcome }) => resultOf(item, pointAtLost(item, outcome, on2, page)));
@@ -34247,18 +34429,25 @@
       queueMicrotask(runOwedPass);
     }
   }
+  function runLayerPass(reason, overrides) {
+    runPass(reason, overrides);
+    if (isTornDown) stopWatching();
+  }
   function schedule(reason, options = {}) {
     if (!REASONS.includes(reason)) {
       throw new Error("replay.schedule: reason must be one of " + REASONS.join(", ") + ", got " + reason);
     }
-    if (reason === REASON3.BOOT || reason === REASON3.REMOUNT) settling.open();
+    if (reason === REASON3.BOOT || reason === REASON3.REMOUNT) {
+      isTornDown = false;
+      settling.open();
+    }
     if (isWriting()) {
       noteExternalMutation();
       return false;
     }
     if (options.immediate) {
       dropWaitingPass();
-      runPass(reason);
+      runLayerPass(reason);
       return true;
     }
     waitingFor ??= reason;
@@ -34291,7 +34480,7 @@
     return place2.kind === "certain" ? place2.element : null;
   }
   function elementOf(item, root, options) {
-    const place2 = placeOf(hasRunFields(item) ? runAnchorView(item) : item, { root }, options);
+    const place2 = findPlace(hasRunFields(item) ? runAnchorView(item) : item, { root }, options);
     return place2.kind === "certain" ? place2.element : null;
   }
   function bindElement(id, element) {
@@ -34311,6 +34500,7 @@
     dropWaitingPass();
     settling.cancel();
     stopWatching();
+    isTornDown = true;
   }
   function noteSettling(ms) {
     return settling.noteSettling(ms);
@@ -34324,9 +34514,9 @@
   whenChosen(resolveConflict);
   onIdle(runOwedPass);
   onRelease((released) => {
-    watched?.changes?.bump();
+    watched2?.changes?.bump();
     dropWaitingPass();
-    runPass(REASON3.COMMIT, { commit: released });
+    runLayerPass(REASON3.COMMIT, { commit: released });
   });
 
   // src/browser/review-layer/review/page-check.ts
@@ -34385,9 +34575,9 @@
   }
 
   // lahe-register:src/browser/review-layer/review/replay.ts
-  var converted33 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
+  var converted35 = Object.assign({}, replay_exports, replay_context_exports, settling_exports, mutation_gate_exports, record_compare_exports, split_region_exports, conflicts_exports, conflict_answer_exports, apply_record_exports, page_check_exports2);
   globalThis.LAHE = globalThis.LAHE || {};
-  globalThis.LAHE.replay = converted33;
+  globalThis.LAHE.replay = converted35;
 
   // lahe-entry.js
   var import_inject = __toESM(require_inject());
