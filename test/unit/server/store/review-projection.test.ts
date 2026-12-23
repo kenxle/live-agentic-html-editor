@@ -544,3 +544,23 @@ test("the fold state keeps items, not events", () => {
     }
   });
 });
+
+test("a linked page's linked_file comes from the lookup, never from the page or the record", () => {
+  const { log } = setup();
+  const pagePath = "/.lahe-source/0123456789abcdef/doc.md";
+  post(log, itemOf({ page_path: pagePath, source_hint: "claimed/by/the/page.md" }));
+  const events = log.read(REVIEW);
+  const linked = (linkedFileFor?: (page: string) => string | null): unknown =>
+    project(REVIEW, events, linkedFileFor === undefined ? {} : { linkedFileFor }).pages[0]?.linked_file;
+  assert.equal(linked((page) => (page === pagePath ? "/real/doc.md" : null)), "/real/doc.md");
+  assert.equal(linked(() => null), null);
+  assert.equal(linked(), null);
+  assert.equal(
+    linked(() => {
+      throw new Error("no registry");
+    }),
+    null
+  );
+  const [page] = project(REVIEW, events, { linkedFileFor: () => null }).pages;
+  assert.deepEqual(page?.source_hint, { known: false, path: null });
+});
