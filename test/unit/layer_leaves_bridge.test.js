@@ -84,8 +84,10 @@ const EXPORTS = {
   ],
   tabDone: ["createDoneTab"],
   bootRules: [
-    "FRAMED_REASON", "SKIPPED_FRAMED", "createAfterSave", "createPageStore", "createRecordBook", "createThisPage", "drawQueued",
-    "frameDecision", "isFramed", "postOptions", "queue", "readScriptConfig", "resolveConfig"
+    "FRAMED_REASON", "INTERACTION_BUSY_MS", "SKIPPED_FRAMED", "asksForOldRecords", "bindRailChords", "bringOldRecords", "chordAct",
+    "createAccess", "createAfterSave", "createCheckOnce", "createPageStore", "createReaderActivity", "createRecordBook",
+    "createStyleDesk", "createThisPage", "drawQueued", "endReview", "frameDecision", "isFramed", "markWhatChanged", "mayWrite",
+    "postOptions", "putReaderBack", "queue", "readScriptConfig", "repaintOpen", "resolveConfig", "showOnPage", "takeReviewHere"
   ],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
   store: ["createStore", "shared"],
