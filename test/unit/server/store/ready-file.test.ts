@@ -63,7 +63,8 @@ test("nothing is written before the first write, which holds today's keys, owner
     service_contract: 17,
     reviews: { r1: { token: "t1", origins: ["null"], agent_session_id: "legacy" } },
     pages: { port: 1483 },
-    always_on: false
+    always_on: false,
+    state_dir: fs.realpathSync(r.dir)
   };
   const got: unknown = JSON.parse(r.text());
   assert.deepEqual(Object.keys(got ?? {}), Object.keys(expected));

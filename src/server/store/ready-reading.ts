@@ -21,6 +21,7 @@ export interface Ready {
   readonly started_at: string;
   readonly service_contract: number;
   readonly always_on: boolean;
+  readonly state_dir: string | null;
   readonly pages: ReadyPages | null;
   readonly install: { readonly system: string; readonly label: string } | null;
 }
@@ -61,6 +62,7 @@ function readyOf(value: unknown): Ready | null {
     started_at: startedAt,
     service_contract: typeof contract === "number" ? contract : 0,
     always_on: value["always_on"] === true,
+    state_dir: textOr(value["state_dir"]),
     pages: pagesOf(value["pages"]),
     install: system === null ? null : { system, label: label ?? "" }
   };

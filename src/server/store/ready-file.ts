@@ -9,6 +9,7 @@ import { processAlive } from "../system/process-alive.ts";
 import { readToken } from "../system/state-id.ts";
 import type { HelperLog } from "./helper-log.ts";
 import { findReady } from "./ready-reading.ts";
+import { realOrNull } from "./real-paths.ts";
 import type { Review } from "./review-record.ts";
 import { ensureDir, readyPath, writeAtomic } from "./state-dir.ts";
 
@@ -109,6 +110,7 @@ export function createReadyFile(options: {
       reviews,
       ...(Boolean(details.pages) && { pages: details.pages }),
       always_on: details.always_on === true,
+      state_dir: realOrNull(dir) ?? dir,
       ...(Boolean(details.install) && { install: details.install })
     };
     try {

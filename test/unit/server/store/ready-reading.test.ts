@@ -25,7 +25,7 @@ test("a whole file is read, and what an old one leaves out has a plain value", (
   fs.writeFileSync(file, JSON.stringify(LEAST));
   assert.deepEqual(findReady(dir), {
     state: "read",
-    value: { ...LEAST, service_contract: 0, always_on: false, pages: null, install: null }
+    value: { ...LEAST, service_contract: 0, always_on: false, state_dir: null, pages: null, install: null }
   });
   const pages = {
     port: 1483,
@@ -36,8 +36,8 @@ test("a whole file is read, and what an old one leaves out has a plain value", (
     lahe_names: { on: false }
   };
   const install = { system: "macos", label: "lahe-helper" };
-  fs.writeFileSync(file, JSON.stringify({ ...LEAST, service_contract: 17, always_on: true, pages, install: { ...install, login_item: "x" } }));
-  assert.deepEqual(readyOrNull(dir), { ...LEAST, service_contract: 17, always_on: true, pages, install });
+  fs.writeFileSync(file, JSON.stringify({ ...LEAST, service_contract: 17, always_on: true, state_dir: dir, pages, install: { ...install, login_item: "x" } }));
+  assert.deepEqual(readyOrNull(dir), { ...LEAST, service_contract: 17, always_on: true, state_dir: dir, pages, install });
   fs.writeFileSync(file, JSON.stringify({ ...LEAST, pages: { port: 1483 }, install: { system: "linux" } }));
   assert.deepEqual(readyOrNull(dir)?.pages, {
     port: 1483,

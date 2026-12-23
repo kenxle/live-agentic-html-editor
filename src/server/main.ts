@@ -36,11 +36,12 @@ import type { Schedule } from "./system/beat.ts";
 import { installedFor } from "./system/install-record.ts";
 import { createListeners } from "./system/listeners.ts";
 import type { ListenerAddress } from "./system/listeners.ts";
+import { otherServerOf } from "./system/one-server.ts";
 import { pagesPortFrom } from "./system/pages-port.ts";
 import { createSelfStop, REASON } from "./system/self-stop.ts";
 import type { StopReason } from "./system/self-stop.ts";
 import { createStallClock } from "./system/stall-clock.ts";
-import { stateToken } from "./system/state-id.ts";
+import { readToken, stateToken } from "./system/state-id.ts";
 import { clearStopMarker, refuseWhileStopped, startedByLoginItem } from "./system/stop-hold.ts";
 import type { Launch } from "./system/stop-hold.ts";
 
@@ -135,6 +136,17 @@ function whoStarts(options: ServeOptions): Start {
   return { dir, host, port, alwaysOn, installed, atLogin };
 }
 
+async function refuseBesideAnother({ dir, port }: Start): Promise<void> {
+  const id = readToken(dir);
+  const other = await otherServerOf(dir, id.state === "token" ? id.token : null, port);
+  if (other === null) return;
+  throw new Error(
+    "the helper for this state folder is already running on port " +
+      String(other.port) +
+      ", so a second one was not started: two would write the same files"
+  );
+}
+
 function openNamedReviews(options: ServeOptions, reviews: Reviews, parts: ServerParts): void {
   for (const id of options.reviews ?? []) {
     const session = options.reviewSessions?.[id] ?? "";
@@ -147,6 +159,7 @@ async function started(options: ServeOptions, took: Took): Promise<RunningServer
   const start = whoStarts(options);
   const { dir, alwaysOn, installed } = start;
   const script = loadLibrary();
+  await refuseBesideAnother(start);
   ensureDir(dir);
   const stateId = stateToken(dir);
   const startedAt = new Date().toISOString();
