@@ -5,10 +5,12 @@
 import { normalizeText } from "../../../domain/text.ts";
 import { tagOf } from "./page-element.ts";
 import type { PageElement } from "./page-element.ts";
+import type { PageFacts } from "./page-facts.ts";
 import type { Siblings } from "./page-reading.ts";
 
 export interface HeadingFacts {
   readonly scope: PageElement;
+  readonly facts: PageFacts;
   words(element: PageElement): string;
   siblings(element: PageElement): Siblings;
   inner(element: PageElement): readonly PageElement[];
@@ -16,73 +18,68 @@ export interface HeadingFacts {
 
 const HEADING_TAGS: ReadonlySet<string> = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 
-export function createHeadings(facts: HeadingFacts): (element: PageElement) => string | null {
-  const own = new Map<PageElement, string | null>();
-  const within = new Map<PageElement, PageElement | null>();
-  const behind = new Map<readonly PageElement[], readonly (PageElement | null)[]>();
-  const ahead = new Map<readonly PageElement[], readonly number[]>();
+export function createHeadings(source: HeadingFacts): (element: PageElement) => string | null {
+  const { facts } = source;
 
   const headingWords = (element: PageElement): string | null => {
-    const known = own.get(element);
-    if (known !== undefined) return known;
-    const read = HEADING_TAGS.has(tagOf(element)) ? normalizeText(element.textContent ?? "") || null : null;
-    own.set(element, read);
-    return read;
+    const known = facts.of(element);
+    known.headingWords ??= HEADING_TAGS.has(tagOf(element)) ? normalizeText(element.textContent ?? "") : "";
+    return known.headingWords || null;
+  };
+
+  const readLastWithin = (element: PageElement): PageElement | null => {
+    for (const child of source.inner(element).toReversed()) {
+      const found = lastWithin(child) ?? (headingWords(child) === null ? null : child);
+      if (found) return found;
+    }
+    return null;
   };
 
   const lastWithin = (element: PageElement): PageElement | null => {
-    const known = within.get(element);
-    if (known !== undefined) return known;
-    let found: PageElement | null = null;
-    const inner = facts.inner(element);
-    for (let i = inner.length - 1; i >= 0 && !found; i -= 1) {
-      const child = inner[i];
-      if (child) found = lastWithin(child) ?? (headingWords(child) === null ? null : child);
-    }
-    within.set(element, found);
-    return found;
+    const known = facts.of(element);
+    if (known.lastHeading === undefined) known.lastHeading = readLastWithin(element);
+    return known.lastHeading;
   };
 
-  const nearestBehind = (list: readonly PageElement[]): readonly (PageElement | null)[] => {
-    const known = behind.get(list);
-    if (known) return known;
-    const nearest: (PageElement | null)[] = [];
+  const nearestBehind = (parent: PageElement, list: readonly PageElement[]): readonly (PageElement | null)[] => {
+    const known = facts.of(parent);
+    if (known.headingsBehind) return known.headingsBehind;
     let latest: PageElement | null = null;
-    for (const sibling of list) {
+    known.headingsBehind = list.map((sibling) => {
       latest = headingWords(sibling) === null ? (lastWithin(sibling) ?? latest) : sibling;
-      nearest.push(latest);
-    }
-    behind.set(list, nearest);
-    return nearest;
+      return latest;
+    });
+    return known.headingsBehind;
   };
 
-  const nextWorded = (list: readonly PageElement[]): readonly number[] => {
-    const known = ahead.get(list);
-    if (known) return known;
+  const nextWorded = (parent: PageElement, list: readonly PageElement[]): readonly number[] => {
+    const known = facts.of(parent);
+    if (known.wordedAhead) return known.wordedAhead;
     const stops: number[] = [];
     let next = list.length;
     for (let i = list.length - 1; i >= 0; i -= 1) {
       const sibling = list[i];
-      if (sibling && (headingWords(sibling) !== null || facts.words(sibling) !== "")) next = i;
+      if (sibling && (headingWords(sibling) !== null || source.words(sibling) !== "")) next = i;
       stops.push(next);
     }
-    stops.reverse();
-    ahead.set(list, stops);
-    return stops;
+    known.wordedAhead = stops.reverse();
+    return known.wordedAhead;
   };
 
   return (element) => {
-    let current: PageElement | null = element;
-    while (current && current !== facts.scope) {
-      const { list, at, after } = facts.siblings(current);
-      if (after < list.length && facts.words(current) === "") {
-        const stop = list[nextWorded(list)[after] ?? list.length];
+    let current = element;
+    while (current !== source.scope) {
+      const parent = current.parentElement;
+      if (!parent) return null;
+      const { list, at, after } = source.siblings(current);
+      if (after < list.length && source.words(current) === "") {
+        const stop = list[nextWorded(parent, list)[after] ?? list.length];
         const forward = stop ? headingWords(stop) : null;
         if (forward !== null) return forward;
       }
-      const backward = at > 0 ? nearestBehind(list)[at - 1] : null;
+      const backward = at > 0 ? nearestBehind(parent, list)[at - 1] : null;
       if (backward) return headingWords(backward);
-      current = current.parentElement;
+      current = parent;
     }
     return null;
   };

@@ -21,12 +21,12 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { test, expect } = require("../helpers");
 const { startStaticServer } = require("../helpers/servers");
-const { layerBundle } = require("./support/bundles");
+const { addLayer } = require("./support/comment_page");
 
 const FIXTURE = "treatments.html";
 
 async function bootLayer(page) {
-  await page.addScriptTag({ content: await layerBundle() });
+  await addLayer(page);
   await page.evaluate(function () {
     var LAHE = window.LAHE;
     var pageFields = LAHE.record.pageFrom({
@@ -37,9 +37,8 @@ async function bootLayer(page) {
     });
     var comments = LAHE.comments.createComments({ reviewId: "rev_heading", page: pageFields });
     comments.bind();
-    var tab = LAHE.tabActive.createActiveTab({ comments: comments });
-    tab.mount();
-    window.__lahe = { comments: comments, tab: tab, reviewId: "rev_heading" };
+    var made = window.__commentTab(comments, "rev_heading");
+    window.__lahe = { comments: comments, tab: made.tab, rail: made.rail, reviewId: "rev_heading" };
   });
 }
 

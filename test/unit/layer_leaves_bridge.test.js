@@ -1,4 +1,4 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, choices, comments, export, store or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, Active tab, edit rows, choices, comments, export, store or style switch modules, or when one of these tests fails.
 
 "use strict";
 
@@ -13,6 +13,8 @@ const manifest = require("../../src/shared/manifest.js");
 const REPO_ROOT = path.join(__dirname, "..", "..");
 
 const EXPORTS = {
+  tabActive: ["createActiveTab"],
+  tabEdits: ["createEditsTab"],
   anchor: [
     "NEAR_MAX", "NOT_UNIQUE", "PROBE", "SKIP_TAGS", "STAMP_REASON", "authorNameOf", "descriptorFor", "eachElement",
     "elementReadingOf", "findByStamp", "fingerprintOf", "foundContextFor", "headingOf", "isContainerOfBlocks",
@@ -33,7 +35,7 @@ const EXPORTS = {
     "QUIET_MAX_WAIT_MS", "QUIET_MS", "REASON", "SETTLE_AFTER_CHANGE_MS", "SETTLE_MAX_MS", "SETTLE_MS", "STAMP_LOST_NOTE",
     "applyItem", "applyRecord", "bindElement", "boundIds", "cancelQuietPass", "clearConflict", "compare", "configure",
     "conflictFor", "conflictIds", "context", "counters", "createMutationGate", "createSettling", "dropConflict",
-    "endDisplaced", "flagConflict", "followingTexts", "formattingLost", "isInertBatch", "isSettling", "lastPass",
+    "elementOf", "endDisplaced", "flagConflict", "followingTexts", "formattingLost", "isInertBatch", "isSettling", "lastPass",
     "letGoOfConflicts", "locate", "markupSaysAfter", "missingEmphasis", "noteMutations", "noteSettling", "onSettled",
     "pageCheckIds", "pageCheckOptions", "pageCheckReasonFor", "pageTextOf", "paintChoices", "quietPassPending", "replaying",
     "resetCounters", "resolveConflict", "resultOf", "runPass", "schedule", "splitRegion", "splitWritePlan", "whenChosen"
@@ -100,6 +102,8 @@ const EXPORTS = {
 };
 
 const FORWARDED = {
+  tabActive: "tab_active",
+  tabEdits: "tab_edits",
   anchor: "anchor",
   pointing: "pointing",
   protect: "protect",

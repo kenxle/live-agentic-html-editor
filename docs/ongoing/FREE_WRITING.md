@@ -17,7 +17,7 @@ Shipped in PR #20 (merge 6f3bc6b). Read this before touching `src/layer/editing.
 
 ## How the reviewer gets there
 
-- Cmd-Shift-E in a block opens an edit on it, as before. Enter at the end of a block starts a new paragraph after it.
+- Cmd-Shift-E in a block opens an edit on it, as before. Enter at the end of a block starts a new paragraph after it. Enter in the middle splits it. The second half has the same tag when a new block may have it, and is a paragraph otherwise (a title, a quote, a `pre`). A block with words is always in the record: one that the record's list of tags refuses is stored as a paragraph of its words.
 - With the caret in no block, Cmd-Shift-E opens edit state with no block open. The "+ Write here" lines show between blocks and below the last one. A click on one opens a session with an empty first block.
 - The bar has a block menu before B and I (Paragraph, Heading, Subheading, Small heading, Bulleted list, Numbered list). The menu, the hotkeys, and the Markdown shortcuts all go through one function per type in `editing.js`.
 - The hotkey table and the shortcut list are pinned in the plan (`03_plan_free_writing.md`, "Block-type hotkeys"); the matcher lives in `src/shared/gestures.js`. The `#` shortcuts follow Markdown: `## ` makes h2, `### ` h3, `#### ` h4, and `# ` also makes h2, because the page title is the h1.

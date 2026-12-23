@@ -308,8 +308,9 @@ var LAYER_FILES = [
     why: "the rail chrome only: tab shell, status line, failure chips, card API. Tab contents live elsewhere"
   },
   {
-    path: "src/layer/tab_active.js",
-    owner: "1D",
+    path: "src/browser/review-layer/rail/tabs/active.ts",
+    owner: "TypeScript B7b",
+    registers: ["tabActive"],
     why: "Active tab contents"
   },
   {
@@ -337,8 +338,9 @@ var LAYER_FILES = [
     why: "Done tab contents, the agent-reply attachments, and the question treatment"
   },
   {
-    path: "src/layer/tab_edits.js",
-    owner: "3D",
+    path: "src/browser/review-layer/rail/tabs/edits.ts",
+    owner: "TypeScript B7b",
+    registers: ["tabEdits"],
     why: "Hand-edit rows inside rail cards"
   },
   {
@@ -530,6 +532,16 @@ var FORWARDERS = [
     path: "src/layer/inject.js",
     owner: "TypeScript B11e",
     why: "forwards to src/browser/review-layer/boot/inject.ts for index.js in Node"
+  },
+  {
+    path: "src/layer/tab_active.js",
+    owner: "TypeScript B7b",
+    why: "forwards to rail/tabs/active.ts for index.js in Node"
+  },
+  {
+    path: "src/layer/tab_edits.js",
+    owner: "TypeScript B7b",
+    why: "forwards to rail/tabs/edits.ts for index.js in Node"
   },
   {
     path: "src/layer/comments.js",

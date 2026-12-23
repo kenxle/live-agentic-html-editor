@@ -2,54 +2,12 @@
  * read-when: Several anchors are looked up in a row, or an anchor is found by what the page said before a write.
  */
 
+import { EVERYTHING, anySession, current, during, reread, sessionFor, viewOf } from "./kept-reading.ts";
+import type { WatchedRoot } from "./kept-reading.ts";
 import type { PageElement, PageRoot } from "./page-element.ts";
-import { countsAsChange, readPage } from "./page-reading.ts";
-import type { PageChange, PageReading } from "./page-reading.ts";
+import { readPage } from "./page-reading.ts";
+import type { PageReading } from "./page-reading.ts";
 import { scopeOf } from "./page-tree.ts";
-
-export interface PageObserver<Target> {
-  observe(
-    target: Target,
-    options: {
-      readonly childList: boolean;
-      readonly characterData: boolean;
-      readonly attributes: boolean;
-      readonly subtree: boolean;
-    }
-  ): void;
-  takeRecords(): readonly PageChange[];
-  disconnect(): void;
-}
-export interface PageView<Target> {
-  readonly MutationObserver: new (callback: () => void) => PageObserver<Target>;
-}
-export interface WatchedRoot<Target> {
-  readonly defaultView?: PageView<Target> | null;
-  readonly ownerDocument?: { readonly defaultView?: PageView<Target> | null } | null;
-}
-
-interface Watcher {
-  takeRecords(): readonly PageChange[];
-}
-interface Session {
-  readonly scope: PageElement;
-  readonly watcher: Watcher | null;
-  reading: PageReading;
-}
-
-let open: Session | null = null;
-
-function reread(session: Session): PageReading {
-  session.reading = readPage(session.scope);
-  return session.reading;
-}
-
-function current(session: Session): PageReading {
-  const changes = session.watcher?.takeRecords().filter(countsAsChange) ?? [];
-  if (changes.length === 0) return session.reading;
-  session.reading = session.reading.renew(changes) ?? readPage(session.scope);
-  return session.reading;
-}
 
 export function withPageReading<Target extends PageRoot, T>(
   root: (Target & WatchedRoot<NoInfer<Target>>) | null | undefined,
@@ -57,29 +15,28 @@ export function withPageReading<Target extends PageRoot, T>(
 ): T {
   const scope = scopeOf<PageElement>(root);
   if (!root || !scope) return run();
-  if (open?.scope === scope) {
-    if (!open.watcher) reread(open);
-    return run();
+  const standing = sessionFor(scope);
+  if (standing) {
+    if (!standing.watcher) reread(standing);
+    return during(standing, run);
   }
-  const view = root.defaultView ?? root.ownerDocument?.defaultView;
+  const view = viewOf<Target>(root);
   const watcher = view ? new view.MutationObserver(() => undefined) : null;
-  watcher?.observe(root, { childList: true, characterData: true, attributes: true, subtree: true });
-  const outer = open;
-  open = { scope, watcher, reading: readPage(scope) };
+  watcher?.observe(root, EVERYTHING);
   try {
-    return run();
+    return during({ scope, watcher, reading: readPage(scope) }, run);
   } finally {
-    open = outer;
     watcher?.disconnect();
   }
 }
 
 export function pageReadingOf(scope: PageElement): PageReading {
-  if (open?.scope !== scope) return readPage(scope);
-  return open.watcher ? current(open) : reread(open);
+  const session = sessionFor(scope);
+  if (!session) return readPage(scope);
+  return session.watcher ? current(session) : reread(session);
 }
 
 export function elementReadingOf(scope: PageElement, options?: { readonly anyScope: boolean }): PageReading {
-  if (!open || (open.scope !== scope && !options?.anyScope)) return readPage(scope);
-  return current(open);
+  const session = sessionFor(scope) ?? (options?.anyScope ? anySession() : null);
+  return session ? current(session) : readPage(scope);
 }
