@@ -3541,3 +3541,32 @@ On Linux with Node 24, on throwaway copies, with made-up folders. Nothing was ru
 | The new signatures | Compiled together under the strict settings; ESLint clean; the real calls of `serve` compiled against them |
 | New code that ran | `request-door`, `bodies` and `beat` in today's server: 134 old cases pass, bodies up to 40 MB from Node and Chromium. The layer read before the ports: it exits 1 and leaves nothing. `monitor-holder`, `port-holder`, `ready-reading` and `take-over`'s hold: by themselves, with real processes |
 | Only read | Everything about macOS, launchd, `pf` and Windows; Codex's queue; X9's race; what the new code costs |
+
+## Hand-back
+
+**Size.** 102 numbered statements: 41 for SV7, 61 for CLI. Modules: 23 for SV7, 81 for CLI, each under 400 lines. Old cases: 96 move, 5 are dropped.
+
+**The cut.** SV7a, SV7b, CLI-1. Then CLI-2, CLI-4 and CLI-5 side by side; CLI-3 after CLI-2; CLI-6 last. Opus for SV7b, CLI-1 and CLI-3, Sonnet for the rest, on Linux with Chromium.
+
+**What someone would notice**
+
+- No command waits for ever on a busy server. Eight do today (D20).
+- A start that fails ends, and says why (D1). A start has 40 s, not 15 (D21). A stranger on the port is named at once (D22).
+- `.lahe` pages stop saying "not registered" after one slow check or a restart (D5).
+- One server for each state folder (D6). `service.json` is mended (D7).
+- A drain that could not read a review says so and exits 2 (D26). A monitor ends only for the reasons the skill names (D25), and there is one of them (D23).
+- An agent that was just woken counts as there (D24).
+- Plain `lahe status` makes one request, not 5,001 (D28).
+- A failed install does not forget port 80 (D31). New words about the terminal (D32).
+
+**Security, for the owner.** A new signed route, `status.read`: yes. A 413 that the page may read: yes. Believing the last proof of `.lahe` for the first seconds: yes. `site.bind` and `review.retire` still send the secret itself; signing them is about a day: yes, in CLI-6. No check is weakened otherwise. 28 of 78 checks that I broke on purpose failed no test that I ran; each has a test named for it.
+
+**Work that grew too fast** (5,000 reviews): `status` 20,287 reads, `session list` 43,298, `review` 15,325, a drain 5,303. `service.json` was 1 MB, written again for each new review.
+
+**Limits changed.** Commands: 4 s a try, 12 s in all. A start: 40 s. Codex: 60 s, then up to 5 minutes between tries. `.lahe`: three silences. The 45 s rule stays only where `ps` cannot tell.
+
+**Questions,** all in C4 with a recommendation; all ten are "yes". Most urgent: build D1, D3 and D20 now, in the old files. Also: the list leaves `service.json`, which makes older clones update (D34); the new sentences (A9, B9); `serve --origin` without `--review` is refused.
+
+**Proved by running:** today's faults marked "ran" or "shown"; the counts; the 78 broken checks; all signatures under the strict settings; the door, bodies and beat in today's server, with 134 old cases; the monitor, port, takeover and `service.json` modules alone.
+
+**Only read:** macOS, launchd, `pf`, Windows, Codex's queue, and what the new code will cost. The library reader is SV6a's; I compiled against a stand-in. No full suite and no browser spec was run. Check on a Mac first: `portTaken` on the pages port with the port-80 forward on.
