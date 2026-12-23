@@ -996,11 +996,6 @@ while the rest of the post is taken. The answer is 200 with `accepted` (on disk,
 may not post), `READ_MARK_REFUSED`, `CHOICE_REFUSED` or a run's code.
 
 A refused `window.claim` answers 409 with `code: "PROTO_SECOND_WINDOW"` beside the fields it always had.
-A body over 8,388,608 bytes answers 413 `PROTO_TOO_LARGE`, on every route but the menu bar's, once the
-limit is passed or the declared length says so. It comes before the token is checked and says nothing of
-the review; an origin that the preflight would let ask may read it. The rest of the body is thrown away,
-and after 8,388,608 bytes more the connection is cut. A body of exactly the limit is taken.
-
 A fault inside the server answers 500 `PROTO_SERVER_ERROR` with no path and no error text; the reason is
 in `helper.log`. The origin that could ask may read it.
 
@@ -1461,7 +1456,6 @@ with no file bytes. An allowlisted file not on disk yet is a 404 too.
 | `PROTO_NO_LAUNCH` | 409 | A launch on a legacy or worktree row, which has no session a new agent could take over (adversary fixes) |
 | `PROTO_CATALOG_UNREADABLE` | 500 | `catalog.json` is corrupt: a Star or a rename |
 | `PROTO_SERVER_ERROR` | 500 | Something failed inside the server. The reason is in `helper.log` |
-| `PROTO_TOO_LARGE` | 413 | The body is over 8,388,608 bytes. A menu bar route has its own limit and code, `BODY_TOO_LARGE` |
 
 **What the API routes answer** (`src/server/library/actions.ts`). A whole body is read before the review is looked up, so a body that is wrong is `PROTO_BAD_REQUEST` even for an unknown review. Nothing in a body names a file, a
 root or a URL, and fields a route does not list are never read.

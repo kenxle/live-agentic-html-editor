@@ -57,7 +57,6 @@ export const CODE_NAMES = [
   "PROTO_NO_LAUNCH",
   "PROTO_CATALOG_UNREADABLE",
   "PROTO_SERVER_ERROR",
-  "PROTO_TOO_LARGE",
   "CLI_PATH_REFUSED",
   "COPY_FAILED",
   "EXPORT_FAILED"
@@ -503,13 +502,6 @@ export const CODES: { readonly [Code in FailureCode]: FailureDefinition } = {
     SURFACE.CLI,
     "The request was malformed.",
     null
-  ),
-  PROTO_TOO_LARGE: row(
-    SEVERITY.BLOCKING,
-    false,
-    SURFACE.CLI,
-    "This is too large for Lahe to take.",
-    "Send it in smaller pieces."
   ),
   CLI_PATH_REFUSED: row(
     SEVERITY.BLOCKING,

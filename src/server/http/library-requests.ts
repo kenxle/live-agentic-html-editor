@@ -3,13 +3,13 @@
  */
 
 import type { ServerResponse } from "node:http";
-import { errorBody, statusFor } from "../../contract/error-body.ts";
+import { errorBody } from "../../contract/error-body.ts";
 import { sendLibraryBytes, sendLibraryJson } from "./answers.ts";
 import { BODY_MAX_BYTES } from "./bodies.ts";
 import type { LibraryMatch } from "./route-match.ts";
 import { handlerFor } from "./routes.ts";
 import type { Outcome, RouteDeps } from "./route-types.ts";
-import { refusalBody, logFault, parsedBody, queryOf, tooLargeBody } from "./server-request.ts";
+import { refusalBody, logFault, parsedBody, queryOf } from "./server-request.ts";
 import type { RequestParts, ServerRequest } from "./server-request.ts";
 
 function seenWhenSent(res: ServerResponse, deps: RouteDeps): void {
@@ -23,10 +23,10 @@ export async function answerLibraryRoute(parts: RequestParts, request: ServerReq
   const routeName = match.route.name;
   let body: unknown = null;
   if (req.method === "POST") {
-    const read = await parts.bodies.of(req, BODY_MAX_BYTES);
+    let read = await parts.bodies.of(req, BODY_MAX_BYTES);
     if (read.state === "too-large") {
-      sendLibraryJson(res, statusFor("PROTO_TOO_LARGE"), tooLargeBody(parts, routeName, requestId), requestId);
-      return;
+      req.destroy();
+      read = { state: "broken", why: "body too large" };
     }
     if (read.state === "broken") {
       parts.auth.refuse({ routeName, requestId }, "PROTO_BAD_REQUEST", read.why);
