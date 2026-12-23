@@ -243,6 +243,8 @@ export function createKeptParts(options: KeptPartsOptions): KeptParts {
     beat(sinceMs) {
       const found = list();
       since = sinceMs;
+      const slot = turn;
+      turn = (turn + 1) % FULL_PASS_BEATS;
       if (!listed) {
         listed = true;
         ids = [...(found ?? [])];
@@ -259,10 +261,9 @@ export function createKeptParts(options: KeptPartsOptions): KeptParts {
         known = now;
       }
       const size = Math.ceil(ids.length / FULL_PASS_BEATS);
-      for (const id of [...ids.slice(turn * size, (turn + 1) * size), ...waiting, ...notRead, ...partial]) {
+      for (const id of [...ids.slice(slot * size, (slot + 1) * size), ...waiting, ...notRead, ...partial]) {
         if (cache.has(id) || notRead.has(id)) checks.add(id);
       }
-      turn = (turn + 1) % FULL_PASS_BEATS;
     },
     work(until) {
       while (busy()) {

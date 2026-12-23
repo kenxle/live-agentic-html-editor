@@ -119,7 +119,8 @@ function sessionsSection(
   connected.sort(
     (a, b) => (Date.parse(b.last_heard_at) || 0) - (Date.parse(a.last_heard_at) || 0) || (a.session < b.session ? -1 : 1)
   );
-  return { open: open.length, connected: { count: connected.length, ...capped(connected) } };
+  const { items, more } = capped(connected);
+  return { open: open.length, connected: { count: connected.length, more, items } };
 }
 
 export function sectionsOf(
