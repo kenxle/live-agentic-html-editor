@@ -272,15 +272,15 @@ Found by a search over `src/`, `test/` and `scripts/`, then each opened and read
 | `index.js` 1314 to `tab_edits.js` 460, 604 | `onChange((item, event))`; `undo(id)`, read for `reverted` and `reason` | none |
 | `index.js` 2491, 2495 | `state()`, `itemFor(element)`: for specs | none |
 | `index.js` 2051 | `inject.install({ document, window, ensureRoot, rebind, merge, onRemount: fn or null })` | none |
-| `index.js` 2086, 2127, 2283, 2394, 2582 | `watchForCspRefusal({ helperOrigin })`, `remount`, `counters[name]`, `log()`, `last()` | none |
+| `index.js` 2085, 2318, 2394, 2582, 2585 | `watchForCspRefusal({ helperOrigin })`, `remount`, `counters[name]`, `log()`, `last()` | none |
 | `comments.ts` | looks for `.lahe-edit-bar` in the surface root | the class stays |
 | the pill's Edit | sends a real keydown of the chord to the document | O1 |
 
 **What B11 calls:** the rail: nothing. `highlights.surface()`, `addSurfaceStyle("editing", css)`, `ensureStylesheet`, `pageRoom`, `setPageRoom`; `protect.mark`, `release`, `rebindTo`, `snapshot`, `protectedBlocks`; `replay.schedule`; `sync.recordItem(item, options)`, `deleteItem`, `commitOnUnload`, `mayLeave`; `targetOfElement` and, through it, `headingTextFor`. If B9c has renamed the last two of sync, take its names. `placeOf` in `record-place.ts` needs only `root` and `document` of its context; call it with `replaying()`.
 
-**Removed, no reader anywhere** (searched in `src/`, `test/` and the fixtures): on the instance `setReview`, `setPage`, `isNotes`, `flushDraft`, `editBlockAtCaret`, `leaveEditState`, `openAfter`, `openMenu`, `closeMenu`, `setBlockType`, `typeActions`, `historyStep`, `FRAME_CLASS`, `BAR_CLASS`, `HINT_FINISH`; the option `window`; on the module `FORMATTING_MECHANISM`, `FRAME_STYLE`, `BREAK_SHAPE`, `FORMAT_SHAPE`, `TOOL_ATTR`, `MODE`, `FIRST_WORDS` and every number no test reads. The fallback heading walk (4447 to 4453) can never run. `counters.blocksCaptured` has no reader. On `inject`: `REMOUNT_TRIGGERS`, `REMOUNT_ORDER`, `HISTORY_HOOKS`, `MORPH_EVENTS`, `OVERLAY_ROOT_ID`, `replayReason`, `byTrigger`, `rootMissing`, `isInstalled`, `registry`: read only by tests that move, or by nobody.
+**Removed, no reader anywhere** (searched in `src/`, `test/` and the fixtures): on the instance `setReview`, `setPage`, `isNotes`, `flushDraft`, `editBlockAtCaret`, `leaveEditState`, `openAfter`, `openMenu`, `closeMenu`, `setBlockType`, `typeActions`, `historyStep`, `FRAME_CLASS`, `BAR_CLASS`, `HINT_FINISH`; the option `window`; on the module `FORMATTING_MECHANISM`, `FRAME_STYLE`, `BREAK_SHAPE`, `FORMAT_SHAPE`, `TOOL_ATTR`, `MODE`, `FIRST_WORDS` and every number no test reads. The fallback heading walk (4447 to 4453) can never run. `counters` is read only by `scripts/measure_draft_write_cost.js`: change the script to count `innerHTML` reads, as `large_review` does. On `inject`: `REMOUNT_TRIGGERS`, `REMOUNT_ORDER`, `HISTORY_HOOKS`, `MORPH_EVENTS`, `OVERLAY_ROOT_ID`, `replayReason`, `byTrigger`, `rootMissing`, `isInstalled`, `registry`: read only by tests that move, or by nobody.
 
-Read by specs only, so they stay: `state` (with `historyChars`), `sessionElements`, `barInfo`, `lineInfo`, `placeholderInfo`, `buttonNode`, `frameRect`, `frameLabel`, `announcements`, `openEmptyPage`, `setNotes`, `enterEditState`, `elementFor`, `format`, `deleteBlock`, `commit`. `liveText` is the last of `announcements`.
+Read by specs only, so they stay: `state` (with `historyChars`), `sessionElements`, `barInfo`, `lineInfo`, `placeholderInfo`, `buttonNode`, `frameRect`, `frameLabel`, `announcements`, `liveText`, `openEmptyPage`, `setNotes`, `enterEditState`, `elementFor`, `format`, `deleteBlock`, `commit`.
 
 ## 4. Cost and limits
 
@@ -338,3 +338,1114 @@ Opening an edit, until B5c merges and perhaps after (74 ms once). A commit with 
 | `LOG_LIMIT` 50 remounts | a list for specs | keep |
 
 There is no retry and no poll. Nothing starts over.
+
+## 5. Module design
+
+### Rules every module follows
+
+- The rules of `docs/ongoing/code/README.md`: no `any`, no `as` but `as const`, no `!`, no comment but the header, named exports with explicit types, no exported `let`, a `.ts` imports only `.ts`.
+- The modules marked "no" under "Page" in section 1 name no DOM type and are handed what they need (clocks, storage, a function that measures). A unit test holds each.
+- Nothing here calls the rail. What the rail must show goes through `onChange` and `onFailure`.
+- `review/` may not import from `editing/` anything but `write-epoch.ts`; `editing/` may import from `review/`: `comment-target.ts`, `record-place.ts`, `replay-context.ts`, `replay.ts` (`schedule`, `REASON`), `taken-blocks.ts`, and the types of `box-place.ts`. So there is no cycle.
+- With no `document`, `createEditing` still loads and answers: undo says that the block is not on the page, nothing is drawn.
+- Use what exists: `tolerateStorageQuota`, `newItem`, `bumpRev`, `historyEntry`, `isDraft`, `isReplayable`, `editChangeText`, `runChangeText`, `buildRunAfter`, `blocksBytes`, `recordBytes`, `revertOf`, `takenBackIds`, `undoTakesBack`, `canDelete`, `replyApplies`; `enterIntentFor`, `edgeDeleteFor`, `historyIntentFor`, `blockTypeChord`, `markdownShortcutFor`, `formatIntentFor`, `gestureFor`; `insertPointAfter`, `startPointIn`, `hostFor`, `canHoldRun`, `runElementsFor`, `leavesAfter`, `swapTag`, `writeBlock`; `cleanBlock`, `cleanMarkup`, `blockText`; `markChrome`, `isInsideOverlay`; `listeners.on` with `GROUP.EDITING`.
+
+The signatures below were compiled with `tsc -b` under the repository's settings and passed its ESLint rules, with a file that calls `createEditing`, `createUndoneEdits`, `createPageRoom`, `originOf`, `install` and `hookRoutes` with the real `document`, `window`, `store.shared`, `highlight.shared`, `listeners.shared` and a `Rail`, and hands the result to replay's `configure` and to protection's `install`. That file is not part of the slice. A builder may add what a test needs; a changed or missing member is a departure to write down.
+
+### Part a, the words and the records
+
+#### `editing/run-fields.ts`
+
+```ts
+import type { Item, Kind, Placement, RunBlock } from "../../../contract/record.ts";
+
+export interface BlockVersion {
+  readonly text: string | null;
+  readonly html: string | null;
+}
+export interface WrittenBlock {
+  readonly tag: string;
+  readonly markup: string;
+  readonly words: string;
+  readonly moved: string | null;
+}
+export interface Sitting {
+  readonly anchor: BlockVersion;
+  readonly anchorTagAfter: string | null;
+  readonly blocks: readonly RunBlock[];
+  readonly placement: Placement;
+}
+export interface SittingStart {
+  readonly before: BlockVersion;
+  readonly anchorTag: string;
+  readonly isContainer: boolean;
+  readonly hadRunFields: boolean;
+  readonly hasUnseenRun: boolean;
+}
+export type RecordShape = "run" | "plain" | "cleared";
+export interface Verdict {
+  readonly changed: boolean;
+  readonly kind: Extract<Kind, "edit" | "format_only"> | null;
+}
+export declare function storedBlock(block: WrittenBlock): RunBlock | null;
+export declare function shapeOf(sitting: Sitting, start: SittingStart): RecordShape;
+export declare function compareVersions(before: BlockVersion, after: BlockVersion): Verdict;
+export declare function verdictOf(sitting: Sitting, before: BlockVersion): Verdict;
+export declare function isSameSitting(one: Sitting, other: Sitting): boolean;
+export declare function sittingIn(item: Item): Sitting;
+```
+
+#### `editing/edit-record.ts`
+
+```ts
+import type { Item } from "../../../contract/record.ts";
+import type { NewItemInput } from "../../../domain/item-revisions.ts";
+import type { BlockVersion, RecordShape, Sitting } from "./run-fields.ts";
+
+export type EditOrigin = Pick<
+  NewItemInput,
+  "page_origin" | "page_path" | "page_title" | "page_seq" | "source_hint" | "region" | "context"
+>;
+export declare function openedEdit(before: BlockVersion, origin: EditOrigin): Item;
+export declare function draftEdit(item: Item, sitting: Sitting, shape: RecordShape): Item;
+export declare function committedEdit(item: Item, sitting: Sitting, shape: RecordShape, wasCommitted: boolean): Item | null;
+export declare function recoveredEdit(item: Item): Item | null;
+export declare function deletedBlock(before: BlockVersion, origin: EditOrigin, existing: Item | null): Item;
+export declare function wasCommitted(item: Item): boolean;
+export declare function letsGoOfBlock(item: Item): boolean;
+export declare function isNestedShape(item: Item): boolean;
+```
+
+#### `editing/edit-records.ts`
+
+```ts
+import type { Failure } from "../../../contract/failures.ts";
+import type { Item } from "../../../contract/record.ts";
+import type { UndoneEdits } from "../storage/undone-edits.ts";
+
+export type EditEvent = "typed" | "committed" | "discarded" | "deleted" | "undone" | "reverted";
+export type EditListener = (item: Item, event: EditEvent) => void;
+export type Kept = "saved" | "refused";
+export interface EditPost {
+  readonly immediate?: "ready";
+  readonly existing?: true;
+  readonly withdrawnFromReady?: true;
+}
+export interface EditSync {
+  recordItem: (item: Item, options?: EditPost) => unknown;
+  deleteItem: (item: Item) => unknown;
+  commitOnUnload?: () => unknown;
+  mayLeave?: () => unknown;
+}
+export interface EditStore extends Partial<UndoneEdits> {
+  read: (reviewId: string) => readonly Item[];
+  readItem: (reviewId: string, id: string) => Item | null;
+  write: (reviewId: string, item: Item) => unknown;
+  remove: (reviewId: string, id: string) => boolean;
+}
+export interface EditRecords {
+  all: () => readonly Item[];
+  current: (id: string) => Item | null;
+  open: (item: Item) => Kept;
+  save: (item: Item, event: EditEvent, post?: EditPost) => Kept;
+  drop: (item: Item, event: Extract<EditEvent, "discarded" | "undone">) => Kept;
+  waiting: () => readonly string[];
+  retry: () => void;
+  onChange: (listener: EditListener) => () => void;
+}
+export declare function createEditRecords(options: {
+  readonly store: EditStore;
+  readonly reviewId: string;
+  readonly sync: Pick<EditSync, "recordItem" | "deleteItem"> | null;
+  readonly onFailure: ((failure: Failure) => void) | null;
+}): EditRecords;
+```
+
+#### `editing/edit-session.ts`
+
+```ts
+import type { Item } from "../../../contract/record.ts";
+import type { EditRecords, Kept } from "./edit-records.ts";
+import type { Sitting, SittingStart } from "./run-fields.ts";
+
+export type CommitOutcome =
+  | { readonly kind: "committed"; readonly item: Item }
+  | { readonly kind: "unchanged" }
+  | { readonly kind: "refused" };
+export interface EditSession {
+  readonly id: string;
+  item: () => Item;
+  key: (sitting: Sitting) => Kept;
+  keyWhileComposing: (sitting: Sitting) => Kept;
+  commit: (sitting: Sitting, options: { readonly isLeaving: boolean }) => CommitOutcome;
+}
+export declare function createEditSession(options: {
+  readonly item: Item;
+  readonly isNew: boolean;
+  readonly start: SittingStart;
+  readonly opened: Sitting;
+  readonly records: Pick<EditRecords, "current" | "save" | "drop">;
+}): EditSession;
+```
+
+#### `editing/draft-clock.ts`
+
+```ts
+export declare const DRAFT_DEFER_BYTES: 16384;
+export declare const DRAFT_IDLE_MS: 300;
+export declare const DRAFT_MAX_WAIT_MS: 1500;
+export interface EditClock {
+  now(): number;
+  setTimeout(run: () => void, ms: number): number;
+  clearTimeout(timer: number): void;
+}
+export interface DraftClock {
+  key: (bytes: number, mustSaveNow: boolean) => void;
+  flush: () => void;
+  cancel: () => void;
+  isWaiting: () => boolean;
+}
+export declare function createDraftClock(clock: EditClock, save: () => void): DraftClock;
+```
+
+#### `editing/moved-words.ts`
+
+```ts
+export interface SplitWords {
+  readonly head: string | null;
+  readonly tail: string | null;
+}
+export declare function foldWords(raw: string): string;
+export declare function movedOffAnchor(anchorBefore: string | null, tailWords: string): string | null;
+export declare function movedOnSplit(moved: string | null, headWords: string, tailWords: string): SplitWords;
+export declare function isOnlyMovedWords(words: string, moved: string | null): boolean;
+```
+
+#### `editing/size-limit.ts`
+
+```ts
+export declare const CEILING_WARN_RATIO: 0.9;
+export declare const RUN_BYTES_FACTOR: 8;
+export declare const RUN_BLOCK_OVERHEAD: 96;
+export interface RunSize {
+  readonly blocks: number;
+  readonly bytes: number;
+}
+export interface SizeLimit {
+  note: (size: RunSize) => void;
+  allows: (more: RunSize) => boolean;
+  ratio: () => number;
+}
+export declare function createSizeLimit(measure: () => number): SizeLimit;
+```
+
+#### `editing/edit-origin.ts`
+
+```ts
+import type { PageView } from "../../../domain/page-identity.ts";
+import type { EditOrigin } from "./edit-record.ts";
+
+export type EditPage = Partial<Pick<PageView, "origin" | "path" | "title" | "seq" | "source_hint">>;
+export declare function originOf(element: Element, page: Document, view: EditPage | null): EditOrigin;
+```
+
+#### `editing/record-finder.ts`
+
+```ts
+import type { Item } from "../../../contract/record.ts";
+import type { EditRecords } from "./edit-records.ts";
+import type { NewBlock } from "./open-blocks.ts";
+
+export interface FoundEdit {
+  readonly item: Item;
+  readonly anchor: Element;
+  readonly added: readonly NewBlock[];
+}
+export interface RecordFinder {
+  remember: (id: string, anchor: Element, added?: readonly Element[]) => void;
+  forget: (id: string) => void;
+  placeOf: (item: Item) => Element | null;
+  editOn: (block: Element) => FoundEdit | null;
+  ownBlocks: (item: Item, anchor: Element) => readonly Element[];
+}
+export declare function createRecordFinder(options: {
+  readonly document: Document;
+  readonly records: Pick<EditRecords, "all" | "current">;
+}): RecordFinder;
+```
+
+#### `editing/take-back.ts`
+
+```ts
+import type { Item, Kind } from "../../../contract/record.ts";
+import type { ReplyStatus } from "../../../contract/replies.ts";
+import type { UndoneEdits } from "../storage/undone-edits.ts";
+import type { EditPage } from "./edit-origin.ts";
+import type { EditRecords } from "./edit-records.ts";
+import type { RecordFinder } from "./record-finder.ts";
+
+export interface UndoResult {
+  readonly reverted: boolean;
+  readonly kind: Kind | null;
+  readonly reason: string | null;
+  readonly revert?: string | null;
+}
+export interface RetireResult {
+  readonly retired: boolean;
+  readonly kind: Kind | null;
+  readonly reason: string | null;
+}
+export interface TakeBack {
+  deleteBlock: (block: Element, existing: Item | null) => Item | null;
+  undo: (id: string) => UndoResult;
+  retire: (id: string) => RetireResult;
+  answeredAfterUndo: (id: string, rev: unknown, status: ReplyStatus | null | undefined) => string | null;
+}
+export declare function createTakeBack(options: {
+  readonly document: Document;
+  readonly reviewId: string;
+  readonly records: EditRecords;
+  readonly finder: RecordFinder;
+  readonly undone: UndoneEdits;
+  readonly page: () => EditPage | null;
+  readonly leaveSession: (id: string) => void;
+  readonly replay: (reason: "commit" | "undo") => void;
+}): TakeBack;
+```
+
+#### `storage/undone-edits.ts`
+
+```ts
+import type { Context, Item, Region } from "../../../contract/record.ts";
+import type { StoragePort } from "./browser-storage.ts";
+
+export declare const UNDONE_KEPT: 50;
+export interface UndoneEdit {
+  readonly item: Item;
+  readonly region: Region;
+  readonly context: Context;
+}
+export interface UndoneEdits {
+  undoneEdit: (reviewId: string, id: string) => UndoneEdit | null;
+  keepUndone: (reviewId: string, undone: UndoneEdit) => void;
+  dropUndone: (reviewId: string, id: string) => void;
+}
+export declare function createUndoneEdits(storage: StoragePort): UndoneEdits;
+```
+
+#### `review/taken-blocks.ts`
+
+```ts
+export interface TakenBlock {
+  readonly block: Element;
+  readonly parent: Node;
+  readonly next: Node | null;
+}
+export declare function keepTaken(id: string, taken: TakenBlock): void;
+export declare function takenBlock(id: string): TakenBlock | null;
+export declare function forgetTaken(id: string): void;
+```
+
+
+### Part b, writing on the page
+
+#### `editing/key-rules.ts`
+
+```ts
+import type { BlockTag, EnterIntent, HistoryIntent } from "../../../domain/gestures.ts";
+
+export interface InputFacts {
+  readonly inputType: string;
+  readonly isComposing: boolean;
+  readonly isInSession: boolean;
+  readonly isShiftEnter: boolean;
+  readonly spansUnits: boolean;
+  readonly isCollapsed: boolean;
+  readonly atUnitStart: boolean;
+  readonly atUnitEnd: boolean;
+  readonly isFirstUnit: boolean;
+  readonly isLastUnit: boolean;
+}
+export type InputDecision =
+  | { readonly kind: "browser" }
+  | { readonly kind: "typing" }
+  | { readonly kind: "refuse" }
+  | { readonly kind: "enter"; readonly isLine: boolean }
+  | { readonly kind: "delete span" }
+  | { readonly kind: "merge"; readonly with: "previous" | "next" }
+  | { readonly kind: "type over" }
+  | { readonly kind: "insert plain" }
+  | { readonly kind: "history"; readonly step: HistoryIntent };
+export declare function decideInput(facts: InputFacts): InputDecision;
+
+export interface TypeFacts {
+  readonly blockTag: string;
+  readonly isItem: boolean;
+  readonly isLastItem: boolean;
+}
+export declare function allowedTypes(facts: TypeFacts): ReadonlySet<BlockTag>;
+export declare function tailTagFor(tag: string): string;
+export declare function growsEdit(intent: EnterIntent): boolean;
+export declare function plainPieces(text: string): readonly (readonly string[])[];
+export declare function isInputMethodKey(event: { readonly isComposing?: boolean; readonly keyCode?: number }): boolean;
+```
+
+#### `editing/step-history.ts`
+
+```ts
+import type { EditClock } from "./draft-clock.ts";
+
+export declare const SESSION_HISTORY_MAX: 100;
+export declare const SESSION_HISTORY_MAX_CHARS: 4000000;
+export declare const TYPING_BURST_IDLE_MS: 1000;
+export interface StepBlock {
+  readonly tag: string;
+  readonly html: string;
+  readonly moved: string | null;
+}
+export interface Step<Caret> {
+  readonly anchor: StepBlock | null;
+  readonly blocks: readonly StepBlock[];
+  readonly caret: Caret | null;
+}
+export interface StepHistory {
+  change: () => void;
+  key: () => void;
+  endBurst: () => void;
+  undo: () => boolean;
+  redo: () => boolean;
+  report: () => { readonly undo: number; readonly redo: number; readonly chars: number };
+}
+export declare function createStepHistory<Caret>(options: {
+  readonly clock: EditClock;
+  readonly take: (last: Step<Caret> | null) => Step<Caret>;
+  readonly put: (step: Step<Caret>) => void;
+}): StepHistory;
+```
+
+#### `editing/open-blocks.ts`
+
+```ts
+import type { Placement } from "../../../contract/record.ts";
+
+export interface NewBlock {
+  element: Element;
+  moved: string | null;
+}
+export interface OpenBlocks {
+  readonly placement: Placement;
+  readonly isContainer: boolean;
+  anchor: () => Element;
+  added: () => readonly NewBlock[];
+  all: () => readonly Element[];
+  blockAt: (node: Node | null) => Element | null;
+  unitAt: (node: Node | null) => Element | null;
+  unitBeside: (unit: Element, side: "previous" | "next") => Element | null;
+  unitsBetween: (first: Element, last: Element) => readonly Element[];
+  itemToDelete: (node: Node | null) => Element | null;
+  host: () => Element | null;
+  insertAfter: (block: Element, added: Element, moved: string | null) => void;
+  replace: (old: Element, next: Element) => void;
+  remove: (block: Element) => void;
+  adopt: (anchor: Element, added: readonly Element[]) => void;
+  touched: () => ReadonlySet<Element>;
+  touch: (node: Node | null) => void;
+  touchAll: () => void;
+  settle: () => void;
+}
+export declare function unitsOf(block: Element): readonly Element[];
+export declare function anchorBlockFor(element: Element): Element;
+export declare function createOpenBlocks(options: {
+  readonly anchor: Element;
+  readonly placement: Placement;
+  readonly added: readonly NewBlock[];
+}): OpenBlocks;
+```
+
+#### `editing/edit-caret.ts`
+
+```ts
+import type { OpenBlocks } from "./open-blocks.ts";
+
+export interface UnitSpot {
+  readonly unit: number;
+  readonly offset: number;
+}
+export interface EditCaret {
+  readonly start: UnitSpot;
+  readonly end: UnitSpot;
+}
+export declare function liveRange(view: Window): Range | null;
+export declare function caretTo(view: Window, node: Node, offset: number): void;
+export declare function caretToEnd(view: Window, element: Element): void;
+export declare function isAtStart(range: Range, unit: Element): boolean;
+export declare function isAtEnd(range: Range, unit: Element): boolean;
+export declare function caretIn(blocks: OpenBlocks, range: Range | null): EditCaret | null;
+export declare function placeCaretIn(blocks: OpenBlocks, caret: EditCaret, view: Window): boolean;
+```
+
+#### `editing/block-reading.ts`
+
+```ts
+import type { OpenBlocks } from "./open-blocks.ts";
+import type { BlockVersion, Sitting, WrittenBlock } from "./run-fields.ts";
+
+export declare function versionOf(element: Element): BlockVersion;
+export declare function writtenBlock(element: Element, moved: string | null): WrittenBlock;
+export declare function hasWords(element: Element): boolean;
+export interface SittingReader {
+  read: () => Sitting;
+  size: () => { readonly blocks: number; readonly bytes: number };
+}
+export declare function createSittingReader(blocks: OpenBlocks, anchorTag: string): SittingReader;
+```
+
+#### `editing/block-writes.ts`
+
+```ts
+import type { EnterIntent } from "../../../domain/gestures.ts";
+import type { OpenBlocks } from "./open-blocks.ts";
+
+export interface WriteAt {
+  readonly blocks: OpenBlocks;
+  readonly view: Window;
+  readonly anchorBefore: string | null;
+}
+export declare function writeEnter(at: WriteAt, range: Range, intent: EnterIntent): void;
+export declare function writeBreakIn(cell: Element, range: Range, isLine: boolean, view: Window): void;
+export declare function mergeUnits(at: WriteAt, first: Element, second: Element): void;
+export declare function deleteSpan(at: WriteAt, range: Range): void;
+export declare function writeText(at: WriteAt, range: Range, words: string): void;
+export declare function deleteItem(at: WriteAt, item: Element): void;
+export declare function deleteAdded(at: WriteAt, block: Element): void;
+export declare function addParagraphAfter(at: WriteAt, block: Element): Element;
+export declare function takeOutEmpty(blocks: OpenBlocks): void;
+```
+
+#### `editing/block-types.ts`
+
+```ts
+import type { BlockTag } from "../../../domain/gestures.ts";
+import type { WriteAt } from "./block-writes.ts";
+
+export interface TypeState {
+  readonly label: string;
+  readonly tag: string | null;
+  readonly allowed: ReadonlySet<BlockTag>;
+}
+export declare function typeStateAt(at: WriteAt, unit: Element | null): TypeState;
+export declare function writeType(at: WriteAt, unit: Element, tag: BlockTag): void;
+```
+
+#### `editing/format-words.ts`
+
+```ts
+import type { FormatCommand, FormatIntent } from "../../../domain/gestures.ts";
+
+export interface FormatResult {
+  readonly command: FormatCommand;
+  readonly applied: boolean;
+  readonly intent: FormatIntent;
+}
+export declare const EDITABLE_ATTRS: Readonly<Record<string, string>>;
+export interface EditableHost {
+  readonly element: Element;
+  restore: () => void;
+}
+export declare function makeEditable(element: Element, options: { readonly isRunHost: boolean }): EditableHost;
+export declare function prepareCommands(page: Document): void;
+export declare function writeFormat(page: Document, scope: Element, command: FormatCommand): FormatResult;
+```
+
+
+### Part c, what is drawn
+
+#### `editing/edit-words.ts`
+
+```ts
+export declare const LABEL_EDITING: "Editing";
+export declare const HINT_FINISH: "Cmd-Enter or Esc to finish";
+export declare const HINT_EDIT_STATE: "Click + Write here to add text. Esc to finish.";
+export declare const INSERT_LINE_LABEL: "+ Write here";
+export declare const DELETE_BLOCK_LABEL: "Delete block";
+export declare const DELETE_ITEM_LABEL: "Delete item";
+export declare const PLACEHOLDER: "Start writing";
+export declare const CEILING_WARN: string;
+export declare const CEILING_FULL: string;
+export declare const NOT_SAVED: string;
+export declare const UNDO_ALREADY_TAKEN_BACK: string;
+export declare function writingAfter(blockWords: string): string;
+export declare const WRITING_AT_START: "Writing at the start of the page";
+export declare const SENT: "Sent to the agent";
+```
+
+#### `editing/edit-styles.ts`
+
+```ts
+export declare const FRAME_CLASS: "lahe-edit-frame";
+export declare const BAR_CLASS: "lahe-edit-bar";
+export declare const EDIT_STYLE: string;
+```
+
+#### `editing/bar-place.ts`
+
+```ts
+import type { Edges, PlaceFacts } from "../review/box-place.ts";
+
+export declare const BAR_ROOM: 40;
+export declare const BAR_GAP: 4;
+export declare const FRAME_PAD: 6;
+export interface BarFacts extends Pick<PlaceFacts, "viewport" | "railRoom"> {
+  readonly frame: Edges;
+  readonly barHeight: number;
+  readonly textAbove: number | null;
+  readonly textBelow: number | null;
+  readonly caretLine: Pick<Edges, "top" | "bottom"> | null;
+}
+export interface BarSpot {
+  readonly left: number;
+  readonly top: number | null;
+  readonly bottom: number | null;
+  readonly side: "above" | "below";
+}
+export declare function barSpotFor(facts: BarFacts): BarSpot;
+export declare function scrollToReveal(line: Pick<Edges, "top" | "bottom">, viewportHeight: number, barHeight: number): number;
+export declare function roomWanted(viewportHeight: number): number;
+```
+
+#### `editing/nearby-text.ts`
+
+```ts
+export declare const TEXTS_LOOKED_AT: 200;
+export declare function textBottomAbove(first: Element, edge: number): number | null;
+export declare function textTopBelow(last: Element, edge: number): number | null;
+export declare function caretLine(range: Range | null, view: Window): { readonly top: number; readonly bottom: number } | null;
+```
+
+#### `editing/page-room.ts`
+
+```ts
+import type { Highlights } from "../protection/highlight.ts";
+import type { ListenerRegistry } from "../listeners.ts";
+
+export interface PageRoom {
+  keep: () => void;
+  release: () => void;
+  drop: () => void;
+}
+export declare function createPageRoom(options: {
+  readonly window: Window;
+  readonly document: Document;
+  readonly highlights: Pick<Highlights, "pageRoom" | "setPageRoom">;
+  readonly listeners: Pick<ListenerRegistry, "on">;
+}): PageRoom;
+```
+
+#### `editing/type-menu.ts`
+
+```ts
+import type { BlockTag, Platform } from "../../../domain/gestures.ts";
+
+export interface TypeMenu {
+  readonly button: HTMLButtonElement;
+  readonly list: HTMLElement;
+  readonly rows: readonly HTMLButtonElement[];
+  allow: (label: string, current: string | null, allowed: ReadonlySet<BlockTag>) => void;
+  isOpen: () => boolean;
+  open: (row: number) => boolean;
+  close: () => boolean;
+}
+export declare function createTypeMenu(options: {
+  readonly document: Document;
+  readonly platform: Platform;
+  readonly pick: (tag: BlockTag) => void;
+  readonly backToText: () => void;
+}): TypeMenu;
+```
+
+#### `editing/edit-bar.ts`
+
+```ts
+import type { BlockTag, FormatCommand, Platform } from "../../../domain/gestures.ts";
+import type { TypeState } from "./block-types.ts";
+
+export interface BarState {
+  readonly mode: "run" | "legacy" | "no block";
+  readonly type: TypeState | null;
+  readonly remove: "block" | "item" | "off";
+  readonly notice: string | null;
+}
+export interface BarActions {
+  readonly format: (command: FormatCommand) => void;
+  readonly setType: (tag: BlockTag) => void;
+  readonly remove: () => void;
+  readonly backToText: () => void;
+}
+export interface EditBar {
+  readonly node: HTMLElement;
+  show: (state: BarState) => void;
+  hide: () => void;
+  fit: (room: number) => void;
+  focusFirst: () => boolean;
+  isMenuOpen: () => boolean;
+  closeMenu: (returnFocus: boolean) => boolean;
+  holds: (x: number, y: number) => boolean;
+  buttonNode: (name: string) => Element | null;
+  report: () => BarReport | null;
+}
+export interface PixelRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly cx?: number;
+  readonly cy?: number;
+}
+export interface BarReport {
+  readonly rect: PixelRect;
+  readonly label: string;
+  readonly hint: string | null;
+  readonly notice: boolean;
+  readonly typeVisible: boolean;
+  readonly typeLabel: string;
+  readonly typeDisabled: boolean;
+  readonly formatVisible: boolean;
+  readonly deleteVisible: boolean;
+  readonly menuOpen: boolean;
+  readonly menuUp: boolean;
+  readonly menuRect: PixelRect | null;
+  readonly typeRect: PixelRect;
+  readonly focused: string | null;
+  readonly rows: readonly {
+    readonly tag: string;
+    readonly label: string;
+    readonly chord: string;
+    readonly markdown: string;
+    readonly disabled: boolean;
+    readonly rect: PixelRect | null;
+  }[];
+}
+export declare function createEditBar(options: {
+  readonly document: Document;
+  readonly platform: Platform;
+  readonly actions: BarActions;
+}): EditBar;
+```
+
+#### `editing/edit-frame.ts`
+
+```ts
+import type { EditBar, PixelRect } from "./edit-bar.ts";
+import type { PageRoom } from "./page-room.ts";
+
+export interface FrameSubject {
+  readonly elements: readonly Element[];
+  readonly caret: Range | null;
+}
+export interface EditFrame {
+  show: () => void;
+  hide: () => void;
+  changed: (options?: { readonly reveal: boolean }) => void;
+  rect: () => PixelRect | null;
+  forget: () => void;
+}
+export declare function createEditFrame(options: {
+  readonly document: Document;
+  readonly window: Window;
+  readonly surface: () => ShadowRoot | null;
+  readonly bar: EditBar;
+  readonly room: PageRoom;
+  readonly subject: () => FrameSubject | null;
+}): EditFrame;
+```
+
+#### `editing/gap-finder.ts`
+
+```ts
+import type { Edges } from "../review/box-place.ts";
+
+export interface PageGap extends Edges {
+  readonly block: Element;
+  readonly y: number;
+}
+export declare const LINE_SLACK: 10;
+export declare function gapAt(page: Document, x: number, y: number, options: { readonly strict: boolean }): PageGap | null;
+```
+
+#### `editing/write-here-line.ts`
+
+```ts
+import type { PixelRect } from "./edit-bar.ts";
+
+export interface WriteHereLine {
+  pointerMoved: (event: MouseEvent) => void;
+  pointerAway: () => void;
+  holds: (x: number, y: number) => boolean;
+  remove: () => void;
+  report: () => {
+    readonly rect: PixelRect;
+    readonly label: string;
+    readonly opacity: string;
+    readonly transition: string;
+    readonly after: string | null;
+  } | null;
+}
+export declare function createWriteHereLine(options: {
+  readonly document: Document;
+  readonly window: Window;
+  readonly surface: () => ShadowRoot | null;
+  readonly isWanted: () => boolean;
+  readonly keepClearOf: () => readonly PixelRect[];
+  readonly write: (after: Element) => void;
+}): WriteHereLine;
+```
+
+#### `editing/writing-aids.ts`
+
+```ts
+import type { PixelRect } from "./edit-bar.ts";
+
+export interface WritingAids {
+  placeholderOn: (unit: Element | null) => void;
+  say: (words: string) => void;
+  forget: () => void;
+  placeholder: () => { readonly text: string; readonly rect: PixelRect } | null;
+  said: () => readonly string[];
+}
+export declare function createWritingAids(options: {
+  readonly document: Document;
+  readonly window: Window;
+  readonly surface: () => ShadowRoot | null;
+}): WritingAids;
+```
+
+
+### Part d, the open edit
+
+#### `editing/run-edit.ts`
+
+```ts
+import type { BlockTag, FormatCommand } from "../../../domain/gestures.ts";
+import type { TypeState } from "./block-types.ts";
+import type { EditClock } from "./draft-clock.ts";
+import type { CommitOutcome, EditSession } from "./edit-session.ts";
+import type { FormatResult } from "./format-words.ts";
+import type { NewBlock } from "./open-blocks.ts";
+import type { Placement } from "../../../contract/record.ts";
+import type { SittingStart } from "./run-fields.ts";
+
+export interface EditReport {
+  readonly mode: "run" | "legacy";
+  readonly anchorTag: string | null;
+  readonly placement: Placement | null;
+  readonly runTags: readonly string[];
+  readonly type: TypeState | null;
+  readonly ceilingRatio: number;
+  readonly historyDepth: number;
+  readonly redoDepth: number;
+  readonly historyChars: number;
+}
+export interface OpenEditing {
+  readonly session: EditSession;
+  readonly block: () => Element;
+  blocks: () => readonly Element[];
+  holds: (node: Node | null) => boolean;
+  changed: () => readonly Element[];
+  caretUnit: () => Element | null;
+  focus: () => void;
+  keydown: (event: KeyboardEvent) => boolean;
+  keyup: (event: KeyboardEvent) => void;
+  caretMoved: () => void;
+  format: (command: FormatCommand) => FormatResult;
+  setType: (tag: BlockTag) => boolean;
+  removeAtCaret: () => "removed" | "refused" | "whole block";
+  writeAfter: (block: Element) => void;
+  moveTo: (element: Element) => boolean;
+  rebind: () => void;
+  leave: (options: { readonly isLeaving: boolean }) => CommitOutcome;
+  drop: () => void;
+  report: () => EditReport;
+}
+export interface EditingHost {
+  readonly document: Document;
+  readonly window: Window & typeof globalThis;
+  readonly clock: EditClock;
+  readonly end: (reason: string) => void;
+  readonly changed: () => void;
+  readonly say: (words: string) => void;
+}
+export declare function openRunEdit(options: {
+  readonly host: EditingHost;
+  readonly session: EditSession;
+  readonly start: SittingStart;
+  readonly anchor: Element;
+  readonly placement: Placement;
+  readonly added: readonly NewBlock[];
+  readonly refind: () => Element | null;
+}): OpenEditing;
+```
+
+#### `editing/cell-edit.ts`
+
+```ts
+import type { EditSession } from "./edit-session.ts";
+import type { EditingHost, OpenEditing } from "./run-edit.ts";
+
+export declare function openCellEdit(options: {
+  readonly host: EditingHost;
+  readonly session: EditSession;
+  readonly block: Element;
+}): OpenEditing;
+```
+
+#### `editing/page-events.ts`
+
+```ts
+import type { GestureInput } from "../../../domain/gestures.ts";
+import type { ListenerRegistry } from "../listeners.ts";
+
+export interface EditFacts {
+  readonly isEditing: boolean;
+  readonly isEditState: boolean;
+  readonly isMenuOpen: boolean;
+  readonly holds: (node: Node | null) => boolean;
+}
+export interface PageEventActions {
+  readonly keydown: (event: KeyboardEvent) => void;
+  readonly keyup: (event: KeyboardEvent) => void;
+  readonly pressed: (event: MouseEvent) => void;
+  readonly clicked: (event: MouseEvent) => void;
+  readonly caretMoved: () => void;
+  readonly pointerMoved: (event: MouseEvent) => void;
+  readonly pointerAway: () => void;
+  readonly windowLeft: () => void;
+  readonly pageLeaving: (event: Event) => void;
+}
+export interface PageEvents {
+  bind: () => number;
+  release: () => void;
+}
+export declare function describeEvent(event: KeyboardEvent | MouseEvent, facts: EditFacts, view: Window): GestureInput | null;
+export declare function createPageEvents(options: {
+  readonly document: Document;
+  readonly window: Window;
+  readonly listeners: Pick<ListenerRegistry, "on">;
+  readonly actions: PageEventActions;
+}): PageEvents;
+```
+
+#### `editing/editing.ts`
+
+```ts
+import type { Failure } from "../../../contract/failures.ts";
+import type { Item } from "../../../contract/record.ts";
+import type { ReplyStatus } from "../../../contract/replies.ts";
+import type { FormatCommand } from "../../../domain/gestures.ts";
+import type { Highlights } from "../protection/highlight.ts";
+import type { BarReport, PixelRect } from "./edit-bar.ts";
+import type { EditPage } from "./edit-origin.ts";
+import type { EditListener, EditStore, EditSync } from "./edit-records.ts";
+import type { FormatResult } from "./format-words.ts";
+import type { RetireResult, UndoResult } from "./take-back.ts";
+import type { WritingAids } from "./writing-aids.ts";
+import type { WriteHereLine } from "./write-here-line.ts";
+
+export interface EditingOptions {
+  readonly store?: EditStore;
+  readonly reviewId: string;
+  readonly page?: EditPage | null;
+  readonly document?: Document | null;
+  readonly sync?: EditSync | null;
+  readonly highlights?: Highlights;
+  readonly notes?: boolean;
+  readonly railTextFocus?: () => boolean;
+  readonly onFailure?: (failure: Failure) => void;
+}
+export interface EditingState {
+  readonly open: boolean;
+  readonly mode: "run" | "legacy" | null;
+  readonly itemId: string | null;
+  readonly blockId: string | null;
+  readonly before: string | null;
+  readonly editState: boolean;
+  readonly anchorTag?: string | null;
+  readonly placement?: string | null;
+  readonly runTags?: readonly string[];
+  readonly menuLabel?: string;
+  readonly menuDisabled?: boolean;
+  readonly enabledTypes?: Readonly<Record<string, boolean>>;
+  readonly ceilingRatio?: number;
+  readonly historyDepth?: number;
+  readonly redoDepth?: number;
+  readonly historyChars?: number;
+}
+export interface Editing {
+  onChange: (listener: EditListener) => () => void;
+  bind: (options?: { readonly page?: EditPage }) => { readonly bound: boolean; readonly listeners: number };
+  unbind: () => void;
+  teardown: () => void;
+  rebind: (element: Element) => boolean;
+  setNotes: (notes: boolean) => void;
+  editBlock: (block: Element | null) => EditingState | null;
+  commit: (options?: { readonly reason?: string }) => Item | null;
+  deleteBlock: (block?: Element | null) => Item | null;
+  format: (command: FormatCommand) => FormatResult | null;
+  undo: (id: string) => UndoResult;
+  retire: (id: string) => RetireResult;
+  replyAfterUndo: (id: string, rev: unknown, status?: ReplyStatus | null) => string | null;
+  recoverWithdrawn: () => readonly Item[];
+  isEditing: () => boolean;
+  isInEditState: () => boolean;
+  enterEditState: () => EditingState;
+  openEmptyPage: () => EditingState | null;
+  itemFor: (element: Element) => Item | null;
+  elementFor: (item: Item) => Element | null;
+  state: () => EditingState;
+  sessionElements: () => readonly Element[];
+  frameRect: () => PixelRect | null;
+  frameLabel: () => string | null;
+  buttonNode: (name: string) => Element | null;
+  barInfo: () => BarReport | null;
+  lineInfo: WriteHereLine["report"];
+  placeholderInfo: WritingAids["placeholder"];
+  announcements: WritingAids["said"];
+  liveText: () => string | null;
+}
+export declare function createEditing(options: EditingOptions): Editing;
+```
+
+
+### Part e, the page script
+
+#### `boot/inject.ts`
+
+```ts
+import type { ListenerGroup, ListenerRegistry } from "../listeners.ts";
+
+export type RemountReason = "turbo:load" | "popstate" | "pageshow-persisted" | "mutation" | "history:pushState" | "history:replaceState" | (string & {});
+export interface Remount {
+  readonly reason: RemountReason;
+  readonly at: number;
+  readonly persisted: boolean;
+  readonly rootWasMissing: boolean;
+  readonly rootRecreated: boolean;
+  readonly handlersCleared: number;
+  readonly replayScheduled: boolean;
+}
+export interface InjectCounters {
+  remounts: number;
+  rootsRecreated: number;
+  handlersCleared: number;
+  mutationFallbacks: number;
+  bfcacheRestores: number;
+  historyHooks: number;
+  cspRefusals: number;
+}
+export declare const CLEARED_GROUPS: readonly ListenerGroup[];
+export interface Injector {
+  readonly counters: InjectCounters;
+  start: () => void;
+  remount: (reason?: RemountReason) => Remount;
+  teardown: () => void;
+  watchForCspRefusal: (options: { readonly helperOrigin?: string | null }) => void;
+  log: () => readonly Remount[];
+  last: () => Remount | null;
+}
+export interface InjectOptions {
+  readonly document: Document;
+  readonly window: Window & typeof globalThis;
+  readonly registry?: ListenerRegistry;
+  readonly ensureRoot: () => boolean;
+  readonly rebind: () => void;
+  readonly merge: () => void;
+  readonly onRemount?: ((remount: Remount) => void) | null;
+}
+export declare function install(options: InjectOptions): Injector;
+```
+
+#### `boot/route-hooks.ts`
+
+```ts
+export interface RouteHistory {
+  pushState: History["pushState"];
+  replaceState: History["replaceState"];
+}
+export type RouteCall = "pushState" | "replaceState";
+export declare function hookRoutes(history: RouteHistory, onRoute: (call: RouteCall) => void): () => void;
+```
+
+#### `review/reload/owed-scan.ts`
+
+```ts
+export declare const SCAN_QUIET_MS: 250;
+export interface OwedScan {
+  owe: () => void;
+  take: () => boolean;
+  cancel: () => void;
+}
+export declare function createOwedScan(options: {
+  readonly clock: { setTimeout(run: () => void, ms: number): number; clearTimeout(timer: number): void };
+  readonly scan: () => void;
+}): OwedScan;
+```
+
+### How the hard parts work
+
+**`edit-session.ts`.** Holds: the last item, what the edit opened with, whether the record was ever committed, whether this edit took it back from `ready`.
+
+- `key` takes `records.current(id)`, or its own last item when that is null, puts in the fields of `draftEdit` and the state (S6), remembers that item, and only then saves it as `typed`. It returns "refused" when storage was full. The post options are today's: `existing` when the edit was not new; `withdrawnFromReady` on the one key that takes it back.
+- `keyWhileComposing` stores and tells nobody (P4).
+- `commit` answers E4's table. "Refused" leaves everything as it was, so the caller can stay open. With `isLeaving` it leaves the item in `records.waiting()`.
+- It never reads the page. It gets a `Sitting`.
+
+**`edit-records.ts`.** The one place that calls `store.write`, `store.remove`, `sync.recordItem` and `sync.deleteItem`.
+
+- `save`: write; queue; tell. A refused write keeps the item in memory by id and goes no further. A save that lands takes its own id off, then tries the others once, and queues each that lands with the options it was refused with.
+- `open` writes and queues but does not tell (S1).
+- `drop`: remove from storage first; only when that landed, `deleteItem` and tell. A refused removal answers "refused" and nothing changed.
+- `current` and `all` lay the waiting items over the stored ones.
+
+**`record-finder.ts`.** Remembers one anchor element and the new blocks for each id. `placeOf(item)`: the remembered anchor while it is connected; else `placeOf` of `record-place.ts` with `placement` and `tagAfter`, which tries each text the record is known by. `editOn(block)` asks the remembered elements first, then all outstanding edits (O6) in one `withPageReading`: first the anchors, then the runs. An element taken off the page is forgotten.
+
+- **A tag change moves the memory** to the new element (`replace` in `open-blocks.ts` tells it).
+- It is not replay's `bindings`: those are filled only by a pass, and an edit just committed has none yet.
+
+**`take-back.ts`.** Undo in this order: find the record; decide drop or take back; close an open edit of it without a commit; find the block; make the take-back or ask for the removal, and **save**; then write the page in one `write`; then `replay("undo")` in a microtask, after the write has closed. What is dropped and may have reached the helper goes to `keepUndone` first. "May have reached": `store.acknowledgedRev` is at or over its revision, or no such member is there to ask.
+
+- Restoring a plain edit writes `before_html` as it is today: it is the page's own markup, taken before the edit and cleaned then (R8). A run's anchor goes through `writeBlock` or `cleanMarkup`.
+- A deletion's place is `takenBlock(id)`, kept both by `deleteBlock` here and by replay's `writeRegion`. It goes when the record goes.
+
+**`undone-edits.ts`.** One stored list per review, key `lahe.undone.v1:<review>`, newest last, `{ item, region, context }`. Reading keeps only entries whose item passes `isValidItem` and whose region and context are objects. A write refused by a full storage keeps the entry in memory and is not an error: the undo itself has worked.
+
+**`open-blocks.ts`.** Units are worked out for one block when asked (`unitsOf`), and neighbors by `nextElementSibling` in a list or the next block; no list of all units for each key. `touch(node)` marks the block a change landed in; `settle` clears the marks once the edit was read.
+
+**`block-reading.ts`.** The reader keeps, for each block, its stored form and its bytes, and reads again only the touched ones. `Sitting` is put together from the kept parts. The whole `after` is joined only when the record is written, not at every key of a long edit.
+
+**`step-history.ts`.** `take(last)` gives the state now and hands back the same strings for blocks not touched since `last`. A key inside a burst takes nothing.
+
+**`key-rules.ts`.** `decideInput` is one table over `inputType` and the facts of `InputFacts`; `run-edit.ts` and `cell-edit.ts` carry out what it says and decide nothing. Its order is today's: input method; outside the edit; history; Enter; deletes; paste and drop; formats; text; every other `insert...` refused. `tailTagFor` gives the tag when `isWritableBlockTag` says so, else `p`.
+
+**`run-edit.ts` and `cell-edit.ts`** give the same `OpenEditing`. `editing.ts` holds at most one, and never asks which it is but for the report.
+
+**`edit-frame.ts`.** One frame loop while an edit is open. Each tick reads the first and last framed block's box and compares with the last ones. It places everything again when they moved, or when `changed()` was called since. Scroll, resize, a key and a caret move call `changed()`. When `subject()` has no connected element, the frame hides (Q3). The bar's fit is asked only when the text, the width or the place changed: today it clears two styles and measures on every frame.
+
+**`gap-finder.ts`.** Section 4. It ignores Lahe's own nodes in the hit list, which stand over the page.
+
+**`editing.ts`.** `teardown` commits first (E5). `bind` calls `records.retry()`.
+
+**`inject.ts`.** The observer's callback asks only whether the host is there. `route-hooks.ts` calls the browser's function first, then `onRoute`; `inject.ts` compares `pageKeyFor(pageFrom(...))` before and after and remounts on a difference or a missing host. If a later script wrapped the function too, unhooking makes ours pass through (J10).
+
+**The one-copy guard** is one line that `build-layer.js` writes around the layer's code, not a module: by the time a module runs, the second copy's others have registered themselves. `if (!(window.__lahe && window.__lahe.booted)) { ... }`. When B12 ends the registrations, the guard moves into `main.ts`.
+
+### Bridges
+
+| Part | Manifest entry | `registers` | `modules` |
+| --- | --- | --- | --- |
+| a | `editing/edit-records.ts`, just before `editing.js` | `editRules` | the ten of part a under `editing/` |
+| a | `storage/store.ts` keeps its entry | | |
+| b | the same entry | `editRules` | and the eight of part b |
+| c | `editing/edit-bar.ts`, after it | `editView` | the eleven of part c |
+| d | `editing/editing.ts` at the old file's place; the two above go | `editing` | itself, `edit-words.ts`, `size-limit.ts`, `step-history.ts` |
+| e | `boot/inject.ts` at the old file's place | `inject` | itself |
+
+In Node the old file requires the `.ts` modules itself, as `comments.js` did in B10a. `src/layer/editing.js` and `src/layer/inject.js` end as forwarders with a `FORWARDERS` entry. `layer_leaves_bridge.test.js` pins the names. No two modules of one entry may export the same name: `sittingIn`, `createX` and the constants were checked for this in the type check's sources by eye, not by the build.
