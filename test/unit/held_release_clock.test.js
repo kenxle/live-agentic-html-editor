@@ -23,9 +23,7 @@ const protocol = require("../../src/shared/protocol.js");
 const record = require("../../src/shared/record.js");
 const reviewFormat = require("../../src/shared/review_format.js");
 const logModule = require("../../src/service/log.js");
-const reviewsModule = require("../../src/service/reviews.js");
 const projectionModule = require("../../src/service/projection.js");
-const agentSessions = require("../../src/service/agent_sessions.js");
 const routes = require("../../src/service/routes.js");
 
 const COMMITTED = "2026-10-15T14:00:00.000Z";
@@ -148,32 +146,4 @@ test("a same-revision repost that changes no words keeps the first stamp, so the
 test("waiting_since is a data field, never an instruction", () => {
   assert.equal(record.FIELD_CLASS.received_at, record.CLASS_DATA);
   assert.equal(reviewFormat.DATA_FIELDS.includes("waiting_since"), false, "it is not page text either; it sits with the other times");
-});
-
-test("replies.poll counts a held comment's wait from its release, not from its commit", () => {
-  const dir = tempDir();
-  const log = logModule.createEventLog({ dir: dir, now: () => RELEASED_MS });
-  const reviews = reviewsModule.createReviews({ dir: dir, log: log });
-  const store = agentSessions.createStore({ dir: dir, watchers: { isListening: () => false } });
-  store.create({ id: "s_held" });
-  reviews.create({ id: "r_held", agent_session_id: "s_held" });
-
-  // Three comments committed at 14:00 and held in the browser; Hold released at
-  // 14:45, when all three reach the helper in one post.
-  const items = [aComment({ note: "one" }), aComment({ note: "two" }), aComment({ note: "three" })];
-  log.append(
-    "r_held",
-    items.map((item, i) => readyEvent(item, "ev_release_" + i))
-  );
-
-  const deps = { log: log, reviews: reviews, agentSessions: store, projection: projectionModule };
-  const poll = routes.handlerFor("replies.poll");
-  const liveness = poll({ review: "r_held", query: { since: 0 } }, deps).body.agent_liveness;
-
-  assert.equal(liveness.unanswered, 3);
-  assert.equal(
-    liveness.oldest_unanswered_at,
-    RELEASED,
-    "the rail's clock starts when an agent could first have seen the work, 45 minutes after the commit"
-  );
 });

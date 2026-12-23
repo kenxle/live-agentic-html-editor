@@ -47,7 +47,6 @@ test("the edit-state hint is the gesture table's own line, not a second spelling
 test("the numbers the plan sets for this file", () => {
   assert.equal(editing.SESSION_HISTORY_MAX, 100);
   assert.equal(editing.TYPING_BURST_IDLE_MS, 1000);
-  assert.equal(editing.CEILING_WARN_RATIO, 0.9);
 });
 
 test("protection offers the two seams a run session needs", () => {

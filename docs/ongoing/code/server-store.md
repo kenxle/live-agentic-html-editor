@@ -88,7 +88,7 @@ The received time is the clock for "waiting since". A repost used to move it, an
 
 **What an item read off the log is.** A record counts once its id is text and `validateChoice` and `validateRun` pass. The whole item check is not run: old lines pass today that it would refuse. A reply carried by `reply.folded` is taken as the server wrote it.
 
-**A quirk kept from before.** A record with no `rev` at all, posted again, reads as closed: the close mark and the record's revision are both absent. Every writer sends a revision, so only a line written by hand does this.
+**A close mark counts only when it is a number.** A record with no `rev`, posted twice, used to read as closed: the mark and the revision were both absent. The server does not ask a post for a `rev`, and refusing one at the door would drop somebody's words, so the fold settles it.
 
 The compaction script slices one item out of a fold to prove a draft can be dropped. The slice carries the item and the revision its reply answered, not the close or the withdrawal, as it did before.
 
@@ -133,6 +133,36 @@ The file, and what a command reads from it. `readLiveHolders` and `live` measure
 
 `stop` writes over no file that names another process.
 
+## `review-record.ts` and `review-reading.ts`: not there, not readable, damaged
+
+A held review is frozen and a change makes a new one, so what is worked out from a record can be kept with it. The freeze is shallow, as `review-files.ts`'s is.
+
+Not there, not readable and damaged were once one case, "make it again from the log". The log does not know the pages, the source, `--only` or a retirement. One moment without file handles was enough to lose them for good. So only a file that was read and makes no sense is made again, its bytes are kept beside it as `meta.json.damaged` first, and a file that cannot be read is left alone and read again when asked for. If the bytes cannot be kept, the file is not written over.
+
+A folder with no `meta.json`, and no log or a log written to in the last minute, is a review that a command is making right now: it writes the log first. A start says nothing of it. A log dated more than a minute ahead of the clock is not one of these: every start would pass over it until that date, so the review is made again at once.
+
+A corrupt `meta.json` is reported without the parser's own message, which quotes the text around the fault, and that can be part of the token.
+
+The log gives the token, the session, the origins and the notes mark. A review made again from it answers on no page until a command records one, and a retired one comes back not retired; the log line says so.
+
+A request never repairs anything. It has proved nothing yet. A start does, and `load(id)` in a command, which takes a fresh log too: the command asked for that review by name, and keeping the token the log holds is the safe answer.
+
+## `review-shelf.ts` and `review-changes.ts`: one order
+
+The log, then `meta.json`, then memory, then `service.json`, all in `commit`, so no change can get the order wrong. With memory first, a change the disk refused was believed: asked again, the server said "done already", and after a restart it was gone. The log comes first because it can be added to twice without harm, and because a review with a log line and no `meta.json` is made whole later. The other way round it could not be. One request is one write of each.
+
+**No new token over a review that has one.** `create` reads the disk before it makes anything. A readable review is taken as it is. A log that names a token gives that token back, which is also what makes a making that stopped half way finish when it is asked again. A `meta.json` or a log that cannot be used is refused. Only a log with no whole line in it, which is a write that never landed, is made over.
+
+`--only` and the notes mark go one way. A script on the page can read the token, and widening is what it would ask for.
+
+A retired review is ended first and marked second, so a stop between them is mended by running the command again.
+
+`lahe add` reads only the review it reuses, and `create` does the reading. It used to load them all, and repair whichever were damaged.
+
+`reviews.ts` puts the shelf, the changes, the window holders, the ready file and the page times together. It is what the server and `lahe add` call.
+
+**An id is the folder's name, letter for letter.** A Mac's disk ignores case, so `RABC123` opened the folder `rabc123`. The server then held a second review with the same token. It could be written to after the first was retired, and its next `meta.json` dropped the retirement and `--only`. So before a review is learned, loaded or made, the folder's real name is asked for once, and anything but the id is refused. Linux does not ignore case, so no test there can make the disk do it: the comparison is `otherName`, and a Mac has to run the real case.
+
 ## `reply-files.ts` and `replies.ts`: an agent's answer
 
 The whole interface for an agent is one JSON line added to a file. So a typing mistake in a shell must never end the server: the line is skipped and the reviewer sees which file and which line.
@@ -173,7 +203,7 @@ A draft moves the fold and changes nothing an agent reads, so the bytes are comp
 
 **One review never stops the rest.** The timer runs outside any request, so an error there ended the process. A full disk with one answer waiting did that, and did it again after each restart. A look that fails is said once for each message, answers with what the log holds, and is tried again.
 
-`awaitsAnswer` says whether an item at a revision is still unanswered work. It is for the slice that writes wake lines.
+`awaitsAnswer` reads the items once and then says of any item and revision whether it is still unanswered work. A post can repeat many events, and a read for each held the server up.
 
 `projection.ts` keeps one projector for each state folder in a process, and says which reviews somebody still has open.
 

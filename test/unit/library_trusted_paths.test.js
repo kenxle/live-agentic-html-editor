@@ -27,6 +27,7 @@ const agentSessions = require("../../src/service/agent_sessions.js");
 const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const routes = require("../../src/service/routes.js");
+const { routeDeps } = require("../helpers/route_deps.js");
 const staticServers = require("../../src/service/static_servers.js");
 const catalogReader = require("../../src/service/catalog_reader.js");
 const catalogRequests = require("../../src/service/catalog_requests.js");
@@ -87,7 +88,7 @@ function world() {
 
 /** What a script on the reviewed page can do with the review token. */
 function pageWrites(w, reviewId, body) {
-  const result = routes.handlerFor("review.write")({ review: reviewId, query: {}, body }, { log: w.log, reviews: w.reviews });
+  const result = routes.handlerFor("review.write")({ review: reviewId, query: {}, body }, routeDeps({ log: w.log, reviews: w.reviews }));
   assert.equal(result.status, 200, JSON.stringify(result));
 }
 

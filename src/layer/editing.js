@@ -125,22 +125,15 @@
       root.LAHE.markers,
       root.LAHE.normalize,
       root.LAHE.record,
-      root.LAHE.lifecycle,
-      root.LAHE.regions,
       root.LAHE.epoch,
       root.LAHE.gestures,
       root.LAHE.selection,
       root.LAHE.store,
-      root.LAHE.anchor,
       root.LAHE.highlight,
       root.LAHE.listeners,
       root.LAHE.protect,
-      // comments.js loads before this file (manifest order), and its heading
-      // walk is the one an edit's context.heading uses too, so the two record
-      // kinds cannot disagree about which heading a block sits under.
-      root.LAHE.comments,
-      root.LAHE.failures,
       root.LAHE.blocks,
+      root.LAHE.editRules,
       // replay.js loads AFTER this file (it depends on everything), so it is
       // resolved when a pass is scheduled rather than when this module loads.
       function () {
@@ -152,19 +145,27 @@
       require("../shared/markers.js"),
       require("../shared/normalize.js"),
       require("../shared/record.js"),
-      require("../shared/lifecycle.js"),
-      require("../shared/regions.js"),
       require("../shared/epoch.js"),
       require("../shared/gestures.js"),
       require("./selection.js"),
       require("./store.js"),
-      require("./anchor.js"),
       require("./highlight.js"),
       require("./listeners.js"),
       require("./protect.js"),
-      require("./comments.js"),
-      require("../shared/failures.js"),
       require("./blocks.js"),
+      Object.assign(
+        {},
+        require("../browser/review-layer/editing/edit-records.ts"),
+        require("../browser/review-layer/editing/edit-session.ts"),
+        require("../browser/review-layer/editing/edit-record.ts"),
+        require("../browser/review-layer/editing/run-fields.ts"),
+        require("../browser/review-layer/editing/moved-words.ts"),
+        require("../browser/review-layer/editing/size-limit.ts"),
+        require("../browser/review-layer/editing/draft-clock.ts"),
+        require("../browser/review-layer/editing/edit-origin.ts"),
+        require("../browser/review-layer/editing/record-finder.ts"),
+        require("../browser/review-layer/editing/take-back.ts")
+      ),
       function () {
         return require("./replay.js");
       }
@@ -174,19 +175,15 @@
   markers,
   normalize,
   record,
-  lifecycle,
-  regions,
   epoch,
   gestures,
   selection,
   storeModule,
-  anchor,
   highlightModule,
   listeners,
   protect,
-  commentsModule,
-  failuresModule,
   blocks,
+  editRules,
   replayRef
 ) {
   "use strict";
@@ -253,8 +250,6 @@
   };
   // How many of the anchor's words the screen reader line quotes.
   var FIRST_WORDS = 6;
-  // The warning shows at this share of any of the three ceilings.
-  var CEILING_WARN_RATIO = 0.9;
   // Session undo steps kept, changed blocks only.
   var SESSION_HISTORY_MAX = 100;
   // The pause that ends a typing burst, which is one undo step.
@@ -263,86 +258,6 @@
   // markup. Steps share every block they did not change (stateNow), so this
   // is a guard for a pathological session, not the everyday limit.
   var SESSION_HISTORY_MAX_CHARS = 4000000;
-
-  // The size of the record a run commits (code_lead 6). The run rides in the
-  // committed record up to six times (new_blocks, after_html, after, and the
-  // same three in the history entry the commit adds), and JSON escapes some
-  // characters to two bytes. The record is measured exactly when the session
-  // opens and at every block change; between measurements each byte typed is
-  // counted RUN_BYTES_FACTOR times and each new block RUN_BLOCK_OVERHEAD
-  // bytes, and RUN_REMEASURE_BYTES of typing forces a new measurement.
-  var RUN_BYTES_FACTOR = 8;
-  var RUN_BLOCK_OVERHEAD = 96;
-  var RUN_REMEASURE_BYTES = 4096;
-
-  // A long run's draft is written on a pause, not on every keystroke
-  // (code_reviewer 5). Below RUN_DRAFT_DEFER_BYTES of run markup every
-  // keystroke is still written at once, as today. Above it a keystroke is
-  // written RUN_DRAFT_IDLE_MS after typing stops, and never later than
-  // RUN_DRAFT_MAX_WAIT_MS after the first unwritten one. A block change, a
-  // state change and the commit write at once.
-  var RUN_DRAFT_DEFER_BYTES = 16384;
-  var RUN_DRAFT_IDLE_MS = 300;
-  var RUN_DRAFT_MAX_WAIT_MS = 1500;
-
-  // The applied-after history a commit appends to: a new entry only when the
-  // words moved.
-  function appendHistoryTo(item, committed) {
-    var history = (item[record.FIELD.AFTER_HISTORY] || []).slice();
-    var last = history.length ? history[history.length - 1] : null;
-    var value = committed[record.FIELD.AFTER];
-    if (typeof value === "string" && (!last || last.after !== value)) {
-      history.push(record.historyEntry(committed, committed[record.FIELD.UPDATED_AT]));
-    }
-    return history;
-  }
-
-  // What a run sitting's commit changes on the record.
-  function runChanges(item, fields, kind) {
-    var candidate = Object.assign({}, item, {
-      after: fields.after,
-      after_html: fields.after_html,
-      anchor_after_html: fields.anchor_after_html,
-      anchor_tag_after: fields.anchor_tag_after,
-      new_blocks: fields.new_blocks,
-      placement: fields.placement,
-      kind: kind
-    });
-    return {
-      kind: kind,
-      change: record.runChangeText(candidate),
-      after: fields.after,
-      after_html: fields.after_html,
-      anchor_after_html: fields.anchor_after_html,
-      anchor_tag_after: fields.anchor_tag_after,
-      new_blocks: fields.new_blocks,
-      placement: fields.placement,
-      state: record.STATE.READY
-    };
-  }
-
-  // The record a commit writes, from the stored item and its changes: the
-  // first commit keeps the revision and starts the history; a later one
-  // bumps it. The one rule for both commit paths and for the size estimate.
-  function committedRecord(item, changes, wasCommitted) {
-    if (wasCommitted) return record.bumpRev(item, changes);
-    var committed = Object.assign({}, item, changes);
-    committed[record.FIELD.UPDATED_AT] = record.nowIso();
-    committed[record.FIELD.AFTER_HISTORY] = appendHistoryTo(item, committed);
-    return committed;
-  }
-
-  /**
-   * The bytes of the record a run sitting would commit, as the helper
-   * measures it (record.recordBytes).
-   *
-   * @param {Object} item the stored record (the draft)
-   * @param {Object} fields the sitting's run fields (captureRunFields)
-   * @param {boolean} wasCommitted whether the record was committed before
-   */
-  function runRecordBytes(item, fields, wasCommitted) {
-    return record.recordBytes(committedRecord(item, runChanges(item, fields, record.KIND.EDIT), wasCommitted));
-  }
 
   // Counters the draft-cost script and the specs read. blocksCaptured counts
   // run blocks rebuilt through cleanBlock, so a spec can prove a keystroke
@@ -545,27 +460,6 @@
     return Object.prototype.hasOwnProperty.call(shape, intent) ? shape[intent] : null;
   }
 
-  /**
-   * The markup a break leaves behind, spelled once so the unit test reads the
-   * same shape the DOM insertion below builds. Splitting `head` from `tail`
-   * with this intent has to read back through the normalizer as
-   * head + shape.text + tail, and that round trip is the actual contract: it is
-   * what puts the blank line in the record the agent reads.
-   *
-   * @param {string} intent a gestures.BREAK value
-   * @param {string} head the words before the caret
-   * @param {string} tail the words after it
-   * @returns {string}
-   */
-  function breakMarkup(intent, head, tail) {
-    var shape = breakShapeFor(intent);
-    var before = String(head === undefined || head === null ? "" : head);
-    var after = String(tail === undefined || tail === null ? "" : tail);
-    if (!shape) return before + after;
-    if (shape.tag === "br") return before + "<br>" + after;
-    return before + "<" + shape.tag + ">" + after + "</" + shape.tag + ">";
-  }
-
   // ---------------------------------------------------------------------------
   // Capture
   // ---------------------------------------------------------------------------
@@ -597,65 +491,9 @@
    */
   function capture(regionEl) {
     if (!regionEl) return { text: null, html: null };
-    var html = typeof regionEl.innerHTML === "string" ? normalize.cleanMarkup(regionEl.innerHTML) : null;
-    var text =
-      html !== null
-        ? normalize.blockText(html)
-        : typeof regionEl.textContent === "string"
-          ? normalize.blockTextFromNode(regionEl)
-          : null;
-    return { text: text, html: html };
+    if (typeof regionEl.innerHTML === "string") return editRules.versionOfMarkup(regionEl.innerHTML);
+    return { text: typeof regionEl.textContent === "string" ? normalize.blockTextFromNode(regionEl) : null, html: null };
   }
-
-  /**
-   * What kind of change this is, decided in one place because three callers
-   * would otherwise each decide it.
-   *
-   * A formatting-only change is still a change (R31), and it is its own kind
-   * because it compares on STRUCTURE: its `after` text is identical to its
-   * `before` by construction, so a text comparison would make it a silent
-   * no-op.
-   *
-   * @returns {{changed: boolean, kind: (string|null)}}
-   */
-  function kindFor(before, after) {
-    var textSame = normalize.equalsInMode(normalize.COMPARISON_MODE.TEXT, String(before.text || ""), String(after.text || ""));
-    var structureSame = normalize.equalsInMode(
-      normalize.COMPARISON_MODE.STRUCTURE,
-      String(before.html || ""),
-      String(after.html || "")
-    );
-    if (textSame && structureSame) return { changed: false, kind: null };
-    if (textSame) return { changed: true, kind: record.KIND.FORMAT_ONLY };
-    return { changed: true, kind: record.KIND.EDIT };
-  }
-
-  // ---------------------------------------------------------------------------
-  // What an undo means, and the one thing it depends on (R28, R38)
-  // ---------------------------------------------------------------------------
-  //
-  // Undo is the reviewer acting on their own review. It always runs: the tool
-  // trusts them to make the edit, so it does not ask permission to unmake it.
-  // What changes with the record's state is what the undo LEAVES BEHIND, and
-  // lifecycle.canDelete is the one rule that decides which:
-  //
-  //   draft, ready, not_handled   nothing landed in the source, so the record
-  //                               is dropped, here and in the helper's copy.
-  //                               There is nothing to ask anyone for.
-  //   handled                     the agent already changed the source. The
-  //                               record is KEPT (R38: it is the record that a
-  //                               fix landed) and the undo mints work:
-  //                               record.revertOf, a ready edit pointing the
-  //                               other way, which asks for the change to come
-  //                               back out of the file. Without it the next
-  //                               rebuild puts the change back on the page and
-  //                               the reviewer's undo silently expires.
-  //
-  // This is the whole reason canDelete exists and this is its one production
-  // caller. Read as a refusal it would take a capability off the reviewer;
-  // read as a branch it says what the undo has to do to be honest.
-  var UNDO_ALREADY_TAKEN_BACK =
-    "You already took this change back. The agent has been asked to remove it from the source.";
 
   // ---------------------------------------------------------------------------
   // The surface
@@ -674,9 +512,6 @@
       opts.highlights ||
       (isRealDocument ? highlightModule.shared : doc ? highlightModule.createHighlights({ document: doc }) : null);
     var defaultPage = opts.page || null;
-    // Where a failure this surface cannot act on goes. Boot hands it the rail's
-    // failure list (src/layer/index.js); a caller that builds a surface by hand
-    // gets nothing, and persist below works either way.
     var onFailure = typeof opts.onFailure === "function" ? opts.onFailure : null;
     // Is this a notes review (`lahe write`)? See setNotes.
     var notesReview = opts.notes === true;
@@ -689,118 +524,54 @@
     // of it: a second Cmd-Shift-E commits the first.
     var session = null;
     var listenerHandles = [];
-    var changeListeners = [];
     var booted = false;
     var frameNode = null;
     var barNode = null;
     var frameRaf = null;
-    // Which record belongs to which live element, for the session this page has
-    // been open. The anchor is the durable answer and is asked second; this is
-    // the cheap one, and it is correct until a repaint, which the anchor covers.
-    var itemForElement = [];
-    // What a deleted block was, and where, so undoing a delete puts it back
-    // where it came from rather than at the end of its parent.
-    var deleted = Object.create(null);
-    // Changes undone on this page before any reply to them was heard here. See
-    // replyAfterUndo.
-    var undoneUnanswered = Object.create(null);
+    // The records, where they are on the page, and undoing them. The rules are
+    // in src/browser/review-layer/editing/; this file reads and writes the page.
+    var records = editRules.createEditRecords({
+      store: store,
+      reviewId: reviewId,
+      sync: sync && {
+        recordItem: function (item, postOptions) {
+          return typeof sync.recordItem === "function" ? sync.recordItem(item, postOptions) : null;
+        },
+        deleteItem: function (item) {
+          return typeof sync.deleteItem === "function" ? sync.deleteItem(item) : null;
+        }
+      },
+      onFailure: onFailure
+    });
+    var finder = editRules.createRecordFinder({ document: doc, records: records });
+    var takeBack = editRules.createTakeBack({
+      reviewId: reviewId,
+      records: records,
+      finder: finder,
+      undone: store,
+      originOf: originFor,
+      leaveSession: function (id) {
+        if (session && session.itemId === id) dropSession();
+      },
+      replay: scheduleReplay
+    });
+    var draftClock = {
+      now: Date.now,
+      setTimeout: function (run, ms) {
+        return (win || globalThis).setTimeout(run, ms);
+      },
+      clearTimeout: function (timer) {
+        (win || globalThis).clearTimeout(timer);
+      }
+    };
 
-    function requireReview() {
-      if (!reviewId) throw new Error("editing: a reviewId is required before an edit can be stored");
-      return reviewId;
-    }
-
-    function setReview(id) {
-      reviewId = id;
-      return reviewId;
+    function originFor(element) {
+      return editRules.originOf(element, doc, defaultPage);
     }
 
     function setPage(page) {
       defaultPage = page;
       return defaultPage;
-    }
-
-    function onChange(fn) {
-      changeListeners.push(fn);
-      return function () {
-        changeListeners = changeListeners.filter(function (f) {
-          return f !== fn;
-        });
-      };
-    }
-
-    function emit(item, event) {
-      for (var i = 0; i < changeListeners.length; i += 1) changeListeners[i](item, event);
-    }
-
-    /**
-     * The one REMOVAL path, and the mirror of persist().
-     *
-     * The reviewer took their own record back. The browser dropped it, so the
-     * helper's copy goes too: an item left in review.json after the browser
-     * dropped it is work the agent would do that nobody is asking for. That is
-     * the same rule the comment surface's delete already follows
-     * (src/layer/index.js, comments.onChange on "removed"), reached here by the
-     * sync this surface was handed rather than by a second delete path.
-     *
-     * sync posts nothing for an item it never sent (a draft undone before its
-     * first flush), so the log stays honest either way.
-     */
-    function unpersist(item) {
-      if (sync && typeof sync.deleteItem === "function") return sync.deleteItem(item);
-      return null;
-    }
-
-    /**
-     * A durable write on the typing path.
-     *
-     * Storage is full is the ONE failure that does not come back out of here.
-     * captureTyping runs on every keystroke, so before this the reviewer's block
-     * stopped taking keystrokes the moment the outbox filled browser storage,
-     * with nothing on screen to say why (the 2026-09-16 memory audit, finding
-     * 1). The reviewer keeps typing, the words stay in the block and in the
-     * record, and the rail says what could not be saved. Every other error is
-     * still loud. See failures.js tolerateStorageQuota.
-     *
-     * @returns {null|Object} the failure, when there was one
-     */
-    function durably(run) {
-      return failuresModule.tolerateStorageQuota(run, onFailure);
-    }
-
-    // The one write path. Storage first, synchronously, then everyone else.
-    function persist(item, event, immediate, postOptions) {
-      var refused = durably(function () {
-        store.write(requireReview(), item);
-      });
-      // A block opened and not yet changed is a draft for durability only.
-      // Telling the rail about it drew a card with the whole block struck
-      // through, which reads as a deletion, and moved the Edits count before
-      // anything was typed (flow walk, design problem 6). The first change
-      // emits as usual; so does removing an untouched draft.
-      if (event !== "opened") {
-        durably(function () {
-          emit(item, event);
-        });
-      }
-      // THE POST ONLY EVER FOLLOWS A WRITE THAT LANDED.
-      //
-      // Posting a record the disk does not have is worse than not posting at
-      // all. The helper takes it, acknowledges it, and sync stamps that item
-      // acknowledged at that revision; on the next load merge.js's
-      // SAME_REV_ACKED rule lets the store win at equal revision, so the STALE
-      // record still on disk beats the newer one the reviewer typed. Nothing is
-      // lost by waiting: the next keystroke that does land carries the newest
-      // wording, and the surface has been holding it all along.
-      if (!refused && sync && typeof sync.recordItem === "function") {
-        // The queue is a write into the same storage, so it is guarded too.
-        durably(function () {
-          var post = Object.assign({}, postOptions || {});
-          if (immediate) post.immediate = immediate;
-          sync.recordItem(item, Object.keys(post).length ? post : undefined);
-        });
-      }
-      return item;
     }
 
     // ------------------------------------------------------------------------
@@ -908,13 +679,6 @@
       return null;
     }
 
-    function isFromAnchor(block) {
-      if (!block) return false;
-      if (block === session.anchor) return true;
-      var entry = runEntryOf(block);
-      return !!entry && entry.fromAnchor;
-    }
-
     // ---- which words moved (flow walk: the from_anchor bug) ---------------------
     //
     // A block split off the anchor with Enter holds the page's own words, which
@@ -922,11 +686,8 @@
     // tail, or press Enter inside it again, and before this fix every block of
     // that lineage kept from_anchor: a literal agent dropped the reviewer's own
     // sentence. So a lineage entry remembers `moved`, the page's words it
-    // carried at the split (whitespace folded), and capture decides from the
-    // words themselves:
-    //
-    //   the block is exactly the moved words    one from_anchor block
-    //   the reviewer typed into it at all       one new block, the whole tail
+    // carried at the split, and the record's rules decide from the words
+    // (moved-words.ts, run-fields.ts).
     //
     // The whole tail as new is right for a literal agent: anchor_after_html
     // already leaves the moved words out of the anchor, so adding the tail as
@@ -934,107 +695,18 @@
     // one paragraph the reviewer wrote (coordinator decision on the split
     // trade-off; splitting it in two made two paragraphs after the rebuild).
 
-    // Whitespace folded to single spaces and trimmed, with each folded
-    // character's offset in the raw string.
-    function foldText(raw) {
-      var str = String(raw || "");
-      var out = "";
-      var map = [];
-      var space = false;
-      for (var i = 0; i < str.length; i += 1) {
-        var c = str.charAt(i);
-        if (c === "\u200b") continue;
-        if (/\s/.test(c)) {
-          if (out.length && !space) {
-            out += " ";
-            map.push(i);
-            space = true;
-          }
-          continue;
-        }
-        out += c;
-        map.push(i);
-        space = false;
-      }
-      if (space) {
-        out = out.slice(0, -1);
-        map.pop();
-      }
-      return { text: out, map: map };
-    }
-
-    function folded(raw) {
-      return foldText(raw).text;
-    }
-
-    // A holder in an inert document: markup parsed or cloned into it never
-    // loads, runs or reaches the page.
-    var inertDoc = null;
-    function inertHolder() {
-      if (!inertDoc) inertDoc = doc.implementation.createHTMLDocument("");
-      return inertDoc.createElement("div");
-    }
-
-    // The words of a stored block's markup.
-    function htmlText(html) {
-      var holder = inertHolder();
-      holder.innerHTML = String(html || "");
-      return holder.textContent;
-    }
-
-    function movedOf(block) {
-      var entry = block && block !== session.anchor ? runEntryOf(block) : null;
-      return entry && entry.fromAnchor ? entry.moved || null : null;
-    }
-
-    // What a split tail carries, decided at the split. Off the anchor, the tail
-    // is the page's own words only when those words are in the anchor's
-    // original text: words the reviewer typed into the anchor before pressing
-    // Enter are new. Off a lineage block that was exactly its moved words, the
-    // two halves each keep their own half of them; otherwise the tail inherits
-    // the parent's moved words and capture looks for them.
+    // What a split tail carries, decided at the split.
     function markSplit(block, tail) {
       var entry = runEntryOf(tail);
       if (!entry) return;
-      var tailText = folded(tail.textContent);
       if (block === session.anchor) {
-        var original = folded(session.before && session.before.text);
-        var fromPage = !!tailText && original.indexOf(tailText) !== -1;
-        entry.fromAnchor = fromPage;
-        entry.moved = fromPage ? tailText : null;
+        entry.moved = editRules.movedOffAnchor(session.before.text, tail.textContent);
         return;
       }
       var parent = runEntryOf(block);
-      if (!parent || !parent.fromAnchor || !parent.moved) {
-        entry.fromAnchor = false;
-        entry.moved = null;
-        return;
-      }
-      var headText = folded(block.textContent);
-      var squash = function (t) {
-        return t.replace(/ /g, "");
-      };
-      if (squash(headText + tailText) === squash(parent.moved)) {
-        parent.moved = headText || null;
-        parent.fromAnchor = !!headText;
-        entry.moved = tailText || null;
-        entry.fromAnchor = !!tailText;
-        return;
-      }
-      entry.fromAnchor = true;
-      entry.moved = parent.moved;
-    }
-
-    // One session entry as the record's block, or none when it has no words.
-    function entryBlocks(r) {
-      var block = runBlockOf(r.el);
-      if (block === null) return [];
-      if (!r.fromAnchor || !r.moved) return [block];
-      var raw = String(r.el.textContent || "");
-      var f = foldText(raw);
-      var moved = r.moved;
-      if (f.text === moved) return [Object.assign(block, { from_anchor: true })];
-      return [block];
+      var halves = editRules.movedOnSplit(parent ? parent.moved : null, block.textContent, tail.textContent);
+      if (parent) parent.moved = halves.head;
+      entry.moved = halves.tail;
     }
 
     function liveRange() {
@@ -1152,7 +824,7 @@
     // Where a new run block after `block` goes. After the anchor it is the one
     // insert-point rule (blocks.insertPointAfter climbs out of a sheet-head);
     // after a run block it is right after that block.
-    function insertAfterBlock(block, el, fromAnchor, moved) {
+    function insertAfterBlock(block, el, moved) {
       var point;
       var index;
       if (block === session.anchor) {
@@ -1164,7 +836,7 @@
         index = session.run.indexOf(entry) + 1;
       }
       point.parent.insertBefore(el, point.before);
-      session.run.splice(index, 0, { el: el, fromAnchor: !!fromAnchor, moved: moved || null, html: null, dirty: true });
+      session.run.splice(index, 0, { el: el, moved: moved || null, stored: null, dirty: true });
       return el;
     }
 
@@ -1200,8 +872,8 @@
     function afterStructural() {
       markAllDirty();
       if (protect && typeof protect.snapshot === "function") protect.snapshot();
-      // A block change is measured exactly and written at once.
-      if (session && isRun()) captureRunTyping({ now: true, remeasure: true });
+      // A block change is written at once.
+      if (session && isRun()) captureRunTyping({ now: true });
       else captureTyping();
       refreshBar();
     }
@@ -1235,169 +907,74 @@
       return out;
     }
 
-    /**
-     * One run block as the record stores it: exactly what cleanBlock returns,
-     * or null when the block has no words (an empty new paragraph, a list of
-     * empty items), which never reaches the record. A block with words that
-     * cleanBlock refuses is stored as a paragraph of those words, because a
-     * block the record does not hold is taken off the page.
-     */
-    function runBlockOf(el) {
-      var tag = tagOf(el);
-      var cleaned = normalize.cleanBlock(tag, inlineMarkup(el));
-      if (typeof cleaned.html === "string") return { tag: tag, html: cleaned.html };
-      if (isEmptyUnit(el)) return null;
-      var words = textNodes(el)
-        .map(function (node) { return node.nodeValue.trim(); })
-        .filter(Boolean);
-      return { tag: "p", html: normalize.cleanBlock("p", words.map(escapeText).join("<br>")).html };
+    // The words of a block, with a line for each block or break inside it.
+    function wordsIn(node) {
+      var out = "";
+      for (var child = node.firstChild; child; child = child.nextSibling) {
+        if (child.nodeType === 3 || child.nodeType === 4) {
+          out += child.nodeValue.replace(/\s+/g, " ");
+          continue;
+        }
+        if (child.nodeType !== 1 || markers.isInsideOverlay(child)) continue;
+        var tag = tagOf(child);
+        if (tag === "br") out += "\n";
+        else if (tag === "script" || tag === "style" || tag === "template") continue;
+        else out += normalize.isBlockTag(tag) ? "\n" + wordsIn(child) + "\n" : wordsIn(child);
+      }
+      return out;
     }
 
-    function anchorMarkup() {
-      if (session.container) return "";
-      if (session.anchorDirty || typeof session.anchorHtml !== "string") {
-        session.anchorHtml = normalize.cleanMarkup(session.anchor.innerHTML);
+    function anchorVersion() {
+      if (session.container) return { text: "", html: "" };
+      if (session.anchorDirty || !session.anchorNow) {
+        session.anchorNow = capture(session.anchor);
         session.anchorDirty = false;
       }
-      return session.anchorHtml;
+      return session.anchorNow;
     }
 
-    // Capture rebuilds only the blocks marked dirty: on a keystroke that is the
-    // caret's block, and only a structural change marks them all.
-    function captureRunFields() {
-      var list = [];
+    // The sitting as the record's rules take it. Reading rebuilds only the
+    // blocks marked dirty: on a keystroke that is the caret's block, and only a
+    // structural change marks them all.
+    function readSitting() {
+      if (!isRun()) {
+        return { anchor: capture(session.block), anchorTagAfter: null, blocks: [], placement: record.PLACEMENT.AFTER_ANCHOR };
+      }
       session.run.forEach(function (r) {
-        if (r.dirty || r.html === undefined || !r.pieces) {
-          r.pieces = entryBlocks(r);
-          r.html = r.pieces.length ? r.pieces.map(function (b) { return b.html; }).join("") : null;
-          r.dirty = false;
-          counters.blocksCaptured += 1;
-        }
-        r.pieces.forEach(function (b) {
-          list.push(Object.assign({}, b));
-        });
+        if (!r.dirty) return;
+        r.stored = editRules.storedBlock({ tag: tagOf(r.el), markup: inlineMarkup(r.el), words: wordsIn(r.el), moved: r.moved });
+        r.dirty = false;
+        counters.blocksCaptured += 1;
       });
-      var anchorHtml = anchorMarkup();
-      var tag = session.container ? null : tagOf(session.anchor);
-      var tagAfter = !session.container && tag !== session.anchorTag ? tag : null;
-      var built = record.buildRunAfter(anchorHtml, list);
+      var tag = tagOf(session.anchor);
       return {
-        anchor_after_html: anchorHtml,
-        anchor_tag_after: tagAfter,
-        new_blocks: list,
-        placement: session.placement,
-        after: built.after,
-        after_html: built.after_html
+        anchor: anchorVersion(),
+        anchorTagAfter: !session.container && tag !== session.anchorTag ? tag : null,
+        blocks: session.run.flatMap(function (r) {
+          return r.stored ? [r.stored] : [];
+        }),
+        placement: session.placement
       };
-    }
-
-    // Which record shape does this sitting write (design call 3)?
-    //
-    // - RUN: a new block, a tag change, a list anchor or a container anchor.
-    // - PLAIN: a reword of one block that never had run fields. Today's
-    //   record, byte for byte.
-    // - CLEARED: the sitting (or the record it reopened) had run fields, and
-    //   the reviewer took every new block away and put the tag back. The run
-    //   fields are written empty, on purpose, so no stale block or tag from
-    //   an earlier draft rides into the commit (code_reviewer 2, code_lead 1).
-    //
-    // One exception keeps RUN: a reopened run record none of whose blocks
-    // were found on the page. The reviewer never saw those blocks, so they
-    // did not take them away.
-    var SHAPE = { RUN: "run", PLAIN: "plain", CLEARED: "cleared" };
-
-    function liveRun(fields) {
-      return (
-        session.container ||
-        fields.new_blocks.length > 0 ||
-        !!fields.anchor_tag_after ||
-        !!LIST_TAGS[session.anchorTag]
-      );
-    }
-
-    function shapeFor(fields) {
-      if (liveRun(fields) || session.runUnseen) return SHAPE.RUN;
-      return session.runShaped ? SHAPE.CLEARED : SHAPE.PLAIN;
-    }
-
-    // The run fields, emptied.
-    function clearRunFields(target) {
-      target[record.FIELD.NEW_BLOCKS] = [];
-      target[record.FIELD.ANCHOR_AFTER_HTML] = null;
-      target[record.FIELD.ANCHOR_TAG_AFTER] = null;
-      target[record.FIELD.PLACEMENT] = null;
-      return target;
-    }
-
-    function runVerdict(fields, beforeArg) {
-      var before = beforeArg || session.before || { text: "", html: "" };
-      var anchorText = normalize.blockText(fields.anchor_after_html || "");
-      var textSame = normalize.equalsInMode(normalize.COMPARISON_MODE.TEXT, String(before.text || ""), anchorText);
-      var structureSame = normalize.equalsInMode(
-        normalize.COMPARISON_MODE.STRUCTURE,
-        String(before.html || ""),
-        String(fields.anchor_after_html || "")
-      );
-      var changed = fields.new_blocks.length > 0 || !!fields.anchor_tag_after || !textSame || !structureSame;
-      if (!changed) return { changed: false, kind: null };
-      var edit = fields.new_blocks.length > 0 || !textSame;
-      return { changed: true, kind: edit ? record.KIND.EDIT : record.KIND.FORMAT_ONLY };
-    }
-
-    // Is the sitting, as it stands, different from where it opened? Used on
-    // reopen, where "changed" means changed since this sitting began.
-    function runKey(fields) {
-      return JSON.stringify([fields.anchor_after_html, fields.anchor_tag_after, fields.new_blocks]);
-    }
-
-    function applyRunFields(target, fields, verdict) {
-      target[record.FIELD.AFTER] = fields.after;
-      target[record.FIELD.AFTER_HTML] = fields.after_html;
-      target[record.FIELD.ANCHOR_AFTER_HTML] = fields.anchor_after_html;
-      target[record.FIELD.ANCHOR_TAG_AFTER] = fields.anchor_tag_after;
-      target[record.FIELD.NEW_BLOCKS] = fields.new_blocks;
-      target[record.FIELD.PLACEMENT] = fields.placement;
-      if (verdict && verdict.kind) target[record.FIELD.KIND] = verdict.kind;
-      return target;
     }
 
     // ---- the ceiling ---------------------------------------------------------
 
-    // The committed record's size, measured: the stored item with this
-    // sitting's commit applied, the way commitRun builds it.
-    function measureCommitted(fields) {
-      var item = reviewId ? store.readItem(reviewId, session.itemId) : null;
-      if (!item) return 0;
-      return runRecordBytes(item, fields, session.wasCommitted);
+    // The bytes of the record this sitting would commit, as the helper
+    // measures it.
+    function measureCommitted() {
+      var item = session.record.item();
+      var committed = editRules.committedEdit(item, readSitting(), "run", editRules.wasCommitted(item));
+      return record.recordBytes(committed || item);
     }
 
-    function ceilingState(fields, remeasure) {
-      var count = fields.new_blocks.length;
-      var bytes = record.blocksBytes(fields.new_blocks);
-      // Measured exactly at open and at every block change; between those,
-      // each byte typed counts RUN_BYTES_FACTOR times (see the constant).
-      var cal = session.measured;
-      if (remeasure || !cal || bytes - cal.bytes > RUN_REMEASURE_BYTES) {
-        cal = session.measured = { bytes: bytes, count: count, size: measureCommitted(fields) };
-      }
-      var estimate =
-        cal.size + Math.max(0, bytes - cal.bytes) * RUN_BYTES_FACTOR + Math.max(0, count - cal.count) * RUN_BLOCK_OVERHEAD;
-      var ratio = Math.max(
-        count / record.NEW_BLOCKS_MAX,
-        bytes / record.NEW_BLOCKS_MAX_BYTES,
-        estimate / record.RUN_RECORD_MAX_BYTES
-      );
-      return { count: count, bytes: bytes, estimate: estimate, ratio: ratio };
+    function noteSize(sitting) {
+      session.bytes = record.blocksBytes(sitting.blocks);
+      session.size.note({ blocks: sitting.blocks.length, bytes: session.bytes });
     }
 
     // Would this much more (blocks, bytes) take the run over a ceiling?
     function overCeiling(moreBlocks, moreBytes) {
-      var c = session.ceiling || { count: 0, bytes: 0, estimate: 0 };
-      return (
-        c.count + moreBlocks > record.NEW_BLOCKS_MAX ||
-        c.bytes + moreBytes > record.NEW_BLOCKS_MAX_BYTES ||
-        c.estimate + moreBytes * RUN_BYTES_FACTOR + moreBlocks * RUN_BLOCK_OVERHEAD > record.RUN_RECORD_MAX_BYTES
-      );
+      return !session.size.allows({ blocks: moreBlocks, bytes: moreBytes });
     }
 
     function refuseAtCeiling() {
@@ -1458,67 +1035,6 @@
       return el;
     }
 
-    // Any block tag in normalize.BLOCK_TAGS, opening.
-    var OLD_SHAPE_TAG = new RegExp("<(" + normalize.BLOCK_TAGS.join("|") + ")[\\s>]", "i");
-
-    // A record from before free writing: no run fields, and markup that
-    // nests blocks inside the edited element. Reopening it keeps today's
-    // single-element session and break rule.
-    function isOldShape(item) {
-      if (!item || record.hasRunFields(item)) return false;
-      return OLD_SHAPE_TAG.test(String(item[record.FIELD.AFTER_HTML] || ""));
-    }
-
-    // The outstanding run record one of whose run blocks is `el`, with its
-    // resolved anchor and the run's elements.
-    function runRecordHolding(el) {
-      if (!reviewId) return null;
-      var items = store.read(reviewId);
-      for (var i = 0; i < items.length; i += 1) {
-        var item = items[i];
-        if (!record.isRunRecord(item) || releasedBlock(item)) continue;
-        var anchorEl = elementFor(item);
-        if (!anchorEl) continue;
-        var found = blocks.runElementsFor(item, doc, anchorEl);
-        for (var b = 0; b < found.blocks.length; b += 1) {
-          var els = found.blocks[b].elements;
-          for (var k = 0; k < els.length; k += 1) {
-            if (contains(els[k], el)) return { item: item, anchor: anchorEl, found: found };
-          }
-        }
-      }
-      return null;
-    }
-
-    // The run a reopened record already has on the page, as session entries.
-    function runEntriesFor(item, anchorEl, found) {
-      var got = found || blocks.runElementsFor(item, doc, anchorEl);
-      var list = item[record.FIELD.NEW_BLOCKS] || [];
-      var out = [];
-      got.blocks.forEach(function (b) {
-        var rec = list[b.index];
-        var fromAnchor = !!(rec && rec.from_anchor);
-        var moved = fromAnchor ? folded(htmlText(rec.html)) : null;
-        b.elements.forEach(function (el) {
-          var have = null;
-          out.forEach(function (e) {
-            if (e.el === el) have = e;
-          });
-          if (have) {
-            // Two record blocks on one element: a split tail the reviewer
-            // typed into. The element keeps the moved words it carries.
-            if (fromAnchor && !have.fromAnchor) {
-              have.fromAnchor = true;
-              have.moved = moved;
-            }
-            return;
-          }
-          out.push({ el: el, fromAnchor: fromAnchor, moved: moved, html: null, dirty: true });
-        });
-      });
-      return out;
-    }
-
     function isContainerTag(el) {
       return blocks.isContainerAnchor(el);
     }
@@ -1537,29 +1053,12 @@
       var saved = liveRange() ? liveRange().cloneRange() : null;
       bootCommands();
 
-      var before;
-      var item;
-      if (existing) {
-        item = existing;
-        before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
-      } else {
-        before = container ? { text: "", html: "" } : capture(anchorEl);
-        var editRegion = regionFor(anchorEl);
-        item = record.newItem({
-          kind: record.KIND.EDIT,
-          state: record.STATE.DRAFT,
-          before: before.text,
-          before_html: before.html,
-          page_origin: pageField("origin"),
-          page_path: pageField("path"),
-          page_title: pageField("title"),
-          page_seq: pageField("seq"),
-          source_hint: pageField("source_hint"),
-          region: editRegion,
-          context: contextFor(anchorEl, editRegion)
-        });
-        persist(item, "opened");
+      var item = existing;
+      if (!item) {
+        item = editRules.openedEdit(container ? { text: "", html: "" } : capture(anchorEl), originFor(anchorEl));
+        records.open(item);
       }
+      var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
 
       var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
       var mintedTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf(anchorEl);
@@ -1573,37 +1072,43 @@
         container: container,
         placement: placement,
         host: host,
-        run: o.run || [],
+        run: (o.added || []).map(function (block) {
+          return { el: block.element, moved: block.moved, stored: null, dirty: true };
+        }),
         itemId: item[record.FIELD.ID],
         before: before,
         composing: false,
         lastKey: null,
         wasNew: !existing,
-        wasCommitted: !!existing && isCommittedEdit(existing),
-        withdrawFrom: existing && withdrawable(existing) ? existing[record.FIELD.STATE] : null,
-        // Sticky: once any draft of this sitting wrote run fields, or the
-        // reopened record had them, the sitting never falls back to PLAIN.
-        runShaped: !!existing && record.hasRunFields(existing),
-        runUnseen: !!existing && record.isRunRecord(existing) && !(o.run && o.run.length),
-        draftTimer: null,
-        draftSince: 0,
-        withdrawnWritten: false,
-        measured: null,
         anchorDirty: true,
-        anchorHtml: undefined,
-        openedKey: null,
-        opened: existing
-          ? { text: existing[record.FIELD.AFTER], html: existing[record.FIELD.AFTER_HTML] }
-          : before,
-        ceiling: null,
+        anchorNow: null,
+        bytes: 0,
         ceilingRefused: false,
         history: { undo: [], redo: [], burst: null },
         hostAttrs: {},
         startedAt: Date.now()
       };
-      session.openedKey = runKey(captureRunFields());
-      session.openedAnchorHtml = anchorMarkup();
-      session.ceiling = ceilingState(captureRunFields());
+      var opened = readSitting();
+      session.record = editRules.createEditSession({
+        item: item,
+        isNew: !existing,
+        start: {
+          before: before,
+          anchorTag: session.anchorTag,
+          isContainer: container,
+          hadRunFields: !!existing && record.hasRunFields(existing),
+          hasUnseenRun: !!existing && record.isRunRecord(existing) && !session.run.length
+        },
+        opened: opened,
+        records: records
+      });
+      session.openedAnchorHtml = opened.anchor.html;
+      session.size = editRules.createSizeLimit(measureCommitted);
+      noteSize(opened);
+      var owner = session;
+      session.draft = editRules.createDraftClock(draftClock, function () {
+        if (session === owner) owner.record.key(readSitting());
+      });
 
       applyHostAttrs(host);
       protect.mark(anchorEl, {
@@ -1618,8 +1123,7 @@
         // A repaint that rebuilt the anchor without an attribute protection
         // can find it by: the anchor engine finds it by its words.
         refind: function () {
-          var own = session ? store.readItem(requireReview(), session.itemId) : null;
-          return own ? elementFor(own) : null;
+          return session ? finder.placeOf(session.record.item()) : null;
         },
         container: container,
         placement: placement
@@ -1654,10 +1158,13 @@
 
     function rememberSession() {
       if (!session) return;
-      remember(session.anchor, session.itemId);
-      session.run.forEach(function (r) {
-        rememberAlso(r.el, session.itemId);
-      });
+      finder.remember(
+        session.itemId,
+        session.block,
+        (session.run || []).map(function (r) {
+          return r.el;
+        })
+      );
     }
 
     function applyHostAttrs(host) {
@@ -1778,19 +1285,18 @@
             list.parentNode.replaceChild(p, list);
             var entry = runEntryOf(list);
             entry.el = p;
-            entry.fromAnchor = false;
             entry.moved = null;
           } else {
-            insertAfterBlock(list, p, false);
+            insertAfterBlock(list, p);
           }
           setCaret(p, 0);
         } else if (intent === gestures.ENTER.SIBLING) {
           var sib = newParagraph();
-          insertAfterBlock(block, sib, false);
+          insertAfterBlock(block, sib);
           setCaret(sib, 0);
         } else {
           var tail = extractTail(range, unit, tailTagFor(unit));
-          insertAfterBlock(block, tail, isFromAnchor(block));
+          insertAfterBlock(block, tail);
           markSplit(block, tail);
           setCaret(tail, 0);
         }
@@ -1954,7 +1460,7 @@
             break;
           }
           epoch.write("editing.run:paste", insertTextAtCaret.bind(null, lines[l]));
-          session.ceiling = ceilingState(captureRunFields());
+          noteSize(readSitting());
         }
       }
       afterStructural();
@@ -1975,17 +1481,17 @@
         }
         if (atUnitEnd(range, unit)) {
           var p = newParagraph();
-          insertAfterBlock(block, p, false);
+          insertAfterBlock(block, p);
           setCaret(p, 0);
           return;
         }
         var tail = extractTail(range, unit, tailTagFor(unit));
-        insertAfterBlock(block, tail, isFromAnchor(block));
+        insertAfterBlock(block, tail);
         markSplit(block, tail);
         setCaret(tail, 0);
       });
       markDirtyAt(unit);
-      session.ceiling = ceilingState(captureRunFields());
+      noteSize(readSitting());
     }
 
     // ---- block types -------------------------------------------------------------
@@ -2027,12 +1533,11 @@
         session.anchor = nextEl;
         session.block = nextEl;
         if (protect && typeof protect.rebindTo === "function") protect.rebindTo(nextEl);
-        remember(nextEl, session.itemId);
       } else {
         var entry = runEntryOf(oldEl);
         if (entry) entry.el = nextEl;
-        rememberAlso(nextEl, session.itemId);
       }
+      rememberSession();
       return nextEl;
     }
 
@@ -2071,7 +1576,7 @@
             while (unit.firstChild) para.appendChild(unit.firstChild);
             ensureLine(para);
             block.removeChild(unit);
-            insertAfterBlock(block, para, isFromAnchor(block), movedOf(block));
+            insertAfterBlock(block, para);
             markSplit(block, para);
             moved = para;
           }
@@ -2156,7 +1661,7 @@
       var anchorHtml = session.container ? null : share(prev && prev.anchorHtml, session.anchor.innerHTML);
       var run = session.run.map(function (r, i) {
         var was = prev && prev.run[i];
-        return { tag: tagOf(r.el), html: share(was && was.html, r.el.innerHTML), fromAnchor: r.fromAnchor, moved: r.moved || null };
+        return { tag: tagOf(r.el), html: share(was && was.html, r.el.innerHTML), moved: r.moved };
       });
       return {
         anchorTag: session.container ? null : tagOf(session.anchor),
@@ -2250,11 +1755,11 @@
         state.run.forEach(function (b) {
           var el = doc.createElement(b.tag);
           el.innerHTML = b.html;
-          insertAfterBlock(prev, el, b.fromAnchor, b.moved);
-          rememberAlso(el, session.itemId);
+          insertAfterBlock(prev, el, b.moved);
           prev = el;
         });
       });
+      rememberSession();
       restoreCaret(state.caret);
       afterStructural();
     }
@@ -2454,13 +1959,25 @@
     }
 
     function onRunInput(event) {
-      if (!isRun() || session.composing) return;
+      if (!isRun()) return;
+      if (session.composing) {
+        keepUnfinishedWord();
+        return;
+      }
       var type = String((event && event.inputType) || "");
       var range = liveRange();
       if (range) markDirtyAt(range.startContainer);
       if (type === "insertText" && event.data === " " && maybeShortcut()) return;
       captureTyping();
       refreshBar();
+    }
+
+    // A word an input method has not finished is kept in this browser only: a
+    // crash loses nothing, and nobody is sent half a word.
+    function keepUnfinishedWord() {
+      var range = liveRange();
+      if (isRun() && range) markDirtyAt(range.startContainer);
+      session.record.keyWhileComposing(readSitting());
     }
 
     // Cmd-A inside a session selects the session, not the host.
@@ -2625,71 +2142,50 @@
       if (!block || markers.isInsideOverlay(block)) return null;
       if (session && (session.block === block || (isRun() && inSession(block)))) return sessionInfo();
       if (session) commit({ reason: "another block" });
+      if (session) return null;
       leaveEditState();
 
-      var existing = itemFor(block) || itemFor(anchorBlockFor(block));
-      var existingEl = existing ? elementFor(existing) : null;
+      var caretEl = (options || {}).caretEl;
+      var found = editOn(block);
+      var existing = found ? found.item : null;
       // A record from before free writing, or one anchored on a single list
       // item, keeps today's session and break rule.
-      if (existing && (isOldShape(existing) || tagOf(existingEl) === "li")) return openLegacy(block, existing);
-      if (existing && record.hasRunFields(existing) && existingEl) {
-        return openRun(existingEl, {
+      if (existing && (editRules.isNestedShape(existing) || tagOf(found.anchor) === "li")) return openLegacy(block, existing);
+      if (existing && record.hasRunFields(existing)) {
+        return openRun(found.anchor, {
           existing: existing,
-          run: runEntriesFor(existing, existingEl),
+          added: found.added,
           placement: existing[record.FIELD.PLACEMENT] || undefined,
-          caretEl: (options || {}).caretEl
+          caretEl: caretEl
         });
       }
-      if (!existing) {
-        var holding = runRecordHolding(block);
-        if (holding) {
-          return openRun(holding.anchor, {
-            existing: holding.item,
-            run: runEntriesFor(holding.item, holding.anchor, holding.found),
-            placement: holding.item[record.FIELD.PLACEMENT] || undefined,
-            caretEl: (options || {}).caretEl
-          });
-        }
-      }
-      var anchorEl = existingEl || anchorBlockFor(block);
+      var anchorEl = found ? found.anchor : anchorBlockFor(block);
       if (!blocks.canHoldRun(anchorEl)) return openLegacy(block, existing);
-      return openRun(anchorEl, { existing: existing, caretEl: (options || {}).caretEl });
+      return openRun(anchorEl, { existing: existing, caretEl: caretEl });
+    }
+
+    // The outstanding edit a block belongs to: its own, or its whole list's.
+    function editOn(block) {
+      if (!reviewId || !block) return null;
+      var whole = anchorBlockFor(block);
+      return finder.editOn(block) || (whole === block ? null : finder.editOn(whole));
     }
 
     /** Today's single-block session. */
     function openLegacy(block, existing) {
       bootCommands();
-      var before;
-      var item;
-
-      if (existing) {
-        // RE-ENTRY. `before` comes off the record, never off the page: the
-        // page now says the reviewer's last committed wording, and capturing
-        // it here is exactly the drift R29 forbids.
-        item = existing;
-        before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
-      } else {
-        before = capture(block);
-        var editRegion = regionFor(block);
-        item = record.newItem({
-          kind: record.KIND.EDIT,
-          state: record.STATE.DRAFT,
-          before: before.text,
-          before_html: before.html,
-          page_origin: pageField("origin"),
-          page_path: pageField("path"),
-          page_title: pageField("title"),
-          page_seq: pageField("seq"),
-          source_hint: pageField("source_hint"),
-          region: editRegion,
-          context: contextFor(block, editRegion)
-        });
+      // RE-ENTRY. `before` comes off the record, never off the page: the page
+      // now says the reviewer's last committed wording, and capturing it here
+      // is exactly the drift R29 forbids.
+      var item = existing;
+      if (!item) {
+        item = editRules.openedEdit(capture(block), originFor(block));
         // The draft exists the moment edit state does, so the first keystroke
         // is not the first durable thing. It is removed again if the reviewer
         // leaves without changing anything.
-        persist(item, "opened");
-        remember(block, item[record.FIELD.ID]);
+        records.open(item);
       }
+      var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
 
       session = {
         mode: MODE.LEGACY,
@@ -2702,23 +2198,17 @@
         // Shift-Enter with the same inputType as a bare Enter.
         lastKey: null,
         wasNew: !existing,
-        // REOPENING A COMMITTED EDIT (spec 20260922.01, requirement 6). The
-        // wording as it stood when the block opened is what "changed" is
-        // measured against while it is open, and whether the edit was ever
-        // committed is what decides the revision at commit. Both are read HERE,
-        // once: the record is a draft while the reviewer rewrites it, so its
-        // state later says nothing about whether this is a first commit.
-        wasCommitted: !!existing && isCommittedEdit(existing),
-        // The state a rewording is withdrawn FROM, and restored TO when the
-        // wording matches again: ready only. Null for any other state, which
-        // typing leaves alone. A refused record never gets here: itemFor
-        // skips it, so typing in its passage opens a new card.
-        withdrawFrom: existing && withdrawable(existing) ? existing[record.FIELD.STATE] : null,
-        opened: existing
-          ? { text: existing[record.FIELD.AFTER], html: existing[record.FIELD.AFTER_HTML] }
-          : before,
         startedAt: Date.now()
       };
+      // No tag: a single block never writes the fields of an edit with blocks.
+      session.record = editRules.createEditSession({
+        item: item,
+        isNew: !existing,
+        start: { before: before, anchorTag: "", isContainer: false, hadRunFields: false, hasUnseenRun: false },
+        opened: readSitting(),
+        records: records
+      });
+      rememberSession();
 
       applyEditableAttrs(block);
       announce(ANNOUNCE.AFTER.replace("{words}", firstWords(block.textContent)));
@@ -2730,11 +2220,6 @@
       drawFrame(block);
       if (typeof block.focus === "function") block.focus();
       return sessionInfo();
-    }
-
-    function pageField(name) {
-      var page = defaultPage || {};
-      return page[name] === undefined ? null : page[name];
     }
 
     function applyEditableAttrs(block) {
@@ -2775,7 +2260,7 @@
       session.block = el;
       applyEditableAttrs(el);
       bindBlock(el);
-      remember(el, session.itemId);
+      rememberSession();
       positionFrame();
       return true;
     }
@@ -2797,7 +2282,7 @@
         session.block = built.anchor;
         var old = session.run;
         session.run = built.run.map(function (b, i) {
-          return { el: b, fromAnchor: !!(old[i] && old[i].fromAnchor), moved: (old[i] && old[i].moved) || null, html: null, dirty: true };
+          return { el: b, moved: (old[i] && old[i].moved) || null, stored: null, dirty: true };
         });
       }
       var host = blocks.hostFor(session.anchor, session.placement);
@@ -2835,7 +2320,7 @@
         info.menuLabel = t.label;
         info.menuDisabled = t.other;
         info.enabledTypes = t.enabled;
-        info.ceilingRatio = session.ceiling ? session.ceiling.ratio : 0;
+        info.ceilingRatio = session.size.ratio();
         info.historyDepth = session.history.undo.length;
         info.redoDepth = session.history.redo.length;
         info.historyChars = historyChars();
@@ -2901,8 +2386,9 @@
       // During IME composition the block holds half-composed text. Recording it
       // would ship it as the reviewer's exact wording, so the capture waits for
       // compositionend, which is one event away.
-      if (!session || session.composing) return;
-      captureTyping();
+      if (!session) return;
+      if (session.composing) keepUnfinishedWord();
+      else captureTyping();
     }
 
     /**
@@ -3069,238 +2555,47 @@
       return node.nodeType === 1;
     }
 
-    // Every keystroke, synchronously, before anything else. The revision does
-    // NOT move here: a revision is a committed wording.
-    //
-    // TYPING INTO A READY EDIT TAKES IT BACK OFF THE AGENT'S DESK, the way a
-    // comment being reworded does (comments.js type()). The first keystroke that
-    // changes the wording makes it a draft, which is not in review.json (R7);
-    // typing it back to the committed wording makes it ready again. Before this
-    // the record stayed ready, so every keystroke posted item.ready and the
-    // agent could read half-typed text as an instruction. A handled edit is
-    // never reopened here (itemFor skips it).
-    //
-    // A NOT_HANDLED EDIT IS NEVER TYPED INTO. It is not on the page (replay
-    // skips a refused record), so typing in that passage opens a new card and
-    // the refused one keeps the words the agent answered (itemFor skips it;
-    // spec 20261011.01, requirement 1).
+    // Every keystroke, synchronously, before anything else. What a key does to
+    // the record's state is edit-session.ts.
     function captureTyping() {
-      if (!session) return null;
-      if (isRun()) return captureRunTyping();
-      var after = capture(session.block);
-      var item = store.readItem(requireReview(), session.itemId);
-      if (!item) return null;
-      // Read BEFORE this keystroke's state is decided: this is the one
-      // keystroke that can be the withdrawal, and the record after the
-      // assignment below always reads draft or ready, never which it just
-      // came from.
-      var wasOutstandingBeforeThisKeystroke = withdrawable(item);
-      var next = Object.assign({}, item);
-      next[record.FIELD.AFTER] = after.text;
-      next[record.FIELD.AFTER_HTML] = after.html;
-      next[record.FIELD.UPDATED_AT] = record.nowIso();
-      if (session.withdrawFrom) {
-        next[record.FIELD.STATE] = kindFor(session.opened, after).changed ? record.STATE.DRAFT : session.withdrawFrom;
-      }
-      // An item this page did not just create is content on a record the helper
-      // already holds, whatever state it is in (sync.js eventTypeFor).
-      var postOptions = session.wasNew ? null : { existing: true };
-      if (wasOutstandingBeforeThisKeystroke && next[record.FIELD.STATE] === record.STATE.DRAFT) {
-        // This is the keystroke that just took the edit off ready (or off
-        // not_handled). Tell sync so it posts at once instead of waiting
-        // behind a floor left by an earlier draft (review finding, spec
-        // 20260922.01 requirement 6): the agent should stop seeing the old
-        // wording the moment the reviewer starts changing it.
-        postOptions = Object.assign({}, postOptions || {}, { withdrawnFromReady: true });
-      }
-      persist(next, "typed", null, postOptions);
+      if (!session) return;
+      if (isRun()) captureRunTyping();
+      else session.record.key(readSitting());
       positionFrame();
-      return next;
     }
 
     // The run session's keystroke: the whole sitting into the record, every
-    // time, with only the dirty blocks rebuilt (see captureRunFields).
-    //
-    // A long run's keystroke is written on a pause (RUN_DRAFT_DEFER_BYTES):
-    // the fields and the ceiling are still worked out now, so the bar is
-    // right on every keystroke, but the store write and the post wait. A block
-    // change, the keystroke that withdraws a ready record, and the commit all
-    // write at once.
+    // time, with only the dirty blocks rebuilt. A long run's keystroke is
+    // written on a pause (draft-clock.ts); a block change, and the keystroke
+    // that takes a ready record back, write at once.
     function captureRunTyping(options) {
-      var o = options || {};
-      var fields = captureRunFields();
-      session.ceiling = ceilingState(fields, !!o.remeasure);
-      if (!o.now && deferDraft()) {
-        scheduleRunDraft();
-        positionFrame();
-        return null;
-      }
-      return writeRunDraft(fields);
-    }
-
-    function deferDraft() {
-      if (!win || !session.ceiling || session.ceiling.bytes < RUN_DRAFT_DEFER_BYTES) return false;
-      // The keystroke that takes a ready record off ready posts at once.
-      if (session.withdrawFrom && !session.withdrawnWritten) return false;
-      if (session.draftTimer && Date.now() - session.draftSince >= RUN_DRAFT_MAX_WAIT_MS) return false;
-      return true;
-    }
-
-    function scheduleRunDraft() {
-      var owner = session;
-      if (owner.draftTimer) win.clearTimeout(owner.draftTimer);
-      else owner.draftSince = Date.now();
-      owner.draftTimer = win.setTimeout(function () {
-        owner.draftTimer = null;
-        if (session === owner) writeRunDraft(captureRunFields());
-      }, RUN_DRAFT_IDLE_MS);
-      return null;
-    }
-
-    function cancelRunDraft(open) {
-      var s = open || session;
-      if (s && s.draftTimer && win) win.clearTimeout(s.draftTimer);
-      if (s) s.draftTimer = null;
-    }
-
-    /** Writes a deferred run draft now. Null when nothing was waiting. */
-    function flushRunDraft() {
-      if (!session || !isRun() || !session.draftTimer) return null;
-      cancelRunDraft();
-      return writeRunDraft(captureRunFields());
-    }
-
-    function writeRunDraft(fields) {
-      cancelRunDraft();
-      var item = store.readItem(requireReview(), session.itemId);
-      if (!item) return null;
-      var wasOutstandingBeforeThisKeystroke = withdrawable(item);
-      var next = Object.assign({}, item);
-      var shape = shapeFor(fields);
-      if (shape === SHAPE.RUN) {
-        applyRunFields(next, fields, null);
-        session.runShaped = true;
-      } else {
-        var plain = capture(session.anchor);
-        next[record.FIELD.AFTER] = plain.text;
-        next[record.FIELD.AFTER_HTML] = plain.html;
-        if (shape === SHAPE.CLEARED) clearRunFields(next);
-      }
-      next[record.FIELD.UPDATED_AT] = record.nowIso();
-      if (session.withdrawFrom) {
-        next[record.FIELD.STATE] = runKey(fields) !== session.openedKey ? record.STATE.DRAFT : session.withdrawFrom;
-        session.withdrawnWritten = next[record.FIELD.STATE] === record.STATE.DRAFT;
-      }
-      var postOptions = session.wasNew ? null : { existing: true };
-      if (wasOutstandingBeforeThisKeystroke && next[record.FIELD.STATE] === record.STATE.DRAFT) {
-        postOptions = Object.assign({}, postOptions || {}, { withdrawnFromReady: true });
-      }
-      persist(next, "typed", null, postOptions);
+      var isBlockChange = !!(options && options.now);
+      // A block change measures the record afresh; a key only estimates.
+      if (isBlockChange) session.size = editRules.createSizeLimit(measureCommitted);
+      noteSize(readSitting());
+      var isSent = session.record.item()[record.FIELD.STATE] === record.STATE.READY;
+      session.draft.key(session.bytes, isBlockChange || isSent);
       positionFrame();
-      return next;
-    }
-
-    // The state a rewording takes an edit out of: the one in front of the
-    // agent. Handled is not here: a handled edit is never reopened by typing.
-    // Nor is not_handled: a refused edit is not on the page (replay skips it),
-    // so typing in that passage is a new card and never reaches this record
-    // (itemFor, releasedBlock).
-    function withdrawable(item) {
-      return item[record.FIELD.STATE] === record.STATE.READY;
-    }
-
-    // Was this edit ever committed? Not "is it a draft right now": a committed
-    // edit the reviewer is rewriting is a draft until they commit again, and
-    // its history is what still says it was committed before.
-    function isCommittedEdit(item) {
-      if (!record.isDraft(item)) return true;
-      var history = item[record.FIELD.AFTER_HISTORY];
-      return Array.isArray(history) && history.length > 0;
     }
 
     /**
-     * A committed edit left withdrawn by a page that died mid-rewording.
-     *
-     * Typing into a committed edit makes it a draft until the reviewer commits,
-     * and leaving the page commits it (commitOnUnload, navigation). A crash or
-     * a killed tab does neither, so the record stays a draft: off the page,
-     * because replay applies only outstanding records, and out of review.json,
-     * because drafts are withheld. The words are all in browser storage (R1),
-     * so the page that next holds the review commits them, exactly as leaving
-     * would have: a new revision, ready, carrying what the reviewer typed.
-     *
-     * Boot calls this once the window holds the review, so a read-only window
-     * never writes. The edit open in this page right now is left alone.
+     * Edits a page left as drafts when it died, or lost the review, in the
+     * middle of one. The words are all in browser storage, so the page that next
+     * holds the review commits them, as leaving would have. Boot calls this once
+     * the window holds the review, so a read-only window never writes. The edit
+     * open in this page right now is left alone.
      *
      * @returns {Object[]} the records it committed
      */
     function recoverWithdrawn() {
       if (!reviewId) return [];
-      var out = [];
-      store.read(requireReview()).forEach(function (item) {
-        var kind = item[record.FIELD.KIND];
-        if (kind !== record.KIND.EDIT && kind !== record.KIND.FORMAT_ONLY) return;
-        if (!record.isDraft(item)) return;
-        if (session && session.itemId === item[record.FIELD.ID]) return;
-        if (record.hasRunFields(item)) {
-          var run = recoverRun(item);
-          if (run) out.push(run);
-          return;
-        }
-        if (!isCommittedEdit(item)) return;
-        var before = { text: item[record.FIELD.BEFORE], html: item[record.FIELD.BEFORE_HTML] };
-        var after = { text: item[record.FIELD.AFTER], html: item[record.FIELD.AFTER_HTML] };
-        var verdict = kindFor(before, after);
-        var committed = record.bumpRev(item, {
-          kind: verdict.changed ? verdict.kind : kind,
-          change: verdict.changed
-            ? record.editChangeText(verdict.kind, before.text, after.text, before.html, after.html)
-            : item[record.FIELD.CHANGE],
-          after: after.text,
-          after_html: after.html,
-          state: record.STATE.READY
-        });
-        record.validateItem(committed);
-        persist(committed, "committed", "ready");
-        out.push(committed);
+      return records.all().flatMap(function (item) {
+        if (session && session.itemId === item[record.FIELD.ID]) return [];
+        var recovered = editRules.recoveredEdit(item);
+        if (!recovered) return [];
+        records.save(recovered, "committed", { immediate: "ready" });
+        return [recovered];
       });
-      return out;
-    }
-
-    // Did a run draft change anything, and what kind of change is it? The
-    // same verdict commit uses (code_lead 14): a crashed tag-only sitting is
-    // format_only, as it would have been at Esc. The blank page's own draft
-    // (opened ready to type, nothing typed) did not change, and stays a draft.
-    function runDraftVerdict(item) {
-      var fields = {
-        anchor_after_html: typeof item[record.FIELD.ANCHOR_AFTER_HTML] === "string" ? item[record.FIELD.ANCHOR_AFTER_HTML] : "",
-        anchor_tag_after: item[record.FIELD.ANCHOR_TAG_AFTER] || null,
-        new_blocks: item[record.FIELD.NEW_BLOCKS] || []
-      };
-      return runVerdictFor(fields, {
-        text: String(item[record.FIELD.BEFORE] || ""),
-        html: String(item[record.FIELD.BEFORE_HTML] || "")
-      });
-    }
-
-    /**
-     * A run draft left by a page that died mid-sitting (architecture, Failure
-     * Modes: "The next page load commits it"). A run's first sitting has no
-     * committed wording anywhere else: the draft is the only copy, and replay
-     * never shows a draft. So it is committed with the run's own change text,
-     * as leaving the page would have: a first sitting stays at its revision,
-     * a later one bumps it.
-     */
-    function recoverRun(item) {
-      var verdict = runDraftVerdict(item);
-      if (!verdict.changed) return null;
-      var kinded = Object.assign({}, item);
-      kinded[record.FIELD.KIND] = verdict.kind;
-      var changes = { kind: verdict.kind, change: record.runChangeText(kinded), state: record.STATE.READY };
-      var committed = committedRecord(item, changes, isCommittedEdit(item));
-      record.validateItem(committed);
-      persist(committed, "committed", "ready");
-      return committed;
     }
 
     // ------------------------------------------------------------------------
@@ -3308,162 +2603,60 @@
     // ------------------------------------------------------------------------
 
     /**
-     * Commits the open edit. Idempotent by construction: the session is cleared
-     * before anything else happens, so a second call, a blur fired by removing
-     * contenteditable, or a stray Escape does nothing.
+     * Ends the open edit. The session is cleared before anything else happens,
+     * so a second call, a blur fired by removing contenteditable, or a stray
+     * Escape does nothing. The record is saved before the page is touched, and
+     * an edit whose end cannot be saved stays open: its words are nowhere else.
      *
-     * @param {{reason?: string}} [options]
-     * @returns {null|Object} the committed record, or null when nothing was open
+     * Protection lifts last, on the saved record: lifting it runs replay's commit
+     * pass, which compares that record against what the page tried to put there
+     * meanwhile. Lifted earlier, the pass would read a draft and skip it.
+     *
+     * @param {{reason?: string}} [options] "navigation" and "teardown" cannot wait
+     * @returns {null|Object} the committed record, or null
      */
     function commit(options) {
       if (!session) return null;
-      if (isRun()) return commitRun(options);
+      var reason = (options || {}).reason;
+      var isLeaving = reason === "navigation" || reason === "teardown";
       var open = session;
-      // FIRST. Removing contenteditable below fires blur, and anything that
-      // reads edit state from here on must see it closed.
+      var sitting = readSitting();
+      if (open.draft) open.draft.cancel();
       session = null;
-      var reason = (options || {}).reason || "commit";
-      // On the unload path the event is QUEUED and nothing else: the transport
-      // at unload is the keepalive post, and onUnload makes it one line below.
-      // Asking for an immediate flush here instead would schedule an ordinary
-      // fetch that races the document's teardown, which is the one transport
-      // protocol.js says not to rely on, and it would hide the body cap by
-      // sometimes beating it.
-      var immediate = reason === "navigation" ? null : "ready";
-
-      var block = open.block;
-      var after = capture(block);
-
+      var outcome = open.record.commit(sitting, { isLeaving: isLeaving });
+      if (outcome.kind === "refused" && !isLeaving) {
+        session = open;
+        refreshBar();
+        return null;
+      }
+      closeBurstOf(open);
+      if (open.barRaf && win && win.cancelAnimationFrame) win.cancelAnimationFrame(open.barRaf);
       unbindBlock();
-      clearEditableAttrs(block);
+      if (open.mode === MODE.RUN) {
+        clearHostAttrs(open);
+        removeEmptyBlocks(open);
+        hidePlaceholder();
+      } else clearEditableAttrs(open.block);
       hideFrame();
-
-      // WHY PROTECTION LIFTS LAST, and not here.
-      //
-      // protect.release runs the commit pass, synchronously and immediately.
-      // Releasing before the record is written means that pass reads a DRAFT,
-      // and a draft is not outstanding, so replay skips the one record the pass
-      // exists for: the reviewer's commit is not compared against the page at
-      // all, and a change the page made to the block underneath them is
-      // swallowed exactly as if the seam were not wired. Found at CP2-mid, with
-      // real records; every earlier test drove protection and replay directly
-      // and could not see it. So: write the record, THEN lift protection.
-      var item = store.readItem(requireReview(), open.itemId);
-      if (!item) {
-        protect.release(block);
-        return null;
+      if (outcome.kind === "unchanged" && open.wasNew) finder.forget(open.itemId);
+      else {
+        finder.remember(
+          open.itemId,
+          open.block,
+          (open.run || []).flatMap(function (r) {
+            return r.el.parentNode ? [r.el] : [];
+          })
+        );
       }
-
-      var verdict = kindFor(open.before, after);
-      // A committed edit reopened and left with its wording as it was when it
-      // opened is not a rewording: nothing to commit, and the revision stays.
-      // This used to bump the revision on every reopen, typed into or not.
-      if (!open.wasNew && !kindFor(open.opened, after).changed) {
-        protect.release(block);
-        return null;
-      }
-      if (!verdict.changed && open.wasCommitted) {
-        // Reworded back to the page's own original words. That is not an edit
-        // against the page, and it has always been left as captured rather
-        // than committed; the one thing new is that the typing withdrew it, so
-        // it goes back to ready, the state it opened in, rather than
-        // stranding a draft nobody will see.
-        if (open.withdrawFrom && record.isDraft(item)) {
-          var restored = Object.assign({}, item);
-          restored[record.FIELD.STATE] = open.withdrawFrom;
-          restored[record.FIELD.UPDATED_AT] = record.nowIso();
-          persist(restored, "typed", null, { existing: true });
-        }
-        protect.release(block);
-        return null;
-      }
-      if (!verdict.changed) {
-        // The reviewer opened a block, read it, and left. That is not an edit.
-        // A draft record for it is a row in the rail and a line in the agent's
-        // queue for a change that does not exist.
-        if (open.wasNew) {
-          store.remove(requireReview(), open.itemId);
-          forget(open.itemId);
-          emit(item, "discarded");
-        }
-        protect.release(block);
-        return null;
-      }
-
-      // The reviewer's change, stated for the intent channel (D12). An edit
-      // carries no typed note, so without this its only intent field is empty
-      // and the agent is left reading the data-class `after`/`before`. `before`
-      // is pinned at first touch, so this states the change against the page's
-      // original wording, whichever session committed it.
-      // The markup goes in beside the text: bold and italic the reviewer changed
-      // live only in the two html fields, and a change sentence built from the
-      // text alone tells the agent nothing about them (2026-09-11, the edit
-      // whose italics and bold were applied as plain words and replied handled).
-      var changeText = record.editChangeText(
-        verdict.kind,
-        open.before ? open.before.text : null,
-        after.text,
-        open.before ? open.before.html : null,
-        after.html
-      );
-
-      // WHETHER IT WAS EVER COMMITTED, read when the block opened, never whether
-      // the record is a draft now: a committed edit being rewritten is a draft
-      // until this line, and reading its state here would commit the rewording
-      // at the old revision, where a reply to the old wording would still land.
-      // A first commit keeps revision one and starts the history (what
-      // replay's branch three reads); a rewording of something already
-      // committed moves the revision exactly once, here, which is what makes a
-      // stale reply naming the old revision refusable (R21). committedRecord
-      // is the one rule, shared with the run commit.
-      var committed = committedRecord(
-        item,
-        {
-          kind: verdict.kind,
-          change: changeText,
-          after: after.text,
-          after_html: after.html,
-          state: record.STATE.READY
-        },
-        open.wasCommitted
-      );
-      record.validateItem(committed);
-      persist(committed, "committed", immediate);
-
-      remember(block, committed[record.FIELD.ID]);
-      // Protection lifts on the committed record, and lifting it runs the
-      // commit pass: a change the page tried to make to this block while it was
-      // protected surfaces through replay's neither-matches branch rather than
-      // being silently swallowed. 2B calls it, 2C owns that seam, and it is the
-      // only pass this commit schedules.
-      protect.release(block);
-      return committed;
+      records.retry();
+      if (outcome.kind === "committed" && open.mode === MODE.RUN) announce(ANNOUNCE.COMMIT);
+      protect.release(open.block);
+      return outcome.kind === "committed" ? outcome.item : null;
     }
 
-    /**
-     * Commits a run session. The same rules as commit() above, over the
-     * whole sitting: the anchor's change, its new tag, and the run.
-     */
-    function commitRun(options) {
-      var open = session;
-      var reason = (options || {}).reason || "commit";
-      var immediate = reason === "navigation" ? null : "ready";
-      // A long run's draft still waiting is written first, so every path
-      // below that keeps the stored record (a reword back to the original,
-      // say) keeps the sitting as it ended.
-      flushRunDraft();
-      var fields = captureRunFields();
-      var shape = shapeFor(fields);
-      var shaped = shape === SHAPE.RUN;
-      var changedSinceOpen = runKey(fields) !== open.openedKey;
-      closeBurst();
-      session = null;
-      if (open.barRaf && win && win.cancelAnimationFrame) win.cancelAnimationFrame(open.barRaf);
-
-      unbindBlock();
-      // Nothing the layer added stays on the page without words: an empty new
-      // block, and an empty item in a list, go at commit exactly as they never
-      // reached the record.
+    // Nothing the layer added stays on the page without words: an empty new
+    // block, and an empty item in a list, never reached the record.
+    function removeEmptyBlocks(open) {
       epoch.write("editing.run:tidy", function () {
         open.run.forEach(function (r) {
           if (!r.el.parentNode) return;
@@ -3472,78 +2665,9 @@
               if (tagOf(li) === "li" && isEmptyUnit(li)) li.parentNode.removeChild(li);
             });
           }
-          if (r.html === null || isEmptyUnit(r.el)) r.el.parentNode.removeChild(r.el);
+          if (r.stored === null) r.el.parentNode.removeChild(r.el);
         });
       });
-      clearHostAttrs(open);
-      hideFrame();
-      hidePlaceholder();
-
-      var item = store.readItem(requireReview(), open.itemId);
-      if (!item) {
-        protect.release(open.anchor);
-        return null;
-      }
-      var verdict;
-      var plain = null;
-      if (shaped) verdict = runVerdictFor(fields, open.before);
-      else {
-        plain = capture(open.anchor);
-        verdict = kindFor(open.before, plain);
-      }
-      if (!open.wasNew && !changedSinceOpen) {
-        protect.release(open.anchor);
-        return null;
-      }
-      if (!verdict.changed && open.wasCommitted) {
-        if (open.withdrawFrom && record.isDraft(item)) {
-          var restored = Object.assign({}, item);
-          restored[record.FIELD.STATE] = open.withdrawFrom;
-          restored[record.FIELD.UPDATED_AT] = record.nowIso();
-          persist(restored, "typed", null, { existing: true });
-        }
-        protect.release(open.anchor);
-        return null;
-      }
-      if (!verdict.changed) {
-        if (open.wasNew) {
-          store.remove(requireReview(), open.itemId);
-          forget(open.itemId);
-          emit(item, "discarded");
-        }
-        protect.release(open.anchor);
-        return null;
-      }
-
-      var changes;
-      if (shaped) {
-        changes = runChanges(item, fields, verdict.kind);
-      } else {
-        changes = {
-          kind: verdict.kind,
-          change: record.editChangeText(verdict.kind, open.before.text, plain.text, open.before.html, plain.html),
-          after: plain.text,
-          after_html: plain.html,
-          state: record.STATE.READY
-        };
-        // Every new block taken away and the tag put back: the run fields go
-        // out empty, rather than whatever the last draft carried.
-        if (shape === SHAPE.CLEARED) clearRunFields(changes);
-      }
-      var committed = committedRecord(item, changes, open.wasCommitted);
-      record.validateItem(committed);
-      persist(committed, "committed", immediate);
-      remember(open.anchor, committed[record.FIELD.ID]);
-      open.run.forEach(function (r) {
-        if (r.el.parentNode) rememberAlso(r.el, committed[record.FIELD.ID]);
-      });
-      announce(ANNOUNCE.COMMIT);
-      protect.release(open.anchor);
-      return committed;
-    }
-
-    function runVerdictFor(fields, before) {
-      return runVerdict(fields, before || { text: "", html: "" });
     }
 
     // ------------------------------------------------------------------------
@@ -3596,95 +2720,18 @@
           return null;
         }
         if (session.run.length || session.container) return null;
-        var anchorEl = session.anchor;
-        var openRunSession = session;
-        session = null;
-        closeBurstOf(openRunSession);
-        unbindBlock();
-        clearHostAttrs(openRunSession);
-        protect.release(anchorEl);
-        hideFrame();
-        var own = store.readItem(requireReview(), openRunSession.itemId);
-        if (openRunSession.wasNew && own && record.isDraft(own)) {
-          store.remove(requireReview(), openRunSession.itemId);
-          forget(openRunSession.itemId);
-        }
-        return deleteBlock(anchorEl);
       }
+      if (!reviewId) return null;
       var el = block || (session ? session.block : null);
-      if (!el || !el.parentNode) return null;
-
-      var existing = itemFor(el);
-      var before = existing
-        ? { text: existing[record.FIELD.BEFORE], html: existing[record.FIELD.BEFORE_HTML] }
-        : capture(el);
-
+      if (!el) return null;
       if (session && session.block === el) {
-        // Leaving edit state without committing an edit record: the deletion IS
-        // the record.
-        var open = session;
-        session = null;
-        unbindBlock();
-        clearEditableAttrs(el);
-        protect.release(el);
-        hideFrame();
-        if (open.wasNew && existing && record.isDraft(existing)) {
-          store.remove(requireReview(), open.itemId);
-          forget(open.itemId);
-          existing = null;
-        }
+        if (isRun() && (session.run.length || session.container)) return null;
+        // Leaving edit state without committing an edit: the deletion IS the
+        // record. What waits is saved first, for a delete that is refused.
+        if (session.draft) session.draft.flush();
+        return takeBack.deleteBlock(el, records.current(session.itemId) || session.record.item());
       }
-
-      // A deletion is a change with no typed note, so it carries the same
-      // stated intent field an edit does (D12).
-      var deleteChange = record.editChangeText(record.KIND.DELETE, before.text, null);
-
-      var item;
-      if (existing) {
-        item = record.bumpRev(existing, {
-          kind: record.KIND.DELETE,
-          change: deleteChange,
-          after: null,
-          after_html: null,
-          state: record.STATE.READY
-        });
-      } else {
-        var deleteRegion = regionFor(el);
-        item = record.newItem({
-          kind: record.KIND.DELETE,
-          state: record.STATE.READY,
-          change: deleteChange,
-          before: before.text,
-          before_html: before.html,
-          page_origin: pageField("origin"),
-          page_path: pageField("path"),
-          page_title: pageField("title"),
-          page_seq: pageField("seq"),
-          source_hint: pageField("source_hint"),
-          region: deleteRegion,
-          context: contextFor(el, deleteRegion)
-        });
-      }
-
-      // Where it was, so undo puts it back where it came from. The node itself
-      // is kept as well as its markup: re-inserting the same node is the only
-      // version that survives a page whose CSS keys off element identity.
-      deleted[item[record.FIELD.ID]] = {
-        node: el,
-        parent: el.parentNode,
-        next: el.nextSibling,
-        html: before.html,
-        tag: el.tagName
-      };
-
-      epoch.write("editing.delete", function () {
-        el.parentNode.removeChild(el);
-      });
-
-      record.validateItem(item);
-      persist(item, "deleted", "ready");
-      scheduleReplay("commit");
-      return item;
+      return takeBack.deleteBlock(el, itemFor(el));
     }
 
     // ------------------------------------------------------------------------
@@ -4032,149 +3079,7 @@
     // Per-record undo (R28)
     // ------------------------------------------------------------------------
 
-    /**
-     * Reverts ONE record's region to its `before` and retires the record.
-     * Touches nothing else: not the page outside that region, and not any other
-     * record.
-     *
-     * @param {string} itemId
-     * @returns {{reverted: boolean, kind: (string|null), reason: (string|null)}}
-     */
-    function undo(itemId) {
-      var item = store.readItem(requireReview(), itemId);
-      if (!item) return { reverted: false, kind: null, reason: "no record " + String(itemId) };
-
-      // Dropping the record is only right when nothing landed in the source.
-      // Asked BEFORE the page moves, so a refusal never leaves the reviewer
-      // looking at a page that disagrees with every store in the system.
-      // An agent reply on a ready item means the words may already be in the
-      // source (the proofread flow places them and then asks), so that undo
-      // takes back too (design call 5, adversary A1).
-      var takesBack = lifecycle.undoTakesBack(item);
-      var drops = !takesBack && lifecycle.canDelete(item[record.FIELD.STATE], lifecycle.ACTOR.REVIEWER);
-      if (!drops && record.takenBackIds(store.read(requireReview())).has(itemId)) {
-        // Undone once already. A second revert record would ask the agent to
-        // remove a change that is already on its way out of the file.
-        return { reverted: false, kind: item[record.FIELD.KIND], reason: UNDO_ALREADY_TAKEN_BACK, revert: null };
-      }
-
-      if (session && session.itemId === itemId) {
-        // Undoing the record the reviewer is inside. Edit state goes first, and
-        // it goes without committing: the undo is the decision.
-        dropSession();
-      }
-
-      var kind = item[record.FIELD.KIND];
-      var restored;
-
-      if (kind === record.KIND.DELETE) {
-        restored = restoreDeleted(item);
-      } else {
-        restored = restoreRegion(item);
-      }
-      if (!restored.element) {
-        // Fail loud rather than retiring a record whose region was never put
-        // back: a silent success here means the reviewer's page and the agent's
-        // instructions disagree and nothing says so.
-        return { reverted: false, kind: kind, reason: restored.reason };
-      }
-
-      if (!drops) {
-        // The handled record stays: it is the record that a fix landed, and it
-        // is the only place the applied wording is written down. What the undo
-        // adds is the work of taking that wording back out of the source.
-        var region = regionFor(restored.element);
-        var revert = record.revertOf(item, { region: region, context: contextFor(restored.element, region) });
-        forget(itemId);
-        delete deleted[itemId];
-        // The block's live record is the revert now: a reviewer who edits this
-        // block again is rewording the take-back, not reopening the history.
-        remember(restored.element, revert[record.FIELD.ID]);
-        // "ready" flushes immediately, the same as a committed edit: the agent
-        // is being asked to change a file, and a debounce would sit on it.
-        persist(revert, "reverted", "ready");
-        if (item[record.FIELD.STATE] !== record.STATE.HANDLED) {
-          // A ready item the agent answered is still actionable. Left in the
-          // review, the agent would be asked to place the words and to take
-          // them out at once. The take-back carries everything the agent
-          // needs (remove_blocks, before and after), so the original leaves.
-          store.remove(requireReview(), itemId);
-          unpersist(item);
-          emit(item, "undone");
-        }
-        selection.placeCaretAtStart(restored.element);
-        scheduleReplay("undo");
-        return { reverted: true, kind: kind, reason: null, revert: revert[record.FIELD.ID] };
-      }
-
-      var place = regionFor(restored.element);
-      undoneUnanswered[itemId] = { item: item, region: place, context: contextFor(restored.element, place) };
-      store.remove(requireReview(), itemId);
-      unpersist(item);
-      forget(itemId);
-      delete deleted[itemId];
-      selection.placeCaretAtStart(restored.element);
-      emit(item, "undone");
-      scheduleReplay("undo");
-      return { reverted: true, kind: kind, reason: null, revert: null };
-    }
-
-    /**
-     * The agent had answered a change before the reviewer undid it, and this
-     * page hears so only now.
-     *
-     * undo() dropped the record because nothing here said the words were in the
-     * source. They are, and with no record left nobody would ever be asked to
-     * take them out: they came back on the next load with no card. So the undo
-     * asks for the take-back it would have asked for a moment later. Only the
-     * revision that was undone counts. A page that reloaded in between has
-     * nothing remembered here.
-     *
-     * @returns {string|null} the id of the take-back, or null when none is owed
-     */
-    function replyAfterUndo(itemId, rev, status) {
-      var undone = undoneUnanswered[itemId];
-      if (!undone || !lifecycle.replyApplies(undone.item, rev)) return null;
-      delete undoneUnanswered[itemId];
-      // Not handled means the agent says it changed nothing.
-      if (status === record.REPLY_STATUS.NOT_HANDLED) return null;
-      var revert = record.revertOf(undone.item, { region: undone.region, context: undone.context });
-      var element = elementFor(revert);
-      if (element) remember(element, revert[record.FIELD.ID]);
-      persist(revert, "reverted", "ready");
-      scheduleReplay("undo");
-      return revert[record.FIELD.ID];
-    }
-
-    /**
-     * Drop ONE record and leave the page exactly as it is.
-     *
-     * The seam undo ends with, minus the write. It exists for one caller: the
-     * conflict card's "take the page's", where the reviewer is accepting what
-     * the page already says. Reverting to `before` there would be wrong twice
-     * over, because `before` is neither version in the collision.
-     *
-     * @param {string} itemId
-     * @returns {{retired: boolean, kind: (string|null), reason: (string|null)}}
-     */
-    function retire(itemId) {
-      var item = store.readItem(requireReview(), itemId);
-      if (!item) return { retired: false, kind: null, reason: "no record " + String(itemId) };
-
-      if (session && session.itemId === itemId) {
-        // Retiring the record the reviewer is inside. Edit state goes first, and
-        // it goes without committing: retiring is the decision.
-        dropSession();
-      }
-
-      store.remove(requireReview(), itemId);
-      unpersist(item);
-      forget(itemId);
-      delete deleted[itemId];
-      emit(item, "undone");
-      scheduleReplay("undo");
-      return { retired: true, kind: item[record.FIELD.KIND], reason: null };
-    }
+    // Undo, retire, and an answer that comes after the undo: take-back.ts.
 
     // Close the open session without committing: an undo or a retire is the
     // decision.
@@ -4183,7 +3088,7 @@
       var open = session;
       session = null;
       closeBurstOf(open);
-      cancelRunDraft(open);
+      if (open.draft) open.draft.cancel();
       unbindBlock();
       if (open.mode === MODE.RUN) clearHostAttrs(open);
       else clearEditableAttrs(open.block);
@@ -4193,298 +3098,10 @@
       return open;
     }
 
-    /**
-     * Undo of a committed run record, on the page: the run's elements come
-     * out (found with blocks.runElementsFor, before the anchor moves, since
-     * the run is found from the anchor's insert point), and the anchor gets
-     * its old tag and its before back. The record never stored the old tag as
-     * a field, so it is read off the region's fingerprint, which was minted
-     * before the sitting changed anything.
-     */
-    /**
-     * The page elements an undo may take out for this run: only ones the
-     * reviewer wrote (code_lead 15).
-     *
-     * - The blocks this page remembers for the record (rememberAlso at
-     *   commit), while they are still on the page.
-     * - The run as blocks.runElementsFor finds it, but only the part that
-     *   starts at the first run block, on the first leaf after the insert
-     *   point, with no leaf skipped. matchRun skips leaves before its first
-     *   match, so when the first block is gone a page block carrying a later
-     *   block's short words can match. That block is the page's own, and it
-     *   stays.
-     */
-    function ownRunElements(item, anchorEl) {
-      var id = item[record.FIELD.ID];
-      var out = [];
-      function add(node) {
-        if (node && node !== anchorEl && node.isConnected !== false && out.indexOf(node) === -1) out.push(node);
-      }
-      itemForElement.forEach(function (row) {
-        if (row.id === id && row.el !== anchorEl) add(row.el);
-      });
-      var found = blocks.runElementsFor(item, doc, anchorEl);
-      var leaves = blocks.leafWalk(doc.body, found.start);
-      var next = 0;
-      var last = null;
-      for (var b = 0; b < found.blocks.length; b += 1) {
-        var els = found.blocks[b].elements;
-        if (!els.length) break;
-        // A joined leaf holds several run blocks: the same element again.
-        if (els.length === 1 && els[0] === last) continue;
-        var inOrder = true;
-        for (var k = 0; k < els.length; k += 1) {
-          if (leaves[next + k] !== els[k]) inOrder = false;
-        }
-        if (!inOrder) break;
-        els.forEach(add);
-        next += els.length;
-        last = els[els.length - 1];
-      }
-      return out;
-    }
-
-    function restoreRun(item) {
-      var el = elementFor(item);
-      if (!el) return { element: null, reason: "the anchor this record points at is not on the page" };
-      var own = record.isRunRecord(item) ? ownRunElements(item, el) : [];
-      var container = item[record.FIELD.PLACEMENT] === record.PLACEMENT.START_OF_CONTAINER;
-      var ref = item[record.FIELD.REGION] && item[record.FIELD.REGION].ref;
-      var oldTag = ref && ref.fingerprint && ref.fingerprint.tag ? String(ref.fingerprint.tag).toLowerCase() : tagOf(el);
-      var beforeHtml = item[record.FIELD.BEFORE_HTML];
-      epoch.write("editing.undo_run", function () {
-        own.forEach(function (node) {
-          if (node !== el && node.parentNode) node.parentNode.removeChild(node);
-        });
-        if (container) return;
-        if (tagOf(el) !== oldTag) {
-          var swapped = blocks.swapTag(el, oldTag);
-          if (swapped) el = swapped;
-        }
-        var built = typeof beforeHtml === "string" ? blocks.writeBlock(oldTag, beforeHtml, doc) : null;
-        if (built) {
-          while (el.firstChild) el.removeChild(el.firstChild);
-          while (built.firstChild) el.appendChild(built.firstChild);
-        } else if (typeof beforeHtml === "string") {
-          // The anchor is the page's own block and may hold what the run
-          // allowlist refuses (a link). It is cleaned, never written raw, the
-          // same as replay's writeAnchor (security 1).
-          el.innerHTML = normalize.cleanMarkup(beforeHtml);
-        } else el.textContent = String(item[record.FIELD.BEFORE] || "");
-      });
-      return { element: el, reason: null };
-    }
-
-    function restoreRegion(item) {
-      if (record.hasRunFields(item)) return restoreRun(item);
-      var el = elementFor(item);
-      if (!el) return { element: null, reason: "the region this record points at is not on the page" };
-      var beforeHtml = item[record.FIELD.BEFORE_HTML];
-      var beforeText = item[record.FIELD.BEFORE];
-      epoch.write("editing.undo", function () {
-        if (typeof beforeHtml === "string") el.innerHTML = beforeHtml;
-        else el.textContent = String(beforeText || "");
-      });
-      return { element: el, reason: null };
-    }
-
-    function restoreDeleted(item) {
-      var where = deleted[item[record.FIELD.ID]];
-      if (!where) return { element: null, reason: "nothing is remembered about where this block was" };
-      if (!where.parent || !where.parent.isConnected) {
-        return { element: null, reason: "the container this block lived in is gone from the page" };
-      }
-      var node = where.node;
-      if (!node) {
-        node = doc.createElement(where.tag || "p");
-        node.innerHTML = String(where.html || "");
-      }
-      epoch.write("editing.undo_delete", function () {
-        if (where.next && where.next.parentNode === where.parent) where.parent.insertBefore(node, where.next);
-        else where.parent.appendChild(node);
-      });
-      return { element: node, reason: null };
-    }
-
-    // ------------------------------------------------------------------------
-    // Which record belongs to which block
-    // ------------------------------------------------------------------------
-
-    function remember(el, id) {
-      forget(id);
-      itemForElement.push({ el: el, id: id });
-    }
-
-    // One more element for a record that already has one: a run block.
-    function rememberAlso(el, id) {
-      itemForElement = itemForElement.filter(function (row) {
-        return row.el !== el;
-      });
-      itemForElement.push({ el: el, id: id });
-    }
-
-    // Drops this record's row, and any row whose block is out of the document.
-    //
-    // The retire paths (undo, commit, retire) already call this, so a record
-    // that leaves the review leaves the list with it. What the list used to keep
-    // was the OTHER shape: a block a repaint replaced, still named by a record
-    // that is still outstanding. Nothing can match a detached node again
-    // (itemFor is asked about a block on the page), and holding one holds its
-    // whole old document tree, so it goes on the next pass through here
-    // (the 2026-09-16 memory audit). `!== false` because a fake block in a unit
-    // test has no isConnected at all, and absent is not detached.
-    function forget(id) {
-      itemForElement = itemForElement.filter(function (row) {
-        if (row.id === id) return false;
-        return !!row.el && row.el.isConnected !== false;
-      });
-    }
-
-    /**
-     * The outstanding record for this block, if it has one. The live map is
-     * asked first because it is exact and free; the anchor is asked second
-     * because it is the durable answer and survives a repaint.
-     */
+    // The outstanding record for this block, if it has one.
     function itemFor(el) {
-      if (!el || !reviewId) return null;
-      var i;
-      for (i = 0; i < itemForElement.length; i += 1) {
-        if (itemForElement[i].el === el) {
-          var got = store.readItem(reviewId, itemForElement[i].id);
-          if (got && !releasedBlock(got)) return got;
-        }
-      }
-      var items = store.read(reviewId);
-      // Every edit record is found on the same page, so they share one reading.
-      var own = anchor.withPageReading(doc, function () {
-        for (var j = 0; j < items.length; j += 1) {
-          var item = items[j];
-          if (!isEditKind(item)) continue;
-          if (releasedBlock(item)) continue;
-          if (elementFor(item) === el) return item;
-        }
-        return null;
-      });
-      if (own) return own;
-      // A run block belongs to the record whose run it is (plan Task 2.1:
-      // itemFor maps any run block back through blocks.runElementsFor).
-      var holding = runRecordHolding(el);
-      return holding ? holding.item : null;
-    }
-
-    /**
-     * Has this record let go of its block? Then the block is the page's own,
-     * and typing in it is a new card. Placed (below), or refused: a refused
-     * record is not on the page, so the passage there is the file's, and
-     * typing into it must never overwrite the refused card's words (spec
-     * docs/features/20261011.01_stuck_replayed_blocks, requirement 1).
-     */
-    function releasedBlock(item) {
-      if (!item) return false;
-      if (item[record.FIELD.STATE] === record.STATE.NOT_HANDLED) return true;
-      return isPlaced(item);
-    }
-
-    /**
-     * Is this record's text already in the source (architecture "Two sittings
-     * in the same place")? Then its blocks are the page's own, and a sitting
-     * on one is an ordinary edit of that block, never a reopen.
-     *
-     * - handled: yes.
-     * - handled, but the handled check could not find it on the page: no.
-     * - a run the agent answered with a proofreading question, now or in an
-     *   earlier round: yes. The proofread flow places the words and then asks,
-     *   and "Use the fixes" or "Keep mine" leave it ready at a new revision.
-     *   The flow walk found the second sitting reopening that placed record.
-     *
-     * Any other ready record, a run included, is unplaced and reopens.
-     */
-    function isPlaced(item) {
-      if (!item) return false;
-      if (item[record.FIELD.HANDLED_NOT_ON_PAGE] === true) return false;
-      if (item[record.FIELD.STATE] === record.STATE.HANDLED) return true;
-      if (!record.isRunRecord(item)) return false;
-      var reply = item[record.FIELD.REPLY];
-      if (reply && reply.proofread === true) return true;
-      var thread = Array.isArray(item[record.FIELD.THREAD]) ? item[record.FIELD.THREAD] : [];
-      for (var i = 0; i < thread.length; i += 1) {
-        if (thread[i] && thread[i].agent && thread[i].agent.proofread === true) return true;
-      }
-      return false;
-    }
-
-    function isEditKind(item) {
-      var kind = item[record.FIELD.KIND];
-      return kind === record.KIND.EDIT || kind === record.KIND.FORMAT_ONLY || kind === record.KIND.DELETE;
-    }
-
-    // Found as replay finds it, by each wording the record is known by. The
-    // reference alone holds the first words, and a rewording has replaced them:
-    // Undo then refused the edit, and a reload gave the block a second record.
-    function elementFor(item) {
-      var region = item[record.FIELD.REGION];
-      if (!region || !region.ref || !doc) return null;
-      return replayRef().elementOf(item, doc, {
-        placement: item[record.FIELD.PLACEMENT] || null,
-        tagAfter: item[record.FIELD.ANCHOR_TAG_AFTER] || null
-      });
-    }
-
-    function regionFor(element) {
-      var region = record.emptyRegion();
-      if (!element) return region;
-      var range = null;
-      if (doc && doc.createRange) {
-        range = doc.createRange();
-        range.selectNodeContents(element);
-      }
-      region.ref = anchor.mint({ element: element, range: range, root: doc });
-      // A mint that failed is stamped lost here, at the moment it fails. Stored
-      // without the stamp, the item read as healthy while its anchor pointed at
-      // nothing, which is what made the original bug silent.
-      region.lost = regions.lostFromMint(region.ref);
-      try {
-        regions.pinLabel(region, anchor.descriptorFor(element, doc));
-      } catch (err) {
-        // A label is a display convenience. A region with a reference and no
-        // label is still a usable record.
-        region.label = null;
-      }
-      return region;
-    }
-
-    // ONE WALK FOR BOTH RECORD KINDS. comments.js owns the heading walk (it
-    // looks inside earlier siblings, not only at them, since 2026-09-11); an
-    // edit's context.heading comes from the same function so a comment and a
-    // hand edit on one block can never name different headings.
-    function headingTextFor(element) {
-      if (!element) return null;
-      if (commentsModule && typeof commentsModule.headingTextFor === "function") {
-        return commentsModule.headingTextFor(element, doc);
-      }
-      var el = element.previousElementSibling;
-      while (el) {
-        if (/^H[1-6]$/.test(el.tagName)) return normalize.normalizeText(el.textContent || "");
-        el = el.previousElementSibling;
-      }
-      var parent = element.parentElement;
-      return parent && doc && parent !== doc.body ? headingTextFor(parent) : null;
-    }
-
-    function contextFor(element, region) {
-      var context = record.emptyContext();
-      if (!element) return context;
-      context.element = element.tagName;
-      context.heading = headingTextFor(element);
-      // The anchor's own context ring, carried into the two fields the
-      // projection has always had room for and nobody ever filled.
-      var ref = region && region.ref;
-      if (ref) {
-        if (typeof ref.prefix === "string") context.prefix = ref.prefix;
-        if (typeof ref.suffix === "string") context.suffix = ref.suffix;
-      }
-      context.subject = anchor.subjectFor(element, doc);
-      return context;
+      var found = reviewId && el ? finder.editOn(el) : null;
+      return found ? found.item : null;
     }
 
     // ------------------------------------------------------------------------
@@ -4524,6 +3141,7 @@
      */
     function enterEditState() {
       if (session) commit({ reason: "edit state" });
+      if (session) return sessionInfo();
       editState = true;
       drawFrame(null);
       positionStateBar();
@@ -4770,6 +3388,7 @@
     function openAfter(block) {
       hideLine();
       if (session) commit({ reason: "write here" });
+      if (session) return null;
       leaveEditState();
       if (!block || !block.isConnected) return null;
       var info = editBlock(block);
@@ -4778,7 +3397,7 @@
       pushHistory();
       var p = newParagraph();
       structural("write_here", function () {
-        insertAfterBlock(holder, p, false);
+        insertAfterBlock(holder, p);
         setCaret(p, 0);
       });
       setCaret(p, 0);
@@ -4840,7 +3459,7 @@
 
     function openEmptyPage() {
       if (!notesReview || !doc || !doc.body || !reviewId || session || hasContent()) return null;
-      var outstanding = store.read(reviewId).some(function (item) {
+      var outstanding = records.all().some(function (item) {
         // Replayable, not outstanding: a run the agent refused is not on the
         // page, so a notes page whose only run was refused is empty and
         // opens ready to type.
@@ -4854,7 +3473,7 @@
       openRun(container, { placement: record.PLACEMENT.START_OF_CONTAINER });
       var p = newParagraph();
       structural("start_of_page", function () {
-        insertAfterBlock(container, p, false);
+        insertAfterBlock(container, p);
       });
       setCaret(p, 0);
       refreshBar();
@@ -5077,11 +3696,11 @@
           row.setAttribute("aria-disabled", on ? "false" : "true");
           row.setAttribute("aria-checked", tag === t.tag ? "true" : "false");
         });
-        var ratio = session.ceiling ? session.ceiling.ratio : 0;
+        var ratio = session.size.ratio();
         if (session.ceilingRefused || ratio >= 1) {
           hintText = CEILING_FULL;
           notice = true;
-        } else if (ratio >= CEILING_WARN_RATIO) {
+        } else if (ratio >= editRules.CEILING_WARN_RATIO) {
           hintText = CEILING_WARN;
           notice = true;
         }
@@ -5196,7 +3815,7 @@
       var out = [];
       var anchorChanged =
         !session.container &&
-        (tagOf(session.anchor) !== session.anchorTag || anchorMarkup() !== session.openedAnchorHtml);
+        (tagOf(session.anchor) !== session.anchorTag || anchorVersion().html !== session.openedAnchorHtml);
       if (anchorChanged) out.push(session.anchor);
       session.run.forEach(function (r) {
         out.push(r.el);
@@ -5645,6 +4264,7 @@
       // line the reviewer's block is still contenteditable and still on screen
       // after a morph, and every keystroke into it is recorded nowhere.
       if (session && session.block) bindBlock(isRun() ? session.host : session.block);
+      records.retry();
       scheduleEmptyPage();
       return { bound: true, listeners: listenerHandles.length };
     }
@@ -5788,6 +4408,9 @@
     }
 
     function onKeydown(event) {
+      // An input method's key is its own: Escape closes its list of words, and
+      // Enter takes one. WebKit says 229 for the key that ended the word.
+      if (event.isComposing || event.keyCode === 229) return;
       if (markers.isInsideOverlay(event.target)) {
         chordFromRail(event);
         return;
@@ -5954,6 +4577,10 @@
       commit({ reason: "click outside" });
     }
 
+    function hasLostReview() {
+      return !!sync && typeof sync.isReadOnly === "function" && sync.isReadOnly();
+    }
+
     function onUnload(event) {
       var committed = commit({ reason: "navigation" });
       // The record and its event are already durable in browser storage by the
@@ -5963,25 +4590,23 @@
       // anything the helper never acknowledged.
       // beforeunload only says the page may leave: a click on a mail or download
       // link fires it and the page stays, still holding the review.
-      if (sync && event && event.type === "beforeunload" && typeof sync.mayLeave === "function") sync.mayLeave();
-      else if (sync && typeof sync.commitOnUnload === "function") sync.commitOnUnload();
+      // The goodbye itself is sync's, which hears pagehide for itself.
+      if (sync && typeof sync.sendBeforeLeaving === "function") sync.sendBeforeLeaving();
       return committed;
     }
 
     function teardown() {
+      if (session && hasLostReview()) {
+        // This window may no longer send anything, so a commit would never
+        // leave it. The words stay a draft, which the window that holds the
+        // review next commits (recoverWithdrawn).
+        if (session.draft) session.draft.flush();
+        dropSession();
+      }
+      commit({ reason: "teardown" });
       unbind();
       unbindBlock();
       editState = false;
-      // Whatever a long run was waiting to write goes to storage first.
-      flushRunDraft();
-      if (session) {
-        var open = session;
-        session = null;
-        closeBurstOf(open);
-        if (open.mode === MODE.RUN) clearHostAttrs(open);
-        else clearEditableAttrs(open.block);
-        protect.release(open.block);
-      }
       hideFrame();
       dropRoom();
       removeLine();
@@ -6006,14 +4631,12 @@
       HINT_FINISH: HINT_FINISH,
       EDITABLE_ATTRS: EDITABLE_ATTRS,
       COMMANDS: COMMANDS,
-      setReview: setReview,
       setPage: setPage,
       setNotes: setNotes,
       isNotes: function () {
         return notesReview;
       },
-      flushDraft: flushRunDraft,
-      onChange: onChange,
+      onChange: records.onChange,
       bind: bind,
       unbind: unbind,
       rebind: rebind,
@@ -6023,13 +4646,16 @@
       commit: commit,
       deleteBlock: deleteBlock,
       format: format,
-      undo: undo,
-      replyAfterUndo: replyAfterUndo,
-      retire: retire,
+      undo: takeBack.undo,
+      replyAfterUndo: function (itemId, rev, status) {
+        // A window that lost the review cannot send the take-back.
+        return hasLostReview() ? null : takeBack.answeredAfterUndo(itemId, rev, status);
+      },
+      retire: takeBack.retire,
       recoverWithdrawn: recoverWithdrawn,
       capture: capture,
       itemFor: itemFor,
-      elementFor: elementFor,
+      elementFor: finder.placeOf,
       isEditing: function () {
         return !!session;
       },
@@ -6068,7 +4694,7 @@
       historyStep: historyStep,
       counters: counters,
       items: function () {
-        return store.read(requireReview());
+        return store.read(reviewId);
       }
     };
   }
@@ -6089,29 +4715,18 @@
     PLACEHOLDER: PLACEHOLDER,
     CEILING_WARN: CEILING_WARN,
     CEILING_FULL: CEILING_FULL,
-    CEILING_WARN_RATIO: CEILING_WARN_RATIO,
     ANNOUNCE: ANNOUNCE,
     FIRST_WORDS: FIRST_WORDS,
     SESSION_HISTORY_MAX: SESSION_HISTORY_MAX,
     TYPING_BURST_IDLE_MS: TYPING_BURST_IDLE_MS,
     SESSION_HISTORY_MAX_CHARS: SESSION_HISTORY_MAX_CHARS,
-    RUN_BYTES_FACTOR: RUN_BYTES_FACTOR,
-    RUN_BLOCK_OVERHEAD: RUN_BLOCK_OVERHEAD,
-    RUN_REMEASURE_BYTES: RUN_REMEASURE_BYTES,
-    RUN_DRAFT_DEFER_BYTES: RUN_DRAFT_DEFER_BYTES,
-    RUN_DRAFT_IDLE_MS: RUN_DRAFT_IDLE_MS,
-    RUN_DRAFT_MAX_WAIT_MS: RUN_DRAFT_MAX_WAIT_MS,
-    runRecordBytes: runRecordBytes,
     counters: counters,
     TOOL_ATTR: markers.TOOL_ATTR,
     BREAK_SHAPE: BREAK_SHAPE,
     breakShapeFor: breakShapeFor,
-    breakMarkup: breakMarkup,
     FORMAT_SHAPE: FORMAT_SHAPE,
     formatShapeFor: formatShapeFor,
     capture: capture,
-    kindFor: kindFor,
-    UNDO_ALREADY_TAKEN_BACK: UNDO_ALREADY_TAKEN_BACK,
     createEditing: createEditing
   };
 });

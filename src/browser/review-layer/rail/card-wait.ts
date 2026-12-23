@@ -5,6 +5,7 @@
 import { AGENT_LIVENESS, livenessOverdue } from "../../../contract/agent-liveness.ts";
 import type { Item } from "../../../contract/record.ts";
 import { isUnansweredReady } from "../../../domain/item-status.ts";
+import { waitState } from "./agent-answer.ts";
 import type { AgentAnswer } from "./agent-answer.ts";
 import { STATUS } from "./rail-names.ts";
 import type { StorageStatus } from "./rail-names.ts";
@@ -35,6 +36,6 @@ export function cardWait(item: Item, facts: WaitFacts): CardWait {
   const sent = Date.parse(item.updated_at || item.created_at || "");
   if (Number.isNaN(sent)) return NOT_WAITING;
   const waitedMs = Math.max(0, facts.now - sent);
-  if (!livenessOverdue(facts.answer?.state ?? null, waitedMs)) return { overdue: false, waitedMs, text: "" };
+  if (!livenessOverdue(waitState(facts.answer, facts.now), waitedMs)) return { overdue: false, waitedMs, text: "" };
   return { overdue: true, waitedMs, text: AGENT_LIVENESS.PROMINENT.CARD.replace("{age}", ageLabel(waitedMs)) };
 }

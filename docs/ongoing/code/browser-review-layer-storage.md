@@ -30,6 +30,7 @@ Browser storage is separate per origin, so `localhost` and `127.0.0.1` are two b
 | `lahe.gen.v1:<key>` | the stamp of that key |
 | `lahe.acked.v1:`, `lahe.refused.v1:` | what the helper confirmed and refused, by record |
 | `lahe.chips.v1:`, `lahe.followups.v1:` | failure chips; unsent messages on answered cards |
+| `lahe.undone.v1:<review>` | the newest 50 undone edits, until their answer comes |
 | `lahe.ui.v1:`, `lahe.held.v1:`, `lahe.seenreplies.v1:`, `lahe.sendkey.v1` | the rail's shape; Hold; replies seen; the send key |
 | `lahe.holder.v1:<review>` | which window holds the review, for the words of a refusal |
 | `lahe.window.id.v1`, `lahe.session.v1:<review>` | in `sessionStorage`: this tab's id, and its helper secret |
@@ -69,6 +70,10 @@ Beside the records, never on them, so a mark cannot leak into a snapshot, an exp
 ## `preferences.ts`
 
 Hold has its own key because the rail's shape is written whole; sharing it would make each writer restate the other's fields. Off removes the key. The pill is a corner and two offsets because a point is off screen after a rotation or a resize. A width is not clamped here: the rail clamps to the window it is in, and the reviewer's own width comes back when the window grows. Only folded cards are listed, so the map does not grow with every card ever opened. Seen replies hold the reply's stamp, not a yes, so a second reply is new again.
+
+## `undone-edits.ts`
+
+An edit undone before the agent's answer arrived leaves no record, and the answer then says that its words are in the source. Without the undone edit nobody would ask for them back, and they returned with the next rebuild. It was once kept in memory, so a reload lost it. Only an edit that was sent at least once is kept. A full storage keeps it for this page and is not an error, since the undo itself has worked. Every accepted answer asks here, so the list is parsed again only when its text changed.
 
 ## `window-session.ts` and `window-claim.ts`: one window per review
 

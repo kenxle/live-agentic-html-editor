@@ -1,9 +1,10 @@
-// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, Active tab, edit rows, choices, comments, export, store or style switch modules, or when one of these tests fails.
+// read-when: Changing a forwarder or bundle entry of the listeners, selection, blocks, anchor, pointing, protect, replay, highlight, conflict toast, rail, zoom, Active tab, edit rows, choices, comments, export, store, edit rules or style switch modules, or when one of these tests fails.
 
 "use strict";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
@@ -22,6 +23,7 @@ const EXPORTS = {
     "signatureOf", "subjectFor", "withPageReading", "wordsOf"
   ],
   pointing: ["bestGuess"],
+  inject: ["CLEARED_GROUPS", "install"],
   protect: [
     "BEFORE_MORPH_EVENTS", "FRAMEWORKS", "LAYER", "MINTED_REGION_ATTRIBUTE", "MORPH_EVENTS", "PROTECTED_ATTRIBUTE",
     "SKIP_ATTRIBUTES", "counters", "displacedChange", "findRegion", "install", "isProtected", "mark", "noteCaret",
@@ -56,28 +58,29 @@ const EXPORTS = {
   conflictToast: ["SEEN_PREFIX", "bodyFor", "createConflictToasts", "titleFor"],
   comments: [
     "POPOVER_DELAY_MS", "POPOVER_KEYS", "createComments", "createPillOffer", "createSelectionPill", "elementForPick",
-    "headingTextFor", "offeredSelection", "spotFor", "targetOfElement", "targetOfSelection"
+    "headingTextFor", "offeredSelection", "placeOfElement", "spotFor", "targetOfElement", "targetOfSelection"
   ],
-  railParts: [
+  editRules: [
+    "CEILING_WARN_RATIO", "DRAFT_DEFER_BYTES", "DRAFT_IDLE_MS", "DRAFT_MAX_WAIT_MS", "RUN_BLOCK_OVERHEAD", "RUN_BYTES_FACTOR",
+    "UNDO_ALREADY_TAKEN_BACK", "committedEdit", "compareVersions", "createDraftClock", "createEditRecords", "createEditSession",
+    "createRecordFinder", "createSizeLimit", "createTakeBack", "deletedBlock", "draftEdit", "foldWords", "isNestedShape",
+    "isOnlyMovedWords", "isSameSitting", "letsGoOfBlock", "movedOffAnchor", "movedOnSplit", "openedEdit", "originOf",
+    "recoveredEdit", "shapeOf", "sittingIn", "storedBlock", "verdictOf", "versionOfMarkup", "wasCommitted"
+  ],
+  overlay: [
     "CARD_ASKING_ATTR", "CARD_COLLAPSED_ATTR", "CARD_LATE_ATTR", "CARD_UNREAD_ATTR", "CARD_UNSEEN_ATTR",
-    "CHEVRON_ICON", "COLLAPSED_LINE_MAX", "DOT_WORDS", "END_REVIEW", "EXIT_ICON", "EXIT_ICON_PATH", "FILTER",
-    "FILTER_EMPTY", "FILTER_ICON", "FILTER_LABEL", "FOLD_ALL", "HAND_EDIT_ATTR", "HELPER_RESTART_MESSAGE",
-    "LIMIT_SEPARATE_STORAGE_NO_HELPER", "MARK_DONE", "PDF", "PDF_ICON", "PDF_ICON_PATH", "PILL_TITLE", "PRESENT",
-    "RAIL_CSS", "RAIL_DEFAULT_CSS_WIDTH", "RAIL_EDGE_GAP", "RAIL_GRIP_LABEL", "RAIL_KEY_STEP", "RAIL_MAX_FRACTION",
-    "RAIL_MAX_MARGIN", "RAIL_MIN_WIDTH", "RAIL_TOKENS", "RAIL_TOKENS_DARK", "SEARCH_MISS_ATTR",
-    "SEARCH_PLACEHOLDER", "STATUS", "STATUS_SHORT", "STATUS_TEXT", "STYLE_ICON", "STYLE_ICON_PATH",
-    "SWIPE_VELOCITY_WINDOW_MS", "TAB", "TABS", "TOAST_FLING_MIN_PX", "TOAST_FLING_SPEED", "TOAST_GONE", "TOAST_MAX",
-    "TOAST_MS", "TOAST_OUT_MS", "TOAST_SWIPE_FRACTION", "TOAST_SWIPE_MAX_PX", "TOAST_SWIPE_SLOP", "activityAt",
-    "ageLabel", "agentLine", "bannerView", "boxOf", "captionTimeLabel", "cardWait", "chipLines", "choiceAnswerText",
-    "clampRailWidth", "clipAtWord", "collapsedLineText", "copyText", "createChipRows", "createDetails",
-    "createDoublePress", "createEndPanel", "createFailureList", "createHeadMenu", "createPaneHead",
-    "createPaneSearch", "createPdfTray", "createPill", "createPopovers", "createRailGrip", "createRefusalPanel",
-    "createShortcutsPanel", "createStyleDropdown", "createSwipe", "createToastColumn", "createToastStack",
-    "defaultRailWidth", "emptyPageLines", "endReviewCounts", "fillTurn", "fullTime", "isBlankStartDraft",
-    "isQuietDraft", "isTabName", "isUnchangedDraft", "maker", "morph", "paneForItem", "placeIn", "readAgentAnswer",
-    "runSummary", "sampleSwipeVelocity", "searchEmptyText", "searchMatches", "setAttribute", "setHidden", "setText",
-    "setTurnTime", "shellOf", "shouldDismissSwipe", "spotFromRect", "standsBefore", "statusView", "timestampLabel",
-    "toastSwipeThreshold", "unfinishedSentence", "waitsOnAgent"
+    "CHEVRON_ICON", "COLLAPSED_LINE_MAX", "END_REVIEW", "EXIT_ICON", "EXIT_ICON_PATH", "FILTER", "FILTER_ICON",
+    "HAND_EDIT_ATTR", "LIMIT_SEPARATE_STORAGE_NO_HELPER", "MARK_DONE", "PDF", "PDF_ICON", "PDF_ICON_PATH",
+    "PILL_TITLE", "PRESENT", "RAIL_DEFAULT_CSS_WIDTH", "RAIL_EDGE_GAP", "RAIL_MIN_WIDTH", "SEARCH_MISS_ATTR",
+    "SEND_TIP_CSS", "STATUS", "STATUS_SHORT", "STATUS_TEXT", "STYLE_ICON", "STYLE_ICON_PATH", "TAB", "TABS",
+    "TOAST_FLING_MIN_PX", "TOAST_FLING_SPEED", "TOAST_GONE", "TOAST_MAX", "TOAST_SWIPE_MAX_PX", "TOAST_SWIPE_SLOP",
+    "activityAt", "ageLabel", "agentLine", "agesByItself", "bannerView", "captionTimeLabel", "choiceAnswerText",
+    "clampRailWidth", "clipAtWord", "collapsedLineText", "createPaneSearch", "createRail", "createSwipe",
+    "defaultRailWidth", "emptyPageLines", "endReviewCounts", "fillTurn", "fullTime", "isLocked", "isQuietDraft",
+    "isTabName", "isTypingKey", "isUnchangedDraft", "paintSendButton", "paintSendButtons", "paintSendForField",
+    "paneForItem", "placeIn", "runSummary", "sampleSwipeVelocity", "searchEmptyText", "searchMatches", "setLocked",
+    "setSendTip", "setTurnTime", "shared", "shouldDismissSwipe", "standingMessage", "standsBefore", "statusView",
+    "timestampLabel", "toastSwipeThreshold", "unfinishedSentence"
   ],
   tabDone: ["createDoneTab"],
   choices: ["REFUSAL", "chipDetail", "createChoices", "judge"],
@@ -106,12 +109,13 @@ const FORWARDED = {
   selection: "selection",
   blocks: "blocks",
   conflictToast: "conflict_toast",
-  railParts: "rail_parts",
+  overlay: "overlay",
   store: "store",
   styleSwitch: "style_switch",
   zoom: "zoom",
   exporter: "export",
-  comments: "comments"
+  comments: "comments",
+  inject: "inject"
 };
 
 test.after(() => build.stop());
@@ -139,4 +143,21 @@ test("in a page each name holds the same exports, and export and exporter are on
     assert.deepEqual(Object.keys(page.LAHE[name]).sort(), [...names].sort(), name);
   }
   assert.equal(page.LAHE.export, page.LAHE.exporter);
+});
+
+test("every name an old layer file asks the namespace for is there in a page", async () => {
+  const code = await build.bundle({ root: REPO_ROOT, entries: manifest.LAYER_FILES, title: "the whole layer", namespace: true });
+  const page = { document: { readyState: "loading", addEventListener() {}, querySelector: () => null }, crypto: globalThis.crypto };
+  page.window = page;
+  vm.createContext(page);
+  vm.runInContext(code, page);
+  const missing = [];
+  for (const file of manifest.LAYER_FILES.map((entry) => entry.path).filter((name) => /^src\/layer\/.*\.js$/.test(name))) {
+    const text = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
+    for (const [asked, name, member] of text.matchAll(/\b(?:ns|LAHE)\.(\w+)(?:\.(\w+))?/g)) {
+      const found = page.LAHE[name];
+      if (found === undefined || (member !== undefined && !(member in found))) missing.push(file + ": " + asked);
+    }
+  }
+  assert.deepEqual(missing, []);
 });

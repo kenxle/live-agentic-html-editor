@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import { validateChoice } from "../../contract/choice.ts";
 import { EVENT, EVENT_TYPES, encodeEventLine, parseEventLine } from "../../contract/events.ts";
-import type { LoggedEvent } from "../../contract/events.ts";
+import type { EventType, LoggedEvent } from "../../contract/events.ts";
 import { isJsonObject } from "../../contract/json-object.ts";
 import type { JsonObject } from "../../contract/json-object.ts";
 import { REPLY_STAMP_MAX } from "../../contract/record.ts";
@@ -43,7 +43,7 @@ export interface EventLogOptions {
 
 export interface EventLog {
   readonly dir: string;
-  readonly append: (reviewId: string, events: unknown) => AppendResult;
+  readonly append: (reviewId: string, events: unknown, allowed?: readonly EventType[]) => AppendResult;
   readonly has: (reviewId: string, eventId: string) => boolean;
   readonly read: (reviewId: string) => LoggedEvent[];
   readonly since: (reviewId: string, cursor?: number | null) => LoggedEvent[];
@@ -189,7 +189,7 @@ function replySeenProblem(event: JsonObject): string | null {
 function refusalOf(eventId: string, event: JsonObject): Rejection | null {
   if (event["event"] === EVENT.REPLY_SEEN) {
     const problem = replySeenProblem(event);
-    if (problem !== null) return { event_id: eventId, reason: problem };
+    if (problem !== null) return { event_id: eventId, code: "READ_MARK_REFUSED", reason: problem };
   }
   const record = event["record"];
   if (typeof record !== "object" || record === null) return null;
@@ -312,7 +312,7 @@ export function createEventLog(options: EventLogOptions): EventLog {
     return events;
   }
 
-  function append(reviewId: string, events: unknown): AppendResult {
+  function append(reviewId: string, events: unknown, allowed?: readonly EventType[]): AppendResult {
     const state = open(reviewId);
     const unfinished = catchUp(state);
     reportUnreadable(state);
@@ -330,20 +330,24 @@ export function createEventLog(options: EventLogOptions): EventLog {
     let seq = state.seq;
     for (const event of list) {
       if (!isJsonObject(event)) {
-        rejected.push({ reason: "an event must be a JSON object" });
+        rejected.push({ code: "EVENT_NOT_AN_OBJECT", reason: "an event must be a JSON object" });
         continue;
       }
       const eventId = event["event_id"];
       if (typeof eventId !== "string" || eventId === "") {
-        rejected.push({ reason: "missing event_id, which is the idempotence key" });
+        rejected.push({ code: "EVENT_ID_MISSING", reason: "missing event_id, which is the idempotence key" });
         continue;
       }
       if (!EVENT_TYPES.some((type) => type === event["event"])) {
-        rejected.push({ event_id: eventId, reason: "unknown event type " + JSON.stringify(event["event"]) });
+        rejected.push({ event_id: eventId, code: "EVENT_TYPE_UNKNOWN", reason: "unknown event type " + JSON.stringify(event["event"]) });
         continue;
       }
       if (state.ids.has(eventId) || batch.has(eventId)) {
         duplicates.push(eventId);
+        continue;
+      }
+      if (allowed !== undefined && !allowed.some((type) => type === event["event"])) {
+        rejected.push({ event_id: eventId, code: "EVENT_TYPE_UNKNOWN", reason: "a page may not post " + String(event["event"]) });
         continue;
       }
       const refusal = refusalOf(eventId, event);

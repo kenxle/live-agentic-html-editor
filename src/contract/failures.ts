@@ -56,6 +56,7 @@ export const CODE_NAMES = [
   "PROTO_CONFIRM_NEEDED",
   "PROTO_NO_LAUNCH",
   "PROTO_CATALOG_UNREADABLE",
+  "PROTO_SERVER_ERROR",
   "CLI_PATH_REFUSED",
   "COPY_FAILED",
   "EXPORT_FAILED"
@@ -494,6 +495,13 @@ export const CODES: { readonly [Code in FailureCode]: FailureDefinition } = {
     SURFACE.CLI,
     "The Library's saved stars file cannot be read, so stars cannot change. Lahe leaves the file as it is.",
     "Fix or move aside catalog.json in the Lahe state folder, then try again."
+  ),
+  PROTO_SERVER_ERROR: row(
+    SEVERITY.BLOCKING,
+    false,
+    SURFACE.CLI,
+    "The request was malformed.",
+    null
   ),
   CLI_PATH_REFUSED: row(
     SEVERITY.BLOCKING,

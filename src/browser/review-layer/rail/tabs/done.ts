@@ -48,6 +48,7 @@ export function createDoneTab(options: DoneTabOptions): DoneTab {
   const counters = { refused: 0 };
   let unwatch: readonly (() => void)[] = [];
   let mounted = false;
+  let turned = new Set<string>();
 
   const marks = createReadMarks(store, reviewId, (item) => {
     const sync = syncNow();
@@ -143,6 +144,15 @@ export function createDoneTab(options: DoneTabOptions): DoneTab {
     marks.batch(() => {
       const items = records.items();
       visits.opened(id, items);
+      paintUnseen(items);
+    });
+  }
+
+  function turnCards(ids: ReadonlySet<string>, folded: boolean): void {
+    marks.batch(() => {
+      const items = records.items();
+      if (folded) for (const id of visits.fresh().ids.filter((one) => ids.has(one))) visits.folded(id, items);
+      else marks.read(items, (item) => ids.has(item.id));
       paintUnseen(items);
     });
   }
@@ -264,14 +274,12 @@ export function createDoneTab(options: DoneTabOptions): DoneTab {
         if (collapsed) endVisit();
         else if (!isQuiet()) visit(rail.currentTab());
       }),
-      rail.onCardCollapse((id, folded) => {
-        if (!folded && isQuiet()) return;
-        marks.batch(() => {
-          const items = records.items();
-          if (folded) visits.folded(id, items);
-          else visits.opened(id, items);
-          paintUnseen(items);
-        });
+      rail.onCardCollapse((id, folded, more) => {
+        turned.add(id);
+        if (more) return;
+        const ids = turned;
+        turned = new Set();
+        if (folded || !isQuiet()) turnCards(ids, folded);
       }),
       comments?.onChange((item, event) => {
         if (event !== "ready" && event !== "reworded" && event !== "closed") return;

@@ -27,9 +27,16 @@ export interface FakeChange {
 export class FakeObserver {
   private pending: FakeChange[] = [];
   private readonly watchers: Set<FakeObserver>;
+  private readonly callback: (changes: readonly FakeChange[]) => void;
 
-  constructor(watchers: Set<FakeObserver>) {
+  constructor(watchers: Set<FakeObserver>, callback: (changes: readonly FakeChange[]) => void = () => undefined) {
     this.watchers = watchers;
+    this.callback = callback;
+  }
+
+  deliver(): void {
+    const changes = this.takeRecords();
+    if (changes.length > 0) this.callback(changes);
   }
 
   observe(): void {
@@ -52,7 +59,7 @@ export class FakeObserver {
 }
 
 export interface FakeView {
-  readonly MutationObserver: new (callback: () => void) => FakeObserver;
+  readonly MutationObserver: new (callback: (changes: readonly FakeChange[]) => void) => FakeObserver;
 }
 
 function textUnder(node: FakeNode): string {
@@ -77,6 +84,16 @@ export class FakeNode {
 
   get nodeValue(): string | null {
     return this.nodeType === ELEMENT ? null : this.data;
+  }
+
+  get isConnected(): boolean {
+    const top = this.parentNode;
+    return top !== null && (top.tagName === "BODY" || top.isConnected);
+  }
+
+  contains(node: FakeNode | null): boolean {
+    for (let at = node; at; at = at.parentNode) if (at === this) return true;
+    return false;
   }
 
   get nextSibling(): FakeNode | null {
@@ -291,8 +308,8 @@ export class FakeDocument {
     const watchers = this.watchers;
     this.defaultView = {
       MutationObserver: class extends FakeObserver {
-        constructor() {
-          super(watchers);
+        constructor(callback: (changes: readonly FakeChange[]) => void) {
+          super(watchers, callback);
         }
       }
     };
@@ -301,6 +318,10 @@ export class FakeDocument {
 
   changed(change: FakeChange): void {
     for (const watcher of this.watchers) watcher.record(change);
+  }
+
+  endTask(): void {
+    for (const watcher of this.watchers) watcher.deliver();
   }
 
   pageCalls(run: () => void): number {

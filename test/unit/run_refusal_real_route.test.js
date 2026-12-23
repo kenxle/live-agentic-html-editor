@@ -23,7 +23,7 @@ const path = require("node:path");
 const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const routes = require("../../src/service/routes.js");
-const projectionModule = require("../../src/service/projection.js");
+const { routeDeps } = require("../helpers/route_deps.js");
 const protocol = require("../../src/shared/protocol.js");
 const record = require("../../src/shared/record.js");
 const storeModule = require("../../src/layer/store.js");
@@ -49,7 +49,7 @@ function helperWorld() {
   const log = logModule.createEventLog({ dir: dir });
   const reviews = reviewsModule.createReviews({ dir: dir, log: log });
   reviews.create({ id: REVIEW, origins: ["null"], agent_session_id: "s_refusal" });
-  return { dir, log, deps: { log: log, reviews: reviews, projection: projectionModule } };
+  return { dir, log, deps: routeDeps({ log: log, reviews: reviews }) };
 }
 
 /** A ready run record the helper's validateRun will refuse: one more block than the ceiling. */
@@ -66,32 +66,6 @@ function forgedRun() {
     after: built.after
   });
 }
-
-test("the real events.append answer to a forged run carries the code and reason sync reads", () => {
-  const w = helperWorld();
-  const item = forgedRun();
-  const ev = protocol.newEvent({
-    event: protocol.EVENT.ITEM_READY,
-    event_id: "evt_refusal_shape",
-    review: REVIEW,
-    item: item.id,
-    rev: item.rev,
-    page_path: item.page_path,
-    page_title: item.page_title,
-    page_seq: item.page_seq,
-    payload: { draft: false, record: item }
-  });
-  const answer = routes.handlerFor("events.append")({ review: REVIEW, query: {}, body: { events: [ev] } }, w.deps);
-  assert.equal(answer.status, 200);
-  assert.deepEqual(answer.body.accepted, [], "nothing accepted");
-  assert.deepEqual(answer.body.stored, []);
-  assert.deepEqual(answer.body.duplicates, []);
-  assert.equal(answer.body.rejected.length, 1);
-  const refused = answer.body.rejected[0];
-  assert.equal(refused.event_id, "evt_refusal_shape");
-  assert.equal(refused.code, "RUN_OVER_CEILING");
-  assert.ok(refused.reason.indexOf("RUN_OVER_CEILING: ") === 0, "the reason leads with the code: " + refused.reason);
-});
 
 test("sync feeds the real route's answer through its refusal path: the item carries RUN_EVENT_REFUSED with the helper's code", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 2000000 });

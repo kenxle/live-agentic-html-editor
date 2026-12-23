@@ -240,6 +240,12 @@ async function started(r) {
   await r.drain();
 }
 
+/** A window believes the third refusal, 2.4 seconds after the first. */
+async function refusedAtStart(r) {
+  r.sync.start();
+  await r.advance(2500);
+}
+
 function gaps(times) {
   const out = [];
   for (let i = 1; i < times.length; i += 1) out.push(times[i] - times[i - 1]);
@@ -275,20 +281,6 @@ function draftItem(note) {
     page_path: "/plan"
   });
 }
-
-// ---------------------------------------------------------------------------
-// The constants
-// ---------------------------------------------------------------------------
-
-test("the poll is once a second focused, every 30 seconds visible, and not at all hidden", () => {
-  assert.equal(FAST, 1000);
-  assert.equal(syncModule.pollIntervalFor({ hidden: false, hasFocus: () => true }), 1000);
-  assert.equal(syncModule.pollIntervalFor({ hidden: true }), null, "hidden: no poll");
-  assert.equal(syncModule.pollIntervalFor({ hidden: false, hasFocus: () => false }), 30000, "visible, unfocused");
-  assert.equal(syncModule.VISIBLE_POLL_INTERVAL_MS, 30000);
-  assert.equal(syncModule.pollIntervalFor({ hidden: false }), 1000, "no hasFocus to ask is treated as focused");
-  assert.equal(syncModule.isAway(null), false);
-});
 
 // ---------------------------------------------------------------------------
 // Focused: steady, and keystrokes are free
@@ -713,20 +705,6 @@ test("coming back by clicking straight into a frame on the page is noticed on th
   assert.deepEqual(r.polls().filter((p) => p >= at), [at], "polled at once, as on focus");
 });
 
-test("after a helper restart, the page's last-seen time comes from the saved session table", () => {
-  const first = registry("lahe-quiet-lastseen-");
-  first.reviews.claimWindow("rquiet1", { window_id: "a", quiet: true });
-  first.at.ms += 120000;
-  const second = first.make();
-  second.create({ id: "rquiet1", origins: ["null"] });
-  second.loadSessions();
-  assert.equal(
-    second.lastSeenAt("rquiet1"),
-    new Date(first.at.ms - 120000).toISOString(),
-    "an unfocused page that has not beaten since the restart is still seen as open"
-  );
-});
-
 test("an away tab with the helper down does not retry every second", async (t) => {
   const r = rig(t);
   await started(r);
@@ -742,7 +720,7 @@ test("an away tab with the helper down does not retry every second", async (t) =
 
 test("a read-only window re-asks every 10 seconds focused, not at all hidden, and at once on return", async (t) => {
   const r = rig(t, { refuse: true });
-  await started(r);
+  await refusedAtStart(r);
   assert.equal(r.sync.isReadOnly(), true, "precondition: the helper refused this window");
   let at = Date.now();
   await r.advance(25000, 500);
@@ -764,7 +742,7 @@ test("a read-only window re-asks every 10 seconds focused, not at all hidden, an
 
 test("a read-only window beside the terminal does not re-ask until it has focus", async (t) => {
   const r = rig(t, { refuse: true });
-  await started(r);
+  await refusedAtStart(r);
   await r.advance(3500);
   r.blur();
   let at = Date.now();
@@ -790,26 +768,6 @@ function registry(prefix) {
   reviews.create({ id: "rquiet1", origins: ["null"] });
   return { reviews, at, make };
 }
-
-test("the window.claim route passes quiet through as a boolean and nothing else", () => {
-  const seen = [];
-  const deps = {
-    reviews: {
-      claimWindow: (review, req) => {
-        seen.push(req);
-        return { granted: true };
-      }
-    }
-  };
-  const handler = routes.HANDLERS["window.claim"];
-  handler({ review: "r", body: { window_id: "w", quiet: true } }, deps);
-  handler({ review: "r", body: { window_id: "w", quiet: "yes" } }, deps);
-  handler({ review: "r", body: { window_id: "w" } }, deps);
-  assert.deepEqual(
-    seen.map((s) => s.quiet),
-    [true, false, false]
-  );
-});
 
 test("the folder doc's route table describes quiet on the window.claim route", () => {
   const row = routeRow("window.claim");

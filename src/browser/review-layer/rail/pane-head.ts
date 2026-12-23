@@ -9,9 +9,9 @@ import type { PopoverGroup } from "./popover.ts";
 import { FILTER } from "./rail-names.ts";
 import type { TabName } from "./rail-names.ts";
 
-export const SEARCH_PLACEHOLDER = "Search";
-export const FILTER_LABEL: Readonly<Record<ActiveFilter, string>> = { all: "All", comments: "Comments", edits: "Edits" };
-export const FILTER_EMPTY: Readonly<Record<Exclude<ActiveFilter, "all">, string>> = {
+const SEARCH_PLACEHOLDER = "Search";
+const FILTER_LABEL: Readonly<Record<ActiveFilter, string>> = { all: "All", comments: "Comments", edits: "Edits" };
+const FILTER_EMPTY: Readonly<Record<Exclude<ActiveFilter, "all">, string>> = {
   comments: "No comments here. Pick All to see your hand edits too.",
   edits: "No hand edits here. Pick All to see your comments too."
 };

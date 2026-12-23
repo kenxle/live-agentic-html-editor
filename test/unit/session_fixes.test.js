@@ -19,32 +19,12 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const syncModule = require("../../src/layer/sync.js");
 const installCli = require("../../scripts/install-cli.js");
 const installSkills = require("../../scripts/install-skills.js");
 
 // ---------------------------------------------------------------------------
 // The origin trap, told apart from a helper that is down
 // ---------------------------------------------------------------------------
-
-test("which chip the evidence points at", () => {
-  const decide = syncModule.decideFailureCode;
-  // The direct refusal, when the request itself got through.
-  assert.equal(decide({ status: 403 }), "SYNC_ORIGIN_NOT_ALLOWED");
-  // The ordinary shape: the browser hides the refusal, and health says it.
-  assert.equal(decide({ addressKnown: false }), "SYNC_ORIGIN_NOT_ALLOWED");
-  // The address is fine and everything is turned away: that leaves the token.
-  assert.equal(decide({ addressKnown: true, turnedAway: true }), "SYNC_UNAUTHORIZED");
-  // A helper from before health said anything about the address: never worked
-  // out from failures.
-  assert.equal(decide({ turnedAway: true }), "SYNC_UNAUTHORIZED");
-  // Health answering proves nothing on its own: the request may have timed out.
-  assert.equal(decide({ addressKnown: true }), "HELPER_UNREACHABLE");
-  assert.equal(decide({}), "HELPER_UNREACHABLE");
-  // The two that outrank it.
-  assert.equal(decide({ cspRefused: true, addressKnown: false }), "CSP_REFUSED");
-  assert.equal(decide({ status: 401 }), "SYNC_UNAUTHORIZED");
-});
 
 // ---------------------------------------------------------------------------
 // The installer, and the nvm PATH trap

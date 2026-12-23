@@ -147,3 +147,24 @@ test("a remount reads the stored chips again, after the standing ones it already
   book.reload();
   assert.deepEqual(codes(book), ["HELPER_UNREACHABLE", "COPY_FAILED"]);
 });
+
+test("the newest failure of the connection stands, and the one before it when that ends", () => {
+  const { book, drawn } = world();
+  const says = (): string | undefined => book.standing()?.code;
+  book.add(failure("HELPER_UNREACHABLE"));
+  assert.equal(says(), "HELPER_UNREACHABLE");
+  book.add(failure("HELPER_CONTRACT_OLDER", "the helper reports service contract 1"));
+  assert.deepEqual([says(), book.standing()?.copy], ["HELPER_CONTRACT_OLDER", "the helper reports service contract 1"]);
+  book.add(failure("CHOICE_GROUP_INERT", "one"));
+  book.add(failure("COPY_FAILED"));
+  assert.equal(says(), "HELPER_CONTRACT_OLDER", "neither is about the connection");
+  const before = drawn.standing;
+  book.add(failure("HELPER_UNREACHABLE"));
+  assert.deepEqual([says(), drawn.standing], ["HELPER_CONTRACT_OLDER", before], "one that already stands is not newer");
+  book.clear("HELPER_CONTRACT_OLDER");
+  assert.equal(says(), "HELPER_UNREACHABLE");
+  book.add(failure("SECOND_WINDOW_REFUSED"));
+  assert.equal(says(), "SECOND_WINDOW_REFUSED");
+  book.clear();
+  assert.equal(book.standing(), null);
+});

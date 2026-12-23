@@ -26,6 +26,7 @@ const reviewFormat = require("../../src/shared/review_format.js");
 const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const routes = require("../../src/service/routes.js");
+const { routeDeps } = require("../helpers/route_deps.js");
 const sitesModule = require("../../src/service/sites.js");
 const pageRoutes = require("../../src/service/page_routes.js");
 const handledCheck = require("../../src/service/handled_check.js");
@@ -83,7 +84,7 @@ function world(t, mode) {
 function poll(w, reviewId, pagePath, origin) {
   return routes.handlerFor("replies.poll")(
     { review: reviewId, origin: origin, query: { since: 0, page_path: pagePath } },
-    { log: w.log, reviews: w.reviews }
+    routeDeps({ log: w.log, reviews: w.reviews })
   ).body;
 }
 

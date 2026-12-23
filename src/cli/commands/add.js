@@ -1152,7 +1152,6 @@ async function run(argv, used) {
   function writeToDisk() {
     var log = logModule.createEventLog({ dir: dir });
     var reviews = reviewsModule.createReviews({ dir: dir, log: log });
-    reviews.loadFromDisk();
     var spec = {
       origins: origins,
       target_path: pathWrites.target_path,

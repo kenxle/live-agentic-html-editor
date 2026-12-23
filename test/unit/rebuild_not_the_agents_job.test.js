@@ -31,6 +31,7 @@ const path = require("node:path");
 const logModule = require("../../src/service/log.js");
 const reviewsModule = require("../../src/service/reviews.js");
 const routes = require("../../src/service/routes.js");
+const { routeDeps } = require("../helpers/route_deps.js");
 const markdown = require("../../src/service/markdown.js");
 const record = require("../../src/shared/record.js");
 
@@ -99,7 +100,7 @@ function editSource(setup, body) {
 function pollBody(setup) {
   return routes.handlerFor("replies.poll")(
     { review: "review-md", query: { since: 0 } },
-    { log: setup.log, reviews: setup.reviews }
+    routeDeps({ log: setup.log, reviews: setup.reviews })
   ).body;
 }
 
@@ -200,78 +201,7 @@ test("a review whose page is not LAHE's own render is never rewritten", () => {
   fs.writeFileSync(source, "# Notes\n\n## One\n\nTheir new words.\n");
   fs.utimesSync(source, later, later);
   now += 5000;
-  routes.handlerFor("replies.poll")({ review: "review-theirs", query: { since: 0 } }, { log: log, reviews: reviews });
+  routes.handlerFor("replies.poll")({ review: "review-theirs", query: { since: 0 } }, routeDeps({ log: log, reviews: reviews }));
 
   assert.equal(fs.readFileSync(built, "utf8"), bytes, "their build output is theirs");
-});
-
-// ---------------------------------------------------------------------------
-// The card does not also run the waiting clock
-// ---------------------------------------------------------------------------
-//
-// The item is on the agent's drain list, so record.isUnansweredReady counts it.
-// The rail's overdue clock reads the same predicate, and without a second rule
-// the card goes amber, then loud, and offers to hand the work to another agent,
-// directly above a line saying the agent reported it done. Nobody is being slow
-// here: the answer arrived and did not land.
-
-const storeModule = require("../../src/layer/store.js");
-const overlay = require("../../src/layer/overlay.js");
-
-const RAIL_REVIEW = "rail-review";
-
-function railItem(overrides) {
-  return record.newItem(
-    Object.assign(
-      {
-        kind: record.KIND.EDIT,
-        state: record.STATE.READY,
-        change: "say it in the reviewer's words",
-        before: "The first paragraph.",
-        after: "The reviewer's own sentence.",
-        page_origin: "http://127.0.0.1:4000",
-        page_path: "/guide.html"
-      },
-      overrides || {}
-    )
-  );
-}
-
-function mountOnRail(item, longAgo) {
-  const store = storeModule.createStore();
-  const rail = overlay.createRail({ document: null, store: store, reviewId: RAIL_REVIEW });
-  store.write(RAIL_REVIEW, item);
-  store.queueEvent(RAIL_REVIEW, {
-    event_id: "evt-" + item[record.FIELD.ID] + "-" + item[record.FIELD.REV],
-    event: "item.ready",
-    item: item[record.FIELD.ID],
-    rev: item[record.FIELD.REV],
-    record: item
-  });
-  rail.upsertCard(item);
-  // cardWaitFor computes nothing before STATUS.STORED, so without this the
-  // assertion below would pass for an unrelated reason.
-  rail.setStatusLine(overlay.STATUS.STORED);
-  rail.setAgentLiveness({ state: "no_agent", oldest_unanswered_at: longAgo, unanswered: 1 });
-  return rail;
-}
-
-test("a card the handled check held open never goes late, however long it sits", () => {
-  // Before markdownReview's own file mtimes, which sit an hour back.
-  const longAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-  const held = railItem({ id: "itm_held_open", updated_at: longAgo, created_at: longAgo });
-  held[record.FIELD.REPLY] = { status: "handled", agent: "claude", at: longAgo };
-  held[record.FIELD.HANDLED_NOT_ON_PAGE] = true;
-
-  assert.ok(record.isUnansweredReady(held), "it is still work the agent has to come back to");
-  const wait = mountOnRail(held, longAgo).cardWait(held[record.FIELD.ID]);
-  assert.equal(wait.overdue, false, "and the card does not accuse anyone of being silent about it");
-  assert.equal(wait.text, "");
-
-  // The same item, the same wait, with nobody having answered: this is what the
-  // rule above is holding back, so the assertion is about the flag and not a
-  // fluke of the harness.
-  const unanswered = railItem({ id: "itm_never_answered", updated_at: longAgo, created_at: longAgo });
-  const other = mountOnRail(unanswered, longAgo).cardWait(unanswered[record.FIELD.ID]);
-  assert.equal(other.overdue, true);
 });

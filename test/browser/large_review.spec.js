@@ -33,6 +33,9 @@ const OPEN_COMMENTS = 40;
 const TYPED = "abcdefghij";
 const RUN_BLOCKS = 90;
 const TYPED_RUN_BLOCKS = 40;
+// A pass is measured over 300 open records: 250 comments and 50 edits.
+const PASS_RECORDS = 300;
+const PASS_EDITS = 50;
 // The budget is 50 ms per task (PERFORMANCE.md). The spec fails at twice that
 // so a loaded machine does not fail it, while a regression like the one that
 // cost about 300 ms a keystroke still does.
@@ -195,12 +198,13 @@ async function startCounting(page) {
       counts.doneRefresh += 1;
       return refresh.apply(this, arguments);
     };
-    const highlight = window.LAHE.highlight;
-    const paint = highlight.paintSendButtons;
-    highlight.paintSendButtons = function () {
-      counts.sendPaints += 1;
-      return paint.apply(this, arguments);
-    };
+    for (const root of [Document.prototype, DocumentFragment.prototype, Element.prototype]) {
+      const search = root.querySelectorAll;
+      root.querySelectorAll = function (selector) {
+        if (String(selector).indexOf("[data-lahe-send]") !== -1) counts.sendPaints += 1;
+        return search.call(this, selector);
+      };
+    }
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) counts.longTasks.push(Math.round(entry.duration));
     }).observe({ type: "longtask" });
@@ -447,6 +451,46 @@ test.describe("a large review stays responsive", () => {
     expect(counts.doneRefresh, "Done refreshes while typing").toBe(0);
     expect(counts.upsert, "card repaints for " + TYPED.length + " keystrokes").toBeLessThanOrEqual(TYPED.length * 2);
     expect(Math.max(0, ...counts.longTasks), "the longest task while typing, ms").toBeLessThan(LONG_TASK_LIMIT_MS);
+  });
+
+  test("with Hold on and forty comments queued, ten polls copy no event of the queue", async ({ page }) => {
+    await seedLargeReview(page, "large-hold", pages);
+    const counts = await page.evaluate(async (open) => {
+      const store = window.LAHE.store.createStore({ locks: null });
+      const review = "large-hold-queue";
+      const answer = { accepted: [], events: [], seq: 1, granted: true };
+      const copies = { count: 0 };
+      const sync = window.LAHE.sync.createSync({
+        review,
+        token: "t",
+        helperOrigin: "http://127.0.0.1:9",
+        store: Object.assign({}, store, {
+          pendingEvents: (id) => {
+            copies.count += 1;
+            return store.pendingEvents(id);
+          }
+        }),
+        document: null,
+        window: null,
+        fetch: async () => ({ ok: true, status: 200, json: async () => answer })
+      });
+      store.setHeld(review, true);
+      const items = window.__laheEdits.items().filter((item) => item.state === "ready").slice(0, open);
+      items.forEach((item) => sync.recordItem(item, { immediate: "ready" }));
+      await sync.flush();
+      const before = copies.count;
+      for (let i = 0; i < 10; i += 1) await sync.poll();
+      const after = copies.count;
+      const { queued, counters } = sync.status();
+      sync.stop();
+      return { items: items.length, looked: before, copied: after - before, queued, polls: counters.polls, posts: counters.posts };
+    }, OPEN_COMMENTS);
+    expect(counts.items).toBe(OPEN_COMMENTS);
+    expect(counts.queued).toBe(OPEN_COMMENTS);
+    expect(counts.polls).toBe(10);
+    expect(counts.posts, "held work is not posted").toBe(0);
+    expect(counts.looked, "the queue was read once to find that it is held").toBeGreaterThan(0);
+    expect(counts.copied, "and by no poll after that").toBe(0);
   });
 
   test("opening, sending and closing a comment upserts one card each", async ({ page }) => {
@@ -807,7 +851,9 @@ test.describe("a large review stays responsive", () => {
       return { reads, texts, wrote: summary.wrote };
     });
     expect(counted.wrote, "edits put back").toBe(50);
-    expect(counted.reads, "texts read by the pass, on a page of " + counted.texts).toBeLessThanOrEqual(counted.texts * 2);
+    // Each text of the page once, and an edit's own few again when it is
+    // compared and after it is written.
+    expect(counted.reads, "texts read by the pass, on a page of " + counted.texts).toBeLessThanOrEqual(counted.texts + 50 * 12);
   });
 
   test("twenty runs already in place read a few blocks each, never the rest of the page", async ({ page }) => {
@@ -893,6 +939,198 @@ test.describe("a large review stays responsive", () => {
     expect(counted.second, "what the second pass asked and said").toEqual({ guesses: 0, rail: 0 });
   });
 
+  // An open review of 300 records on the large page, as the real boot leaves it:
+  // every edit back in place, every comment painted, nothing waiting. Each
+  // record holds a reference minted from its own paragraph.
+  async function openReviewOf300(page, review) {
+    await page.goto(url(pages, review));
+    await booted(page);
+    const made = await page.evaluate(
+      ({ comments, edits }) => {
+        const { anchor, record } = window.LAHE;
+        const template = window.__laheEdits.commentOn("s559p0", "about the plan", "Template.");
+        const comment = window.__laheEdits.items().find((item) => item.id === template);
+        const refOf = (element) => anchor.mint({ element, root: document });
+        const items = [];
+        for (let i = 0; i < comments; i += 1) {
+          const item = JSON.parse(JSON.stringify(comment));
+          item.id = "itm_" + (i + 1).toString(16).padStart(24, "0");
+          item.region.ref = refOf(document.getElementById("s" + i + "p1"));
+          items.push(item);
+        }
+        for (let i = 0; i < edits; i += 1) {
+          const element = document.getElementById("s" + (300 + i) + "p2");
+          const after = "Reworded paragraph number " + i + ".";
+          items.push(
+            record.newItem({
+              kind: "edit",
+              state: "ready",
+              page_origin: comment.page_origin,
+              page_path: comment.page_path,
+              before: element.textContent,
+              before_html: element.innerHTML,
+              after,
+              after_html: after,
+              region: { ...record.emptyRegion(), ref: refOf(element) }
+            })
+          );
+        }
+        return window.__laheEdits.seed(items);
+      },
+      { comments: PASS_RECORDS - PASS_EDITS - 1, edits: PASS_EDITS }
+    );
+    expect(made, "records in the store").toBe(PASS_RECORDS);
+    await page.reload();
+    await booted(page);
+    await pollPage(page, () => window.__lahe.settled() === true, undefined, {
+      message: "the boot's settling repaint to run",
+      timeout: 60000
+    });
+    await page.evaluate(watchReads);
+    const first = await page.evaluate(() => window.__reads(() => window.LAHE.replay.runPass("manual")));
+    expect(first.pass, "every record found, every edit in place").toEqual({ records: PASS_RECORDS, wrote: 0, lost: 0, failed: 0, conflicts: 0 });
+  }
+
+  // Counts what a run reads of the reviewed document, which searches it makes
+  // over a text as long as a page, and what it writes on the rail. The browser
+  // functions are wrapped, never replaced.
+  function watchReads() {
+    const doc = document.getElementById("doc");
+    const contains = Node.prototype.contains;
+    const PAGE_SIZED = 20000;
+    let seen = null;
+    const note = (node, name) => {
+      if (!seen || !(node instanceof Node)) return;
+      if (node !== document && node !== document.body && !contains.call(doc, node)) return;
+      seen.calls += 1;
+      seen.kinds[name] = (seen.kinds[name] || 0) + 1;
+      const element = node.nodeType === 1 ? node : node.parentElement;
+      if (element) seen.elements.add(element);
+    };
+    const wrapGetter = (owner, name) => {
+      const real = Object.getOwnPropertyDescriptor(owner, name);
+      Object.defineProperty(owner, name, {
+        ...real,
+        get() {
+          note(this, name);
+          return real.get.call(this);
+        }
+      });
+    };
+    const wrapCall = (owner, name) => {
+      const real = owner[name];
+      owner[name] = function (...args) {
+        note(this, name);
+        return real.apply(this, args);
+      };
+    };
+    for (const name of ["children", "innerHTML", "attributes", "firstElementChild"]) wrapGetter(Element.prototype, name);
+    for (const name of ["firstChild", "childNodes", "textContent", "nodeValue"]) wrapGetter(Node.prototype, name);
+    wrapGetter(CharacterData.prototype, "data");
+    for (const name of ["getAttribute", "hasAttribute", "querySelector", "querySelectorAll", "getElementsByTagName", "matches"]) wrapCall(Element.prototype, name);
+    for (const name of ["querySelector", "querySelectorAll", "getElementsByTagName"]) wrapCall(Document.prototype, name);
+    for (const name of ["indexOf", "includes"]) {
+      const real = String.prototype[name];
+      String.prototype[name] = function (...args) {
+        if (seen && this.length > PAGE_SIZED) seen.pageSearches += 1;
+        return real.apply(this, args);
+      };
+    }
+    const rail = window.__laheEdits.rail;
+    for (const name of ["setCardBadge", "clearCardBadge", "setCardNotice", "attachCardNode", "detachCardNode", "upsertCard"]) {
+      const real = rail[name];
+      rail[name] = function (...args) {
+        if (seen) seen.railWrites += 1;
+        return real.apply(this, args);
+      };
+    }
+    window.__reads = (run) => {
+      const mine = { calls: 0, kinds: {}, elements: new Set(), pageSearches: 0, railWrites: 0 };
+      seen = mine;
+      let result;
+      try {
+        result = run();
+      } finally {
+        seen = null;
+      }
+      const pass = result && result.results && {
+        records: result.results.filter((one) => one.element).length,
+        wrote: result.wrote,
+        lost: result.lost,
+        failed: result.failed,
+        conflicts: result.conflicts
+      };
+      return { ...mine, elements: mine.elements.size, pass, result: typeof result === "string" ? result : null };
+    };
+  }
+
+  const NOTHING_READ = { calls: 0, kinds: {}, elements: 0, pageSearches: 0, railWrites: 0 };
+  // Body and main both hold the whole page. Each is searched up to the text,
+  // then on to the end for a second copy.
+  const ONE_TEXT_SEARCHED = 4;
+  const ALL_IN_PLACE = { records: PASS_RECORDS, wrote: 0, lost: 0, failed: 0, conflicts: 0 };
+
+  test("a pass over 300 records where nothing changed reads no element, searches no text and tells the rail nothing", async ({ page }) => {
+    await openReviewOf300(page, "large-same");
+    const seen = await page.evaluate(() => window.__reads(() => window.LAHE.replay.runPass("manual")));
+    expect(seen).toMatchObject({ ...NOTHING_READ, pass: ALL_IN_PLACE });
+  });
+
+  test("a class or a style that changed on half the page costs a pass nothing", async ({ page }) => {
+    await openReviewOf300(page, "large-class");
+    const seen = await page.evaluate(() => {
+      document.querySelectorAll("#doc section").forEach((section, i) => {
+        if (i % 2 === 0) section.setAttribute("class", "seen");
+        else section.setAttribute("style", "color: inherit");
+      });
+      return window.__reads(() => window.LAHE.replay.runPass("manual"));
+    });
+    expect(seen).toMatchObject({ ...NOTHING_READ, pass: ALL_IN_PLACE });
+  });
+
+  test("a pass after one paragraph with no record changed reads that paragraph and what holds it", async ({ page }) => {
+    await openReviewOf300(page, "large-one");
+    const seen = await page.evaluate(() => {
+      document.querySelector("#s400p3 em").textContent = "something new";
+      return window.__reads(() => window.LAHE.replay.runPass("manual"));
+    });
+    expect(seen.pass).toEqual(ALL_IN_PLACE);
+    expect(seen.pageSearches, "searches over a text as long as the page").toBe(0);
+    expect(seen.railWrites).toBe(0);
+    // The paragraph, its three inline elements, the section, main and body.
+    expect(seen.elements, "elements read: " + JSON.stringify(seen.kinds)).toBeLessThanOrEqual(8);
+  });
+
+  test("a pass after one record's own paragraph was written anew looks for that record only", async ({ page }) => {
+    await openReviewOf300(page, "large-own");
+    const seen = await page.evaluate(() => {
+      const old = document.getElementById("s120p1");
+      const next = old.cloneNode(true);
+      next.removeAttribute("data-lahe-id");
+      old.replaceWith(next);
+      return window.__reads(() => window.LAHE.replay.runPass("manual"));
+    });
+    expect(seen.pass).toEqual(ALL_IN_PLACE);
+    expect(seen.pageSearches, "searches over a text as long as the page").toBeLessThanOrEqual(ONE_TEXT_SEARCHED);
+    expect(seen.railWrites).toBe(0);
+    expect(seen.elements, "elements read: " + JSON.stringify(seen.kinds)).toBeLessThanOrEqual(16);
+  });
+
+  test("a new comment on a page already read looks at its own place, not at the page again", async ({ page }) => {
+    await openReviewOf300(page, "large-new");
+    // The first comment of a load reads the page's headings, once.
+    const seen = await page.evaluate(() => {
+      window.__laheEdits.openCommentBox("s410p0", "about the plan");
+      return window.__reads(() => String(window.__laheEdits.openCommentBox("s411p0", "about the plan")));
+    });
+    expect(seen.result, "a comment box open on the paragraph").toBe("true");
+    const made = await page.evaluate(() => window.__laheEdits.items().map((item) => item.region.ref.path));
+    expect(made, "the comment's own place").toContain("body>main:1>section:412>p:1");
+    expect(seen.pageSearches, "searches over a text as long as the page").toBeLessThanOrEqual(ONE_TEXT_SEARCHED);
+    // The paragraph, what holds it, its neighbours and their inline elements.
+    expect(seen.elements, "elements read: " + JSON.stringify(seen.kinds)).toBeLessThanOrEqual(16);
+  });
+
   test("a commit refreshes the rail once per tab, not once per card", async ({ page }) => {
     await seedLargeReview(page, "large-commit", pages);
     await startCounting(page);
@@ -903,15 +1141,124 @@ test.describe("a large review stays responsive", () => {
     await commitEdit(page);
     const counts = await readCounts(page);
 
-    // Each refresh repaints every card it holds, which is expected. The
-    // rail-wide repaints (every Send button, the tab counts) happen once per
-    // refresh, not once per card: three tabs, two roots each.
+    // Each refresh names every card it holds, which is expected. The Send
+    // buttons say the same as before, so nothing looks for them.
     expect(counts.upsert, "a commit does refresh the cards").toBeGreaterThan(0);
-    expect(counts.sendPaints, "rail-wide Send button repaints for one commit").toBeLessThanOrEqual(12);
+    expect(counts.sendPaints, "searches for every Send button in one commit").toBe(0);
     // Over the 50 ms budget still: the Done tab repaints all 320 of its cards
     // on a commit. It took 2.1 s before; about 0.2 s now. A backstop, and an
     // open item in docs/ongoing/PERFORMANCE.md.
     expect(Math.max(0, ...counts.longTasks), "the longest task in the commit, ms").toBeLessThan(COMMIT_LIMIT_MS);
+  });
+
+  // Everything the rail's root and storage are asked while `run` works in the
+  // page. A call that writes what already stands counts as a write.
+  async function railWork(page, run) {
+    return page.evaluate((source) => {
+      const rail = window.__lahe.rail;
+      const store = window.__lahe.handle.allStore;
+      const root = rail.tabBody("active").getRootNode();
+      const work = { searches: 0, stored: [], held: 0, lists: 0 };
+      const undo = [];
+      const wrap = (on, name, before) => {
+        const real = on[name];
+        on[name] = function () {
+          before.apply(this, arguments);
+          return real.apply(this, arguments);
+        };
+        undo.push(() => {
+          on[name] = real;
+        });
+      };
+      for (const on of [Document.prototype, DocumentFragment.prototype, Element.prototype]) {
+        for (const name of ["querySelector", "querySelectorAll"]) wrap(on, name, () => (work.searches += 1));
+      }
+      wrap(Storage.prototype, "setItem", (key) => work.stored.push(key));
+      wrap(store, "pendingEvents", () => (work.held += 1));
+      const written = [];
+      const wrote = function () {
+        const node = this.nodeType === 1 ? this : this.parentElement;
+        if (node && node.getRootNode() === root) written.push(node);
+      };
+      for (const name of ["setAttribute", "removeAttribute", "append", "replaceChildren"]) wrap(Element.prototype, name, wrote);
+      for (const name of ["insertBefore", "appendChild", "removeChild"]) wrap(Node.prototype, name, wrote);
+      const text = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+      Object.defineProperty(Node.prototype, "textContent", {
+        ...text,
+        set(value) {
+          wrote.call(this);
+          text.set.call(this, value);
+        }
+      });
+      const answer = new Function("rail", "store", "return (" + source + ")(rail, store)")(rail, store);
+      Object.defineProperty(Node.prototype, "textContent", text);
+      undo.forEach((put) => put());
+      const done = written.filter((node) => {
+        const card = node.closest("[data-card-id]");
+        return card && rail.getCard(card.getAttribute("data-card-id")).pane === "done";
+      });
+      return { ...work, writes: written.length, doneWrites: done.length, answer };
+    }, run.toString());
+  }
+
+  test("a refresh of every card with nothing changed writes nothing and searches nothing", async ({ page }) => {
+    await seedLargeReview(page, "large-unchanged", pages);
+    const work = await railWork(page, (rail) =>
+      rail.batchCards(() => {
+        const ids = rail.cardIds();
+        for (const id of ids) {
+          const { item, state } = rail.getCard(id);
+          rail.upsertCard({ ...item });
+          rail.setCardState(id, state);
+        }
+        return ids.length;
+      })
+    );
+    expect(work.answer, "cards refreshed").toBeGreaterThan(DONE_COMMENTS);
+    expect(work.writes, "writes to the rail").toBe(0);
+    expect(work.searches, "selectors run").toBe(0);
+    expect(work.stored, "storage written").toEqual([]);
+  });
+
+  test("a changed agent answer writes to the cards that wait and to no done card", async ({ page }) => {
+    await seedLargeReview(page, "large-answer", pages);
+    const work = await railWork(page, (rail) => {
+      rail.setStatusLine("stored");
+      const long = new Date(Date.now() + 3600000).toISOString();
+      const id = rail.cardIds().find((each) => rail.getCard(each).state === "ready");
+      const { item } = rail.getCard(id);
+      rail.upsertCard({ ...item, updated_at: new Date(Date.now() - 3600000).toISOString() });
+      rail.setAgentLiveness({ state: "waiting", listening: true, oldest_unanswered_at: item.updated_at, session_name: long });
+      return rail.cardNode(id).getAttribute("data-lahe-late");
+    });
+    expect(work.answer, "the old open card turned amber").toBe("true");
+    expect(work.writes).toBeGreaterThan(0);
+    expect(work.doneWrites, "writes to done cards").toBe(0);
+  });
+
+  test("while Hold is on, a refresh of every card asks for the queue once", async ({ page }) => {
+    await seedLargeReview(page, "large-hold", pages);
+    const work = await railWork(page, (rail, store) => {
+      store.setHeld("large-hold", true);
+      rail.batchCards(() => {
+        for (const id of rail.cardIds()) rail.upsertCard({ ...rail.getCard(id).item });
+      });
+      return rail.isHeld();
+    });
+    expect(work.answer).toBe(true);
+    // The last question is the spec's own isHeld().
+    expect(work.held, "looks at the queue").toBe(2);
+  });
+
+  test("folding a tab writes storage once, and opening it writes the settings and the read marks once each", async ({ page }) => {
+    await seedLargeReview(page, "large-fold", pages);
+    const folded = await railWork(page, (rail) => rail.setCardsCollapsed("done", true).length);
+    expect(folded.answer, "cards folded").toBeGreaterThanOrEqual(DONE_COMMENTS);
+    expect(folded.stored).toEqual(["lahe.ui.v1:large-fold"]);
+    const opened = await railWork(page, (rail) => rail.setCardsCollapsed("done", false).length);
+    expect(opened.answer).toBe(folded.answer);
+    expect(opened.stored.filter((key) => key.indexOf("lahe.ui.v1:") === 0)).toHaveLength(1);
+    expect(opened.stored.filter((key) => key.indexOf("lahe.seenreplies.v1:") === 0).length).toBeLessThanOrEqual(1);
   });
 
   test("collapsing and opening the rail copies only the cards that fit", async ({ page }) => {
@@ -1008,6 +1355,8 @@ test.describe("a large review stays responsive", () => {
           Object.defineProperty(Node.prototype, "textContent", property);
         }
         window.__scans.push({
+          // Set while the Escape that commits is still being handled.
+          inCommitTask: !!window.event && window.event.type === "keydown",
           blocks: texts.length,
           reads: read.length,
           different: new Set(read).size,
@@ -1018,11 +1367,24 @@ test.describe("a large review stays responsive", () => {
     });
     await commitEdit(page);
 
+    await pollPage(page, () => window.__scans.length > 0, undefined, { message: "the scan the commit owes" });
     const scans = await page.evaluate(() => window.__scans);
-    expect(scans.length, "a commit reads the page").toBeGreaterThan(0);
+    expect(scans.filter((scan) => scan.inCommitTask).length, "scans in the commit's own task").toBe(0);
     for (const scan of scans) {
       expect(scan.blocks, "the leaf blocks of the large page").toBeGreaterThan(2500);
-      expect(scan).toEqual({ blocks: scan.blocks, reads: scan.blocks, different: scan.blocks, containers: 0 });
+      expect(scan).toEqual({ inCommitTask: false, blocks: scan.blocks, reads: scan.blocks, different: scan.blocks, containers: 0 });
     }
+  });
+
+  test("twenty replaceState calls by the page make no remount and no replay pass", async ({ page }) => {
+    await seedLargeReview(page, "large-routes", pages);
+    const count = () =>
+      page.evaluate(() => ({ remounts: window.__lahe.counters.remounts, passes: window.__lahe.counters.replayPasses }));
+    const before = await count();
+    await page.evaluate(() => {
+      for (let i = 0; i < 20; i += 1) history.replaceState({}, "", location.pathname + location.search + "#at-" + i);
+    });
+    await page.evaluate(twoFrames);
+    expect(await count()).toEqual(before);
   });
 });

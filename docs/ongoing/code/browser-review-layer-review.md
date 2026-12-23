@@ -59,7 +59,7 @@ The module registers as both `exporter` and `export`, one object. `index` builds
 
 A redraw throws away everything on the page, so each waiting record is found and compared again. It writes in two of four cases: the page is back at the before, or shows an earlier version. In the fourth, both have changed, and it writes nothing: the reviewer picks. [replay_branches.md](../../diagrams/replay_branches.md) draws it.
 
-The parts, in the order a pass uses them: `pass-schedule.ts`, `mutation-gate.ts`, `settling.ts` and `page-clock.ts` say when; `replay.ts` runs the pass over what `replay-context.ts` hands it; `apply-record.ts` takes one record, with `record-place.ts`, `bindings.ts`, `lost-state.ts` and `probable-place.ts` for where it is, `record-compare.ts`, `split-pieces.ts` and `split-region.ts` for what the page says, and `page-write.ts` for the write. An edit that added blocks goes through `apply-run.ts`, `place-run.ts`, `run-view.ts`, `run-conflict.ts`, `leaf-index.ts` and `swappable-block.ts`. `conflicts.ts`, `conflict-card.ts`, `conflict-answer.ts` and `card-marks.ts` are what the reviewer sees and presses. `choice-paint.ts` draws decisions, `page-changes.ts` says whether the page moved, and `page-check.ts` asks for a lost id. Ten of them register as `LAHE.replay`; the old path `src/layer/replay.js` forwards.
+The parts, in the order a pass uses them: `pass-schedule.ts`, `mutation-gate.ts`, `settling.ts` and `page-clock.ts` say when; `replay.ts` runs the pass over what `replay-context.ts` hands it; `apply-record.ts` takes one record, with `record-place.ts`, `bindings.ts`, `lost-state.ts` and `probable-place.ts` for where it is, `record-compare.ts`, `split-pieces.ts` and `split-region.ts` for what the page says, and `page-write.ts` for the write. `comparison-memory.ts` and `record-memory.ts` keep what the last pass worked out. An edit that added blocks goes through `apply-run.ts`, `place-run.ts`, `run-view.ts`, `run-conflict.ts`, `leaf-index.ts` and `swappable-block.ts`. `conflicts.ts`, `conflict-card.ts`, `conflict-answer.ts` and `card-marks.ts` are what the reviewer sees and presses. `choice-paint.ts` draws decisions, `page-changes.ts` says whether the page moved, and `page-check.ts` asks for a lost id. Ten of them register as `LAHE.replay`; the old path `src/layer/replay.js` forwards.
 
 ### What is written, and when not
 
@@ -77,6 +77,10 @@ The parts, in the order a pass uses them: `pass-schedule.ts`, `mutation-gate.ts`
 
 **A refused record is not replayed.** The page then shows the file. Lines the agent had good reason to refuse once stayed on the page for days.
 
+**Markup from a record is cleaned before it is written,** as at capture. For a record this tool made nothing changes. One that came from the helper or another address could carry a handler, and it ran at the next load.
+
+**What a deletion takes off the page is kept** in `taken-blocks.ts`: the block, its parent and what stood after it. Undo needs the place, and after a reload it was replay that took the block out.
+
 ### Finding a record
 
 A record is looked for by every text it is known by, newest first, because the words its reference was made from are gone as soon as its own edit lands.
@@ -89,11 +93,15 @@ A record is looked for by every text it is known by, newest first, because the w
 
 **`isProtected`, never `touches`.** The second is true for everything around the open edit, which is most of the page.
 
+**What replay keeps between passes** (`record-memory.ts`). An answer is kept with everything it was made from, and used again only while each part is the same. A place: the record and whatever a place depends on. A comparison: the record, the element's text and its markup. A split, which looks at the blocks below: the whole page. An edit with new blocks: the whole page, every record, and no open edit, because it reads leaves far from its anchor and other records can own its blocks. A record is compared as written out, since a field changed in place would pass any cheaper check. What a record tells the rail is never kept: it runs each time, asks the card first, and writes a difference only. An answer no pass used is dropped, or it would hold elements of an old page.
+
+**Decision marks** are painted again only when the page or the decisions changed. With no decision, the page is searched for old marks only after something brought one.
+
 ### Lost, and the best guess
 
 **Lost is not said while the page draws.** A diagram replaces its text a moment after the load. The window starts at the end of the first pass, because on a loaded machine the page was not even read once in the first two seconds. A page still changing extends it, to a limit: a chart that never stops must not hide a real loss. A remount starts the two seconds again and keeps the limit of the first pass, so a page that remounts all the time reaches it too. When the window ends, the owed check runs, and then `onSettled`: the boot's second repaint, the page check and the marks on changed blocks.
 
-**Guesses come after every record.** A guess never writes, and a write changes what the page says. A guess is made again only when the page changed (`page-changes.ts`), because each one looks at every element. If its mark is gone while the page did not change, the mark is painted again without asking.
+**Guesses come after every record.** A guess never writes, and a write changes what the page says. A guess is made again only when the page changed (`page-changes.ts`), because each one looks at every element. Only what a guess uses counts: text, elements, `class`, `id`, the author's region and `data-lahe`. If its mark is gone while the page did not change, the mark is painted again without asking.
 
 **A guess on a whole section is not painted.** A wash over everything points at nothing. The card says it is somewhere in the section, and a click still goes there.
 

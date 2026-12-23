@@ -135,11 +135,12 @@ test.describe("the status line tells the truth", () => {
 
       const transitions = await page.evaluate(() => window.__laheRail.statusLog());
       const shape = transitions.filter((value, index) => value !== transitions[index - 1]);
-      expect(shape.slice(-3), "the three transitions, in order").toEqual([
-        "stored",
-        "kept_locally",
-        "stored"
-      ]);
+      expect(shape.at(-1)).toBe("stored");
+      const outage = shape.slice(shape.lastIndexOf("stored", -2) + 1, -1);
+      expect(outage.at(-1), "said until the backlog is stored").toBe("kept_locally");
+      // "Stored" ends when work was due for ten seconds, which can be a moment
+      // before the outage is certain.
+      expect(["kept_unconfirmed", "kept_locally"]).toEqual(expect.arrayContaining(outage));
 
       // Stored is only said once the backlog is actually acknowledged.
       const drained = await page.evaluate(() => window.__laheRail.pending());

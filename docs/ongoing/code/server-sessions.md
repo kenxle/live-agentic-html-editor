@@ -36,7 +36,7 @@ One gap: if the disk fills in the middle of a post, the event can land while `ap
 
 ## `agent-sessions.ts`: who looks after a session
 
-One computer has many sessions and one server. A review belongs to one session for life, and `reviews.js` holds that rule. Who looks after the session can change, and `handoff_rev` counts it: an older agent's monitor sees a higher number and stops.
+One computer has many sessions and one server. A review belongs to one session for life, and `store/review-changes.ts` holds that rule. Who looks after the session can change, and `handoff_rev` counts it: an older agent's monitor sees a higher number and stops.
 
 The wake feed is made before the record, because an agent tails it as soon as it has the id, and tailing a path that is not there yet is a race that ends in a session that never wakes.
 

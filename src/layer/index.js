@@ -861,6 +861,9 @@
       // than a surprise. The reviewer's outstanding work is replayed onto the
       // new page by D7's pass, which is why this sentence can promise it.
       onPageChanged: function () {
+        // The reload saves its reading next, so a reading still owed is taken
+        // first, or the reviewer's own change would count as the page's.
+        owedScan.take();
         rail.setStatusLine(ns.overlay.STATUS.PAGE_RELOADING);
       }
     });
@@ -902,7 +905,9 @@
             (claimed && claimed.acquired === false && claimed.reason) ||
             "The review is still open in another window.";
           if (readOnlyActive) rail.showRefusal({ reason: reason, tried: true });
-          else rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
+          // No answer says nothing about who holds the review, and this window
+          // still does. A chip here once said that another window had it.
+          else if (!result || result.why !== "no_answer") rail.failures.add(failures.failure("SECOND_WINDOW_REFUSED", reason));
           return result;
         });
       });
@@ -942,6 +947,16 @@
     // still see the old value if the store write and this read ever raced.
     rail.onAction("hold-release", function () {
       return sync.flush({ force: true });
+    });
+
+    // The reading of the page's blocks that a commit, an undo or a deletion owes
+    // (the handler below). It reads every block on the page, so it runs in its
+    // own task, a moment after the last of them.
+    var owedScan = ns.sync.createOwedScan({
+      clock: win,
+      scan: function () {
+        ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
+      }
     });
 
     // The editing surface. It is handed sync, because a record is posted by the
@@ -1405,11 +1420,11 @@
       // Not per keystroke: this reads the text of every block on the page, and
       // on a large page that was a long task per key (docs/ongoing/PERFORMANCE.md).
       // While they type, their block is protected and the change painter skips
-      // it (blockIsBusy), and the commit that ends the edit takes the reading.
-      if (event !== "typed") ns.sync.noteStableBlocks(ns.sync.blockTextsIn(doc));
+      // it (blockIsBusy), and the commit that ends the edit owes the reading.
+      if (event !== "typed") owedScan.owe();
       // No sync call here: editing posts through the sync it was handed, on the
       // same act that wrote the record, and posts the delete on the act that
-      // removes one (its unpersist, reached from undo and retire). And NO replay pass here either. The pass
+      // removes one (edit-records.ts, reached from undo and retire). And NO replay pass here either. The pass
       // that follows a commit comes out of protect.release(), once, through the
       // ordinary scheduler; a second one scheduled from this callback would run
       // against the same page for no reason and would hide a regression in the
@@ -1746,7 +1761,16 @@
       // made "Keep mine" a one-shot: the accepted page state it recorded was
       // gone before the pass that needed it (2026-08-14).
       persist: function (item) {
-        store.write(reviewId, item);
+        // Storage is full: the card still says what replay found, the chip says
+        // why it will not last, and nothing goes out that this browser does not
+        // hold. The next pass tries again.
+        var refused = ns.failures.tolerateStorageQuota(function () {
+          store.write(reviewId, item);
+        }, rail.failures.add);
+        if (refused) {
+          rail.upsertCard(item);
+          return;
+        }
         refreshItems();
         rail.upsertCard(item);
         // AND THE HELPER HEARS IT TOO. The lost stamp is the reviewer's answer
@@ -2335,6 +2359,7 @@
         pageObserver = null;
         // And the quiet pass it may have left held (replay.noteMutations).
         ns.replay.cancelQuietPass();
+        owedScan.cancel();
         protect.uninstall();
         editing.teardown();
         zoom.teardown();

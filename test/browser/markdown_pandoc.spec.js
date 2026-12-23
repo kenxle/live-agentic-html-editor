@@ -149,6 +149,24 @@ test.describe("the rail says when pandoc is missing", () => {
     await page.goto("about:blank");
   });
 
+  test("a page drawn plain for another reason says that reason", async ({ page }) => {
+    const reasons = {
+      slow: "This page is in a plain style because the computer was busy. Lahe will draw it again by itself.",
+      failed: "Pandoc could not draw this page, so some blocks show as plain text."
+    };
+    for (const [reason, text] of Object.entries(reasons)) {
+      const html = fs.readFileSync(path.join(withNote.folder, withNote.file), "utf8");
+      const marked = html.replace('name="lahe-render-note" content="pandoc"', 'name="lahe-render-note" content="' + reason + '"');
+      fs.writeFileSync(path.join(withNote.folder, "fenced-" + reason + ".html"), marked);
+      await page.goto(pages.origin + "/fenced-" + reason + ".html");
+      await booted(page);
+      const info = await page.evaluate(() => window.__lahe.handle.rail.renderNoteInfo());
+      expect(info.visible).toBe(true);
+      expect(info.text).toBe(text);
+    }
+    await page.goto("about:blank");
+  });
+
   test("a page with no fenced div shows no line", async ({ page }) => {
     await page.goto(pages.origin + "/" + withoutNote.file);
     await booted(page);

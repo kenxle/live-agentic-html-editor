@@ -394,7 +394,7 @@ Each is real in signature and in state; the DOM work belongs to the owner.
 | --- | --- | --- |
 | `browser/review-layer/review/replay.ts` | 2C, TypeScript B5 | **Real**: the reason enum, the **counters** and the four-branch compare (`record-compare.ts`) |
 | `browser/review-layer/anchoring/anchor.ts` and `mint-reference.ts` | 1C | `mint` and `resolve` signatures; `resolve` defers to `browser/review-layer/anchoring/uniqueness.ts`, which is where the decision already lives |
-| `layer/overlay.js` | 1B | The rail chrome: tabs, the status line states, the dismissible chips, and the card API (`upsertCard`, `setCardState`, `setCardBadge`, `setAgentMessage`, `setCardNotice`) |
+| `browser/review-layer/rail/rail.ts`, its interface in `rail-types.ts` | 1B, TypeScript B6 | **Real**: the rail chrome: tabs, the status line states, the dismissible chips, and the card API (`upsertCard`, `setCardState`, `setCardBadge`, `setAgentMessage`, `setCardNotice`). `layer/overlay.js` forwards to it |
 | `browser/review-layer/protection/protect.ts` | 2B, TypeScript B5 | **Real**: `mark`, `veto`, `snapshot`, `release`, and the **counters** including `restores`, which layer three's assertion reads |
 | `browser/review-layer/storage/store.ts` | 1B, TypeScript B2 | **Real**: synchronous writes keyed by review id, the outbox, delivery marks, preferences, and the one-window claim (`claimWindow`). `layer/store.js` forwards to it |
 | `browser/review-layer/review/comments.ts` | 1D | **Real**: comment boxes that write a draft on every keystroke and mark it ready on the send key; the pill, pick mode and card notes. `layer/comments.js` forwards to it |
@@ -484,10 +484,18 @@ and how much of a sentence a `kill -9` mid-draft can cost (`protocol.FLUSH`):
 **The unload post uses `fetch(..., {keepalive: true})`, never `sendBeacon`.** `sendBeacon` cannot set
 the custom header D11 requires and cannot set the JSON content type, so the obvious tool either drops
 the header (silently breaking "no exceptions") or watches the post get refused during unload, when
-nobody is watching. Keepalive carries headers at the cost of a body limit of roughly **64KB**
-(`FLUSH.KEEPALIVE_MAX_BYTES`, and `protocol.fitsKeepalive(body)` is the check). An edit too large for
-it is already safe in browser storage and goes to the helper on the next load, so the cap costs
+nobody is watching. Keepalive carries headers at the cost of a limit of **64KB**
+(`FLUSH.KEEPALIVE_MAX_BYTES`) for everything a closing page sends together. The browser refuses the
+request that goes over, so the words of a page may take 60,000 bytes in all (`UNLOAD_MAX_BYTES`) and the
+goodbye always fits. An item that does not fit whole stays queued, and smaller ones behind it go. What
+stays is already safe in browser storage and goes to the helper on the next load, so the cap costs
 latency, never work.
+
+**One post has a size.** At most 200 events and 1 MiB of JSON (`POST_MAX_EVENTS`, `POST_MAX_BYTES`), in
+queue order; the next goes as soon as the last was answered. An event over 8,000,000 bytes
+(`EVENT_MAX_BYTES`) can never be stored: it leaves the queue unposted and its card says that the agent
+has not seen it. The words stay in the record. A post that fails is tried again after 250 ms, 500 ms, 1,
+2, 5, 10 and then every 30 seconds, for ever; the first accepted one starts the waits over.
 
 ### The reply line
 
@@ -520,7 +528,7 @@ hand-appended line the same way, so the reviewer gets a malformed-line chip nami
 line rather than a refusal with nothing in it on their card.
 
 `user_needs_to_see_reply` is what the rail's unread badge counts, and what pops a toast over the
-page the reviewer is reading (see `showToast` in overlay.js and `src/browser/review-layer/rail/tabs/reply-toasts.ts`).
+page the reviewer is reading (see `src/browser/review-layer/rail/toast-stack.ts` and `src/browser/review-layer/rail/tabs/reply-toasts.ts`).
 A flag on a routine confirmation therefore interrupts the reviewer for nothing. The agent sets it on a reply the
 reviewer should read: an answer to them, a caveat, a judgment call, a change made differently than
 asked. It is lenient like the other optional fields, so only the literal boolean `true` sets it and
@@ -926,7 +934,7 @@ together with an old origin, and `data-lahe-spellings` carries the page's other 
 
 `review.retire` (CLI secret, like `site.bind`) is `lahe review retire`. Only the owning session may
 retire its review (`PROTO_NOT_OWNER` otherwise). A retired review answers on no page, fails the Origin
-check, takes no events (`PROTO_REVIEW_RETIRED`), and is never counted as its file's review.
+check, takes no events and no `review.write` (both `PROTO_REVIEW_RETIRED`), and is never counted as its file's review.
 
 A link address (`/.lahe-source/<hash>/...`) to a file with its own review is redirected, `302` and
 `no-store`, to the file's own address, built from the registry, only when the request carries both
@@ -967,6 +975,22 @@ that review. It gets no content and no access, and the ids are 48 random bits. W
 out. `SERVICE_CONTRACT` did not move for it: the page reads a missing field as "this helper does not
 say" and goes on.
 
+A page is also told `review_retired: true` when the review it names is retired and its own address is
+registered for it, or would be but for the retirement. It is left out otherwise, so another website learns
+nothing: a retired review and an invented id answer it alike. The exception is the one above: a website that
+knows the id and asks with the origin `null` learns of a review that accepts `null` that it is retired.
+
+**`events.append`.** A page may post `item.created`, `item.content`, `item.ready`, `item.deleted`,
+`item.closed` and `reply.seen`. Every other event type is the server's own, and is rejected one by one
+while the rest of the post is taken. The answer is 200 with `accepted` (on disk, now or before), `stored`
+(now), `duplicates` (before), `rejected` and `seq`. Each rejection has `event_id` when the event had one,
+`reason` and `code`: `EVENT_NOT_AN_OBJECT`, `EVENT_ID_MISSING`, `EVENT_TYPE_UNKNOWN` (also a type a page
+may not post), `READ_MARK_REFUSED`, `CHOICE_REFUSED` or a run's code.
+
+A refused `window.claim` answers 409 with `code: "PROTO_SECOND_WINDOW"` beside the fields it always had.
+A fault inside the server answers 500 `PROTO_SERVER_ERROR` with no path and no error text; the reason is
+in `helper.log`. The origin that could ask may read it.
+
 `library.get` is the built library, served as `application/javascript`, read from `dist/` once at serve
 start (a missing build is a loud startup failure, never a 404 a reviewer meets). It needs no credential
 because it carries no review data and no token: it is the same public bytes as the file in the repo.
@@ -974,6 +998,7 @@ The exemption is `AUTH.NONE` in the route table, exactly the way `health`'s is, 
 branch around the check block.
 
 `review.write` body is `{review, origins: [origin...], target_path?, source_path?, source_hint?, page_path?, adopt_session?}`.
+One request is one change: adoption, origins, paths, `--only` and the source hint are written together. A retired review refuses it.
 `adopt_session` takes a review whose owner is `legacy` into that agent session (a `review.adopted` event), and only while a Library pick-up of this review is pending for that session; anything else is refused with 409. The review token is readable by scripts on the reviewed page, so the pending pick-up, which only the reviewer's click can queue, is the gate. The answer carries `adopted_into`.
 It exists so `add` never has to stop a running helper: writes to a review the helper HOLDS go through
 the helper, which is the single writer of that review's log. Stopping the helper disconnects every
@@ -1149,7 +1174,7 @@ unauthenticated and so never preflighted, and its `address_known` says whether t
 problem. A failed request beside a healthy `health` proves nothing by itself: a stalled helper looks
 the same. `add` also warns before it happens, whenever a static file registers `"null"` alone.
 
-**When a failed request becomes a message** (`src/layer/sync.js`, "What a failed request means"). Until
+**When a failed request becomes a message** (`review/sync/connection-judge.ts` and `connection.ts`). Until
 one of these holds, the chips, the status line and the dot stay as they were:
 
 | What the page has seen | Chip |
@@ -1157,8 +1182,8 @@ one of these holds, the chips, the status line and the dot stay as they were:
 | `address_known: false`, still false 5 seconds later (the helper looks on disk for a review at most every 3 seconds), or a 403 the page can read | `SYNC_ORIGIN_NOT_ALLOWED` |
 | Nothing accepted for 10 seconds (`OUTAGE_GRACE_MS`), and the helper is silent or requests go unanswered | `HELPER_UNREACHABLE` |
 | Nothing accepted for 10 seconds, the helper is up, does not say the address is unknown, and turns requests away at once; or a 401 the page can read | `SYNC_UNAUTHORIZED` |
-| Posts answered with an error status the page can read for 10 seconds | `SYNC_NOT_STORED` |
-| A 410: the review was retired. The page posts nothing more and keeps its queue | `PROTO_REVIEW_RETIRED`, at once |
+| Posts answered with an error status the page can read for 10 seconds, or cut off at once for 10 seconds while polls are answered | `SYNC_NOT_STORED` |
+| A post answered with the code `PROTO_REVIEW_RETIRED`, or `review_retired: true` in `health`: the review was retired. The page posts nothing more and keeps its queue | `PROTO_REVIEW_RETIRED`, at once |
 | The browser reports an enforced content policy violation (a policy that only reports is ignored) | `CSP_REFUSED`, at once |
 
 A status the page can read is an answer, so it never reads as `HELPER_UNREACHABLE`; when only polls are
@@ -1172,6 +1197,24 @@ answer sets it back to 30; a takeover and ending a review stay at 30. No request
 a browser would send the token header on to the new address. A poll or a post still waiting 10 seconds after it was sent counts as no answer yet; it goes on
 waiting, and its late answer clears the chip. When the 10 seconds run out just after the page asked
 something, that question gets 5 seconds (`SLOW_ANSWER_MS`) before it counts as silence.
+
+**A timer that fires late judges nothing.** When one is 2 seconds late or more (`LATE_TIMER_MS`), the page
+was frozen or the computer slept, and the answers may be waiting behind it. The open question gets 5
+seconds from then, at most twice in one silence. A hidden page is judged by nothing.
+
+**"Stored" is a claim with a limit.** While work is queued the line stands as it was, for at most 10
+seconds after the oldest work that may go was due (`STORED_GRACE_MS`). Then it says that the work is kept
+in this browser, until the queue is empty. Drafts in their wait and held work are not due. "Kept locally"
+stands only while one of the chips above does, never because another window has the review.
+
+**Losing the review takes three refusals.** A claim refused at a start or on a beat is asked again after
+1.2 seconds, and the third in a row makes the window read-only. A refusal with `deposed` counts at once.
+A claim nobody answered counts for nothing: the window goes on holding, and the next beat goes in its
+turn, or when any request is accepted again. A window that is read-only because the helper is older asks
+`health` again every 10 seconds with focus, and takes the review back once the helper was replaced.
+
+**`beforeunload` is a question.** A mail link and a download fire it and the page stays, so the words go
+out and the review is kept. `pagehide` gives it back. A page back from the browser's cache claims again.
 
 **One of a kind at a time.** A poll, a post, a claim beat, a read-only window's re-ask and a health check
 each wait for the last of their kind. An event is in one post at a time. The one exception: a page being
@@ -1403,6 +1446,7 @@ with no file bytes. An allowlisted file not on disk yet is a 404 too.
 | `PROTO_CONFIRM_NEEDED` | 409 | A hand-over on a watched session without `confirmed` |
 | `PROTO_NO_LAUNCH` | 409 | A launch on a legacy or worktree row, which has no session a new agent could take over (adversary fixes) |
 | `PROTO_CATALOG_UNREADABLE` | 500 | `catalog.json` is corrupt: a Star or a rename |
+| `PROTO_SERVER_ERROR` | 500 | Something failed inside the server. The reason is in `helper.log` |
 
 **What the API routes answer** (`src/service/catalog_actions.js`). Nothing in a body names a file, a
 root or a URL, and fields a route does not list are never read.
@@ -1661,9 +1705,12 @@ exists. The helper appends one line per READY TRANSITION on a review this sessio
   transitions wake: `item.ready`, and `item.reopened`, which is the reviewer saying "this is not
   done" about an item an agent already answered. The projector treats both as ready, so the feed
   does too; a reopen used to be silent, and a host waiting on the tail waited forever.
-- **Idempotent.** Only events the log newly stored are considered, so a reconnect replay walks past.
-  The feed's own `(review, item, rev)` key is the second belt; a re-ready after rework carries a new
-  rev and legitimately appends again.
+- **Idempotent.** An event the log newly stored adds a line. One stored before adds it only while its
+  item still waits at that revision, which is how a comment whose line was never written still wakes
+  somebody. The feed's own `(review, item, rev)` key refuses a second line; a re-ready after rework
+  carries a new rev and legitimately appends again.
+- **A line that could not be written is owed.** It is tried again at the next post, poll or read of a
+  review of that session. What is owed is in memory: after a restart `lahe monitor` still finds the work.
 - **Pointers, not payloads.** A line carries no `note`, no `change`, and no page text. Intent reaches
   an agent through `review.json` alone, which is where D12's classes and fencing live.
 
@@ -1825,7 +1872,7 @@ round.
 
 The words themselves live in `protocol.AGENT_LIVENESS.TEXT`, `.CONNECTION` and `.DETAIL`, with
 `{age}` and `{reply}` filled in by the layer. They used to be hand-copied into
-`overlay.js`, which is two spellings of one wire value: rename a state and the rail silently stopped
+the rail, which is two spellings of one wire value: rename a state and the rail silently stopped
 recognising it, which looks exactly like a healthy rail with nothing to say.
 
 On the rail, the liveness reaches the overlay whenever any field changes, not only when `state` does,

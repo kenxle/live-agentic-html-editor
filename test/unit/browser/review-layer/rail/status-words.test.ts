@@ -14,7 +14,9 @@ import {
   STATUS_TEXT,
   ageLabel,
   agentLine,
+  agesByItself,
   bannerView,
+  standingMessage,
   statusView
 } from "../../../../../src/browser/review-layer/rail/status-words.ts";
 import type { Standing, StatusView } from "../../../../../src/browser/review-layer/rail/status-words.ts";
@@ -95,8 +97,7 @@ test("the hover text carries everything the tool knows about the connection", ()
   );
   assert.equal(
     view({ state: "waiting", listening: true }, STATUS.KEPT_LOCALLY).title,
-    "The helper is not answering right now, so your work is being kept in this browser until it is. " +
-      "Your comments and edits are stored in this browser and in the helper's log on disk."
+    "The helper is not answering right now, so your work is being kept in this browser until it is."
   );
 });
 
@@ -160,17 +161,24 @@ test("the dot's tip leads with today's words for each state, over the hover line
   assert.equal(tip({ state: "none", listening: null }), "Stored");
 });
 
-test("while the work is only kept here the dot says the program is down, or the refusal's own words", () => {
-  const down = view(null, STATUS.KEPT_LOCALLY);
-  assert.equal(
-    down.tip,
-    "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " +
-      HINT +
-      "\n\n" +
-      down.title
-  );
-  const refused = view(null, STATUS.KEPT_LOCALLY, { code: "X", message: "Turned away.", copy: null });
-  assert.equal(refused.tip, "Turned away. " + HINT);
+test("while nothing answers the dot says the program is down, over the hover line", () => {
+  for (const standing of [null, { code: "HELPER_UNREACHABLE", message: "Lahe isn't answering.", copy: null }]) {
+    const down = view(null, STATUS.KEPT_LOCALLY, standing);
+    assert.equal(down.title, "The helper is not answering right now, so your work is being kept in this browser until it is.");
+    assert.equal(
+      down.tip,
+      "The Lahe program is down, so the page may stop working. Please ask an agent to restart Lahe. " + HINT + "\n\n" + down.title
+    );
+    assert.equal(down.copies, "standing");
+  }
+});
+
+test("the dot copies the standing failure's own detail, or a request to restart", () => {
+  const restart =
+    "The Lahe helper on my computer is down, so my review page cannot save my comments. Please restart it by running: lahe serve";
+  assert.equal(standingMessage(null), restart);
+  assert.equal(standingMessage({ code: "HELPER_UNREACHABLE", message: "x", copy: "HTTP 0" }), restart);
+  assert.equal(standingMessage({ code: "CSP_REFUSED", message: "x", copy: "connect-src" }), "connect-src");
 });
 
 test("the dot says it copies only when there is something to hand on", () => {
@@ -232,9 +240,103 @@ test("the message holds the takeover command and no token, secret or path", () =
   assert.equal(message.includes("/Users/"), false);
 });
 
-test("R113: before anything has failed, the hover says the work is stored the moment the helper confirms it", { todo: true });
-test("R114: a standing failure, or a refused window, is the whole of the dot's tip", { todo: true });
-test("R115: with no standing failure the dot says Lahe isn't answering, never that it is down", { todo: true });
-test("R116: the helper's log on disk is named only while the status is stored", { todo: true });
-test("R117: while the page reloads the hover says it is reloading", { todo: true });
-test("R118: a recent sign from a server that says nobody listens reads as last heard from", { todo: true });
+const KEPT = "Kept in this browser. It is stored the moment the helper confirms it.";
+const LAST_HEARD = { state: "no_agent", listening: false, oldest_unanswered_at: ago(150000), monitor_at: ago(50000) };
+
+test("R113: before anything has failed, the hover says the work is stored the moment the helper confirms it", () => {
+  for (const status of [null, STATUS.KEPT_UNCONFIRMED]) {
+    for (const standing of [null, { code: "CSP_REFUSED", message: "Blocked.", copy: null }]) {
+      const line = view({ state: "waiting", listening: true }, status, standing);
+      assert.deepEqual([line.title, line.tip, line.copies], [KEPT, KEPT, null]);
+    }
+  }
+});
+
+test("R114: a standing failure, or a refused window, is the whole of the dot's tip", () => {
+  const address = { code: "SYNC_ORIGIN_NOT_ALLOWED", message: "Lahe doesn't know this page's address.", copy: "Register it." };
+  const known = view(null, STATUS.KEPT_LOCALLY, address);
+  assert.deepEqual([known.tip, known.copies], ["Lahe doesn't know this page's address. " + HINT, "standing"]);
+  assert.equal(known.title, "Lahe doesn't know this page's address.");
+  const refused = { code: "SECOND_WINDOW_REFUSED", message: "This review is open in another window, so this one is read-only.", copy: null };
+  const lost = view(null, STATUS.KEPT_LOCALLY, refused);
+  assert.deepEqual([lost.tip, lost.copies], [refused.message, null], "nothing is copied for a second window");
+  assert.equal(view({ state: "none", listening: true }, STATUS.STORED, address).tip.startsWith("Agent listening"), true);
+});
+
+test("R116: the helper's log on disk is named only while the status is stored", () => {
+  for (const status of [null, ...Object.values(STATUS)]) {
+    const line = view({ state: "waiting", listening: true }, status);
+    assert.equal(/log on disk/.test(line.title + line.tip), status === STATUS.STORED, String(status));
+  }
+});
+
+test("R117: while the page reloads the hover says it is reloading", () => {
+  const line = view({ state: "none", listening: true }, STATUS.PAGE_RELOADING);
+  const says = "Page updated. Reloading, your comments and edits come with it.";
+  assert.deepEqual([line.title, line.tip, line.text], [says, says, "Page updated. Reloading..."]);
+});
+
+test("R118: a recent sign from a server that says nobody listens reads as last heard from", () => {
+  const line = view(LAST_HEARD);
+  assert.equal(line.text, "Stored · agent last heard from 50s ago");
+  assert.equal(line.tip.split("\n\n")[0], "Agent last heard from 50s ago. It may be busy.");
+  assert.deepEqual([line.agentState, line.loud, line.copies], ["absent", false, null]);
+  assert.equal(line.title.includes("No agent has this review open."), false);
+  assert.equal(view({ state: "none", listening: false, activity_at: ago(100000) }).text, "Stored · agent last heard from 2m ago");
+  assert.equal(bannerView(line, answer(LAST_HEARD)).shown, false);
+});
+
+test("after three quiet minutes, or with no sign at all, the server is believed", () => {
+  const quiet = view({ ...LAST_HEARD, monitor_at: ago(180000) });
+  assert.deepEqual([quiet.text, quiet.loud, quiet.copies], ["Stored · nobody has picked this up, 3m", true, "handoff"]);
+  assert.equal(view({ ...LAST_HEARD, monitor_at: ago(179000) }).loud, false);
+  assert.equal(view({ ...LAST_HEARD, monitor_at: null }).loud, true);
+  assert.equal(view(LAST_HEARD, STATUS.STORED, null, NOW + 130000).loud, true, "the same answer, three minutes later");
+});
+
+test("a wait of ten minutes is loud with a recent sign too, as it is with someone listening", () => {
+  const line = view({ ...LAST_HEARD, oldest_unanswered_at: ago(720000) });
+  assert.deepEqual([line.text, line.loud, line.agentState], ["Stored · nothing back yet, 12m", true, "waiting"]);
+});
+
+test("a server that says someone works or waits is not second-guessed by an old sign", () => {
+  assert.equal(view({ state: "working", listening: true, oldest_unanswered_at: ago(60000), monitor_at: ago(1000) }).text, "Stored · agent is working, 1m");
+  assert.equal(view({ state: "none", listening: true, monitor_at: ago(1000) }).text, "Stored · agent listening");
+});
+
+test("the line needs the clock while something waits or was heard from lately, and not otherwise", () => {
+  const needs = (fields: Readonly<Record<string, unknown>>): boolean => agesByItself(answer(fields), NOW);
+  assert.equal(needs({ state: "waiting", oldest_unanswered_at: ago(1000) }), true);
+  assert.equal(needs({ state: "none", listening: false, monitor_at: ago(60000) }), true);
+  assert.equal(needs({ state: "none", listening: false, monitor_at: ago(180000) }), false);
+  assert.equal(needs({ state: "none", listening: true, monitor_at: ago(1000) }), false);
+  assert.equal(needs({ state: "hibernating", oldest_unanswered_at: ago(1000) }), false);
+  assert.equal(agesByItself(null, NOW), false);
+});
+
+test("nothing says that Lahe is down or not answering unless it is not answering", () => {
+  const states = [null, "none", "working", "waiting", "no_agent"];
+  const failures: readonly (Standing | null)[] = [
+    null,
+    ...["HELPER_UNREACHABLE", "CSP_REFUSED", "SYNC_UNAUTHORIZED", "SYNC_ORIGIN_NOT_ALLOWED", "SECOND_WINDOW_REFUSED", "HELPER_CONTRACT_OLDER"].map(
+      (code) => ({ code, message: "What " + code + " says.", copy: null })
+    )
+  ];
+  let looked = 0;
+  for (const status of [null, ...Object.values(STATUS)]) {
+    for (const state of states) {
+      for (const standing of failures) {
+        for (const heard of [null, ago(1000), ago(170000), ago(600000)]) {
+          const fields = { state, listening: state === null ? null : state !== "no_agent", oldest_unanswered_at: ago(700000), monitor_at: heard };
+          const line = view(fields, status, standing);
+          const silent = status === STATUS.KEPT_LOCALLY && (standing === null || standing.code === "HELPER_UNREACHABLE");
+          const banner = bannerView(line, answer(fields));
+          const said = [line.text, line.title, line.tip, banner.text, banner.check].join(" ");
+          assert.equal(/\bdown\b|not answering|isn't answering/.test(said), silent, JSON.stringify([status, state, standing?.code, heard]));
+          looked += 1;
+        }
+      }
+    }
+  }
+  assert.equal(looked, 5 * 5 * 7 * 4);
+});

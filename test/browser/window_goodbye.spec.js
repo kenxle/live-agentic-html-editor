@@ -114,6 +114,8 @@ test.describe("closing the window hands the review back", () => {
     pages = await startStaticServer({ root: dir, label: "window-goodbye" });
     service = await startService({ reviews: [REVIEW], allowedOrigins: [pages.origin], env: { LAHE_PORT: "0" } });
     fs.writeFileSync(path.join(dir, PAGE_FILE), docHtml(service.url, service.tokenFor(REVIEW)));
+    // Served as it is: WebKit shows a download that a test answers for the server, and leaves the page.
+    fs.writeFileSync(path.join(dir, "plan.bin"), Buffer.from([0, 1, 2, 3]));
     url = pages.origin + "/" + PAGE_FILE;
   });
 
@@ -177,6 +179,54 @@ test.describe("closing the window hands the review back", () => {
     await second.close();
     await first.context.close();
   });
+
+  for (const [what, link] of [
+    ["mail", '<a id="stays" href="mailto:nobody@example.com">write</a>'],
+    ["download", '<a id="stays" href="/plan.bin">fetch the plan</a>']
+  ]) {
+    test("a click on a " + what + " link gives nothing away, and a long comment after it is stored", async ({ browser, browserName }) => {
+      const first = await openHoldingWindow(browser, url);
+      // Firefox opens a mail link in the web mail it knows, and no test goes
+      // there. A telephone link leaves the page to another program as well.
+      const html = browserName === "firefox" ? link.replace("mailto:nobody@example.com", "tel:+15550100") : link;
+      await first.page.evaluate((added) => document.querySelector("main").insertAdjacentHTML("beforeend", added), html);
+      await first.page.click("#stays");
+
+      const second = await browser.newContext();
+      const page = await second.newPage();
+      await page.goto(url);
+      await pollPage(page, () => !!(window.__lahe && window.__lahe.booted), undefined, {
+        message: "the second window's layer to boot"
+      });
+      const answer = await helperAnswered(page);
+      expect(answer.granted, "the first window is open, and holds the review").toBe(false);
+
+      // A person goes on working, and an 80 KB comment is over what a closing page may send.
+      await first.page.mouse.move(40, 40);
+      await first.page.keyboard.press("Shift");
+      const queued = await first.page.evaluate(() => {
+        const { sync, allStore, review, page: where } = window.__lahe.handle;
+        const item = window.LAHE.record.newItem({
+          kind: "comment",
+          state: "ready",
+          note: "w".repeat(80000),
+          page_origin: where.origin || location.origin,
+          page_path: where.path || location.pathname
+        });
+        allStore.write(review, item);
+        sync.recordItem(item, { immediate: "ready" });
+        return sync.status().queued;
+      });
+      expect(queued).toBeGreaterThan(0);
+      await pollPage(first.page, () => window.__lahe.handle.sync.status().queued === 0, undefined, {
+        message: "the long comment to be stored"
+      });
+
+      await handBackTheReview(first.page);
+      await second.close();
+      await first.context.close();
+    });
+  }
 
   test("the goodbye is answered before commitOnUnload resolves, not merely sent", async ({ browser }) => {
     const first = await openHoldingWindow(browser, url);

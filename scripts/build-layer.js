@@ -229,6 +229,23 @@ function banner(title, version, namespace) {
   return lines.join("\n") + "\n";
 }
 
+// ONE COPY PER PAGE. A second run of the layer (two tags, or a framework that
+// runs body scripts at each visit) would replace every module on window.LAHE
+// under the copy that is running. So the whole file does nothing when a copy
+// has booted (window.__lahe), or when one ran in a document that is still
+// loading and boots at DOMContentLoaded. It is in the file and not in a module
+// because by the time a module runs, the others have registered themselves.
+// A new document has neither, and a teardown takes window.__lahe away.
+function oneCopy(code) {
+  return [
+    "if (!(globalThis.__lahe && globalThis.__lahe.booted) && !globalThis.__laheStarting) {",
+    '  if (typeof document !== "undefined" && document.readyState === "loading") {',
+    "    globalThis.__laheStarting = true;",
+    '    document.addEventListener("DOMContentLoaded", function () { globalThis.__laheStarting = false; });',
+    "  }"
+  ].join("\n") + "\n" + code + "}\n";
+}
+
 function describe(messages) {
   return messages
     .map(function (message) {
@@ -328,7 +345,10 @@ async function bundle(options) {
   code = code.replace(VERSION_PLACEHOLDER, function () {
     return 'var VERSION = "' + version + '";';
   });
-  return banner(options.title, version, options.namespace) + code;
+  var whole = banner(options.title, version, options.namespace);
+  if (!options.namespace) return whole + code;
+  var start = whole.indexOf("*/\n") + 3;
+  return whole.slice(0, start) + oneCopy(whole.slice(start) + code);
 }
 
 /**
