@@ -31,7 +31,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { test, expect, pollPage, startStaticServer, startService } = require("../helpers");
+const { test, expect, pollPage, startStaticServer, startService, claimDecided } = require("../helpers");
 const protocol = require("../../src/shared/protocol.js");
 
 const REVIEW = "reload-claim";
@@ -196,9 +196,7 @@ test.describe("a reload is the same window, not a second one", () => {
   test("a helper restart does not refuse the page that is already open", async ({ page }) => {
     await page.goto(pages.origin + "/" + PAGE_FILE);
     await booted(page);
-    await pollPage(page, () => window.__lahe.handle.sync.lockState().checked === true, undefined, {
-      message: "the first claim to be decided"
-    });
+    await claimDecided(page);
 
     // The helper's claims are in memory, so a restart is the case where the page
     // outlives every record of who holds what.

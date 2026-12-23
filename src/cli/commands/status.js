@@ -327,7 +327,7 @@ function sitePages(dir, ready) {
     dir: dir,
     sites: registry,
     // Only Open's re-served stamp reads reviews, and this command never opens.
-    reviews: {},
+    reviews: null,
     port: function () { return port; }
   });
   return { registry: registry, tools: tools, port: port };

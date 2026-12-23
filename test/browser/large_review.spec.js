@@ -769,6 +769,71 @@ test.describe("a large review stays responsive", () => {
     expect(Math.max(0, ...counts.longTasks), "the longest task in the commit, ms").toBeLessThan(COMMIT_LIMIT_MS);
   });
 
+  test("collapsing and opening the rail copies only the cards that fit", async ({ page }) => {
+    await seedLargeReview(page, "large-morph", pages);
+    const copied = await page.evaluate(() => {
+      const rail = window.__lahe.rail;
+      rail.selectTab("done");
+      const root = rail.tabBody("done").getRootNode();
+      const read = () => {
+        const ghosts = root.querySelectorAll("[data-lahe-ghost]");
+        return { ghosts: ghosts.length, cards: ghosts.length ? ghosts[0].querySelectorAll(".card").length : 0 };
+      };
+      const cards = rail.tabBody("done").querySelectorAll(".card").length;
+      rail.collapse(true);
+      const closing = read();
+      rail.collapse(false);
+      const opening = read();
+      return { cards, closing, opening };
+    });
+    expect(copied.cards, "the Done tab is full").toBeGreaterThanOrEqual(DONE_COMMENTS);
+    for (const move of [copied.closing, copied.opening]) {
+      expect(move.ghosts, "one moving copy at a time").toBe(1);
+      expect(move.cards, "the copy shows cards").toBeGreaterThan(0);
+      expect(move.cards, "and only those a pane can show").toBeLessThan(40);
+    }
+  });
+
+  test("while a search is typed, a card that changes is the only one read again", async ({ page }) => {
+    await seedLargeReview(page, "large-search", pages);
+    const read = await page.evaluate(async () => {
+      const rail = window.__lahe.rail;
+      rail.selectTab("done");
+      rail.setSearch("done", "e");
+      let cards = 0;
+      const walk = Document.prototype.createTreeWalker;
+      Document.prototype.createTreeWalker = function (root) {
+        if (root.classList && root.classList.contains("card")) cards += 1;
+        return walk.apply(this, arguments);
+      };
+      const one = rail.tabBody("done").querySelector(".card").getAttribute("data-card-id");
+      rail.setCardNotice(one, "one card changed");
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      Document.prototype.createTreeWalker = walk;
+      const held = rail.tabBody("done").querySelectorAll(".card").length;
+      return { cards, held };
+    });
+    expect(read.held, "the Done tab is full").toBeGreaterThanOrEqual(DONE_COMMENTS);
+    expect(read.cards, "cards whose words were read").toBe(1);
+  });
+
+  test("a card that changes and moves tab is judged by the search of the tab it is now in", async ({ page }) => {
+    await seedLargeReview(page, "large-search-move", pages);
+    const hidden = await page.evaluate(async () => {
+      const rail = window.__lahe.rail;
+      const id = rail.tabBody("done").querySelector(".card").getAttribute("data-card-id");
+      rail.setSearch("done", "no card says this");
+      rail.setSearch("active", "here now");
+      rail.batchCards(() => {
+        rail.setCardNotice(id, "here now");
+        rail.setCardState(id, "ready");
+      });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      return rail.tabBody("active").querySelector('[data-card-id="' + id + '"]').getAttribute("data-lahe-search-miss");
+    });
+    expect(hidden, "it matches the Active search, so it shows").toBe(null);
+  });
+
   test("a commit reads each leaf block's words once and no container's", async ({ page }) => {
     await page.goto(url(pages, "large-commit-scan"));
     await booted(page);

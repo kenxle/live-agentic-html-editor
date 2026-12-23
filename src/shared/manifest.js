@@ -280,7 +280,25 @@ var LAYER_FILES = [
       "src/browser/review-layer/rail/card-place.ts",
       "src/browser/review-layer/rail/turn.ts",
       "src/browser/review-layer/rail/rail-width.ts",
-      "src/browser/review-layer/rail/toast-swipe.ts"
+      "src/browser/review-layer/rail/toast-swipe.ts",
+      "src/browser/review-layer/rail/elements.ts",
+      "src/browser/review-layer/rail/popover.ts",
+      "src/browser/review-layer/rail/clipboard.ts",
+      "src/browser/review-layer/rail/failure-list.ts",
+      "src/browser/review-layer/rail/chip-rows.ts",
+      "src/browser/review-layer/rail/toast-stack.ts",
+      "src/browser/review-layer/rail/toast-screen.ts",
+      "src/browser/review-layer/rail/head-menu.ts",
+      "src/browser/review-layer/rail/shortcuts-panel.ts",
+      "src/browser/review-layer/rail/pdf-tray.ts",
+      "src/browser/review-layer/rail/style-dropdown.ts",
+      "src/browser/review-layer/rail/end-panel.ts",
+      "src/browser/review-layer/rail/refusal-panel.ts",
+      "src/browser/review-layer/rail/rail-grip.ts",
+      "src/browser/review-layer/rail/pill.ts",
+      "src/browser/review-layer/rail/rail-morph.ts",
+      "src/browser/review-layer/rail/pane-search.ts",
+      "src/browser/review-layer/rail/pane-head.ts"
     ],
     why: "the rail's words, rules and styles, in sixteen modules registered as one name for overlay.js and zoom.js; B6c moves them under overlay. Needs record, normalize, protocol and gestures"
   },
@@ -350,6 +368,20 @@ var LAYER_FILES = [
       "src/browser/review-layer/review/reload/page-reloader.ts"
     ],
     why: "reloading a rebuilt page, in eight modules registered as one name for sync.js; B9c moves them under sync. Needs markers, normalize and selection"
+  },
+  {
+    path: "src/browser/review-layer/review/sync/attention.ts",
+    owner: "TypeScript B9b",
+    registers: ["syncParts"],
+    modules: [
+      "src/browser/review-layer/review/sync/attention.ts",
+      "src/browser/review-layer/review/sync/requests.ts",
+      "src/browser/review-layer/review/sync/item-events.ts",
+      "src/browser/review-layer/review/sync/refusals.ts",
+      "src/browser/review-layer/review/sync/claim-answer.ts",
+      "src/browser/review-layer/review/sync/connection-words.ts"
+    ],
+    why: "requests, events and words for sync.js, in six modules registered as one name; B9c moves them under sync"
   },
   {
     path: "src/layer/sync.js",
@@ -424,14 +456,10 @@ var NON_BUNDLE_FILES = [
 
   { path: "src/service/index.js", owner: "1A", why: "serve" },
   { path: "src/service/routes.js", owner: "1A", why: "the router, pinned to protocol.js" },
-  { path: "src/service/review_owners.js", owner: "1A", why: "who owns each review, remembered by stat, for the monitor's polls and the Library's sweep" },
   { path: "src/service/request_door.js", owner: "1A", why: "what a request waits for before it is handled: a starting helper, and whether its caller is still there" },
   { path: "src/service/summary.js", owner: "menu-bar summary", why: "the menu bar summary: waiting on you, waiting on agents, open documents, connected sessions, recent; a per-review cache; summary.json holds the day-one cutoff" },
   { path: "src/server/rendering/lahe_render.lua", owner: "TypeScript SV1", why: "the pandoc filter pandoc.ts renders through; lint compiles it with luac or pandoc's own Lua" },
   { path: "src/service/reviews.js", owner: "1A", why: "review creation, per-review token minting, origin registration, the second-window session" },
-  { path: "src/service/projection.js", owner: "3A", why: "the log projected into review.json and the reply state the library polls" },
-  { path: "src/service/replies.js", owner: "3A", why: "reply file discovery, byte-offset reading, folding, the conflict rule" },
-  { path: "src/service/handled_check.js", owner: "3A", why: "is a handled claim true on the built page; the one thing that stops an item retiring on a claim" },
 
   // --- the Library (docs/features/20260922.02_lahe_library).
   {
@@ -443,11 +471,6 @@ var NON_BUNDLE_FILES = [
     path: "src/service/catalog_actions.js",
     owner: "Library 2.1",
     why: "what list, open, star and request do after the checks, and the sweep of the Library's own idle sessions: joins the reader, store, queue and site tools"
-  },
-  {
-    path: "src/service/catalog_sites.js",
-    owner: "stable addresses 4.1",
-    why: "the Library's side of the site registry: which site a review's document is served from, its address, and how Open names the site and stamps the review"
   },
 
   { path: "src/cli/index.js", owner: "1A", why: "the command dispatcher: serve, add, status, reply" },
@@ -580,6 +603,11 @@ var FORWARDERS = [
     path: "src/layer/reload_parts.js",
     owner: "TypeScript B9a",
     why: "forwards to the eight registered modules of review/reload/, for sync.js in Node; goes in B9c"
+  },
+  {
+    path: "src/layer/sync_parts.js",
+    owner: "TypeScript B9b",
+    why: "forwards to the six registered modules of review/sync/, for sync.js in Node; goes in B9c"
   },
   {
     path: "src/layer/rail_parts.js",
@@ -797,6 +825,26 @@ var FORWARDERS = [
     why: "forwards to src/server/sites/rebuild.ts, for the service and tests"
   },
   {
+    path: "src/service/review_owners.js",
+    owner: "TypeScript SV4",
+    why: "forwards to src/server/store/review-owners.ts"
+  },
+  {
+    path: "src/service/projection.js",
+    owner: "TypeScript SV4",
+    why: "forwards to the projection modules of src/server/store/"
+  },
+  {
+    path: "src/service/replies.js",
+    owner: "TypeScript SV4",
+    why: "forwards to the reply modules of src/server/store/"
+  },
+  {
+    path: "src/service/handled_check.js",
+    owner: "TypeScript SV4",
+    why: "forwards to the handled check modules of src/server/store/"
+  },
+  {
     path: "src/service/catalog_requests.js",
     owner: "TypeScript SV5a",
     why: "forwards to the requests and attach modules of src/server/library/"
@@ -815,6 +863,11 @@ var FORWARDERS = [
     path: "src/service/catalog_page.js",
     owner: "TypeScript SV5a",
     why: "forwards to src/server/library/page.ts"
+  },
+  {
+    path: "src/service/catalog_sites.js",
+    owner: "TypeScript SV5b",
+    why: "forwards to the site-plan and sites modules of src/server/library/"
   }
 ];
 

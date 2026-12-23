@@ -66,3 +66,11 @@ Other layout reasons:
 - The Hand to agent menu floats under its button, so opening it never widens the column.
 - The brandmark gets a faint ring in dark mode to keep the dark square's edge.
 - The dialog's list keeps its own bullets, not the house list's hanging dot.
+
+## `site-plan.ts` and `sites.ts`: where a document would be served from
+
+**Open serves nothing new.** A review's recorded paths are page text: a page with the review's token can write any path into `meta.json` through `review.write`. So a plan is made only for a root that something a page cannot write has already served: a notes site of that file, a folder site that holds the root, the CLI's own drawing of this Markdown for this session, or an old page server's record of the root or a folder above it. A review nothing vouches for is via-agent.
+
+**The site is chosen as `lahe review` chooses it:** a notes page by itself, a Markdown file by its source folder, a folder review by the folder, a single page by its own folder. A file reviewed on its own lives at its path under the deepest folder site that holds it, so `urlPathOf` always takes the site that was found, or `null`. Leaving it out made `lahe status` print an address the Library does not open.
+
+A document whose worktree is gone is planned at its main copy, only inside the matching folder of the main checkout and only for a page file. Asking names no site and writes nothing; only `bindPlan` does.

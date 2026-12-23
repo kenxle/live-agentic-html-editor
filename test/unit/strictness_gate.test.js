@@ -197,6 +197,8 @@ const TEST_RULES = {
   ]
 };
 
+const NO_BEACON = { "no-restricted-properties": ["error", { property: "sendBeacon" }] };
+
 // One file in each lint area, and what that area adds to OUR_RULES. The files
 // need not exist: ESLint works the configuration out from the path.
 const LINT_AREAS = {
@@ -204,16 +206,16 @@ const LINT_AREAS = {
   "src/domain/probe.ts": restrictedImports([NO_PACKAGES, NO_NODE, notFolders(["server", "cli", "browser"])]),
   "src/server/probe.ts": restrictedImports([NO_PACKAGES, notFolders(["cli", "browser"])]),
   "src/cli/probe.ts": restrictedImports([NO_PACKAGES, notFolders(["browser"])]),
-  "src/browser/review-layer/probe.ts": restrictedImports([
-    NO_PACKAGES,
-    NO_NODE,
-    notFolders(["server", "cli", "library-page"])
-  ]),
-  "src/browser/library-page/probe.ts": restrictedImports([
-    NO_PACKAGES,
-    NO_NODE,
-    notFolders(["server", "cli", "review-layer"])
-  ]),
+  "src/browser/review-layer/probe.ts": Object.assign(
+    {},
+    NO_BEACON,
+    restrictedImports([NO_PACKAGES, NO_NODE, notFolders(["server", "cli", "library-page"])])
+  ),
+  "src/browser/library-page/probe.ts": Object.assign(
+    {},
+    NO_BEACON,
+    restrictedImports([NO_PACKAGES, NO_NODE, notFolders(["server", "cli", "review-layer"])])
+  ),
   "test/unit/probe.test.ts": TEST_RULES,
   "test/unit/browser/probe.test.ts": TEST_RULES,
   "test/support/data/probe.ts": Object.assign({}, TEST_RULES, restrictedImports([NO_PACKAGES, NO_NODE, notFolders(["server", "cli", "library-page"])])),
@@ -257,6 +259,7 @@ const REFUSALS = [
   { file: "src/domain/uses-process.ts", tsc: [2580, 2591] },
   { file: "src/browser/review-layer/imports-node.ts", tsc: [2307, 2591], eslint: ["no-restricted-imports"] },
   { file: "src/server/imports-package.ts", eslint: ["no-restricted-imports"] },
+  { file: "src/browser/review-layer/uses-send-beacon.ts", eslint: ["no-restricted-properties"] },
   { file: "src/server/stray-comment.ts", eslint: ["lahe/no-comments"] },
   { file: "src/server/header-extra-field.ts", eslint: ["lahe/no-comments"] },
   { file: "src/server/header-misplaced.ts", eslint: ["lahe/no-comments"] },
@@ -396,6 +399,9 @@ function normalRule(name, setting) {
   if (parts[0] === 0) return [0];
   if (name === "no-restricted-syntax") {
     return [parts[0]].concat(parts.slice(1).map((entry) => ({ selector: typeof entry === "string" ? entry : entry.selector })));
+  }
+  if (name === "no-restricted-properties") {
+    return [parts[0]].concat(parts.slice(1).map((entry) => ({ property: entry.property })));
   }
   if (name === "no-restricted-imports" && parts[1] && Array.isArray(parts[1].patterns)) {
     const patterns = parts[1].patterns.map((pattern) => {

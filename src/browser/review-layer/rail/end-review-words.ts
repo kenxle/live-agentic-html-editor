@@ -40,7 +40,7 @@ export const END_REVIEW: {
   ENDED_WITH_LIST: "Your hand edits are listed under Active, and saved to a file.",
   ENDED_NO_EDITS: "You made no hand edits this session.",
   UNSENT: "Some of your typing had not reached the helper yet. It is kept in this browser and goes out on the next load.",
-  FAILED: "The review was not ended: "
+  FAILED: "The review was not ended. Your work is kept in this browser. Try again in a moment."
 };
 
 export function endReviewCounts(items: readonly Item[] | null | undefined): EndCounts {

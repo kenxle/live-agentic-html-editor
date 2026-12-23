@@ -51,7 +51,7 @@ const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const { test, expect, pollPage, pollUntil, placeCaret } = require("../helpers");
+const { test, expect, pollPage, pollUntil, placeCaret, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 const { freshReview } = require("./support/fresh_review.js");
 const record = require("../../src/shared/record.js");
@@ -208,12 +208,7 @@ test.describe("a paragraph break the reviewer types is kept", () => {
   }
 
   async function claim(page) {
-    if (await page.evaluate(() => window.__lahe.handle.sync.status().readOnly)) {
-      await page.evaluate(() => window.__lahe.handle.sync.takeover());
-      await pollPage(page, () => window.__lahe.handle.sync.lockState().acquired === true, undefined, {
-        message: "this window to take over the retained review"
-      });
-    }
+    await claimReview(page);
   }
 
   /** Cmd-Shift-E, caret where the reviewer put it, the break key, Esc. */

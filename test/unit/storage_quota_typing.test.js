@@ -16,7 +16,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const failures = require("../../src/shared/failures.js");
 const storeModule = require("../../src/layer/store.js");
 const commentsModule = require("../../src/layer/comments.js");
 const record = require("../../src/shared/record.js");
@@ -275,25 +274,5 @@ test("a helper answer that cannot be written down is a chip, not an unhandled re
     raised.map((failure) => failure.code),
     ["STORAGE_QUOTA"],
     "and what went wrong is on the rail"
-  );
-});
-
-// ---------------------------------------------------------------------------
-// The rail's own chip list
-// ---------------------------------------------------------------------------
-
-test("the rail can still paint a chip when the storage it remembers chips in is full", () => {
-  const overlay = require("../../src/layer/overlay.js");
-  const backing = fullBacking();
-  const store = storeModule.createStore({ backing: backing });
-  const rail = overlay.createRail({ document: null, store: store, reviewId: "review-chips" });
-
-  backing.state.full = true;
-  const chip = rail.failures.add(failures.failure("STORAGE_QUOTA", "no room"));
-  assert.ok(chip, "the chip is added");
-  assert.deepEqual(
-    rail.failures.list().map((entry) => entry.code),
-    ["STORAGE_QUOTA"],
-    "and it is on the rail, even though it could not be written down for the next reload"
   );
 });

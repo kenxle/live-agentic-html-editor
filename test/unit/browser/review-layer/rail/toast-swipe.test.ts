@@ -9,10 +9,12 @@ import {
   TOAST_FLING_SPEED,
   TOAST_SWIPE_MAX_PX,
   TOAST_SWIPE_SLOP,
+  createSwipe,
   sampleSwipeVelocity,
   shouldDismissSwipe,
   toastSwipeThreshold
 } from "../../../../../src/browser/review-layer/rail/toast-swipe.ts";
+import type { PointerAt } from "../../../../../src/browser/review-layer/rail/toast-swipe.ts";
 
 test("the throw is the shorter of a share of the toast and a flat ceiling", () => {
   assert.equal(TOAST_SWIPE_MAX_PX, 120);
@@ -55,4 +57,30 @@ test("a press, a shake, and a leftward drag are none of them dismissals", () => 
   assert.equal(shouldDismissSwipe({ dx: 0, velocity: 0, width: 400 }), false);
   assert.equal(shouldDismissSwipe({ dx: 6, velocity: 9, width: 400 }), false);
   assert.equal(shouldDismissSwipe({ dx: -300, velocity: -9, width: 400 }), false);
+});
+
+function at(clientX: number, timeStamp: number, clientY = 0): PointerAt {
+  return { pointerId: 7, clientX, clientY, timeStamp };
+}
+
+test("speed is read from the events' own times, however late they are handled", () => {
+  const slow = createSwipe(at(0, 1000));
+  slow.move(at(20, 1200));
+  slow.move(at(40, 1400));
+  assert.equal(shouldDismissSwipe(slow.gesture(400)), false, "40 px in 400 ms is no throw, delivered together or not");
+  const thrown = createSwipe(at(0, 1000));
+  thrown.move(at(20, 1020));
+  thrown.move(at(40, 1040));
+  assert.equal(shouldDismissSwipe(thrown.gesture(400)), true);
+});
+
+test("a swipe begins past the dead zone, a mostly vertical drag is the page's, and leftward only gives", () => {
+  const still = createSwipe(at(0, 0));
+  assert.equal(still.move(at(TOAST_SWIPE_SLOP, 20)), "still");
+  assert.equal(still.moved(), false);
+  assert.equal(createSwipe(at(0, 0)).move(at(8, 20, 40)), "scroll");
+  const left = createSwipe(at(100, 0));
+  assert.equal(left.move(at(0, 20)), "drag");
+  assert.equal(left.gesture(400).dx, -14);
+  assert.equal(left.moved(), true);
 });

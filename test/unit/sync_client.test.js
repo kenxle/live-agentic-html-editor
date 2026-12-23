@@ -213,30 +213,6 @@ test("a post the navigation aborted is not a failure, and raises no chip", async
   assert.ok(store.pendingEvents("review-1").length > 0, "the record is still queued, and re-posts on the next load");
 });
 
-test("the unreachable helper is a standing state, so its chip never counts", () => {
-  const failuresModule = require("../../src/shared/failures.js");
-  assert.equal(failuresModule.failure("HELPER_UNREACHABLE").standing, true);
-  const rail = overlay.createRail();
-  rail.failures.add(failuresModule.failure("HELPER_UNREACHABLE", "one"));
-  rail.failures.add(failuresModule.failure("HELPER_UNREACHABLE", "two"));
-  rail.failures.add(failuresModule.failure("HELPER_UNREACHABLE", "three"));
-  const chips = rail.failures.list();
-  assert.equal(chips.length, 1);
-  assert.equal(chips[0].count, 1, "still true, not four occurrences");
-});
-
-test("clearing one code leaves every other chip standing", () => {
-  const failuresModule = require("../../src/shared/failures.js");
-  const rail = overlay.createRail();
-  rail.failures.add(failuresModule.failure("HELPER_UNREACHABLE", null));
-  rail.failures.add(failuresModule.failure("COPY_FAILED", null));
-  rail.failures.clear("HELPER_UNREACHABLE");
-  assert.deepEqual(
-    rail.failures.list().map((chip) => chip.code),
-    ["COPY_FAILED"]
-  );
-});
-
 test("the flush policy is imported, not restated", () => {
   assert.equal(protocol.FLUSH.HELPER_DEBOUNCE_MS, 750);
   // The library's own poll is a different number from the helper's file poll,
@@ -406,35 +382,6 @@ test("finding 12/NEW-2: the refused window's takeover makes it the holder and li
   assert.ok(ev, "the write path is live again");
 });
 
-// ---------------------------------------------------------------------------
-// Clearing a chip that is not there (review, 2026-08-17)
-// ---------------------------------------------------------------------------
-
-test("clearing a code with no chip on it writes nothing and rebuilds nothing", () => {
-  var writes = 0;
-  const rail = overlay.createRail({
-    document: null,
-    reviewId: "review-1",
-    store: {
-      readChips: () => ({ chips: [], dismissed: [] }),
-      writeChips: () => {
-        writes += 1;
-      }
-    }
-  });
-  rail.failures.add(failuresModule.failure("REPLY_LINE_MALFORMED", "replies.jsonl line 4"));
-  const after = writes;
-
-  // The sync client clears these on every successful poll, once a second.
-  for (let i = 0; i < 5; i += 1) {
-    assert.equal(rail.failures.clear("HELPER_UNREACHABLE"), false);
-    assert.equal(rail.failures.clear("SYNC_ORIGIN_NOT_ALLOWED"), false);
-  }
-  assert.equal(writes, after, "no chip changed, so no storage write and no chip-list rebuild");
-  assert.equal(rail.failures.count(), 1, "the unrelated chip is untouched");
-  assert.equal(rail.failures.clear("REPLY_LINE_MALFORMED"), true, "a chip that IS there still clears");
-});
-
 test("deleting an item the helper has seen queues item.deleted; a never-sent draft queues nothing", (t) => {
   const { store, sync } = harness();
   t.after(() => sync.stop());
@@ -484,7 +431,7 @@ test("after a reload, deleting an item the helper acknowledged still queues item
   const sent = before.recordItem(item, { immediate: "ready" });
   // The helper accepted the post: the outbox drops it and the item is stamped.
   store.acknowledge("review-1", [sent.event_id]);
-  store.markAcknowledged("review-1", item.id, item.rev);
+  store.markAcknowledged("review-1", [{ id: item.id, rev: item.rev }]);
   before.stop();
 
   // The reload: a new client over the same browser storage.

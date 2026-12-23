@@ -51,7 +51,8 @@
       root.LAHE.failures,
       root.LAHE.record,
       root.LAHE.overlay,
-      root.LAHE.reloadParts
+      root.LAHE.reloadParts,
+      root.LAHE.syncParts
     );
   } else {
     module.exports = factory(
@@ -59,7 +60,8 @@
       require("../shared/failures.js"),
       require("../shared/record.js"),
       require("./overlay.js"),
-      require("./reload_parts.js")
+      require("./reload_parts.js"),
+      require("./sync_parts.js")
     );
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, function (
@@ -67,7 +69,8 @@
   failures,
   record,
   overlay,
-  reloadParts
+  reloadParts,
+  syncParts
 ) {
   "use strict";
 
@@ -83,13 +86,7 @@
   // returns.
   var BACKOFF_MS = [250, 500, 1000, 2000, 5000, 10000, 30000];
 
-  // A SLOW ANSWER IS STILL THE ANSWER. The page lets a request finish and uses
-  // what comes back; this limit is only so that one nobody will ever answer
-  // does not hold its place for good. It used to be 2 seconds, which a busy
-  // machine passes with a healthy helper: the helper did the work, the page
-  // threw it away and asked again. It is not how an outage is noticed: that is
-  // OUTAGE_GRACE_MS, and it does not wait for a request to be given up on.
-  var REQUEST_TIMEOUT_MS = 30000;
+  var REQUEST_TIMEOUT_MS = syncParts.REQUEST_TIMEOUT_MS;
 
   // How many times drainOutbox re-posts before it answers anyway. Each pass
   // sends everything the store holds at that moment, so a second pass only
@@ -117,11 +114,7 @@
   var CLAIM_MISSES_BEFORE_READ_ONLY = 3;
   var CLAIM_RETRY_MS = 1200;
 
-  // How long the helper has to be out of reach before the page says so. Restarts
-  // take a couple of seconds and a busy helper can stall for a few; the outbox
-  // rides both out, so the reviewer is told nothing until a gap outlasts this.
-  // The same on a page that has just opened as on one that was working.
-  var OUTAGE_GRACE_MS = 10000;
+  var OUTAGE_GRACE_MS = syncParts.OUTAGE_GRACE_MS;
 
   // When the grace runs out just after the page asked something, the question
   // gets this long before no answer counts as silence. A helper that has only
@@ -134,54 +127,12 @@
   // hear "no" for that long.
   var ADDRESS_CONFIRM_MS = 5000;
 
-  // The library's own poll of the helper (spec 20260928.01, quiet tab polling).
-  // The cursor is a seq, never a timestamp.
-  //
-  // EVERY OPEN TAB USED TO ASK ONCE A SECOND (hidden ones every ten), FOREVER.
-  // Each request woke the helper and read from disk, which is battery on a
-  // machine nobody is using (GitHub issue 16). Now the pace follows attention:
-  //
-  //  - FOCUSED: once a second, steadily. Only one tab can have focus, so only
-  //    one tab ever runs at this pace, and it has to feel responsive.
-  //  - VISIBLE BUT NOT FOCUSED (a review page beside the terminal): every 30
-  //    seconds, and nothing else on a clock. The reviewer can see it, so a
-  //    reply still shows up while they watch, without the page running at full
-  //    speed. The rail's agent line needs no request of its own: every poll's
-  //    answer carries agent_liveness. The holder's claim goes quiet, exactly
-  //    as a hidden tab's does (the slow "still open" beat further down), so
-  //    the 10 second heartbeat does not run here either. A read-only window
-  //    does not re-ask for the review until it has focus again.
-  //
-  //    At 15 seconds with the ordinary beat this state cost 600 requests an
-  //    hour, 360 of them heartbeats. The owner: "is too much".
-  //  - HIDDEN (a background tab, a minimized window, a window on another
-  //    desktop): NO POLL AT ALL. Nothing comes from a page nobody can see. The
-  //    only request is the slow "still open" heartbeat further down.
-  //
-  // Gaining focus, or becoming visible, polls at once, so the reviewer never
-  // sees the wait for what arrived meanwhile.
-  var POLL_INTERVAL_MS = 1000;
-  var VISIBLE_POLL_INTERVAL_MS = 30000;
-
-  var ATTENTION = { FOCUSED: "focused", VISIBLE: "visible", HIDDEN: "hidden" };
-
-  /**
-   * How much attention this page has. Hidden wins. Otherwise focused unless
-   * document.hasFocus says no; focus inside a frame on the page still counts as
-   * focused, because that is what hasFocus answers. A document with no hasFocus
-   * to ask (a test double, an old engine) is treated as focused, which only
-   * ever errs toward polling as often as before.
-   */
-  function attentionOf(doc) {
-    if (!doc) return ATTENTION.FOCUSED;
-    if (doc.hidden === true) return ATTENTION.HIDDEN;
-    if (typeof doc.hasFocus !== "function") return ATTENTION.FOCUSED;
-    try {
-      return doc.hasFocus() === false ? ATTENTION.VISIBLE : ATTENTION.FOCUSED;
-    } catch (error) {
-      return ATTENTION.FOCUSED;
-    }
-  }
+  // How often the page asks, by the attention it has. review/sync/attention.ts.
+  var ATTENTION = syncParts.ATTENTION;
+  var POLL_INTERVAL_MS = syncParts.POLL_INTERVAL_MS;
+  var VISIBLE_POLL_INTERVAL_MS = syncParts.VISIBLE_POLL_INTERVAL_MS;
+  var RETURN_EVENTS = syncParts.RETURN_EVENTS;
+  var attentionOf = syncParts.attentionOf;
 
   /** True when the page does not have focus (visible beside something, or hidden). */
   function isAway(doc) {
@@ -190,20 +141,8 @@
 
   /** How long until the next reply poll, or null for no poll at all (hidden). */
   function pollIntervalFor(doc) {
-    var attention = attentionOf(doc);
-    if (attention === ATTENTION.HIDDEN) return null;
-    return attention === ATTENTION.VISIBLE ? VISIBLE_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+    return syncParts.pollIntervalFor(attentionOf(doc));
   }
-
-  // A key or a click while the page believes it lacks focus means a focus
-  // event was missed, and the page asks attentionOf again. While focused these
-  // listeners return at once and do nothing, so a keystroke costs no request,
-  // no storage write and no timer.
-  // pointermove is here for a reviewer who comes back by clicking straight into
-  // a frame on the page: the top document gets no focus event and no click,
-  // but the pointer crossed it on the way in.
-  var RETURN_EVENTS = ["keydown", "pointerdown", "pointermove"];
-  var RETURN_LISTENER_OPTIONS = { capture: true, passive: true };
 
   // One reading of the wall clock, in one place, so a test that wants to move it
   // has one thing to move.
@@ -230,9 +169,9 @@
     if (f.cspRefused) return "CSP_REFUSED";
     if (f.status === 401) return "SYNC_UNAUTHORIZED";
     if (f.status === 403 || f.addressKnown === false) return "SYNC_ORIGIN_NOT_ALLOWED";
-    // With the address known, the token is the one check left that turns every
-    // request away. A helper too old to say is read as it always was.
-    if (f.turnedAway) return f.addressKnown === true ? "SYNC_UNAUTHORIZED" : "SYNC_ORIGIN_NOT_ALLOWED";
+    // The address is named only on the helper's word, never worked out from
+    // failures, so what turns every request away is this copy of the page.
+    if (f.turnedAway) return "SYNC_UNAUTHORIZED";
     return "HELPER_UNREACHABLE";
   }
 
@@ -281,6 +220,14 @@
     var status = null;
     var started = false;
     var cspRefused = false;
+    // The review was retired (410): nothing is posted again on this page.
+    var retired = false;
+    // Whether the helper answered the last post with an error, and since when
+    // posts have had no answer at all. An answer is not silence, however long
+    // the words go unstored.
+    var lastPostRefused = false;
+    var postSilentSince = null;
+    var notStoredTimer = null;
     var lastFailure = null;
     // Whether the helper has answered THIS page. null until it has been heard
     // from either way, and it is learnable without a POST: a page with nothing
@@ -311,9 +258,7 @@
     // or is still waiting. Apart from the gap: a helper can go on answering
     // polls while it takes none of the reviewer's words.
     var postFailingSince = null;
-    // Every request now in flight, oldest first, and when the helper last
-    // accepted one: what the outage clock reads.
-    var waiting = [];
+    // When the helper last accepted a request.
     var lastAcceptedAt = 0;
     var heartbeatTimer = null;
     var livenessTimer = null;
@@ -351,12 +296,23 @@
     // drafts carry the whole run, so they wait protocol.FLUSH.RUN_DRAFT_FLOOR_MS
     // instead (docs/features/20260928.01_free_writing, Task 2.8).
     var runDraftItems = Object.create(null);
-    // Item id -> the RUN_EVENT_REFUSED failure the helper's refusal raised.
-    // The refused event is dropped from the outbox, so it is posted once; the
-    // words stay in browser storage and the card says the agent has not seen
-    // them. A later event for the item that the helper accepts clears it.
-    var refusedRuns = Object.create(null);
     var onItemRefused = typeof opts.onItemRefused === "function" ? opts.onItemRefused : function () {};
+    var requests = syncParts.createRequests({
+      review: review || "",
+      token: token,
+      helperOrigin: helperOrigin,
+      fetch: fetchImpl,
+      isLeaving: function () {
+        return unloading;
+      }
+    });
+    var itemEvents = syncParts.createItemEvents(review || "", store);
+    var refusals = syncParts.createRefusals({
+      review: review || "",
+      store: store,
+      onFailure: onFailure,
+      onItemRefused: onItemRefused
+    });
     // The helper stored some events. Told after the outbox is updated, so a
     // reader asking "is anything still queued for this item" gets the answer
     // the helper just gave (choice buttons: a group goes from kept to open).
@@ -404,9 +360,8 @@
     // without end.
     var repliesSeen = [];
     var REPLIES_KEPT = 50;
-    var seenItems = Object.create(null);
     var lock = { checked: false, acquired: null, holder: null, reason: null, unchecked: false };
-    var counters = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, timeouts: 0, recordsRead: 0 };
+    var counters = { posts: 0, postsFailed: 0, polls: 0, acknowledged: 0, recordsRead: 0 };
 
     function requireReview() {
       if (!review) throw new Error("sync: a review id is required; browser storage and the wire are both keyed by it");
@@ -516,7 +471,7 @@
       }
       // A helper that answers polls and takes none of the reviewer's words has
       // not recovered. The chip stays until a post lands.
-      if (!postsStuck()) {
+      if (!postsStuck() && !retired) {
         lastFailure = null;
         if (standing && standing !== "CSP_REFUSED") {
           var ended = standing;
@@ -532,51 +487,10 @@
     // Minting events
     // -------------------------------------------------------------------------
 
-    /**
-     * Which event this post is.
-     *
-     * `existing` is the caller saying THIS RECORD ALREADY EXISTS and nothing
-     * about the reviewer's commitment changed: replay re-stamping a record it
-     * found in the store is the only caller, and what it changed is a field the
-     * reviewer never typed (the lost stamp). Both of the other answers would be
-     * a lie there, and one of them is a noisy lie:
-     *
-     *   item.created   `seenItems` is IN-MEMORY, so after a page reload the
-     *                  first post for an item the helper has held for hours
-     *                  reads as a creation. Seen live on 2026-09-14 (review
-     *                  r9d5cbe5ebc64): item.created for an item at rev 3 in
-     *                  state not_handled.
-     *   item.ready     wakes the agent (routes.js WAKE_EVENTS). A lost stamp is
-     *                  not the reviewer committing anything, so it must not
-     *                  reach for anybody's attention.
-     */
-    function eventTypeFor(item, existing) {
-      if (existing) return protocol.EVENT.ITEM_CONTENT;
-      if (item[record.FIELD.STATE] === record.STATE.READY) return protocol.EVENT.ITEM_READY;
-      if (!seenItems[item[record.FIELD.ID]]) return protocol.EVENT.ITEM_CREATED;
-      return protocol.EVENT.ITEM_CONTENT;
-    }
-
+    // Which event a write is: review/sync/item-events.ts.
     function eventFor(item, options) {
-      var type = eventTypeFor(item, !!(options && options.existing));
-      seenItems[item[record.FIELD.ID]] = true;
-      return protocol.newEvent({
-        event: type,
-        event_id: record.randomId("evt"),
-        review: requireReview(),
-        item: item[record.FIELD.ID],
-        rev: item[record.FIELD.REV],
-        page_path: item[record.FIELD.PAGE_PATH],
-        page_title: item[record.FIELD.PAGE_TITLE],
-        page_seq: item[record.FIELD.PAGE_SEQ],
-        source_hint: item[record.FIELD.SOURCE_HINT],
-        payload: {
-          // Drafts flow to the helper marked draft, and never appear as
-          // actionable in what the agent reads (D5, R7).
-          draft: record.isDraft(item),
-          record: item
-        }
-      });
+      requireReview();
+      return itemEvents.written(item, !!(options && options.existing));
     }
 
     /**
@@ -590,39 +504,16 @@
      *
      * @param {Object} item the record as it stood before the delete
      */
-    // Has the helper heard of this item, or will it? `seenItems` alone is
-    // in-memory, so after a page reload it is empty and every item the helper
-    // has held for hours looked never-sent: undo after a reload took the words
-    // off the page and left the item ready on the agent's drain (flow walk,
-    // fail 1). Browser storage keeps the two facts that survive a reload: the
-    // acknowledged stamp (the helper confirmed a revision), and an event still
-    // queued for the item (the next flush will post it, so the delete must
-    // follow it).
-    function helperHeardOf(id) {
-      if (seenItems[id]) return true;
-      if (typeof store.acknowledgedRev === "function" && store.acknowledgedRev(requireReview(), id) !== null) return true;
-      return store.pendingEvents(requireReview()).some(function (event) {
-        return event[protocol.EVENT_FIELD.ITEM] === id;
-      });
+    function deleteItem(item) {
+      return queueNow(item ? itemEvents.deleted : null, item);
     }
 
-    function deleteItem(item) {
+    // A delete, a close and a read mark wait for nothing.
+    function queueNow(make, item) {
       if (readOnly || !item) return null;
-      var id = item[record.FIELD.ID];
-      if (!id || !helperHeardOf(id)) return null;
-      delete seenItems[id];
-      var event = protocol.newEvent({
-        event: protocol.EVENT.ITEM_DELETED,
-        event_id: record.randomId("evt"),
-        review: requireReview(),
-        item: id,
-        rev: item[record.FIELD.REV],
-        page_path: item[record.FIELD.PAGE_PATH],
-        page_title: item[record.FIELD.PAGE_TITLE],
-        page_seq: item[record.FIELD.PAGE_SEQ],
-        source_hint: item[record.FIELD.SOURCE_HINT],
-        payload: { record: item }
-      });
+      requireReview();
+      var event = make(item);
+      if (!event) return null;
       store.queueEvent(requireReview(), event);
       scheduleFlush(0);
       recomputeStatus();
@@ -644,25 +535,7 @@
      * @param {Object} item the record as the close leaves it (lifecycle.closeItem)
      */
     function closeItem(item) {
-      if (readOnly || !item) return null;
-      var id = item[record.FIELD.ID];
-      if (!id || !helperHeardOf(id)) return null;
-      var event = protocol.newEvent({
-        event: protocol.EVENT.ITEM_CLOSED,
-        event_id: record.randomId("evt"),
-        review: requireReview(),
-        item: id,
-        rev: item[record.FIELD.REV],
-        ts: item[record.FIELD.CLOSED_AT] || undefined,
-        page_path: item[record.FIELD.PAGE_PATH],
-        page_title: item[record.FIELD.PAGE_TITLE],
-        page_seq: item[record.FIELD.PAGE_SEQ],
-        source_hint: item[record.FIELD.SOURCE_HINT]
-      });
-      store.queueEvent(requireReview(), event);
-      scheduleFlush(0);
-      recomputeStatus();
-      return event;
+      return queueNow(item ? itemEvents.closed : null, item);
     }
 
     /**
@@ -678,27 +551,7 @@
      * @param {Object} item the record whose current reply was read
      */
     function markReplySeen(item) {
-      if (readOnly || !item) return null;
-      var id = item[record.FIELD.ID];
-      var stamp = record.replyStamp(item);
-      if (!id || !stamp) return null;
-      var event = protocol.newEvent({
-        event: protocol.EVENT.REPLY_SEEN,
-        event_id: record.randomId("evt"),
-        review: requireReview(),
-        item: id,
-        // THE ITEM AND THE STAMP, NOTHING ELSE. No revision: the stamp already
-        // names the reply, and an accepted event carrying a rev marks the item
-        // acknowledged at it (flush), which would let the store's copy win
-        // over a follow-up the reviewer is typing at that same revision. No
-        // page fields either: every window's reply poll receives this event,
-        // and the helper refuses one that carries more (log.js).
-        payload: { stamp: stamp }
-      });
-      store.queueEvent(requireReview(), event);
-      scheduleFlush(0);
-      recomputeStatus();
-      return event;
+      return queueNow(item ? itemEvents.replySeen : null, item);
     }
 
     /**
@@ -708,7 +561,7 @@
      * @param {Object} item the record as stored
      * @param {{immediate?: string, existing?: boolean, withdrawnFromReady?: boolean}} [options]
      *   `immediate` is one of protocol.FLUSH.IMMEDIATE_ON; `existing` says this
-     *   record already exists and only its content changed (see eventTypeFor);
+     *   record already exists and only its content changed (see item-events.ts);
      *   `withdrawnFromReady` says this write is the keystroke that just took the
      *   item off ready and back to draft.
      */
@@ -762,54 +615,6 @@
       }
       recomputeStatus();
       return event;
-    }
-
-    // The helper refused some events. Each one is taken out of the outbox,
-    // whatever the reason: the same event is refused the same way every time, and
-    // one left in the queue was posted again without a pause for as long as the
-    // page was open. Its item carries RUN_EVENT_REFUSED, so the card says that
-    // the agent has not seen it. A refused read mark is dropped without a word:
-    // the reviewer wrote nothing.
-    // Returns the refused event ids.
-    function refuseEvents(sent, rejected, accepted) {
-      var byId = Object.create(null);
-      sent.forEach(function (ev) {
-        byId[ev.event_id] = ev;
-      });
-      accepted.forEach(function (id) {
-        var ev = byId[id];
-        var itemId = ev && ev[protocol.EVENT_FIELD.ITEM];
-        if (itemId && refusedRuns[itemId]) delete refusedRuns[itemId];
-        if (itemId && typeof store.clearRefused === "function") {
-          failures.tolerateStorageQuota(function () {
-            store.clearRefused(requireReview(), itemId);
-          }, onFailure);
-        }
-      });
-      var ids = [];
-      rejected.forEach(function (entry) {
-        var ev = entry ? byId[entry.event_id] : null;
-        if (!ev) return;
-        ids.push(entry.event_id);
-        var itemId = ev[protocol.EVENT_FIELD.ITEM];
-        if (!itemId || ev[protocol.EVENT_FIELD.EVENT] === protocol.EVENT.REPLY_SEEN) return;
-        var raised = failures.failure("RUN_EVENT_REFUSED", {
-          item: itemId,
-          helper_code: typeof entry.code === "string" ? entry.code : null,
-          reason: typeof entry.reason === "string" ? entry.reason : null
-        });
-        refusedRuns[itemId] = raised;
-        // In browser storage too, so a reload still says "Not sent" (code
-        // lead 5): the event is gone from the outbox and the helper never
-        // stored the item, so nothing else would remember it.
-        if (typeof store.markRefused === "function") {
-          failures.tolerateStorageQuota(function () {
-            store.markRefused(requireReview(), itemId, raised);
-          }, onFailure);
-        }
-        onItemRefused(itemId, raised);
-      });
-      return ids;
     }
 
     // PRESSES TRAVEL TOGETHER (choice buttons, docs/features/
@@ -902,86 +707,6 @@
     // Posting
     // -------------------------------------------------------------------------
 
-    function url(routeName, query) {
-      var base = helperOrigin + protocol.route(routeName).path;
-      if (!query) return base;
-      var parts = Object.keys(query).map(function (key) {
-        return encodeURIComponent(key) + "=" + encodeURIComponent(query[key]);
-      });
-      return base + "?" + parts.join("&");
-    }
-
-    function headersFor(routeName) {
-      var out = {};
-      out[protocol.HEADER.CLIENT] = protocol.CLIENT_LAYER;
-      out[protocol.HEADER.TOKEN] = token;
-      if (protocol.route(routeName).mutating) out[protocol.HEADER.CONTENT_TYPE] = protocol.JSON_CONTENT_TYPE;
-      return out;
-    }
-
-    /**
-     * One request, let finish. Resolves to {ok, status, body} or {ok:false,
-     * error}. It never throws: a transport problem is a state the rail reports,
-     * not an exception the typing path has to catch.
-     *
-     * @param {function(number)} [onStillWaiting] called once, with when the
-     *   request was sent, if it is still unanswered at OUTAGE_GRACE_MS. The
-     *   request goes on waiting.
-     */
-    function send(target, config, onStillWaiting) {
-      if (!fetchImpl) return Promise.resolve({ ok: false, error: new Error("no fetch in this environment") });
-      var controller = typeof AbortController === "function" ? new AbortController() : null;
-      var timedOut = false;
-      var ask = { at: nowMs(), mark: null };
-      waiting.push(ask);
-      if (onStillWaiting) {
-        // harness-allow-timer: the outage clock for a request nobody answers. A
-        // stalled helper takes the connection and says nothing.
-        ask.mark = setTimeout(function () {
-          ask.mark = null;
-          onStillWaiting(ask.at);
-        }, OUTAGE_GRACE_MS);
-      }
-      // harness-allow-timer: the limit on a request that will never be answered.
-      var limit = !controller ? null : setTimeout(function () {
-        timedOut = true;
-        counters.timeouts += 1;
-        controller.abort();
-      }, REQUEST_TIMEOUT_MS);
-      if (controller) config.signal = controller.signal;
-
-      // The fetch is made in this task, never a later one: an unloading page
-      // has no later one.
-      return new Promise(function (resolve) {
-        resolve(fetchImpl(target, config));
-      })
-        .then(function (response) {
-          return response
-            .json()
-            .catch(function (error) {
-              if (timedOut) throw error;
-              return null;
-            })
-            .then(function (body) {
-              return { ok: response.ok, status: response.status, body: body };
-            });
-        })
-        .catch(function (error) {
-          return { ok: false, error: error, timedOut: timedOut };
-        })
-        .then(function (result) {
-          if (ask.mark) clearTimeout(ask.mark);
-          if (limit) clearTimeout(limit);
-          waiting.splice(waiting.indexOf(ask), 1);
-          return result;
-        });
-    }
-
-    function request(routeName, init, onStillWaiting) {
-      var config = Object.assign({}, init, { headers: headersFor(routeName) });
-      return send(url(routeName, init && init.query), config, onStillWaiting);
-    }
-
     /**
      * Drain the outbox. Never throws, never blocks a caller who does not await
      * it, and idempotent: the helper acknowledges by event_id, so a re-post
@@ -999,7 +724,7 @@
         };
         return Promise.resolve({ sent: 0, remaining: pendingCount(), busy: true });
       }
-      if (cspRefused) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
+      if (cspRefused || retired) return Promise.resolve({ sent: 0, remaining: pendingCount(), refused: true });
       // HOLD (docs/features/20260917.01_hold_toggle): a gate on this call, not
       // a new state and not a new wire event. The event already sits queued in
       // the outbox exactly as it would with the helper unreachable; this is the
@@ -1091,22 +816,30 @@
         draftSentAt[id] = now;
       });
 
-      var init = { method: "POST", body: body };
       // Keepalive on any flush leaving with the document, not only the one the
       // unload path asked for: an ordinary fetch started here dies with the
       // page otherwise.
-      if (leaving) init.keepalive = true;
+      var ask = { body: body, keepalive: leaving, onStillWaiting: noteStillWaiting, personWaits: false };
 
       var firstUntaken = postFailingSince === null;
       if (firstUntaken) postFailingSince = now;
-      var posted = request("events.append", init, noteStillWaiting).then(function (result) {
+      if (postSilentSince === null) postSilentSince = now;
+      var posted = requests.send("events.append", ask).then(function (result) {
         flushing = false;
         events.forEach(function (event) {
           delete sending[event.event_id];
         });
-        if (result.ok) {
-          var accepted = (result.body && result.body.accepted) || [];
-          var refusedIds = refuseEvents(events, (result.body && result.body.rejected) || [], accepted);
+        var answered = result.kind === "ok" ? syncParts.parsePostAnswer(result.body) : null;
+        // An answer that names none of the events stored nothing. Taken as a
+        // success it was posted again at once, hundreds of times a second,
+        // while the page said the work was stored.
+        if (answered && !syncParts.namesAny(events, answered)) {
+          answered = null;
+          result = { kind: "refused", status: result.status, body: { error: { message: "the answer names none of the events sent" } } };
+        }
+        if (answered) {
+          var accepted = answered.accepted;
+          var refusedIds = refusals.settle(events, answered);
           // BOTH OF THESE ARE WRITES INTO BROWSER STORAGE, inside a promise
           // chain with no catch of its own. A full storage throwing here is an
           // unhandled rejection raised after `flushing` has already gone back to
@@ -1117,28 +850,27 @@
             store.acknowledge(requireReview(), accepted.concat(refusedIds));
           }, onFailure);
           // Finding 10: beside dropping the accepted events from the outbox,
-          // stamp the item acknowledged when the helper named the event carrying
-          // its current rev, so merge.js can let the store win at equal rev. The
-          // event carries its item id and rev; markAcknowledged guards the rev.
-          if (typeof store.markAcknowledged === "function" && accepted.length) {
-            var acceptedIds = Object.create(null);
-            accepted.forEach(function (id) {
-              acceptedIds[id] = true;
+          // stamp the items acknowledged when the helper named the event
+          // carrying its current rev, so merge.js can let the store win at
+          // equal rev. One write for the whole answer.
+          if (accepted.length) {
+            var acceptedIds = new Set(accepted);
+            var marks = [];
+            events.forEach(function (ev) {
+              if (!acceptedIds.has(ev.event_id)) return;
+              var itemId = ev[protocol.EVENT_FIELD.ITEM];
+              var rev = ev[protocol.EVENT_FIELD.REV];
+              if (itemId && typeof rev === "number") marks.push({ id: itemId, rev: rev });
             });
             failures.tolerateStorageQuota(function () {
-              events.forEach(function (ev) {
-                if (!acceptedIds[ev.event_id]) return;
-                var itemId = ev[protocol.EVENT_FIELD.ITEM];
-                var rev = ev[protocol.EVENT_FIELD.REV];
-                if (itemId && typeof rev === "number") {
-                  store.markAcknowledged(requireReview(), itemId, rev);
-                }
-              });
+              store.markAcknowledged(requireReview(), marks);
             }, onFailure);
           }
           deliveredOnce = true;
           counters.acknowledged += accepted.length;
           postFailingSince = null;
+          lastPostRefused = false;
+          postSilentSince = null;
           markReachable();
           backoffIndex = 0;
           state = STATE.IDLE;
@@ -1175,6 +907,7 @@
         // next load posts them.
         if (abortedByTeardown(result)) {
           if (firstUntaken) postFailingSince = null;
+          postSilentSince = null;
           state = STATE.IDLE;
           recomputeStatus();
           return { sent: 0, remaining: pendingCount(), aborted: true };
@@ -1182,10 +915,18 @@
 
         counters.postsFailed += 1;
         state = STATE.RETRYING;
-        noteFailedRequest(result, now);
+        lastPostRefused = result.kind === "refused";
+        if (lastPostRefused) postSilentSince = null;
+        noteFailedRequest(result, now, "post");
         recomputeStatus();
-        if (!leaving) scheduleRetry();
-        return { sent: 0, remaining: pendingCount(), failed: true, timedOut: result.timedOut === true };
+        if (!leaving && !retired) scheduleRetry();
+        return {
+          sent: 0,
+          remaining: pendingCount(),
+          failed: true,
+          timedOut: result.kind === "timed_out",
+          waitedMs: result.kind === "timed_out" ? result.waitedMs : null
+        };
       });
       flushInFlight = posted;
       return posted;
@@ -1258,27 +999,13 @@
 
     /**
      * True when this request died because the page is being torn down, rather
-     * than because anything is wrong with the helper. Two shapes:
-     *
-     *   - the document is unloading (pagehide/beforeunload has fired), so every
-     *     in-flight request is cancelled by the browser
-     *   - an AbortError this client did not ask for: our own deadline sets
-     *     timedOut, and a timeout IS a real failure, so it is excluded here
-     *
-     * Either way the queue is untouched and the next load re-posts it.
+     * than because anything is wrong with the helper. An answer that arrives
+     * while the document is unloading says nothing either. A timeout IS a real
+     * failure.
      */
     function abortedByTeardown(result) {
-      if (result.timedOut) return false;
-      if (unloading) return true;
-      var error = result.error;
-      return !!error && error.name === "AbortError";
-    }
-
-    function describe(result) {
-      if (result.timedOut) return "the helper accepted the connection and did not answer within " + (result.waitedMs || REQUEST_TIMEOUT_MS) + "ms";
-      if (result.error) return result.error.message || String(result.error);
-      if (result.body && result.body.error) return result.body.error.message || result.body.error.code;
-      return result.status ? "HTTP " + result.status : null;
+      if (result.kind === "left") return true;
+      return unloading && result.kind !== "ok" && result.kind !== "timed_out";
     }
 
     // How many events are waiting. Asked on every poll tick, from here and from
@@ -1380,10 +1107,10 @@
       var owed = owedRecords;
       if (!owed || owed.asking || nowMs() < owed.dueAt) return;
       owed.asking = true;
-      request("records.read", { method: "GET", query: { review: requireReview(), page_path: owed.pagePath } }).then(
+      requests.send("records.read", { query: { review: requireReview(), page_path: owed.pagePath } }).then(
         function (result) {
           owed.asking = false;
-          var body = result.ok ? result.body : null;
+          var body = result.kind === "ok" ? result.body : null;
           if (!body || !Array.isArray(body.records)) {
             owed.dueAt = nowMs() + BACKOFF_MS[Math.min(owed.tries, BACKOFF_MS.length - 1)];
             owed.tries += 1;
@@ -1410,14 +1137,14 @@
       var query = { review: requireReview(), since: cursor };
       var pagePath = pagePathNow();
       if (pagePath) query.page_path = pagePath;
-      return request("replies.poll", { method: "GET", query: query }, noteStillWaiting).then(
+      return requests.send("replies.poll", { query: query, onStillWaiting: noteStillWaiting }).then(
         function (result) {
-          if (!result.ok) {
+          if (result.kind !== "ok") {
             // A poll the navigation cancelled says nothing about the helper.
             if (abortedByTeardown(result)) return { events: [] };
             // Returned rather than fired and forgotten, so one awaited poll is
             // one settled reading and a test can assert the chips.
-            return noteFailedRequest(result, askedAt).then(function () {
+            return noteFailedRequest(result, askedAt, "poll").then(function () {
               recomputeStatus();
               return { events: [] };
             });
@@ -1564,12 +1291,9 @@
     }
 
     /**
-     * Focus, blur, and visibility, in one place, so a change that fires two of
-     * them is handled once.
+     * The page's attention changed (review/sync/attention.ts tells each change
+     * once, and sends the drafts first when the tab is hidden).
      *
-     *  - Hiding the tab sends the drafts now, as it always has, because a
-     *    hidden tab is often the last thing a page hears before the browser
-     *    discards it. A blur with nothing queued sends nothing.
      *  - Going hidden stops the reply poll. Losing focus in any way stops
      *    the read-only re-ask. The heartbeat is left alone here: its next
      *    beat, at most 10 seconds out, tells the helper this tab is quiet, and
@@ -1584,13 +1308,7 @@
      *    Visible and hidden are both quiet, so moving between them beats
      *    nothing.
      */
-    function onAttention(event) {
-      if (!started) return;
-      var type = event && event.type;
-      if (type === "visibilitychange" && doc && doc.hidden === true) flushNow("hide");
-      var next = attentionOf(doc);
-      if (next === attention) return;
-      var was = attention;
+    function onAttention(next, was) {
       attention = next;
       if (next === ATTENTION.HIDDEN) {
         goHidden();
@@ -1598,7 +1316,7 @@
       }
       var wake = next === ATTENTION.FOCUSED || was === ATTENTION.HIDDEN;
       // A request still waiting from before gets its ten seconds from now.
-      if (was === ATTENTION.HIDDEN && waiting.length) openGap(nowMs());
+      if (was === ATTENTION.HIDDEN && requests.oldestWaiting() !== null) openGap(nowMs());
       if (wake) pollNow();
       if (!pollInFlight) schedulePoll();
       if (next === ATTENTION.FOCUSED && heartbeatTimer && toldQuiet) {
@@ -1625,18 +1343,18 @@
       livenessTimer = null;
     }
 
-    /**
-     * A key, a click or a pointer move. While focused it returns at once: this
-     * runs on every keystroke, and the owner asked that nothing fire per
-     * keystroke ("we were writing multiple places every keystroke"). Only while
-     * this page believes it lacks focus does it ask again, because a reviewer
-     * typing into the page is here, and a missed focus event must not leave
-     * the page at a slower pace.
-     */
-    function onReturnEvent(event) {
-      if (unloading && !gone && !(event && event.isTrusted === false)) staysOpen();
-      if (attention !== ATTENTION.FOCUSED) onAttention(null);
-    }
+    var watch = syncParts.createAttentionWatch({
+      document: doc && typeof doc.addEventListener === "function" ? doc : null,
+      window: win && typeof win.addEventListener === "function" ? win : null,
+      onHide: function () {
+        flushNow("hide");
+      },
+      // A person at a page that said it may leave shows that it stayed.
+      onPersonActed: function () {
+        if (unloading && !gone) staysOpen();
+      },
+      onChange: onAttention
+    });
 
     // -------------------------------------------------------------------------
     // What a failed request means
@@ -1648,7 +1366,11 @@
     // requires, so the browser preflights, and it hides a refused preflight and
     // a refusal with no CORS header alike.
     //
-    // So a failure opens a GAP and the page asks `health`, which needs no token
+    // A status the page CAN read is an answer (noteErrorStatus): it never opens
+    // a gap. Posts answered so for OUTAGE_GRACE_MS get their own chip, a 410
+    // means the review was retired, and 401 and 403 name what they refuse.
+    //
+    // Any other failure opens a GAP and the page asks `health`, which needs no token
     // and no preflight, and which says whether it knows this page's address for
     // this review (address_known). What goes on screen, and when:
     //
@@ -1678,33 +1400,13 @@
       return where && where.origin ? String(where.origin) : "this page's origin";
     }
 
-    /**
-     * What a chip keeps behind Details. For a failure an agent fixes, it is a
-     * message the reviewer can hand over as it stands, so it carries the page,
-     * the review and the fix: "Copy for your agent" copies exactly this.
-     */
+    // What a chip keeps behind Details: review/sync/connection-words.ts.
     function connectionDetail(code, said) {
-      var id = review || "(unknown)";
-      if (code === "SYNC_ORIGIN_NOT_ALLOWED") {
-        return (
-          "My Lahe review page " + pageHref() + " says its address is not registered. Register the origin " +
-          pageOrigin() + " for review " + id + ", then tell me to reload."
-        );
-      }
-      if (code === "SYNC_UNAUTHORIZED") {
-        return (
-          "My Lahe review page " + pageHref() + " is refused by Lahe at " + helperOrigin +
-          ": the token on this copy of the page is not the one for review " + id +
-          ". Run lahe review on the document again, then tell me to reload."
-        );
-      }
-      if (code === "CSP_REFUSED") {
-        return (
-          "My Lahe review page " + pageHref() + " cannot reach Lahe, because the page's content security policy blocks it. Add " +
-          helperOrigin + " to connect-src in this app's development policy, then tell me to reload. This is review " + id + "."
-        );
-      }
-      return "No answer from " + helperOrigin + " for review " + id + (said ? ": " + said : "") + ".";
+      return syncParts.connectionDetail(
+        code,
+        { review: review || "(unknown)", href: pageHref(), origin: pageOrigin(), helperOrigin: helperOrigin },
+        said || null
+      );
     }
 
     /** Has posting failed for long enough that the reviewer should know? */
@@ -1715,26 +1417,8 @@
       return !(store && typeof store.isHeld === "function" && store.isHeld(requireReview()));
     }
 
-    /**
-     * Ask health, once at a time: is the helper up, and does it know this
-     * page's address for this review? `addressKnown` is undefined when the
-     * helper does not say.
-     *
-     * No custom headers, deliberately: a simple request is not preflighted, so
-     * it reaches the helper even from an address no review registered.
-     */
-    var healthAsk = null;
-    var NO_ANSWER = { answered: false, addressKnown: undefined };
-    function askHealth() {
-      if (healthAsk) return healthAsk;
-      healthAsk = send(url("health", { review: requireReview() }), { method: "GET" }).then(function (result) {
-        healthAsk = null;
-        if (!result.ok || !result.body) return NO_ANSWER;
-        var said = result.body[protocol.HEALTH_FIELD.ADDRESS_KNOWN];
-        return { answered: true, addressKnown: typeof said === "boolean" ? said : undefined };
-      });
-      return healthAsk;
-    }
+    // What health is taken to say when a question has gone unanswered.
+    var NO_ANSWER = { answered: false, addressKnown: null };
 
     function armGapTimer(at) {
       if (gap.timer) clearTimeout(gap.timer);
@@ -1748,10 +1432,10 @@
      * every 30 seconds) asks first instead of judging a gap by one missed poll.
      */
     function checkGap() {
-      if (!gap || cspRefused || standing === "HELPER_UNREACHABLE") return;
+      if (!gap || cspRefused || retired || standing === "HELPER_UNREACHABLE") return;
       gap.timer = null;
       var now = nowMs();
-      var oldest = waiting.length ? waiting[0].at : null;
+      var oldest = requests.oldestWaiting();
       var due = Math.max(gap.since + OUTAGE_GRACE_MS, oldest === null ? 0 : oldest + SLOW_ANSWER_MS);
       if (now < due) {
         armGapTimer(due);
@@ -1761,7 +1445,7 @@
         noAnswerSince(oldest);
         return;
       }
-      askHealth().then(function (health) {
+      requests.askHealth().then(function (health) {
         if (!gap || cspRefused) return;
         if (gap.timer) clearTimeout(gap.timer);
         gap.timer = null;
@@ -1773,20 +1457,20 @@
     }
 
     function noAnswerSince(askedAt) {
-      gap.last = { timedOut: true, waitedMs: Math.round((nowMs() - askedAt) / 1000) * 1000 };
+      gap.last = { kind: "timed_out", waitedMs: Math.round((nowMs() - askedAt) / 1000) * 1000 };
       judgeGap(NO_ANSWER);
     }
 
     function openGap(askedAt) {
       if (gap) return;
       // From when the request was sent, or from the last thing accepted since.
-      gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { timedOut: true }, wasUp: false, silent: false, unknownSince: null };
+      gap = { since: Math.max(askedAt, lastAcceptedAt), timer: null, last: { kind: "timed_out", waitedMs: REQUEST_TIMEOUT_MS }, wasUp: false, silent: false, unknownSince: null };
       armGapTimer(gap.since + OUTAGE_GRACE_MS);
     }
 
     /** A poll or a post has gone OUTAGE_GRACE_MS without an answer. */
     function noteStillWaiting(askedAt) {
-      if (cspRefused || unloading || attention === ATTENTION.HIDDEN) return;
+      if (cspRefused || retired || unloading || attention === ATTENTION.HIDDEN) return;
       openGap(askedAt);
       // Polls may be answered all this time while a post is not.
       if (postsStuck()) noAnswerSince(askedAt);
@@ -1794,24 +1478,67 @@
     }
 
     /**
-     * A request failed. Open the gap if this is the first, and see whether it
-     * has gone on long enough, or is clear enough, to say something.
+     * A request failed. A status the page can read is an answer and is told
+     * apart first. Otherwise open the gap if this is the first, and see whether
+     * it has gone on long enough, or is clear enough, to say something.
      *
-     * @param {object} result what request() resolved to
+     * @param {object} result the answer requests.send gave
      * @param {number} askedAt when the request was sent
+     * @param {string} from "poll" or "post"
      */
-    function noteFailedRequest(result, askedAt) {
-      if (cspRefused || unloading) return Promise.resolve(null);
-      if (result.status === 401 || result.status === 403) {
-        // A refusal the page can read. Nothing to work out.
-        var code = decideFailureCode({ status: result.status });
-        return Promise.resolve(raiseConnection(code, connectionDetail(code)));
-      }
+    function noteFailedRequest(result, askedAt, from) {
+      if (cspRefused || retired || unloading) return Promise.resolve(null);
+      if (result.kind === "refused") return Promise.resolve(noteErrorStatus(result, from));
       openGap(askedAt);
       gap.last = result;
-      return askHealth().then(function (health) {
-        return gap && !cspRefused ? judgeGap(health) : null;
+      return requests.askHealth().then(function (health) {
+        return gap && !cspRefused && !retired ? judgeGap(health) : null;
       });
+    }
+
+    function noteErrorStatus(result, from) {
+      if (from === "post" && syncParts.codeOf(result) === "PROTO_REVIEW_RETIRED") return retireReview();
+      if (result.status === 401 || result.status === 403) {
+        var code = decideFailureCode({ status: result.status });
+        return raiseConnection(code, connectionDetail(code));
+      }
+      // The helper is answering, so it is not silent. A gap is about silence.
+      endGap();
+      if (standing === "HELPER_UNREACHABLE") {
+        standing = null;
+        lastFailure = null;
+        onRecovered("HELPER_UNREACHABLE");
+      }
+      if (from === "post") judgeNotStored(syncParts.saidBy(result));
+      return null;
+    }
+
+    // Posts answered with an error for the grace: the work is not being stored.
+    function judgeNotStored(said) {
+      if (notStoredTimer) clearTimeout(notStoredTimer);
+      notStoredTimer = null;
+      if (cspRefused || retired || !lastPostRefused || postFailingSince === null) return;
+      var due = postFailingSince + OUTAGE_GRACE_MS;
+      if (nowMs() < due) {
+        // harness-allow-timer: the grace for posts the helper answers with an error.
+        notStoredTimer = setTimeout(function () {
+          notStoredTimer = null;
+          judgeNotStored(said);
+        }, due - nowMs());
+        return;
+      }
+      if (postsStuck()) raiseConnection("SYNC_NOT_STORED", connectionDetail("SYNC_NOT_STORED", said));
+    }
+
+    function retireReview() {
+      retired = true;
+      state = STATE.REFUSED;
+      endGap();
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = null;
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = null;
+      return raiseConnection("PROTO_REVIEW_RETIRED", connectionDetail("PROTO_REVIEW_RETIRED"));
     }
 
     function judgeGap(health) {
@@ -1821,14 +1548,15 @@
         // It was up and refusing, and now it is silent: a gap of its own, with
         // its own grace, so a restart does not swap one chip for another.
         if (gap.wasUp && standing && standing !== "HELPER_UNREACHABLE") {
-          gap.since = waiting.length ? Math.max(waiting[0].at, lastAcceptedAt) : now;
+          var oldest = requests.oldestWaiting();
+          gap.since = oldest === null ? now : Math.max(oldest, lastAcceptedAt);
           armGapTimer(gap.since + OUTAGE_GRACE_MS);
         }
       }
       // Up when last asked and up now, with a request in between that failed
       // at once: the helper turned it away. Not up when last asked: it has come
       // back, and the next real request says what it makes of this page.
-      var failedAtOnce = !gap.last.timedOut && gap.last.status === undefined;
+      var failedAtOnce = gap.last.kind === "failed";
       var turnedAway = health.answered && gap.wasUp && failedAtOnce;
       var justBack = health.answered && !gap.wasUp && failedAtOnce;
       gap.wasUp = health.answered;
@@ -1838,13 +1566,17 @@
         if (now - gap.unknownSince < ADDRESS_CONFIRM_MS) return null;
       } else {
         gap.unknownSince = null;
-        if (justBack || (now - gap.since < OUTAGE_GRACE_MS && !postsStuck())) return null;
+        // Posts refused with a status prove nothing about silence.
+        var stuckSilently = postSilentSince !== null && now - postSilentSince >= OUTAGE_GRACE_MS && postsStuck();
+        if (justBack || (now - gap.since < OUTAGE_GRACE_MS && !stuckSilently)) return null;
       }
       var code = decideFailureCode({ addressKnown: health.addressKnown, turnedAway: turnedAway });
-      return raiseConnection(code, connectionDetail(code, describe(gap.last)));
+      return raiseConnection(code, connectionDetail(code, syncParts.saidBy(gap.last)));
     }
 
     function onPolicyViolation(event) {
+      // A policy that only reports blocks nothing.
+      if (event.disposition === "report") return;
       var directive = String(event.effectiveDirective || event.violatedDirective || "");
       if (directive.indexOf("connect-src") !== 0) return;
       var blocked = String(event.blockedURI || "");
@@ -1912,12 +1644,6 @@
 
       if (doc && typeof doc.addEventListener === "function") {
         doc.addEventListener("securitypolicyviolation", onPolicyViolation);
-        doc.addEventListener("visibilitychange", onAttention);
-        // The missed-focus guard. Passive and capturing, so a key or click
-        // inside the rail's shadow root counts too (see onReturnEvent).
-        RETURN_EVENTS.forEach(function (name) {
-          doc.addEventListener(name, onReturnEvent, RETURN_LISTENER_OPTIONS);
-        });
       }
       if (win && typeof win.addEventListener === "function") {
         // Navigation and unload both commit immediately, with keepalive. R1
@@ -1925,11 +1651,10 @@
         win.addEventListener("pagehide", commitOnUnload);
         win.addEventListener("beforeunload", mayLeave);
         win.addEventListener("pageshow", staysOpen);
-        win.addEventListener("focus", onAttention);
-        win.addEventListener("blur", onAttention);
       }
 
-      attention = attentionOf(doc);
+      watch.start();
+      attention = watch.now();
       // ONE POLL AT LOAD, WHATEVER THE ATTENTION. The first answer records which
       // version of the file this page is showing (noteTargetMtime's baseline).
       // A page that loaded unfocused and waited to ask would record whatever
@@ -2022,30 +1747,37 @@
       var quiet = attention !== ATTENTION.FOCUSED && quietHeartbeatMs !== null;
       body.quiet = quiet;
       body.claim_nonce = claimNonce;
-      return request("window.claim", { method: "POST", body: JSON.stringify(body) })
-        .then(parseClaim)
+      return requests
+        .send("window.claim", { body: JSON.stringify(body), personWaits: body.takeover === true })
+        .then(readClaim)
         .then(function (parsed) {
           // Which claim this answer belongs to, so a late answer cannot overwrite
           // a newer one's secret (see rememberSecret).
           parsed.seq = seq;
           // The slow beat is the helper's to offer, on every answer. An answer
           // without it is an older helper, and the page stays at the fast beat.
-          if (parsed.granted || parsed.refused) {
-            quietHeartbeatMs = parsed.quietHeartbeatSeconds ? parsed.quietHeartbeatSeconds * 1000 : null;
-          }
+          if (parsed.kind !== "no_answer") quietHeartbeatMs = parsed.quietBeatMs;
           // THE HELPER HAS BEEN TOLD only when it GRANTED the latest claim.
           // Counting it at send time went wrong when the helper was replaced
           // during that one beat: the page slowed to five minutes while the
           // new helper held it for thirty seconds, and a second window could
           // take the review (review, spec 20260928.01). A failed or refused
           // beat leaves the last confirmed answer standing.
-          if (parsed.granted && seq === claimSeq) toldQuiet = quiet;
+          if (parsed.kind === "granted" && seq === claimSeq) toldQuiet = quiet;
           return parsed;
         });
     }
 
-    function parseClaim(result) {
-      if (result.ok) {
+    // What the answer says (review/sync/claim-answer.ts), and what it proves
+    // about the connection. heartbeat() hands this to its callers, which read
+    // `granted`, `refused` and the raw `body`.
+    function readClaim(answer) {
+      var claim = syncParts.parseClaimAnswer(answer);
+      claim = Object.assign(
+        { granted: claim.kind === "granted", refused: claim.kind === "refused", body: answer.body || {} },
+        claim
+      );
+      if (claim.kind === "granted") {
         // A granted claim or heartbeat is an acknowledged exchange, so it is
         // proof of reachability just like a reply poll is.
         markReachable();
@@ -2058,23 +1790,9 @@
         // clear is a no-op when no such chip stands, so the heartbeat every ten
         // seconds costs nothing.
         onRecovered("SECOND_WINDOW_REFUSED");
-        var b = result.body || {};
-        return {
-          granted: true,
-          refused: false,
-          tookOver: b.took_over === true,
-          sessionSecret: b.session_secret || null,
-          heartbeatSeconds: typeof b.heartbeat_seconds === "number" ? b.heartbeat_seconds : null,
-          quietHeartbeatSeconds: typeof b.quiet_heartbeat_seconds === "number" ? b.quiet_heartbeat_seconds : null,
-          body: b
-        };
+        return claim;
       }
-      var body = result.body || {};
-      var code = body.error && body.error.code;
-      // A refusal has a body that SAYS refused. A helper that is simply down is a
-      // rejected fetch with no body, and that is NOT a refusal: locking a window
-      // out on a check that never ran is the work-losing outcome D5 forbids.
-      var refused = body.granted === false || code === "PROTO_SECOND_WINDOW";
+      var refused = claim.kind === "refused";
       // A REFUSED CLAIM IS STILL AN ANSWER, and it disproves two other chips.
       //
       // The helper replied with a body, so it is up; and this reply came back
@@ -2099,32 +1817,13 @@
         endGap();
         lastAcceptedAt = nowMs();
         helperReachable = true;
-        if (standing && standing !== "CSP_REFUSED") {
+        if (standing && standing !== "CSP_REFUSED" && !retired) {
           var ended = standing;
           standing = null;
           onRecovered(ended);
         }
       }
-      return {
-        granted: false,
-        refused: refused,
-        // The one refusal the page acts on immediately: a person in another
-        // window pressed Review here instead. Everything else is waited out.
-        deposed: body.deposed === true,
-        quietHeartbeatSeconds: typeof body.quiet_heartbeat_seconds === "number" ? body.quiet_heartbeat_seconds : null,
-        body: body,
-        error: result.error
-      };
-    }
-
-    // The refusal, with no holder id to read anymore (finding 3): the server
-    // stopped disclosing it, so the reason is the server's own sentence.
-    function reasonFromBody(body) {
-      body = body || {};
-      return (
-        "The helper says " +
-        (body.reason || (body.error && body.error.detail) || "this review is already open in another window.")
-      );
+      return claim;
     }
 
     function claimWithHelper() {
@@ -2137,16 +1836,16 @@
         session_secret: sessionSecret || undefined,
         takeover: false
       }).then(function (parsed) {
-        if (parsed.granted) {
+        if (parsed.kind === "granted") {
           lock.helperGranted = true;
-          rememberSecret(parsed.sessionSecret, parsed.seq);
-          if (parsed.heartbeatSeconds) heartbeatMs = parsed.heartbeatSeconds * 1000;
+          rememberSecret(parsed.secret, parsed.seq);
+          if (parsed.beatMs) heartbeatMs = parsed.beatMs;
           return lock;
         }
-        if (parsed.refused) {
+        if (parsed.kind === "refused") {
           lock.acquired = false;
           lock.refusedBy = "helper";
-          lock.reason = reasonFromBody(parsed.body);
+          lock.reason = parsed.reason;
           raise(failures.failure("SECOND_WINDOW_REFUSED", lock.reason));
           return lock;
         }
@@ -2175,11 +1874,9 @@
     var contractRefused = null;
 
     function checkHelperContract() {
-      return send(helperOrigin + protocol.route("health").path, { method: "GET" }).then(function (result) {
-        var health = result.ok ? result.body : null;
-        if (!health || !Number.isInteger(health.service_contract)) return false;
-        if (protocol.helperContractVerdict(health) !== protocol.CONTRACT_VERDICT.OLDER) return false;
-        refuseOlderHelper(health.service_contract);
+      return requests.askHealth().then(function (health) {
+        if (health.olderThanPage === null) return false;
+        refuseOlderHelper(health.olderThanPage);
         return true;
       });
     }
@@ -2223,8 +1920,8 @@
       if (contractRefused) return;
       readOnly = false;
       claimMisses = 0;
-      rememberSecret(parsed.sessionSecret, parsed.seq);
-      if (parsed.heartbeatSeconds) heartbeatMs = parsed.heartbeatSeconds * 1000;
+      rememberSecret(parsed.secret, parsed.seq);
+      if (parsed.beatMs) heartbeatMs = parsed.beatMs;
       lock.acquired = true;
       lock.helperGranted = true;
       lock.refusedBy = null;
@@ -2252,11 +1949,11 @@
       // itself is the problem, and only restarting it fixes that.
       if (contractRefused) return Promise.resolve({ ok: false, reason: contractRefused.message });
       return claimRequest({ review: requireReview(), window_id: store.windowId, takeover: true }).then(function (parsed) {
-        if (parsed.granted) {
+        if (parsed.kind === "granted") {
           becomeHolder(parsed);
           return { ok: true };
         }
-        return { ok: false, reason: parsed.refused ? reasonFromBody(parsed.body) : "the helper could not be reached" };
+        return { ok: false, reason: parsed.kind === "refused" ? parsed.reason : "the helper could not be reached" };
       });
     }
 
@@ -2276,11 +1973,13 @@
       return drainOutbox().then(function (drained) {
         var unsent = (drained && drained.remaining) || 0;
         if (drained && drained.timedOut) {
-          return { ok: false, endedAt: null, outstandingKept: null, unsent: unsent, reason: describe(drained) };
+          var waited = syncParts.saidBy({ kind: "timed_out", waitedMs: drained.waitedMs });
+          return { ok: false, endedAt: null, outstandingKept: null, unsent: unsent, reason: waited };
         }
-        return request("review.end", { method: "POST", body: JSON.stringify({ review: requireReview() }) }).then(
+        var ask = { body: JSON.stringify({ review: requireReview() }), personWaits: true };
+        return requests.send("review.end", ask).then(
           function (result) {
-            if (result.ok) {
+            if (result.kind === "ok") {
               markReachable();
               var body = result.body || {};
               return {
@@ -2299,7 +1998,7 @@
               endedAt: null,
               outstandingKept: null,
               unsent: unsent,
-              reason: describe(result) || "the helper could not be reached"
+              reason: syncParts.saidBy(result) || "the helper could not be reached"
             };
           }
         );
@@ -2415,27 +2114,27 @@
         session_secret: sessionSecret,
         takeover: false
       }).then(function (parsed) {
-        if (parsed.granted) {
+        if (parsed.kind === "granted") {
           lock.helperGranted = true;
           claimMisses = 0;
-          if (parsed.sessionSecret) rememberSecret(parsed.sessionSecret, parsed.seq);
+          if (parsed.secret) rememberSecret(parsed.secret, parsed.seq);
           // The helper is covering separate-storage windows again, so the
           // named limit stops being actual and its note comes down.
           onLimit(null);
           return parsed;
         }
-        if (parsed.refused && parsed.deposed) {
+        if (parsed.kind === "refused" && parsed.deposed) {
           // A person in another window pressed Review here instead. Nothing
           // ambiguous about it, and nothing to wait for.
           claimMisses = 0;
-          loseTheReview(reasonFromBody(parsed.body));
+          loseTheReview(parsed.reason);
           return parsed;
         }
         claimMisses += 1;
-        if (parsed.refused) {
+        if (parsed.kind === "refused") {
           if (claimMisses >= CLAIM_MISSES_BEFORE_READ_ONLY) {
             claimMisses = 0;
-            loseTheReview(reasonFromBody(parsed.body));
+            loseTheReview(parsed.reason);
             return parsed;
           }
           // A refusal that may just be a helper that has not read the session
@@ -2490,7 +2189,7 @@
       livenessInFlight = true;
       claimRequest({ review: requireReview(), window_id: store.windowId, takeover: false }).then(function (parsed) {
         livenessInFlight = false;
-        if (parsed.granted) becomeHolder(parsed);
+        if (parsed.kind === "granted") becomeHolder(parsed);
       });
     }
 
@@ -2534,7 +2233,7 @@
       // bfcache restore re-claims from scratch rather than heartbeating with a
       // secret the helper has already forgotten.
       sessionSecret = null;
-      return request("window.release", { method: "POST", body: body, keepalive: true });
+      return requests.send("window.release", { body: body, keepalive: true });
     }
 
     // BEFOREUNLOAD SAYS THE PAGE MAY LEAVE, NOT THAT IT DOES. A mail link, a
@@ -2557,7 +2256,7 @@
       // are the thing that must not be lost; the goodbye is a courtesy to the
       // next window, and a release that beat the flush out the door would hand
       // the review on while this page still had words to send.
-      var released = releaseOnUnload();
+      var settled = releaseOnUnload();
       // BOTH HALVES IN THE RETURNED PROMISE, and the flush's own answer is
       // still what it resolves to. The pagehide listener ignores the return, so
       // a real unload is unchanged: nothing is awaited and nothing is delayed.
@@ -2565,13 +2264,7 @@
       // page's goodbye for it at teardown because a browser context torn down
       // by the driver never fires pagehide, and the review then stays held for
       // the full staleness clock while the next spec is refused as a second
-      // window. A rejected goodbye is swallowed: the words are the promise's
-      // subject, and a helper that is already gone is not a lost edit.
-      var settled = released && typeof released.catch === "function"
-        ? released.catch(function () {
-            return null;
-          })
-        : released;
+      // window.
       return Promise.all([flushed, settled]).then(function (both) {
         return both[0];
       });
@@ -2597,10 +2290,10 @@
       firstPollTimer = null;
       reloader.stop();
       endGap();
-      waiting.forEach(function (ask) {
-        if (ask.mark) clearTimeout(ask.mark);
-        ask.mark = null;
-      });
+      requests.stop();
+      watch.stop();
+      if (notStoredTimer) clearTimeout(notStoredTimer);
+      notStoredTimer = null;
       stopHeartbeat();
       stopLiveness();
       debounceTimer = null;
@@ -2608,17 +2301,11 @@
       pollTimer = null;
       if (doc && typeof doc.removeEventListener === "function") {
         doc.removeEventListener("securitypolicyviolation", onPolicyViolation);
-        doc.removeEventListener("visibilitychange", onAttention);
-        RETURN_EVENTS.forEach(function (name) {
-          doc.removeEventListener(name, onReturnEvent, RETURN_LISTENER_OPTIONS);
-        });
       }
       if (win && typeof win.removeEventListener === "function") {
         win.removeEventListener("pagehide", commitOnUnload);
         win.removeEventListener("beforeunload", mayLeave);
         win.removeEventListener("pageshow", staysOpen);
-        win.removeEventListener("focus", onAttention);
-        win.removeEventListener("blur", onAttention);
       }
       if (store) store.releaseWindow(review);
       started = false;
@@ -2640,7 +2327,7 @@
         toldQuiet: toldQuiet,
         cspRefused: cspRefused,
         lastFailure: lastFailure ? lastFailure.code : null,
-        counters: Object.assign({}, counters)
+        counters: Object.assign({ timeouts: requests.timeouts() }, counters)
       });
     }
 
@@ -2661,10 +2348,8 @@
       markReplySeen: markReplySeen,
       /** The RUN_EVENT_REFUSED failure an item carries, or null. */
       refusalFor: function (itemId) {
-        if (refusedRuns[itemId]) return refusedRuns[itemId];
-        var stored = store && typeof store.refusedFor === "function" ? store.refusedFor(requireReview(), itemId) : null;
-        if (stored) refusedRuns[itemId] = stored;
-        return stored || null;
+        requireReview();
+        return refusals.refusalFor(itemId);
       },
       eventFor: eventFor,
       flush: flush,

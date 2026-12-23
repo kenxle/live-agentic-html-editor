@@ -6,7 +6,7 @@ read-when: Changing installed styles, the style route or the style line on a pag
 
 Read this before touching `src/server/rendering/style*.ts`, `src/cli/commands/style.js`, the `.lahe-styles` route in `src/server/sites/page-answers.ts`, or the style line in `src/server/rendering/frontmatter.ts`. The feature folder (`docs/features/20260930.01_style_switcher/`) is the history of why; this page is how it works now. Where the two differ, this page and the code win.
 
-This page covers the installed half of the style switcher: installing a style, serving it, and carrying it on a page. The rail's side is summed up in "The style button in the rail" below. Read `src/browser/review-layer/rail/` (`style-switch.ts` puts it together; `style-panel.ts` holds the words, `style-preview.ts` the switching) and the Document style section of `src/layer/overlay.js` (the drawing) before changing it.
+This page covers the installed half of the style switcher: installing a style, serving it, and carrying it on a page. The rail's side is summed up in "The style button in the rail" below. Read `src/browser/review-layer/rail/` (`style-switch.ts` puts it together; `style-panel.ts` holds the words, `style-preview.ts` the switching) and `style-dropdown.ts` there (the drawing) before changing it.
 
 ## Summary
 
@@ -113,7 +113,7 @@ The reviewer tries a style from a swatch button in the rail's head, left of the 
 - **The dot.** While a preview is on, a small accent dot sits on the button's corner, so the reviewer knows the page is not in its own style with the dropdown closed. Hovering the button says which style, or the waiting sentence after an Ask. A style removed under a preview gets a warn-coloured dot instead. Its sentence is in the dropdown, and closing the dropdown dismisses it.
 - **For a screen reader.** The button's name is "Document style", it carries `aria-expanded` and `aria-controls`, and the hover line is its description. The status line is a polite live region. Focus goes to the checked style when the dropdown opens.
 
-The words, the dot's state and the hover line come from `panelView` in `src/browser/review-layer/rail/style-panel.ts`. The button and the dropdown are drawn in `src/layer/overlay.js`. A spec reads them through `window.__lahe.stylePanel()`.
+The words, the dot's state and the hover line come from `panelView` in `src/browser/review-layer/rail/style-panel.ts`. The button and the dropdown are drawn in `src/browser/review-layer/rail/style-dropdown.ts`. A spec reads them through `window.__lahe.stylePanel()`.
 
 ## What is refused and why
 

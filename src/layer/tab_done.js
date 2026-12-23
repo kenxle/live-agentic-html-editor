@@ -382,12 +382,18 @@
         );
       }
       refresh();
-      // Nothing selects a tab on a load, so a rail that is already open is read
-      // from here.
-      if (!isQuiet() && !rail.isCollapsed()) visit(rail.currentTab());
+      // On a load this tab is built before the page can post, and before it knows
+      // whether it holds the review. A mark written then was never told to the
+      // helper, so the open tab is read once the claim is answered (index.js).
+      if (typeof sync !== "function" || sync()) readOpenTab();
       toasts.waiting();
       toasts.start();
       return api;
+    }
+
+    /** Nothing selects a tab on a load, so a rail that is already open is read from here. */
+    function readOpenTab() {
+      if (mounted && !isQuiet() && !rail.isCollapsed()) visit(rail.currentTab());
     }
 
     // The end of a rewording is told to this tab before index.js has posted the
@@ -1122,6 +1128,7 @@
 
     var api = {
       mount: mount,
+      readOpenTab: readOpenTab,
       unmount: unmount,
       refresh: refresh,
       applyReplies: applyReplies,

@@ -32,7 +32,7 @@ const net = require("node:net");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const { test, expect, pollPage, pollUntil, placeCaret } = require("../helpers");
+const { test, expect, pollPage, pollUntil, placeCaret, claimReview } = require("../helpers");
 const { stopTempHelpers } = require("../helpers/temp_helpers.js");
 
 const REPO_ROOT = path.join(__dirname, "..", "..");
@@ -169,12 +169,7 @@ test.describe("the reviewer can mark any outstanding card done", () => {
   }
 
   async function claim(page) {
-    if (await page.evaluate(() => window.__lahe.handle.sync.status().readOnly)) {
-      await page.evaluate(() => window.__lahe.handle.sync.takeover());
-      await pollPage(page, () => window.__lahe.handle.sync.lockState().acquired === true, undefined, {
-        message: "this window to take over the retained review"
-      });
-    }
+    await claimReview(page);
   }
 
   async function commentOn(page, selector, text) {
