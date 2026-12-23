@@ -18,6 +18,7 @@ import { createHelperClient } from "./helper-client.ts";
 import type { ListAnswer } from "./helper-client.ts";
 import type { Library } from "./library.ts";
 import { createListAsker } from "./list-asker.ts";
+import type { Verdict } from "./list-asker.ts";
 import { createListReader } from "./list-reader.ts";
 import {
   afterList,
@@ -152,6 +153,7 @@ function start(elements: PageElements, token: string): void {
   let pointerDown = false;
 
   const asker = createListAsker({
+    stamp: reader.stamp,
     ask: client.list,
     take,
     later: (run) => {
@@ -201,13 +203,14 @@ function start(elements: PageElements, token: string): void {
     draw();
   }
 
-  async function take(answer: ListAnswer, listNumber: number): Promise<"go-on" | "stop"> {
+  async function take(answer: ListAnswer, listNumber: number): Promise<Verdict> {
     const before = state;
     let isNew = false;
     if (!answer.ok) {
       state = withFetch(state, answer);
     } else {
       const read = await reader.read(answer.text);
+      if (read.kind === "ask-whole") return "again";
       if (read.kind === "unreadable") {
         state = withFetch(state, { ok: false, reason: "refused", status: 200, code: null, message: LIST_UNREADABLE, remedy: null });
       } else {

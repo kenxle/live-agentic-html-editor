@@ -138,3 +138,16 @@ Bare `lahe library` makes a session, and nobody closes it. This does, and only t
 It closes nothing it cannot tell about: a heartbeat or command file that cannot be read, or any review whose `meta.json` has never read, since that review's owner could be this session. The second case stops all closing, so the server writes one line naming the review, and not again until it has ended. The record, the heartbeat and the command are read again just before closing, so a takeover in between is seen. So are the owners: the sweep gives the server a turn after every 50 sessions, and a review can be made in it.
 
 Closing the last open session asks the server to stop once quiet, as `lahe session close` does, or a server started for one `lahe library` would stay up for good.
+
+## `list-answers.ts`: only what changed
+
+One agent's heartbeat changed one line of a 5 MB answer, and all of it was sent every 15 seconds. The page now says which list it holds, with `?since=<stamp>`. The wire shape is in [CONTRACTS.md](../../CONTRACTS.md).
+
+A stamp names the start of the server too, so a number from another start is never taken for one of ours. The number moves only when something changed, so the same stamp means the same list.
+
+What is new is found by object first: the reader hands back the same object for a row that did not change (K9), and only a new object is turned into text and compared. A session that left and came back is in both `gone` and `sessions`, because the page may still hold its old reviews. Without that a row that should have gone stayed.
+
+Sessions that left are remembered, up to 1,000. Past that, a page with an older stamp is sent the whole list once, so the memory does not grow for good. Each session also remembers the ids of reviews that left it.
+
+Asks are answered one after another, because taking a list in changes what is kept, and it gives the server a turn every 200 rows or 50 sessions.
+
