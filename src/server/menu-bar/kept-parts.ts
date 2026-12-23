@@ -158,13 +158,18 @@ export function createKeptParts(options: KeptPartsOptions): KeptParts {
       if (read.notRead === true) throw new Error("one of its files could not be read just now");
       const older = log !== undefined && log.mtimeMs < since;
       const counted = older ? NONE : yield* unread.counting(reviewId, since);
+      if (!known.has(reviewId)) {
+        forget(reviewId);
+        return;
+      }
       const part: SummaryPart = { ...read, unread: counted };
       keep(reviewId, { stateKey: read.partial === true ? null : stateKey, docKey: keyOf(statOrNone(docOf(part))), part });
       notRead.delete(reviewId);
       if (read.partial === true) partial.add(reviewId);
       else partial.delete(reviewId);
     } catch (error) {
-      if (before === undefined) forget(reviewId);
+      if (before === undefined || !known.has(reviewId)) forget(reviewId);
+      if (!known.has(reviewId)) return;
       if (!notRead.has(reviewId)) {
         const kept = before === undefined ? "left out" : "kept";
         log("summary: " + kept + " review " + reviewId + ", which could not be read: " + whyOf(error));

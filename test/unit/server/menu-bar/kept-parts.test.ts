@@ -10,7 +10,7 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { createKeptParts, FULL_PASS_BEATS } from "../../../../src/server/menu-bar/kept-parts.ts";
 import type { KeptParts, ReadPart } from "../../../../src/server/menu-bar/kept-parts.ts";
-import { createUnreadReplies } from "../../../../src/server/menu-bar/unread.ts";
+import { createUnreadReplies, LOG_PIECE_BYTES } from "../../../../src/server/menu-bar/unread.ts";
 import { partOf } from "./menu-rows.ts";
 import type { PartSpec } from "./menu-rows.ts";
 
@@ -22,7 +22,7 @@ interface World {
   readonly specs: Map<string, PartSpec & { readonly notRead?: boolean; readonly partial?: boolean }>;
   listing: "ok" | "fails";
   add(id: string, mtimeMs?: number, spec?: Partial<PartSpec>): void;
-  write(id: string): void;
+  write(id: string, bytes?: number): void;
   remove(id: string): void;
 }
 
@@ -66,8 +66,8 @@ function world(t: TestContext): World {
       if (mtimeMs !== undefined) fs.utimesSync(log(id), new Date(mtimeMs), new Date(mtimeMs));
       specs.set(id, { id, ...spec });
     },
-    write(id) {
-      fs.appendFileSync(log(id), "\n");
+    write(id, bytes = 1) {
+      fs.appendFileSync(log(id), "\n".repeat(bytes));
     },
     remove(id) {
       specs.delete(id);
@@ -251,5 +251,21 @@ test("a listing that fails keeps what was listed and says so; with nothing liste
   assert.deepEqual([held(w), w.kept.behind()], [["r_a"], true]);
   w.listing = "ok";
   w.kept.beat(0);
+  assert.equal(w.kept.behind(), false);
+});
+
+test("a review that goes away while its log is being read does not come back", (t) => {
+  const w = world(t);
+  w.add("r_long");
+  w.add("r_short");
+  w.write("r_long", 3 * LOG_PIECE_BYTES);
+  w.kept.beat(0);
+  while (!w.read.includes("r_long")) w.kept.work(onePiece);
+  w.remove("r_long");
+  w.kept.beat(0);
+  drain(w);
+  w.kept.beat(0);
+  drain(w);
+  assert.deepEqual(held(w), ["r_short"]);
   assert.equal(w.kept.behind(), false);
 });
