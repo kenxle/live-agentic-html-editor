@@ -416,14 +416,15 @@ async function dragAcross(page) {
 }
 
 test("a redraw or a lost focus in the middle of a drag brings no pill before the release", async ({ page }) => {
+  // The pill's wait is run by the test, so a pill that was due is up however slow the machine is.
+  await page.clock.install();
   await booted(page, "words-drag");
   await dragAcross(page);
   await page.evaluate(() => {
     window.__lahe.remount("spec");
     window.dispatchEvent(new Event("blur"));
   });
-  // Longer than the pill's wait, so a pill that was due would be up.
-  await page.waitForTimeout(500);
+  await page.clock.runFor(500);
   expect(await pillShown(page), "no pill under the hand").toBe(false);
   await page.mouse.up();
   await pollPage(page, () => window.__lahe.handle.comments.selectionPopover().visible, undefined, {
