@@ -13,6 +13,7 @@ const manifest = require("../../src/shared/manifest.js");
 const REPO_ROOT = path.join(__dirname, "..", "..");
 
 const EXPORTS = {
+  tabEdits: ["createEditsTab"],
   anchor: [
     "NEAR_MAX", "NOT_UNIQUE", "PROBE", "SKIP_TAGS", "STAMP_REASON", "authorNameOf", "descriptorFor", "eachElement",
     "elementReadingOf", "findByStamp", "fingerprintOf", "foundContextFor", "headingOf", "isContainerOfBlocks",
@@ -67,6 +68,7 @@ const EXPORTS = {
 };
 
 const FORWARDED = {
+  tabEdits: "tab_edits",
   anchor: "anchor",
   pointing: "pointing",
   protect: "protect",

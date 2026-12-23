@@ -300,8 +300,9 @@ var LAYER_FILES = [
     why: "Done tab contents, the agent-reply attachments, and the question treatment"
   },
   {
-    path: "src/layer/tab_edits.js",
-    owner: "3D",
+    path: "src/browser/review-layer/rail/tabs/edits.ts",
+    owner: "TypeScript B7b",
+    registers: ["tabEdits"],
     why: "Hand-edit rows inside rail cards"
   },
   {
@@ -461,6 +462,11 @@ var CATALOG_PAGE = [
 // owned by its folder, not by this manifest; a browser module is also listed
 // in LAYER_FILES, for its place in the bundle. Removed in the finishing slice.
 var FORWARDERS = [
+  {
+    path: "src/layer/tab_edits.js",
+    owner: "TypeScript B7b",
+    why: "forwards to rail/tabs/edits.ts for index.js in Node"
+  },
   {
     path: "src/service/addresses.js",
     owner: "TypeScript SV2",
