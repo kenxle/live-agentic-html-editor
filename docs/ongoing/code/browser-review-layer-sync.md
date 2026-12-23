@@ -77,8 +77,6 @@ Two tabs of one profile meet at the browser's lock. Two profiles meet at the ser
 
 A page whose grant was lost asks with the tag it was granted under. The tag is in memory because a duplicated tab copies everything else, the secret too. That is also why the kept secret is read only once the browser's lock is held, for a goodbye as well as for a claim: a duplicated tab that is closed at once must not give away the review of the first.
 
-A reload whose old page is slow to go is refused by the lock, and the server still knows the old page by the secret this tab has kept. So a window refused by the lock asks the lock again first, and claims with that secret once it has the lock: no other tab of the profile can hold the review then. Without the lock it claims with no secret. It used to stay read-only for up to 390 seconds with nothing else open.
-
 After an unanswered beat the next one goes when any request is accepted, once. Without that limit a server that answers polls and not claims was asked every second.
 
 A beat can still be out when a takeover is granted. Its answer belongs to the time before, so it decides nothing, but it must still set the next beat, or the server hears nothing more and gives the review away.

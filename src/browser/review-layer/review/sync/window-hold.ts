@@ -309,17 +309,9 @@ export function createWindowHold(options: {
     return null;
   }
 
-  async function secretBehindTheLock(): Promise<string | null> {
-    if (state.kind !== "read_only" || state.by !== "lock") return null;
-    const lock = await store.claimWindow(review);
-    return lock.acquired ? store.sessionSecretFor(review) : null;
-  }
-
-  async function askServerAgain(): Promise<BeatAnswer | null> {
+  async function askServerAgain(): Promise<BeatAnswer> {
     const mine = life;
-    const kept = await secretBehindTheLock();
-    if (mine !== life) return null;
-    const said = await claim({ secret: kept });
+    const said = await claim({});
     if (said.kind !== "no_answer") options.onHeard();
     if (said.kind === "granted" && mine === life) takeBack();
     return said;
