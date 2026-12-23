@@ -969,7 +969,8 @@ say" and goes on.
 
 A page is also told `review_retired: true` when the review it names is retired and its own address is
 registered for it, or would be but for the retirement. It is left out otherwise, so another website learns
-nothing: a retired review and an invented id answer it alike.
+nothing: a retired review and an invented id answer it alike. The exception is the one above: a website that
+knows the id and asks with the origin `null` learns of a review that accepts `null` that it is retired.
 
 **`events.append`.** A page may post `item.created`, `item.content`, `item.ready`, `item.deleted`,
 `item.closed` and `reply.seen`. Every other event type is the server's own, and is rejected one by one

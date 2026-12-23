@@ -71,7 +71,7 @@ export interface Projector {
   foldOnce(reviewId: string): Tick;
   readOnce(reviewId: string): CurrentProjection;
   heldReplies(reviewId: string): readonly HeldReply[];
-  awaitsAnswer(reviewId: string, item: string, rev: number | null): boolean;
+  awaitsAnswer(reviewId: string): (item: string, rev: number | null) => boolean;
 }
 
 interface Watched {
@@ -320,9 +320,9 @@ export function createProjector(options: ProjectorOptions): Projector {
     foldOnce,
     readOnce: (reviewId) => passing(reviewId, () => currentProjection(reviewId)),
     heldReplies: (reviewId) => folder.held(reviewId),
-    awaitsAnswer(reviewId, item, rev) {
-      const found = currentItems(reviewId).find((one) => one.id === item);
-      return found !== undefined && found.rev === rev && isUnansweredReady(found);
+    awaitsAnswer(reviewId) {
+      const waiting = new Map(currentItems(reviewId).filter(isUnansweredReady).map((item) => [item.id, item.rev]));
+      return (item, rev) => rev !== null && waiting.get(item) === rev;
     }
   };
 }

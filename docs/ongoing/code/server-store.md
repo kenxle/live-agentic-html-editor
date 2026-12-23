@@ -203,7 +203,7 @@ A draft moves the fold and changes nothing an agent reads, so the bytes are comp
 
 **One review never stops the rest.** The timer runs outside any request, so an error there ended the process. A full disk with one answer waiting did that, and did it again after each restart. A look that fails is said once for each message, answers with what the log holds, and is tried again.
 
-`awaitsAnswer` says whether an item at a revision is still unanswered work. It is for the slice that writes wake lines.
+`awaitsAnswer` reads the items once and then says of any item and revision whether it is still unanswered work. A post can repeat many events, and a read for each held the server up.
 
 `projection.ts` keeps one projector for each state folder in a process, and says which reviews somebody still has open.
 

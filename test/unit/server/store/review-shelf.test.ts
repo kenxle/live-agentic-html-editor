@@ -244,6 +244,7 @@ test("a folder whose name is no safe id is passed over with a log line", (t) => 
 
 function ignoringCase(t: TestContext, dir: string): void {
   const real = fs.realpathSync.native;
+  if (fs.existsSync(path.join(dir, "reviews", "RABC123"))) return;
   fs.cpSync(path.join(dir, "reviews", "rabc123"), path.join(dir, "reviews", "RABC123"), { recursive: true });
   fs.chmodSync(path.join(dir, "reviews", "RABC123"), 0o700);
   t.mock.method(fs.realpathSync, "native", (file: string) => {

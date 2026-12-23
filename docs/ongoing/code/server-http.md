@@ -49,7 +49,7 @@ Used nonces are in memory only. A capture taken just before a restart would meet
 
 `routes.ts` names a handler for every route, so a route with none does not compile. A handler gets the id that was checked. It never reads one from the body. `RouteDeps` has no optional field: a test builds the whole of it (`test/unit/server/http/support/rig.ts`, or `test/helpers/route_deps.js` for the tests that are still JavaScript). A handler answers at once unless it waits for a page being drawn, so it is not `async` for nothing.
 
-**A stored comment must wake somebody.** The page takes "accepted" as the end of it, so a line the feed could not take is the server's debt. It is kept and tried again. An event stored before gets a line only when its item still waits: a review adopted by a new session has a feed that never had the old lines, and that agent would wake for finished work.
+**A stored comment must wake somebody.** The page takes "accepted" as the end of it, so a line the feed could not take is the server's debt. It is kept and tried again. An event stored before gets a line only when its item still waits: a review adopted by a new session has a feed that never had the old lines, and that agent would wake for finished work. The line's `item` has to be a safe id, and the event has to be the one that was stored: an agent reads the feed, and a page could otherwise put a sentence of its own in it.
 
 The review is folded before the line is written, because the agent that wakes reads `review.json` at once.
 

@@ -55,12 +55,12 @@ export function payOwed(deps: Pick<RouteDeps, "agentSessions">, owner: string | 
   owedTo.get(feed)?.delete(owner);
 }
 
-function stillWaits(deps: RouteDeps, work: ReadyWork): boolean {
+function waitingIn(review: string, deps: RouteDeps): (item: string, rev: number | null) => boolean {
   try {
-    return awaitsAnswer(deps, work.review, work.item, work.rev ?? null);
+    return awaitsAnswer(deps, review);
   } catch (error) {
-    deps.log.helperLog("review " + work.review + ": could not tell whether a comment posted again still waits: " + messageOf(error));
-    return true;
+    deps.log.helperLog("review " + review + ": could not tell whether a comment posted again still waits: " + messageOf(error));
+    return () => true;
   }
 }
 
@@ -71,18 +71,23 @@ export function appendWakeLines(request: ReviewRequest, deps: RouteDeps, events:
   const stored = new Set(result.accepted);
   const storedBefore = new Set(result.duplicates);
   const asked = new Set<string>();
+  let stillWaits: ((item: string, rev: number | null) => boolean) | null = null;
   let appended = 0;
   for (const event of events) {
-    if (!isJsonObject(event) || !WAKE_EVENTS.includes(event[EVENT_FIELD.EVENT])) continue;
+    if (!isJsonObject(event)) continue;
     const id = event[EVENT_FIELD.EVENT_ID];
+    if (typeof id !== "string") continue;
+    const isNew = stored.delete(id);
     const item = event[EVENT_FIELD.ITEM];
-    if (typeof id !== "string" || typeof item !== "string" || item === "") continue;
-    const rev = event[EVENT_FIELD.REV];
-    const work: ReadyWork = { session: owner, review: request.review, item, rev: typeof rev === "number" ? rev : null };
-    if (!stored.has(id)) {
+    if (!WAKE_EVENTS.includes(event[EVENT_FIELD.EVENT]) || !isSafeId(item)) continue;
+    const said = event[EVENT_FIELD.REV];
+    const rev = typeof said === "number" ? said : null;
+    const work: ReadyWork = { session: owner, review: request.review, item, rev };
+    if (!isNew) {
       if (!storedBefore.has(id) || asked.has(keyOf(work))) continue;
       asked.add(keyOf(work));
-      if (!stillWaits(deps, work)) continue;
+      stillWaits ??= waitingIn(request.review, deps);
+      if (!stillWaits(item, rev)) continue;
     }
     try {
       if (deps.agentSessions.wake.appendWork(work) !== null) appended += 1;
