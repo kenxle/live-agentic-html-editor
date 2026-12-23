@@ -126,6 +126,7 @@ export function createIdleSessions(options: IdleSessionsOptions): IdleSessions {
     try {
       const latest = sessions.read(id);
       if (latest === null || latest.synthetic === true || verdictOn(latest, nowMs) !== "close") return false;
+      if (options.owners(nowMs)?.has(id) !== false) return false;
       sessions.close(id);
     } catch (error) {
       const why = whyOf(error);

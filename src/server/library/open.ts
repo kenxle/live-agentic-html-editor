@@ -26,6 +26,7 @@ export interface OpenedBody {
 
 type Opened = (Answered & { readonly body: OpenedBody }) | Failed;
 
+const UNKNOWN = "unknown review";
 const NOT_OWNED = "not owned by the current user, or not on disk";
 
 function nextTurn(): Promise<void> {
@@ -113,14 +114,16 @@ async function openSite(
   await nextTurn();
   const own = planFrom(site);
   if (own === null) return noAddress("no site for it");
-  const holder = parts.pages.holderOf(own.file);
+  const holder = parts.pages.holderOf(own.file, described.review);
   const otherId = holder.known && holder.review !== described.review ? holder.review : null;
   const other = otherId === null ? null : parts.reader.describeReview(otherId, nowMs);
   await nextTurn();
 
   if (!ownedByUser(parts, described)) return failed("PROTO_NOT_OPENABLE", NOT_OWNED);
+  const now = body.handoff ? parts.reader.describeReview(described.review, nowMs) : described;
+  if (now === null) return failed("PROTO_NOT_OPENABLE", UNKNOWN);
   const agent = body.handoff ? liveAgent(parts, nowMs) : null;
-  const unconfirmed = refusedConfirm(described, body, agent);
+  const unconfirmed = refusedConfirm(now, body, agent);
   if (unconfirmed !== null) return unconfirmed;
 
   const theirs = other?.site && !other.site.worktree && ownedByUser(parts, other) ? planFrom(other.site) : null;
@@ -146,16 +149,16 @@ async function openSite(
   let heldBy: OpenedBody["held_by"] = null;
   if (!holder.known) logCannotTell(parts, described.review, holder.why, nowMs);
   else if (otherId !== null) heldBy = { review: otherId, name: other?.display_name || otherId };
-  else if (!described.retired) {
+  else if (!now.retired) {
     parts.pages.stamp(described.review, nowMs);
     if (site.moved === true) parts.pages.recordMoved(described.review, { ...own, moved: true });
   }
-  return answerFor(parts, described, body, agent, url, heldBy, nowMs);
+  return answerFor(parts, now, body, agent, url, heldBy, nowMs);
 }
 
 export async function openReview(parts: ActionParts, body: OpenBody, nowMs: number): Promise<Opened> {
   const described = parts.reader.describeReview(body.review, nowMs);
-  if (described === null) return failed("PROTO_NOT_OPENABLE", "unknown review");
+  if (described === null) return failed("PROTO_NOT_OPENABLE", UNKNOWN);
   if (described.openable === "missing") return failed("PROTO_NOT_OPENABLE", "missing");
   const site = described.site;
   if (described.openable !== "yes" || site === null) return openViaAgent(parts, described, body, nowMs);

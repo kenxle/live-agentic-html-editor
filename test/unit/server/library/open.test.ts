@@ -316,3 +316,21 @@ test("a read-only worktree copy asks before a hand-over too", async (t) => {
   assert.equal(codeOf(await open(w, HANDOFF)), "PROTO_CONFIRM_NEEDED");
   assert.deepEqual(w.writes(), []);
 });
+
+test("an agent that starts on the session while Open runs is asked about too", async (t) => {
+  const w = world(t);
+  w.described();
+  const opening = open(w, { handoff: true });
+  w.described({ watching: watching("s_other") });
+  assert.equal(codeOf(await opening), "PROTO_CONFIRM_NEEDED");
+  assert.deepEqual(w.writes(), []);
+});
+
+test("a review retired while a hand-over's Open runs is not stamped", async (t) => {
+  const w = world(t);
+  w.described();
+  const opening = open(w, { handoff: true });
+  w.described({ retired: true });
+  assert.equal(opened(await opening).retired, true);
+  assert.deepEqual(w.writes().filter((one) => one.startsWith("stamp")), []);
+});

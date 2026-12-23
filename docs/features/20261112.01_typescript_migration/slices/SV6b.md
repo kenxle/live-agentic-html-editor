@@ -49,6 +49,15 @@ Smaller:
 - Commits carry the brief's co-author line and a session line.
 - The first baseline run overlapped my first edits, so it was thrown away. The baseline below is from a second clone of `df7489b9`.
 
+## Repaired after the security review
+
+The review found nothing that blocks a merge, and four narrow gaps. Each has a test that failed first.
+
+- The sweep asked who owns a review once, then gave the server turns, so it could close a session that had just got its first review. New in this slice. It asks again before each close.
+- A review that Open was asked for counted as the certain holder while another review's `meta.json` could not be read, so its stamp could take the page from that one. Old code too. `holderOf` now takes the asking review and says "cannot tell".
+- A read that failed once and then worked was still "nobody holds it". Old code too. The answer now comes from one state of the held reviews.
+- An agent that started on the session while Open gave its turns was cut off without the confirm question. With a hand-over, Open describes the review again in the last turn, which also covers a review retired meanwhile.
+
 ## Findings
 
 None was fixed. Each was found by reading; no test stages one.

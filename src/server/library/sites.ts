@@ -44,7 +44,7 @@ export interface LibrarySites {
   urlPathOf(plan: SitePlan, found: NamedSite | null): string;
   addressOf(name: string, urlPath: string): string | null;
   pathUnder(bound: NamedSite, file: string): string | null;
-  holderOf(file: string): FoundHolder;
+  holderOf(file: string, asker: string): FoundHolder;
   bindPlan(plan: SitePlan): PlanBound;
   stamp(reviewId: string, nowMs: number): void;
   recordMoved(reviewId: string, plan: (SitePlan & { readonly moved?: boolean }) | null): void;
@@ -110,14 +110,14 @@ export function createCatalogSites(options: LibrarySitesOptions): LibrarySites {
       const { mode, root } = bound.site;
       return mode === "folder" && within(file, root) && file !== root ? urlPathUnder(root, file) : null;
     },
-    holderOf(file) {
+    holderOf(file, asker) {
       try {
-        const review = holderOfFile(dir, file)?.review ?? null;
-        if (review !== null) return { known: true, review };
         const world = worldOf(dir);
         world.read();
+        const review = holderOfFile(dir, file)?.review ?? null;
+        if (review !== null && review !== asker) return { known: true, review };
         if (world.cannotTell()) return { known: false, why: "not every review's meta.json could be read" };
-        return { known: true, review: null };
+        return { known: true, review };
       } catch (error) {
         return { known: false, why: whyOf(error) };
       }

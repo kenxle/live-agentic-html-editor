@@ -95,7 +95,7 @@ test("the read-only tools have no address and stamp nothing", (t) => {
   tools.stamp("r1", 0);
   assert.equal(tools.worktreeSiteFor("relative.html"), null);
   assert.equal(tools.movedPlanOf(7), null);
-  assert.deepEqual(tools.holderOf(path.join(w.docs, "nothing.html")), { known: true, review: null });
+  assert.deepEqual(tools.holderOf(path.join(w.docs, "nothing.html"), "r1"), { known: true, review: null });
 });
 
 test("holderOf tells no holder from cannot tell", (t) => {
@@ -116,20 +116,58 @@ test("holderOf tells no holder from cannot tell", (t) => {
     if (name === meta) throw Object.assign(new Error("EACCES: never"), { code: "EACCES" });
     return real(name, options);
   });
-  const found = tools.holderOf(file);
+  const found = tools.holderOf(file, "r_doc");
   assert.equal(found.known, false);
   t.mock.restoreAll();
-  assert.deepEqual(tools.holderOf(file), { known: true, review: "r_doc" });
-  assert.deepEqual(tools.holderOf(other), { known: true, review: null });
+  assert.deepEqual(tools.holderOf(file, "r_doc"), { known: true, review: "r_doc" });
+  assert.deepEqual(tools.holderOf(other, "r_doc"), { known: true, review: null });
 });
 
 test("a lookup that throws is cannot tell, not no holder", (t) => {
   const w = world(t);
   const tools = createCatalogSites({ dir: w.state, sites: createSites({ dir: w.state }), reviews: null, port: () => null });
   fs.writeFileSync(path.join(w.state, "reviews"), "not a folder");
-  assert.deepEqual(tools.holderOf(path.join(w.docs, "p.html")).known, true);
+  assert.deepEqual(tools.holderOf(path.join(w.docs, "p.html"), "r_doc").known, true);
   t.mock.method(fs, "readdirSync", () => {
     throw Object.assign(new Error("EMFILE: full"), { code: "EMFILE" });
   });
-  assert.equal(tools.holderOf(path.join(w.docs, "p.html")).known, false);
+  assert.equal(tools.holderOf(path.join(w.docs, "p.html"), "r_doc").known, false);
+});
+
+function twoOnOneFile(t: TestContext, failures: number) {
+  const w = world(t);
+  const file = path.join(w.docs, "p.html");
+  fs.writeFileSync(file, "x");
+  const reviews = createReviews({ dir: w.state, log: createEventLog({ dir: w.state }) });
+  reviews.create({ id: "r_asked", target_path: file });
+  reviews.create({ id: "r_theirs", target_path: file });
+  hold(w.state);
+  t.after(() => {
+    release(w.state);
+  });
+  const theirs = path.join(w.state, "reviews", "r_theirs", "meta.json");
+  const real = fs.readFileSync;
+  let left = failures;
+  t.mock.method(fs, "readFileSync", (name: string, options: "utf8") => {
+    if (name === theirs && left > 0) {
+      left -= 1;
+      throw Object.assign(new Error("EMFILE: full"), { code: "EMFILE" });
+    }
+    return real(name, options);
+  });
+  const tools = createCatalogSites({ dir: w.state, sites: createSites({ dir: w.state }), reviews: null, port: () => null });
+  return { tools, file };
+}
+
+test("while one review cannot be read, the asked review is not certain to hold the file, and another one found is", (t) => {
+  const { tools, file } = twoOnOneFile(t, Infinity);
+  assert.equal(tools.holderOf(file, "r_asked").known, false);
+  assert.deepEqual(tools.holderOf(file, "r_other"), { known: true, review: "r_asked" });
+});
+
+test("a holder whose first read fails is found by the next one, never taken for nobody", (t) => {
+  const { tools, file } = twoOnOneFile(t, 1);
+  const first = tools.holderOf(file, "r_asked");
+  assert.ok(!first.known || first.review === "r_theirs", JSON.stringify(first));
+  assert.deepEqual(tools.holderOf(file, "r_asked"), { known: true, review: "r_theirs" });
 });

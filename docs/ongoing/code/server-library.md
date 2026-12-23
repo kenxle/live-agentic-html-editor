@@ -81,9 +81,9 @@ A document whose worktree is gone is planned at its main copy, only inside the m
 
 ## `open.ts`
 
-**Nothing is named before the last refusal.** A question to the reviewer that they answer with "Cancel" must leave nothing behind. The server gets a turn between describing the review, asking who holds the file, and binding, because the three together took up to 167 ms in one turn. Everything from the last refusal on runs in one turn, so the agent the confirm question was about is the agent that is asked.
+**Nothing is named before the last refusal.** A question to the reviewer that they answer with "Cancel" must leave nothing behind. The server gets a turn between describing the review, asking who holds the file, and binding, because the three together took up to 167 ms in one turn. Everything from the last refusal on runs in one turn, so the agent the confirm question was about is the agent that is asked. With a hand-over the review is described again in that turn: an agent that started on the session in between must be asked about, not cut off.
 
-**"No holder" was also the answer when the look failed.** Open then stamped the row's review, and the page showed it in place of the one with the comments. `holderOf` now says "cannot tell" when a `meta.json` cannot be read or the reviews folder cannot be listed. A review's log that cannot be read while looking for a folder or linking holder still reads as no record there (`sites/file-review.ts`).
+**"No holder" was also the answer when the look failed.** Open then stamped the row's review, and the page showed it in place of the one with the comments. `holderOf` now says "cannot tell" when a `meta.json` cannot be read or the reviews folder cannot be listed. Another review that was found holds the file for certain, even then. The asked review does not: the one that cannot be read could hold it too, and a stamp would take the page from it. A review's log that cannot be read while looking for a folder or linking holder still reads as no record there (`sites/file-review.ts`).
 
 A holder that the reader cannot describe still holds the file: nothing is stamped.
 
@@ -97,6 +97,6 @@ A pick-up that cannot be written down fails a request, and an Open of a `via-age
 
 Bare `lahe library` makes a session, and nobody closes it. This does, and only this kind: `created_by` is written once, so a session that is not the Library's is looked at once.
 
-It closes nothing it cannot tell about: a heartbeat or command file that cannot be read, or any review whose `meta.json` has never read, since that review's owner could be this session. The second case stops all closing, so the server writes one line naming the review, and not again until it has ended. The record, the heartbeat and the command are read again just before closing, so a takeover in between is seen.
+It closes nothing it cannot tell about: a heartbeat or command file that cannot be read, or any review whose `meta.json` has never read, since that review's owner could be this session. The second case stops all closing, so the server writes one line naming the review, and not again until it has ended. The record, the heartbeat and the command are read again just before closing, so a takeover in between is seen. So are the owners: the sweep gives the server a turn after every 50 sessions, and a review can be made in it.
 
 Closing the last open session asks the server to stop once quiet, as `lahe session close` does, or a server started for one `lahe library` would stay up for good.

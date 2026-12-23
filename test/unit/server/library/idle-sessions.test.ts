@@ -10,7 +10,7 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { CATALOG } from "../../../../src/contract/library.ts";
 import { createCatalogActions } from "../../../../src/server/library/actions.ts";
-import { createIdleSessions } from "../../../../src/server/library/idle-sessions.ts";
+import { createIdleSessions, SESSIONS_A_TURN } from "../../../../src/server/library/idle-sessions.ts";
 import type { IdleSessionsOptions } from "../../../../src/server/library/idle-sessions.ts";
 import { createQueue } from "../../../../src/server/library/requests.ts";
 import { readOnly } from "../../../../src/server/library/sites.ts";
@@ -273,4 +273,19 @@ test("a close that fails is one line for each reason, and is tried again", async
     "Library sweep could not close idle Library session s_lib: EROFS: read only",
     "Library sweep could not close idle Library session s_lib: ENOSPC: full"
   ]);
+});
+
+test("a review made while the sweep gives the server a turn keeps its session open", async (t) => {
+  const w = world(t);
+  hold(w.dir);
+  t.after(() => {
+    release(w.dir);
+  });
+  w.library("s_a");
+  for (let i = 0; i < 2 * SESSIONS_A_TURN; i += 1) w.store.create({ id: "s_m" + String(i).padStart(3, "0") });
+  w.library("s_z");
+  const sweeping = w.sweep(T0 + LIMIT);
+  w.reviews.create({ id: "r_late", agent_session_id: "s_z" });
+  assert.deepEqual((await sweeping).closed, ["s_a"]);
+  assert.equal(w.store.read("s_z")?.closed_at, null);
 });

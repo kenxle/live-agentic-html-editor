@@ -84,7 +84,7 @@ export function settleMoved(parts: ActionParts, described: DescribedReview, nowM
   } catch (error) {
     return failed("PROTO_NOT_OPENABLE", "the document could not be given an address: " + whyOf(error));
   }
-  const holder = parts.pages.holderOf(plan.file);
+  const holder = parts.pages.holderOf(plan.file, described.review);
   if (!holder.known) {
     logCannotTell(parts, described.review, holder.why, nowMs);
   } else if ((holder.review === null || holder.review === described.review) && !described.retired) {
