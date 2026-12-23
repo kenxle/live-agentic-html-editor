@@ -136,7 +136,13 @@ Tests hold these with counts at two sizes: `site_index`, `review_files`,
   highlight registry each. It repaints 300 comments whose words changed, at
   most ten child nodes read for each, and makes one comment over three sections,
   at most two attribute reads an element. A key in an edit of forty blocks reads
-  the markup of one. A new hot path gets a case here.
+  the markup of one. A commit reads each leaf block's words once and no
+  container's. A new hot path gets a case here.
+- **A scan of the page reads leaf blocks only.** `block-scan.ts` walks the
+  block tags from the last to the first, so a container is known before its
+  words are read. On the large page a reload reads 2,800 texts and 16,240
+  attributes; it read 6,720 and 97,440. One scan per commit is the part that
+  still grows with the page.
 - **Painting one mark touches one range.** Rebuilding a whole highlight name for
   each paint made the work grow with the square of the marks.
 - **The Library page** has its own two size tests,

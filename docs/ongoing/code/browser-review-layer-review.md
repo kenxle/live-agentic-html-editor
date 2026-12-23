@@ -7,6 +7,8 @@ not-for: How the TypeScript projects and the lint gate are set up; see README.md
 
 Source files carry no comments except their `read-when` header. The why, the traps and the history live here.
 
+The `reload/` folder under it, reloading a rebuilt page, is in [browser-review-layer-sync.md](browser-review-layer-sync.md).
+
 ## `choices.ts`: choice buttons on a document page
 
 A choice group is a house component an agent writes as plain HTML:
